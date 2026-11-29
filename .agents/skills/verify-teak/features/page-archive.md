@@ -5,7 +5,7 @@ Every saved link gets a private copy of its page: one HTML file with text, style
 ## Sub-features
 
 - `archive-row` shows the Details row "Archived copy" with the size ("2.4 MB"), "Text only", "Saving a copy…" with a skeleton bar, or "Couldn't save a copy" with an info tooltip giving the reason: gone (404, 410); bot-blocked (401, 402, 403, 429, 451, challenge page), pointing to the extension; another site error, pointing to "Refresh details"; or unreachable.
-- `archive-retry` retries 408, 425, 429 or 5xx up to three more times, 30 seconds apart, before failing.
+- `archive-retry` retries 408, 425, 429, 500, 502, 503 or 504 up to three more times, 30 seconds apart, before failing.
 - `archive-server` archives links saved from the web, Raycast, the apps or the API from the page Teak fetches.
 - `archive-extension` archives the page the extension sends, with password, hidden, one-time-code and card-number fields cleared.
 - `archive-refresh` saves a new copy on "Refresh details".
@@ -15,8 +15,8 @@ Every saved link gets a private copy of its page: one HTML file with text, style
 ## How to get to it (user POV)
 
 - Save a link, open the card, read **Details** in the side panel.
-- Save a page from the extension (popup, ⌥⇧S, or right-click → **Save Page**), then open the card.
-- The card's **More** menu → "Refresh details".
+- Save a page from the extension (popup, ⌥⇧S, or right-click → **Save Page to Teak**), then open the card.
+- The card's **More actions** menu → "Refresh details".
 
 ## Driving it with e2e MCP and the API
 

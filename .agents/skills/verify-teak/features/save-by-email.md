@@ -29,7 +29,7 @@ Steps:
 - **Settings.** `/settings`: the Integrations summary reads "Save by email on · …". `/settings/integrations`: region "Save by email" has the switch "Save by email" checked, `save@in.teakvault.com` (or the dev domain), then "Send from <sign-in email>…  Last email received …". `click` "Copy address": toast "Address copied". `click` the switch: unchecked, the address is gone, and Account's summary reads "Save by email off". Turn it back on.
 - **Note.** `press` "/" and `type` "#scenario-email-in". The note "The Weekly Leaf — issue 12" has "Read: Why maples blush" linking to `https://example.com/maples`, no tracking images, and no "utm_" in any link.
 - **Link.** The link card for `example.com/essays/slow-reading` has the note "Worth a read:".
-- **Attachments.** `type` "#scenario-email-attachments" with `replace: true`: the body note and document cards "Itinerary.pdf", "Receipt.pdf", two "Scan.pdf", "請求書.pdf".
+- **Attachments.** `type` "#scenario-email-attachments" with `replace: true`: the body note and document cards "Itinerary.pdf", "Receipt.pdf", two "Scan.pdf", "請求書.pdf", "Notes from the workshop.docx" and "A 24 MB annual report.pdf".
 - **End to end (local stack).** `bun run --cwd packages/tests e2e src/journey/16-email-in.e2e.ts`: mail while off and mail failing DMARC are refused; after "Turn on", the note and its PDF appear as two cards tagged `email`; a redelivery adds nothing.
 - **Dev (after deploy).** From the sign-in mailbox, forward a newsletter and an email with a PDF to `save@in-dev.teakvault.com`: both cards appear within a minute. Another mailbox bounces with "This address can't save to Teak".
 

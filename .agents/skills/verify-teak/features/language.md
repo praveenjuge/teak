@@ -39,7 +39,7 @@ Steps:
 - **Persistence.** `GET $SITE/v1/me` (key from `scripts/api-key.ts`): `"locale":"de"`. `bun apps/cli/src/index.ts whoami`: a line "Language: Deutsch".
 - **Account wins.** Seed `locale-switch`, set the cookie to `ja` (`document.cookie = "teak-locale=ja; path=/"`) and reload: the first paint may be Japanese, then within a second the page is German and the cookie reads `teak-locale=de`.
 - **Formats.** In German, select one card, then two: the bar reads "1 Karte ausgewählt", then "2 Karten ausgewählt". A link card's dates are German ("24. Okt. 2026"). Search `is:fav type:image`: the pills work and the qualifier text stays English.
-- **Errors.** Create a folder with an 81-character name: the length-limit error is in German.
+- **Errors.** Create a folder with a 301-character name: the length-limit error is in German.
 - **Every language.** Switch through all eight on `/`, a card dialog (link and note) and every Settings page, at 390 and 1440 px, light and dark; screenshot each.
 - **Pseudo-locale (break it).** `navigate` to `/?__locale=en-XA`: every catalog string is bracketed and accented. Walk the sidebar, grid, a card dialog for each type, Settings, Tags, Trash, Archive, folders, search suggestions and pills, the command palette (`⌘K`), `?`, the bulk bar at 390 px and a few toasts. Plain English that isn't server-made (see Gotchas) or search syntax is a missed string; a clipped button, overflow or wrapped toolbar is a layout bug. Clear with Settings → Appearance → Language → English.
 - **Sign-out.** In Deutsch, sign out: `document.cookie` has no `teak-locale`. Sign back in: German again.

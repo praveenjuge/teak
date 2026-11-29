@@ -21,7 +21,7 @@ The Teak Raycast extension saves and finds cards from the keyboard: commands tha
 ## How to get to it (user POV)
 
 - Raycast root search → Search Cards, Favorites, Browse Folders, Browse Tags, Random Cards, Find Similar Cards (argument: card ID or Teak link), Quick Save, Save to Teak (arguments: content, tags, note).
-- In a card list: ⌘K for the actions: Archive Card (⌘⇧A), Mark as Read/Watched/Bought/Done (⌘⇧D), Find Similar (⌘⇧S), Add to Folder… (⌘⇧F), Refresh Details (⌘R); Filters → Show Archive, Filter by Progress, Sort Results → Shuffle, Save Search as Smart Folder….
+- In a card list: ⌘K for the actions: Archive (⌘⇧A), Mark as Read/Watched/Bought/Done (⌘⇧D), Find Similar (⌘⇧S), Add to Folder… (⌘⇧F), Refresh Details (⌘R); Filters → Show Archive, Filter by Progress, Sort Results → Shuffle, Save Search as Smart Folder….
 - In Browse Tags: Rename Tag (⌘E), Merge into… (⌘⇧M), Delete Tag (⌃X).
 - In any card list: ⌘P opens the type menu; Copy URL (⌘⇧C), Copy Teak Link (⌘⇧L), Sign Out (⌘⇧X).
 - Raycast AI: `@teak`.
