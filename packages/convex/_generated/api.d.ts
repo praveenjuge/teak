@@ -361,7 +361,6 @@ import type * as workflows_steps_categorization_mutations from "../workflows/ste
 import type * as workflows_steps_classificationMutations from "../workflows/steps/classificationMutations.js";
 import type * as workflows_steps_podcast_mutations from "../workflows/steps/podcast/mutations.js";
 import type * as workflows_steps_renderables_mutations from "../workflows/steps/renderables/mutations.js";
-import type * as workos_authFailures from "../workos/authFailures.js";
 import type * as workos_authorizedApps from "../workos/authorizedApps.js";
 import type * as workos_client from "../workos/client.js";
 import type * as workos_connectRevocation from "../workos/connectRevocation.js";
@@ -734,7 +733,6 @@ declare const fullApi: ApiFromModules<{
   "workflows/steps/classificationMutations": typeof workflows_steps_classificationMutations;
   "workflows/steps/podcast/mutations": typeof workflows_steps_podcast_mutations;
   "workflows/steps/renderables/mutations": typeof workflows_steps_renderables_mutations;
-  "workos/authFailures": typeof workos_authFailures;
   "workos/authorizedApps": typeof workos_authorizedApps;
   "workos/client": typeof workos_client;
   "workos/connectRevocation": typeof workos_connectRevocation;
