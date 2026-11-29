@@ -73,6 +73,19 @@ jobs:
       - name: Lint the Firefox build (web-ext)
         run: npx -y web-ext@8 lint --source-dir apps/extension/.output/firefox-mv3
 
+  formal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Model-check TLA+ specs and replay past bugs
+        run: bun run formal
+
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
