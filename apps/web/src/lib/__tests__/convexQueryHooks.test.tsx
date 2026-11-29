@@ -5,7 +5,7 @@ import type { Root } from "react-dom/client";
 GlobalRegistrator.register({ url: "http://localhost:3000/" });
 
 const { api } = await import("@teak/convex");
-const { act, Suspense, use } = await import("react");
+const { act, Suspense, use, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { renderToString } = await import("react-dom/server");
 const { ConvexProvider } = await import("convex/react");
@@ -125,6 +125,28 @@ test("deferred seeds show the loading frame until the page load's promise resolv
     await pending;
   });
   expect(text()).toBe("Reading");
+});
+
+// CardsScreen keeps its own copy of the cards and updates it during render
+// whenever `results` changes; a new empty array on every render looped.
+function SyncedCards() {
+  const { results, status } = usePaginatedQuery(
+    api.cards.searchCardsPaginated,
+    { favoritesOnly: true, searchQuery: "lily" },
+    { initialNumItems: 30 }
+  );
+  const [synced, setSynced] = useState<typeof results | null>(null);
+  if (synced !== results) {
+    setSynced(results);
+  }
+  return <p>{status}</p>;
+}
+
+test("renders an unseeded page query on the server as loading, with steady results", () => {
+  transport = createConvexTransport();
+  expect(renderToString(tree([], <SyncedCards />))).toContain(
+    "LoadingFirstPage"
+  );
 });
 
 test("shows the seed while the live query loads, then the live result", async () => {

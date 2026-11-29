@@ -133,6 +133,14 @@ export function useQuery<Query extends FunctionReference<"query">>(
 }
 
 const noLoadMore = () => undefined;
+// One object, so its `results` keep their identity across renders: a screen
+// that syncs state when its cards change would otherwise loop on the server.
+const LOADING_FIRST_PAGE = {
+  results: [],
+  status: "LoadingFirstPage",
+  isLoading: true,
+  loadMore: noLoadMore,
+};
 
 /**
  * A paginated query whose last page may carry a `null` cursor, as Teak's card
@@ -182,12 +190,7 @@ export function usePaginatedQuery<Query extends PageQuery>(
     // The server never has a live page: without a seed it rendered loading.
     return hydrated
       ? live
-      : ({
-          results: [],
-          status: "LoadingFirstPage",
-          isLoading: true,
-          loadMore: noLoadMore,
-        } as UsePaginatedQueryResult<PageQueryItem<Query>>);
+      : (LOADING_FIRST_PAGE as UsePaginatedQueryResult<PageQueryItem<Query>>);
   }
   // More pages load once the live query has the first one.
   return (
