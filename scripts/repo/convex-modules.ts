@@ -15,7 +15,23 @@ const ENTRY_EXTENSIONS = [
   ".jsx",
 ];
 
-const USE_NODE = /^\s*("|')use node("|');?\s*$/m;
+const LEADING_TRIVIA = /^(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)+/;
+const DIRECTIVE = /^(["'])([^"'\n]*)\1\s*;?/;
+
+const hasUseNodeDirective = (source: string): boolean => {
+  let rest = source;
+  for (;;) {
+    rest = rest.replace(LEADING_TRIVIA, "");
+    const directive = DIRECTIVE.exec(rest);
+    if (!directive) {
+      return false;
+    }
+    if (directive[2] === "use node") {
+      return true;
+    }
+    rest = rest.slice(directive[0].length);
+  }
+};
 
 export interface ConvexModule {
   file: string;
@@ -76,7 +92,7 @@ export const convexModules = (): ConvexModule[] =>
     .map(
       (entry): ConvexModule => ({
         ...entry,
-        runtime: USE_NODE.test(entry.source) ? "node" : "isolate",
+        runtime: hasUseNodeDirective(entry.source) ? "node" : "isolate",
       })
     )
     .sort((a, b) => a.module.localeCompare(b.module));

@@ -9,10 +9,27 @@ const esbuild: typeof import("esbuild") = await import(
   Bun.resolveSync("esbuild", CONVEX_PACKAGE)
 );
 
-const NON_ACTION_BUILDERS =
+const SERVER_IMPORTS =
   /import\s*\{([^}]*)\}\s*from\s*["'][./]*_generated\/server["']/g;
-const NON_ACTION =
-  /\b(query|mutation|internalQuery|internalMutation|httpAction)\b/g;
+const NON_ACTION = new Set([
+  "query",
+  "mutation",
+  "internalQuery",
+  "internalMutation",
+  "httpAction",
+]);
+
+const importedNames = (specifiers: string): string[] =>
+  specifiers
+    .split(",")
+    .map((specifier) =>
+      specifier
+        .trim()
+        .replace(/^type\s+/, "")
+        .split(/\s+as\s+/)[0]
+        ?.trim()
+    )
+    .filter((name): name is string => Boolean(name));
 
 // The options `convex deploy` gives esbuild for the default V8 runtime
 // (convex/dist/esm/bundler/debugBundle.js `innerEsbuild`).
@@ -76,15 +93,15 @@ describe("Convex runtimes", () => {
     const offenders = modules
       .filter(({ runtime }) => runtime === "node")
       .flatMap(({ file, source }) =>
-        [...source.matchAll(NON_ACTION_BUILDERS)].flatMap((match) =>
-          [...(match[1] ?? "").matchAll(NON_ACTION)].map(
-            (builder) => `${file}: ${builder[1]}`
-          )
+        [...source.matchAll(SERVER_IMPORTS)].flatMap((match) =>
+          importedNames(match[1] ?? "")
+            .filter((name) => NON_ACTION.has(name))
+            .map((name) => `${file}: ${name}`)
         )
       );
     expect(
       offenders,
-      'Convex runs only actions in "use node" files. Move queries, mutations and HTTP actions into a V8 module beside it (see workflows/orphanSweepQueries.ts).'
+      'Convex runs only actions in "use node" files. Move queries, mutations and HTTP actions into a V8 module beside it (see card/uploadCardAction.ts beside card/uploadCard.ts).'
     ).toEqual([]);
   });
 });
