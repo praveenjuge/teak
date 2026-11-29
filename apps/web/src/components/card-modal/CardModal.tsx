@@ -1,17 +1,9 @@
-import { opensOnRead } from "@teak/convex/shared/article";
 import type { CardType } from "@teak/convex/shared/constants";
 import { doneActionLabel } from "@teak/convex/shared/linkCategories";
 import { urlHostForDisplay } from "@teak/convex/shared/utils/urlHost";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
-import {
-  Fragment,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ArrowUpRight,
@@ -22,16 +14,13 @@ import {
   Copy,
   Download,
   Ellipsis,
-  FileDown,
   FolderPlus,
   Heart,
-  RefreshCw,
   RotateCcw,
-  Sparkles,
   Trash,
   X,
 } from "vadivam-react";
-import { ArticleReader, articleReaderState } from "@/components/card-previews";
+import { ArticleReader } from "@/components/card-previews";
 import type {
   HighlightJump,
   ReaderHighlightControls,
@@ -44,18 +33,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
@@ -72,7 +50,6 @@ import {
   cardActionAvailable,
   cardActionKeyName,
   cardActionLabel,
-  cardActionShortcut,
 } from "../../lib/cardActions";
 import { cardCopyKind, cardCopyText } from "../../lib/cardCopy";
 import {
@@ -89,16 +66,7 @@ import {
   isTextEntryTarget,
   LINK_THUMBNAIL_ACCEPT,
 } from "../../lib/linkThumbnail";
-import { runMenuItemShortcut } from "../../lib/menuShortcuts";
 import { cn } from "../../lib/utils";
-import { AudioPreview } from "../card-previews/AudioPreview";
-import { DocumentPreview } from "../card-previews/DocumentPreview";
-import { ImagePreview } from "../card-previews/ImagePreview";
-import { LinkPreview } from "../card-previews/LinkPreview";
-import { QuotePreview } from "../card-previews/QuotePreview";
-import { TextPreview } from "../card-previews/TextPreview";
-import { VideoPreview } from "../card-previews/VideoPreview";
-import { CardActionIcon } from "../cards/CardActionIcon";
 import { cardTypeLabel } from "../cards/cardTypeLabel";
 import { EditLinkDialog } from "../cards/EditLinkDialog";
 import { CardFoldersDialog } from "../folders/CardFoldersDialog";
@@ -106,6 +74,7 @@ import { useGlobalFileDrop } from "../providers/GlobalFileDropProvider";
 import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
 import type { CardLinkOptions } from "../text-editor/types";
 import { ConfirmDialog } from "../ui/confirm-dialog";
+import { CardActionsMenu } from "./CardActionsMenu";
 import {
   type CardBacklinks,
   CardMetadataPanel,
@@ -120,7 +89,12 @@ import {
   SidebarTitle,
   useScrolledPast,
 } from "./CardSidebarHeader";
-import { CheckedLinkPreview } from "./CheckedLinkPreview";
+import {
+  CardPreview,
+  READ_STAGE_CLASS,
+  StageViewToggle,
+  useStageView,
+} from "./CardStage";
 import { formatAddedDate, getCardHeading } from "./cardHeading";
 import {
   CARD_MODAL_OVERLAY_CLASS,
@@ -133,157 +107,11 @@ import {
 import { cardModalKeyAction, escapeClosesOverTooltip } from "./cardModalKeys";
 import { emptiedContentNotice, saveStateLabel } from "./cardModalText";
 import { HeaderIconButton } from "./HeaderIconButton";
-import { PaletteStage } from "./PaletteStage";
 import { useCardSteps } from "./useCardSteps";
 import { EMPTY_CONTENT_TOAST_ID, useLeaveGuard } from "./useLeaveGuard";
 import { useSaveStatus } from "./useSaveStatus";
 
-export const AUTOSAVE_DELAY_MS = 800;
-
-function CardPreview({
-  card,
-  cardLinks,
-  getCurrentValue,
-  paletteColors,
-  saveChanges,
-  thumbnail,
-  updateContent,
-}: {
-  card: ClientCard;
-  cardLinks?: CardLinkOptions;
-  getCurrentValue: GetCurrentValue;
-  paletteColors?: PaletteColorsControl;
-  saveChanges: () => void;
-  thumbnail?: LinkThumbnailControl;
-  updateContent: (value: string) => void;
-}) {
-  switch (card.type) {
-    case "text":
-      return (
-        <TextPreview
-          card={card}
-          cardLinks={cardLinks}
-          getCurrentValue={getCurrentValue}
-          onContentChange={updateContent}
-          onSaveShortcut={saveChanges}
-          readOnly={Boolean(card.isDeleted)}
-        />
-      );
-    case "quote":
-      return (
-        <QuotePreview
-          card={card}
-          getCurrentValue={getCurrentValue}
-          onContentChange={updateContent}
-          readOnly={Boolean(card.isDeleted)}
-        />
-      );
-    case "link": {
-      const linkThumbnail =
-        thumbnail && !card.isDeleted
-          ? {
-              onFile: (file: File) => thumbnail.replace(file, "drop"),
-              uploadingPreviewUrl: thumbnail.uploadingPreviewUrl,
-            }
-          : undefined;
-      return card.pageArchive && !card.isDeleted ? (
-        <CheckedLinkPreview
-          card={card}
-          showScreenshot
-          thumbnail={linkThumbnail}
-        />
-      ) : (
-        <LinkPreview card={card} showScreenshot thumbnail={linkThumbnail} />
-      );
-    }
-    case "image":
-      return <ImagePreview card={card} />;
-    case "video":
-      return <VideoPreview card={card} />;
-    case "audio":
-      return <AudioPreview card={card} />;
-    case "document":
-      return <DocumentPreview card={card} />;
-    case "palette":
-      return <PaletteStage card={card} colors={paletteColors} />;
-    default:
-      return <div className="whitespace-pre-wrap">{card.content}</div>;
-  }
-}
-
-const READ_STAGE_CLASS = "px-5 py-8 md:px-10 md:py-12";
-
-/** Preview · Read: the chosen one is filled, so it reads at a glance. */
-export const STAGE_VIEW_ITEM_CLASS =
-  "px-3 data-pressed:bg-foreground data-pressed:text-background data-pressed:hover:bg-foreground/90 data-pressed:hover:text-background";
-
-type StageView = "preview" | "read";
-
-const useStageView = (card: ClientCard | null | undefined, open: boolean) => {
-  const [choice, setChoice] = useState<{
-    cardId: string;
-    view: StageView;
-  } | null>(null);
-  const available = card ? articleReaderState(card).kind !== "none" : false;
-  const fallback: StageView = opensOnRead(
-    card?.metadata?.linkCategory?.category
-  )
-    ? "read"
-    : "preview";
-  let view: StageView = "preview";
-  if (card && available) {
-    view = choice?.cardId === card._id ? choice.view : fallback;
-  }
-
-  const mainRef = useRef<HTMLElement>(null);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const positions = useRef(new Map<string, [number, number]>());
-  const cardId = card?._id;
-  const remember = () => {
-    if (cardId) {
-      positions.current.set(`${cardId}:${view}`, [
-        mainRef.current?.scrollTop ?? 0,
-        scrollerRef.current?.scrollTop ?? 0,
-      ]);
-    }
-  };
-  const setView = (next: StageView) => {
-    if (!cardId || next === view) {
-      return;
-    }
-    remember();
-    setChoice({ cardId, view: next });
-  };
-  useLayoutEffect(() => {
-    if (!cardId) {
-      return;
-    }
-    const [main, scroller] = positions.current.get(`${cardId}:${view}`) ?? [
-      0, 0,
-    ];
-    if (mainRef.current) {
-      mainRef.current.scrollTop = main;
-    }
-    if (scrollerRef.current) {
-      scrollerRef.current.scrollTop = scroller;
-    }
-  }, [cardId, view]);
-  useEffect(() => {
-    if (!open) {
-      positions.current.clear();
-      setChoice(null);
-    }
-  }, [open]);
-
-  return {
-    available,
-    mainRef,
-    scrollerRef,
-    setView,
-    toggle: () => setView(view === "read" ? "preview" : "read"),
-    view,
-  };
-};
+const AUTOSAVE_DELAY_MS = 800;
 
 interface SidebarAction {
   caption: string;
@@ -632,9 +460,6 @@ export function CardModal({
   const canToggleDone = can("done");
   const isDone = card?.completedAt !== undefined;
   const doneVerb = doneActionLabel(card?.metadata?.linkCategory?.category);
-  const doneMenuLabel = isDone
-    ? t("done.markAsNot", { verb: doneVerb })
-    : t("done.markAs", { verb: doneVerb });
 
   const toggleFavorite = () => act("favorite");
   const toggleDone = () => act("done");
@@ -748,7 +573,6 @@ export function CardModal({
     }
   };
 
-  const shortcut = (action: CardActionId) => cardActionShortcut(action);
   const actionLabel = (action: CardActionId) => {
     const label = card ? cardActionLabel(action, card) : undefined;
     return label ? tMenu(label) : "";
@@ -880,143 +704,25 @@ export function CardModal({
     });
   }
 
-  // On a wide screen the sidebar's icon row holds favorite, done, copy and
-  // folders, so the menu keeps only what's left. Phones keep them all.
-  const menuGroups: ReactNode[][] = [];
-  if (card) {
-    if (isMobile && !isDeleted) {
-      menuGroups.push([
-        <DropdownMenuItem
-          aria-keyshortcuts={shortcut("favorite")?.keys}
-          key="favorite"
-          onClick={toggleFavorite}
-        >
-          <Heart />
-          {favoriteLabel}
-        </DropdownMenuItem>,
-        canToggleDone ? (
-          <DropdownMenuItem
-            aria-keyshortcuts={shortcut("done")?.keys}
-            key="done"
-            onClick={toggleDone}
-          >
-            {isDone ? <CircleCheck /> : <Circle />}
-            {doneMenuLabel}
-          </DropdownMenuItem>
-        ) : null,
-        <DropdownMenuItem key="folder" onClick={openFoldersFromMenu}>
-          <FolderPlus />
-          {t("menu.addToFolder")}
-        </DropdownMenuItem>,
-      ]);
-    }
-    if (isMobile && canCopy) {
-      menuGroups.push([
-        <DropdownMenuItem
-          aria-keyshortcuts={shortcut("copy")?.keys}
-          key="copy"
-          onClick={copyCard}
-        >
-          <Copy />
-          {copyLabel}
-        </DropdownMenuItem>,
-      ]);
-    }
-    menuGroups.push([
-      canDownload && card.url ? (
-        <DropdownMenuItem
-          disabled={isDownloading}
-          key="download"
-          onClick={downloadFile}
-        >
-          <Download />
-          {t("menu.download")}
-        </DropdownMenuItem>
-      ) : null,
-      savePdf && !isDeleted ? (
-        <DropdownMenuItem
-          aria-busy={savePdf.isSaving}
-          disabled={savePdf.isSaving}
-          key="pdf"
-          onClick={savePdf.save}
-        >
-          {savePdf.isSaving ? <Spinner /> : <FileDown />}
-          {savePdf.isSaving ? t("menu.savingPdf") : t("menu.savePdf")}
-        </DropdownMenuItem>
-      ) : null,
-    ]);
-    if (!isDeleted) {
-      menuGroups.push([
-        onMoreLikeThis ? (
-          <DropdownMenuItem
-            key="more-like-this"
-            onClick={() => onMoreLikeThis(card._id)}
-          >
-            <Sparkles />
-            {t("menu.moreLikeThis")}
-          </DropdownMenuItem>
-        ) : null,
-        onReprocess ? (
-          <DropdownMenuItem
-            disabled={isReprocessing}
-            key="refresh"
-            onClick={onReprocess}
-          >
-            {isReprocessing ? <Spinner /> : <RefreshCw />}
-            {t("menu.refreshDetails")}
-          </DropdownMenuItem>
-        ) : null,
-      ]);
-      menuGroups.push([
-        ...(["pin", "archive", "moveToTrash"] as const).map((action) =>
-          can(action) ? (
-            <DropdownMenuItem
-              aria-keyshortcuts={shortcut(action)?.keys}
-              key={action}
-              onClick={() => act(action)}
-              variant={action === "moveToTrash" ? "destructive" : undefined}
-            >
-              <CardActionIcon action={action} card={card} />
-              {actionLabel(action)}
-              <DropdownMenuShortcut aria-hidden>
-                {shortcut(action)?.label}
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-          ) : null
-        ),
-      ]);
-    }
-  }
-  const shownMenuGroups = menuGroups
-    .map((group) => group.filter(Boolean))
-    .filter((group) => group.length > 0);
-
   const renderMenu = (trigger: ReactElement) =>
-    shownMenuGroups.length > 0 ? (
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger render={trigger} />
-        <DropdownMenuContent
-          align="end"
-          className="w-60"
-          finalFocus={menuFinalFocus}
-          onKeyDown={runMenuItemShortcut}
-        >
-          {shownMenuGroups.map((group, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: groups keep their order.
-            <Fragment key={index}>
-              {index > 0 ? <DropdownMenuSeparator /> : null}
-              <DropdownMenuGroup>{group}</DropdownMenuGroup>
-            </Fragment>
-          ))}
-          {isMobile ? null : (
-            <DropdownMenuLabel className="mt-1 border-t pt-2 font-normal text-muted-foreground text-xs">
-              {t.rich("menu.shortcutsHint", {
-                kbd: (chunks) => <kbd className="font-sans">{chunks}</kbd>,
-              })}
-            </DropdownMenuLabel>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+    card ? (
+      <CardActionsMenu
+        canCopy={canCopy}
+        canDownload={canDownload}
+        card={card}
+        finalFocus={menuFinalFocus}
+        isDownloading={isDownloading}
+        isMobile={isMobile}
+        isReprocessing={isReprocessing}
+        onAction={act}
+        onCopy={copyCard}
+        onDownload={downloadFile}
+        onMoreLikeThis={onMoreLikeThis}
+        onOpenFolders={openFoldersFromMenu}
+        onReprocess={onReprocess}
+        savePdf={savePdf}
+        trigger={trigger}
+      />
     ) : null;
 
   const closeButton = (
@@ -1271,38 +977,7 @@ export function CardModal({
                       ref={stage.mainRef}
                     >
                       {stage.available ? (
-                        <div className="sticky top-0 z-10 flex justify-center bg-background/80 px-5 py-2 backdrop-blur md:px-10">
-                          <ShortcutTooltip
-                            keys={["R"]}
-                            label={t("reader.toggleTooltip")}
-                          >
-                            <ToggleGroup
-                              aria-keyshortcuts="R"
-                              aria-label={t("reader.viewLabel")}
-                              onValueChange={([next]) => {
-                                if (next === "preview" || next === "read") {
-                                  stage.setView(next);
-                                }
-                              }}
-                              size="sm"
-                              value={[stage.view]}
-                              variant="outline"
-                            >
-                              <ToggleGroupItem
-                                className={STAGE_VIEW_ITEM_CLASS}
-                                value="preview"
-                              >
-                                {t("reader.preview")}
-                              </ToggleGroupItem>
-                              <ToggleGroupItem
-                                className={STAGE_VIEW_ITEM_CLASS}
-                                value="read"
-                              >
-                                {t("reader.read")}
-                              </ToggleGroupItem>
-                            </ToggleGroup>
-                          </ShortcutTooltip>
-                        </div>
+                        <StageViewToggle stage={stage} />
                       ) : null}
                       {stage.view === "read" ? (
                         <div className={READ_STAGE_CLASS}>
