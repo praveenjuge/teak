@@ -7,8 +7,8 @@ const committedModules = (): string[] => {
   const dts = readFileSync(join(CONVEX_DIR, "_generated/api.d.ts"), "utf8");
   const start = dts.indexOf("declare const fullApi");
   const block = dts.slice(start, dts.indexOf("}>;", start));
-  return [...block.matchAll(/^\s+"?([\w/-]+)"?: typeof /gm)]
-    .map((match) => match[1] ?? "")
+  return [...block.matchAll(/^\s+(?:"([^"]+)"|([\w$]+)): typeof /gm)]
+    .map((match) => match[1] ?? match[2] ?? "")
     .sort();
 };
 
