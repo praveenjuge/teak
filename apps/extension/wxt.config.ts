@@ -39,7 +39,7 @@ export default defineConfig({
     // monorepo version bump drives extension releases.
     ...(browser === "firefox"
       ? {}
-      : { author: { email: "hi@praveenjuge.com" } }),
+      : { author: { email: "hello@praveenjuge.com" } }),
     homepage_url: "https://teakvault.com",
     browser_specific_settings: {
       gecko: {

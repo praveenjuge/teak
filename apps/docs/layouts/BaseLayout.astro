@@ -18,8 +18,8 @@ interface Props {
 }
 
 const {
-  title = "Never Lose That Perfect Design Again | Teak",
-  description = "Save inspiration in 1 click, find it in 2 seconds. Never lose your best ideas again. The visual bookmarking tool made for designers and developers.",
+  title = "Save Anything. Organize Nothing. | Teak",
+  description = "Save links, images, notes and files in one click. Teak tags them for you, so you find any idea again in seconds. The visual bookmarking tool made for designers and developers.",
   canonical = "https://teakvault.com",
   ogTitle = "Teak - Visual Bookmarking & Design Inspiration Manager",
   ogDescription = "Complete guide to setting up and using Teak for visual bookmarking and design inspiration management across all platforms",
@@ -32,6 +32,8 @@ const {
 } = Astro.props;
 
 const fullTitle = title.includes("| Teak") ? title : `${title} | Teak`;
+// Crawlers like LinkedIn and Facebook need an absolute image URL.
+const ogImageUrl = new URL(ogImage, Astro.site ?? "https://teakvault.com").href;
 ---
 
 <!doctype html>
@@ -54,20 +56,21 @@ const fullTitle = title.includes("| Teak") ? title : `${title} | Teak`;
     {keywords && <meta name="keywords" content={keywords} />}
     <meta name="author" content="Teak Team" />
     <link rel="canonical" href={canonical} />
+    <meta name="apple-itunes-app" content="app-id=6756574989" />
 
     <meta property="og:title" content={ogTitle || title} />
     <meta property="og:description" content={ogDescription || description} />
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="Teak" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:image" content={ogImage} />
+    <meta property="og:image" content={ogImageUrl} />
     <meta property="og:image:width" content="1600" />
     <meta property="og:image:height" content="840" />
 
     <meta name="twitter:card" content={twitterCard} />
     <meta name="twitter:title" content={ogTitle || title} />
     <meta name="twitter:description" content={ogDescription || description} />
-    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image" content={ogImageUrl} />
 
     {noIndex ? (
       <meta name="robots" content="noindex, nofollow" />

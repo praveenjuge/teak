@@ -3,7 +3,7 @@
   "version": "1.0.97",
   "description": "Teak - Your Personal Knowledge Hub. Save, organize, and rediscover web content, text selections, and ideas effortlessly.",
   "homepage": "https://teakvault.com",
-  "author": "Praveen Juge (hi@praveenjuge.com)",
+  "author": "Praveen Juge (hello@praveenjuge.com)",
   "type": "module",
   "scripts": {
     "build": "wxt build",

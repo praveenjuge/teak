@@ -1,0 +1,14 @@
+{
+  "locale": "de-DE",
+  "appInfo": {
+    "name": "Teak: Inspiration sammeln",
+    "subtitle": "Moodboard für Links & Bilder"
+  },
+  "version": {
+    "description": "Alles speichern. Nichts sortieren.\n\nTeak ist ein ruhiger Ort für alles, was Sie inspiriert: Links, Bilder, Notizen, Sprachmemos und Dateien. Speichern Sie mit einem Tippen, lassen Sie Teak Tags und eine Zusammenfassung erstellen, und finden Sie alles genau dann wieder, wenn Sie es brauchen.\n\nALLES SPEICHERN\n• Notizen, Links, Bilder, Videos, Sprachmemos, Dokumente, Farbpaletten und Zitate\n• Aus jeder App direkt in Teak teilen, ohne die App zu öffnen\n• Die Seite, die Sie gerade lesen, mit der Safari-Erweiterung speichern\n• Direkt im Tab „Hinzufügen“ ein Sprachmemo aufnehmen oder ein Foto machen\n• Mit Siri oder Kurzbefehlen in Teak speichern oder eine Notiz im Kontrollzentrum oder mit der Aktionstaste beginnen\n\nTEAK RÄUMT FÜR SIE AUF\n• Jede Karte erhält Tags und eine kurze Zusammenfassung, Sie müssen nichts einsortieren\n• Links kommen mit Vorschaubild und Titel\n• Farbpalette aus einem Bild ziehen und jede Farbe mit einem Tippen kopieren\n\nIN SEKUNDEN GEFUNDEN\n• Alles durchsuchen, was Sie gespeichert haben\n• Nach Wörtern oder Datum suchen\n• Über das Menü nach Typ, Favoriten oder Tag filtern\n• Jede Karte über Spotlight finden oder Teak in Kurzbefehlen durchsuchen und die Ergebnisse in einem Ordner ablegen\n\nFÜR IPHONE, IPAD UND MAC\n• Ein Mauerwerk-Raster, das Ihre Ideen so zeigt, wie Sie sie gespeichert haben\n• Mehr Spalten und ein Detailbereich auf iPad und Mac\n• Nutzt beide Bildschirme auf dem iPhone Duo\n• Auf dem Mac aus der Menüleiste, mit Schnellerfassung (⌃⌥⌘T) oder über das Dienste-Menü speichern\n• Heller und dunkler Modus sowie haptisches Feedback auf dem iPhone\n\nIHRE DATEN, PRIVAT\n• Ihre Bibliothek ist privat und nur Ihrem Konto zugänglich\n• Keine Werbung, und Ihre Inhalte werden nie verkauft oder weitergegeben\n• Gelöschte Karten bleiben 30 Tage im Papierkorb\n• Löschen Sie Ihr Konto jederzeit in den Einstellungen\n\nIhre Bibliothek bleibt mit Teak auf Android, im Web und in den Erweiterungen für Chrome und Firefox synchron. So sind Ihre Ideen überall dabei, wo Sie arbeiten.\n\nTeak ist für Designer, die Referenzen sammeln, für Kreative, die ihre Ideen an einem Ort halten wollen, und für alle, die sich merken möchten, was ihnen ins Auge gefallen ist.",
+    "keywords": "lesezeichen,später,lesen,pinnwand,ideen,notizen,sprachmemo,farbpalette,design,sammlung,clipper",
+    "promotionalText": "Alles speichern. Nichts sortieren. Speichern Sie mit einem Tippen aus jeder App, aus Safari oder der Mac-Menüleiste und finden Sie alles in Sekunden wieder.",
+    "supportUrl": "https://teakvault.com/docs",
+    "marketingUrl": "https://teakvault.com"
+  }
+}

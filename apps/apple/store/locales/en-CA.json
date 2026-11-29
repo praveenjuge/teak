@@ -1,0 +1,14 @@
+{
+  "locale": "en-CA",
+  "appInfo": {
+    "name": "Teak: Save Inspirations",
+    "subtitle": "Moodboard for links & images"
+  },
+  "version": {
+    "description": "Save anything. Organise nothing.\n\nTeak is a calm place to keep everything that inspires you: links, images, notes, voice memos and files. Save it in a tap, let Teak tag and summarise it, and find it again the moment you need it.\n\nSAVE ANYTHING\n• Notes, links, images, videos, voice memos, documents, colour palettes and quotes\n• Share from any app straight into Teak, without opening it\n• Save the page you're reading with the Safari extension\n• Record a voice memo or snap a photo right from the Add tab\n• Ask Siri or Shortcuts to \"Save to Teak\", or start a note from Control Center or the Action button\n\nTEAK DOES THE TIDYING\n• Every card gets tags and a short summary, so you don't have to file anything\n• Links come with their preview image and title\n• Pull out a palette and copy any colour in one tap\n\nFIND IT IN SECONDS\n• Search everything you've saved\n• Type \"image\", \"favourites\" or \"last week\" and Teak turns it into a filter\n• Filter by type, favourites or tag from the menu\n• Find any card from Spotlight, or search Teak from Shortcuts and file the results into a folder\n\nMADE FOR IPHONE, IPAD AND MAC\n• A masonry grid that shows your ideas the way you saved them\n• More columns and a details panel on iPad and Mac\n• Fills both screens on iPhone Duo\n• On Mac, save from the menu bar, Quick Capture (⌃⌥⌘T) or the Services menu\n• Light and dark mode, plus haptics on iPhone\n\nYOURS, AND PRIVATE\n• Your library is private to your account\n• No ads, and your saves are never sold or shared\n• Deleted cards wait in Trash for 30 days\n• Delete your account any time from Settings\n\nYour library stays in sync with Teak on Android, the web, and the Chrome and Firefox extensions, so your ideas are with you wherever you work.\n\nTeak is for designers collecting references, creators keeping ideas in one place, and anyone who wants to remember what caught their eye.",
+    "keywords": "mood,collage,vision,reader,bookmarks,gallery,ideas,references,colour,swatch,research,stash,curate",
+    "promotionalText": "Save anything. Organise nothing. Save from any app, Safari or the Mac menu bar in a tap, and find it again in seconds on iPhone, iPad and Mac.",
+    "supportUrl": "https://teakvault.com/docs",
+    "marketingUrl": "https://teakvault.com"
+  }
+}

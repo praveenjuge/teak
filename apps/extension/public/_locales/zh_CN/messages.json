@@ -4,7 +4,7 @@
     "description": "The extension's name. Keep it as Teak in every language."
   },
   "extDescription": {
-    "message": "您的个人知识中心。轻松保存、整理并重新发现网页内容。",
+    "message": "一键保存网上的任何内容，几秒内就能再次找到。专属于您的私密资料库，收藏链接、图片和笔记。",
     "description": "The extension's description in the browser's extension list and store."
   },
   "saveCommand": {

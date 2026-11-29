@@ -1,0 +1,14 @@
+{
+  "locale": "pt-BR",
+  "appInfo": {
+    "name": "Teak: Salve inspirações",
+    "subtitle": "Moodboard de links e imagens"
+  },
+  "version": {
+    "description": "Salve tudo. Organize nada.\n\nO Teak é um lugar tranquilo para guardar tudo o que inspira você: links, imagens, notas, memos de voz e arquivos. Salve com um toque, deixe o Teak colocar tags e resumir, e encontre tudo na hora em que precisar.\n\nSALVE TUDO\n• Notas, links, imagens, vídeos, memos de voz, documentos, paletas de cores e citações\n• Compartilhe de qualquer app direto para o Teak, sem precisar abri-lo\n• Salve a página que você está lendo com a extensão do Safari\n• Grave um memo de voz ou tire uma foto direto da aba Adicionar\n• Peça à Siri ou aos Atalhos para salvar no Teak, ou comece uma nota pela Central de Controle ou pelo Botão de Ação\n\nO TEAK ARRUMA PARA VOCÊ\n• Cada card ganha tags e um resumo curto, então você não precisa organizar nada\n• Links vêm com imagem de prévia e título\n• Extraia uma paleta e copie qualquer cor com um toque\n\nENCONTRE EM SEGUNDOS\n• Pesquise em tudo o que você salvou\n• Busque por palavras ou datas\n• Filtre por tipo, favoritos ou tag pelo menu\n• Encontre qualquer card pelo Spotlight, ou pesquise no Teak pelos Atalhos e guarde os resultados em uma pasta\n\nFEITO PARA IPHONE, IPAD E MAC\n• Uma grade em mosaico que mostra suas ideias do jeito que você salvou\n• Mais colunas e um painel de detalhes no iPad e no Mac\n• Ocupa as duas telas no iPhone Duo\n• No Mac, salve pela barra de menus, pela Captura Rápida (⌃⌥⌘T) ou pelo menu Serviços\n• Modo claro e escuro, e resposta tátil no iPhone\n\nSEU E PRIVADO\n• Sua biblioteca é privada da sua conta\n• Sem anúncios, e o que você salva nunca é vendido nem compartilhado\n• Cards apagados ficam 30 dias na Lixeira\n• Apague sua conta quando quiser pelos Ajustes\n\nSua biblioteca fica sincronizada com o Teak no Android, na web e nas extensões para Chrome e Firefox, para suas ideias estarem com você onde quer que você trabalhe.\n\nO Teak é para designers que colecionam referências, criadores que querem manter as ideias em um só lugar e qualquer pessoa que queira lembrar o que chamou sua atenção.",
+    "keywords": "favoritos,ler,depois,ideias,notas,design,paleta,cores,referências,mural,recortes,álbum,fotos,coleção",
+    "promotionalText": "Salve tudo. Organize nada. Salve de qualquer app, do Safari ou da barra de menus do Mac com um toque e encontre de novo em segundos no iPhone, iPad e Mac.",
+    "supportUrl": "https://teakvault.com/docs",
+    "marketingUrl": "https://teakvault.com"
+  }
+}

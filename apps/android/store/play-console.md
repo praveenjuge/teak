@@ -4,11 +4,12 @@ These are the answers for Teak's App content forms in Play Console (Policy and p
 
 ## App details
 
-- **App name:** Teak
+- **App name:** Teak: Save Inspirations
 - **Default language:** English (United States)
 - **App or game:** App
 - **Free or paid:** Free
 - **Category:** Productivity
+- **Tags (Store settings, set by hand):** Productivity, Notebook, Art & design, Audio recorder, Personal assistant
 - **Contact email:** hello@praveenjuge.com
 - **Website:** https://teakvault.com
 - **Privacy policy:** https://teakvault.com/docs/privacy-policy

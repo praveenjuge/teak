@@ -4,7 +4,7 @@
     "description": "The extension's name. Keep it as Teak in every language."
   },
   "extDescription": {
-    "message": "Seu centro de conhecimento pessoal. Salve, organize e redescubra conteúdo da web sem esforço.",
+    "message": "Salve qualquer coisa da web com um clique e encontre de novo em segundos. Sua biblioteca privada de links, imagens e notas.",
     "description": "The extension's description in the browser's extension list and store."
   },
   "saveCommand": {

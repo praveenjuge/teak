@@ -2,12 +2,27 @@
   "name": "teak-sdk",
   "version": "1.0.97",
   "description": "Teak API client and OAuth discovery for browser and Node applications.",
+  "keywords": [
+    "teak",
+    "sdk",
+    "api-client",
+    "oauth",
+    "bookmark-manager",
+    "knowledge-base",
+    "notes",
+    "mcp"
+  ],
+  "homepage": "https://teakvault.com/docs/api",
+  "bugs": {
+    "url": "https://github.com/praveenjuge/teak/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/praveenjuge/teak.git",
     "directory": "packages/sdk"
   },
   "license": "MIT",
+  "author": "Praveen Juge <hello@praveenjuge.com>",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

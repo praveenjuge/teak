@@ -6,6 +6,18 @@
   "version": "1.0.97",
   "websiteUrl": "https://teakvault.com",
   "documentationUrl": "https://teakvault.com/docs/mcp",
+  "icons": [
+    {
+      "src": "https://teakvault.com/favicon.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": ["any"]
+    },
+    {
+      "src": "https://teakvault.com/icon.png",
+      "mimeType": "image/png",
+      "sizes": ["192x192"]
+    }
+  ],
   "remotes": [
     {
       "type": "streamable-http",

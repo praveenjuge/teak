@@ -37,7 +37,8 @@ if [ "$(jq 'length' <<< "$editable_infos")" -eq 1 ]; then
   asc localizations update --app "$ASC_APP_ID" --app-info "$app_info_id" --type app-info --locale "$locale" \
     --name "$(jq -er '.appInfo.name' "$config")" \
     --subtitle "$(jq -er '.appInfo.subtitle' "$config")" \
-    --privacy-policy-url "$(jq -er '.appInfo.privacyPolicyUrl' "$config")" --output json > /dev/null
+    --privacy-policy-url "$(jq -er '.appInfo.privacyPolicyUrl' "$config")" \
+    --privacy-choices-url "$(jq -er '.appInfo.privacyChoicesUrl' "$config")" --output json > /dev/null
   app_info_note="updated"
 elif [ "$(jq 'length' <<< "$editable_infos")" -eq 0 ] && [ "$(jq 'length' <<< "$pending_infos")" -eq 1 ]; then
   app_info_id="$(jq -r '.[0].id' <<< "$pending_infos")"
@@ -81,6 +82,21 @@ if ! jq -e --slurpfile config "$config" --arg notes "$notes" --arg first "$FIRST
   exit 1
 fi
 echo "- Verified $PLATFORM listing ($locale) from $config; app info $app_info_note" >> "$GITHUB_STEP_SUMMARY"
+
+# App Review notes and contact email come from the repo on every version, so
+# the iPhone/iPad and Mac submissions never drift apart.
+review_notes_file=apps/apple/store/review-notes.txt
+asc review details-for-version --version-id "$VERSION_ID" --output json > "$prefix-review-detail.json"
+review_detail_id="$(jq -er '.data.id // .id' "$prefix-review-detail.json")"
+asc review details-update --id "$review_detail_id" \
+  --contact-email "$(jq -er '.review.contactEmail' "$config")" \
+  --notes "$(cat "$review_notes_file")" --output json > /dev/null
+asc review details-for-version --version-id "$VERSION_ID" --output json > "$prefix-review-detail.json"
+if ! jq -e --rawfile notes "$review_notes_file" --slurpfile config "$config" '(.data.attributes // .) as $actual | ($actual.notes | rtrimstr("\n")) == ($notes | rtrimstr("\n")) and $actual.contactEmail == $config[0].review.contactEmail' "$prefix-review-detail.json" > /dev/null; then
+  echo "App Review details don't match $review_notes_file and $config." >&2
+  exit 1
+fi
+echo "- Verified App Review notes and contact from $review_notes_file" >> "$GITHUB_STEP_SUMMARY"
 
 for set_name in "${screenshot_sets[@]}"; do
   directory="apps/apple/store/screenshots/$set_name/$locale"

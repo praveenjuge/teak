@@ -1613,7 +1613,7 @@
     },
     "manifest": {
       "name": "Teak",
-      "description": "Su centro de conocimiento personal. Guarde, organice y redescubra contenido web sin esfuerzo.",
+      "description": "Guarde cualquier cosa de la web con un clic y vuelva a encontrarla en segundos. Su biblioteca privada de enlaces, imágenes y notas.",
       "saveCommand": "Guardar esta página en Teak"
     }
   },

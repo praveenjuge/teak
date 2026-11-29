@@ -1,0 +1,14 @@
+{
+  "locale": "fr-FR",
+  "appInfo": {
+    "name": "Teak : Gardez vos idées",
+    "subtitle": "Moodboard : liens et images"
+  },
+  "version": {
+    "description": "Gardez tout. Ne rangez rien.\n\nTeak est un endroit calme pour garder tout ce qui vous inspire : liens, images, notes, mémos vocaux et fichiers. Enregistrez d’un simple toucher, laissez Teak ajouter des tags et un résumé, et retrouvez tout au moment où vous en avez besoin.\n\nGARDEZ TOUT\n• Notes, liens, images, vidéos, mémos vocaux, documents, palettes de couleurs et citations\n• Partagez depuis n’importe quelle app directement dans Teak, sans l’ouvrir\n• Enregistrez la page que vous lisez avec l’extension Safari\n• Enregistrez un mémo vocal ou prenez une photo depuis l’onglet Ajouter\n• Demandez à Siri ou à Raccourcis d’enregistrer dans Teak, ou commencez une note depuis le centre de contrôle ou le bouton Action\n\nTEAK FAIT LE RANGEMENT\n• Chaque carte reçoit des tags et un court résumé, vous n’avez rien à classer\n• Les liens arrivent avec leur image d’aperçu et leur titre\n• Extrayez une palette et copiez n’importe quelle couleur d’un toucher\n\nRETROUVEZ TOUT EN QUELQUES SECONDES\n• Recherchez dans tout ce que vous avez enregistré\n• Cherchez par mots ou par dates\n• Filtrez par type, favoris ou tag depuis le menu\n• Retrouvez n’importe quelle carte depuis Spotlight, ou cherchez dans Teak depuis Raccourcis et rangez les résultats dans un dossier\n\nCONÇU POUR IPHONE, IPAD ET MAC\n• Une grille en mosaïque qui montre vos idées telles que vous les avez enregistrées\n• Plus de colonnes et un panneau de détails sur iPad et Mac\n• Occupe les deux écrans sur iPhone Duo\n• Sur Mac, enregistrez depuis la barre des menus, la Capture rapide (⌃⌥⌘T) ou le menu Services\n• Modes clair et sombre, et retours haptiques sur iPhone\n\nÀ VOUS, EN TOUTE CONFIDENTIALITÉ\n• Votre bibliothèque est privée et liée à votre compte\n• Pas de publicité, et vos enregistrements ne sont jamais vendus ni partagés\n• Les cartes supprimées restent 30 jours dans la corbeille\n• Supprimez votre compte à tout moment depuis les Réglages\n\nVotre bibliothèque reste synchronisée avec Teak sur Android, le web et les extensions Chrome et Firefox : vos idées vous suivent partout où vous travaillez.\n\nTeak s’adresse aux designers qui collectionnent des références, aux créateurs qui veulent réunir leurs idées au même endroit, et à tous ceux qui veulent se souvenir de ce qui a attiré leur regard.",
+    "keywords": "favoris,signets,lire,plus,tard,inspiration,tableau,notes,palette,couleurs,design,collection,photos",
+    "promotionalText": "Gardez tout. Ne rangez rien. Enregistrez depuis n’importe quelle app, Safari ou la barre des menus du Mac en un geste, et retrouvez tout en quelques secondes.",
+    "supportUrl": "https://teakvault.com/docs",
+    "marketingUrl": "https://teakvault.com"
+  }
+}

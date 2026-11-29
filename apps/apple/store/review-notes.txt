@@ -1,17 +1,23 @@
 APP OVERVIEW
-Teak is a personal library for saving and finding inspiration: notes, links, images, videos, voice memos, documents, color palettes and quotes. This version is a new native SwiftUI app for iPhone and iPad that replaces our earlier build on the same listing.
+Teak is a personal library for saving and finding inspiration: notes, links, images, videos, voice memos, documents, color palettes and quotes. One native SwiftUI app runs on iPhone, iPad and Mac, and the library syncs with Teak on Android, the web and the Chrome and Firefox extensions. Every card gets AI-generated tags and a short summary so the user never has to file anything. The app is available in English, Spanish, Brazilian Portuguese, German, French, Japanese, Korean and Simplified Chinese.
 
-HOW TO TEST
+HOW TO TEST (IPHONE AND IPAD)
 1. Tap "Continue with Apple", "Continue with Google" or "Register with Email" to create an account. No demo account is needed.
 2. The library opens with a few starter cards. Tap a card to see its details.
 3. Tap Add (the + tab) to write a note or paste a link, record a voice memo, or upload photos, videos and files.
 4. Use Search: typed words like "image", "favorites" or "last week" become filters.
 5. Long-press a card for actions (favorite, share, copy, delete). On iOS 27, swipe a card to favorite or delete it.
 6. In Safari, tap Share and choose Teak to save the current page, or open the Teak Safari extension.
-7. Settings shows the account, theme, and Delete Account.
+7. Optional: add the Quick Capture or Favorites widget, the Control Center control, or the "Save to Teak" Shortcuts action. Saved cards also appear in Spotlight.
+8. Settings shows the account, theme, and Delete Account.
+
+HOW TO TEST (MAC)
+1. Sign in the same way (Apple, Google or email).
+2. Save from the menu bar icon, from Quick Capture (Control-Option-Command-T), or by selecting text in any app and choosing Services > Save to Teak.
+3. Search, card details and Settings > Delete Account work as on iPhone.
 
 SIGN-IN
-Sign-in uses WorkOS AuthKit in a system web authentication session (Sign in with Apple, Google, or email and password). The session is stored in the device keychain.
+Sign-in uses WorkOS AuthKit in a system web authentication session (Sign in with Apple, Google, or email and password). The session is stored in the keychain.
 
 ACCOUNT DELETION
 Settings > Delete Account permanently deletes the account, its cards and uploaded files, in the app.
@@ -19,7 +25,8 @@ Settings > Delete Account permanently deletes the account, its cards and uploade
 EXTENSIONS
 • Share extension: saves text, links, images, videos and files from other apps.
 • Safari web extension: saves the current page.
-• Shortcuts: a "Save to Teak" action saves text or a link.
+• Shortcuts and Siri: a "Save to Teak" action saves text or a link.
+• Widgets and Control Center controls: open Quick Capture or Favorites. They never sign in or use the network themselves.
 
 PERMISSIONS (requested only when the feature is used)
 • Camera: taking a photo or video for a card.

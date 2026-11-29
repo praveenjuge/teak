@@ -123,7 +123,7 @@ describe("manifest", () => {
   test("Chrome keeps its pinned key and author", () => {
     const chrome = manifestFor("chrome");
     expect(chrome.key).toMatch(/^MIIB/);
-    expect(chrome.author).toEqual({ email: "hi@praveenjuge.com" });
+    expect(chrome.author).toEqual({ email: "hello@praveenjuge.com" });
   });
 
   test("Firefox has its add-on id, no Chrome key or object author, and declares the data it sends", () => {
@@ -149,10 +149,10 @@ describe("manifest", () => {
     }
   );
 
-  test("English keeps the name and description the stores already show", () => {
+  test("English keeps the name and description the stores show", () => {
     expect(localeMessages("en").extName?.message).toBe("Teak");
     expect(localeMessages("en").extDescription?.message).toBe(
-      "Your personal knowledge hub. Save, organize, and rediscover web content effortlessly."
+      "Save anything from the web in one click and find it again in seconds. Your private library for links, images and notes."
     );
   });
 

@@ -17,7 +17,7 @@ Work in a fresh branch from `origin/main` (`git fetch origin`). Never merge with
 ## 2. The release PR
 
 1. `bun run release:prepare <next patch>` (lockstep validator included).
-2. App Store: rewrite `version.whatsNew` in `apps/apple/store/store.config.json` from the Apple changes. Google Play: rewrite `whatsNew` in `apps/android/store/store.config.json` from the Android changes (500 characters at most), or leave it empty for the generic note.
+2. App Store: rewrite `version.whatsNew` in `apps/apple/store/store.config.json` from the Apple changes. Google Play: rewrite `whatsNew` in `apps/android/store/store.config.json` from the Android changes (500 characters at most). Always write real notes from the user-visible changes; never leave it empty, or Play shows a generic "small fixes" note.
 3. Raycast: in `apps/raycast/CHANGELOG.md`, add `## [<title>] - {PR_MERGE_DATE}` at the top for what the store lacks, and give the previous entry its real merge date from the store's copy.
 4. Prove Raycast outside the monorepo: copy `apps/raycast` to the scratchpad, then `npm ci`, `npx --no-install tsc --noEmit`, `bun test src/__tests__ --isolate`, `npx --no-install ray build -e dist` and `npx --no-install ray lint` (`--no-install` keeps them to the lockfile's versions).
 5. Commit (the pre-commit hook runs the affected checks), open the PR with the template, merge on green.

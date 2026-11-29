@@ -1613,7 +1613,7 @@
     },
     "manifest": {
       "name": "Teak",
-      "description": "Votre centre de connaissances personnel. Enregistrez, organisez et redécouvrez du contenu web sans effort.",
+      "description": "Enregistrez tout depuis le web en un clic, retrouvez-le en quelques secondes. Votre bibliothèque privée : liens, images et notes.",
       "saveCommand": "Enregistrer cette page dans Teak"
     }
   },

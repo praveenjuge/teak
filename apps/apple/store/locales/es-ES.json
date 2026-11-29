@@ -1,0 +1,14 @@
+{
+  "locale": "es-ES",
+  "appInfo": {
+    "name": "Teak: Guardar inspiración",
+    "subtitle": "Moodboard de enlaces y fotos"
+  },
+  "version": {
+    "description": "Guárdelo todo. Olvídese de ordenar.\n\nTeak es un lugar tranquilo para guardar todo lo que le inspira: enlaces, imágenes, notas, notas de voz y archivos. Guárdelo con un toque, deje que Teak lo etiquete y lo resuma, y encuéntrelo justo cuando lo necesite.\n\nGUÁRDELO TODO\n• Notas, enlaces, imágenes, vídeos, notas de voz, documentos, paletas de colores y citas\n• Comparta desde cualquier app directamente a Teak, sin abrirla\n• Guarde la página que está leyendo con la extensión de Safari\n• Grabe una nota de voz o haga una foto desde la pestaña Añadir\n• Pida a Siri o a Atajos que guarden en Teak, o empiece una nota desde el centro de control o el botón de acción\n\nTEAK SE ENCARGA DEL ORDEN\n• Cada tarjeta recibe etiquetas y un breve resumen, así no tiene que clasificar nada\n• Los enlaces incluyen su imagen de vista previa y su título\n• Extraiga una paleta y copie cualquier color con un toque\n\nENCUÉNTRELO EN SEGUNDOS\n• Busque en todo lo que ha guardado\n• Busque por palabras o por fechas\n• Filtre por tipo, favoritos o etiqueta desde el menú\n• Encuentre cualquier tarjeta desde Spotlight, o busque en Teak desde Atajos y guarde los resultados en una carpeta\n\nHECHO PARA IPHONE, IPAD Y MAC\n• Una cuadrícula tipo mosaico que muestra sus ideas tal como las guardó\n• Más columnas y un panel de detalles en iPad y Mac\n• Ocupa las dos pantallas en el iPhone Duo\n• En el Mac, guarde desde la barra de menús, con Captura rápida (⌃⌥⌘T) o desde el menú Servicios\n• Modo claro y oscuro, y respuesta háptica en el iPhone\n\nSUYO Y PRIVADO\n• Su biblioteca es privada y solo está en su cuenta\n• Sin anuncios, y lo que guarda nunca se vende ni se comparte\n• Las tarjetas eliminadas esperan 30 días en la papelera\n• Elimine su cuenta cuando quiera desde Ajustes\n\nSu biblioteca se mantiene sincronizada con Teak en Android, la web y las extensiones de Chrome y Firefox, para que sus ideas le acompañen allí donde trabaje.\n\nTeak es para diseñadores que reúnen referencias, creadores que quieren tener sus ideas en un solo lugar y cualquiera que quiera recordar lo que le llamó la atención.",
+    "keywords": "marcadores,leer,después,tablero,ideas,notas,diseño,paleta,colores,álbum,recortes,referencias",
+    "promotionalText": "Guárdelo todo. Olvídese de ordenar. Guarde desde cualquier app, Safari o la barra de menús del Mac con un toque y encuéntrelo en segundos en iPhone, iPad y Mac.",
+    "supportUrl": "https://teakvault.com/docs",
+    "marketingUrl": "https://teakvault.com"
+  }
+}
