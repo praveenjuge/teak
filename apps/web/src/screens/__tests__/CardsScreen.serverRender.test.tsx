@@ -39,7 +39,7 @@ test("server-renders an empty Archive's seeded page as empty, not loading", () =
       value: { continueCursor: "end", isDone: true, page: [] },
     },
   ];
-  const html = renderToString(
+  const rendered = renderToString(
     <TestRouter router={testRouter("/archive")}>
       <ConvexProvider client={transport.client}>
         <QuerySeedsProvider seeds={seeds as never}>
@@ -58,6 +58,6 @@ test("server-renders an empty Archive's seeded page as empty, not loading", () =
       </ConvexProvider>
     </TestRouter>
   );
-  expect(html).toContain("Nothing archived.");
-  expect(html).not.toContain('role="status"');
+  expect(rendered).toContain("Nothing archived.");
+  expect(rendered).not.toContain('role="status"');
 });
