@@ -33,6 +33,8 @@ jobs:
         run: |
           bun run --cwd apps/core-worker cf-typegen:check
           bun run --cwd apps/web cf-typegen:check
+      - name: Typecheck every workspace
+        run: bun run typecheck
       - name: Run unit tests
         run: bun run test
 
