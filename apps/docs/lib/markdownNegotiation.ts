@@ -7,13 +7,13 @@ export interface SiteAssets {
   fetch: (input: Request | URL) => Promise<Response>;
 }
 
-export function wantsMarkdown(accept: string | null): boolean {
+function acceptsAny(accept: string | null, types: string[]): boolean {
   if (!accept) {
     return false;
   }
   return accept.split(",").some((range) => {
     const [type, ...params] = range.split(";");
-    if (type.trim().toLowerCase() !== MARKDOWN) {
+    if (!types.includes(type.trim().toLowerCase())) {
       return false;
     }
     const q = params
@@ -21,6 +21,10 @@ export function wantsMarkdown(accept: string | null): boolean {
       .find((param) => param.startsWith("q="));
     return q ? Number.parseFloat(q.slice(2)) > 0 : true;
   });
+}
+
+export function wantsMarkdown(accept: string | null): boolean {
+  return acceptsAny(accept, [MARKDOWN]);
 }
 
 // Blume writes each page's Markdown next to its HTML: / becomes /index.md,
@@ -67,7 +71,7 @@ function markdownResponse(asset: Response): Response {
 
 // Both misses carry a Markdown body with a way onward, which is what an agent
 // needs to recover: 404 when the page itself doesn't exist, 406 when it only
-// lacks a Markdown twin. The path is left out of the body so a crafted URL
+// lacks a Markdown twin and the client won't take HTML. The path is left out of the body so a crafted URL
 // can't inject Markdown images or links.
 function markdownMiss(pageExists: boolean, method: string): Response {
   const body = pageExists
@@ -103,11 +107,14 @@ export async function negotiateMarkdown(
     return null;
   }
   const twin = await assets.fetch(
-    new Request(new URL(markdownPath, url), { method: request.method })
+    new Request(new URL(markdownPath, url), {
+      method: request.method,
+      headers: request.headers,
+    })
   );
   if (
-    twin.ok &&
-    twin.headers.get("Content-Type")?.includes(MARKDOWN) === true
+    twin.status === 304 ||
+    (twin.ok && twin.headers.get("Content-Type")?.includes(MARKDOWN) === true)
   ) {
     return markdownResponse(twin);
   }
@@ -120,6 +127,12 @@ export async function negotiateMarkdown(
   }
   if (page.status >= 500) {
     return page;
+  }
+  if (
+    page.ok &&
+    acceptsAny(request.headers.get("Accept"), ["text/html", "text/*", "*/*"])
+  ) {
+    return withVaryAccept(page);
   }
   return markdownMiss(page.ok, request.method);
 }

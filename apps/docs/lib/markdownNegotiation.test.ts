@@ -52,6 +52,7 @@ describe("wantsMarkdown", () => {
 
   test("rejects a zero quality value", () => {
     expect(wantsMarkdown("text/markdown;q=0")).toBe(false);
+    expect(wantsMarkdown("text/markdown;Q=0")).toBe(false);
   });
 
   test("rejects HTML-only and missing Accept headers", () => {
@@ -134,6 +135,85 @@ describe("negotiateMarkdown", () => {
     );
     expect(result?.status).toBe(406);
     expect(await result?.text()).toContain("Accept: text/html");
+  });
+
+  test("serves the HTML page when the client also accepts HTML", async () => {
+    const assets = assetsWith({
+      "/pricing": { body: "<html></html>", contentType: "text/html" },
+    });
+    for (const accept of [
+      "text/markdown, text/html;q=0.9",
+      "text/markdown, */*;q=0.1",
+    ]) {
+      const result = await negotiateMarkdown(
+        request("/pricing", accept),
+        assets
+      );
+      expect(result?.status).toBe(200);
+      expect(result?.headers.get("Content-Type")).toBe("text/html");
+      expect(result?.headers.get("Vary")).toContain("Accept");
+      expect(await result?.text()).toBe("<html></html>");
+    }
+  });
+
+  test("answers 406 when the client refuses HTML", async () => {
+    const assets = assetsWith({
+      "/pricing": { body: "<html></html>", contentType: "text/html" },
+    });
+    const result = await negotiateMarkdown(
+      request("/pricing", "text/markdown, text/html;q=0"),
+      assets
+    );
+    expect(result?.status).toBe(406);
+  });
+
+  test("does not serve a twin that comes back as HTML", async () => {
+    const assets = assetsWith({
+      "/docs.md": { body: "<html></html>", contentType: "text/html" },
+      "/docs": { body: "<html></html>", contentType: "text/html" },
+    });
+    const result = await negotiateMarkdown(
+      request("/docs", "text/markdown"),
+      assets
+    );
+    expect(result?.status).toBe(406);
+  });
+
+  test("answers a HEAD request from an existing twin", async () => {
+    const assets = assetsWith({
+      "/docs.md": { body: "# Docs\n", contentType: MARKDOWN_CT },
+    });
+    const head = new Request("https://teakvault.com/docs", {
+      method: "HEAD",
+      headers: { Accept: "text/markdown" },
+    });
+    const result = await negotiateMarkdown(head, assets);
+    expect(result?.status).toBe(200);
+    expect(result?.headers.get("Content-Type")).toBe(MARKDOWN_CT);
+  });
+
+  test("forwards the client's headers when it fetches the twin", async () => {
+    const seen: Headers[] = [];
+    const assets: SiteAssets = {
+      fetch: (input) => {
+        if (input instanceof Request) {
+          seen.push(input.headers);
+        }
+        return Promise.resolve(
+          new Response(null, {
+            status: 304,
+            headers: { "Content-Type": MARKDOWN_CT },
+          })
+        );
+      },
+    };
+    const conditional = new Request("https://teakvault.com/docs", {
+      headers: { Accept: "text/markdown", "If-None-Match": '"abc"' },
+    });
+    const result = await negotiateMarkdown(conditional, assets);
+    expect(seen[0]?.get("If-None-Match")).toBe('"abc"');
+    expect(result?.status).toBe(304);
+    expect(result?.headers.get("Vary")).toContain("Accept");
   });
 
   test("leaves a missing asset path to the assets", async () => {
