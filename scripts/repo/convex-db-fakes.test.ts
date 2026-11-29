@@ -7,9 +7,7 @@ const ROOT = join(import.meta.dir, "../..");
 
 const FAKES_QUERY_BUILDER = /\bwith(?:Search)?Index\s*:/;
 
-// Bun tests written before edge tests existed. Port one to
-// packages/convex/edge and drop it from this list; never add to it.
-const LEGACY = [
+const SHRINK_ONLY_LEGACY = [
   "packages/convex/__tests__/accountDeletion/cards.test.ts",
   "packages/convex/__tests__/admin.test.ts",
   "packages/convex/__tests__/apiKeys.test.ts",
@@ -52,7 +50,7 @@ const fakingFiles = (): string[] =>
 describe("Convex tests read a real database", () => {
   test("no new Bun test fakes ctx.db query builders", () => {
     expect(
-      fakingFiles().filter((file) => !LEGACY.includes(file)),
+      fakingFiles().filter((file) => !SHRINK_ONLY_LEGACY.includes(file)),
       "This test fakes withIndex/withSearchIndex, so it passes whatever the query does. Test it against the real schema with convex-test in packages/convex/edge/<same path>: newBackend, signIn and insertTestCard from edge/helpers.testUtils.ts (see edge/card/findDuplicateCard.test.ts)."
     ).toEqual([]);
   });
@@ -60,8 +58,8 @@ describe("Convex tests read a real database", () => {
   test("the legacy list only holds files that still fake ctx.db", () => {
     const faking = fakingFiles();
     expect(
-      LEGACY.filter((file) => !faking.includes(file)),
-      "These no longer fake ctx.db query builders. Remove them from LEGACY in scripts/repo/convex-db-fakes.test.ts."
+      SHRINK_ONLY_LEGACY.filter((file) => !faking.includes(file)),
+      "These no longer fake ctx.db query builders. Remove them from SHRINK_ONLY_LEGACY in scripts/repo/convex-db-fakes.test.ts."
     ).toEqual([]);
   });
 });
