@@ -54,4 +54,27 @@ describe("skills drift", () => {
     );
     expect(extras).toEqual([]);
   });
+
+  // Agent Skills tools skip a skill whose frontmatter isn't valid YAML.
+  test("every skill has YAML frontmatter with a name and description", () => {
+    const skillsDir = join(ROOT, ".agents/skills");
+    const broken = readdirSync(skillsDir).flatMap((name) => {
+      const text = readFileSync(join(skillsDir, name, "SKILL.md"), "utf-8");
+      const block = text.match(/^---\n([\s\S]*?)\n---/)?.[1];
+      try {
+        const data = block === undefined ? undefined : Bun.YAML.parse(block);
+        const valid =
+          typeof data === "object" &&
+          data !== null &&
+          "name" in data &&
+          data.name === name &&
+          "description" in data &&
+          typeof data.description === "string";
+        return valid ? [] : [name];
+      } catch {
+        return [name];
+      }
+    });
+    expect(broken).toEqual([]);
+  });
 });

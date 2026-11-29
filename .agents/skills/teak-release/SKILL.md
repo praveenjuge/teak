@@ -1,6 +1,6 @@
 ---
 name: teak-release
-description: Release every Teak product from one prompt: the next-patch version change, the App Store, the browser extension, the CLI, SDK and MCP Registry, Android to Google Play, and the Raycast Store PR, then a status table. Use when asked to release, ship a new version, or "release everything", or to check how a release is going.
+description: 'Release every Teak product from one prompt: the next-patch version change, the App Store, the browser extension, the CLI, SDK and MCP Registry, Android to Google Play, and the Raycast Store PR, then a status table. Use when asked to release, ship a new version, or "release everything", or to check how a release is going.'
 ---
 
 # Release Teak
