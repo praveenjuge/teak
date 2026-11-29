@@ -160,11 +160,17 @@ describe("negotiateMarkdown", () => {
     const assets = assetsWith({
       "/pricing": { body: "<html></html>", contentType: "text/html" },
     });
-    const result = await negotiateMarkdown(
-      request("/pricing", "text/markdown, text/html;q=0"),
-      assets
-    );
-    expect(result?.status).toBe(406);
+    for (const accept of [
+      "text/markdown, text/html;q=0",
+      "text/markdown, */*;q=0.1, text/html;q=0",
+      "text/markdown, */*;q=0.1, text/*;q=0",
+    ]) {
+      const result = await negotiateMarkdown(
+        request("/pricing", accept),
+        assets
+      );
+      expect(result?.status).toBe(406);
+    }
   });
 
   test("does not serve a twin that comes back as HTML", async () => {

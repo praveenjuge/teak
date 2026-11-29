@@ -7,24 +7,33 @@ export interface SiteAssets {
   fetch: (input: Request | URL) => Promise<Response>;
 }
 
-function acceptsAny(accept: string | null, types: string[]): boolean {
-  if (!accept) {
-    return false;
-  }
-  return accept.split(",").some((range) => {
+function mediaRanges(accept: string | null): { type: string; q: number }[] {
+  return (accept ?? "").split(",").map((range) => {
     const [type, ...params] = range.split(";");
-    if (!types.includes(type.trim().toLowerCase())) {
-      return false;
-    }
     const q = params
       .map((param) => param.trim().toLowerCase())
       .find((param) => param.startsWith("q="));
-    return q ? Number.parseFloat(q.slice(2)) > 0 : true;
+    return {
+      type: type.trim().toLowerCase(),
+      q: q ? Number.parseFloat(q.slice(2)) : 1,
+    };
   });
 }
 
 export function wantsMarkdown(accept: string | null): boolean {
-  return acceptsAny(accept, [MARKDOWN]);
+  return mediaRanges(accept).some(
+    (range) => range.type === MARKDOWN && range.q > 0
+  );
+}
+
+// The most specific range that matches HTML sets its quality (RFC 9110,
+// 12.5.1), so `text/html;q=0` refuses HTML even when `*/*` is listed.
+function acceptsHtml(accept: string | null): boolean {
+  const ranges = mediaRanges(accept);
+  const range = ["text/html", "text/*", "*/*"]
+    .map((type) => ranges.find((candidate) => candidate.type === type))
+    .find((candidate) => candidate !== undefined);
+  return (range?.q ?? 0) > 0;
 }
 
 // Blume writes each page's Markdown next to its HTML: / becomes /index.md,
@@ -128,10 +137,7 @@ export async function negotiateMarkdown(
   if (page.status >= 500) {
     return page;
   }
-  if (
-    page.ok &&
-    acceptsAny(request.headers.get("Accept"), ["text/html", "text/*", "*/*"])
-  ) {
+  if (page.ok && acceptsHtml(request.headers.get("Accept"))) {
     return withVaryAccept(page);
   }
   return markdownMiss(page.ok, request.method);
