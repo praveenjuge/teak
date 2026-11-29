@@ -1,12 +1,3 @@
-/**
- * Runs every TLA+ model config under packages/<pkg>/formal/<model>/ with
- * the pinned TLC. A config with a `\* expect: <Property>` line replays a
- * known bug, so it passes only when TLC reports that property violated.
- * Every other config passes only when TLC finds no error.
- *
- *   bun run formal                 every config
- *   bun run formal Pre851 Current  configs whose file name contains a word
- */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
