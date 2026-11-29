@@ -10,7 +10,6 @@ import {
 import { captureEvent } from "@teak/convex/shared/analytics";
 import type { Messages } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
-import { Authenticated, AuthLoading } from "convex/react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -931,14 +930,9 @@ export function CardsScreen({
         />
       )}
 
-      {!showVaultSetup && displayCards.length === 0 && (
-        <>
-          <AuthLoading>
-            <CardsGridSkeleton />
-          </AuthLoading>
-          <Authenticated>{renderEmptyState()}</Authenticated>
-        </>
-      )}
+      {/* No auth gate: the server never knows Convex's auth state, and the
+          queries already render loading until they have cards. */}
+      {!showVaultSetup && displayCards.length === 0 && renderEmptyState()}
 
       {revisit.revisiting ? (
         <ConnectedRevisitDeck
