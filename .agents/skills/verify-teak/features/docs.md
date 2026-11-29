@@ -44,5 +44,5 @@ Steps:
 - The build refuses while the dev server runs: stop it, or `blume build --isolated`.
 - The dev server doesn't serve `llms.txt` or `llms-full.txt`; use a build (`apps/docs/dist`) or preview.
 - Group folders like `(open-source)` add no URL segment, so moving a page between groups keeps its URL; renaming the file changes it, so add a redirect in `blume.config.ts`.
-- A page's Markdown is at its `.md` URL, and in production `worker.ts` also serves it at the page URL for `Accept: text/markdown`. `bun run dev` and `blume preview` don't run the Worker, so there that header returns HTML.
+- A page's Markdown is at its `.md` URL, and in production `worker.ts` also serves it at the page URL for `Accept: text/markdown`. `bun run dev` answers that header with the page's Markdown on its own, but `blume preview` returns HTML, and neither runs the Worker, so check the 404 and 406 answers against `wrangler dev`.
 - `/api` and `/mcp` on the docs dev server proxy to the development deployment ([api-cli-mcp](./api-cli-mcp.md)).
