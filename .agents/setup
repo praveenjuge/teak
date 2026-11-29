@@ -12,6 +12,8 @@
 #   it, and to reinstall when bun.lock has moved past the cached snapshot.
 # - Codex cloud: set the environment's setup script to `bash .agents/setup`.
 # - Amp: runs it as the orb setup script; .agents/resume restores the PATH.
+#   In an orb (AMP_ORB=1) it also starts Docker and installs JDK 21, the
+#   Android SDK and Gradle for the Android app's JUnit/Robolectric tests.
 #
 # `--session` runs only the steps that depend on the checkout and the
 # secrets (dependencies and the dev deployment), for a VM whose toolchain and
@@ -157,6 +159,125 @@ EOF
   fi
 }
 
+# Amp orbs only. The Android app's lint and JUnit/Robolectric tests (CI's
+# `android` job in .github/workflows/unit-tests.yml) need JDK 21 and the
+# platform and build tools for TEAK_COMPILE_SDK. No emulator: orbs have no
+# /dev/kvm.
+jdk_dir="$HOME/.local/share/teak-toolchains/jdk-21"
+android_sdk_dir="$HOME/.local/share/teak-toolchains/android-sdk"
+android_cmdline_tools=16111833
+
+install_jdk() {
+  local arch="$1"
+  if [[ -x "$jdk_dir/bin/java" ]] && "$jdk_dir/bin/java" -version 2>&1 | grep -q '"21\.'; then
+    printf 'JDK 21 is already installed.\n'
+    return
+  fi
+  local temp_dir
+  temp_dir="$(mktemp -d)"
+  curl --fail --location --retry 3 --silent --show-error \
+    "https://api.adoptium.net/v3/binary/latest/21/ga/linux/${arch/arm64/aarch64}/jdk/hotspot/normal/eclipse" \
+    --output "$temp_dir/jdk.tar.gz"
+  mkdir -p "$temp_dir/jdk"
+  tar -xzf "$temp_dir/jdk.tar.gz" -C "$temp_dir/jdk" --strip-components=1
+  mkdir -p "$(dirname "$jdk_dir")"
+  rm -rf "$jdk_dir"
+  mv "$temp_dir/jdk" "$jdk_dir"
+  rm -rf "$temp_dir"
+}
+
+install_android_sdk() {
+  local sdk
+  sdk="$(sed -nE 's/^internal const val TEAK_COMPILE_SDK = ([0-9]+)$/\1/p' \
+    apps/android/build-logic/convention/src/main/kotlin/TeakAndroid.kt)"
+  if [[ -z "$sdk" ]]; then
+    printf 'TEAK_COMPILE_SDK is missing from apps/android/build-logic.\n' >&2
+    return 1
+  fi
+  local sdkmanager="$android_sdk_dir/cmdline-tools/latest/bin/sdkmanager"
+  if [[ ! -x "$sdkmanager" ]]; then
+    local temp_dir
+    temp_dir="$(mktemp -d)"
+    curl --fail --location --retry 3 --silent --show-error \
+      "https://dl.google.com/android/repository/commandlinetools-linux-${android_cmdline_tools}_latest.zip" \
+      --output "$temp_dir/tools.zip"
+    unzip -q "$temp_dir/tools.zip" -d "$temp_dir"
+    mkdir -p "$android_sdk_dir/cmdline-tools"
+    rm -rf "$android_sdk_dir/cmdline-tools/latest"
+    mv "$temp_dir/cmdline-tools" "$android_sdk_dir/cmdline-tools/latest"
+    rm -rf "$temp_dir"
+  fi
+  if [[ -f "$android_sdk_dir/platforms/android-$sdk.0/android.jar" &&
+    -d "$android_sdk_dir/build-tools/$sdk.0.0" ]]; then
+    printf 'Android SDK %s is already installed.\n' "$sdk"
+  else
+    # `yes` exits on SIGPIPE once sdkmanager stops reading; only sdkmanager's
+    # own status should count.
+    (
+      set +o pipefail
+      yes | JAVA_HOME="$jdk_dir" "$sdkmanager" --sdk_root="$android_sdk_dir" --licenses >/dev/null
+      JAVA_HOME="$jdk_dir" "$sdkmanager" --sdk_root="$android_sdk_dir" \
+        "platforms;android-$sdk.0" "build-tools;$sdk.0.0" >/dev/null
+    )
+  fi
+  local properties=apps/android/local.properties
+  if ! grep -Fqx "sdk.dir=$android_sdk_dir" "$properties" 2>/dev/null; then
+    printf 'sdk.dir=%s\n' "$android_sdk_dir" >"$properties"
+  fi
+  # On an 8 GB orb, Gradle's default of one worker per CPU (each a
+  # Robolectric test JVM) beside a 4 GB daemon and the Kotlin daemon runs out
+  # of memory. The user-level file wins over apps/android/gradle.properties.
+  local gradle_properties="$HOME/.gradle/gradle.properties"
+  if ! grep -Fqx "# Teak orb memory limits" "$gradle_properties" 2>/dev/null; then
+    mkdir -p "$HOME/.gradle"
+    cat >>"$gradle_properties" <<'EOF'
+# Teak orb memory limits
+org.gradle.workers.max=2
+org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+kotlin.daemon.jvmargs=-Xmx2g
+EOF
+  fi
+  # Amp keeps only the PATH entries a profile adds, so the JDK goes on PATH
+  # here and the SDK location goes in local.properties.
+  local profile="$HOME/.bash_profile"
+  local marker="# Teak Android toolchain"
+  if ! grep -Fqx "$marker" "$profile"; then
+    cat >>"$profile" <<EOF
+
+$marker
+export PATH="$jdk_dir/bin:$android_sdk_dir/cmdline-tools/latest/bin:\$PATH"
+EOF
+  fi
+}
+
+# Downloads the pinned Gradle and the build's plugins, so the first
+# `./gradlew` in an orb doesn't.
+warm_gradle() {
+  (cd apps/android && JAVA_HOME="$jdk_dir" ./gradlew help --quiet --console=plain)
+  # Gradle's daemon would otherwise be stopped when setup exits.
+  (cd apps/android && JAVA_HOME="$jdk_dir" ./gradlew --stop --quiet) || true
+}
+
+# Amp orbs only. The Core Worker's two Containers need Docker for `wrangler
+# dev`. Systemd owns the daemon, so it runs again in every orb restored from
+# the snapshot.
+start_docker() {
+  if ! command -v systemctl >/dev/null 2>&1 || ! command -v dockerd >/dev/null 2>&1; then
+    printf 'Skipped: no systemd or Docker Engine here.\n'
+    return
+  fi
+  # Orb processes get group 0 but not the docker group, so give the socket to
+  # root's group; `wrangler dev` runs docker without sudo.
+  local dropin=/etc/systemd/system/docker.socket.d/teak-orb.conf
+  if [[ ! -f "$dropin" ]]; then
+    sudo install -d "$(dirname "$dropin")"
+    printf '[Socket]\nSocketGroup=root\n' | sudo tee "$dropin" >/dev/null
+    sudo systemctl daemon-reload
+    sudo systemctl stop docker.service docker.socket
+  fi
+  sudo systemctl enable --now docker.socket docker.service
+}
+
 # The same stamp scripts/setup/setup.ts and the doctor's deps-lock check use
 # (scripts/dev/capabilities.ts): the sha256 of the bun.lock node_modules was
 # installed from. A fresh clone gives every file the same mtime, so comparing
@@ -296,5 +417,12 @@ hash -r
 step "Install workspace dependencies" install_dependencies
 step "Install the E2E suite's browsers" install_e2e_browsers
 step "Connect to the shared dev deployment" bootstrap_development
+
+if [[ "${AMP_ORB:-}" == 1 ]]; then
+  step "Start Docker" start_docker
+  step "Install JDK 21" install_jdk "$arch"
+  step "Install the Android SDK" install_android_sdk
+  step "Download Gradle and the Android build's plugins" warm_gradle
+fi
 
 printf '\nTeak setup complete: Node %s, Bun %s. Start the stack with bun run dev --detach.\n' "$(node --version)" "$(bun --version)"

@@ -179,7 +179,7 @@ iOS simulators, device builds, the Mac app, Xcode, and Safari stay on macOS. The
 
 - **Claude Code on the web:** set the environment's setup script to `bash .agents/setup` so the result is cached. Setup scripts there don't receive the environment's secrets, so the SessionStart hook in `.claude/settings.json` finishes the job each session: it runs `.agents/setup` on a VM that isn't ready, connects the checkout to the development deployment, reinstalls packages when `bun.lock` has moved past the cached snapshot, warms the Turbo cache in the background once per VM, and prints `bun run dev --status`.
 - **Codex cloud:** set the environment's setup script to `bash .agents/setup`.
-- **Amp:** runs `.agents/setup` as the orb setup script and `.agents/resume` on resume.
+- **Amp:** runs `.agents/setup` as the orb setup script and `.agents/resume` on resume. In an orb, setup also starts Docker under systemd and installs JDK 21, the Android SDK and the pinned Gradle, so the Android app's lint and JUnit/Robolectric tests run (there is no emulator). The project's only secret is `CONVEX_DEPLOY_KEY`. The full end-to-end suite runs out of memory on an 8 GB orb, even with Gradle stopped (`./gradlew --stop` in `apps/android`); run it on a larger orb size, or run one directory at a time.
 
 Give the environment network access to Convex, WorkOS and Polar (and Playwright's download host for setup), then run `bun run dev --detach`. `bun run dev --local --detach` needs neither the key nor those hosts.
 
