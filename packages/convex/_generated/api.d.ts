@@ -30,6 +30,7 @@ import type * as auth from "../auth.js";
 import type * as authMonitoring from "../authMonitoring.js";
 import type * as billing from "../billing.js";
 import type * as billing_polar from "../billing/polar.js";
+import type * as boundedRead from "../boundedRead.js";
 import type * as card_articleText from "../card/articleText.js";
 import type * as card_bulkActions from "../card/bulkActions.js";
 import type * as card_cardLinks from "../card/cardLinks.js";
@@ -378,6 +379,7 @@ declare const fullApi: ApiFromModules<{
   authMonitoring: typeof authMonitoring;
   billing: typeof billing;
   "billing/polar": typeof billing_polar;
+  boundedRead: typeof boundedRead;
   "card/articleText": typeof card_articleText;
   "card/bulkActions": typeof card_bulkActions;
   "card/cardLinks": typeof card_cardLinks;
