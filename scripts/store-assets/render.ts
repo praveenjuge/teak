@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { chromium, type Page } from "playwright-core";
-import { FEATURE_GRAPHIC, STORES, type StoreId } from "./shots.ts";
+import { FEATURE_GRAPHIC, PROMO_TILES, STORES, type StoreId } from "./shots.ts";
 
 const root = path.resolve(import.meta.dir, "../..");
 const cache = path.join(import.meta.dir, ".cache");
@@ -128,6 +128,22 @@ const pageFor = {
     </style>
     ${headline(text, 1000)}
     <div class="shot"><img src="${capture}">${overlay ? `<img class="panel" src="${overlay}">` : ""}</div>`,
+  // A captured page with the popup hanging from its top-right corner, where
+  // the toolbar button opens it, or a single capture of the web app.
+  extension: (text: string, capture: string, overlay?: string) => `
+    <style>
+      h1 { top: 26px; font-size: 34px; font-weight: 600; }
+      .shot { top: 124px; left: 0; right: 0; height: 646px;
+        display: flex; align-items: flex-start; justify-content: center; }
+      .frame { position: relative; height: 100%; }
+      .frame img.page { height: 100%; display: block; border-radius: 14px;
+        box-shadow: 0 0 0 1px rgba(25,40,28,.08), 0 22px 40px rgba(25,40,28,.26); }
+      /* Captures are 2x, so half their pixel width is the popup's real size. */
+      .frame img.panel { position: absolute; top: 14px; right: 22px; border-radius: 16px;
+        box-shadow: 0 0 0 1px rgba(25,40,28,.1), 0 26px 52px rgba(25,40,28,.34); }
+    </style>
+    ${headline(text, 1000)}
+    <div class="shot"><div class="frame"><img class="page" src="${capture}">${overlay ? `<img class="panel" src="${overlay}">` : ""}</div></div>`,
   raycast: (text: string, capture: string) => `
     <style>
       h1 { top: 24px; font-size: 30px; font-weight: 600; }
@@ -386,6 +402,57 @@ try {
     await page.screenshot({ path: path.join(root, FEATURE_GRAPHIC.output) });
     console.log(`Rendered ${FEATURE_GRAPHIC.output}`);
     await page.close();
+  }
+
+  // Chrome Web Store promo tiles: the wordmark and the tagline, and on the
+  // marquee the real popup beside them.
+  if (stores.includes("extension")) {
+    const wordmark = dataURI(
+      path.join(root, "apps/docs/public/logos/logo-light.svg"),
+      "image/svg+xml"
+    );
+    const popup = dataURI(
+      path.join(root, STORES.extension.sourceDir, `${PROMO_TILES.capture}.png`)
+    );
+    for (const { name, size } of PROMO_TILES.tiles) {
+      const [width, height] = size;
+      const marquee = width > 1000;
+      const page = await browser.newPage({
+        viewport: { width, height },
+        deviceScaleFactor: 1,
+      });
+      await page.setContent(`
+        <style>${base(width, height, wallpaper)}
+          .copy { position: absolute; z-index: 2; top: 0; bottom: 0;
+            display: flex; flex-direction: column; justify-content: center; }
+          h2 { margin: 0; letter-spacing: -0.02em; line-height: 1.06; font-weight: 700; text-wrap: balance; }
+          .scrim { position: absolute; z-index: 1; inset: 0; background: ${
+            marquee
+              ? "linear-gradient(90deg, rgba(246,248,240,.94) 0, rgba(246,248,240,.82) 42%, rgba(246,248,240,0) 64%)"
+              : "radial-gradient(ellipse 72% 70% at 50% 50%, rgba(246,248,240,.92) 0, rgba(246,248,240,.8) 55%, rgba(246,248,240,.35) 100%)"
+          }; }
+          ${
+            marquee
+              ? `.copy { left: 112px; width: 640px; align-items: flex-start; }
+                 .copy img { width: 200px; margin-bottom: 34px; }
+                 h2 { font-size: 68px; }
+                 .shot { top: 70px; right: 140px; width: 420px; border-radius: 20px;
+                   box-shadow: 0 0 0 1px rgba(25,40,28,.1), 0 28px 56px rgba(25,40,28,.34); }`
+              : `.copy { left: 0; right: 0; align-items: center; text-align: center; }
+                 .copy img { width: 128px; margin-bottom: 20px; }
+                 h2 { font-size: 36px; }`
+          }
+        </style>
+        <div class="scrim"></div>
+        <div class="copy"><img src="${wordmark}">${headline(PROMO_TILES.headline, marquee ? 640 : 380, "h2")}</div>
+        ${marquee ? `<img class="shot" src="${popup}">` : ""}`);
+      await settle(page);
+      await fitHeadline(page, PROMO_TILES.headline, "h2");
+      const output = path.join(PROMO_TILES.outputDir, `${name}.png`);
+      await page.screenshot({ path: path.join(root, output) });
+      console.log(`Rendered ${output}`);
+      await page.close();
+    }
   }
 } finally {
   await browser.close();

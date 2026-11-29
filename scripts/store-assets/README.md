@@ -11,6 +11,7 @@ headline, and a real capture of the app showing a designer's library.
 | Apple app, Mac (`apple-mac`) | `apps/apple/store/source/mac/` | `apps/apple/store/screenshots/mac/en-US/` (2880 × 1800) |
 | Play Store | `apps/android/store/source/` | `apps/android/store/listing/en-US/graphics/phone-screenshots/` (1080 × 1920) and `feature_graphic.png` (1024 × 500) |
 | Raycast Store (`raycast`) | `scripts/store-assets/source/raycast/` | `apps/raycast/metadata/` (2000 × 1250) |
+| Chrome Web Store and Firefox AMO (`extension`) | `scripts/store-assets/source/extension/` | `apps/extension/store-listing/images/` (1280 × 800, plus the 440 × 280 and 1400 × 560 promo tiles) |
 
 Raw captures are committed, so a headline change is a re-render, not a
 recapture.
@@ -61,10 +62,19 @@ simulator or Mac window it captures from and the device frame it renders in.
    - Mac captures a window by ID in the background. Use
      `--window "Quick Capture"` for the panel. Clicking in the window needs it
      on the current desktop.
+   - Extension: sign the installed extension in, then open
+     `chrome-extension://<id>/popup.html` in a background tab of a window
+     whose active tab is the page to save (the popup reads the active tab of
+     its own window), make the popup tab active, and capture `body` at 2x as
+     `NN-*-popup.png`. Capture the page itself at 1280 × 800 (2x) as
+     `NN-*-page.png`. The reader shot is the card dialog in the web app,
+     cropped to the dialog so no other cards show. The right-click menu,
+     address-bar suggestions and toolbar badge are native browser UI and
+     can't be captured this way.
    - Raycast captures its "Main Window" by ID too, but Raycast only draws it
      while a command is open, so open the command, then capture. Action panels
      and dropdowns are separate windows and don't show up.
-5. **Render.** `bun scripts/store-assets/render.ts [apple-iphone apple-ipad apple-mac android raycast]`.
+5. **Render.** `bun scripts/store-assets/render.ts [apple-iphone apple-ipad apple-mac android raycast extension]`.
    It frames iPhone and iPad captures with `asc screenshots frame`, draws
    Android in a Pixel frame, and runs `asc screenshots validate` on every
    Apple set. Look at every image before committing.
@@ -79,6 +89,8 @@ simulator or Mac window it captures from and the device frame it renders in.
      when its files changed (`apps/android/release.md`).
    - Raycast: the images ship with the extension's next store release
      (`apps/raycast/metadata`).
+   - Extension: upload `apps/extension/store-listing/images/` by hand to the
+     Chrome Web Store (screenshots and promo tiles) and AMO (screenshots).
 
 ## Tools
 

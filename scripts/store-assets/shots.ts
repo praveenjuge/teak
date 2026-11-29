@@ -3,6 +3,7 @@ export type StoreId =
   | "apple-iphone"
   | "apple-ipad"
   | "apple-mac"
+  | "extension"
   | "raycast";
 
 export interface Shot {
@@ -19,7 +20,7 @@ export interface Shot {
 
 export interface Store {
   frame?: { device: string; size: [number, number] };
-  layout: "mac" | "phone" | "tablet" | "android" | "raycast";
+  layout: "mac" | "phone" | "tablet" | "android" | "raycast" | "extension";
   outputDir: string;
   scale: number;
   shots: Shot[];
@@ -144,6 +145,47 @@ export const STORES: Record<StoreId, Store> = {
       },
     ],
   },
+  // The Chrome Web Store and Firefox AMO share one set of 1280 × 800 images.
+  // Popup shots lay the popup (`overlay`) over the page it saved (`source`),
+  // both captured at 2x from the signed-in extension. Native browser UI (the
+  // right-click menu, the address-bar dropdown, the toolbar badge) can't be
+  // captured from page content, so it has no shot here.
+  extension: {
+    layout: "extension",
+    sourceDir: "scripts/store-assets/source/extension",
+    outputDir: "apps/extension/store-listing/images",
+    viewport: { width: 1280, height: 800 },
+    scale: 1,
+    shots: [
+      {
+        name: "01-save",
+        headline: `Save any page ${keep("in one click.")}`,
+        source: "01-save-page",
+        overlay: "01-save-popup",
+      },
+      {
+        name: "02-saved",
+        headline: `See when a page ${keep("is already saved.")}`,
+        source: "02-saved-page",
+        overlay: "02-saved-popup",
+      },
+      {
+        name: "03-reader",
+        headline: `Keep a copy ${keep("of every page.")}`,
+      },
+    ],
+  },
+};
+
+/** The Chrome Web Store promo tiles, rendered with the extension set. */
+export const PROMO_TILES = {
+  outputDir: "apps/extension/store-listing/images",
+  headline: "Save anything. Organize nothing.",
+  capture: "01-save-popup",
+  tiles: [
+    { name: "small-promo-tile", size: [440, 280] as [number, number] },
+    { name: "marquee-promo-tile", size: [1400, 560] as [number, number] },
+  ],
 };
 
 export const FEATURE_GRAPHIC = {
