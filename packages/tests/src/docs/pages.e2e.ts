@@ -68,16 +68,14 @@ test("public docs describe expanded file support and optional card types", async
   await expect(body).toContainText(/cardType.*optional/i);
 
   await app.open("/docs/cli/");
-  await expect(body).toContainText(
-    /Structured Markdown always stays a text card/i
-  );
+  await expect(body).toContainText(/Structured Markdown stays a text card/i);
 
   await app.open("/docs/mcp/");
   await expect(body).toContainText(
     /cardType.*text.*stores raw Markdown exactly/i
   );
   await expect(body).toContainText(
-    /automatic URL, quote, and palette detection remains when the type is omitted/i
+    /omit cardType to keep automatic URL, quote, and palette detection/i
   );
 
   await app.open("/docs/extension/");
