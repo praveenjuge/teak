@@ -31,8 +31,6 @@ vars == <<row, inst, starts, queued, running, recon, sentSeq, reconSeq, watchdog
 
 Terminal == {"done", "failed"}
 
-Min(S) == CHOOSE x \in S : \A y \in S : x <= y
-
 AsSeq(S) == CHOOSE s \in [1..Cardinality(S) -> S] :
                 \A i, j \in DOMAIN s : i # j => s[i] # s[j]
 
@@ -156,9 +154,9 @@ Release ==
         /\ LET sent == {r \in f.held : row[r].state = "sent"}
                dead == {r \in sent : row[r].attempts >= MaxAttempts}
                back == sent \ dead
-               q == IF back = {} THEN queued
-                    ELSE Schedule(queued, 0,
-                                  Min({RetryDelay(row[r].attempts) : r \in back}))
+               q == queued (+) SetToBag({[claimRetry |-> 0,
+                                          ticks |-> RetryDelay(row[r].attempts)]
+                                         : r \in back})
            IN /\ row' = [r \in Rows |->
                     CASE r \in dead ->
                             [row[r] EXCEPT !.state = "failed"]

@@ -65,6 +65,7 @@ changelog:
 - Highlights snap to whole words.
 - Teak no longer writes a summary or tags for a link whose page couldn't be reached.
 - A link whose site stays down or slow when you save it still gets its category and finishes processing. Before, its processing failed.
+- When Teak's background work had to retry several cards, imports or exports at once, each one now retries on time. Before, all but the first could wait up to an hour.
 - **Security** lists every signed-in device, this one first, and **Sign out other devices** signs out the rest.
 - Keyboard focus is easier to see, and a **Skip to content** link comes first.
 - Screen readers list the web app's sidebar as a navigation landmark, so you can jump to it, and the unselected **Theme** options in Settings are easier to read.

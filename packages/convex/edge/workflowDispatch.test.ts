@@ -203,6 +203,39 @@ describe("release", () => {
     expect(row?.notBefore).toBeGreaterThan(NOW);
   });
 
+  test("schedules a flush for each retry time, not only the earliest", async () => {
+    // Regression: one flush at the earliest retry took only the rows due by
+    // then, and a row released for later waited for the hourly watchdog.
+    const t = newBackend();
+    const ids = await t.run(async (ctx) => {
+      await queueObjectDeletion(ctx, [fileKey(1)]);
+      await queueObjectDeletion(ctx, [fileKey(2)]);
+      const all = await ctx.db.query("workflowDispatches").collect();
+      for (const [index, row] of all.entries()) {
+        await ctx.db.patch("workflowDispatches", row._id, {
+          attempts: index + 1,
+          sentAt: NOW,
+          state: "sent",
+        });
+      }
+      return all.map((row) => row._id);
+    });
+    const before = new Set((await scheduledJobs(t)).map((job) => job._id));
+    await t.mutation(internal.workflowDispatch.release, {
+      error: "worker_down",
+      ids,
+    });
+    const flushTimes = (await scheduledJobs(t))
+      .filter(
+        (job) => job.name === "workflowDispatch:flush" && !before.has(job._id)
+      )
+      .map((job) => job.scheduledTime)
+      .sort();
+    const retryTimes = (await rows(t)).map((row) => row.notBefore).sort();
+    expect(retryTimes).toEqual([NOW + 30_000, NOW + 60_000]);
+    expect(flushTimes).toEqual(retryTimes);
+  });
+
   test("gives up after the last attempt and fails the job it owned", async () => {
     const t = newBackend();
     const jobId = await insertExportJob(t, "pending");

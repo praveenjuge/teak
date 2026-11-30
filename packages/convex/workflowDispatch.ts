@@ -170,7 +170,9 @@ export const release = internalMutation({
   returns: v.null(),
   handler: async (ctx, { error, ids }) => {
     const now = Date.now();
-    let earliest: number | null = null;
+    // A flush takes only the rows due when it runs, so each retry time gets
+    // its own; one at the earliest would strand rows released for later.
+    const retryAt = new Set<number>();
     for (const id of ids) {
       const row = await ctx.db.get("workflowDispatches", id);
       if (row?.state !== "sent") {
@@ -197,10 +199,10 @@ export const release = internalMutation({
         notBefore,
         state: "pending",
       });
-      earliest = earliest === null ? notBefore : Math.min(earliest, notBefore);
+      retryAt.add(notBefore);
     }
-    if (earliest !== null) {
-      await scheduleFlush(ctx, earliest - now);
+    for (const notBefore of retryAt) {
+      await scheduleFlush(ctx, notBefore - now);
     }
     return null;
   },
