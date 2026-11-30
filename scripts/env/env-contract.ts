@@ -96,6 +96,8 @@ export const PLATFORM_EXACT = [
   "GITHUB_TOKEN",
   "HOME",
   "INIT_CWD",
+  // actions/setup-java sets it; the TLA+ runner (scripts/formal/tlc.ts) reads it.
+  "JAVA_HOME",
   "MODE",
   "NEXT_RUNTIME",
   "NODE_BINARY",
