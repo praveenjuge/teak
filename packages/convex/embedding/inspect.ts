@@ -1,8 +1,9 @@
+import { CURRENT_VECTOR_SHARD } from "@teak/files-protocol";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalAction, internalQuery } from "../_generated/server";
 import { callCoreWorkerOp } from "../storage/coreWorkerClient";
-import { readUserVectorShard, userVectorNamespace } from "./userVectors";
+import { userVectorNamespace } from "./userVectors";
 
 const PREVIEW_CHARS = 80;
 
@@ -47,16 +48,15 @@ export const searchByMeaning = internalAction({
     })
   ),
   handler: async (ctx, { userId, text, topK }) => {
-    const vectorShard = await readUserVectorShard(ctx, userId);
     const namespace = userVectorNamespace(userId);
-    if (vectorShard.kind === "never_embedded" || !namespace) {
+    if (!namespace) {
       return [];
     }
     const outcome = await callCoreWorkerOp({
       op: "vector-query",
       params: {
         namespace,
-        shard: vectorShard.shard,
+        shard: CURRENT_VECTOR_SHARD,
         text,
         topK: Math.min(Math.max(Math.trunc(topK ?? 10), 1), 100),
       },

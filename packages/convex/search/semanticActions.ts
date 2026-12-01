@@ -1,10 +1,8 @@
+import { CURRENT_VECTOR_SHARD } from "@teak/files-protocol";
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { type ActionCtx, action, internalQuery } from "../_generated/server";
-import {
-  readUserVectorShard,
-  userVectorNamespace,
-} from "../embedding/userVectors";
+import { userVectorNamespace } from "../embedding/userVectors";
 import { rateLimiter } from "../rateLimiter";
 import { getSessionUser } from "../securitySessions";
 import { parseSearchQuery } from "../shared/search/qualifiers";
@@ -118,12 +116,6 @@ export const fetchSemanticRanking = async (
       ? { outcome: "pending", ranking: null }
       : { outcome: "ok", ranking: cached.ranking };
   }
-  const vectorShard = await readUserVectorShard(ctx, userId);
-  if (vectorShard.kind === "never_embedded") {
-    return request.kind === "like"
-      ? { outcome: "pending", ranking: null }
-      : { outcome: "ok", ranking: [] };
-  }
   const limit = await rateLimiter.limit(ctx, "semanticSearch", {
     key: userId,
     throws: false,
@@ -136,9 +128,14 @@ export const fetchSemanticRanking = async (
   try {
     const { found, matches } = await askVectorService(
       request,
-      { namespace, shard: vectorShard.shard },
+      { namespace, shard: CURRENT_VECTOR_SHARD },
       timeoutMs
     );
+    // No matches means the user has no vectors yet; caching that would hide
+    // their first embedded cards until the entry expires.
+    if (found && matches.length === 0) {
+      return { outcome: "ok", ranking: [], spentToken: true };
+    }
     const ranking: SemanticRanking = await ctx.runMutation(
       internal.search.semanticCache.storeRanking,
       { userId, key, matches, ...(found ? {} : { pending: true }) }

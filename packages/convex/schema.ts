@@ -219,10 +219,6 @@ export default defineSchema({
     cursor: v.union(v.string(), v.null()),
     updatedAt: v.number(),
   }).index("by_name", ["name"]),
-  vectorShards: defineTable({
-    userId: v.string(),
-    shard: v.number(),
-  }).index("by_userId", ["userId"]),
   semanticSearchResults: defineTable({
     userId: v.string(),
     key: v.string(),

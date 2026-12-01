@@ -1,4 +1,5 @@
 import {
+  CURRENT_VECTOR_SHARD,
   EMBED_UPSERT_MAX_ITEMS,
   VECTOR_DELETE_MAX_IDS,
 } from "@teak/files-protocol";
@@ -14,6 +15,7 @@ import {
 import { captureBackendException } from "../telemetry/posthog";
 import { MAX_VECTOR_DELETE_ATTEMPTS } from "./state";
 import { embeddingHash } from "./text";
+import { userVectorNamespace } from "./userVectors";
 
 const state = () => internal.embedding.state;
 const self = () => internal.embedding.embedCard;
@@ -163,10 +165,11 @@ const embedBatch = async (
   items: { hash: string; row: DueRow }[]
 ) => {
   try {
-    const { namespace, shard } = await ctx.runMutation(
-      internal.vectorShards.assignVectorShard,
-      { userId }
-    );
+    const namespace = userVectorNamespace(userId);
+    if (!namespace) {
+      throw new Error("vector_namespace_invalid");
+    }
+    const shard = CURRENT_VECTOR_SHARD;
     const outcome = await callCoreWorkerOp({
       op: "embed-upsert",
       params: {

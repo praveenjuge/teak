@@ -64,9 +64,6 @@ type CardSeed = Partial<
 const setup = async () => {
   const t = newBackend();
   const owner = await signIn(t, "owner");
-  await t.run((ctx) =>
-    ctx.db.insert("vectorShards", { userId: "owner", shard: 0 })
-  );
   let nextCreatedAt = 1000;
   const insert = (seed: CardSeed) => {
     nextCreatedAt += 1;
@@ -720,6 +717,25 @@ describe("requestSemanticResults", () => {
     );
     expect(outcomes[60]).toBe("rate_limited");
     expect(texts).toHaveLength(60);
+  });
+
+  test("asks again once a user's first cards have vectors", async () => {
+    const env = await setup();
+    const armchair = await env.insert({ content: "Armchair by a window" });
+    const request = () =>
+      env.owner.action(api.search.semanticActions.requestSemanticResults, {
+        searchQuery: "reading nook",
+      });
+    const before = stubVectorQuery({ matches: [] });
+    expect(await request()).toEqual({ outcome: "ok" });
+    expect(before).toEqual(["reading nook"]);
+
+    const after = stubVectorQuery({
+      matches: [{ id: armchair, score: STRONG }],
+    });
+    expect(await request()).toEqual({ outcome: "ok" });
+    expect(after).toEqual(["reading nook"]);
+    expect(await env.grid({ searchQuery: "reading nook" })).toEqual([armchair]);
   });
 
   test("returns nothing for a signed-out caller", async () => {
