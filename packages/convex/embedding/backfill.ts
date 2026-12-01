@@ -88,7 +88,15 @@ export const backfillEmbeddings = internalMutation({
     const deletingAccounts = new Map<string, boolean>();
     for (const card of page.page) {
       batch.examined += 1;
-      if (!(card.hasExtractedText || buildEmbeddingText(card))) {
+      // A transcript lives in `cardTextContents`; its length on the card is
+      // enough to know the card has text to embed.
+      if (
+        !(
+          card.hasExtractedText ||
+          card.aiTranscriptCharCount ||
+          buildEmbeddingText(card)
+        )
+      ) {
         batch.noText += 1;
         continue;
       }

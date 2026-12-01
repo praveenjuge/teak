@@ -4,6 +4,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { patchCard } from "../../card/cardWrites";
 import { documentTextKey } from "../../card/documentText";
 import { onCardChanged } from "../../card/onCardChanged";
+import { storeCardTranscript } from "../../card/textContents";
 import { newBackend } from "../helpers.testUtils";
 
 const USER = "teak_embed_owner";
@@ -702,6 +703,31 @@ describe("backfill", () => {
       expect(row).toMatchObject({ hash: expect.any(String) });
       expect(row).not.toHaveProperty("lastError");
     }
+  });
+
+  test("a card whose only text is its transcript is embedded with it", async () => {
+    const calls = stubWorker();
+    const t = setup();
+    const cardId = await insertOldCard(t, "");
+    await t.run(async (ctx) => {
+      const card = await ctx.db.get(cardId);
+      if (card) {
+        await ctx.db.patch(
+          cardId,
+          await storeCardTranscript(ctx, card, "the heron waded out at dusk")
+        );
+      }
+    });
+
+    const result = await backfill(t, { dryRun: false });
+    await runScheduled(t);
+
+    expect(result.totals).toMatchObject({ noText: 0, missing: 1 });
+    expect(
+      upserts(calls).flatMap((call) =>
+        call.params.items.map((item: { text: string }) => item.text)
+      )
+    ).toEqual([expect.stringContaining("the heron waded out at dusk")]);
   });
 
   test("a big page goes out in jobs of 16, about 300 cards a minute", async () => {
