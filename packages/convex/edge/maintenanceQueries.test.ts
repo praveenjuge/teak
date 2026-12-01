@@ -450,7 +450,7 @@ describe("export snapshot", () => {
       jobId,
     });
 
-    expect(byId).toHaveLength(4);
+    expect(byId.map((row) => row._id)).toEqual(ids);
     expect(byId[1]).toMatchObject({ content: "Plain text", type: "text" });
     expect(byId[1].fileKey).toBeUndefined();
   });
