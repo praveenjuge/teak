@@ -35,8 +35,12 @@ test("users lose their role only on a real run", async () => {
 
 test("a folder keeps its count when its stored one is unset", async () => {
   const t = newBackend();
-  const folder = (name: string, activeCardCount?: number) => ({
-    userId: "owner",
+  const folder = (
+    name: string,
+    activeCardCount?: number,
+    userId = "owner"
+  ) => ({
+    userId,
     name,
     nameKey: name,
     kind: "manual" as const,
@@ -44,11 +48,18 @@ test("a folder keeps its count when its stored one is unset", async () => {
     updatedAt: 1000,
     ...(activeCardCount === undefined ? {} : { activeCardCount }),
   });
-  const [withoutBase, withBase, current] = await t.run(async (ctx) => {
+  const [withoutBase, withBase, current, leaving] = await t.run(async (ctx) => {
+    await ctx.db.insert("accountDeletionStates", {
+      generation: 1,
+      stage: 0,
+      startedAt: 1000,
+      userId: "leaving",
+    });
     const ids = [
       await ctx.db.insert("folders", folder("a", 7)),
       await ctx.db.insert("folders", folder("b", 3)),
       await ctx.db.insert("folders", folder("c")),
+      await ctx.db.insert("folders", folder("d", 5, "leaving")),
     ];
     await ctx.db.insert("folderCardCounts", {
       folderId: ids[1],
@@ -62,11 +73,17 @@ test("a folder keeps its count when its stored one is unset", async () => {
   expect(
     (await t.mutation(run.unsetFolderActiveCardCounts, { once: true })).totals
   ).toEqual({
-    examined: 3,
+    examined: 4,
     basesToInsert: 1,
     countsToUnset: 2,
-    skippedDeletingAccounts: 0,
+    skippedDeletingAccounts: 1,
   });
+  expect(
+    (await t.run((ctx) => ctx.db.get("folders", withoutBase)))?.activeCardCount
+  ).toBe(7);
+  expect(
+    await t.run((ctx) => ctx.db.query("folderCardCounts").collect())
+  ).toHaveLength(1);
   await t.mutation(run.unsetFolderActiveCardCounts, {
     dryRun: false,
     once: true,
@@ -80,6 +97,9 @@ test("a folder keeps its count when its stored one is unset", async () => {
   for (const row of after.folders) {
     expect(row?.activeCardCount).toBeUndefined();
   }
+  expect(
+    (await t.run((ctx) => ctx.db.get("folders", leaving)))?.activeCardCount
+  ).toBe(5);
   expect(
     after.counts.map(({ folderId, shard, count }) => ({
       folderId,
@@ -95,11 +115,11 @@ test("a folder keeps its count when its stored one is unset", async () => {
   expect(after.counts).toHaveLength(2);
 });
 
-test("a photo's takenAt becomes its clock time when it has none, then goes", async () => {
+test("takenAt goes only from photos that have their clock time", async () => {
   const t = newBackend();
   const clock = Date.parse("2026-05-17T14:30:05Z");
-  const image = (exif: Record<string, number>) => ({
-    userId: "owner",
+  const image = (userId: string, exif: Record<string, number>) => ({
+    userId,
     type: "image" as const,
     content: "",
     createdAt: 1000,
@@ -107,46 +127,51 @@ test("a photo's takenAt becomes its clock time when it has none, then goes", asy
     savedAt: 1000,
     fileMetadata: { width: 40, height: 30, exif: { iso: 400, ...exif } },
   });
-  const [old, withOffset, current] = await t.run(async (ctx) => [
-    await ctx.db.insert("cards", image({ takenAt: clock })),
-    await ctx.db.insert(
-      "cards",
-      image({ takenAt: clock - 330 * 60_000, takenAtOffset: 330 })
-    ),
-    await ctx.db.insert(
-      "cards",
-      image({ takenAt: clock - 330 * 60_000, takenAtClock: clock })
-    ),
-  ]);
+  // Before takenAtClock, a photo with an offset stored only the instant, so
+  // its clock time can't be worked out and takenAt stays.
+  const legacy = { takenAt: clock - 330 * 60_000 };
+  const current = {
+    takenAt: clock - 330 * 60_000,
+    takenAtClock: clock,
+    takenAtOffset: 330,
+  };
+  const ids = await t.run(async (ctx) => {
+    await ctx.db.insert("accountDeletionStates", {
+      generation: 1,
+      stage: 0,
+      startedAt: 1000,
+      userId: "leaving",
+    });
+    return {
+      legacy: await ctx.db.insert("cards", image("owner", legacy)),
+      current: await ctx.db.insert("cards", image("owner", current)),
+      leaving: await ctx.db.insert("cards", image("leaving", current)),
+    };
+  });
+  const exifOf = async (id: typeof ids.legacy) =>
+    (await t.run((ctx) => ctx.db.get("cards", id)))?.fileMetadata?.exif;
 
   expect(
-    (await t.mutation(run.moveExifTakenAtToClock, { once: true })).totals
+    (await t.mutation(run.unsetExifTakenAt, { once: true })).totals
   ).toEqual({
     examined: 3,
-    clocksToFill: 2,
-    takenAtToUnset: 3,
-    skippedDeletingAccounts: 0,
+    takenAtToUnset: 1,
+    keptWithoutClock: 1,
+    skippedDeletingAccounts: 1,
   });
-  await t.mutation(run.moveExifTakenAtToClock, { dryRun: false, once: true });
-  const exifOf = async (id: typeof old) =>
-    (await t.run((ctx) => ctx.db.get("cards", id)))?.fileMetadata;
-  expect(await exifOf(old)).toEqual({
-    width: 40,
-    height: 30,
-    exif: { iso: 400, takenAtClock: clock },
-  });
-  expect((await exifOf(withOffset))?.exif).toEqual({
+  expect(await exifOf(ids.current)).toEqual({ iso: 400, ...current });
+
+  await t.mutation(run.unsetExifTakenAt, { dryRun: false, once: true });
+  expect(await exifOf(ids.legacy)).toEqual({ iso: 400, ...legacy });
+  expect(await exifOf(ids.current)).toEqual({
     iso: 400,
     takenAtClock: clock,
     takenAtOffset: 330,
   });
-  expect((await exifOf(current))?.exif).toEqual({
-    iso: 400,
-    takenAtClock: clock,
-  });
-  expect((await t.run((ctx) => ctx.db.get("cards", old)))?.updatedAt).toBe(
-    1000
-  );
+  expect(await exifOf(ids.leaving)).toEqual({ iso: 400, ...current });
+  expect(
+    (await t.run((ctx) => ctx.db.get("cards", ids.current)))?.updatedAt
+  ).toBe(1000);
 });
 
 test("OneTab imports become text-file-of-links imports", async () => {
@@ -172,9 +197,15 @@ test("OneTab imports become text-file-of-links imports", async () => {
     await ctx.db.insert("importJobs", job("onetab")),
     await ctx.db.insert("importJobs", job("archive")),
   ]);
-  expect(
-    (await t.mutation(run.rewriteOneTabImports, { dryRun: false })).totals
-  ).toEqual({ examined: 2, jobsToRewrite: 1 });
+  expect((await t.mutation(run.rewriteOneTabImports, {})).totals).toEqual({
+    examined: 2,
+    jobsToRewrite: 1,
+    skippedDeletingAccounts: 0,
+  });
+  expect((await t.run((ctx) => ctx.db.get("importJobs", oneTab)))?.mode).toBe(
+    "onetab"
+  );
+  await t.mutation(run.rewriteOneTabImports, { dryRun: false });
   const modes = await t.run(async (ctx) => [
     (await ctx.db.get("importJobs", oneTab))?.mode,
     (await ctx.db.get("importJobs", archive))?.mode,
@@ -233,6 +264,7 @@ test("folder, tag and search rows get their card's savedAt", async () => {
     expect((await t.mutation(backfill, {})).totals).toEqual({
       examined: 1,
       rowsToFill: 1,
+      skippedDeletingAccounts: 0,
     });
     await t.mutation(backfill, { dryRun: false });
   }
