@@ -217,6 +217,20 @@ describe("Cron Triggers", () => {
     expect(calls.sort()).toEqual([`ai-backfill ${DEV}`, `ai-backfill ${PROD}`]);
   });
 
+  test("a deployment whose task throws synchronously doesn't stop another", async () => {
+    const { calls, run } = setup({
+      enqueueAiBackfill: (_env, url) => {
+        calls.push(`ai-backfill ${url}`);
+        if (url === PROD) {
+          throw new Error("claim failed");
+        }
+        return Promise.resolve(2);
+      },
+    });
+    await run("0 */6 * * *");
+    expect(calls.sort()).toEqual([`ai-backfill ${DEV}`, `ai-backfill ${PROD}`]);
+  });
+
   test("the hourly crons reconcile workflows and run every hourly cleanup per deployment", async () => {
     const { calls, convexCalls, run } = setup();
     await run("15 * * * *");

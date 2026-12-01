@@ -58,7 +58,11 @@ export const handleScheduled = async (
     run: (url: string) => Promise<unknown>
   ) => {
     const urls = convexSiteUrls(env);
-    const results = await Promise.allSettled(urls.map((url) => run(url)));
+    // An async wrapper turns a synchronous throw into this deployment's
+    // rejection, so one deployment never stops the others.
+    const results = await Promise.allSettled(
+      urls.map(async (url) => await run(url))
+    );
     for (const [index, result] of results.entries()) {
       if (result.status === "rejected") {
         console.error("[cron] task failed", {
