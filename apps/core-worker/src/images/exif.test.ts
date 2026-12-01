@@ -18,7 +18,6 @@ const FIXTURE_FACTS = {
   iso: 400,
   make: "Teak Camera Co",
   model: "Fixture One",
-  takenAt: Date.parse("2026-05-17T09:00:05Z"),
   takenAtClock: Date.parse("2026-05-17T14:30:05Z"),
   takenAtOffset: 330,
 };
@@ -172,7 +171,6 @@ describe("readExifFacts", () => {
     const { read, size } = readerOf(heif);
     const facts = await readExifFacts(read, size);
     expect(facts?.make).toBe("Teak Camera Co");
-    expect(facts?.takenAt).toBe(FIXTURE_FACTS.takenAt);
     expect(facts?.takenAtClock).toBe(FIXTURE_FACTS.takenAtClock);
     expect(facts?.takenAtOffset).toBe(330);
     expect(facts).not.toHaveProperty("latitude");
@@ -196,7 +194,6 @@ describe("readExifFacts", () => {
   test("reads a capture time without an offset as UTC", () => {
     for (const offset of ["\0".repeat(6), "xx:xx "]) {
       const facts = parseTiffExif(withOffset(offset));
-      expect(facts?.takenAt).toBe(Date.parse("2026-05-17T14:30:05Z"));
       expect(facts?.takenAtClock).toBe(FIXTURE_FACTS.takenAtClock);
       expect(facts).not.toHaveProperty("takenAtOffset");
     }
@@ -204,15 +201,14 @@ describe("readExifFacts", () => {
 
   test("keeps the camera's clock time and stores a west-of-UTC offset as negative minutes", () => {
     const facts = parseTiffExif(withOffset("-08:00"));
-    expect(facts?.takenAt).toBe(Date.parse("2026-05-17T22:30:05Z"));
     expect(facts?.takenAtClock).toBe(FIXTURE_FACTS.takenAtClock);
     expect(facts?.takenAtOffset).toBe(-480);
+    expect(facts).not.toHaveProperty("takenAt");
   });
 
   test("leaves out an offset that is not a real zone and reads the time as UTC", () => {
     for (const offset of ["+25:00", "+15:00", "+05:75", "+5:30 "]) {
       const facts = parseTiffExif(withOffset(offset));
-      expect(facts?.takenAt).toBe(Date.parse("2026-05-17T14:30:05Z"));
       expect(facts?.takenAtClock).toBe(FIXTURE_FACTS.takenAtClock);
       expect(facts).not.toHaveProperty("takenAtOffset");
     }

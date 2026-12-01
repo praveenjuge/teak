@@ -5,8 +5,6 @@ export interface ExifFacts {
   iso?: number;
   make?: string;
   model?: string;
-  /** Epoch ms. Without an EXIF offset the camera's local time is read as UTC. */
-  takenAt?: number;
   /** The camera's clock time as epoch ms, read as if that clock were UTC. */
   takenAtClock?: number;
   /** Minutes east of UTC from the EXIF offset, when the camera recorded one. */
@@ -157,7 +155,6 @@ export const parseTiffExif = (bytes: Uint8Array): ExifFacts | null => {
     iso: numberOf(exifIfd.get(0x88_27)),
     make: textOf(ifd0.get(0x01_0f)),
     model: textOf(ifd0.get(0x01_10)),
-    takenAt: clock === undefined ? undefined : clock - (zone ?? 0) * 60_000,
     takenAtClock: clock,
     takenAtOffset: zone,
   };
