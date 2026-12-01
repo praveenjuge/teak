@@ -6,8 +6,7 @@ import { shuffleRank } from "../shared/search/shuffle";
 import { savedAtOf } from "../shared/search/sort";
 
 // An anchor holds the card's `savedAt ?? createdAt`, the date lists order
-// by. Cursors issued before lists moved to `savedAt` name it `createdAt`;
-// `anchorDate` reads either.
+// by.
 export interface ListAnchor {
   creationTime: number;
   savedAt: number;
@@ -35,12 +34,8 @@ const isFiniteNumber = (value: unknown): value is number =>
 
 const anchorDate = (
   anchor: Record<string, unknown> | undefined
-): number | undefined => {
-  if (isFiniteNumber(anchor?.savedAt)) {
-    return anchor.savedAt;
-  }
-  return isFiniteNumber(anchor?.createdAt) ? anchor.createdAt : undefined;
-};
+): number | undefined =>
+  isFiniteNumber(anchor?.savedAt) ? anchor.savedAt : undefined;
 
 export const encodeCursor = (cursor: ApiCursor): string =>
   btoa(JSON.stringify(cursor));
@@ -72,14 +67,6 @@ export const decodeCursor = (cursor?: string): ApiCursor => {
       ) {
         break;
       }
-      // A cursor from before the `savedAt` order has a `createdAt` anchor,
-      // and its `page` belongs to the `…_created` index the list read then,
-      // which the `…_saved` index refuses. It resumes from its anchor
-      // instead: every card has `savedAt` (its `createdAt` until saved
-      // again), so nothing is skipped, though the rows the old page had
-      // already passed are read again.
-      const legacyPage =
-        anchor !== undefined && !isFiniteNumber(anchor.savedAt);
       return {
         mode: "list",
         ...(anchor && savedAt !== undefined
@@ -90,7 +77,7 @@ export const decodeCursor = (cursor?: string): ApiCursor => {
               },
             }
           : {}),
-        ...(typeof page === "string" && !legacyPage ? { page } : {}),
+        ...(typeof page === "string" ? { page } : {}),
       };
     }
     case "match": {
