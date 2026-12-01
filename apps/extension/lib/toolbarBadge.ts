@@ -55,11 +55,16 @@ export async function setTabBadge(
  */
 export async function repaintTitle(
   t: ToolbarTranslator,
-  tabId: number
+  tabId: number,
+  /** False while a save owns the tab's tooltip, such as the shortcut's. */
+  free: (tabId: number) => boolean = () => true
 ): Promise<void> {
   const text = await chrome.action
     .getBadgeText({ tabId })
     .catch(() => undefined);
+  if (!free(tabId)) {
+    return;
+  }
   let state: BadgeState | undefined;
   if (text === BADGES.saved.text) {
     state = "saved";

@@ -466,7 +466,11 @@ export default defineBackground(() => {
             tabs.map((tab) =>
               tab.id === undefined
                 ? undefined
-                : repaintTitle(strings.toolbar, tab.id)
+                : repaintTitle(
+                    strings.toolbar,
+                    tab.id,
+                    (tabId) => !savedPages?.isHeld(tabId)
+                  )
             )
           )
         )

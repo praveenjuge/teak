@@ -219,6 +219,8 @@ export function createSavedPageCheck({
         await writeCache(account, key, true);
       }
     },
+    /** Whether a save holds the tab's badge, as the shortcut does. */
+    isHeld: (tabId: number) => Boolean(holds.get(tabId)),
     hold: (tabId: number) => {
       holds.set(tabId, (holds.get(tabId) ?? 0) + 1);
       let released = false;

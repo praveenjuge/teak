@@ -179,4 +179,12 @@ describe("the toolbar tooltips", () => {
       expect(calls).toEqual([]);
     }
   );
+
+  test("a language change leaves a tab alone while a save holds it", async () => {
+    const { toolbar } = await german();
+    globalThis.chrome.action.getBadgeText = (() =>
+      Promise.resolve("")) as never;
+    await repaintTitle(toolbar, 5, () => false);
+    expect(calls).toEqual([]);
+  });
 });
