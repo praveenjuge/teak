@@ -4,7 +4,6 @@ import { internalMutation, type MutationCtx } from "../_generated/server";
 import { accountDeletionOwnsRows } from "../accountDeletion/gate";
 import { patchCard } from "../card/cardWrites";
 import { cardNeedsAiMetadata } from "../card/derivedFields";
-import { queueCardProcessing } from "../card/processingRuns";
 import { stageFailed } from "../shared/processingStatus";
 import { findCardsMissingAiCandidates } from "./queries";
 
@@ -89,29 +88,5 @@ export const releaseAiBackfillCards = internalMutation({
       }
     }
     return null;
-  },
-});
-
-export const retryAiBackfillNow = internalMutation({
-  args: {},
-  returns: v.object({
-    enqueuedCount: v.number(),
-    failedCardIds: v.array(v.id("cards")),
-  }),
-  handler: async (ctx) => {
-    let enqueuedCount = 0;
-    const failedCardIds: Id<"cards">[] = [];
-    for (const { cardId } of await findCardsMissingAiCandidates(ctx)) {
-      const claim = await claimAiBackfillCard(ctx, cardId);
-      if (claim.outcome !== "claimed") {
-        continue;
-      }
-      if (await queueCardProcessing(ctx, cardId, { metadataOnly: true })) {
-        enqueuedCount += 1;
-      } else {
-        failedCardIds.push(cardId);
-      }
-    }
-    return { enqueuedCount, failedCardIds };
   },
 });

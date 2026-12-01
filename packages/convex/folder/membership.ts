@@ -242,21 +242,6 @@ export const removeCardsFromFolder = mutation({
     }),
 });
 
-export const moveCardsToFolder = mutation({
-  args: {
-    folderId: v.id("folders"),
-    cardIds: v.array(v.id("cards")),
-    fromFolderId: v.optional(v.id("folders")),
-  },
-  returns: membershipResultValidator,
-  handler: async (ctx, args) =>
-    applyFolderMembershipToCards(ctx, {
-      ...args,
-      action: "move",
-      userId: await requireSessionUserId(ctx),
-    }),
-});
-
 export const setCardFolders = mutation({
   args: { cardId: v.id("cards"), folderIds: v.array(v.id("folders")) },
   returns: v.array(v.id("folders")),

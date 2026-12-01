@@ -366,7 +366,8 @@ describe("auto-tags", () => {
       action: "addToFolder",
       folderId: folder._id,
     });
-    await owner.mutation(api.folders.moveCardsToFolder, {
+    await owner.mutation(api.cards.bulkUpdateCards, {
+      action: "moveToFolder",
       cardIds: [moved],
       folderId: folder._id,
       fromFolderId: other._id,

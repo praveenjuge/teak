@@ -4,6 +4,7 @@ import { queuedObjectDeletions } from "../__tests__/helpers/objectDeletions.test
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { findCardsMissingAiCandidates } from "../ai/queries";
 import { type Backend, newBackend } from "./helpers.testUtils";
 
 const insertCard = async (
@@ -60,7 +61,7 @@ describe("maintenance queries", () => {
       recent: await saveCard(ctx),
     }));
 
-    const result = await t.query(internal.ai.queries.findCardsMissingAi, {});
+    const result = await t.run((ctx) => findCardsMissingAiCandidates(ctx));
     expect(
       new Set(result.map(({ cardId }: { cardId: Id<"cards"> }) => cardId))
     ).toEqual(new Set([ids.activeFalse, ids.activeUnset]));
@@ -79,7 +80,7 @@ describe("maintenance queries", () => {
       }
     });
 
-    const result = await t.query(internal.ai.queries.findCardsMissingAi, {});
+    const result = await t.run((ctx) => findCardsMissingAiCandidates(ctx));
     expect(result).toHaveLength(50);
   });
 

@@ -65,8 +65,3 @@ export const findCardsMissingAiCandidates = async (
 
   return found.map((cardId) => ({ cardId }));
 };
-
-export const findCardsMissingAi = internalQuery({
-  args: {},
-  handler: (ctx) => findCardsMissingAiCandidates(ctx),
-});
