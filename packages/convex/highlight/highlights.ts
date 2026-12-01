@@ -642,7 +642,7 @@ const sourceOf = (surface: OwnerSurface) =>
 
 /**
  * What a person can do to their highlights, once for every surface: the
- * app's functions below, and the public API's in `publicApiHighlights`.
+ * app's functions below, and the public API's in `publicApi/highlights.ts`.
  */
 export const highlightOwnerOperations = {
   create: ownerMutation({

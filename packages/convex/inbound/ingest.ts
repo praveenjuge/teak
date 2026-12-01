@@ -6,7 +6,7 @@ import {
   type MutationCtx,
 } from "../_generated/server";
 import { createCardForUserHandler } from "../card/createCard";
-import { mintPendingUpload, signPendingUpload } from "../publicApiUploads";
+import { mintPendingUpload, signPendingUpload } from "../publicApi/uploads";
 import { rateLimiter } from "../rateLimiter";
 import { CARD_ERROR_CODES } from "../shared/constants";
 import { normalizeIdentityEmail } from "../shared/workosIds";

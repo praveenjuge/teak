@@ -77,16 +77,22 @@ describe("Public API card title editing", () => {
     });
     expect(card?.updatedAt).toBeGreaterThan(1);
     expect(card?.processingStatus).toBeUndefined();
-    const found = await t.query(internal.publicApi.searchCardsPageForUser, {
-      userId: "owner",
-      searchQuery: "Edited",
-    });
+    const found = await t.query(
+      internal.publicApi.cards.searchCardsPageForUser,
+      {
+        userId: "owner",
+        searchQuery: "Edited",
+      }
+    );
     expect(found.items).toHaveLength(1);
     expect(found.items[0]?._id).toBe(cardId);
-    const oldTitle = await t.query(internal.publicApi.searchCardsPageForUser, {
-      userId: "owner",
-      searchQuery: "Supersededtitle",
-    });
+    const oldTitle = await t.query(
+      internal.publicApi.cards.searchCardsPageForUser,
+      {
+        userId: "owner",
+        searchQuery: "Supersededtitle",
+      }
+    );
     expect(oldTitle.items).toHaveLength(0);
   });
 
@@ -223,7 +229,7 @@ describe("Public API Trash and visual filters", () => {
         updatedAt: 1,
       });
     });
-    const page = await t.query(internal.publicApi.scanCardsPageForUser, {
+    const page = await t.query(internal.publicApi.cards.scanCardsPageForUser, {
       userId: "owner",
       showTrashOnly: true,
       styleFilters: ["minimal"],
@@ -234,17 +240,23 @@ describe("Public API Trash and visual filters", () => {
     expect(page.items.map((card: { _id: string }) => card._id)).toEqual([
       cardId,
     ]);
-    const active = await t.query(internal.publicApi.scanCardsPageForUser, {
-      userId: "owner",
-      scanLimit: 50,
-    });
+    const active = await t.query(
+      internal.publicApi.cards.scanCardsPageForUser,
+      {
+        userId: "owner",
+        scanLimit: 50,
+      }
+    );
     expect(active.items).toEqual([]);
-    const mismatch = await t.query(internal.publicApi.scanCardsPageForUser, {
-      userId: "owner",
-      showTrashOnly: true,
-      hueFilters: ["red"],
-      scanLimit: 50,
-    });
+    const mismatch = await t.query(
+      internal.publicApi.cards.scanCardsPageForUser,
+      {
+        userId: "owner",
+        showTrashOnly: true,
+        hueFilters: ["red"],
+        scanLimit: 50,
+      }
+    );
     expect(mismatch.items).toEqual([]);
   });
 
@@ -289,17 +301,20 @@ describe("Public API Trash and visual filters", () => {
           : { tag: "coastal" }),
       };
       const first = await t.query(
-        internal.publicApi.searchCardsPageForUser,
+        internal.publicApi.cards.searchCardsPageForUser,
         options
       );
       expect(first.items.map((card: { _id: string }) => card._id)).toEqual(
         matches.slice(0, 2)
       );
       expect(first.pageInfo.hasMore).toBe(true);
-      const second = await t.query(internal.publicApi.searchCardsPageForUser, {
-        ...options,
-        cursor: first.pageInfo.nextCursor ?? undefined,
-      });
+      const second = await t.query(
+        internal.publicApi.cards.searchCardsPageForUser,
+        {
+          ...options,
+          cursor: first.pageInfo.nextCursor ?? undefined,
+        }
+      );
       expect(second.items.map((card: { _id: string }) => card._id)).toEqual(
         matches.slice(2)
       );
@@ -397,7 +412,7 @@ describe("Search scan budget", () => {
       }
     });
     await expect(
-      t.query(internal.publicApi.searchCardsPageForUser, {
+      t.query(internal.publicApi.cards.searchCardsPageForUser, {
         userId: "owner",
         tag: "budget",
         types: [...types],
@@ -431,7 +446,7 @@ describe("Search scan budget", () => {
     );
     expect(found).toHaveLength(1024);
     await expect(
-      t.query(internal.publicApi.searchCardsPageForUser, {
+      t.query(internal.publicApi.cards.searchCardsPageForUser, {
         userId: "owner",
         searchQuery: "deepsearch",
         limit: 100,
@@ -442,12 +457,15 @@ describe("Search scan budget", () => {
     const seen: string[] = [];
     let cursor: string | undefined;
     for (let pageNumber = 0; pageNumber < 10; pageNumber += 1) {
-      const next = await t.query(internal.publicApi.searchCardsPageForUser, {
-        userId: "owner",
-        searchQuery: "deepsearch",
-        limit: 100,
-        ...(cursor ? { cursor } : {}),
-      });
+      const next = await t.query(
+        internal.publicApi.cards.searchCardsPageForUser,
+        {
+          userId: "owner",
+          searchQuery: "deepsearch",
+          limit: 100,
+          ...(cursor ? { cursor } : {}),
+        }
+      );
       seen.push(...next.items.map((item: { _id: string }) => item._id));
       if (!next.pageInfo.hasMore) {
         break;
@@ -653,7 +671,7 @@ describe("Multi-field edits", () => {
       });
     }
     const result = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         userId: "owner",
         operation: "update",
@@ -680,7 +698,7 @@ describe("Multi-field edits", () => {
   test("bulk update applies content and url together", async () => {
     const { t, cardId } = await setup();
     const result = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         userId: "owner",
         operation: "update",
@@ -700,7 +718,7 @@ describe("Multi-field edits", () => {
   test("a rejected bulk item writes nothing and keeps the reprocess token", async () => {
     const { t, cardId } = await setup();
     const result = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         userId: "owner",
         operation: "update",
@@ -727,7 +745,7 @@ describe("Bulk card tags", () => {
   test("bulk create trims tags and drops blank and repeated ones", async () => {
     const { t } = await setup();
     const result = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         userId: "owner",
         operation: "create",
@@ -743,7 +761,7 @@ describe("Bulk card tags", () => {
   test("bulk update trims tags and drops blank and repeated ones", async () => {
     const { t, cardId } = await setup();
     const result = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         userId: "owner",
         operation: "update",
@@ -762,7 +780,7 @@ describe("Bulk items follow the single-card rules", () => {
     operation: "create" | "update" | "favorite" | "archive" | "addTags",
     items: Record<string, unknown>[]
   ) =>
-    t.mutation(internal.publicApi.executeBulkCardsForUser, {
+    t.mutation(internal.publicApi.cards.executeBulkCardsForUser, {
       userId: "owner",
       operation,
       items,
@@ -1169,17 +1187,23 @@ describe("Card changes feed", () => {
   test("reports a permanently deleted card", async () => {
     const { t, cardId } = await setup();
     await trashAndPurge(t, cardId);
-    const changes = await t.query(internal.publicApi.listCardChangesForUser, {
-      userId: "owner",
-      since: 0,
-    });
+    const changes = await t.query(
+      internal.publicApi.cards.listCardChangesForUser,
+      {
+        userId: "owner",
+        since: 0,
+      }
+    );
     expect(changes.deletedIds).toEqual([cardId]);
     expect(changes.items).toEqual([]);
     expect(changes.pageInfo).toEqual({ hasMore: false, nextCursor: null });
-    const stranger = await t.query(internal.publicApi.listCardChangesForUser, {
-      userId: "stranger",
-      since: 0,
-    });
+    const stranger = await t.query(
+      internal.publicApi.cards.listCardChangesForUser,
+      {
+        userId: "stranger",
+        since: 0,
+      }
+    );
     expect(stranger.deletedIds).toEqual([]);
   });
 
@@ -1213,12 +1237,15 @@ describe("Card changes feed", () => {
     const seenDeleted: string[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 5; page += 1) {
-      const changes = await t.query(internal.publicApi.listCardChangesForUser, {
-        userId: "owner",
-        since: 0,
-        limit: 1,
-        cursor,
-      });
+      const changes = await t.query(
+        internal.publicApi.cards.listCardChangesForUser,
+        {
+          userId: "owner",
+          since: 0,
+          limit: 1,
+          cursor,
+        }
+      );
       seenItems.push(...changes.items.map((card: { _id: string }) => card._id));
       seenDeleted.push(...changes.deletedIds);
       if (!changes.pageInfo.hasMore) {
@@ -1233,7 +1260,7 @@ describe("Card changes feed", () => {
   test("rejects a garbage cursor", async () => {
     const { t } = await setup();
     await expect(
-      t.query(internal.publicApi.listCardChangesForUser, {
+      t.query(internal.publicApi.cards.listCardChangesForUser, {
         userId: "owner",
         since: 0,
         cursor: btoa(JSON.stringify({ v: 2, phase: "nope" })),
@@ -1253,14 +1280,17 @@ describe("Card changes feed", () => {
         updatedAt: 1,
       });
     });
-    const first = await t.query(internal.publicApi.listCardChangesForUser, {
-      userId: "owner",
-      since: 0,
-      limit: 1,
-    });
+    const first = await t.query(
+      internal.publicApi.cards.listCardChangesForUser,
+      {
+        userId: "owner",
+        since: 0,
+        limit: 1,
+      }
+    );
     const { cursor } = JSON.parse(atob(first.pageInfo.nextCursor ?? ""));
     await expect(
-      t.query(internal.publicApi.listCardChangesForUser, {
+      t.query(internal.publicApi.cards.listCardChangesForUser, {
         userId: "owner",
         since: 0,
         cursor,
@@ -1302,23 +1332,29 @@ describe("Stable pagination", () => {
     async (_label, filter) => {
       const { t, cardId } = await setup();
       const [second, third] = await insertCards(t, ["two", "three"], 10);
-      const first = await t.query(internal.publicApi.scanCardsPageForUser, {
-        userId: "owner",
-        scanLimit: 50,
-        ...filter,
-      });
+      const first = await t.query(
+        internal.publicApi.cards.scanCardsPageForUser,
+        {
+          userId: "owner",
+          scanLimit: 50,
+          ...filter,
+        }
+      );
       expect(first.items.map((card: { _id: string }) => card._id)).toEqual([
         third,
         second,
         cardId,
       ]);
       await insertCards(t, ["newest"], 100);
-      const next = await t.query(internal.publicApi.scanCardsPageForUser, {
-        userId: "owner",
-        scanLimit: 50,
-        cursor: first.itemCursors[1],
-        ...filter,
-      });
+      const next = await t.query(
+        internal.publicApi.cards.scanCardsPageForUser,
+        {
+          userId: "owner",
+          scanLimit: 50,
+          cursor: first.itemCursors[1],
+          ...filter,
+        }
+      );
       expect(next.items.map((card: { _id: string }) => card._id)).toEqual([
         cardId,
       ]);
@@ -1340,7 +1376,7 @@ describe("Stable pagination", () => {
       let cursor: string | undefined;
       for (let page = 0; page < 5; page += 1) {
         const result = await t.query(
-          internal.publicApi.searchCardsPageForUser,
+          internal.publicApi.cards.searchCardsPageForUser,
           {
             userId: "owner",
             limit: 2,
@@ -1403,7 +1439,7 @@ describe("Stable pagination", () => {
       let cursor: string | undefined;
       for (let page = 0; page < 10; page += 1) {
         const result = await t.query(
-          internal.publicApi.searchCardsPageForUser,
+          internal.publicApi.cards.searchCardsPageForUser,
           {
             userId: "owner",
             tag: "tie",
@@ -1444,12 +1480,12 @@ describe("Stable pagination", () => {
     const { t } = await setup();
     const run =
       kind === "scan"
-        ? t.query(internal.publicApi.scanCardsPageForUser, {
+        ? t.query(internal.publicApi.cards.scanCardsPageForUser, {
             userId: "owner",
             scanLimit: 10,
             cursor,
           })
-        : t.query(internal.publicApi.searchCardsPageForUser, {
+        : t.query(internal.publicApi.cards.searchCardsPageForUser, {
             userId: "owner",
             searchQuery: "Original",
             cursor,

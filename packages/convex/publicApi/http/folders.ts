@@ -11,7 +11,7 @@ export const handleListFoldersRequest = async ({
   userId,
 }: PublicApiCall): Promise<Response> => {
   const folders = await ctx.runQuery(
-    internal.publicApiFolders.listFoldersForUser,
+    internal.publicApi.folders.listFoldersForUser,
     { userId }
   );
   return json(200, { items: folders.map(serializeFolder) });
@@ -27,7 +27,7 @@ export const handleCreateFolderRequest = async ({
     return errorResponse(400, "INVALID_INPUT", parsed.error);
   }
   const folder = await ctx.runMutation(
-    internal.publicApiFolders.createFolderForUser,
+    internal.publicApi.folders.createFolderForUser,
     { userId, ...parsed.body }
   );
   return json(201, serializeFolder(folder));
@@ -37,7 +37,7 @@ export const handleGetFolderRequest = async (
   call: PublicApiCall
 ): Promise<Response> => {
   const folder = await call.ctx.runQuery(
-    internal.publicApiFolders.getFolderForUser,
+    internal.publicApi.folders.getFolderForUser,
     { userId: call.userId, folderId: folderIdOf(call) }
   );
   return folder
@@ -53,7 +53,7 @@ export const handleUpdateFolderRequest = async (
     return errorResponse(400, "INVALID_INPUT", parsed.error);
   }
   const folder = await call.ctx.runMutation(
-    internal.publicApiFolders.updateFolderForUser,
+    internal.publicApi.folders.updateFolderForUser,
     { userId: call.userId, folderId: folderIdOf(call), ...parsed.body }
   );
   return json(200, serializeFolder(folder));
@@ -62,7 +62,7 @@ export const handleUpdateFolderRequest = async (
 export const handleDeleteFolderRequest = async (
   call: PublicApiCall
 ): Promise<Response> => {
-  await call.ctx.runMutation(internal.publicApiFolders.deleteFolderForUser, {
+  await call.ctx.runMutation(internal.publicApi.folders.deleteFolderForUser, {
     userId: call.userId,
     folderId: folderIdOf(call),
   });
@@ -80,7 +80,7 @@ const changeFolderCards =
       return errorResponse(400, "INVALID_INPUT", parsed.error);
     }
     const result = await call.ctx.runMutation(
-      internal.publicApiFolders.changeFolderCardsForUser,
+      internal.publicApi.folders.changeFolderCardsForUser,
       {
         userId: call.userId,
         folderId: folderIdOf(call),
@@ -104,7 +104,7 @@ export const handleGetFolderRuleRunRequest = async (
   call: PublicApiCall
 ): Promise<Response> => {
   const run = await call.ctx.runQuery(
-    internal.publicApiFolders.getFolderRuleRunForUser,
+    internal.publicApi.folders.getFolderRuleRunForUser,
     ruleRunArgs(call)
   );
   return json(200, serializeFolderRuleRun(run));
@@ -114,7 +114,7 @@ export const handleUndoFolderRuleRunRequest = async (
   call: PublicApiCall
 ): Promise<Response> => {
   const run = await call.ctx.runMutation(
-    internal.publicApiFolders.undoFolderRuleRunForUser,
+    internal.publicApi.folders.undoFolderRuleRunForUser,
     ruleRunArgs(call)
   );
   return json(200, serializeFolderRuleRun(run));

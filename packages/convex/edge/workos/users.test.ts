@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { setSignupsPaused } from "../__tests__/helpers/signups.test-utils";
-import { internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
-import { newBackend } from "./helpers.testUtils";
+import { setSignupsPaused } from "../../__tests__/helpers/signups.test-utils";
+import { internal } from "../../_generated/api";
+import type { Doc } from "../../_generated/dataModel";
+import { newBackend } from "../helpers.testUtils";
 
-const link = internal.workosUsers.linkWorkosUser;
+const link = internal.workos.users.linkWorkosUser;
 const setup = () => {
   const t = newBackend();
   return t;

@@ -268,7 +268,7 @@ describe("signed WorkOS bootstrap", () => {
     const t = setup();
     await seed(t, { email: "old@example.com", emailVerified: false });
     const resolve = () =>
-      t.query(internal.workosIdentity.resolveWorkosOwner, {
+      t.query(internal.workos.identity.resolveWorkosOwner, {
         workosUserId: "user_NEW",
         verification: { kind: "session", emailVerified: true },
       });

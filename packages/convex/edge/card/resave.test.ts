@@ -548,7 +548,7 @@ describe("the public API", () => {
     const known = await seedLink();
 
     const result = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         userId: "owner",
         operation: "create",

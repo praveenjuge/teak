@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { handlerOf } from "./helpers/convex.test-utils";
+import { handlerOf } from "../helpers/convex.test-utils";
 import {
   objectDeletionMockModuleFactory,
   r2MockModuleFactory,
-} from "./helpers/r2Mock.test-utils";
+} from "../helpers/r2Mock.test-utils";
 import {
   withMappedOwner,
   withSearchSyncDb,
-} from "./helpers/session.test-utils";
+} from "../helpers/session.test-utils";
 
-mock.module("../storage/r2", r2MockModuleFactory);
-mock.module("../storage/objectDeletion", objectDeletionMockModuleFactory);
+mock.module("../../storage/r2", r2MockModuleFactory);
+mock.module("../../storage/objectDeletion", objectDeletionMockModuleFactory);
 
 const buildBaseCard = (overrides: Record<string, unknown> = {}) => ({
   _creationTime: 1,
@@ -91,7 +91,7 @@ describe("publicApi", () => {
   let scanCardsPageForUser: any;
 
   beforeEach(async () => {
-    const module = await import("../publicApi");
+    const module = await import("../../publicApi/cards");
     const bulk = module.executeBulkCardsForUser;
     executeBulkCardsForUser = {
       handler: (ctx: any, args: any) =>
@@ -266,7 +266,7 @@ describe("publicApi", () => {
   });
 
   test("searchCardsPageForUser paginates across selected type indexes", async () => {
-    const module = await import("../publicApi");
+    const module = await import("../../publicApi/cards");
     const handler =
       (module.searchCardsPageForUser as any).handler ??
       module.searchCardsPageForUser;
@@ -329,7 +329,7 @@ describe("publicApi", () => {
   });
 
   test("listCardChangesForUser returns active items and soft-deleted ids", async () => {
-    const module = await import("../publicApi");
+    const module = await import("../../publicApi/cards");
     const handler =
       (module.listCardChangesForUser as any).handler ??
       module.listCardChangesForUser;
@@ -386,7 +386,7 @@ describe("publicApi", () => {
       "Query parameter `cursor` is invalid",
     ],
   ])("listCardChangesForUser %s", async (_name, failure, message) => {
-    const module = await import("../publicApi");
+    const module = await import("../../publicApi/cards");
     const handler =
       (module.listCardChangesForUser as any).handler ??
       module.listCardChangesForUser;
@@ -435,7 +435,7 @@ describe("publicApi", () => {
   });
 
   test("executeBulkCardsForUser preserves explicit text and enforces its byte limit", async () => {
-    const billingModule = await import("../billing/polar");
+    const billingModule = await import("../../billing/polar");
     const originalGetSubscription = billingModule.polar.getCurrentSubscription;
     billingModule.polar.getCurrentSubscription = mock().mockResolvedValue(null);
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { internal } from "../_generated/api";
-import { newBackend } from "./helpers.testUtils";
+import { internal } from "../../_generated/api";
+import { newBackend } from "../helpers.testUtils";
 
 const principal = {
   workosUserId: "user_ONE",
@@ -59,7 +59,7 @@ function provider(deleteResult: () => Promise<Response>) {
   });
 }
 const run = (t: Awaited<ReturnType<typeof setup>>, args = principal) =>
-  t.action(internal.workosApplicationDisconnect.run, args);
+  t.action(internal.workos.applicationDisconnect.run, args);
 const authorize = (t: Awaited<ReturnType<typeof setup>>, consentId: string) =>
   t.mutation(internal.workosConsents.authorizeConnectConsent, {
     ...principal,

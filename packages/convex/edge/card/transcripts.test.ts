@@ -196,7 +196,7 @@ describe("a transcript lives in cardTextContents, not on the card", () => {
 
       const ranking = [audio, other].map((cardId) => ({ cardId, score: 0.9 }));
       const api = (args: Record<string, unknown>) =>
-        t.query(internal.publicApi.searchCardsPageForUser, {
+        t.query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           limit: 10,
           ...args,
@@ -227,10 +227,13 @@ describe("a transcript lives in cardTextContents, not on the card", () => {
     const { t, save, saveTranscript } = await setup();
     const cardId = await save();
     await saveTranscript(cardId, LONG_TRANSCRIPT);
-    const { items } = await t.query(internal.publicApi.scanCardsPageForUser, {
-      userId: "owner",
-      scanLimit: 50,
-    });
+    const { items } = await t.query(
+      internal.publicApi.cards.scanCardsPageForUser,
+      {
+        userId: "owner",
+        scanLimit: 50,
+      }
+    );
     expect(items[0]).not.toHaveProperty("aiTranscript");
 
     const hydrated = await withTranscripts(

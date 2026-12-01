@@ -117,7 +117,7 @@ describe("Best match in the API", () => {
     env: Awaited<ReturnType<typeof setup>>,
     args: Record<string, unknown>
   ) =>
-    env.t.query(internal.publicApi.searchCardsPageForUser, {
+    env.t.query(internal.publicApi.cards.searchCardsPageForUser, {
       userId: "owner",
       searchQuery: "soup",
       limit: 1,

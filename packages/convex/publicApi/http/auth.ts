@@ -68,7 +68,7 @@ const enforceInvalidAuthLimit = async (
   let limit: { ok?: boolean; retryAt?: number } | null = null;
   try {
     limit = await ctx.runMutation(
-      internal.publicApi.consumeInvalidApiAuthLimit,
+      internal.publicApi.cards.consumeInvalidApiAuthLimit,
       {}
     );
   } catch (error) {
@@ -361,7 +361,7 @@ const refuseCall = async (
 ): Promise<Decision | null> => {
   let limit: { ok: boolean; retryAt?: number };
   try {
-    limit = await ctx.runMutation(internal.publicApi.chargeApiRequest, {
+    limit = await ctx.runMutation(internal.publicApi.cards.chargeApiRequest, {
       rateLimitKey: validated.rateLimitKey,
     });
   } catch (error) {

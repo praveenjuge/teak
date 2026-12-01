@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { internalQuery } from "./_generated/server";
-import { readCardAllowance } from "./card/quota";
-import { readAccountLocale } from "./settings/preferences";
+import { internalQuery } from "../_generated/server";
+import { readCardAllowance } from "../card/quota";
+import { readAccountLocale } from "../settings/preferences";
 
 export const profileForUser = internalQuery({
   args: { teakUserId: v.string(), includeUsage: v.optional(v.boolean()) },

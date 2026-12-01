@@ -257,12 +257,15 @@ describe("public API and Raycast order", () => {
     const seen: string[] = [];
     let cursor: string | undefined;
     for (let index = 0; index < 20; index += 1) {
-      const page = await t.query(internal.publicApi.scanCardsPageForUser, {
-        userId: "owner",
-        sort,
-        scanLimit: 1,
-        ...(cursor ? { cursor } : {}),
-      });
+      const page = await t.query(
+        internal.publicApi.cards.scanCardsPageForUser,
+        {
+          userId: "owner",
+          sort,
+          scanLimit: 1,
+          ...(cursor ? { cursor } : {}),
+        }
+      );
       seen.push(...contents(page.items));
       const next = page.itemCursors.at(-1) ?? page.nextCursor;
       if (!(next && page.nextCursor)) {
@@ -293,7 +296,7 @@ describe("public API and Raycast order", () => {
       JSON.stringify({ mode: "index", cursor: null, pageOffset: 0 })
     );
     await expect(
-      t.query(internal.publicApi.scanCardsPageForUser, {
+      t.query(internal.publicApi.cards.scanCardsPageForUser, {
         userId: "owner",
         cursor: legacy,
         scanLimit: 10,
@@ -451,7 +454,7 @@ const readApiCards = async (
   const seen: string[] = [];
   let cursor: string | undefined;
   for (let index = 0; index < 20; index += 1) {
-    const page = await t.query(internal.publicApi.scanCardsPageForUser, {
+    const page = await t.query(internal.publicApi.cards.scanCardsPageForUser, {
       userId: "owner",
       scanLimit: 1,
       ...args,
@@ -474,12 +477,15 @@ const searchApiCards = async (
   const seen: string[] = [];
   let cursor: string | undefined;
   for (let index = 0; index < 20; index += 1) {
-    const page = await t.query(internal.publicApi.searchCardsPageForUser, {
-      userId: "owner",
-      limit: 1,
-      ...args,
-      ...(cursor ? { cursor } : {}),
-    });
+    const page = await t.query(
+      internal.publicApi.cards.searchCardsPageForUser,
+      {
+        userId: "owner",
+        limit: 1,
+        ...args,
+        ...(cursor ? { cursor } : {}),
+      }
+    );
     seen.push(...contents(page.items));
     if (!page.pageInfo.nextCursor) {
       return seen;
@@ -609,7 +615,7 @@ describe("an API cursor issued before the saved-date order", () => {
   test("a cursor anchored on createdAt, from before the savedAt order, is refused", async () => {
     const { t } = await setup();
     await expect(
-      t.query(internal.publicApi.scanCardsPageForUser, {
+      t.query(internal.publicApi.cards.scanCardsPageForUser, {
         userId: "owner",
         sort: "newest",
         scanLimit: 10,

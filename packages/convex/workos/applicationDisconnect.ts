@@ -1,19 +1,16 @@
 import { edgeIdentityKeyForWorkosUser } from "@teak/files-protocol";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
+import { internal } from "../_generated/api";
 import {
   type ActionCtx,
   internalAction,
   internalMutation,
   internalQuery,
-} from "./_generated/server";
-import { CONNECT_CONSENT_ID } from "./shared/workosIds";
-import {
-  deleteAuthorizedApp,
-  listAuthorizedAppsPage,
-} from "./workos/authorizedApps";
-import { isWorkosApiConfigured } from "./workos/client";
-import { resolveOwner } from "./workosIdentity";
+} from "../_generated/server";
+import { CONNECT_CONSENT_ID } from "../shared/workosIds";
+import { deleteAuthorizedApp, listAuthorizedAppsPage } from "./authorizedApps";
+import { isWorkosApiConfigured } from "./client";
+import { resolveOwner } from "./identity";
 
 const principalValidator = {
   workosUserId: v.string(),
@@ -193,7 +190,7 @@ export async function disconnectApplication(
     return 503;
   }
   const checked = await ctx.runMutation(
-    internal.workosApplicationDisconnect.check,
+    internal.workos.applicationDisconnect.check,
     principal
   );
   if (checked.status === "denied") {
@@ -217,7 +214,7 @@ export async function disconnectApplication(
   } catch {
     return 503;
   }
-  await ctx.runMutation(internal.workosApplicationDisconnect.revoke, {
+  await ctx.runMutation(internal.workos.applicationDisconnect.revoke, {
     userId: checked.userId,
     workosUserId: principal.workosUserId,
     clientId: principal.clientId,

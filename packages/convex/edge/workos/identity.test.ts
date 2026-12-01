@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
-import { setOwnerVerified } from "../__tests__/helpers/workosOwner.test-utils";
-import { api, internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
-import { newBackend, workosClaims } from "./helpers.testUtils";
+import { setOwnerVerified } from "../../__tests__/helpers/workosOwner.test-utils";
+import { api, internal } from "../../_generated/api";
+import type { Doc } from "../../_generated/dataModel";
+import { newBackend, workosClaims } from "../helpers.testUtils";
 
 const setup = () => {
   const t = newBackend();
@@ -25,7 +25,7 @@ const seed = (t: Backend, fields: Partial<Doc<"users">> = {}) =>
   );
 
 const resolve = (t: Backend) =>
-  t.query(internal.workosIdentity.resolveWorkosOwner, input);
+  t.query(internal.workos.identity.resolveWorkosOwner, input);
 const snapshot = (t: Backend) =>
   t.run(async (ctx) => ({
     users: await ctx.db.query("users").take(10),
@@ -57,7 +57,7 @@ describe("read-only canonical WorkOS owner resolution", () => {
     const t = setup();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      await t.query(internal.workosIdentity.resolveWorkosOwner, {
+      await t.query(internal.workos.identity.resolveWorkosOwner, {
         workosUserId: "user_provider",
         verification: { kind: "session", emailVerified: true },
       });
@@ -95,7 +95,7 @@ describe("read-only canonical WorkOS owner resolution", () => {
       { kind: "stored" as const },
     ]) {
       expect(
-        await t.query(internal.workosIdentity.resolveWorkosOwner, {
+        await t.query(internal.workos.identity.resolveWorkosOwner, {
           ...input,
           verification,
         })
@@ -111,7 +111,7 @@ describe("read-only canonical WorkOS owner resolution", () => {
       { kind: "session" as const, emailVerified: true },
     ]) {
       expect(
-        await t.query(internal.workosIdentity.resolveWorkosOwner, {
+        await t.query(internal.workos.identity.resolveWorkosOwner, {
           ...input,
           verification,
         })
@@ -148,11 +148,11 @@ describe("read-only canonical WorkOS owner resolution", () => {
       verification: { kind: "stored" as const },
     };
     expect(
-      await t.query(internal.workosIdentity.resolveWorkosOwner, stored)
+      await t.query(internal.workos.identity.resolveWorkosOwner, stored)
     ).toEqual({ status: "ok", teakUserId: "permanent-owner" });
     await setOwnerVerified(t, input.workosUserId, false);
     expect(
-      await t.query(internal.workosIdentity.resolveWorkosOwner, stored)
+      await t.query(internal.workos.identity.resolveWorkosOwner, stored)
     ).toEqual({ status: "denied", reason: "verify_email" });
   });
 
@@ -161,10 +161,13 @@ describe("read-only canonical WorkOS owner resolution", () => {
     async (emailVerified) => {
       const t = setup();
       await seed(t);
-      const result = await t.query(internal.workosIdentity.resolveWorkosOwner, {
-        ...input,
-        verification: { kind: "session", emailVerified },
-      });
+      const result = await t.query(
+        internal.workos.identity.resolveWorkosOwner,
+        {
+          ...input,
+          verification: { kind: "session", emailVerified },
+        }
+      );
       expect(result).toEqual(
         emailVerified
           ? { status: "ok", teakUserId: "permanent-owner" }
@@ -189,7 +192,7 @@ describe("read-only canonical WorkOS owner resolution", () => {
       const t = setup();
       await seed(t, { [field]: 1 });
       expect(
-        await t.query(internal.workosIdentity.resolveWorkosOwner, {
+        await t.query(internal.workos.identity.resolveWorkosOwner, {
           ...input,
           verification: { kind: "session", emailVerified: true },
         })
@@ -211,7 +214,7 @@ describe("read-only canonical WorkOS owner resolution", () => {
       reason: "deleting_user",
     });
     expect(
-      await t.query(internal.workosIdentity.resolveWorkosOwner, {
+      await t.query(internal.workos.identity.resolveWorkosOwner, {
         ...input,
         verification: { kind: "session", emailVerified: true },
       })
@@ -239,7 +242,7 @@ describe("read-only canonical WorkOS owner resolution", () => {
       { kind: "session" as const, emailVerified: true },
     ]) {
       expect(
-        await t.query(internal.workosIdentity.resolveWorkosOwner, {
+        await t.query(internal.workos.identity.resolveWorkosOwner, {
           ...input,
           verification,
         })

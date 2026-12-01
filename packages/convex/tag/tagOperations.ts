@@ -441,7 +441,7 @@ export const runTagOperationBatch = internalMutation({
 
 /**
  * Renaming, merging and deleting tags, once for every surface: the app's
- * functions below, and the public API's in `publicApiTags`.
+ * functions below, and the public API's in `publicApi/tags.ts`.
  */
 export const tagOperationOwnerOperations = {
   start: ownerMutation({

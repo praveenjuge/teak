@@ -9,7 +9,6 @@ import {
 } from "../../card/documentText";
 import type { CardWithUrls } from "../../card/queryUtils";
 import { withTranscripts } from "../../card/textContents";
-import type { SearchCardsPageArgs } from "../../publicApi";
 import { ensureRelevanceScores } from "../../search/relevanceActions";
 import { fetchSemanticRanking } from "../../search/semanticActions";
 import { API_SEARCH_TIMEOUT_MS } from "../../search/timeouts";
@@ -30,6 +29,7 @@ import {
 } from "../../shared/search/relevance";
 import { tryResolveObjectUrl } from "../../storage/fileUrls";
 import { captureBackendEvent } from "../../telemetry/posthog";
+import type { SearchCardsPageArgs } from "../cards";
 import { relevanceCursorRanked } from "../cursors";
 import { parseOptionalString } from "../validation";
 import { respondIdempotently } from "./idempotency";
@@ -158,7 +158,7 @@ const handleCreateUploadRequest = async (
   const uploadPayload = parsedUploadPayload.body;
 
   const result = await ctx.runMutation(
-    internal.publicApiUploads.generateUploadUrlForUser,
+    internal.publicApi.uploads.generateUploadUrlForUser,
     {
       ...uploadPayload,
       userId,
@@ -191,7 +191,7 @@ const handleCardsListRequest = async (
   let folderId: Id<"folders"> | undefined;
   if (options.folder) {
     const folder = await ctx.runQuery(
-      internal.publicApiFolders.getFolderForUser,
+      internal.publicApi.folders.getFolderForUser,
       { userId, folderId: options.folder }
     );
     if (!folder) {
@@ -298,28 +298,31 @@ const handleCardsListRequest = async (
       options.sort === "shuffle"
     );
   if (pinnedInOrder) {
-    cardsPage = await ctx.runQuery(internal.publicApi.pinnedCardsPageForUser, {
-      userId: queryArgs.userId,
-      showTrashOnly: queryArgs.showTrashOnly,
-      archived: queryArgs.archived,
-      folderId: queryArgs.folderId,
-      styleFilters: queryArgs.styleFilters,
-      hueFilters: queryArgs.hueFilters,
-      hexFilters: queryArgs.hexFilters,
-      type: queryArgs.type,
-      types: queryArgs.types,
-      favorited: queryArgs.favorited,
-      createdAfter: queryArgs.createdAfter,
-      createdBefore: queryArgs.createdBefore,
-      tags: queryArgs.tags,
-      sites: queryArgs.sites,
-      phrases: queryArgs.phrases,
-      prices: queryArgs.prices,
-      done: queryArgs.done,
-      todo: queryArgs.todo,
-      folderNames: queryArgs.folderNames,
-      expression: queryArgs.expression,
-    });
+    cardsPage = await ctx.runQuery(
+      internal.publicApi.cards.pinnedCardsPageForUser,
+      {
+        userId: queryArgs.userId,
+        showTrashOnly: queryArgs.showTrashOnly,
+        archived: queryArgs.archived,
+        folderId: queryArgs.folderId,
+        styleFilters: queryArgs.styleFilters,
+        hueFilters: queryArgs.hueFilters,
+        hexFilters: queryArgs.hexFilters,
+        type: queryArgs.type,
+        types: queryArgs.types,
+        favorited: queryArgs.favorited,
+        createdAfter: queryArgs.createdAfter,
+        createdBefore: queryArgs.createdBefore,
+        tags: queryArgs.tags,
+        sites: queryArgs.sites,
+        phrases: queryArgs.phrases,
+        prices: queryArgs.prices,
+        done: queryArgs.done,
+        todo: queryArgs.todo,
+        folderNames: queryArgs.folderNames,
+        expression: queryArgs.expression,
+      }
+    );
   } else if (options.sort === "shuffle" && options.shuffleSeed !== undefined) {
     const items: CardWithUrls[] = [];
     let cursor = options.cursor;
@@ -330,7 +333,7 @@ const handleCardsListRequest = async (
       read++
     ) {
       const page = await ctx.runQuery(
-        internal.publicApi.shuffleCardsPageForUser,
+        internal.publicApi.cards.shuffleCardsPageForUser,
         {
           ...queryArgs,
           cursor,
@@ -371,13 +374,16 @@ const handleCardsListRequest = async (
         })
       : undefined;
     relevanceRanked = relevance ? relevance.scores !== undefined : undefined;
-    cardsPage = await ctx.runQuery(internal.publicApi.searchCardsPageForUser, {
-      ...queryArgs,
-      limit: options.limit,
-      searchQuery: options.searchQuery,
-      tag: options.tag,
-      ...(relevance ? { relevance } : {}),
-    });
+    cardsPage = await ctx.runQuery(
+      internal.publicApi.cards.searchCardsPageForUser,
+      {
+        ...queryArgs,
+        limit: options.limit,
+        searchQuery: options.searchQuery,
+        tag: options.tag,
+        ...(relevance ? { relevance } : {}),
+      }
+    );
   } else {
     const items: CardWithUrls[] = [];
     let cursor = options.cursor;
@@ -391,7 +397,7 @@ const handleCardsListRequest = async (
         MAX_QUERY_SCAN - scannedRows
       );
       const scanPage = await ctx.runQuery(
-        internal.publicApi.scanCardsPageForUser,
+        internal.publicApi.cards.scanCardsPageForUser,
         {
           ...queryArgs,
           cursor,
@@ -484,7 +490,7 @@ export const relevanceForPage = async (
     return {};
   }
   const candidates = await ctx.runQuery(
-    internal.publicApi.searchCardsPageForUser,
+    internal.publicApi.cards.searchCardsPageForUser,
     candidateArgs
   );
   const { outcome, scores } = await ensureRelevanceScores(ctx, {
@@ -1042,7 +1048,7 @@ const handleCardChangesRequest = async (
   }
 
   const changes = await ctx.runQuery(
-    internal.publicApi.listCardChangesForUser,
+    internal.publicApi.cards.listCardChangesForUser,
     {
       cursor: parseOptionalString(searchParams.get("cursor")),
       limit,
@@ -1129,7 +1135,7 @@ const handleBulkCardsRequest = async (
       userId,
     },
     () =>
-      ctx.runMutation(internal.publicApi.executeBulkCardsForUser, {
+      ctx.runMutation(internal.publicApi.cards.executeBulkCardsForUser, {
         cardSource,
         items,
         operation,

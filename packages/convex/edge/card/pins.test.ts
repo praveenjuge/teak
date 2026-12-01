@@ -240,23 +240,29 @@ describe("pinning cards to the top of the library", () => {
     await pin(a);
     await pin(b);
 
-    const page = await t.query(internal.publicApi.pinnedCardsPageForUser, {
-      userId: "owner",
-    });
+    const page = await t.query(
+      internal.publicApi.cards.pinnedCardsPageForUser,
+      {
+        userId: "owner",
+      }
+    );
     expect(page.items.map((card: { content: string }) => card.content)).toEqual(
       ["Bravo", "Alpha"]
     );
     expect(page.pageInfo).toEqual({ nextCursor: null, hasMore: false });
-    const favorites = await t.query(internal.publicApi.pinnedCardsPageForUser, {
-      userId: "owner",
-      favorited: true,
-    });
+    const favorites = await t.query(
+      internal.publicApi.cards.pinnedCardsPageForUser,
+      {
+        userId: "owner",
+        favorited: true,
+      }
+    );
     expect(
       favorites.items.map((card: { content: string }) => card.content)
     ).toEqual(["Bravo"]);
     expect(
       (
-        await t.query(internal.publicApi.pinnedCardsPageForUser, {
+        await t.query(internal.publicApi.cards.pinnedCardsPageForUser, {
           userId: "owner",
           archived: "only",
         })

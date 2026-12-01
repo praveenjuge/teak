@@ -39,7 +39,7 @@ test("after finalize, neither a stored owner nor a fresh sign-in revives the ide
   const owner = await t.run((ctx) => ctx.db.get(ownerId));
   expect(owner?.deletedAt).toEqual(expect.any(Number));
   expect(
-    await t.query(internal.workosIdentity.resolveWorkosOwner, {
+    await t.query(internal.workos.identity.resolveWorkosOwner, {
       workosUserId: "user_DELETE",
       verification: { kind: "stored" },
     })

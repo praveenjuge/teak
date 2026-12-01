@@ -1,19 +1,19 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation, internalQuery } from "./_generated/server";
-import { folderOwnerOperations } from "./folder/folders";
-import { requireFolderForUser } from "./folder/lookup";
+import type { Id } from "../_generated/dataModel";
+import { internalMutation, internalQuery } from "../_generated/server";
+import { folderOwnerOperations } from "../folder/folders";
+import { requireFolderForUser } from "../folder/lookup";
 import {
   applyFolderMembershipToCards,
   smartFolderMembership,
-} from "./folder/membership";
+} from "../folder/membership";
 import {
   folderRuleRunValidator,
   getFolderRuleRunForUser as readFolderRuleRun,
   undoFolderRuleRunForUser as undoFolderRuleRun,
-} from "./folder/rules";
-import { apiMutation, apiQuery } from "./ownerOperation";
-import { requireTeakUserId } from "./securitySessions";
+} from "../folder/rules";
+import { apiMutation, apiQuery } from "../ownerOperation";
+import { requireTeakUserId } from "../securitySessions";
 
 // The public API's folder functions: the app's folder operations for the
 // credential's owner, and the card and rule-run changes only the API takes.

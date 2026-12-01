@@ -1,32 +1,66 @@
 import type { PaginationResult } from "convex/server";
 import { ConvexError, type ObjectType, v } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
   type MutationCtx,
-} from "./_generated/server";
-import { applyCardAction, normalizeBulkTags } from "./card/bulkActions";
+} from "../_generated/server";
+import { applyCardAction, normalizeBulkTags } from "../card/bulkActions";
 import {
   apiCardSourceValidator,
   createCardForUserHandler,
-} from "./card/createCard";
-import { cardReturnValidator } from "./card/getCards";
+} from "../card/createCard";
+import { cardReturnValidator } from "../card/getCards";
 import {
   archivedFilterValidator,
   buildFolderCardListQuery,
   buildTagCardListQuery,
   cardListScope,
-} from "./card/listQuery";
-import { readPinnedCards } from "./card/pins";
-import { queueCardProcessing } from "./card/processingRuns";
-import { finishCards } from "./card/queryUtils";
-import { pageShuffleWalk, shuffleSegmentCount } from "./card/shuffle";
+} from "../card/listQuery";
+import { readPinnedCards } from "../card/pins";
+import { queueCardProcessing } from "../card/processingRuns";
+import { finishCards } from "../card/queryUtils";
+import { pageShuffleWalk, shuffleSegmentCount } from "../card/shuffle";
 import {
   type CardFieldEdit,
   updateCardFieldsForUserHandler,
-} from "./card/updateCard";
-import { isInvalidCursorError } from "./convexFailures";
+} from "../card/updateCard";
+import { isInvalidCursorError } from "../convexFailures";
+import {
+  listCardTombstonesSince,
+  type TombstoneCursor,
+} from "../publicApiTombstones";
+import {
+  limitApiRequests,
+  limitInvalidApiAuth,
+  rateLimitResultValidator,
+} from "../rateLimiter";
+import { cardTypeValidator } from "../schema/validators/cards";
+import { relevanceScoreValidator } from "../search/relevanceCache";
+import { resolveFolderNames } from "../search/searchPlanner";
+import { searchTooBroad } from "../search/searchReads";
+import { requireTeakUserId, type TeakUserId } from "../securitySessions";
+import type { BulkCardAction } from "../shared/bulkCardActions";
+import { bulkItemProblem } from "../shared/bulkItems";
+import {
+  explainInvalidCardSource,
+  normalizeCardSource,
+} from "../shared/cardSource";
+import {
+  CARD_ERROR_CODES,
+  type CardType,
+  cardTypes,
+} from "../shared/constants";
+import { BULK_CARD_OPERATIONS } from "../shared/publicApiContract";
+import { clampPublicApiLimit } from "../shared/publicApiLimits";
+import {
+  isShuffleSeed,
+  shuffleBySeed,
+  shuffleRank,
+} from "../shared/search/shuffle";
+import { isSafeExternalUrl, UnsafeUrlError } from "../shared/utils/safeUrl";
+import { queueBackendEvent } from "../telemetry/schedule";
 import {
   decodeChangesCursor,
   decodeCursor,
@@ -38,7 +72,7 @@ import {
   isAfterShuffleAnchor,
   matchAnchorOf,
   type ShuffleApiCursor,
-} from "./publicApi/cursors";
+} from "./cursors";
 import {
   apiCardSortValidator,
   isAfterMatchAnchor,
@@ -56,43 +90,13 @@ import {
   semanticOption,
   semanticSearchArgs,
   similarityOption,
-} from "./publicApi/search";
+} from "./search";
 import {
   explainCardTypeMismatch,
   explainInvalidTags,
   explainOversizedText,
   parseStringArray,
-} from "./publicApi/validation";
-import {
-  listCardTombstonesSince,
-  type TombstoneCursor,
-} from "./publicApiTombstones";
-import {
-  limitApiRequests,
-  limitInvalidApiAuth,
-  rateLimitResultValidator,
-} from "./rateLimiter";
-import { cardTypeValidator } from "./schema/validators/cards";
-import { relevanceScoreValidator } from "./search/relevanceCache";
-import { resolveFolderNames } from "./search/searchPlanner";
-import { searchTooBroad } from "./search/searchReads";
-import { requireTeakUserId, type TeakUserId } from "./securitySessions";
-import type { BulkCardAction } from "./shared/bulkCardActions";
-import { bulkItemProblem } from "./shared/bulkItems";
-import {
-  explainInvalidCardSource,
-  normalizeCardSource,
-} from "./shared/cardSource";
-import { CARD_ERROR_CODES, type CardType, cardTypes } from "./shared/constants";
-import { BULK_CARD_OPERATIONS } from "./shared/publicApiContract";
-import { clampPublicApiLimit } from "./shared/publicApiLimits";
-import {
-  isShuffleSeed,
-  shuffleBySeed,
-  shuffleRank,
-} from "./shared/search/shuffle";
-import { isSafeExternalUrl, UnsafeUrlError } from "./shared/utils/safeUrl";
-import { queueBackendEvent } from "./telemetry/schedule";
+} from "./validation";
 
 const pageInfoValidator = v.object({
   nextCursor: v.union(v.string(), v.null()),

@@ -2367,7 +2367,7 @@ describe("page snapshots", () => {
     expect(await response.json()).toEqual(upload);
     expect(getFunctionName(runMutation.mock.calls[1][0])).toBe(
       getFunctionName(
-        internal.publicApiPageSnapshots.createPageSnapshotUploadForUser
+        internal.publicApi.pageSnapshots.createPageSnapshotUploadForUser
       )
     );
     expect(runMutation.mock.calls[1][1]).toEqual({
@@ -2389,7 +2389,7 @@ describe("page snapshots", () => {
       )
     ).not.toContain(
       getFunctionName(
-        internal.publicApiPageSnapshots.createPageSnapshotUploadForUser
+        internal.publicApi.pageSnapshots.createPageSnapshotUploadForUser
       )
     );
   });

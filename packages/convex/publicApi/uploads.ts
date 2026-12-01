@@ -1,32 +1,32 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, type MutationCtx } from "./_generated/server";
-import { uploadCardSourceValidator } from "./card/createCard";
-import { ensureCardQuotaAvailable } from "./card/quota";
-import { createUploadedCardForUser } from "./card/uploadCard";
+import { internalMutation, type MutationCtx } from "../_generated/server";
+import { uploadCardSourceValidator } from "../card/createCard";
+import { ensureCardQuotaAvailable } from "../card/quota";
+import { createUploadedCardForUser } from "../card/uploadCard";
 import {
   checkEmailAttachmentClaim,
   completeEmailAttachment,
   emailAttachmentClaimValidator,
-} from "./inbound/attachmentClaims";
-import { cardTypeValidator } from "./schema/validators/cards";
-import { requireTeakUserId } from "./securitySessions";
-import type { CardType } from "./shared/constants";
+} from "../inbound/attachmentClaims";
+import { cardTypeValidator } from "../schema/validators/cards";
+import { requireTeakUserId } from "../securitySessions";
+import type { CardType } from "../shared/constants";
 import {
   FileFormatValidationError,
   fileUploadErrorCode,
   MAX_FILE_SIZE,
   validateFileName,
   validateUploadFile,
-} from "./shared/fileFormats";
+} from "../shared/fileFormats";
 import {
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,
   MarkdownContentError,
   validateMarkdownByteLength,
-} from "./shared/markdown";
-import { signedUploadUrl } from "./storage/coreWorkerClient";
-import { ensureObjectOwnership } from "./storage/ownership";
-import { buildR2ObjectKey, PENDING_UPLOAD_CARD_ID } from "./storage/r2";
+} from "../shared/markdown";
+import { signedUploadUrl } from "../storage/coreWorkerClient";
+import { ensureObjectOwnership } from "../storage/ownership";
+import { buildR2ObjectKey, PENDING_UPLOAD_CARD_ID } from "../storage/r2";
 
 const UPLOAD_URL_EXPIRES_IN_SECONDS = 60 * 10;
 

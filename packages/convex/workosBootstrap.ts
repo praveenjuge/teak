@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import { type MutationCtx, mutation } from "./_generated/server";
 import { getWorkosBootstrapIdentity } from "./securitySessions";
 import { isStorableEmail, normalizeIdentityEmail } from "./shared/workosIds";
-import { signupContextArgs } from "./workosUsers";
+import { signupContextArgs } from "./workos/users";
 
 export const bootstrapResult = v.union(
   v.object({ status: v.literal("ok"), teakUserId: v.string() }),
@@ -30,21 +30,22 @@ const bootstrap = async (
   if (!isStorableEmail(email)) {
     return { status: "quarantined" as const, reason: "invalid_profile" };
   }
-  const linked: FunctionReturnType<typeof internal.workosUsers.linkWorkosUser> =
-    await ctx.runMutation(internal.workosUsers.linkWorkosUser, {
-      workosUserId: identity.workosUserId,
-      email,
-      ...(identity.name ? { name: identity.name } : {}),
-      ...signup,
-    });
+  const linked: FunctionReturnType<
+    typeof internal.workos.users.linkWorkosUser
+  > = await ctx.runMutation(internal.workos.users.linkWorkosUser, {
+    workosUserId: identity.workosUserId,
+    email,
+    ...(identity.name ? { name: identity.name } : {}),
+    ...signup,
+  });
   if (linked.status === "quarantined") {
     return linked.reason === "signups_frozen"
       ? { status: "frozen" as const }
       : linked;
   }
   const resolved: FunctionReturnType<
-    typeof internal.workosIdentity.resolveWorkosOwner
-  > = await ctx.runQuery(internal.workosIdentity.resolveWorkosOwner, {
+    typeof internal.workos.identity.resolveWorkosOwner
+  > = await ctx.runQuery(internal.workos.identity.resolveWorkosOwner, {
     workosUserId: identity.workosUserId,
     verification: { kind: "session", emailVerified: identity.emailVerified },
   });

@@ -108,7 +108,7 @@ describe("POST /v1/cards/{cardId}/highlights", () => {
     });
     const [ref, args] = runMutation.mock.calls[1] ?? [];
     expect(nameOf(ref)).toBe(
-      getFunctionName(internal.publicApiHighlights.createHighlightForUser)
+      getFunctionName(internal.publicApi.highlights.createHighlightForUser)
     );
     const text =
       "Plant marigolds around the tomatoes. Water in the morning. In summer, water in the morning again.";
@@ -228,7 +228,7 @@ describe("the other highlight operations", () => {
       body.items.map((item: { anchored: boolean }) => item.anchored)
     ).toEqual([true, false]);
     expect(nameOf(runQuery.mock.calls[0]?.[0])).toBe(
-      getFunctionName(internal.publicApiHighlights.listHighlightsForUser)
+      getFunctionName(internal.publicApi.highlights.listHighlightsForUser)
     );
   });
 
@@ -323,7 +323,7 @@ describe("the other highlight operations", () => {
     const call = runQuery.mock.calls.find(
       ([ref]) =>
         nameOf(ref) ===
-        getFunctionName(internal.publicApiHighlights.listHighlightsForUser)
+        getFunctionName(internal.publicApi.highlights.listHighlightsForUser)
     );
     expect(call?.[1]).toMatchObject({ cardId: "card_1" });
   });

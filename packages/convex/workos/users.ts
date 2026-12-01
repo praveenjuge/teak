@@ -1,16 +1,16 @@
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
-import { readSignupsPaused } from "./adminAccess";
-import { startVaultSetup } from "./card/defaultCards";
-import { SIGNUP_PLATFORMS, signupMethodFromWorkos } from "./shared/analytics";
+import { internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { internalMutation, type MutationCtx } from "../_generated/server";
+import { readSignupsPaused } from "../adminAccess";
+import { startVaultSetup } from "../card/defaultCards";
+import { SIGNUP_PLATFORMS, signupMethodFromWorkos } from "../shared/analytics";
 import {
   isStorableEmail,
   normalizeIdentityEmail,
   WORKOS_USER_ID,
-} from "./shared/workosIds";
-import { queueUserCreated } from "./telemetry/schedule";
+} from "../shared/workosIds";
+import { queueUserCreated } from "../telemetry/schedule";
 
 /**
  * Where a sign-in came from, for a new account's `user_signed_up`: the app
@@ -90,7 +90,7 @@ const syncOwnerFromClaims = async (
 // Sign-in (`ensureUser`) calls this once WorkOS's signed session claims say the
 // address is verified. It links the WorkOS user to the Teak owner that already
 // carries its ID, or creates a new owner when sign-ups are open. The resolver
-// (`workosIdentity.ts`) still decides whether a linked owner may sign in.
+// (`workos/identity.ts`) still decides whether a linked owner may sign in.
 export const linkWorkosUser = internalMutation({
   args: {
     workosUserId: v.string(),

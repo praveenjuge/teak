@@ -195,16 +195,19 @@ describe("like: in the grid", () => {
       cards.image,
       cards.near,
     ]);
-    const page = await env.t.query(internal.publicApi.searchCardsPageForUser, {
-      userId: "owner",
-      limit: 50,
-      similarity: { kind: "like", cardId: cards.anchor },
-      semanticRanking: [
-        { cardId: cards.near, score: 0.7 },
-        { cardId: cards.far, score: 0.1 },
-      ] as { cardId: Id<"cards">; score: number }[],
-      expression: "-confidential",
-    });
+    const page = await env.t.query(
+      internal.publicApi.cards.searchCardsPageForUser,
+      {
+        userId: "owner",
+        limit: 50,
+        similarity: { kind: "like", cardId: cards.anchor },
+        semanticRanking: [
+          { cardId: cards.near, score: 0.7 },
+          { cardId: cards.far, score: 0.1 },
+        ] as { cardId: Id<"cards">; score: number }[],
+        expression: "-confidential",
+      }
+    );
     expect(page.items.map((card: { _id: string }) => card._id)).toEqual([
       cards.near,
     ]);
@@ -381,13 +384,16 @@ test("the API lists a card's neighbors the same way", async () => {
   const ids: string[] = [];
   let cursor: string | undefined;
   for (let index = 0; index < 5; index += 1) {
-    const page = await env.t.query(internal.publicApi.searchCardsPageForUser, {
-      userId: "owner",
-      limit: 1,
-      similarity: { kind: "like", cardId: cards.anchor },
-      semanticRanking: ranking as { cardId: Id<"cards">; score: number }[],
-      ...(cursor ? { cursor } : {}),
-    });
+    const page = await env.t.query(
+      internal.publicApi.cards.searchCardsPageForUser,
+      {
+        userId: "owner",
+        limit: 1,
+        similarity: { kind: "like", cardId: cards.anchor },
+        semanticRanking: ranking as { cardId: Id<"cards">; score: number }[],
+        ...(cursor ? { cursor } : {}),
+      }
+    );
     ids.push(...page.items.map((card: { _id: string }) => card._id));
     if (!page.pageInfo.nextCursor) {
       break;
