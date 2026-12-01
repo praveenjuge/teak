@@ -104,6 +104,7 @@ const setup = async () => {
         createdAt: 1,
         updatedAt: 1,
         ...fields,
+        savedAt: fields.savedAt ?? fields.createdAt ?? 1,
       })
     );
 

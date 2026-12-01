@@ -127,6 +127,7 @@ test("me reports active cards against the free limit, not trashed ones", async (
         type: "text",
         content: "note",
         createdAt: 1,
+        savedAt: 1,
         updatedAt: 1,
         ...(isDeleted ? { isDeleted, deletedAt: 1 } : {}),
       });

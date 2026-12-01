@@ -50,6 +50,7 @@ test("the episode audio is the card's while stored, and forgotten after", async 
     ctx.db.insert("cards", {
       content: "https://podcast.example.com/episodes/42",
       createdAt: 1,
+      savedAt: 1,
       type: "link",
       updatedAt: 1,
       url: "https://podcast.example.com/episodes/42",
@@ -84,6 +85,7 @@ test("a key outside the owner's storage is never listed on the card", async () =
     ctx.db.insert("cards", {
       content: "x",
       createdAt: 1,
+      savedAt: 1,
       type: "link",
       updatedAt: 1,
       userId: "owner",
@@ -113,6 +115,7 @@ test("a card that is gone lists nothing", async () => {
     const id = await ctx.db.insert("cards", {
       content: "x",
       createdAt: 1,
+      savedAt: 1,
       type: "link",
       updatedAt: 1,
       userId: "owner",
@@ -145,6 +148,7 @@ test("forgetting the audio mid account deletion leaves the deletion's batch alon
     const cardId = await ctx.db.insert("cards", {
       content: "https://podcast.example.com/episodes/42",
       createdAt: 1,
+      savedAt: 1,
       type: "link",
       updatedAt: 1,
       url: "https://podcast.example.com/episodes/42",

@@ -49,6 +49,7 @@ const setup = async () => {
         createdAt: 1000,
         updatedAt: 1000,
         ...seed,
+        savedAt: seed.savedAt ?? seed.createdAt ?? 1000,
       });
       await onCardChanged(ctx, cardId);
       return cardId;
@@ -173,6 +174,7 @@ describe("library-wide tag operations", () => {
         content: "late",
         tags: ["draft"],
         createdAt: 1,
+        savedAt: 1,
         updatedAt: 1,
       })
     );
@@ -200,6 +202,7 @@ describe("library-wide tag operations", () => {
         content: "late",
         tags: ["draft"],
         createdAt: 1,
+        savedAt: 1,
         updatedAt: 1,
       })
     );
@@ -210,6 +213,7 @@ describe("library-wide tag operations", () => {
         generation: 1,
         offset: 0,
         pending: true,
+        tagGeneration: 1,
         userId: "owner",
       })
     );
@@ -242,6 +246,7 @@ describe("library-wide tag operations", () => {
         generation: 1,
         offset: 0,
         pending: true,
+        tagGeneration: 1,
         userId: "stranger",
       })
     );
@@ -667,6 +672,7 @@ describe("tag summary snapshot", () => {
         content: "suggested",
         aiTags: ["design systems"],
         createdAt: 1000,
+        savedAt: 1000,
         updatedAt: 1000,
       });
       // The tag sync is queued, not run.
@@ -746,6 +752,7 @@ describe("tag summary snapshot", () => {
         content: "many tags",
         tags,
         createdAt: 1000,
+        savedAt: 1000,
         updatedAt: 1000,
       });
       await onCardChanged(ctx, id);
@@ -921,6 +928,7 @@ describe("tag summary snapshot", () => {
           type: "text",
           content: `card ${index}`,
           createdAt: 1000,
+          savedAt: 1000,
           updatedAt: 1000,
           tags: [row.tag],
         });
@@ -979,6 +987,7 @@ describe("tag summary snapshot", () => {
           type: "text",
           content: `card ${index}`,
           createdAt: 5000,
+          savedAt: 5000,
           updatedAt: 5000,
           tags: ["big"],
         });
@@ -1096,6 +1105,7 @@ describe("tag listings with many small tags", () => {
           type: "text",
           content: tag,
           createdAt: 1000 + index,
+          savedAt: 1000 + index,
           updatedAt: 1000,
           tags: [tag],
         });
@@ -1147,6 +1157,7 @@ describe("tag listings with many small tags", () => {
           type: "text",
           content: tag,
           createdAt: 1000,
+          savedAt: 1000,
           updatedAt: 1000,
           tags: [tag],
         });

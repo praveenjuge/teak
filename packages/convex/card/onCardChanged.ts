@@ -185,7 +185,7 @@ const cardSyncSnapshotFromCard = (card: Doc<"cards">): CardSyncSnapshot => ({
   isFavorited: card.isFavorited,
   isArchived: card.isArchived === true ? true : undefined,
   cardCreatedAt: card.createdAt,
-  cardSavedAt: card.savedAt ?? card.createdAt,
+  cardSavedAt: card.savedAt,
 });
 
 export type TagSyncSnapshotUpdate =
@@ -261,9 +261,7 @@ export const restartCardSearchTagSync = async (
       sourceUpdatedAt,
       ...snapshot,
       tagCountsChanged: mayChangeTagCounts(existingState, snapshotUpdate),
-      tagGeneration: keepsTagRows
-        ? (existingState.tagGeneration ?? existingState.generation)
-        : generation,
+      tagGeneration: keepsTagRows ? existingState.tagGeneration : generation,
     });
     await scheduleCardSearchTagSync(ctx, cardId, userId, generation);
   } else {
@@ -346,7 +344,7 @@ export const onCardChanged = async (
   }
 
   const { isHidden, urlHost } = deriveCardFields(card);
-  const cardSavedAt = card.savedAt ?? card.createdAt;
+  const cardSavedAt = card.savedAt;
 
   const value = {
     cardId,
@@ -555,9 +553,10 @@ export const syncCardSearchTagsBatchHandler = async (
             isFavorited: card.isFavorited,
             isArchived: card.isArchived === true ? true : undefined,
             cardCreatedAt: card.createdAt,
-            cardSavedAt: card.savedAt ?? card.createdAt,
+            cardSavedAt: card.savedAt,
           }
         : {}),
+      tagGeneration: 1,
     });
     state = await ctx.db.get("cardSearchTagSyncStates", stateId);
   }
@@ -570,7 +569,7 @@ export const syncCardSearchTagsBatchHandler = async (
   }
 
   const chainGeneration = generation ?? state.generation;
-  const tagGeneration = state.tagGeneration ?? state.generation;
+  const { tagGeneration } = state;
   const chainState = state;
   const stateId = state._id;
   const countDeltas: TagCountDeltas = new Map();
@@ -708,7 +707,7 @@ const writeCardSearchTag = async (
     isFavorited: card.isFavorited === true ? (true as const) : undefined,
     isArchived: card.isArchived === true ? (true as const) : undefined,
     cardCreatedAt: card.createdAt,
-    cardSavedAt: card.savedAt ?? card.createdAt,
+    cardSavedAt: card.savedAt,
     sourceUpdatedAt: card.updatedAt,
     syncGeneration: tagGeneration,
   };

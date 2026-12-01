@@ -44,6 +44,7 @@ const setup = async () => {
       updatedAt: createdAt,
       ...(seed.isDeleted ? { deletedAt: createdAt } : {}),
       ...seed,
+      savedAt: createdAt,
     };
     return t.run(async (ctx) => {
       const id = await ctx.db.insert("cards", {

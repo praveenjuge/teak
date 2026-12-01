@@ -27,6 +27,7 @@ async function seed(ctx: MutationCtx) {
     content: "original text",
     tags: ["alpha"],
     createdAt: 10,
+    savedAt: 10,
     updatedAt: 10,
   });
   await onCardChanged(ctx, cardId);
@@ -162,6 +163,7 @@ test("text-only patches do not read tag-chain state while a batch is pending", a
       content: "before",
       tags: ["alpha"],
       createdAt: 10,
+      savedAt: 10,
       updatedAt: 10,
     });
     await onCardChanged(ctx, id);
@@ -236,6 +238,7 @@ test("field updates avoid tag progress reads and still repair a missing state on
       content: "before",
       tags: ["alpha"],
       createdAt: 10,
+      savedAt: 10,
       updatedAt: 10,
     });
     await onCardChanged(ctx, id);

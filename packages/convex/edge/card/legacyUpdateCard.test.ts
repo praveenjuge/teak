@@ -28,6 +28,7 @@ async function setup(seed: Partial<Doc<"cards">> = {}) {
       createdAt: now,
       updatedAt: now,
       ...seed,
+      savedAt: seed.savedAt ?? seed.createdAt ?? now,
     })
   );
   return { t, owner, cardId };

@@ -491,6 +491,7 @@ export function addCaptureToSearchQueries(
       content,
       type: "text",
       createdAt: now,
+      savedAt: now,
       updatedAt: now,
     });
     return;

@@ -17,6 +17,7 @@ const insertCard = async (
     updatedAt: Date.now(),
     userId: "maintenance-test-user",
     ...overrides,
+    savedAt: overrides.savedAt ?? overrides.createdAt ?? Date.now(),
   });
 
 // A card saved through the app, with `aiPending` set.

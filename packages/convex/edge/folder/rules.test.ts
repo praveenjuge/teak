@@ -49,6 +49,7 @@ const setup = async () => {
         createdAt: order,
         updatedAt: order,
         ...seed,
+        savedAt: seed.savedAt ?? seed.createdAt ?? order,
       });
       await onCardChanged(ctx, id);
       return id;
@@ -690,6 +691,7 @@ describe("rule runs", () => {
         type: "text",
         content: "A card",
         createdAt: 1,
+        savedAt: 1,
         updatedAt: 1,
       });
       const runId = await ctx.db.insert("folderRuleRuns", {
@@ -749,6 +751,7 @@ describe("rule preview", () => {
           content: `Trashed ${index}`,
           isDeleted: true,
           createdAt: 10_000 + index,
+          savedAt: 10_000 + index,
           updatedAt: 10_000 + index,
         });
       }

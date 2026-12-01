@@ -14,6 +14,7 @@ const insertCards = async (ctx: MutationCtx, count: number) => {
       content: `Card ${index}`,
       type: "text",
       createdAt: index,
+      savedAt: index,
       updatedAt: index,
     });
   }

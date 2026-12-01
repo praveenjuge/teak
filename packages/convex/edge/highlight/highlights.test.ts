@@ -502,6 +502,7 @@ describe("imported highlights", () => {
         content: LINK,
         url: LINK,
         createdAt: NOW,
+        savedAt: NOW,
         updatedAt: NOW,
       })
     );

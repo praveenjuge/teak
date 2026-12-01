@@ -38,6 +38,7 @@ const setup = async () => {
         },
       },
       createdAt: 1,
+      savedAt: 1,
       updatedAt: 1,
     })
   );

@@ -16,6 +16,7 @@ const insertCard = (
       fileKey: `users/media-facts/cards/c/file/source.${type}`,
       fileMetadata,
       createdAt: 1,
+      savedAt: 1,
       updatedAt: 1,
     })
   );

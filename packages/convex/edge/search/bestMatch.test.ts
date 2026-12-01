@@ -18,6 +18,7 @@ const setup = async () => {
         type: "text",
         content,
         createdAt,
+        savedAt: createdAt,
         updatedAt: createdAt,
       });
       await onCardChanged(ctx, id);
@@ -180,6 +181,7 @@ test("scores of another user's cards are never stored", async () => {
       type: "text",
       content: "soup",
       createdAt: 1,
+      savedAt: 1,
       updatedAt: 1,
     })
   );

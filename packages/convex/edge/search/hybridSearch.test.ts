@@ -77,6 +77,7 @@ const setup = async () => {
         updatedAt: createdAt,
         ...(seed.isDeleted ? { deletedAt: createdAt } : {}),
         ...seed,
+        savedAt: createdAt,
       });
       await onCardChanged(ctx, id);
       return id;
@@ -476,6 +477,7 @@ describe("hybrid search with price:", () => {
             },
           },
           createdAt: 2000 + (price ?? 0),
+          savedAt: 2000 + (price ?? 0),
           updatedAt: 2000,
         });
         await onCardChanged(ctx, id);

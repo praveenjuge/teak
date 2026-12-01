@@ -61,6 +61,7 @@ const insertCard = async (
     createdAt: Date.now(),
     updatedAt: Date.now(),
     ...overrides,
+    savedAt: overrides.savedAt ?? overrides.createdAt ?? Date.now(),
   });
 
 const folderCount = async (ctx: MutationCtx, folderId: Id<"folders">) => {
@@ -1270,6 +1271,7 @@ describe("OCC contention behavior", () => {
         offset: 0,
         pending: true,
         phase: "tags",
+        tagGeneration: 1,
       });
       const result = await syncCardSearchTagsBatchHandler(
         ctx,

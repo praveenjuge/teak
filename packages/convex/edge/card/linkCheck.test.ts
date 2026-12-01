@@ -107,6 +107,7 @@ const setup = async () => {
         updatedAt: 1,
         ...(archived ? { pageArchive: pageArchive() } : {}),
         ...fields,
+        savedAt: fields.savedAt ?? fields.createdAt ?? 1,
       })
     );
   const open = (cardId: string) =>

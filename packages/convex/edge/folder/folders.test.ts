@@ -42,6 +42,7 @@ const setup = async () => {
         createdAt: 1000,
         updatedAt: 1000,
         ...seed,
+        savedAt: seed.savedAt ?? seed.createdAt ?? 1000,
       });
       await onCardChanged(ctx, id);
       return id;
@@ -697,6 +698,7 @@ describe("folder view", () => {
           type: "text",
           content: `deepsearch ${index}`,
           createdAt: index + 2,
+          savedAt: index + 2,
           updatedAt: index + 2,
           ...(index % 3 === 0 ? { folderIds: [shelf._id] } : {}),
         });
@@ -750,6 +752,7 @@ describe("folder view", () => {
           content: index === 0 ? "Oldest red" : `Blue ${index}`,
           colorHues: [index === 0 ? "red" : "blue"],
           createdAt: index + 2,
+          savedAt: index + 2,
           updatedAt: index + 2,
           folderIds: [shelf._id],
         });

@@ -43,6 +43,7 @@ const setup = async () => {
     const cardId = await ctx.db.insert("cards", {
       content: "Card",
       createdAt: now,
+      savedAt: now,
       processingRev: 2,
       type: "text",
       updatedAt: now,
@@ -357,6 +358,7 @@ describe("workflow RPC gateway", () => {
         ctx.db.insert("cards", {
           content: "Other",
           createdAt: Date.now(),
+          savedAt: Date.now(),
           processingRev: 1,
           type: "text",
           updatedAt: Date.now(),

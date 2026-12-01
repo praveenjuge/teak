@@ -1422,6 +1422,7 @@ describe("Stable pagination", () => {
             tags: ["tie"],
             isFavorited: true,
             createdAt,
+            savedAt: createdAt,
             updatedAt: 1,
           });
           created.push({ _id: String(id), createdAt });
@@ -1506,6 +1507,7 @@ describe("Web search pagination", () => {
           type: "text",
           content: "webpaging note",
           createdAt,
+          savedAt: createdAt,
           updatedAt: createdAt,
         });
         await onCardChanged(ctx, id);
