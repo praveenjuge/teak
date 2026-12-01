@@ -4,7 +4,6 @@ import { seedWorkosOwner } from "../../__tests__/helpers/workosOwner.test-utils"
 import { api, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { patchCard } from "../../card/cardWrites";
-import { onCardChanged } from "../../card/onCardChanged";
 import { expressionTextReader } from "../../search/searchPlanner";
 import { parseSearchQuery } from "../../shared/search/qualifiers";
 import { newBackend, workosIdentity } from "../helpers.testUtils";
@@ -972,109 +971,6 @@ describe("listTopSites", () => {
     expect(await stranger.query(api.cards.listTopSites, { limit: 1 })).toEqual([
       { host: "other.example", label: "other.example", count: 1 },
     ]);
-  });
-});
-
-describe("backfillUrlHost", () => {
-  // Rows without `urlHost`, as cards from before it were: the write path
-  // would set it, so they go straight to the table and have it removed.
-  const seedLegacy = async (t: Awaited<ReturnType<typeof setup>>["t"]) =>
-    t.run(async (ctx) => {
-      const ids: Id<"cards">[] = [];
-      for (const url of [
-        "https://www.github.com/a",
-        "https://example.com",
-        undefined,
-        "mailto:x@y.z",
-        "https://例え.jp",
-      ]) {
-        const id = await ctx.db.insert("cards", {
-          userId: "owner",
-          type: url ? "link" : "text",
-          content: "legacy",
-          url,
-          createdAt: 1,
-          updatedAt: 1,
-        });
-        await onCardChanged(ctx, id);
-        await ctx.db.patch("cards", id, { urlHost: undefined });
-        const document = await ctx.db
-          .query("cardSearchDocuments")
-          .withIndex("by_cardId", (q) => q.eq("cardId", id))
-          .unique();
-        if (document) {
-          await ctx.db.patch("cardSearchDocuments", document._id, {
-            urlHost: undefined,
-          });
-        }
-        ids.push(id);
-      }
-      return ids;
-    });
-
-  test("a dry run reports the changes and writes nothing", async () => {
-    const { t, card, runScheduled } = await setup();
-    const ids = await seedLegacy(t);
-    const result = await t.mutation(
-      internal.migration.backfillUrlHost.backfillUrlHost,
-      { batchSize: 2 }
-    );
-    expect(result).toMatchObject({
-      dryRun: true,
-      isDone: false,
-      continuationScheduled: true,
-    });
-    await runScheduled();
-    for (const id of ids) {
-      expect((await card(id))?.urlHost).toBeUndefined();
-    }
-  });
-
-  test("a real run pages from its cursor and sets every host", async () => {
-    const { t, card, searchDocument, runScheduled } = await setup();
-    const ids = await seedLegacy(t);
-    const first = await t.mutation(
-      internal.migration.backfillUrlHost.backfillUrlHost,
-      { dryRun: false, batchSize: 2, once: true }
-    );
-    expect(first).toMatchObject({
-      isDone: false,
-      continuationScheduled: false,
-      batch: { examined: 2, cardsToUpdate: 2, searchDocumentsToUpdate: 2 },
-    });
-    expect((await card(ids[2] as Id<"cards">))?.urlHost).toBeUndefined();
-    expect((await card(ids[4] as Id<"cards">))?.urlHost).toBeUndefined();
-
-    const rest = await t.mutation(
-      internal.migration.backfillUrlHost.backfillUrlHost,
-      { dryRun: false, batchSize: 2, cursor: first.continueCursor }
-    );
-    expect(rest.continuationScheduled).toBe(true);
-    await runScheduled();
-
-    const hosts = await Promise.all(
-      ids.map(async (id) => [
-        (await card(id))?.urlHost,
-        (await searchDocument(id))?.urlHost,
-      ])
-    );
-    expect(hosts).toEqual([
-      ["github.com", "github.com"],
-      ["example.com", "example.com"],
-      [undefined, undefined],
-      [undefined, undefined],
-      ["xn--r8jz45g.jp", "xn--r8jz45g.jp"],
-    ]);
-
-    const again = await t.mutation(
-      internal.migration.backfillUrlHost.backfillUrlHost,
-      { batchSize: 10, once: true }
-    );
-    expect(again.batch).toMatchObject({
-      examined: 5,
-      cardsToUpdate: 0,
-      searchDocumentsToUpdate: 0,
-    });
   });
 });
 
