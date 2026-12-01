@@ -81,6 +81,7 @@ const createCard = (t: T, content: string) =>
     const cardId = await ctx.db.insert("cards", {
       content,
       createdAt: Date.now(),
+      savedAt: Date.now(),
       type: "text",
       updatedAt: Date.now(),
       userId: USER,
@@ -320,6 +321,7 @@ describe("embedding cards", () => {
       const id = await ctx.db.insert("cards", {
         content: "",
         createdAt: Date.now(),
+        savedAt: Date.now(),
         fileKey: `users/${USER}/cards/c/file/report.pdf`,
         type: "document",
         updatedAt: Date.now(),
@@ -616,6 +618,7 @@ const insertOldCard = (
     const cardId = await ctx.db.insert("cards", {
       content,
       createdAt: Date.now(),
+      savedAt: Date.now(),
       type: "text",
       updatedAt: Date.now(),
       userId: USER,
@@ -838,6 +841,7 @@ describe("backfill", () => {
       ctx.db.insert("cards", {
         content: "someone else's",
         createdAt: Date.now(),
+        savedAt: Date.now(),
         type: "text",
         updatedAt: Date.now(),
         userId: "teak_someone_else",
@@ -930,6 +934,7 @@ describe("ledger sweep", () => {
         const cardId = await ctx.db.insert("cards", {
           content,
           createdAt: now,
+          savedAt: now,
           type: "text",
           updatedAt: now,
           userId: USER,
@@ -1027,6 +1032,7 @@ describe("ledger repair", () => {
         const cardId = await ctx.db.insert("cards", {
           content: `card ${index}`,
           createdAt: now,
+          savedAt: now,
           type: "text",
           updatedAt: now,
           userId: USER,
@@ -1068,6 +1074,7 @@ describe("searchByMeaning", () => {
       ctx.db.insert("cards", {
         content: "someone else's card",
         createdAt: Date.now(),
+        savedAt: Date.now(),
         type: "text",
         updatedAt: Date.now(),
         userId: "teak_someone_else",

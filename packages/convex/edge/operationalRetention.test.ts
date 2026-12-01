@@ -246,6 +246,7 @@ test("operational cleanup leaves complete customer cards unchanged", async () =>
       isFavorited: true,
       aiSummary: "Saved summary",
       createdAt: 10,
+      savedAt: 10,
       updatedAt: 20,
     })
   );

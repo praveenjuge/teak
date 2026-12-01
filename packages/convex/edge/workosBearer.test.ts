@@ -106,6 +106,7 @@ async function setup() {
       content: "Own vault",
       type: "text",
       createdAt: Date.now(),
+      savedAt: Date.now(),
       updatedAt: Date.now(),
     })
   );
@@ -115,6 +116,7 @@ async function setup() {
       content: "Other vault",
       type: "text",
       createdAt: Date.now(),
+      savedAt: Date.now(),
       updatedAt: Date.now(),
     })
   );

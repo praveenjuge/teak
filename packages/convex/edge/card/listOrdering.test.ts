@@ -19,8 +19,8 @@ type CardSeed = Pick<Doc<"cards">, "content" | "createdAt" | "type"> &
       "isArchived" | "isDeleted" | "isFavorited" | "tags" | "url"
     >
   > & {
-    /** Defaults to `createdAt`; `null` for a row from before `savedAt`. */
-    savedAt?: number | null;
+    /** Defaults to `createdAt`. */
+    savedAt?: number;
     inFolder?: true;
   };
 
@@ -46,14 +46,13 @@ const setup = async (cards: CardSeed[] = LIBRARY) => {
   );
   const ids = new Map<string, Id<"cards">>();
   for (const { savedAt, inFolder, ...card } of cards) {
-    // Straight to the table, not through the write path, so a card can be
-    // stored without `savedAt`, as cards from before it were.
+    // Straight to the table, not through the write path.
     const id = await t.run(async (ctx) => {
       const cardId = await ctx.db.insert("cards", {
         userId: "owner",
         ...card,
         ...deriveCardFields(card),
-        ...(savedAt === null ? {} : { savedAt: savedAt ?? card.createdAt }),
+        savedAt: savedAt ?? card.createdAt,
         ...(inFolder ? { folderIds: [folderId] } : {}),
         updatedAt: Math.max(card.createdAt, savedAt ?? 0),
       });
@@ -539,9 +538,9 @@ describe("GET /v1/cards follows the saved date", () => {
   });
 });
 
-describe("a row from before savedAt falls back to createdAt", () => {
-  // Its card and search document carry no saved date, as rows did before
-  // the backfill; text search orders and filters it by `createdAt`.
+describe("a search document from before cardSavedAt falls back to createdAt", () => {
+  // Its search document carries no saved date, as rows did before the
+  // backfill; text search orders and filters it by `createdAt`.
   const withLegacy = async () => {
     const context = await setup([
       ...resavedLibrary(),
@@ -549,7 +548,6 @@ describe("a row from before savedAt falls back to createdAt", () => {
         content: "Legacy note",
         type: "text",
         createdAt: NOW - 10 * DAY,
-        savedAt: null,
       },
     ]);
     await context.t.run(async (ctx) => {

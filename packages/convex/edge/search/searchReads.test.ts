@@ -41,6 +41,7 @@ const setup = async (documentsRead?: number) => {
       updatedAt: nextCreatedAt,
       shuffleKey: ((nextCreatedAt * 7919) % 1009) / 1009,
       ...seed,
+      savedAt: seed.savedAt ?? seed.createdAt ?? nextCreatedAt,
     };
     return { ...card, ...deriveCardFields(card) };
   };

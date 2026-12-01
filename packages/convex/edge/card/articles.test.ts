@@ -78,6 +78,7 @@ const setup = async () => {
         createdAt: at,
         updatedAt: at,
         ...seed,
+        savedAt: seed.savedAt ?? seed.createdAt ?? at,
       });
       await onCardChanged(ctx, id);
       return id;

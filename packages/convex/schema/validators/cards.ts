@@ -338,9 +338,6 @@ export const cardValidator = v.object({
   scrubKey: v.optional(r2KeyValidator),
   workflowArtifactKeys: v.optional(v.array(r2KeyValidator)),
   previewKey: v.optional(r2KeyValidator),
-  placeholderHash: v.optional(v.string()),
-  derivativeVersion: v.optional(v.string()),
-  derivativeCheckedAt: v.optional(v.number()),
   tags: v.optional(v.array(v.string())),
   notes: v.optional(v.string()),
   isFavorited: v.optional(v.boolean()),
@@ -426,9 +423,7 @@ export const cardValidator = v.object({
   onboarding: v.optional(v.string()),
   createdAt: v.number(),
   // When the card was last saved: `createdAt` until the same link is saved
-  // again. "Newest first" and date words order and bound by it. Every card
-  // has it since the production backfill (October 2026); readers still read
-  // `savedAt ?? createdAt` (`.agents/records/sunset.md`).
-  savedAt: v.optional(v.number()),
+  // again. "Newest first" and date words order and bound by it.
+  savedAt: v.number(),
   updatedAt: v.number(),
 });

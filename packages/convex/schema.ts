@@ -739,9 +739,8 @@ export default defineSchema({
     cardSavedAt: v.optional(v.number()),
     tagCountsChanged: v.optional(v.boolean()),
     // The `syncGeneration` this chain writes. It moves only when the tag set
-    // changes, so flag changes patch rows in place. Missing on older rows,
-    // whose chains wrote `generation`.
-    tagGeneration: v.optional(v.number()),
+    // changes, so flag changes patch rows in place.
+    tagGeneration: v.number(),
   })
     .index("by_cardId", ["cardId"])
     .index("by_userId_and_pending", ["userId", "pending"]),

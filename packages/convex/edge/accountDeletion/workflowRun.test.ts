@@ -38,6 +38,7 @@ const fixture = async () => {
       content: "private",
       type: "text",
       createdAt: 1,
+      savedAt: 1,
       updatedAt: 1,
     })
   );

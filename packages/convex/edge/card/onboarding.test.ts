@@ -329,6 +329,7 @@ describe("getting-started cards", () => {
         type: "text",
         content: "Mine",
         createdAt: 1,
+        savedAt: 1,
         updatedAt: 1,
       })
     );
@@ -398,6 +399,7 @@ describe("getting-started cards", () => {
           type: "text",
           content: "Mine",
           createdAt: 1,
+          savedAt: 1,
           updatedAt: 1,
         });
       });

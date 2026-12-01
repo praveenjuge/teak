@@ -41,6 +41,7 @@ test("the sweep's card page holds every object the card keeps", async () => {
         extractedAt: now,
       },
       createdAt: now,
+      savedAt: now,
       updatedAt: now,
     })
   );

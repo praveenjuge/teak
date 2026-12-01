@@ -36,6 +36,7 @@ const setup = async (keyCount = 2 * PAGE + 1) => {
       content: "private",
       workflowArtifactKeys: keys,
       createdAt: 1,
+      savedAt: 1,
       updatedAt: 1,
     });
     const stateId = await ctx.db.insert("accountDeletionStates", {
@@ -355,6 +356,7 @@ test("one batch deletes many cards, their rows and their objects together", asyn
         workflowArtifactKeys: cardKeys,
         folderIds: [folderId],
         createdAt: index + 2,
+        savedAt: index + 2,
         updatedAt: 1,
       });
       await ctx.db.insert("folderCards", {

@@ -52,6 +52,7 @@ const deletedCardId = async (ctx: MutationCtx, userId: string) => {
   const id = await ctx.db.insert("cards", {
     content: "Deleted at once",
     createdAt: START,
+    savedAt: START,
     type: "text",
     updatedAt: START,
     userId,

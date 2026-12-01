@@ -182,6 +182,7 @@ describe("link rows", () => {
           await ctx.db.insert("cards", {
             content: `T${index}`,
             createdAt: index,
+            savedAt: index,
             shuffleKey: 0.5,
             type: "text",
             updatedAt: index,
@@ -278,6 +279,7 @@ describe("live titles inside titles", () => {
           ctx.db.insert("cards", {
             content,
             createdAt: index,
+            savedAt: index,
             shuffleKey: 0.5,
             type: "text",
             updatedAt: index,
@@ -477,6 +479,7 @@ describe("backlinks", () => {
           await ctx.db.insert("cards", {
             content: `T${index}`,
             createdAt: index,
+            savedAt: index,
             shuffleKey: 0.5,
             type: "text",
             updatedAt: index,

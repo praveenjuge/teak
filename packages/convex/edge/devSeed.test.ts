@@ -206,6 +206,7 @@ describe("pruning cloud dev accounts", () => {
         content: "seeded",
         type: "text",
         createdAt: 1,
+        savedAt: 1,
         updatedAt: 1,
       });
     });

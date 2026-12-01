@@ -26,6 +26,7 @@ const insertCard = (t: T, fields: Partial<Doc<"cards">> = {}) =>
       updatedAt: NOW - 1000,
       userId: "owner",
       ...fields,
+      savedAt: fields.savedAt ?? fields.createdAt ?? NOW - 1000,
     })
   );
 

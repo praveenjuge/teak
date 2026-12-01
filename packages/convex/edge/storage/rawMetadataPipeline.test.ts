@@ -22,6 +22,7 @@ const setup = async () => {
       content: "Customer content",
       url: "https://example.com",
       createdAt: 10,
+      savedAt: 10,
       updatedAt: 20,
       tags: ["keep"],
       notes: "Customer notes",

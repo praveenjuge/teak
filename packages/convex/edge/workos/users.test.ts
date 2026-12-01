@@ -44,6 +44,7 @@ describe("WorkOS identity linking", () => {
         content: "Permanent vault",
         type: "text",
         createdAt: 1,
+        savedAt: 1,
         updatedAt: 1,
       })
     );

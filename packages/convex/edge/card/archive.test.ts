@@ -513,6 +513,7 @@ describe("bulk actions", () => {
             type: "text",
             content: `Card ${index}`,
             createdAt: index,
+            savedAt: index,
             updatedAt: index,
           })
         );
@@ -552,6 +553,7 @@ describe("bulk actions", () => {
         isDeleted: true,
         deletedAt: 1,
         createdAt: 1,
+        savedAt: 1,
         updatedAt: 1,
       });
     });

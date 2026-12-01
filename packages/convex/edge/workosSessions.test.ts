@@ -47,6 +47,7 @@ const card = (t: Backend, userId = "permanent-owner") =>
       type: "text",
       content: `${userId} private vault`,
       createdAt: 1,
+      savedAt: 1,
       updatedAt: 1,
     })
   );

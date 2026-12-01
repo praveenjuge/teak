@@ -19,6 +19,7 @@ const listCard = (
   updatedAt: 1,
   userId: "user_1",
   ...fields,
+  savedAt: fields.savedAt ?? fields.createdAt ?? 1,
 });
 
 import {

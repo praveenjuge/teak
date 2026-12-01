@@ -128,9 +128,7 @@ export const buildShuffleSegmentQuery = (
       );
     }
     if (bounds) {
-      // `savedAt ?? createdAt`: a row from before `savedAt` is bounded by
-      // its `createdAt`.
-      const within = (field: "createdAt" | "savedAt") => {
+      const within = (field: "savedAt") => {
         const checks: ExpressionOrValue<boolean>[] = [];
         if (bounds.gte !== undefined) {
           checks.push(q.gte(q.field(field), bounds.gte));
@@ -142,12 +140,7 @@ export const buildShuffleSegmentQuery = (
         }
         return checks.reduce((acc, check) => q.and(acc, check));
       };
-      conditions.push(
-        q.or(
-          q.and(q.neq(q.field("savedAt"), undefined), within("savedAt")),
-          q.and(q.eq(q.field("savedAt"), undefined), within("createdAt"))
-        )
-      );
+      conditions.push(within("savedAt"));
     }
     return conditions.reduce((acc, condition) => q.and(acc, condition));
   });
