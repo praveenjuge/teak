@@ -1611,10 +1611,23 @@
       "signIn": "Connectez-vous à Teak pour enregistrer",
       "saveFailed": "Impossible d’enregistrer la publication"
     },
+    "toolbar": {
+      "save": "Enregistrer dans Teak",
+      "saving": "Enregistrement dans Teak…",
+      "saved": "Enregistré dans Teak",
+      "alreadySaved": "Déjà dans Teak",
+      "saveFailed": "Impossible d’enregistrer. Réessayez.",
+      "rateLimited": "Trop d’enregistrements. Réessayez dans une minute.",
+      "signIn": "Connectez-vous à Teak pour enregistrer cette page.",
+      "storePage": "Les navigateurs n’autorisent pas les extensions à enregistrer depuis les boutiques de modules complémentaires. Utilisez l’extension sur des pages web ordinaires.",
+      "schemePage": "Impossible d’enregistrer le contenu des pages {scheme}. Utilisez l’extension sur des pages web ordinaires.",
+      "thisPage": "Impossible d’enregistrer le contenu de cette page. Utilisez l’extension sur des pages web ordinaires."
+    },
     "manifest": {
       "name": "Teak",
       "description": "Enregistrez tout depuis le web en un clic, retrouvez-le en quelques secondes. Votre bibliothèque privée : liens, images et notes.",
-      "saveCommand": "Enregistrer cette page dans Teak"
+      "saveCommand": "Enregistrer cette page dans Teak",
+      "actionTitle": "Enregistrer dans Teak"
     }
   },
   "screens": {

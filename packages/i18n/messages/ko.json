@@ -1611,10 +1611,23 @@
       "signIn": "저장하려면 Teak에 로그인하세요",
       "saveFailed": "게시물을 저장하지 못했습니다"
     },
+    "toolbar": {
+      "save": "Teak에 저장",
+      "saving": "Teak에 저장하는 중…",
+      "saved": "Teak에 저장되었습니다",
+      "alreadySaved": "이미 Teak에 있음",
+      "saveFailed": "저장하지 못했습니다. 다시 시도하세요.",
+      "rateLimited": "저장 요청이 너무 많습니다. 1분 후에 다시 시도하세요.",
+      "signIn": "이 페이지를 저장하려면 Teak에 로그인하세요.",
+      "storePage": "브라우저는 확장 프로그램이 부가 기능 스토어 페이지에서 저장하는 것을 허용하지 않습니다. 일반 웹 페이지에서 확장 프로그램을 사용하세요.",
+      "schemePage": "{scheme} 페이지의 콘텐츠는 저장할 수 없습니다. 일반 웹 페이지에서 확장 프로그램을 사용하세요.",
+      "thisPage": "이 페이지의 콘텐츠는 저장할 수 없습니다. 일반 웹 페이지에서 확장 프로그램을 사용하세요."
+    },
     "manifest": {
       "name": "Teak",
       "description": "웹에서 찾은 무엇이든 클릭 한 번으로 저장하고 몇 초 만에 다시 찾으세요. 링크, 이미지, 메모를 위한 나만의 비공개 라이브러리입니다.",
-      "saveCommand": "이 페이지를 Teak에 저장"
+      "saveCommand": "이 페이지를 Teak에 저장",
+      "actionTitle": "Teak에 저장"
     }
   },
   "screens": {

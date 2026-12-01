@@ -4,19 +4,28 @@ import type { TeakSaveResponse } from "../types/messages";
 
 export type BadgeState = "error" | "none" | "saved" | "saving";
 
+export type ToolbarTranslator = TeakTranslator<"extension.toolbar">;
+
 export const BADGES: Record<
   BadgeState,
-  { color?: string; text: string; title: string }
+  {
+    color?: string;
+    text: string;
+    title: "alreadySaved" | "save" | "saveFailed" | "saving";
+  }
 > = {
-  saved: { text: "✓", color: "#15803d", title: "Already in Teak" },
-  saving: { text: "…", color: "#6b7280", title: "Saving to Teak…" },
-  error: { text: "!", color: "#dc2626", title: "Couldn't save. Try again." },
-  none: { text: "", title: "Save to Teak" },
+  saved: { text: "✓", color: "#15803d", title: "alreadySaved" },
+  saving: { text: "…", color: "#6b7280", title: "saving" },
+  error: { text: "!", color: "#dc2626", title: "saveFailed" },
+  none: { text: "", title: "save" },
 };
 
 export const ERROR_BADGE_MS = 4000;
 
+/** Paints a tab's toolbar icon. Without a `title`, the state's own tooltip
+ * shows, in the account's language. */
 export async function setTabBadge(
+  t: ToolbarTranslator,
   tabId: number,
   state: BadgeState,
   title?: string
@@ -24,7 +33,7 @@ export async function setTabBadge(
   const badge = BADGES[state];
   const calls: Promise<unknown>[] = [
     chrome.action.setBadgeText({ tabId, text: badge.text }),
-    chrome.action.setTitle({ tabId, title: title ?? badge.title }),
+    chrome.action.setTitle({ tabId, title: title ?? t(badge.title) }),
   ];
   if (badge.color) {
     calls.push(
@@ -42,23 +51,22 @@ export type ShortcutOutcome =
   | { badge: BadgeState; saved?: true; title: string }
   | { openPopup: true; title: string };
 
-export const RATE_LIMITED_TITLE = "Too many saves. Try again in a minute.";
-
 /** The tooltip at the card limit, in the account's language. */
 export const cardLimitTitle = (t: TeakTranslator<"extension.popup.status">) =>
   `${t("freeLimitReached")}\n${t("upgradeForUnlimited")}`;
 
 export function shortcutOutcome(
   result: TeakSaveResponse,
-  limitTitle: string
+  limitTitle: string,
+  t: ToolbarTranslator
 ): ShortcutOutcome {
   switch (result.status) {
     case "saved":
-      return { badge: "saved", saved: true, title: "Saved to Teak" };
+      return { badge: "saved", saved: true, title: t("saved") };
     case "duplicate":
-      return { badge: "saved", saved: true, title: "Already in Teak" };
+      return { badge: "saved", saved: true, title: t("alreadySaved") };
     case "unauthenticated":
-      return { openPopup: true, title: "Sign in to Teak to save this page." };
+      return { openPopup: true, title: t("signIn") };
     default:
       if (result.code === CARD_ERROR_CODES.CARD_LIMIT_REACHED) {
         return { openPopup: true, title: limitTitle };
@@ -67,8 +75,8 @@ export function shortcutOutcome(
         badge: "error",
         title:
           result.code === CARD_ERROR_CODES.RATE_LIMITED
-            ? RATE_LIMITED_TITLE
-            : BADGES.error.title,
+            ? t("rateLimited")
+            : t("saveFailed"),
       };
   }
 }

@@ -1611,10 +1611,23 @@
       "signIn": "Inicie sesión en Teak para guardar",
       "saveFailed": "No se pudo guardar la publicación"
     },
+    "toolbar": {
+      "save": "Guardar en Teak",
+      "saving": "Guardando en Teak…",
+      "saved": "Guardado en Teak",
+      "alreadySaved": "Ya está en Teak",
+      "saveFailed": "No se pudo guardar. Inténtelo de nuevo.",
+      "rateLimited": "Demasiados guardados. Inténtelo de nuevo en un minuto.",
+      "signIn": "Inicie sesión en Teak para guardar esta página.",
+      "storePage": "Los navegadores no permiten que las extensiones guarden desde las páginas de sus tiendas de complementos. Use la extensión en páginas web normales.",
+      "schemePage": "No se puede guardar contenido de páginas {scheme}. Use la extensión en páginas web normales.",
+      "thisPage": "No se puede guardar contenido de esta página. Use la extensión en páginas web normales."
+    },
     "manifest": {
       "name": "Teak",
       "description": "Guarde cualquier cosa de la web con un clic y vuelva a encontrarla en segundos. Su biblioteca privada de enlaces, imágenes y notas.",
-      "saveCommand": "Guardar esta página en Teak"
+      "saveCommand": "Guardar esta página en Teak",
+      "actionTitle": "Guardar en Teak"
     }
   },
   "screens": {

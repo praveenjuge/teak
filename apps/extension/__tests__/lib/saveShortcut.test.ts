@@ -1,15 +1,14 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
+import { englishMessages } from "@teak/i18n";
+import { backgroundStrings } from "../../lib/locale";
 import { createSaveShortcut } from "../../lib/saveShortcut";
-import {
-  type BadgeState,
-  ERROR_BADGE_MS,
-  RATE_LIMITED_TITLE,
-} from "../../lib/toolbarBadge";
+import { type BadgeState, ERROR_BADGE_MS } from "../../lib/toolbarBadge";
 import type { TeakSaveResponse } from "../../types/messages";
 
 const PAGE = "https://example.com/article";
 const LIMIT_TITLE = "Limit reached\nUpgrade";
+const { toolbar } = backgroundStrings("en", englishMessages);
 
 function setup(
   save: (url: string) => Promise<TeakSaveResponse>,
@@ -52,6 +51,7 @@ function setup(
       savedFrom.push(tabId);
       return save(url);
     },
+    toolbar: () => toolbar,
     wait: (ms) => {
       waits.push(ms);
       return Promise.resolve();
@@ -209,7 +209,10 @@ describe("the save shortcut", () => {
   });
 
   test.each([
-    [{ code: "RATE_LIMITED", message: "slow down" }, RATE_LIMITED_TITLE],
+    [
+      { code: "RATE_LIMITED", message: "slow down" },
+      "Too many saves. Try again in a minute.",
+    ],
     [{ message: "Couldn't reach Teak." }, "Couldn't save. Try again."],
   ])(
     "a failed save shows ! with its reason for four seconds",

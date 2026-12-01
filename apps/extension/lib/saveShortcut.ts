@@ -5,6 +5,7 @@ import {
   type BadgeState,
   ERROR_BADGE_MS,
   shortcutOutcome,
+  type ToolbarTranslator,
 } from "./toolbarBadge";
 
 export const SAVE_PAGE_COMMAND = "save-page";
@@ -19,6 +20,8 @@ export interface SaveShortcutDependencies {
   paint: (tabId: number, state: BadgeState, title?: string) => Promise<void>;
   refresh: (tab: chrome.tabs.Tab) => Promise<void>;
   save: (url: string, tabId: number) => Promise<TeakSaveResponse>;
+  /** The tooltips, read when needed so they follow the language. */
+  toolbar: () => ToolbarTranslator;
   wait?: (ms: number) => Promise<void>;
 }
 
@@ -35,6 +38,7 @@ export function createSaveShortcut({
   paint,
   refresh,
   save,
+  toolbar,
   wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: SaveShortcutDependencies) {
   const running = new Map<string, Promise<TeakSaveResponse>>();
@@ -57,7 +61,7 @@ export function createSaveShortcut({
       const url = checkableUrl(tab.url);
       if (!url) {
         restore = true;
-        await flashError(tab, restrictedUrlMessage(tab.url));
+        await flashError(tab, restrictedUrlMessage(toolbar(), tab.url));
         return;
       }
       await paint(tab.id, "saving");
@@ -66,7 +70,11 @@ export function createSaveShortcut({
         pending = save(url, tab.id).finally(() => running.delete(url));
         running.set(url, pending);
       }
-      const outcome = shortcutOutcome(await pending, cardLimitTitle());
+      const outcome = shortcutOutcome(
+        await pending,
+        cardLimitTitle(),
+        toolbar()
+      );
       if ("openPopup" in outcome) {
         restore = true;
         // Firefox opens the popup only while a user action is handled, and

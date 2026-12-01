@@ -1611,10 +1611,23 @@
       "signIn": "登录 Teak 以保存",
       "saveFailed": "无法保存帖子"
     },
+    "toolbar": {
+      "save": "保存到 Teak",
+      "saving": "正在保存到 Teak…",
+      "saved": "已保存到 Teak",
+      "alreadySaved": "已在 Teak 中",
+      "saveFailed": "无法保存。请重试。",
+      "rateLimited": "保存过于频繁。请一分钟后重试。",
+      "signIn": "登录 Teak 以保存此页面。",
+      "storePage": "浏览器不允许扩展从附加组件商店页面保存内容。请在普通网页上使用此扩展。",
+      "schemePage": "无法保存 {scheme} 页面中的内容。请在普通网页上使用此扩展。",
+      "thisPage": "无法保存此页面中的内容。请在普通网页上使用此扩展。"
+    },
     "manifest": {
       "name": "Teak",
       "description": "一键保存网上的任何内容，几秒内就能再次找到。专属于您的私密资料库，收藏链接、图片和笔记。",
-      "saveCommand": "将此网页保存到 Teak"
+      "saveCommand": "将此网页保存到 Teak",
+      "actionTitle": "保存到 Teak"
     }
   },
   "screens": {

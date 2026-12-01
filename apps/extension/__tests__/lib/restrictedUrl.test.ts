@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { isRestrictedUrl, restrictedUrlMessage } from "../../lib/restrictedUrl";
+import { englishMessages, loadMessages, withEnglishFallback } from "@teak/i18n";
+import { backgroundStrings } from "../../lib/locale";
+import {
+  isRestrictedUrl,
+  restrictedUrlMessage as message,
+} from "../../lib/restrictedUrl";
+
+const { toolbar } = backgroundStrings("en", englishMessages);
+const restrictedUrlMessage = (url?: string) => message(toolbar, url);
 
 describe("lib/restrictedUrl", () => {
   test.each([
@@ -57,5 +65,15 @@ describe("lib/restrictedUrl", () => {
     );
     expect(message).toContain("add-on store pages");
     expect(message).not.toContain("https:");
+  });
+
+  test("speaks the account's language", async () => {
+    const french = backgroundStrings(
+      "fr",
+      withEnglishFallback(await loadMessages("fr"))
+    );
+    expect(message(french.toolbar, "edge://settings")).toBe(
+      "Impossible d’enregistrer le contenu des pages edge:. Utilisez l’extension sur des pages web ordinaires."
+    );
   });
 });
