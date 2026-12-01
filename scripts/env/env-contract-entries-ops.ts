@@ -261,14 +261,14 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     note: "The Worker's own public origin, set as a Wrangler var. The same value as the Convex deployment's FILES_BASE: the two names are kept because both are deployed config. Ops run in-process by workflows transform large images by URL through it.",
   }),
   spec("AI_PAUSED", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
+    owners: ["@teak/convex", "@teak/core-worker"],
+    targets: ["convex", "core-worker"],
     profiles: ["preview", "production"],
     secret: true,
     validation: "string",
-    providers: ["wrangler-secret"],
+    providers: ["convex-dashboard", "wrangler-secret"],
     required: false,
-    note: "Kill switch: `true` pauses every AI step (metadata waits for the AI backfill, search relevance is skipped). Set with `bunx wrangler secret put AI_PAUSED`; delete the secret to resume.",
+    note: "Kill switch: `true` pauses every AI step. On the Core Worker metadata waits for the AI backfill; on Convex search relevance is skipped before it reads its cache or spends a rate-limit token. Set it on both: `bunx wrangler secret put AI_PAUSED` and `bunx convex env set AI_PAUSED true`; remove both to resume.",
   }),
   spec("LINK_FETCH_PAUSED", {
     owners: ["@teak/core-worker"],

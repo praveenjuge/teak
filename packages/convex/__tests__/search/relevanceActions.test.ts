@@ -165,6 +165,30 @@ describe("ensureRelevanceScores", () => {
     expect(workerCalls).toEqual([]);
   });
 
+  test("with AI paused, nothing is read, scored or charged", async () => {
+    process.env.AI_PAUSED = "true";
+    let reads = 0;
+    const { ctx, mutations } = makeCtx();
+    ctx.runQuery = () => {
+      reads += 1;
+      return Promise.resolve(null);
+    };
+    try {
+      const result = await ensureRelevanceScores(ctx, {
+        candidates: [card("a")],
+        text: "soup",
+        userId: "teak_user",
+      });
+      expect(result).toEqual({ outcome: "skipped", scores: null });
+    } finally {
+      delete process.env.AI_PAUSED;
+    }
+    expect(reads).toBe(0);
+    expect(rateLimitCalls).toBe(0);
+    expect(workerCalls).toEqual([]);
+    expect(mutations).toEqual([]);
+  });
+
   test("a failing worker or an invalid reply caches nothing", async () => {
     workerAnswer = () =>
       Promise.reject(new Error("files_worker_network_error"));

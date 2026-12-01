@@ -26,6 +26,13 @@ export const readBillingDisabled = (): boolean =>
 export const readSignupsPaused = (): boolean =>
   env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true";
 
+/**
+ * AI_PAUSED=true skips search relevance scoring. The Core Worker reads its own
+ * AI_PAUSED for card processing; set both to pause every AI step.
+ */
+export const readAiPaused = (): boolean =>
+  env.AI_PAUSED?.trim().toLowerCase() === "true";
+
 /** Polar's API access, or null on a deployment without a token. */
 export const readPolarAccess = (): {
   accessToken: string;

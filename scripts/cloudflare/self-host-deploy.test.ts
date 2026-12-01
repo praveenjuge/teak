@@ -98,6 +98,12 @@ describe("planSelfHostDeploy", () => {
     });
   });
 
+  test("a key an older .env still holds is ignored", () => {
+    expect(
+      planSelfHostDeploy({ ...REQUIRED, ANALYTICS_ACCOUNT_ID: "acct" })
+    ).toEqual(planSelfHostDeploy(REQUIRED));
+  });
+
   test("blank values count as unset and optional vars pass through", () => {
     const plan = planSelfHostDeploy({
       ...REQUIRED,

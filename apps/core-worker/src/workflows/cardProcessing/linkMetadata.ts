@@ -423,6 +423,10 @@ export const isDefinitiveHttpClientError = (status: number | undefined) =>
 const scrapeHttpStatus = (payload: ScrapeResponse): number | undefined =>
   payload.errors?.find((error) => typeof error?.code === "number")?.code;
 
+/** `LINK_FETCH_PAUSED=true` on the Worker defers every link fetch. */
+const isLinkFetchPaused = (env: { LINK_FETCH_PAUSED?: string }): boolean =>
+  env.LINK_FETCH_PAUSED?.trim().toLowerCase() === "true";
+
 /** What the link fetch reads before it starts, in one call and snapshot. */
 export const readLinkFetch = async (job: CardJob) => {
   const [loaded, card] = await job.deps.convex.batch([
@@ -436,7 +440,7 @@ export const readLinkFetch = async (job: CardJob) => {
   return {
     card,
     loaded: loaded as LoadedCard | null,
-    paused: job.env.LINK_FETCH_PAUSED?.trim().toLowerCase() === "true",
+    paused: isLinkFetchPaused(job.env),
   };
 };
 

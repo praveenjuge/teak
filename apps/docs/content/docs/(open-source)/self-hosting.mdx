@@ -272,7 +272,7 @@ WORKFLOW_RPC_ROOT_SECRET=root-secret         # Required. Worker only; never copy
 EMAIL_INBOUND_SIGNING_SECRET=secret          # Required. Must match the Convex value if you use Save by email
 ```
 
-Generate each with `openssl rand -hex 32`. Deploys without `--with-secrets` keep what the Worker has, and each deploy with it sets every secret in the file again, so delete the file after the first deploy. To change one later, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker`. The same command sets the optional kill switches: `AI_PAUSED=true` pauses every AI step, and `LINK_FETCH_PAUSED=true` stops link page fetches. Delete the secret to resume.
+Generate each with `openssl rand -hex 32`. Deploys without `--with-secrets` keep what the Worker has, and each deploy with it sets every secret in the file again, so delete the file after the first deploy. To change one later, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker`. The same command sets the optional kill switches: `AI_PAUSED=true` pauses every AI step (set it on Convex too with `bunx convex env set AI_PAUSED true` so search skips relevance), and `LINK_FETCH_PAUSED=true` stops link page fetches. Delete the secret to resume.
 
 Each Convex deployment the Worker serves holds its own `WORKFLOW_RPC_SECRET`, derived from the root secret and the deployment's origin. Derive it and set it on the deployment:
 

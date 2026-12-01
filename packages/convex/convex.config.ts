@@ -22,6 +22,7 @@ const app = defineApp({
     INBOUND_EMAIL_DOMAIN: v.optional(v.string()),
     BILLING_DISABLED: v.optional(v.string()),
     SIGNUPS_PAUSED: v.optional(v.string()),
+    AI_PAUSED: v.optional(v.string()),
     R2_KEY_PREFIX: v.optional(v.string()),
     POLAR_ACCESS_TOKEN: v.optional(v.string()),
     POLAR_SERVER: v.optional(v.string()),

@@ -716,7 +716,9 @@ Before an AI call (Clef decisions, AI metadata, link image text, podcast
 transcripts, search relevance) a step checks `AI_PAUSED` through
 `src/ai/aiGate.ts`. Setting it to `true` (`bunx wrangler secret put AI_PAUSED`)
 pauses every AI step: metadata waits for the AI backfill and search relevance
-is refused. Delete the secret to resume. `LINK_FETCH_PAUSED=true` likewise stops
+is refused. Set `AI_PAUSED=true` on Convex too (`bunx convex env set AI_PAUSED
+true`) so search skips relevance before it reads its cache or spends a
+rate-limit token. Remove both to resume. `LINK_FETCH_PAUSED=true` likewise stops
 link page fetches, so new links store a paused preview. Both are secrets, so
 changing one takes effect without a deploy.
 
