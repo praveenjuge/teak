@@ -13,7 +13,6 @@ import {
   workflowDispatchParamsValidator,
 } from "./schema/validators/dispatch";
 import {
-  exportJobItemValidator,
   exportJobValidator,
   fileUploadSessionValidator,
   importJobItemValidator,
@@ -115,7 +114,6 @@ export default defineSchema({
       "shuffleKey",
     ])
     .index("by_user_pin_position", ["userId", "pinPosition"])
-    .index("by_user_deleted_created", ["userId", "isDeleted", "createdAt"])
     .index("by_user_deleted_saved", ["userId", "isDeleted", "savedAt"])
     .index("by_isDeleted_deletedAt", ["isDeleted", "deletedAt"])
     .index("by_aiPending_and_isDeleted_and_createdAt", [
@@ -776,9 +774,6 @@ export default defineSchema({
     .index("by_user_created", ["userId", "createdAt"])
     .index("by_user_status", ["userId", "status"])
     .index("by_status_expires", ["status", "expiresAt"]),
-  exportJobItems: defineTable(exportJobItemValidator)
-    .index("by_job", ["jobId"])
-    .index("by_user", ["userId"]),
   importJobs: defineTable(importJobValidator)
     .index("by_user_created", ["userId", "createdAt"])
     .index("by_user_status", ["userId", "status"])
@@ -787,12 +782,6 @@ export default defineSchema({
     .index("by_job_source", ["jobId", "sourceIndex"])
     .index("by_job_status_source", ["jobId", "status", "sourceIndex"])
     .index("by_user", ["userId"]),
-  // Unused; kept for old rows until `.agents/records/sunset.md` says it can go.
-  pendingUploadCleanupStates: defineTable({
-    cursor: v.union(v.string(), v.null()),
-    name: v.string(),
-    updatedAt: v.number(),
-  }).index("by_name", ["name"]),
   fileUploadSessions: defineTable(fileUploadSessionValidator)
     .index("by_teak_user_file", [
       "teakUserId",

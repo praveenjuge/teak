@@ -409,67 +409,6 @@ export const recordExportProgress = internalMutation({
 });
 
 /**
- * Snapshots a page as one `exportJobItems` row per card. Exports now use
- * `getExportSnapshotPage`; this stays for runs that snapshotted before, and for
- * a new Worker that reaches a Convex deployment without it
- * (`.agents/records/sunset.md`).
- */
-export const recordSnapshotPage = internalMutation({
-  args: {
-    jobId: v.id("exportJobs"),
-    cursor: v.union(v.string(), v.null()),
-    numItems: v.number(),
-  },
-  returns: v.object({
-    cursor: v.union(v.string(), v.null()),
-    isDone: v.boolean(),
-    addedCount: v.number(),
-    addedBytes: v.number(),
-  }),
-  handler: async (ctx, { jobId, cursor, numItems }) => {
-    const job = await ctx.db.get(jobId);
-    if (!job) {
-      throw new Error("Export job not found");
-    }
-
-    const page = await ctx.db
-      .query("cards")
-      .withIndex("by_created", (q) => q.eq("userId", job.userId))
-      .order("desc")
-      .paginate({ cursor, numItems });
-
-    let addedCount = 0;
-    let addedBytes = 0;
-    const now = Date.now();
-
-    for (const card of page.page) {
-      if (!isActiveCard(card)) {
-        continue;
-      }
-      await ctx.db.insert("exportJobItems", {
-        jobId,
-        userId: job.userId,
-        cardId: card._id,
-        ...(card.type !== "text" && card.fileKey
-          ? { fileKey: card.fileKey }
-          : {}),
-        createdAt: now,
-      });
-      addedCount += 1;
-      addedBytes +=
-        card.type === "text" ? 0 : (card.fileMetadata?.fileSize ?? 0);
-    }
-
-    return {
-      cursor: page.isDone ? null : page.continueCursor,
-      isDone: page.isDone,
-      addedCount,
-      addedBytes,
-    };
-  },
-});
-
-/**
  * A card read for an export. Its highlights are read on their own
  * (`getExportHighlights`): a page of cards each holding 200 long ones would
  * pass the query's read limit.
@@ -646,46 +585,6 @@ export const getExportHighlights = internalQuery({
   },
 });
 
-/**
- * Reads cards through `exportJobItems` rows, which only `recordSnapshotPage`
- * writes (`.agents/records/sunset.md`).
- */
-export const getExportCardsPage = internalQuery({
-  args: {
-    jobId: v.id("exportJobs"),
-    cursor: v.union(v.string(), v.null()),
-    numItems: v.number(),
-  },
-  returns: v.object({
-    cursor: v.union(v.string(), v.null()),
-    isDone: v.boolean(),
-    cards: v.array(v.any()),
-  }),
-  handler: async (ctx, { jobId, cursor, numItems }) => {
-    const page = await ctx.db
-      .query("exportJobItems")
-      .withIndex("by_job", (q) => q.eq("jobId", jobId))
-      .paginate({ cursor, numItems });
-
-    const cards: ExportCardRow[] = [];
-    const fetched = await Promise.all(
-      page.page.map((item) => ctx.db.get(item.cardId))
-    );
-    for (const card of fetched) {
-      if (!(card && isActiveCard(card))) {
-        continue;
-      }
-      cards.push(exportCardRow(card));
-    }
-
-    return {
-      cursor: page.isDone ? null : page.continueCursor,
-      isDone: page.isDone,
-      cards,
-    };
-  },
-});
-
 export const getExportFolderNames = internalQuery({
   args: { jobId: v.id("exportJobs") },
   returns: v.array(v.object({ id: v.id("folders"), name: v.string() })),
@@ -793,21 +692,5 @@ export const expireJob = internalMutation({
       updatedAt: now,
     });
     return null;
-  },
-});
-
-/** Drains `exportJobItems` rows left by older runs (`.agents/records/sunset.md`). */
-export const deleteJobItemsPage = internalMutation({
-  args: { jobId: v.id("exportJobs"), numItems: v.number() },
-  returns: v.object({ deleted: v.number(), hasMore: v.boolean() }),
-  handler: async (ctx, { jobId, numItems }) => {
-    const items = await ctx.db
-      .query("exportJobItems")
-      .withIndex("by_job", (q) => q.eq("jobId", jobId))
-      .take(numItems);
-    for (const item of items) {
-      await ctx.db.delete(item._id);
-    }
-    return { deleted: items.length, hasMore: items.length === numItems };
   },
 });

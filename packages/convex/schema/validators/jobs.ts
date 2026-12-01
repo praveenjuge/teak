@@ -83,16 +83,6 @@ export const exportJobValidator = v.object({
   expiresAt: v.optional(v.number()),
 });
 
-// Per-card snapshot of the start-time card set. Stored as individual rows so a
-// large library does not hit Convex array/document size limits.
-export const exportJobItemValidator = v.object({
-  jobId: v.id("exportJobs"),
-  userId: v.string(),
-  cardId: v.id("cards"),
-  fileKey: v.optional(r2KeyValidator),
-  createdAt: v.number(),
-});
-
 export const stagedItemsValidator = v.object({
   pages: v.number(),
   parts: v.number(),

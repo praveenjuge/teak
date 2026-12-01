@@ -4,7 +4,6 @@ import {
   ACCOUNT_DELETION_KEY_PAGE,
   captureDeletionBatch,
   commitDeletionBatch,
-  isCurrentDeletionFingerprint,
 } from "./accountDeletion/batch";
 import {
   ACCOUNT_DELETION_PROGRESS_GRACE_MS,
@@ -109,14 +108,7 @@ export const prepareStorageBatch = internalMutation({
       throw new Error("stale_deletion_stage");
     }
     const batch = await captureDeletionBatch(ctx, state.userId, kind);
-    // Progress a deploy left behind under the older, row-hashing fingerprint
-    // restarts the batch; deleting its keys again is harmless.
-    const progress =
-      batch.rows.length > 0 &&
-      state.storageProgress?.kind === kind &&
-      !isCurrentDeletionFingerprint(state.storageProgress.fingerprint)
-        ? undefined
-        : state.storageProgress;
+    const progress = state.storageProgress;
     if (!batch.rows.length) {
       if (progress?.kind === kind) {
         throw accountDeletionFailure("deletion_storage_source_changed");

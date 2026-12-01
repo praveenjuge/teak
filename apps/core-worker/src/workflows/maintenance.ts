@@ -33,7 +33,6 @@ const CARD_CLEANUP_BATCH = 10;
 // failing ends here rather than reading past a growing skip list.
 const MAX_FAILED_CARDS = 100;
 const EXPORT_CLEANUP_BATCH = 25;
-const ITEM_CLEANUP_PAGE_SIZE = 200;
 const MAX_PAGES = 1000;
 const ORPHAN_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 const SWEEP_CARDS_PAGE_SIZE = 500;
@@ -194,15 +193,6 @@ const cleanUpExports = async ({ convex, ops, run }: TaskContext) => {
           if (deleted?.kind !== "ok") {
             failedIds.push(job._id);
             continue;
-          }
-        }
-        for (;;) {
-          const items = await convex.mutation(
-            internal.dataExport.deleteJobItemsPage,
-            { jobId: job._id, numItems: ITEM_CLEANUP_PAGE_SIZE }
-          );
-          if (!items.hasMore) {
-            break;
           }
         }
         await convex.mutation(internal.dataExport.expireJob, {

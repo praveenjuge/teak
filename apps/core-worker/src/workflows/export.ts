@@ -44,7 +44,6 @@ export type ExportOutcome = "canceled" | "failed" | "ready";
 const SNAPSHOT_PAGE_SIZE = 200;
 const CARDS_PAGE_SIZE = 100;
 const PER_CARD_JSON_BYTES = 2 * 1024;
-const ITEM_CLEANUP_PAGE_SIZE = 200;
 
 const ARCHIVE_STEP = exponentialStep(3, 30_000, "30 minutes");
 
@@ -66,29 +65,23 @@ type ArchiveResult =
 
 /**
  * One `snapshot page N` step result. The snapshot is the ids, kept here in
- * step state (200 ids are about 7 KB). A page without `cardIds` was written as
- * `exportJobItems` rows instead: by a run that started on an older Worker, or
- * while Convex did not have `getExportSnapshotPage` yet.
+ * step state (200 ids are about 7 KB).
  */
 interface SnapshotPage {
   addedBytes: number;
   addedCount: number;
   canceled: boolean;
-  cardIds?: Id<"cards">[];
+  cardIds: Id<"cards">[];
   cursor: string | null;
   isDone: boolean;
 }
-
-const SNAPSHOT_QUERY_REFUSED =
-  "convex_rpc_refused:dataExport:getExportSnapshotPage:";
 
 const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
 
 const readArchiveCards = async (
   convex: ConvexRpc,
   jobId: Id<"exportJobs">,
-  pages: readonly SnapshotPage[],
-  hasJobItems: boolean
+  pages: readonly SnapshotPage[]
 ): Promise<ArchiveCard[]> => {
   const inputs: ArchiveCard[] = [];
   const seen = new Set<string>();
@@ -100,28 +93,7 @@ const readArchiveCards = async (
       }
     }
   };
-  // Row pages can only come before id pages: Convex gains the snapshot query
-  // during a run, never loses it.
-  if (hasJobItems) {
-    let cursor: string | null = null;
-    for (;;) {
-      const page: {
-        cards: ExportableCard[];
-        cursor: string | null;
-        isDone: boolean;
-      } = await convex.query(internal.dataExport.getExportCardsPage, {
-        cursor,
-        jobId,
-        numItems: CARDS_PAGE_SIZE,
-      });
-      add(page.cards);
-      if (page.isDone) {
-        break;
-      }
-      cursor = page.cursor;
-    }
-  }
-  const cardIds = pages.flatMap((page) => page.cardIds ?? []);
+  const cardIds = pages.flatMap((page) => page.cardIds);
   for (let start = 0; start < cardIds.length; start += CARDS_PAGE_SIZE) {
     add(
       await convex.query(internal.dataExport.getExportCardsByIds, {
@@ -237,55 +209,21 @@ export const runExport = (
   const jobId = run.params.jobId as Id<"exportJobs">;
   const { userId } = run.params;
   const pages: SnapshotPage[] = [];
-  // Set in this execution when a snapshot step fell back to writing rows, so a
-  // failure in that same step still drains them.
-  let wroteJobItems = false;
-  const hasJobItems = () =>
-    wroteJobItems || pages.some((page) => page.cardIds === undefined);
-
-  const cleanupItems = async () => {
-    if (!hasJobItems()) {
-      return;
-    }
-    for (;;) {
-      const result = await convex.mutation(
-        internal.dataExport.deleteJobItemsPage,
-        { jobId, numItems: ITEM_CLEANUP_PAGE_SIZE }
-      );
-      if (!result.hasMore) {
-        return;
-      }
-    }
-  };
-
   const takeSnapshotPage = async (
     cursor: string | null
   ): Promise<Omit<SnapshotPage, "canceled">> => {
-    try {
-      const page = await convex.query(
-        internal.dataExport.getExportSnapshotPage,
-        { cursor, jobId, numItems: SNAPSHOT_PAGE_SIZE }
-      );
-      return {
-        addedBytes: page.addedBytes,
-        addedCount: page.cardIds.length,
-        cardIds: page.cardIds,
-        cursor: page.cursor,
-        isDone: page.isDone,
-      };
-    } catch (error) {
-      // The Worker deploys before Convex: until Convex has the query, snapshot
-      // the old way.
-      if (!errorMessage(error).includes(SNAPSHOT_QUERY_REFUSED)) {
-        throw error;
-      }
-      wroteJobItems = true;
-      return await convex.mutation(internal.dataExport.recordSnapshotPage, {
-        cursor,
-        jobId,
-        numItems: SNAPSHOT_PAGE_SIZE,
-      });
-    }
+    const page = await convex.query(internal.dataExport.getExportSnapshotPage, {
+      cursor,
+      jobId,
+      numItems: SNAPSHOT_PAGE_SIZE,
+    });
+    return {
+      addedBytes: page.addedBytes,
+      addedCount: page.cardIds.length,
+      cardIds: page.cardIds,
+      cursor: page.cursor,
+      isDone: page.isDone,
+    };
   };
 
   // Set once the run reaches "build archive": from then on a failed or
@@ -295,7 +233,6 @@ export const runExport = (
   const fail = (failureClass: ExportFailureClass) =>
     step.do(`fail export (${failureClass})`, CONVEX_STEP, () =>
       settleConvexErrors(async () => {
-        await cleanupItems();
         await convex.mutation(internal.dataExport.failExport, {
           failureClass,
           jobId,
@@ -334,7 +271,7 @@ export const runExport = (
     if (await convex.query(internal.dataExport.isCancelRequested, { jobId })) {
       return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
     }
-    const inputs = await readArchiveCards(convex, jobId, pages, hasJobItems());
+    const inputs = await readArchiveCards(convex, jobId, pages);
     const folders: Array<{ id: string; name: string }> = await convex.query(
       internal.dataExport.getExportFolderNames,
       { jobId }
@@ -522,14 +459,6 @@ export const runExport = (
       })
     );
     settled = true;
-    if (hasJobItems()) {
-      await step.do("delete job items", CONVEX_STEP, () =>
-        settleConvexErrors(async () => {
-          await cleanupItems();
-          return null;
-        })
-      );
-    }
     return { status: "ready" };
   };
 

@@ -16,7 +16,6 @@ type DeletionBatchRow =
   | Doc<"importJobs">
   | Doc<"importJobItems">
   | Doc<"exportJobs">
-  | Doc<"exportJobItems">
   | Doc<"fileUploadSessions">
   | Doc<"accountStorageObjects">;
 
@@ -32,9 +31,6 @@ const ACCOUNT_DELETION_CARD_BYTES = 4 * 1024 * 1024;
 /** R2 keys the Core Worker freezes and deletes per checkpoint. */
 export const ACCOUNT_DELETION_KEY_PAGE = 50;
 const FINGERPRINT_VERSION = "v2:";
-
-export const isCurrentDeletionFingerprint = (fingerprint: string) =>
-  fingerprint.startsWith(FINGERPRINT_VERSION);
 
 export type DeletionBatchKind =
   | "cards"
@@ -101,11 +97,7 @@ export async function captureDeletionBatch(
       .query("exportJobs")
       .withIndex("by_user_created", (q) => q.eq("userId", userId))
       .take(1);
-    const items = await ctx.db
-      .query("exportJobItems")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .take(100);
-    rows = [...jobs, ...items];
+    rows = jobs;
     keys = jobs.flatMap((row) =>
       row.artifactKey
         ? [
