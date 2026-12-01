@@ -3,7 +3,6 @@ import { insertTestCard } from "../../__tests__/helpers/cards.test-utils";
 import { seedWorkosOwner } from "../../__tests__/helpers/workosOwner.test-utils";
 import { api, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { MAX_TRACKED_USERS } from "../../migration/backfillHiddenCards";
 import { newBackend, workosIdentity } from "../helpers.testUtils";
 
 beforeEach(() => vi.useFakeTimers());
@@ -411,118 +410,6 @@ describe.each([
     const { grid, stranger } = await prepare();
     expect(await grid({ searchQuery: "#secret" }, stranger)).toEqual([]);
     expect(await grid({ tag: "secret" }, stranger)).toEqual([]);
-  });
-});
-
-describe("backfillHiddenCards", () => {
-  const seedLegacy = async ({ insert, unflag, t }: Setup) => {
-    const ids = {
-      secret: await insert({ content: "a", tags: ["Secret"] }),
-      both: await insert({ content: "b", tags: ["HIDDEN", " secret "] }),
-      plain: await insert({ content: "c", tags: ["work"] }),
-      ai: await insert({ content: "d", aiTags: ["hidden"] }),
-      stranger: await insert({ content: "e", tags: ["secret"] }, "stranger"),
-      stale: await insert({ content: "f" }),
-    };
-    for (const id of [ids.secret, ids.both, ids.stranger]) {
-      await unflag(id);
-    }
-    await t.run((ctx) => ctx.db.patch("cards", ids.stale, { isHidden: true }));
-    return ids;
-  };
-
-  test("a dry run reports counts per tag and users, and writes nothing", async () => {
-    const context = await setup();
-    const ids = await seedLegacy(context);
-    const result = await context.t.mutation(
-      internal.migration.backfillHiddenCards.backfillHiddenCards,
-      { batchSize: 2 }
-    );
-    expect(result).toMatchObject({ dryRun: true, continuationScheduled: true });
-    await context.runScheduled();
-    for (const id of [ids.secret, ids.both, ids.stranger]) {
-      expect((await context.card(id))?.isHidden).toBeUndefined();
-    }
-    expect((await context.card(ids.stale))?.isHidden).toBe(true);
-
-    const all = await context.t.mutation(
-      internal.migration.backfillHiddenCards.backfillHiddenCards,
-      { batchSize: 200, once: true }
-    );
-    expect(all.totals).toEqual({
-      examined: 6,
-      hiddenCards: 3,
-      cardsToUpdate: 4,
-      searchDocumentsToUpdate: 3,
-      skippedDeletingAccounts: 0,
-      tags: { secret: 3, hidden: 1 },
-      affectedUsers: 2,
-    });
-  });
-
-  test("a real run pages, sets both rows, skips deleting accounts and is idempotent", async () => {
-    const context = await setup();
-    const ids = await seedLegacy(context);
-    await context.t.run((ctx) =>
-      ctx.db.insert("accountDeletionStates", {
-        userId: "stranger",
-        startedAt: 1,
-      })
-    );
-    const first = await context.t.mutation(
-      internal.migration.backfillHiddenCards.backfillHiddenCards,
-      { dryRun: false, batchSize: 2, once: true }
-    );
-    expect(first).toMatchObject({
-      isDone: false,
-      continuationScheduled: false,
-      batch: { examined: 2, cardsToUpdate: 2, searchDocumentsToUpdate: 2 },
-    });
-    expect((await context.card(ids.plain))?.isHidden).toBeUndefined();
-
-    await context.t.mutation(
-      internal.migration.backfillHiddenCards.backfillHiddenCards,
-      { dryRun: false, batchSize: 2, cursor: first.continueCursor }
-    );
-    await context.runScheduled();
-
-    for (const id of [ids.secret, ids.both]) {
-      expect((await context.card(id))?.isHidden).toBe(true);
-      expect((await context.searchDocument(id))?.isHidden).toBe(true);
-    }
-    for (const id of [ids.plain, ids.ai, ids.stale]) {
-      expect((await context.card(id))?.isHidden).toBeUndefined();
-    }
-    expect((await context.card(ids.stranger))?.isHidden).toBeUndefined();
-
-    const again = await context.t.mutation(
-      internal.migration.backfillHiddenCards.backfillHiddenCards,
-      { dryRun: false, batchSize: 200, once: true }
-    );
-    expect(again.batch).toMatchObject({
-      examined: 6,
-      cardsToUpdate: 0,
-      searchDocumentsToUpdate: 0,
-      skippedDeletingAccounts: 1,
-    });
-  });
-});
-
-test("a backfill past the tracked-user cap counts a floor and keeps its args bounded", async () => {
-  const context = await setup();
-  await context.insert({ content: "a", tags: ["secret"] });
-  const tracked = Array.from(
-    { length: MAX_TRACKED_USERS },
-    (_, index) => `earlier-user-${index}`
-  );
-  const result = await context.t.mutation(
-    internal.migration.backfillHiddenCards.backfillHiddenCards,
-    { batchSize: 200, affectedUserIds: tracked }
-  );
-  expect(result.totals).toMatchObject({
-    hiddenCards: 1,
-    affectedUsers: MAX_TRACKED_USERS,
-    affectedUsersCapped: true,
   });
 });
 

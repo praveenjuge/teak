@@ -46,7 +46,7 @@ Update the [API](/docs/api), [MCP](/docs/mcp), [SDK](/docs/sdk) and [CLI](/docs/
 
 ## Backfills
 
-A backfill is a self-scheduling, paged internal mutation in `packages/convex/migration/` built on `runBackfillPage` (`migration/runner.ts`), whose `dryRun` defaults to `true` (see `backfillUrlHost.ts`): the backfill names its table and what it does with one page, and the runner pages, adds up the counts and logs them at the end. Every migration or backfill needs the owner's explicit approval, and production runs are the owner's. Run the dry run, read its counts, then run the pages. Once the production run finishes, delete the backfill and its tests in the next pull request.
+A backfill is a self-scheduling, paged internal mutation in `packages/convex/migration/` built on `runBackfillPage` (`migration/runner.ts`), whose `dryRun` defaults to `true` (see `backfillFolderCardCounts.ts`): the backfill names its table and what it does with one page, and the runner pages, adds up the counts and logs them at the end. Every migration or backfill needs the owner's explicit approval, and production runs are the owner's. Run the dry run, read its counts, then run the pages. Once the production run finishes, delete the backfill and its tests in the next pull request.
 
 ## Deploys
 
