@@ -93,7 +93,7 @@ describe("ImportPanel", () => {
     }
   });
 
-  test("lists browser bookmarks, CSV and text file first, Teak archive last, and no OneTab", () => {
+  test("lists browser bookmarks, CSV and text file first, Teak archive last", () => {
     const markup = renderImportPanel();
     const options = [...markup.matchAll(/<li data-value="([^"]+)">([^<]+)</g)];
     expect(options.map(([, value, label]) => [value, label])).toEqual([
@@ -160,29 +160,6 @@ describe("ImportPanel", () => {
       const markup = renderImportPanel();
       expect(markup).toContain(message);
       expect(markup).not.toContain(failureClass);
-    } finally {
-      importQueryResult = null;
-    }
-  });
-
-  test("an interrupted OneTab upload from before still names OneTab", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "onetab",
-      status: "uploading",
-      createdCount: 0,
-      failedCount: 0,
-      reportAvailable: false,
-      parsedCount: 0,
-      phase: "Uploading",
-      processedCount: 0,
-      skippedCount: 0,
-      updatedAt: 0,
-    };
-    try {
-      expect(renderImportPanel()).toContain(
-        "Choose the same OneTab file to resume where it left off."
-      );
     } finally {
       importQueryResult = null;
     }

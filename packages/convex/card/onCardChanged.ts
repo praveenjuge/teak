@@ -715,7 +715,8 @@ const writeCardSearchTag = async (
     isFavorited: card.isFavorited === true ? (true as const) : undefined,
     isArchived: card.isArchived === true ? (true as const) : undefined,
     cardCreatedAt: card.createdAt,
-    cardSavedAt: card.savedAt,
+    // A sync state from before `cardSavedAt` existed has only the created date.
+    cardSavedAt: card.savedAt ?? card.createdAt,
     sourceUpdatedAt: card.updatedAt,
     syncGeneration: tagGeneration,
   };

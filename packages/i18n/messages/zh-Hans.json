@@ -311,11 +311,6 @@
           "name": "mymind",
           "hint": "通过 mymind 的 Settings → Export 导出的 CSV 文件。"
         },
-        "onetab": {
-          "title": "OneTab",
-          "name": "OneTab",
-          "hint": "OneTab 的 Export URLs 文本，保存为 .txt 文件。"
-        },
         "csv": {
           "title": "CSV 文件",
           "name": "CSV",

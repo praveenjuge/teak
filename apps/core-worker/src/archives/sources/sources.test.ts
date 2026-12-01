@@ -10,7 +10,6 @@ import { parseInstapaperCsv } from "./instapaper";
 import { parseLinkwardenJson } from "./linkwarden";
 import { parseMymindCsv } from "./mymind";
 import { omnivoreItem, parseOmnivoreJson } from "./omnivore";
-import { parseOneTabText } from "./onetab";
 import { parsePocketExport } from "./pocket";
 import { parseReaderTags, parseReadwiseCsv } from "./readwise";
 import { parseImportSource } from "./sources";
@@ -249,21 +248,17 @@ describe("Omnivore", () => {
   });
 });
 
-describe("OneTab", () => {
+describe("OneTab's Export URLs as a text file of links", () => {
   test("URL | Title lines, titles keep later pipes; other lines reported", () => {
-    const items = parseOneTabText(fixture("onetab.txt"));
+    const items = parseImportSource("links", fixture("onetab.txt"));
     expect(items.map((item) => item.card?.content ?? item.error)).toEqual([
       "First tab | with a pipe",
       "Second tab",
       "https://example.com/three",
       "Line 5 isn't a link",
-      "OneTab link is unsafe: only http and https links can be imported",
+      "Text file link is unsafe: only http and https links can be imported",
     ]);
     expect(items[3]?.label).toBe("not a link line");
-  });
-
-  test("text with no links is not a OneTab export", () => {
-    expect(() => parseOneTabText("just some notes\n")).toThrow("OneTab");
   });
 });
 
@@ -302,9 +297,9 @@ describe("parseImportSource", () => {
         expect(() => parseImportSource(mode, "\u0000not an export")).toThrow();
       }
     }
-    expect(
-      parseImportSource("onetab", "https://a.test | A")[0]?.card?.url
-    ).toBe("https://a.test");
+    expect(parseImportSource("links", "https://a.test | A")[0]?.card?.url).toBe(
+      "https://a.test"
+    );
     expect(
       parseImportSource("csv", "link,name\nhttps://a.test/c,C")[0]?.card
     ).toMatchObject({ url: "https://a.test/c", content: "C" });
@@ -318,7 +313,6 @@ describe("parseImportSource", () => {
       mymind: fixture("mymind.csv"),
       linkwarden: fixture("linkwarden.json"),
       omnivore: fixture("omnivore-metadata.json"),
-      onetab: fixture("onetab.txt"),
       links: fixture("links.txt"),
       csv: fixture("csv/full.csv"),
     } as const;
@@ -362,10 +356,10 @@ describe("describeImportFailure", () => {
   });
 
   test("words codes and passes sentences through", () => {
-    expect(describeImportFailure("onetab", "too_many_items")).toContain(
+    expect(describeImportFailure("links", "too_many_items")).toContain(
       "more than 10,000 items"
     );
-    expect(describeImportFailure("onetab", "import_source_unavailable")).toBe(
+    expect(describeImportFailure("links", "import_source_unavailable")).toBe(
       "Import failed. Please try again."
     );
     expect(

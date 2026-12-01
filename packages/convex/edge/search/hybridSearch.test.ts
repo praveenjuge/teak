@@ -662,7 +662,6 @@ describe("requestSemanticResults", () => {
         nameKey: "cozy",
         kind: "smart",
         query: "cozy type:text",
-        activeCardCount: 0,
         createdAt: 1,
         updatedAt: 1,
       })

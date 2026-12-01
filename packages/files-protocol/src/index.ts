@@ -36,7 +36,6 @@ export const FILES_IMPORT_MODES = [
   "omnivore",
   "linkwarden",
   "mymind",
-  "onetab",
   "csv",
   "links",
   "archive",

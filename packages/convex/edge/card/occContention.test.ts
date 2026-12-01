@@ -828,7 +828,6 @@ describe("OCC contention behavior", () => {
           name,
           nameKey: name.toLowerCase(),
           kind: "manual",
-          activeCardCount: 0,
           createdAt: 1,
           updatedAt: 1,
         });
@@ -882,7 +881,6 @@ describe("OCC contention behavior", () => {
         name: "F",
         nameKey: "f",
         kind: "manual",
-        activeCardCount: 0,
         createdAt: 1,
         updatedAt: 1,
       });

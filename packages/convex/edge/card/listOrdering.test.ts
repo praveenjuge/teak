@@ -39,7 +39,6 @@ const setup = async (cards: CardSeed[] = LIBRARY) => {
       name: "Reading",
       nameKey: "reading",
       kind: "manual",
-      activeCardCount: 0,
       createdAt: 1,
       updatedAt: 1,
     })
@@ -535,77 +534,6 @@ describe("GET /v1/cards follows the saved date", () => {
         found: ["Resaved note"],
       });
     }
-  });
-});
-
-describe("a search document from before cardSavedAt falls back to createdAt", () => {
-  // Its search document carries no saved date, as rows did before the
-  // backfill; text search orders and filters it by `createdAt`.
-  const withLegacy = async () => {
-    const context = await setup([
-      ...resavedLibrary(),
-      {
-        content: "Legacy note",
-        type: "text",
-        createdAt: NOW - 10 * DAY,
-      },
-    ]);
-    await context.t.run(async (ctx) => {
-      const document = await ctx.db
-        .query("cardSearchDocuments")
-        .withIndex("by_cardId", (q) =>
-          q.eq("cardId", context.ids.get("Legacy note") as Id<"cards">)
-        )
-        .unique();
-      if (document) {
-        await ctx.db.patch("cardSearchDocuments", document._id, {
-          cardSavedAt: undefined,
-        });
-      }
-    });
-    return context;
-  };
-  const LEGACY_NEWEST = [
-    "Resaved note",
-    "Legacy note",
-    "Newest note",
-    "Middle note",
-  ];
-
-  test("in text search on the web and the API", async () => {
-    const { t, owner } = await withLegacy();
-    expect(await readAllPages(owner, { searchQuery: "note" })).toEqual(
-      LEGACY_NEWEST
-    );
-    expect(
-      await readAllPages(owner, { searchQuery: "note", sort: "oldest" })
-    ).toEqual([...LEGACY_NEWEST].reverse());
-    expect(
-      await searchApiCards(t, { searchQuery: "note", sort: "newest" })
-    ).toEqual(LEGACY_NEWEST);
-    expect(
-      contents(
-        await owner.query(api.cards.searchCards, { searchQuery: "note" })
-      )
-    ).toEqual(LEGACY_NEWEST);
-  });
-
-  test("in date words", async () => {
-    const { t, owner } = await withLegacy();
-    const twoWeeks = { start: NOW - 14 * DAY, end: NOW };
-    expect(
-      await readAllPages(owner, {
-        searchQuery: "note",
-        createdAtRange: twoWeeks,
-      })
-    ).toEqual(["Resaved note", "Legacy note"]);
-    expect(
-      await searchApiCards(t, {
-        searchQuery: "note",
-        createdAfter: twoWeeks.start,
-        createdBefore: twoWeeks.end,
-      })
-    ).toEqual(["Resaved note", "Legacy note"]);
   });
 });
 

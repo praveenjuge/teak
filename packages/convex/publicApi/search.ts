@@ -705,7 +705,7 @@ const scanFolderCards = async (
   for (const row of page.page) {
     if (
       anchor &&
-      (row.cardSavedAt ?? row.cardCreatedAt) === anchor.savedAt &&
+      row.cardSavedAt === anchor.savedAt &&
       (descending
         ? row._creationTime >= anchor.creationTime
         : row._creationTime <= anchor.creationTime)
@@ -724,7 +724,7 @@ const scanFolderCards = async (
         mode: "list",
         anchor: {
           creationTime: row._creationTime,
-          savedAt: row.cardSavedAt ?? row.cardCreatedAt,
+          savedAt: row.cardSavedAt,
         },
       })
     );

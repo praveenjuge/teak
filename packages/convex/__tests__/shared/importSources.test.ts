@@ -25,12 +25,9 @@ describe("IMPORT_PICKER_MODES", () => {
     ]);
   });
 
-  test("hides OneTab, which stays a valid mode for jobs started with it", () => {
-    expect(IMPORT_PICKER_MODES).not.toContain("onetab");
-    expect(isImportMode("onetab")).toBe(true);
-    expect(
-      IMPORT_MODES.filter((mode) => !IMPORT_PICKER_MODES.includes(mode))
-    ).toEqual(["onetab"]);
+  test("offers every mode", () => {
+    expect([...IMPORT_PICKER_MODES].sort()).toEqual([...IMPORT_MODES].sort());
+    expect(isImportMode("onetab")).toBe(false);
   });
 
   test("CSV takes .csv files and text files of links take .txt", () => {
@@ -56,8 +53,5 @@ describe("describeImportFailure", () => {
     expect(describeImportFailure("links", IMPORT_FAILURE.INVALID_SOURCE)).toBe(
       "This file has no links. Put one link on each line."
     );
-    expect(
-      describeImportFailure("onetab", IMPORT_FAILURE.INVALID_SOURCE)
-    ).toContain("OneTab export");
   });
 });

@@ -338,7 +338,6 @@ test("one batch deletes many cards, their rows and their objects together", asyn
       name: "Box",
       nameKey: "box",
       kind: "manual",
-      activeCardCount: 59,
       createdAt: 1,
       updatedAt: 1,
     });
@@ -365,6 +364,7 @@ test("one batch deletes many cards, their rows and their objects together", asyn
         userId: "owner",
         type: "text",
         cardCreatedAt: index + 2,
+        cardSavedAt: index + 2,
         addedAt: 1,
       });
       for (const tag of ["one", "two", "three"]) {
@@ -374,6 +374,7 @@ test("one batch deletes many cards, their rows and their objects together", asyn
           tag,
           type: "text",
           cardCreatedAt: index + 2,
+          cardSavedAt: index + 2,
           sourceUpdatedAt: 1,
           syncGeneration: 1,
         });

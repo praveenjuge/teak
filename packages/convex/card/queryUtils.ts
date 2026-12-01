@@ -115,7 +115,7 @@ export const linkPreviewImageFields = {
 /**
  * Whether a date word's range (`createdAtRange`, named so for clients) holds
  * a card's saved date: pass `savedAtOf(card)`, or a search row's
- * `cardSavedAt ?? cardCreatedAt`.
+ * `cardSavedAt`.
  */
 export const isSavedAtInRange = (
   savedAt: number,
