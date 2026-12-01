@@ -1,22 +1,26 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
+import { englishMessages, loadMessages, withEnglishFallback } from "@teak/i18n";
+import { backgroundStrings } from "../../lib/locale";
 import { createSaveShortcut } from "../../lib/saveShortcut";
-import {
-  type BadgeState,
-  ERROR_BADGE_MS,
-  RATE_LIMITED_TITLE,
-} from "../../lib/toolbarBadge";
+import { type BadgeState, ERROR_BADGE_MS } from "../../lib/toolbarBadge";
 import type { TeakSaveResponse } from "../../types/messages";
 
 const PAGE = "https://example.com/article";
 const LIMIT_TITLE = "Limit reached\nUpgrade";
+const { toolbar } = backgroundStrings("en", englishMessages);
 
 function setup(
   save: (url: string) => Promise<TeakSaveResponse>,
   {
+    language = () => toolbar,
     popupOpens = true,
     showing,
-  }: { popupOpens?: boolean; showing?: () => string | undefined } = {}
+  }: {
+    language?: () => typeof toolbar;
+    popupOpens?: boolean;
+    showing?: () => string | undefined;
+  } = {}
 ) {
   const painted: { state: BadgeState; tabId: number; title?: string }[] = [];
   const saved: string[] = [];
@@ -52,6 +56,7 @@ function setup(
       savedFrom.push(tabId);
       return save(url);
     },
+    toolbar: language,
     wait: (ms) => {
       waits.push(ms);
       return Promise.resolve();
@@ -75,6 +80,31 @@ function setup(
 const tab = (url?: string, id = 7) => ({ id, url }) as chrome.tabs.Tab;
 
 describe("the save shortcut", () => {
+  test("words its tooltips in the language at the time of each press", async () => {
+    const german = backgroundStrings(
+      "de",
+      withEnglishFallback(await loadMessages("de"))
+    ).toolbar;
+    let current = toolbar;
+    const run = setup(async () => ({ status: "saved", cardId: "c1" }), {
+      language: () => current,
+    });
+    current = german;
+    await run.shortcut(tab("chrome://settings"));
+    expect(run.painted.at(-1)?.title).toStartWith(
+      "Inhalte von Seiten wie chrome: können nicht gespeichert werden."
+    );
+    await run.shortcut(tab(PAGE));
+    expect(run.painted.at(-1)).toEqual({
+      state: "saved",
+      tabId: 7,
+      title: "In Teak gespeichert",
+    });
+    current = toolbar;
+    await run.shortcut(tab("https://example.com/other"));
+    expect(run.painted.at(-1)?.title).toBe("Saved to Teak");
+  });
+
   test("shows … while saving, then ✓ Saved to Teak", async () => {
     const run = setup(async () => ({ status: "saved", cardId: "c1" }));
     await run.shortcut(tab(PAGE));
@@ -209,7 +239,10 @@ describe("the save shortcut", () => {
   });
 
   test.each([
-    [{ code: "RATE_LIMITED", message: "slow down" }, RATE_LIMITED_TITLE],
+    [
+      { code: "RATE_LIMITED", message: "slow down" },
+      "Too many saves. Try again in a minute.",
+    ],
     [{ message: "Couldn't reach Teak." }, "Couldn't save. Try again."],
   ])(
     "a failed save shows ! with its reason for four seconds",

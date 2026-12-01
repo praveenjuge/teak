@@ -1611,10 +1611,23 @@
       "signIn": "Entre no Teak para salvar",
       "saveFailed": "Não foi possível salvar a publicação"
     },
+    "toolbar": {
+      "save": "Salvar no Teak",
+      "saving": "Salvando no Teak…",
+      "saved": "Salvo no Teak",
+      "alreadySaved": "Já está no Teak",
+      "saveFailed": "Não foi possível salvar. Tente novamente.",
+      "rateLimited": "Muitos salvamentos. Tente novamente em um minuto.",
+      "signIn": "Entre no Teak para salvar esta página.",
+      "storePage": "Os navegadores não permitem que extensões salvem a partir das páginas das lojas de complementos. Use a extensão em páginas da web comuns.",
+      "schemePage": "Não é possível salvar conteúdo de páginas {scheme}. Use a extensão em páginas da web comuns.",
+      "thisPage": "Não é possível salvar conteúdo desta página. Use a extensão em páginas da web comuns."
+    },
     "manifest": {
       "name": "Teak",
       "description": "Salve qualquer coisa da web com um clique e encontre de novo em segundos. Sua biblioteca privada de links, imagens e notas.",
-      "saveCommand": "Salvar esta página no Teak"
+      "saveCommand": "Salvar esta página no Teak",
+      "actionTitle": "Salvar no Teak"
     }
   },
   "screens": {

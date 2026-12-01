@@ -71,7 +71,7 @@ export default defineConfig({
       },
     },
     action: {
-      default_title: "Save to Teak",
+      default_title: "__MSG_actionTitle__",
       // Firefox otherwise keeps the button in the extensions menu, a click
       // further away than Chrome's pinned button.
       ...(browser === "firefox" ? { default_area: "navbar" } : {}),

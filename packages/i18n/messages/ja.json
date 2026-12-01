@@ -1611,10 +1611,23 @@
       "signIn": "保存するには Teak にサインインしてください",
       "saveFailed": "投稿を保存できませんでした"
     },
+    "toolbar": {
+      "save": "Teak に保存",
+      "saving": "Teak に保存中…",
+      "saved": "Teak に保存しました",
+      "alreadySaved": "Teak に保存済み",
+      "saveFailed": "保存できませんでした。もう一度お試しください。",
+      "rateLimited": "保存が多すぎます。1 分後にもう一度お試しください。",
+      "signIn": "このページを保存するには Teak にサインインしてください。",
+      "storePage": "ブラウザでは、アドオンストアのページから拡張機能で保存することはできません。通常のウェブページで拡張機能をお使いください。",
+      "schemePage": "{scheme} のページの内容は保存できません。通常のウェブページで拡張機能をお使いください。",
+      "thisPage": "このページの内容は保存できません。通常のウェブページで拡張機能をお使いください。"
+    },
     "manifest": {
       "name": "Teak",
       "description": "Web で見つけたものをワンクリックで保存して、数秒でまた見つけられます。リンク、画像、メモのためのあなた専用のライブラリです。",
-      "saveCommand": "このページを Teak に保存"
+      "saveCommand": "このページを Teak に保存",
+      "actionTitle": "Teak に保存"
     }
   },
   "screens": {

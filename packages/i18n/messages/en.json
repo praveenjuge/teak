@@ -1611,10 +1611,23 @@
       "signIn": "Sign in to Teak to save",
       "saveFailed": "Failed to save post"
     },
+    "toolbar": {
+      "save": "Save to Teak",
+      "saving": "Saving to Teak…",
+      "saved": "Saved to Teak",
+      "alreadySaved": "Already in Teak",
+      "saveFailed": "Couldn't save. Try again.",
+      "rateLimited": "Too many saves. Try again in a minute.",
+      "signIn": "Sign in to Teak to save this page.",
+      "storePage": "Browsers don't let extensions save from add-on store pages. Try using the extension on regular web pages.",
+      "schemePage": "Cannot save content from {scheme} pages. Try using the extension on regular web pages.",
+      "thisPage": "Cannot save content from this page. Try using the extension on regular web pages."
+    },
     "manifest": {
       "name": "Teak",
       "description": "Save anything from the web in one click and find it again in seconds. Your private library for links, images and notes.",
-      "saveCommand": "Save this page to Teak"
+      "saveCommand": "Save this page to Teak",
+      "actionTitle": "Save to Teak"
     }
   },
   "screens": {

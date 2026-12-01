@@ -86,6 +86,7 @@ export interface BackgroundStrings {
   locale: UiLocale;
   omnibox: TeakTranslator<"extension.omnibox">;
   popupStatus: TeakTranslator<"extension.popup.status">;
+  toolbar: TeakTranslator<"extension.toolbar">;
 }
 
 export const backgroundStrings = (
@@ -97,6 +98,7 @@ export const backgroundStrings = (
   locale,
   omnibox: createTeakTranslator(locale, messages, "extension.omnibox"),
   popupStatus: createTeakTranslator(locale, messages, "extension.popup.status"),
+  toolbar: createTeakTranslator(locale, messages, "extension.toolbar"),
 });
 
 export const ENGLISH_STRINGS = backgroundStrings(

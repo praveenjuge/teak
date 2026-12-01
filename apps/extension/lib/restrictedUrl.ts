@@ -1,3 +1,5 @@
+import type { TeakTranslator } from "@teak/i18n";
+
 const RESTRICTED_PREFIXES = [
   "chrome://",
   "chrome-extension://",
@@ -59,14 +61,14 @@ export function isRestrictedUrl(url?: string): boolean {
   );
 }
 
-const TRY_ELSEWHERE = "Try using the extension on regular web pages.";
-
-export function restrictedUrlMessage(url?: string): string {
+/** Why the extension can't save from `url`, in the account's language. */
+export function restrictedUrlMessage(
+  t: TeakTranslator<"extension.toolbar">,
+  url?: string
+): string {
   if (url && isExtensionStoreUrl(url)) {
-    return `Browsers don't let extensions save from add-on store pages. ${TRY_ELSEWHERE}`;
+    return t("storePage");
   }
-  const protocol = url ? parseUrl(url)?.protocol : undefined;
-  return protocol
-    ? `Cannot save content from ${protocol} pages. ${TRY_ELSEWHERE}`
-    : `Cannot save content from this page. ${TRY_ELSEWHERE}`;
+  const scheme = url ? parseUrl(url)?.protocol : undefined;
+  return scheme ? t("schemePage", { scheme }) : t("thisPage");
 }

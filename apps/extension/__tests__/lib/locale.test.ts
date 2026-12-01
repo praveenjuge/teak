@@ -155,6 +155,19 @@ describe("context menus", () => {
   });
 });
 
+describe("toolbar tooltips", () => {
+  test("a woken worker waits for the stored language before painting", async () => {
+    await chrome.storage.local.set({ [LOCALE_KEY]: "de" });
+    const locale = createBackgroundLocale({ allowPseudo: false });
+    // What the worker holds before the stored language has loaded.
+    expect(locale.current.toolbar("alreadySaved")).toBe("Already in Teak");
+    const { toolbar } = await locale.ready();
+    expect(toolbar("alreadySaved")).toBe("Bereits in Teak");
+    expect(toolbar("save")).toBe("In Teak speichern");
+    locale.stop();
+  });
+});
+
 describe("inline button labels", () => {
   test("English, with the background's translator, matches the fallback", async () => {
     const locale = createBackgroundLocale({ allowPseudo: false });

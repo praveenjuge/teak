@@ -10,5 +10,9 @@
   "saveCommand": {
     "message": "Guardar esta página en Teak",
     "description": "The keyboard shortcut's name in the browser's extension shortcuts settings."
+  },
+  "actionTitle": {
+    "message": "Guardar en Teak",
+    "description": "The toolbar button's tooltip before Teak checks the page. Keep it short."
   }
 }

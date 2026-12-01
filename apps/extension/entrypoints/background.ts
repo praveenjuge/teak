@@ -59,7 +59,7 @@ import { downloadAssetFile, saveFileToTeak } from "../lib/saveFileToTeak";
 import { createSaveShortcut, SAVE_PAGE_COMMAND } from "../lib/saveShortcut";
 import { saveToTeak } from "../lib/saveToTeak";
 import { captureExtensionEvent, reportUncaughtErrors } from "../lib/telemetry";
-import { cardLimitTitle, setTabBadge } from "../lib/toolbarBadge";
+import { cardLimitTitle, repaintTitle, setTabBadge } from "../lib/toolbarBadge";
 import type { ContextMenuAction } from "../types/contextMenu";
 import {
   type AuthStateResponse,
@@ -456,7 +456,26 @@ export default defineBackground(() => {
   reportUncaughtErrors(self, "background");
   const buildContextMenus = createContextMenuBuilder();
   const locale = createBackgroundLocale({
-    onChange: (strings) => void buildContextMenus(strings),
+    onChange: (strings) => {
+      void buildContextMenus(strings);
+      // The tooltips repaint in the new language.
+      void chrome.tabs
+        .query({ active: true })
+        .then((tabs) =>
+          Promise.all(
+            tabs.map((tab) =>
+              tab.id === undefined
+                ? undefined
+                : repaintTitle(
+                    strings.toolbar,
+                    tab.id,
+                    (tabId) => !savedPages?.isHeld(tabId)
+                  )
+            )
+          )
+        )
+        .catch(() => undefined);
+    },
   });
   void initializeAuth()
     .then(resumePendingSaves)
@@ -473,7 +492,12 @@ export default defineBackground(() => {
   function listenToTabs() {
     const checks = createSavedPageCheck({
       owner: getCaptureOwner,
-      paint: (tabId, saved) => setTabBadge(tabId, saved ? "saved" : "none"),
+      paint: async (tabId, saved) =>
+        setTabBadge(
+          (await locale.ready()).toolbar,
+          tabId,
+          saved ? "saved" : "none"
+        ),
       recentRequests: () => apiRequestsInLastMinute(),
       client: () => teakClient({ retries: 0 }),
       storage: chrome.storage.session,
@@ -488,7 +512,8 @@ export default defineBackground(() => {
         ),
       hold: checks.hold,
       openPopup: () => openActionPopup(),
-      paint: setTabBadge,
+      paint: async (tabId, state, title) =>
+        setTabBadge((await locale.ready()).toolbar, tabId, state, title),
       refresh: checks.check,
       save: async (url, tabId) =>
         queueSave(
@@ -498,6 +523,7 @@ export default defineBackground(() => {
             pageSnapshot: await snapshotTabPage(tabId, url),
           }
         ),
+      toolbar: () => locale.current.toolbar,
     });
     chrome.commands.onCommand.addListener((command, tab) => {
       if (command !== SAVE_PAGE_COMMAND) {
@@ -507,6 +533,8 @@ export default defineBackground(() => {
         const target =
           tab ??
           (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+        // A woken service worker answers in the account's language.
+        await locale.ready();
         await saveFromShortcut(target);
       })().catch(() => undefined);
     });
@@ -662,7 +690,9 @@ export default defineBackground(() => {
 
     try {
       if (isRestrictedUrl(tab.url)) {
-        throw new Error(restrictedUrlMessage(tab.url));
+        throw new Error(
+          restrictedUrlMessage((await locale.ready()).toolbar, tab.url)
+        );
       }
 
       const asset = action === "save-asset" ? assetSaveFor(info) : null;

@@ -10,5 +10,9 @@
   "saveCommand": {
     "message": "이 페이지를 Teak에 저장",
     "description": "The keyboard shortcut's name in the browser's extension shortcuts settings."
+  },
+  "actionTitle": {
+    "message": "Teak에 저장",
+    "description": "The toolbar button's tooltip before Teak checks the page. Keep it short."
   }
 }

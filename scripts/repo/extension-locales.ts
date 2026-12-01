@@ -37,6 +37,12 @@ const MANIFEST_MESSAGES = [
     description:
       "The keyboard shortcut's name in the browser's extension shortcuts settings.",
   },
+  {
+    name: "actionTitle",
+    key: "actionTitle",
+    description:
+      "The toolbar button's tooltip before Teak checks the page. Keep it short.",
+  },
 ] as const;
 
 export const localesFile = (locale: string): string =>
