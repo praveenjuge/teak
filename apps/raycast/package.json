@@ -23,7 +23,7 @@
     "minimatch": "^11.0.1"
   },
   "dependencies": {
-    "@raycast/api": "^1.104.24",
+    "@raycast/api": "^2.14.1",
     "teak-sdk": "1.0.93"
   },
   "devDependencies": {
@@ -33,7 +33,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.66.0"
+    "typescript-eslint": "^8.74.0"
   },
   "icon": "icon.png",
   "ai": {
