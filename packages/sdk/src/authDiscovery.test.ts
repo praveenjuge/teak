@@ -10,7 +10,6 @@ const clientIds = Object.fromEntries(
 const teakDocument = (issuer: string): Record<string, unknown> => {
   const { origin } = new URL(issuer);
   return {
-    primary: "workos",
     issuer,
     clients: clientIds,
     resource: "https://teakvault.com/mcp",
@@ -89,7 +88,6 @@ describe("OAuth discovery", () => {
     ]);
     expect(a).toBe(b);
     expect(a).toEqual({
-      primary: "workos",
       issuer: "https://auth.example",
       authorizationEndpoint: "https://auth.example/oauth2/authorize",
       tokenEndpoint: "https://auth.example/oauth2/token",
@@ -114,62 +112,6 @@ describe("OAuth discovery", () => {
     // The documents allow caching, so a forced refresh skips the HTTP cache.
     expect(f.calls[1]?.init?.cache).toBe("no-cache");
   });
-  test("reads the separate RFC 9728 and RFC 8414 documents from a deployment that predates the single document", async () => {
-    const site = "https://legacy.example";
-    const issuer = "https://auth.example";
-    const answers: Record<string, unknown> = {
-      [`${site}/.well-known/teak-oauth-clients.json`]: {
-        primary: "workos",
-        issuer,
-        clients: clientIds,
-      },
-      [`${site}/.well-known/oauth-protected-resource/mcp`]: {
-        resource: "https://teakvault.com/mcp",
-        authorization_servers: [issuer],
-      },
-      [`${issuer}/.well-known/oauth-authorization-server`]: {
-        issuer,
-        authorization_endpoint: `${issuer}/oauth2/authorize`,
-        token_endpoint: `${issuer}/oauth2/token`,
-        code_challenge_methods_supported: ["S256"],
-      },
-    };
-    const urls: string[] = [];
-    const transport = asFetch((url) => {
-      urls.push(String(url));
-      const answer = answers[String(url)];
-      return Promise.resolve(
-        answer ? Response.json(answer) : new Response("", { status: 404 })
-      );
-    });
-    expect(await discoverAuthServer(site, { fetch: transport })).toEqual({
-      primary: "workos",
-      issuer,
-      authorizationEndpoint: `${issuer}/oauth2/authorize`,
-      tokenEndpoint: `${issuer}/oauth2/token`,
-      resource: "https://teakvault.com/mcp",
-      clients: clientIds,
-    });
-    expect(urls).toHaveLength(3);
-
-    answers[`${site}/.well-known/oauth-protected-resource/mcp`] = {
-      resource: "https://teakvault.com/mcp",
-      authorization_servers: ["https://other.example"],
-    };
-    await expect(
-      discoverAuthServer(site, { fetch: transport, forceRefresh: true })
-    ).rejects.toThrow("OAuth provider configuration changed");
-  });
-  test.each(["betterauth", undefined, "WorkOS"])(
-    "rejects a %s provider as invalid discovery",
-    async (primary: string | undefined) => {
-      const f = fixture();
-      f.document.primary = primary;
-      await expect(
-        discoverAuthServer("https://teak.example", { fetch: f.transport })
-      ).rejects.toThrow("Unknown OAuth provider");
-    }
-  );
   test.each(["https://auth.example/tenant", "https://auth.example/tenant/"])(
     "accepts issuer %s whose endpoints share its origin",
     async (issuer: string) => {
@@ -279,7 +221,7 @@ describe("OAuth discovery", () => {
       state.broken = false;
       expect(
         await discoverAuthServer("https://teak.example", { fetch: transport })
-      ).toMatchObject({ primary: "workos" });
+      ).toMatchObject({ issuer: "https://auth.example" });
     }
   );
   test("refreshes after the sixty-second cache limit", async () => {
@@ -349,7 +291,7 @@ describe("OAuth discovery", () => {
     state.stalled = false;
     expect(
       await discoverAuthServer("https://teak.example", { fetch: transport })
-    ).toMatchObject({ primary: "workos" });
+    ).toMatchObject({ issuer: "https://auth.example" });
   });
 
   test("allows explicit loopback development while blocking private remote metadata", async () => {
@@ -368,7 +310,6 @@ describe("OAuth discovery", () => {
     expect(
       await discoverAuthServer("http://127.0.0.1:3211", { fetch: transport })
     ).toMatchObject({
-      primary: "workos",
       tokenEndpoint: "http://127.0.0.1:3000/oauth2/token",
       resource: "https://teakvault.com/mcp",
     });

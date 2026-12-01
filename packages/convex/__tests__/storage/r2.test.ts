@@ -213,7 +213,6 @@ describe("card storage cleanup", () => {
       })
     ).toEqual([
       "file",
-      "file.processing.json",
       "thumbnail",
       "scrub",
       "preview",

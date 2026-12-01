@@ -99,7 +99,6 @@ export const cardStorageObjectKeys = (card: CardStorageKeys): string[] => {
   const linkPreview = card.metadata?.linkPreview;
   return [
     card.fileKey,
-    card.fileKey ? `${card.fileKey}.processing.json` : undefined,
     card.thumbnailKey,
     card.scrubKey,
     card.previewKey,

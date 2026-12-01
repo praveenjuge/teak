@@ -7,10 +7,7 @@
 
 /* eslint-disable @typescript-eslint/ban-types */
 
-type ExtensionPreferences = {
-  /** API Key - Optional. Only if you prefer an API key to browser sign-in. Make one in Teak Settings > Integrations > API keys. */
-  "apiKey"?: string
-}
+type ExtensionPreferences = {}
 
 /** Preferences accessible in all the extension's commands */
 declare type Preferences = ExtensionPreferences

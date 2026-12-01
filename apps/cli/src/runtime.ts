@@ -53,7 +53,7 @@ const ACCOUNT = "default";
 
 interface StoredCredentials {
   accessToken: string;
-  binding?: {
+  binding: {
     apiUrl: string;
     issuer: string;
     clientId: string;
@@ -121,37 +121,30 @@ const parseCredentials = (text: string): StoredCredentials | null => {
   ) {
     return null;
   }
-  let savedBinding: StoredCredentials["binding"];
-  if (raw.binding !== undefined) {
-    if (
-      !raw.binding ||
-      typeof raw.binding !== "object" ||
-      Array.isArray(raw.binding)
-    ) {
-      return null;
-    }
-    const value = raw.binding as Record<string, unknown>;
-    if (
-      typeof value.apiUrl !== "string" ||
-      typeof value.issuer !== "string" ||
-      typeof value.clientId !== "string" ||
-      (value.ownerId !== undefined &&
-        (typeof value.ownerId !== "string" || !value.ownerId))
-    ) {
-      return null;
-    }
-    savedBinding = {
-      apiUrl: value.apiUrl,
-      issuer: value.issuer,
-      clientId: value.clientId,
-      ...(typeof value.ownerId === "string" ? { ownerId: value.ownerId } : {}),
-    };
+  const value = raw.binding as Record<string, unknown> | undefined;
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    typeof value.apiUrl !== "string" ||
+    typeof value.issuer !== "string" ||
+    typeof value.clientId !== "string" ||
+    (value.ownerId !== undefined &&
+      (typeof value.ownerId !== "string" || !value.ownerId))
+  ) {
+    return null;
   }
+  const savedBinding: StoredCredentials["binding"] = {
+    apiUrl: value.apiUrl,
+    issuer: value.issuer,
+    clientId: value.clientId,
+    ...(typeof value.ownerId === "string" ? { ownerId: value.ownerId } : {}),
+  };
   return {
     accessToken: raw.accessToken,
     refreshToken: typeof raw.refreshToken === "string" ? raw.refreshToken : "",
     expiresAt: typeof raw.expiresAt === "number" ? raw.expiresAt : 0,
-    ...(savedBinding ? { binding: savedBinding } : {}),
+    binding: savedBinding,
   };
 };
 export const credentialSourceOrder = (
@@ -269,31 +262,21 @@ const fromStored = (
     accessToken: stored.accessToken,
     expiresAt: stored.expiresAt,
     refreshToken: stored.refreshToken,
-    ...(stored.binding
-      ? {
-          origin: stored.binding.apiUrl,
-          issuer: stored.binding.issuer,
-          clientId: stored.binding.clientId,
-          ...(stored.binding.ownerId
-            ? { ownerId: stored.binding.ownerId }
-            : {}),
-        }
-      : {}),
+    origin: stored.binding.apiUrl,
+    issuer: stored.binding.issuer,
+    clientId: stored.binding.clientId,
+    ...(stored.binding.ownerId ? { ownerId: stored.binding.ownerId } : {}),
   };
 const toStored = (credentials: OAuthCredentials): StoredCredentials => ({
   accessToken: credentials.accessToken,
   expiresAt: credentials.expiresAt,
   refreshToken: credentials.refreshToken,
-  ...(credentials.origin && credentials.issuer && credentials.clientId
-    ? {
-        binding: {
-          apiUrl: credentials.origin,
-          issuer: credentials.issuer,
-          clientId: credentials.clientId,
-          ...(credentials.ownerId ? { ownerId: credentials.ownerId } : {}),
-        },
-      }
-    : {}),
+  binding: {
+    apiUrl: credentials.origin ?? "",
+    issuer: credentials.issuer ?? "",
+    clientId: credentials.clientId ?? "",
+    ...(credentials.ownerId ? { ownerId: credentials.ownerId } : {}),
+  },
 });
 const credentialStore = (options: ClientOptions): OAuthCredentialStore => ({
   read: () => fromStored(readCredentials(options)),

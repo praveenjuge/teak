@@ -258,7 +258,7 @@ and replace your local copy.
 | `/v1/folders/:folderId/rule-runs/:runId` | Follow a folder rule run with GET, or undo it with POST to `/undo` |
 | `/v1/cards/:cardId` | Read, update, or delete one card |
 | `/v1/cards/:cardId/restore` | Restore one card from Trash with POST |
-| `/v1/cards/:cardId/content` | Read one card's full text: its document's text, its transcript, or with `?kind=article` a link's article as Markdown |
+| `/v1/cards/:cardId/content` | Read one card's full text: a link's article as Markdown, its document's text or its transcript; `?kind=` picks one |
 | `/v1/cards/:cardId/refresh` | Refresh one card's summary, tags, and link preview with POST |
 | `/v1/cards/:cardId/thumbnail/upload` | Start uploading a new image for a link card with POST |
 | `/v1/cards/:cardId/thumbnail` | Use an uploaded image as a link card's image with PUT, or reset it with DELETE |

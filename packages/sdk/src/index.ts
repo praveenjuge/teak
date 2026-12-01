@@ -10,7 +10,6 @@ export {
   type CredentialBinding,
   createOAuthSession,
   isRefreshTokenDead,
-  isWorkosCredential,
   matchesBinding,
   type OAuthAuthorize,
   type OAuthCredentialStore,
@@ -1782,5 +1781,3 @@ export const parseTags = (value: string | undefined): string[] | undefined =>
       );
 export const isCardType = (value: string): value is CardType =>
   (CARD_TYPES as readonly string[]).includes(value);
-/** @deprecated Nothing in the SDK needs it any more; it stays for older callers. */
-export const isStringList = isStringArray;

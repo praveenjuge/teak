@@ -102,8 +102,6 @@ const SIGN_IN_WORDS: Record<OAuthFailure, string> = {
     "Your existing session is still saved. Run teak logout before signing in again.",
   provider_changed:
     "Authentication changed during sign-in. Run teak login again.",
-  sign_out_first:
-    "Run teak logout before signing in again, then wait 15 minutes for disconnect to finish.",
   signed_out: "Sign-in was cancelled by logout. Run teak login again.",
   token_rejected: "Could not complete Teak sign-in.",
   unexpected_issuer:

@@ -208,15 +208,10 @@ export const insertFolder = async (
     ...(query === undefined
       ? { kind: "manual" as const }
       : { kind: "smart" as const, query }),
-    activeCardCount: 0,
     createdAt: now,
     updatedAt: now,
   });
-  await insertFolderCardCountBase(ctx, {
-    _id: folderId,
-    userId,
-    activeCardCount: 0,
-  });
+  await insertFolderCardCountBase(ctx, { _id: folderId, userId });
   return folderId;
 };
 

@@ -231,40 +231,6 @@ const sortTagCounts = (items: TagCount[]): TagCount[] =>
       : right.count - left.count
   );
 
-export const countTagSummaryPage = internalQuery({
-  args: { userId: v.string(), cursor: v.union(v.string(), v.null()) },
-  returns: v.object({
-    counts: v.array(tagSummaryItemValidator),
-    continueCursor: v.union(v.string(), v.null()),
-  }),
-  handler: async (ctx, { userId, cursor }) => {
-    const page = await ctx.db
-      .query("cardSearchTags")
-      .withIndex("by_user_tag_deleted_archived_saved", (q) =>
-        q.eq("userId", userId)
-      )
-      .paginate({ cursor, numItems: TAG_SUMMARY_PAGE_ROWS });
-    const counts = new Map<string, number>();
-    const labels = new Map<string, string>();
-    for (const row of page.page) {
-      if (row.isDeleted === undefined && row.isArchived === undefined) {
-        counts.set(row.tag, (counts.get(row.tag) ?? 0) + 1);
-        if (row.label) {
-          labels.set(row.tag, row.label);
-        }
-      }
-    }
-    return {
-      counts: Array.from(counts, ([name, count]) => ({
-        name,
-        count,
-        label: labels.get(name),
-      })),
-      continueCursor: page.isDone ? null : page.continueCursor,
-    };
-  },
-});
-
 export const countTagCountsPage = internalQuery({
   args: { userId: v.string(), cursor: v.union(v.string(), v.null()) },
   returns: v.object({
@@ -285,16 +251,6 @@ export const countTagCountsPage = internalQuery({
       continueCursor: page.isDone ? null : page.continueCursor,
     };
   },
-});
-
-export const tagCountsReady = internalQuery({
-  args: {},
-  returns: v.boolean(),
-  handler: async (ctx) =>
-    (await ctx.db
-      .query("tagCountStates")
-      .withIndex("by_key", (q) => q.eq("key", "global"))
-      .unique()) !== null,
 });
 
 export const foldTagCountDeltas = internalMutation({
@@ -419,15 +375,14 @@ export const recomputeTagSummary = internalAction({
           { userId }
         );
       }
-      // The full recount of `cardSearchTags` stays as the repair path for
-      // tag rows that are not counted yet.
-      const recounts = !(
-        folded &&
-        (await ctx.runQuery(internal.tag.tagSummary.tagCountsReady, {}))
-      );
-      const pageQuery = recounts
-        ? internal.tag.tagSummary.countTagSummaryPage
-        : internal.tag.tagSummary.countTagCountsPage;
+      // A backlog too big for one run folds over several: the summary keeps
+      // its last counts until the deltas are all in.
+      if (!folded) {
+        await ctx.runMutation(internal.tag.tagSummary.rearmTagSummaryRefresh, {
+          userId,
+        });
+        return null;
+      }
       const totals = new Map<string, number>();
       const labels = new Map<string, string>();
       let cursor: string | null = null;
@@ -437,7 +392,10 @@ export const recomputeTagSummary = internalAction({
         const page: {
           counts: TagCount[];
           continueCursor: string | null;
-        } = await ctx.runQuery(pageQuery, { userId, cursor });
+        } = await ctx.runQuery(internal.tag.tagSummary.countTagCountsPage, {
+          userId,
+          cursor,
+        });
         for (const { name, count, label } of page.counts) {
           totals.set(name, (totals.get(name) ?? 0) + count);
           if (label !== undefined) {
@@ -447,30 +405,6 @@ export const recomputeTagSummary = internalAction({
         cursor = page.continueCursor;
         isDone = cursor === null;
         pages += 1;
-      }
-      // A recount reads casing off the tag rows in index order, not edit
-      // order. The count rows keep the latest casing in edit order, so they
-      // win where they have one.
-      if (recounts) {
-        let countCursor: string | null = null;
-        for (let page = 0; page < TAG_SUMMARY_MAX_PAGES; page += 1) {
-          const counted: {
-            counts: TagCount[];
-            continueCursor: string | null;
-          } = await ctx.runQuery(internal.tag.tagSummary.countTagCountsPage, {
-            userId,
-            cursor: countCursor,
-          });
-          for (const { name, label } of counted.counts) {
-            if (label !== undefined && totals.has(name)) {
-              labels.set(name, label);
-            }
-          }
-          countCursor = counted.continueCursor;
-          if (countCursor === null) {
-            break;
-          }
-        }
       }
       const items = sortTagCounts(
         Array.from(totals, ([name, count]) => {

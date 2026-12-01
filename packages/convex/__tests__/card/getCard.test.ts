@@ -25,23 +25,14 @@ afterEach(() => {
   }
 });
 
-const buildQuery = (cards: any[]) => ({
-  withIndex: mock().mockImplementation(() => buildQuery(cards)),
-  filter: mock().mockImplementation(() => buildQuery(cards)),
-  order: mock().mockImplementation(() => buildQuery(cards)),
-  take: mock().mockResolvedValue(cards),
-});
-
 describe("card/getCard.ts", () => {
   let getCard: any;
   let getCardByUrlId: any;
-  let getDeletedCards: any;
 
   beforeEach(async () => {
     const module = await import("../../card/getCard");
     getCard = module.getCard;
     getCardByUrlId = module.getCardByUrlId;
-    getDeletedCards = module.getDeletedCards;
   });
 
   test("getCard returns null when unauthenticated", async () => {
@@ -181,58 +172,4 @@ describe("card/getCard.ts", () => {
       `/__images/v1/grid/${encodeURIComponent(posterKey)}`
     );
   });
-
-  test("getDeletedCards returns deleted list without internal artifact keys", async () => {
-    const cards = [
-      {
-        _id: "c1",
-        _creationTime: 1,
-        userId: "u1",
-        type: "text",
-        content: "Hi",
-        workflowArtifactKeys: ["private-workflow-key"],
-      },
-    ];
-    const ctx = withTestSession({
-      auth: { getUserIdentity: mock().mockResolvedValue({ subject: "u1" }) },
-      db: { query: mock().mockReturnValue(buildQuery(cards)) },
-    } as any);
-
-    const handler = (getDeletedCards as any).handler ?? getDeletedCards;
-    const result = await handler(ctx, { limit: 1 });
-    expect(result.length).toBe(1);
-    expect(result[0]).not.toHaveProperty("workflowArtifactKeys");
-    expect(cards[0].workflowArtifactKeys).toEqual(["private-workflow-key"]);
-  });
-
-  test.each([
-    [100_000, 200],
-    [0, 1],
-    [undefined, 50],
-  ])(
-    "getDeletedCards caps a limit of %p at %p cards",
-    async (limit, expected) => {
-      const cards = Array.from({ length: 300 }, (_, index) => ({
-        _id: `c${index}`,
-        _creationTime: index,
-        userId: "u1",
-        type: "text",
-        content: "Hi",
-      }));
-      const query = {
-        withIndex: () => query,
-        filter: () => query,
-        order: () => query,
-        take: async (count: number) => cards.slice(0, count),
-      };
-      const ctx = withTestSession({
-        auth: { getUserIdentity: mock().mockResolvedValue({ subject: "u1" }) },
-        db: { query: mock().mockReturnValue(query) },
-      } as any);
-
-      const handler = (getDeletedCards as any).handler ?? getDeletedCards;
-      const result = await handler(ctx, { limit });
-      expect(result).toHaveLength(expected);
-    }
-  );
 });

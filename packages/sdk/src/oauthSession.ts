@@ -22,17 +22,10 @@ export interface CredentialBinding {
   origin: string;
 }
 
-/**
- * Whether a saved sign-in came from WorkOS (bound, with a WorkOS client),
- * not from the sign-in Teak had before.
- * @deprecated `createOAuthSession` checks this; it stays for older callers.
- */
-export const isWorkosCredential = (
+const isBound = (
   saved: Partial<CredentialBinding> | undefined
 ): saved is CredentialBinding =>
-  Boolean(
-    saved?.origin && saved.issuer && saved.clientId?.startsWith("client_")
-  );
+  Boolean(saved?.origin && saved.issuer && saved.clientId);
 
 /**
  * Whether a saved sign-in was issued for this deployment, issuer and client.
@@ -139,8 +132,6 @@ const sameUrl = (a: string, b: string) => trimSlashes(a) === trimSlashes(b);
  * - `not_verified`: the redirect didn't match the request (state or code).
  * - `provider_changed`: the client registration changed during sign-in.
  * - `signed_out`: sign-out ran while the sign-in was finishing.
- * - `sign_out_first`: a saved sign-in of unknown account must be signed out
- *   (and its disconnect finished) before another.
  * - `previous_kept`: the sign-in it replaces couldn't be disconnected.
  * - `account_unverified`: Teak didn't confirm the signed-in account.
  * - `account_changed`: the saved sign-in is for another account.
@@ -155,7 +146,6 @@ export type OAuthFailure =
   | "not_verified"
   | "previous_kept"
   | "provider_changed"
-  | "sign_out_first"
   | "signed_out"
   | "token_rejected"
   | "unexpected_issuer";
@@ -169,8 +159,6 @@ const MESSAGES: Record<OAuthFailure, string> = {
   previous_kept:
     "Your earlier sign-in is still saved. Sign out before signing in again.",
   provider_changed: "The sign-in server changed during sign-in. Sign in again.",
-  sign_out_first:
-    "Sign out before signing in again, then wait 15 minutes for the disconnect to finish.",
   signed_out: "Sign-in was cancelled by signing out. Sign in again.",
   token_rejected: "Could not complete Teak sign-in.",
   unexpected_issuer:
@@ -186,7 +174,6 @@ const CODES: Record<OAuthFailure, TeakApiErrorCode> = {
   not_verified: "UNAUTHORIZED",
   previous_kept: "CONFLICT",
   provider_changed: "CONFLICT",
-  sign_out_first: "CONFLICT",
   signed_out: "CONFLICT",
   token_rejected: "UNAUTHORIZED",
   unexpected_issuer: "CONFIG_ERROR",
@@ -252,7 +239,7 @@ export const createOAuthSession = (options: OAuthSessionOptions) => {
   // Issued for this deployment (and the issuer the client was told to use),
   // so a fresh token can be sent without asking discovery first.
   const boundHere = (credentials: OAuthCredentials) =>
-    isWorkosCredential(credentials) &&
+    isBound(credentials) &&
     credentials.origin === apiUrl &&
     (!options.expectedIssuer ||
       sameUrl(options.expectedIssuer, credentials.issuer ?? ""));
@@ -328,8 +315,8 @@ export const createOAuthSession = (options: OAuthSessionOptions) => {
     credentials: OAuthCredentials,
     refreshSaved: boolean
   ): Promise<OAuthSignOutResult> => {
-    // A sign-in from before WorkOS has no grant to disconnect.
-    if (!isWorkosCredential(credentials)) {
+    // An unbound sign-in has no grant to disconnect.
+    if (!isBound(credentials)) {
       return "disconnected";
     }
     if (credentials.origin !== apiUrl) {
@@ -484,10 +471,6 @@ export const createOAuthSession = (options: OAuthSessionOptions) => {
     const startedAt = signOutEpoch;
     try {
       const auth = await discover(true);
-      const saved = await store.read();
-      if (saved && matches(saved, auth) && !saved.ownerId) {
-        throw new OAuthSessionError("sign_out_first");
-      }
       const verifier = randomBase64Url(32);
       const state = randomBase64Url(32);
       const url = createConnectAuthorizeUrl(auth, {
@@ -556,9 +539,6 @@ export const createOAuthSession = (options: OAuthSessionOptions) => {
           matches(previous, latest) &&
           previous.ownerId === signedIn.ownerId;
         if (previous && !sameOwner) {
-          if (matches(previous, latest) && !previous.ownerId) {
-            throw new OAuthSessionError("sign_out_first");
-          }
           try {
             await revoke(previous, true);
           } catch {

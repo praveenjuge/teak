@@ -100,7 +100,6 @@ const withDiscovery = (handler: typeof fetch): typeof fetch =>
     const issuer = `https://auth.${prefix}test.workos.com`;
     if (url.endsWith("/.well-known/teak-oauth-clients.json")) {
       return Response.json({
-        primary: "workos",
         issuer,
         clients: Object.fromEntries(
           ["cli", "raycast", "chrome", "firefox"].map((surface) => [
@@ -633,6 +632,7 @@ test("with an API URL, requests go through it and count toward the badge's budge
     refreshToken,
     expiresAt: Date.now() + 3_600_000,
     ...workosBinding,
+    siteUrl: "https://teak.example.com/api",
   };
   const requested: string[] = [];
   globalThis.fetch = withDiscovery((async (input) => {
@@ -643,7 +643,6 @@ test("with an API URL, requests go through it and count toward the badge's budge
   const before = apiRequestsInLastMinute();
   const auth = await load();
 
-  // Saved while the extension called the Convex site URL, and still used.
   expect(await send(auth)).toBe("sent");
   expect(requested).toEqual([`https://teak.example.com/api${DUPLICATE_PATH}`]);
   expect(apiRequestsInLastMinute()).toBe(before + 1);
@@ -658,6 +657,7 @@ test("a development build pointed at another API URL keeps its saved sign-in", a
     refreshToken,
     expiresAt: Date.now() + 3_600_000,
     ...workosBinding,
+    siteUrl: "https://teak.example.com/api",
     issuer: "https://auth.dev.test.workos.com",
     clientId: "client_dev_chrome",
   };
@@ -670,30 +670,6 @@ test("a development build pointed at another API URL keeps its saved sign-in", a
   // Storage is still named after the deployment's Convex site URL.
   expect(await send(auth)).toBe("sent");
   expect(storage[devKey]).toBeDefined();
-});
-
-test("a refreshed sign-in saved for the Convex site URL is saved again for the API URL", async () => {
-  process.env.VITE_PUBLIC_API_URL = "https://teak.example.com/api";
-  storage[tokenKey] = {
-    accessToken,
-    refreshToken,
-    expiresAt: Date.now() - 1,
-    ...workosBinding,
-  };
-  globalThis.fetch = withDiscovery(((input) =>
-    Promise.resolve(
-      String(input).endsWith("/oauth2/token")
-        ? tokenResponse()
-        : Response.json({ cardId: "card" })
-    )) as typeof fetch);
-  const auth = await load();
-
-  expect(await send(auth)).toBe("sent");
-  expect(storage[tokenKey]).toMatchObject({
-    siteUrl: "https://teak.example.com/api",
-    issuer: workosBinding.issuer,
-    clientId: workosBinding.clientId,
-  });
 });
 
 test("a fresh token the API rejects is refreshed, and the request sent again", async () => {
@@ -766,37 +742,6 @@ test("a credential from another client registration is never refreshed or sent o
   expect(storage[tokenKey]).toEqual(saved);
   expect(await getCaptureOwner()).toBe("original-owner");
 });
-
-test.each([
-  ["unbound", {}],
-  [
-    "Better Auth bound",
-    {
-      siteUrl: "https://test.convex.site",
-      issuer: "https://app.teakvault.com",
-      clientId: "teak-chrome",
-    },
-  ],
-])(
-  "sign-out clears %s legacy credentials locally without a network call",
-  async (_label, bindingFields) => {
-    storage[tokenKey] = {
-      accessToken,
-      refreshToken,
-      expiresAt: Date.now() + 3_600_000,
-      ...bindingFields,
-    };
-    storage.teakOAuthOwner = "legacy-owner";
-    const network = mock(async () => new Response(null, { status: 404 }));
-    globalThis.fetch = withDiscovery(network as unknown as typeof fetch);
-    const auth = await load();
-    expect(await auth.signOutOAuth()).toBeUndefined();
-    expect(network).not.toHaveBeenCalled();
-    expect(storage[tokenKey]).toBeUndefined();
-    expect(storage.teakOAuthOwner).toBeUndefined();
-    expect(storage.teakOAuthState).toMatchObject({ authenticated: false });
-  }
-);
 
 test("development cannot read or clear production credentials", async () => {
   process.env.DEV = "true";
@@ -1172,24 +1117,6 @@ test("failed WorkOS identity verification never disconnects other installations"
   expect(disconnects).toBe(0);
   expect(storage[tokenKey]).toBeUndefined();
 });
-test("unknown-owner WorkOS reconnect stops before opening a browser", async () => {
-  storage[tokenKey] = {
-    accessToken,
-    refreshToken,
-    expiresAt: 0,
-    siteUrl: "https://test.convex.site",
-    issuer: "https://auth.test.workos.com",
-    clientId: "client_chrome",
-  };
-  globalThis.fetch = withDiscovery((async () =>
-    tokenResponse()) as unknown as typeof fetch);
-  await expect((await load()).beginOAuthSignIn()).rejects.toThrow(
-    "Sign out before reconnecting"
-  );
-  expect(webAuth).not.toHaveBeenCalled();
-  expect(storage[tokenKey]).toBeDefined();
-});
-
 test.each([
   [400, '{"error":"invalid_grant"}', true],
   [401, '{"error":"invalid_refresh_token"}', true],

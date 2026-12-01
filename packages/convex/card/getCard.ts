@@ -2,11 +2,8 @@ import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { type QueryCtx, query } from "../_generated/server";
 import { getSessionUser, type TeakUserId } from "../securitySessions";
-import { applyQuoteFormattingToList } from "../shared/quoteFormatting";
-import { clampSearchLimit } from "../shared/search/constants";
 import { cardReturnValidator } from "./getCards";
-import { excludeHiddenRows, keepVisible } from "./hiddenCards";
-import { finishCardDetail, omitCardText } from "./queryUtils";
+import { finishCardDetail } from "./queryUtils";
 
 export const getCardForUserHandler = async (
   ctx: Pick<QueryCtx, "db">,
@@ -52,36 +49,5 @@ export const getCardByUrlId = query({
       return null;
     }
     return await getCardForUserHandler(ctx, user.teakUserId, cardId);
-  },
-});
-
-export const getDeletedCards = query({
-  args: {
-    limit: v.optional(v.number()),
-  },
-  returns: v.array(cardReturnValidator),
-  handler: async (ctx, args) => {
-    const user = await getSessionUser(ctx);
-    if (!user) {
-      return [];
-    }
-
-    // Flagged hidden cards are skipped while reading, so they never use up
-    // the limit; `keepVisible` below catches any the backfill hasn't flagged.
-    const cards = await excludeHiddenRows(
-      ctx.db
-        .query("cards")
-        .withIndex("by_user_deleted_saved", (q) =>
-          q.eq("userId", user.teakUserId).eq("isDeleted", true)
-        )
-    )
-      .order("desc")
-      .take(clampSearchLimit(args.limit));
-
-    return applyQuoteFormattingToList(
-      keepVisible(cards).map(
-        ({ workflowArtifactKeys: _internalKeys, ...card }) => omitCardText(card)
-      )
-    );
   },
 });

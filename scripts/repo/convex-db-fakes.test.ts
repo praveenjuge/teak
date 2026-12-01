@@ -14,7 +14,6 @@ const SHRINK_ONLY_LEGACY = [
   "packages/convex/__tests__/authProfile.test.ts",
   "packages/convex/__tests__/card/cardUsage.test.ts",
   "packages/convex/__tests__/card/createCard.test.ts",
-  "packages/convex/__tests__/card/getCard.test.ts",
   "packages/convex/__tests__/card/listQuery.test.ts",
   "packages/convex/__tests__/card/updateCard.test.ts",
   "packages/convex/__tests__/card/uploadCard.test.ts",

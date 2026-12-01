@@ -10,7 +10,6 @@ import {
 } from "./index";
 
 const auth: AuthDiscovery = {
-  primary: "workos",
   issuer: "https://auth.example",
   authorizationEndpoint: "https://auth.example/oauth2/authorize",
   tokenEndpoint: "https://auth.example/oauth2/token",

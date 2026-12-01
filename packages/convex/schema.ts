@@ -28,8 +28,8 @@ export default defineSchema({
     workosUserId: v.optional(v.string()),
     workosDeletedAt: v.optional(v.number()),
     name: v.optional(v.string()),
-    // Nothing reads it since the admin console went; stays until stored rows
-    // are unset (see .agents/records/sunset.md).
+    // Nothing reads it since the admin console went; unset it on stored rows,
+    // then drop it.
     role: v.optional(v.literal("admin")),
     // Set when account deletion starts, so sign-in stops at the mapping row.
     deletionStartedAt: v.optional(v.number()),
@@ -229,9 +229,9 @@ export default defineSchema({
     autoFilePaused: v.optional(v.literal(true)),
     hasRules: v.optional(v.literal(true)),
     ruleRunId: v.optional(v.id("folderRuleRuns")),
-    // Read only until `migration/backfillFolderCardCounts` copies it into
-    // `folderCardCounts` (folder/folderRows.ts), which holds the live count.
-    activeCardCount: v.number(),
+    // Unused: the live count is in `folderCardCounts` (folder/folderRows.ts).
+    // Older folders still hold it; unset it there, then drop the field.
+    activeCardCount: v.optional(v.number()),
     deletingAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -353,12 +353,6 @@ export default defineSchema({
     label: v.optional(v.string()),
     labelAt: v.optional(v.number()),
   }).index("by_userId", ["userId"]),
-  // One row, written when `migration/backfillTagCounts` has counted every
-  // tag row. Until then tag summaries recount `cardSearchTags`.
-  tagCountStates: defineTable({
-    key: v.literal("global"),
-    readyAt: v.number(),
-  }).index("by_key", ["key"]),
   tagSummaryRefreshes: defineTable({
     userId: v.string(),
     dueAt: v.number(),
@@ -665,8 +659,7 @@ export default defineSchema({
     sourceUpdatedAt: v.number(),
     syncGeneration: v.number(),
     // Set while the row is counted in `userTagCounts` (outside Trash and
-    // Archive). Rows written before counting existed lack it until
-    // `migration/backfillTagCounts` runs.
+    // Archive).
     isCounted: v.optional(v.literal(true)),
     // The casing the card's own tag is typed in (not set by AI tags).
     label: v.optional(v.string()),

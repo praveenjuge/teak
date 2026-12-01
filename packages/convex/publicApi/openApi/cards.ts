@@ -463,7 +463,7 @@ export const cardOperations = {
       },
       {
         description:
-          "Which text to return when a card has more than one. Without it the response is a document's text, then a transcript, then a note's content, and never `article`: ask for `article` to get a link's article.",
+          "Which text to return when a card has more than one. Without it the response is a link's article, then a document's text, then a transcript, then a note's content.",
         in: "query",
         name: "kind",
         required: false,
@@ -482,7 +482,7 @@ export const cardOperations = {
                 cardId: { type: "string" },
                 kind: {
                   description:
-                    "document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; returned only for `?kind=article`.",
+                    "document: text extracted from the card's file (PDF, Word, PowerPoint, text or code). transcript: the speech in its audio or video. content: a text or quote card's written text. article: a link's article from its saved copy, as Markdown whose images are signed URLs valid for 7 days; the default for a link that has one.",
                   enum: ["document", "transcript", "content", "article"],
                   type: "string",
                 },

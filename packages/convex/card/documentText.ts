@@ -174,10 +174,9 @@ const cardTextSourceValidator = v.union(
 );
 
 /**
- * A card's stored text. Without `kind` it is a document's text, then a
- * transcript, then a note's content, as before articles existed: an article
- * is returned only when asked for, because older SDKs and CLIs reject kinds
- * they don't know. With `kind`, that kind or null.
+ * A card's stored text. Without `kind` it is a link's article, then a
+ * document's text, then a transcript, then a note's content. With `kind`,
+ * that kind or null.
  */
 export const getCardTextSource = internalQuery({
   args: {
@@ -192,7 +191,7 @@ export const getCardTextSource = internalQuery({
       return null;
     }
     const wants = (candidate: CardTextKind) =>
-      kind === undefined ? candidate !== "article" : kind === candidate;
+      kind === undefined || kind === candidate;
     if (wants("article") && card.article?.status === "ready") {
       const row = await getArticleTextRow(ctx, cardId);
       if (row) {

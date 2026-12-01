@@ -1,12 +1,10 @@
 import { afterEach, expect, mock, test } from "bun:test";
 import { createRaycastApiMock } from "./raycastApiMock";
 
-const getPreferenceValuesMock = mock(() => ({ apiKey: "" }));
 let savedToken: string | undefined;
 const authorizeMock = mock(() => Promise.resolve("old-access"));
 mock.module("@raycast/api", () =>
   createRaycastApiMock(false, {
-    getPreferenceValues: getPreferenceValuesMock,
     oauthClient: class {
       getTokens() {
         return Promise.resolve(
@@ -58,7 +56,6 @@ const withDiscovery = (
       };
     } else if (url.includes("teak-oauth-clients")) {
       metadata = {
-        primary: "workos",
         issuer,
         clients: Object.fromEntries(
           ["cli", "raycast", "chrome", "firefox", "safari"].map((surface) => [
@@ -96,7 +93,6 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 test("a 401 after an issuer change reauthorizes with the newly discovered issuer", async () => {
-  getPreferenceValuesMock.mockImplementation(() => ({ apiKey: "" }));
   let issuer = "https://scholarly-hay-77.authkit.app";
   const exchanges: Array<{ url: string; body: URLSearchParams }> = [];
   const seenTokens: string[] = [];
@@ -157,11 +153,8 @@ test("no-view OAuth401 does not force extra discovery or browser sign-in", async
     const error = await searchCards({}, "silent").catch(
       (caught: unknown) => caught as Error & { code?: string },
     );
-    // A browser sign-in that stopped working asks for a sign-in, not for an
-    // API key the user never set.
     expect(error.code).toBe("SIGN_IN_REQUIRED");
     expect(error.message).toContain("Sign in again");
-    expect(error.message).not.toContain("API key");
     expect(discoveryRounds).toBe(1);
     expect(authorizeMock.mock.calls.length).toBe(oldBrowserCount);
   } finally {

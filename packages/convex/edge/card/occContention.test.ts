@@ -965,7 +965,7 @@ describe("OCC contention behavior", () => {
       expect(await ctx.db.query("cardSearchTags").collect()).toHaveLength(5);
       expect(
         (await captureDeletionBatch(ctx, "user-delete-many-tags", "cards")).keys
-      ).toEqual(["object-key", "object-key.processing.json"]);
+      ).toEqual(["object-key"]);
       expect(
         await deleteAccountDataHandler(ctx, [cardId] as OwnedCardIds)
       ).toBe(1);

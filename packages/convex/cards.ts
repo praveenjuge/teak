@@ -14,7 +14,7 @@ export { createCard, createCardWithOutcome } from "./card/createCard";
 export { permanentDeleteCard } from "./card/deleteCard";
 export { emptyTrash, trashCount } from "./card/emptyTrash";
 export { findDuplicateCard } from "./card/findDuplicateCard";
-export { getCard, getCardByUrlId, getDeletedCards } from "./card/getCard";
+export { getCard, getCardByUrlId } from "./card/getCard";
 export { getCards, viewHasHiddenCards } from "./card/getCards";
 export { getFileDownloadUrl, refreshCardMediaUrl } from "./card/getFileUrl";
 export {

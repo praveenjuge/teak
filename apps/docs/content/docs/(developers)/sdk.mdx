@@ -71,7 +71,7 @@ A `TokenProvider` has `getAccessToken()`, which returns the token for each reque
 - `signIn({ redirectUri, authorize })`, where `authorize(url)` opens the URL in a browser and returns the redirect it ends on. It checks the state, exchanges the code, confirms the account, and disconnects a sign-in it replaces.
 - `signOut()`, which disconnects and clears the grant. `"signed-out-here"` means the grant was already dead, so other installations stay connected until disconnected in Settings.
 
-A failed step throws an `OAuthSessionError` whose `reason` (`provider_changed`, `signed_out`, `sign_out_first`, `token_rejected`…) you can word for your app.
+A failed step throws an `OAuthSessionError` whose `reason` (`provider_changed`, `signed_out`, `token_rejected`…) you can word for your app.
 
 Its building blocks are exported too:
 
