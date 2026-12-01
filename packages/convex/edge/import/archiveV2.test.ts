@@ -45,32 +45,28 @@ const setup = async (mode: "archive" | "bookmarks" | "pocket" = "archive") => {
         createdCount: 0,
         skippedCount: 0,
         failedCount: 0,
+        stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 1 },
         createdAt: 0,
         updatedAt: 0,
       })
     );
   const run = async (items: ItemSeed[], jobId?: Id<"importJobs">) => {
     const job = jobId ?? (await newJob());
-    await t.mutation(internal.dataImport.insertItems, {
+    const staged = (await t.run((ctx) => ctx.db.get(job)))?.stagedItems;
+    if (!staged) {
+      throw new Error("import_not_staged");
+    }
+    const { part, offset } = staged;
+    const result = await t.mutation(internal.import.staging.createBatch, {
       jobId: job,
-      items: items.map((item, sourceIndex) => ({
-        sourceIndex,
-        status: "pending" as const,
+      from: { part, offset },
+      part,
+      offset,
+      items: items.map((item, index) => ({
+        sourceIndex: offset + index,
         type: item.type ?? "text",
         ...item,
       })),
-    });
-    const itemIds = await t.run(async (ctx) =>
-      (
-        await ctx.db
-          .query("importJobItems")
-          .withIndex("by_job_source", (q) => q.eq("jobId", job))
-          .collect()
-      ).map((item) => item._id)
-    );
-    const result = await t.mutation(internal.dataImport.createPendingBatch, {
-      jobId: job,
-      itemIds,
     });
     return { job, result };
   };
@@ -159,15 +155,10 @@ describe("schema v2 archive import", () => {
     const all = await cards();
     expect(all).toHaveLength(1);
     expect(all[0].savedAt).toBe(all[0].createdAt);
-    const items = await t.run((ctx) =>
-      ctx.db
-        .query("importJobItems")
-        .withIndex("by_job_source", (q) => q.eq("jobId", job))
-        .collect()
-    );
-    expect(items.map((item) => [item.status, item.failureCode])).toEqual([
-      ["skipped", "DUPLICATE_URL"],
-    ]);
+    expect(await t.run((ctx) => ctx.db.get(job))).toMatchObject({
+      createdCount: 0,
+      skippedCount: 1,
+    });
   });
 
   test("restores when a link was marked done, and only on a link", async () => {
@@ -247,13 +238,19 @@ describe("schema v2 archive import", () => {
     ]);
     expect(result).toEqual({ limitReached: true });
     expect((await folders()).map((folder) => folder.name)).toEqual(["Kept"]);
-    const items = await t.run((ctx) =>
+    expect(await t.run((ctx) => ctx.db.get(job))).toMatchObject({
+      createdCount: 1,
+      failedCount: 1,
+    });
+    const failed = await t.run((ctx) =>
       ctx.db
         .query("importJobItems")
         .withIndex("by_job_source", (q) => q.eq("jobId", job))
         .collect()
     );
-    expect(items.map((item) => item.status)).toEqual(["created", "failed"]);
+    expect(failed.map((item) => [item.content, item.status])).toEqual([
+      ["Over", "failed"],
+    ]);
   });
 
   test("other sources keep archive state and folders, not archive titles", async () => {

@@ -28,6 +28,7 @@ const setup = async (mode: "archive" | "bookmarks" = "archive") => {
       fileLastModified: 0,
       sourceKey,
       sourceEtag: '"stable"',
+      stagedItems: { cursor: 0, offset: 0, pages: 0, part: 1, parts: 0 },
       parsedCount: 0,
       processedCount: 0,
       createdCount: 0,
@@ -63,9 +64,7 @@ describe("import orchestration through the worker", () => {
     async ({ reportFails, outcome }) => {
       vi.stubEnv("IDENTITY_RESOLVER_ENFORCE", "true");
       const { t, jobId } = await setup();
-      const orphanKey = "users/import-test/imports/job/orphan.pdf";
-      const ownedKey = "users/import-test/imports/job/owned.pdf";
-      const extraKeys: string[] = [];
+      const partKey = `${buildR2UserPrefix("import-test")}/imports/${jobId}/staged/1.json`;
       await t.run(async (ctx) => {
         await ctx.db.insert("users", {
           teakUserId: "import-test",
@@ -76,43 +75,35 @@ describe("import orchestration through the worker", () => {
           status: "importing",
           failedCount: 1,
           cancelRequested: outcome === "canceled",
+          // The identity run has one staged item left to create.
+          stagedItems: {
+            cursor: null,
+            offset: 0,
+            pages: 1,
+            part: 1,
+            parts: outcome === "identity" ? 1 : 0,
+          },
         });
-        for (const [sourceIndex, status, extractedFileKey] of [
-          [0, outcome === "identity" ? "pending" : "failed", orphanKey],
-          [1, "created", ownedKey],
-          [2, "failed", undefined],
-        ] as const) {
-          await ctx.db.insert("importJobItems", {
-            jobId,
-            userId: "import-test",
-            sourceIndex,
-            status,
-            type: "document",
-            content: "Extracted file",
-            extractedFileKey,
-            createdAt: 0,
-            updatedAt: 0,
-          });
-        }
-        if (outcome === "completed" && !reportFails) {
-          for (let index = 3; index < 208; index++) {
-            const extractedFileKey = `users/import-test/imports/job/orphan-${index}.pdf`;
-            extraKeys.push(extractedFileKey);
-            await ctx.db.insert("importJobItems", {
-              jobId,
-              userId: "import-test",
-              sourceIndex: index,
-              status: "failed",
-              type: "document",
-              content: "Unclaimed file",
-              extractedFileKey,
-              createdAt: 0,
-              updatedAt: 0,
-            });
-          }
-        }
+        await ctx.db.insert("importJobItems", {
+          jobId,
+          userId: "import-test",
+          sourceIndex: 2,
+          status: "failed",
+          type: "text",
+          content: "Broken",
+          failureCode: "INVALID_ITEM",
+          failureReason: "Unsupported card type",
+          createdAt: 0,
+          updatedAt: 0,
+        });
       });
       const bucket = new coreWorker.FakeBucket();
+      await bucket.put(
+        partKey,
+        JSON.stringify({
+          items: [{ sourceIndex: 3, type: "text", content: "Pending" }],
+        })
+      );
       const put = bucket.put.bind(bucket);
       bucket.put = ((key: string, ...rest: unknown[]) =>
         reportFails && key.endsWith("error-report.txt")
@@ -166,11 +157,9 @@ describe("import orchestration through the worker", () => {
         ).toContain("Teak import report");
       }
       expect(deleted).toContain(sourceKey);
-      expect(deleted).toContain(orphanKey);
-      for (const key of extraKeys) {
-        expect(deleted).toContain(key);
+      if (outcome === "identity") {
+        expect(deleted).toContain(partKey);
       }
-      expect(deleted).not.toContain(ownedKey);
       expect(await t.run((ctx) => ctx.db.query("cards").collect())).toEqual([]);
       const retryId = await t.mutation(internal.dataImport.reserveJob, {
         userId: "import-test",
@@ -221,22 +210,15 @@ describe("import orchestration through the worker", () => {
   test("a rejected import blocks retries until cleanup records its terminal failure", async () => {
     vi.stubEnv("IDENTITY_RESOLVER_ENFORCE", "true");
     const { t, jobId } = await setup();
-    const itemId = await t.run((ctx) =>
-      ctx.db.insert("importJobItems", {
-        jobId,
-        userId: "import-test",
-        sourceIndex: 0,
-        status: "pending",
-        type: "text",
-        content: "Must stay pending",
-        createdAt: 0,
-        updatedAt: 0,
-      })
-    );
+    const staged = { cursor: null, offset: 0, pages: 1, part: 1, parts: 1 };
+    await t.run((ctx) => ctx.db.patch(jobId, { stagedItems: staged }));
     expect(
-      await t.mutation(internal.dataImport.createPendingBatch, {
+      await t.mutation(internal.import.staging.createBatch, {
         jobId,
-        itemIds: [itemId],
+        from: { part: 1, offset: 0 },
+        part: 1,
+        offset: 0,
+        items: [{ sourceIndex: 0, type: "text", content: "Must stay pending" }],
       })
     ).toEqual({
       limitReached: false,
@@ -257,9 +239,9 @@ describe("import orchestration through the worker", () => {
       })
     ).rejects.toThrow("An import is already active");
     expect(await t.run((ctx) => ctx.db.query("cards").collect())).toEqual([]);
-    const item = await t.run((ctx) => ctx.db.get(itemId));
-    expect(item).toMatchObject({ status: "pending" });
-    expect(item?.cardId).toBeUndefined();
+    expect((await t.run((ctx) => ctx.db.get(jobId)))?.stagedItems).toEqual(
+      staged
+    );
     await t.mutation(internal.dataImport.finishJob, {
       jobId,
       status: "failed",
@@ -298,108 +280,35 @@ describe("import orchestration through the worker", () => {
       sourceEtag: '"first"',
     });
   });
-  test("replayed item pages keep their counts and a URL repeated across pages is skipped", async () => {
+  test("a replayed staged page keeps its counts, and a page out of order is refused", async () => {
     const { t, jobId } = await setup();
-    const first = [
-      {
-        sourceIndex: 0,
-        status: "pending" as const,
-        type: "link" as const,
-        content: "First",
-        url: "https://example.com",
-      },
-      {
-        sourceIndex: 1,
-        status: "failed" as const,
-        type: "text" as const,
-        content: "Invalid",
-        failureCode: "INVALID_ITEM",
-        failureReason: "Unsupported card type",
-      },
-    ];
-    await t.mutation(internal.dataImport.insertItems, { jobId, items: first });
-    await t.mutation(internal.dataImport.insertItems, { jobId, items: first });
-    await t.mutation(internal.dataImport.insertItems, {
-      jobId,
-      items: [
-        {
-          sourceIndex: 2,
-          status: "pending",
-          type: "link",
-          content: "Duplicate",
-          url: "https://example.com",
-        },
-      ],
-    });
-    expect(await t.run((ctx) => ctx.db.get(jobId))).toMatchObject({
-      parsedCount: 3,
-      processedCount: 2,
-      skippedCount: 1,
-      failedCount: 1,
-    });
-    const items = await t.run((ctx) =>
-      ctx.db
-        .query("importJobItems")
-        .withIndex("by_job_source", (q) => q.eq("jobId", jobId))
-        .take(10)
-    );
-    expect(items.map((item) => item.status)).toEqual([
-      "pending",
-      "failed",
-      "skipped",
-    ]);
-    expect(items[2]).toMatchObject({ failureCode: "SOURCE_DUPLICATE" });
-  });
-  test("one page listed under two addresses in a file is imported once", async () => {
-    const { t, jobId } = await setup();
-    const link = (sourceIndex: number, url: string) => ({
-      sourceIndex,
-      status: "pending" as const,
-      type: "link" as const,
-      content: url,
-      url,
-    });
-    await t.mutation(internal.dataImport.insertItems, {
-      jobId,
-      items: [
-        link(0, "https://www.example.com/post/"),
-        link(1, "http://example.com/post?utm_source=x#top"),
-        link(2, "https://example.com/post?id=2"),
-        link(3, "https://example.com/saved?fbclid=1"),
-      ],
-    });
-    // An item staged before `urlKey` existed matches by its exact address.
     await t.run((ctx) =>
-      ctx.db.insert("importJobItems", {
-        jobId,
-        userId: "import-test",
-        sourceIndex: 4,
-        status: "pending",
-        type: "link",
-        content: "Old",
-        url: "https://example.com/old",
-        createdAt: 0,
-        updatedAt: 0,
+      ctx.db.patch(jobId, {
+        stagedItems: { cursor: 0, offset: 0, pages: 0, part: 1, parts: 0 },
       })
     );
-    await t.mutation(internal.dataImport.insertItems, {
-      jobId,
-      items: [link(5, "https://example.com/old")],
+    const page = (number: number, cursor: number, nextCursor: number | null) =>
+      t.mutation(internal.import.staging.recordPage, {
+        jobId,
+        page: number,
+        cursor,
+        nextCursor,
+        parts: 1,
+        parsed: 3,
+        skipped: 1,
+        failed: 1,
+      });
+    await page(1, 0, 3);
+    await page(1, 0, 3);
+    await expect(page(3, 3, null)).rejects.toThrow("staged_page_out_of_order");
+    await page(2, 3, null);
+    expect(await t.run((ctx) => ctx.db.get(jobId))).toMatchObject({
+      parsedCount: 6,
+      processedCount: 4,
+      skippedCount: 2,
+      failedCount: 2,
+      stagedItems: { cursor: null, pages: 2, parts: 2 },
     });
-    const items = await t.run((ctx) =>
-      ctx.db
-        .query("importJobItems")
-        .withIndex("by_job_source", (q) => q.eq("jobId", jobId))
-        .take(10)
-    );
-    expect(items.map((item) => [item.sourceIndex, item.failureCode])).toEqual([
-      [0, undefined],
-      [1, "SOURCE_DUPLICATE"],
-      [2, undefined],
-      [3, undefined],
-      [4, undefined],
-      [5, "SOURCE_DUPLICATE"],
-    ]);
   });
 });
 
@@ -482,7 +391,7 @@ describe("imports staged in R2", () => {
       },
     });
     const archive = stagingArchive();
-    const startJob = async (userId: string, staged: boolean) => {
+    const startJob = async (userId: string) => {
       const workosUserId = await seedWorkosOwner(t, userId);
       await t.run((ctx) =>
         insertCompletedCards(ctx, userId, [
@@ -504,17 +413,7 @@ describe("imports staged in R2", () => {
         ctx.db.patch(jobId, {
           status: "queued",
           uploadId: undefined,
-          ...(staged
-            ? {
-                stagedItems: {
-                  pages: 0,
-                  parts: 0,
-                  cursor: 0,
-                  part: 1,
-                  offset: 0,
-                },
-              }
-            : {}),
+          stagedItems: { pages: 0, parts: 0, cursor: 0, part: 1, offset: 0 },
         })
       );
       return {
@@ -588,94 +487,81 @@ describe("imports staged in R2", () => {
     return { ...seen, latest };
   };
 
-  test.each([{ lostAnswers: false }, { lostAnswers: true }])(
-    "an import staged in R2 ends exactly like one staged in rows (lost Convex answers: $lostAnswers)",
-    async ({ lostAnswers }) => {
-      const { t, bucket, deleted, startJob, runJob, outcome } = stagingSetup();
-      const rows = await startJob("rows-owner", false);
-      const staged = await startJob("staged-owner", true);
+  test("an import whose Convex answers are lost ends exactly like one whose answers arrive", async () => {
+    const { t, bucket, deleted, startJob, runJob, outcome } = stagingSetup();
+    const plain = await startJob("plain-owner");
+    const lossy = await startJob("lossy-owner");
 
-      await runJob(rows.jobId);
-      const lost = new Set<string>();
-      const base = convexForWorker(t);
-      // Each staging mutation's first answer is lost after it committed.
-      await runJob(
-        staged.jobId,
-        lostAnswers
-          ? {
-              ...base,
-              mutation: async (ref, args) => {
-                const result = await base.mutation(ref, args);
-                const name = getFunctionName(ref as never);
-                if (name.startsWith("import/staging:") && !lost.has(name)) {
-                  lost.add(name);
-                  throw new Error(`convex_rpc_unavailable:${name}:503`);
-                }
-                return result;
-              },
-            }
-          : base
-      );
+    await runJob(plain.jobId);
+    const lost = new Set<string>();
+    const base = convexForWorker(t);
+    // Each staging mutation's first answer is lost after it committed.
+    await runJob(lossy.jobId, {
+      ...base,
+      mutation: async (ref, args) => {
+        const result = await base.mutation(ref, args);
+        const name = getFunctionName(ref as never);
+        if (name.startsWith("import/staging:") && !lost.has(name)) {
+          lost.add(name);
+          throw new Error(`convex_rpc_unavailable:${name}:503`);
+        }
+        return result;
+      },
+    });
 
-      const expected = await outcome("rows-owner", rows.jobId, rows.signed);
-      expect(expected.latest).toMatchObject({
-        status: "completed",
-        parsedCount: 15,
-        processedCount: 15,
-        createdCount: 10,
-        skippedCount: 3,
-        failedCount: 2,
-        reportAvailable: true,
-      });
-      expect(expected.samples).toMatchObject([
-        { sourceIndex: 3, item: "Broken" },
-        { sourceIndex: 6, item: "garbled.md" },
-      ]);
-      const seen = await outcome("staged-owner", staged.jobId, staged.signed);
-      expect(comparable(seen)).toEqual(comparable(expected));
-      if (lostAnswers) {
-        expect([...lost].sort()).toEqual([
-          "import/staging:createBatch",
-          "import/staging:recordFailures",
-          "import/staging:recordPage",
-        ]);
-      }
+    const expected = await outcome("plain-owner", plain.jobId, plain.signed);
+    expect(expected.latest).toMatchObject({
+      status: "completed",
+      parsedCount: 15,
+      processedCount: 15,
+      createdCount: 10,
+      skippedCount: 3,
+      failedCount: 2,
+      reportAvailable: true,
+    });
+    expect(expected.samples).toMatchObject([
+      { sourceIndex: 3, item: "Broken" },
+      { sourceIndex: 6, item: "garbled.md" },
+    ]);
+    const seen = await outcome("lossy-owner", lossy.jobId, lossy.signed);
+    expect(comparable(seen)).toEqual(comparable(expected));
+    expect([...lost].sort()).toEqual([
+      "import/staging:createBatch",
+      "import/staging:recordFailures",
+      "import/staging:recordPage",
+    ]);
 
-      const stagedJob = await t.run((ctx) =>
-        ctx.db.get("importJobs", staged.jobId)
-      );
-      expect(stagedJob?.stagedItems).toMatchObject({
-        pages: 2,
-        parts: 2,
-        cursor: null,
-      });
-      const partKeys = [1, 2].map(
-        (part) =>
-          `${buildR2UserPrefix("staged-owner")}/imports/${staged.jobId}/staged/${part}.json`
-      );
-      for (const key of partKeys) {
-        expect(bucket.storedBytes(key)).not.toBeNull();
-        expect(deleted).toContain(key);
-      }
-      // Convex keeps only the failed items of the staged import.
-      const itemStatuses = async (jobId: Id<"importJobs">) =>
-        (
-          await t.run((ctx) =>
-            ctx.db
-              .query("importJobItems")
-              .withIndex("by_job_source", (q) => q.eq("jobId", jobId))
-              .collect()
-          )
-        ).map((item) => item.status);
-      expect(await itemStatuses(staged.jobId)).toEqual(["failed", "failed"]);
-      expect(await itemStatuses(rows.jobId)).toHaveLength(15);
-    },
-    240_000
-  );
+    const lossyJob = await t.run((ctx) =>
+      ctx.db.get("importJobs", lossy.jobId)
+    );
+    expect(lossyJob?.stagedItems).toMatchObject({
+      pages: 2,
+      parts: 2,
+      cursor: null,
+    });
+    const partKeys = [1, 2].map(
+      (part) =>
+        `${buildR2UserPrefix("lossy-owner")}/imports/${lossy.jobId}/staged/${part}.json`
+    );
+    for (const key of partKeys) {
+      expect(bucket.storedBytes(key)).not.toBeNull();
+      expect(deleted).toContain(key);
+    }
+    // Convex keeps only the failed items of a staged import.
+    const statuses = (
+      await t.run((ctx) =>
+        ctx.db
+          .query("importJobItems")
+          .withIndex("by_job_source", (q) => q.eq("jobId", lossy.jobId))
+          .collect()
+      )
+    ).map((item) => item.status);
+    expect(statuses).toEqual(["failed", "failed"]);
+  }, 240_000);
 
   test("cleaning up a finished staged import deletes its staged parts", async () => {
     const { t, startJob } = stagingSetup();
-    const { jobId } = await startJob("cleanup-owner", true);
+    const { jobId } = await startJob("cleanup-owner");
     await t.run((ctx) =>
       ctx.db.patch(jobId, {
         status: "failed",

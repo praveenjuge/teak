@@ -9,27 +9,19 @@ import {
   query,
 } from "./_generated/server";
 import { assertAccountNotDeleting } from "./accountDeletion/gate";
-import { newImportFolderCache } from "./folder/folders";
 import {
   ACTIVE_IMPORT_STATUSES,
   IMPORT_FAILURE_SAMPLE_LIMIT,
   IMPORT_PART_BYTES,
 } from "./import/constants";
-import { createImportedCard, importItemFields } from "./import/items";
 import { finishImportJob, queueImportWorkflow } from "./import/workflowRun";
 import {
   importModeValidator,
   stagedItemsValidator,
 } from "./schema/validators/jobs";
-import {
-  getSessionUser,
-  requireSessionUserId,
-  resolveStoredUserId,
-} from "./securitySessions";
-import { urlKey } from "./shared/utils/urlKey";
+import { getSessionUser, requireSessionUserId } from "./securitySessions";
 import { queueObjectDeletion } from "./storage/objectDeletion";
 import { buildR2UserPrefix } from "./storage/r2";
-import { queueBackendEvent } from "./telemetry/schedule";
 
 const activeStatuses = new Set<string>(ACTIVE_IMPORT_STATUSES);
 
@@ -59,15 +51,6 @@ const summaryValidator = v.object({
   createdAt: v.number(),
   updatedAt: v.number(),
   completedAt: v.optional(v.number()),
-});
-
-const itemInputValidator = v.object({
-  ...importItemFields,
-  status: v.union(
-    v.literal("pending"),
-    v.literal("skipped"),
-    v.literal("failed")
-  ),
 });
 
 function summarize(job: Doc<"importJobs">) {
@@ -475,99 +458,6 @@ export const setPhase = internalMutation({
   },
 });
 
-/** Legacy staging: jobs queued before `stagedItems`. See `.agents/records/sunset.md`. */
-export const insertItems = internalMutation({
-  args: { jobId: v.id("importJobs"), items: v.array(itemInputValidator) },
-  returns: v.null(),
-  handler: async (ctx, { jobId, items }) => {
-    const job = await ctx.db.get(jobId);
-    if (!job) {
-      throw new Error("Import job not found");
-    }
-    await assertAccountNotDeleting(ctx, job.userId);
-    let parsedDelta = 0,
-      processedDelta = 0,
-      skippedDelta = 0,
-      failedDelta = 0;
-    for (const item of items) {
-      const exists = await ctx.db
-        .query("importJobItems")
-        .withIndex("by_job_source", (q) =>
-          q.eq("jobId", jobId).eq("sourceIndex", item.sourceIndex)
-        )
-        .first();
-      if (exists) {
-        continue;
-      }
-      const itemUrlKey = item.url ? urlKey(item.url) : undefined;
-      if (item.status === "pending" && item.url) {
-        const duplicate =
-          (itemUrlKey
-            ? await ctx.db
-                .query("importJobItems")
-                .withIndex("by_jobId_and_urlKey", (q) =>
-                  q.eq("jobId", jobId).eq("urlKey", itemUrlKey)
-                )
-                .first()
-            : null) ??
-          // Items written before `urlKey` existed match only by address,
-          // until those jobs expire (`.agents/records/sunset.md`).
-          (await ctx.db
-            .query("importJobItems")
-            .withIndex("by_jobId_and_url", (q) =>
-              q.eq("jobId", jobId).eq("url", item.url)
-            )
-            .first());
-        if (duplicate) {
-          item.status = "skipped";
-          item.failureCode = "SOURCE_DUPLICATE";
-          item.failureReason = "Duplicate URL in import file";
-        }
-      }
-      const now = Date.now();
-      await ctx.db.insert("importJobItems", {
-        ...item,
-        urlKey: itemUrlKey,
-        jobId,
-        userId: job.userId,
-        createdAt: now,
-        updatedAt: now,
-      });
-      parsedDelta += 1;
-      if (item.status !== "pending") {
-        processedDelta += 1;
-      }
-      if (item.status === "skipped") {
-        skippedDelta += 1;
-      }
-      if (item.status === "failed") {
-        failedDelta += 1;
-      }
-    }
-    await ctx.db.patch(jobId, {
-      parsedCount: job.parsedCount + parsedDelta,
-      processedCount: job.processedCount + processedDelta,
-      skippedCount: job.skippedCount + skippedDelta,
-      failedCount: job.failedCount + failedDelta,
-      updatedAt: Date.now(),
-    });
-    return null;
-  },
-});
-
-/** Legacy staging: jobs queued before `stagedItems`. See `.agents/records/sunset.md`. */
-export const getPendingItems = internalQuery({
-  args: { jobId: v.id("importJobs"), limit: v.number() },
-  returns: v.any(),
-  handler: (ctx, { jobId, limit }) =>
-    ctx.db
-      .query("importJobItems")
-      .withIndex("by_job_status_source", (q) =>
-        q.eq("jobId", jobId).eq("status", "pending")
-      )
-      .take(limit),
-});
-
 export const getUnclaimedFileKeysPage = internalQuery({
   args: {
     jobId: v.id("importJobs"),
@@ -595,164 +485,6 @@ export const getUnclaimedFileKeysPage = internalQuery({
       isDone: page.isDone,
       continueCursor: page.continueCursor,
     };
-  },
-});
-
-/** Legacy staging: jobs queued before `stagedItems`. See `.agents/records/sunset.md`. */
-export const createPendingBatch = internalMutation({
-  args: { jobId: v.id("importJobs"), itemIds: v.array(v.id("importJobItems")) },
-  returns: v.object({
-    retryAt: v.optional(v.number()),
-    limitReached: v.boolean(),
-    failureClass: v.optional(v.literal("identity_mapping_unavailable")),
-  }),
-  handler: async (ctx, { jobId, itemIds }) => {
-    const job = await ctx.db.get(jobId);
-    if (!job) {
-      throw new Error("Import job not found");
-    }
-    if (job.cancelRequested) {
-      return { limitReached: false };
-    }
-    const userId = await resolveStoredUserId(ctx, job.userId);
-    if (!userId) {
-      return {
-        limitReached: false,
-        failureClass: "identity_mapping_unavailable" as const,
-      };
-    }
-    let created = 0,
-      skipped = 0,
-      failed = 0;
-    const folderCache = newImportFolderCache();
-    for (const itemId of itemIds) {
-      const item = await ctx.db.get(itemId);
-      if (!item || item.jobId !== jobId || item.status !== "pending") {
-        continue;
-      }
-      const outcome = await createImportedCard(
-        ctx,
-        job,
-        userId,
-        item,
-        folderCache
-      );
-      if (outcome.kind === "duplicate") {
-        await ctx.db.patch(itemId, {
-          status: "skipped",
-          failureCode: "DUPLICATE_URL",
-          failureReason: "URL already exists",
-          updatedAt: Date.now(),
-        });
-        skipped += 1;
-        continue;
-      }
-      if (outcome.kind === "created") {
-        await ctx.db.patch(itemId, {
-          status: "created",
-          cardId: outcome.cardId,
-          updatedAt: Date.now(),
-        });
-        created += 1;
-        continue;
-      }
-      if (outcome.code === "RATE_LIMITED") {
-        await ctx.db.patch(jobId, {
-          processedCount: job.processedCount + created + skipped + failed,
-          createdCount: job.createdCount + created,
-          skippedCount: job.skippedCount + skipped,
-          failedCount: job.failedCount + failed,
-          phase: "Waiting for card rate limit",
-          updatedAt: Date.now(),
-        });
-        return {
-          retryAt: outcome.retryAt ?? Date.now() + 60_000,
-          limitReached: false,
-        };
-      }
-      await ctx.db.patch(itemId, {
-        status: "failed",
-        failureCode: outcome.code ?? "CREATE_FAILED",
-        failureReason: outcome.message ?? "Import failed",
-        updatedAt: Date.now(),
-      });
-      failed += 1;
-      if (outcome.code === "CARD_LIMIT_REACHED") {
-        await ctx.db.patch(jobId, {
-          processedCount: job.processedCount + created + skipped + failed,
-          createdCount: job.createdCount + created,
-          skippedCount: job.skippedCount + skipped,
-          failedCount: job.failedCount + failed,
-          updatedAt: Date.now(),
-        });
-        await queueBackendEvent(ctx, "card_limit_reached", userId, {
-          source: "import",
-        });
-        return { limitReached: true };
-      }
-    }
-    await ctx.db.patch(jobId, {
-      processedCount: job.processedCount + created + skipped + failed,
-      createdCount: job.createdCount + created,
-      skippedCount: job.skippedCount + skipped,
-      failedCount: job.failedCount + failed,
-      updatedAt: Date.now(),
-    });
-    return { limitReached: false };
-  },
-});
-
-/** Legacy staging: jobs queued before `stagedItems`. See `.agents/records/sunset.md`. */
-export const failItems = internalMutation({
-  args: {
-    jobId: v.id("importJobs"),
-    itemIds: v.array(v.id("importJobItems")),
-    code: v.string(),
-    reason: v.string(),
-  },
-  returns: v.null(),
-  handler: async (ctx, { jobId, itemIds, code, reason }) => {
-    const job = await ctx.db.get(jobId);
-    if (!job) {
-      return null;
-    }
-    let count = 0;
-    for (const itemId of itemIds) {
-      const item = await ctx.db.get(itemId);
-      if (item?.jobId === jobId && item.status === "pending") {
-        await ctx.db.patch(itemId, {
-          status: "failed",
-          failureCode: code,
-          failureReason: reason,
-          updatedAt: Date.now(),
-        });
-        count += 1;
-      }
-    }
-    await ctx.db.patch(jobId, {
-      processedCount: job.processedCount + count,
-      failedCount: job.failedCount + count,
-      updatedAt: Date.now(),
-    });
-    return null;
-  },
-});
-
-/** Legacy staging: jobs queued before `stagedItems`. See `.agents/records/sunset.md`. */
-export const setExtractedFile = internalMutation({
-  args: { itemId: v.id("importJobItems"), key: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { itemId, key }) => {
-    const item = await ctx.db.get(itemId);
-    if (!item) {
-      throw new Error("Import item not found");
-    }
-    await assertAccountNotDeleting(ctx, item.userId);
-    await ctx.db.patch(itemId, {
-      extractedFileKey: key,
-      updatedAt: Date.now(),
-    });
-    return null;
   },
 });
 
