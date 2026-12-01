@@ -2,6 +2,7 @@ import { CARD_EMBEDDING_VERSION, sha256Hex } from "@teak/files-protocol";
 import type { Doc } from "../_generated/dataModel";
 import { ARTICLE_EMBEDDING_OPENING_CHARS } from "../shared/article";
 import { cardLinkTokensToText } from "../shared/cardLinks";
+import type { WithTranscript } from "../shared/types";
 
 const BODY_CHARS = 2000;
 const MAX_TEXT_CHARS = 8000;
@@ -11,7 +12,6 @@ const EMBEDDING_TEXT_FIELDS = [
   "aiOcrText",
   "aiSummary",
   "aiTags",
-  "aiTranscript",
   "content",
   "metadata",
   "metadataDescription",
@@ -22,9 +22,9 @@ const EMBEDDING_TEXT_FIELDS = [
   "visualStyles",
 ] as const satisfies readonly (keyof Doc<"cards">)[];
 
-export type EmbeddableCard = Pick<
-  Doc<"cards">,
-  (typeof EMBEDDING_TEXT_FIELDS)[number]
+/** Its transcript, when there is one, is read in from `cardTextContents`. */
+export type EmbeddableCard = WithTranscript<
+  Pick<Doc<"cards">, (typeof EMBEDDING_TEXT_FIELDS)[number]>
 >;
 
 /**

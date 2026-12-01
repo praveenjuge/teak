@@ -2,6 +2,7 @@ import type { Doc } from "../../_generated/dataModel";
 import type { CardType } from "../constants";
 import { normalizeHueFilters, normalizeVisualStyleFilters } from "../constants";
 import { isCardHidden, isHiddenTagList, tagKey } from "../tags";
+import type { WithTranscript } from "../types";
 import { normalizeHexFilters } from "../utils/colorUtils";
 import type { CreatedAtRange } from "../utils/timeSearch";
 import { cardSiteHost } from "../utils/urlHost";
@@ -55,7 +56,7 @@ export interface LocalSearchFilters {
   types?: CardType[];
 }
 
-type ListedCard = Doc<"cards"> & {
+type ListedCard = WithTranscript<Doc<"cards">> & {
   hasOcrText?: true;
   matchedByMeaning?: true;
 };
@@ -75,11 +76,11 @@ export const tokenizeSearchQuery = (query: string) =>
 
 // Cards from a query result are never mutated (an edit arrives as a new
 // object), so each card's text is built once rather than on every keystroke.
-const fieldTextCache = new WeakMap<Doc<"cards">, string>();
-const searchableTextCache = new WeakMap<Doc<"cards">, string>();
+const fieldTextCache = new WeakMap<WithTranscript<Doc<"cards">>, string>();
+const searchableTextCache = new WeakMap<WithTranscript<Doc<"cards">>, string>();
 
 /** The server's search text for a card: each field on its own line. */
-const cardFieldText = (card: Doc<"cards">) => {
+const cardFieldText = (card: WithTranscript<Doc<"cards">>) => {
   let text = fieldTextCache.get(card);
   if (text === undefined) {
     text = buildCardSearchText(card, undefined, card.aiTranscript);
@@ -88,7 +89,7 @@ const cardFieldText = (card: Doc<"cards">) => {
   return text;
 };
 
-export const buildSearchableText = (card: Doc<"cards">) => {
+export const buildSearchableText = (card: WithTranscript<Doc<"cards">>) => {
   let text = searchableTextCache.get(card);
   if (text === undefined) {
     text = cardFieldText(card).toLowerCase();

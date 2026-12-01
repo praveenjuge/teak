@@ -331,7 +331,7 @@ const ruleTextFor = async (
   return buildCardSearchText(
     card,
     stored.extracted,
-    transcript ?? card.aiTranscript ?? stored.transcript
+    transcript ?? stored.transcript
   );
 };
 
@@ -1078,9 +1078,7 @@ export const previewFolderRule = query({
     // The card's own text, without a read per card: a word only in a
     // document's text can be missed here, though the rule itself finds it.
     for (const card of page.page) {
-      if (
-        matches?.(card, buildCardSearchText(card, undefined, card.aiTranscript))
-      ) {
+      if (matches?.(card, buildCardSearchText(card))) {
         count += 1;
       }
     }

@@ -329,10 +329,10 @@ describe("auto-file triggers", () => {
   });
 
   test("words only a transcript holds match", async () => {
-    const { insert, createFolder, card, runScheduled } = await setup();
-    const memo = await insert({
-      type: "audio",
-      content: "Voice memo",
+    const { t, insert, createFolder, card, runScheduled } = await setup();
+    const memo = await insert({ type: "audio", content: "Voice memo" });
+    await t.mutation(internal.workflows.aiMetadata.mutations.updateCardAI, {
+      cardId: memo,
       aiTranscript: "the crowded studio was loud",
     });
     const folder = await createFolder("Studio", { autoFileQuery: "crowded" });

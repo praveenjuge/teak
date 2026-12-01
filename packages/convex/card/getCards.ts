@@ -17,6 +17,8 @@ export const cardReturnValidator = v.object({
   ...cardValidator.fields,
   _id: v.id("cards"),
   _creationTime: v.number(),
+  /** The transcript from `cardTextContents`, on a card's detail only. */
+  aiTranscript: v.optional(v.string()),
   fileUrl: v.optional(v.string()),
   detailUrl: v.optional(v.string()),
   thumbnailUrl: v.optional(v.string()),
