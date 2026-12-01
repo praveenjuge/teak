@@ -30,6 +30,7 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly AI_PAUSED: string | undefined;
   readonly BILLING_DISABLED: string | undefined;
   readonly CONVEX_GIT_COMMIT_SHA: string | undefined;
   readonly EMAIL_INBOUND_SIGNING_SECRET: string | undefined;
@@ -42,9 +43,9 @@ type Env = {
   readonly POSTHOG_PERSON_DELETION_API_KEY: string | undefined;
   readonly POSTHOG_PROJECT_ID: string | undefined;
   readonly POSTHOG_PROJECT_TOKEN: string | undefined;
-  readonly POSTHOG_QUERY_API_KEY: string | undefined;
   readonly PUBLIC_ORIGIN: string | undefined;
   readonly R2_KEY_PREFIX: string | undefined;
+  readonly SIGNUPS_PAUSED: string | undefined;
   readonly SITE_URL: string | undefined;
   readonly TEAK_DEV_API_URL: string | undefined;
   readonly TEAK_DEV_APP_URL: string | undefined;

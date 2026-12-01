@@ -1,11 +1,5 @@
-import { internal } from "../../_generated/api";
+import { vi } from "vitest";
 
-interface Backend {
-  mutation: (
-    fn: typeof internal.admin.setSignupsPaused,
-    args: { paused: boolean }
-  ) => Promise<unknown>;
-}
-
-export const setSignupsPaused = (t: Backend, paused: boolean) =>
-  t.mutation(internal.admin.setSignupsPaused, { paused });
+/** Pauses or reopens sign-ups the way the deployment's env var does. */
+export const setSignupsPaused = (paused: boolean) =>
+  vi.stubEnv("SIGNUPS_PAUSED", paused ? "true" : "false");

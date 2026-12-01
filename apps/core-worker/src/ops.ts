@@ -146,6 +146,8 @@ export const getFilesOpObjectKey = (params: unknown): string => {
 
 export interface FilesOpsEnv extends AiGatewayEnv, WorkflowBindingsEnv {
   AI?: WorkersAiBinding;
+  /** `true` pauses every AI step (see `ai/aiGate.ts`). A secret. */
+  AI_PAUSED?: string;
   ASSETS?: Fetcher;
   BROWSER?: BrowserWorker;
   BUCKET: R2Bucket;
@@ -154,6 +156,8 @@ export interface FilesOpsEnv extends AiGatewayEnv, WorkflowBindingsEnv {
   FILES_PUBLIC_ORIGIN?: string;
   FILES_SIGNING_SECRET: string;
   IMAGES?: ImagesBinding;
+  /** `true` stops fetching link pages for previews. A secret. */
+  LINK_FETCH_PAUSED?: string;
   LINK_FETCHER?: DurableObjectNamespace;
   LINK_FETCHER_INSTANCES?: string;
   LINK_PAGE_CACHE?: KVNamespace;

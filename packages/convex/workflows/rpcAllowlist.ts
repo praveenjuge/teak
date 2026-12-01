@@ -3,12 +3,8 @@ export const WORKFLOW_RPC_FUNCTIONS: ReadonlySet<string> = new Set<string>([
   "workflowDispatch:listStale",
   "workflowDispatch:markReconciled",
   "workflowDispatch:pruneFinished",
-  "adminHealth:recordCronRun",
-  "adminUsage:replaceDailyUsage",
   "workflows/steps/categorization/mutations:takeArxivSlot",
   "workflows/steps/podcast/mutations:takePodcastTranscriptSlot",
-  "adminAccess:getAiGate",
-  "adminAccess:isLinkFetchPaused",
   "ai/backfill:claimAiBackfillCards",
   "ai/backfill:releaseAiBackfillCards",
   "ai/mutations:updateCardProcessing",
@@ -91,15 +87,6 @@ export const WORKFLOW_RPC_FUNCTIONS: ReadonlySet<string> = new Set<string>([
   "operationalRetention:startIdempotencyCleanup",
   "search/relevanceCache:cleanupExpired",
   "search/semanticCache:cleanupExpired",
-  "adminAccess:flagAutoInternalAccounts",
-  "adminAccess:listInternalUserIds",
-  "adminMetrics:cardsPage",
-  "adminMetrics:daySavers",
-  "adminMetrics:readSnapshotBilling",
-  "adminMetrics:usersPage",
-  "adminMetrics:writeDaySavers",
-  "adminMetrics:writeSnapshot",
-  "adminUsage:usageForDay",
 ]);
 
 export const isWorkflowRpcFunction = (name: string): boolean =>

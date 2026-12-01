@@ -105,20 +105,6 @@ export const SWEPT_TABLES: readonly SweptTable[] = [
   { table: "linkChecks", index: "by_userId", key: "userId", page: 100 },
   { table: "highlights", index: "by_userId", key: "userId", page: 100 },
   { table: "linkPasteJobs", index: "by_user_status", key: "userId", page: 100 },
-  {
-    table: "aiUsageDaily",
-    index: "by_userId_and_date",
-    key: "userId",
-    page: 100,
-  },
-  // Whether the account counts as internal and may use AI: a deleted
-  // account's ID is never signed in to again, so nothing is left to flag.
-  {
-    table: "adminUserFlags",
-    index: "by_teakUserId",
-    key: "teakUserId",
-    page: 10,
-  },
 ];
 
 /** Deleted by another step of the deletion, which says where. */
@@ -145,8 +131,6 @@ export const DELETED_BY_OTHER_STEPS: Partial<Record<TableNames, string>> = {
 
 /** Kept on purpose, and why. */
 export const KEPT_TABLES: Partial<Record<TableNames, string>> = {
-  adminAuditLog:
-    "What an admin did and to whom: the operator's record outlives the account.",
   users:
     "The account's ID and deletion date, with the name and (for non-WorkOS sign-ins) the email cleared by `finalize`.",
   workosConsents:

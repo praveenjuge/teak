@@ -130,10 +130,10 @@ describe("signed WorkOS bootstrap", () => {
   });
   test("frozen user writes nothing and retries after unfreeze", async () => {
     const t = setup();
-    await setSignupsPaused(t, true);
+    setSignupsPaused(true);
     expect(await signed(t).mutation(ensure, {})).toEqual({ status: "frozen" });
     expect(await state(t)).toEqual({ users: [], jobs: [] });
-    await setSignupsPaused(t, false);
+    setSignupsPaused(false);
     expect(await signed(t).mutation(ensure, {})).toMatchObject({
       status: "ok",
     });
@@ -213,7 +213,7 @@ describe("signed WorkOS bootstrap", () => {
   test("existing owner stays unchanged during the freeze", async () => {
     const t = setup();
     await seed(t);
-    await setSignupsPaused(t, true);
+    setSignupsPaused(true);
     const before = await state(t);
     expect(await signed(t).mutation(ensure, {})).toEqual({
       status: "ok",

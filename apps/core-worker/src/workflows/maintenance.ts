@@ -1,18 +1,5 @@
 import { internal } from "@teak/convex/_generated/api";
 import type { Id } from "@teak/convex/_generated/dataModel";
-import { DAY_MS } from "@teak/convex/admin/dates";
-import {
-  ACTIVE_SAVER_DAYS,
-  autoInternalUserIds,
-  createSnapshotTally,
-  MAX_DAY_SAVERS,
-  type MetricsCardRow,
-  type MetricsUserRow,
-  precedingDays,
-  snapshotDay,
-  snapshotTakesBilling,
-} from "@teak/convex/admin/snapshot";
-import { CRONS } from "@teak/convex/cronSchedules";
 import { exportArtifactObjectKeys } from "@teak/convex/export/artifactKey";
 import { TRASH_RETENTION_MS } from "@teak/convex/shared/constants";
 import { cardStorageObjectKeys } from "@teak/convex/storage/cardObjectKeys";
@@ -37,18 +24,9 @@ import {
   type BackgroundEnv,
   CONVEX_STEP,
   exponentialStep,
-  runReported,
   stepPages,
   type WorkflowRun,
 } from "./runtime";
-
-const HEARTBEAT_NAMES: Record<MaintenanceTask, string> = {
-  "card-cleanup": CRONS.cleanupOldDeletedCards.name,
-  "export-cleanup": CRONS.cleanupExpiredExports.name,
-  "orphan-sweep": CRONS.sweepOrphanedObjects.name,
-  "receipt-cleanup": CRONS.cleanupInboundEmailReceipts.name,
-  "admin-snapshot": CRONS.adminDailySnapshot.name,
-};
 
 const CARD_CLEANUP_BATCH = 10;
 // Each page re-reads the cards that failed before it, so a run that keeps
@@ -65,12 +43,6 @@ const MAX_SWEEP_LIST_PAGES = 2000;
 const SWEEP_REFERENCE_PAGE_SIZE = 100;
 const MAX_SWEEP_REFERENCE_PAGES = 4000;
 const SWEEP_STEP = exponentialStep(3, 60_000, "30 minutes");
-// Each admin metrics scan (the users, or one day's cards) reads at most 400
-// pages; a longer scan marks its result approximate.
-const MAX_METRICS_PAGES = 400;
-const FLAG_BATCH = 200;
-const METRICS_STEP = exponentialStep(3, 60_000, "30 minutes");
-const BILLING_STEP = exponentialStep(3, 30_000, "5 minutes");
 
 export const startMaintenanceTask = async (
   env: BackgroundEnv,
@@ -388,193 +360,6 @@ const pruneEmailReceipts = async ({ convex, run }: TaskContext) => {
   return { pruned };
 };
 
-interface Page<T> {
-  continueCursor: string;
-  isDone: boolean;
-  rows: T[];
-}
-
-const visitPages = async <T>(
-  readPage: (cursor: string | null) => Promise<Page<T>>,
-  visit: (rows: T[]) => void,
-  maxPages = MAX_METRICS_PAGES
-): Promise<{ isComplete: boolean; pages: number }> => {
-  let cursor: string | null = null;
-  for (let page = 0; page < maxPages; page += 1) {
-    const result: Page<T> = await readPage(cursor);
-    visit(result.rows);
-    if (result.isDone) {
-      return { isComplete: true, pages: page + 1 };
-    }
-    cursor = result.continueCursor;
-  }
-  return { isComplete: false, pages: maxPages };
-};
-
-interface SaverDay {
-  date: string;
-  isTruncated: boolean;
-  userIds: string[];
-}
-
-/**
- * Stores one day's savers, trimmed to what a Convex argument can hold; a
- * trimmed day is stored as truncated and counted from what was kept.
- */
-const storeDaySavers = async (
-  convex: ConvexRpc,
-  date: string,
-  userIds: string[]
-): Promise<void> => {
-  const isTruncated = userIds.length > MAX_DAY_SAVERS;
-  await convex.mutation(internal.adminMetrics.writeDaySavers, {
-    date,
-    userIds: userIds.slice(0, MAX_DAY_SAVERS),
-    ...(isTruncated ? { isTruncated } : {}),
-  });
-};
-
-/**
- * Who saved a card in `[since, until)`, whether every page was read, and how
- * many pages that took.
- */
-const readSavers = async (
-  convex: ConvexRpc,
-  since: number,
-  until: number,
-  {
-    maxPages,
-    visit = () => undefined,
-  }: { maxPages?: number; visit?: (card: MetricsCardRow) => void } = {}
-) => {
-  const userIds = new Set<string>();
-  const read = await visitPages<MetricsCardRow>(
-    (cursor) =>
-      convex.query(internal.adminMetrics.cardsPage, { cursor, since, until }),
-    (rows) => {
-      for (const card of rows) {
-        userIds.add(card.userId);
-        visit(card);
-      }
-    },
-    maxPages
-  );
-  return { ...read, userIds: [...userIds] };
-};
-
-/**
- * Counts the day's snapshot from the users, the day's own cards and the
- * stored savers of the 27 days before it (`adminDailySavers`), so it never
- * scans every card. A day with no stored savers is read from its cards once
- * and stored; together those reads share one budget of `MAX_METRICS_PAGES`
- * pages, past which the snapshot is approximate. Only a UTC day that has
- * ended is stored, so a capture of today never leaves a partial day behind.
- * The cards read leave onboarding cards out.
- */
-const countSnapshot = async (
-  convex: ConvexRpc,
-  window: ReturnType<typeof snapshotDay>,
-  now: number
-) => {
-  const users: MetricsUserRow[] = [];
-  const { isComplete: usersComplete } = await visitPages<MetricsUserRow>(
-    (cursor) => convex.query(internal.adminMetrics.usersPage, { cursor }),
-    (rows) => users.push(...rows)
-  );
-  const autoInternal = autoInternalUserIds(users);
-  for (let i = 0; i < autoInternal.length; i += FLAG_BATCH) {
-    await convex.mutation(internal.adminAccess.flagAutoInternalAccounts, {
-      teakUserIds: autoInternal.slice(i, i + FLAG_BATCH),
-    });
-  }
-  const internalIds = new Set<string>(
-    await convex.query(internal.adminAccess.listInternalUserIds, {})
-  );
-  const tally = createSnapshotTally({ ...window, internalIds });
-  for (const user of users) {
-    tally.addUser(user);
-  }
-
-  const today = await readSavers(convex, window.dayStart, window.dayEnd, {
-    visit: (card) => tally.addCard(card),
-  });
-  let saversComplete = today.isComplete;
-  if (today.isComplete && window.dayEnd <= now) {
-    await storeDaySavers(convex, window.day, today.userIds);
-  }
-
-  const earlierDays = precedingDays(window.day, ACTIVE_SAVER_DAYS).slice(1);
-  const storedRows: SaverDay[] = await convex.query(
-    internal.adminMetrics.daySavers,
-    { since: earlierDays.at(-1) ?? window.day, until: window.day }
-  );
-  const stored = new Map(storedRows.map((row) => [row.date, row]));
-  let pagesLeft = MAX_METRICS_PAGES;
-  for (const day of earlierDays) {
-    let row = stored.get(day);
-    if (!row && pagesLeft === 0) {
-      row = { date: day, userIds: [], isTruncated: true };
-    }
-    if (!row) {
-      const dayStart = Date.parse(`${day}T00:00:00.000Z`);
-      const read = await readSavers(convex, dayStart, dayStart + DAY_MS, {
-        maxPages: pagesLeft,
-      });
-      pagesLeft -= read.pages;
-      if (read.isComplete) {
-        await storeDaySavers(convex, day, read.userIds);
-      }
-      // This run counts everyone it read; only later runs see a trimmed day.
-      row = { date: day, userIds: read.userIds, isTruncated: !read.isComplete };
-    }
-    saversComplete &&= !row.isTruncated;
-    tally.addSaverDay(day, row.userIds);
-  }
-
-  for (const row of await convex.query(internal.adminUsage.usageForDay, {
-    date: window.day,
-  })) {
-    tally.addUsage(row);
-  }
-  return {
-    counts: tally.counts(),
-    isComplete: usersComplete && saversComplete,
-  };
-};
-
-/**
- * The day's `adminDailyMetrics` row. Billing comes from Convex (Polar).
- */
-const captureSnapshot = async ({ convex, run }: TaskContext) => {
-  const { step } = run;
-  const now = await step.do("now", async () => Promise.resolve(Date.now()));
-  const window = snapshotDay(run.params.date, now);
-  const { counts, isComplete } = await step.do(
-    "count snapshot",
-    METRICS_STEP,
-    () => countSnapshot(convex, window, now)
-  );
-  const billing = snapshotTakesBilling(window.dayEnd, now)
-    ? await step.do("read billing", BILLING_STEP, () =>
-        convex.action(internal.adminMetrics.readSnapshotBilling, {})
-      )
-    : { billing: null, isComplete: true };
-  const isApproximate = !(isComplete && billing.isComplete);
-  await step.do("write snapshot", CONVEX_STEP, async () => {
-    await convex.mutation(internal.adminMetrics.writeSnapshot, {
-      snapshot: {
-        date: window.day,
-        capturedAt: now,
-        ...counts,
-        ...(billing.billing ? { billing: billing.billing } : {}),
-        isApproximate,
-      },
-    });
-    return null;
-  });
-  return { date: window.day, isApproximate };
-};
-
 const TASKS: Record<
   MaintenanceTask,
   (context: TaskContext) => Promise<unknown>
@@ -583,7 +368,6 @@ const TASKS: Record<
   "export-cleanup": cleanUpExports,
   "orphan-sweep": sweepStorage,
   "receipt-cleanup": pruneEmailReceipts,
-  "admin-snapshot": captureSnapshot,
 };
 
 export const runMaintenance = async (
@@ -596,49 +380,15 @@ export const runMaintenance = async (
   if (!handler) {
     throw new Error(`unknown_maintenance_task:${String(task)}`);
   }
-  const name = HEARTBEAT_NAMES[task];
-  // A run Convex started on request is not the cron, so it leaves the cron's
-  // health alone and reports to its dispatch row instead.
-  const dispatched = run.params.dispatched === true;
-  const heartbeat = (
-    phase: "failed" | "started" | "succeeded",
-    error?: string
-  ) =>
-    dispatched
-      ? Promise.resolve(null)
-      : run.step
-          .do(`heartbeat ${phase}`, CONVEX_STEP, async () => {
-            await convex.mutation(internal.adminHealth.recordCronRun, {
-              name,
-              phase,
-              ...(error ? { error: error.slice(0, 500) } : {}),
-            });
-            return null;
-          })
-          .catch((heartbeatError: unknown) => {
-            console.error("[workflows/maintenance] heartbeat not recorded", {
-              error: errorMessage(heartbeatError),
-              task,
-            });
-            return null;
-          });
-
-  const execute = async () => {
-    await heartbeat("started");
-    let result: unknown;
-    try {
-      result = await handler({ convex, ops, run });
-    } catch (error) {
-      await heartbeat("failed", errorMessage(error));
-      await reportBackgroundError(run.env, undefined, error, {
-        convexSiteUrl: run.params.convexSiteUrl,
-        task: `maintenance:${task}`,
-      });
-      throw error;
-    }
-    await heartbeat("succeeded");
+  try {
+    const result = await handler({ convex, ops, run });
     console.log("[workflows/maintenance] done", { result, task });
     return result;
-  };
-  return dispatched ? await runReported(run, execute, convex) : await execute();
+  } catch (error) {
+    await reportBackgroundError(run.env, undefined, error, {
+      convexSiteUrl: run.params.convexSiteUrl,
+      task: `maintenance:${task}`,
+    });
+    throw error;
+  }
 };

@@ -713,14 +713,15 @@ go inline, and Convex archives those itself as before. The rules are in
 `.agents/runbooks/convex-costs.md` ("Raw provider metadata").
 
 Before an AI call (Clef decisions, AI metadata, link image text, podcast
-transcripts) a step checks the account's AI gate (`adminAccess:getAiGate`)
-through `src/ai/aiGate.ts`, which reuses an answer for up to 60 seconds: first
-from a memo in the isolate, then from the Cache API in that data center, and
-only then over the RPC endpoint. A card run asks Convex once instead of once
-per AI step, and runs for the same account within the minute usually not at
-all. So pausing AI from the admin console, or turning it off for one account,
-takes up to a minute to reach running work. An unreadable cache falls back to
-the RPC; an RPC failure fails the step as before and is never cached.
+transcripts, search relevance) a step checks `AI_PAUSED` through
+`src/ai/aiGate.ts`. Setting it to `true` (`bunx wrangler secret put AI_PAUSED`)
+pauses every AI step: metadata waits for the AI backfill and search relevance
+is refused. Set `AI_PAUSED=true` on Convex too (`bunx convex env set --prod AI_PAUSED
+true`) so search skips relevance before it reads its cache or spends a
+rate-limit token. Remove both to resume (`bunx convex env remove --prod
+AI_PAUSED` on Convex). `LINK_FETCH_PAUSED=true` likewise stops
+link page fetches, so new links store a paused preview. Both are secrets, so
+changing one takes effect without a deploy.
 
 Each deployment has its own workflow RPC secret: the Worker derives it from
 `WORKFLOW_RPC_ROOT_SECRET` and the deployment's origin, and the deployment
@@ -753,27 +754,23 @@ repository test checks. The development Worker sets `CRON_PROFILE` to
 `development` and runs each task's `devSchedule` where it has one: the hourly
 tasks every six hours (`15 */6 * * *`, `45 */6 * * *`) and the AI metadata
 backfill daily at 02:00, so the shared dev deployment isn't billed for
-production's cadence. The admin health view judges dev tasks by `devEveryMs`.
+production's cadence.
 This Worker serves every deployment in `CONVEX_SITE_URLS`, so each task runs
 once per deployment, and one deployment's failure neither stops another nor
-goes unreported (PostHog, with the deployment). Tasks the handler runs itself
-record the deployment's cron heartbeat (`adminHealth:recordCronRun` over the
-workflow RPC gateway) under the name in `cronSchedules.ts`, so the admin
-health view lists them beside the one cron Convex still runs, the
-workflow dispatch watchdog, which stays there so a broken link to this Worker
-is still noticed.
+goes unreported (PostHog, with the deployment). Convex still runs the
+workflow dispatch watchdog itself, so a broken link to this Worker is still
+noticed.
 
 | Cron (UTC) | Task |
 | --- | --- |
-| `0 2 * * *` | Card cleanup: starts the maintenance workflow, which records its own heartbeat. Also yesterday's admin snapshot (`admin-daily-snapshot`, maintenance workflow; see "Admin metrics") |
+| `0 2 * * *` | Card cleanup: starts the maintenance workflow |
 | `0 3 * * *` | Export cleanup and Save by email receipt pruning (`cleanup-inbound-email-receipts`), each a maintenance workflow. Also pasted link jobs a week after they finish (`cleanup-finished-link-pastes`, `card/pasteLinks:sweepFinishedLinkPastes`) |
 | `0 4 * * 1` | Orphan sweep (maintenance workflow), and the pending-upload backstop sweep (`sweep-stale-pending-uploads`) |
 | `0 */6 * * *` | AI metadata backfill into the `AI_BACKFILL` queue (`ai-metadata-backfill`) |
-| `15 * * * *` | AI usage rollup (`ai-usage-rollup`; see below), and folder rule runs past their undo window (`cleanup-expired-folder-rule-runs`, `folder/rules:deleteExpiredFolderRuleRuns`). Each of the two cleanups deletes one batch per call and schedules itself again in Convex while rows are left |
+| `15 * * * *` | Folder rule runs past their undo window (`cleanup-expired-folder-rule-runs`, `folder/rules:deleteExpiredFolderRuleRuns`). It deletes one batch per call and schedules itself again in Convex while rows are left |
 | `45 * * * *` | Workflow reconcile (`reconcile-workflows`) and the hourly cleanups below |
 
-The hourly cleanups (`src/scheduled/hourlyCleanup.ts`) run side by side, each with its
-own heartbeat, and page Convex until it has nothing left:
+The hourly cleanups (`src/scheduled/hourlyCleanup.ts`) run side by side and page Convex until it has nothing left:
 
 - `cleanup-semantic-search-cache` deletes expired rows from both search
   caches, 500 a call (`search/semanticCache:cleanupExpired`,
@@ -809,37 +806,7 @@ Queued, running, waiting and paused runs are left alone, and a lookup that
 fails for another reason is tried again the next hour. It then prunes finished dispatch rows
 (`workflowDispatch:pruneFinished`, at most ten pages).
 
-## Admin metrics
-
-The admin console's daily snapshot is counted here, so Convex no longer pages
-every user and card in an action or a reactive query. One maintenance
-workflow task, `admin-snapshot`, counts it over the workflow RPC gateway
-without reading every card; each scan reads at most 400 pages, and a longer
-one is stored as approximate. The counting code is shared with Convex
-(`packages/convex/admin/snapshot.ts`).
-
-- It pages `adminMetrics:usersPage` and flags internal accounts
-  (`adminAccess:flagAutoInternalAccounts`).
-- It reads only the day's cards (`adminMetrics:cardsPage` with `since` and
-  `until`), for the cards saved, the bytes added and the day's savers, and
-  stores the day's savers (`adminMetrics:writeDaySavers`, kept 35 days).
-  Seven- and 28-day active savers come from the stored savers of the days
-  before (`adminMetrics:daySavers`); a day with none stored is read from its
-  cards once and stored, so the first run reads 28 days and later runs one.
-- It writes one UTC day's `adminDailyMetrics` row (yesterday from the 02:00
-  cron), leaving onboarding cards out. It reads the day's AI usage and asks
-  Convex for the billing line (`adminMetrics:readSnapshotBilling`, which calls
-  Polar; the Worker holds no Polar token) when the day is yesterday or today.
-  Total cards, total storage and the top storage users are no longer counted:
-  only rows written before have them.
-- The admin overview (`admin:getOverview`) is no longer refreshed: it returns
-  the last stored `adminOverviews` row, or counts up to 10,000 cards itself
-  when there is none. Nothing in the apps reads it.
-
-An admin's "capture snapshot" (`adminMetrics:captureSnapshot`) queues the same
-task through the outbox with the day as a param, so the row lands a little
-after the action returns. That run reports to its dispatch row instead of the
-cron's heartbeat.
+## Maintenance tasks
 
 `capabilities` lists the tasks in `maintenanceTasks`, and Backend Deploy waits
 for all of them.
@@ -871,18 +838,8 @@ step runs them for a card) writes one data point to the `AI_USAGE` dataset
 `[calls, errors, inputTokens, outputTokens, costUsd, latencyMs]`, with the cost
 from the Workers AI price list in `src/ai/aiPricing.ts`. Calls
 outside a card's context (search, ops Convex calls directly) are not charged
-to anyone, and a failed write never fails the call.
-
-The hourly rollup (`src/ai/aiUsageRollup.ts`) queries the Analytics Engine SQL API
-for today and yesterday (UTC), per deployment, weighting every sum by
-`_sample_interval`, and sets each user's absolute totals for the day with
-`adminUsage:replaceDailyUsage`, at most 200 users a call. A repeated run writes
-the same numbers again. It needs the `ANALYTICS_ACCOUNT_ID` var and the
-`ANALYTICS_API_TOKEN` secret, and reads the dataset the `AI_USAGE` binding
-writes: `AI_USAGE_DATASET`, set only where it isn't `teak_ai_usage` (the
-development Worker); `src/deployment.test.ts` checks the two agree. Without
-the token it is skipped and records no heartbeat. The `admin-daily-snapshot`
-runs at 02:00 UTC, after the 00:15 and 01:15 rollups have finalized yesterday.
+to anyone, and a failed write never fails the call. Query the dataset with the
+Analytics Engine SQL API when you need usage per account.
 
 ## Export archive lifecycle
 
@@ -1114,7 +1071,7 @@ Both Wrangler configs list `EMAIL_INBOUND_SIGNING_SECRET`,
 `secrets.required`: `wrangler deploy` (and Workers Builds) fails while any of
 them is missing on that Worker, `wrangler types` types them, and `wrangler dev`
 loads only those three from `.dev.vars` and warns when one is absent.
-`ANALYTICS_API_TOKEN` is optional and not listed.
+The optional `AI_PAUSED` and `LINK_FETCH_PAUSED` switches are not listed.
 
 - `EMAIL_INBOUND_SIGNING_SECRET` — signs what Save by email posts to Convex;
   must match that deployment's value (see "Save by email").
@@ -1128,11 +1085,8 @@ loads only those three from `.dev.vars` and warns when one is absent.
   and `bunx convex env set WORKFLOW_RPC_SECRET <output>` on that deployment.
   Until a deployment has it, its background work stays queued in its outbox.
   Never copy the root secret to Convex.
-- `ANALYTICS_API_TOKEN` — Cloudflare API token with Account Analytics: Read
-  for the hourly AI usage rollup. Set with
-  `bunx wrangler secret put ANALYTICS_API_TOKEN` (and
-  `--config development/wrangler.jsonc` for the development Worker); unset
-  skips the rollup.
+- `AI_PAUSED`, `LINK_FETCH_PAUSED` — optional kill switches; `true` pauses AI
+  steps or link page fetches (see "Background work"). Delete the secret to resume.
 - `POSTHOG_PROJECT_TOKEN` — public PostHog project token for error reports,
   card processing's events and the backend events Convex hands to `dispatch`
   (sent with a plain `fetch`). A plain var in the production

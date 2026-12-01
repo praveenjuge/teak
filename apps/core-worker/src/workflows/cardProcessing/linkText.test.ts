@@ -33,11 +33,11 @@ const setup = (
   answers: Partial<
     Record<FilesOp, OpAnswer | ((params: Record<string, unknown>) => OpAnswer)>
   >,
-  handlers: Parameters<typeof createCardConvex>[1] = {}
+  envFields: Parameters<typeof testEnv>[0] = {}
 ) => {
-  const convex = createCardConvex(card, handlers);
+  const convex = createCardConvex(card);
   const fakes = createFakeOps(answers);
-  const env = testEnv();
+  const env = testEnv(envFields);
   const job = testJob(env, testDeps(env, convex.fetcher, fakes.ops));
   const saved = () =>
     convex.callsTo("workflows/aiMetadata/mutations:updateCardAI").at(-1);
@@ -91,19 +91,16 @@ describe("link image text", () => {
     });
   });
 
-  test.each(["user_disabled", "paused"])(
-    "AI %s: no image is sent and the card stays unread",
-    async (gate) => {
-      const { fakes, read, saved } = setup(
-        linkCard({ imageStorageKey: OG_IMAGE }),
-        {},
-        { "adminAccess:getAiGate": () => gate }
-      );
-      expect(await read()).toEqual({ status: "skipped" });
-      expect(fakes.calls).toEqual([]);
-      expect(saved()).toBeUndefined();
-    }
-  );
+  test("AI paused: no image is sent and the card stays unread", async () => {
+    const { fakes, read, saved } = setup(
+      linkCard({ imageStorageKey: OG_IMAGE }),
+      {},
+      { AI_PAUSED: "true" }
+    );
+    expect(await read()).toEqual({ status: "skipped" });
+    expect(fakes.calls).toEqual([]);
+    expect(saved()).toBeUndefined();
+  });
 
   test.each([
     ["no images", linkCard({})],

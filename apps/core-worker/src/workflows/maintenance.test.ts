@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { utcDay } from "@teak/convex/admin/dates";
-import type { MaintenanceParams, MaintenanceTask } from "@teak/files-protocol";
+import type { MaintenanceTask } from "@teak/files-protocol";
 import { fakeConvexEnv, TEST_CONVEX_SITE_URL } from "../test/fakeConvex";
-import { completionReports, createTestRun } from "../test/fakeRun";
+import { createTestRun } from "../test/fakeRun";
 import type { OpCaller } from "./deps";
 import { callFilesOp } from "./filesOps";
 import { runMaintenance, startMaintenanceTask } from "./maintenance";
@@ -26,11 +25,6 @@ const fakeMaintenance = (errors: Array<{ code: number; message: string }>) => {
   return { binding: binding as unknown as Workflow, created };
 };
 
-const heartbeats = (calls: ReturnType<typeof createTestRun>["calls"]) =>
-  calls
-    .filter((call) => call.name === "adminHealth:recordCronRun")
-    .map((call) => `${String(call.args.name)} ${String(call.args.phase)}`);
-
 const setup = (
   task: MaintenanceTask,
   handlers: Parameters<typeof createTestRun>[1]["handlers"]
@@ -38,7 +32,7 @@ const setup = (
   createTestRun(
     { task },
     {
-      handlers: { "adminHealth:recordCronRun": () => null, ...handlers },
+      handlers,
     }
   );
 
@@ -116,10 +110,6 @@ describe("card cleanup", () => {
     expect(
       test.callsTo("publicApiTombstones:pruneExpiredCardTombstones")
     ).toHaveLength(1);
-    expect(heartbeats(test.calls)).toEqual([
-      "cleanup-old-deleted-cards started",
-      "cleanup-old-deleted-cards succeeded",
-    ]);
   });
 
   test("a card whose delete fails stays in Trash without holding up the rest", async () => {
@@ -228,7 +218,6 @@ describe("export cleanup", () => {
     const ready = new Set(["job-a", "job-b", "job-c"]);
     const expired: string[] = [];
     const test = setup("export-cleanup", {
-      "adminHealth:recordCronRun": () => null,
       "dataExport:deleteJobItemsPage": () => ({ deleted: 0, hasMore: false }),
       "dataExport:expireJob": ({ jobId }) => {
         ready.delete(jobId as string);
@@ -263,10 +252,6 @@ describe("export cleanup", () => {
       `${artifact("job-b")}.checkpoint.json`,
       `${artifact("job-b")}.result.json`,
     ]);
-    expect(heartbeats(test.calls)).toEqual([
-      "cleanup-expired-exports started",
-      "cleanup-expired-exports failed",
-    ]);
   });
 });
 
@@ -284,10 +269,6 @@ describe("email receipt cleanup", () => {
       pruned: 437,
     });
     expect(remaining).toEqual([]);
-    expect(heartbeats(test.calls)).toEqual([
-      "cleanup-inbound-email-receipts started",
-      "cleanup-inbound-email-receipts succeeded",
-    ]);
   });
 });
 
@@ -340,400 +321,5 @@ describe("orphan sweep", () => {
       test.callsTo("storage/orphanSweep:logOrphanReport")[0]?.args
     ).toEqual({ orphanBytes: 25, orphanCount: 1, scannedObjects: 5 });
     expect(test.callsTo("embedding/sweep:sweepVectorLedger")).toHaveLength(1);
-    expect(heartbeats(test.calls)).toEqual([
-      "sweep-orphaned-objects started",
-      "sweep-orphaned-objects succeeded",
-    ]);
-  });
-});
-
-const pages =
-  <T>(...contents: T[][]) =>
-  ({ cursor }: Record<string, unknown>) => {
-    const index = cursor === null ? 0 : Number(cursor);
-    return {
-      rows: contents[index] ?? [],
-      isDone: index >= contents.length - 1,
-      continueCursor: String(index + 1),
-    };
-  };
-
-const metricsCard = (userId: string, createdAt: number, fileSize = 0) => ({
-  createdAt,
-  deleted: false,
-  fileSize,
-  userId,
-});
-
-type MetricsCard = ReturnType<typeof metricsCard>;
-
-/** `adminMetrics:cardsPage` over `cards`, honoring its `since`/`until`. */
-const cardsBetween =
-  (cards: MetricsCard[]) =>
-  ({ since, until }: Record<string, unknown>) => ({
-    rows: cards.filter(
-      (card) =>
-        card.createdAt >= (since as number) &&
-        (until === undefined || card.createdAt < (until as number))
-    ),
-    isDone: true,
-    continueCursor: "end",
-  });
-
-const daysBefore = (day: string, count: number) => {
-  const start = Date.parse(`${day}T00:00:00.000Z`);
-  return Array.from({ length: count }, (_, i) =>
-    utcDay(start - (i + 1) * DAY_MS)
-  );
-};
-
-const snapshotRun = (
-  params: Omit<MaintenanceParams, "task">,
-  {
-    handlers = {},
-    savers = {},
-  }: {
-    handlers?: Parameters<typeof createTestRun>[1]["handlers"];
-    savers?: Record<string, string[]>;
-  } = {}
-) => {
-  const flagged: string[][] = [];
-  const written: Record<string, unknown>[] = [];
-  const storedSavers = new Map(Object.entries(savers));
-  const test = createTestRun(
-    { task: "admin-snapshot", ...params },
-    {
-      handlers: {
-        "adminAccess:flagAutoInternalAccounts": ({ teakUserIds }) => {
-          flagged.push(teakUserIds as string[]);
-          return (teakUserIds as string[]).length;
-        },
-        "adminAccess:listInternalUserIds": () => ["qa", "staff"],
-        "adminHealth:recordCronRun": () => null,
-        "adminMetrics:cardsPage": cardsBetween([]),
-        "adminMetrics:daySavers": ({ since, until }) =>
-          [...storedSavers.entries()]
-            .filter(
-              ([date]) => date >= (since as string) && date < (until as string)
-            )
-            .map(([date, userIds]) => ({ date, userIds, isTruncated: false })),
-        "adminMetrics:readSnapshotBilling": () => ({
-          billing: {
-            canceling: 0,
-            currency: "usd",
-            mrr: 500,
-            mrrAtRisk: 0,
-            netMrr: 460,
-            pastDue: 0,
-            paying: 1,
-            trialing: 0,
-          },
-          isComplete: true,
-        }),
-        "adminMetrics:usersPage": pages(),
-        "adminMetrics:writeDaySavers": ({ date, userIds }) => {
-          storedSavers.set(date as string, userIds as string[]);
-          return null;
-        },
-        "adminMetrics:writeSnapshot": ({ snapshot }) => {
-          written.push(snapshot as Record<string, unknown>);
-          return null;
-        },
-        "adminUsage:usageForDay": () => [],
-        ...handlers,
-      },
-    }
-  );
-  return { flagged, storedSavers, test, written };
-};
-
-const cardWindows = (test: ReturnType<typeof createTestRun>) =>
-  test
-    .callsTo("adminMetrics:cardsPage")
-    .map(({ args }) => (args.until as number) - (args.since as number));
-
-describe("admin snapshot", () => {
-  test("reads the users, the day's cards and the earlier savers, flags internal accounts and writes the day", async () => {
-    const day = utcDay(Date.now() - DAY_MS);
-    const dayStart = Date.parse(`${day}T00:00:00.000Z`);
-    const user = (teakUserId: string, email: string, createdAt: number) => ({
-      createdAt,
-      deleted: false,
-      email,
-      isAdmin: false,
-      teakUserId,
-    });
-    const threeDaysBefore = utcDay(dayStart - 3 * DAY_MS);
-    const twentyDaysBefore = utcDay(dayStart - 20 * DAY_MS);
-    const { flagged, storedSavers, test, written } = snapshotRun(
-      { date: day },
-      {
-        savers: {
-          [threeDaysBefore]: ["new"],
-          [twentyDaysBefore]: ["new", "staff"],
-        },
-        handlers: {
-          "adminMetrics:cardsPage": cardsBetween([
-            metricsCard("reader", dayStart + 3_600_000, 100),
-            metricsCard("qa", dayStart + 60_000, 999),
-            metricsCard("reader", dayStart + DAY_MS + 60_000, 7),
-          ]),
-          "adminMetrics:usersPage": pages(
-            [
-              user("reader", "reader@gmail.com", dayStart - 10 * DAY_MS),
-              user("new", "new@gmail.com", dayStart + 60_000),
-            ],
-            [
-              user("qa", "e2e-bot@gmail.com", dayStart - DAY_MS),
-              {
-                ...user("gone", "gone@gmail.com", dayStart - DAY_MS),
-                deleted: true,
-              },
-            ]
-          ),
-          "adminUsage:usageForDay": () => [
-            { calls: 2, costUsd: 0.5, userId: "reader" },
-            { calls: 9, costUsd: 3, userId: "qa" },
-          ],
-        },
-      }
-    );
-
-    expect(await runMaintenance(test.run, { convex: test.convex })).toEqual({
-      date: day,
-      isApproximate: false,
-    });
-
-    expect(flagged).toEqual([["qa"]]);
-    expect(test.callsTo("adminMetrics:usersPage")).toHaveLength(2);
-    // The day, plus each of the 25 earlier days with no stored savers; every
-    // read is one day of cards, never the whole table.
-    expect(cardWindows(test)).toEqual(new Array(26).fill(DAY_MS));
-    expect(storedSavers.get(day)).toEqual(["reader", "qa"]);
-    expect(storedSavers.size).toBe(28);
-    expect(written).toEqual([
-      {
-        accounts: 2,
-        activeSavers1d: 1,
-        activeSavers28d: 2,
-        activeSavers7d: 2,
-        aiCalls: 2,
-        aiCostUsd: 0.5,
-        billing: {
-          canceling: 0,
-          currency: "usd",
-          mrr: 500,
-          mrrAtRisk: 0,
-          netMrr: 460,
-          pastDue: 0,
-          paying: 1,
-          trialing: 0,
-        },
-        capturedAt: expect.any(Number),
-        cardsSaved: 1,
-        date: day,
-        isApproximate: false,
-        signups: 1,
-        storageBytesAdded: 100,
-      },
-    ]);
-    expect(heartbeats(test.calls)).toEqual([
-      "admin-daily-snapshot started",
-      "admin-daily-snapshot succeeded",
-    ]);
-  });
-
-  test("with the earlier days stored, a run reads only its own day of cards", async () => {
-    const day = utcDay(Date.now() - DAY_MS);
-    const savers = Object.fromEntries(
-      daysBefore(day, 27).map((date) => [date, ["reader"]])
-    );
-    const { test, written } = snapshotRun({ date: day }, { savers });
-
-    await runMaintenance(test.run, { convex: test.convex });
-
-    expect(
-      test.callsTo("adminMetrics:cardsPage").map(({ args }) => args)
-    ).toEqual([
-      {
-        cursor: null,
-        since: Date.parse(`${day}T00:00:00.000Z`),
-        until: Date.parse(`${day}T00:00:00.000Z`) + DAY_MS,
-      },
-    ]);
-    expect(written[0]).toMatchObject({
-      activeSavers1d: 0,
-      activeSavers7d: 1,
-      activeSavers28d: 1,
-    });
-  });
-
-  test("a stored day that was truncated makes the snapshot approximate", async () => {
-    const day = utcDay(Date.now() - DAY_MS);
-    const [first, ...rest] = daysBefore(day, 27);
-    const { test, written } = snapshotRun(
-      { date: day },
-      {
-        savers: Object.fromEntries(rest.map((date) => [date, []])),
-        handlers: {
-          "adminMetrics:daySavers": () => [
-            { date: first, userIds: ["reader"], isTruncated: true },
-            ...rest.map((date) => ({ date, userIds: [], isTruncated: false })),
-          ],
-        },
-      }
-    );
-
-    await runMaintenance(test.run, { convex: test.convex });
-
-    expect(written[0]).toMatchObject({
-      activeSavers7d: 1,
-      isApproximate: true,
-    });
-  });
-
-  test("a capture of today counts it but never stores the unfinished day", async () => {
-    const day = utcDay(Date.now());
-    const savers = Object.fromEntries(
-      daysBefore(day, 27).map((date) => [date, []])
-    );
-    const { storedSavers, test, written } = snapshotRun(
-      { date: day, dispatched: true },
-      {
-        savers,
-        handlers: {
-          "adminMetrics:cardsPage": cardsBetween([
-            metricsCard("reader", Date.parse(`${day}T00:00:01.000Z`)),
-          ]),
-        },
-      }
-    );
-
-    await runMaintenance(test.run, { convex: test.convex });
-
-    expect(written[0]?.activeSavers1d).toBe(1);
-    expect(storedSavers.has(day)).toBe(false);
-    expect(test.callsTo("adminMetrics:writeDaySavers")).toEqual([]);
-  });
-
-  test("missing days share one page budget, and running out marks the snapshot approximate", async () => {
-    const day = utcDay(Date.now() - DAY_MS);
-    const dayStart = Date.parse(`${day}T00:00:00.000Z`);
-    const { test, written } = snapshotRun(
-      { date: day },
-      {
-        handlers: {
-          // The day itself reads in one page; every earlier day never ends.
-          "adminMetrics:cardsPage": ({ cursor, since }) =>
-            since === dayStart
-              ? { rows: [], isDone: true, continueCursor: "end" }
-              : {
-                  rows: [],
-                  isDone: false,
-                  continueCursor: `${String(cursor)}+`,
-                },
-        },
-      }
-    );
-
-    await runMaintenance(test.run, { convex: test.convex });
-
-    expect(test.callsTo("adminMetrics:cardsPage")).toHaveLength(1 + 400);
-    expect(test.callsTo("adminMetrics:writeDaySavers")).toHaveLength(1);
-    expect(written[0]?.isApproximate).toBe(true);
-  });
-
-  test("a day with more savers than a Convex argument holds is sent trimmed and marked truncated", async () => {
-    const day = utcDay(Date.now() - DAY_MS);
-    const dayStart = Date.parse(`${day}T00:00:00.000Z`);
-    const savers = Object.fromEntries(
-      daysBefore(day, 27).map((date) => [date, []])
-    );
-    const { test, written } = snapshotRun(
-      { date: day },
-      {
-        savers,
-        handlers: {
-          "adminMetrics:cardsPage": cardsBetween(
-            Array.from({ length: 8200 }, (_, i) =>
-              metricsCard(`u${i}`, dayStart + i)
-            )
-          ),
-        },
-      }
-    );
-
-    await runMaintenance(test.run, { convex: test.convex });
-
-    const [sent] = test
-      .callsTo("adminMetrics:writeDaySavers")
-      .map(({ args }) => args);
-    expect(sent?.userIds).toHaveLength(8000);
-    expect(sent?.isTruncated).toBe(true);
-    // The day itself is counted from every card read.
-    expect(written[0]?.activeSavers1d).toBe(8200);
-  });
-
-  test("an admin's request for an older day has no billing and reports back to its dispatch row", async () => {
-    const day = utcDay(Date.now() - 5 * DAY_MS);
-    const { test, written } = snapshotRun({
-      date: day,
-      dispatched: true,
-    });
-
-    await runMaintenance(test.run, { convex: test.convex });
-
-    expect(test.callsTo("adminMetrics:readSnapshotBilling")).toEqual([]);
-    expect(written).toHaveLength(1);
-    expect(written[0]?.date).toBe(day);
-    expect(written[0]).not.toHaveProperty("billing");
-    expect(heartbeats(test.calls)).toEqual([]);
-    expect(completionReports(test.callsTo)).toEqual(["complete"]);
-  });
-
-  test("a day's card read cut short marks the snapshot approximate and stores no savers for it", async () => {
-    const day = utcDay(Date.now() - DAY_MS);
-    const savers = Object.fromEntries(
-      daysBefore(day, 27).map((date) => [date, []])
-    );
-    const { storedSavers, test, written } = snapshotRun(
-      { date: day },
-      {
-        savers,
-        handlers: {
-          "adminMetrics:cardsPage": ({ cursor }) => ({
-            rows: [],
-            isDone: false,
-            continueCursor: `${String(cursor)}+`,
-          }),
-        },
-      }
-    );
-
-    await runMaintenance(test.run, { convex: test.convex });
-
-    expect(test.callsTo("adminMetrics:cardsPage")).toHaveLength(400);
-    expect(storedSavers.has(day)).toBe(false);
-    expect(written[0]?.isApproximate).toBe(true);
-  });
-
-  test("a user scan cut short marks the snapshot approximate", async () => {
-    const { test, written } = snapshotRun(
-      { date: utcDay(Date.now() - DAY_MS) },
-      {
-        handlers: {
-          "adminMetrics:usersPage": ({ cursor }) => ({
-            rows: [],
-            isDone: false,
-            continueCursor: `${String(cursor)}+`,
-          }),
-        },
-      }
-    );
-
-    await runMaintenance(test.run, { convex: test.convex });
-
-    expect(test.callsTo("adminMetrics:usersPage")).toHaveLength(400);
-    expect(written[0]?.isApproximate).toBe(true);
   });
 });

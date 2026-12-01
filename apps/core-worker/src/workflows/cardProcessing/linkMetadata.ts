@@ -423,18 +423,25 @@ export const isDefinitiveHttpClientError = (status: number | undefined) =>
 const scrapeHttpStatus = (payload: ScrapeResponse): number | undefined =>
   payload.errors?.find((error) => typeof error?.code === "number")?.code;
 
+/** `LINK_FETCH_PAUSED=true` on the Worker defers every link fetch. */
+const isLinkFetchPaused = (env: { LINK_FETCH_PAUSED?: string }): boolean =>
+  env.LINK_FETCH_PAUSED?.trim().toLowerCase() === "true";
+
 /** What the link fetch reads before it starts, in one call and snapshot. */
 export const readLinkFetch = async (job: CardJob) => {
-  const [loaded, card, paused] = await job.deps.convex.batch([
+  const [loaded, card] = await job.deps.convex.batch([
     batchOp.query(internal.card.processingRpc.getCardForProcessing, {
       cardId: job.cardId,
     }),
     batchOp.query(internal.linkMetadata.getCardForLinkFetch, {
       cardId: job.cardId,
     }),
-    batchOp.query(internal.adminAccess.isLinkFetchPaused, {}),
   ]);
-  return { card, loaded: loaded as LoadedCard | null, paused: paused === true };
+  return {
+    card,
+    loaded: loaded as LoadedCard | null,
+    paused: isLinkFetchPaused(job.env),
+  };
 };
 
 export type LinkFetchReads = Awaited<ReturnType<typeof readLinkFetch>>;

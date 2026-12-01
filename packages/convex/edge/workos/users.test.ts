@@ -196,14 +196,14 @@ describe("trusted new WorkOS owners", () => {
   });
   test("freeze refuses without creating and allows the same subject after unfreeze", async () => {
     const t = setup();
-    await setSignupsPaused(t, true);
+    setSignupsPaused(true);
     expect(await t.mutation(link, create)).toEqual({
       status: "quarantined",
       reason: "signups_frozen",
     });
     expect((await snapshot(t)).users).toEqual([]);
     expect(await jobs(t)).toEqual([]);
-    await setSignupsPaused(t, false);
+    setSignupsPaused(false);
     expect(await t.mutation(link, create)).toMatchObject({ status: "linked" });
   });
   test("a verified email never claims an unlinked owner with the same address", async () => {

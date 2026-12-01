@@ -519,13 +519,9 @@ export const generateCardMetadata = async (
       userId: card.userId,
     },
     async () => {
-      const aiGate = await job.deps.aiGate(card.userId);
-      if (aiGate === "user_disabled") {
-        return await completeWithoutAi(job);
-      }
-      if (aiGate === "paused") {
+      if ((await job.deps.aiGate(card.userId)) === "paused") {
         console.warn(
-          "[cardProcessing/metadata] AI paused from the console; deferring",
+          "[cardProcessing/metadata] AI paused (AI_PAUSED); deferring",
           { cardId: job.cardId }
         );
         return await deferToBackfill(job, options);

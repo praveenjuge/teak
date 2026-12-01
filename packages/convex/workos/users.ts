@@ -2,8 +2,8 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
-import { readSignupsPaused } from "../adminAccess";
 import { startVaultSetup } from "../card/defaultCards";
+import { readSignupsPaused } from "../env";
 import { SIGNUP_PLATFORMS, signupMethodFromWorkos } from "../shared/analytics";
 import {
   isStorableEmail,
@@ -144,7 +144,7 @@ export const linkWorkosUser = internalMutation({
         changed: false,
       };
     }
-    if (await readSignupsPaused(ctx)) {
+    if (readSignupsPaused()) {
       return quarantine("signups_frozen");
     }
     if (!(WORKOS_USER_ID.test(args.workosUserId) && isStorableEmail(email))) {

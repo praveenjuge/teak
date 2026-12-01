@@ -1,9 +1,8 @@
 import { v } from "convex/values";
 import { type QueryCtx, query } from "./_generated/server";
-import { readSignupsPaused } from "./adminAccess";
 import { readCardEntitlement } from "./billing/polar";
 import { readCardAllowance, readFreeCardAllowance } from "./card/quota";
-import { readWorkosClientId } from "./env";
+import { readSignupsPaused, readWorkosClientId } from "./env";
 import { getSessionProfile } from "./securitySessions";
 
 export const getAuthUserHandler = async (ctx: QueryCtx) =>
@@ -32,9 +31,9 @@ export const getAuthMode = query({
     accountChangesPaused: v.boolean(),
     authKitClientId: v.optional(v.string()),
   }),
-  handler: async (ctx): Promise<PublicAuthMode> => ({
+  handler: (): PublicAuthMode => ({
     primary: "workos",
-    signupsDisabled: await readSignupsPaused(ctx),
+    signupsDisabled: readSignupsPaused(),
     accountChangesPaused: false,
     ...(readWorkosClientId() ? { authKitClientId: readWorkosClientId() } : {}),
   }),

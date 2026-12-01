@@ -7,6 +7,7 @@ import { api, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { type ActionCtx, action } from "../_generated/server";
 import { aiUsageParams } from "../ai/usage";
+import { readAiPaused } from "../env";
 import { rateLimiter } from "../rateLimiter";
 import {
   buildRelevanceCardText,
@@ -79,10 +80,7 @@ export const ensureRelevanceScores = async (
   if (!isCoreWorkerConfigured()) {
     return { outcome: "unavailable", scores: null };
   }
-  if (
-    (await ctx.runQuery(internal.adminAccess.getAiGate, { userId })) !==
-    "allowed"
-  ) {
+  if (readAiPaused()) {
     return { outcome: "skipped", scores: null };
   }
   const key = await relevanceSearchKey(text);

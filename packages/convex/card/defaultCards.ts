@@ -82,22 +82,8 @@ export interface DevScenarioCardDef extends DefaultCardDef {
   shuffleKey?: number;
 }
 
-/**
- * The first onboarding cards' contents. Accounts made before the cards carried
- * `onboarding` still have them, so admin stats recognize them by content.
- */
-export const LEGACY_ONBOARDING_CARD_CONTENTS: readonly string[] = [
-  "Welcome to Teak! Start capturing your thoughts, links, and inspiration.",
-  "The best way to predict the future is to invent it.",
-  "Sunset gradient palette",
-];
-
-export const isOnboardingCard = (card: {
-  content: string;
-  onboarding?: string;
-}): boolean =>
-  card.onboarding !== undefined ||
-  LEGACY_ONBOARDING_CARD_CONTENTS.includes(card.content);
+export const isOnboardingCard = (card: { onboarding?: string }): boolean =>
+  card.onboarding !== undefined;
 
 export const ONBOARDING_TAG = "getting-started";
 export const ONBOARDING_FOLDER = {

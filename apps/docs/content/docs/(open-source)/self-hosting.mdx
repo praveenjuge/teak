@@ -128,15 +128,14 @@ Teak's `bun run setup`, `bun run dev` and `bun run doctor` work only against Tea
 ## Production basics
 
 <Steps>
-  <Step title="Designate the administrator">
-    Sign up the intended administrator account first. Then pause new sign-ups and grant its stored admin role from `packages/convex`:
+  <Step title="Pause sign-ups">
+    Sign up your own account first. Then, to keep anyone else from creating an account, pause sign-ups from `packages/convex`:
 
     ```bash
-    bunx convex run --prod admin:setSignupsPaused '{"paused":true}'
-    bunx convex run --prod admin:seedAdmin '{"email":"owner@example.com"}'
+    bunx convex env set --prod SIGNUPS_PAUSED true
     ```
 
-    Use your account's email; the command refuses unless exactly one active account has it. The admin role stays with the account through email changes. While sign-ups are paused, a new person can still create a WorkOS account, but Teak shows them a "sign-ups are paused" screen and creates no Teak account. To reopen sign-ups, run `admin:setSignupsPaused` with `'{"paused":false}'`.
+    While sign-ups are paused, a new person can still create a WorkOS account, but Teak shows them a "sign-ups are paused" screen and creates no Teak account. Existing accounts sign in as usual. To reopen sign-ups, run `bunx convex env remove --prod SIGNUPS_PAUSED`.
   </Step>
   <Step title="Connect the production WorkOS environment">
     Set up a separate production environment as in [Set up WorkOS](#set-up-workos), using your public origin. Set its `WORKOS_*` values on the production Convex deployment, and set `SITE_URL` there to your web app's public origin, such as `https://app.yourdomain.com`.
@@ -258,7 +257,6 @@ Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in
 | `API_WORKOS_ISSUER` | Your `WORKOS_AUTHKIT_DOMAIN`. Required with `API_PUBLIC_HOST` |
 | `API_UPSTREAM_ORIGIN` | Optional with `API_PUBLIC_HOST`; defaults to the first `CONVEX_SITE_URLS` entry |
 | `INBOUND_EMAIL_DOMAIN` | Optional. The [Save by email](#save-by-email-optional) subdomain |
-| `ANALYTICS_ACCOUNT_ID` | Optional. Your Cloudflare account ID, for the hourly AI usage rollup |
 | `POSTHOG_PROJECT_TOKEN` | Optional. Your own PostHog project token; unset sends nothing |
 | `AI_GATEWAY_ID` | Optional. The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) Workers AI calls go through. Unset uses your account's `default` gateway, which AI Gateway creates on the first call; a gateway with any other name must exist before you deploy |
 
@@ -272,10 +270,9 @@ A Worker that doesn't exist yet can't take `wrangler secret put`, so put its sec
 FILES_SIGNING_SECRET=shared-secret           # Required. Must match the Convex value
 WORKFLOW_RPC_ROOT_SECRET=root-secret         # Required. Worker only; never copy it to Convex
 EMAIL_INBOUND_SIGNING_SECRET=secret          # Required. Must match the Convex value if you use Save by email
-ANALYTICS_API_TOKEN=token                    # Optional. Account Analytics: Read, for the AI usage rollup
 ```
 
-Generate each with `openssl rand -hex 32`. Deploys without `--with-secrets` keep what the Worker has, and each deploy with it sets every secret in the file again, so delete the file after the first deploy. To change one later, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker`.
+Generate each with `openssl rand -hex 32`. Deploys without `--with-secrets` keep what the Worker has, and each deploy with it sets every secret in the file again, so delete the file after the first deploy. To change one later, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker`. The same command sets the optional kill switches: `AI_PAUSED=true` pauses every AI step (from `packages/convex`, also set it on the production Convex deployment with `bunx convex env set --prod AI_PAUSED true` so search skips relevance), and `LINK_FETCH_PAUSED=true` stops link page fetches. Delete the secret to resume, and for AI also run `bunx convex env remove --prod AI_PAUSED` from `packages/convex`.
 
 Each Convex deployment the Worker serves holds its own `WORKFLOW_RPC_SECRET`, derived from the root secret and the deployment's origin. Derive it and set it on the deployment:
 

@@ -35,10 +35,11 @@ const OPTIONAL_KEYS = [
   "API_UPSTREAM_ORIGIN",
   "API_WORKOS_ISSUER",
   "INBOUND_EMAIL_DOMAIN",
-  "ANALYTICS_ACCOUNT_ID",
   "POSTHOG_PROJECT_TOKEN",
   "AI_GATEWAY_ID",
 ] as const;
+// Keys an older self-host/.env may still hold; the deploy ignores them.
+const RETIRED_KEYS: readonly string[] = ["ANALYTICS_ACCOUNT_ID"];
 export const SELF_HOST_KEYS: readonly string[] = [
   ...REQUIRED_KEYS,
   ...OPTIONAL_KEYS,
@@ -111,7 +112,7 @@ export const planSelfHostDeploy = (
   const values = Object.fromEntries(
     Object.entries(input)
       .map(([key, value]) => [key, value.trim()] as const)
-      .filter(([, value]) => value.length > 0)
+      .filter(([key, value]) => value.length > 0 && !RETIRED_KEYS.includes(key))
   );
   const unknown = Object.keys(values).filter(
     (key) => !SELF_HOST_KEYS.includes(key)
@@ -180,11 +181,7 @@ export const planSelfHostDeploy = (
       values.INBOUND_EMAIL_DOMAIN
     );
   }
-  for (const key of [
-    "ANALYTICS_ACCOUNT_ID",
-    "POSTHOG_PROJECT_TOKEN",
-    "AI_GATEWAY_ID",
-  ] as const) {
+  for (const key of ["POSTHOG_PROJECT_TOKEN", "AI_GATEWAY_ID"] as const) {
     if (values[key]) {
       vars[key] = values[key];
     }

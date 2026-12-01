@@ -6,7 +6,6 @@ import { unstable_readConfig } from "wrangler";
 import rootPackageJson from "../../../package.json";
 import packageJson from "../package.json";
 import { aiRunOptions } from "./ai/aiGateway";
-import { DEFAULT_AI_USAGE_DATASET } from "./ai/aiUsageRollup";
 import { MAX_DELIVERIES } from "./queues/aiBackfill";
 import * as entrypoints from "./workflows/entrypoints";
 
@@ -331,21 +330,6 @@ test.each(CONFIGS)(
     for (const workflow of config.workflows) {
       expect(entrypoints).toHaveProperty(workflow.class_name);
     }
-  }
-);
-
-test.each(CONFIGS)(
-  "the %s config reads AI usage from the dataset its AI_USAGE binding writes",
-  (_name, path) => {
-    const config = unstable_readConfig({
-      config: resolve(import.meta.dir, path),
-    });
-    const written = config.analytics_engine_datasets.find(
-      (dataset) => dataset.binding === "AI_USAGE"
-    )?.dataset;
-    expect(
-      String(config.vars.AI_USAGE_DATASET ?? DEFAULT_AI_USAGE_DATASET)
-    ).toBe(String(written));
   }
 );
 
