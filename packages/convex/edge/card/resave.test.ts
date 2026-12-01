@@ -71,7 +71,7 @@ const setup = async () => {
     t.run((ctx) =>
       ctx.db
         .query("cards")
-        .withIndex("by_user_deleted_created", (q) =>
+        .withIndex("by_user_deleted_saved", (q) =>
           q.eq("userId", "owner").eq("isDeleted", undefined)
         )
         .collect()

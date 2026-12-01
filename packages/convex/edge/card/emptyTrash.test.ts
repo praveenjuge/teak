@@ -55,7 +55,7 @@ const setup = async () => {
       (
         await ctx.db
           .query("cards")
-          .withIndex("by_user_deleted_created", (q) =>
+          .withIndex("by_user_deleted_saved", (q) =>
             q.eq("userId", userId).eq("isDeleted", true)
           )
           .collect()

@@ -1,3 +1,4 @@
+import type { PaginationResult } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
@@ -31,7 +32,7 @@ export const EMPTY_TRASH_RATE_LIMITED_MESSAGE =
 const trashedCards = (ctx: QueryCtx, userId: string) =>
   ctx.db
     .query("cards")
-    .withIndex("by_user_deleted_created", (q) =>
+    .withIndex("by_user_deleted_saved", (q) =>
       q.eq("userId", userId).eq("isDeleted", true)
     );
 
@@ -102,14 +103,27 @@ export const emptyTrashPage = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const userId = await requireTeakUserId(ctx, args.userId);
-    const { page, isDone, continueCursor } = await trashedCards(
-      ctx,
-      userId
-    ).paginate({
-      cursor: args.cursor,
-      numItems: EMPTY_TRASH_PAGE_SIZE,
-      maximumBytesRead: PAGE_BYTES,
-    });
+    let read: PaginationResult<Doc<"cards">>;
+    try {
+      read = await trashedCards(ctx, userId).paginate({
+        cursor: args.cursor,
+        numItems: EMPTY_TRASH_PAGE_SIZE,
+        maximumBytesRead: PAGE_BYTES,
+      });
+    } catch (error) {
+      if (args.cursor === null) {
+        throw error;
+      }
+      // A cursor saved on `by_user_deleted_created`, which this read
+      // refuses (`.agents/records/sunset.md`). Emptying is safe to repeat,
+      // so the run starts again from the first trashed card.
+      await ctx.scheduler.runAfter(0, internal.card.emptyTrash.emptyTrashPage, {
+        ...args,
+        cursor: null,
+      });
+      return null;
+    }
+    const { page, isDone, continueCursor } = read;
     for (const card of page) {
       if (trashedBefore(card, args.startedAt)) {
         await ctx.scheduler.runAfter(
