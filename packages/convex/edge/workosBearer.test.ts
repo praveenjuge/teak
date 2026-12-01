@@ -509,6 +509,7 @@ describe("Connect requests the Core Worker already charged", () => {
     expect(await consents(f)).toEqual([first]);
     vi.setSystemTime(first.lastSeenAt + 300_000);
     expect((await readAttested(f)).status).toBe(200);
+    await f.t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await consents(f)).toEqual([
       { ...first, lastSeenAt: first.lastSeenAt + 300_000 },
     ]);

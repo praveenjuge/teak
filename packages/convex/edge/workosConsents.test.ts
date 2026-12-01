@@ -517,6 +517,7 @@ describe("durable Connect consent authorization", () => {
     expect(await records(t)).toEqual([first]);
     vi.setSystemTime(first.lastSeenAt + 300_000);
     await authorize(t);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
     const [updated] = await records(t);
     expect(updated.firstSeenAt).toBe(first.firstSeenAt);
     expect(updated.lastSeenAt).toBe(first.lastSeenAt + 300_000);

@@ -141,7 +141,13 @@ export const authorizeConnectConsent = internalMutation({
         lastSeenAt: now,
       });
     } else if (now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS) {
-      await ctx.db.patch("workosConsents", existing._id, { lastSeenAt: now });
+      // A client's parallel requests all reach here once the interval runs
+      // out; writing the row in each would retry the others, so a small
+      // mutation of its own records the time.
+      await ctx.scheduler.runAfter(0, internal.workosConsents.touchConsent, {
+        consentId: existing._id,
+        seenAt: now,
+      });
     }
     if (!chargeRateLimit) {
       return { status: "ok" as const, teakUserId };
@@ -154,6 +160,18 @@ export const authorizeConnectConsent = internalMutation({
         workosRateLimitKey(args.clientId, teakUserId)
       ),
     };
+  },
+});
+
+export const touchConsent = internalMutation({
+  args: { consentId: v.id("workosConsents"), seenAt: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { consentId, seenAt }) => {
+    const consent = await ctx.db.get("workosConsents", consentId);
+    if (consent && consent.lastSeenAt < seenAt) {
+      await ctx.db.patch("workosConsents", consentId, { lastSeenAt: seenAt });
+    }
+    return null;
   },
 });
 
