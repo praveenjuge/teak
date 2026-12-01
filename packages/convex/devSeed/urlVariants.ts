@@ -3,10 +3,7 @@ import type { SeedCardDef } from "./helpers";
 const URL_VARIANTS_START = Date.UTC(2025, 0, 1);
 
 /**
- * The link each card is saved from, with the rule it exercises. The pack seeds
- * each one twice: under `/k/` as a card saved today (with `urlKey`), and under
- * `/l/` as one with no `urlKey`, which the duplicate check finds only by its
- * exact address (the fallback `.agents/records/sunset.md` keeps).
+ * The link each card is saved from, with the rule it exercises, under `/k/`.
  */
 const VARIANT_LINKS: {
   path: string;
@@ -120,20 +117,17 @@ const VARIANT_LINKS: {
 
 export const urlVariantsScenarioPage = (page: number): SeedCardDef[] =>
   page === 0
-    ? (["k", "l"] as const).flatMap((version, set) =>
-        VARIANT_LINKS.map((link, index) => {
-          const url = link.path.replace("{v}", version);
-          return {
-            type: "link" as const,
-            content: url,
-            url,
-            notes: link.note,
-            createdAt: URL_VARIANTS_START + (set * 100 + index) * 3_600_000,
-            tags: ["scenario-url-variants"],
-            ...(link.isArchived ? { isArchived: true } : {}),
-            ...(link.isDeleted ? { isDeleted: true } : {}),
-            ...(version === "l" ? { legacy: { noUrlKey: true as const } } : {}),
-          };
-        })
-      )
+    ? VARIANT_LINKS.map((link, index) => {
+        const url = link.path.replace("{v}", "k");
+        return {
+          type: "link" as const,
+          content: url,
+          url,
+          notes: link.note,
+          createdAt: URL_VARIANTS_START + index * 3_600_000,
+          tags: ["scenario-url-variants"],
+          ...(link.isArchived ? { isArchived: true } : {}),
+          ...(link.isDeleted ? { isDeleted: true } : {}),
+        };
+      })
     : [];

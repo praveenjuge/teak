@@ -229,7 +229,7 @@ exports[`every dev seed pack seeds its first page and reports what it seeded 1`]
     "status": "seeded",
   },
   "url-variants": {
-    "cards": 50,
+    "cards": 25,
     "status": "seeded",
   },
   "video-captions": {

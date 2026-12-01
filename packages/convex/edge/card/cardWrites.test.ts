@@ -217,16 +217,6 @@ const createCards = async (t: Awaited<ReturnType<typeof setup>>) => {
       },
     ],
     [
-      "completed link from before urlKey",
-      {
-        type: "link",
-        content: "https://old.example.com/a",
-        url: "https://old.example.com/a",
-        legacy: { noUrlKey: true },
-        createdAt: NOW - 5000,
-      },
-    ],
-    [
       "unprocessed link",
       {
         type: "link",

@@ -23,38 +23,22 @@ export const findTrashedCardByUrl = (
   url: string
 ): Promise<Doc<"cards"> | null> => findCardByUrl(ctx, userId, url, true);
 
-const findCardByUrl = async (
+const findCardByUrl = (
   ctx: Pick<QueryCtx, "db">,
   userId: string,
   url: string,
   isDeleted: true | undefined
 ): Promise<Doc<"cards"> | null> => {
   const key = urlKey(url);
-  const [byKey, byExactUrl] = await Promise.all([
-    key
-      ? ctx.db
-          .query("cards")
-          .withIndex("by_user_urlkey_deleted", (q) =>
-            q.eq("userId", userId).eq("urlKey", key).eq("isDeleted", isDeleted)
-          )
-          .order("desc")
-          .first()
-      : null,
-    // Finds a card without a `urlKey` by its exact address. The production
-    // backfill keyed every card; this stays until a later PR drops it
-    // (`.agents/records/sunset.md`).
-    ctx.db
-      .query("cards")
-      .withIndex("by_user_url_deleted", (q) =>
-        q.eq("userId", userId).eq("url", url).eq("isDeleted", isDeleted)
-      )
-      .order("desc")
-      .first(),
-  ]);
-  if (!(byKey && byExactUrl)) {
-    return byKey ?? byExactUrl;
-  }
-  return byKey._creationTime >= byExactUrl._creationTime ? byKey : byExactUrl;
+  return key
+    ? ctx.db
+        .query("cards")
+        .withIndex("by_user_urlkey_deleted", (q) =>
+          q.eq("userId", userId).eq("urlKey", key).eq("isDeleted", isDeleted)
+        )
+        .order("desc")
+        .first()
+    : Promise.resolve(null);
 };
 
 export const findDuplicateCardForUserHandler = async (

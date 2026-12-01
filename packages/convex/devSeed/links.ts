@@ -9,6 +9,7 @@ import {
   insertCompletedCards,
 } from "../card/defaultCards";
 import { formatCardLinkToken } from "../shared/cardLinks";
+import { seededCardByUrl } from "./helpers";
 
 export const CARD_LINK_SCENARIOS = ["card-links", "backlinks"] as const;
 export type CardLinkScenario = (typeof CARD_LINK_SCENARIOS)[number];
@@ -63,15 +64,7 @@ const alreadySeeded = async (
   ctx: MutationCtx,
   userId: string,
   scenario: CardLinkScenario
-) =>
-  Boolean(
-    await ctx.db
-      .query("cards")
-      .withIndex("by_user_url_deleted", (q) =>
-        q.eq("userId", userId).eq("url", marker(scenario))
-      )
-      .first()
-  );
+) => Boolean(await seededCardByUrl(ctx, userId, marker(scenario)));
 
 const insertMarker = (
   ctx: MutationCtx,

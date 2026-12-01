@@ -7,6 +7,7 @@ import {
 } from "../card/defaultCards";
 import { putObjectViaCoreWorker } from "../storage/coreWorkerClient";
 import { buildR2ObjectKey } from "../storage/r2";
+import { seededCardByUrl } from "./helpers";
 
 // `dead-links`: link cards with archived copies whose pages answer 404, 410,
 // 403, 500, slowly or not at all, for the dead-link fallback (`/open`). By
@@ -198,14 +199,7 @@ export const seedDeadLinks = async (
 ) => {
   const { archives, cards } = deadLinksScenario(userId, origin);
   const marker = cards[0]?.url;
-  const seeded = marker
-    ? await ctx.db
-        .query("cards")
-        .withIndex("by_user_url_deleted", (q) =>
-          q.eq("userId", userId).eq("url", marker)
-        )
-        .first()
-    : null;
+  const seeded = marker ? await seededCardByUrl(ctx, userId, marker) : null;
   if (seeded) {
     return { status: "already_seeded" as const, cards: 0 };
   }

@@ -1,16 +1,17 @@
-import type { Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import {
   type DevScenarioCardDef,
   insertCompletedCards,
 } from "../card/defaultCards";
+import { urlKey } from "../shared/utils/urlKey";
 
 /**
- * A seed card, optionally made to look like one saved before a field existed:
- * `noUrlKey` before link keys, `noShuffleKey` before Shuffle.
+ * A seed card, optionally made to look like one saved before Shuffle, without
+ * a `shuffleKey`.
  */
 export interface SeedCardDef extends DevScenarioCardDef {
-  legacy?: { noShuffleKey?: true; noUrlKey?: true };
+  legacy?: { noShuffleKey?: true };
 }
 
 /** Inserts a pack's cards, counted as on Pro so packs can pass the free cap. */
@@ -25,12 +26,37 @@ export const insertSeedCards = async (
   for (const [index, { legacy }] of cards.entries()) {
     if (legacy) {
       await ctx.db.patch("cards", ids[index], {
-        ...(legacy.noUrlKey ? { urlKey: undefined } : {}),
         ...(legacy.noShuffleKey ? { shuffleKey: undefined } : {}),
       });
     }
   }
   return ids;
+};
+
+/**
+ * The owner's card saved from exactly `url`, live or not. Seed markers differ
+ * only in their `#fragment`, which the URL key drops, so the key narrows the
+ * read and the address decides.
+ */
+export const seededCardByUrl = async (
+  ctx: Pick<QueryCtx, "db">,
+  userId: string,
+  url: string
+): Promise<Doc<"cards"> | null> => {
+  const key = urlKey(url);
+  if (!key) {
+    return null;
+  }
+  for await (const card of ctx.db
+    .query("cards")
+    .withIndex("by_user_urlkey_deleted", (q) =>
+      q.eq("userId", userId).eq("urlKey", key)
+    )) {
+    if (card.url === url) {
+      return card;
+    }
+  }
+  return null;
 };
 
 export const link = (

@@ -30,7 +30,7 @@ import { codePointLength } from "../shared/utils/codePoints";
 import { putObjectViaCoreWorker } from "../storage/coreWorkerClient";
 import { registerOwnedObject } from "../storage/ownership";
 import { buildR2ObjectKey, buildR2UserPrefix } from "../storage/r2";
-import { SCENARIO_MARKER } from "./helpers";
+import { SCENARIO_MARKER, seededCardByUrl } from "./helpers";
 import { stubArchiveHtml } from "./pageArchives";
 
 /**
@@ -270,12 +270,7 @@ export const seedReaderMix = async (
   userId: string
 ): Promise<{ cards: number; status: "already_seeded" | "seeded" }> => {
   const first = READER_MIX[0]?.card.url as string;
-  const seeded = await ctx.db
-    .query("cards")
-    .withIndex("by_user_url_deleted", (q) =>
-      q.eq("userId", userId).eq("url", first)
-    )
-    .first();
+  const seeded = await seededCardByUrl(ctx, userId, first);
   if (seeded) {
     return { cards: 0, status: "already_seeded" };
   }
@@ -487,12 +482,7 @@ export const seedReaderSearchPage = async (
   }
   const url = (index: number) =>
     `https://example.com/reader-search/${index}#${SCENARIO_MARKER}-reader-search`;
-  const marker = await ctx.db
-    .query("cards")
-    .withIndex("by_user_url_deleted", (q) =>
-      q.eq("userId", userId).eq("url", url(indexes[0] as number))
-    )
-    .first();
+  const marker = await seededCardByUrl(ctx, userId, url(indexes[0] as number));
   if (marker) {
     return { cards: 0, status: "already_seeded" };
   }

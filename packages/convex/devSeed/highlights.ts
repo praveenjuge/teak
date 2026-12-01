@@ -11,6 +11,7 @@ import { anchorContext } from "../shared/highlights/anchor";
 import { MAX_HIGHLIGHTS_PER_CARD } from "../shared/highlights/constants";
 import { markdownToReaderText } from "../shared/highlights/readerText";
 import { READER_MIX } from "./articles";
+import { seededCardByUrl } from "./helpers";
 
 /**
  * Highlights on the `reader-mix` articles: one, twelve (one note of 2,000
@@ -51,12 +52,7 @@ const cardFor = async (
   slug: string
 ): Promise<Doc<"cards">> => {
   const { entry } = entryFor(slug);
-  const card = await ctx.db
-    .query("cards")
-    .withIndex("by_user_url_deleted", (q) =>
-      q.eq("userId", userId).eq("url", entry.card.url as string)
-    )
-    .first();
+  const card = await seededCardByUrl(ctx, userId, entry.card.url as string);
   if (card?.article?.status !== "ready") {
     throw new Error(
       "Seed reader-mix first, and wait until its articles are ready."
