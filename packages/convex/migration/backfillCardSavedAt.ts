@@ -2,14 +2,20 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
+import { createAccountDeletionGate } from "../accountDeletion/gate";
 import { backfillArgs, backfillReturns, runBackfillPage } from "./runner";
 
 // Gives every folder, tag and search row its card's `savedAt`, so
 // `cardSavedAt` can become required and readers stop falling back to
 // `cardCreatedAt`. A row whose card is gone keeps its `cardCreatedAt` as the
-// date; the card's own deletion removes it.
+// date; the card's own deletion removes it. Rows of an account being deleted
+// are left to that deletion.
 
-const totals = v.object({ examined: v.number(), rowsToFill: v.number() });
+const totals = v.object({
+  examined: v.number(),
+  rowsToFill: v.number(),
+  skippedDeletingAccounts: v.number(),
+});
 const pageReturns = backfillReturns(totals);
 
 type RowTable = "folderCards" | "cardSearchTags" | "cardSearchDocuments";
@@ -22,9 +28,14 @@ const visitRows =
     batch: typeof totals.type,
     dryRun: boolean
   ): Promise<undefined> => {
+    const accountDeleting = createAccountDeletionGate(ctx);
     for (const row of rows) {
       batch.examined += 1;
       if (row.cardSavedAt !== undefined) {
+        continue;
+      }
+      if (await accountDeleting(row.userId)) {
+        batch.skippedDeletingAccounts += 1;
         continue;
       }
       batch.rowsToFill += 1;
@@ -38,7 +49,11 @@ const visitRows =
     }
   };
 
-const empty = () => ({ examined: 0, rowsToFill: 0 });
+const empty = () => ({
+  examined: 0,
+  rowsToFill: 0,
+  skippedDeletingAccounts: 0,
+});
 
 export const fillFolderCardSavedAt = internalMutation({
   args: backfillArgs(totals),

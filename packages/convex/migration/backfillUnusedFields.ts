@@ -108,33 +108,34 @@ export const unsetFolderActiveCardCounts = internalMutation({
 
 const exifTotals = v.object({
   examined: v.number(),
-  clocksToFill: v.number(),
   takenAtToUnset: v.number(),
+  keptWithoutClock: v.number(),
   skippedDeletingAccounts: v.number(),
 });
 const exifPage = backfillReturns(exifTotals);
 
 /**
- * Unsets `exif.takenAt`. A photo processed before `takenAtClock` existed
- * gets its clock from it first: `takenAt` is the camera's clock read as UTC,
- * or that instant when the camera recorded an offset, so adding the offset
- * back gives the clock time the apps show.
+ * Unsets `exif.takenAt` on photos that also have `takenAtClock`, which the
+ * apps show instead. A photo processed before `takenAtClock` existed keeps
+ * `takenAt`: when its camera recorded an offset, `takenAt` is that instant
+ * and the offset wasn't stored, so its clock time can't be worked out from
+ * the card. Only reading its EXIF again could.
  */
-export const moveExifTakenAtToClock = internalMutation({
+export const unsetExifTakenAt = internalMutation({
   args: backfillArgs(exifTotals),
   returns: exifPage,
   handler: (ctx, args): Promise<typeof exifPage.type> =>
     runBackfillPage(ctx, args, {
       empty: () => ({
         examined: 0,
-        clocksToFill: 0,
         takenAtToUnset: 0,
+        keptWithoutClock: 0,
         skippedDeletingAccounts: 0,
       }),
-      name: "moveExifTakenAtToClock",
+      name: "unsetExifTakenAt",
       read: (cursor, numItems) =>
         ctx.db.query("cards").paginate({ cursor, numItems }),
-      self: internal.migration.backfillUnusedFields.moveExifTakenAtToClock,
+      self: internal.migration.backfillUnusedFields.unsetExifTakenAt,
       visit: async (cards, batch, dryRun) => {
         const accountDeleting = createAccountDeletionGate(ctx);
         for (const card of cards) {
@@ -144,28 +145,19 @@ export const moveExifTakenAtToClock = internalMutation({
           if (!(fileMetadata && exif) || exif.takenAt === undefined) {
             continue;
           }
+          if (exif.takenAtClock === undefined) {
+            batch.keptWithoutClock += 1;
+            continue;
+          }
           if (await accountDeleting(card.userId)) {
             batch.skippedDeletingAccounts += 1;
             continue;
           }
-          const { takenAt, ...rest } = exif;
-          const fillsClock = rest.takenAtClock === undefined;
-          if (fillsClock) {
-            batch.clocksToFill += 1;
-          }
           batch.takenAtToUnset += 1;
           if (!dryRun) {
+            const { takenAt: _takenAt, ...rest } = exif;
             await ctx.db.patch("cards", card._id, {
-              fileMetadata: {
-                ...fileMetadata,
-                exif: fillsClock
-                  ? {
-                      ...rest,
-                      takenAtClock:
-                        takenAt + (rest.takenAtOffset ?? 0) * 60_000,
-                    }
-                  : rest,
-              },
+              fileMetadata: { ...fileMetadata, exif: rest },
             });
           }
         }
@@ -176,6 +168,7 @@ export const moveExifTakenAtToClock = internalMutation({
 const importTotals = v.object({
   examined: v.number(),
   jobsToRewrite: v.number(),
+  skippedDeletingAccounts: v.number(),
 });
 const importPage = backfillReturns(importTotals);
 
@@ -188,15 +181,24 @@ export const rewriteOneTabImports = internalMutation({
   returns: importPage,
   handler: (ctx, args): Promise<typeof importPage.type> =>
     runBackfillPage(ctx, args, {
-      empty: () => ({ examined: 0, jobsToRewrite: 0 }),
+      empty: () => ({
+        examined: 0,
+        jobsToRewrite: 0,
+        skippedDeletingAccounts: 0,
+      }),
       name: "rewriteOneTabImports",
       read: (cursor, numItems) =>
         ctx.db.query("importJobs").paginate({ cursor, numItems }),
       self: internal.migration.backfillUnusedFields.rewriteOneTabImports,
       visit: async (jobs, batch, dryRun) => {
+        const accountDeleting = createAccountDeletionGate(ctx);
         for (const job of jobs) {
           batch.examined += 1;
           if (job.mode !== "onetab") {
+            continue;
+          }
+          if (await accountDeleting(job.userId)) {
+            batch.skippedDeletingAccounts += 1;
             continue;
           }
           batch.jobsToRewrite += 1;
