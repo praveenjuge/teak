@@ -383,27 +383,11 @@ describe("generating metadata", () => {
     expect(saved()).not.toHaveProperty("aiTags");
   });
 
-  test("AI turned off for the owner completes the stage with no AI call", async () => {
-    const { generate, saved } = setup(
-      { content: "private" },
-      {},
-      {},
-      { "adminAccess:getAiGate": () => "user_disabled" }
-    );
-    expect((await generate("text")).mode).toBe("skipped");
-    expect(aiPrompts).toEqual([]);
-    expect(saved()).toMatchObject({
-      aiTags: [],
-      processingStatus: { metadata: { status: "completed" } },
-    });
-  });
-
-  test("AI paused from the console defers without a call", async () => {
+  test("AI paused defers without a call", async () => {
     const { generate, saved } = setup(
       { content: "paused" },
       {},
-      {},
-      { "adminAccess:getAiGate": () => "paused" }
+      { AI_PAUSED: "true" }
     );
     expect((await generate("text")).mode).toBe("deferred");
     expect(aiPrompts).toEqual([]);

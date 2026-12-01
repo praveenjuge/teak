@@ -209,25 +209,3 @@ export const queueAnalyticsEvent = async (
 export const analyticsEventDispatch: DispatchKindSpec<"analyticsEvent"> = {
   delivery: "analytics-event",
 };
-
-export const queueMaintenanceWorkflow = async (
-  ctx: MutationCtx,
-  instanceId: string,
-  params: Omit<DispatchParams<"maintenance">, "dispatched">
-): Promise<string> => {
-  await insertDispatch(ctx, {
-    instanceId,
-    key: `maintenance:${params.task}`,
-    kind: "maintenance",
-    params: { ...params, dispatched: true },
-  });
-  return instanceId;
-};
-
-// A maintenance run reports through its cron's heartbeat, so a failed one
-// needs nothing here.
-export const maintenanceDispatch: DispatchKindSpec<"maintenance"> = {
-  delivery: "workflow",
-  staleAfterMs: 6 * 60 * 60 * 1000,
-  workflow: "maintenance",
-};

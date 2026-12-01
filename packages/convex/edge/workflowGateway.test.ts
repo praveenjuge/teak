@@ -324,7 +324,11 @@ describe("workflow RPC gateway", () => {
         kind: "batch",
         ops: [
           readOp(cardId),
-          { args: {}, kind: "query", name: "adminAccess:isLinkFetchPaused" },
+          {
+            args: { cardId },
+            kind: "query",
+            name: "linkMetadata:getCardForLinkFetch",
+          },
         ],
       });
       const body = (await response.json()) as WorkflowRpcResponse;

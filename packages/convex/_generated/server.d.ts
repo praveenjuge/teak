@@ -42,9 +42,9 @@ type Env = {
   readonly POSTHOG_PERSON_DELETION_API_KEY: string | undefined;
   readonly POSTHOG_PROJECT_ID: string | undefined;
   readonly POSTHOG_PROJECT_TOKEN: string | undefined;
-  readonly POSTHOG_QUERY_API_KEY: string | undefined;
   readonly PUBLIC_ORIGIN: string | undefined;
   readonly R2_KEY_PREFIX: string | undefined;
+  readonly SIGNUPS_PAUSED: string | undefined;
   readonly SITE_URL: string | undefined;
   readonly TEAK_DEV_API_URL: string | undefined;
   readonly TEAK_DEV_APP_URL: string | undefined;

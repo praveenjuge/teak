@@ -1,10 +1,8 @@
-import {
-  type AccountDeletionParams,
-  type CardProcessingParams,
-  type ExportParams,
-  type ImportParams,
-  MAINTENANCE_TASKS,
-  type MaintenanceParams,
+import type {
+  AccountDeletionParams,
+  CardProcessingParams,
+  ExportParams,
+  ImportParams,
 } from "@teak/files-protocol";
 import { v } from "convex/values";
 
@@ -48,14 +46,6 @@ export const accountDeletionRunParamsValidator =
     })
   );
 
-export const maintenanceRunParamsValidator = readAs<MaintenanceParams>()(
-  v.object({
-    date: v.optional(v.string()),
-    dispatched: v.literal(true),
-    task: v.union(...MAINTENANCE_TASKS.map((task) => v.literal(task))),
-  })
-);
-
 /** An `AnalyticsEventItem` without its `type`, which the claim adds. */
 export const analyticsEventParamsValidator = v.object({
   appVersion: v.optional(v.string()),
@@ -79,7 +69,6 @@ export const DISPATCH_PARAMS = {
   export: exportRunParamsValidator,
   import: importRunParamsValidator,
   accountDeletion: accountDeletionRunParamsValidator,
-  maintenance: maintenanceRunParamsValidator,
   deleteObjects: null,
   analyticsEvent: analyticsEventParamsValidator,
 } as const;

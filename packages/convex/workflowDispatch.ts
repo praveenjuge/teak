@@ -33,7 +33,6 @@ import {
   type DispatchKind,
   type DispatchKindSpec,
   type DispatchKindSpecs,
-  maintenanceDispatch,
   scheduleFlush,
 } from "./workflowDispatch/outbox";
 
@@ -49,7 +48,6 @@ const KINDS: DispatchKindSpecs = {
   deleteObjects: objectDeletionDispatch,
   export: exportDispatch,
   import: importDispatch,
-  maintenance: maintenanceDispatch,
 };
 
 /**

@@ -12,42 +12,19 @@ import {
   withBackendTelemetryScope,
 } from "./posthog";
 
-const recordHeartbeat = async (
-  ctx: Pick<ActionCtx, "runMutation">,
-  args: {
-    name: string;
-    phase: "started" | "succeeded" | "failed";
-    error?: string;
-  }
-) => {
-  try {
-    await ctx.runMutation(internal.adminHealth.recordCronRun, args);
-  } catch (error) {
-    console.error("[crons] failed to record heartbeat", error);
-  }
-};
-
 // Crons never retry, so every failure is reported, then rethrown for the logs.
 export const monitored = async (
-  ctx: Pick<ActionCtx, "runMutation">,
   slug: string,
   callback: () => Promise<unknown>
 ): Promise<null> => {
-  await recordHeartbeat(ctx, { name: slug, phase: "started" });
   try {
     await callback();
   } catch (error) {
-    await recordHeartbeat(ctx, {
-      name: slug,
-      phase: "failed",
-      error: error instanceof Error ? error.message : String(error),
-    });
     await captureBackendException(error, {
       properties: { cron: slug, stage: "cron" },
     });
     throw error;
   }
-  await recordHeartbeat(ctx, { name: slug, phase: "succeeded" });
   return null;
 };
 
@@ -55,7 +32,7 @@ export const workflowDispatchWatchdog = internalAction({
   args: {},
   returns: v.null(),
   handler: (ctx: ActionCtx): Promise<null> =>
-    monitored(ctx, CRONS.workflowDispatchWatchdog.name, async () => {
+    monitored(CRONS.workflowDispatchWatchdog.name, async () => {
       const health = await ctx.runQuery(
         internal.workflowDispatch.dispatchHealth,
         {}
@@ -83,8 +60,8 @@ export const workflowDispatchWatchdog = internalAction({
 export const workosAuthFailures = internalAction({
   args: {},
   returns: v.null(),
-  handler: (ctx: ActionCtx): Promise<null> =>
-    monitored(ctx, CRONS.workosAuthFailures.name, async () => {
+  handler: (): Promise<null> =>
+    monitored(CRONS.workosAuthFailures.name, async () => {
       if (!isWorkosApiConfigured()) {
         return;
       }

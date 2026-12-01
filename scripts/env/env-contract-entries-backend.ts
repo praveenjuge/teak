@@ -188,6 +188,16 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: "Self-hosting only: true gives every account Pro (no card limit), refuses checkout and the billing portal, and hides Plan in the web app. Teak's own deployments never set it.",
   }),
+  spec("SIGNUPS_PAUSED", {
+    owners: ["@teak/convex"],
+    targets: ["convex"],
+    profiles: ["production"],
+    secret: false,
+    validation: "string",
+    providers: ["convex-dashboard"],
+    required: false,
+    note: 'true pauses sign-ups: a new person sees the "sign-ups are paused" screen and gets no Teak account. Set with `bunx convex env set SIGNUPS_PAUSED true`; remove it to reopen.',
+  }),
   spec("POLAR_ACCESS_TOKEN", {
     owners: ["@teak/convex"],
     targets: ["convex"],
@@ -226,7 +236,7 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["convex-dashboard"],
     required: false,
-    note: "Self-hosting only: the numeric ID of the PostHog project POSTHOG_PROJECT_TOKEN belongs to, which account deletion and the admin console's queries act on. Unset means Teak's own project, 660923.",
+    note: "Self-hosting only: the numeric ID of the PostHog project POSTHOG_PROJECT_TOKEN belongs to, which account deletion acts on. Unset means Teak's own project, 660923.",
   }),
   spec("POSTHOG_INTERNAL_ACCOUNTS", {
     owners: ["@teak/convex"],
@@ -237,16 +247,6 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     providers: ["convex-dashboard"],
     required: false,
     note: "Comma-separated email addresses and @domains of the team's own and test accounts. The backend sets the PostHog person property is_internal from it (E2E accounts, e2e-…, always count), on signup and through telemetry/internalAccounts:syncInternalAccounts.",
-  }),
-  spec("POSTHOG_QUERY_API_KEY", {
-    owners: ["@teak/convex"],
-    targets: ["convex"],
-    profiles: ["production"],
-    secret: true,
-    validation: "string",
-    providers: ["convex-dashboard"],
-    required: false,
-    note: "Personal API key with query:read on the deployment's PostHog project (POSTHOG_PROJECT_ID, default 660923). Lets the superadmin console read the zero-result search rate and card saves per surface. Those panels stay empty when unset.",
   }),
   spec("POSTHOG_PERSON_DELETION_API_KEY", {
     owners: ["@teak/convex"],

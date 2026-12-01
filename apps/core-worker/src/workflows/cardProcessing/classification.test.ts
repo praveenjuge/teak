@@ -876,12 +876,11 @@ describe("card type review by Clef", () => {
     } = {}
   ) => {
     const card = makeCard({ ...fields, type: fields.type ?? "text" });
-    const convex = createCardConvex(card, {
-      "adminAccess:getAiGate": () => options.gate ?? "allowed",
-    });
+    const convex = createCardConvex(card);
     const aiCalls: Record<string, unknown>[] = [];
     const points: AnalyticsEngineDataPoint[] = [];
     const env = testEnv({
+      ...(options.gate === "paused" ? { AI_PAUSED: "true" } : {}),
       AI: {
         run: (_model: string, args: Record<string, unknown>) => {
           aiCalls.push(args);
@@ -1005,15 +1004,12 @@ describe("card type review by Clef", () => {
     expect(aiCalls).toEqual([]);
   });
 
-  test.each(["user_disabled", "paused"])(
-    "AI %s keeps the rules and calls no model",
-    async (gate) => {
-      const { aiCalls, result } = await review(
-        { content: "Make it work. — someone" },
-        { choice: "quote", gate, probability: 0.99 }
-      );
-      expect(result.type).toBe("text");
-      expect(aiCalls).toEqual([]);
-    }
-  );
+  test("AI paused keeps the rules and calls no model", async () => {
+    const { aiCalls, result } = await review(
+      { content: "Make it work. — someone" },
+      { choice: "quote", gate: "paused", probability: 0.99 }
+    );
+    expect(result.type).toBe("text");
+    expect(aiCalls).toEqual([]);
+  });
 });

@@ -52,18 +52,12 @@ const scoreAll = (params: any) =>
     },
   });
 
-const makeCtx = (cached: unknown = null, gate = "allowed", stored = true) => {
+const makeCtx = (cached: unknown = null, stored = true) => {
   const mutations: Array<{ name: string; args: any }> = [];
   return {
     mutations,
     ctx: {
-      runQuery: (ref: unknown) =>
-        Promise.resolve(
-          getFunctionName(ref as never) ===
-            getFunctionName(internal.adminAccess.getAiGate)
-            ? gate
-            : cached
-        ),
+      runQuery: () => Promise.resolve(cached),
       runMutation: (ref: unknown, args: any) => {
         const name = getFunctionName(ref as never);
         mutations.push({ name, args });
@@ -111,7 +105,7 @@ describe("ensureRelevanceScores", () => {
   });
 
   test("scores the cache refused are not reported as ranked", async () => {
-    const { ctx } = makeCtx(null, "allowed", false);
+    const { ctx } = makeCtx(null, false);
     const result = await ensureRelevanceScores(ctx, {
       candidates: [card("a")],
       text: "soup",
@@ -168,17 +162,6 @@ describe("ensureRelevanceScores", () => {
       userId: "teak_user",
     });
     expect(result.outcome).toBe("rate_limited");
-    expect(workerCalls).toEqual([]);
-  });
-
-  test("AI turned off asks no model", async () => {
-    const { ctx } = makeCtx(null, "user_disabled");
-    const result = await ensureRelevanceScores(ctx, {
-      candidates: [card("a")],
-      text: "soup",
-      userId: "teak_user",
-    });
-    expect(result.outcome).toBe("skipped");
     expect(workerCalls).toEqual([]);
   });
 

@@ -39,7 +39,7 @@ export const createCardProcessingDeps = (
 ): CardProcessingDeps => {
   const convex = overrides.convex ?? createConvexRpc(env, convexSiteUrl);
   return {
-    aiGate: overrides.aiGate ?? createAiGateReader(convex, convexSiteUrl),
+    aiGate: overrides.aiGate ?? createAiGateReader(env),
     convex,
     filesOp: overrides.filesOp ?? ((spec) => callFilesOp(env, spec)),
     pinnedFetch: overrides.pinnedFetch ?? createContainerPinnedFetch(env),

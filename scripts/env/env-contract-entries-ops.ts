@@ -260,27 +260,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: "The Worker's own public origin, set as a Wrangler var. The same value as the Convex deployment's FILES_BASE: the two names are kept because both are deployed config. Ops run in-process by workflows transform large images by URL through it.",
   }),
-  spec("ANALYTICS_ACCOUNT_ID", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
-    profiles: ["preview", "production"],
-    secret: false,
-    validation: "string",
-    providers: ["cloudflare"],
-    required: false,
-    note: "Cloudflare account whose Analytics Engine SQL API the hourly AI usage rollup reads, set as a Wrangler var.",
-  }),
-  spec("AI_USAGE_DATASET", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
-    profiles: ["preview", "production"],
-    secret: false,
-    validation: "string",
-    providers: ["cloudflare"],
-    required: false,
-    note: "Name of the AI_USAGE Analytics Engine dataset, which the hourly AI usage rollup queries by name, set as a Wrangler var. Unset reads teak_ai_usage.",
-  }),
-  spec("ANALYTICS_API_TOKEN", {
+  spec("AI_PAUSED", {
     owners: ["@teak/core-worker"],
     targets: ["core-worker"],
     profiles: ["preview", "production"],
@@ -288,7 +268,17 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["wrangler-secret"],
     required: false,
-    note: "Cloudflare API token with Account Analytics: Read, for the Analytics Engine SQL API the hourly AI usage rollup reads. Set with `bunx wrangler secret put ANALYTICS_API_TOKEN` per Worker; unset skips the rollup.",
+    note: "Kill switch: `true` pauses every AI step (metadata waits for the AI backfill, search relevance is skipped). Set with `bunx wrangler secret put AI_PAUSED`; delete the secret to resume.",
+  }),
+  spec("LINK_FETCH_PAUSED", {
+    owners: ["@teak/core-worker"],
+    targets: ["core-worker"],
+    profiles: ["preview", "production"],
+    secret: true,
+    validation: "string",
+    providers: ["wrangler-secret"],
+    required: false,
+    note: "Kill switch: `true` stops fetching link pages, so new links store a paused preview. Set with `bunx wrangler secret put LINK_FETCH_PAUSED`; delete the secret to resume.",
   }),
   ...[
     ...Object.entries(WORKFLOW_BINDINGS).map(([workflow, binding]) => [

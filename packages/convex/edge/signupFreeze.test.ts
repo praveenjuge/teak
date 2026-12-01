@@ -11,14 +11,14 @@ test("public auth mode reports WorkOS and the sign-up flag without exposing cred
   vi.stubEnv("WORKOS_CLIENT_ID", "client_TEST");
   vi.stubEnv("WORKOS_API_KEY", "must-not-reach-clients");
   const t = newBackend();
-  await setSignupsPaused(t, true);
+  setSignupsPaused(true);
   expect(await t.query(api.auth.getAuthMode, {})).toEqual({
     primary: "workos",
     signupsDisabled: true,
     accountChangesPaused: false,
     authKitClientId: "client_TEST",
   });
-  await setSignupsPaused(t, false);
+  setSignupsPaused(false);
   expect(await t.query(api.auth.getAuthMode, {})).toEqual({
     primary: "workos",
     signupsDisabled: false,

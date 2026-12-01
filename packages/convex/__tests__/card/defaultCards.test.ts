@@ -5,7 +5,6 @@ import { isOnboardingSourceName } from "@teak/files-protocol";
 import {
   finishOnboardingCard,
   isOnboardingCard,
-  LEGACY_ONBOARDING_CARD_CONTENTS,
   ONBOARDING_CARDS,
   type OnboardingCardDef,
 } from "../../card/defaultCards";
@@ -129,11 +128,6 @@ describe("isOnboardingCard", () => {
   type Case = [string, { content: string; onboarding?: string }, boolean];
   const cases: Case[] = [
     ["a new getting-started card", { content: "", onboarding: "image" }, true],
-    [
-      "a card from the first onboarding set",
-      { content: LEGACY_ONBOARDING_CARD_CONTENTS[0]! },
-      true,
-    ],
     ["a card someone saved", { content: "Sunset palette ideas" }, false],
   ];
   test.each(cases)("%s", (_: string, card: Case[1], expected: boolean) => {

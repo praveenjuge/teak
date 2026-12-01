@@ -1,9 +1,5 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import {
-  adminDailyMetricFields,
-  adminOverviewFields,
-} from "./schema/validators/admin";
 import { apiIdempotencyKeyValidator } from "./schema/validators/apiIdempotency";
 import {
   cardTypeValidator,
@@ -33,6 +29,8 @@ export default defineSchema({
     workosUserId: v.optional(v.string()),
     workosDeletedAt: v.optional(v.number()),
     name: v.optional(v.string()),
+    // Nothing reads it since the admin console went; stays until stored rows
+    // are unset (see .agents/records/sunset.md).
     role: v.optional(v.literal("admin")),
     // Set when account deletion starts, so sign-in stops at the mapping row.
     deletionStartedAt: v.optional(v.number()),
@@ -804,85 +802,4 @@ export default defineSchema({
     ])
     .index("by_source_key", ["sourceKey"])
     .index("by_expires_at", ["expiresAt"]),
-  adminAuditLog: defineTable({
-    actorTeakUserId: v.string(),
-    actorEmail: v.string(),
-    action: v.string(),
-    targetTeakUserId: v.optional(v.string()),
-    targetCardId: v.optional(v.string()),
-    reason: v.optional(v.string()),
-    details: v.optional(v.record(v.string(), v.any())),
-    at: v.number(),
-  })
-    .index("by_at", ["at"])
-    .index("by_targetTeakUserId_and_at", ["targetTeakUserId", "at"]),
-  adminSettings: defineTable({
-    key: v.literal("global"),
-    signupsPaused: v.boolean(),
-    aiPaused: v.boolean(),
-    linkFetchPaused: v.boolean(),
-    weeklyGrowthTargetPct: v.number(),
-    primaryMetric: v.union(v.literal("mrr"), v.literal("weeklyActiveSavers")),
-    updatedAt: v.number(),
-  }).index("by_key", ["key"]),
-  adminUserFlags: defineTable({
-    teakUserId: v.string(),
-    internal: v.boolean(),
-    aiDisabled: v.boolean(),
-    updatedAt: v.number(),
-  })
-    .index("by_teakUserId", ["teakUserId"])
-    .index("by_internal", ["internal"]),
-  adminNotes: defineTable({
-    body: v.string(),
-    createdAt: v.number(),
-    resolvedAt: v.optional(v.number()),
-  }).index("by_createdAt", ["createdAt"]),
-  adminDailyMetrics: defineTable({
-    ...adminDailyMetricFields,
-    // Totals from the full card scan the snapshot no longer runs; only rows
-    // written before it stopped have them.
-    totalCards: v.optional(v.number()),
-    storageBytes: v.optional(v.number()),
-    topStorage: v.optional(
-      v.array(v.object({ teakUserId: v.string(), bytes: v.number() }))
-    ),
-  }).index("by_date", ["date"]),
-  // Who saved a (non-onboarding) card on each UTC day, so the daily snapshot
-  // counts 7- and 28-day active savers from one day of cards. Opaque Teak
-  // user IDs only, with no user key field: rows are pruned after 35 days
-  // (`adminMetrics:writeDaySavers`) rather than by account deletion.
-  adminDailySavers: defineTable({
-    date: v.string(),
-    userIds: v.array(v.string()),
-    isTruncated: v.optional(v.literal(true)),
-  }).index("by_date", ["date"]),
-  adminOverviews: defineTable({
-    includeOnboarding: v.boolean(),
-    ...adminOverviewFields,
-  }).index("by_includeOnboarding", ["includeOnboarding"]),
-  aiUsageDaily: defineTable({
-    date: v.string(),
-    userId: v.string(),
-    calls: v.number(),
-    errors: v.number(),
-    inputTokens: v.number(),
-    outputTokens: v.number(),
-    costUsd: v.number(),
-  })
-    .index("by_date_and_userId", ["date", "userId"])
-    .index("by_userId_and_date", ["userId", "date"]),
-  cronHeartbeats: defineTable({
-    name: v.string(),
-    lastStartedAt: v.number(),
-    lastFinishedAt: v.optional(v.number()),
-    lastSucceededAt: v.optional(v.number()),
-    lastStatus: v.union(
-      v.literal("running"),
-      v.literal("succeeded"),
-      v.literal("failed")
-    ),
-    lastError: v.optional(v.string()),
-    consecutiveFailures: v.number(),
-  }).index("by_name", ["name"]),
 });

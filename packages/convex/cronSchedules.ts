@@ -43,7 +43,6 @@ export const CRONS = {
     schedule: "15 * * * *",
     everyMs: HOUR_MS,
     devSchedule: "15 */6 * * *",
-    devEveryMs: 6 * HOUR_MS,
     runsOn: "cloudflare",
   },
   cleanupExpiredIdempotency: {
@@ -51,7 +50,6 @@ export const CRONS = {
     schedule: "45 * * * *",
     everyMs: HOUR_MS,
     devSchedule: "45 */6 * * *",
-    devEveryMs: 6 * HOUR_MS,
     runsOn: "cloudflare",
   },
   cleanupAbandonedImportUploads: {
@@ -59,7 +57,6 @@ export const CRONS = {
     schedule: "45 * * * *",
     everyMs: HOUR_MS,
     devSchedule: "45 */6 * * *",
-    devEveryMs: 6 * HOUR_MS,
     runsOn: "cloudflare",
   },
   cleanupExpiredUploadSessions: {
@@ -67,7 +64,6 @@ export const CRONS = {
     schedule: "45 * * * *",
     everyMs: HOUR_MS,
     devSchedule: "45 */6 * * *",
-    devEveryMs: 6 * HOUR_MS,
     runsOn: "cloudflare",
   },
   cleanupSemanticSearchCache: {
@@ -75,20 +71,11 @@ export const CRONS = {
     schedule: "45 * * * *",
     everyMs: HOUR_MS,
     devSchedule: "45 */6 * * *",
-    devEveryMs: 6 * HOUR_MS,
     runsOn: "cloudflare",
   },
   cleanupInboundEmailReceipts: {
     name: "cleanup-inbound-email-receipts",
     schedule: "0 3 * * *",
-    everyMs: DAY_MS,
-    runsOn: "cloudflare",
-  },
-  // After the AI usage rollup has finalized yesterday; shares card cleanup's
-  // Cron Trigger.
-  adminDailySnapshot: {
-    name: "admin-daily-snapshot",
-    schedule: "0 2 * * *",
     everyMs: DAY_MS,
     runsOn: "cloudflare",
   },
@@ -109,7 +96,6 @@ export const CRONS = {
     schedule: "0 */6 * * *",
     everyMs: 6 * HOUR_MS,
     devSchedule: "0 2 * * *",
-    devEveryMs: DAY_MS,
     runsOn: "cloudflare",
   },
   sweepOrphanedObjects: {
@@ -124,26 +110,16 @@ export const CRONS = {
     everyMs: 7 * DAY_MS,
     runsOn: "cloudflare",
   },
-  aiUsageRollup: {
-    name: "ai-usage-rollup",
-    schedule: "15 * * * *",
-    everyMs: HOUR_MS,
-    devSchedule: "15 */6 * * *",
-    devEveryMs: 6 * HOUR_MS,
-    runsOn: "cloudflare",
-  },
   reconcileWorkflows: {
     name: "reconcile-workflows",
     schedule: "45 * * * *",
     everyMs: HOUR_MS,
     devSchedule: "45 */6 * * *",
-    devEveryMs: 6 * HOUR_MS,
     runsOn: "cloudflare",
   },
 } as const satisfies Record<
   string,
   {
-    devEveryMs?: number;
     devSchedule?: string;
     everyMs: number;
     name: string;
@@ -166,7 +142,6 @@ export const cronTasksOn = (runtime: CronRuntime): CronTask[] =>
   );
 
 type CronSpec = (typeof CRONS)[CronTask] & {
-  devEveryMs?: number;
   devSchedule?: string;
 };
 
@@ -178,11 +153,4 @@ export const scheduleFor = (task: CronTask, profile: CronProfile): string => {
   return profile === "development"
     ? (spec.devSchedule ?? spec.schedule)
     : spec.schedule;
-};
-
-export const everyMsFor = (task: CronTask, profile: CronProfile): number => {
-  const spec: CronSpec = CRONS[task];
-  return profile === "development"
-    ? (spec.devEveryMs ?? spec.everyMs)
-    : spec.everyMs;
 };

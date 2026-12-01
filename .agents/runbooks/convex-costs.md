@@ -111,24 +111,19 @@ So a change doesn't move it back:
   Getting-started files ship as Core Worker assets
   (`apps/core-worker/assets/onboarding/`).
 - **Scheduled work.** The Core Worker's Cron Triggers run the cleanups,
-  sweeps, AI backfill and usage rollup, and the workflow reconcile
-  (`apps/core-worker/src/scheduled/cron.ts`); Convex keeps only the WorkOS
-  event catch-up in `crons.ts`. `cronSchedules.ts` lists both for the admin
-  health view.
+  sweeps, AI backfill and the workflow reconcile
+  (`apps/core-worker/src/scheduled/cron.ts`); Convex keeps only the dispatch
+  watchdog and the WorkOS event catch-up in `crons.ts`. `cronSchedules.ts`
+  lists both.
 - **Exports and imports** keep their working set in workflow step state and
   R2, not per-item Convex rows; only failed import items get an
   `importJobItems` row.
-- **AI usage** is written to Workers Analytics Engine and rolled up hourly
-  into `aiUsageDaily`. The AI gate is cached for 60 seconds in the Worker
-  (`apps/core-worker/src/ai/aiGate.ts`), so an admin's AI pause takes up to a
-  minute to reach running work.
-- **Admin metrics** are counted in the Worker's daily snapshot from the
-  day's own cards and stored per-day savers (`adminDailySavers`), never a
-  scan of every card; total cards, total storage and the overview are no
-  longer counted (`admin:getOverview` returns its last stored row).
+- **AI usage** is written to Workers Analytics Engine only; Convex stores
+  none. The AI and link-fetch kill switches are Worker secrets (`AI_PAUSED`,
+  `LINK_FETCH_PAUSED`), so card processing asks Convex nothing for them.
 - **Card processing calls.** A step's Convex calls go through one batch
   where they can (`ConvexRpc.batch`, `apps/core-worker/README.md`): a link
-  run makes about 21 gateway calls (33 before), an image 9 (12) and a note 7
+  run makes about 20 gateway calls (33 before), an image 8 (12) and a note 6
   (9). `run.test.ts` keeps those budgets; a change that adds calls should
   batch them or raise the budget on purpose.
 - **Analytics events from mutations** ride the workflow dispatch outbox to

@@ -4,8 +4,6 @@ export const WORKFLOW_RPC_MAX_TTL_SECONDS = 5 * 60;
 
 export const WORKFLOW_RPC_MAX_BODY_BYTES = 4 * 1024 * 1024;
 
-export const MAX_DAILY_USAGE_ROWS = 200;
-
 export const buildWorkflowRpcSecretPayload = (convexSiteUrl: string): string =>
   ["workflow-rpc-secret", "1", convexSiteUrl].join("\n");
 
@@ -264,20 +262,12 @@ export const MAINTENANCE_TASKS = [
   "export-cleanup",
   "orphan-sweep",
   "receipt-cleanup",
-  "admin-snapshot",
 ] as const;
 export type MaintenanceTask = (typeof MAINTENANCE_TASKS)[number];
 
 export interface MaintenanceParams {
-  /** The admin snapshot's UTC day (YYYY-MM-DD); yesterday when omitted. */
-  date?: string;
-  /** Started through Convex's outbox, so the run reports back to it. */
-  dispatched?: true;
   task: MaintenanceTask;
 }
-
-export const adminSnapshotInstanceId = (date: string, requestedAt: number) =>
-  `admin-snapshot-${date}-manual-${requestedAt}`;
 
 export const MAX_DISPATCH_ITEMS = 100;
 export const MAX_DISPATCH_DELETE_KEYS = 100;

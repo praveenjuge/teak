@@ -84,6 +84,7 @@ const setup = (
     bucket?: FakeBucket;
     deps?: Partial<CardProcessingDeps>;
     archiveOnly?: boolean;
+    aiPaused?: boolean;
     articleOnly?: boolean;
     handlers?: Parameters<typeof createCardConvex>[1];
     metadataOnly?: boolean;
@@ -95,9 +96,12 @@ const setup = (
   const convex = createCardConvex(card, options.handlers);
   const ops = createFakeOps({ ...NO_DECISIONS, ...answers });
   const fakeStep = createFakeStep(options.step);
-  const env = testEnv(
-    options.bucket ? { BUCKET: options.bucket as unknown as R2Bucket } : {}
-  );
+  const env = testEnv({
+    ...(options.bucket
+      ? { BUCKET: options.bucket as unknown as R2Bucket }
+      : {}),
+    ...(options.aiPaused ? { AI_PAUSED: "true" } : {}),
+  });
   const run = () =>
     runCardProcessing(
       {
@@ -164,7 +168,7 @@ describe("card processing", () => {
     expect(reported(convex)).toEqual(["complete"]);
     // One call loads, then each stage reads the card and marks itself in
     // progress in a single call.
-    expect(convex.requests).toHaveLength(7);
+    expect(convex.requests).toHaveLength(6);
   });
 
   test("a Japanese note: its language is saved and is in the run's facts", async () => {
@@ -361,7 +365,7 @@ describe("card processing", () => {
     return { card, ...ctx };
   };
 
-  test("a link run makes 21 Convex calls, the preview and category riding in the next step's first call", async () => {
+  test("a link run makes 20 Convex calls, the preview and category riding in the next step's first call", async () => {
     const card = makeCard({
       content: "https://example.com/article",
       processingStatus: {
@@ -383,7 +387,7 @@ describe("card processing", () => {
 
     await run();
 
-    expect(convex.requests).toHaveLength(21);
+    expect(convex.requests).toHaveLength(20);
     // Written first thing by the step after, before it reads the card back.
     expect(convex.requests).toContain(
       "batch(linkMetadata:updateCardMetadata,card/processingRpc:getCardForProcessing,card/processingRpc:markStagesInProgress)"
@@ -801,7 +805,7 @@ describe("card processing", () => {
     });
 
     await run();
-    expect(convex.requests).toHaveLength(9);
+    expect(convex.requests).toHaveLength(8);
 
     expect(fakeStep.names()).toEqual([
       "load card",
@@ -1170,13 +1174,9 @@ describe("card processing", () => {
     expect(card.processingStatus?.metadata?.status).toBe("pending");
   });
 
-  test("AI paused from the console defers to the backfill", async () => {
+  test("AI paused defers to the backfill", async () => {
     const card = makeCard({ content: "Paused" });
-    const { ops, run } = setup(
-      card,
-      {},
-      { handlers: { "adminAccess:getAiGate": () => "paused" } }
-    );
+    const { ops, run } = setup(card, {}, { aiPaused: true });
     await run();
     expect(ops.calls).toEqual([]);
     expect(card.processingStatus?.metadata?.status).toBe("pending");
@@ -1211,26 +1211,6 @@ describe("card processing", () => {
       convex.callsTo("workflows/aiMetadata/mutations:updateCardAI")
     ).toHaveLength(1);
     expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("a link run asks Convex for the AI gate once across its AI steps", async () => {
-    const { convex, ops, run } = setup(linkCard(), {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "extract-image-text": { data: { text: "A good article" } },
-      "fetch-link-page": await linkPage(),
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
-
-    await run();
-
-    expect(ops.opsCalled()).toEqual(
-      expect.arrayContaining([
-        "decide-link-category",
-        "generate-link-metadata",
-        "extract-image-text",
-      ])
-    );
-    expect(convex.callsTo("adminAccess:getAiGate")).toHaveLength(1);
   });
 
   test("a card deleted before the run starts is skipped", async () => {
@@ -1844,15 +1824,12 @@ describe("article steps", () => {
     expect(card.aiSummary).toBe("From the page's details");
   });
 
-  test("an account with AI turned off keeps its summary", async () => {
+  test("AI paused keeps the summary", async () => {
     const card = archivedLink();
     const { ops, run } = setup(
       card,
       { "extract-article": anArticle(640) },
-      {
-        articleOnly: true,
-        handlers: { "adminAccess:getAiGate": () => "user_disabled" },
-      }
+      { aiPaused: true, articleOnly: true }
     );
 
     await run();

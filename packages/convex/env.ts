@@ -14,10 +14,17 @@ export const readIsDevDeployment = (): boolean =>
 
 // A self-hosted deployment without Polar sets BILLING_DISABLED=true: every
 // account gets Pro (no card limit), and checkout and the billing portal are
-// refused. Subscriptions themselves stay as they are, so admin revenue and
-// subscriber counts keep reading real ones.
+// refused. Subscriptions themselves stay as they are.
 export const readBillingDisabled = (): boolean =>
   env.BILLING_DISABLED?.trim().toLowerCase() === "true";
+
+/**
+ * SIGNUPS_PAUSED=true stops new accounts: a new WorkOS user sees the
+ * "sign-ups are paused" screen and gets no Teak account. Existing accounts
+ * sign in as usual.
+ */
+export const readSignupsPaused = (): boolean =>
+  env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true";
 
 /** Polar's API access, or null on a deployment without a token. */
 export const readPolarAccess = (): {

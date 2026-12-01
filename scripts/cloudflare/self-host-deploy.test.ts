@@ -103,14 +103,14 @@ describe("planSelfHostDeploy", () => {
       ...REQUIRED,
       API_PUBLIC_HOST: "  ",
       INBOUND_EMAIL_DOMAIN: "in.example.com",
-      ANALYTICS_ACCOUNT_ID: "abc123",
+      AI_GATEWAY_ID: "teak",
       POSTHOG_PROJECT_TOKEN: "",
     });
     expect(plan.routes).toEqual([]);
     expect(plan.vars).toEqual({
       ...REQUIRED,
       INBOUND_EMAIL_DOMAIN: "in.example.com",
-      ANALYTICS_ACCOUNT_ID: "abc123",
+      AI_GATEWAY_ID: "teak",
     });
   });
 

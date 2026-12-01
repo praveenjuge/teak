@@ -26,8 +26,9 @@ import {
 } from "@teak/files-protocol";
 import { loadImageForAi } from "../images/imageMetadata";
 import type { Env } from "../index";
-import { InvalidOpInput } from "../opFailure";
+import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
+import { isAiPaused } from "./aiGate";
 import { runWorkersAi } from "./workersAi";
 
 /**
@@ -559,6 +560,9 @@ export const scoreRelevance = async (
   env: FilesOpsEnv,
   params: Record<string, unknown>
 ): Promise<FilesRelevanceResult> => {
+  if (isAiPaused(env)) {
+    throw new OpFailure("ai_capacity", { message: "ai_paused" });
+  }
   const { cardIds, request } = buildRelevanceRequest(params);
   const { model } = request;
   const reply = await runClef(env, request);

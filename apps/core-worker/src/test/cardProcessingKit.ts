@@ -80,8 +80,6 @@ export const createCardConvex = (
       return fn(args, request);
     };
   const base: Record<string, FakeHandler> = {
-    "adminAccess:getAiGate": () => "allowed",
-    "adminAccess:isLinkFetchPaused": () => false,
     "ai/mutations:updateCardProcessing": write(
       "updateCardProcessing",
       (args) => {
@@ -511,11 +509,7 @@ export const testDeps = (
   const convex =
     extra.convex ?? createConvexRpc(env, TEST_CONVEX_SITE_URL, fetcher);
   return {
-    // A memo of its own, so one test's gate never answers another's.
-    aiGate: createAiGateReader(convex, TEST_CONVEX_SITE_URL, {
-      cache: () => Promise.resolve(null),
-      memo: new Map(),
-    }),
+    aiGate: createAiGateReader(env),
     convex,
     filesOp: ops,
     ...noNetwork,

@@ -66,12 +66,14 @@ const categorize = (
       })
     : null;
   const convex = createCardConvex(card, {
-    "adminAccess:getAiGate": () => options.aiGate ?? "allowed",
     "workflows/steps/categorization/mutations:takeArxivSlot": () =>
       options.arxivSlot === undefined ? { retryAfter: 0 } : options.arxivSlot,
   });
   const fakes = createFakeOps(answers);
-  const env = testEnv({ BUCKET: bucket });
+  const env = testEnv({
+    BUCKET: bucket,
+    ...(options.aiGate === "paused" ? { AI_PAUSED: "true" } : {}),
+  });
   const siteRequests: string[] = [];
   const network = options.network
     ? {
@@ -438,14 +440,11 @@ describe("categorization", () => {
         expect((await run()).category).toBe("other");
       });
 
-      test.each(["user_disabled", "paused"])(
-        "skips Clef when AI is %s",
-        async (aiGate) => {
-          const { fakes, run } = soup(decided("recipe"), { aiGate });
-          expect((await run()).category).toBe("other");
-          expect(fakes.opsCalled()).not.toContain("decide-link-category");
-        }
-      );
+      test("skips Clef when AI is paused", async () => {
+        const { fakes, run } = soup(decided("recipe"), { aiGate: "paused" });
+        expect((await run()).category).toBe("other");
+        expect(fakes.opsCalled()).not.toContain("decide-link-category");
+      });
     });
 
     test("reads JSON-LD from the page the preview fetched", async () => {

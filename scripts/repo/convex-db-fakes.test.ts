@@ -9,7 +9,6 @@ const FAKES_QUERY_BUILDER = /\bwith(?:Search)?Index\s*:/;
 
 const SHRINK_ONLY_LEGACY = [
   "packages/convex/__tests__/accountDeletion/cards.test.ts",
-  "packages/convex/__tests__/admin.test.ts",
   "packages/convex/__tests__/apiKeys.test.ts",
   "packages/convex/__tests__/auth.test.ts",
   "packages/convex/__tests__/authProfile.test.ts",

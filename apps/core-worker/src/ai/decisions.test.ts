@@ -337,6 +337,17 @@ describe("relevance", () => {
     ).rejects.toThrow(/invalid_/u);
   });
 
+  test("AI_PAUSED refuses without calling a model", async () => {
+    const calls: Call[] = [];
+    await expect(
+      scoreRelevance(
+        { ...fakeEnv(() => ({}), calls), AI_PAUSED: "true" },
+        { query: "soup", cards }
+      )
+    ).rejects.toThrow("ai_paused");
+    expect(calls).toEqual([]);
+  });
+
   test("a score past the rubric fails the call", async () => {
     await expect(
       scoreRelevance(

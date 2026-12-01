@@ -90,12 +90,11 @@ describe("decisions in card steps", () => {
   });
 
   test("a card without an owner asks no one", async () => {
-    const { convex, fakes, result } = await decide(
+    const { fakes, result } = await decide(
       { data: { decision: null } },
       { userId: undefined }
     );
     expect(result).toBeNull();
     expect(fakes.calls).toEqual([]);
-    expect(convex.callsTo("adminAccess:getAiGate")).toEqual([]);
   });
 });

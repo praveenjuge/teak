@@ -425,16 +425,19 @@ const scrapeHttpStatus = (payload: ScrapeResponse): number | undefined =>
 
 /** What the link fetch reads before it starts, in one call and snapshot. */
 export const readLinkFetch = async (job: CardJob) => {
-  const [loaded, card, paused] = await job.deps.convex.batch([
+  const [loaded, card] = await job.deps.convex.batch([
     batchOp.query(internal.card.processingRpc.getCardForProcessing, {
       cardId: job.cardId,
     }),
     batchOp.query(internal.linkMetadata.getCardForLinkFetch, {
       cardId: job.cardId,
     }),
-    batchOp.query(internal.adminAccess.isLinkFetchPaused, {}),
   ]);
-  return { card, loaded: loaded as LoadedCard | null, paused: paused === true };
+  return {
+    card,
+    loaded: loaded as LoadedCard | null,
+    paused: job.env.LINK_FETCH_PAUSED?.trim().toLowerCase() === "true",
+  };
 };
 
 export type LinkFetchReads = Awaited<ReturnType<typeof readLinkFetch>>;

@@ -16,8 +16,6 @@ const SCHEDULED_AT = Date.parse("2026-10-19T04:00:00Z");
 
 const env = (overrides: Partial<CronEnv> = {}) =>
   ({
-    ANALYTICS_ACCOUNT_ID: "account",
-    ANALYTICS_API_TOKEN: "token",
     BUCKET: new FakeBucket() as unknown as R2Bucket,
     CONVEX_SITE_URLS: `${PROD},${DEV}`,
     FILES_SIGNING_SECRET: TEST_SIGNING_SECRET,
@@ -35,7 +33,6 @@ const setup = (
     [PROD, DEV].map((url) => [
       url,
       createFakeConvex({
-        "adminHealth:recordCronRun": () => null,
         "dataImport:findExpiredUploads": () => [],
         "card/pasteLinks:sweepFinishedLinkPastes": () => ({ deleted: 0 }),
         "fileUploads:findExpiredSessions": () => [],
@@ -69,10 +66,6 @@ const setup = (
             running: 0,
           });
         },
-        rollUpAiUsage: (_env, url) => {
-          calls.push(`rollup ${url}`);
-          return Promise.resolve(1);
-        },
         startMaintenanceTask: (_env, url, task, now) => {
           calls.push(`${task} ${url} ${now.toISOString()}`);
           return Promise.resolve();
@@ -85,54 +78,34 @@ const setup = (
       }
     );
   };
-  const heartbeats = (url: string) =>
-    (fakes.get(url)?.callsTo("adminHealth:recordCronRun") ?? []).map(
-      ({ args }) => `${String(args.name)} ${String(args.phase)}`
-    );
   const convexCalls = (url: string, name: string) =>
     fakes.get(url)?.callsTo(name) ?? [];
-  return { calls, convexCalls, heartbeats, run };
+  return { calls, convexCalls, run };
 };
 
 describe("Cron Triggers", () => {
+  const at = new Date(SCHEDULED_AT).toISOString();
+
   test.each([
-    [
-      CRONS.cleanupOldDeletedCards.schedule,
-      ["card-cleanup", "admin-snapshot"],
-      [],
-    ],
+    [CRONS.cleanupOldDeletedCards.schedule, ["card-cleanup"]],
     [
       CRONS.cleanupExpiredExports.schedule,
       ["export-cleanup", "receipt-cleanup"],
-      [CRONS.cleanupFinishedLinkPastes.name],
     ],
-  ])(
-    "%s starts %p in every deployment, with heartbeats only for %p",
-    async (cron, tasks, monitoredNames) => {
-      const { calls, heartbeats, run } = setup();
-      await run(cron);
-      expect(calls.sort()).toEqual(
-        tasks
-          .flatMap((task) =>
-            [PROD, DEV].map(
-              (url) => `${task} ${url} ${new Date(SCHEDULED_AT).toISOString()}`
-            )
-          )
-          .sort()
-      );
-      for (const url of [PROD, DEV]) {
-        expect(heartbeats(url)).toEqual(
-          monitoredNames.flatMap((name) => [
-            `${name} started`,
-            `${name} succeeded`,
-          ])
-        );
-      }
-    }
-  );
+  ])("%s starts %p in every deployment", async (cron, tasks) => {
+    const { calls, run } = setup();
+    await run(cron);
+    expect(
+      calls.filter((call) => !call.startsWith("ai-backfill")).sort()
+    ).toEqual(
+      tasks
+        .flatMap((task) => [PROD, DEV].map((url) => `${task} ${url} ${at}`))
+        .sort()
+    );
+  });
 
   test("the two cleanups that left Convex's crons each call their mutation once per deployment", async () => {
-    const { convexCalls, heartbeats, run } = setup();
+    const { convexCalls, run } = setup();
     await run(CRONS.cleanupFinishedLinkPastes.schedule);
     await run(CRONS.cleanupExpiredFolderRuleRuns.schedule);
     for (const url of [PROD, DEV]) {
@@ -142,31 +115,45 @@ describe("Cron Triggers", () => {
       expect(
         convexCalls(url, "folder/rules:deleteExpiredFolderRuleRuns")
       ).toHaveLength(1);
-      expect(heartbeats(url)).toEqual(
-        expect.arrayContaining([
-          `${CRONS.cleanupFinishedLinkPastes.name} succeeded`,
-          `${CRONS.cleanupExpiredFolderRuleRuns.name} succeeded`,
-        ])
-      );
     }
   });
 
   test("every Cloudflare cron task runs on the schedule CRONS gives it", async () => {
-    const maintenanceRuns: Partial<Record<CronTask, string>> = {
-      adminDailySnapshot: "admin-snapshot",
-      cleanupExpiredExports: "export-cleanup",
-      cleanupInboundEmailReceipts: "receipt-cleanup",
-      cleanupOldDeletedCards: "card-cleanup",
-      sweepOrphanedObjects: "orphan-sweep",
+    const ranBy: Record<string, (ctx: ReturnType<typeof setup>) => boolean> = {
+      aiMetadataBackfill: ({ calls }) => calls.includes(`ai-backfill ${PROD}`),
+      cleanupAbandonedImportUploads: ({ convexCalls }) =>
+        convexCalls(PROD, "dataImport:findExpiredUploads").length > 0,
+      cleanupExpiredExports: ({ calls }) =>
+        calls.some((call) => call.startsWith("export-cleanup ")),
+      cleanupExpiredFolderRuleRuns: ({ convexCalls }) =>
+        convexCalls(PROD, "folder/rules:deleteExpiredFolderRuleRuns").length >
+        0,
+      cleanupExpiredIdempotency: ({ convexCalls }) =>
+        convexCalls(PROD, "operationalRetention:startIdempotencyCleanup")
+          .length > 0,
+      cleanupExpiredUploadSessions: ({ convexCalls }) =>
+        convexCalls(PROD, "fileUploads:findExpiredSessions").length > 0,
+      cleanupFinishedLinkPastes: ({ convexCalls }) =>
+        convexCalls(PROD, "card/pasteLinks:sweepFinishedLinkPastes").length > 0,
+      cleanupInboundEmailReceipts: ({ calls }) =>
+        calls.some((call) => call.startsWith("receipt-cleanup ")),
+      cleanupOldDeletedCards: ({ calls }) =>
+        calls.some((call) => call.startsWith("card-cleanup ")),
+      cleanupSemanticSearchCache: ({ convexCalls }) =>
+        convexCalls(PROD, "search/semanticCache:cleanupExpired").length > 0,
+      reconcileWorkflows: ({ calls }) => calls.includes("reconcile"),
+      sweepOrphanedObjects: ({ calls }) =>
+        calls.some((call) => call.startsWith("orphan-sweep ")),
+      sweepStalePendingUploads: ({ calls }) => calls.includes("pending-sweep"),
     };
     for (const task of cronTasksOn("cloudflare")) {
-      const { calls, heartbeats, run } = setup();
-      await run(CRONS[task].schedule);
-      const maintenance = maintenanceRuns[task];
-      const ran = maintenance
-        ? calls.some((call) => call.startsWith(`${maintenance} `))
-        : heartbeats(PROD).includes(`${CRONS[task].name} started`);
-      expect({ ran, task }).toEqual({ ran: true, task });
+      const ctx = setup();
+      await ctx.run(CRONS[task].schedule);
+      const check = ranBy[task as CronTask];
+      expect({ ran: check ? check(ctx) : "no check", task }).toEqual({
+        ran: true,
+        task,
+      });
     }
   });
 
@@ -177,108 +164,82 @@ describe("Cron Triggers", () => {
     await hourly.run("15 * * * *", devEnv);
     await hourly.run("0 */6 * * *", devEnv);
     expect(hourly.calls).toEqual([]);
-    expect(hourly.heartbeats(PROD)).toEqual([]);
+    expect(
+      hourly.convexCalls(PROD, "operationalRetention:startIdempotencyCleanup")
+    ).toEqual([]);
 
     const sixHourly = setup();
     await sixHourly.run("45 */6 * * *", devEnv);
     await sixHourly.run("15 */6 * * *", devEnv);
     expect(sixHourly.calls).toContain("reconcile");
-    expect(sixHourly.heartbeats(PROD)).toEqual(
-      expect.arrayContaining([
-        `${CRONS.cleanupExpiredIdempotency.name} started`,
-        `${CRONS.aiUsageRollup.name} started`,
-        `${CRONS.cleanupExpiredFolderRuleRuns.name} started`,
-      ])
-    );
+    expect(
+      sixHourly.convexCalls(
+        PROD,
+        "operationalRetention:startIdempotencyCleanup"
+      )
+    ).toHaveLength(1);
 
     const daily = setup();
-    await daily.run(CRONS.adminDailySnapshot.schedule, devEnv);
+    await daily.run(CRONS.cleanupOldDeletedCards.schedule, devEnv);
     expect(daily.calls).toEqual(
       expect.arrayContaining([`ai-backfill ${PROD}`, `ai-backfill ${DEV}`])
     );
   });
 
   test("a trigger no task is scheduled on runs nothing", async () => {
-    const { calls, heartbeats, run } = setup();
+    const { calls, convexCalls, run } = setup();
     await run("7 7 7 7 *");
     expect(calls).toEqual([]);
-    expect(heartbeats(PROD)).toEqual([]);
-  });
-
-  test("the admin snapshot starts once a day on its own schedule", async () => {
-    const { calls, run } = setup();
-    await run(CRONS.adminDailySnapshot.schedule);
-    await run("15 * * * *");
-    await run("45 * * * *");
     expect(
-      calls
-        .filter((call) => call.startsWith("admin-"))
-        .map((call) => call.split(" ").slice(0, 2).join(" "))
-        .sort()
-    ).toEqual([`admin-snapshot ${DEV}`, `admin-snapshot ${PROD}`].sort());
+      convexCalls(PROD, "operationalRetention:startIdempotencyCleanup")
+    ).toEqual([]);
   });
 
   test("the weekly cron sweeps orphans per deployment and pending uploads once", async () => {
-    const { calls, heartbeats, run } = setup();
+    const { calls, run } = setup();
     await run("0 4 * * 1");
     expect(calls.filter((call) => call === "pending-sweep")).toHaveLength(1);
     expect(
       calls.filter((call) => call.startsWith("orphan-sweep"))
     ).toHaveLength(2);
-    for (const url of [PROD, DEV]) {
-      expect(heartbeats(url)).toEqual([
-        `${CRONS.sweepStalePendingUploads.name} started`,
-        `${CRONS.sweepStalePendingUploads.name} succeeded`,
-      ]);
-    }
   });
 
-  test("one deployment's failure neither stops another nor hides itself", async () => {
-    const { heartbeats, run } = setup({
-      enqueueAiBackfill: (_env, url) =>
-        url === PROD
+  test("one deployment's failure doesn't stop another", async () => {
+    const { calls, run } = setup({
+      enqueueAiBackfill: (_env, url) => {
+        calls.push(`ai-backfill ${url}`);
+        return url === PROD
           ? Promise.reject(new Error("claim failed"))
-          : Promise.resolve(2),
+          : Promise.resolve(2);
+      },
     });
     await run("0 */6 * * *");
-    expect(heartbeats(PROD)).toEqual([
-      "ai-metadata-backfill started",
-      "ai-metadata-backfill failed",
-    ]);
-    expect(heartbeats(DEV)).toEqual([
-      "ai-metadata-backfill started",
-      "ai-metadata-backfill succeeded",
-    ]);
+    expect(calls.sort()).toEqual([`ai-backfill ${DEV}`, `ai-backfill ${PROD}`]);
   });
 
-  test("the hourly crons roll up AI usage, reconcile workflows and run every hourly cleanup per deployment", async () => {
-    const { calls, convexCalls, heartbeats, run } = setup();
+  test("the hourly crons reconcile workflows and run every hourly cleanup per deployment", async () => {
+    const { calls, convexCalls, run } = setup();
     await run("15 * * * *");
     await run("45 * * * *");
-    expect(calls.sort()).toEqual(
-      [`rollup ${DEV}`, `rollup ${PROD}`, "reconcile", "reconcile"].sort()
-    );
-    const ran = [
-      "ai-usage-rollup",
-      CRONS.cleanupExpiredFolderRuleRuns.name,
-      "reconcile-workflows",
-      CRONS.cleanupExpiredIdempotency.name,
-      CRONS.cleanupAbandonedImportUploads.name,
-      CRONS.cleanupExpiredUploadSessions.name,
-      CRONS.cleanupSemanticSearchCache.name,
-    ];
+    expect(calls).toEqual(["reconcile", "reconcile"]);
     for (const url of [PROD, DEV]) {
-      expect(heartbeats(url).sort()).toEqual(
-        ran.flatMap((name) => [`${name} started`, `${name} succeeded`]).sort()
-      );
-      expect(
-        convexCalls(url, "operationalRetention:startIdempotencyCleanup")
-      ).toHaveLength(1);
+      for (const name of [
+        "dataImport:findExpiredUploads",
+        "fileUploads:findExpiredSessions",
+        "folder/rules:deleteExpiredFolderRuleRuns",
+        "operationalRetention:startIdempotencyCleanup",
+        "search/semanticCache:cleanupExpired",
+      ]) {
+        expect({ calls: convexCalls(url, name).length, name }).toEqual({
+          calls: 1,
+          name,
+        });
+      }
     }
   });
 
-  test("a failed hourly cleanup is recorded without stopping the others", async () => {
-    const { heartbeats, run } = setup(
+  test("a failed hourly cleanup doesn't stop the others", async () => {
+    const { convexCalls, run } = setup(
       {},
       {
         "dataImport:findExpiredUploads": () => {
@@ -287,41 +248,18 @@ describe("Cron Triggers", () => {
       }
     );
     await run("45 * * * *");
-    const outcomes = heartbeats(PROD).filter(
-      (heartbeat) => !heartbeat.endsWith("started")
+    expect(convexCalls(PROD, "fileUploads:findExpiredSessions")).toHaveLength(
+      1
     );
-    expect(outcomes).toContain(
-      `${CRONS.cleanupAbandonedImportUploads.name} failed`
-    );
-    expect(outcomes).toContain(
-      `${CRONS.cleanupExpiredUploadSessions.name} succeeded`
-    );
-    expect(outcomes).toContain(
-      `${CRONS.cleanupSemanticSearchCache.name} succeeded`
-    );
-  });
-
-  test("the AI usage rollup records nothing where the SQL API is not configured", async () => {
-    const { calls, heartbeats, run } = setup();
-    await run("15 * * * *", env({ ANALYTICS_API_TOKEN: undefined }));
-    expect(calls).toEqual([]);
     expect(
-      heartbeats(PROD).filter((beat) =>
-        beat.startsWith(CRONS.aiUsageRollup.name)
-      )
-    ).toEqual([]);
+      convexCalls(PROD, "search/semanticCache:cleanupExpired")
+    ).toHaveLength(1);
   });
 
-  test("a failed pending upload sweep is recorded in every deployment", async () => {
-    const { heartbeats, run } = setup({
+  test("a failed pending upload sweep doesn't fail the trigger", async () => {
+    const { run } = setup({
       sweepStalePendingUploads: () => Promise.reject(new Error("list failed")),
     });
-    await run("0 4 * * 1");
-    for (const url of [PROD, DEV]) {
-      expect(heartbeats(url)).toEqual([
-        "sweep-stale-pending-uploads started",
-        "sweep-stale-pending-uploads failed",
-      ]);
-    }
+    await expect(run("0 4 * * 1")).resolves.toBeUndefined();
   });
 });

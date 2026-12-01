@@ -79,12 +79,6 @@ export const ensureRelevanceScores = async (
   if (!isCoreWorkerConfigured()) {
     return { outcome: "unavailable", scores: null };
   }
-  if (
-    (await ctx.runQuery(internal.adminAccess.getAiGate, { userId })) !==
-    "allowed"
-  ) {
-    return { outcome: "skipped", scores: null };
-  }
   const key = await relevanceSearchKey(text);
   const cached: RelevanceScore[] | null = await ctx.runQuery(
     internal.search.relevanceCache.getScores,

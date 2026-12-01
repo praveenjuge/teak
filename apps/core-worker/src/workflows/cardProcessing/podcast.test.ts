@@ -87,10 +87,12 @@ const audioResponse = () =>
 const setup = (
   fields: Partial<FakeCard>,
   {
+    aiPaused = false,
     handlers = {},
     network = (url: string) => (url === AUDIO ? audioResponse() : undefined),
     processAudio = transcribed("Today we talk about leaves."),
   }: {
+    aiPaused?: boolean;
     handlers?: Parameters<typeof createCardConvex>[1];
     network?: (url: string) => Response | undefined;
     processAudio?: OpAnswer | ((params: Record<string, unknown>) => OpAnswer);
@@ -107,6 +109,7 @@ const setup = (
         AI: workersAi as never,
         AI_USAGE: { writeDataPoint: () => undefined },
         BUCKET: bucket as never,
+        ...(aiPaused ? { AI_PAUSED: "true" } : {}),
       })
     )
   );
@@ -361,14 +364,9 @@ describe("transcribePodcastEpisode", () => {
       "not_podcast",
     ],
     ["a card in Trash", podcastCard({ isDeleted: true }), {}, "not_podcast"],
-    [
-      "an owner who turned AI off",
-      podcastCard(),
-      { "adminAccess:getAiGate": () => "user_disabled" },
-      "ai_off",
-    ],
-  ])("%s asks nothing", async (_name, fields, handlers, reason) => {
-    const ctx = setup(fields, { handlers });
+    ["AI paused", podcastCard(), { aiPaused: true }, "ai_off"],
+  ])("%s asks nothing", async (_name, fields, options, reason) => {
+    const ctx = setup(fields, options);
 
     expect(await ctx.run()).toEqual({ reason, transcribed: false });
     expect(ctx.siteRequests).toEqual([]);

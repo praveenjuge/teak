@@ -35,7 +35,6 @@ const OPTIONAL_KEYS = [
   "API_UPSTREAM_ORIGIN",
   "API_WORKOS_ISSUER",
   "INBOUND_EMAIL_DOMAIN",
-  "ANALYTICS_ACCOUNT_ID",
   "POSTHOG_PROJECT_TOKEN",
   "AI_GATEWAY_ID",
 ] as const;
@@ -180,11 +179,7 @@ export const planSelfHostDeploy = (
       values.INBOUND_EMAIL_DOMAIN
     );
   }
-  for (const key of [
-    "ANALYTICS_ACCOUNT_ID",
-    "POSTHOG_PROJECT_TOKEN",
-    "AI_GATEWAY_ID",
-  ] as const) {
+  for (const key of ["POSTHOG_PROJECT_TOKEN", "AI_GATEWAY_ID"] as const) {
     if (values[key]) {
       vars[key] = values[key];
     }

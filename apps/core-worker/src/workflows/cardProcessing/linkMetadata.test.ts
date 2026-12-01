@@ -22,6 +22,7 @@ import {
 } from "../../test/cardProcessingKit";
 import type { OpCaller } from "../deps";
 import { callFilesOp } from "../filesOps";
+import type { BackgroundEnv } from "../runtime";
 import {
   fetchLinkMetadata,
   parseLinkMetadataRetryableError,
@@ -87,6 +88,7 @@ const setup = (
   options: {
     addresses?: string[];
     bucket?: R2Bucket;
+    env?: Partial<BackgroundEnv>;
     handlers?: Parameters<typeof createCardConvex>[1];
     wrapConvexFetch?: (fetcher: typeof fetch) => typeof fetch;
     resolveDns?: (hostname: string) => Promise<string[]>;
@@ -100,6 +102,7 @@ const setup = (
   const env = testEnv({
     ...network.env,
     BUCKET: options.bucket ?? memory.bucket,
+    ...options.env,
   });
   const job = testJob(
     env,
@@ -436,7 +439,7 @@ describe("link metadata", () => {
       const { fakes, fetch, saved } = setup(
         linkCard(),
         {},
-        { handlers: { "adminAccess:isLinkFetchPaused": () => true } }
+        { env: { LINK_FETCH_PAUSED: "true" } }
       );
       expect(await fetch()).toEqual({
         errorType: "fetching_paused",
