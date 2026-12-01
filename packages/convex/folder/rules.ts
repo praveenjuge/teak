@@ -12,6 +12,7 @@ import {
 import { accountDeletionOwnsRows } from "../accountDeletion/gate";
 import { patchCard } from "../card/cardWrites";
 import { readCardSearchTexts } from "../card/textContents";
+import { isInvalidCursorError } from "../convexFailures";
 import { resolveSearch } from "../search/searchPlanner";
 import { getSessionUser, requireSessionUserId } from "../securitySessions";
 import {
@@ -699,14 +700,31 @@ export const runFolderRuleBatchHandler = async (
       await finishRun(ctx, run, { changed, filed, tagged }, "done");
       return { done: true };
     }
-    const page: PaginationResult<Doc<"cards">> = await ctx.db
-      .query("cards")
-      .withIndex("by_user_deleted_created", (q) => q.eq("userId", run.userId))
-      .paginate({
-        numItems: FOLDER_RULE_BATCH_SIZE,
-        cursor: run.cursor ?? null,
-        maximumBytesRead: FOLDER_RULE_PAGE_BYTES,
-      });
+    let page: PaginationResult<Doc<"cards">>;
+    try {
+      page = await ctx.db
+        .query("cards")
+        .withIndex("by_user_deleted_saved", (q) => q.eq("userId", run.userId))
+        .paginate({
+          numItems: FOLDER_RULE_BATCH_SIZE,
+          cursor: run.cursor ?? null,
+          maximumBytesRead: FOLDER_RULE_PAGE_BYTES,
+        });
+    } catch (error) {
+      if (!(run.cursor && isInvalidCursorError(error))) {
+        throw error;
+      }
+      // A cursor saved on `by_user_deleted_created`, which this read
+      // refuses (`.agents/records/sunset.md`). Filing skips cards already
+      // in the folder, so the pass starts again from its first card.
+      await ctx.db.patch("folderRuleRuns", runId, { cursor: undefined });
+      await ctx.scheduler.runAfter(
+        0,
+        internal.folder.rules.runFolderRuleBatch,
+        { runId, fileAfterTags }
+      );
+      return { done: false };
+    }
     for (const card of page.page) {
       const current = card.folderIds ?? [];
       if (
@@ -1066,7 +1084,7 @@ export const previewFolderRule = query({
     const matches = await buildRuleMatcher(ctx, user.teakUserId, canonical);
     const page = await ctx.db
       .query("cards")
-      .withIndex("by_user_deleted_created", (q) =>
+      .withIndex("by_user_deleted_saved", (q) =>
         q.eq("userId", user.teakUserId).eq("isDeleted", undefined)
       )
       .order("desc")

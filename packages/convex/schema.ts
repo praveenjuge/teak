@@ -69,25 +69,11 @@ export default defineSchema({
     .index("by_userId_and_firstSeenAt", ["userId", "firstSeenAt"]),
   cards: defineTable(cardValidator)
     .index("by_created", ["userId", "createdAt"])
-    .index("by_saved", ["userId", "savedAt"])
-    .index("by_user_deleted_archived_created", [
-      "userId",
-      "isDeleted",
-      "isArchived",
-      "createdAt",
-    ])
     .index("by_user_deleted_archived_saved", [
       "userId",
       "isDeleted",
       "isArchived",
       "savedAt",
-    ])
-    .index("by_user_deleted_archived_type_created", [
-      "userId",
-      "isDeleted",
-      "isArchived",
-      "type",
-      "createdAt",
     ])
     .index("by_user_deleted_archived_type_saved", [
       "userId",
@@ -96,26 +82,12 @@ export default defineSchema({
       "type",
       "savedAt",
     ])
-    .index("by_user_deleted_archived_favorited_created", [
-      "userId",
-      "isDeleted",
-      "isArchived",
-      "isFavorited",
-      "createdAt",
-    ])
     .index("by_user_deleted_archived_favorited_saved", [
       "userId",
       "isDeleted",
       "isArchived",
       "isFavorited",
       "savedAt",
-    ])
-    .index("by_user_deleted_archived_host_created", [
-      "userId",
-      "isDeleted",
-      "isArchived",
-      "urlHost",
-      "createdAt",
     ])
     .index("by_user_deleted_archived_host_saved", [
       "userId",
@@ -338,22 +310,11 @@ export default defineSchema({
     cardSavedAt: v.optional(v.number()),
     addedAt: v.number(),
   })
-    .index("by_folderId_and_isDeleted_and_isArchived_and_cardCreatedAt", [
-      "folderId",
-      "isDeleted",
-      "isArchived",
-      "cardCreatedAt",
-    ])
     .index("by_folderId_and_isDeleted_and_isArchived_and_cardSavedAt", [
       "folderId",
       "isDeleted",
       "isArchived",
       "cardSavedAt",
-    ])
-    .index("by_folderId_and_isDeleted_and_cardCreatedAt", [
-      "folderId",
-      "isDeleted",
-      "cardCreatedAt",
     ])
     .index("by_folderId_and_isDeleted_and_cardSavedAt", [
       "folderId",
@@ -716,26 +677,11 @@ export default defineSchema({
   })
     .index("by_cardId_and_tag", ["cardId", "tag"])
     .index("by_cardId_and_generation", ["cardId", "syncGeneration"])
-    .index("by_user_tag_deleted_created", [
-      "userId",
-      "tag",
-      "isDeleted",
-      "cardCreatedAt",
-      "cardId",
-    ])
     .index("by_user_tag_deleted_saved", [
       "userId",
       "tag",
       "isDeleted",
       "cardSavedAt",
-      "cardId",
-    ])
-    .index("by_user_tag_deleted_archived_created_v2", [
-      "userId",
-      "tag",
-      "isDeleted",
-      "isArchived",
-      "cardCreatedAt",
       "cardId",
     ])
     .index("by_user_tag_deleted_archived_saved", [
@@ -744,15 +690,6 @@ export default defineSchema({
       "isDeleted",
       "isArchived",
       "cardSavedAt",
-      "cardId",
-    ])
-    .index("by_user_tag_deleted_archived_type_v2", [
-      "userId",
-      "tag",
-      "isDeleted",
-      "isArchived",
-      "type",
-      "cardCreatedAt",
       "cardId",
     ])
     .index("by_user_tag_deleted_archived_type_saved", [
@@ -764,15 +701,6 @@ export default defineSchema({
       "cardSavedAt",
       "cardId",
     ])
-    .index("by_user_tag_deleted_archived_favorited_v2", [
-      "userId",
-      "tag",
-      "isDeleted",
-      "isArchived",
-      "isFavorited",
-      "cardCreatedAt",
-      "cardId",
-    ])
     .index("by_user_tag_deleted_archived_favorited_saved", [
       "userId",
       "tag",
@@ -780,16 +708,6 @@ export default defineSchema({
       "isArchived",
       "isFavorited",
       "cardSavedAt",
-      "cardId",
-    ])
-    .index("by_user_tag_deleted_archived_type_favorited_v2", [
-      "userId",
-      "tag",
-      "isDeleted",
-      "isArchived",
-      "type",
-      "isFavorited",
-      "cardCreatedAt",
       "cardId",
     ])
     .index("by_user_tag_deleted_archived_type_favorited_saved", [

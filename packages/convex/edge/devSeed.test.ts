@@ -1532,7 +1532,7 @@ describe("devSeed folder packs", () => {
     const cards = await t.run((ctx) =>
       ctx.db
         .query("cards")
-        .withIndex("by_user_deleted_created", (q) => q.eq("userId", "teak_dev"))
+        .withIndex("by_user_deleted_saved", (q) => q.eq("userId", "teak_dev"))
         .collect()
     );
     expect(cards).toHaveLength(total);
@@ -1567,7 +1567,7 @@ describe("devSeed folder packs", () => {
       t.run((ctx) =>
         ctx.db
           .query("cards")
-          .withIndex("by_user_deleted_created", (q) =>
+          .withIndex("by_user_deleted_saved", (q) =>
             q.eq("userId", "teak_dev").eq("isDeleted", undefined)
           )
           .take(300)

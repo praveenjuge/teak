@@ -68,7 +68,7 @@ test("every dev seed pack seeds its first page and reports what it seeded", {
         (
           await ctx.db
             .query("cards")
-            .withIndex("by_user_deleted_archived_created", (q) =>
+            .withIndex("by_user_deleted_archived_saved", (q) =>
               q.eq("userId", "teak_dev")
             )
             .collect()
