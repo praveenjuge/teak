@@ -1076,7 +1076,8 @@ export const previewFolderRule = query({
       });
     let count = 0;
     // The card's own text, without a read per card: a word only in a
-    // document's text can be missed here, though the rule itself finds it.
+    // document's text or a transcript can be missed here, though the rule
+    // itself finds it.
     for (const card of page.page) {
       if (matches?.(card, buildCardSearchText(card))) {
         count += 1;
