@@ -477,8 +477,12 @@ export default defineBackground(() => {
   function listenToTabs() {
     const checks = createSavedPageCheck({
       owner: getCaptureOwner,
-      paint: (tabId, saved) =>
-        setTabBadge(locale.current.toolbar, tabId, saved ? "saved" : "none"),
+      paint: async (tabId, saved) =>
+        setTabBadge(
+          (await locale.ready()).toolbar,
+          tabId,
+          saved ? "saved" : "none"
+        ),
       recentRequests: () => apiRequestsInLastMinute(),
       client: () => teakClient({ retries: 0 }),
       storage: chrome.storage.session,
@@ -493,8 +497,8 @@ export default defineBackground(() => {
         ),
       hold: checks.hold,
       openPopup: () => openActionPopup(),
-      paint: (tabId, state, title) =>
-        setTabBadge(locale.current.toolbar, tabId, state, title),
+      paint: async (tabId, state, title) =>
+        setTabBadge((await locale.ready()).toolbar, tabId, state, title),
       refresh: checks.check,
       save: async (url, tabId) =>
         queueSave(
@@ -514,6 +518,8 @@ export default defineBackground(() => {
         const target =
           tab ??
           (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+        // A woken service worker answers in the account's language.
+        await locale.ready();
         await saveFromShortcut(target);
       })().catch(() => undefined);
     });
@@ -669,7 +675,9 @@ export default defineBackground(() => {
 
     try {
       if (isRestrictedUrl(tab.url)) {
-        throw new Error(restrictedUrlMessage(locale.current.toolbar, tab.url));
+        throw new Error(
+          restrictedUrlMessage((await locale.ready()).toolbar, tab.url)
+        );
       }
 
       const asset = action === "save-asset" ? assetSaveFor(info) : null;
