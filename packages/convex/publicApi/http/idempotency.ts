@@ -1,16 +1,13 @@
 import { sha256Hex } from "@teak/files-protocol";
 import { internal } from "../../_generated/api";
 import type { ActionCtx } from "../../_generated/server";
-import type { IdempotencyOutcome } from "../../idempotencyAnalytics";
-import { ignoreTelemetryErrorAsync } from "../../shared/telemetry";
 import { parseOptionalString } from "../validation";
 import { errorResponse, json, mapConvexErrorToResponse } from "./shared";
 
 /**
- * Each idempotent operation's namespace: hashed into every stored request,
- * and the endpoint its analytics are counted under. They are the paths the
- * operations had when keys were first stored, and must never change, or a
- * retry stops matching the request it repeats.
+ * Each idempotent operation's namespace, hashed into every stored request.
+ * They are the paths the operations had when keys were first stored, and
+ * must never change, or a retry stops matching the request it repeats.
  */
 const IDEMPOTENCY_NAMESPACES = {
   bulkCards: "/v1/cards/bulk",
@@ -31,23 +28,6 @@ interface IdempotencyState {
   requestHash: string;
   reserved: boolean;
 }
-
-// Counting is best effort: a failure here would leave the key reserved for
-// the length of its lease, since nothing has run yet that releases it.
-const trackIdempotency = async (
-  ctx: ActionCtx,
-  endpoint: string,
-  outcome: IdempotencyOutcome,
-  requestKey: string
-) => {
-  await ignoreTelemetryErrorAsync(() =>
-    ctx.runMutation(internal.idempotencyAnalytics.trackIdempotencyOutcome, {
-      endpoint,
-      outcome,
-      requestKey,
-    })
-  );
-};
 
 const maybeHandleIdempotency = async (
   ctx: ActionCtx,
@@ -94,7 +74,6 @@ const maybeHandleIdempotency = async (
 
   switch (reservation.status) {
     case "started":
-      await trackIdempotency(ctx, args.path, "started", keyHash);
       return {
         keyHash,
         leaseToken: reservation.record.leaseToken,
@@ -102,7 +81,6 @@ const maybeHandleIdempotency = async (
         reserved: true,
       };
     case "replay":
-      await trackIdempotency(ctx, args.path, "replayed", keyHash);
       return {
         keyHash,
         requestHash,
@@ -110,7 +88,6 @@ const maybeHandleIdempotency = async (
         replayed: buildIdempotentResponse(reservation.record),
       };
     case "in_progress":
-      await trackIdempotency(ctx, args.path, "in_progress", keyHash);
       // Not the caller's mistake, unlike a reused key: the first request is
       // still running, and the same request again soon gets its answer.
       return errorResponse(
@@ -121,14 +98,12 @@ const maybeHandleIdempotency = async (
         { "Retry-After": "1" }
       );
     case "conflict":
-      await trackIdempotency(ctx, args.path, "conflict", keyHash);
       return errorResponse(
         409,
         "CONFLICT",
         "Idempotency-Key was already used with a different request"
       );
     default:
-      await trackIdempotency(ctx, args.path, "error", keyHash);
       return errorResponse(
         500,
         "INTERNAL_ERROR",

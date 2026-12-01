@@ -4,10 +4,7 @@ import {
   adminDailyMetricFields,
   adminOverviewFields,
 } from "./schema/validators/admin";
-import {
-  apiIdempotencyAnalyticsValidator,
-  apiIdempotencyKeyValidator,
-} from "./schema/validators/apiIdempotency";
+import { apiIdempotencyKeyValidator } from "./schema/validators/apiIdempotency";
 import {
   cardTypeValidator,
   cardValidator,
@@ -864,9 +861,6 @@ export default defineSchema({
   })
     .index("by_tokenHash", ["tokenHash"])
     .index("by_keyId", ["keyId"]),
-  apiIdempotencyAnalytics: defineTable(apiIdempotencyAnalyticsValidator)
-    .index("by_date_endpoint", ["date", "endpoint"])
-    .index("by_date_endpoint_shard", ["date", "endpoint", "shard"]),
   exportJobs: defineTable(exportJobValidator)
     .index("by_user_created", ["userId", "createdAt"])
     .index("by_user_status", ["userId", "status"])

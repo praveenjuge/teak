@@ -15,9 +15,6 @@ const BEGIN = getFunctionName(
 const RELEASE = getFunctionName(
   internal.idempotency.releaseIdempotencyRequestForUser
 );
-const TRACK = getFunctionName(
-  internal.idempotencyAnalytics.trackIdempotencyOutcome
-);
 const QUICK_SAVE = getFunctionName(
   internal.publicApi.cardsForUser.quickSaveForUser
 );
@@ -113,18 +110,9 @@ describe("Idempotency-Key", () => {
     }
   );
 
-  test("a failed analytics write doesn't change the answer", async () => {
-    const { ctx } = backend({ failing: [TRACK] });
-
-    const response = await createWithKey(ctx);
-
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ code: "CONFLICT" });
-  });
-
-  test("a failed analytics write doesn't keep the key reserved when the save fails", async () => {
+  test("a failed save doesn't keep the key reserved", async () => {
     const { calls, ctx } = backend({
-      failing: [TRACK, QUICK_SAVE],
+      failing: [QUICK_SAVE],
       reservation: { record: { leaseToken: "lease_1" }, status: "started" },
     });
 

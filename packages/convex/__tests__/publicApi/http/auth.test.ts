@@ -352,7 +352,7 @@ describe("publicApiHttp auth and validation", () => {
       code: "IN_PROGRESS",
       error: "Idempotency-Key is already being processed; retry shortly",
     });
-    expect(runMutation).toHaveBeenCalledTimes(3);
+    expect(runMutation).toHaveBeenCalledTimes(2);
   });
 });
 

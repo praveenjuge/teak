@@ -36,10 +36,6 @@ import {
 } from "../../card/quota";
 import { readFolderCardCount } from "../../folder/folderRows";
 import { applyFolderMembership } from "../../folder/membership";
-import {
-  analyticsShardForRequest,
-  IDEMPOTENCY_ANALYTICS_SHARDS,
-} from "../../idempotencyAnalytics";
 import { rateLimiter } from "../../rateLimiter";
 import {
   searchCardsByDocument,
@@ -1389,62 +1385,5 @@ describe("OCC contention behavior", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  test("aggregates legacy and sharded idempotency analytics", async () => {
-    const t = newBackend();
-    const date = new Date().toISOString().slice(0, 10);
-    await t.run(async (ctx) => {
-      const base = {
-        date,
-        endpoint: "POST /v1/cards",
-        totalRequests: 2,
-        withKey: 1,
-        skipped: 1,
-        started: 1,
-        replayed: 0,
-        conflicts: 0,
-        inProgress: 0,
-        errors: 0,
-      };
-      await ctx.db.insert("apiIdempotencyAnalytics", base);
-      await ctx.db.insert("apiIdempotencyAnalytics", {
-        ...base,
-        shard: 3,
-        totalRequests: 4,
-        withKey: 4,
-        skipped: 0,
-        started: 2,
-        replayed: 2,
-      });
-    });
-    const rows = await t.query(
-      internal.idempotencyAnalytics.getIdempotencyAnalytics,
-      {
-        days: 1,
-      }
-    );
-    expect(rows).toEqual([
-      expect.objectContaining({
-        endpoint: "POST /v1/cards",
-        replayed: 2,
-        totalRequests: 6,
-        withKey: 5,
-      }),
-    ]);
-  });
-
-  test("chooses stable deterministic analytics shards", () => {
-    const first = analyticsShardForRequest("request-123");
-    expect(analyticsShardForRequest("request-123")).toBe(first);
-    expect(first).toBeGreaterThanOrEqual(0);
-    expect(first).toBeLessThan(IDEMPOTENCY_ANALYTICS_SHARDS);
-    expect(
-      new Set(
-        Array.from({ length: 64 }, (_, index) =>
-          analyticsShardForRequest(`request-${index}`)
-        )
-      ).size
-    ).toBeGreaterThan(1);
   });
 });

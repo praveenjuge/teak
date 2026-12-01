@@ -144,7 +144,6 @@ import type * as highlight_highlightRows from "../highlight/highlightRows.js";
 import type * as highlight_highlights from "../highlight/highlights.js";
 import type * as http from "../http.js";
 import type * as idempotency from "../idempotency.js";
-import type * as idempotencyAnalytics from "../idempotencyAnalytics.js";
 import type * as import_constants from "../import/constants.js";
 import type * as import_indexItems from "../import/indexItems.js";
 import type * as import_items from "../import/items.js";
@@ -516,7 +515,6 @@ declare const fullApi: ApiFromModules<{
   "highlight/highlights": typeof highlight_highlights;
   http: typeof http;
   idempotency: typeof idempotency;
-  idempotencyAnalytics: typeof idempotencyAnalytics;
   "import/constants": typeof import_constants;
   "import/indexItems": typeof import_indexItems;
   "import/items": typeof import_items;

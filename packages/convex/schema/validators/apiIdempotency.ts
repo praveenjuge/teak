@@ -14,17 +14,3 @@ export const apiIdempotencyKeyValidator = v.object({
   createdAt: v.number(),
   updatedAt: v.number(),
 });
-
-export const apiIdempotencyAnalyticsValidator = v.object({
-  date: v.string(),
-  endpoint: v.string(),
-  shard: v.optional(v.number()),
-  totalRequests: v.number(),
-  withKey: v.number(),
-  skipped: v.number(),
-  started: v.number(),
-  replayed: v.number(),
-  conflicts: v.number(),
-  inProgress: v.number(),
-  errors: v.number(),
-});
