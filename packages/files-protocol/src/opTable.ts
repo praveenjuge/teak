@@ -118,8 +118,6 @@ export interface FilesExifFacts {
   iso?: number;
   make?: string;
   model?: string;
-  /** Epoch ms. Without an EXIF offset the camera's local time is read as UTC. */
-  takenAt?: number;
   /** The camera's clock time as epoch ms, read as if that clock were UTC. */
   takenAtClock?: number;
   /** Minutes east of UTC from the EXIF offset, when the camera recorded one. */
