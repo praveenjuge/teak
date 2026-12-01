@@ -658,7 +658,15 @@ export const syncCardSearchTagsBatchHandler = async (
   }
   await recordTagCountDeltas(ctx, countDeltas, tagLabels);
   if (ownerId && state.tagCountsChanged !== false) {
-    await markTagSummaryDirty(ctx, ownerId);
+    // Many cards finish their tag sync at once after a bulk save, and every
+    // one would read the owner's one refresh row. A small mutation of its own
+    // marks the summary dirty, so a conflict on that row retries it and not
+    // this batch.
+    await ctx.scheduler.runAfter(
+      0,
+      internal.tag.tagSummary.rearmTagSummaryRefresh,
+      { userId: ownerId }
+    );
   }
   return { complete: true, processed, writes };
 };
