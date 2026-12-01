@@ -1101,16 +1101,4 @@ describe("searchByMeaning", () => {
       { cardId: strangers, preview: null, score: 0.4 },
     ]);
   });
-
-  test("a user with no vectors gets nothing, without a query", async () => {
-    const calls = stubWorker();
-    const t = setup();
-    expect(
-      await t.action(internal.embedding.inspect.searchByMeaning, {
-        text: "anything",
-        userId: "teak_typo",
-      })
-    ).toEqual([]);
-    expect(calls).toEqual([]);
-  });
 });

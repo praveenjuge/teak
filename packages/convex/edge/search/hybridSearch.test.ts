@@ -64,9 +64,6 @@ type CardSeed = Partial<
 const setup = async () => {
   const t = newBackend();
   const owner = await signIn(t, "owner");
-  await t.run((ctx) =>
-    ctx.db.insert("vectorShards", { userId: "owner", shard: 0 })
-  );
   let nextCreatedAt = 1000;
   const insert = (seed: CardSeed) => {
     nextCreatedAt += 1;

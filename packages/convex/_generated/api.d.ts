@@ -348,7 +348,6 @@ import type * as telemetry_events from "../telemetry/events.js";
 import type * as telemetry_internalAccounts from "../telemetry/internalAccounts.js";
 import type * as telemetry_posthog from "../telemetry/posthog.js";
 import type * as telemetry_schedule from "../telemetry/schedule.js";
-import type * as vectorShards from "../vectorShards.js";
 import type * as workflowDispatch from "../workflowDispatch.js";
 import type * as workflowDispatch_outbox from "../workflowDispatch/outbox.js";
 import type * as workflowGateway from "../workflowGateway.js";
@@ -719,7 +718,6 @@ declare const fullApi: ApiFromModules<{
   "telemetry/internalAccounts": typeof telemetry_internalAccounts;
   "telemetry/posthog": typeof telemetry_posthog;
   "telemetry/schedule": typeof telemetry_schedule;
-  vectorShards: typeof vectorShards;
   workflowDispatch: typeof workflowDispatch;
   "workflowDispatch/outbox": typeof workflowDispatch_outbox;
   workflowGateway: typeof workflowGateway;

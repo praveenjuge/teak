@@ -75,7 +75,6 @@ export const SWEPT_TABLES: readonly SweptTable[] = [
     page: 100,
   },
   { table: "vaultSetups", index: "by_userId", key: "userId", page: 10 },
-  { table: "vectorShards", index: "by_userId", key: "userId", page: 10 },
   {
     table: "semanticSearchResults",
     index: "by_userId_and_key",

@@ -1941,9 +1941,6 @@ describe("listCardsV1 search modes", () => {
     const pageArgs: any[] = [];
     const runQuery = mock((ref: any, args: any): Promise<unknown> => {
       const name = getFunctionName(ref);
-      if (name.endsWith("getUserShard")) {
-        return Promise.resolve(0);
-      }
       if (name.endsWith("getCachedRanking")) {
         return Promise.resolve(null);
       }

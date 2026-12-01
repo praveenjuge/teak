@@ -169,9 +169,6 @@ describe("a transcript lives in cardTextContents, not on the card", () => {
     vi.stubEnv("FILES_SIGNING_SECRET", "transcripts-test-secret");
     try {
       const { t, save, saveTranscript, grid } = await setup();
-      await t.run((ctx) =>
-        ctx.db.insert("vectorShards", { userId: "owner", shard: 0 })
-      );
       const anchor = await save({ type: "text", content: "Tide pools" });
       const audio = await save();
       await saveTranscript(audio, LONG_TRANSCRIPT);

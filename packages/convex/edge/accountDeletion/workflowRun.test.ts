@@ -796,10 +796,6 @@ describe("durable deletion admission and tombstones", () => {
         createdAt: 1,
         updatedAt: 1,
       });
-      await ctx.db.insert("vectorShards", {
-        userId: "permanent-owner",
-        shard: 0,
-      });
       await ctx.db.insert("cardEmbeddings", {
         cardId: card,
         userId: "permanent-owner",
@@ -885,7 +881,6 @@ describe("durable deletion admission and tombstones", () => {
       "tagCountDeltas",
       "folderCardCounts",
       "tagOperations",
-      "vectorShards",
       "cardEmbeddings",
       "semanticSearchResults",
       "searchRelevanceResults",
