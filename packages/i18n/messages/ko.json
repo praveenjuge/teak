@@ -311,11 +311,6 @@
           "name": "mymind",
           "hint": "mymind의 Settings → Export에서 받은 CSV 파일입니다."
         },
-        "onetab": {
-          "title": "OneTab",
-          "name": "OneTab",
-          "hint": "OneTab의 Export URLs 텍스트를 .txt 파일로 저장한 것입니다."
-        },
         "csv": {
           "title": "CSV 파일",
           "name": "CSV",

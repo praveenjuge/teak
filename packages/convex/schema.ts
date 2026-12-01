@@ -28,9 +28,6 @@ export default defineSchema({
     workosUserId: v.optional(v.string()),
     workosDeletedAt: v.optional(v.number()),
     name: v.optional(v.string()),
-    // Nothing reads it since the admin console went; unset it on stored rows,
-    // then drop it.
-    role: v.optional(v.literal("admin")),
     // Set when account deletion starts, so sign-in stops at the mapping row.
     deletionStartedAt: v.optional(v.number()),
     deletedAt: v.optional(v.number()),
@@ -229,9 +226,6 @@ export default defineSchema({
     autoFilePaused: v.optional(v.literal(true)),
     hasRules: v.optional(v.literal(true)),
     ruleRunId: v.optional(v.id("folderRuleRuns")),
-    // Unused: the live count is in `folderCardCounts` (folder/folderRows.ts).
-    // Older folders still hold it; unset it there, then drop the field.
-    activeCardCount: v.optional(v.number()),
     deletingAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -301,9 +295,8 @@ export default defineSchema({
     isArchived: v.optional(v.literal(true)),
     type: cardTypeValidator,
     cardCreatedAt: v.number(),
-    // The card's `savedAt ?? createdAt`. Every row has it since the
-    // production backfill; readers still read `cardSavedAt ?? cardCreatedAt`.
-    cardSavedAt: v.optional(v.number()),
+    // The card's `savedAt`.
+    cardSavedAt: v.number(),
     addedAt: v.number(),
   })
     .index("by_folderId_and_isDeleted_and_isArchived_and_cardSavedAt", [
@@ -448,9 +441,8 @@ export default defineSchema({
     // The card's `createdAt` and `_creationTime`, so a text search orders its
     // matches without loading them.
     cardCreatedAt: v.number(),
-    // The card's `savedAt ?? createdAt`; read `cardSavedAt ?? cardCreatedAt`
-    // on rows written before it existed.
-    cardSavedAt: v.optional(v.number()),
+    // The card's `savedAt`.
+    cardSavedAt: v.number(),
     cardCreationTime: v.number(),
   })
     .index("by_cardId", ["cardId"])
@@ -653,9 +645,8 @@ export default defineSchema({
     isFavorited: v.optional(v.boolean()),
     isArchived: v.optional(v.literal(true)),
     cardCreatedAt: v.number(),
-    // The card's `savedAt ?? createdAt`. Every row has it since the
-    // production backfill; readers still read `cardSavedAt ?? cardCreatedAt`.
-    cardSavedAt: v.optional(v.number()),
+    // The card's `savedAt`.
+    cardSavedAt: v.number(),
     sourceUpdatedAt: v.number(),
     syncGeneration: v.number(),
     // Set while the row is counted in `userTagCounts` (outside Trash and

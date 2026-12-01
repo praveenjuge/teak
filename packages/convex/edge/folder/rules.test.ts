@@ -619,7 +619,6 @@ describe("rule runs", () => {
         name: "Stuck",
         nameKey: "stuck",
         kind: "manual",
-        activeCardCount: 0,
         createdAt: 1,
         updatedAt: 1,
       });
@@ -683,7 +682,6 @@ describe("rule runs", () => {
         name: "Big",
         nameKey: "big",
         kind: "manual",
-        activeCardCount: 0,
         createdAt: 1,
         updatedAt: 1,
       });
@@ -797,7 +795,6 @@ describe("rule validation", () => {
           kind: "manual",
           autoTags: ["x"],
           hasRules: true,
-          activeCardCount: 0,
           createdAt: index,
           updatedAt: index,
         });
@@ -822,7 +819,6 @@ describe("rule validation", () => {
           kind: "manual",
           autoTags: ["x"],
           hasRules: true,
-          activeCardCount: 0,
           createdAt: index,
           updatedAt: index,
         });
@@ -867,7 +863,6 @@ describe("cleanup", () => {
           name: `Old ${index}`,
           nameKey: `old ${index}`,
           kind: "manual",
-          activeCardCount: 0,
           createdAt: index,
           updatedAt: index,
         });

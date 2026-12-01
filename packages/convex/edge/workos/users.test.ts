@@ -35,7 +35,6 @@ describe("WorkOS identity linking", () => {
     const t = setup();
     await seed(t, {
       emailVerified: false,
-      role: "admin",
       workosUserId: input.workosUserId,
     });
     await t.run((ctx) =>

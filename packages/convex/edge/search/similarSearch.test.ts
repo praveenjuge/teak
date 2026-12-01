@@ -237,7 +237,6 @@ describe("like: in the grid", () => {
         nameKey: "concrete",
         kind: "smart",
         query: `like:${cards.anchor} type:text`,
-        activeCardCount: 0,
         createdAt: 1,
         updatedAt: 1,
       })

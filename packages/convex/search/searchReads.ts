@@ -372,7 +372,7 @@ export const searchCandidatesByDocument = async (
     if (found.size >= matchLimit) {
       break;
     }
-    const savedAt = document.cardSavedAt ?? document.cardCreatedAt;
+    const savedAt = document.cardSavedAt;
     if (!args.keepDocument || args.keepDocument(document, savedAt)) {
       found.set(document.cardId, {
         cardId: document.cardId,

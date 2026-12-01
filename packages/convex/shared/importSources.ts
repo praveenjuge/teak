@@ -9,11 +9,6 @@ export type ImportMode = FilesImportMode;
 
 export interface ImportSource {
   extensions: readonly string[];
-  /**
-   * Kept so jobs started with it still validate and show, but no longer
-   * offered in the picker.
-   */
-  hidden?: true;
   hint: string;
   maxBytes: number;
   name: string;
@@ -77,15 +72,6 @@ export const IMPORT_SOURCES: Record<ImportMode, ImportSource> = {
     extensions: [".csv"],
     maxBytes: 20 * MIB,
   },
-  onetab: {
-    title: "OneTab",
-    name: "OneTab",
-    hint: "OneTab's Export URLs text, saved as a .txt file.",
-    extensions: [".txt"],
-    maxBytes: 20 * MIB,
-    // Hidden from the picker: "Text file of links" reads the same file.
-    hidden: true,
-  },
   csv: {
     title: "CSV file",
     name: "CSV",
@@ -109,21 +95,19 @@ export const IMPORT_SOURCES: Record<ImportMode, ImportSource> = {
   },
 };
 
-export const IMPORT_PICKER_MODES: readonly ImportMode[] = (
-  [
-    "bookmarks",
-    "csv",
-    "links",
-    "pocket",
-    "raindrop",
-    "instapaper",
-    "readwise",
-    "omnivore",
-    "linkwarden",
-    "mymind",
-    "archive",
-  ] as const satisfies readonly ImportMode[]
-).filter((mode) => !IMPORT_SOURCES[mode].hidden);
+export const IMPORT_PICKER_MODES: readonly ImportMode[] = [
+  "bookmarks",
+  "csv",
+  "links",
+  "pocket",
+  "raindrop",
+  "instapaper",
+  "readwise",
+  "omnivore",
+  "linkwarden",
+  "mymind",
+  "archive",
+] as const satisfies readonly ImportMode[];
 
 export const IMPORT_FAILURE = {
   INVALID_SOURCE: "invalid_source",

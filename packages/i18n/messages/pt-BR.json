@@ -311,11 +311,6 @@
           "name": "mymind",
           "hint": "O CSV de Settings → Export no mymind."
         },
-        "onetab": {
-          "title": "OneTab",
-          "name": "OneTab",
-          "hint": "O texto de Export URLs do OneTab, salvo como arquivo .txt."
-        },
         "csv": {
           "title": "Arquivo CSV",
           "name": "CSV",

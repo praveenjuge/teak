@@ -559,7 +559,6 @@ describe("durable deletion admission and tombstones", () => {
         name: "Private",
         nameKey: "private",
         kind: "manual",
-        activeCardCount: 1,
         createdAt: 1,
         updatedAt: 1,
       });
@@ -576,7 +575,6 @@ describe("durable deletion admission and tombstones", () => {
         nameKey: "smart",
         kind: "smart",
         query: "tag:private",
-        activeCardCount: 0,
         createdAt: 1,
         updatedAt: 1,
       });
@@ -586,6 +584,7 @@ describe("durable deletion admission and tombstones", () => {
         userId: "permanent-owner",
         type: "text",
         cardCreatedAt: 1,
+        cardSavedAt: 1,
         addedAt: 1,
       });
       await ctx.db.patch(folderId, { autoTags: ["kept"], hasRules: true });
@@ -621,6 +620,7 @@ describe("durable deletion admission and tombstones", () => {
         type: "text",
         sourceUpdatedAt: 1,
         cardCreatedAt: 1,
+        cardSavedAt: 1,
         cardCreationTime: 1,
       });
       await ctx.db.insert("cardSearchTags", {
@@ -629,6 +629,7 @@ describe("durable deletion admission and tombstones", () => {
         tag: "private",
         type: "text",
         cardCreatedAt: 1,
+        cardSavedAt: 1,
         sourceUpdatedAt: 1,
         syncGeneration: 1,
       });

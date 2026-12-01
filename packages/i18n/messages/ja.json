@@ -311,11 +311,6 @@
           "name": "mymind",
           "hint": "mymind の Settings → Export で書き出した CSV。"
         },
-        "onetab": {
-          "title": "OneTab",
-          "name": "OneTab",
-          "hint": "OneTab の Export URLs のテキストを .txt ファイルとして保存したもの。"
-        },
         "csv": {
           "title": "CSV ファイル",
           "name": "CSV",

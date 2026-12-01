@@ -141,7 +141,7 @@ describe("worker import source", () => {
         '{"collections":[{"id":1,"name":"L","parentId":null,"links":[{"name":"L1","url":"https://a.test/l","tags":[],"createdAt":"2024-01-01"}]}]}',
       mymind:
         "id,type,title,url,content,note,tags,created\n1,Note,M,,Some text,,,2024-01-01",
-      onetab: "https://a.test/t | T",
+      links: "https://a.test/t | T",
     };
     for (const [mode, body] of Object.entries(files)) {
       const { bucket, params } = upload(mode, body);

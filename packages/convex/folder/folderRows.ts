@@ -98,7 +98,7 @@ const rowFieldsForCard = (card: Doc<"cards">): FolderCardFields => ({
   isArchived: card.isArchived === true ? true : undefined,
   type: card.type,
   cardCreatedAt: card.createdAt,
-  cardSavedAt: card.savedAt ?? card.createdAt,
+  cardSavedAt: card.savedAt,
 });
 
 const isActiveRow = (row: Pick<FolderCardFields, "isArchived" | "isDeleted">) =>

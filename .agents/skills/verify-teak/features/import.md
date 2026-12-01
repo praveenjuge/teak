@@ -4,7 +4,7 @@ Settings → Import & export → Import brings in browser bookmarks, any CSV wit
 
 ## Sub-features
 
-- `import-picker` lists the sources (order under **Picker**). OneTab isn't offered; an earlier OneTab import still shows its name.
+- `import-picker` lists the sources (order under **Picker**).
 - `import-csv` reads url, title, tags, folder, note and created columns and aliases (Link, Name, Labels, Collection, Description, Date Added…). The header line decides the separator: commas, or semicolons or tabs when it has none. The hint has a collapsed "Example".
 - `import-csv-missing-url` stops a CSV with no url column (message under **Missing url column**).
 - `import-csv-malformed` fails only a CSV's broken row, and later rows import: an unclosed quote ends at its own line ("This row has a quote that is never closed. Close it, or remove it."), text after a closing quote ("This row has text after a closing quote. …"), a link with a space or no real host ("Row N: CSV link isn't a valid web address").
@@ -29,7 +29,7 @@ Preconditions:
 
 Steps:
 
-- **Picker.** `navigate` to `/settings/data`. Region "Import" has rows "Import from" (combobox) and "File" (hint, "or drop it here", button "Choose file"); a file dropped anywhere on it is staged like "Choose file", not saved as a card. `tap` combobox "Import from": in order, "Browser bookmarks", "CSV file", "Text file of links", "Pocket", "Raindrop.io", "Instapaper", "Readwise Reader", "Omnivore", "Linkwarden", "mymind", "Teak archive". No "OneTab".
+- **Picker.** `navigate` to `/settings/data`. Region "Import" has rows "Import from" (combobox) and "File" (hint, "or drop it here", button "Choose file"); a file dropped anywhere on it is staged like "Choose file", not saved as a card. `tap` combobox "Import from": in order, "Browser bookmarks", "CSV file", "Text file of links", "Pocket", "Raindrop.io", "Instapaper", "Readwise Reader", "Omnivore", "Linkwarden", "mymind", "Teak archive".
 - **CSV hint.** `tap` option "CSV file". The hint reads "A CSV with a header row. Teak reads url, title, tags, folder, note and created columns. Up to 20 MB." `tap` button "Example": a block shows `url,title,tags,folder,note,created` and one sample row. Screenshot it light and dark at 390 and 1440 px; the row scrolls inside its block, never the page.
 - **Import a CSV.** Set `src/web/import-fixtures/aliases.csv` on the hidden `input[type=file][accept=".csv"]` with Playwright's `setInputFiles` over CDP (`apps/docs/content/docs/(open-source)/development.mdx`, "Cloud sessions in detail"): e2e's `upload` can't reach it and "Choose file" opens the system picker. The confirmation shows the file name and "CSV file · <size>"; `tap` "Start import". Progress: "Uploading", "Parsing import file", "Importing cards", then "Last import: 1 created, 0 skipped — <when>". Search "Alias title" and open the card: title "Alias title", tags "alpha" and "beta", folder "Projects / Teak", note "Alias note", and "Added May 1, 2024, 10:00 AM" (the hour follows the browser's time zone).
 - **Missing url column.** Import `no-url.csv`: "Import stopped" and "This CSV has no url column. Add a header row with a url (or link) column."

@@ -10,15 +10,13 @@ import {
 const MAX_LINE_LABEL = 200;
 
 /**
- * OneTab's "Export URLs" text: one `URL | Title` line per tab, tab groups
- * separated by blank lines. The "Text file of links" source reads the same
- * shape; `source` names it in errors. A line that isn't a link goes to the
- * report with its line number; a file with no links at all is not an export.
+ * A text file of links: one `URL` or `URL | Title` line per link, as
+ * OneTab's "Export URLs" writes them, with blank lines between groups. A line
+ * that isn't a link goes to the report with its line number; a file with no
+ * links at all is not an export.
  */
-export function parseOneTabText(
-  text: string,
-  source = "OneTab"
-): ParsedBookmarkItem[] {
+export function parseLinksText(text: string): ParsedBookmarkItem[] {
+  const source = "Text file";
   const output: ParsedBookmarkItem[] = [];
   let links = 0;
   const lines = text.replace(/^﻿/, "").split(/\r\n|\r|\n/);
