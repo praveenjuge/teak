@@ -250,7 +250,7 @@ export const finalizeForUser = async (
 
   try {
     const result = await ctx.runMutation(
-      internal.publicApiUploads.finalizeUploadedCardForUser,
+      internal.publicApi.uploads.finalizeUploadedCardForUser,
       {
         additionalMetadata: {
           ...trustedAdditionalMetadata,

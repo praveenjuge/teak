@@ -417,7 +417,7 @@ describe("making highlights", () => {
     ).toBe("NOT_FOUND");
     expect(
       await codeOf(
-        t.mutation(internal.publicApiHighlights.deleteHighlightForUser, {
+        t.mutation(internal.publicApi.highlights.deleteHighlightForUser, {
           userId: OWNER,
           highlightId: "not-a-highlight",
         })

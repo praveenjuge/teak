@@ -11,7 +11,7 @@ export const handleGetTagOperationRequest = async ({
   userId,
 }: PublicApiCall): Promise<Response> => {
   const operation = await ctx.runQuery(
-    internal.publicApiTags.getTagOperationForUser,
+    internal.publicApi.tags.getTagOperationForUser,
     { userId, operationId: params.operationId }
   );
   return operation
@@ -52,7 +52,7 @@ export const startTagOperation =
       return errorResponse(400, "INVALID_INPUT", change.error);
     }
     const operation = await ctx.runMutation(
-      internal.publicApiTags.startTagOperationForUser,
+      internal.publicApi.tags.startTagOperationForUser,
       { userId, kind, ...change }
     );
     const serialized = serializeTagOperation(operation);

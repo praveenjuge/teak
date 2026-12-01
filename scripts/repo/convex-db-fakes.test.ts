@@ -21,7 +21,7 @@ const SHRINK_ONLY_LEGACY = [
   "packages/convex/__tests__/card/uploadCard.test.ts",
   "packages/convex/__tests__/helpers/session.test-utils.ts",
   "packages/convex/__tests__/linkMetadata.test.ts",
-  "packages/convex/__tests__/publicApi.test.ts",
+  "packages/convex/__tests__/publicApi/cards.test.ts",
   "packages/convex/__tests__/publicApi/search.test.ts",
   "packages/convex/__tests__/search/searchCards.test.ts",
 ];

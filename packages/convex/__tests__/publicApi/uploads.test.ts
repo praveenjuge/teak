@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { ConvexError } from "convex/values";
-import { MAX_FILE_SIZE } from "../shared/fileFormats";
+import { MAX_FILE_SIZE } from "../../shared/fileFormats";
 
 let generateUploadUrlHandler: any;
 
 beforeAll(async () => {
-  const { generateUploadUrlForUser } = await import("../publicApiUploads");
+  const { generateUploadUrlForUser } = await import("../../publicApi/uploads");
   generateUploadUrlHandler =
     (generateUploadUrlForUser as any).handler ?? generateUploadUrlForUser;
 });

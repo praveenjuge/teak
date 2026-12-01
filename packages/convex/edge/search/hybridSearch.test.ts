@@ -332,7 +332,7 @@ describe("hybrid search in the grid", () => {
       ])
     ).toEqual([[lily, true]]);
     const apiPage = await env.t.query(
-      internal.publicApi.searchCardsPageForUser,
+      internal.publicApi.cards.searchCardsPageForUser,
       {
         userId: "owner",
         searchQuery: "flowers",
@@ -513,14 +513,17 @@ describe("hybrid search with price:", () => {
   test("the API drops meaning matches outside the bound", async () => {
     const env = await setup();
     const lamps = await seedLamps(env);
-    const page = await env.t.query(internal.publicApi.searchCardsPageForUser, {
-      userId: "owner",
-      searchQuery: "desk lamp",
-      type: "link",
-      prices: [{ op: "<", amount: 100 }],
-      semanticRanking: lamps.ranking,
-      limit: 10,
-    });
+    const page = await env.t.query(
+      internal.publicApi.cards.searchCardsPageForUser,
+      {
+        userId: "owner",
+        searchQuery: "desk lamp",
+        type: "link",
+        prices: [{ op: "<", amount: 100 }],
+        semanticRanking: lamps.ranking,
+        limit: 10,
+      }
+    );
     expect(page.items.map((card: { _id: string }) => card._id)).toEqual([
       lamps.cheap,
       lamps.keyword,
@@ -547,10 +550,13 @@ describe("hybrid search in the API", () => {
     const ids: string[] = [];
     let cursor: string | undefined;
     for (let index = 0; index < 20; index += 1) {
-      const page = await t.query(internal.publicApi.searchCardsPageForUser, {
-        ...(args as ReturnType<typeof pageArgs>),
-        cursor,
-      });
+      const page = await t.query(
+        internal.publicApi.cards.searchCardsPageForUser,
+        {
+          ...(args as ReturnType<typeof pageArgs>),
+          cursor,
+        }
+      );
       ids.push(...page.items.map((card: { _id: string }) => card._id));
       if (!page.pageInfo.nextCursor) {
         return ids;
@@ -591,11 +597,14 @@ describe("hybrid search in the API", () => {
     const ranking = await env.cache("reading nook", [
       { id: cards.armchair, score: STRONG },
     ]);
-    const page = await env.t.query(internal.publicApi.shuffleCardsPageForUser, {
-      ...pageArgs(ranking),
-      limit: 10,
-      shuffleSeed: 3,
-    });
+    const page = await env.t.query(
+      internal.publicApi.cards.shuffleCardsPageForUser,
+      {
+        ...pageArgs(ranking),
+        limit: 10,
+        shuffleSeed: 3,
+      }
+    );
     expect(page.items.map((card: { _id: string }) => card._id).sort()).toEqual(
       [cards.armchair, cards.keyword].sort()
     );

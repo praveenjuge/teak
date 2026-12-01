@@ -28,7 +28,7 @@ export const handleCreatePageSnapshotUploadRequest = async (
   return json(
     200,
     await ctx.runMutation(
-      internal.publicApiPageSnapshots.createPageSnapshotUploadForUser,
+      internal.publicApi.pageSnapshots.createPageSnapshotUploadForUser,
       { bytes: parsed.body.bytes, userId }
     )
   );

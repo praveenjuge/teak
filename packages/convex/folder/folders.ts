@@ -529,7 +529,7 @@ const folderRuleArgs = {
 
 /**
  * What a person can do to their folders, once for every surface: the app's
- * functions below, and the public API's in `publicApiFolders`.
+ * functions below, and the public API's in `publicApi/folders.ts`.
  */
 export const folderOwnerOperations = {
   list: ownerQuery({

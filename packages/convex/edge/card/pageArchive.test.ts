@@ -728,7 +728,7 @@ describe("createPageSnapshotUploadForUser", () => {
     await seedWorkosOwner(t, OWNER);
     const mint = (bytes: number) =>
       t.mutation(
-        internal.publicApiPageSnapshots.createPageSnapshotUploadForUser,
+        internal.publicApi.pageSnapshots.createPageSnapshotUploadForUser,
         { bytes, userId: OWNER }
       );
     return { mint, t };
@@ -795,7 +795,7 @@ describe("pageSnapshotKey through the public API", () => {
       { pageSnapshotKey: single, url: LINK, userId: OWNER }
     );
     const result = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         items: [{ pageSnapshotKey: bulk, url: "https://example.com/other" }],
         operation: "create",

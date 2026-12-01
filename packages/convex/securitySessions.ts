@@ -16,18 +16,18 @@ import {
   workosDisplayName,
 } from "./shared/workosIds";
 import {
+  type ResolveArgs,
+  type ResolvedOwner,
+  resolveOwner,
+  resolveStoredOwner,
+} from "./workos/identity";
+import {
   listDeviceSessions,
   revokeDeviceSession,
   revokeOtherDeviceSessions,
   type SessionPage,
   sessionPageValidator,
 } from "./workos/sessionDevices";
-import {
-  type ResolveArgs,
-  type ResolvedOwner,
-  resolveOwner,
-  resolveStoredOwner,
-} from "./workosIdentity";
 
 function readWorkosSessionClaims(
   identity: UserIdentity | null,
@@ -106,7 +106,7 @@ async function resolveOwnerFor(
 ): Promise<ResolvedOwner> {
   return "db" in ctx && ctx.db
     ? await resolveOwner(ctx, args)
-    : await ctx.runQuery(internal.workosIdentity.resolveWorkosOwner, args);
+    : await ctx.runQuery(internal.workos.identity.resolveWorkosOwner, args);
 }
 
 export const identityMapping = internalQuery({
@@ -125,7 +125,7 @@ export async function resolveStoredUserId(
   const owner =
     "db" in ctx && ctx.db
       ? await resolveStoredOwner(ctx, ownerId)
-      : await ctx.runQuery(internal.workosIdentity.resolveStoredWorkosOwner, {
+      : await ctx.runQuery(internal.workos.identity.resolveStoredWorkosOwner, {
           teakUserId: ownerId,
         });
   return owner.status === "ok" && owner.teakUserId === ownerId

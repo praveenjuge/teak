@@ -17,8 +17,8 @@ import {
 } from "./rateLimiter";
 import { getSessionUser } from "./securitySessions";
 import { CONNECT_CONSENT_ID, WORKOS_USER_ID } from "./shared/workosIds";
-import { disconnectApplication } from "./workosApplicationDisconnect";
-import { resolveOwner } from "./workosIdentity";
+import { disconnectApplication } from "./workos/applicationDisconnect";
+import { resolveOwner } from "./workos/identity";
 
 const LAST_SEEN_INTERVAL_MS = 5 * 60 * 1000;
 export type ConsentAuthorization =
@@ -243,7 +243,7 @@ export const disconnectConnection = action({
       throw new Error("WorkOS sign-in required");
     }
     const row: { workosUserId: string; clientId: string } | null =
-      await ctx.runQuery(internal.workosApplicationDisconnect.sessionConsent, {
+      await ctx.runQuery(internal.workos.applicationDisconnect.sessionConsent, {
         consentId,
         userId: session.teakUserId,
         workosUserId: session.workosUserId,

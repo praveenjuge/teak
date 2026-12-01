@@ -327,7 +327,7 @@ describe.each([
       page.items.map((item) => item.content).sort();
     const scan = (args: Record<string, unknown>) =>
       t
-        .query(internal.publicApi.scanCardsPageForUser, {
+        .query(internal.publicApi.cards.scanCardsPageForUser, {
           userId: "owner",
           scanLimit: 50,
           ...args,
@@ -335,14 +335,14 @@ describe.each([
         .then(contents);
     const search = (args: Record<string, unknown>) =>
       t
-        .query(internal.publicApi.searchCardsPageForUser, {
+        .query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           ...args,
         })
         .then(contents);
     const shuffle = (args: Record<string, unknown>) =>
       t
-        .query(internal.publicApi.shuffleCardsPageForUser, {
+        .query(internal.publicApi.cards.shuffleCardsPageForUser, {
           userId: "owner",
           shuffleSeed: 11,
           limit: 50,
@@ -387,11 +387,14 @@ describe.each([
     expect(await stranger.query(api.cards.getCard, { id: ids.hidden })).toBe(
       null
     );
-    const changes = await t.query(internal.publicApi.listCardChangesForUser, {
-      userId: "owner",
-      since: 0,
-      limit: 50,
-    });
+    const changes = await t.query(
+      internal.publicApi.cards.listCardChangesForUser,
+      {
+        userId: "owner",
+        since: 0,
+        limit: 50,
+      }
+    );
     expect(JSON.stringify(changes)).toContain("beach hidden");
   });
 

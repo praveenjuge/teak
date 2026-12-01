@@ -130,7 +130,7 @@ export const answerIdentityQuery = (
   }
   if (
     name ===
-      getFunctionName(internal.workosIdentity.resolveStoredWorkosOwner) &&
+      getFunctionName(internal.workos.identity.resolveStoredWorkosOwner) &&
     typeof args?.teakUserId === "string"
   ) {
     return {
@@ -146,7 +146,7 @@ export const answerIdentityQuery = (
   if (name === getFunctionName(internal.apiKeys.readValidatedApiKey)) {
     return { handled: true, value: null };
   }
-  if (name === getFunctionName(internal.workosIdentity.resolveWorkosOwner)) {
+  if (name === getFunctionName(internal.workos.identity.resolveWorkosOwner)) {
     return {
       handled: true,
       value:

@@ -33,7 +33,7 @@ export const disconnectWorkosConsent = httpAction(async (ctx, request) => {
   }
   try {
     const status: number = await ctx.runAction(
-      internal.workosApplicationDisconnect.run,
+      internal.workos.applicationDisconnect.run,
       principal
     );
     return response(status);

@@ -324,12 +324,15 @@ describe("GET /v1/cards?sort=shuffle", () => {
     const ids: string[] = [];
     let cursor: string | undefined;
     for (let index = 0; index < 100; index += 1) {
-      const page = await t.query(internal.publicApi.shuffleCardsPageForUser, {
-        userId: "owner",
-        limit,
-        ...args,
-        ...(cursor ? { cursor } : {}),
-      });
+      const page = await t.query(
+        internal.publicApi.cards.shuffleCardsPageForUser,
+        {
+          userId: "owner",
+          limit,
+          ...args,
+          ...(cursor ? { cursor } : {}),
+        }
+      );
       ids.push(...page.items.map((card: { _id: string }) => card._id));
       if (!page.pageInfo.nextCursor) {
         return ids;
@@ -386,14 +389,17 @@ describe("GET /v1/cards?sort=shuffle", () => {
   test("a cursor only works with its own seed", async () => {
     const { t, insert } = await setup();
     await seedLibrary(insert, 10);
-    const page = await t.query(internal.publicApi.shuffleCardsPageForUser, {
-      userId: "owner",
-      shuffleSeed: 1,
-      limit: 3,
-    });
+    const page = await t.query(
+      internal.publicApi.cards.shuffleCardsPageForUser,
+      {
+        userId: "owner",
+        shuffleSeed: 1,
+        limit: 3,
+      }
+    );
     expect(page.pageInfo.nextCursor).not.toBeNull();
     await expect(
-      t.query(internal.publicApi.shuffleCardsPageForUser, {
+      t.query(internal.publicApi.cards.shuffleCardsPageForUser, {
         userId: "owner",
         shuffleSeed: 2,
         limit: 3,
@@ -401,7 +407,7 @@ describe("GET /v1/cards?sort=shuffle", () => {
       })
     ).rejects.toThrow("`cursor` is invalid");
     await expect(
-      t.query(internal.publicApi.shuffleCardsPageForUser, {
+      t.query(internal.publicApi.cards.shuffleCardsPageForUser, {
         userId: "owner",
         shuffleSeed: 1,
         cursor: btoa(JSON.stringify({ mode: "list", page: "x" })),

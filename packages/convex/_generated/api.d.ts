@@ -170,9 +170,11 @@ import type * as migration_backfillTagCounts from "../migration/backfillTagCount
 import type * as migration_runner from "../migration/runner.js";
 import type * as operationalRetention from "../operationalRetention.js";
 import type * as ownerOperation from "../ownerOperation.js";
-import type * as publicApi from "../publicApi.js";
+import type * as publicApi_cards from "../publicApi/cards.js";
 import type * as publicApi_cardsForUser from "../publicApi/cardsForUser.js";
 import type * as publicApi_cursors from "../publicApi/cursors.js";
+import type * as publicApi_folders from "../publicApi/folders.js";
+import type * as publicApi_highlights from "../publicApi/highlights.js";
 import type * as publicApi_http_auth from "../publicApi/http/auth.js";
 import type * as publicApi_http_callerSource from "../publicApi/http/callerSource.js";
 import type * as publicApi_http_cards from "../publicApi/http/cards.js";
@@ -192,6 +194,7 @@ import type * as publicApi_http_router from "../publicApi/http/router.js";
 import type * as publicApi_http_serializers from "../publicApi/http/serializers.js";
 import type * as publicApi_http_shared from "../publicApi/http/shared.js";
 import type * as publicApi_http_tags from "../publicApi/http/tags.js";
+import type * as publicApi_me from "../publicApi/me.js";
 import type * as publicApi_openApi_cards from "../publicApi/openApi/cards.js";
 import type * as publicApi_openApi_components from "../publicApi/openApi/components.js";
 import type * as publicApi_openApi_exports from "../publicApi/openApi/exports.js";
@@ -202,15 +205,12 @@ import type * as publicApi_openApi_operations from "../publicApi/openApi/operati
 import type * as publicApi_openApi_requestBodies from "../publicApi/openApi/requestBodies.js";
 import type * as publicApi_openApi_spec from "../publicApi/openApi/spec.js";
 import type * as publicApi_openApi_tags from "../publicApi/openApi/tags.js";
+import type * as publicApi_pageSnapshots from "../publicApi/pageSnapshots.js";
 import type * as publicApi_search from "../publicApi/search.js";
+import type * as publicApi_tags from "../publicApi/tags.js";
+import type * as publicApi_uploads from "../publicApi/uploads.js";
 import type * as publicApi_validation from "../publicApi/validation.js";
-import type * as publicApiFolders from "../publicApiFolders.js";
-import type * as publicApiHighlights from "../publicApiHighlights.js";
-import type * as publicApiMe from "../publicApiMe.js";
-import type * as publicApiPageSnapshots from "../publicApiPageSnapshots.js";
-import type * as publicApiTags from "../publicApiTags.js";
 import type * as publicApiTombstones from "../publicApiTombstones.js";
-import type * as publicApiUploads from "../publicApiUploads.js";
 import type * as rateLimiter from "../rateLimiter.js";
 import type * as schema_validators_admin from "../schema/validators/admin.js";
 import type * as schema_validators_apiIdempotency from "../schema/validators/apiIdempotency.js";
@@ -352,18 +352,18 @@ import type * as workflows_steps_categorization_mutations from "../workflows/ste
 import type * as workflows_steps_classificationMutations from "../workflows/steps/classificationMutations.js";
 import type * as workflows_steps_podcast_mutations from "../workflows/steps/podcast/mutations.js";
 import type * as workflows_steps_renderables_mutations from "../workflows/steps/renderables/mutations.js";
+import type * as workos_applicationDisconnect from "../workos/applicationDisconnect.js";
 import type * as workos_authFailures from "../workos/authFailures.js";
 import type * as workos_authorizedApps from "../workos/authorizedApps.js";
 import type * as workos_client from "../workos/client.js";
 import type * as workos_connectRevocation from "../workos/connectRevocation.js";
+import type * as workos_identity from "../workos/identity.js";
 import type * as workos_sessionDevices from "../workos/sessionDevices.js";
 import type * as workos_sessions from "../workos/sessions.js";
 import type * as workos_tokens from "../workos/tokens.js";
-import type * as workosApplicationDisconnect from "../workosApplicationDisconnect.js";
+import type * as workos_users from "../workos/users.js";
 import type * as workosBootstrap from "../workosBootstrap.js";
 import type * as workosConsents from "../workosConsents.js";
-import type * as workosIdentity from "../workosIdentity.js";
-import type * as workosUsers from "../workosUsers.js";
 
 import type {
   ApiFromModules,
@@ -534,9 +534,11 @@ declare const fullApi: ApiFromModules<{
   "migration/runner": typeof migration_runner;
   operationalRetention: typeof operationalRetention;
   ownerOperation: typeof ownerOperation;
-  publicApi: typeof publicApi;
+  "publicApi/cards": typeof publicApi_cards;
   "publicApi/cardsForUser": typeof publicApi_cardsForUser;
   "publicApi/cursors": typeof publicApi_cursors;
+  "publicApi/folders": typeof publicApi_folders;
+  "publicApi/highlights": typeof publicApi_highlights;
   "publicApi/http/auth": typeof publicApi_http_auth;
   "publicApi/http/callerSource": typeof publicApi_http_callerSource;
   "publicApi/http/cards": typeof publicApi_http_cards;
@@ -556,6 +558,7 @@ declare const fullApi: ApiFromModules<{
   "publicApi/http/serializers": typeof publicApi_http_serializers;
   "publicApi/http/shared": typeof publicApi_http_shared;
   "publicApi/http/tags": typeof publicApi_http_tags;
+  "publicApi/me": typeof publicApi_me;
   "publicApi/openApi/cards": typeof publicApi_openApi_cards;
   "publicApi/openApi/components": typeof publicApi_openApi_components;
   "publicApi/openApi/exports": typeof publicApi_openApi_exports;
@@ -566,15 +569,12 @@ declare const fullApi: ApiFromModules<{
   "publicApi/openApi/requestBodies": typeof publicApi_openApi_requestBodies;
   "publicApi/openApi/spec": typeof publicApi_openApi_spec;
   "publicApi/openApi/tags": typeof publicApi_openApi_tags;
+  "publicApi/pageSnapshots": typeof publicApi_pageSnapshots;
   "publicApi/search": typeof publicApi_search;
+  "publicApi/tags": typeof publicApi_tags;
+  "publicApi/uploads": typeof publicApi_uploads;
   "publicApi/validation": typeof publicApi_validation;
-  publicApiFolders: typeof publicApiFolders;
-  publicApiHighlights: typeof publicApiHighlights;
-  publicApiMe: typeof publicApiMe;
-  publicApiPageSnapshots: typeof publicApiPageSnapshots;
-  publicApiTags: typeof publicApiTags;
   publicApiTombstones: typeof publicApiTombstones;
-  publicApiUploads: typeof publicApiUploads;
   rateLimiter: typeof rateLimiter;
   "schema/validators/admin": typeof schema_validators_admin;
   "schema/validators/apiIdempotency": typeof schema_validators_apiIdempotency;
@@ -716,18 +716,18 @@ declare const fullApi: ApiFromModules<{
   "workflows/steps/classificationMutations": typeof workflows_steps_classificationMutations;
   "workflows/steps/podcast/mutations": typeof workflows_steps_podcast_mutations;
   "workflows/steps/renderables/mutations": typeof workflows_steps_renderables_mutations;
+  "workos/applicationDisconnect": typeof workos_applicationDisconnect;
   "workos/authFailures": typeof workos_authFailures;
   "workos/authorizedApps": typeof workos_authorizedApps;
   "workos/client": typeof workos_client;
   "workos/connectRevocation": typeof workos_connectRevocation;
+  "workos/identity": typeof workos_identity;
   "workos/sessionDevices": typeof workos_sessionDevices;
   "workos/sessions": typeof workos_sessions;
   "workos/tokens": typeof workos_tokens;
-  workosApplicationDisconnect: typeof workosApplicationDisconnect;
+  "workos/users": typeof workos_users;
   workosBootstrap: typeof workosBootstrap;
   workosConsents: typeof workosConsents;
-  workosIdentity: typeof workosIdentity;
-  workosUsers: typeof workosUsers;
 }>;
 
 /**

@@ -10,7 +10,7 @@ export const handleMeRequest = async ({
   userId,
 }: PublicApiCall): Promise<Response> => {
   try {
-    const profile = await ctx.runQuery(internal.publicApiMe.profileForUser, {
+    const profile = await ctx.runQuery(internal.publicApi.me.profileForUser, {
       teakUserId: userId,
       includeUsage: true,
     });

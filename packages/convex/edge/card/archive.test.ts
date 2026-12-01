@@ -79,7 +79,7 @@ const setup = async () => {
 
   const apiPage = async (args: Record<string, unknown>) =>
     (
-      await t.query(internal.publicApi.searchCardsPageForUser, {
+      await t.query(internal.publicApi.cards.searchCardsPageForUser, {
         userId: "owner",
         ...args,
       })
@@ -87,7 +87,7 @@ const setup = async () => {
 
   const apiList = async (args: Record<string, unknown> = {}) =>
     (
-      await t.query(internal.publicApi.scanCardsPageForUser, {
+      await t.query(internal.publicApi.cards.scanCardsPageForUser, {
         userId: "owner",
         scanLimit: 50,
         ...args,
@@ -250,7 +250,7 @@ describe("analytics", () => {
         cardId: first,
         field: "delete",
       });
-      await t.mutation(internal.publicApi.executeBulkCardsForUser, {
+      await t.mutation(internal.publicApi.cards.executeBulkCardsForUser, {
         userId: "owner",
         cardSource: "cli",
         operation: "archive",
@@ -604,7 +604,7 @@ describe("public API archive", () => {
       "stranger"
     );
     const result = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         userId: "owner",
         operation: "archive",
@@ -619,7 +619,7 @@ describe("public API archive", () => {
     });
 
     const tagged = await t.mutation(
-      internal.publicApi.executeBulkCardsForUser,
+      internal.publicApi.cards.executeBulkCardsForUser,
       {
         userId: "owner",
         operation: "addTags",

@@ -645,7 +645,7 @@ describe("price:", () => {
     ];
     expect(
       contents(
-        await t.query(internal.publicApi.searchCardsPageForUser, {
+        await t.query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           searchQuery: "lamp",
           type: "link",
@@ -655,7 +655,7 @@ describe("price:", () => {
     ).toEqual(["Desk lamp", "Cheap lamp"]);
     expect(
       contents(
-        await t.query(internal.publicApi.scanCardsPageForUser, {
+        await t.query(internal.publicApi.cards.scanCardsPageForUser, {
           userId: "owner",
           scanLimit: 50,
           type: "link",
@@ -665,7 +665,7 @@ describe("price:", () => {
     ).toEqual(["Desk lamp", "Cheap lamp"]);
     expect(
       contents(
-        await t.query(internal.publicApi.shuffleCardsPageForUser, {
+        await t.query(internal.publicApi.cards.shuffleCardsPageForUser, {
           userId: "owner",
           shuffleSeed: 3,
           limit: 50,
@@ -795,7 +795,7 @@ describe("is:done and is:todo", () => {
       page.items.map((item) => item.content);
     expect(
       contents(
-        await t.query(internal.publicApi.scanCardsPageForUser, {
+        await t.query(internal.publicApi.cards.scanCardsPageForUser, {
           userId: "owner",
           scanLimit: 50,
           type: "link",
@@ -805,7 +805,7 @@ describe("is:done and is:todo", () => {
     ).toEqual(["Film to watch", "Unread article"]);
     expect(
       contents(
-        await t.query(internal.publicApi.searchCardsPageForUser, {
+        await t.query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           searchQuery: "article",
           type: "link",
@@ -815,7 +815,7 @@ describe("is:done and is:todo", () => {
     ).toEqual(["Read article"]);
     expect(
       contents(
-        await t.query(internal.publicApi.shuffleCardsPageForUser, {
+        await t.query(internal.publicApi.cards.shuffleCardsPageForUser, {
           userId: "owner",
           shuffleSeed: 3,
           limit: 50,
@@ -826,7 +826,7 @@ describe("is:done and is:todo", () => {
     ).toEqual(["Film to watch", "Unread article"]);
     expect(
       contents(
-        await t.query(internal.publicApi.scanCardsPageForUser, {
+        await t.query(internal.publicApi.cards.scanCardsPageForUser, {
           userId: "owner",
           scanLimit: 50,
           done: true,
@@ -836,14 +836,17 @@ describe("is:done and is:todo", () => {
     const shuffled: string[] = [];
     let cursor: string | undefined;
     do {
-      const page = await t.query(internal.publicApi.shuffleCardsPageForUser, {
-        userId: "owner",
-        shuffleSeed: 3,
-        limit: 1,
-        cursor,
-        type: "link",
-        todo: true,
-      });
+      const page = await t.query(
+        internal.publicApi.cards.shuffleCardsPageForUser,
+        {
+          userId: "owner",
+          shuffleSeed: 3,
+          limit: 1,
+          cursor,
+          type: "link",
+          todo: true,
+        }
+      );
       shuffled.push(...contents(page));
       cursor = page.pageInfo.nextCursor ?? undefined;
     } while (cursor);
@@ -995,7 +998,7 @@ describe("public API qualifiers", () => {
 
     expect(
       contents(
-        await t.query(internal.publicApi.searchCardsPageForUser, {
+        await t.query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           searchQuery: "design system",
           tag: "design",
@@ -1008,7 +1011,7 @@ describe("public API qualifiers", () => {
 
     expect(
       contents(
-        await t.query(internal.publicApi.searchCardsPageForUser, {
+        await t.query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           tag: "design",
           tags: ["writing"],
@@ -1018,7 +1021,7 @@ describe("public API qualifiers", () => {
 
     const scan = (args: Record<string, unknown>) =>
       t
-        .query(internal.publicApi.scanCardsPageForUser, {
+        .query(internal.publicApi.cards.scanCardsPageForUser, {
           userId: "owner",
           scanLimit: 50,
           ...args,
@@ -1188,7 +1191,7 @@ describe("text:", () => {
     const ocrTexts = ["4411"];
     expect(
       contents(
-        await t.query(internal.publicApi.searchCardsPageForUser, {
+        await t.query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           ocrTexts,
         })
@@ -1196,7 +1199,7 @@ describe("text:", () => {
     ).toEqual(["Receipt screenshot", "Video title card"]);
     expect(
       contents(
-        await t.query(internal.publicApi.searchCardsPageForUser, {
+        await t.query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           searchQuery: "receipt",
           ocrTexts,
@@ -1205,7 +1208,7 @@ describe("text:", () => {
     ).toEqual(["Receipt screenshot"]);
     expect(
       contents(
-        await t.query(internal.publicApi.scanCardsPageForUser, {
+        await t.query(internal.publicApi.cards.scanCardsPageForUser, {
           userId: "owner",
           scanLimit: 50,
           ocrTexts,
@@ -1214,7 +1217,7 @@ describe("text:", () => {
     ).toEqual(["Receipt screenshot", "Video title card"]);
     expect(
       contents(
-        await t.query(internal.publicApi.shuffleCardsPageForUser, {
+        await t.query(internal.publicApi.cards.shuffleCardsPageForUser, {
           userId: "owner",
           shuffleSeed: 3,
           limit: 50,
@@ -1297,7 +1300,7 @@ describe("search operators", () => {
     expect(await search("tag:nothing OR confidential")).toEqual([
       "Quarterly report",
     ]);
-    const scan = await t.query(internal.publicApi.scanCardsPageForUser, {
+    const scan = await t.query(internal.publicApi.cards.scanCardsPageForUser, {
       userId: "owner",
       scanLimit: 50,
       expression: "-confidential",
@@ -1460,7 +1463,7 @@ describe("search operators", () => {
     ]);
     expect(
       contents(
-        await t.query(internal.publicApi.scanCardsPageForUser, {
+        await t.query(internal.publicApi.cards.scanCardsPageForUser, {
           userId: "owner",
           scanLimit: 50,
           expression: query,
@@ -1590,7 +1593,7 @@ describe("search operators", () => {
       page.items.map((item) => item.content);
     expect(
       contents(
-        await t.query(internal.publicApi.searchCardsPageForUser, {
+        await t.query(internal.publicApi.cards.searchCardsPageForUser, {
           userId: "owner",
           searchQuery: "design",
           expression: "-site:github.com",
@@ -1599,7 +1602,7 @@ describe("search operators", () => {
     ).toEqual([live.plain, live.example, live.blog]);
     const scan = (expression: string, args: Record<string, unknown> = {}) =>
       t
-        .query(internal.publicApi.scanCardsPageForUser, {
+        .query(internal.publicApi.cards.scanCardsPageForUser, {
           userId: "owner",
           scanLimit: 50,
           expression,
@@ -1616,7 +1619,7 @@ describe("search operators", () => {
     ).toEqual(["Archived GitHub design", live.notes]);
     expect(
       contents(
-        await t.query(internal.publicApi.shuffleCardsPageForUser, {
+        await t.query(internal.publicApi.cards.shuffleCardsPageForUser, {
           userId: "owner",
           shuffleSeed: 3,
           limit: 50,

@@ -338,7 +338,7 @@ describe("durable deletion admission and tombstones", () => {
   test("an accepted request marks the owner's mapping row, so sign-in stops at deleting_user", async () => {
     const { t, signed } = await fixture();
     const resolve = () =>
-      t.query(internal.workosIdentity.resolveWorkosOwner, {
+      t.query(internal.workos.identity.resolveWorkosOwner, {
         workosUserId: "user_DELETE",
         verification: { kind: "session", emailVerified: true },
       });

@@ -34,7 +34,7 @@ const gateCheck = async (
 
 const VALIDATE_KEY = getFunctionName(internal.apiKeys.validateUserApiKey);
 const INVALID_AUTH_LIMIT = getFunctionName(
-  internal.publicApi.consumeInvalidApiAuthLimit
+  internal.publicApi.cards.consumeInvalidApiAuthLimit
 );
 const API_KEY =
   "teakapi_secret_live_a1b2c3d4_ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";

@@ -1,16 +1,16 @@
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
-import { internalQuery, type QueryCtx } from "./_generated/server";
-import { articleSourceOf } from "./highlight/anchorPending";
+import type { Id } from "../_generated/dataModel";
+import { internalQuery, type QueryCtx } from "../_generated/server";
+import { articleSourceOf } from "../highlight/anchorPending";
 import {
   HIGHLIGHT_ERROR_MESSAGES,
   highlightableArticle,
   highlightOwnerOperations,
   highlightReturnValidator,
   listHighlightsForUser as readCardHighlights,
-} from "./highlight/highlights";
-import { apiMutation } from "./ownerOperation";
-import { requireTeakUserId } from "./securitySessions";
+} from "../highlight/highlights";
+import { apiMutation } from "../ownerOperation";
+import { requireTeakUserId } from "../securitySessions";
 
 const notFound = (message: string): never => {
   throw new ConvexError({ code: "NOT_FOUND", message });
