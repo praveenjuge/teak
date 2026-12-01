@@ -49,7 +49,7 @@ Every write a processing run makes carries the run's processing revision. Editin
 ## Files, AI and search
 
 - **Files** live in a private R2 bucket. Convex mints signed URLs, and the Core Worker checks them, streams the object, and handles range requests and caching. Convex holds no R2 or Workers AI credentials: every byte and AI call goes through the Worker.
-- **Media** work runs in two Containers: a media renderer (ffmpeg and poppler, for video, audio and PDF) and a link fetcher that downloads remote images and media under the same SSRF rules as Convex. Link screenshots run on Browser Run.
+- **Media** work runs in two Containers: a media renderer (ffmpeg and poppler, for video, audio and PDF) and a link fetcher that downloads remote images and media under the same SSRF rules as the Worker's own fetches (`@teak/files-protocol/ssrf`). Convex never fetches a user-supplied URL. Link screenshots run on Browser Run.
 - **Search by meaning** uses Workers AI embeddings stored in Vectorize, one namespace per user, alongside Convex's keyword search.
 - **Scheduled work** runs mostly as the Worker's Cron Triggers, which call internal Convex functions for the table logic; `packages/convex/cronSchedules.ts` lists every schedule and where it runs.
 
