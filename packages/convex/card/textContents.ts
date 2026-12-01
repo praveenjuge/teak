@@ -8,6 +8,7 @@ import {
   type QueryCtx,
 } from "../_generated/server";
 import { SEARCH_PREFIX_MAX_BYTES } from "../shared/documentText";
+import type { WithTranscript } from "../shared/types";
 import {
   codePointLength,
   truncateCodePoints,
@@ -150,7 +151,6 @@ export const deleteCardTextRows = async (
 };
 
 export const CLEARED_TRANSCRIPT = {
-  aiTranscript: undefined,
   aiTranscriptCharCount: undefined,
   aiTranscriptPreview: undefined,
 } as const;
@@ -168,10 +168,7 @@ export const storeCardTranscript = async (
   card: Pick<Doc<"cards">, "_id" | "aiTranscriptCharCount" | "userId">,
   transcript: string
 ): Promise<
-  Pick<
-    Doc<"cards">,
-    "aiTranscript" | "aiTranscriptCharCount" | "aiTranscriptPreview"
-  >
+  Pick<Doc<"cards">, "aiTranscriptCharCount" | "aiTranscriptPreview">
 > => {
   await deleteCardTranscriptRows(ctx, card);
   if (!transcript) {
@@ -194,7 +191,6 @@ export const storeCardTranscript = async (
     });
   }
   return {
-    aiTranscript: undefined,
     aiTranscriptCharCount: charCount,
     aiTranscriptPreview: transcriptPreview(stored),
   };
@@ -226,14 +222,13 @@ export const getCardTranscriptsForUser = internalQuery({
 export const withTranscripts = async <
   T extends {
     _id: Id<"cards">;
-    aiTranscript?: string;
     aiTranscriptCharCount?: number;
   },
 >(
   ctx: Pick<ActionCtx, "runQuery">,
   userId: string,
   cards: T[]
-): Promise<T[]> => {
+): Promise<WithTranscript<T>[]> => {
   const batches: Id<"cards">[][] = [];
   let batch: Id<"cards">[] = [];
   let batchBytes = 0;

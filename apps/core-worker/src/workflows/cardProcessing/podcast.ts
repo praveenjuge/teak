@@ -110,10 +110,7 @@ const loadEligibleCard = async (
     return miss("not_podcast");
   }
   // Convex keeps a transcript in its text rows, with only its length on the card.
-  if (
-    options.keepTranscript &&
-    (card.aiTranscript || card.aiTranscriptCharCount)
-  ) {
+  if (options.keepTranscript && card.aiTranscriptCharCount) {
     return miss("already_transcribed");
   }
   if ((await job.deps.aiGate(card.userId)) !== "allowed") {

@@ -311,6 +311,12 @@ export const createCardConvex = (
         record(processingStatus as Record<string, unknown>);
         merge(card as FakeCard, processingStatus as Record<string, unknown>);
         Object.assign(card as FakeCard, fields);
+        // Convex keeps the transcript in its text rows and its length on the card.
+        if (typeof fields.aiTranscript === "string") {
+          Object.assign(card as FakeCard, {
+            aiTranscriptCharCount: fields.aiTranscript.length,
+          });
+        }
         return true;
       }
     ),

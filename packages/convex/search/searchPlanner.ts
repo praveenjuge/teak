@@ -94,10 +94,9 @@ export const expressionTextReader = (
   let remaining = EXPRESSION_TEXT_READ_BUDGET_CHARS;
   return async (card: Doc<"cards">): Promise<string | undefined> => {
     // What the document holds beyond the card: up to 32 KB of a file's
-    // text, and a transcript that moved off the card. It is reserved before
-    // the read, so reads that run together share the budget.
-    const movedTranscript =
-      card.aiTranscript === undefined ? (card.aiTranscriptCharCount ?? 0) : 0;
+    // text, and its transcript. It is reserved before the read, so reads
+    // that run together share the budget.
+    const movedTranscript = card.aiTranscriptCharCount ?? 0;
     const fileText =
       card.hasExtractedText === true
         ? Math.min(

@@ -381,11 +381,6 @@ export const cardValidator = v.object({
    * cleared when new AI output has none. Not in search or the public API.
    */
   aiLanguage: v.optional(v.string()),
-  /**
-   * Unused: transcripts live in `cardTextContents`, and no card holds one
-   * here. Dropped in a later deploy (.agents/records/sunset.md).
-   */
-  aiTranscript: v.optional(v.string()),
   /** Set when the transcript is in `cardTextContents`: its length. */
   aiTranscriptCharCount: v.optional(v.number()),
   aiTranscriptPreview: v.optional(v.string()),

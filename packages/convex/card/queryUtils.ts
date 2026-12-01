@@ -4,10 +4,11 @@ import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { CreatedAtRange } from "../shared";
 import { applyQuoteFormattingToList } from "../shared/quoteFormatting";
+import type { WithTranscript } from "../shared/types";
 import { tryResolveImageUrl, tryResolveObjectUrl } from "../storage/fileUrls";
 import { readCardTranscript } from "./textContents";
 
-export type CardWithUrls = Doc<"cards"> & {
+export type CardWithUrls = WithTranscript<Doc<"cards">> & {
   fileUrl?: string;
   detailUrl?: string;
   thumbnailUrl?: string;
@@ -52,7 +53,7 @@ export const finishCards = async (
  * `aiTranscriptCharCount` and `hasOcrText` say it has them, so a client
  * checking a server match locally knows the server read text it lacks.
  */
-export const omitCardText = <T extends Doc<"cards">>(
+export const omitCardText = <T extends WithTranscript<Doc<"cards">>>(
   card: T
 ): Omit<T, "aiOcrText" | "aiTranscript"> & {
   hasOcrText?: true;

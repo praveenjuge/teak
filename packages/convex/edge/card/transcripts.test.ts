@@ -106,7 +106,7 @@ describe("a transcript lives in cardTextContents, not on the card", () => {
       aiTranscriptPreview: LONG_TRANSCRIPT.slice(0, 280),
       aiTags: ["ocean"],
     });
-    expect((await card(cardId))?.aiTranscript).toBeUndefined();
+    expect(await card(cardId)).not.toHaveProperty("aiTranscript");
     const rows = await transcriptRows(cardId);
     expect(rows.length).toBeGreaterThan(1);
     expect(
