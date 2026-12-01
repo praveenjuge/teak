@@ -152,7 +152,7 @@ export const createConvexRpc = (
     label: string,
     payload: Record<string, unknown>,
     timeoutMs: number
-  ): Promise<{ kind: "unsupported" } | { kind: "value"; value: unknown }> => {
+  ): Promise<unknown> => {
     const origin = allowedConvexSiteUrl(env, convexSiteUrl);
     const secret = origin ? await workflowRpcSecret(env, origin) : null;
     if (!(origin && secret)) {
@@ -184,11 +184,6 @@ export const createConvexRpc = (
         `convex_rpc_refused:${label}:${String(response.status)}`
       );
     }
-    // A Convex deployed before batches existed can't parse one.
-    if (response.status === 400 && payload.kind === "batch") {
-      await response.body?.cancel().catch(() => undefined);
-      return { kind: "unsupported" };
-    }
     const envelope = (await response
       .json()
       .catch(() => null)) as WorkflowRpcResponse | null;
@@ -198,7 +193,7 @@ export const createConvexRpc = (
       );
     }
     if (envelope.ok) {
-      return { kind: "value", value: envelope.value };
+      return envelope.value;
     }
     const { code, data, index, message } = envelope.error;
     const failed = index === undefined ? label : `${label}#${String(index)}`;
@@ -232,43 +227,18 @@ export const createConvexRpc = (
       },
       kind === "action" ? ACTION_RPC_TIMEOUT_MS : RPC_TIMEOUT_MS
     );
-    return answer.kind === "value" ? jsonToConvex(answer.value as never) : null;
-  };
-
-  // Set once Convex has refused a batch, so later batches go op by op
-  // straight away; see `.agents/records/sunset.md`.
-  let batchesUnsupported = false;
-  const runOneByOne = async (
-    ops: readonly BatchOp[],
-    guard?: WorkflowRpcGuard
-  ): Promise<unknown[]> => {
-    const values: unknown[] = [];
-    for (const op of ops) {
-      values.push(
-        await call(
-          op.kind,
-          op.name,
-          op.args,
-          op.kind === "mutation" ? guard : undefined
-        )
-      );
-    }
-    return values;
+    return jsonToConvex(answer as never);
   };
 
   const batch = async (
     ops: readonly BatchOp[],
     guard?: WorkflowRpcGuard
   ): Promise<unknown[]> => {
-    // Convex refuses a longer batch, which would look like one from before
-    // batches and send the writes one by one, outside one transaction.
+    // Convex refuses a longer batch.
     if (ops.length === 0 || ops.length > WORKFLOW_RPC_MAX_BATCH_OPS) {
       throw new NonRetryableError(
         `convex_rpc_batch_size:${String(ops.length)}`
       );
-    }
-    if (batchesUnsupported) {
-      return await runOneByOne(ops, guard);
     }
     const label = `batch(${ops.map((op) => op.name).join(",")})`;
     const answer = await post(
@@ -284,13 +254,7 @@ export const createConvexRpc = (
       },
       RPC_TIMEOUT_MS
     );
-    if (answer.kind === "unsupported") {
-      batchesUnsupported = true;
-      return await runOneByOne(ops, guard);
-    }
-    return (answer.value as unknown[]).map((value) =>
-      jsonToConvex(value as never)
-    );
+    return (answer as unknown[]).map((value) => jsonToConvex(value as never));
   };
 
   return {
