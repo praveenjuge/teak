@@ -33,9 +33,6 @@ const ACCOUNT_DELETION_CARD_BYTES = 4 * 1024 * 1024;
 export const ACCOUNT_DELETION_KEY_PAGE = 50;
 const FINGERPRINT_VERSION = "v2:";
 
-export const isCurrentDeletionFingerprint = (fingerprint: string) =>
-  fingerprint.startsWith(FINGERPRINT_VERSION);
-
 export type DeletionBatchKind =
   | "cards"
   | "imports"

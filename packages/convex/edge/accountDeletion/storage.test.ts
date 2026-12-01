@@ -394,28 +394,6 @@ test("one batch deletes many cards, their rows and their objects together", asyn
   }
 });
 
-test("progress a deploy left under the older fingerprint restarts its batch", async () => {
-  const { t, card, stateId, keys, drain, freezes, deleted } = await setup();
-  await t.run((ctx) =>
-    ctx.db.patch(stateId, {
-      storageProgress: {
-        kind: "cards",
-        fingerprint: "0f".repeat(32),
-        offset: 3,
-      },
-    })
-  );
-  expect(await drain()).toBe(false);
-  expect(freezes).toEqual(keys.slice(0, PAGE));
-  let done = false;
-  for (let call = 0; call < 5 && !done; call += 1) {
-    done = await drain();
-  }
-  expect(done).toBe(true);
-  expect(deleted()).toEqual(keys);
-  expect(await t.run((ctx) => ctx.db.get(card))).toBeNull();
-});
-
 test("a deployment without the Core Worker never registers phantom objects", async () => {
   vi.stubEnv("FILES_BASE", "");
   vi.stubEnv("FILES_SIGNING_SECRET", "");
