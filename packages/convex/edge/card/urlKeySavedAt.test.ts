@@ -16,22 +16,7 @@ const SAVED = "https://www.example.com/post/";
 const setup = async () => {
   const t = newBackend();
   const owner = await signIn(t, "owner");
-  // A card written straight to the table, as cards from before `urlKey` and
-  // `savedAt` existed were.
   let createdAt = 1000;
-  const insertOld = (
-    fields: Partial<Doc<"cards">> & Pick<Doc<"cards">, "type">
-  ) =>
-    t.run((ctx) => {
-      createdAt += 1000;
-      return ctx.db.insert("cards", {
-        userId: "owner",
-        content: fields.url ?? "note",
-        createdAt,
-        updatedAt: createdAt,
-        ...fields,
-      });
-    });
   // A card saved through the write path, which keys it.
   const insert = (fields: Partial<NewCard> & Pick<NewCard, "type">) =>
     t.run((ctx) => {
@@ -49,7 +34,7 @@ const setup = async () => {
   const duplicateOf = async (url: string) =>
     (await owner.query(api.card.findDuplicateCard.findDuplicateCard, { url }))
       ?._id ?? null;
-  return { t, owner, insert, insertOld, get, duplicateOf };
+  return { t, owner, insert, get, duplicateOf };
 };
 
 describe("the URL key", () => {
@@ -83,19 +68,14 @@ describe("the URL key", () => {
     expect(await duplicateOf("http://example.com/post")).toBe(archived);
   });
 
-  test("the newest of two cards for one link wins, keyed or not", async () => {
-    const { insert, insertOld, duplicateOf } = await setup();
+  test("the newest of two cards for one link wins", async () => {
+    const { insert, duplicateOf } = await setup();
     await insert({ type: "link", url: SAVED });
-    const newer = await insertOld({ type: "link", url: SAVED });
+    const newer = await insert({
+      type: "link",
+      url: "http://example.com/post",
+    });
     expect(await duplicateOf(SAVED)).toBe(newer);
-  });
-
-  test("a card from before the key is still found by its exact address", async () => {
-    const { insertOld, duplicateOf } = await setup();
-    const old = await insertOld({ type: "link", url: SAVED });
-    expect(await duplicateOf(SAVED)).toBe(old);
-    // A variant needs the key, which the backfill adds.
-    expect(await duplicateOf("http://example.com/post")).toBeNull();
   });
 
   test("editing a card's address moves its key with it", async () => {

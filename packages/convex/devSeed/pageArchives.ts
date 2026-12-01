@@ -11,7 +11,7 @@ import { stageFailed, stagePending } from "../shared/processingStatus";
 import { putObjectViaCoreWorker } from "../storage/coreWorkerClient";
 import { registerOwnedObject } from "../storage/ownership";
 import { buildR2ObjectKey } from "../storage/r2";
-import { SCENARIO_MARKER } from "./helpers";
+import { SCENARIO_MARKER, seededCardByUrl } from "./helpers";
 
 /**
  * Seed packs for links' saved copies of their pages: every state the side
@@ -144,14 +144,7 @@ export const seedPageArchiveMix = async (
   userId: string
 ): Promise<{ cards: number; status: "already_seeded" | "seeded" }> => {
   const first = PAGE_ARCHIVE_MIX[0]?.card.url;
-  const seeded = first
-    ? await ctx.db
-        .query("cards")
-        .withIndex("by_user_url_deleted", (q) =>
-          q.eq("userId", userId).eq("url", first)
-        )
-        .first()
-    : null;
+  const seeded = first ? await seededCardByUrl(ctx, userId, first) : null;
   if (seeded) {
     return { cards: 0, status: "already_seeded" };
   }

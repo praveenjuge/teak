@@ -158,7 +158,6 @@ export default defineSchema({
     // search indexes skip, so color and style searches read the library in
     // date order (card/visualFilters.ts). Text search uses
     // cardSearchDocuments.
-    .index("by_user_url_deleted", ["userId", "url", "isDeleted"])
     .index("by_user_urlkey_deleted", ["userId", "urlKey", "isDeleted"]),
   workflowDispatches: defineTable({
     kind: workflowDispatchKindValidator,

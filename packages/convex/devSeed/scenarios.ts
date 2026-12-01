@@ -293,7 +293,7 @@ export const SCENARIOS: readonly ScenarioPack[] = [
   ),
   cardsPack(
     "url-variants",
-    "50 links that exercise the duplicate check's URL key: http and https, www, a trailing slash, #fragment, #/ and #! routes, utm_*, fbclid and gclid, near misses that must stay apart (?id=1 and ?id=2, parameter order, the path's case, :8080), an IDN host, a percent-encoded path, a 2,000-character address, two cards for one link, an archived and a trashed one. Each is seeded under /k/ with a key and under /l/ without one, for the exact-address fallback. Search `#scenario-url-variants`.",
+    "25 links that exercise the duplicate check's URL key: http and https, www, a trailing slash, #fragment, #/ and #! routes, utm_*, fbclid and gclid, near misses that must stay apart (?id=1 and ?id=2, parameter order, the path's case, :8080), an IDN host, a percent-encoded path, a 2,000-character address, two cards for one link, an archived and a trashed one. Search `#scenario-url-variants`.",
     urlVariantsScenarioPage
   ),
   folderPack(

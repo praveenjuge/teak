@@ -6,7 +6,7 @@ import { startFolderRuleRun } from "../folder/rules";
 import { folderNameKey, MAX_FOLDERS_PER_USER } from "../shared/folders";
 import { parseSearchQuery } from "../shared/search/qualifiers";
 import type { FolderScenarioPack } from "./folderPacks";
-import { insertSeedCards, type SeedCardDef } from "./helpers";
+import { insertSeedCards, type SeedCardDef, seededCardByUrl } from "./helpers";
 
 export interface SeedResult {
   cards: number;
@@ -59,14 +59,7 @@ export const cardsPack = (
       return ALREADY_SEEDED;
     }
     const marker = pageCards.find((card) => card.url)?.url;
-    const existing = marker
-      ? await ctx.db
-          .query("cards")
-          .withIndex("by_user_url_deleted", (q) =>
-            q.eq("userId", userId).eq("url", marker)
-          )
-          .first()
-      : null;
+    const existing = marker ? await seededCardByUrl(ctx, userId, marker) : null;
     if (existing) {
       return ALREADY_SEEDED;
     }
@@ -129,14 +122,7 @@ const seedFolderScenario = async (
   }
 
   const marker = pack.cards[0]?.url;
-  const seeded = marker
-    ? await ctx.db
-        .query("cards")
-        .withIndex("by_user_url_deleted", (q) =>
-          q.eq("userId", userId).eq("url", marker)
-        )
-        .first()
-    : null;
+  const seeded = marker ? await seededCardByUrl(ctx, userId, marker) : null;
   const cards: DevScenarioCardDef[] = seeded
     ? []
     : pack.cards.map(({ folders, ...card }) => ({
@@ -211,12 +197,7 @@ export const fillPack = (
     const missingLead: SeedCardDef[] = [];
     for (const card of lead) {
       const saved = card.url
-        ? await ctx.db
-            .query("cards")
-            .withIndex("by_user_url_deleted", (q) =>
-              q.eq("userId", userId).eq("url", card.url)
-            )
-            .first()
+        ? await seededCardByUrl(ctx, userId, card.url)
         : null;
       if (!saved) {
         missingLead.push(card);
