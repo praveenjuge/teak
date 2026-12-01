@@ -163,7 +163,9 @@ describe("the toolbar tooltips", () => {
       globalThis.chrome.action.getBadgeText = (() =>
         Promise.resolve(badge)) as never;
       await repaintTitle(toolbar, 5);
-      expect(painted("title")).toEqual({ tabId: 5, title });
+      expect(calls).toEqual([
+        { method: "title", details: { tabId: 5, title } },
+      ]);
     }
   );
 

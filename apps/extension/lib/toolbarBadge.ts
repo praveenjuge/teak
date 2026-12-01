@@ -48,9 +48,10 @@ export async function setTabBadge(
 }
 
 /**
- * Rewrites a tab's tooltip in `t`'s language from the badge it shows, with
- * no API request, so a language change reaches every tab. "…" and "!" carry
- * a save's own message and clear within seconds, so they are left alone.
+ * Rewrites a tab's tooltip, and only its tooltip, in `t`'s language from the
+ * badge it shows, with no API request, so a language change reaches every
+ * tab. "…" and "!" carry a save's own message and clear within seconds, so
+ * they are left alone.
  */
 export async function repaintTitle(
   t: ToolbarTranslator,
@@ -59,10 +60,17 @@ export async function repaintTitle(
   const text = await chrome.action
     .getBadgeText({ tabId })
     .catch(() => undefined);
+  let state: BadgeState | undefined;
   if (text === BADGES.saved.text) {
-    await setTabBadge(t, tabId, "saved");
+    state = "saved";
   } else if (text === BADGES.none.text) {
-    await setTabBadge(t, tabId, "none");
+    state = "none";
+  }
+  // Only the tooltip: a badge painted meanwhile must survive.
+  if (state) {
+    await chrome.action
+      .setTitle({ tabId, title: t(BADGES[state].title) })
+      .catch(() => undefined);
   }
 }
 
