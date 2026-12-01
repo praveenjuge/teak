@@ -1620,7 +1620,7 @@
       "rateLimited": "Zu viele Speicherungen. Versuchen Sie es in einer Minute erneut.",
       "signIn": "Melden Sie sich bei Teak an, um diese Seite zu speichern.",
       "storePage": "Browser erlauben Erweiterungen nicht, aus Add-on-Stores zu speichern. Verwenden Sie die Erweiterung auf normalen Webseiten.",
-      "schemePage": "Inhalte von {scheme}-Seiten können nicht gespeichert werden. Verwenden Sie die Erweiterung auf normalen Webseiten.",
+      "schemePage": "Inhalte von Seiten wie {scheme} können nicht gespeichert werden. Verwenden Sie die Erweiterung auf normalen Webseiten.",
       "thisPage": "Inhalte dieser Seite können nicht gespeichert werden. Verwenden Sie die Erweiterung auf normalen Webseiten."
     },
     "manifest": {

@@ -59,7 +59,7 @@ import { downloadAssetFile, saveFileToTeak } from "../lib/saveFileToTeak";
 import { createSaveShortcut, SAVE_PAGE_COMMAND } from "../lib/saveShortcut";
 import { saveToTeak } from "../lib/saveToTeak";
 import { captureExtensionEvent, reportUncaughtErrors } from "../lib/telemetry";
-import { cardLimitTitle, setTabBadge } from "../lib/toolbarBadge";
+import { cardLimitTitle, repaintTitle, setTabBadge } from "../lib/toolbarBadge";
 import type { ContextMenuAction } from "../types/contextMenu";
 import {
   type AuthStateResponse,
@@ -459,7 +459,18 @@ export default defineBackground(() => {
     onChange: (strings) => {
       void buildContextMenus(strings);
       // The tooltips repaint in the new language.
-      refreshActiveTabs();
+      void chrome.tabs
+        .query({ active: true })
+        .then((tabs) =>
+          Promise.all(
+            tabs.map((tab) =>
+              tab.id === undefined
+                ? undefined
+                : repaintTitle(strings.toolbar, tab.id)
+            )
+          )
+        )
+        .catch(() => undefined);
     },
   });
   void initializeAuth()

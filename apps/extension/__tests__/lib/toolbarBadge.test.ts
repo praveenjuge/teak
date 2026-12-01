@@ -7,6 +7,7 @@ import {
   type BadgeState,
   cardLimitTitle,
   setTabBadge as paintBadge,
+  repaintTitle,
   shortcutOutcome,
 } from "../../lib/toolbarBadge";
 
@@ -151,4 +152,29 @@ describe("the toolbar tooltips", () => {
       shortcutOutcome({ status: "unauthenticated" }, "limit", toolbar).title
     ).toBe("Melden Sie sich bei Teak an, um diese Seite zu speichern.");
   });
+
+  test.each([
+    ["✓", "Bereits in Teak"],
+    ["", "In Teak speichern"],
+  ])(
+    "a language change rewrites the tooltip under %p without a request",
+    async (badge, title) => {
+      const { toolbar } = await german();
+      globalThis.chrome.action.getBadgeText = (() =>
+        Promise.resolve(badge)) as never;
+      await repaintTitle(toolbar, 5);
+      expect(painted("title")).toEqual({ tabId: 5, title });
+    }
+  );
+
+  test.each(["…", "!"])(
+    "a language change leaves a save's own %p message alone",
+    async (badge) => {
+      const { toolbar } = await german();
+      globalThis.chrome.action.getBadgeText = (() =>
+        Promise.resolve(badge)) as never;
+      await repaintTitle(toolbar, 5);
+      expect(calls).toEqual([]);
+    }
+  );
 });

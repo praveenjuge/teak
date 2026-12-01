@@ -47,6 +47,25 @@ export async function setTabBadge(
   await Promise.all(calls).catch(() => undefined);
 }
 
+/**
+ * Rewrites a tab's tooltip in `t`'s language from the badge it shows, with
+ * no API request, so a language change reaches every tab. "…" and "!" carry
+ * a save's own message and clear within seconds, so they are left alone.
+ */
+export async function repaintTitle(
+  t: ToolbarTranslator,
+  tabId: number
+): Promise<void> {
+  const text = await chrome.action
+    .getBadgeText({ tabId })
+    .catch(() => undefined);
+  if (text === BADGES.saved.text) {
+    await setTabBadge(t, tabId, "saved");
+  } else if (text === BADGES.none.text) {
+    await setTabBadge(t, tabId, "none");
+  }
+}
+
 export type ShortcutOutcome =
   | { badge: BadgeState; saved?: true; title: string }
   | { openPopup: true; title: string };

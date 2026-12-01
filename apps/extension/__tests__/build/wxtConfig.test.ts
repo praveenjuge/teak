@@ -60,6 +60,7 @@ describe("wxt build", () => {
 });
 
 type Manifest = {
+  action?: { default_title?: string };
   author?: unknown;
   browser_specific_settings?: {
     gecko?: {
@@ -116,6 +117,19 @@ describe("manifest", () => {
       expect(command?.description).toBe("__MSG_saveCommand__");
       expect(localeMessages("en").saveCommand?.message).toBe(
         "Save this page to Teak"
+      );
+    }
+  );
+
+  test.each(["chrome", "firefox"] as const)(
+    "%s takes the toolbar button's first tooltip from _locales",
+    (browser) => {
+      expect(manifestFor(browser).action?.default_title).toBe(
+        "__MSG_actionTitle__"
+      );
+      expect(localeMessages("en").actionTitle?.message).toBe("Save to Teak");
+      expect(localeMessages("de").actionTitle?.message).toBe(
+        "In Teak speichern"
       );
     }
   );
