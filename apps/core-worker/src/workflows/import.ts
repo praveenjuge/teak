@@ -61,14 +61,6 @@ export type StagedItem = Omit<
   "status"
 >;
 
-interface PendingItem {
-  _id: Id<"importJobItems">;
-  extractedFileKey?: string;
-  fileName?: string;
-  filePath?: string;
-  mimeType?: string;
-}
-
 interface ExtractEntry {
   contentType: string;
   destinationKey: string;
@@ -93,7 +85,6 @@ const INSERT_BATCH_BYTES = 2 * 1024 * 1024;
 export const STAGED_PART_BYTES = 8 * 1024 * 1024;
 const MARKDOWN_READS_AT_ONCE = 8;
 const REPORT_PAGE_SIZE = 200;
-const UNCLAIMED_PAGE_SIZE = 200;
 const encoder = new TextEncoder();
 
 const reportLabel = (text: string) =>
@@ -328,39 +319,6 @@ export const runImport = (
     }
   };
 
-  const storeItems = async (items: ImportIndexItem[]) => {
-    for (let index = 0; index < items.length; index += IMPORT_INDEX_BATCH) {
-      await convex.mutation(internal.dataImport.insertItems, {
-        items: items.slice(index, index + IMPORT_INDEX_BATCH),
-        jobId,
-      });
-    }
-  };
-
-  /** Legacy staging: a job queued before `stagedItems` stores rows. */
-  const indexPage = async (
-    cursor: number
-  ): Promise<Outcome<{ nextCursor?: number }>> => {
-    const job = await loadJob();
-    if (!job) {
-      return { failureClass: "missing_job", ok: false };
-    }
-    return await indexing<{ nextCursor?: number }>(async () => {
-      const sourceEtag = await bindSourceVersion(job);
-      const current = await loadJob();
-      if (!current || current.cancelRequested) {
-        return { ok: true };
-      }
-      const page = await readPage(job, sourceEtag, cursor);
-      for (const chunk of chunkByBytes(page.items, INSERT_BATCH_BYTES)) {
-        await storeItems(chunk);
-      }
-      return page.nextCursor === null
-        ? { ok: true }
-        : { nextCursor: page.nextCursor, ok: true };
-    });
-  };
-
   /**
    * Indexes source page `page` into staged R2 parts. Convex records the
    * page's counts and its failed items, and the number of parts, before the
@@ -490,9 +448,7 @@ export const runImport = (
 
   const extractFiles = async (
     job: WorkflowJob,
-    entries: ExtractEntry[],
-    onExtracted: (entry: ExtractEntry) => Promise<void> = () =>
-      Promise.resolve()
+    entries: ExtractEntry[]
   ): Promise<Outcome> => {
     if (job.mode !== "archive") {
       return { failureClass: "missing_archive", ok: false };
@@ -517,12 +473,9 @@ export const runImport = (
         throw new Error("file_extract_rejected");
       }
       for (const extracted of outcome.data) {
-        const entry = needed.get(extracted.destinationKey);
-        if (!entry) {
+        if (!needed.delete(extracted.destinationKey)) {
           throw new Error("unexpected_extracted_file");
         }
-        await onExtracted(entry);
-        needed.delete(extracted.destinationKey);
       }
       return needed.size
         ? { failureClass: "missing_file_entry", ok: false }
@@ -599,76 +552,6 @@ export const runImport = (
       };
     }
     return null;
-  };
-
-  /** Legacy staging: a job queued before `stagedItems` reads its rows. */
-  const importBatches = async (): Promise<BatchOutcome> => {
-    const startedAt = Date.now();
-    for (;;) {
-      const job = await loadJob();
-      if (!job || job.cancelRequested) {
-        return { kind: "canceled" };
-      }
-      const items: PendingItem[] = await convex.query(
-        internal.dataImport.getPendingItems,
-        { jobId, limit: IMPORT_CARD_BATCH }
-      );
-      if (!items.length) {
-        return { kind: "done" };
-      }
-      const fileItems = items.filter(
-        (item) => item.filePath && !item.extractedFileKey
-      );
-      const byKey = new Map(
-        fileItems.map((item) => [
-          importFileKey(
-            job.userKeyPrefix,
-            jobId,
-            item._id,
-            item.fileName ?? "file"
-          ),
-          item,
-        ])
-      );
-      const extracted = fileItems.length
-        ? await extractFiles(
-            job,
-            [...byKey].map(([destinationKey, item]) => ({
-              contentType: importStoredContentType(item),
-              destinationKey,
-              path: item.filePath as string,
-            })),
-            async ({ destinationKey }) => {
-              await convex.mutation(internal.dataImport.setExtractedFile, {
-                itemId: (byKey.get(destinationKey) as PendingItem)._id,
-                key: destinationKey,
-              });
-            }
-          )
-        : ({ ok: true } as const);
-      if (extracted.ok) {
-        const ended = batchOutcome(
-          await convex.mutation(internal.dataImport.createPendingBatch, {
-            itemIds: items.map((item) => item._id),
-            jobId,
-          })
-        );
-        if (ended) {
-          return ended;
-        }
-      } else {
-        logExtractFailure(extracted.failureClass, fileItems.length);
-        await convex.mutation(internal.dataImport.failItems, {
-          code: "FILE_EXTRACT_FAILED",
-          itemIds: fileItems.map((item) => item._id),
-          jobId,
-          reason: FILE_EXTRACT_FAILED_REASON,
-        });
-      }
-      if (!withinBudget(startedAt)) {
-        return { kind: "more" };
-      }
-    }
   };
 
   const stagedFileKey = (job: WorkflowJob, item: StagedItem) =>
@@ -804,27 +687,13 @@ export const runImport = (
     if (!job) {
       return {};
     }
-    const keys = [job.sourceKey];
-    if (job.stagedItems) {
-      keys.push(
-        ...(await unclaimedStagedFiles(job)),
-        ...importStagedPartKeys(job.userKeyPrefix, jobId, job.stagedItems)
-      );
-    } else {
-      let cursor: string | null = null;
-      do {
-        const files: {
-          continueCursor: string;
-          isDone: boolean;
-          keys: string[];
-        } = await convex.query(internal.dataImport.getUnclaimedFileKeysPage, {
-          jobId,
-          paginationOpts: { cursor, numItems: UNCLAIMED_PAGE_SIZE },
-        });
-        keys.push(...files.keys);
-        cursor = files.isDone ? null : files.continueCursor;
-      } while (cursor);
-    }
+    const keys = [
+      job.sourceKey,
+      ...(await unclaimedStagedFiles(job)),
+      ...(job.stagedItems
+        ? importStagedPartKeys(job.userKeyPrefix, jobId, job.stagedItems)
+        : []),
+    ];
     await queueObjectDeletions(env, keys, ops);
     if (job.failedCount === 0) {
       return {};
@@ -910,26 +779,8 @@ export const runImport = (
     );
 
   const indexSource = async (
-    staged: StagedState | undefined
+    staged: StagedState
   ): Promise<{ status: ImportOutcome } | null> => {
-    if (!staged) {
-      let cursor = 0;
-      for await (const indexed of stepPages(
-        step,
-        "index page",
-        IMPORT_STEP,
-        (_page, ctx) => importStep(() => indexPage(cursor))(ctx)
-      )) {
-        if (!indexed.ok) {
-          return finalize("failed", indexed.failureClass);
-        }
-        if (indexed.nextCursor === undefined) {
-          return null;
-        }
-        cursor = indexed.nextCursor;
-      }
-      return null;
-    }
     let page = staged.pages;
     let cursor = staged.cursor ?? 0;
     const seen = new Set<string>();
@@ -979,11 +830,16 @@ export const runImport = (
       settled = true;
       return { status: job.status as ImportOutcome };
     }
+    // Every job stages its items in R2 now; one from before that can't run.
+    const staged = job.stagedItems;
+    if (!staged) {
+      return finalize("failed", "import_job_unstaged");
+    }
     if (job.status !== "importing") {
       if ((await setPhase("parsing", "Parsing import file")).canceled) {
         return finalize("canceled");
       }
-      const failed = await indexSource(job.stagedItems);
+      const failed = await indexSource(staged);
       if (failed) {
         return failed;
       }
@@ -995,7 +851,7 @@ export const runImport = (
       const outcome = await step.do(
         `import cards ${round}`,
         IMPORT_STEP,
-        importStep(job.stagedItems ? importStagedBatches : importBatches)
+        importStep(importStagedBatches)
       );
       switch (outcome.kind) {
         case "canceled":

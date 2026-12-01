@@ -407,16 +407,19 @@ describe("imports", () => {
         createdCount: 0,
         skippedCount: 0,
         failedCount: 0,
+        stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 1 },
         createdAt: 0,
         updatedAt: 0,
       })
     );
-    await t.mutation(internal.dataImport.insertItems, {
+    await t.mutation(internal.import.staging.createBatch, {
+      from: { part: 1, offset: 0 },
+      part: 1,
+      offset: 0,
       jobId,
       items: [
         {
           sourceIndex: 0,
-          status: "pending",
           type: "link",
           content: VARIANT,
           url: VARIANT,
@@ -425,22 +428,15 @@ describe("imports", () => {
         },
       ],
     });
-    const itemIds = await t.run(async (ctx) =>
-      (await ctx.db.query("importJobItems").collect()).map((item) => item._id)
-    );
-    await t.mutation(internal.dataImport.createPendingBatch, {
-      jobId,
-      itemIds,
-    });
 
     const card = await get(id);
     expect(card.savedAt).toBe(FIRST_SAVED);
     expect(card.isArchived).toBe(true);
     expect(await liveCards()).toHaveLength(1);
-    const [item] = await t.run((ctx) =>
-      ctx.db.query("importJobItems").collect()
-    );
-    expect(item.failureCode).toBe("DUPLICATE_URL");
+    expect(await t.run((ctx) => ctx.db.get(jobId))).toMatchObject({
+      createdCount: 0,
+      skippedCount: 1,
+    });
   });
 
   test("insert even past the rule when they ask to", async () => {
@@ -495,25 +491,23 @@ describe("imports", () => {
         createdCount: 0,
         skippedCount: 0,
         failedCount: 0,
+        stagedItems: { cursor: null, offset: 0, pages: 1, part: 1, parts: 1 },
         createdAt: 0,
         updatedAt: 0,
       })
     );
-    await t.mutation(internal.dataImport.insertItems, {
+    await t.mutation(internal.import.staging.createBatch, {
+      from: { part: 1, offset: 0 },
+      part: 1,
+      offset: 0,
       jobId,
       items: items.map((item) => {
         if (item.status !== "pending") {
           throw new Error(`Item not importable: ${item.status}`);
         }
-        return item;
+        const { status: _status, ...staged } = item;
+        return staged;
       }),
-    });
-    const itemIds = await t.run(async (ctx) =>
-      (await ctx.db.query("importJobItems").collect()).map((item) => item._id)
-    );
-    await t.mutation(internal.dataImport.createPendingBatch, {
-      jobId,
-      itemIds,
     });
 
     const byUrl = new Map(

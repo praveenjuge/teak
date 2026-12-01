@@ -869,8 +869,6 @@ export default defineSchema({
     .index("by_user_status", ["userId", "status"])
     .index("by_status_upload_expires", ["status", "uploadExpiresAt"]),
   importJobItems: defineTable(importJobItemValidator)
-    .index("by_jobId_and_url", ["jobId", "url"])
-    .index("by_jobId_and_urlKey", ["jobId", "urlKey"])
     .index("by_job_source", ["jobId", "sourceIndex"])
     .index("by_job_status_source", ["jobId", "status", "sourceIndex"])
     .index("by_user", ["userId"]),
