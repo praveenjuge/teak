@@ -7,6 +7,7 @@ import {
   deleteAccountDataHandler,
   type OwnedCardIds,
 } from "../../accountDeletion/cards";
+import { findCardsMissingAiCandidates } from "../../ai/queries";
 import { initializeCardProcessingState } from "../../card/processingLifecycle";
 import type { CardWithUrls } from "../../card/queryUtils";
 import { withTranscripts } from "../../card/textContents";
@@ -76,7 +77,7 @@ const setup = async () => {
       })
     ).page;
   const cardsMissingAi = async () =>
-    (await t.query(internal.ai.queries.findCardsMissingAi, {})).map(
+    (await t.run((ctx) => findCardsMissingAiCandidates(ctx))).map(
       ({ cardId }: { cardId: Id<"cards"> }) => cardId
     );
 

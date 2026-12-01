@@ -6,7 +6,10 @@ import {
   claimAiBackfillCard,
   MAX_AI_BACKFILL_ATTEMPTS,
 } from "../../ai/backfill";
-import { AI_BACKFILL_SCAN_LIMIT } from "../../ai/queries";
+import {
+  AI_BACKFILL_SCAN_LIMIT,
+  findCardsMissingAiCandidates,
+} from "../../ai/queries";
 import { type Backend, newBackend } from "../helpers.testUtils";
 
 const NOW = new Date("2026-10-28T10:00:00Z").getTime();
@@ -114,7 +117,7 @@ describe("AI backfill while an account deletion is stalled", () => {
     const owners = await saveCards(t, 2, { userId: OWNER }, 1000);
     await stallAccountDeletion(t, DELETING_USER);
 
-    const pending = await t.query(internal.ai.queries.findCardsMissingAi, {});
+    const pending = await t.run((ctx) => findCardsMissingAiCandidates(ctx));
 
     expect(pending).toEqual(owners.map((cardId) => ({ cardId })));
   });
@@ -125,7 +128,7 @@ describe("AI backfill while an account deletion is stalled", () => {
     const owners = await saveCards(t, 1, { userId: OWNER }, 10_000);
     await stallAccountDeletion(t, DELETING_USER);
 
-    expect(await t.query(internal.ai.queries.findCardsMissingAi, {})).toEqual(
+    expect(await t.run((ctx) => findCardsMissingAiCandidates(ctx))).toEqual(
       owners.map((cardId) => ({ cardId }))
     );
   });
@@ -142,9 +145,7 @@ describe("AI backfill while an account deletion is stalled", () => {
     );
     await stallAccountDeletion(t, DELETING_USER);
 
-    expect(await t.query(internal.ai.queries.findCardsMissingAi, {})).toEqual(
-      []
-    );
+    expect(await t.run((ctx) => findCardsMissingAiCandidates(ctx))).toEqual([]);
   });
 
   test("a claim leaves a deleting account's card untouched", async () => {

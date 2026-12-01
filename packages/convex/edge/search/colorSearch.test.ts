@@ -127,6 +127,12 @@ describe("color and style search", () => {
     expect(await grid({ hexFilters: ["1e90ff"] })).toEqual(["Ocean palette"]);
     expect(await list({ hexFilters: ["#1E90FF"] })).toEqual(["Ocean palette"]);
     expect(await grid({ hexFilters: ["#E8792B"] })).toEqual(["Campfire clip"]);
+    await expect(grid({ hexFilters: ["not-a-hex"] })).rejects.toThrow(
+      "Invalid hexFilters"
+    );
+    await expect(list({ hexFilters: ["not-a-hex"] })).rejects.toThrow(
+      "Invalid hexFilters"
+    );
   });
 
   test("a visual style finds its images", async () => {

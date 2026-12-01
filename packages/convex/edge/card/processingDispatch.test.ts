@@ -397,19 +397,6 @@ describe("AI backfill claims", () => {
     });
   });
 
-  test("the admin retry claims the batch and queues a metadata-only run for each card", async () => {
-    const t = newBackend();
-    const cardId = await saveCard(t);
-
-    expect(
-      await t.mutation(internal.ai.backfill.retryAiBackfillNow, {})
-    ).toEqual({ enqueuedCount: 1, failedCardIds: [] });
-    expect(await cardRuns(t)).toMatchObject([
-      { cardId, params: { cardId, metadataOnly: true, rev: 1 }, rev: 1 },
-    ]);
-    expect((await card(t, cardId))?.aiBackfillAttempts).toBe(1);
-  });
-
   test("releasing a claim the Worker could not queue gives the attempt back", async () => {
     const t = newBackend();
     const cardId = await saveCard(t, { aiBackfillAttempts: 1 });

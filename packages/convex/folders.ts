@@ -11,7 +11,6 @@ export {
 } from "./folder/folders";
 export {
   addCardsToFolder,
-  moveCardsToFolder,
   removeCardsFromFolder,
   setCardFolders,
 } from "./folder/membership";

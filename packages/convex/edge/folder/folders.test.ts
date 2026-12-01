@@ -355,7 +355,8 @@ describe("membership", () => {
     expect((await card(first))?.updatedAt).toBe(5000);
     expect((await folder(inbox._id))?.activeCardCount).toBe(2);
 
-    await owner.mutation(api.folders.moveCardsToFolder, {
+    await owner.mutation(api.cards.bulkUpdateCards, {
+      action: "moveToFolder",
       folderId: done._id,
       fromFolderId: inbox._id,
       cardIds: [second],
@@ -393,7 +394,6 @@ describe("membership", () => {
 
     for (const mutation of [
       api.folders.addCardsToFolder,
-      api.folders.moveCardsToFolder,
       api.folders.removeCardsFromFolder,
     ]) {
       const result = await owner.mutation(mutation, {
@@ -402,6 +402,13 @@ describe("membership", () => {
       });
       expect(result).toMatchObject({ failedIds: [trashed], updatedIds: [] });
     }
+    expect(
+      await owner.mutation(api.cards.bulkUpdateCards, {
+        action: "moveToFolder",
+        folderId: inbox._id,
+        cardIds: [trashed],
+      })
+    ).toMatchObject({ failedIds: [trashed], updatedIds: [] });
     expect((await card(trashed))?.folderIds).toBeUndefined();
     expect((await card(trashed))?.updatedAt).toBe(1000);
   });
@@ -416,7 +423,8 @@ describe("membership", () => {
       cardId: id,
       folderIds: [a._id, b._id],
     });
-    await owner.mutation(api.folders.moveCardsToFolder, {
+    await owner.mutation(api.cards.bulkUpdateCards, {
+      action: "moveToFolder",
       folderId: c._id,
       cardIds: [id],
     });
@@ -433,7 +441,8 @@ describe("membership", () => {
       cardIds: [id],
     });
     await owner.mutation(api.folders.deleteFolder, { folderId: a._id });
-    await owner.mutation(api.folders.moveCardsToFolder, {
+    await owner.mutation(api.cards.bulkUpdateCards, {
+      action: "moveToFolder",
       folderId: c._id,
       cardIds: [id],
     });
@@ -1129,7 +1138,8 @@ describe("smart folders", () => {
       cardIds: [id],
     });
     const other = await create("Other");
-    await owner.mutation(api.folders.moveCardsToFolder, {
+    await owner.mutation(api.cards.bulkUpdateCards, {
+      action: "moveToFolder",
       folderId: other._id,
       fromFolderId: design._id,
       cardIds: [id],
