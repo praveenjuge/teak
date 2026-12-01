@@ -340,52 +340,6 @@ describe("generating metadata", () => {
     expect(saved()).not.toHaveProperty("aiLanguage");
   });
 
-  test("a Convex from before aiLanguage still gets the tags and summary", async () => {
-    aiResult = { language: "es", summary: "Una nota.", tags: ["nota"] };
-    const writes: Record<string, unknown>[] = [];
-    const { generate } = setup(
-      { content: "Una nota." },
-      {},
-      {},
-      {
-        "workflows/aiMetadata/mutations:updateCardAI": (args) => {
-          writes.push(args);
-          if ("aiLanguage" in args) {
-            throw new Error(
-              "ArgumentValidationError: Object contains extra field `aiLanguage` that is not in the validator."
-            );
-          }
-          return true;
-        },
-      }
-    );
-    expect((await generate("text")).mode).toBe("completed");
-    expect(writes).toHaveLength(2);
-    expect(writes[1]).toMatchObject({
-      aiSummary: "Una nota.",
-      aiTags: ["nota"],
-    });
-    expect(writes[1]).not.toHaveProperty("aiLanguage");
-  });
-
-  test("any other refused write is not sent again", async () => {
-    aiResult = { language: "es", summary: "Una nota.", tags: ["nota"] };
-    let calls = 0;
-    const { generate } = setup(
-      { content: "Una nota." },
-      {},
-      {},
-      {
-        "workflows/aiMetadata/mutations:updateCardAI": () => {
-          calls += 1;
-          throw new Error("Server busy");
-        },
-      }
-    );
-    await expect(generate("text")).rejects.toThrow("Server busy");
-    expect(calls).toBe(1);
-  });
-
   test("a note's [[…]] links reach the model as their titles", async () => {
     const { generate } = setup({
       content:

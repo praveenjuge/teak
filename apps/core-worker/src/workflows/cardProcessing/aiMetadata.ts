@@ -68,38 +68,13 @@ type CardAiWrite = FunctionArgs<
   typeof internal.workflows.aiMetadata.mutations.updateCardAI
 >;
 
-// Convex's refusal of an argument its validator doesn't know.
-const refusesAiLanguage = (error: unknown): boolean => {
-  const message = errorMessage(error);
-  return message.includes("aiLanguage") && /validator/iu.test(message);
-};
-
-/**
- * Saves AI output to the card under the run's revision. The Worker deploys
- * before Convex, and a Convex from before `aiLanguage` refuses the whole
- * write, so the write is sent again without the language
- * (`.agents/records/sunset.md`).
- */
-export const saveCardAi = async (
-  job: CardJob,
-  args: CardAiWrite
-): Promise<boolean> => {
-  const save = (write: CardAiWrite) =>
-    job.deps.convex.mutation(
-      internal.workflows.aiMetadata.mutations.updateCardAI,
-      write,
-      guardOf(job)
-    );
-  try {
-    return await save(args);
-  } catch (error) {
-    if (args.aiLanguage === undefined || !refusesAiLanguage(error)) {
-      throw error;
-    }
-    const { aiLanguage: _unknownToConvex, ...withoutLanguage } = args;
-    return await save(withoutLanguage);
-  }
-};
+/** Saves AI output to the card under the run's revision. */
+export const saveCardAi = (job: CardJob, args: CardAiWrite): Promise<boolean> =>
+  job.deps.convex.mutation(
+    internal.workflows.aiMetadata.mutations.updateCardAI,
+    args,
+    guardOf(job)
+  );
 
 const generateWorkerMetadata = async (
   job: CardJob,
