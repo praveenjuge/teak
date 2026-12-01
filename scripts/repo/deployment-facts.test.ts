@@ -17,7 +17,7 @@ const ROOT = join(import.meta.dir, "../..");
 // (scripts/dev/worktree-env.ts); the web app and docs derive the development
 // deployment from packages/convex/devUrls.ts, which is checked against it
 // below. The files listed here carry a copy because their formats can't
-// import it: workflow and XcodeGen YAML, Gradle, Wrangler and Vercel config,
+// import it: workflow and XcodeGen YAML, Gradle, Wrangler config,
 // the generated Xcode project and Worker types, docs, and tests that pin a
 // deployment's behavior.
 // Each copy and how many times it names the deployment, so one URL in a file
@@ -38,7 +38,6 @@ const PRODUCTION_COPIES: Record<string, number> = {
   "apps/web/src/lib/__tests__/securityHeaders.test.ts": 1,
   "packages/convex/__tests__/mcp/httpServer.test.ts": 1,
   "packages/convex/__tests__/publicApi/http/gateway.test.ts": 1,
-  "packages/convex/vercel.json": 1,
   "scripts/deployments.json": 3,
   "scripts/dev/core-worker-dev-boundary.test.ts": 5,
 };
