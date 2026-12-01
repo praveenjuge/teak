@@ -606,49 +606,20 @@ describe("a row from before savedAt falls back to createdAt", () => {
 });
 
 describe("an API cursor issued before the saved-date order", () => {
-  // Before the deploy no card had been saved again, so `createdAt` and
-  // `savedAt` agree and the old anchor still marks the right place.
-  test("a list cursor with a createdAt anchor pages on", async () => {
-    const { t, ids } = await setup();
-    const newest = (await t.run((ctx) =>
-      ctx.db.get("cards", ids.get("Newest note") as Id<"cards">)
-    )) as Doc<"cards">;
-    const anchor = {
-      createdAt: newest.createdAt,
-      creationTime: newest._creationTime,
-    };
-    for (const legacy of [
-      { mode: "list", anchor },
-      // Its page belongs to the old index; it resumes from the anchor.
-      { mode: "list", anchor, page: "a-page-of-the-created-index" },
-    ]) {
-      const page = await t.query(internal.publicApi.scanCardsPageForUser, {
+  test("a cursor anchored on createdAt, from before the savedAt order, is refused", async () => {
+    const { t } = await setup();
+    await expect(
+      t.query(internal.publicApi.scanCardsPageForUser, {
         userId: "owner",
         sort: "newest",
         scanLimit: 10,
-        cursor: btoa(JSON.stringify(legacy)),
-      });
-      expect(contents(page.items)).toEqual(["Middle note", "Imported note"]);
-    }
-  });
-
-  test("a match cursor with a createdAt anchor pages on", async () => {
-    const { t, ids } = await setup(
-      LIBRARY.map((card) => ({ ...card, tags: ["reading"] }))
-    );
-    const cursor = btoa(
-      JSON.stringify({
-        mode: "match",
-        anchor: { createdAt: 3000, id: ids.get("Newest note") },
+        cursor: btoa(
+          JSON.stringify({
+            mode: "list",
+            anchor: { createdAt: 3000, creationTime: 1 },
+          })
+        ),
       })
-    );
-    const page = await t.query(internal.publicApi.searchCardsPageForUser, {
-      userId: "owner",
-      tag: "reading",
-      sort: "newest",
-      limit: 10,
-      cursor,
-    });
-    expect(contents(page.items)).toEqual(["Middle note", "Imported note"]);
+    ).rejects.toThrow("`cursor` is invalid");
   });
 });

@@ -45,29 +45,17 @@ describe("API cursor anchors", () => {
     ).toEqual({ mode: "match", anchor: { id: "x", savedAt: 9000 } });
   });
 
-  test("a cursor issued before the savedAt order reads its createdAt as the anchor", () => {
-    expect(
+  test("a cursor anchored on createdAt, from before the savedAt order, is refused", () => {
+    expect(() =>
       decodeCursor(
         encoded({ mode: "list", anchor: { createdAt: 1000, creationTime: 42 } })
       )
-    ).toEqual({ mode: "list", anchor: { creationTime: 42, savedAt: 1000 } });
-    expect(
+    ).toThrow("`cursor` is invalid");
+    expect(() =>
       decodeCursor(
         encoded({ mode: "match", anchor: { createdAt: 1000, id: "x" } })
       )
-    ).toEqual({ mode: "match", anchor: { id: "x", savedAt: 1000 } });
-  });
-
-  test("an old cursor drops its page, which belongs to the old index, and resumes from its anchor", () => {
-    expect(
-      decodeCursor(
-        encoded({
-          mode: "list",
-          anchor: { createdAt: 1000, creationTime: 42 },
-          page: "created-index-page",
-        })
-      )
-    ).toEqual({ mode: "list", anchor: { creationTime: 42, savedAt: 1000 } });
+    ).toThrow("`cursor` is invalid");
   });
 
   test("an anchor without a date is still refused", () => {
