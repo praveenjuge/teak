@@ -2,7 +2,6 @@ package com.praveenjuge.teak.core.model
 
 import org.junit.Test
 import java.time.Instant
-import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.test.assertEquals
@@ -146,15 +145,8 @@ class LinkStateTest {
     }
 
     @Test
-    fun `prefers the clock time and reads older photos in the viewer's zone as before`() {
-        val nine = Instant.parse("2026-05-17T09:00:00Z").toEpochMilli().toDouble()
-        val earlier = Instant.parse("2026-05-17T03:30:00Z").toEpochMilli().toDouble()
-        val la = ZoneId.of("America/Los_Angeles")
-        assertEquals(
-            "May 17, 2026, 09:00 AM UTC+5:30",
-            Exif.rows(ImageExif(takenAt = earlier, takenAtClock = nine, takenAtOffset = 330.0), la).single().text,
-        )
-        assertEquals("May 17, 2026, 02:00 AM", Exif.rows(ImageExif(takenAt = nine), la).single().text)
+    fun `shows no Taken time without the camera's clock time`() {
+        assertEquals(emptyList(), Exif.rows(ImageExif(takenAtOffset = 330.0)))
     }
 
     @Test

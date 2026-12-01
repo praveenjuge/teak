@@ -330,9 +330,8 @@ struct SearchQualifierRows: Decodable, Sendable {
     }
 
     @Test func showsTheCamerasClockTimeAndItsOffset() {
-        let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
         func taken(_ clock: Double, _ offset: Double? = nil) -> String? {
-            ExifFacts.rows(ImageExif(takenAtClock: clock, takenAtOffset: offset), timeZone: losAngeles).first?.value
+            ExifFacts.rows(ImageExif(takenAtClock: clock, takenAtOffset: offset)).first?.value
         }
         let nine = 1_779_008_400_000.0 // 2026-05-17T09:00:00Z
         #expect(taken(1_778_977_800_000) == "May 17, 2026, 12:30 AM")
@@ -344,9 +343,6 @@ struct SearchQualifierRows: Decodable, Sendable {
         for bad in [Double.nan, 5.5, 900, -900] {
             #expect(taken(nine, bad) == "May 17, 2026, 09:00 AM")
         }
-        #expect(ExifFacts.rows(ImageExif(takenAt: 1_778_988_600_000, takenAtClock: nine, takenAtOffset: 330),
-                               timeZone: losAngeles).first?.value == "May 17, 2026, 09:00 AM UTC+5:30")
-        #expect(ExifFacts.rows(ImageExif(takenAt: nine), timeZone: losAngeles).first?.value == "May 17, 2026, 02:00 AM")
     }
 
     @Test func neverShowsGPSAndDropsBadNumbers() {

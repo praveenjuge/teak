@@ -90,11 +90,6 @@ describe("formatExifFields", () => {
 // takenAtClock is the camera's clock time encoded as UTC. Run these in zones
 // far from UTC, where reading it as an instant moves the hour and the date.
 const VIEWER_ZONES = ["America/Los_Angeles", "Pacific/Auckland"];
-// What 2026-05-17T09:00Z read in each zone before takenAtClock existed.
-const LEGACY_READING: Record<string, string> = {
-  "America/Los_Angeles": "May 17, 2026, 02:00 AM",
-  "Pacific/Auckland": "May 17, 2026, 09:00 PM",
-};
 const originalTz = process.env.TZ;
 
 describe.each(VIEWER_ZONES)("Taken, viewed in %s", (zone) => {
@@ -139,20 +134,8 @@ describe.each(VIEWER_ZONES)("Taken, viewed in %s", (zone) => {
     }
   );
 
-  test("prefers the clock time over the instant released apps read", () => {
-    expect(
-      takenValue({
-        takenAt: Date.UTC(2026, 4, 17, 3, 30),
-        takenAtClock: Date.UTC(2026, 4, 17, 9),
-        takenAtOffset: 330,
-      })
-    ).toBe("May 17, 2026, 09:00 AM UTC+5:30");
-  });
-
-  test("reads a photo processed before takenAtClock in the viewer's zone, as before", () => {
-    expect(takenValue({ takenAt: Date.UTC(2026, 4, 17, 9) })).toBe(
-      LEGACY_READING[zone]
-    );
+  test("shows no Taken time without the camera's clock time", () => {
+    expect(takenValue({ iso: 400, takenAtOffset: 330 })).toBeUndefined();
   });
 });
 

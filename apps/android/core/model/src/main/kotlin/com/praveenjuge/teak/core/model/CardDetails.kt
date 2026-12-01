@@ -4,7 +4,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -52,7 +51,6 @@ object CardDetails {
     fun extraRows(
         card: Card,
         now: Long = System.currentTimeMillis(),
-        zone: ZoneId = ZoneId.systemDefault(),
         locale: Locale = Locale.getDefault(),
     ): List<DetailRow> = buildList {
         val category = card.metadata?.linkCategory
@@ -60,6 +58,6 @@ object CardDetails {
             category?.price?.let { add(DetailRow(UiText.of("native.details.price"), LinkState.priceText(it, locale))) }
             publishedDate(card.metadata?.linkPreview?.publishedAt, now, locale)?.let { add(DetailRow(UiText.of("native.details.published"), it)) }
         }
-        if (card.type == CardType.Image) addAll(Exif.rows(card.fileMetadata?.exif, zone, locale))
+        if (card.type == CardType.Image) addAll(Exif.rows(card.fileMetadata?.exif, locale))
     }
 }

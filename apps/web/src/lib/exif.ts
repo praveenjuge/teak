@@ -10,11 +10,6 @@ export interface ImageExif {
   longitude?: number;
   make?: string;
   model?: string;
-  /**
-   * Epoch ms, kept for released apps: an instant when the EXIF has an offset,
-   * else the camera's clock time read as UTC. Shown only without takenAtClock.
-   */
-  takenAt?: number;
   /** The camera's clock time as epoch ms, read as if that clock were UTC. */
   takenAtClock?: number;
   /** Minutes east of UTC the camera recorded, when the EXIF has an offset. */
@@ -115,12 +110,11 @@ const formatTakenAt = (
     { ...TAKEN_AT_FORMAT, timeZone: "UTC" },
     locale
   );
-  if (clock) {
-    const zone = formatUtcOffset(exif.takenAtOffset);
-    return zone ? `${clock} ${zone}` : clock;
+  if (!clock) {
+    return null;
   }
-  // Photos processed before takenAtClock existed keep their old reading.
-  return formatDate(exif.takenAt, TAKEN_AT_FORMAT, locale);
+  const zone = formatUtcOffset(exif.takenAtOffset);
+  return zone ? `${clock} ${zone}` : clock;
 };
 
 export type ExifTranslator = TeakTranslator<"lib.exif">;

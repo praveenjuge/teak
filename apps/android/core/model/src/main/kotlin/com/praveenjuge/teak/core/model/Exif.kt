@@ -2,7 +2,6 @@ package com.praveenjuge.teak.core.model
 
 import kotlinx.serialization.Serializable
 import java.time.Instant
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -20,8 +19,6 @@ data class ImageExif(
     val longitude: Double? = null,
     val make: String? = null,
     val model: String? = null,
-    /** Epoch ms, kept for released apps: an instant when the EXIF has an offset, else the camera's clock read as UTC. */
-    val takenAt: Double? = null,
     /** The camera's clock time as epoch ms, read as if that clock were UTC. */
     val takenAtClock: Double? = null,
     /** Minutes east of UTC the camera recorded, when the EXIF has an offset. */
@@ -71,28 +68,23 @@ object Exif {
     }
 
     // takenAtClock is the camera's clock time encoded as UTC, so it's formatted in UTC:
-    // a photo taken at 09:00 reads 09:00 wherever it's viewed. Photos processed before
-    // takenAtClock existed keep their old reading of takenAt in the viewer's zone.
+    // a photo taken at 09:00 reads 09:00 wherever it's viewed.
     /** The web's "May 17, 2026, 09:00 AM" in English; other languages put the date and time in their own order. */
     private fun takenAtFormat(locale: Locale): DateTimeFormatter =
         if (locale.language == Locale.ENGLISH.language) WEB_TAKEN_AT
         else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)
 
-    private fun formatTakenAt(exif: ImageExif, zone: ZoneId, locale: Locale): String? {
-        val format = takenAtFormat(locale)
-        positive(exif.takenAtClock)?.let { millis ->
-            val clock = format.withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(millis.toLong()))
-            return formatUtcOffset(exif.takenAtOffset)?.let { "$clock $it" } ?: clock
-        }
-        val millis = positive(exif.takenAt) ?: return null
-        return format.withZone(zone).format(Instant.ofEpochMilli(millis.toLong()))
+    private fun formatTakenAt(exif: ImageExif, locale: Locale): String? {
+        val millis = positive(exif.takenAtClock) ?: return null
+        val clock = takenAtFormat(locale).withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(millis.toLong()))
+        return formatUtcOffset(exif.takenAtOffset)?.let { "$clock $it" } ?: clock
     }
 
-    fun rows(exif: ImageExif?, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): List<DetailRow> {
+    fun rows(exif: ImageExif?, locale: Locale = Locale.getDefault()): List<DetailRow> {
         if (exif == null) return emptyList()
         return listOf(
             UiText.of("native.details.camera") to formatCamera(exif.make, exif.model),
-            UiText.of("native.details.taken") to formatTakenAt(exif, zone, locale),
+            UiText.of("native.details.taken") to formatTakenAt(exif, locale),
             UiText.of("native.details.exposure") to formatExposureTime(exif.exposureTime),
             UiText.of("native.details.aperture") to positive(exif.fNumber)?.let { "f/${trimDecimal(it)}" },
             UiText.of("native.details.focalLength") to positive(exif.focalLength)?.let { "${trimDecimal(it)} mm" },

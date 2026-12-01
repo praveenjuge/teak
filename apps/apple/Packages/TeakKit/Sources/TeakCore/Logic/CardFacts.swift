@@ -96,8 +96,6 @@ public struct ImageExif: Codable, Sendable, Hashable {
     public var longitude: Double?
     public var make: String?
     public var model: String?
-    /// Epoch ms, kept for released apps: an instant when the EXIF has an offset, else the camera's clock read as UTC.
-    public var takenAt: Double?
     /// The camera's clock time as epoch ms, read as if that clock were UTC.
     public var takenAtClock: Double?
     /// Minutes east of UTC the camera recorded, when the EXIF has an offset.
@@ -105,7 +103,7 @@ public struct ImageExif: Codable, Sendable, Hashable {
 
     public init(exposureTime: Double? = nil, fNumber: Double? = nil, focalLength: Double? = nil, iso: Double? = nil,
                 latitude: Double? = nil, longitude: Double? = nil, make: String? = nil, model: String? = nil,
-                takenAt: Double? = nil, takenAtClock: Double? = nil, takenAtOffset: Double? = nil) {
+                takenAtClock: Double? = nil, takenAtOffset: Double? = nil) {
         self.exposureTime = exposureTime
         self.fNumber = fNumber
         self.focalLength = focalLength
@@ -114,7 +112,6 @@ public struct ImageExif: Codable, Sendable, Hashable {
         self.longitude = longitude
         self.make = make
         self.model = model
-        self.takenAt = takenAt
         self.takenAtClock = takenAtClock
         self.takenAtOffset = takenAtOffset
     }
@@ -171,22 +168,18 @@ public enum ExifFacts {
     }
 
     /// `takenAtClock` holds the camera's clock time encoded as UTC, so it's formatted in UTC: a photo taken at
-    /// 09:00 reads 09:00 wherever it's viewed. Photos processed before it existed keep their old reading of
-    /// `takenAt` in the viewer's zone.
-    private static func takenAt(_ exif: ImageExif, timeZone: TimeZone, locale: Locale) -> String? {
-        if let milliseconds = positive(exif.takenAtClock) {
-            let clock = format(milliseconds, in: TimeZone(identifier: "UTC")!, locale: locale)
-            return utcOffset(exif.takenAtOffset).map { "\(clock) \($0)" } ?? clock
-        }
-        return positive(exif.takenAt).map { format($0, in: timeZone, locale: locale) }
+    /// 09:00 reads 09:00 wherever it's viewed.
+    private static func takenAt(_ exif: ImageExif, locale: Locale) -> String? {
+        guard let milliseconds = positive(exif.takenAtClock) else { return nil }
+        let clock = format(milliseconds, in: TimeZone(identifier: "UTC")!, locale: locale)
+        return utcOffset(exif.takenAtOffset).map { "\(clock) \($0)" } ?? clock
     }
 
-    public static func rows(_ exif: ImageExif?, timeZone: TimeZone = .current,
-                            locale: Locale = AppLanguage.locale) -> [DetailRow] {
+    public static func rows(_ exif: ImageExif?, locale: Locale = AppLanguage.locale) -> [DetailRow] {
         guard let exif else { return [] }
         let fields: [(String, String?)] = [
             (tr("native.details.camera"), camera(make: exif.make, model: exif.model)),
-            (tr("native.details.taken"), takenAt(exif, timeZone: timeZone, locale: locale)),
+            (tr("native.details.taken"), takenAt(exif, locale: locale)),
             (tr("native.details.exposure"), exposure(exif.exposureTime)),
             (tr("native.details.aperture"), positive(exif.fNumber).map { "f/\(trimDecimal($0))" }),
             (tr("native.details.focalLength"), positive(exif.focalLength).map { "\(trimDecimal($0)) mm" }),
