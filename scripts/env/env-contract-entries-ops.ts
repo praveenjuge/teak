@@ -268,7 +268,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["convex-dashboard", "wrangler-secret"],
     required: false,
-    note: "Kill switch: `true` pauses every AI step. On the Core Worker metadata waits for the AI backfill; on Convex search relevance is skipped before it reads its cache or spends a rate-limit token. Set it on both: `bunx wrangler secret put AI_PAUSED` and `bunx convex env set AI_PAUSED true`; remove both to resume.",
+    note: "Kill switch: `true` pauses every AI step. On the Core Worker metadata waits for the AI backfill; on Convex search relevance is skipped before it reads its cache or spends a rate-limit token. Set it on both: `bunx wrangler secret put AI_PAUSED` and `bunx convex env set --prod AI_PAUSED true`; remove both to resume (`bunx convex env remove --prod AI_PAUSED`).",
   }),
   spec("LINK_FETCH_PAUSED", {
     owners: ["@teak/core-worker"],
