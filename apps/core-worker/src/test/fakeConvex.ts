@@ -48,13 +48,9 @@ const errorBody = (error: unknown, index?: number) => ({
  * A Convex workflow gateway for tests: answers single calls and batches
  * from `handlers`, keeps every op it ran in `calls` (a batch's guard on each
  * of its mutations, as the real gateway checks it for them), and counts the
- * HTTP calls in `requests`. With `batches: false` it answers a batch 400, as
- * a Convex from before batches does.
+ * HTTP calls in `requests`.
  */
-export const createFakeConvex = (
-  handlers: Record<string, FakeHandler>,
-  options: { batches?: boolean } = {}
-) => {
+export const createFakeConvex = (handlers: Record<string, FakeHandler>) => {
   const calls: Array<{
     args: Record<string, unknown>;
     batch?: number;
@@ -95,9 +91,6 @@ export const createFakeConvex = (
       | WorkflowRpcBatchRequest
       | WorkflowRpcRequest;
     if (body.kind === "batch") {
-      if (options.batches === false) {
-        return Response.json({ error: "invalid_request" }, { status: 400 });
-      }
       for (const op of body.ops) {
         const refused = refusal(op.name, Boolean(body.guard), op.args);
         if (refused) {

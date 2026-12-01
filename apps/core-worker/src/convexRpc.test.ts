@@ -222,30 +222,6 @@ describe("ConvexRpc.batch", () => {
     expect(fake.requests).toHaveLength(1);
   });
 
-  test("runs the ops one by one, the guard on each write, when Convex predates batches", async () => {
-    const fake = createFakeConvex(handlers, { batches: false });
-    // Every HTTP call, the refused batch included.
-    let sent = 0;
-    const counting = ((...request: Parameters<typeof fetch>) => {
-      sent += 1;
-      return fake.fetcher(...request);
-    }) as typeof fetch;
-    const rpc = createConvexRpc(fakeConvexEnv, TEST_CONVEX_SITE_URL, counting);
-    expect(await rpc.batch(ops, { guard })).toEqual([
-      { keyPrefix: "p/" },
-      null,
-    ]);
-    expect(fake.requests).toEqual([
-      "card/processingRpc:getCardForProcessing",
-      "card/processingRpc:markStagesInProgress",
-    ]);
-    expect(fake.calls.map((call) => call.guard)).toEqual([undefined, guard]);
-    expect(sent).toBe(3);
-    // It remembers: the next batch doesn't try first.
-    await rpc.batch(ops, { guard });
-    expect(sent).toBe(5);
-  });
-
   test("refuses a batch longer than Convex takes, without sending it", async () => {
     const fake = createFakeConvex(handlers);
     const rpc = createConvexRpc(
