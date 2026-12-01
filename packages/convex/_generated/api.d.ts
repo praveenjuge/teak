@@ -152,6 +152,7 @@ import type * as mcp_httpServer from "../mcp/httpServer.js";
 import type * as mcp_protocol from "../mcp/protocol.js";
 import type * as mcp_toolInputs from "../mcp/toolInputs.js";
 import type * as mcp_tools from "../mcp/tools.js";
+import type * as migration_backfillExifTakenAt from "../migration/backfillExifTakenAt.js";
 import type * as migration_runner from "../migration/runner.js";
 import type * as operationalRetention from "../operationalRetention.js";
 import type * as ownerOperation from "../ownerOperation.js";
@@ -500,6 +501,7 @@ declare const fullApi: ApiFromModules<{
   "mcp/protocol": typeof mcp_protocol;
   "mcp/toolInputs": typeof mcp_toolInputs;
   "mcp/tools": typeof mcp_tools;
+  "migration/backfillExifTakenAt": typeof migration_backfillExifTakenAt;
   "migration/runner": typeof migration_runner;
   operationalRetention: typeof operationalRetention;
   ownerOperation: typeof ownerOperation;
