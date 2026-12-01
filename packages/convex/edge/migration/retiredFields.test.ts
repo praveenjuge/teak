@@ -41,6 +41,7 @@ test("the retired card fields are counted on a dry run and cleared on a real one
     examined: 2,
     cardsToClear: 1,
     missingSavedAt: 1,
+    skippedDeletingAccounts: 0,
   });
   expect(
     (await t.run((ctx) => ctx.db.get("cards", legacy)))?.placeholderHash
@@ -57,6 +58,51 @@ test("the retired card fields are counted on a dry run and cleared on a real one
     content: "New",
   });
   expect((await backfill(false)).totals.cardsToClear).toBe(0);
+});
+
+test("a full run pages through every card and leaves a deleting account's cards alone", async () => {
+  const t = newBackend();
+  const legacy = { placeholderHash: "hash", aiTranscript: "words" };
+  const [kept, ...cleared] = await t.run(async (ctx) => {
+    await ctx.db.insert("accountDeletionStates", {
+      startedAt: 1000,
+      userId: "leaving",
+    });
+    const insert = (userId: string, createdAt: number) =>
+      ctx.db.insert("cards", {
+        userId,
+        type: "text",
+        content: "Card",
+        createdAt,
+        updatedAt: createdAt,
+        savedAt: createdAt,
+        ...legacy,
+      });
+    return [
+      await insert("leaving", 1000),
+      await insert("owner", 2000),
+      await insert("owner", 3000),
+      await insert("other", 4000),
+    ];
+  });
+
+  const first = await t.mutation(
+    internal.migration.backfillRetiredCardFields.backfillRetiredCardFields,
+    { dryRun: false, batchSize: 1 }
+  );
+  expect(first.continuationScheduled).toBe(true);
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  const cards = await t.run(async (ctx) => [
+    await ctx.db.get("cards", kept),
+    ...(await Promise.all(cleared.map((id) => ctx.db.get("cards", id)))),
+  ]);
+  expect(cards.map((card) => card?.placeholderHash)).toEqual([
+    "hash",
+    undefined,
+    undefined,
+    undefined,
+  ]);
 });
 
 test("a tag sync state without tagGeneration gets its chain's generation", async () => {
