@@ -54,7 +54,6 @@ const server = serve({
     }
     if (url.pathname === "/.well-known/teak-oauth-clients.json") {
       return Response.json({
-        primary: "workos",
         issuer,
         clients: clients(),
         resource: "https://teakvault.com/mcp",
@@ -287,38 +286,6 @@ test("--json login prints only JSON on stdout", async () => {
   expect(result.stderr).toContain("/oauth2/authorize");
   expect((await run(["logout"])).code).toBe(0);
 });
-test.each([
-  ["unbound", undefined],
-  [
-    "Better Auth bound",
-    {
-      issuer: "https://app.teakvault.com",
-      clientId: "teak-cli",
-      revocationEndpoint: "https://teakvault.com/api/api/oauth/revoke",
-    },
-  ],
-])(
-  "CLI never uses %s pre-WorkOS credentials and replaces them on sign-in",
-  async (_name, binding) => {
-    const legacy = JSON.stringify({
-      accessToken: "access",
-      refreshToken: "refresh",
-      expiresAt: Date.now() + 3_600_000,
-      ...(binding
-        ? { binding: { apiUrl: server.url.origin, ...binding } }
-        : {}),
-    });
-    writeFileSync(file, legacy);
-    expect((await run(["auth", "status"])).code).toBe(3);
-    expect(apiRequests).toBe(0);
-    expect(readFileSync(file, "utf8")).toBe(legacy);
-    expect((await login()).code).toBe(0);
-    expect(disconnects).toBe(0);
-    expect(JSON.parse(readFileSync(file, "utf8")).binding.clientId).toBe(
-      "client_01ALPHACLI"
-    );
-  }
-);
 test.if(platform() === "darwin")(
   "CLI hands tokens to the Keychain over stdin, never as arguments",
   async () => {
@@ -789,15 +756,4 @@ test("verified same-owner WorkOS reconnect keeps the new application grant usabl
   expect((await login()).code).toBe(0);
   expect(disconnects).toBe(0);
   expect((await run(["tags", "list"])).code).toBe(0);
-});
-test("unknown-owner saved WorkOS login stops before issuing another grant", async () => {
-  expect((await login()).code).toBe(0);
-  const saved = JSON.parse(readFileSync(file, "utf8"));
-  saved.binding.ownerId = undefined;
-  writeFileSync(file, JSON.stringify(saved));
-  const before = exchanges;
-  const result = await run(["login", "--no-browser"]);
-  expect(result.code).not.toBe(0);
-  expect(result.stderr).toContain("logout");
-  expect(exchanges).toBe(before);
 });

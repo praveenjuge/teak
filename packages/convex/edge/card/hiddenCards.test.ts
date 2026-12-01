@@ -313,9 +313,6 @@ describe.each([
         await owner.query(api.cards.searchCards, { searchQuery: "beach" })
       )
     ).toEqual(["beach ai only", "beach shown"]);
-    expect(contents(await owner.query(api.cards.getDeletedCards, {}))).toEqual(
-      []
-    );
     expect(await owner.query(api.cards.listTopSites, {})).toEqual([
       { host: "photos.example", label: "photos.example", count: 1 },
     ]);
@@ -414,19 +411,6 @@ describe.each([
     expect(await grid({ searchQuery: "#secret" }, stranger)).toEqual([]);
     expect(await grid({ tag: "secret" }, stranger)).toEqual([]);
   });
-});
-
-test("hidden cards in Trash never use up the trash list's limit", async () => {
-  const { owner, insert, runScheduled } = await setup();
-  await insert({ content: "older visible", isDeleted: true });
-  for (const content of ["hidden one", "hidden two"]) {
-    await insert({ content, tags: ["secret"], isDeleted: true });
-  }
-  await runScheduled();
-  const trash = await owner.query(api.cards.getDeletedCards, { limit: 1 });
-  expect(trash.map((card: { content: string }) => card.content)).toEqual([
-    "older visible",
-  ]);
 });
 
 describe("viewHasHiddenCards", () => {

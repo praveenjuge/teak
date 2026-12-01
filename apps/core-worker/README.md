@@ -493,7 +493,7 @@ the next import (`cleanupImportJob`) and account deletion delete them too.
 A new run of a job that was indexing (`resume staged index`) rebuilds the
 earlier pages' URL hashes from the source and writes the last recorded page's
 parts again. Jobs queued before `stagedItems` existed still stage rows
-through the old functions until they finish (`.agents/records/sunset.md`).
+through the old functions until they finish.
 
 ### Remote preview assets: the link fetcher Container
 

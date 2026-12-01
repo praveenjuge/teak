@@ -3,6 +3,7 @@
 ## [Card links after inline code] - {PR_MERGE_DATE}
 
 - A card link that follows a one-line triple-backtick code span in a note now shows as a link instead of being read as the start of a code block
+- Sign-in with your browser is the only way to connect; the API key preference is gone
 
 ## [Clearer sign-in message] - 2026-11-21
 

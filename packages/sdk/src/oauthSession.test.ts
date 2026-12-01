@@ -44,7 +44,6 @@ beforeEach(() => {
     if (url.pathname === "/.well-known/teak-oauth-clients.json") {
       server.discoveries++;
       return Response.json({
-        primary: "workos",
         issuer: ISSUER,
         clients: {
           cli: CLIENT,

@@ -122,7 +122,6 @@ describe("provider-aware OAuth HTTP discovery", () => {
       const f = sdkTransport(t);
       const auth = await discoverAuthServer(origin, { fetch: f.transport });
       expect(auth).toMatchObject({
-        primary: "workos",
         issuer: workosIssuer,
         resource: "https://teakvault.com/mcp",
         clients: clientIds,

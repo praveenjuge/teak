@@ -10,7 +10,6 @@ import {
 
 const issuer = "https://consent-provider.test";
 const provider = {
-  primary: "workos",
   issuer,
   authorizationEndpoint: `${issuer}/authorize`,
   tokenEndpoint: `${issuer}/token`,

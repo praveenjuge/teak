@@ -139,7 +139,6 @@ void client; void surface;
       const issuer = `${server.url.origin}/workos`;
       if (path === "/.well-known/teak-oauth-clients.json") {
         return Response.json({
-          primary: "workos",
           issuer,
           clients: Object.fromEntries(
             ["cli", "raycast", "chrome", "firefox"].map((surface) => [
@@ -166,7 +165,7 @@ console.log(JSON.stringify(auth));
 `
     );
     const auth = JSON.parse(await run(["node", "runtime.mjs"], consumer));
-    expect(auth.primary).toBe("workos");
+    expect(auth.issuer).toBe(`${server.url.origin}/workos`);
     expect(auth.clients.raycast).toBe("client_RAYCAST");
     expect(auth.tokenEndpoint).toBe(`${server.url.origin}/workos/token`);
     const evidence = [auth];
@@ -205,7 +204,9 @@ console.log(JSON.stringify(auth));
     expect(proof.tarball).toBe(providedTarball);
     expect(proof.typesValidated).toBe(true);
     expect(
-      proof.evidence.map((entry: { primary: string }) => entry.primary)
-    ).toEqual(["workos"]);
+      proof.evidence.map(
+        (entry: { clients: { raycast: string } }) => entry.clients.raycast
+      )
+    ).toEqual(["client_RAYCAST"]);
   }
 }, 60_000);

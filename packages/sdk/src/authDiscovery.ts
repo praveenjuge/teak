@@ -22,7 +22,6 @@ export interface AuthDiscovery {
   readonly authorizationEndpoint: string;
   readonly clients: Readonly<Record<OAuthSurface, string>>;
   readonly issuer: string;
-  readonly primary: "workos";
   readonly resource: string;
   readonly tokenEndpoint: string;
 }
@@ -43,47 +42,6 @@ const object = (value: unknown): Record<string, unknown> => {
   }
   return value as Record<string, unknown>;
 };
-// Deployments from before the single-document discovery publish none of
-// these in teak-oauth-clients.json; they still answer the RFC 9728 and
-// RFC 8414 documents, so clients read those from them instead.
-const SINGLE_DOCUMENT_FIELDS = [
-  "resource",
-  "authorization_endpoint",
-  "token_endpoint",
-  "code_challenge_methods_supported",
-] as const;
-
-async function readLegacyServer(
-  read: (url: string) => Promise<Record<string, unknown>>,
-  site: URL,
-  issuer: URL,
-  issuerHref: unknown,
-  issuerEndpoint: (raw: unknown) => string
-) {
-  const resource = await read(
-    `${site.origin}/.well-known/oauth-protected-resource/mcp`
-  );
-  const servers = resource.authorization_servers;
-  if (!Array.isArray(servers) || servers.length !== 1) {
-    throw new Error("Expected one OAuth authorization server");
-  }
-  if (servers[0] !== issuerHref) {
-    throw new Error("OAuth provider configuration changed; retry discovery");
-  }
-  const metadataUrl = new URL(issuer.origin);
-  metadataUrl.pathname = `/.well-known/oauth-authorization-server${issuer.pathname.replace(/\/$/, "")}`;
-  const metadata = await read(metadataUrl.href);
-  if (metadata.issuer !== issuerHref) {
-    throw new Error("OAuth issuer mismatch");
-  }
-  return {
-    resource: resource.resource,
-    authorizationEndpoint: issuerEndpoint(metadata.authorization_endpoint),
-    tokenEndpoint: issuerEndpoint(metadata.token_endpoint),
-    codeChallengeMethods: metadata.code_challenge_methods_supported,
-  };
-}
-
 // Cache is scoped to the deployment and transport. Call with forceRefresh after
 // sign-in/refresh failures so a client registration change needs no release.
 export function discoverAuthServer(
@@ -169,9 +127,6 @@ export function discoverAuthServer(
     const document = await read(
       `${site.origin}/.well-known/teak-oauth-clients.json`
     );
-    if (document.primary !== "workos") {
-      throw new Error("Unknown OAuth provider");
-    }
     const issuer = validateUrl(document.issuer);
     if (issuer.search) {
       throw new Error("Invalid OAuth issuer");
@@ -183,24 +138,12 @@ export function discoverAuthServer(
       }
       return url.href;
     };
-    const server = SINGLE_DOCUMENT_FIELDS.every(
-      (field) => document[field] === undefined
-    )
-      ? await readLegacyServer(
-          read,
-          site,
-          issuer,
-          document.issuer,
-          issuerEndpoint
-        )
-      : {
-          resource: document.resource,
-          authorizationEndpoint: issuerEndpoint(
-            document.authorization_endpoint
-          ),
-          tokenEndpoint: issuerEndpoint(document.token_endpoint),
-          codeChallengeMethods: document.code_challenge_methods_supported,
-        };
+    const server = {
+      resource: document.resource,
+      authorizationEndpoint: issuerEndpoint(document.authorization_endpoint),
+      tokenEndpoint: issuerEndpoint(document.token_endpoint),
+      codeChallengeMethods: document.code_challenge_methods_supported,
+    };
     if (
       !(
         Array.isArray(server.codeChallengeMethods) &&
@@ -227,7 +170,6 @@ export function discoverAuthServer(
       throw new Error("OAuth resource mismatch");
     }
     return Object.freeze({
-      primary: "workos",
       issuer: document.issuer as string,
       authorizationEndpoint: server.authorizationEndpoint,
       tokenEndpoint: server.tokenEndpoint,

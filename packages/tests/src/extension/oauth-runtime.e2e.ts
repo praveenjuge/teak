@@ -155,7 +155,6 @@ for (const mode of ["production", "development"] as const) {
         url === `${discoveryOrigin}/.well-known/teak-oauth-clients.json`
       ) {
         await json({
-          primary: "workos",
           issuer,
           clients: Object.fromEntries(
             surfaces.map((name) => [name, `client_${name}`])

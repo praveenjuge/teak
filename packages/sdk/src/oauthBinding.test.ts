@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   isRefreshTokenDead,
-  isWorkosCredential,
   matchesBinding,
   refreshAndSave,
 } from "./oauthSession";
@@ -11,24 +10,6 @@ const current = {
   issuer: "https://auth.teakvault.com",
   clientId: "client_cli",
 };
-
-describe("isWorkosCredential", () => {
-  test("accepts a credential bound to a WorkOS client", () => {
-    expect(isWorkosCredential(current)).toBe(true);
-  });
-
-  test.each([
-    ["unbound", undefined],
-    ["Better Auth client", { ...current, clientId: "teak-cli" }],
-    ["missing issuer", { ...current, issuer: "" }],
-    ["missing origin", { ...current, origin: undefined }],
-  ])(
-    "treats a %s credential as pre-WorkOS",
-    (_label: string, saved?: Partial<typeof current>) => {
-      expect(isWorkosCredential(saved)).toBe(false);
-    }
-  );
-});
 
 describe("matchesBinding", () => {
   test("matches only the deployment, issuer and client that issued it", () => {

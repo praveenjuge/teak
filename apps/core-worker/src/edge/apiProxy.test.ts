@@ -501,7 +501,7 @@ describe("edge-cached discovery documents", () => {
 
   test("answers OAuth discovery from the edge and keeps Convex's public lifetime for clients", async () => {
     const cache = new FakeCache();
-    const document = JSON.stringify({ primary: "workos" });
+    const document = JSON.stringify({ issuer: "https://auth.example" });
     const { calls, fetcher } = upstream(
       () =>
         new Response(document, {

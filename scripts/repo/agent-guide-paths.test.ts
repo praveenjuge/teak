@@ -29,7 +29,7 @@ const guideFiles = (): string[] =>
   ].sort();
 
 const reviewedGuides = (): string[] =>
-  ["guides", "runbooks", "records"]
+  ["guides", "runbooks"]
     .flatMap((folder) => trackedFiles(`:(glob).agents/${folder}/*.md`))
     .sort();
 

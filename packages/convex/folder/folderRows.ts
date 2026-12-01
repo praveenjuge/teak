@@ -6,9 +6,7 @@ import { MAX_FOLDERS_PER_CARD } from "../shared/folders";
  * A folder's active card count lives in `folderCardCounts`, off the folder
  * document that every folder list reads. Shard 0 is the base count; card
  * writes add their changes to one of the other shards, picked by card, so
- * writers to one folder rarely touch the same row. A folder without a base
- * row (created before the table) starts from its stored `activeCardCount`
- * until `migration/backfillFolderCardCounts` copies it.
+ * writers to one folder rarely touch the same row.
  */
 export const FOLDER_CARD_COUNT_SHARDS = 4;
 
@@ -26,22 +24,21 @@ export const readFolderCardCount = async (
   folder: Doc<"folders">
 ): Promise<number> => {
   const rows = await folderCardCountRows(ctx, folder._id);
-  const base = rows.some((row) => row.shard === 0) ? 0 : folder.activeCardCount;
   return Math.max(
     0,
-    rows.reduce((sum, row) => sum + row.count, base)
+    rows.reduce((sum, row) => sum + row.count, 0)
   );
 };
 
 export const insertFolderCardCountBase = (
   ctx: MutationCtx,
-  folder: Pick<Doc<"folders">, "_id" | "activeCardCount" | "userId">
+  folder: Pick<Doc<"folders">, "_id" | "userId">
 ) =>
   ctx.db.insert("folderCardCounts", {
     folderId: folder._id,
     userId: folder.userId,
     shard: 0,
-    count: folder.activeCardCount,
+    count: 0,
   });
 
 export const deleteFolderCardCounts = async (

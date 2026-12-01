@@ -483,10 +483,10 @@ test("reads a link's article as Markdown only when asked for it", async () => {
   expect(body.text).toMatch(/!\[[^\]]*\]\(https?:\/\/\S+article-image\S+/u);
   expect(body.text).not.toContain("teak-image:");
 
-  // Without kind, an article is never the answer: older clients reject it.
+  // Without kind, a link's article is the answer.
   const plain = await apiFetch(contentPath, readerKey);
-  expect(plain.status).toBe(404);
-  expect(await plain.json()).toMatchObject({ code: "NO_CONTENT" });
+  expect(plain.status).toBe(200);
+  expect(await plain.json()).toMatchObject({ kind: "article" });
   expect((await apiFetch(`${contentPath}?kind=video`, readerKey)).status).toBe(
     400
   );

@@ -419,7 +419,7 @@ describe("keyword search", () => {
 });
 
 describe("getCardTextSource", () => {
-  test("an article only when asked for; without kind, the order is as before", async () => {
+  test("without kind, a link's article comes first; with kind, only that kind", async () => {
     const { t, insert, save, textKey, imageKey } = await setup();
     const link = await insert();
     await save(link);
@@ -430,7 +430,7 @@ describe("getCardTextSource", () => {
         ...(kind ? { kind } : {}),
       });
 
-    expect(await source()).toBeNull();
+    expect(await source()).toMatchObject({ kind: "article", text: ARTICLE });
     expect(await source("article")).toEqual({
       cardId: link,
       kind: "article",
@@ -448,10 +448,7 @@ describe("getCardTextSource", () => {
       cardId: link,
       aiTranscript: "Welcome to the show",
     });
-    expect(await source()).toMatchObject({
-      kind: "transcript",
-      text: "Welcome to the show",
-    });
+    expect(await source()).toMatchObject({ kind: "article" });
     expect(await source("transcript")).toMatchObject({ kind: "transcript" });
     expect(await source("article")).toMatchObject({ kind: "article" });
   });

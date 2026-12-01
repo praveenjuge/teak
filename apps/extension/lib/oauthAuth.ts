@@ -9,12 +9,7 @@ import {
   TeakApiError,
   type TeakClient,
 } from "teak-sdk";
-import {
-  captureOwnerKey,
-  convexSite,
-  siteStorageKey,
-  teakSite,
-} from "./captureOwner";
+import { captureOwnerKey, siteStorageKey, teakSite } from "./captureOwner";
 import { rememberAccountLocale } from "./locale";
 import { isPrivateSession } from "./privateSession";
 import { recordApiRequest } from "./requestBudget";
@@ -37,8 +32,6 @@ const SIGN_IN_WORDS: Record<OAuthFailure, string> = {
   previous_kept:
     "Could not sign out of your earlier account. Please try again.",
   provider_changed: "Sign-in provider changed. Please try again.",
-  sign_out_first:
-    "Sign out before reconnecting, then wait 15 minutes for disconnect to finish.",
   signed_out: "Sign-in was canceled because you signed out.",
   token_rejected: "Could not connect to Teak. Please try again.",
   unexpected_issuer: "Sign-in provider changed. Please try again.",
@@ -228,19 +221,13 @@ async function writeCredentials(credentials: Credentials | null) {
   });
 }
 
-// A sign-in saved while the extension called the Convex site URL directly
-// is bound to it; it moves to the API URL, whose tokens are the same, so the
-// move to teakvault.com/api signs nobody out (.agents/records/sunset.md).
-const savedOrigin = (siteUrl: string) =>
-  siteUrl === convexSite() ? teakSite() : siteUrl;
-
 // The saved shape stays as it was, so an update signs nobody out.
 const fromSaved = (saved: Credentials | null): OAuthCredentials | null =>
   saved && {
     accessToken: saved.accessToken,
     expiresAt: saved.expiresAt,
     refreshToken: saved.refreshToken,
-    ...(saved.siteUrl ? { origin: savedOrigin(saved.siteUrl) } : {}),
+    ...(saved.siteUrl ? { origin: saved.siteUrl } : {}),
     ...(saved.issuer ? { issuer: saved.issuer } : {}),
     ...(saved.clientId ? { clientId: saved.clientId } : {}),
     ...(saved.userId ? { ownerId: saved.userId } : {}),

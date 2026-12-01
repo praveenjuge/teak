@@ -15,10 +15,7 @@ import {
   TAG_OPERATION_MAX_SYNC_WAITS,
   TAG_OPERATION_PASS_DELAY_MS,
 } from "../../tag/tagOperations";
-import {
-  markTagSummaryDirty,
-  TAG_SUMMARY_PAGE_ROWS,
-} from "../../tag/tagSummary";
+import { markTagSummaryDirty } from "../../tag/tagSummary";
 import { newBackend, workosIdentity } from "../helpers.testUtils";
 
 beforeEach(() => vi.useFakeTimers());
@@ -500,9 +497,6 @@ describe("tag summary snapshot", () => {
 
   test("a tag reads in the casing it was last typed in; AI tags never change it", async () => {
     const { t, insert, summary, runScheduled } = await setup();
-    await t.run((ctx) =>
-      ctx.db.insert("tagCountStates", { key: "global", readyAt: 1 })
-    );
     const patch = (cardId: Id<"cards">, value: Partial<Doc<"cards">>) =>
       t.run((ctx) =>
         patchCard(ctx, cardId, {
@@ -593,19 +587,13 @@ describe("tag summary snapshot", () => {
     await patch(a, { tags: ["Design systems", "queued"] });
     await runScheduled();
     expect(await label()).toBe("Design systems");
-    await t.run(async (ctx) => {
-      await ctx.db.insert("tagCountStates", { key: "global", readyAt: 1 });
-      await markTagSummaryDirty(ctx, "owner", 0);
-    });
+    await t.run((ctx) => markTagSummaryDirty(ctx, "owner", 0));
     await runScheduled();
     expect(await label()).toBe("Design systems");
   });
 
   test("across cards, the casing edited last wins even if its sync runs first", async () => {
     const { t, insert, summary, runScheduled } = await setup();
-    await t.run((ctx) =>
-      ctx.db.insert("tagCountStates", { key: "global", readyAt: 1 })
-    );
     const a = await insert({ tags: ["design"] });
     const b = await insert({ tags: ["design"] });
     await runScheduled();
@@ -629,9 +617,6 @@ describe("tag summary snapshot", () => {
 
   test("a newer edit to the casing a tag already shows still beats an older queued one", async () => {
     const { t, insert, summary, runScheduled } = await setup();
-    await t.run((ctx) =>
-      ctx.db.insert("tagCountStates", { key: "global", readyAt: 1 })
-    );
     const b = await insert({ tags: ["design"] });
     const c = await insert({ tags: ["design"] });
     // Saved last, so the tag reads "DESIGN" (edited at 1000).
@@ -850,9 +835,6 @@ describe("tag summary snapshot", () => {
 
   test("counts kept as cards change match a full recount", async () => {
     const { t, insert, summary, runScheduled } = await setup();
-    await t.run((ctx) =>
-      ctx.db.insert("tagCountStates", { key: "global", readyAt: 1 })
-    );
     const patch = (cardId: Id<"cards">, value: Partial<Doc<"cards">>) =>
       t.run((ctx) =>
         patchCard(ctx, cardId, {
@@ -899,142 +881,7 @@ describe("tag summary snapshot", () => {
           .sort((left, right) => left.name.localeCompare(right.name))
       )
     ).toEqual([...expected].sort((l, r) => l.name.localeCompare(r.name)));
-
-    await t.run(async (ctx) => {
-      for (const row of await ctx.db.query("tagCountStates").collect()) {
-        await ctx.db.delete("tagCountStates", row._id);
-      }
-      await markTagSummaryDirty(ctx, "owner", 0);
-    });
-    await runScheduled();
-    // The recount gives the same counts, and the same casing ("IDEAS").
-    expect((await summary())?.items).toMatchObject(expected);
-    expect((await summary())?.items[0]?.label).toBe("IDEAS");
   });
-
-  test("the backfill counts tag rows written before counting, then serves summaries", async () => {
-    const { t, summary } = await setup();
-    await t.run(async (ctx) => {
-      const rows = [
-        { tag: "alpha" },
-        { tag: "alpha" },
-        { tag: "beta" },
-        { tag: "beta", isArchived: true as const },
-        { tag: "gamma", isDeleted: true },
-      ];
-      for (const [index, row] of rows.entries()) {
-        const cardId = await ctx.db.insert("cards", {
-          userId: "owner",
-          type: "text",
-          content: `card ${index}`,
-          createdAt: 1000,
-          savedAt: 1000,
-          updatedAt: 1000,
-          tags: [row.tag],
-        });
-        await ctx.db.insert("cardSearchTags", {
-          cardId,
-          userId: "owner",
-          type: "text",
-          cardCreatedAt: 1000,
-          sourceUpdatedAt: 1000,
-          syncGeneration: 1,
-          ...row,
-        });
-      }
-    });
-    const run = (dryRun: boolean) =>
-      t.mutation(internal.migration.backfillTagCounts.backfillTagCounts, {
-        dryRun,
-        once: true,
-      });
-    expect((await run(true)).totals.rowsToUpdate).toBe(3);
-    expect(
-      await t.run((ctx) => ctx.db.query("tagCountStates").collect())
-    ).toEqual([]);
-    expect((await run(false)).totals.rowsToUpdate).toBe(3);
-    expect((await run(false)).totals.rowsToUpdate).toBe(0);
-    expect(
-      await t.run(async (ctx) => {
-        await ctx.db.insert("tagSummaryRefreshes", {
-          userId: "owner",
-          dueAt: 0,
-        });
-        return (await ctx.db.query("userTagCounts").collect()).map(
-          ({ tag, count }) => [tag, count]
-        );
-      })
-    ).toEqual([
-      ["alpha", 2],
-      ["beta", 1],
-    ]);
-    await t.action(internal.tag.tagSummary.recomputeTagSummary, {
-      userId: "owner",
-    });
-    expect((await summary())?.items).toEqual([
-      { name: "alpha", count: 2 },
-      { name: "beta", count: 1 },
-    ]);
-  });
-
-  test("pages through more rows than one page reads, including a tag split across pages", async () => {
-    const { t, owner, summary } = await setup();
-    const big = TAG_SUMMARY_PAGE_ROWS + 50;
-    await t.run(async (ctx) => {
-      for (let index = 0; index < big; index += 1) {
-        const cardId = await ctx.db.insert("cards", {
-          userId: "owner",
-          type: "text",
-          content: `card ${index}`,
-          createdAt: 5000,
-          savedAt: 5000,
-          updatedAt: 5000,
-          tags: ["big"],
-        });
-        await ctx.db.insert("cardSearchTags", {
-          cardId,
-          userId: "owner",
-          tag: "big",
-          type: "text",
-          cardCreatedAt: 5000,
-          sourceUpdatedAt: 5000,
-          syncGeneration: 1,
-        });
-        if (index < 3) {
-          await ctx.db.insert("cardSearchTags", {
-            cardId,
-            userId: "owner",
-            tag: "small",
-            type: "text",
-            cardCreatedAt: 5000,
-            sourceUpdatedAt: 5000,
-            syncGeneration: 1,
-          });
-        }
-      }
-      await ctx.db.insert("tagSummaryRefreshes", { userId: "owner", dueAt: 0 });
-    });
-    await t.action(internal.tag.tagSummary.recomputeTagSummary, {
-      userId: "owner",
-    });
-    expect(await summary()).toMatchObject({
-      items: [
-        { name: "big", count: big },
-        { name: "small", count: 3 },
-      ],
-      isComplete: true,
-    });
-    await t.run(async (ctx) => {
-      const row = await ctx.db.query("userTagSummaries").first();
-      if (row) {
-        await ctx.db.patch("userTagSummaries", row._id, { items: [] });
-      }
-    });
-    await t.action(internal.tag.tagSummary.recomputeTagSummary, {
-      userId: "owner",
-    });
-    expect((await owner.query(api.tags.listTagSummary, {}))?.items).toEqual([]);
-  }, 30_000);
 });
 
 describe("overlapping recomputes", () => {
@@ -1117,6 +964,12 @@ describe("tag listings with many small tags", () => {
           cardCreatedAt: 1000 + index,
           sourceUpdatedAt: 1000,
           syncGeneration: 1,
+          isCounted: true,
+        });
+        await ctx.db.insert("userTagCounts", {
+          userId: "owner",
+          tag,
+          count: 1,
         });
       }
       await ctx.db.insert("tagSummaryRefreshes", { userId: "owner", dueAt: 0 });
@@ -1144,45 +997,6 @@ describe("tag listings with many small tags", () => {
         userId: "owner",
       })
     ).toMatchObject({ isComplete: true, requestSummary: false });
-  }, 30_000);
-
-  test("one snapshot page counts a page of rows, however many small tags they hold", async () => {
-    const { t } = await setup();
-    const distinct = 1200;
-    await t.run(async (ctx) => {
-      for (let index = 0; index < distinct; index += 1) {
-        const tag = `idea-${String(index).padStart(4, "0")}`;
-        const cardId = await ctx.db.insert("cards", {
-          userId: "owner",
-          type: "text",
-          content: tag,
-          createdAt: 1000,
-          savedAt: 1000,
-          updatedAt: 1000,
-          tags: [tag],
-        });
-        await ctx.db.insert("cardSearchTags", {
-          cardId,
-          userId: "owner",
-          tag,
-          type: "text",
-          cardCreatedAt: 1000,
-          sourceUpdatedAt: 1000,
-          syncGeneration: 1,
-        });
-      }
-    });
-
-    const page = await t.query(internal.tag.tagSummary.countTagSummaryPage, {
-      userId: "owner",
-      cursor: null,
-    });
-
-    expect(page.counts).toHaveLength(distinct);
-    expect(
-      page.counts.every(({ count }: { count: number }) => count === 1)
-    ).toBe(true);
-    expect(page.continueCursor).toBeNull();
   }, 30_000);
 });
 

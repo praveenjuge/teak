@@ -178,7 +178,6 @@ export async function verifyWorkosConsentJourney(
   provider: AuthDiscovery,
   expectedApiKey: string
 ) {
-  expect(provider.primary).toBe("workos");
   const metadataUrl = new URL(provider.issuer);
   metadataUrl.pathname = `/.well-known/oauth-authorization-server${metadataUrl.pathname.replace(/\/$/, "")}`;
   const metadata = await readJson(metadataUrl.href);

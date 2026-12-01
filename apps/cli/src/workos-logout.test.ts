@@ -57,7 +57,6 @@ const server = serve({
     }
     if (url.pathname.endsWith("teak-oauth-clients.json")) {
       return Response.json({
-        primary: "workos",
         issuer: server.url.origin,
         clients: Object.fromEntries(
           ["cli", "raycast", "chrome", "firefox"].map((name) => [

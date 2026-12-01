@@ -29,13 +29,7 @@ would need too.
 | `runbooks/claude-directory.md` | submit or update Teak's listing in Claude's directory (connector and plugin) |
 | `runbooks/convex-costs.md` | run Convex maintenance, retention, or a raw-metadata migration |
 
-## Records
-
-| File | Read it when you |
-| --- | --- |
-| `records/sunset.md` | keep code only for old clients or old data, or remove some; look up a finished migration |
-
-Every file in `guides/`, `runbooks/` and `records/` starts with a
+Every file in `guides/` and `runbooks/` starts with a
 `Last reviewed: YYYY-MM-DD` line; update it when you check the file against
 the code. `scripts/repo/agent-guide-paths.test.ts` fails when the line is
 missing or a path in any guide no longer exists, and the self-driving run's
