@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { fetchWebUrl, parseWebUrl } from "../../../shared/utils/webUrl";
+import { fetchWebUrl, parseWebUrl } from "./webUrl";
 
 const realFetch = globalThis.fetch;
 

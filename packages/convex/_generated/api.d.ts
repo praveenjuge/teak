@@ -324,7 +324,6 @@ import type * as shared_utils_safeUrl from "../shared/utils/safeUrl.js";
 import type * as shared_utils_timeSearch from "../shared/utils/timeSearch.js";
 import type * as shared_utils_urlHost from "../shared/utils/urlHost.js";
 import type * as shared_utils_urlKey from "../shared/utils/urlKey.js";
-import type * as shared_utils_webUrl from "../shared/utils/webUrl.js";
 import type * as shared_webRoutes from "../shared/webRoutes.js";
 import type * as shared_workosApi from "../shared/workosApi.js";
 import type * as shared_workosIds from "../shared/workosIds.js";
@@ -697,7 +696,6 @@ declare const fullApi: ApiFromModules<{
   "shared/utils/timeSearch": typeof shared_utils_timeSearch;
   "shared/utils/urlHost": typeof shared_utils_urlHost;
   "shared/utils/urlKey": typeof shared_utils_urlKey;
-  "shared/utils/webUrl": typeof shared_utils_webUrl;
   "shared/webRoutes": typeof shared_webRoutes;
   "shared/workosApi": typeof shared_workosApi;
   "shared/workosIds": typeof shared_workosIds;

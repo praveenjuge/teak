@@ -20,7 +20,6 @@ import {
   MARKDOWN_CONTENT_MAX_BYTES,
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
 } from "@teak/convex/shared/markdown";
-import { fetchWebUrl } from "@teak/convex/shared/utils/webUrl";
 import { InvalidArgumentError } from "commander";
 import { type CardType, parseTags, TeakApiError } from "teak-sdk";
 import { plainOutput } from "./mode";
@@ -30,6 +29,7 @@ import {
   type GlobalOptions,
   write,
 } from "./runtime";
+import { fetchWebUrl } from "./webUrl";
 
 const MAX_STDIN_BYTES = 1024 * 1024;
 
