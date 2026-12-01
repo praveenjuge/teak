@@ -218,7 +218,6 @@ describe("export cleanup", () => {
     const ready = new Set(["job-a", "job-b", "job-c"]);
     const expired: string[] = [];
     const test = setup("export-cleanup", {
-      "dataExport:deleteJobItemsPage": () => ({ deleted: 0, hasMore: false }),
       "dataExport:expireJob": ({ jobId }) => {
         ready.delete(jobId as string);
         expired.push(jobId as string);

@@ -429,7 +429,7 @@ describe("export snapshot", () => {
     }
   };
 
-  test("an export snapshots its owner's live cards newest first without writing a row", async () => {
+  test("an export snapshots its owner's live cards newest first", async () => {
     const t = newBackend();
     const { cards, jobId } = await seedExport(t);
 
@@ -439,12 +439,9 @@ describe("export snapshot", () => {
       addedBytes: 300,
       ids: [cards.file, cards.textWithKey, cards.link, cards.oldest],
     });
-    expect(
-      await t.run((ctx) => ctx.db.query("exportJobItems").collect())
-    ).toEqual([]);
   });
 
-  test("cards read by id match what the row snapshot reads", async () => {
+  test("cards read by id are the snapshot's live cards", async () => {
     const t = newBackend();
     const { jobId } = await seedExport(t);
     const { ids } = await snapshotIds(t, jobId);
@@ -453,29 +450,7 @@ describe("export snapshot", () => {
       jobId,
     });
 
-    let cursor: string | null = null;
-    for (;;) {
-      const page: { cursor: string | null; isDone: boolean } = await t.mutation(
-        internal.dataExport.recordSnapshotPage,
-        {
-          cursor,
-          jobId,
-          numItems: 2,
-        }
-      );
-      if (page.isDone) {
-        break;
-      }
-      cursor = page.cursor;
-    }
-    const fromRows = await t.query(internal.dataExport.getExportCardsPage, {
-      cursor: null,
-      jobId,
-      numItems: 100,
-    });
-
-    expect(byId).toEqual(fromRows.cards);
-    expect(byId).toHaveLength(4);
+    expect(byId.map((row) => row._id)).toEqual(ids);
     expect(byId[1]).toMatchObject({ content: "Plain text", type: "text" });
     expect(byId[1].fileKey).toBeUndefined();
   });

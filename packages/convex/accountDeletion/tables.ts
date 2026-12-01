@@ -119,7 +119,6 @@ export const DELETED_BY_OTHER_STEPS: Partial<Record<TableNames, string>> = {
   cardSearchTags: "with each card (`deleteAccountDataHandler`)",
   cardTextContents: "with each card (`deleteAccountDataHandler`)",
   cards: "the storage batches, with their files",
-  exportJobItems: "the storage batches (`accountDeletion/batch.ts`)",
   exportJobs: "the storage batches, with their artifacts",
   fileUploadSessions: "the storage batches, with their uploads",
   folderCardCounts: "with each folder, in the sweep above",
