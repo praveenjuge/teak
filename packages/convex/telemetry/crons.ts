@@ -110,34 +110,3 @@ export const workosAuthFailures = internalAction({
       });
     }),
 });
-
-// The Core Worker runs the next two now; these only catch a Convex cron
-// firing queued before that deploy (.agents/records/sunset.md).
-export const cleanupFinishedLinkPastes = internalAction({
-  args: {},
-  returns: v.null(),
-  handler: (ctx: ActionCtx): Promise<null> =>
-    monitored(ctx, CRONS.cleanupFinishedLinkPastes.name, () =>
-      ctx.runMutation(internal.card.pasteLinks.sweepFinishedLinkPastes, {})
-    ),
-});
-
-export const cleanupExpiredFolderRuleRuns = internalAction({
-  args: {},
-  returns: v.null(),
-  handler: (ctx: ActionCtx): Promise<null> =>
-    monitored(ctx, CRONS.cleanupExpiredFolderRuleRuns.name, () =>
-      ctx.runMutation(internal.folder.rules.deleteExpiredFolderRuleRuns, {})
-    ),
-});
-
-// The Core Worker runs the snapshot now; this only catches a Convex cron
-// firing queued before that deploy (.agents/records/sunset.md).
-export const adminDailySnapshot = internalAction({
-  args: {},
-  returns: v.null(),
-  handler: (ctx: ActionCtx): Promise<null> =>
-    monitored(ctx, CRONS.adminDailySnapshot.name, () =>
-      ctx.runMutation(internal.adminMetrics.queueSnapshot, {})
-    ),
-});
