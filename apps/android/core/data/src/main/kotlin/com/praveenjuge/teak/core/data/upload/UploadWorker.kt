@@ -13,8 +13,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.praveenjuge.teak.core.data.R
+import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.data.reportCardLimit
+import com.praveenjuge.teak.core.data.convex.ConvexApi
 import com.praveenjuge.teak.core.data.convex.TeakException
 import com.praveenjuge.teak.core.data.repository.CARD_SOURCE
 import com.praveenjuge.teak.core.i18n.AppLanguage
@@ -31,11 +33,15 @@ class UploadWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val uploader: FileUploader,
+    private val gate: UpdateGate,
+    private val convex: ConvexApi,
 ) : CoroutineWorker(context, params) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
     override suspend fun doWork(): Result {
         val path = inputData.getString(KEY_PATH) ?: return Result.failure()
+        // Below the server's minimum version, or until the server says what it is, the staged file waits.
+        if (gate.serverHoldsWrites(convex)) return Result.retry()
         val name = inputData.getString(KEY_NAME) ?: File(path).name
         val file = StagedFile(
             path = path,
@@ -72,7 +78,13 @@ class UploadWorker @AssistedInject constructor(
         val cause = upload.exceptionOrNull()
         val error = cause as? TeakException
             ?: TeakException(null, "Upload failed: ${cause?.javaClass?.simpleName}", cause, UiText.of("native.errors.generic"))
-        if (error.code == TeakException.OFFLINE && runAttemptCount < MAX_RETRIES) return Result.retry()
+        if (error.code == TeakException.OFFLINE) {
+            val failures = offlineFailures(path)
+            // A count that can't be saved never deletes the file: `runAttemptCount` also counts runs held
+            // for an app update, so it can't stand in for the network failures.
+            val counted = recordOfflineFailures(path, failures + 1)
+            if (!counted || failures < MAX_RETRIES) return Result.retry()
+        }
         cleanUp(path)
         if (error.code != TeakException.CARD_LIMIT_REACHED) return continueQueue(name, error)
         reportCardLimit()
@@ -119,7 +131,29 @@ class UploadWorker @AssistedInject constructor(
     }
 
     private fun cleanUp(path: String) {
-        StagingArea.slotOf(path)?.deleteRecursively()
+        StagingArea.slotOf(path)?.let { slot ->
+            StagingArea.failuresOf(slot).delete()
+            slot.deleteRecursively()
+        }
+    }
+
+    /**
+     * Network failures so far for this staged copy. `runAttemptCount` also counts runs held for an app
+     * update, which must not use up a file's retries.
+     */
+    private fun offlineFailures(path: String): Int =
+        StagingArea.slotOf(path)?.let(StagingArea::failuresOf)
+            ?.takeIf { it.isFile }
+            ?.let { runCatching { it.readText().trim().toInt() }.getOrNull() }
+            ?: 0
+
+    /** False when the count couldn't be saved. */
+    private fun recordOfflineFailures(path: String, count: Int): Boolean {
+        val file = StagingArea.slotOf(path)?.let(StagingArea::failuresOf) ?: return false
+        return runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(count.toString())
+        }.isSuccess
     }
 
     private fun foregroundInfo(name: String, progress: Float): ForegroundInfo {

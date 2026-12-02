@@ -134,6 +134,11 @@
       "failed": {
         "title": "문제가 발생했습니다"
       },
+      "updateRequired": {
+        "title": "Teak 업데이트",
+        "message": "이 버전의 Teak은 더 이상 카드를 동기화할 수 없습니다. 계속 사용하려면 업데이트하세요.",
+        "action": "업데이트"
+      },
       "uploadProgress": "저장하는 중 {done}/{total}…",
       "dropFiles": "업로드할 파일을 놓으세요",
       "saveRequest": {

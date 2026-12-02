@@ -6,7 +6,9 @@ enum IntentSession {
     static func http() async throws -> ConvexHTTP {
         let session = TeakServices.session()
         guard try await session.restore() != nil else { throw signedOut }
-        return TeakServices.http(session: session)
+        let http = TeakServices.http(session: session)
+        try await TeakServices.requireCurrentVersion(using: http)
+        return http
     }
 
     static func requireSignedIn() async throws {

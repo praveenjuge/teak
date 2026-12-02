@@ -134,6 +134,11 @@
       "failed": {
         "title": "問題が発生しました"
       },
+      "updateRequired": {
+        "title": "Teak をアップデート",
+        "message": "このバージョンの Teak ではカードを同期できなくなりました。引き続き使うにはアップデートしてください。",
+        "action": "アップデート"
+      },
       "uploadProgress": "保存しています（{done}/{total}）…",
       "dropFiles": "ドロップしてファイルをアップロード",
       "saveRequest": {

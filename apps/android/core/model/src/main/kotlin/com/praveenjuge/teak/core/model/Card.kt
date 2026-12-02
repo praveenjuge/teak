@@ -244,9 +244,18 @@ data class AuthMode(
     val primary: String,
     val signupsDisabled: Boolean,
     val authKitClientId: String? = null,
+    val minimumAppVersions: MinimumAppVersions? = null,
 ) {
     val validClientId: String?
         get() = authKitClientId?.takeIf { primary == "workos" && WORKOS_CLIENT_ID.matches(it) }
+
+    /** True when this app is older than the oldest version the backend serves. */
+    fun requiresUpdate(appVersion: String): Boolean =
+        minimumAppVersions?.android?.let { AppVersion.isBelow(appVersion, it) } ?: false
+
+    /** The oldest app versions the backend still serves. */
+    @Serializable
+    data class MinimumAppVersions(val android: String? = null)
 }
 
 private val WORKOS_CLIENT_ID = Regex("^client_[A-Za-z0-9]{1,128}$")

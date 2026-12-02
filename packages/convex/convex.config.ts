@@ -23,6 +23,8 @@ const app = defineApp({
     BILLING_DISABLED: v.optional(v.string()),
     SIGNUPS_PAUSED: v.optional(v.string()),
     AI_PAUSED: v.optional(v.string()),
+    MINIMUM_APPLE_APP_VERSION: v.optional(v.string()),
+    MINIMUM_ANDROID_APP_VERSION: v.optional(v.string()),
     R2_KEY_PREFIX: v.optional(v.string()),
     POLAR_ACCESS_TOKEN: v.optional(v.string()),
     POLAR_SERVER: v.optional(v.string()),

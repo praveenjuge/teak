@@ -134,6 +134,11 @@
       "failed": {
         "title": "Etwas ist schiefgelaufen"
       },
+      "updateRequired": {
+        "title": "Teak aktualisieren",
+        "message": "Diese Version von Teak kann Ihre Karten nicht mehr synchronisieren. Aktualisieren Sie Teak, um es weiter zu verwenden.",
+        "action": "Aktualisieren"
+      },
       "uploadProgress": "{done} von {total} wird gespeichert…",
       "dropFiles": "Dateien zum Hochladen ablegen",
       "saveRequest": {

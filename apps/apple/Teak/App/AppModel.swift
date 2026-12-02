@@ -8,6 +8,7 @@ import TeakCore
 import TeakSync
 
 enum AppPhase: Equatable {
+    case updateRequired
     case loading
     case offline
     case failed(String)
@@ -51,7 +52,11 @@ final class AppModel {
         defaults = TeakServices.sharedDefaults(config: config)
     }
 
+    /// This version is older than the oldest one the backend still serves.
+    var updateRequired: Bool { authMode?.requiresUpdate(appVersion: config.version) ?? false }
+
     var phase: AppPhase {
+        if updateRequired { return .updateRequired }
         if keychainFailed, user == nil { return .failed(tr("native.errors.generic")) }
         if !sessionLoaded || (keychainUnavailable && user == nil) { return .loading }
         if user != nil { return .signedIn }
@@ -171,12 +176,9 @@ final class AppModel {
         }
     }
 
-    private var modeCacheKey: String { "teak.auth-mode.\(config.convexURL.absoluteString)" }
+    private var modeCacheKey: String { TeakServices.authModeCacheKey(config: config) }
 
-    private func cachedAuthMode() -> AuthMode? {
-        guard let data = defaults.data(forKey: modeCacheKey), data.count <= 4096 else { return nil }
-        return try? AuthMode.parse(data)
-    }
+    private func cachedAuthMode() -> AuthMode? { TeakServices.cachedAuthMode(config: config) }
 
     private func watchAuthMode() async {
         while !Task.isCancelled {

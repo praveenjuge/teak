@@ -10,15 +10,21 @@ import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.praveenjuge.teak.core.data.FakeConvexApi
+import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.model.AuthMode
 import com.praveenjuge.teak.core.model.UiText
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -41,9 +47,26 @@ class UploadQueueTest {
     private val server = MockWebServer().apply { start() }
     private val convex = FakeConvexApi()
     private val uploader = FileUploader(convex, OkHttpClient())
+    private val authMode = MutableStateFlow<AuthMode?>(null)
+    private val factory = object : WorkerFactory() {
+        override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
+            UploadWorker(appContext, workerParameters, uploader, UpdateGate(authMode, "1.0.97"), convex)
+    }
+
+    /** What `auth:getAuthMode` answers right now. */
+    private fun serverMinimum(android: String) {
+        convex.responses["auth:getAuthMode"] = {
+            buildJsonObject {
+                put("primary", "workos")
+                put("signupsDisabled", false)
+                putJsonObject("minimumAppVersions") { put("android", android) }
+            }
+        }
+    }
 
     @Before
     fun setUp() {
+        serverMinimum("1.0.0")
         convex.responses["cards:uploadAndCreateCard"] = {
             buildJsonObject {
                 put("success", true)
@@ -56,10 +79,6 @@ class UploadQueueTest {
                 put("success", true)
                 put("cardId", "card_${it["fileName"]}")
             }
-        }
-        val factory = object : WorkerFactory() {
-            override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-                UploadWorker(appContext, workerParameters, uploader)
         }
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
@@ -75,6 +94,10 @@ class UploadQueueTest {
         return StagedFile(file.path, name, mime, file.length())
     }
 
+    /** A retry count for [file]'s slot, as a network failure leaves it. */
+    private fun failureCount(file: StagedFile): File =
+        StagingArea.failuresOf(File(file.path).parentFile!!).apply { parentFile!!.mkdirs(); writeText("1") }
+
     private fun runQueue() {
         val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
         val deadline = System.currentTimeMillis() + 10_000
@@ -84,6 +107,87 @@ class UploadQueueTest {
             infos.filter { it.state == WorkInfo.State.ENQUEUED }.forEach { driver.setAllConstraintsMet(it.id) }
             Thread.sleep(50)
         }
+    }
+
+    private fun minimum(android: String) =
+        AuthMode(primary = "workos", signupsDisabled = false, minimumAppVersions = AuthMode.MinimumAppVersions(android = android))
+
+    @Test
+    fun `below the server's minimum version a queued file waits, still staged`() {
+        authMode.value = minimum("1.0.0")
+        serverMinimum("1.0.98")
+        val file = staged("photo.jpg", "image/jpeg")
+        WorkManagerUploadRepository(context).enqueue(listOf(file))
+        val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
+        val workManager = WorkManager.getInstance(context)
+        driver.setAllConstraintsMet(workManager.getWorkInfosByTag(UploadWorker.TAG).get().single().id)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (workManager.getWorkInfosByTag(UploadWorker.TAG).get().single().runAttemptCount < 1 &&
+            System.currentTimeMillis() < deadline
+        ) {
+            Thread.sleep(50)
+        }
+
+        val info = workManager.getWorkInfosByTag(UploadWorker.TAG).get().single()
+        assertEquals(1, info.runAttemptCount)
+        assertEquals(WorkInfo.State.ENQUEUED, info.state)
+        assertTrue(File(file.path).exists(), "the staged copy is kept for the updated app")
+        assertTrue(convex.calls.all { it.name == "auth:getAuthMode" }, "only the minimum was asked for")
+    }
+
+    @Test
+    fun `runs held for an update don't use up a file's network retries`() {
+        convex.responses["cards:uploadAndCreateCard"] = {
+            throw TeakException(TeakException.OFFLINE, "Check your connection and try again.")
+        }
+        val file = staged("photo.jpg", "image/jpeg")
+        val input = workDataOf(
+            UploadWorker.KEY_PATH to file.path,
+            UploadWorker.KEY_NAME to file.fileName,
+            UploadWorker.KEY_MIME to file.mimeType,
+            UploadWorker.KEY_SIZE to file.size,
+        )
+        // As if held for five runs, then run by the updated app while offline.
+        val worker = TestListenableWorkerBuilder<UploadWorker>(context, input)
+            .setRunAttemptCount(5)
+            .setWorkerFactory(factory)
+            .build()
+
+        repeat(3) { assertEquals(ListenableWorker.Result.retry(), runBlocking { worker.doWork() }) }
+        assertTrue(File(file.path).exists(), "three network failures keep the staged copy")
+        assertTrue(runBlocking { worker.doWork() } is ListenableWorker.Result.Success)
+        assertFalse(File(file.path).exists(), "the fourth gives up and deletes it")
+    }
+
+    @Test
+    fun `a staged file's own name never collides with its retry count`() {
+        convex.responses["cards:uploadAndCreateCard"] = {
+            throw TeakException(TeakException.OFFLINE, "Check your connection and try again.")
+        }
+        val file = staged(".offline-failures", "text/plain")
+        val worker = TestListenableWorkerBuilder<UploadWorker>(
+            context,
+            workDataOf(
+                UploadWorker.KEY_PATH to file.path,
+                UploadWorker.KEY_NAME to file.fileName,
+                UploadWorker.KEY_MIME to file.mimeType,
+                UploadWorker.KEY_SIZE to file.size,
+            ),
+        ).setWorkerFactory(factory).build()
+
+        assertEquals(ListenableWorker.Result.retry(), runBlocking { worker.doWork() })
+        assertEquals("bytes of .offline-failures", File(file.path).readText())
+    }
+
+    @Test
+    fun `at the server's minimum version a queued file uploads`() {
+        authMode.value = minimum("1.0.97")
+        serverMinimum("1.0.97")
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"e\""))
+        WorkManagerUploadRepository(context).enqueue(listOf(staged("photo.jpg", "image/jpeg")))
+        runQueue()
+
+        assertEquals(1, convex.calls.count { it.name == "cards:finalizeUploadedCard" })
     }
 
     @Test
@@ -206,11 +310,13 @@ class UploadQueueTest {
         val files = listOf(staged("recording.m4a", "audio/mp4"), staged("photo.jpg", "image/jpeg"))
         val repository = WorkManagerUploadRepository(context)
         repository.enqueue(files)
+        val counter = failureCount(files[0])
 
         runBlocking { repository.discardAll() }
 
         assertTrue(WorkManager.getInstance(context).getWorkInfosByTag(UploadWorker.TAG).get().isEmpty())
         assertFalse(StagingArea.root(context).exists())
+        assertFalse(counter.exists(), "its retry count goes too")
         assertTrue(convex.calls.isEmpty())
     }
 
@@ -223,12 +329,16 @@ class UploadQueueTest {
         val queuedSlot = File(queued.path).parentFile!!.apply { setLastModified(dayAgo) }
         val abandoned = StagingArea.newSlot(context).apply { File(this, "memo.m4a").writeText("half a memo"); setLastModified(dayAgo) }
         val recording = StagingArea.newSlot(context).apply { File(this, "memo.m4a").writeText("still recording") }
+        val queuedCounter = failureCount(queued)
+        val orphanCounter = StagingArea.failuresOf(abandoned).apply { parentFile!!.mkdirs(); writeText("2") }
 
         runBlocking { repository.sweepAbandoned() }
 
         assertFalse(abandoned.exists())
         assertTrue(queuedSlot.exists())
         assertTrue(recording.exists())
+        assertFalse(orphanCounter.exists(), "a retry count without its copy goes")
+        assertTrue(queuedCounter.exists(), "a queued upload keeps its retry count")
     }
 
     @Test

@@ -105,7 +105,7 @@ final class AppRouter {
             open(link)
         case .signedOut:
             pendingLink = nil
-        case .loading, .offline, .failed:
+        case .updateRequired, .loading, .offline, .failed:
             break
         }
     }

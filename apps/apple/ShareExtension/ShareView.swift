@@ -17,6 +17,8 @@ final class ShareModel {
     private(set) var thumbnails: [URL: CGImage] = [:]
     private(set) var isSavingDetails = false
     var detailsError: String?
+    /// Nothing saved because this version is older than the server's minimum.
+    private(set) var updateRequired = false
     private(set) var folders: [Folder]?
     private(set) var foldersError: String?
     var folderIds: [String] = []
@@ -55,6 +57,10 @@ final class ShareModel {
     func saveFolders() async -> Bool {
         let cardIds = savedCardIds
         guard let convex else { return true }
+        guard !TeakServices.requiresUpdate() else {
+            detailsError = tr("native.app.updateRequired.message")
+            return false
+        }
         let change = FolderChoice.change(selected: folderIds, saved: savedFolderIds, cardCount: cardIds.count)
         guard change != .none else { return true }
         isSavingDetails = true
@@ -130,16 +136,22 @@ final class ShareModel {
         let user = try? await session.restore()
         let convex = TeakServices.http(session: session)
         self.convex = convex
+        // Refreshes the cached minimum the imports below and the detail saves check.
+        if user != nil { try? await TeakServices.requireCurrentVersion(using: convex) }
         let pipeline = UploadPipeline(convex: convex, source: CardSource.shareIntent)
         let importer = ShareImporter(
             createText: { text in
-                try await convex.mutation(ConvexFunctions.createCard, LinkDetection.resolve(text).createArgs(source: CardSource.shareIntent))
+                try TeakServices.requireCurrentVersion()
+                return try await convex.mutation(ConvexFunctions.createCard, LinkDetection.resolve(text).createArgs(source: CardSource.shareIntent))
             },
             upload: { item in
+                try TeakServices.requireCurrentVersion()
                 _ = await drawing[item.fileURL]?.value
                 return try await pipeline.upload(item)
             })
-        phase = .done(await importer.importItems(items, isAuthenticated: user != nil))
+        let result = await importer.importItems(items, isAuthenticated: user != nil)
+        updateRequired = !result.isComplete && TeakServices.requiresUpdate()
+        phase = .done(result)
     }
 }
 
@@ -192,7 +204,7 @@ struct ShareView: View {
             .onChange(of: focus) { _, field in if field != nil { startEditing() } }
             .onChange(of: isPickingFolders) { _, picking in if picking { startEditing() } }
             .onChange(of: model.phase) { _, phase in
-                if case let .done(result) = phase, !result.isComplete, !result.needsSignIn { shake() }
+                if case let .done(result) = phase, !result.isComplete, !result.needsSignIn, !model.updateRequired { shake() }
             }
             .sheet(isPresented: $isPickingFolders, onDismiss: { Task { await model.saveFolders() } }) {
                 @Bindable var model = model
@@ -329,7 +341,7 @@ struct ShareView: View {
         case .saving: .saving
         case .empty: .attention
         case let .done(result):
-            if result.needsSignIn { .attention } else if result.isComplete { .saved } else if result.isPartial { .partial } else { .failed }
+            if result.needsSignIn || model.updateRequired { .attention } else if result.isComplete { .saved } else if result.isPartial { .partial } else { .failed }
         }
     }
 
@@ -340,6 +352,9 @@ struct ShareView: View {
         case let .done(result):
             if result.needsSignIn {
                 tr("native.share.signInRequired")
+            } else if model.updateRequired {
+                // A partial save keeps its count; the message below says why the rest stopped.
+                result.isPartial ? Self.partialSummary(result) : tr("native.app.updateRequired.title")
             } else if result.isComplete {
                 Self.savedSummary(result)
             } else {
@@ -355,6 +370,8 @@ struct ShareView: View {
         case let .done(result):
             if result.needsSignIn {
                 tr("native.share.signInMessage")
+            } else if model.updateRequired {
+                tr("native.app.updateRequired.message")
             } else if result.isComplete {
                 result.successfulItems == 1 ? model.preview?.title : nil
             } else {

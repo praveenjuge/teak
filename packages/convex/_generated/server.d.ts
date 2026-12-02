@@ -37,6 +37,8 @@ type Env = {
   readonly FILES_BASE: string | undefined;
   readonly FILES_SIGNING_SECRET: string | undefined;
   readonly INBOUND_EMAIL_DOMAIN: string | undefined;
+  readonly MINIMUM_ANDROID_APP_VERSION: string | undefined;
+  readonly MINIMUM_APPLE_APP_VERSION: string | undefined;
   readonly POLAR_ACCESS_TOKEN: string | undefined;
   readonly POLAR_SERVER: string | undefined;
   readonly POSTHOG_INTERNAL_ACCOUNTS: string | undefined;

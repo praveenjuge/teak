@@ -126,6 +126,9 @@
     <string name="native_app_saveRequest_savingTitle">Salvando</string>
     <string name="native_app_saveRequest_signedOutMessage">Abra o Teak e entre. Depois, execute o atalho de novo.</string>
     <string name="native_app_typeToConfirm">Digite “%1$s”</string>
+    <string name="native_app_updateRequired_action">Atualizar</string>
+    <string name="native_app_updateRequired_message">Esta versão do Teak não consegue mais sincronizar seus cards. Atualize para continuar usando.</string>
+    <string name="native_app_updateRequired_title">Atualize o Teak</string>
     <string name="native_app_upgrade">Fazer upgrade…</string>
     <string name="native_app_uploadProgress">Salvando %1$s de %2$s…</string>
     <string name="native_auth_continueWithApple">Continuar com a Apple</string>

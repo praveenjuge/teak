@@ -126,6 +126,9 @@
     <string name="native_app_saveRequest_savingTitle">Saving</string>
     <string name="native_app_saveRequest_signedOutMessage">Open Teak and sign in, then run the shortcut again.</string>
     <string name="native_app_typeToConfirm">Type “%1$s”</string>
+    <string name="native_app_updateRequired_action">Update</string>
+    <string name="native_app_updateRequired_message">This version of Teak can no longer sync your cards. Update to keep using it.</string>
+    <string name="native_app_updateRequired_title">Update Teak</string>
     <string name="native_app_upgrade">Upgrade…</string>
     <string name="native_app_uploadProgress">Saving %1$s of %2$s…</string>
     <string name="native_auth_continueWithApple">Continue with Apple</string>

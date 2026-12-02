@@ -44,6 +44,21 @@ private func request() -> AuthKitRequest {
         #expect(SignInMethod.google.prefersEphemeralSession)
         #expect(SignInMethod.emailSignIn.prefersEphemeralSession)
     }
+
+    @Test func asksForAnUpdateBelowTheBackendsMinimumVersion() throws {
+        let current = Data("""
+        {"primary":"workos","signupsDisabled":false,"accountChangesPaused":false,"authKitClientId":"\(Fixture.clientId)",
+         "minimumAppVersions":{"android":"1.0.0","apple":"1.0.98"}}
+        """.utf8)
+        let mode = try AuthMode.parse(current)
+        #expect(mode.requiresUpdate(appVersion: "1.0.97"))
+        #expect(!mode.requiresUpdate(appVersion: "1.0.98"))
+        // A cached or older response without minimums never blocks the app.
+        let older = Data(#"{"primary":"workos","signupsDisabled":false,"authKitClientId":"\#(Fixture.clientId)"}"#.utf8)
+        #expect(try !AuthMode.parse(older).requiresUpdate(appVersion: "0.0.1"))
+        // The cache round trip keeps the minimum.
+        #expect(try AuthMode.parse(JSONEncoder().encode(mode)) == mode)
+    }
 }
 
 @Suite(.english) struct SessionTests {
@@ -374,6 +389,43 @@ final class Counter: @unchecked Sendable {
                                 webURL: URL(string: "https://app.teakvault.com")!,
                                 appGroup: "group.test", keychainAccessGroup: nil, posthogToken: nil, environment: "test")
         #expect(config.planURL.absoluteString == "https://app.teakvault.com/settings/plan")
+    }
+
+    @Test func shortcutsReadTheMinimumVersionTheAppCached() throws {
+        let group = "group.test.min-version.\(UUID().uuidString)"
+        let config = TeakConfig(convexURL: URL(string: "https://convex.invalid")!, webURL: URL(string: "https://web.invalid")!,
+                                appGroup: group, keychainAccessGroup: nil, posthogToken: nil, environment: "test",
+                                version: "1.0.97")
+        defer { UserDefaults().removePersistentDomain(forName: group) }
+        #expect(!TeakServices.requiresUpdate(config: config))
+        try TeakServices.requireCurrentVersion(config: config)
+        let mode = AuthMode(signupsDisabled: false, authKitClientId: Fixture.clientId,
+                            minimumAppVersions: .init(apple: "1.0.98"))
+        TeakServices.sharedDefaults(config: config).set(try JSONEncoder().encode(mode),
+                                                       forKey: TeakServices.authModeCacheKey(config: config))
+        #expect(TeakServices.requiresUpdate(config: config))
+        #expect(throws: TeakError.self) { try TeakServices.requireCurrentVersion(config: config) }
+    }
+
+    @Test func shortcutsAndExtensionsAskTheServerForItsMinimum() async throws {
+        let group = "group.test.min-version-live.\(UUID().uuidString)"
+        let config = TeakConfig(convexURL: URL(string: "https://convex.invalid")!, webURL: URL(string: "https://web.invalid")!,
+                                appGroup: group, keychainAccessGroup: nil, posthogToken: nil, environment: "test",
+                                version: "1.0.97")
+        defer { UserDefaults().removePersistentDomain(forName: group) }
+        nonisolated(unsafe) var minimum = "1.0.98"
+        let transport = ScriptedTransport { _, _ in
+            (200, ["status": "success", "value": ["primary": "workos", "signupsDisabled": false,
+                                                    "authKitClientId": Fixture.clientId,
+                                                    "minimumAppVersions": ["android": "1.0.0", "apple": minimum]]])
+        }
+        let convex = ConvexHTTP(baseURL: config.convexURL, transport: transport) { nil }
+        // Nothing cached yet, so only the server's answer can stop the save.
+        await #expect(throws: TeakError.self) { try await TeakServices.requireCurrentVersion(using: convex, config: config) }
+        #expect(TeakServices.requiresUpdate(config: config), "the answer is cached for the app and the extensions")
+        minimum = "1.0.97"
+        try await TeakServices.requireCurrentVersion(using: convex, config: config)
+        #expect(!TeakServices.requiresUpdate(config: config))
     }
 
     @Test func aServerCursorErrorIsTypedSoPagingCanRestart() {
