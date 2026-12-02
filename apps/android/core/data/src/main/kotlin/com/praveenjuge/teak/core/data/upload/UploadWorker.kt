@@ -80,9 +80,10 @@ class UploadWorker @AssistedInject constructor(
             ?: TeakException(null, "Upload failed: ${cause?.javaClass?.simpleName}", cause, UiText.of("native.errors.generic"))
         if (error.code == TeakException.OFFLINE) {
             val failures = offlineFailures(path)
-            // Where the count can't be saved, the run count bounds the retries instead.
+            // A count that can't be saved never deletes the file: `runAttemptCount` also counts runs held
+            // for an app update, so it can't stand in for the network failures.
             val counted = recordOfflineFailures(path, failures + 1)
-            if (if (counted) failures < MAX_RETRIES else runAttemptCount < MAX_RETRIES) return Result.retry()
+            if (!counted || failures < MAX_RETRIES) return Result.retry()
         }
         cleanUp(path)
         if (error.code != TeakException.CARD_LIMIT_REACHED) return continueQueue(name, error)
