@@ -54,6 +54,12 @@ enum BackgroundCapture {
             services.showMainWindow()
             return
         }
+        guard !services.app.updateRequired else {
+            finished?(false)
+            CaptureHUD.show(tr("native.app.updateRequired.message"), isError: true)
+            services.showMainWindow()
+            return
+        }
         Task {
             let before = services.capture.savedCount
             if let failure = await services.capture.save(items, showsAlert: false) {
@@ -229,6 +235,10 @@ private struct QuickCaptureView: View {
     private func save() {
         guard app.user != nil else {
             CaptureHUD.show(tr("apple.mac.signInFirst"), isError: true)
+            return
+        }
+        guard !app.updateRequired else {
+            CaptureHUD.show(tr("native.app.updateRequired.message"), isError: true)
             return
         }
         Task {
@@ -430,6 +440,10 @@ final class MenuBarItem: NSObject, NSMenuDelegate, NSDraggingDestination, NSWind
         let services = AppServices.shared
         guard services.app.user != nil else {
             CaptureHUD.show(tr("apple.mac.signInFirst"), isError: true)
+            return services.showMainWindow()
+        }
+        guard !services.app.updateRequired else {
+            CaptureHUD.show(tr("native.app.updateRequired.message"), isError: true)
             return services.showMainWindow()
         }
         services.router.record()
