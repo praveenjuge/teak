@@ -39,6 +39,7 @@ Each feature file has an H1 title and one paragraph on the user-visible behavior
 - [Palette colors](./palette-colors.md) covers adding and removing a palette's colors in the card dialog, its limits, color search, and `addColors`/`removeColors` in the API, MCP, SDK and CLI.
 - [Settings](./settings.md) covers the Settings pages, their nav and `G S` shortcut, theme, devices, API keys, plan and usage, and delete account.
 - [API, CLI and MCP](./api-cli-mcp.md) covers the REST API, CLI and MCP server with an API key.
+- [App API](./app-api.md) covers `POST /app/<module>/<name>`, the apps' Convex functions over HTTP with an AuthKit session: parity with the Convex client, writes, signed-out answers, errors and the edge proxy.
 - [Teak in Claude](./claude-connector.md) covers the card view MCP clients render for Teak's card tools, the Claude plugin from this repository's marketplace, and the reviewer-account seed.
 - [Link transcripts and video facts](./link-transcripts.md) covers Vimeo and podcast transcripts found by a spoken phrase, and YouTube's Channel, Length and Uploaded facts.
 - [Card links](./card-links.md) covers `[[` links, their pills, "Missing card", "Linked from", and `links`/`backlinks` in the API, MCP, SDK and CLI.

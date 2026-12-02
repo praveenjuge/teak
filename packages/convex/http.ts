@@ -1,5 +1,6 @@
 import { EDGE_IDENTITY_PATH, WORKFLOW_RPC_PATH } from "@teak/files-protocol";
 import { httpRouter, type PublicHttpAction } from "convex/server";
+import { appApiV1 } from "./appApi/http";
 import { polarWebhookEvents } from "./billing";
 import { polar } from "./billing/polar";
 import { edgeIdentityV1 } from "./edgeIdentity";
@@ -16,6 +17,7 @@ import {
   type StandaloneOperationId,
 } from "./publicApi/http/router";
 import { openApiV1 } from "./publicApi/openApi/spec";
+import { APP_API_PATH_PREFIX } from "./shared/appApiContract";
 import {
   OAUTH_PROTECTED_RESOURCE_PATHS,
   PUBLIC_API_OPERATION_IDS,
@@ -83,6 +85,19 @@ http.route({ path: "/v1", method: "OPTIONS", handler: discoveryV1 });
 http.route({ pathPrefix: "/v1/", method: "OPTIONS", handler: v1CorsPreflight });
 
 http.route({ path: "/openapi.json", method: "GET", handler: openApiV1 });
+
+// The apps' private routes (shared/appApiContract.ts). The handler answers
+// 404 or 405 itself for a path or method no function takes.
+for (const method of [
+  "GET",
+  "POST",
+  "PATCH",
+  "PUT",
+  "DELETE",
+  "OPTIONS",
+] as const) {
+  http.route({ pathPrefix: APP_API_PATH_PREFIX, method, handler: appApiV1 });
+}
 
 for (const path of ["/mcp", "/mcp/"]) {
   for (const method of ["GET", "POST", "DELETE", "OPTIONS"] as const) {

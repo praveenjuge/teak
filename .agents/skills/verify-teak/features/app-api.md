@@ -1,0 +1,48 @@
+# App API
+
+The web, Apple and Android apps can reach every Convex function they call over plain HTTP, signed in with their AuthKit session: `POST /app/<module>/<name>` with the function's arguments as the JSON body answers with the same value the Convex client gets. Requests reach Convex directly or through the Core Worker's edge proxy at `/api/app/...`.
+
+## Sub-features
+
+- `app-api-parity` answers each listed function (`packages/convex/shared/appApiContract.ts`) with the same JSON the Convex client returns for the same session, directly and through the edge proxy.
+- `app-api-writes` runs mutations and actions: a card created with `cards/createCard` is readable through the Convex client, and `cards/updateCardField` with `field: "delete"` moves it to Trash.
+- `app-api-signed-out` keeps each function's own signed-out answer: `auth/getAuthMode` answers, `auth/getCurrentUser` answers `null`, and a write answers 401 `UNAUTHENTICATED` with the function's ConvexError `data`. A made-up bearer is the same as none.
+- `app-api-errors` answers a refused argument (missing or extra field) with 400 `INVALID_INPUT` and Convex's `ArgumentValidationError` text, a bad pagination cursor with 400, an unlisted function with 404 `NOT_FOUND`, any method but `POST` with 405 and `Allow: POST, OPTIONS`, a `RATE_LIMITED` function error with 429 and `Retry-After`, and the web app's preflight with 204 and `Access-Control-Allow-Origin: *`.
+- `app-api-edge` passes a request with a bearer through the edge proxy without the edge rate limits; one without a bearer gets them like any request.
+
+## How to get to it (user POV)
+
+- No screen calls it yet; the apps move onto it one by one. Drive it with `curl`.
+- Directly: `$SITE/app/<module>/<name>` (the dev stack's `apiOrigin` in `.agents/.state/stack.json`).
+- Through the edge proxy: `https://teakvault.com/api/app/...` in production; on a local stack (`bun run dev --local`), `http://localhost:<coreWorker port>/api/app/...`.
+- The OpenAPI document is `packages/convex/appApi/openapi.json`, not served.
+
+## Driving it with curl and scripts/api-key.ts
+
+Preconditions:
+
+- The dev stack runs this checkout's backend (`bun run dev --push --detach`), so the routes exist on the deployment.
+- Get a session token (15 minutes; run it again when calls start answering signed out):
+
+```bash
+bun .agents/skills/verify-teak/scripts/api-key.ts session
+export TOKEN="$(jq -r .accessToken .agents/.state/verify/session.json)"
+export SITE="$(jq -r .apiUrl .agents/.state/verify/session.json)"
+E=.agents/.state/verify/<run-id> && mkdir -p "$E"
+app() { curl -sS -w '  [%{http_code}]\n' -X POST "$SITE/app/$1" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "${2:-{\}}"; }
+```
+
+Steps:
+
+- **Parity.** `app auth/getCurrentUser`, `app cards/trashCount`, `app folders/listFolders` and `app cards/searchCardsPaginated '{"paginationOpts":{"cursor":null,"numItems":5}}'` each answer 200 with the account's own data (the seeded "Start here" folder, the account's email). Save to `$E/app-parity.txt`. For a byte-for-byte comparison with the Convex client, run the same functions with `ConvexHttpClient` and `setAuth("$TOKEN")` and compare the JSON.
+- **Write.** `app cards/createCard '{"content":"verify-<run-id> app api"}'` answers 200 with a card id; `GET $SITE/v1/cards/<id>` with an API key ([api-cli-mcp](./api-cli-mcp.md)), or the web app's search for the marker, shows the card. `app cards/updateCardField '{"cardId":"<id>","field":"delete"}'` answers 200 `null` and the card is in Trash. Save to `$E/app-write.txt`.
+- **Signed out.** Without the `Authorization` header: `auth/getAuthMode` answers 200; `auth/getCurrentUser` answers 200 `null`; `cards/createCard` answers 401 `{"code":"UNAUTHENTICATED",…,"data":{"code":"UNAUTHENTICATED",…}}`. With `Authorization: Bearer aaa.bbb.ccc`, the same.
+- **Errors.** `app cards/getCard` (no `id`) answers 400 `INVALID_INPUT` naming the missing field; `app admin/deleteEverything` answers 404; `curl -i "$SITE/app/cards/trashCount"` (GET) answers 405 with `Allow: POST, OPTIONS`; `curl -i -X OPTIONS "$SITE/app/cards/trashCount" -H "Origin: $(jq -r .urls.appOrigin .agents/.state/stack.json)" -H "Access-Control-Request-Method: POST"` answers 204 with `Access-Control-Allow-Origin: *`. Save to `$E/app-errors.txt`.
+- **Edge proxy.** On a local stack (`bun run dev --local --detach`), run `api-key.ts session` again (it signs in to the stack's WorkOS emulator) and repeat **Parity** with `SITE` set to `http://localhost:<coreWorker port>/api` (`ports.coreWorker` in `.agents/.state/stack.json`): the same bodies. A request there with a bearer is never answered 429 by the edge.
+
+## Gotchas
+
+- The routes exist only where this checkout's backend is pushed; on a deployment without them every path answers "No matching routes found".
+- Bodies are Convex's JSON: a 64-bit integer is `{"$integer": "<base64>"}`, bytes `{"$bytes": "<base64>"}`. An empty body is `{}`.
+- Session tokens last 15 minutes; an expired one is treated as signed out (200 `null` from `getCurrentUser`, 401 on writes), not as an error.
+- `scripts/repo/app-api.test.ts` fails when an app calls a function the list lacks, or the committed `openapi.json` is stale; regenerate it with `bun --no-env-file run scripts/app-api/openapi.ts`.

@@ -95,6 +95,8 @@ The Monday `sweep-orphaned-objects` cron first runs `embedding/sweep:sweepVector
 
 The REST API, the MCP server, the OpenAPI spec and the OAuth discovery documents are Convex HTTP routes. In production, `teakvault.com/api`, `/mcp` and the discovery documents reach Convex only through the Core Worker's edge proxy (`apps/core-worker/src/edge/apiProxy.ts`), which also rate-limits them. The Core Worker's routes run before the docs site, which has no rewrites for them. The [API](/docs/api), [MCP](/docs/mcp), [SDK](/docs/sdk) and [CLI](/docs/cli) offer the same operations, and a test keeps them in step ([Adding a Feature](/docs/adding-a-feature#one-feature-every-surface)).
 
+The apps have private routes beside it, the app API: `POST /app/<module>/<name>` on Convex (`teakvault.com/api/app/<module>/<name>` through the edge proxy) runs one of the Convex functions the web, Apple and Android apps call, signed in with the app's AuthKit session, and answers with the function's own result. It reaches Convex through the same edge proxy; a request carrying a session skips the edge rate limits, which can't recognize one. Its OpenAPI document is generated from the functions' validators (`packages/convex/appApi/openapi.json`) and isn't published.
+
 ## Save by email
 
 Mail to `save@in.teakvault.com` arrives through Cloudflare Email Routing at the Core Worker's email handler (`apps/core-worker/src/email`), which checks the sender's DMARC result and posts a signed request to Convex. Convex finds the account and makes the cards; attachments go to the Core Worker's own signed upload URLs, so their bytes never pass through Convex.
@@ -144,6 +146,8 @@ Import with the `@/` alias when you leave a feature folder. Tests go in a `__tes
 ### Convex backend (`packages/convex`)
 
 Read `packages/convex/_generated/ai/guidelines.md` before editing; its Convex rules override general guidance. Tables and indexes live in `schema.ts` (validators in `schema/validators/`), schedules in `cronSchedules.ts`. Schema changes, indexes and backfills follow [Adding a Feature](/docs/adding-a-feature); tests follow [Testing](/docs/testing#where-files-go).
+
+A public function the web, Apple or Android app calls is listed in `shared/appApiContract.ts`, with its kind and a return validator. After adding one or changing its arguments or result, run `bun --no-env-file run scripts/app-api/openapi.ts`; `scripts/repo/app-api.test.ts` fails while the list or the document is out of step with the apps' call sites.
 
 ### Apple app (`apps/apple`)
 

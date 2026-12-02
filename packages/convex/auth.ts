@@ -10,11 +10,20 @@ import {
 import { getSessionProfile } from "./securitySessions";
 import type { MinimumAppVersions } from "./shared/appVersions";
 
+const sessionUserFields = {
+  _id: v.string(),
+  email: v.string(),
+  emailVerified: v.boolean(),
+  name: v.optional(v.union(v.string(), v.null())),
+  image: v.optional(v.union(v.string(), v.null())),
+};
+
 export const getAuthUserHandler = async (ctx: QueryCtx) =>
   (await getSessionProfile(ctx))?.user ?? null;
 
 export const getAuthUser = query({
   args: {},
+  returns: v.union(v.object(sessionUserFields), v.null()),
   handler: getAuthUserHandler,
 });
 
@@ -63,6 +72,15 @@ export const getCurrentUserHandler = async (ctx: QueryCtx) => {
 
 export const getCurrentUser = query({
   args: {},
+  returns: v.union(
+    v.object({
+      ...sessionUserFields,
+      hasPremium: v.boolean(),
+      cardCount: v.number(),
+      canCreateCard: v.boolean(),
+    }),
+    v.null()
+  ),
   handler: getCurrentUserHandler,
 });
 
@@ -84,5 +102,9 @@ export const getCardCreationStatusHandler = async (ctx: QueryCtx) => {
 
 export const getCardCreationStatus = query({
   args: {},
+  returns: v.union(
+    v.object({ hasPremium: v.boolean(), canCreateCard: v.boolean() }),
+    v.null()
+  ),
   handler: getCardCreationStatusHandler,
 });

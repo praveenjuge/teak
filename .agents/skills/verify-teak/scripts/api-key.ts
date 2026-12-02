@@ -13,7 +13,9 @@
  *   bun .agents/skills/verify-teak/scripts/api-key.ts mint
  *   bun .agents/skills/verify-teak/scripts/api-key.ts check    # 200 or 401
  *   bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # also clears a key revoked in Settings
+ *   bun .agents/skills/verify-teak/scripts/api-key.ts session  # an AuthKit access token, for the app API (dev or local stack)
  * Then: export TEAK_API_KEY="$(jq -r .key .agents/.state/verify/api-key.json)"
+ * The session token (15 minutes) goes to .agents/.state/verify/session.json.
  */
 
 import {
@@ -26,6 +28,10 @@ import {
 import { dirname, join } from "node:path";
 import { WorkOS } from "@workos-inc/node";
 import { api } from "../../../../packages/convex/_generated/api.js";
+import {
+  EMULATOR_API_KEY,
+  EMULATOR_CLIENT_ID,
+} from "../../../../scripts/dev/local-stack/config.ts";
 import { loadTargetEnv } from "../../../../scripts/env/env-loader.ts";
 import { currentStack } from "../../../../scripts/lib/stack-state.ts";
 import { waitForTeakAccount } from "../../../../scripts/lib/teak-account.ts";
@@ -34,6 +40,7 @@ import { readDevWorkosApiKey } from "../../../../scripts/setup/setup-workos.ts";
 
 const ROOT = join(import.meta.dir, "../../../..");
 const KEY_PATH = join(ROOT, ".agents/.state/verify/api-key.json");
+const SESSION_PATH = join(ROOT, ".agents/.state/verify/session.json");
 
 const fail = (message: string): never => {
   console.error(`api-key: ${message}`);
@@ -72,7 +79,60 @@ const signIn = async () => {
     accessToken,
     convexUrl: state.urls.convexUrl,
   });
-  return { client, apiUrl: state.urls.apiOrigin };
+  return { accessToken, client, apiUrl: state.urls.apiOrigin };
+};
+
+/**
+ * A session on the local stack (`bun run dev --local`), signed in to its
+ * WorkOS emulator as the stack's own account.
+ */
+const signInToEmulator = async () => {
+  const { state } = currentStack(ROOT);
+  const origin = state?.urls.emulatorOrigin;
+  if (!(state?.account && origin)) {
+    return fail("the local stack has no WorkOS emulator or account");
+  }
+  // The origin is this checkout's local emulator, from its stack state.
+  const response = await fetch(
+    new URL("/user_management/authenticate", origin),
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${EMULATOR_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        client_id: EMULATOR_CLIENT_ID,
+        client_secret: EMULATOR_API_KEY,
+        email: state.account.email,
+        grant_type: "password",
+        password: state.account.password,
+      }),
+    }
+  );
+  if (!response.ok) {
+    return fail(`WorkOS emulator sign-in failed (${response.status})`);
+  }
+  const { access_token: accessToken } = (await response.json()) as {
+    access_token?: unknown;
+  };
+  return { accessToken: String(accessToken), apiUrl: state.urls.apiOrigin };
+};
+
+/** The app API signs in with the session itself, as the apps do. */
+const session = async () => {
+  const { phase, state } = currentStack(ROOT);
+  const { accessToken, apiUrl } =
+    phase === "ready" && state?.mode === "e2e"
+      ? await signInToEmulator()
+      : await signIn();
+  mkdirSync(dirname(SESSION_PATH), { recursive: true });
+  writeFileSync(
+    SESSION_PATH,
+    `${JSON.stringify({ accessToken, apiUrl }, null, 2)}\n`,
+    { mode: 0o600 }
+  );
+  console.log(`api-key: saved a 15-minute session token to ${SESSION_PATH}`);
 };
 
 const mint = async () => {
@@ -160,7 +220,9 @@ if (import.meta.main) {
     await check();
   } else if (command === "revoke") {
     await revoke();
+  } else if (command === "session") {
+    await session();
   } else {
-    fail("usage: api-key.ts mint | check | revoke");
+    fail("usage: api-key.ts mint | check | revoke | session");
   }
 }
