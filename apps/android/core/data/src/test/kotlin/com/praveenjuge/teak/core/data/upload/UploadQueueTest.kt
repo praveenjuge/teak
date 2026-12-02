@@ -18,6 +18,7 @@ import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.convex.TeakException
 import com.praveenjuge.teak.core.model.AuthMode
 import com.praveenjuge.teak.core.model.UiText
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -45,10 +46,10 @@ class UploadQueueTest {
     private val server = MockWebServer().apply { start() }
     private val convex = FakeConvexApi()
     private val uploader = FileUploader(convex, OkHttpClient())
-    private var authMode: AuthMode? = null
+    private val authMode = MutableStateFlow<AuthMode?>(null)
     private val factory = object : WorkerFactory() {
         override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-            UploadWorker(appContext, workerParameters, uploader, UpdateGate({ authMode }, "1.0.97"))
+            UploadWorker(appContext, workerParameters, uploader, UpdateGate(authMode, "1.0.97"))
     }
 
     @Before
@@ -96,7 +97,7 @@ class UploadQueueTest {
 
     @Test
     fun `below the server's minimum version a queued file waits, still staged`() {
-        authMode = minimum("1.0.98")
+        authMode.value = minimum("1.0.98")
         val file = staged("photo.jpg", "image/jpeg")
         WorkManagerUploadRepository(context).enqueue(listOf(file))
         val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
@@ -162,7 +163,7 @@ class UploadQueueTest {
 
     @Test
     fun `at the server's minimum version a queued file uploads`() {
-        authMode = minimum("1.0.97")
+        authMode.value = minimum("1.0.97")
         server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"e\""))
         WorkManagerUploadRepository(context).enqueue(listOf(staged("photo.jpg", "image/jpeg")))
         runQueue()

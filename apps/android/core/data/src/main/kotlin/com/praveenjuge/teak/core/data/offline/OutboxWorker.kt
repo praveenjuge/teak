@@ -44,6 +44,8 @@ class OutboxWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         // A run WorkManager starts with the app closed comes before the session is restored and the client signs in.
         val owner = withTimeoutOrNull(READY_TIMEOUT_MS) { signedInUser() } ?: return Result.retry()
+        // Online now, so the minimum version should be known; without it, nothing is sent unchecked.
+        if (!gate.awaitAuthMode()) return Result.retry()
         while (true) {
             val next = outbox.next() ?: return Result.success()
             // Checked before every send, so a minimum raised mid-run keeps the rest queued.
