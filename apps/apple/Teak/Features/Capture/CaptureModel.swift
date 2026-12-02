@@ -35,6 +35,14 @@ final class CaptureModel {
 
     var isUploading: Bool { upload != nil }
 
+    /// Set while this version is older than the server's minimum (from the auth mode the app keeps cached),
+    /// so every capture path, the Mac's own windows included, saves nothing.
+    private var updateRequiredAlert: Alert? {
+        TeakServices.requiresUpdate()
+            ? Alert(title: tr("native.app.updateRequired.title"), message: tr("native.app.updateRequired.message"))
+            : nil
+    }
+
     @discardableResult
     func saveText(_ raw: String) async -> String? {
         // A second Return or ⌘Return can queue before the first save sets the flag; it saves nothing.
@@ -49,6 +57,7 @@ final class CaptureModel {
         guard !text.isEmpty else {
             return .failure(Alert(title: tr("native.share.nothingToSave"), message: tr("native.capture.nothingToSaveMessage")))
         }
+        if let updateRequiredAlert { return .failure(updateRequiredAlert) }
         isSavingText = true
         defer { isSavingText = false }
         do {
@@ -107,6 +116,8 @@ final class CaptureModel {
         for file in files {
             // Signing out drops the rest: they belong to the account that queued them.
             guard queuedIn == epoch, !Task.isCancelled else { return nil }
+            // Checked before each file, so a minimum raised mid-batch keeps the rest from saving.
+            if let updateRequiredAlert { return updateRequiredAlert }
             do {
                 _ = try await pipeline.upload(file)
                 guard queuedIn == epoch else { return nil }

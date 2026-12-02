@@ -17,7 +17,10 @@ class UpdateGate(private val authMode: StateFlow<AuthMode?>, private val version
     constructor(account: AccountRepository, config: TeakConfig) : this(account.authMode, config.versionName)
 
     val holdsWrites: Boolean
-        get() = authMode.value?.requiresUpdate(versionName) == true
+        get() = holdsWrites(authMode.value)
+
+    /** Whether [mode], such as one just read from the server, says this version is too old to write. */
+    fun holdsWrites(mode: AuthMode?): Boolean = mode?.requiresUpdate(versionName) == true
 
     /**
      * Waits up to [timeoutMs] for the server's minimum (cached or live). False when it never came, so a
