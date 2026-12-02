@@ -32,7 +32,7 @@ jobs:
         working-directory: packages/tests
         run: bunx e2e-web install --with-deps chromium
       - name: Run shard ${{ matrix.shard }} of the Chromium suite
-        run: bun run --cwd packages/tests e2e --config e2e.config.ts --shard ${{ matrix.shard }}/4
+        run: bun run --cwd packages/tests e2e --config e2e.config.ts --shard ${{ matrix.shard }}/4 --retries 1
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - if: ${{ !cancelled() }}

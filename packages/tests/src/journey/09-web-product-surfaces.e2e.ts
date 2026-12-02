@@ -200,7 +200,9 @@ https://example.com/editor
           } | null;
           return processing?.metadata?.status;
         },
-        { timeout: 180_000 }
+        // Under the API key's 120 requests a minute, which the next test
+        // in this describe also spends.
+        { timeout: 180_000, interval: 1000 }
       )
       .toBe("completed");
   });
