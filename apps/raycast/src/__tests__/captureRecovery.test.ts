@@ -47,6 +47,7 @@ test.each(["expired", "empty", "revoked-refresh-only"])(
       if (url.includes("teak-oauth-clients")) {
         return Promise.resolve(
           Response.json({
+            primary: "workos",
             issuer,
             clients: Object.fromEntries(
               ["cli", "raycast", "chrome", "firefox", "safari"].map((name) => [
