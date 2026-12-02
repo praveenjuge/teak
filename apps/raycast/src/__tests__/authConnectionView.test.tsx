@@ -133,6 +133,7 @@ test("real auth hook reports discovery failure and Retry recovers saved credenti
       }
       if (url.includes("teak-oauth-clients")) {
         return {
+          primary: "workos",
           issuer,
           clients: Object.fromEntries(
             ["cli", "raycast", "chrome", "firefox", "safari"].map((surface) => [
@@ -183,6 +184,7 @@ const serveDiscovery = () => {
     if (url.includes("teak-oauth-clients")) {
       return Promise.resolve(
         Response.json({
+          primary: "workos",
           clients: Object.fromEntries(
             ["cli", "raycast", "chrome", "firefox", "safari"].map((surface) => [
               surface,

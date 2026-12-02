@@ -56,6 +56,7 @@ const withDiscovery = (
       };
     } else if (url.includes("teak-oauth-clients")) {
       metadata = {
+        primary: "workos",
         issuer,
         clients: Object.fromEntries(
           ["cli", "raycast", "chrome", "firefox", "safari"].map((surface) => [
