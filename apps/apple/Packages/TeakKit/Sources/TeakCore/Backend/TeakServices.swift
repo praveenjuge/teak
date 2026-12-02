@@ -36,4 +36,10 @@ public enum TeakServices {
     public static func requiresUpdate(config: TeakConfig = .current) -> Bool {
         cachedAuthMode(config: config)?.requiresUpdate(appVersion: config.version) ?? false
     }
+
+    /// Throws the "Update Teak" message when this version is too old to write. Shortcuts and the
+    /// extensions call it before saving.
+    public static func requireCurrentVersion(config: TeakConfig = .current) throws {
+        if requiresUpdate(config: config) { throw TeakError(message: tr("native.app.updateRequired.message")) }
+    }
 }

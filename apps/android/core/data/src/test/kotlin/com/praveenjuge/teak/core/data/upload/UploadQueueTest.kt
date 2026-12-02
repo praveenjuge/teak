@@ -141,6 +141,26 @@ class UploadQueueTest {
     }
 
     @Test
+    fun `a staged file's own name never collides with its retry count`() {
+        convex.responses["cards:uploadAndCreateCard"] = {
+            throw TeakException(TeakException.OFFLINE, "Check your connection and try again.")
+        }
+        val file = staged(".offline-failures", "text/plain")
+        val worker = TestListenableWorkerBuilder<UploadWorker>(
+            context,
+            workDataOf(
+                UploadWorker.KEY_PATH to file.path,
+                UploadWorker.KEY_NAME to file.fileName,
+                UploadWorker.KEY_MIME to file.mimeType,
+                UploadWorker.KEY_SIZE to file.size,
+            ),
+        ).setWorkerFactory(factory).build()
+
+        assertEquals(ListenableWorker.Result.retry(), runBlocking { worker.doWork() })
+        assertEquals("bytes of .offline-failures", File(file.path).readText())
+    }
+
+    @Test
     fun `at the server's minimum version a queued file uploads`() {
         authMode = minimum("1.0.97")
         server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"e\""))

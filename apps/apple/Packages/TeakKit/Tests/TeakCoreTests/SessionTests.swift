@@ -398,11 +398,13 @@ final class Counter: @unchecked Sendable {
                                 version: "1.0.97")
         defer { UserDefaults().removePersistentDomain(forName: group) }
         #expect(!TeakServices.requiresUpdate(config: config))
+        try TeakServices.requireCurrentVersion(config: config)
         let mode = AuthMode(signupsDisabled: false, authKitClientId: Fixture.clientId,
                             minimumAppVersions: .init(apple: "1.0.98"))
         TeakServices.sharedDefaults(config: config).set(try JSONEncoder().encode(mode),
                                                        forKey: TeakServices.authModeCacheKey(config: config))
         #expect(TeakServices.requiresUpdate(config: config))
+        #expect(throws: TeakError.self) { try TeakServices.requireCurrentVersion(config: config) }
     }
 
     @Test func aServerCursorErrorIsTypedSoPagingCanRestart() {

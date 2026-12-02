@@ -129,21 +129,28 @@ class UploadWorker @AssistedInject constructor(
     }
 
     private fun cleanUp(path: String) {
-        StagingArea.slotOf(path)?.deleteRecursively()
+        StagingArea.slotOf(path)?.let { slot ->
+            StagingArea.failuresOf(slot).delete()
+            slot.deleteRecursively()
+        }
     }
 
     /**
-     * Network failures so far, kept beside the staged copy. `runAttemptCount` also counts runs held for an
-     * app update, which must not use up a file's retries.
+     * Network failures so far for this staged copy. `runAttemptCount` also counts runs held for an app
+     * update, which must not use up a file's retries.
      */
     private fun offlineFailures(path: String): Int =
-        StagingArea.slotOf(path)?.let { File(it, OFFLINE_FAILURES) }
+        StagingArea.slotOf(path)?.let(StagingArea::failuresOf)
             ?.takeIf { it.isFile }
             ?.let { runCatching { it.readText().trim().toInt() }.getOrNull() }
             ?: 0
 
     private fun recordOfflineFailures(path: String, count: Int) {
-        StagingArea.slotOf(path)?.let { runCatching { File(it, OFFLINE_FAILURES).writeText(count.toString()) } }
+        val file = StagingArea.slotOf(path)?.let(StagingArea::failuresOf) ?: return
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(count.toString())
+        }
     }
 
     private fun foregroundInfo(name: String, progress: Float): ForegroundInfo {
@@ -189,7 +196,6 @@ class UploadWorker @AssistedInject constructor(
         private const val CHANNEL_ID = "uploads"
         private const val NOTIFICATION_ID = 4101
         private const val MAX_RETRIES = 3
-        private const val OFFLINE_FAILURES = ".offline-failures"
     }
 
     /** WorkManager merges each upload's output into the next one's input, so no key here may match an input key. */

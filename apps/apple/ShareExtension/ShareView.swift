@@ -133,9 +133,11 @@ final class ShareModel {
         let pipeline = UploadPipeline(convex: convex, source: CardSource.shareIntent)
         let importer = ShareImporter(
             createText: { text in
-                try await convex.mutation(ConvexFunctions.createCard, LinkDetection.resolve(text).createArgs(source: CardSource.shareIntent))
+                try TeakServices.requireCurrentVersion()
+                return try await convex.mutation(ConvexFunctions.createCard, LinkDetection.resolve(text).createArgs(source: CardSource.shareIntent))
             },
             upload: { item in
+                try TeakServices.requireCurrentVersion()
                 _ = await drawing[item.fileURL]?.value
                 return try await pipeline.upload(item)
             })

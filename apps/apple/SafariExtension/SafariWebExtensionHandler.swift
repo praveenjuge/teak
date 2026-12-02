@@ -68,6 +68,7 @@ struct SafariRequests {
             return ["status": "error", "code": "openRegularWebsite"]
         }
         do {
+            try TeakServices.requireCurrentVersion()
             guard try await session.restore() != nil else { return ["status": "unauthenticated"] }
             let convex = TeakServices.http(session: session)
             // No duplicate check first: a page already in Teak moves to the top. `createCard`

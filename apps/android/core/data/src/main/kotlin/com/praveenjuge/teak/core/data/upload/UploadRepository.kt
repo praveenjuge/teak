@@ -38,12 +38,18 @@ import javax.inject.Singleton
 /** Copies wait here, outside the cache Android may clear, until their upload ends. */
 object StagingArea {
     private const val DIRECTORY = "uploads"
+    private const val FAILURES = "upload-failures"
 
     fun newSlot(context: Context): File = File(root(context), UUID.randomUUID().toString()).apply { mkdirs() }
 
     internal fun root(context: Context): File = File(context.noBackupFilesDir, DIRECTORY)
 
     internal fun slotOf(path: String): File? = File(path).parentFile?.takeIf { it.parentFile?.name == DIRECTORY }
+
+    /** A slot's count of network failures, kept outside every slot so no staged file name can match it. */
+    internal fun failuresOf(slot: File): File = File(File(slot.parentFile?.parentFile, FAILURES), slot.name)
+
+    internal fun failuresRoot(context: Context): File = File(context.noBackupFilesDir, FAILURES)
 }
 
 data class SkippedFile(val name: String, val reasonText: UiText) {
@@ -170,7 +176,10 @@ class WorkManagerUploadRepository @Inject constructor(
     override suspend fun discardAll() {
         workManager.cancelUniqueWork(UploadWorker.QUEUE).await()
         workManager.pruneWork().await()
-        withContext(Dispatchers.IO) { StagingArea.root(context).deleteRecursively() }
+        withContext(Dispatchers.IO) {
+            StagingArea.root(context).deleteRecursively()
+            StagingArea.failuresRoot(context).deleteRecursively()
+        }
     }
 
     override suspend fun sweepAbandoned() {
@@ -184,6 +193,9 @@ class WorkManagerUploadRepository @Inject constructor(
             StagingArea.root(context).listFiles().orEmpty()
                 .filter { it.path !in owned && it.lastModified() < cutoff }
                 .forEach { it.deleteRecursively() }
+            StagingArea.failuresRoot(context).listFiles().orEmpty()
+                .filterNot { File(StagingArea.root(context), it.name).exists() }
+                .forEach { it.delete() }
         }
     }
 
