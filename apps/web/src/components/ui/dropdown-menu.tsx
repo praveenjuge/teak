@@ -2,6 +2,7 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type * as React from "react";
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "vadivam-react";
 
+import { hideClosingMenu } from "../../lib/closingMenu";
 import { cn } from "../../lib/utils";
 
 type WithClassName<Props> = Omit<Props, "className"> & { className?: string };
@@ -51,6 +52,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           className={cn(MENU_POPUP_CLASS, "shadow-md", className)}
           data-slot="dropdown-menu-content"
+          render={hideClosingMenu}
           {...props}
         />
       </MenuPrimitive.Positioner>
@@ -248,6 +250,7 @@ function DropdownMenuSubContent({
         <MenuPrimitive.Popup
           className={cn(MENU_POPUP_CLASS, "shadow-lg", className)}
           data-slot="dropdown-menu-sub-content"
+          render={hideClosingMenu}
           {...props}
         />
       </MenuPrimitive.Positioner>

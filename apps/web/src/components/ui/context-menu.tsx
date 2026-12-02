@@ -1,7 +1,7 @@
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import type * as React from "react";
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "vadivam-react";
-
+import { hideClosingMenu } from "../../lib/closingMenu";
 import {
   ignoreMenuOpeningRelease,
   markContextMenuOpened,
@@ -120,6 +120,7 @@ function ContextMenuPopup({
       >
         <ContextMenuPrimitive.Popup
           className={cn(MENU_POPUP_CLASS, className)}
+          render={hideClosingMenu}
           {...props}
         />
       </ContextMenuPrimitive.Positioner>
