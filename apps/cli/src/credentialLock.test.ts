@@ -457,13 +457,14 @@ test("contenders never parse partial owner metadata during publication", async (
             "--no-env-file",
             "-e",
             `
-        import {writeFileSync} from "node:fs";
+        import {renameSync, writeFileSync} from "node:fs";
         const [modulePath,path,result] = process.argv.slice(1);
         const {withCredentialLock} = await import(modulePath);
         let message = "unexpected acquisition";
         try { await withCredentialLock(path, async () => {}, 40); }
         catch (error) { message = error.message; }
-        writeFileSync(result,message);
+        writeFileSync(result + ".tmp", message);
+        renameSync(result + ".tmp", result);
       `,
             modulePath,
             path,
