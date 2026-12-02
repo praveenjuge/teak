@@ -147,11 +147,11 @@ const makeQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
-        // Nothing is pushed any more: a screen reads again when it mounts or
-        // the window regains focus (unless it read in the last few seconds,
-        // as a route's prefetch or the page's seed just did), and after
-        // every write.
-        staleTime: 5000,
+        // Nothing is pushed any more: a screen reads again whenever it mounts
+        // or the window regains focus, and after every write, so a card saved
+        // elsewhere (the extension, the API) shows on the way back. A route's
+        // prefetch that just finished is read once more as its screen mounts.
+        staleTime: 0,
         refetchOnWindowFocus: true,
         retry: shouldRetry,
       },
