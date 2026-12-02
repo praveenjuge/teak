@@ -21,6 +21,8 @@ mock.module("@/lib/queryHooks", () => ({
     (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
   useAction: (...args: unknown[]) =>
     (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
+  useReadAction: (...args: unknown[]) =>
+    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
   useQuery: () => undefined,
 }));
 mock.module("../useDeviceSessions", () => ({

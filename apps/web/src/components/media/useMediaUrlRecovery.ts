@@ -1,7 +1,7 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAction } from "@/lib/queryHooks";
+import { useReadAction } from "@/lib/queryHooks";
 import {
   appendMediaRetryParam,
   canRetryMedia,
@@ -29,7 +29,7 @@ export function useMediaUrlRecovery({
   srcSet?: string;
   storageKey?: string;
 }) {
-  const refreshMediaUrl = useAction(api.cards.refreshCardMediaUrl);
+  const refreshMediaUrl = useReadAction(api.cards.refreshCardMediaUrl);
   const [display, setDisplay] = useState({ src, srcSet });
   const retried = useRef<boolean>(false);
   const resumeAt = useRef<{ playing: boolean; time: number } | null>(null);

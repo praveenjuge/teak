@@ -11,7 +11,7 @@ import {
 } from "@/lib/cardCopy";
 import { copyText } from "@/lib/clipboard";
 import { englishTranslator } from "@/lib/englishTranslators";
-import { useAction } from "@/lib/queryHooks";
+import { useReadAction } from "@/lib/queryHooks";
 import { sizeSvgRoot } from "@/lib/svgSize";
 
 export type ClipboardTranslator = TeakTranslator<"hooks.clipboard">;
@@ -179,7 +179,7 @@ interface CopyableCard extends CardToCopy {
  * image the same way (`copyImage`).
  */
 export function useCopyCard() {
-  const refresh = useAction(api.cards.refreshCardMediaUrl);
+  const refresh = useReadAction(api.cards.refreshCardMediaUrl);
   const { handleCopyImage } = useCardClipboard();
   const copyImage = useCallback(
     (card: CopyableCard) => {

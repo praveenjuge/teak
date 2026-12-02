@@ -324,6 +324,9 @@ export default defineSchema({
     ),
     isComplete: v.boolean(),
     computedAt: v.number(),
+    // When a rebuild claimed its refresh; the rebuilt summary replaces this
+    // row without it.
+    refreshingSince: v.optional(v.number()),
   }).index("by_userId", ["userId"]),
   userTagCounts: defineTable({
     userId: v.string(),

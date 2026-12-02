@@ -27,7 +27,7 @@ import {
   LEAVE_AFTER_DELETION_URL,
 } from "@/lib/accountDeletion";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
-import { useAction, useMutation, useQuery } from "@/lib/queryHooks";
+import { useMutation, useQuery, useReadAction } from "@/lib/queryHooks";
 import {
   NO_SETTINGS_DATA,
   type SettingsData,
@@ -56,7 +56,7 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
   const t = useTranslations("app.settings");
   const [loadingPlanId, setLoadingPlanId] = useState<string | null>(null);
   const checkoutOpenedRef = useRef(false);
-  const createCheckoutLink = useAction(api.billing.createCheckoutLink);
+  const createCheckoutLink = useReadAction(api.billing.createCheckoutLink);
 
   useEffect(() => {
     if (!(hasPremium && checkoutOpenedRef.current)) {

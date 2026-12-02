@@ -38,7 +38,10 @@ const withoutPageOpts = ({ paginationOpts: _, ...rest }: Args): Args => rest;
  */
 export class QueryCacheStore {
   readonly #client: QueryClient;
-  readonly #saved = new Map<string, { data: unknown; key: QueryKey }>();
+  readonly #saved = new Map<
+    string,
+    { after: unknown; data: unknown; key: QueryKey }
+  >();
 
   constructor(client: QueryClient) {
     this.#client = client;
@@ -107,20 +110,30 @@ export class QueryCacheStore {
     });
   }
 
-  /** Puts back everything this update changed. */
+  /**
+   * Puts back what this update changed, where nothing has changed it since.
+   * An answer another write or a read changed in the meantime is left as it
+   * is (putting back the older one would undo that change too), and the
+   * refresh after the write corrects it.
+   */
   restore() {
-    for (const { key, data } of this.#saved.values()) {
-      this.#client.setQueryData(key, data);
+    for (const { after, data, key } of this.#saved.values()) {
+      if (this.#client.getQueryData(key) === after) {
+        this.#client.setQueryData(key, data);
+      }
     }
   }
 
   #write(key: QueryKey, update: (current: unknown) => unknown) {
     const hash = hashKey(key);
     const current = this.#client.getQueryData(key);
-    if (!this.#saved.has(hash)) {
-      this.#saved.set(hash, { data: current, key });
-    }
-    this.#client.setQueryData(key, update(current));
+    const next = this.#client.setQueryData(key, update(current));
+    const saved = this.#saved.get(hash);
+    this.#saved.set(hash, {
+      after: next,
+      data: saved ? saved.data : current,
+      key,
+    });
   }
 }
 

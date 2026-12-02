@@ -1,14 +1,14 @@
 import { api } from "@teak/convex";
 import { useTranslations } from "@teak/i18n/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAction } from "@/lib/queryHooks";
+import { useReadAction } from "@/lib/queryHooks";
 import type { DeviceSession } from "../lib/securitySessions";
 
 // Convex actions do not subscribe: pages stay local, and a response for a
 // previous account is discarded.
 export function useDeviceSessions(identityKey: string | undefined) {
   const t = useTranslations("hooks.deviceSessions");
-  const list = useAction(api.securitySessions.listAuthkitSessions);
+  const list = useReadAction(api.securitySessions.listAuthkitSessions);
   const activeIdentity = useRef(identityKey);
   activeIdentity.current = identityKey;
   const generation = useRef(0);

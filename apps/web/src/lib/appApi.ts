@@ -1,4 +1,8 @@
-import { appApiPath } from "@teak/convex/shared/appApiContract";
+import {
+  APP_API_FUNCTIONS,
+  type AppApiFunctionName,
+  appApiPath,
+} from "@teak/convex/shared/appApiContract";
 import {
   type FunctionReference,
   type FunctionReturnType,
@@ -47,6 +51,27 @@ export const setAppApiTokenSource = (source: TokenSource | null) => {
 const currentTokenSource = (): Promise<TokenSource> | TokenSource =>
   tokenSource ?? firstTokenSource;
 
+let onSessionRejected: () => void = () => undefined;
+
+/**
+ * Called when the backend refuses the session even with a fresh token, so
+ * the app can ask the person to sign in again instead of failing every read.
+ */
+export const setAppApiSessionRejectedHandler = (handler: () => void) => {
+  onSessionRejected = handler;
+};
+
+const isAppApiFunction = (name: string): name is AppApiFunctionName =>
+  Object.hasOwn(APP_API_FUNCTIONS, name);
+
+/** Only the functions the app API lists get a URL, on the app API's origin. */
+const appApiUrl = (origin: string, name: string): string => {
+  if (!isAppApiFunction(name)) {
+    throw new Error(`${name} isn't an app API function`);
+  }
+  return new URL(appApiPath(name), origin).toString();
+};
+
 /** A function to run: its reference or its name ("cards:getCard"). */
 export type AppFunction = FunctionReference<"query" | "mutation" | "action">;
 
@@ -82,6 +107,16 @@ const post = (url: string, body: string, token: string | null) =>
     body,
   });
 
+// The function each failure came from, so a screen's error boundary can
+// catch failures of its own read (Convex put the name in the message).
+const failedFunctions = new WeakMap<object, string>();
+
+/** The app function a failure from `callAppFunction` came from. */
+export const failedFunctionOf = (error: unknown): string | undefined =>
+  typeof error === "object" && error !== null
+    ? failedFunctions.get(error)
+    : undefined;
+
 /** Runs one app function and returns its result. */
 export function callAppFunction<Fn extends AppFunction>(
   fn: Fn,
@@ -95,12 +130,26 @@ export async function callAppFunction(
   fn: AppFunction | string,
   args: Record<string, unknown> = {}
 ): Promise<unknown> {
+  const name = functionNameOf(fn);
+  try {
+    return await run(name, args);
+  } catch (error) {
+    if (error instanceof Error) {
+      failedFunctions.set(error, name);
+    }
+    throw error;
+  }
+}
+
+async function run(
+  name: string,
+  args: Record<string, unknown>
+): Promise<unknown> {
   const origin = appApiOrigin();
   if (!origin) {
     throw new Error("Missing VITE_PUBLIC_CONVEX_SITE_URL (run: bun run setup)");
   }
-  const name = functionNameOf(fn);
-  const url = `${origin}${appApiPath(name as never)}`;
+  const url = appApiUrl(origin, name);
   const body = JSON.stringify(convexToJson(args as Value));
   const source = await currentTokenSource();
   const token = await source({ forceRefresh: false });
@@ -108,6 +157,9 @@ export async function callAppFunction(
   // An access token can expire between asking for it and using it.
   if (response.status === 401 && token) {
     response = await post(url, body, await source({ forceRefresh: true }));
+    if (response.status === 401) {
+      onSessionRejected();
+    }
   }
   if (!response.ok) {
     throw failureOf(response.status, await readErrorBody(response));

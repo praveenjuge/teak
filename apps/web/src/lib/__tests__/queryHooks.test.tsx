@@ -21,13 +21,12 @@ const renderToString = (node: React.ReactNode) =>
   renderHtml(node).replaceAll("<!-- -->", "");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-const {
-  holdsWorkInProgress,
-  QuerySeedsProvider,
-  useMutation,
-  usePaginatedQuery,
-  useQuery,
-} = await import("@/lib/queryHooks");
+const { holdsWorkInProgress, refreshWhenWorkSettles } = await import(
+  "@/lib/workInProgress"
+);
+const { QuerySeedsProvider, useMutation, usePaginatedQuery, useQuery } =
+  await import("@/lib/queryHooks");
+const optimisticStore = await import("@/lib/optimisticStore");
 const { appQueryKey, beginWrite, endWrite, readAppFunction, StaleReadError } =
   await import("@/lib/appQueryClient");
 
@@ -59,7 +58,7 @@ afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
   container?.remove();
-  transport.client.clear();
+  transport.reset();
 });
 afterAll(async () => {
   await GlobalRegistrator.unregister();
@@ -118,7 +117,12 @@ describe("seeds", () => {
   test("hydrate to exactly the server's page, then show the live answer", async () => {
     const seeds = [folderSeed({ name: "Reading" })];
     container = document.createElement("div");
-    container.innerHTML = renderToString(tree(seeds, <Folder />));
+    // The server's markup, as a page load hands it to the browser.
+    container.append(
+      document
+        .createRange()
+        .createContextualFragment(renderToString(tree(seeds, <Folder />)))
+    );
     document.body.append(container);
     transport.seed("folders:getFolder", { name: "Reading, renamed" });
     const errors = spyOn(console, "error").mockImplementation(() => undefined);
@@ -297,6 +301,72 @@ describe("writes", () => {
     expect(shown.textContent).toBe("Reading");
   });
 
+  test("mutations go out in the order they were called", async () => {
+    let rename: ReturnType<typeof useMutation<typeof api.folders.updateFolder>>;
+    function Renamer() {
+      rename = useMutation(api.folders.updateFolder);
+      return null;
+    }
+    await mount([], <Renamer />);
+    const answers: ((value: unknown) => void)[] = [];
+    transport.onCall(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        })
+    );
+    const sentBefore = transport.calls.length;
+    let first: Promise<unknown> | undefined;
+    let second: Promise<unknown> | undefined;
+    await act(async () => {
+      first = rename({ folderId, name: "First" } as never);
+      second = rename({ folderId, name: "Second" } as never);
+      await transport.settle();
+    });
+    // The second waits until the first has its answer.
+    expect(transport.calls.length - sentBefore).toBe(1);
+    await act(async () => {
+      answers[0]?.(null);
+      await first;
+      await transport.settle();
+    });
+    expect(
+      transport.calls.slice(sentBefore).map((call) => call.args.name)
+    ).toEqual(["First", "Second"]);
+    await act(async () => {
+      answers[1]?.(null);
+      await second;
+    });
+  });
+
+  test("a failed write puts back only what nothing has changed since", () => {
+    const { QueryCacheStore } = optimisticStore;
+    const folderKey = appQueryKey("folders:getFolder", {
+      folderId: "folder_1",
+    });
+    const listKey = appQueryKey("folders:listFolders", {});
+    transport.client.setQueryData(folderKey, { name: "Reading" });
+    transport.client.setQueryData(listKey, [{ name: "Reading" }]);
+    const store = new QueryCacheStore(transport.client);
+    store.setQuery(
+      api.folders.getFolder,
+      { folderId: "folder_1" },
+      {
+        name: "Failed rename",
+      }
+    );
+    store.setQuery(api.folders.listFolders, {}, [{ name: "Failed rename" }]);
+    // A later write changes the list before this one fails.
+    transport.client.setQueryData(listKey, [{ name: "Later write" }]);
+    store.restore();
+    expect(transport.client.getQueryData(folderKey)).toEqual({
+      name: "Reading",
+    });
+    expect(transport.client.getQueryData(listKey)).toEqual([
+      { name: "Later write" },
+    ]);
+  });
+
   test("a read that a write overtook never replaces what is cached", async () => {
     const key = appQueryKey("folders:getFolder", { folderId: "folder_1" });
     transport.client.setQueryData(key, { name: "Optimistic" });
@@ -306,6 +376,23 @@ describe("writes", () => {
     });
     endWrite(beginWrite());
     await expect(read).rejects.toBeInstanceOf(StaleReadError);
+  });
+
+  test("a first answer a finished write overtook is read again", async () => {
+    const key = appQueryKey("folders:getFolder", { folderId: "folder_1" });
+    const read = readAppFunction(transport.client, key, "folders:getFolder", {
+      folderId: "folder_1",
+    });
+    endWrite(beginWrite());
+    // The answer in flight predates the write; the server has moved on.
+    const before = transport.reply("folders:getFolder", {
+      name: "Before the write",
+    });
+    const after = transport.reply("folders:getFolder", {
+      name: "After the write",
+    });
+    expect(await read).toEqual({ name: "After the write" });
+    await Promise.all([before, after]);
   });
 
   test("a first answer that arrives during a write shows the write", async () => {
@@ -348,7 +435,9 @@ test("a query reads again while it shows a card being processed, a job running, 
   expect(
     holdsWorkInProgress({ pages: [{ page: [done] }, { page: [processing] }] })
   ).toBe(true);
-  expect(holdsWorkInProgress({ page: [done, archiving] })).toBe(false);
+  // A link's saved copy holds up no spinner, but its article can still land.
+  expect(holdsWorkInProgress({ page: [done, archiving] })).toBe(true);
+  expect(holdsWorkInProgress({ page: [done] })).toBe(false);
   expect(holdsWorkInProgress(null)).toBe(false);
   expect(holdsWorkInProgress({ _id: "op_1", status: "running" })).toBe(true);
   expect(holdsWorkInProgress({ _id: "import_1", status: "importing" })).toBe(
@@ -357,4 +446,35 @@ test("a query reads again while it shows a card being processed, a job running, 
   expect(holdsWorkInProgress({ _id: "op_1", status: "completed" })).toBe(false);
   expect(holdsWorkInProgress({ items: [], isRefreshing: true })).toBe(true);
   expect(holdsWorkInProgress({ items: [], isRefreshing: false })).toBe(false);
+  // An export's job sits under `job`.
+  expect(
+    holdsWorkInProgress({ job: { status: "running" }, canStartNew: false })
+  ).toBe(true);
+  expect(
+    holdsWorkInProgress({ job: { status: "completed" }, canStartNew: true })
+  ).toBe(false);
+});
+
+test("when work settles, every app query reads again", async () => {
+  const { QueryClient } = await import("@tanstack/react-query");
+  const client = new QueryClient();
+  const isApp = (query: { queryKey: readonly unknown[] }) =>
+    query.queryKey[0] === "app";
+  const stop = refreshWhenWorkSettles(client, isApp);
+  const setup = appQueryKey("card/vaultSetup:getVaultSetup", {});
+  const cards = appQueryKey("cards:searchCardsPaginated", {});
+  try {
+    client.setQueryData(cards, { page: [] });
+    client.setQueryData(setup, { startedAt: 1, status: "running" });
+    await Promise.resolve();
+    expect(client.getQueryState(cards)?.isInvalidated).toBe(false);
+
+    client.setQueryData(setup, null);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(client.getQueryState(cards)?.isInvalidated).toBe(true);
+  } finally {
+    stop();
+    client.clear();
+  }
 });

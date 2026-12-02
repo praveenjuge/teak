@@ -1,6 +1,7 @@
 import { QueryClient, type QueryKey } from "@tanstack/react-query";
 import { ConvexError } from "convex/values";
 import { callAppFunction } from "./appApi";
+import { refreshWhenWorkSettles } from "./workInProgress";
 
 /**
  * The cache every screen reads the app API through. A query's key is
@@ -106,23 +107,36 @@ function withWritesInFlight<Result>(key: QueryKey, result: Result): Result {
   return (pages ? (data as { pages: Result[] }).pages[0] : data) as Result;
 }
 
-/** Runs a read, refusing an answer a write may have overtaken. */
+// A read a write keeps overtaking gives up reading again after this many.
+const MAX_READS = 3;
+
+/**
+ * Runs a read, refusing an answer a write may have overtaken. With an answer
+ * already cached, that one stays and the write's refresh follows. With none,
+ * an answer that lands while writes still run gets their optimistic updates;
+ * one that lands after a write finished is read again, since it may predate
+ * that write.
+ */
 export async function readAppFunction<Result>(
   client: QueryClient,
   key: QueryKey,
   name: string,
   args: Record<string, unknown>
 ): Promise<Result> {
-  const epoch = writeEpoch;
-  const quiet = writesInFlight.size === 0;
-  const result = await callAppFunction<Result>(name, args);
-  if (quiet && epoch === writeEpoch) {
-    return result;
+  for (let read = 1; ; read += 1) {
+    const epoch = writeEpoch;
+    const quiet = writesInFlight.size === 0;
+    const result = await callAppFunction<Result>(name, args);
+    if (quiet && epoch === writeEpoch) {
+      return result;
+    }
+    if (client.getQueryData(key) !== undefined) {
+      throw new StaleReadError();
+    }
+    if (writesInFlight.size > 0 || read >= MAX_READS) {
+      return withWritesInFlight(key, result);
+    }
   }
-  if (client.getQueryData(key) !== undefined) {
-    throw new StaleReadError();
-  }
-  return withWritesInFlight(key, result);
 }
 
 const shouldRetry = (failures: number, error: unknown) =>
@@ -155,7 +169,13 @@ export const getQueryClient = (): QueryClient => {
   if (typeof window === "undefined") {
     return makeQueryClient();
   }
-  browserClient ??= makeQueryClient();
+  if (!browserClient) {
+    browserClient = makeQueryClient();
+    refreshWhenWorkSettles(
+      browserClient,
+      (query) => query.queryKey[0] === APP_QUERY_ROOT
+    );
+  }
   return browserClient;
 };
 

@@ -48,6 +48,7 @@ const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
 mock.module("@/lib/queryHooks", () => ({
   ...realQueryHooks,
   useAction: mockedConvexReact.useAction,
+  useReadAction: mockedConvexReact.useAction,
   useQuery: mockedCacheHooks.useQuery,
 }));
 

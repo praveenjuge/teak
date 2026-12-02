@@ -2,6 +2,7 @@ import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { useTranslations } from "@teak/i18n/react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { failedFunctionOf } from "@/lib/appApi";
 import { RetryableQueryBoundary } from "../components/feedback/RetryableQueryBoundary";
 
 interface CardsReadBoundaryProps {
@@ -10,13 +11,9 @@ interface CardsReadBoundaryProps {
   resetKey: string;
 }
 
-/**
- * The Convex client prefixes a query's errors with its name, such as
- * `[CONVEX Q(cards:searchCardsPaginated)] ... Server Error`.
- */
+/** A failure of the cards read itself, of any kind. */
 export const isCardsReadError = (error: unknown): boolean =>
-  error instanceof Error &&
-  error.message.includes("[CONVEX Q(cards:searchCardsPaginated)]");
+  failedFunctionOf(error) === "cards:searchCardsPaginated";
 
 export function CardsReadBoundary({
   children,

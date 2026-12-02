@@ -17,6 +17,7 @@ mock.module("@/lib/queryHooks", () => ({
   ...realQueryHooks,
   useMutation: mockedConvexReact.useMutation,
   useAction: mockedConvexReact.useAction,
+  useReadAction: mockedConvexReact.useAction,
 }));
 
 const { act } = await import("react");

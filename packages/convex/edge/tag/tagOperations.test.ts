@@ -508,6 +508,12 @@ describe("tag summary snapshot", () => {
     await insert({ tags: ["design"] });
     await t.run((ctx) => markTagSummaryDirty(ctx, "owner"));
     expect(await summary()).toMatchObject({ items: [], isRefreshing: true });
+    // Still on its way once a rebuild has claimed the refresh.
+    await t.mutation(internal.tag.tagSummary.claimTagSummaryRefresh, {
+      userId: "owner",
+    });
+    expect(await summary()).toMatchObject({ items: [], isRefreshing: true });
+    await t.run((ctx) => markTagSummaryDirty(ctx, "owner"));
     await runScheduled();
     expect(await summary()).toMatchObject({
       items: [{ name: "design", count: 1 }],
