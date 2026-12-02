@@ -4,7 +4,7 @@ The native Android app (`Teak Dev` in Debug) shows the web's vault: a Home grid 
 
 ## Sub-features
 
-- `android-update-required` shows "Update Teak" ("This version of Teak can no longer sync your cards. Update to keep using it." and **Update**, which opens Teak's Play listing) instead of everything else, signed in or out, while `versionName` is below `minimumAppVersions.android` from `auth:getAuthMode`; it follows the live value both ways. Offline writes stay in the outbox until an updated app can send them.
+- `android-update-required` shows "Update Teak" ("This version of Teak can no longer sync your cards. Update to keep using it." and **Update**, which opens Teak's Play listing) instead of everything else, signed in or out, while `versionName` is below `minimumAppVersions.android` from `auth:getAuthMode`; it follows the live value both ways. Offline edits in the outbox and queued file uploads wait, staged, for an updated app to send (`UpdateGate`).
 - `android-settings` lays Settings out in four untitled groups: an account card (initial, email, and "Free · 8 of 200 cards" or "Pro · 12 cards"); Appearance (Auto, Light or Dark in a dialog), Language, Wallpaper colors and Tags; Version, Help and docs, Privacy policy and Sign out, above "Made with care by @praveenjuge"; and Delete account alone, the only red row.
 - `android-sign-in` signs the Debug build in to the local E2E stack with `apps/android/scripts/e2e-session.ts`.
 - `android-note-tables` shows a note's GFM tables read-only with a bold header row, wide ones scrolling sideways, `[[` pills working in cells; aligned, ragged and listed tables stay literal monospaced text. Steps in [note-tables](./note-tables.md), **Native apps**.

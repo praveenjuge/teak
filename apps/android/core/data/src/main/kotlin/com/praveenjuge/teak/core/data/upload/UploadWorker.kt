@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.praveenjuge.teak.core.data.R
+import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.data.reportCardLimit
 import com.praveenjuge.teak.core.data.convex.TeakException
@@ -31,11 +32,14 @@ class UploadWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val uploader: FileUploader,
+    private val gate: UpdateGate,
 ) : CoroutineWorker(context, params) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
     override suspend fun doWork(): Result {
         val path = inputData.getString(KEY_PATH) ?: return Result.failure()
+        // Below the server's minimum version the staged file waits for the updated app.
+        if (gate.holdsWrites) return Result.retry()
         val name = inputData.getString(KEY_NAME) ?: File(path).name
         val file = StagedFile(
             path = path,

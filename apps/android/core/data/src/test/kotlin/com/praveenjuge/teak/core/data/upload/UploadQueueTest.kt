@@ -12,7 +12,9 @@ import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.praveenjuge.teak.core.data.FakeConvexApi
+import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.model.AuthMode
 import com.praveenjuge.teak.core.model.UiText
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -41,6 +43,7 @@ class UploadQueueTest {
     private val server = MockWebServer().apply { start() }
     private val convex = FakeConvexApi()
     private val uploader = FileUploader(convex, OkHttpClient())
+    private var authMode: AuthMode? = null
 
     @Before
     fun setUp() {
@@ -59,7 +62,7 @@ class UploadQueueTest {
         }
         val factory = object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-                UploadWorker(appContext, workerParameters, uploader)
+                UploadWorker(appContext, workerParameters, uploader, UpdateGate({ authMode }, "1.0.97"))
         }
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
@@ -84,6 +87,41 @@ class UploadQueueTest {
             infos.filter { it.state == WorkInfo.State.ENQUEUED }.forEach { driver.setAllConstraintsMet(it.id) }
             Thread.sleep(50)
         }
+    }
+
+    private fun minimum(android: String) =
+        AuthMode(primary = "workos", signupsDisabled = false, minimumAppVersions = AuthMode.MinimumAppVersions(android = android))
+
+    @Test
+    fun `below the server's minimum version a queued file waits, still staged`() {
+        authMode = minimum("1.0.98")
+        val file = staged("photo.jpg", "image/jpeg")
+        WorkManagerUploadRepository(context).enqueue(listOf(file))
+        val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
+        val workManager = WorkManager.getInstance(context)
+        driver.setAllConstraintsMet(workManager.getWorkInfosByTag(UploadWorker.TAG).get().single().id)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (workManager.getWorkInfosByTag(UploadWorker.TAG).get().single().runAttemptCount < 1 &&
+            System.currentTimeMillis() < deadline
+        ) {
+            Thread.sleep(50)
+        }
+
+        val info = workManager.getWorkInfosByTag(UploadWorker.TAG).get().single()
+        assertEquals(1, info.runAttemptCount)
+        assertEquals(WorkInfo.State.ENQUEUED, info.state)
+        assertTrue(File(file.path).exists(), "the staged copy is kept for the updated app")
+        assertTrue(convex.calls.isEmpty(), "nothing reached the server")
+    }
+
+    @Test
+    fun `at the server's minimum version a queued file uploads`() {
+        authMode = minimum("1.0.97")
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"e\""))
+        WorkManagerUploadRepository(context).enqueue(listOf(staged("photo.jpg", "image/jpeg")))
+        runQueue()
+
+        assertEquals(1, convex.calls.count { it.name == "cards:finalizeUploadedCard" })
     }
 
     @Test
