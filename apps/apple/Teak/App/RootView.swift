@@ -279,6 +279,7 @@ struct SaveRequestView: View {
     }
 
     private var isReady: Bool {
+        if app.updateRequired { return true }
         guard app.phase != .loading else { return false }
         return app.user == nil || app.isConvexAuthenticated || !app.isOnline
     }

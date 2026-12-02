@@ -19,4 +19,21 @@ public enum TeakServices {
     public static func sharedDefaults(config: TeakConfig = .current) -> UserDefaults {
         UserDefaults(suiteName: config.appGroup) ?? .standard
     }
+
+    /// Where the app keeps the last auth mode it read from this backend.
+    public static func authModeCacheKey(config: TeakConfig = .current) -> String {
+        "teak.auth-mode.\(config.convexURL.absoluteString)"
+    }
+
+    /// The last auth mode the app read, for code that runs without a live connection to it.
+    public static func cachedAuthMode(config: TeakConfig = .current) -> AuthMode? {
+        guard let data = sharedDefaults(config: config).data(forKey: authModeCacheKey(config: config)),
+              data.count <= 4096 else { return nil }
+        return try? AuthMode.parse(data)
+    }
+
+    /// True when the last auth mode read says this version is too old to write.
+    public static func requiresUpdate(config: TeakConfig = .current) -> Bool {
+        cachedAuthMode(config: config)?.requiresUpdate(appVersion: config.version) ?? false
+    }
 }

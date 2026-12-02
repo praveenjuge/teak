@@ -16,6 +16,7 @@ describe("parseAppVersion", () => {
   test("reads up to four numeric parts", () => {
     expect(parseAppVersion("1.0.97")).toEqual([1, 0, 97]);
     expect(parseAppVersion("3")).toEqual([3]);
+    expect(parseAppVersion("1.2.3.4")).toEqual([1, 2, 3, 4]);
     expect(parseAppVersion("1.2.3.4.5")).toBeNull();
     expect(parseAppVersion("v1.0.0")).toBeNull();
   });

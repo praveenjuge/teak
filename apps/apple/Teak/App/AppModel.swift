@@ -176,12 +176,9 @@ final class AppModel {
         }
     }
 
-    private var modeCacheKey: String { "teak.auth-mode.\(config.convexURL.absoluteString)" }
+    private var modeCacheKey: String { TeakServices.authModeCacheKey(config: config) }
 
-    private func cachedAuthMode() -> AuthMode? {
-        guard let data = defaults.data(forKey: modeCacheKey), data.count <= 4096 else { return nil }
-        return try? AuthMode.parse(data)
-    }
+    private func cachedAuthMode() -> AuthMode? { TeakServices.cachedAuthMode(config: config) }
 
     private func watchAuthMode() async {
         while !Task.isCancelled {

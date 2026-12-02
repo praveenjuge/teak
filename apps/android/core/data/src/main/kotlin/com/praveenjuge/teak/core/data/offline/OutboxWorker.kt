@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.praveenjuge.teak.core.data.TeakConfig
 import com.praveenjuge.teak.core.data.auth.SessionManager
 import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.convex.ConvexApi
@@ -12,6 +13,7 @@ import com.praveenjuge.teak.core.data.convex.ConvexFunctions
 import com.praveenjuge.teak.core.data.convex.TeakException
 import com.praveenjuge.teak.core.data.convex.isRetryable
 import com.praveenjuge.teak.core.data.convex.mutation
+import com.praveenjuge.teak.core.data.repository.AccountRepository
 import com.praveenjuge.teak.core.data.repository.textCardArgs
 import com.praveenjuge.teak.core.model.PendingEdits
 import dagger.assisted.Assisted
@@ -27,6 +29,7 @@ import java.io.IOException
 /**
  * Sends the [Outbox]'s writes in the order they were made, once the account is signed in to Teak's server over a
  * live connection. A write that can go through later stays for the next run; one the server refuses is dropped.
+ * While this version is older than the server's minimum, every write stays queued for the updated app to send.
  */
 @HiltWorker
 class OutboxWorker @AssistedInject constructor(
@@ -37,10 +40,13 @@ class OutboxWorker @AssistedInject constructor(
     private val client: ConvexClientWithAuth<String>,
     private val sessions: SessionManager,
     private val copies: OfflineCopies,
+    private val account: AccountRepository,
+    private val config: TeakConfig,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // A run WorkManager starts with the app closed comes before the session is restored and the client signs in.
         val owner = withTimeoutOrNull(READY_TIMEOUT_MS) { signedInUser() } ?: return Result.retry()
+        if (account.authMode.value?.requiresUpdate(config.versionName) == true) return Result.retry()
         while (true) {
             val next = outbox.next() ?: return Result.success()
             if (next.ownerId == owner) {

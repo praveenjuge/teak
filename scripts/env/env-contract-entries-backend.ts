@@ -206,7 +206,7 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["convex-dashboard"],
     required: false,
-    note: 'The oldest Apple app version that may sync, like 1.0.98; older apps show "Update Teak". Unset blocks nothing. Set with `bunx convex env set MINIMUM_APPLE_APP_VERSION 1.0.98`.',
+    note: 'The oldest Apple app version, like 1.0.98, that auth:getAuthMode reports. Builds with the check (1.0.98 and later) show "Update Teak" below it and stop syncing; older builds and the backend ignore it, so it rejects no request. Unset blocks nothing. Set with `bunx convex env set MINIMUM_APPLE_APP_VERSION 1.0.98`.',
   }),
   spec("MINIMUM_ANDROID_APP_VERSION", {
     owners: ["@teak/convex"],
@@ -216,7 +216,7 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["convex-dashboard"],
     required: false,
-    note: 'The oldest Android app version that may sync, like 1.0.98; older apps show "Update Teak". Unset blocks nothing. Set with `bunx convex env set MINIMUM_ANDROID_APP_VERSION 1.0.98`.',
+    note: 'The oldest Android app version, like 1.0.98, that auth:getAuthMode reports. Builds with the check (1.0.98 and later) show "Update Teak" below it and stop syncing; older builds and the backend ignore it, so it rejects no request. Unset blocks nothing. Set with `bunx convex env set MINIMUM_ANDROID_APP_VERSION 1.0.98`.',
   }),
   spec("POLAR_ACCESS_TOKEN", {
     owners: ["@teak/convex"],

@@ -10,6 +10,8 @@ afterEach(() => {
 test("public auth mode reports WorkOS and the sign-up flag without exposing credentials", async () => {
   vi.stubEnv("WORKOS_CLIENT_ID", "client_TEST");
   vi.stubEnv("WORKOS_API_KEY", "must-not-reach-clients");
+  vi.stubEnv("MINIMUM_APPLE_APP_VERSION", "");
+  vi.stubEnv("MINIMUM_ANDROID_APP_VERSION", "");
   const t = newBackend();
   setSignupsPaused(true);
   expect(await t.query(api.auth.getAuthMode, {})).toEqual({

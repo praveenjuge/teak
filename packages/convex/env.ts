@@ -31,11 +31,12 @@ export const readBillingDisabled = (): boolean =>
 export const readSignupsPaused = (): boolean =>
   env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true";
 
-const readMinimumAppVersion = (
-  name: "MINIMUM_ANDROID_APP_VERSION" | "MINIMUM_APPLE_APP_VERSION",
+const minimumAppVersionOr = (
+  name: string,
+  raw: string | undefined,
   fallback: string
 ): string => {
-  const value = env[name]?.trim();
+  const value = raw?.trim();
   if (!value) {
     return fallback;
   }
@@ -55,12 +56,14 @@ const readMinimumAppVersion = (
  * ignored.
  */
 export const readMinimumAppVersions = (): MinimumAppVersions => ({
-  android: readMinimumAppVersion(
+  android: minimumAppVersionOr(
     "MINIMUM_ANDROID_APP_VERSION",
+    env.MINIMUM_ANDROID_APP_VERSION,
     DEFAULT_MINIMUM_APP_VERSIONS.android
   ),
-  apple: readMinimumAppVersion(
+  apple: minimumAppVersionOr(
     "MINIMUM_APPLE_APP_VERSION",
+    env.MINIMUM_APPLE_APP_VERSION,
     DEFAULT_MINIMUM_APP_VERSIONS.apple
   ),
 });

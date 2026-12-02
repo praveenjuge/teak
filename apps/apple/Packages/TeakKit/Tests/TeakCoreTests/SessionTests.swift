@@ -391,6 +391,20 @@ final class Counter: @unchecked Sendable {
         #expect(config.planURL.absoluteString == "https://app.teakvault.com/settings/plan")
     }
 
+    @Test func shortcutsReadTheMinimumVersionTheAppCached() throws {
+        let group = "group.test.min-version.\(UUID().uuidString)"
+        let config = TeakConfig(convexURL: URL(string: "https://convex.invalid")!, webURL: URL(string: "https://web.invalid")!,
+                                appGroup: group, keychainAccessGroup: nil, posthogToken: nil, environment: "test",
+                                version: "1.0.97")
+        defer { UserDefaults().removePersistentDomain(forName: group) }
+        #expect(!TeakServices.requiresUpdate(config: config))
+        let mode = AuthMode(signupsDisabled: false, authKitClientId: Fixture.clientId,
+                            minimumAppVersions: .init(apple: "1.0.98"))
+        TeakServices.sharedDefaults(config: config).set(try JSONEncoder().encode(mode),
+                                                       forKey: TeakServices.authModeCacheKey(config: config))
+        #expect(TeakServices.requiresUpdate(config: config))
+    }
+
     @Test func aServerCursorErrorIsTypedSoPagingCanRestart() {
         #expect(TeakError.server(message: "Uncaught Error: InvalidCursor: stale cursor").isInvalidCursor)
         #expect(!TeakError.server(message: "Uncaught Error: Something else").isInvalidCursor)
