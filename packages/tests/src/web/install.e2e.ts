@@ -1,5 +1,5 @@
 import { api } from "@teak/convex";
-import { appPath, gotoApp } from "../helpers/app";
+import { appPath, gotoApp, reloadApp } from "../helpers/app";
 import { E2E_PASSWORD } from "../helpers/env";
 import { type Browser, describe } from "../helpers/test";
 import type { EditorLibrary } from "./editor-library";
@@ -136,7 +136,7 @@ describe("Installed web app", () => {
 
     await expectSharedDraft(browser, marker);
     await expect(sharePrompt(browser)).toBeVisible({ timeout: 60_000 });
-    await browser.reload();
+    await reloadApp(browser);
     await confirmSharedFiles(browser);
     await expectUploaded(library, marker);
   });

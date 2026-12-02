@@ -1,0 +1,43 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+pattern swallows_failure() {
+  or {
+    JsTryStatement(),
+    JsTryFinallyStatement(),
+    `$_.catch($_)`
+  }
+}
+
+or {
+  or {
+    JsForStatement(body=$body),
+    JsWhileStatement(body=$body),
+    JsDoWhileStatement(body=$body)
+  } as $loop where {
+    $body <: contains swallows_failure(),
+    register_diagnostic(span=$loop, message="A loop that retries a failing step hides why it failed. Wait on what the app shows when it is ready (expect(locator).toBeVisible(), data-state, aria-busy), or poll a value with expect.poll; retry() in helpers/test.ts is for a block that must rerun together.", severity="error")
+  },
+  `setTimeout($_, $delay)` as $wait where {
+    $delay <: JsNumberLiteralExpression(),
+    not $delay <: `0`,
+    register_diagnostic(span=$wait, message="A fixed wait guesses how long the app takes. Wait on what the app shows when it is ready, or poll with expect.poll.", severity="error")
+  },
+  `$_.waitForTimeout($_)` as $wait where {
+    register_diagnostic(span=$wait, message="A fixed wait guesses how long the app takes. Wait on what the app shows when it is ready, or poll with expect.poll.", severity="error")
+  },
+  `"networkidle"` as $idle where {
+    register_diagnostic(span=$idle, message="networkidle never settles on a page with live queries. Wait on what the app shows when it is ready.", severity="error")
+  },
+  or {
+    `$test.skip($_)`,
+    `$test.skip($_, $_)`
+  } as $skip where {
+    $test <: or {
+      `test`,
+      `describe`,
+      `it`
+    },
+    register_diagnostic(span=$skip, message="A skipped test hides drift until someone remembers it. Fix the test or delete it.", severity="error")
+  }
+}

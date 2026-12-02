@@ -1,6 +1,6 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const TAG = "revisit-pass";
@@ -69,7 +69,7 @@ test("Revisit deals 20 cards to keep or archive, and 20 more without repeats", a
   const first = await current();
   expect(first).toMatch(/^Revisit card \d\d$/);
 
-  await browser.reload();
+  await reloadApp(browser);
   await expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 });
   expect(await current()).toBe(first);
 
@@ -86,7 +86,7 @@ test("Revisit deals 20 cards to keep or archive, and 20 more without repeats", a
   await expect(progress("2 of 20")).toBeVisible();
   const second = await current();
   await expect.poll(() => isArchived(first)).toBe(true);
-  await browser.reload();
+  await reloadApp(browser);
   await expect(progress("1 of 20")).toBeVisible({ timeout: 30_000 });
   expect(await current()).toBe(second);
 

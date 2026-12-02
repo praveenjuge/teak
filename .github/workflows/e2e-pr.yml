@@ -1,0 +1,47 @@
+name: E2E (pull request)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: e2e-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      TURBO_UI: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+      - run: bun ci
+      - name: Install Chromium
+        working-directory: packages/tests
+        run: bunx e2e-web install --with-deps chromium
+      - name: Run shard ${{ matrix.shard }} of the Chromium suite
+        run: bun run --cwd packages/tests e2e --config e2e.config.ts --shard ${{ matrix.shard }}/4
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-pr-shard-${{ matrix.shard }}
+          include-hidden-files: true
+          path: |
+            packages/tests/.e2e
+            .agents/.state/stack.log
+          if-no-files-found: warn
+          retention-days: 7

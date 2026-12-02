@@ -1,5 +1,5 @@
 import { api } from "@teak/convex";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
 test("-, OR and parentheses narrow the grid, suggest, and survive a reload", async ({
@@ -49,7 +49,7 @@ test("-, OR and parentheses narrow the grid, suggest, and survive a reload", asy
   await expect(
     screen.getByRole("button", "Remove excluding figma")
   ).toBeVisible();
-  await browser.reload();
+  await reloadApp(browser);
   await expect(
     screen.getByRole("button", "Remove excluding figma")
   ).toBeVisible({ timeout: 30_000 });

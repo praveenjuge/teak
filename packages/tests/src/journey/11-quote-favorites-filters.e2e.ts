@@ -1,10 +1,11 @@
+import { clientFor, createAccount, gotoApp } from "../helpers/app";
 import {
   clickRetryingReplacedNode,
-  clientFor,
-  createAccount,
-  gotoApp,
-} from "../helpers/app";
-import { describe, expect, type Screen, test } from "../helpers/test";
+  describe,
+  expect,
+  type Screen,
+  test,
+} from "../helpers/test";
 
 let apiKey = "";
 

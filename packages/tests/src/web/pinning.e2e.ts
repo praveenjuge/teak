@@ -1,6 +1,6 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const run = Date.now();
@@ -50,7 +50,7 @@ test("cards pin to a row above Everything, reorder, and leave it when archived",
   await expect(strip.getByText("Moved to position 2 of 2.")).toBeAttached();
   await expect(strip.getByRole("button", `Text: ${SECOND}`)).toBeFocused();
   await expect.poll(pinnedOrder).toEqual([FIRST, SECOND]);
-  await browser.reload();
+  await reloadApp(browser);
   await expect(strip.getByRole("button", `Text: ${SECOND}`)).toBeVisible({
     timeout: 30_000,
   });

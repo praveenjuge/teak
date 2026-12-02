@@ -1,5 +1,5 @@
 import type { JsonValue } from "e2e";
-import { appPath, gotoApp } from "../helpers/app";
+import { appPath, gotoApp, reloadApp } from "../helpers/app";
 import type { Browser } from "../helpers/test";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -147,7 +147,7 @@ test.describe("WebMCP", () => {
           },
         };
       });
-      await browser.reload();
+      await reloadApp(browser);
       await expect(
         screen.getByRole("textbox", "Markdown content", { exact: false })
       ).toBeVisible();

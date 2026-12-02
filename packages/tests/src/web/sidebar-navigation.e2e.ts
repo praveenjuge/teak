@@ -1,4 +1,4 @@
-import { expectVault, gotoApp } from "../helpers/app";
+import { expectVault, gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const VIEWS = [
@@ -106,7 +106,7 @@ test("the collapsed sidebar is remembered across reloads", async ({
   await expect(sidebar).toHaveAttribute("data-state", "collapsed");
   await expect(screen.getByRole("button", "Keep sidebar open")).toBeVisible();
   await expect(screen.getByRole("button", "Toggle sidebar")).toHaveCount(0);
-  await browser.reload();
+  await reloadApp(browser);
   await expect(sidebar).toHaveAttribute("data-state", "collapsed");
   await screen.getByRole("link", "Trash").click();
   await expect(screen.getByPlaceholder("Search Trash")).toBeVisible();

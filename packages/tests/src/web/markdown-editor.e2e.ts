@@ -1,5 +1,6 @@
 import { api } from "@teak/convex";
 import { Marked } from "marked";
+import { reloadApp } from "../helpers/app";
 import {
   blockAndRecordRequests,
   deliverToClient,
@@ -56,7 +57,7 @@ describe("Markdown editor", { trace: "on", video: "retain-on-failure" }, () => {
     expect(renderer.parse(await library.read(created._id))).toBe(
       renderer.parse(markdown)
     );
-    await browser.reload();
+    await reloadApp(browser);
     const dialog = await library.open(library.ids[0]!);
     await expect(
       dialog.getByRole("heading", marker, { exact: false })
@@ -455,7 +456,7 @@ describe("Markdown editor", { trace: "on", video: "retain-on-failure" }, () => {
         return message;
       },
     });
-    await browser.reload();
+    await reloadApp(browser);
     const dialog = await library.open(id);
     const blocks = await getBlockEditor(dialog);
     await blocks.fill(`${original} edited`);
@@ -610,7 +611,7 @@ describe("Markdown editor", { trace: "on", video: "retain-on-failure" }, () => {
         return message;
       },
     });
-    await browser.reload();
+    await reloadApp(browser);
     const composer = screen.getByRole("group", "Markdown content editor");
     const editor = await getBlockEditor(composer);
     await editor.fill(marker);

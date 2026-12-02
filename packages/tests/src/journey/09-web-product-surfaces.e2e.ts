@@ -1,5 +1,5 @@
 import { apiFetch } from "../helpers/api";
-import { clientFor, createAccount, gotoApp } from "../helpers/app";
+import { clientFor, createAccount, gotoApp, reloadApp } from "../helpers/app";
 import {
   describe,
   expect,
@@ -162,7 +162,7 @@ https://example.com/editor
     expect(saved).toContain("- [ ] continued task");
     expect(saved).toContain("toolbar ~~strike~~");
     expect(saved).toContain("https://example.com/editor");
-    await browser.reload();
+    await reloadApp(browser);
     await expect(screen.getByRole("dialog")).toBeVisible();
     await expect(
       screen

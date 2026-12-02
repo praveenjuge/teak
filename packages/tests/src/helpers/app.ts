@@ -10,9 +10,9 @@ import {
 import { E2E_PASSWORD, env, FIXTURE_URLS, uniqueEmail } from "./env";
 import {
   type Browser,
+  clickRetryingReplacedNode,
   expect,
   firstVisible,
-  type Locator,
   retry,
   type Screen,
   type Surface,
@@ -63,30 +63,9 @@ export const gotoApp = async (browser: Browser, path: string) => {
   await expectHydrated(browser);
 };
 
-const isRetryableActionError = (error: unknown) =>
-  error instanceof Error &&
-  /ACTION_FAILED|detached|not stable|LOCATOR_NOT_FOUND/.test(
-    `${(error as { code?: string }).code ?? ""} ${error.message}`
-  );
-
-export const clickRetryingReplacedNode = async (
-  locator: Locator,
-  options: { timeout?: number } = {}
-) => {
-  const timeout = options.timeout ?? 15_000;
-  const maxAttempts = 3;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    await expect(locator).toBeVisible({ timeout });
-    await expect(locator).toBeEnabled({ timeout });
-    try {
-      await locator.click({ timeout: Math.min(timeout, 5000) });
-      return;
-    } catch (error) {
-      if (attempt === maxAttempts || !isRetryableActionError(error)) {
-        throw error;
-      }
-    }
-  }
+export const reloadApp = async (browser: Browser) => {
+  await browser.reload();
+  await expectHydrated(browser);
 };
 
 export const onScreenText = (screen: Screen, text: string) =>

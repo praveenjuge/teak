@@ -1,5 +1,5 @@
 import { api } from "@teak/convex";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const TAG = "shuffle-pass";
@@ -58,7 +58,7 @@ test("shuffle keeps its order in the URL", async ({
   await expect.poll(order).not.toBe(newest);
   const firstOrder = await order();
 
-  await browser.reload();
+  await reloadApp(browser);
   await expect(card(0)).toBeVisible({ timeout: 30_000 });
   expect(await order()).toBe(firstOrder);
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { api } from "@teak/convex";
 import type { Doc } from "@teak/convex/_generated/dataModel";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, reloadApp } from "../helpers/app";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -91,7 +91,7 @@ describe("File code previews and native labels", () => {
     await expect
       .poll(async () => new URL(await browser.url()).searchParams.get("card"))
       .toBe(id);
-    await browser.reload();
+    await reloadApp(browser);
     await expectSourcePreview(browser);
   });
 

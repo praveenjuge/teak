@@ -1,6 +1,6 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, reloadApp } from "../helpers/app";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -105,7 +105,7 @@ describe("Highlighting a saved article", () => {
     await browser.keyboard.press("Escape");
     await expect(panel.getByText("Worth trying in the dry plot")).toBeVisible();
 
-    await browser.reload();
+    await reloadApp(browser);
     const reloaded = screen.getByRole("region", "Highlights · 1");
     await expect(reloaded).toBeVisible({ timeout: 15_000 });
     await expect(

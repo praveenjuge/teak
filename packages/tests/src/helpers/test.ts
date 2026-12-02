@@ -61,3 +61,29 @@ export const firstVisible = async (
     .toBe(true);
   return found;
 };
+
+const isRetryableActionError = (error: unknown) =>
+  error instanceof Error &&
+  /ACTION_FAILED|detached|not stable|LOCATOR_NOT_FOUND/.test(
+    `${(error as { code?: string }).code ?? ""} ${error.message}`
+  );
+
+export const clickRetryingReplacedNode = async (
+  locator: Locator,
+  options: { timeout?: number } = {}
+) => {
+  const timeout = options.timeout ?? 15_000;
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    await e2eExpect(locator).toBeVisible({ timeout });
+    await e2eExpect(locator).toBeEnabled({ timeout });
+    try {
+      await locator.click({ timeout: Math.min(timeout, 5000) });
+      return;
+    } catch (error) {
+      if (attempt === maxAttempts || !isRetryableActionError(error)) {
+        throw error;
+      }
+    }
+  }
+};

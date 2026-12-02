@@ -36,6 +36,21 @@
       "includes": ["**/apps/web/src/**"]
     },
     {
+      "path": "./scripts/lint/no-e2e-guesswork.grit",
+      "includes": [
+        "**/packages/tests/src/**",
+        "!**/packages/tests/src/helpers/test.ts"
+      ]
+    },
+    {
+      "path": "./scripts/lint/no-bare-app-reload.grit",
+      "includes": [
+        "**/packages/tests/src/web/**",
+        "**/packages/tests/src/journey/**",
+        "**/packages/tests/src/matrix/**"
+      ]
+    },
+    {
       "path": "./scripts/lint/no-translucent-icon-color.grit",
       "includes": ["**/*.tsx"]
     }

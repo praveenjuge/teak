@@ -1,0 +1,6 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+`$browser.reload()` as $reload where {
+  register_diagnostic(span=$reload, message="The app renders on the server, so after a bare reload a spec can act on the page before it hydrates and the action does nothing. Use reloadApp(browser) from helpers/app, which waits for data-hydrated.", severity="error")
+}

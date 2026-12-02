@@ -1,7 +1,7 @@
 import { api } from "@teak/convex";
 import deCatalog from "../../../i18n/messages/de.json";
 import en from "../../../i18n/messages/en.json";
-import { gotoApp } from "../helpers/app";
+import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 // The German catalog has the same keys as English (scripts/repo/i18n-catalog.test.ts).
@@ -33,7 +33,7 @@ test("Settings → Language switches in place, saves to the account and survives
   expect(await htmlLang(browser)).toBe("de");
   await expect.poll(savedPreferences).toEqual({ locale: "de" });
 
-  await browser.reload();
+  await reloadApp(browser);
   await expect(
     screen.getByRole("combobox", de.settings.language.label)
   ).toHaveText(/Deutsch/, { timeout: 30_000 });
