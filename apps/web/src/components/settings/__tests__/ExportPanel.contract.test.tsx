@@ -2,9 +2,15 @@ import { describe, expect, mock, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const convexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...convexReact,
   useQuery: () => undefined,
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useQuery: mockedConvexReact.useQuery,
 }));
 
 mock.module("sonner", () => ({

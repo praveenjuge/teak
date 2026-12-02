@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SettingsError } from "@/components/settings/SettingsError";
-import { prewarmPageLoader } from "@/lib/convexClient";
 import { titleHead } from "@/lib/pageTitle";
+import { prewarmPageLoader } from "@/lib/routePrefetch";
 import { PlanPage } from "@/screens/SettingsScreen";
 
 export const Route = createFileRoute("/_app/settings/plan")({

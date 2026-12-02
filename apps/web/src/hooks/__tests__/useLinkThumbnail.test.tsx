@@ -12,11 +12,19 @@ URL.revokeObjectURL = () => undefined;
 const never = () => new Promise(() => undefined);
 let mutate: () => Promise<unknown> = never;
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => never,
   useMutation: () => () => mutate(),
 }));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useAction: mockedConvexReact.useAction,
+}));
+
 mock.module("sonner", () => ({
   toast: { error: () => undefined, success: () => undefined },
 }));

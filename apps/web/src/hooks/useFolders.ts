@@ -1,5 +1,5 @@
 import { api } from "@teak/convex";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useQuery } from "@/lib/queryHooks";
 import type { FolderSummary } from "../lib/folders";
 
 export function useFolders(): FolderSummary[] | undefined {

@@ -30,6 +30,7 @@ let cardAnswer: unknown = CARD;
 const checkedIds: string[] = [];
 
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => (args: { cardId: string }) => {
@@ -41,6 +42,13 @@ const realCacheHooks = await import("convex-helpers/react/cache/hooks");
 mock.module("convex-helpers/react/cache/hooks", () => ({
   ...realCacheHooks,
   useQuery: () => cardAnswer,
+}));
+const mockedConvexReact = await import("convex/react");
+const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useAction: mockedConvexReact.useAction,
+  useQuery: mockedCacheHooks.useQuery,
 }));
 
 const { act } = await import("react");

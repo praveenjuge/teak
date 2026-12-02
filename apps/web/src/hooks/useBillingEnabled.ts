@@ -1,5 +1,5 @@
 import { api } from "@teak/convex";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useQuery } from "@/lib/queryHooks";
 
 /**
  * Whether this deployment sells plans. A self-hosted deployment with

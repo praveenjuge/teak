@@ -22,12 +22,17 @@ const createCard = Object.assign(
   { withOptimisticUpdate: () => createCard }
 );
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useMutation: () => createCard,
 }));
+const mockedConvexReact = await import("convex/react");
 // Every query answers with the signed-in account and its card status.
-mock.module("../../../lib/convexQueryHooks", () => ({
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
   useQuery: () => ({ _id: "user_a", canCreateCard: true }),
 }));
 const toast = {

@@ -3,6 +3,7 @@ import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { appApiV1, handleAppApiRequest } from "../../appApi/http";
 import http from "../../http";
+import { publicApiV1 } from "../../publicApi/http/router";
 import { mockActionCtx } from "../helpers/convex.test-utils";
 
 const errorSpy = spyOn(console, "error").mockImplementation(() => undefined);
@@ -42,7 +43,7 @@ describe("the HTTP router", () => {
   );
 
   test("leaves /v1 to the public API", () => {
-    expect(http.lookup("/v1/cards", "GET")?.[0]).not.toBe(appApiV1);
+    expect(http.lookup("/v1/cards", "GET")?.[0]).toBe(publicApiV1);
   });
 });
 
@@ -233,14 +234,13 @@ describe("errors", () => {
     });
   });
 
-  test("answer 400 for arguments the validator refused, and log it", async () => {
-    expect(
-      await failWith(
-        new Error(
-          "ArgumentValidationError: Object is missing the required field `id`."
-        )
-      )
-    ).toMatchObject({ status: 400, body: { code: "INVALID_INPUT" } });
+  test("answer 400 for arguments the validator refused, and log only why", async () => {
+    const message =
+      'ArgumentValidationError: Object is missing the required field `id`.\n\nObject: {secret: "s3cr3t"}\nValidator: v.object({id: v.id("cards")})';
+    expect(await failWith(new Error(message))).toMatchObject({
+      status: 400,
+      body: { code: "INVALID_INPUT" },
+    });
     expect(warnSpy).toHaveBeenCalledWith("[appApi] arguments refused", {
       function: "cards:getCard",
       error:

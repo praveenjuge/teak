@@ -4,8 +4,8 @@ import type { AppSessionResult } from "@/lib/appSession";
 import { AppShellSkeleton } from "../app-shell/AppShellSkeleton";
 import { WebMcpTools } from "../app-shell/WebMcpTools";
 import { AccountLocaleSync } from "./AccountLocaleSync";
+import AppDataProvider from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
-import ConvexClientProvider from "./ConvexClientProvider";
 import { LocaleProvider } from "./LocaleProvider";
 import { WorkosAuthBoundary } from "./WorkosAuthBoundary";
 
@@ -28,7 +28,7 @@ export default function AuthenticatedAppProvider({
       initialLocale={session.locale}
       initialMessages={session.messages}
     >
-      <ConvexClientProvider
+      <AppDataProvider
         initialAuth={session.initialAuth}
         initialToken={session.accessToken}
         loading={loadingFrame}
@@ -39,7 +39,7 @@ export default function AuthenticatedAppProvider({
           <WebMcpTools />
           <GlobalFileDropProvider>{children}</GlobalFileDropProvider>
         </WorkosAuthBoundary>
-      </ConvexClientProvider>
+      </AppDataProvider>
     </LocaleProvider>
   );
 }

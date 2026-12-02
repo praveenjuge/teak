@@ -1,6 +1,6 @@
 import { api } from "@teak/convex";
-import { useMemo } from "react";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useEffect, useMemo, useRef } from "react";
+import { useMutation, useQuery } from "@/lib/queryHooks";
 import type { SearchSuggestionSources } from "../components/search/searchSuggestions";
 import { type FolderSummary, manualFolders } from "../lib/folders";
 
@@ -9,6 +9,17 @@ export function useSearchSuggestionSources(
 ): SearchSuggestionSources {
   const skip = enabled ? {} : "skip";
   const tagSummary = useQuery(api.tags.listTagSummary, skip);
+  // Someone who never opened Tags has no summary yet: ask for it, as Tags
+  // does, and the reads that follow a write pick it up once it's built.
+  const requestSummary = useMutation(api.tags.requestTagSummary);
+  const requested = useRef(false);
+  useEffect(() => {
+    if (tagSummary !== null || requested.current) {
+      return;
+    }
+    requested.current = true;
+    requestSummary({}).catch(() => undefined);
+  }, [requestSummary, tagSummary]);
   const folders: FolderSummary[] | undefined = useQuery(
     api.folders.listFolders,
     skip

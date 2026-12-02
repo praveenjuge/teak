@@ -3388,9 +3388,12 @@
                       "properties": {
                         "startedAt": {
                           "type": "number"
+                        },
+                        "status": {
+                          "const": "running"
                         }
                       },
-                      "required": ["startedAt"],
+                      "required": ["startedAt", "status"],
                       "additionalProperties": false
                     }
                   ]
@@ -10819,9 +10822,17 @@
                         },
                         "computedAt": {
                           "type": "number"
+                        },
+                        "isRefreshing": {
+                          "type": "boolean"
                         }
                       },
-                      "required": ["items", "isComplete", "computedAt"],
+                      "required": [
+                        "items",
+                        "isComplete",
+                        "computedAt",
+                        "isRefreshing"
+                      ],
                       "additionalProperties": false
                     },
                     {

@@ -14,11 +14,13 @@ interface Target {
 }
 const answers = new Map<string, Target[]>();
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useConvex: () => ({ query: async () => [] }),
 }));
-mock.module("../../lib/convexQueryHooks", () => ({
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
   useQuery: (_query: unknown, args: "skip" | { cardIds: string[] }) =>
     args === "skip" ? undefined : answers.get(args.cardIds.join(",")),
 }));

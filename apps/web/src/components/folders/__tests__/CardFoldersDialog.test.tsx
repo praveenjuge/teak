@@ -12,6 +12,7 @@ const { MAX_FOLDERS_PER_USER } = await import("@teak/convex/shared/folders");
 
 const writes: string[] = [];
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useMutation: (fn: Parameters<typeof getFunctionName>[0]) =>
@@ -23,9 +24,13 @@ mock.module("convex/react", () => ({
       { withOptimisticUpdate: () => () => Promise.resolve(null) }
     ),
 }));
+const mockedConvexReact = await import("convex/react");
 
 let folders: unknown[] = [];
-mock.module("@/lib/convexQueryHooks", () => ({
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
   useQuery: () => folders,
 }));
 

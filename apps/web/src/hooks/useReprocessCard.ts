@@ -1,9 +1,9 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
 import { useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useMutation } from "@/lib/queryHooks";
 import { getReprocessErrorMessage } from "../lib/reprocessError";
 import { useServerErrors } from "./useServerErrors";
 

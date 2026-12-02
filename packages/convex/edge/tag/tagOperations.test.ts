@@ -479,7 +479,11 @@ describe("tag summary snapshot", () => {
     expect(await summary()).toBeNull();
     await owner.mutation(api.tags.requestTagSummary, {});
     await runScheduled();
-    expect(await summary()).toMatchObject({ items: [], isComplete: true });
+    expect(await summary()).toMatchObject({
+      items: [],
+      isComplete: true,
+      isRefreshing: false,
+    });
 
     await insert({ tags: ["Design", "web"] });
     await insert({ tags: ["design"], aiTags: ["UI"] });
@@ -492,6 +496,23 @@ describe("tag summary snapshot", () => {
       { name: "ui", count: 1 },
       { name: "web", count: 1 },
     ]);
+  });
+
+  test("says a newer summary is on its way until it lands", async () => {
+    const { t, owner, insert, summary, runScheduled } = await setup();
+    await owner.mutation(api.tags.requestTagSummary, {});
+    expect(await summary()).toBeNull();
+    await runScheduled();
+    expect(await summary()).toMatchObject({ isRefreshing: false });
+
+    await insert({ tags: ["design"] });
+    await t.run((ctx) => markTagSummaryDirty(ctx, "owner"));
+    expect(await summary()).toMatchObject({ items: [], isRefreshing: true });
+    await runScheduled();
+    expect(await summary()).toMatchObject({
+      items: [{ name: "design", count: 1 }],
+      isRefreshing: false,
+    });
   });
 
   test("a tag reads in the casing it was last typed in; AI tags never change it", async () => {

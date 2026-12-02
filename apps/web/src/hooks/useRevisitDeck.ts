@@ -2,8 +2,8 @@ import { api } from "@teak/convex";
 import type { Doc } from "@teak/convex/_generated/dataModel";
 import { SEARCH_MAX_OFFSET, SEARCH_MAX_PAGE_SIZE } from "@teak/convex/shared";
 import { captureEvent } from "@teak/convex/shared/analytics";
-import { useConvex } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { callAppFunction } from "@/lib/appApi";
 import type { CardWithUrls } from "../components/cards/types";
 import type { CardsSearchQueryArgs } from "../lib/cardsSearchState";
 
@@ -123,7 +123,6 @@ export function useRevisitDeck({
   onUnarchive,
   queryArgs,
 }: UseRevisitDeckOptions): RevisitDeck {
-  const convex = useConvex();
   const key = queryArgs ? JSON.stringify(queryArgs) : null;
   const [state, setState] = useState<DeckState>(LOADING);
   const [dealCount, setDealCount] = useState(0);
@@ -172,7 +171,7 @@ export function useRevisitDeck({
     let cancelled = false;
     setState(LOADING);
     const loadPage: LoadRevisitPage = (cursor) =>
-      convex.query(api.cards.searchCardsPaginated, {
+      callAppFunction(api.cards.searchCardsPaginated, {
         ...args,
         paginationOpts: { cursor, numItems: SEARCH_MAX_PAGE_SIZE },
       }) as Promise<RevisitPage>;
@@ -200,7 +199,7 @@ export function useRevisitDeck({
     return () => {
       cancelled = true;
     };
-  }, [convex, deal]);
+  }, [deal]);
 
   useEffect(() => () => report(false), [report]);
 

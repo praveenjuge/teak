@@ -11,7 +11,6 @@ import {
 } from "@teak/convex/shared/tags";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import { useEffect, useId, useState } from "react";
 import { Plus, X } from "vadivam-react";
 import { Button } from "@/components/ui/button";
@@ -21,9 +20,9 @@ import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { useSingleFlight } from "@/hooks/useSingleFlight";
-import { useQuery } from "@/lib/convexQueryHooks";
 import type { FolderSummary } from "@/lib/folders";
 import { isImeComposing } from "@/lib/keyboardShortcuts";
+import { useMutation, useQuery } from "@/lib/queryHooks";
 import { convexErrorData } from "@/lib/serverErrors";
 import { cn } from "@/lib/utils";
 

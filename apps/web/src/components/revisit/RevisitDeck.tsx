@@ -21,8 +21,8 @@ import {
 } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { keyName } from "@/lib/appCommands";
-import { useQuery } from "@/lib/convexQueryHooks";
 import { isTypingTarget, REVISIT_KEYS } from "@/lib/keyboardShortcuts";
+import { useQuery } from "@/lib/queryHooks";
 import {
   REVISIT_DECK_SIZE,
   type RevisitCard,

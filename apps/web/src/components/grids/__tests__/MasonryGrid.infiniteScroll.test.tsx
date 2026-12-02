@@ -8,6 +8,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const realConvexReact = await import("convex/react");
 const mutation = () =>
   Object.assign(mock(), { withOptimisticUpdate: () => mock() });
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => mock(),
@@ -15,6 +16,14 @@ mock.module("convex/react", () => ({
 }));
 mock.module("convex-helpers/react/cache/hooks", () => ({
   useQuery: () => undefined,
+}));
+const mockedConvexReact = await import("convex/react");
+const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useAction: mockedConvexReact.useAction,
+  useQuery: mockedCacheHooks.useQuery,
 }));
 
 const { act } = await import("react");

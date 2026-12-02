@@ -1,6 +1,5 @@
 import { api } from "@teak/convex";
 import { useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Trash } from "vadivam-react";
@@ -8,7 +7,7 @@ import { useLibraryCommand } from "@/components/providers/LibraryCommandsProvide
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { isRateLimitError } from "@/lib/cardErrors";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useMutation, useQuery } from "@/lib/queryHooks";
 
 interface EmptyTrashControlProps {
   count: number | undefined;

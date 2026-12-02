@@ -1,6 +1,6 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useQuery } from "@/lib/queryHooks";
 import type { LibraryView } from "../lib/libraryViews";
 
 export function useViewHasHiddenCards({

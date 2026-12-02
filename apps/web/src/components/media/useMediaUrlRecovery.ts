@@ -1,7 +1,7 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
-import { useAction } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAction } from "@/lib/queryHooks";
 import {
   appendMediaRetryParam,
   canRetryMedia,

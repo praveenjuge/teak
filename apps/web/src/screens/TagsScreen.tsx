@@ -1,7 +1,6 @@
 import { api } from "@teak/convex";
 import { tagKey } from "@teak/convex/shared/tags";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import {
   memo,
   type ReactNode,
@@ -35,8 +34,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useQuery } from "@/lib/convexQueryHooks";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
+import { useMutation, useQuery } from "@/lib/queryHooks";
 import { cn } from "@/lib/utils";
 import { searchFieldClassName } from "../components/search/SearchBar";
 import {

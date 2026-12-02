@@ -5,7 +5,7 @@ import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { useTranslations } from "@teak/i18n/react";
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { useQuery } from "../lib/convexQueryHooks";
+import { useQuery } from "@/lib/queryHooks";
 import type { LibraryView } from "../lib/libraryViews";
 import { showsPinnedStrip } from "../lib/pinnedCards";
 import { useReorderPinnedCards } from "./useCardMutations";

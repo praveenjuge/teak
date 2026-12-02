@@ -9,6 +9,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useConvex: () => ({}),
@@ -22,6 +23,13 @@ const realCacheHooks = await import("convex-helpers/react/cache/hooks");
 mock.module("convex-helpers/react/cache/hooks", () => ({
   ...realCacheHooks,
   useQuery: () => undefined,
+}));
+const mockedConvexReact = await import("convex/react");
+const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useQuery: mockedCacheHooks.useQuery,
 }));
 
 const { act } = await import("react");

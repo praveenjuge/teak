@@ -457,7 +457,15 @@ export const recomputeTagSummary = internalAction({
 
 export const listTagSummary = query({
   args: {},
-  returns: v.union(tagSummaryValidator, v.null()),
+  returns: v.union(
+    v.object({
+      ...tagSummaryValidator.fields,
+      // A newer summary is on its way, so a client that isn't pushed
+      // updates reads again until it lands.
+      isRefreshing: v.boolean(),
+    }),
+    v.null()
+  ),
   handler: async (ctx) => {
     const user = await getSessionUser(ctx);
     if (!user) {
@@ -467,13 +475,18 @@ export const listTagSummary = query({
       .query("userTagSummaries")
       .withIndex("by_userId", (q) => q.eq("userId", user.teakUserId))
       .first();
-    return summary
-      ? {
-          items: summary.items,
-          isComplete: summary.isComplete,
-          computedAt: summary.computedAt,
-        }
-      : null;
+    if (!summary) {
+      return null;
+    }
+    const pending = await pendingRefresh(ctx, user.teakUserId);
+    return {
+      items: summary.items,
+      isComplete: summary.isComplete,
+      computedAt: summary.computedAt,
+      // A refresh long overdue has stalled; it isn't worth waiting on.
+      isRefreshing:
+        pending !== null && pending.dueAt + TAG_SUMMARY_STALE_MS > Date.now(),
+    };
   },
 });
 

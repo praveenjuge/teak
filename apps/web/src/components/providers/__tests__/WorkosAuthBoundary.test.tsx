@@ -15,6 +15,7 @@ GlobalRegistrator.register({ url: "http://localhost:3000/cards?view=grid" });
 const session = { user: { id: "user_A" }, sessionId: "session_A" };
 const accessToken: { error?: Error; refresh?: () => Promise<string> } = {};
 mock.module("@workos/authkit-tanstack-react-start/client", () => ({
+  AuthKitProvider: ({ children }: { children: unknown }) => children,
   useAuth: () => ({ ...session, loading: false }),
   useAccessToken: () => ({
     error: accessToken.error,
@@ -24,20 +25,16 @@ mock.module("@workos/authkit-tanstack-react-start/client", () => ({
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ConvexProviderWithAuth } = await import("convex/react");
-const { ConvexQueryCacheProvider } = await import(
-  "convex-helpers/react/cache/provider"
-);
-const { QuerySeedsProvider } = await import("@/lib/convexQueryHooks");
-const { createConvexTransport } = await import(
-  "../../settings/__tests__/helpers/convexTransport"
-);
+const { QuerySeedsProvider } = await import("@/lib/queryHooks");
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const { AppAuthProvider } = await import("../AppDataProvider");
 const { WorkosAuthBoundary } = await import("../WorkosAuthBoundary");
 
 const profile = { _id: "teak_A", email: "a@example.test", emailVerified: true };
 let root: Root | undefined;
 let container: HTMLDivElement;
-let transport: ReturnType<typeof createConvexTransport>;
+let transport: Awaited<ReturnType<typeof createAppTransport>>;
+let authState = { isAuthenticated: true, isLoading: false };
 let answerAuth: ((isAuthenticated: boolean) => void) | undefined;
 
 beforeAll(() => {
@@ -67,34 +64,36 @@ const serverProfile = (value: unknown) => {
   seeds = [{ name: "auth:getAuthUser", args: {}, value }];
 };
 
-async function mount(useAuth = useSignedIn, { backendAnswers = true } = {}) {
-  transport.client.setAuth = (_fetchToken, onChange) => {
-    answerAuth = onChange;
-    if (backendAnswers) {
-      onChange?.(true);
-    }
+// The backend answering is the session token arriving: until then the app
+// API is still signing in.
+async function mount(authOf = useSignedIn, { backendAnswers = true } = {}) {
+  authState = backendAnswers
+    ? { isAuthenticated: authOf().isAuthenticated, isLoading: false }
+    : { isAuthenticated: false, isLoading: true };
+  answerAuth = (isAuthenticated) => {
+    authState = { isAuthenticated, isLoading: false };
+    root?.render(tree());
   };
-  transport.client.clearAuth = () => undefined;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await render(useAuth);
+  await render();
+  await act(transport.settle);
 }
 
-const render = (useAuth = useSignedIn) =>
-  act(() =>
-    root?.render(
-      <ConvexProviderWithAuth client={transport.client} useAuth={useAuth}>
-        <QuerySeedsProvider seeds={seeds as never}>
-          <ConvexQueryCacheProvider>
-            <WorkosAuthBoundary loading={<p>App frame</p>}>
-              <p>Vault open</p>
-            </WorkosAuthBoundary>
-          </ConvexQueryCacheProvider>
-        </QuerySeedsProvider>
-      </ConvexProviderWithAuth>
-    )
-  );
+const tree = () => (
+  <transport.Provider>
+    <AppAuthProvider value={authState}>
+      <QuerySeedsProvider seeds={seeds as never}>
+        <WorkosAuthBoundary loading={<p>App frame</p>}>
+          <p>Vault open</p>
+        </WorkosAuthBoundary>
+      </QuerySeedsProvider>
+    </AppAuthProvider>
+  </transport.Provider>
+);
+
+const render = () => act(() => root?.render(tree()));
 
 const ensureCalls = () =>
   transport.calls.filter(
@@ -112,7 +111,7 @@ const button = (name: string) => {
 };
 
 test("opens the vault for a linked owner without running ensureUser", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", profile);
   await mount();
 
@@ -122,7 +121,7 @@ test("opens the vault for a linked owner without running ensureUser", async () =
 
 test("shows the app frame, not the vault, until the backend accepts the session", async () => {
   // Convex answers no query before it accepts the session (expectAuth).
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   await mount(useSignedIn, { backendAnswers: false });
   expect(text()).toBe("App frame");
 
@@ -132,7 +131,7 @@ test("shows the app frame, not the vault, until the backend accepts the session"
 });
 
 test("opens the vault from the server's profile while the backend checks the session", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   serverProfile(profile);
   await mount(useSignedIn, { backendAnswers: false });
   expect(text()).toBe("Vault open");
@@ -166,7 +165,7 @@ const firePendingTimeouts = async (
 };
 
 test("keeps the vault it opened early when the backend is slow to accept the session", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   serverProfile(profile);
   await firePendingTimeouts(() =>
     mount(useSignedIn, { backendAnswers: false })
@@ -176,7 +175,7 @@ test("keeps the vault it opened early when the backend is slow to accept the ses
 });
 
 test("gives up on a session the backend never checks when nothing opened early", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   await firePendingTimeouts(() =>
     mount(useSignedIn, { backendAnswers: false })
   );
@@ -186,7 +185,7 @@ test("gives up on a session the backend never checks when nothing opened early",
 });
 
 test("bootstraps after the backend accepts the session when the server found no owner", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   serverProfile(null);
   transport.onCall((call) => {
     if (call.path !== "workosBootstrap:ensureUserWithSignup") {
@@ -211,7 +210,7 @@ test("bootstraps after the backend accepts the session when the server found no 
 });
 
 test("asks to sign in again when the backend rejects a session the server opened", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   serverProfile(profile);
   await mount(useSignedIn, { backendAnswers: false });
   expect(text()).toBe("Vault open");
@@ -222,7 +221,7 @@ test("asks to sign in again when the backend rejects a session the server opened
 });
 
 test("sends a vault the server opened for another owner to sign-in", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   serverProfile(profile);
   await mount(useSignedIn, { backendAnswers: false });
   await act(() => answerAuth?.(true));
@@ -236,7 +235,7 @@ test("sends a vault the server opened for another owner to sign-in", async () =>
 });
 
 test("bootstraps a new owner once, then opens the vault", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", null);
   transport.onCall((call) => {
     if (call.path !== "workosBootstrap:ensureUserWithSignup") {
@@ -253,7 +252,7 @@ test("bootstraps a new owner once, then opens the vault", async () => {
 });
 
 test("falls back to ensureUser on a backend that predates ensureUserWithSignup", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", null);
   transport.onCall((call) => {
     if (call.path === "workosBootstrap:ensureUserWithSignup") {
@@ -283,7 +282,7 @@ test("falls back to ensureUser on a backend that predates ensureUserWithSignup",
 });
 
 test("does not fall back when ensureUserWithSignup fails for another reason", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", null);
   transport.onCall((call) =>
     call.path === "workosBootstrap:ensureUserWithSignup"
@@ -308,7 +307,7 @@ test.each([
 ] as const)(
   "keeps the vault closed when ensureUser reports %s",
   async (status, message) => {
-    transport = createConvexTransport();
+    transport = await createAppTransport();
     transport.seed("auth:getAuthUser", null);
     transport.onCall(async () =>
       status === "quarantined"
@@ -327,7 +326,7 @@ test.each([
 );
 
 test("runs ensureUser once and never waits on a pending profile", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", null);
   transport.onCall(async () => ({
     status: "quarantined",
@@ -342,7 +341,7 @@ test("runs ensureUser once and never waits on a pending profile", async () => {
 });
 
 test("runs ensureUser again from Try again after it fails", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", null);
   let attempts = 0;
   transport.onCall((call) => {
@@ -367,7 +366,7 @@ test("runs ensureUser again from Try again after it fails", async () => {
 });
 
 test("asks to sign in again when the open vault's owner disappears", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", profile);
   await mount();
   expect(text()).toContain("Vault open");
@@ -386,7 +385,7 @@ test("asks to sign in again when the open vault's owner disappears", async () =>
 });
 
 test("sends a vault whose owner changed to sign-in", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", profile);
   await mount();
 
@@ -399,7 +398,7 @@ test("sends a vault whose owner changed to sign-in", async () => {
 });
 
 test("sends a session Convex rejects to sign-in with its current page", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   await mount(() => ({ ...useSignedIn(), isAuthenticated: false }));
 
   expect(text()).toContain("Please sign in again.");
@@ -415,7 +414,7 @@ test("sends a session Convex rejects to sign-in with its current page", async ()
 });
 
 test("keeps the vault open when a token refresh fails on a dropped connection", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", profile);
   await mount();
   expect(text()).toContain("Vault open");
@@ -428,7 +427,7 @@ test("keeps the vault open when a token refresh fails on a dropped connection", 
 });
 
 test("offers a retry when no token arrives before the vault opens", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   accessToken.error = new TypeError("Failed to fetch");
   await mount(useSignedIn, { backendAnswers: false });
 
@@ -437,7 +436,7 @@ test("offers a retry when no token arrives before the vault opens", async () => 
 });
 
 test("opens the vault once a token arrives after a failed retry", async () => {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getAuthUser", profile);
   accessToken.error = new TypeError("Failed to fetch");
   accessToken.refresh = () => Promise.reject(new TypeError("Failed to fetch"));

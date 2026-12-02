@@ -9,6 +9,7 @@ const realConvexReact = await import("convex/react");
 const realSonner = await import("sonner");
 
 let finalizeResult: Record<string, unknown>;
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => async () => finalizeResult,
@@ -17,6 +18,12 @@ mock.module("convex/react", () => ({
     uploadKey: "upload-key",
     uploadUrl: "https://uploads.test/file",
   }),
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useAction: mockedConvexReact.useAction,
 }));
 
 const toastError = mock();

@@ -27,10 +27,16 @@ const write = (args: Write) => {
   );
 };
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useMutation: () =>
     Object.assign(write, { withOptimisticUpdate: () => write }),
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
 }));
 
 interface ToastCall {

@@ -8,13 +8,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { TestRouter } = await import("@/__tests__/helpers/router");
 const { act, Activity } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ConvexProviderWithAuth } = await import("convex/react");
-const { ConvexQueryCacheProvider } = await import(
-  "convex-helpers/react/cache/provider"
-);
-const { createConvexTransport } = await import(
-  "../../components/settings/__tests__/helpers/convexTransport"
-);
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { CardsScreen } = await import("../CardsScreen");
 const { libraryUrlProps } = await import("./helpers/libraryUrl");
 const { ComposerProvider } = await import(
@@ -38,37 +32,27 @@ afterAll(async () => {
 // from Tags reveals the library again with the tag's URL; the library must
 // show that URL, not write back the search it showed before it was hidden.
 test("a library revealed on a new URL never writes its old search back", async () => {
-  const transport = createConvexTransport();
+  const transport = await createAppTransport();
   transport.seed("card/vaultSetup:getVaultSetup", null);
   transport.seed("folders:listFolders", []);
   transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
-  transport.client.setAuth = (_fetchToken, onChange) => onChange?.(true);
-  transport.client.clearAuth = () => undefined;
-  const fetchAccessToken = async () => "token";
-  const useAuth = () => ({
-    fetchAccessToken,
-    isAuthenticated: true,
-    isLoading: false,
-  });
   const writes: SearchUrlState[] = [];
   const library = (mode: "hidden" | "visible", query: string) => (
-    <ConvexProviderWithAuth client={transport.client} useAuth={useAuth}>
-      <ConvexQueryCacheProvider>
-        <ComposerProvider>
-          <Activity mode={mode}>
-            <CardsScreen
-              {...libraryUrlProps()}
-              onCloseCard={() => undefined}
-              onOpenCard={() => undefined}
-              onSearchUrlStateChange={(state) => writes.push(state)}
-              searchUrlState={parseSearchUrlState(new URLSearchParams(query))}
-              selectedCardId={null}
-              view="all"
-            />
-          </Activity>
-        </ComposerProvider>
-      </ConvexQueryCacheProvider>
-    </ConvexProviderWithAuth>
+    <transport.Provider>
+      <ComposerProvider>
+        <Activity mode={mode}>
+          <CardsScreen
+            {...libraryUrlProps()}
+            onCloseCard={() => undefined}
+            onOpenCard={() => undefined}
+            onSearchUrlStateChange={(state) => writes.push(state)}
+            searchUrlState={parseSearchUrlState(new URLSearchParams(query))}
+            selectedCardId={null}
+            view="all"
+          />
+        </Activity>
+      </ComposerProvider>
+    </transport.Provider>
   );
 
   const container = document.createElement("div");

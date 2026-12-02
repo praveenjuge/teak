@@ -3,11 +3,19 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => mock(),
   useMutation: () => mock(),
 }));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useAction: mockedConvexReact.useAction,
+}));
+
 mock.module("antd", () => ({
   Image: ({ src, alt, className, ...props }: any) =>
     React.createElement("img", { src, alt, className, ...props }),

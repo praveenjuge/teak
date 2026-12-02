@@ -49,10 +49,10 @@ let view = fakeView([]);
 const client = {
   query: (...args: Parameters<typeof view.query>) => view.query(...args),
 };
-const realConvexReact = await import("convex/react");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useConvex: () => client,
+const realAppApi = await import("@/lib/appApi");
+mock.module("@/lib/appApi", () => ({
+  ...realAppApi,
+  callAppFunction: client.query,
 }));
 const { configureAnalytics, resetAnalytics } = await import(
   "@teak/convex/shared/analytics"

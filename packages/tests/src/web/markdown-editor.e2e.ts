@@ -1,12 +1,7 @@
 import { api } from "@teak/convex";
 import { Marked } from "marked";
 import { reloadApp } from "../helpers/app";
-import {
-  blockAndRecordRequests,
-  deliverToClient,
-  readSocketState,
-  routeConvexSocket,
-} from "../helpers/page-hooks";
+import { blockAndRecordRequests } from "../helpers/page-hooks";
 import { describe } from "../helpers/test";
 import {
   COMPOSER_EDITOR,
@@ -436,33 +431,23 @@ describe("Markdown editor", { trace: "on", video: "retain-on-failure" }, () => {
   }) => {
     const original = generateTestContent("Retry");
     const id = await library.create(original);
-    await routeConvexSocket(browser, {
-      fromClient: (message, context) => {
-        if (
-          !context.state.failed &&
-          message.type === "Mutation" &&
-          message.udfPath === "cards:updateCardField"
-        ) {
-          context.state.failed = true;
-          context.toClient({
-            type: "MutationResponse",
-            requestId: message.requestId,
-            success: false,
-            result: "Editor test save failure",
-            logLines: [],
-          });
-          return null;
-        }
-        return message;
-      },
+    let failed = false;
+    await browser.route(/\/app\/cards\/updateCardField$/, async (route) => {
+      if (failed) {
+        await route.fallback();
+        return;
+      }
+      failed = true;
+      await route.fulfill({
+        status: 500,
+        json: { code: "INTERNAL_ERROR", error: "Editor test save failure" },
+      });
     });
     await reloadApp(browser);
     const dialog = await library.open(id);
     const blocks = await getBlockEditor(dialog);
     await blocks.fill(`${original} edited`);
-    await expect
-      .poll(async () => (await readSocketState(browser)).failed)
-      .toBe(true);
+    await expect.poll(() => failed).toBe(true);
     await expect(dialog.getByText("Couldn't save")).toBeVisible();
     expect(await library.read(id)).toBe(original);
     await expect(blocks).toHaveText(`${original} edited`);
@@ -561,91 +546,55 @@ describe("Markdown editor", { trace: "on", video: "retain-on-failure" }, () => {
   test("a failed save puts the draft back in the composer", async ({
     browser,
     screen,
-    library,
   }) => {
     const marker = generateTestContent("Failed save restore");
-    await routeConvexSocket(browser, {
-      fromClient: (message, context) => {
-        for (const query of message.modifications ?? []) {
-          if (query.udfPath === "auth:getCardCreationStatus") {
-            context.state.statusQuery = query.queryId;
-          }
+    // The app's save is held, then refused for the card limit, and from
+    // then on the account has no card left.
+    let held: (() => void) | undefined;
+    let refused = false;
+    await browser.route(
+      /\/app\/cards\/createCardWithOutcome$/,
+      async (route) => {
+        await new Promise<void>((resolve) => {
+          held = resolve;
+        });
+        refused = true;
+        await route.fulfill({
+          status: 409,
+          json: {
+            code: "CARD_LIMIT_REACHED",
+            error: "Editor test card limit",
+            data: {
+              code: "CARD_LIMIT_REACHED",
+              message: "Editor test card limit",
+            },
+          },
+        });
+      }
+    );
+    await browser.route(
+      /\/app\/auth\/getCardCreationStatus$/,
+      async (route) => {
+        if (refused) {
+          await route.fulfill({
+            json: { canCreateCard: false, hasPremium: false },
+          });
+          return;
         }
-        if (
-          message.type === "Mutation" &&
-          message.udfPath === "cards:createCardWithOutcome"
-        ) {
-          context.state.requestId = message.requestId;
-        }
-        return message;
-      },
-      fromServer: (message, context) => {
-        const state = context.state;
-        if (
-          message.type === "MutationResponse" &&
-          message.requestId === state.requestId
-        ) {
-          state.heldResponse = true;
-          return null;
-        }
-        if (message.type === "Transition") {
-          for (const modification of message.modifications ?? []) {
-            if (
-              modification.type === "QueryUpdated" &&
-              modification.queryId === state.statusQuery
-            ) {
-              state.lastStatus = modification;
-            }
-          }
-          if (state.requestId !== undefined && state.lastStatus) {
-            message.modifications = message.modifications.filter(
-              (modification: { queryId?: number }) =>
-                modification.queryId !== state.statusQuery
-            );
-            message.modifications.push({
-              ...state.lastStatus,
-              value: { canCreateCard: false, hasPremium: false },
-            });
-          }
-        }
-        return message;
-      },
-    });
+        await route.fallback();
+      }
+    );
     await reloadApp(browser);
     const composer = screen.getByRole("group", "Markdown content editor");
     const editor = await getBlockEditor(composer);
     await editor.fill(marker);
-    await expect
-      .poll(async () => (await readSocketState(browser)).statusQuery, {
-        message: "Capture card creation status query",
-      })
-      .toBeDefined();
     await screen.getByRole("button", "Save").click();
     await expect
-      .poll(async () => (await readSocketState(browser)).requestId, {
-        message: "Capture card creation mutation",
-      })
-      .toBeDefined();
-    await expect
-      .poll(async () => (await readSocketState(browser)).heldResponse)
+      .poll(() => held !== undefined, { message: "Hold the card save" })
       .toBe(true);
     await expect(editor).toHaveText("");
-    const { requestId } = await readSocketState<{ requestId: number }>(browser);
-    await deliverToClient(browser, {
-      type: "MutationResponse",
-      requestId,
-      success: false,
-      result: "Editor test card limit",
-      logLines: [],
-    });
+    held?.();
     await expect(editor).toHaveText(marker);
-    const saved = (await library.client.query(api.cards.getCards, {})).find(
-      (card: { content?: string }) => card.content === marker
-    );
-    if (!saved) {
-      throw new Error("Missing owned test card");
-    }
-    library.ids.push(saved._id);
   });
 
   test("link editing keeps the original selection when the selection changes", async ({

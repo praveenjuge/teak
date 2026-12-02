@@ -1,0 +1,150 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  AuthKitProvider,
+  type AuthKitProviderProps,
+  useAccessToken,
+  useAuth,
+} from "@workos/authkit-tanstack-react-start/client";
+import {
+  createContext,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { setAppApiTokenSource } from "@/lib/appApi";
+import { getQueryClient } from "@/lib/appQueryClient";
+import type { QuerySeed } from "@/lib/firstLoadQueries";
+import { QuerySeedsProvider } from "@/lib/queryHooks";
+import { fetchSessionToken, newerSessionToken } from "@/lib/session-token";
+
+// The access token the page load came with, for the first request.
+const PageTokenContext = createContext<string | undefined>(undefined);
+
+interface AppAuth {
+  /** A session token is in hand for the signed-in user. */
+  isAuthenticated: boolean;
+  /** AuthKit or the first token is still on its way. */
+  isLoading: boolean;
+}
+
+const AppAuthContext = createContext<AppAuth>({
+  isAuthenticated: false,
+  isLoading: true,
+});
+
+/** Whether the app API is signed in, as `useConvexAuth` said for Convex. */
+export const useAppAuth = () => useContext(AppAuthContext);
+
+/** Sets the sign-in state directly, for tests of what reads it. */
+export const AppAuthProvider = AppAuthContext.Provider;
+
+/**
+ * The data layer every signed-in page sits in: AuthKit, the app API's session
+ * token, the query cache, and the page load's seeds.
+ */
+export default function AppDataProvider({
+  children,
+  initialAuth,
+  initialToken,
+  loading = null,
+  seeds = [],
+}: {
+  children: ReactNode;
+  initialAuth?: AuthKitProviderProps["initialAuth"];
+  initialToken?: string;
+  /** Shown while a page load's seeds stream in. */
+  loading?: ReactNode;
+  seeds?: readonly QuerySeed[] | Promise<readonly QuerySeed[]>;
+}) {
+  const [client] = useState(getQueryClient);
+  return (
+    <AuthKitProvider initialAuth={initialAuth}>
+      <PageTokenContext.Provider value={initialToken}>
+        <QueryClientProvider client={client}>
+          <AppApiSession>
+            <Suspense fallback={loading}>
+              <QuerySeedsProvider seeds={seeds}>{children}</QuerySeedsProvider>
+            </Suspense>
+          </AppApiSession>
+        </QueryClientProvider>
+      </PageTokenContext.Provider>
+    </AuthKitProvider>
+  );
+}
+
+// The page load's token goes out once per page: a layout that mounts again
+// later reads the same loader data, whose token may have expired.
+let handedOutPageToken: string | undefined;
+
+function useSessionToken() {
+  const { user } = useAuth();
+  const { getAccessToken, refresh } = useAccessToken();
+  const handedOut = useRef<string | null>(null);
+  // The page load's token signs the first request in without first asking
+  // the server for one; after that, tokens come from AuthKit.
+  const initialToken = useContext(PageTokenContext);
+  const unusedInitialToken = useRef(initialToken);
+  const nextToken = useCallback(
+    () => newerSessionToken(handedOut.current, getAccessToken, refresh),
+    [getAccessToken, refresh]
+  );
+  return useCallback(
+    async ({ forceRefresh }: { forceRefresh: boolean }) => {
+      if (!user) {
+        return null;
+      }
+      const pageToken = unusedInitialToken.current;
+      unusedInitialToken.current = undefined;
+      if (pageToken && pageToken !== handedOutPageToken && !forceRefresh) {
+        handedOutPageToken = pageToken;
+        handedOut.current = pageToken;
+        return pageToken;
+      }
+      const token = await fetchSessionToken(
+        forceRefresh ? nextToken : getAccessToken
+      );
+      handedOut.current = token;
+      return token;
+    },
+    [user, nextToken, getAccessToken]
+  );
+}
+
+/** Hands the session token to the app API and says whether there is one. */
+function AppApiSession({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const sessionToken = useSessionToken();
+  const [tokenFor, setTokenFor] = useState<string | null>(null);
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    setAppApiTokenSource(sessionToken);
+  }, [sessionToken]);
+  useEffect(() => {
+    if (!userId) {
+      return;
+    }
+    let current = true;
+    sessionToken({ forceRefresh: false })
+      .then((token) => {
+        if (current && token) {
+          setTokenFor(userId);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [sessionToken, userId]);
+  const isAuthenticated = userId !== null && tokenFor === userId;
+  const auth: AppAuth = {
+    isAuthenticated,
+    isLoading: loading || (userId !== null && !isAuthenticated),
+  };
+  return (
+    <AppAuthContext.Provider value={auth}>{children}</AppAuthContext.Provider>
+  );
+}

@@ -23,6 +23,7 @@ const toastError = mock(
   (_title: string, _options?: { action?: { onClick: () => void } }) => undefined
 );
 
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({ useMutation: () => startMutation }));
 mock.module("convex-helpers/react/cache/hooks", () => ({
   usePaginatedQuery: () => ({
@@ -40,6 +41,15 @@ mock.module("convex-helpers/react/cache/hooks", () => ({
       : latest;
   },
 }));
+const mockedConvexReact = await import("convex/react");
+const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useQuery: mockedCacheHooks.useQuery,
+  usePaginatedQuery: mockedCacheHooks.usePaginatedQuery,
+}));
+
 mock.module("sonner", () => ({
   toast: {
     error: toastError,

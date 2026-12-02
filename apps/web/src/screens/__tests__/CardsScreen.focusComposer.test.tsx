@@ -8,13 +8,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { TestRouter } = await import("@/__tests__/helpers/router");
 const { act, useEffect } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ConvexProviderWithAuth, useConvexAuth } = await import("convex/react");
-const { ConvexQueryCacheProvider } = await import(
-  "convex-helpers/react/cache/provider"
-);
-const { createConvexTransport } = await import(
-  "../../components/settings/__tests__/helpers/convexTransport"
-);
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { CardsScreen } = await import("../CardsScreen");
 const { libraryUrlProps } = await import("./helpers/libraryUrl");
 const { ComposerProvider, useComposerRequests } = await import(
@@ -53,23 +47,11 @@ function NewNoteRequest() {
 }
 
 const renderLibrary = async (newNote: boolean) => {
-  const transport = createConvexTransport();
+  const transport = await createAppTransport();
   transport.seed("card/vaultSetup:getVaultSetup", null);
   transport.seed("folders:listFolders", []);
   transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
-  transport.client.setAuth = (_fetchToken, onChange) => onChange?.(true);
-  transport.client.clearAuth = () => undefined;
-  const fetchAccessToken = async () => "token";
-  const useAuth = () => ({
-    fetchAccessToken,
-    isAuthenticated: true,
-    isLoading: false,
-  });
   function SignedInLibrary() {
-    const { isAuthenticated } = useConvexAuth();
-    if (!isAuthenticated) {
-      return null;
-    }
     return (
       <CardsScreen
         {...libraryUrlProps()}
@@ -87,14 +69,12 @@ const renderLibrary = async (newNote: boolean) => {
   await act(() =>
     root?.render(
       <TestRouter>
-        <ConvexProviderWithAuth client={transport.client} useAuth={useAuth}>
-          <ConvexQueryCacheProvider>
-            <ComposerProvider>
-              {newNote ? <NewNoteRequest /> : null}
-              <SignedInLibrary />
-            </ComposerProvider>
-          </ConvexQueryCacheProvider>
-        </ConvexProviderWithAuth>
+        <transport.Provider>
+          <ComposerProvider>
+            {newNote ? <NewNoteRequest /> : null}
+            <SignedInLibrary />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );

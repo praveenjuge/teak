@@ -5,12 +5,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 const convexReact = await import("convex/react");
 let importQueryResult: unknown = null;
 let failureSamplesResult: unknown;
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...convexReact,
   useAction: () => mock(),
   useMutation: () => mock(),
 }));
-mock.module("../../../lib/convexQueryHooks", () => ({
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
+  useAction: (...args: unknown[]) =>
+    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
   usePaginatedQuery: () => ({
     loadMore: mock(),
     results: [],

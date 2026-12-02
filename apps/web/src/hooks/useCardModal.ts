@@ -3,9 +3,9 @@ import type { Id } from "@teak/convex/_generated/dataModel";
 import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { useTranslations } from "@teak/i18n/react";
-import { useConvex } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { callAppFunction } from "@/lib/appApi";
 import type { ClientCard } from "@/lib/cardTypes";
 import { openCardLink } from "@/lib/openCardLink";
 import { useUpdateCardField } from "./useCardMutations";
@@ -96,7 +96,6 @@ export function useCardModal(
   );
 
   const updateCardField = useUpdateCardField();
-  const convex = useConvex();
 
   const unsavedUpdates = useMemo(
     () => (card ? getUnsavedUpdates(card, pendingChanges, savedValues) : []),
@@ -266,7 +265,7 @@ export function useCardModal(
       // The signed URL asks the files host for `attachment` under the file's
       // name, so the browser streams it to disk instead of this page holding
       // the whole file in memory first.
-      const downloadUrl = await convex.query(api.cards.getFileDownloadUrl, {
+      const downloadUrl = await callAppFunction(api.cards.getFileDownloadUrl, {
         cardId: cardId as Id<"cards">,
       });
       if (!downloadUrl) {
@@ -284,7 +283,7 @@ export function useCardModal(
     } finally {
       setIsDownloading(false);
     }
-  }, [hasFileObject, card?.fileMetadata?.fileName, cardId, convex, t]);
+  }, [hasFileObject, card?.fileMetadata?.fileName, cardId, t]);
 
   let saveState: CardSaveState = "idle";
   if (isSaving) {

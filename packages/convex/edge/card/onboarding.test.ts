@@ -375,7 +375,10 @@ describe("getting-started cards", () => {
     test("shows from sign-up until the cards land, in the same transaction", async () => {
       const { t, setupState } = await signedIn();
       await t.run((ctx) => startVaultSetup(ctx, USER_ID));
-      expect(await setupState()).toEqual({ startedAt: expect.any(Number) });
+      expect(await setupState()).toEqual({
+        startedAt: expect.any(Number),
+        status: "running",
+      });
 
       await createDefaults(t);
       expect(await setupState()).not.toBeNull();

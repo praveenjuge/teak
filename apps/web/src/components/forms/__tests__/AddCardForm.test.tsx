@@ -9,6 +9,7 @@ const realTeakConvex = await import("@teak/convex");
 const realConvexReact = await import("convex/react");
 const realCardUi = await import("@/components/ui/card");
 
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("@/components/ui/button", () => ({
   Button: ({ children, type, onClick, disabled, variant, size }: any) =>
     React.createElement(
@@ -72,8 +73,12 @@ mock.module("convex/react", () => ({
     return Object.assign(mutation, { withOptimisticUpdate: () => mutation });
   },
 }));
+const mockedConvexReact = await import("convex/react");
 
-mock.module("../../../lib/convexQueryHooks", () => ({
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
   usePaginatedQuery: () => ({
     loadMore: mock(),
     results: [],

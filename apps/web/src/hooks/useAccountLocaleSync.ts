@@ -3,8 +3,8 @@ import { api } from "@teak/convex";
 import { isSupportedLocale, PSEUDO_LOCALE } from "@teak/i18n";
 import { useEffect, useRef } from "react";
 import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
-import { useQuery } from "@/lib/convexQueryHooks";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";
+import { useQuery } from "@/lib/queryHooks";
 
 /**
  * Keeps this browser on the account's language. The account is the source of

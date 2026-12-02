@@ -132,9 +132,10 @@ const failureResponse = (name: AppApiFunctionName, error: unknown) => {
     case "invalidArguments":
       // Usually the request's own arguments; logged, since a validator a
       // function calls inside itself fails the same way.
+      // Only the reason: Convex's message goes on to quote the arguments.
       console.warn("[appApi] arguments refused", {
         function: name,
-        error: errorMessage(error),
+        error: errorMessage(error).split("\n")[0],
       });
       return invalidInput(errorMessage(error));
     case "rateLimitContention":

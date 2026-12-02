@@ -6,7 +6,6 @@ import {
   LINK_PASTE_MAX_INPUT,
 } from "@teak/convex/shared/constants";
 import { useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Maximize2 } from "vadivam-react";
@@ -16,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
+import { useMutation } from "@/lib/queryHooks";
 import { cn } from "@/lib/utils";
 import { useCanCreateCard } from "../../hooks/useCanCreateCard";
 import { useCardLinkEditor } from "../../hooks/useCardLinkEditor";

@@ -12,7 +12,7 @@ The web, Apple and Android apps can reach every Convex function they call over p
 
 ## How to get to it (user POV)
 
-- No screen calls it yet; the apps move onto it one by one. Drive it with `curl`.
+- The web app calls it for everything it shows and saves ([find](./find.md), [card-actions](./card-actions.md) and the rest drive it through the app); Apple and Android move onto it next. Drive it directly with `curl`.
 - Directly: `$SITE/app/<module>/<name>` (the dev stack's `apiOrigin` in `.agents/.state/stack.json`).
 - Through the edge proxy: `https://teakvault.com/api/app/...` in production; on a local stack (`bun run dev --local`), `http://localhost:<coreWorker port>/api/app/...`.
 - The OpenAPI document is `packages/convex/appApi/openapi.json`, not served.

@@ -41,8 +41,8 @@ import { useCardsSearchController } from "@/hooks/useCardsSearchController";
 import { useVaultSetup } from "@/hooks/useVaultSetup";
 import type { CardsVisualFilters } from "@/lib/cardsSearchState";
 import { clipFolderName } from "@/lib/clipFolderName";
-import { usePaginatedQuery, useQuery } from "@/lib/convexQueryHooks";
 import { LIBRARY_PAGE_SIZE } from "@/lib/firstLoadQueries";
+import { usePaginatedQuery, useQuery } from "@/lib/queryHooks";
 import {
   LazyConnectedCardModal as ConnectedCardModal,
   preloadCardModal,

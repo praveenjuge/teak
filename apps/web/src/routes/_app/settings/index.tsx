@@ -5,8 +5,8 @@ import {
   parseSettingsDialogParam,
   settingsDataHref,
 } from "@/lib/commandPalette";
-import { prewarmPageLoader } from "@/lib/convexClient";
 import { titleHead } from "@/lib/pageTitle";
+import { prewarmPageLoader } from "@/lib/routePrefetch";
 import { SettingsPage } from "@/screens/SettingsScreen";
 
 export const Route = createFileRoute("/_app/settings/")({

@@ -5,7 +5,6 @@ import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { getPolarPlanIds } from "@teak/convex/shared/polarPlans";
 import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { useTranslations } from "@teak/i18n/react";
-import { useAction, useMutation } from "convex/react";
 import {
   createContext,
   type ReactNode,
@@ -28,7 +27,7 @@ import {
   LEAVE_AFTER_DELETION_URL,
 } from "@/lib/accountDeletion";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useAction, useMutation, useQuery } from "@/lib/queryHooks";
 import {
   NO_SETTINGS_DATA,
   type SettingsData,
