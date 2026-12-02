@@ -1,5 +1,5 @@
 import { api } from "@teak/convex";
-import { gotoApp } from "../helpers/app";
+import { expectHydrated, gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
 const REPO = "Qualifier repo on the site";
@@ -99,6 +99,7 @@ test("suggestions turn qualifiers into chips that survive a reload", async ({
   await search.fill("");
 
   await browser.reload();
+  await expectHydrated(browser);
   await expect(
     screen.getByRole("button", "Remove site qualifiers.example")
   ).toBeVisible({ timeout: 30_000 });
@@ -152,6 +153,7 @@ test("text: is a chip that survives a reload and matches only image text", async
   await expect(screen.getByText(/nothing found/i)).toBeVisible();
 
   await browser.reload();
+  await expectHydrated(browser);
   await expect(chip).toBeVisible({ timeout: 30_000 });
   await chip.click();
   await search.fill("total due");
