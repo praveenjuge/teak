@@ -24,6 +24,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -49,11 +50,23 @@ class UploadQueueTest {
     private val authMode = MutableStateFlow<AuthMode?>(null)
     private val factory = object : WorkerFactory() {
         override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-            UploadWorker(appContext, workerParameters, uploader, UpdateGate(authMode, "1.0.97"))
+            UploadWorker(appContext, workerParameters, uploader, UpdateGate(authMode, "1.0.97"), convex)
+    }
+
+    /** What `auth:getAuthMode` answers right now. */
+    private fun serverMinimum(android: String) {
+        convex.responses["auth:getAuthMode"] = {
+            buildJsonObject {
+                put("primary", "workos")
+                put("signupsDisabled", false)
+                putJsonObject("minimumAppVersions") { put("android", android) }
+            }
+        }
     }
 
     @Before
     fun setUp() {
+        serverMinimum("1.0.0")
         convex.responses["cards:uploadAndCreateCard"] = {
             buildJsonObject {
                 put("success", true)
@@ -101,7 +114,8 @@ class UploadQueueTest {
 
     @Test
     fun `below the server's minimum version a queued file waits, still staged`() {
-        authMode.value = minimum("1.0.98")
+        authMode.value = minimum("1.0.0")
+        serverMinimum("1.0.98")
         val file = staged("photo.jpg", "image/jpeg")
         WorkManagerUploadRepository(context).enqueue(listOf(file))
         val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
@@ -118,7 +132,7 @@ class UploadQueueTest {
         assertEquals(1, info.runAttemptCount)
         assertEquals(WorkInfo.State.ENQUEUED, info.state)
         assertTrue(File(file.path).exists(), "the staged copy is kept for the updated app")
-        assertTrue(convex.calls.isEmpty(), "nothing reached the server")
+        assertTrue(convex.calls.all { it.name == "auth:getAuthMode" }, "only the minimum was asked for")
     }
 
     @Test
@@ -168,6 +182,7 @@ class UploadQueueTest {
     @Test
     fun `at the server's minimum version a queued file uploads`() {
         authMode.value = minimum("1.0.97")
+        serverMinimum("1.0.97")
         server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"e\""))
         WorkManagerUploadRepository(context).enqueue(listOf(staged("photo.jpg", "image/jpeg")))
         runQueue()

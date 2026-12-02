@@ -7,11 +7,8 @@ import com.praveenjuge.teak.core.data.convex.ConvexFunctions
 import com.praveenjuge.teak.core.data.convex.TeakException
 import com.praveenjuge.teak.core.data.convex.isRetryable
 import com.praveenjuge.teak.core.data.convex.mutation
-import com.praveenjuge.teak.core.data.convex.subscribe
 import com.praveenjuge.teak.core.data.repository.textCardArgs
 import com.praveenjuge.teak.core.model.PendingEdits
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import javax.inject.Inject
 
@@ -31,10 +28,7 @@ class OutboxSender @Inject constructor(
 
     suspend fun sendAll(owner: String): Outcome {
         // Asked of the server on every run: the cached minimum can predate one raised while this device was offline.
-        val current = withTimeoutOrNull(AUTH_MODE_TIMEOUT_MS) {
-            convex.subscribe(ConvexFunctions.getAuthMode).first()
-        }?.getOrNull() ?: return Outcome.Retry
-        if (gate.holdsWrites(current)) return Outcome.Retry
+        if (gate.serverHoldsWrites(convex)) return Outcome.Retry
         while (true) {
             val next = outbox.next() ?: return Outcome.Done
             // Checked before every send, so a minimum raised mid-run keeps the rest queued.
@@ -75,6 +69,5 @@ class OutboxSender @Inject constructor(
 
     private companion object {
         const val TAG = "TeakOutbox"
-        const val AUTH_MODE_TIMEOUT_MS = 10_000L
     }
 }

@@ -17,6 +17,8 @@ final class ShareModel {
     private(set) var thumbnails: [URL: CGImage] = [:]
     private(set) var isSavingDetails = false
     var detailsError: String?
+    /// Nothing saved because this version is older than the server's minimum.
+    private(set) var updateRequired = false
     private(set) var folders: [Folder]?
     private(set) var foldersError: String?
     var folderIds: [String] = []
@@ -147,7 +149,9 @@ final class ShareModel {
                 _ = await drawing[item.fileURL]?.value
                 return try await pipeline.upload(item)
             })
-        phase = .done(await importer.importItems(items, isAuthenticated: user != nil))
+        let result = await importer.importItems(items, isAuthenticated: user != nil)
+        updateRequired = !result.isComplete && TeakServices.requiresUpdate()
+        phase = .done(result)
     }
 }
 
@@ -200,7 +204,7 @@ struct ShareView: View {
             .onChange(of: focus) { _, field in if field != nil { startEditing() } }
             .onChange(of: isPickingFolders) { _, picking in if picking { startEditing() } }
             .onChange(of: model.phase) { _, phase in
-                if case let .done(result) = phase, !result.isComplete, !result.needsSignIn { shake() }
+                if case let .done(result) = phase, !result.isComplete, !result.needsSignIn, !model.updateRequired { shake() }
             }
             .sheet(isPresented: $isPickingFolders, onDismiss: { Task { await model.saveFolders() } }) {
                 @Bindable var model = model
@@ -337,7 +341,7 @@ struct ShareView: View {
         case .saving: .saving
         case .empty: .attention
         case let .done(result):
-            if result.needsSignIn { .attention } else if result.isComplete { .saved } else if result.isPartial { .partial } else { .failed }
+            if result.needsSignIn || model.updateRequired { .attention } else if result.isComplete { .saved } else if result.isPartial { .partial } else { .failed }
         }
     }
 
@@ -348,6 +352,8 @@ struct ShareView: View {
         case let .done(result):
             if result.needsSignIn {
                 tr("native.share.signInRequired")
+            } else if model.updateRequired {
+                tr("native.app.updateRequired.title")
             } else if result.isComplete {
                 Self.savedSummary(result)
             } else {
@@ -363,6 +369,8 @@ struct ShareView: View {
         case let .done(result):
             if result.needsSignIn {
                 tr("native.share.signInMessage")
+            } else if model.updateRequired {
+                tr("native.app.updateRequired.message")
             } else if result.isComplete {
                 result.successfulItems == 1 ? model.preview?.title : nil
             } else {

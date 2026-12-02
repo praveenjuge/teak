@@ -113,11 +113,15 @@ final class CaptureModel {
         defer { if queuedIn == epoch { upload = nil } }
         var saved = 0
         var lastError: TeakError?
+        var stoppedForUpdate: Alert?
         for file in files {
             // Signing out drops the rest: they belong to the account that queued them.
             guard queuedIn == epoch, !Task.isCancelled else { return nil }
             // Checked before each file, so a minimum raised mid-batch keeps the rest from saving.
-            if let updateRequiredAlert { return updateRequiredAlert }
+            if let updateRequiredAlert {
+                stoppedForUpdate = updateRequiredAlert
+                break
+            }
             do {
                 _ = try await pipeline.upload(file)
                 guard queuedIn == epoch else { return nil }
@@ -143,7 +147,7 @@ final class CaptureModel {
         if saved > 0 {
             self.saved(saved == 1 ? tr("native.capture.savedToTeak") : tr("native.capture.savedItems", count: saved))
         }
-        return failure
+        return stoppedForUpdate ?? failure
     }
 
     func uploadPicked(_ urls: [URL]) async {
