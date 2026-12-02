@@ -290,6 +290,7 @@ export {
   type AuthResult,
   buildRateLimitHeaders,
   type CardsQueryOptions,
+  CONVEX_ERROR_STATUS,
   type CreateCardPayload,
   type CreateUploadPayload,
   type ErrorCode,

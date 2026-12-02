@@ -54,6 +54,13 @@ describe("convexFailureKind", () => {
       new Error("Uncaught Error: Failed to parse cursor: invalid base64"),
       "invalidCursor",
     ],
+    [
+      "arguments a validator refused, as Convex words it",
+      new Error(
+        'ArgumentValidationError: Object is missing the required field `id`. Consider wrapping the field validator in `v.optional(...)` if this is expected.\n\nObject: {}\nValidator: v.object({id: v.id("cards")})'
+      ),
+      "invalidArguments",
+    ],
     ["anything else", new Error("Too many documents read"), null],
     ["an app error", new ConvexError({ code: "NOT_FOUND" }), null],
     ["nothing", undefined, null],

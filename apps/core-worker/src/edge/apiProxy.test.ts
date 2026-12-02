@@ -429,6 +429,35 @@ describe("edge rate limits", () => {
   });
 });
 
+describe("app routes", () => {
+  test("reach Convex without the edge limits, signed in by the app's session", async () => {
+    const { calls, fetcher } = upstream();
+    const rateLimit = () =>
+      Promise.resolve({ response: new Response("{}", { status: 429 }) });
+    const response = await handleApiProxyRequest(
+      new Request("https://teakvault.com/api/app/cards/getCard", {
+        method: "POST",
+        body: JSON.stringify({ id: "card_1" }),
+        headers: {
+          Authorization: "Bearer session.jwt.token",
+          "x-teak-edge-rate-limit": "9999999999.forged",
+        },
+      }),
+      ENV,
+      ctx,
+      { fetcher, rateLimit }
+    );
+    expect(response?.status).toBe(200);
+    expect(calls[0]?.url).toBe(
+      "https://upstream.example.convex.site/app/cards/getCard"
+    );
+    expect(calls[0]?.headers.get("authorization")).toBe(
+      "Bearer session.jwt.token"
+    );
+    expect(calls[0]?.headers.get("x-teak-edge-rate-limit")).toBeNull();
+  });
+});
+
 describe("upstream origin pinning", () => {
   test.each([
     "/api//evil.example/x",

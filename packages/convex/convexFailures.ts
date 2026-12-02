@@ -9,8 +9,10 @@ import { ConvexError } from "convex/values";
  *   Convex's own retries; the same request can succeed in a moment.
  * - `rateLimitContention`: such a conflict on the rate limiter's table.
  * - `invalidCursor`: a pagination cursor Convex can't read.
+ * - `invalidArguments`: arguments a function's validator refused.
  */
 export type ConvexFailureKind =
+  | "invalidArguments"
   | "invalidCursor"
   | "rateLimitContention"
   | "writeConflict";
@@ -22,6 +24,7 @@ const RATE_LIMIT_TABLE_TEXT = '"rateLimits" table';
 // failed: "InvalidCursor" from pagination, "Failed to parse cursor" when the
 // cursor string itself is malformed.
 const INVALID_CURSOR_TEXTS = ["InvalidCursor", "Failed to parse cursor"];
+const INVALID_ARGUMENTS_TEXT = "ArgumentValidationError";
 
 const messageOf = (error: unknown): string | undefined => {
   if (error instanceof Error) {
@@ -63,6 +66,9 @@ export const convexFailureKind = (error: unknown): ConvexFailureKind | null => {
     return "invalidCursor";
   }
   const message = messageOf(error);
+  if (message?.includes(INVALID_ARGUMENTS_TEXT)) {
+    return "invalidArguments";
+  }
   if (!message?.includes(WRITE_CONFLICT_TEXT)) {
     return null;
   }
