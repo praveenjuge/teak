@@ -139,8 +139,8 @@
       "loading": "正在加载 API 密钥…",
       "revokeAll": "吊销所有密钥",
       "nameLabel": "新密钥的名称（可选）",
-      "namePlaceholder": "例如：笔记本电脑上的 Raycast",
-      "empty": "还没有 API 密钥。创建一个即可使用 API、CLI、Raycast 或 MCP 客户端。",
+      "namePlaceholder": "例如：笔记本电脑上的 CLI",
+      "empty": "还没有 API 密钥。创建一个即可使用 API、CLI 或 MCP 客户端。",
       "listLabel": "API 密钥"
     },
     "deleteAccount": {

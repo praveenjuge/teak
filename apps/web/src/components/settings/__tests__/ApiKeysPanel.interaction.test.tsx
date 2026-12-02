@@ -214,7 +214,9 @@ const typeName = (value: string) =>
 
 test("an empty list says so, and the list has a name once keys exist", async () => {
   await render();
-  expect(document.body.textContent).toContain("No API keys yet.");
+  expect(document.body.textContent).toContain(
+    "No API keys yet. Create one to use the API, the CLI or an MCP client."
+  );
   expect(document.querySelector('ul[aria-label="API keys"]')).toBeNull();
   await click("Create key");
   expect(document.body.textContent).not.toContain("No API keys yet.");
@@ -223,10 +225,14 @@ test("an empty list says so, and the list has a name once keys exist", async () 
 
 test("a key gets the name typed before creating it, and the field clears", async () => {
   await render();
-  await typeName("Raycast on my laptop");
+  // Raycast signs in with the browser, so the example names a key user.
+  expect(
+    document.querySelector<HTMLInputElement>("#api-key-name")?.placeholder
+  ).toBe("For example, CLI on my laptop");
+  await typeName("CLI on my laptop");
   await click("Create key");
   expect(document.querySelector("li")?.textContent).toContain(
-    "Raycast on my laptop"
+    "CLI on my laptop"
   );
   expect(document.querySelector<HTMLInputElement>("#api-key-name")?.value).toBe(
     ""

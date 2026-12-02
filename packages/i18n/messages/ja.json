@@ -139,8 +139,8 @@
       "loading": "API キーを読み込み中…",
       "revokeAll": "すべてのキーを無効化",
       "nameLabel": "新しいキーの名前（任意）",
-      "namePlaceholder": "例：ノートパソコンの Raycast",
-      "empty": "API キーはまだありません。API、CLI、Raycast、MCP クライアントを使うにはキーを作成してください。",
+      "namePlaceholder": "例：ノートパソコンの CLI",
+      "empty": "API キーはまだありません。API、CLI、MCP クライアントを使うにはキーを作成してください。",
       "listLabel": "API キー"
     },
     "deleteAccount": {
