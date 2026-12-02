@@ -10,9 +10,15 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => mock(),
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useAction: mockedConvexReact.useAction,
 }));
 
 const realPanel = await import("../CardMetadataPanel");

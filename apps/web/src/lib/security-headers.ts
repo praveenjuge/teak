@@ -1,4 +1,5 @@
 import {
+  appApiOrigin,
   configuredOrigin,
   filesOrigins,
   type PublicEnvironment,
@@ -25,9 +26,13 @@ export const buildContentSecurityPolicy = (
 ) => {
   const convexOrigin = configuredOrigin(readConvexUrl(), environment);
   const filesHosts = filesOrigins(environment);
-  const convexOrigins = convexOrigin
-    ? [convexOrigin, convexOrigin.replace(/^http/, "ws")]
-    : [];
+  const apiOrigin = appApiOrigin(environment);
+  const convexOrigins = [
+    ...(convexOrigin
+      ? [convexOrigin, convexOrigin.replace(/^http/, "ws")]
+      : []),
+    ...(apiOrigin ? [apiOrigin] : []),
+  ];
   return [
     "default-src 'self'",
     "base-uri 'self'",

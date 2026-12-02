@@ -9,12 +9,19 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { TestRouter } = await import("@/__tests__/helpers/router");
 const realConvexReact = await import("convex/react");
 
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => mock(),
   useMutation: () => mock(),
 }));
-mock.module("../../../lib/convexQueryHooks", () => ({
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
+  useAction: (...args: unknown[]) =>
+    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
   useQuery: () => ({ canCreateCard: true }),
 }));
 mock.module("@/hooks", () => ({

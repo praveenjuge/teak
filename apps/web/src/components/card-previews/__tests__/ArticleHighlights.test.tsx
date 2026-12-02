@@ -20,9 +20,15 @@ const keyOf = (name: string) =>
   `users/u/cards/card_1/article-text/r1-${name.replace(/\W/gu, "")}.md`;
 
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => mock(),
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useAction: mockedConvexReact.useAction,
 }));
 
 const {

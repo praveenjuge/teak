@@ -3,9 +3,9 @@ import type { Id } from "@teak/convex/_generated/dataModel";
 import { captureEvent } from "@teak/convex/shared/analytics";
 import { toThumbnailMimeType } from "@teak/convex/shared/thumbnails";
 import { useTranslations } from "@teak/i18n/react";
-import { useAction, useMutation } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useAction, useMutation } from "@/lib/queryHooks";
 import {
   uploadAttemptTimeoutMs,
   uploadWithTransientRetry,

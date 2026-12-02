@@ -1,9 +1,9 @@
 import { api } from "@teak/convex";
 import { useTranslations } from "@teak/i18n/react";
 import { defaultFilter } from "cmdk";
-import { useQueries } from "convex-helpers/react/cache/hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderSearch, Search } from "vadivam-react";
+import { useQueryResult } from "@/lib/queryHooks";
 import { useBillingEnabled } from "../../hooks/useBillingEnabled";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useFolders } from "../../hooks/useFolders";
@@ -319,20 +319,17 @@ function usePaletteCards(query: string, pathname: string | null) {
   const trimmed = query.trim();
   const [debounced] = useDebouncedValue(trimmed, REMOTE_SEARCH_DEBOUNCE_MS);
   const active = debounced.length >= PALETTE_MIN_CARD_QUERY_LENGTH;
-  const queries = useMemo(() => {
-    const map: Parameters<typeof useQueries>[0] = {};
-    if (active) {
-      map.cards = {
-        query: api.cards.searchCardsPaginated,
-        args: {
-          ...paletteCardSearchArgs(debounced, pathname),
-          paginationOpts: { cursor: null, numItems: PALETTE_CARD_LIMIT },
-        },
-      };
-    }
-    return map;
-  }, [active, debounced, pathname]);
-  const result = useQueries(queries).cards as
+  const args = useMemo(
+    () =>
+      active
+        ? {
+            ...paletteCardSearchArgs(debounced, pathname),
+            paginationOpts: { cursor: null, numItems: PALETTE_CARD_LIMIT },
+          }
+        : ("skip" as const),
+    [active, debounced, pathname]
+  );
+  const result = useQueryResult(api.cards.searchCardsPaginated, args) as
     | { page: PaletteCard[] }
     | Error
     | undefined;

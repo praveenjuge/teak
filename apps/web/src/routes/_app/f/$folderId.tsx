@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { prewarmPageLoader } from "@/lib/convexClient";
 import { decodeFolderSegment } from "@/lib/folders";
 import { titleHead } from "@/lib/pageTitle";
+import { prewarmPageLoader } from "@/lib/routePrefetch";
 import { LibraryScreen } from "@/screens/LibraryScreen";
 
 export const Route = createFileRoute("/_app/f/$folderId")({

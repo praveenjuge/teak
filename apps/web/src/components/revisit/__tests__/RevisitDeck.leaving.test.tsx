@@ -8,10 +8,17 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const realCacheHooks = await import("convex-helpers/react/cache/hooks");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex-helpers/react/cache/hooks", () => ({
   ...realCacheHooks,
   useQuery: () => undefined,
 }));
+const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useQuery: mockedCacheHooks.useQuery,
+}));
+
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { RevisitDeck: Deck } = await import("../RevisitDeck");

@@ -8,13 +8,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { TestRouter } = await import("@/__tests__/helpers/router");
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ConvexProviderWithAuth } = await import("convex/react");
-const { ConvexQueryCacheProvider } = await import(
-  "convex-helpers/react/cache/provider"
-);
-const { createConvexTransport } = await import(
-  "../../components/settings/__tests__/helpers/convexTransport"
-);
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { CardsScreen } = await import("../CardsScreen");
 const { libraryUrlProps } = await import("./helpers/libraryUrl");
 const { ComposerProvider } = await import(
@@ -33,18 +27,10 @@ afterAll(async () => {
 });
 
 test("a folder's search box never offers to search everything, even while the folder loads", async () => {
-  const transport = createConvexTransport();
+  const transport = await createAppTransport();
   transport.seed("card/vaultSetup:getVaultSetup", null);
   transport.seed("folders:listFolders", []);
   transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
-  transport.client.setAuth = (_fetchToken, onChange) => onChange?.(true);
-  transport.client.clearAuth = () => undefined;
-  const fetchAccessToken = async () => "token";
-  const useAuth = () => ({
-    fetchAccessToken,
-    isAuthenticated: true,
-    isLoading: false,
-  });
 
   const container = document.createElement("div");
   document.body.append(container);
@@ -52,20 +38,18 @@ test("a folder's search box never offers to search everything, even while the fo
   await act(() =>
     root?.render(
       <TestRouter>
-        <ConvexProviderWithAuth client={transport.client} useAuth={useAuth}>
-          <ConvexQueryCacheProvider>
-            <ComposerProvider>
-              <CardsScreen
-                {...libraryUrlProps()}
-                folderId="folder-1"
-                onCloseCard={() => undefined}
-                onOpenCard={() => undefined}
-                selectedCardId={null}
-                view="all"
-              />
-            </ComposerProvider>
-          </ConvexQueryCacheProvider>
-        </ConvexProviderWithAuth>
+        <transport.Provider>
+          <ComposerProvider>
+            <CardsScreen
+              {...libraryUrlProps()}
+              folderId="folder-1"
+              onCloseCard={() => undefined}
+              onOpenCard={() => undefined}
+              selectedCardId={null}
+              view="all"
+            />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );

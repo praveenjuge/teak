@@ -12,9 +12,15 @@ const realConvexReact = await import("convex/react");
 const refreshMediaUrl = mock(() =>
   Promise.resolve({ url: "https://files.teakvault.com/cards/photo-fresh.jpg" })
 );
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => refreshMediaUrl,
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useAction: mockedConvexReact.useAction,
 }));
 
 const { act } = await import("react");

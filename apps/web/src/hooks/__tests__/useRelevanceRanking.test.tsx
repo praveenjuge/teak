@@ -25,8 +25,14 @@ const requestRelevanceScores = mock(
     })
 );
 
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   useAction: () => requestRelevanceScores,
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useAction: mockedConvexReact.useAction,
 }));
 
 const { act } = await import("react");

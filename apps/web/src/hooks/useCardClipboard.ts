@@ -1,7 +1,6 @@
 import { api } from "@teak/convex";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
-import { useAction } from "convex/react";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import {
@@ -12,6 +11,7 @@ import {
 } from "@/lib/cardCopy";
 import { copyText } from "@/lib/clipboard";
 import { englishTranslator } from "@/lib/englishTranslators";
+import { useAction } from "@/lib/queryHooks";
 import { sizeSvgRoot } from "@/lib/svgSize";
 
 export type ClipboardTranslator = TeakTranslator<"hooks.clipboard">;

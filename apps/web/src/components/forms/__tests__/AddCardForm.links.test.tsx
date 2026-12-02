@@ -33,6 +33,7 @@ let canCreateCard = true;
 let pasteProgress: unknown;
 
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useMutation: (reference: unknown) =>
@@ -40,7 +41,11 @@ mock.module("convex/react", () => ({
       ? startLinkPaste
       : createCard,
 }));
-mock.module("../../../lib/convexQueryHooks", () => ({
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
   useQuery: (reference: unknown) =>
     getFunctionName(reference as never) === "card/pasteLinks:getLinkPaste"
       ? pasteProgress

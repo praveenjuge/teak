@@ -72,6 +72,27 @@ export const filesOrigins = (
 export const filesOrigin = (): string =>
   filesOrigins()[0] ?? TEAK_FILES_ORIGINS.production;
 
+/**
+ * Where the app API (`POST /app/<module>/<name>`) lives: the deployment's
+ * HTTP-actions origin, `VITE_PUBLIC_CONVEX_SITE_URL` when set, else the
+ * Convex URL's own `.convex.site` twin.
+ */
+export const appApiOrigin = (
+  environment: PublicEnvironment | undefined = process.env.NODE_ENV
+): string | null => {
+  const site = configuredOrigin(
+    import.meta.env.VITE_PUBLIC_CONVEX_SITE_URL,
+    environment
+  );
+  if (site) {
+    return site;
+  }
+  const cloud = configuredOrigin(readConvexUrl(), environment);
+  return cloud?.endsWith(".convex.cloud")
+    ? cloud.replace(/\.convex\.cloud$/, ".convex.site")
+    : null;
+};
+
 export const getConvexUrl = (): string => {
   const url = readConvexUrl();
   if (!url) {

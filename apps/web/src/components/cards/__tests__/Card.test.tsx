@@ -9,6 +9,7 @@ const realCardUi = await import("@/components/ui/card");
 const cardApi = {
   cards: { refreshCardMediaUrl: {}, reprocessCard: {} },
 };
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("@teak/convex", () => ({
   ...realTeakConvex,
   // `api` is a path-dynamic proxy that cannot be spread; fall back to the real
@@ -25,6 +26,12 @@ mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => mock(),
   useMutation: () => mock(),
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useAction: mockedConvexReact.useAction,
 }));
 
 mock.module("antd", () => ({

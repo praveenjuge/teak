@@ -5,15 +5,11 @@ import type { Root } from "react-dom/client";
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ConvexProvider } = await import("convex/react");
-const { ConvexQueryCacheProvider } = await import(
-  "convex-helpers/react/cache/provider"
-);
 const { SecurityConnections } = await import("../SecurityConnections");
 const { useSettingsController } = await import(
   "../../../hooks/useSettingsController"
 );
-const { createConvexTransport } = await import("./helpers/convexTransport");
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 
 let root: Root | undefined;
 let container: HTMLDivElement;
@@ -39,7 +35,7 @@ const grants = [
     lastUsedAt: 4,
   },
 ];
-let transport: ReturnType<typeof createConvexTransport>;
+let transport: Awaited<ReturnType<typeof createAppTransport>>;
 
 beforeAll(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -48,14 +44,14 @@ afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
   container.remove();
-  await transport.client.close();
+  transport.client.clear();
 });
 afterAll(async () => {
   await GlobalRegistrator.unregister();
 });
 
 async function mount() {
-  transport = createConvexTransport();
+  transport = await createAppTransport();
   transport.seed("auth:getCurrentUser", {
     _id: "A",
     email: "fixture@example.test",
@@ -99,13 +95,14 @@ async function mount() {
   }
   await act(() =>
     root?.render(
-      <ConvexProvider client={transport.client}>
-        <ConvexQueryCacheProvider>
-          <Fixture />
-        </ConvexQueryCacheProvider>
-      </ConvexProvider>
+      <transport.Provider>
+        <Fixture />
+      </transport.Provider>
     )
   );
+  // The account arrives, then its devices load.
+  await act(transport.settle);
+  await act(transport.settle);
 }
 function region(name: string) {
   const element = [
@@ -173,7 +170,6 @@ test("cached app retry retains devices and pages separate same-client grants", a
   );
   expect(retries).toHaveLength(2);
   expect(retries[1].args).not.toEqual(original.args);
-  expect(original.callbacks.size).toBeGreaterThan(0);
   await act(() =>
     transport.reply(
       "workosConsents:listConnections",
@@ -217,21 +213,22 @@ test("cached app retry retains devices and pages separate same-client grants", a
   transport.onCall(async (call) =>
     call.path === "securitySessions:listAuthkitSessions" ? page([]) : null
   );
+  // What the server lists once Raycast is gone, which the disconnect's
+  // refetch reads from the first page on.
+  await transport.reply(
+    "workosConsents:listConnections",
+    page([{ ...grants[1], clientId: "client_OTHER", name: "Other app" }]),
+    (args) =>
+      (args.paginationOpts as { cursor: string | null }).cursor ===
+      "afterRevoked"
+  );
   await clickAndConfirm("Disconnect Raycast", "Disconnect");
   expect(transport.calls.at(-1)).toEqual({
     kind: "action",
     path: "workosConsents:disconnectConnection",
     args: { consentId: "app_consent_A" },
   });
-  await act(() =>
-    transport.reply(
-      "workosConsents:listConnections",
-      page([{ ...grants[1], clientId: "client_OTHER", name: "Other app" }]),
-      (args) =>
-        (args.paginationOpts as { cursor: string | null }).cursor ===
-        "afterRevoked"
-    )
-  );
+  await act(transport.settle);
   expect(buttons("Disconnect Raycast")).toHaveLength(0);
   expect(buttons("Disconnect Other app")).toHaveLength(1);
 });

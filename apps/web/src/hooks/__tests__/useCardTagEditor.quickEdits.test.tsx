@@ -18,12 +18,19 @@ const write = (args: unknown) => {
   writes.push(args as Write);
   return new Promise<null>((resolve) => settles.push(() => resolve(null)));
 };
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useConvex: () => ({}),
   useMutation: () =>
     Object.assign(write, { withOptimisticUpdate: () => write }),
 }));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+}));
+
 const notices: string[] = [];
 mock.module("sonner", () => ({
   toast: Object.assign((message: string) => notices.push(message), {

@@ -24,6 +24,7 @@ const deleted: string[] = [];
 const toasts: string[] = [];
 const toastDurations: (number | undefined)[] = [];
 
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   useMutation: (reference: never) => {
     const name = getFunctionName(reference);
@@ -45,6 +46,15 @@ mock.module("convex-helpers/react/cache/hooks", () => ({
   }),
   useQuery: () => folders,
 }));
+const mockedConvexReact = await import("convex/react");
+const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useQuery: mockedCacheHooks.useQuery,
+  usePaginatedQuery: mockedCacheHooks.usePaginatedQuery,
+}));
+
 mock.module("sonner", () => ({
   toast: Object.assign((message: string) => toasts.push(message), {
     error: (message: string) => toasts.push(message),

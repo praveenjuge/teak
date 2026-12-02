@@ -1,12 +1,12 @@
 import { api } from "@teak/convex";
 import { parseCardLinkIds } from "@teak/convex/shared/cardLinks";
-import { useConvex } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { callAppFunction } from "@/lib/appApi";
+import { useQuery } from "@/lib/queryHooks";
 import type {
   CardLinkOptions,
   CardLinkTarget,
 } from "../components/text-editor/types";
-import { useQuery } from "../lib/convexQueryHooks";
 
 export function useCardLinkEditor({
   currentCardId,
@@ -17,7 +17,6 @@ export function useCardLinkEditor({
   onOpenCard?: (cardId: string) => void;
   value: string;
 }): CardLinkOptions {
-  const convex = useConvex();
   const idsKey = parseCardLinkIds(value).join(",");
   const cardIds = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
   const found = useQuery(
@@ -44,11 +43,11 @@ export function useCardLinkEditor({
   }, [targets]);
   const search = useCallback(
     (query: string) =>
-      convex.query(api.cards.searchCardLinkSuggestions, {
+      callAppFunction(api.cards.searchCardLinkSuggestions, {
         excludeCardId: currentCardId,
         query,
       }),
-    [convex, currentCardId]
+    [currentCardId]
   );
   return useMemo(
     () => ({ onOpenCard, search, targets }),

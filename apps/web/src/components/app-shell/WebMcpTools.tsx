@@ -1,11 +1,10 @@
 import { api } from "@teak/convex";
-import { useConvex } from "convex/react";
 import { useEffect } from "react";
 import { useBulkUpdateCards, useSetCardPinned } from "@/hooks/useCardMutations";
+import { callAppFunction } from "@/lib/appApi";
 import { getModelContext } from "@/lib/webmcpContext";
 
 export function WebMcpTools() {
-  const convex = useConvex();
   // The app's own bindings, so a change an agent makes shows at once, as the
   // same change made by hand does. A pin from WebMCP sends no
   // `card_pin_toggled`: the event catalog has no source for it.
@@ -27,11 +26,11 @@ export function WebMcpTools() {
       await registerTeakWebMcpTools(
         modelContext,
         {
-          searchCards: (args) => convex.query(api.cards.searchCards, args),
+          searchCards: (args) => callAppFunction(api.cards.searchCards, args),
           getCard: (cardId) =>
-            convex.query(api.cards.getCardByUrlId, { id: cardId }),
+            callAppFunction(api.cards.getCardByUrlId, { id: cardId }),
           createCard: (args) =>
-            convex.mutation(api.cards.createCard, { ...args, source: "web" }),
+            callAppFunction(api.cards.createCard, { ...args, source: "web" }),
           editCardTags: ({ action, cardId, tags }) =>
             bulkUpdateCards({ action, cardIds: [cardId], tags }),
           setCardFavorite: async ({ cardId, favorited }) => {
@@ -52,7 +51,7 @@ export function WebMcpTools() {
     };
     register().catch(() => controller.abort());
     return () => controller.abort();
-  }, [bulkUpdateCards, convex, setCardPinned]);
+  }, [bulkUpdateCards, setCardPinned]);
 
   return null;
 }

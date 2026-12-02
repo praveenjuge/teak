@@ -14,6 +14,7 @@ Object.assign(globalThis, { requestAnimationFrame: holdFrame });
 Object.assign(window, { requestAnimationFrame: holdFrame });
 
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => mock(),
@@ -22,6 +23,14 @@ mock.module("convex/react", () => ({
 }));
 mock.module("convex-helpers/react/cache/hooks", () => ({
   useQuery: () => undefined,
+}));
+const mockedConvexReact = await import("convex/react");
+const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+  useAction: mockedConvexReact.useAction,
+  useQuery: mockedCacheHooks.useQuery,
 }));
 
 const { act } = await import("react");

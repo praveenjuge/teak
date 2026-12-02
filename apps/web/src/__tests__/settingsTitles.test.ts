@@ -5,7 +5,7 @@ import { loadMessages } from "@teak/i18n";
 GlobalRegistrator.register({ url: "http://localhost:3000/settings" });
 
 // The routes' query prewarming needs a Convex deployment; titles don't.
-mock.module("@/lib/convexClient", () => ({
+mock.module("@/lib/routePrefetch", () => ({
   convex: {},
   prewarmPageLoader: () => undefined,
   prewarmRouteQueries: () => undefined,

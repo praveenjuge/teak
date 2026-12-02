@@ -9,6 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const toasts: string[] = [];
 const errorToasts: string[] = [];
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("sonner", () => ({
   toast: Object.assign(
     (message: string) => {
@@ -29,7 +30,11 @@ mock.module("convex/react", () => ({
   ...realConvexReact,
   useMutation: () => () => Promise.reject(emptyTrashFailure),
 }));
-mock.module("@/lib/convexQueryHooks", () => ({
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
   useQuery: () => ({ count: 2, more: false }),
 }));
 const { ConvexError } = await import("convex/values");

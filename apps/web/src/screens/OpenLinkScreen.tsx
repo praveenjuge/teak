@@ -3,7 +3,6 @@ import { captureEvent } from "@teak/convex/shared/analytics";
 import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/convex/shared/utils/urlHost";
 import { useTranslations } from "@teak/i18n/react";
-import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "@/components/AppLink";
@@ -15,7 +14,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useAction, useQuery } from "@/lib/queryHooks";
 import { cn } from "@/lib/utils";
 
 /** A redirect quicker than this shows nothing at all. */

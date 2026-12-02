@@ -6,10 +6,9 @@ import {
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/convex/shared/highlights/constants";
 import { useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useMutation, useQuery } from "@/lib/queryHooks";
 import {
   type CardHighlight,
   createPendingHighlightIds,

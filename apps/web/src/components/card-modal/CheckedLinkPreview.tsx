@@ -1,7 +1,7 @@
 import { api } from "@teak/convex";
 import type { ComponentProps } from "react";
 import { LinkPreview } from "@/components/card-previews";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useQuery } from "@/lib/queryHooks";
 
 export function CheckedLinkPreview(
   props: Omit<ComponentProps<typeof LinkPreview>, "linkState">

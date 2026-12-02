@@ -9,13 +9,18 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const undoRun = mock(async (_args: unknown) => null);
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useMutation: () => undoRun,
 }));
+const mockedConvexReact = await import("convex/react");
 
 let run: Record<string, unknown> | undefined;
-mock.module("@/lib/convexQueryHooks", () => ({
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
   useQuery: (_fn: unknown, args: unknown) =>
     args === "skip" ? undefined : run,
 }));

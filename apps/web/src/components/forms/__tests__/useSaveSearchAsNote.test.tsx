@@ -11,6 +11,7 @@ const saves: unknown[] = [];
 let finishSave: (() => void) | undefined;
 const { TestRouter } = await import("@/__tests__/helpers/router");
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => {
   const create = (args: unknown) => {
     saves.push(args);
@@ -24,6 +25,12 @@ mock.module("convex/react", () => {
       Object.assign(create, { withOptimisticUpdate: () => create }),
   };
 });
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+}));
+
 mock.module("sonner", () => ({
   toast: Object.assign(() => undefined, {
     error: () => undefined,

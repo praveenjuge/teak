@@ -14,7 +14,6 @@ import { normalizeErrorClass } from "@teak/convex/shared/telemetry";
 import { formatBytes } from "@teak/convex/shared/utils/formatBytes";
 import type { englishMessages, TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { useAction, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
   type ChangeEvent,
@@ -32,9 +31,9 @@ import {
   Upload,
   X,
 } from "vadivam-react";
+import { useAction, useMutation, useQuery } from "@/lib/queryHooks";
 import { isAbortError } from "@/lib/upload/transport";
 import { useServerErrors } from "../../hooks/useServerErrors";
-import { useQuery } from "../../lib/convexQueryHooks";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import {

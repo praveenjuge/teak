@@ -9,9 +9,15 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const realConvexReact = await import("convex/react");
 const refreshMediaUrl = mock(() => Promise.reject(new Error("expired")));
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => refreshMediaUrl,
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useAction: mockedConvexReact.useAction,
 }));
 
 const { act } = await import("react");

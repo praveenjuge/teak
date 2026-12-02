@@ -4,10 +4,9 @@ import {
   useAccessToken,
   useAuth,
 } from "@workos/authkit-tanstack-react-start/client";
-import { useConvexAuth, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ConvexQueryCacheProvider } from "convex-helpers/react/cache/provider";
 import {
+  Fragment,
   type ReactNode,
   useCallback,
   useEffect,
@@ -19,8 +18,9 @@ import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/useSignOut";
 import { readAuthMethod } from "@/lib/auth-method";
 import { signInPath } from "@/lib/authUrls";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useMutation, useQuery } from "@/lib/queryHooks";
 import { StatusScreen } from "../StatusScreen";
+import { useAppAuth } from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
 import { PostHogIdentify } from "./PostHogIdentify";
 
@@ -59,7 +59,7 @@ export function WorkosAuthBoundary({
   const tc = useTranslations("common");
   const { user, sessionId, loading } = useAuth();
   const { error: tokenError, refresh } = useAccessToken();
-  const auth = useConvexAuth();
+  const auth = useAppAuth();
   const ensureWithSignup = useMutation(
     api.workosBootstrap.ensureUserWithSignup
   );
@@ -74,9 +74,8 @@ export function WorkosAuthBoundary({
     identity !== null &&
     established.current !== identity;
   const signedIn = auth.isAuthenticated && identity !== null && !changed;
-  // While Convex checks the session, the profile the server fetched for this
-  // page (its seed) opens the app at once; the client holds the live query
-  // until the session is accepted.
+  // While the session token is on its way, the profile the server fetched
+  // for this page (its seed) opens the app at once.
   const awaitingConvex =
     auth.isLoading && !loading && identity !== null && !changed;
   const profile = useQuery(
@@ -219,13 +218,13 @@ export function WorkosAuthBoundary({
   }
   if (profile) {
     return (
-      <ConvexQueryCacheProvider key={profile._id}>
+      <Fragment key={profile._id}>
         <PostHogIdentify
           email={profile.email ?? undefined}
           teakUserId={profile._id}
         />
         {children}
-      </ConvexQueryCacheProvider>
+      </Fragment>
     );
   }
   if (blocked === null) {

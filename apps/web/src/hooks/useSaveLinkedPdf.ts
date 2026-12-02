@@ -3,11 +3,11 @@ import type { Id } from "@teak/convex/_generated/dataModel";
 import { captureEvent } from "@teak/convex/shared/analytics";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
-import { useAction } from "convex/react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { isCardLimitError } from "@/lib/cardErrors";
+import { useAction } from "@/lib/queryHooks";
 import { type ErrorsTranslator, translateErrorKey } from "@/lib/serverErrors";
 
 export type SavePdfTranslator = TeakTranslator<"hooks.savePdf">;

@@ -11,6 +11,7 @@ const { getFunctionName } = await import("convex/server");
 
 const writes: { args: unknown; name: string }[] = [];
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useMutation: (fn: Parameters<typeof getFunctionName>[0]) => {
@@ -25,10 +26,14 @@ mock.module("convex/react", () => ({
     return Object.assign(run, { withOptimisticUpdate: () => run });
   },
 }));
+const mockedConvexReact = await import("convex/react");
 
 let preview: unknown;
 let lastRun: unknown = null;
-mock.module("@/lib/convexQueryHooks", () => ({
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: (...args: unknown[]) =>
+    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
   useQuery: (fn: Parameters<typeof getFunctionName>[0], args: unknown) => {
     if (args === "skip") {
       return;

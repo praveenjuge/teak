@@ -1,8 +1,8 @@
 import { api } from "@teak/convex";
 import type { OptimisticUpdate } from "convex/browser";
-import { useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
 import { useMemo } from "react";
+import { useMutation } from "@/lib/queryHooks";
 import type { FolderSummary } from "../lib/folders";
 
 /**

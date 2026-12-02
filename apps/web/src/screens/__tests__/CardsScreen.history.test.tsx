@@ -8,13 +8,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ConvexProviderWithAuth, useConvexAuth } = await import("convex/react");
-const { ConvexQueryCacheProvider } = await import(
-  "convex-helpers/react/cache/provider"
-);
-const { createConvexTransport } = await import(
-  "../../components/settings/__tests__/helpers/convexTransport"
-);
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { CardsScreen } = await import("../CardsScreen");
 const { libraryUrlProps } = await import("./helpers/libraryUrl");
 const { ComposerProvider } = await import(
@@ -31,10 +25,6 @@ const routerUrlState = parseSearchUrlState(
 );
 
 function SignedInLibrary() {
-  const { isAuthenticated } = useConvexAuth();
-  if (!isAuthenticated) {
-    return null;
-  }
   return (
     <CardsScreen
       {...libraryUrlProps()}
@@ -81,30 +71,22 @@ afterAll(async () => {
 
 test("Back right after a reshuffle shows the earlier order again", async () => {
   window.history.replaceState(null, "", firstEntry);
-  const transport = createConvexTransport();
+  const transport = await createAppTransport();
   transport.seed("card/vaultSetup:getVaultSetup", null);
   transport.seed("folders:listFolders", []);
   transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
-  transport.client.setAuth = (_fetchToken, onChange) => onChange?.(true);
-  transport.client.clearAuth = () => undefined;
-  const fetchAccessToken = async () => "token";
-  const useAuth = () => ({
-    fetchAccessToken,
-    isAuthenticated: true,
-    isLoading: false,
-  });
   const page = (ids: string[]) => ({
     continueCursor: "end",
     isDone: true,
     page: ids.map(card),
   });
-  const replyAll = () => {
-    transport.reply(
+  const replyAll = async () => {
+    await transport.reply(
       "cards:searchCardsPaginated",
       page(["card_a", "card_b"]),
       (args) => args.shuffleSeed === FIRST_SEED
     );
-    transport.reply(
+    await transport.reply(
       "cards:searchCardsPaginated",
       page(["card_b", "card_a"]),
       (args) => args.shuffleSeed !== FIRST_SEED
@@ -118,13 +100,11 @@ test("Back right after a reshuffle shows the earlier order again", async () => {
     root?.render(
       // On the window's history, so Back below is a real history step.
       <TestRouter router={testRouter("/", { browser: true })}>
-        <ConvexProviderWithAuth client={transport.client} useAuth={useAuth}>
-          <ConvexQueryCacheProvider>
-            <ComposerProvider>
-              <SignedInLibrary />
-            </ComposerProvider>
-          </ConvexQueryCacheProvider>
-        </ConvexProviderWithAuth>
+        <transport.Provider>
+          <ComposerProvider>
+            <SignedInLibrary />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );

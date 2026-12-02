@@ -1,12 +1,11 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
 import { useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
 import { clipFolderName } from "@/lib/clipFolderName";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useMutation, useQuery } from "@/lib/queryHooks";
 import { useServerErrors } from "./useServerErrors";
 
 interface FollowedRun {

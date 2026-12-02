@@ -5,14 +5,8 @@ GlobalRegistrator.register({ url: "http://localhost:3000/archive" });
 
 const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
 const { renderToString } = await import("react-dom/server");
-const { ConvexProvider } = await import("convex/react");
-const { ConvexQueryCacheProvider } = await import(
-  "convex-helpers/react/cache/provider"
-);
-const { createConvexTransport } = await import(
-  "../../components/settings/__tests__/helpers/convexTransport"
-);
-const { QuerySeedsProvider } = await import("../../lib/convexQueryHooks");
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const { QuerySeedsProvider } = await import("@/lib/queryHooks");
 const { firstPageArgs, LIBRARY_PAGE_SIZE } = await import(
   "../../lib/firstLoadQueries"
 );
@@ -26,10 +20,10 @@ afterAll(async () => {
   await GlobalRegistrator.unregister();
 });
 
-// The server never knows Convex's auth state, so what it renders must come
+// The server never reads the app API itself, so what it renders must come
 // from the page's seeds alone, as the browser hydrates it.
-test("server-renders an empty Archive's seeded page as empty, not loading", () => {
-  const transport = createConvexTransport();
+test("server-renders an empty Archive's seeded page as empty, not loading", async () => {
+  const transport = await createAppTransport();
   const seeds = [
     { name: "card/vaultSetup:getVaultSetup", args: {}, value: null },
     { name: "folders:listFolders", args: {}, value: [] },
@@ -41,21 +35,19 @@ test("server-renders an empty Archive's seeded page as empty, not loading", () =
   ];
   const rendered = renderToString(
     <TestRouter router={testRouter("/archive")}>
-      <ConvexProvider client={transport.client}>
+      <transport.Provider>
         <QuerySeedsProvider seeds={seeds as never}>
-          <ConvexQueryCacheProvider>
-            <ComposerProvider>
-              <CardsScreen
-                {...libraryUrlProps()}
-                onCloseCard={() => undefined}
-                onOpenCard={() => undefined}
-                selectedCardId={null}
-                view="archive"
-              />
-            </ComposerProvider>
-          </ConvexQueryCacheProvider>
+          <ComposerProvider>
+            <CardsScreen
+              {...libraryUrlProps()}
+              onCloseCard={() => undefined}
+              onOpenCard={() => undefined}
+              selectedCardId={null}
+              view="archive"
+            />
+          </ComposerProvider>
         </QuerySeedsProvider>
-      </ConvexProvider>
+      </transport.Provider>
     </TestRouter>
   );
   expect(rendered).toContain("Nothing archived.");

@@ -48,11 +48,12 @@ describe("Web sign-in entry", () => {
     expect(pageErrors.errors).toEqual([]);
   });
 
-  test("reaches hosted sign-in while Convex is unreachable", async ({
+  test("reaches hosted sign-in while the backend is unreachable", async ({
     browser,
     screen,
   }) => {
     await routeConvexSocket(browser, { unreachable: true });
+    await browser.route(/\/app\//, (route) => route.abort());
     await gotoApp(browser, "/sign-in");
     await expect(screen.getByLabel("Email")).toBeVisible();
     expect(new URL(await browser.url()).origin).not.toBe(

@@ -3,7 +3,7 @@ import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
 import { useCallback, useMemo } from "react";
 import type { RemovableSearchChip } from "@/components/search/NoSearchResults";
 import { describeKeywordChip } from "@/components/search/searchSuggestions";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useQuery } from "@/lib/queryHooks";
 import {
   buildSearchVocabulary,
   suggestSearchSpelling,

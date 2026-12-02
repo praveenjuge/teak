@@ -10,12 +10,12 @@ import {
   withEnglishFallback,
 } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
 import { TOAST_IDS, UNDO_TOAST_DURATION_MS } from "@/constants/toast";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";
+import { useMutation } from "@/lib/queryHooks";
 
 const languageToastId = (count: number) => `${TOAST_IDS.language}-${count}`;
 

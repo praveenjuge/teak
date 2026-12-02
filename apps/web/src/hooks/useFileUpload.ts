@@ -1,7 +1,7 @@
 import { api } from "@teak/convex";
 import { useTranslations } from "@teak/i18n/react";
-import { useAction, useMutation } from "convex/react";
 import { useMemo } from "react";
+import { useAction, useMutation } from "@/lib/queryHooks";
 import {
   type FinalizeUploadedCardArgs,
   type UnifiedFileUploadConfig,

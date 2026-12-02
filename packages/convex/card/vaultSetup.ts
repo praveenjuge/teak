@@ -4,7 +4,12 @@ import { getSessionUser } from "../securitySessions";
 
 export const getVaultSetup = query({
   args: {},
-  returns: v.union(v.null(), v.object({ startedAt: v.number() })),
+  returns: v.union(
+    v.null(),
+    // `status` tells a client that isn't pushed updates to read again until
+    // the setup finishes and this answer turns null.
+    v.object({ startedAt: v.number(), status: v.literal("running") })
+  ),
   handler: async (ctx) => {
     const user = await getSessionUser(ctx);
     if (!user) {
@@ -14,6 +19,8 @@ export const getVaultSetup = query({
       .query("vaultSetups")
       .withIndex("by_userId", (q) => q.eq("userId", user.teakUserId))
       .first();
-    return row ? { startedAt: row.startedAt } : null;
+    return row
+      ? { startedAt: row.startedAt, status: "running" as const }
+      : null;
   },
 });

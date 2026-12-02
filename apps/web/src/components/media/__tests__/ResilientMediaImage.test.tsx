@@ -12,9 +12,15 @@ const refresh = mock((_args: { rendition?: string }) =>
   Promise.resolve({ url: FRESH })
 );
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useAction: () => refresh,
+}));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useAction: mockedConvexReact.useAction,
 }));
 
 const { act } = await import("react");

@@ -1,10 +1,11 @@
 import { api } from "@teak/convex";
 import { captureEvent } from "@teak/convex/shared/analytics";
-import { useConvexAuth } from "convex/react";
 import { useCallback, useEffect, useRef } from "react";
+import { useAppAuth } from "@/components/providers/AppDataProvider";
 import { useCopyCard } from "@/hooks/useCardClipboard";
 import { useCardHighlights } from "@/hooks/useCardHighlights";
 import type { ClientCard } from "@/lib/cardTypes";
+import { useQuery } from "@/lib/queryHooks";
 import {
   type RunnableCardActionId,
   useCardActions,
@@ -16,7 +17,6 @@ import { useLinkThumbnail } from "../../hooks/useLinkThumbnail";
 import { usePaletteColors } from "../../hooks/usePaletteColors";
 import { useReprocessCard } from "../../hooks/useReprocessCard";
 import { useSaveLinkedPdf } from "../../hooks/useSaveLinkedPdf";
-import { useQuery } from "../../lib/convexQueryHooks";
 import { CardModal } from "./CardModal";
 import { shouldReportInvalidHydratedCard } from "./cardHydrationState";
 
@@ -51,7 +51,7 @@ export function ConnectedCardModal({
   returnFocus,
   steps,
 }: ConnectedCardModalProps) {
-  const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth();
+  const { isAuthenticated, isLoading: isAuthLoading } = useAppAuth();
   const canHydrateCard = Boolean(
     cardId && open && !isAuthLoading && isAuthenticated
   );

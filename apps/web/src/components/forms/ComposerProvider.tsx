@@ -17,8 +17,8 @@ import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { useCanCreateCard } from "@/hooks/useCanCreateCard";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { readComposerDraft, storeComposerDraft } from "@/lib/composerDraft";
-import { useQuery } from "@/lib/convexQueryHooks";
 import { focusNewNoteComposer } from "@/lib/keyboardShortcuts";
+import { useQuery } from "@/lib/queryHooks";
 import { linkPasteToast } from "./linkPasteToast";
 
 export interface PasteJob {

@@ -1,5 +1,5 @@
 import { api } from "@teak/convex";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useQuery } from "@/lib/queryHooks";
 
 /**
  * Whether this account may make another card (the free card limit), or

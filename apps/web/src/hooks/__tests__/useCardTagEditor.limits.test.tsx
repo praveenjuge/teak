@@ -9,6 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const write = mock(async (_args: unknown) => null as unknown);
 const realConvexReact = await import("convex/react");
+const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("convex/react", () => ({
   ...realConvexReact,
   useConvex: () => ({}),
@@ -17,6 +18,12 @@ mock.module("convex/react", () => ({
       withOptimisticUpdate: () => (args: unknown) => write(args),
     }),
 }));
+const mockedConvexReact = await import("convex/react");
+mock.module("@/lib/queryHooks", () => ({
+  ...realQueryHooks,
+  useMutation: mockedConvexReact.useMutation,
+}));
+
 const errors: string[] = [];
 mock.module("sonner", () => ({
   toast: Object.assign(() => undefined, {

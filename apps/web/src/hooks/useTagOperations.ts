@@ -1,10 +1,9 @@
 import { api } from "@teak/convex";
 import type { TagOperationKind } from "@teak/convex/shared/tags";
 import { useTranslations } from "@teak/i18n/react";
-import { useMutation } from "convex/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useQuery } from "@/lib/convexQueryHooks";
+import { useMutation, useQuery } from "@/lib/queryHooks";
 import { convexErrorData } from "../lib/serverErrors";
 import {
   isTagOperationStalled,
