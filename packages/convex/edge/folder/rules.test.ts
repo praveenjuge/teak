@@ -8,6 +8,7 @@ import { onCardChanged } from "../../card/onCardChanged";
 import { queueCardProcessing } from "../../card/processingRuns";
 import {
   FOLDER_RULE_BATCH_SIZE,
+  FOLDER_RULE_CLEANUP_BATCH_SIZE,
   FOLDER_RULE_PREVIEW_LIMIT,
 } from "../../folder/rules";
 import type { TeakUserId } from "../../securitySessions";
@@ -853,34 +854,70 @@ describe("rule validation", () => {
 });
 
 describe("cleanup", () => {
-  test("deleting a card for good removes all its rule records, past one batch", async () => {
-    const { t, owner, insert, runScheduled } = await setup();
-    const id = await insert({ isDeleted: true, deletedAt: 1 });
-    await t.run(async (ctx) => {
-      for (let index = 0; index < 130; index += 1) {
-        const folderId = await ctx.db.insert("folders", {
-          userId: "owner",
-          name: `Old ${index}`,
-          nameKey: `old ${index}`,
-          kind: "manual",
-          createdAt: index,
-          updatedAt: index,
-        });
-        await ctx.db.insert("folderRuleApplications", {
-          userId: "owner",
-          cardId: id,
-          folderId,
-          filed: true,
-          tagKeys: [],
-        });
-      }
-    });
-    await owner.mutation(api.cards.permanentDeleteCard, { id });
-    await runScheduled();
-    expect(
-      await t.run((ctx) => ctx.db.query("folderRuleApplications").collect())
-    ).toEqual([]);
-  });
+  const batch = FOLDER_RULE_CLEANUP_BATCH_SIZE;
+  test.each([
+    [batch, batch],
+    [batch + 1, 1],
+    [1, batch + 1],
+    [2 * batch + 30, 2 * batch + 30],
+  ])(
+    "deleting a card for good removes all its rule records: %i applications, %i run changes",
+    async (applications, changes) => {
+      const { t, owner, insert, runScheduled } = await setup();
+      const id = await insert({ isDeleted: true, deletedAt: 1 });
+      const folders = Math.max(applications, changes);
+      await t.run(async (ctx) => {
+        for (let index = 0; index < folders; index += 1) {
+          const folderId = await ctx.db.insert("folders", {
+            userId: "owner",
+            name: `Old ${index}`,
+            nameKey: `old ${index}`,
+            kind: "manual",
+            createdAt: index,
+            updatedAt: index,
+          });
+          if (index < applications) {
+            await ctx.db.insert("folderRuleApplications", {
+              userId: "owner",
+              cardId: id,
+              folderId,
+              filed: true,
+              tagKeys: [],
+            });
+          }
+          if (index >= changes) {
+            continue;
+          }
+          const runId = await ctx.db.insert("folderRuleRuns", {
+            userId: "owner",
+            folderId,
+            status: "done",
+            phase: "file",
+            filedCount: 1,
+            taggedCount: 0,
+            createdAt: index,
+            updatedAt: index,
+            expiresAt: NOW + FOLDER_RULE_RUN_UNDO_MS,
+          });
+          await ctx.db.insert("folderRuleRunChanges", {
+            runId,
+            userId: "owner",
+            cardId: id,
+            addedTags: [],
+            filed: true,
+          });
+        }
+      });
+      await owner.mutation(api.cards.permanentDeleteCard, { id });
+      await runScheduled();
+      expect(
+        await t.run(async (ctx) => ({
+          applications: await ctx.db.query("folderRuleApplications").collect(),
+          changes: await ctx.db.query("folderRuleRunChanges").collect(),
+        }))
+      ).toEqual({ applications: [], changes: [] });
+    }
+  );
 
   test("deleting a folder or a card for good removes its rule records", async () => {
     const { t, owner, insert, createFolder, runScheduled } = await setup();

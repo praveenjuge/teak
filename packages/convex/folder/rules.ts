@@ -9,6 +9,7 @@ import {
   query,
 } from "../_generated/server";
 import { accountDeletionOwnsRows } from "../accountDeletion/gate";
+import { readBounded } from "../boundedRead";
 import { patchCard } from "../card/cardWrites";
 import { readCardSearchTexts } from "../card/textContents";
 import { resolveSearch } from "../search/searchPlanner";
@@ -937,26 +938,27 @@ export const deleteCardFolderRuleRows = async (
   ctx: MutationCtx,
   cardId: Id<"cards">
 ): Promise<void> => {
-  const applications = await ctx.db
-    .query("folderRuleApplications")
-    .withIndex("by_cardId_and_folderId", (q) => q.eq("cardId", cardId))
-    .take(FOLDER_RULE_CLEANUP_BATCH_SIZE);
-  for (const row of applications) {
+  const applications = await readBounded(
+    ctx.db
+      .query("folderRuleApplications")
+      .withIndex("by_cardId_and_folderId", (q) => q.eq("cardId", cardId)),
+    FOLDER_RULE_CLEANUP_BATCH_SIZE
+  );
+  for (const row of applications.rows) {
     await ctx.db.delete("folderRuleApplications", row._id);
   }
-  const changes = await ctx.db
-    .query("folderRuleRunChanges")
-    .withIndex("by_cardId", (q) => q.eq("cardId", cardId))
-    .take(FOLDER_RULE_CLEANUP_BATCH_SIZE);
-  for (const row of changes) {
+  const changes = await readBounded(
+    ctx.db
+      .query("folderRuleRunChanges")
+      .withIndex("by_cardId", (q) => q.eq("cardId", cardId)),
+    FOLDER_RULE_CLEANUP_BATCH_SIZE
+  );
+  for (const row of changes.rows) {
     await ctx.db.delete("folderRuleRunChanges", row._id);
   }
   // A card can collect rows from folders it joined and left over time: the
   // rest go in batches of their own.
-  if (
-    applications.length === FOLDER_RULE_CLEANUP_BATCH_SIZE ||
-    changes.length === FOLDER_RULE_CLEANUP_BATCH_SIZE
-  ) {
+  if (applications.truncated || changes.truncated) {
     await ctx.scheduler.runAfter(
       0,
       internal.folder.rules.deleteCardFolderRuleRowsBatch,
