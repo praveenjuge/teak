@@ -126,6 +126,9 @@
     <string name="native_app_saveRequest_savingTitle">保存中</string>
     <string name="native_app_saveRequest_signedOutMessage">Teak を開いてサインインしてから、もう一度ショートカットを実行してください。</string>
     <string name="native_app_typeToConfirm">「%1$s」と入力</string>
+    <string name="native_app_updateRequired_action">アップデート</string>
+    <string name="native_app_updateRequired_message">このバージョンの Teak ではカードを同期できなくなりました。引き続き使うにはアップデートしてください。</string>
+    <string name="native_app_updateRequired_title">Teak をアップデート</string>
     <string name="native_app_upgrade">アップグレード…</string>
     <string name="native_app_uploadProgress">保存しています（%1$s/%2$s）…</string>
     <string name="native_auth_continueWithApple">Apple で続ける</string>

@@ -126,6 +126,9 @@
     <string name="native_app_saveRequest_savingTitle">正在保存</string>
     <string name="native_app_saveRequest_signedOutMessage">请打开 Teak 并登录，然后再次运行快捷指令。</string>
     <string name="native_app_typeToConfirm">输入“%1$s”</string>
+    <string name="native_app_updateRequired_action">更新</string>
+    <string name="native_app_updateRequired_message">此版本的 Teak 已无法同步你的卡片。请更新后继续使用。</string>
+    <string name="native_app_updateRequired_title">更新 Teak</string>
     <string name="native_app_upgrade">升级…</string>
     <string name="native_app_uploadProgress">正在保存 %1$s / %2$s…</string>
     <string name="native_auth_continueWithApple">通过 Apple 继续</string>

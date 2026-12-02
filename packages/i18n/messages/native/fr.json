@@ -134,6 +134,11 @@
       "failed": {
         "title": "Une erreur s’est produite"
       },
+      "updateRequired": {
+        "title": "Mettez à jour Teak",
+        "message": "Cette version de Teak ne peut plus synchroniser vos fiches. Mettez-la à jour pour continuer à l'utiliser.",
+        "action": "Mettre à jour"
+      },
       "uploadProgress": "Enregistrement de {done} sur {total}…",
       "dropFiles": "Déposez des fichiers pour les importer",
       "saveRequest": {

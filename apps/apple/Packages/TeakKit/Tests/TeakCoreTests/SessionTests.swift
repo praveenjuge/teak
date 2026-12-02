@@ -44,6 +44,21 @@ private func request() -> AuthKitRequest {
         #expect(SignInMethod.google.prefersEphemeralSession)
         #expect(SignInMethod.emailSignIn.prefersEphemeralSession)
     }
+
+    @Test func asksForAnUpdateBelowTheBackendsMinimumVersion() throws {
+        let current = Data("""
+        {"primary":"workos","signupsDisabled":false,"accountChangesPaused":false,"authKitClientId":"\(Fixture.clientId)",
+         "minimumAppVersions":{"android":"1.0.0","apple":"1.0.98"}}
+        """.utf8)
+        let mode = try AuthMode.parse(current)
+        #expect(mode.requiresUpdate(appVersion: "1.0.97"))
+        #expect(!mode.requiresUpdate(appVersion: "1.0.98"))
+        // A cached or older response without minimums never blocks the app.
+        let older = Data(#"{"primary":"workos","signupsDisabled":false,"authKitClientId":"\#(Fixture.clientId)"}"#.utf8)
+        #expect(try !AuthMode.parse(older).requiresUpdate(appVersion: "0.0.1"))
+        // The cache round trip keeps the minimum.
+        #expect(try AuthMode.parse(JSONEncoder().encode(mode)) == mode)
+    }
 }
 
 @Suite(.english) struct SessionTests {

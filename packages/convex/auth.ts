@@ -2,8 +2,13 @@ import { v } from "convex/values";
 import { type QueryCtx, query } from "./_generated/server";
 import { readCardEntitlement } from "./billing/polar";
 import { readCardAllowance, readFreeCardAllowance } from "./card/quota";
-import { readSignupsPaused, readWorkosClientId } from "./env";
+import {
+  readMinimumAppVersions,
+  readSignupsPaused,
+  readWorkosClientId,
+} from "./env";
 import { getSessionProfile } from "./securitySessions";
+import type { MinimumAppVersions } from "./shared/appVersions";
 
 export const getAuthUserHandler = async (ctx: QueryCtx) =>
   (await getSessionProfile(ctx))?.user ?? null;
@@ -16,6 +21,7 @@ export const getAuthUser = query({
 export interface PublicAuthMode {
   accountChangesPaused: boolean;
   authKitClientId?: string;
+  minimumAppVersions: MinimumAppVersions;
   primary: "workos";
   signupsDisabled: boolean;
 }
@@ -23,6 +29,8 @@ export interface PublicAuthMode {
 // Published mobile clients still read this to start hosted AuthKit. Released
 // Apple and Android builds decode `accountChangesPaused` as a required field,
 // so it stays in the response, always false, until those builds are retired.
+// The Apple and Android apps compare their version with `minimumAppVersions`
+// and show an "Update Teak" screen when they're older.
 export const getAuthMode = query({
   args: {},
   returns: v.object({
@@ -30,12 +38,14 @@ export const getAuthMode = query({
     signupsDisabled: v.boolean(),
     accountChangesPaused: v.boolean(),
     authKitClientId: v.optional(v.string()),
+    minimumAppVersions: v.object({ android: v.string(), apple: v.string() }),
   }),
   handler: (): PublicAuthMode => ({
     primary: "workos",
     signupsDisabled: readSignupsPaused(),
     accountChangesPaused: false,
     ...(readWorkosClientId() ? { authKitClientId: readWorkosClientId() } : {}),
+    minimumAppVersions: readMinimumAppVersions(),
   }),
 });
 

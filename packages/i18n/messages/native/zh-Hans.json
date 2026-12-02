@@ -134,6 +134,11 @@
       "failed": {
         "title": "出了点问题"
       },
+      "updateRequired": {
+        "title": "更新 Teak",
+        "message": "此版本的 Teak 已无法同步你的卡片。请更新后继续使用。",
+        "action": "更新"
+      },
       "uploadProgress": "正在保存 {done} / {total}…",
       "dropFiles": "拖放文件以上传",
       "saveRequest": {

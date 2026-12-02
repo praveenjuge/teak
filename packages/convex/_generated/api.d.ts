@@ -219,6 +219,7 @@ import type * as settings_preferences from "../settings/preferences.js";
 import type * as shared_analytics from "../shared/analytics.js";
 import type * as shared_apiKeyFormat from "../shared/apiKeyFormat.js";
 import type * as shared_apiKeyName from "../shared/apiKeyName.js";
+import type * as shared_appVersions from "../shared/appVersions.js";
 import type * as shared_article from "../shared/article.js";
 import type * as shared_audioWave from "../shared/audioWave.js";
 import type * as shared_bearer from "../shared/bearer.js";
@@ -568,6 +569,7 @@ declare const fullApi: ApiFromModules<{
   "shared/analytics": typeof shared_analytics;
   "shared/apiKeyFormat": typeof shared_apiKeyFormat;
   "shared/apiKeyName": typeof shared_apiKeyName;
+  "shared/appVersions": typeof shared_appVersions;
   "shared/article": typeof shared_article;
   "shared/audioWave": typeof shared_audioWave;
   "shared/bearer": typeof shared_bearer;

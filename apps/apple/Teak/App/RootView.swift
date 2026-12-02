@@ -24,6 +24,7 @@ struct RootView: View {
     var body: some View {
         Group {
             switch app.phase {
+            case .updateRequired: UpdateRequiredView()
             case .loading: LoadingView()
             case .offline: OfflineView(retry: app.retryConnection)
             case let .failed(message): FailedView(message: message, retry: app.retryConfiguration)
@@ -237,7 +238,7 @@ struct SaveRequestView: View {
     @State private var status: Status = .saving
     @State private var started = false
 
-    enum Status { case saving, saved, empty, signedOut, failed }
+    enum Status { case saving, saved, empty, signedOut, updateRequired, failed }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -247,6 +248,8 @@ struct SaveRequestView: View {
             case .empty: state(tr("native.share.nothingToSave"), tr("native.app.saveRequest.emptyMessage"), "tray")
             case .signedOut: state(tr("native.share.signInRequired"), tr("native.app.saveRequest.signedOutMessage"),
                                    "person.crop.circle.badge.exclamationmark")
+            case .updateRequired: state(tr("native.app.updateRequired.title"), tr("native.app.updateRequired.message"),
+                                        "arrow.down.app")
             case .failed: state(tr("native.app.saveRequest.failedTitle"), tr("native.errors.offline"), "xmark.circle")
             }
             if status != .saving && status != .saved {
@@ -260,7 +263,7 @@ struct SaveRequestView: View {
         .sensoryFeedback(trigger: status) { _, status in
             switch status {
             case .saved: .success
-            case .failed, .signedOut: .error
+            case .failed, .signedOut, .updateRequired: .error
             default: nil
             }
         }
@@ -285,6 +288,7 @@ struct SaveRequestView: View {
     }
 
     private func save() async {
+        guard !app.updateRequired else { return status = .updateRequired }
         guard !text.isEmpty else { return status = .empty }
         guard app.user != nil else { return status = .signedOut }
         if await capture.saveText(text) != nil {

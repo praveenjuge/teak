@@ -126,6 +126,9 @@
     <string name="native_app_saveRequest_savingTitle">저장 중</string>
     <string name="native_app_saveRequest_signedOutMessage">Teak을 열고 로그인한 다음 단축어를 다시 실행하세요.</string>
     <string name="native_app_typeToConfirm">“%1$s” 입력</string>
+    <string name="native_app_updateRequired_action">업데이트</string>
+    <string name="native_app_updateRequired_message">이 버전의 Teak은 더 이상 카드를 동기화할 수 없습니다. 계속 사용하려면 업데이트하세요.</string>
+    <string name="native_app_updateRequired_title">Teak 업데이트</string>
     <string name="native_app_upgrade">업그레이드…</string>
     <string name="native_app_uploadProgress">저장하는 중 %1$s/%2$s…</string>
     <string name="native_auth_continueWithApple">Apple로 계속하기</string>

@@ -17,6 +17,7 @@ test("public auth mode reports WorkOS and the sign-up flag without exposing cred
     signupsDisabled: true,
     accountChangesPaused: false,
     authKitClientId: "client_TEST",
+    minimumAppVersions: { android: "1.0.0", apple: "1.0.0" },
   });
   setSignupsPaused(false);
   expect(await t.query(api.auth.getAuthMode, {})).toEqual({
@@ -24,5 +25,22 @@ test("public auth mode reports WorkOS and the sign-up flag without exposing cred
     signupsDisabled: false,
     accountChangesPaused: false,
     authKitClientId: "client_TEST",
+    minimumAppVersions: { android: "1.0.0", apple: "1.0.0" },
   });
+});
+
+test("public auth mode reports the oldest app versions that may sync", async () => {
+  const t = newBackend();
+  vi.stubEnv("MINIMUM_APPLE_APP_VERSION", " 1.0.98 ");
+  vi.stubEnv("MINIMUM_ANDROID_APP_VERSION", "not-a-version");
+  const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const mode = await t.query(api.auth.getAuthMode, {});
+  expect(mode.minimumAppVersions).toEqual({
+    android: "1.0.0",
+    apple: "1.0.98",
+  });
+  expect(errors).toHaveBeenCalledWith(
+    expect.stringContaining("MINIMUM_ANDROID_APP_VERSION")
+  );
+  errors.mockRestore();
 });

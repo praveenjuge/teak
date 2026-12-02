@@ -70,7 +70,25 @@ struct FileNameRows: Decodable, Sendable {
     static let shared = Fixtures.load("fileNames", as: FileNameRows.self)
 }
 
+struct AppVersionRows: Decodable, Sendable {
+    struct Row: Decodable, Sendable, CustomTestStringConvertible {
+        let current: String
+        let minimum: String
+        let below: Bool
+        var testDescription: String { "\(current) against \(minimum)" }
+    }
+
+    let below: [Row]
+
+    static let shared = Fixtures.load("appVersions", as: AppVersionRows.self)
+}
+
 @Suite(.english) struct SharedFixtureTests {
+    @Test(arguments: AppVersionRows.shared.below)
+    func asksForAnUpdateWhenTheBackendWould(_ row: AppVersionRows.Row) {
+        #expect(AppVersion.isBelow(row.current, minimum: row.minimum) == row.below)
+    }
+
     @Test(arguments: LinkDetectionRows.shared.extract)
     func extractsTheURLTheWebWould(_ row: LinkDetectionRows.Row) {
         let (url, content) = LinkDetection.extractURL(row.content)

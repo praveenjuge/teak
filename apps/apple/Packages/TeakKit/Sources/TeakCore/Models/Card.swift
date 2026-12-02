@@ -447,14 +447,32 @@ public struct CurrentUser: Decodable, Sendable, Hashable {
 }
 
 public struct AuthMode: Codable, Sendable, Hashable {
+    /// The oldest app versions the backend still serves.
+    public struct MinimumAppVersions: Codable, Sendable, Hashable {
+        public let apple: String?
+
+        public init(apple: String?) {
+            self.apple = apple
+        }
+    }
+
     public let primary: String
     public let signupsDisabled: Bool
     public let authKitClientId: String?
+    public let minimumAppVersions: MinimumAppVersions?
 
-    public init(primary: String = "workos", signupsDisabled: Bool, authKitClientId: String?) {
+    public init(primary: String = "workos", signupsDisabled: Bool, authKitClientId: String?,
+                minimumAppVersions: MinimumAppVersions? = nil) {
         self.primary = primary
         self.signupsDisabled = signupsDisabled
         self.authKitClientId = authKitClientId
+        self.minimumAppVersions = minimumAppVersions
+    }
+
+    /// True when this app is older than the oldest version the backend serves.
+    public func requiresUpdate(appVersion: String) -> Bool {
+        guard let minimum = minimumAppVersions?.apple else { return false }
+        return AppVersion.isBelow(appVersion, minimum: minimum)
     }
 
     public static func parse(_ data: Data) throws -> AuthMode {

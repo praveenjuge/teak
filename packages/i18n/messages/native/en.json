@@ -134,6 +134,11 @@
       "failed": {
         "title": "Something went wrong"
       },
+      "updateRequired": {
+        "title": "Update Teak",
+        "message": "This version of Teak can no longer sync your cards. Update to keep using it.",
+        "action": "Update"
+      },
       "uploadProgress": "Saving {done} of {total}…",
       "dropFiles": "Drop files to upload",
       "saveRequest": {

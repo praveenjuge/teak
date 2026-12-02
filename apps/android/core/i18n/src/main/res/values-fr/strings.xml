@@ -126,6 +126,9 @@
     <string name="native_app_saveRequest_savingTitle">Enregistrement</string>
     <string name="native_app_saveRequest_signedOutMessage">Ouvrez Teak et connectez-vous, puis exécutez à nouveau le raccourci.</string>
     <string name="native_app_typeToConfirm">Saisissez « %1$s »</string>
+    <string name="native_app_updateRequired_action">Mettre à jour</string>
+    <string name="native_app_updateRequired_message">Cette version de Teak ne peut plus synchroniser vos fiches. Mettez-la à jour pour continuer à l\'utiliser.</string>
+    <string name="native_app_updateRequired_title">Mettez à jour Teak</string>
     <string name="native_app_upgrade">Passer à Pro…</string>
     <string name="native_app_uploadProgress">Enregistrement de %1$s sur %2$s…</string>
     <string name="native_auth_continueWithApple">Continuer avec Apple</string>

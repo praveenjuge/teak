@@ -27,6 +27,8 @@ public struct TeakConfig: Sendable {
 
     public static let current = TeakConfig(bundle: .main)
     public static let hostedWorkOS = URL(string: "https://api.workos.com")!
+    /// Teak on the App Store, for iPhone, iPad and Mac.
+    public static let appStoreURL = URL(string: "https://apps.apple.com/app/id6756574989")!
 
     public init(bundle: Bundle, environment overrides: [String: String] = ProcessInfo.processInfo.environment) {
         func value(_ key: String) -> String? {

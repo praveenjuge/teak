@@ -1,4 +1,9 @@
 import { env } from "./_generated/server";
+import {
+  DEFAULT_MINIMUM_APP_VERSIONS,
+  type MinimumAppVersions,
+  parseAppVersion,
+} from "./shared/appVersions";
 import { OAUTH_SURFACES } from "./shared/oauthSurfaces";
 import { isWorkosIssuer, validateOAuthUrl } from "./shared/oauthUrl";
 import { parseWorkosApiBase } from "./shared/workosApi";
@@ -25,6 +30,40 @@ export const readBillingDisabled = (): boolean =>
  */
 export const readSignupsPaused = (): boolean =>
   env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true";
+
+const readMinimumAppVersion = (
+  name: "MINIMUM_ANDROID_APP_VERSION" | "MINIMUM_APPLE_APP_VERSION",
+  fallback: string
+): string => {
+  const value = env[name]?.trim();
+  if (!value) {
+    return fallback;
+  }
+  if (parseAppVersion(value)) {
+    return value;
+  }
+  console.error(
+    `[env] ${name} is not a version like 1.0.97; using ${fallback}`
+  );
+  return fallback;
+};
+
+/**
+ * The oldest Apple and Android app versions that may sync. Older apps show
+ * an "Update Teak" screen. MINIMUM_APPLE_APP_VERSION and
+ * MINIMUM_ANDROID_APP_VERSION raise them; a value that isn't a version is
+ * ignored.
+ */
+export const readMinimumAppVersions = (): MinimumAppVersions => ({
+  android: readMinimumAppVersion(
+    "MINIMUM_ANDROID_APP_VERSION",
+    DEFAULT_MINIMUM_APP_VERSIONS.android
+  ),
+  apple: readMinimumAppVersion(
+    "MINIMUM_APPLE_APP_VERSION",
+    DEFAULT_MINIMUM_APP_VERSIONS.apple
+  ),
+});
 
 /**
  * AI_PAUSED=true skips search relevance scoring. The Core Worker reads its own
