@@ -98,3 +98,33 @@ test("the run's Undo goes away once the run is undoing and undone", async () => 
   expect(toastText()).toContain("Undid the rules run for Fonts");
   expect(undoButton()).toBeUndefined();
 });
+
+test("clicking Undo keeps the toast and confirms the undo, however fast it lands", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await showRun("running");
+  act(() => {
+    follow({
+      folderId: "folder_1" as never,
+      name: "Fonts",
+      runId: "run_1" as never,
+    });
+  });
+  await nextTick();
+  await showRun("done");
+
+  act(() => {
+    (undoButton() as HTMLButtonElement).click();
+  });
+  expect(undoRun).toHaveBeenCalledWith({
+    folderId: "folder_1",
+    runId: "run_1",
+  });
+  await showRun("undoing", { canUndo: false });
+  await showRun("undone", { canUndo: false });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  });
+  expect(toastText()).toContain("Undid the rules run for Fonts");
+});

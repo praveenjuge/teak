@@ -75,7 +75,10 @@ export function useFolderRuleRunToast() {
       action: run.canUndo
         ? {
             label: tc("undo"),
-            onClick: () => {
+            onClick: (event) => {
+              // Sonner removes a toast whose action was clicked; keep it, so
+              // the undoing and undone updates below replace it in place.
+              event.preventDefault();
               undoRun({ folderId: followed.folderId, runId: run._id }).catch(
                 (error) => toast.error(errors.message(error, t("undoFailed")))
               );
