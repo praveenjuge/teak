@@ -31,7 +31,12 @@ import {
   Upload,
   X,
 } from "vadivam-react";
-import { useAction, useMutation, useQuery } from "@/lib/queryHooks";
+import {
+  useAction,
+  useMutation,
+  useQuery,
+  useReadAction,
+} from "@/lib/queryHooks";
 import { isAbortError } from "@/lib/upload/transport";
 import { useServerErrors } from "../../hooks/useServerErrors";
 import { cn } from "../../lib/utils";
@@ -371,7 +376,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
   const completeUpload = useAction(api.importUpload.completeImportUpload);
   const recordPart = useMutation(api.dataImport.recordImportPart);
   const cancelImport = useAction(api.importUpload.cancelImport);
-  const getReportUrl = useAction(api.importUpload.getImportReportUrl);
+  const getReportUrl = useReadAction(api.importUpload.getImportReportUrl);
   const latest = useQuery(api.dataImport.getLatestImport);
   const [source, setSource] = useState<ImportMode>("bookmarks");
   const [dragging, setDragging] = useState(false);

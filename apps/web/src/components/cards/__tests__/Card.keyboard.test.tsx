@@ -18,6 +18,7 @@ mock.module("@/lib/queryHooks", () => ({
   ...realQueryHooks,
   useMutation: mockedConvexReact.useMutation,
   useAction: mockedConvexReact.useAction,
+  useReadAction: mockedConvexReact.useAction,
 }));
 
 // What a copy put on the clipboard, in order.

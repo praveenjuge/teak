@@ -41,8 +41,9 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
   const failed = useCallback(
     (error: unknown, toastId: string | number, fallback: string) => {
       if (!showCreateFailure(error, { id: toastId })) {
-        // A plain Error here is Convex's own text ("[CONVEX M(...)] Server
-        // Error"), which isn't for people; server reasons still come through.
+        // A plain Error here is the transport's own text ("The request
+        // failed (500)"), which isn't for people; server reasons still come
+        // through.
         toast.error(errors.message(error, fallback), { id: toastId });
       }
     },

@@ -15,7 +15,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { setAppApiTokenSource } from "@/lib/appApi";
+import {
+  setAppApiSessionRejectedHandler,
+  setAppApiTokenSource,
+} from "@/lib/appApi";
 import { getQueryClient } from "@/lib/appQueryClient";
 import type { QuerySeed } from "@/lib/firstLoadQueries";
 import { QuerySeedsProvider } from "@/lib/queryHooks";
@@ -119,10 +122,22 @@ function AppApiSession({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const sessionToken = useSessionToken();
   const [tokenFor, setTokenFor] = useState<string | null>(null);
+  // The user whose session the backend refused even with a fresh token.
+  const [rejectedFor, setRejectedFor] = useState<string | null>(null);
   const userId = user?.id ?? null;
   useEffect(() => {
-    setAppApiTokenSource(sessionToken);
-  }, [sessionToken]);
+    // No token for a signed-in user means AuthKit gave up refreshing the
+    // session, which the backend would refuse too.
+    setAppApiTokenSource(async (options) => {
+      const token = await sessionToken(options);
+      if (token === null && userId !== null) {
+        setRejectedFor(userId);
+      }
+      return token;
+    });
+    setAppApiSessionRejectedHandler(() => setRejectedFor(userId));
+    return () => setAppApiSessionRejectedHandler(() => undefined);
+  }, [sessionToken, userId]);
   useEffect(() => {
     if (!userId) {
       return;
@@ -139,10 +154,12 @@ function AppApiSession({ children }: { children: ReactNode }) {
       current = false;
     };
   }, [sessionToken, userId]);
-  const isAuthenticated = userId !== null && tokenFor === userId;
+  const rejected = userId !== null && rejectedFor === userId;
+  const isAuthenticated = userId !== null && tokenFor === userId && !rejected;
   const auth: AppAuth = {
     isAuthenticated,
-    isLoading: loading || (userId !== null && !isAuthenticated),
+    // A refused session is settled, so the boundary asks to sign in again.
+    isLoading: loading || (userId !== null && !isAuthenticated && !rejected),
   };
   return (
     <AppAuthContext.Provider value={auth}>{children}</AppAuthContext.Provider>

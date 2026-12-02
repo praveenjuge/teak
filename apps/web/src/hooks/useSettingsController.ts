@@ -6,7 +6,12 @@ import { normalizeErrorClass } from "@teak/convex/shared/telemetry";
 import { useTranslations } from "@teak/i18n/react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useAction, useMutation, useQuery } from "@/lib/queryHooks";
+import {
+  useAction,
+  useMutation,
+  useQuery,
+  useReadAction,
+} from "@/lib/queryHooks";
 import { TOAST_IDS } from "../constants/toast";
 import { openCustomerPortal } from "../lib/customerPortal";
 import type { ConnectionTarget } from "../lib/securitySessions";
@@ -38,7 +43,7 @@ export function useSettingsController({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const createCustomerPortal = useAction(api.billing.createCustomerPortal);
+  const createCustomerPortal = useReadAction(api.billing.createCustomerPortal);
   const keys = useQuery(
     api.apiKeys.listUserApiKeys,
     load.apiKeys ? {} : "skip"
@@ -93,7 +98,9 @@ export function useSettingsController({
   );
   const startExportMutation = useMutation(api.dataExport.startExport);
   const cancelExportMutation = useMutation(api.dataExport.cancelExport);
-  const getExportDownloadUrl = useAction(api.dataExport.getExportDownloadUrl);
+  const getExportDownloadUrl = useReadAction(
+    api.dataExport.getExportDownloadUrl
+  );
 
   const handleStartExport = async () => {
     captureEvent("export_started");

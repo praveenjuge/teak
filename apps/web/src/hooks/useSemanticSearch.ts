@@ -1,8 +1,11 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAction } from "@/lib/queryHooks";
+import { useReadAction } from "@/lib/queryHooks";
 import { semanticSearchText } from "../lib/cardsSearchState";
+
+// The stored ranking reaches the screen through the search it ranks.
+const SEARCH_RESULTS = { refreshes: [api.cards.searchCardsPaginated] };
 
 /**
  * How long a search that found no words waits for its meaning matches before
@@ -36,8 +39,9 @@ export function useSemanticSearch(args: {
   outcome: SemanticSearchOutcome | null;
   retry: () => void;
 } {
-  const requestSemanticResults = useAction(
-    api.search.semanticActions.requestSemanticResults
+  const requestSemanticResults = useReadAction(
+    api.search.semanticActions.requestSemanticResults,
+    SEARCH_RESULTS
   );
   const { enabled = true, folderId, folderQuery } = args;
   const searchQuery = args.searchQuery ?? "";

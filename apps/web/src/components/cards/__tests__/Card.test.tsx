@@ -32,6 +32,7 @@ mock.module("@/lib/queryHooks", () => ({
   ...realQueryHooks,
   useMutation: mockedConvexReact.useMutation,
   useAction: mockedConvexReact.useAction,
+  useReadAction: mockedConvexReact.useAction,
 }));
 
 mock.module("antd", () => ({

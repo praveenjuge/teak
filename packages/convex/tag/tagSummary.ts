@@ -298,7 +298,18 @@ export const claimTagSummaryRefresh = internalMutation({
       return null;
     }
     await ctx.db.delete("tagSummaryRefreshes", pending._id);
-    return Date.now();
+    const claimedAt = Date.now();
+    // Until the rebuilt summary lands, the current one says it's on its way.
+    const summary = await ctx.db
+      .query("userTagSummaries")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .first();
+    if (summary) {
+      await ctx.db.patch("userTagSummaries", summary._id, {
+        refreshingSince: claimedAt,
+      });
+    }
+    return claimedAt;
   },
 });
 
@@ -479,13 +490,19 @@ export const listTagSummary = query({
       return null;
     }
     const pending = await pendingRefresh(ctx, user.teakUserId);
+    const now = Date.now();
+    // A refresh long overdue, or a rebuild long running, has stalled; it
+    // isn't worth waiting on.
+    const waiting =
+      pending !== null && pending.dueAt + TAG_SUMMARY_STALE_MS > now;
+    const rebuilding =
+      summary.refreshingSince !== undefined &&
+      summary.refreshingSince + TAG_SUMMARY_STALE_MS > now;
     return {
       items: summary.items,
       isComplete: summary.isComplete,
       computedAt: summary.computedAt,
-      // A refresh long overdue has stalled; it isn't worth waiting on.
-      isRefreshing:
-        pending !== null && pending.dueAt + TAG_SUMMARY_STALE_MS > Date.now(),
+      isRefreshing: waiting || rebuilding,
     };
   },
 });

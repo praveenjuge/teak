@@ -151,6 +151,16 @@ export async function createAppTransport() {
     onCall: (handler: typeof invoke) => {
       invoke = handler;
     },
+    /** Forgets every answer, call and waiting read, for the next test. */
+    reset: () => {
+      client.clear();
+      defaults.clear();
+      rules.length = 0;
+      requests.length = 0;
+      calls.length = 0;
+      pending.length = 0;
+      invoke = async () => null;
+    },
     seed: (path: string, result: unknown) => {
       defaults.set(path, result);
     },

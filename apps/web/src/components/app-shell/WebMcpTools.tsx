@@ -2,6 +2,7 @@ import { api } from "@teak/convex";
 import { useEffect } from "react";
 import { useBulkUpdateCards, useSetCardPinned } from "@/hooks/useCardMutations";
 import { callAppFunction } from "@/lib/appApi";
+import { useMutation } from "@/lib/queryHooks";
 import { getModelContext } from "@/lib/webmcpContext";
 
 export function WebMcpTools() {
@@ -10,6 +11,8 @@ export function WebMcpTools() {
   // `card_pin_toggled`: the event catalog has no source for it.
   const bulkUpdateCards = useBulkUpdateCards();
   const setCardPinned = useSetCardPinned();
+  // A write, so the library reads again and shows the new card.
+  const createCard = useMutation(api.cards.createCard);
 
   useEffect(() => {
     const modelContext = getModelContext();
@@ -29,8 +32,7 @@ export function WebMcpTools() {
           searchCards: (args) => callAppFunction(api.cards.searchCards, args),
           getCard: (cardId) =>
             callAppFunction(api.cards.getCardByUrlId, { id: cardId }),
-          createCard: (args) =>
-            callAppFunction(api.cards.createCard, { ...args, source: "web" }),
+          createCard: (args) => createCard({ ...args, source: "web" }),
           editCardTags: ({ action, cardId, tags }) =>
             bulkUpdateCards({ action, cardIds: [cardId], tags }),
           setCardFavorite: async ({ cardId, favorited }) => {
@@ -51,7 +53,7 @@ export function WebMcpTools() {
     };
     register().catch(() => controller.abort());
     return () => controller.abort();
-  }, [bulkUpdateCards, setCardPinned]);
+  }, [bulkUpdateCards, createCard, setCardPinned]);
 
   return null;
 }

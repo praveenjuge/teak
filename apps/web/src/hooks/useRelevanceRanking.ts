@@ -2,8 +2,11 @@ import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
 import { RELEVANCE_HOLD_MS } from "@teak/convex/shared/search/relevance";
 import { useEffect, useState } from "react";
-import { useAction } from "@/lib/queryHooks";
+import { useReadAction } from "@/lib/queryHooks";
 import { semanticSearchText } from "../lib/cardsSearchState";
+
+// The stored ranking reaches the screen through the search it ranks.
+const SEARCH_RESULTS = { refreshes: [api.cards.searchCardsPaginated] };
 
 interface RelevanceSearchArgs {
   createdAtRange?: { end: number; start: number };
@@ -24,8 +27,9 @@ interface RelevanceSearchArgs {
 export function useRelevanceRanking(
   args: RelevanceSearchArgs & { enabled?: boolean }
 ): { holding: boolean; useRelevanceScores: boolean } {
-  const requestRelevanceScores = useAction(
-    api.search.relevanceActions.requestRelevanceScores
+  const requestRelevanceScores = useReadAction(
+    api.search.relevanceActions.requestRelevanceScores,
+    SEARCH_RESULTS
   );
   const { enabled = true, ...searchArgs } = args;
   const active =

@@ -13,6 +13,27 @@ const { configureClientTelemetry, resetClientTelemetry } = await import(
 );
 const { CardsReadBoundary } = await import("../CardsReadBoundary");
 const { Component } = await import("react");
+const { callAppFunction, setAppApiTokenSource } = await import("@/lib/appApi");
+
+import.meta.env.VITE_PUBLIC_CONVEX_SITE_URL = "https://backend.example";
+setAppApiTokenSource(async () => "token");
+
+/** What a read gets when the app API fails it. */
+const failedRead = async (name: string): Promise<Error> => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = mock(() =>
+    Promise.resolve(Response.json({ error: "Server Error" }, { status: 500 }))
+  ) as unknown as typeof fetch;
+  try {
+    return await callAppFunction(name).then(
+      () => new Error("expected a failure"),
+      (error: Error) => error
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+};
+const CARDS_READ_ERROR = await failedRead("cards:searchCardsPaginated");
 
 let root: Root | undefined;
 const consoleError = console.error;
@@ -24,9 +45,6 @@ afterEach(() => {
   resetClientTelemetry();
   console.error = consoleError;
 });
-
-const CARDS_READ_ERROR =
-  "[CONVEX Q(cards:searchCardsPaginated)] [Request ID: 0] Server Error";
 
 // biome-ignore lint/style/useReactFunctionComponents: React error boundaries require a class lifecycle.
 class AppErrorScreen extends Component<
@@ -44,12 +62,12 @@ class AppErrorScreen extends Component<
 
 const renderBoundary = async (
   failing: { current: boolean },
-  message = CARDS_READ_ERROR
+  failure: Error = CARDS_READ_ERROR
 ) => {
   const keys: (string | undefined)[] = [];
   const Grid = ({ retryKey }: { retryKey: string | undefined }) => {
     if (failing.current) {
-      throw new Error(message);
+      throw failure;
     }
     keys.push(retryKey);
     return <p>Cards grid</p>;
@@ -124,7 +142,7 @@ test("errors other than the card read go on to the app's error screen", async ()
 
   await renderBoundary(
     { current: true },
-    "[CONVEX Q(folders:getFolder)] [Request ID: 0] Server Error"
+    await failedRead("folders:getFolder")
   );
 
   expect(document.body.textContent).toContain("App error screen");

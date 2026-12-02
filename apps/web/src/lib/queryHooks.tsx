@@ -32,9 +32,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { isCardProcessing } from "@/components/cards/cardDisplay";
 import { callAppFunction } from "./appApi";
 import {
+  APP_QUERY_ROOT,
   appPagesKey,
   appQueryKey,
   beginWrite,
@@ -51,6 +51,7 @@ import {
   querySeedKey,
 } from "./firstLoadQueries";
 import { asOptimisticLocalStore, QueryCacheStore } from "./optimisticStore";
+import { holdsWorkInProgress } from "./workInProgress";
 
 // Every screen reads and writes the backend through these hooks, over the app
 // API (`lib/appApi.ts`) and one TanStack Query cache. They keep the Convex
@@ -70,43 +71,6 @@ export const PROCESSING_POLL_MS = 2500;
 
 /** How long after a write every query on screen keeps reading again. */
 export const AFTER_WRITE_POLL_MS = 20_000;
-
-// The statuses of a job still running: a tag operation, a folder rule run,
-// an import or export, a link check or paste.
-const RUNNING_STATUSES = new Set([
-  "importing",
-  "in_progress",
-  "parsing",
-  "pending",
-  "queued",
-  "running",
-  "undoing",
-  "uploading",
-]);
-
-/**
- * Whether a query's answer shows a card being processed, a job running, or
- * a summary about to be rebuilt (`isRefreshing`).
- */
-export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
-  if (depth > 4 || !value || typeof value !== "object") {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    return value.some((item) => holdsWorkInProgress(item, depth + 1));
-  }
-  const record = value as Record<string, unknown>;
-  if ("processingStatus" in record) {
-    return isCardProcessing(record as Parameters<typeof isCardProcessing>[0]);
-  }
-  if (
-    record.isRefreshing === true ||
-    (typeof record.status === "string" && RUNNING_STATUSES.has(record.status))
-  ) {
-    return true;
-  }
-  return holdsWorkInProgress(record.page ?? record.pages, depth + 1);
-};
 
 interface CachedQuery {
   state: { data: unknown };
@@ -360,11 +324,16 @@ export function usePaginatedQuery<Query extends PageQuery>(
  * on screen again once the server has it. A failed write puts back what the
  * update changed.
  */
+// The last mutation sent, so the next waits for it: as with Convex, a
+// client's mutations run in the order they were called, and a slow earlier
+// one (a full tag list, say) never lands after a later one.
+let lastMutation: Promise<unknown> = Promise.resolve();
+
 async function runWrite<Args extends Record<string, Value>>(
   client: QueryClient,
   name: string,
   args: Args,
-  update?: OptimisticUpdate<Args>
+  { inOrder, update }: { inOrder: boolean; update?: OptimisticUpdate<Args> }
 ) {
   const write = beginWrite(
     update &&
@@ -377,7 +346,13 @@ async function runWrite<Args extends Record<string, Value>>(
       store = new QueryCacheStore(client);
       update(asOptimisticLocalStore(store), args);
     }
-    return await callAppFunction(name, args);
+    if (!inOrder) {
+      return await callAppFunction(name, args);
+    }
+    const previous = lastMutation;
+    const sent = previous.then(() => callAppFunction(name, args));
+    lastMutation = sent.catch(() => undefined);
+    return await sent;
   } catch (error) {
     store?.restore();
     throw error;
@@ -395,7 +370,10 @@ const mutationOf = <Mutation extends AnyMutation>(
   update?: OptimisticUpdate<FunctionArgs<Mutation>>
 ): ReactMutation<Mutation> => {
   const run = (args?: FunctionArgs<Mutation>) =>
-    runWrite(client, name, (args ?? {}) as FunctionArgs<Mutation>, update);
+    runWrite(client, name, (args ?? {}) as FunctionArgs<Mutation>, {
+      inOrder: true,
+      update,
+    });
   return Object.assign(run, {
     withOptimisticUpdate: (next: OptimisticUpdate<FunctionArgs<Mutation>>) =>
       mutationOf<Mutation>(client, name, next),
@@ -420,11 +398,45 @@ export function useAction<Action extends FunctionReference<"action">>(
   return useMemo(
     () =>
       ((args?: FunctionArgs<Action>) =>
-        runWrite(
-          client,
-          name,
-          (args ?? {}) as FunctionArgs<Action>
-        )) as unknown as ReactAction<Action>,
+        runWrite(client, name, (args ?? {}) as FunctionArgs<Action>, {
+          inOrder: false,
+        })) as unknown as ReactAction<Action>,
     [client, name]
   );
+}
+
+/**
+ * An action that changes nothing on screen, such as a signed link or a list
+ * from WorkOS, or that only stores what `refreshes` reads (a search
+ * ranking): it isn't a write, so it neither holds back reads nor sets every
+ * query on screen reading again, and only `refreshes` reads again after it.
+ */
+export function useReadAction<Action extends FunctionReference<"action">>(
+  action: Action,
+  { refreshes = [] }: { refreshes?: readonly FunctionReference<"query">[] } = {}
+): ReactAction<Action> {
+  const client = useQueryClient();
+  const name = getFunctionName(action);
+  const refreshed = refreshes.map((query) => getFunctionName(query)).join(",");
+  return useMemo(() => {
+    const names = new Set(refreshed ? refreshed.split(",") : []);
+    return (async (args?: FunctionArgs<Action>) => {
+      try {
+        return await callAppFunction(
+          name,
+          (args ?? {}) as Record<string, Value>
+        );
+      } finally {
+        if (names.size > 0) {
+          client
+            .invalidateQueries({
+              predicate: (query) =>
+                query.queryKey[0] === APP_QUERY_ROOT &&
+                names.has(String(query.queryKey[1])),
+            })
+            .catch(() => undefined);
+        }
+      }
+    }) as unknown as ReactAction<Action>;
+  }, [client, name, refreshed]);
 }
