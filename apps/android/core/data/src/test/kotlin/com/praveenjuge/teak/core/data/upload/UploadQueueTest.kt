@@ -10,6 +10,8 @@ import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.praveenjuge.teak.core.data.FakeConvexApi
 import com.praveenjuge.teak.core.data.UpdateGate
@@ -44,6 +46,10 @@ class UploadQueueTest {
     private val convex = FakeConvexApi()
     private val uploader = FileUploader(convex, OkHttpClient())
     private var authMode: AuthMode? = null
+    private val factory = object : WorkerFactory() {
+        override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
+            UploadWorker(appContext, workerParameters, uploader, UpdateGate({ authMode }, "1.0.97"))
+    }
 
     @Before
     fun setUp() {
@@ -59,10 +65,6 @@ class UploadQueueTest {
                 put("success", true)
                 put("cardId", "card_${it["fileName"]}")
             }
-        }
-        val factory = object : WorkerFactory() {
-            override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-                UploadWorker(appContext, workerParameters, uploader, UpdateGate({ authMode }, "1.0.97"))
         }
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
@@ -112,6 +114,30 @@ class UploadQueueTest {
         assertEquals(WorkInfo.State.ENQUEUED, info.state)
         assertTrue(File(file.path).exists(), "the staged copy is kept for the updated app")
         assertTrue(convex.calls.isEmpty(), "nothing reached the server")
+    }
+
+    @Test
+    fun `runs held for an update don't use up a file's network retries`() {
+        convex.responses["cards:uploadAndCreateCard"] = {
+            throw TeakException(TeakException.OFFLINE, "Check your connection and try again.")
+        }
+        val file = staged("photo.jpg", "image/jpeg")
+        val input = workDataOf(
+            UploadWorker.KEY_PATH to file.path,
+            UploadWorker.KEY_NAME to file.fileName,
+            UploadWorker.KEY_MIME to file.mimeType,
+            UploadWorker.KEY_SIZE to file.size,
+        )
+        // As if held for five runs, then run by the updated app while offline.
+        val worker = TestListenableWorkerBuilder<UploadWorker>(context, input)
+            .setRunAttemptCount(5)
+            .setWorkerFactory(factory)
+            .build()
+
+        repeat(3) { assertEquals(ListenableWorker.Result.retry(), runBlocking { worker.doWork() }) }
+        assertTrue(File(file.path).exists(), "three network failures keep the staged copy")
+        assertTrue(runBlocking { worker.doWork() } is ListenableWorker.Result.Success)
+        assertFalse(File(file.path).exists(), "the fourth gives up and deletes it")
     }
 
     @Test

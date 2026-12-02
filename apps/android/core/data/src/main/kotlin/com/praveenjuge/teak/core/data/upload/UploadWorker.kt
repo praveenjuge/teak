@@ -76,7 +76,13 @@ class UploadWorker @AssistedInject constructor(
         val cause = upload.exceptionOrNull()
         val error = cause as? TeakException
             ?: TeakException(null, "Upload failed: ${cause?.javaClass?.simpleName}", cause, UiText.of("native.errors.generic"))
-        if (error.code == TeakException.OFFLINE && runAttemptCount < MAX_RETRIES) return Result.retry()
+        if (error.code == TeakException.OFFLINE) {
+            val failures = offlineFailures(path)
+            if (failures < MAX_RETRIES) {
+                recordOfflineFailures(path, failures + 1)
+                return Result.retry()
+            }
+        }
         cleanUp(path)
         if (error.code != TeakException.CARD_LIMIT_REACHED) return continueQueue(name, error)
         reportCardLimit()
@@ -126,6 +132,20 @@ class UploadWorker @AssistedInject constructor(
         StagingArea.slotOf(path)?.deleteRecursively()
     }
 
+    /**
+     * Network failures so far, kept beside the staged copy. `runAttemptCount` also counts runs held for an
+     * app update, which must not use up a file's retries.
+     */
+    private fun offlineFailures(path: String): Int =
+        StagingArea.slotOf(path)?.let { File(it, OFFLINE_FAILURES) }
+            ?.takeIf { it.isFile }
+            ?.let { runCatching { it.readText().trim().toInt() }.getOrNull() }
+            ?: 0
+
+    private fun recordOfflineFailures(path: String, count: Int) {
+        StagingArea.slotOf(path)?.let { runCatching { File(it, OFFLINE_FAILURES).writeText(count.toString()) } }
+    }
+
     private fun foregroundInfo(name: String, progress: Float): ForegroundInfo {
         ensureChannel()
         return ForegroundInfo(NOTIFICATION_ID, notification(name, progress), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -169,6 +189,7 @@ class UploadWorker @AssistedInject constructor(
         private const val CHANNEL_ID = "uploads"
         private const val NOTIFICATION_ID = 4101
         private const val MAX_RETRIES = 3
+        private const val OFFLINE_FAILURES = ".offline-failures"
     }
 
     /** WorkManager merges each upload's output into the next one's input, so no key here may match an input key. */
