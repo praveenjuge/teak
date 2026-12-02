@@ -9,11 +9,14 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.prefs.PreferencesRepository
 import com.praveenjuge.teak.core.data.prefs.ThemePreference
 import com.praveenjuge.teak.core.designsystem.theme.TeakTheme
 import com.praveenjuge.teak.core.i18n.AppLanguage
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -22,6 +25,8 @@ class ShareActivity : ComponentActivity() {
 
     @Inject lateinit var preferences: PreferencesRepository
 
+    @Inject lateinit var updateGate: UpdateGate
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
@@ -29,7 +34,8 @@ class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ShareIntents.processTextReply(intent)?.let { setResult(RESULT_OK, it) }
-        viewModel.start(ShareIntents.items(intent))
+        val items = ShareIntents.items(intent)
+        whenCurrent { viewModel.start(items) }
         setContent {
             val theme by preferences.theme.collectAsStateWithLifecycle(ThemePreference.System)
             val wallpaperColors by preferences.useWallpaperColors.collectAsStateWithLifecycle(false)
@@ -62,7 +68,24 @@ class ShareActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         ShareIntents.processTextReply(intent)?.let { setResult(RESULT_OK, it) }
-        viewModel.startAgain(ShareIntents.items(intent))
+        val items = ShareIntents.items(intent)
+        whenCurrent { viewModel.startAgain(items) }
+    }
+
+    /**
+     * Saves only while this version may still sync. Below the server's minimum, Teak opens on its
+     * "Update Teak" screen instead, and nothing shared is saved.
+     */
+    private fun whenCurrent(save: () -> Unit) {
+        lifecycleScope.launch {
+            updateGate.awaitAuthMode(UPDATE_CHECK_MS)
+            if (updateGate.holdsWrites) openTeak() else save()
+        }
+    }
+
+    private companion object {
+        /** The cached minimum loads at once; a first launch waits this long for the live one. */
+        const val UPDATE_CHECK_MS = 2_000L
     }
 
     private fun openTeak() {
