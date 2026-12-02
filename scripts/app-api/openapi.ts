@@ -9,7 +9,6 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   APP_API_FUNCTIONS,
@@ -37,9 +36,12 @@ export const loadFunction = async (
   name: string
 ): Promise<RegisteredFunction | undefined> => {
   const [module = "", exportName = ""] = name.split(":");
-  const exported = (
-    (await import(join(CONVEX_DIR, `${module}.ts`))) as Record<string, unknown>
-  )[exportName] as Partial<RegisteredFunction> | undefined;
+  const exports = (await import(
+    `../../packages/convex/${module}.ts`
+  )) as Record<string, unknown>;
+  const exported = new Map(Object.entries(exports)).get(exportName) as
+    | Partial<RegisteredFunction>
+    | undefined;
   return typeof exported?.exportArgs === "function"
     ? (exported as RegisteredFunction)
     : undefined;
@@ -146,8 +148,10 @@ const ERROR_RESPONSE_SCHEMAS = {
   "401": errorResponse("The function needs a signed-in session"),
   "404": errorResponse("The function threw NOT_FOUND"),
   "409": errorResponse("The function threw a conflict, such as a limit"),
+  "413": errorResponse("The edge proxy refused a body over 20 MB"),
   "429": errorResponse("The function's rate limit refused the call"),
   "500": errorResponse("The function failed"),
+  "502": errorResponse("The edge proxy couldn't reach Convex; retry"),
   "503": errorResponse("Convex was briefly busy; retry after Retry-After"),
 };
 
@@ -186,53 +190,83 @@ const visitObjectSchemas = (
     : inner;
 };
 
-const shareRepeatedSchemas = (paths: Record<string, unknown>) => {
-  const counts = new Map<string, number>();
-  visitObjectSchemas(paths, (schema) => {
-    const text = JSON.stringify(schema);
-    counts.set(text, (counts.get(text) ?? 0) + 1);
-    return schema;
-  });
-  const shared: Record<string, JsonSchema> = {};
-  const shareable = (text: string) =>
-    text.length >= MIN_SHARED_SCHEMA_LENGTH && (counts.get(text) ?? 0) > 1;
-  const sharedPaths = visitObjectSchemas(paths, (schema) => {
-    const text = JSON.stringify(schema);
-    if (!shareable(text)) {
+const shareName = (text: string) =>
+  `Shape${createHash("sha256").update(text).digest("hex").slice(0, 10)}`;
+
+/**
+ * Moves each long shape used more than once under components. It repeats
+ * until nothing more moves, so a shape that repeats only once its own
+ * repeated parts are references is shared too.
+ */
+const shareRepeatedSchemas = (operations: Record<string, unknown>) => {
+  const shared = new Map<string, JsonSchema>();
+  let paths = operations;
+  for (;;) {
+    const counts = new Map<string, number>();
+    visitObjectSchemas(paths, (schema) => {
+      const text = JSON.stringify(schema);
+      counts.set(text, (counts.get(text) ?? 0) + 1);
       return schema;
+    });
+    let moved = 0;
+    paths = visitObjectSchemas(paths, (schema) => {
+      const text = JSON.stringify(schema);
+      if (
+        text.length < MIN_SHARED_SCHEMA_LENGTH ||
+        (counts.get(text) ?? 0) < 2
+      ) {
+        return schema;
+      }
+      const name = shareName(text);
+      shared.set(name, schema);
+      moved += 1;
+      return { $ref: `#/components/schemas/${name}` };
+    }) as Record<string, unknown>;
+    if (moved === 0) {
+      return { paths, schemas: shared };
     }
-    const name = `Shape${createHash("sha256").update(text).digest("hex").slice(0, 10)}`;
-    shared[name] = schema;
-    return { $ref: `#/components/schemas/${name}` };
-  }) as Record<string, unknown>;
-  return { paths: sharedPaths, schemas: shared };
+  }
 };
 
-const operationOf = (name: AppApiFunctionName, fn: RegisteredFunction) => {
-  const kind = APP_API_FUNCTIONS[name];
+// The functions that answer without a session: the settings the sign-in
+// screen reads, and the reads of who is signed in, which answer null.
+const SESSION_OPTIONAL = [{}, { session: [] }];
+const SIGNED_OUT_SECURITY = new Map<AppApiFunctionName, unknown[]>([
+  ["auth:getAuthMode", []],
+  ["auth:getAuthUser", SESSION_OPTIONAL],
+  ["auth:getCardCreationStatus", SESSION_OPTIONAL],
+  ["auth:getCurrentUser", SESSION_OPTIONAL],
+]);
+
+const operationOf = (
+  name: AppApiFunctionName,
+  kind: AppApiKind,
+  fn: RegisteredFunction
+) => {
   const returns = fn.exportReturns();
+  if (!returns) {
+    throw new Error(`${name} has no return validator`);
+  }
+  const args = schemaOf(JSON.parse(fn.exportArgs()) as ValidatorJson);
+  const security = SIGNED_OUT_SECURITY.get(name);
   return {
     operationId: appApiOperationId(name),
     summary: name,
     tags: [name.slice(0, name.indexOf(":"))],
     "x-convex-function": name,
     "x-convex-kind": kind,
+    ...(security ? { security } : {}),
     requestBody: {
-      required: true,
-      content: {
-        "application/json": {
-          schema: schemaOf(JSON.parse(fn.exportArgs()) as ValidatorJson),
-        },
-      },
+      // An empty body is no arguments.
+      required: Array.isArray(args.required),
+      content: { "application/json": { schema: args } },
     },
     responses: {
       "200": {
         description: "The function's result",
         content: {
           "application/json": {
-            schema: returns
-              ? schemaOf(JSON.parse(returns) as ValidatorJson)
-              : {},
+            schema: schemaOf(JSON.parse(returns) as ValidatorJson),
           },
         },
       },
@@ -243,16 +277,21 @@ const operationOf = (name: AppApiFunctionName, fn: RegisteredFunction) => {
 
 /** The app API's OpenAPI document, built from the functions themselves. */
 export const buildAppOpenApi = async () => {
-  const names = Object.keys(APP_API_FUNCTIONS) as AppApiFunctionName[];
-  const operations: Record<string, unknown> = {};
-  for (const name of names) {
+  const entries = Object.entries(APP_API_FUNCTIONS) as [
+    AppApiFunctionName,
+    AppApiKind,
+  ][];
+  const operations: [string, unknown][] = [];
+  for (const [name, kind] of entries) {
     const fn = await loadFunction(name);
     if (!fn) {
       throw new Error(`${name} is not a Convex function`);
     }
-    operations[appApiPath(name)] = { post: operationOf(name, fn) };
+    operations.push([appApiPath(name), { post: operationOf(name, kind, fn) }]);
   }
-  const { paths, schemas } = shareRepeatedSchemas(operations);
+  const { paths, schemas } = shareRepeatedSchemas(
+    Object.fromEntries(operations)
+  );
   return {
     openapi: "3.1.0",
     info: {
@@ -284,7 +323,7 @@ export const buildAppOpenApi = async () => {
           required: ["code", "error"],
         },
         ...Object.fromEntries(
-          Object.entries(schemas).sort(([a], [b]) => a.localeCompare(b))
+          [...schemas].sort(([a], [b]) => a.localeCompare(b))
         ),
       },
       responses: Object.fromEntries(
@@ -300,7 +339,7 @@ export const buildAppOpenApi = async () => {
 
 if (import.meta.main) {
   const document = await buildAppOpenApi();
-  writeFileSync(APP_OPENAPI_PATH, `${JSON.stringify(document, null, 2)}\n`);
+  await Bun.write(APP_OPENAPI_PATH, `${JSON.stringify(document, null, 2)}\n`);
   const format = spawnSync(
     "bun",
     ["x", "biome", "format", "--write", APP_OPENAPI_PATH],

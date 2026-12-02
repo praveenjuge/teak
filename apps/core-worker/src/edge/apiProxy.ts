@@ -1,4 +1,5 @@
 import { APP_API_PATH_PREFIX } from "@teak/convex/shared/appApiContract";
+import { parseBearer } from "@teak/convex/shared/bearer";
 import { WELL_KNOWN_PATHS } from "@teak/convex/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
 import { EDGE_RATE_LIMIT_HEADER } from "@teak/files-protocol";
@@ -210,10 +211,12 @@ export const handleApiProxyRequest = async (
   // Rate-limit first, so a refused caller never makes the Worker buffer a body.
   // The apps' routes are signed in with an AuthKit session, which these
   // limits can't tell from a made-up token; their functions keep the limits
-  // they have when the apps call Convex directly.
-  const rateLimit = upstreamPath.startsWith(APP_API_PATH_PREFIX)
-    ? undefined
-    : options.rateLimit;
+  // they have when the apps call Convex directly. A request without one is
+  // limited like any other.
+  const isAppSession =
+    upstreamPath.startsWith(APP_API_PATH_PREFIX) &&
+    parseBearer(incoming.headers.get("authorization")) !== null;
+  const rateLimit = isAppSession ? undefined : options.rateLimit;
   let attestation: string | null = null;
   let identity: Parameters<typeof answerMcpAtEdge>[1];
   if (rateLimit) {

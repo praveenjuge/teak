@@ -95,7 +95,7 @@ The Monday `sweep-orphaned-objects` cron first runs `embedding/sweep:sweepVector
 
 The REST API, the MCP server, the OpenAPI spec and the OAuth discovery documents are Convex HTTP routes. In production, `teakvault.com/api`, `/mcp` and the discovery documents reach Convex only through the Core Worker's edge proxy (`apps/core-worker/src/edge/apiProxy.ts`), which also rate-limits them. The Core Worker's routes run before the docs site, which has no rewrites for them. The [API](/docs/api), [MCP](/docs/mcp), [SDK](/docs/sdk) and [CLI](/docs/cli) offer the same operations, and a test keeps them in step ([Adding a Feature](/docs/adding-a-feature#one-feature-every-surface)).
 
-The apps have private routes beside it, the app API: `POST /app/<module>/<name>` runs one of the Convex functions the web, Apple and Android apps call, signed in with the app's AuthKit session, and answers with the function's own result. It reaches Convex through the same edge proxy, without the edge rate limits. Its OpenAPI document is generated from the functions' validators (`packages/convex/appApi/openapi.json`) and isn't published.
+The apps have private routes beside it, the app API: `POST /app/<module>/<name>` on Convex (`teakvault.com/api/app/<module>/<name>` through the edge proxy) runs one of the Convex functions the web, Apple and Android apps call, signed in with the app's AuthKit session, and answers with the function's own result. It reaches Convex through the same edge proxy; a request carrying a session skips the edge rate limits, which can't recognize one. Its OpenAPI document is generated from the functions' validators (`packages/convex/appApi/openapi.json`) and isn't published.
 
 ## Save by email
 

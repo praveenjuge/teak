@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
-import { handleAppApiRequest } from "../../appApi/http";
+import { appApiV1, handleAppApiRequest } from "../../appApi/http";
+import http from "../../http";
 import { mockActionCtx } from "../helpers/convex.test-utils";
 
 const errorSpy = spyOn(console, "error").mockImplementation(() => undefined);
-afterEach(() => errorSpy.mockClear());
+const warnSpy = spyOn(console, "warn").mockImplementation(() => undefined);
+afterEach(() => {
+  errorSpy.mockClear();
+  warnSpy.mockClear();
+});
 
 const ORIGIN = "https://example.convex.site";
 
@@ -27,7 +32,21 @@ const callOf = (run: ReturnType<typeof mock>) => {
   return { name: getFunctionName(ref), args };
 };
 
-describe("POST /app/<module>/<name>", () => {
+describe("the HTTP router", () => {
+  test.each(["POST", "GET", "OPTIONS", "DELETE"] as const)(
+    "sends %s /app/... to the app API",
+    (method) => {
+      expect(http.lookup("/app/cards/getCard", method)?.[0]).toBe(appApiV1);
+      expect(http.lookup("/app/anything/else", method)?.[0]).toBe(appApiV1);
+    }
+  );
+
+  test("leaves /v1 to the public API", () => {
+    expect(http.lookup("/v1/cards", "GET")?.[0]).not.toBe(appApiV1);
+  });
+});
+
+describe("POST /app/{module}/{name}", () => {
   test("runs a query with the body as its arguments", async () => {
     const runQuery = mock().mockResolvedValue({ _id: "card_1", content: "hi" });
     const ctx = mockActionCtx({ runQuery });
@@ -99,6 +118,7 @@ describe("POST /app/<module>/<name>", () => {
     ["not JSON", "{"],
     ["an array", "[1]"],
     ["null", "null"],
+    ["a number in Convex's encoding", '{"$integer":"BQAAAAAAAAA="}'],
   ])("refuses a body that is %s", async (_label, body) => {
     const run = mock();
 
@@ -182,6 +202,26 @@ describe("errors", () => {
     ).toMatchObject({ status: 429, body: { data: { retryAt: 1 } } });
   });
 
+  test("tell a rate-limited caller when to retry", async () => {
+    const response = await handleAppApiRequest(
+      ctxWith(
+        mock().mockRejectedValue(
+          new ConvexError({
+            code: "RATE_LIMITED",
+            retryAt: Date.now() + 30_000,
+          })
+        )
+      ),
+      post("/app/cards/getCard", "{}")
+    );
+
+    expect(response.status).toBe(429);
+    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(25);
+    expect(response.headers.get("RateLimit-Reset")).toBe(
+      response.headers.get("Retry-After")
+    );
+  });
+
   test("answer 400 for a ConvexError with a message of its own", async () => {
     expect(await failWith(new ConvexError("Card not found"))).toEqual({
       status: 400,
@@ -193,7 +233,7 @@ describe("errors", () => {
     });
   });
 
-  test("answer 400 for arguments the validator refused", async () => {
+  test("answer 400 for arguments the validator refused, and log it", async () => {
     expect(
       await failWith(
         new Error(
@@ -201,6 +241,28 @@ describe("errors", () => {
         )
       )
     ).toMatchObject({ status: 400, body: { code: "INVALID_INPUT" } });
+    expect(warnSpy).toHaveBeenCalledWith("[appApi] arguments refused", {
+      function: "cards:getCard",
+      error:
+        "ArgumentValidationError: Object is missing the required field `id`.",
+    });
+  });
+
+  test("answer 400 for a cursor Convex can't read", async () => {
+    expect(
+      await failWith(
+        new ConvexError({
+          isConvexSystemError: true,
+          paginationError: "InvalidCursor",
+        })
+      )
+    ).toEqual({
+      status: 400,
+      body: {
+        code: "INVALID_INPUT",
+        error: "The pagination cursor is invalid",
+      },
+    });
   });
 
   test("answer a write conflict with a retryable 503", async () => {

@@ -5,11 +5,12 @@
  * same values the function does: `POST /app/<module>/<name>` with the
  * function's arguments as the JSON body, answered with its result.
  *
- * Every function an app calls is listed here, and nothing else; a test in
- * `packages/convex/__tests__/appApi` checks the apps' call sites and each
- * kind against the function itself. The OpenAPI document generated from
- * these functions' validators is `packages/convex/appApi/openapi.json`
- * (`bun run --cwd packages/convex app-api:openapi` writes it).
+ * Every function an app calls is listed here, and nothing else;
+ * `scripts/repo/app-api.test.ts` checks the list against the apps' call
+ * sites and each kind against the function itself. The OpenAPI document
+ * generated from these functions' validators is
+ * `packages/convex/appApi/openapi.json`
+ * (`bun --no-env-file run scripts/app-api/openapi.ts` writes it).
  */
 
 export type AppApiKind = "action" | "mutation" | "query";
@@ -139,14 +140,17 @@ export const appApiOperationId = (name: AppApiFunctionName): string => {
   );
 };
 
-const FUNCTIONS_BY_PATH = new Map<string, AppApiFunctionName>(
-  (Object.keys(APP_API_FUNCTIONS) as AppApiFunctionName[]).map((name) => [
-    appApiPath(name),
-    name,
-  ])
+export interface AppApiFunction {
+  kind: AppApiKind;
+  name: AppApiFunctionName;
+}
+
+const FUNCTIONS_BY_PATH = new Map<string, AppApiFunction>(
+  (Object.entries(APP_API_FUNCTIONS) as [AppApiFunctionName, AppApiKind][]).map(
+    ([name, kind]) => [appApiPath(name), { kind, name }]
+  )
 );
 
 /** The function a request path runs, or null when no route takes it. */
-export const appApiFunctionFor = (
-  pathname: string
-): AppApiFunctionName | null => FUNCTIONS_BY_PATH.get(pathname) ?? null;
+export const appApiFunctionFor = (pathname: string): AppApiFunction | null =>
+  FUNCTIONS_BY_PATH.get(pathname) ?? null;

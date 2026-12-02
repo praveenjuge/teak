@@ -13,7 +13,9 @@
  *   bun .agents/skills/verify-teak/scripts/api-key.ts mint
  *   bun .agents/skills/verify-teak/scripts/api-key.ts check    # 200 or 401
  *   bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # also clears a key revoked in Settings
+ *   bun .agents/skills/verify-teak/scripts/api-key.ts session  # an AuthKit access token, for the app API
  * Then: export TEAK_API_KEY="$(jq -r .key .agents/.state/verify/api-key.json)"
+ * The session token (15 minutes) goes to .agents/.state/verify/session.json.
  */
 
 import {
@@ -34,6 +36,7 @@ import { readDevWorkosApiKey } from "../../../../scripts/setup/setup-workos.ts";
 
 const ROOT = join(import.meta.dir, "../../../..");
 const KEY_PATH = join(ROOT, ".agents/.state/verify/api-key.json");
+const SESSION_PATH = join(ROOT, ".agents/.state/verify/session.json");
 
 const fail = (message: string): never => {
   console.error(`api-key: ${message}`);
@@ -72,7 +75,19 @@ const signIn = async () => {
     accessToken,
     convexUrl: state.urls.convexUrl,
   });
-  return { client, apiUrl: state.urls.apiOrigin };
+  return { accessToken, client, apiUrl: state.urls.apiOrigin };
+};
+
+/** The app API signs in with the session itself, as the apps do. */
+const session = async () => {
+  const { accessToken, apiUrl } = await signIn();
+  mkdirSync(dirname(SESSION_PATH), { recursive: true });
+  writeFileSync(
+    SESSION_PATH,
+    `${JSON.stringify({ accessToken, apiUrl }, null, 2)}\n`,
+    { mode: 0o600 }
+  );
+  console.log(`api-key: saved a 15-minute session token to ${SESSION_PATH}`);
 };
 
 const mint = async () => {
@@ -160,7 +175,9 @@ if (import.meta.main) {
     await check();
   } else if (command === "revoke") {
     await revoke();
+  } else if (command === "session") {
+    await session();
   } else {
-    fail("usage: api-key.ts mint | check | revoke");
+    fail("usage: api-key.ts mint | check | revoke | session");
   }
 }

@@ -451,10 +451,30 @@ describe("app routes", () => {
     expect(calls[0]?.url).toBe(
       "https://upstream.example.convex.site/app/cards/getCard"
     );
+    expect(calls[0]?.method).toBe("POST");
+    expect(JSON.parse(calls[0]?.body ?? "")).toEqual({ id: "card_1" });
     expect(calls[0]?.headers.get("authorization")).toBe(
       "Bearer session.jwt.token"
     );
     expect(calls[0]?.headers.get("x-teak-edge-rate-limit")).toBeNull();
+  });
+
+  test("without a session, get the edge limits like any request", async () => {
+    const { calls, fetcher } = upstream();
+    const response = await handleApiProxyRequest(
+      new Request("https://teakvault.com/api/app/auth/getAuthMode", {
+        method: "POST",
+      }),
+      ENV,
+      ctx,
+      {
+        fetcher,
+        rateLimit: () =>
+          Promise.resolve({ response: new Response("{}", { status: 429 }) }),
+      }
+    );
+    expect(response?.status).toBe(429);
+    expect(calls).toHaveLength(0);
   });
 });
 

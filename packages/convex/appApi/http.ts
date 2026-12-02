@@ -9,13 +9,14 @@ import {
 import { type ActionCtx, httpAction } from "../_generated/server";
 import { convexFailureKind } from "../convexFailures";
 import {
+  buildRateLimitHeaders,
   CONVEX_ERROR_STATUS,
   errorResponse,
   json,
   SERVICE_BUSY_ERROR,
 } from "../publicApi/http/shared";
 import {
-  APP_API_FUNCTIONS,
+  type AppApiFunction,
   type AppApiFunctionName,
   appApiFunctionFor,
 } from "../shared/appApiContract";
@@ -35,10 +36,16 @@ const withAppHeaders = (response: Response): Response => {
   return new Response(response.body, { status: response.status, headers });
 };
 
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
 const invalidInput = (message: string) =>
   errorResponse(400, "INVALID_INPUT", message);
 
 /** The request body as the function's arguments: a JSON object, `{}` when empty. */
+const isArgsObject = (value: unknown): value is Record<string, Value> =>
+  Object.prototype.toString.call(value) === "[object Object]";
+
 const readArgs = async (
   request: Request
 ): Promise<Record<string, Value> | Response> => {
@@ -46,30 +53,28 @@ const readArgs = async (
   if (!text.trim()) {
     return {};
   }
-  let parsed: unknown;
+  let args: unknown;
   try {
-    parsed = JSON.parse(text);
-  } catch {
-    return invalidInput("The request body must be JSON");
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return invalidInput("The request body must be a JSON object");
-  }
-  try {
-    return jsonToConvex(parsed as JSONValue) as Record<string, Value>;
+    args = jsonToConvex(JSON.parse(text) as JSONValue);
   } catch (error) {
     return invalidInput(
-      error instanceof Error ? error.message : "The request body is invalid"
+      error instanceof SyntaxError
+        ? "The request body must be JSON"
+        : `The request body is invalid: ${errorMessage(error)}`
     );
   }
+  // Checked once decoded: `{"$integer": …}` is a JSON object but a number.
+  return isArgsObject(args)
+    ? args
+    : invalidInput("The request body must be a JSON object");
 };
 
 const run = (
   ctx: ActionCtx,
-  name: AppApiFunctionName,
+  { kind, name }: AppApiFunction,
   args: Record<string, Value>
 ): Promise<unknown> => {
-  switch (APP_API_FUNCTIONS[name]) {
+  switch (kind) {
     case "query":
       return ctx.runQuery(makeFunctionReference<"query">(name), args);
     case "mutation":
@@ -79,12 +84,12 @@ const run = (
   }
 };
 
-// The codes the apps' functions throw that the public API never does.
-const APP_ERROR_STATUS: Partial<Record<string, number>> = {
-  ...CONVEX_ERROR_STATUS,
-  RATE_LIMITED: 429,
-  UNAUTHENTICATED: 401,
-};
+// The public API's statuses, and the codes only the apps' functions throw.
+const APP_ERROR_STATUS = new Map<string, number>([
+  ...(Object.entries(CONVEX_ERROR_STATUS) as [string, number][]),
+  ["RATE_LIMITED", 429],
+  ["UNAUTHENTICATED", 401],
+]);
 
 /**
  * A function's ConvexError keeps its data, so an app reads the same code and
@@ -103,31 +108,42 @@ const convexErrorResponse = (error: ConvexError<Value>): Response => {
   } else if (typeof data === "string") {
     message = data;
   }
-  return json(APP_ERROR_STATUS[code] ?? 400, {
-    code,
-    error: message,
-    data: convexToJson(data ?? null),
-  });
+  const retryAt =
+    typeof fields.retryAt === "number" && Number.isFinite(fields.retryAt)
+      ? fields.retryAt
+      : undefined;
+  return json(
+    APP_ERROR_STATUS.get(code) ?? 400,
+    { code, error: message, data: convexToJson(data ?? null) },
+    code === "RATE_LIMITED" ? buildRateLimitHeaders(retryAt) : undefined
+  );
 };
 
 const failureResponse = (name: AppApiFunctionName, error: unknown) => {
+  const kind = convexFailureKind(error);
+  // Convex names a bad cursor with a ConvexError of its own.
+  if (kind === "invalidCursor") {
+    return invalidInput("The pagination cursor is invalid");
+  }
   if (error instanceof ConvexError) {
     return convexErrorResponse(error);
   }
-  switch (convexFailureKind(error)) {
+  switch (kind) {
     case "invalidArguments":
-      return invalidInput(
-        error instanceof Error ? error.message : "Invalid arguments"
-      );
-    case "invalidCursor":
-      return invalidInput("The pagination cursor is invalid");
+      // Usually the request's own arguments; logged, since a validator a
+      // function calls inside itself fails the same way.
+      console.warn("[appApi] arguments refused", {
+        function: name,
+        error: errorMessage(error),
+      });
+      return invalidInput(errorMessage(error));
     case "rateLimitContention":
     case "writeConflict":
       return SERVICE_BUSY_ERROR();
     default:
       console.error("[appApi] function failed", {
         function: name,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
       return errorResponse(500, "INTERNAL_ERROR", "Something went wrong");
   }
@@ -137,8 +153,8 @@ const answer = async (ctx: ActionCtx, request: Request): Promise<Response> => {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204 });
   }
-  const name = appApiFunctionFor(new URL(request.url).pathname);
-  if (!name) {
+  const fn = appApiFunctionFor(new URL(request.url).pathname);
+  if (!fn) {
     return errorResponse(404, "NOT_FOUND", "Not found");
   }
   if (request.method !== "POST") {
@@ -152,10 +168,10 @@ const answer = async (ctx: ActionCtx, request: Request): Promise<Response> => {
   }
   try {
     // Convex returns null for a function that returns nothing.
-    const result = (await run(ctx, name, args)) ?? null;
+    const result = (await run(ctx, fn, args)) ?? null;
     return json(200, convexToJson(result as Value));
   } catch (error) {
-    return failureResponse(name, error);
+    return failureResponse(fn.name, error);
   }
 };
 
