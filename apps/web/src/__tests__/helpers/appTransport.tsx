@@ -38,8 +38,9 @@ export async function createAppTransport() {
   const realAppApi = await import("@/lib/appApi");
   const client = new QueryClient({
     defaultOptions: {
-      // As the app's cache: an answer stays fresh for a few seconds.
-      queries: { retry: false, staleTime: 5000 },
+      // As the app's cache: an answer is never fresh, so a screen that
+      // mounts reads again.
+      queries: { retry: false, staleTime: 0 },
       mutations: { retry: false },
     },
   });
