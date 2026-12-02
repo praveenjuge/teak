@@ -353,7 +353,8 @@ struct ShareView: View {
             if result.needsSignIn {
                 tr("native.share.signInRequired")
             } else if model.updateRequired {
-                tr("native.app.updateRequired.title")
+                // A partial save keeps its count; the message below says why the rest stopped.
+                result.isPartial ? Self.partialSummary(result) : tr("native.app.updateRequired.title")
             } else if result.isComplete {
                 Self.savedSummary(result)
             } else {
