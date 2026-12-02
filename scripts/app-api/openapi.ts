@@ -36,6 +36,9 @@ export const loadFunction = async (
   name: string
 ): Promise<RegisteredFunction | undefined> => {
   const [module = "", exportName = ""] = name.split(":");
+  // The name is one of the contract's own (or a web reference the test
+  // checks), never input from a request.
+  // eslint-disable-next-line no-unsanitized/method
   const exports = (await import(
     `../../packages/convex/${module}.ts`
   )) as Record<string, unknown>;

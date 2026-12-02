@@ -38,7 +38,7 @@ Steps:
 - **Write.** `app cards/createCard '{"content":"verify-<run-id> app api"}'` answers 200 with a card id; `GET $SITE/v1/cards/<id>` with an API key ([api-cli-mcp](./api-cli-mcp.md)), or the web app's search for the marker, shows the card. `app cards/updateCardField '{"cardId":"<id>","field":"delete"}'` answers 200 `null` and the card is in Trash. Save to `$E/app-write.txt`.
 - **Signed out.** Without the `Authorization` header: `auth/getAuthMode` answers 200; `auth/getCurrentUser` answers 200 `null`; `cards/createCard` answers 401 `{"code":"UNAUTHENTICATED",…,"data":{"code":"UNAUTHENTICATED",…}}`. With `Authorization: Bearer aaa.bbb.ccc`, the same.
 - **Errors.** `app cards/getCard` (no `id`) answers 400 `INVALID_INPUT` naming the missing field; `app admin/deleteEverything` answers 404; `curl -i "$SITE/app/cards/trashCount"` (GET) answers 405 with `Allow: POST, OPTIONS`; `curl -i -X OPTIONS "$SITE/app/cards/trashCount" -H "Origin: $(jq -r .urls.appOrigin .agents/.state/stack.json)" -H "Access-Control-Request-Method: POST"` answers 204 with `Access-Control-Allow-Origin: *`. Save to `$E/app-errors.txt`.
-- **Edge proxy.** On a local stack, repeat **Parity** against `http://localhost:<coreWorker port>/api`: the same bodies. A request there with a bearer is never answered 429 by the edge.
+- **Edge proxy.** On a local stack (`bun run dev --local --detach`), run `api-key.ts session` again (it signs in to the stack's WorkOS emulator) and repeat **Parity** with `SITE` set to `http://localhost:<coreWorker port>/api` (`ports.coreWorker` in `.agents/.state/stack.json`): the same bodies. A request there with a bearer is never answered 429 by the edge.
 
 ## Gotchas
 
