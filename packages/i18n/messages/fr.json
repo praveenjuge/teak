@@ -139,8 +139,8 @@
       "loading": "Chargement des clés d’API…",
       "revokeAll": "Révoquer toutes les clés",
       "nameLabel": "Nom d’une nouvelle clé (facultatif)",
-      "namePlaceholder": "Par exemple : Raycast sur mon ordinateur portable",
-      "empty": "Aucune clé d’API pour l’instant. Créez-en une pour utiliser l’API, la CLI, Raycast ou un client MCP.",
+      "namePlaceholder": "Par exemple : CLI sur mon ordinateur portable",
+      "empty": "Aucune clé d’API pour l’instant. Créez-en une pour utiliser l’API, la CLI ou un client MCP.",
       "listLabel": "Clés d’API"
     },
     "deleteAccount": {

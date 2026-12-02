@@ -139,8 +139,8 @@
       "loading": "API-Schlüssel werden geladen…",
       "revokeAll": "Alle Schlüssel widerrufen",
       "nameLabel": "Name für einen neuen Schlüssel (optional)",
-      "namePlaceholder": "Zum Beispiel: Raycast auf meinem Laptop",
-      "empty": "Noch keine API-Schlüssel. Erstellen Sie einen, um die API, die CLI, Raycast oder einen MCP-Client zu verwenden.",
+      "namePlaceholder": "Zum Beispiel: CLI auf meinem Laptop",
+      "empty": "Noch keine API-Schlüssel. Erstellen Sie einen, um die API, die CLI oder einen MCP-Client zu verwenden.",
       "listLabel": "API-Schlüssel"
     },
     "deleteAccount": {

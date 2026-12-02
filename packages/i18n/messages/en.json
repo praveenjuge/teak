@@ -139,8 +139,8 @@
       "loading": "Loading API keys…",
       "revokeAll": "Revoke all keys",
       "nameLabel": "Name for a new key (optional)",
-      "namePlaceholder": "For example, Raycast on my laptop",
-      "empty": "No API keys yet. Create one to use the API, the CLI, Raycast or an MCP client.",
+      "namePlaceholder": "For example, CLI on my laptop",
+      "empty": "No API keys yet. Create one to use the API, the CLI or an MCP client.",
       "listLabel": "API keys"
     },
     "deleteAccount": {

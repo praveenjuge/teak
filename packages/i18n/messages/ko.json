@@ -139,8 +139,8 @@
       "loading": "API 키를 불러오는 중…",
       "revokeAll": "모든 키 폐기",
       "nameLabel": "새 키 이름(선택 사항)",
-      "namePlaceholder": "예: 노트북의 Raycast",
-      "empty": "아직 API 키가 없습니다. API, CLI, Raycast 또는 MCP 클라이언트를 사용하려면 키를 만드세요.",
+      "namePlaceholder": "예: 노트북의 CLI",
+      "empty": "아직 API 키가 없습니다. API, CLI 또는 MCP 클라이언트를 사용하려면 키를 만드세요.",
       "listLabel": "API 키"
     },
     "deleteAccount": {

@@ -139,8 +139,8 @@
       "loading": "Carregando chaves de API…",
       "revokeAll": "Revogar todas as chaves",
       "nameLabel": "Nome de uma nova chave (opcional)",
-      "namePlaceholder": "Por exemplo, Raycast no meu notebook",
-      "empty": "Ainda não há chaves de API. Crie uma para usar a API, a CLI, o Raycast ou um cliente MCP.",
+      "namePlaceholder": "Por exemplo, CLI no meu notebook",
+      "empty": "Ainda não há chaves de API. Crie uma para usar a API, a CLI ou um cliente MCP.",
       "listLabel": "Chaves de API"
     },
     "deleteAccount": {
