@@ -78,10 +78,9 @@ class UploadWorker @AssistedInject constructor(
             ?: TeakException(null, "Upload failed: ${cause?.javaClass?.simpleName}", cause, UiText.of("native.errors.generic"))
         if (error.code == TeakException.OFFLINE) {
             val failures = offlineFailures(path)
-            if (failures < MAX_RETRIES) {
-                recordOfflineFailures(path, failures + 1)
-                return Result.retry()
-            }
+            // Where the count can't be saved, the run count bounds the retries instead.
+            val counted = recordOfflineFailures(path, failures + 1)
+            if (if (counted) failures < MAX_RETRIES else runAttemptCount < MAX_RETRIES) return Result.retry()
         }
         cleanUp(path)
         if (error.code != TeakException.CARD_LIMIT_REACHED) return continueQueue(name, error)
@@ -145,12 +144,13 @@ class UploadWorker @AssistedInject constructor(
             ?.let { runCatching { it.readText().trim().toInt() }.getOrNull() }
             ?: 0
 
-    private fun recordOfflineFailures(path: String, count: Int) {
-        val file = StagingArea.slotOf(path)?.let(StagingArea::failuresOf) ?: return
-        runCatching {
+    /** False when the count couldn't be saved. */
+    private fun recordOfflineFailures(path: String, count: Int): Boolean {
+        val file = StagingArea.slotOf(path)?.let(StagingArea::failuresOf) ?: return false
+        return runCatching {
             file.parentFile?.mkdirs()
             file.writeText(count.toString())
-        }
+        }.isSuccess
     }
 
     private fun foregroundInfo(name: String, progress: Float): ForegroundInfo {

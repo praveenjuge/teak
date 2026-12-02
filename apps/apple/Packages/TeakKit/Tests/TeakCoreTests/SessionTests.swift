@@ -407,6 +407,27 @@ final class Counter: @unchecked Sendable {
         #expect(throws: TeakError.self) { try TeakServices.requireCurrentVersion(config: config) }
     }
 
+    @Test func shortcutsAndExtensionsAskTheServerForItsMinimum() async throws {
+        let group = "group.test.min-version-live.\(UUID().uuidString)"
+        let config = TeakConfig(convexURL: URL(string: "https://convex.invalid")!, webURL: URL(string: "https://web.invalid")!,
+                                appGroup: group, keychainAccessGroup: nil, posthogToken: nil, environment: "test",
+                                version: "1.0.97")
+        defer { UserDefaults().removePersistentDomain(forName: group) }
+        nonisolated(unsafe) var minimum = "1.0.98"
+        let transport = ScriptedTransport { _, _ in
+            (200, ["status": "success", "value": ["primary": "workos", "signupsDisabled": false,
+                                                    "authKitClientId": Fixture.clientId,
+                                                    "minimumAppVersions": ["android": "1.0.0", "apple": minimum]]])
+        }
+        let convex = ConvexHTTP(baseURL: config.convexURL, transport: transport) { nil }
+        // Nothing cached yet, so only the server's answer can stop the save.
+        await #expect(throws: TeakError.self) { try await TeakServices.requireCurrentVersion(using: convex, config: config) }
+        #expect(TeakServices.requiresUpdate(config: config), "the answer is cached for the app and the extensions")
+        minimum = "1.0.97"
+        try await TeakServices.requireCurrentVersion(using: convex, config: config)
+        #expect(!TeakServices.requiresUpdate(config: config))
+    }
+
     @Test func aServerCursorErrorIsTypedSoPagingCanRestart() {
         #expect(TeakError.server(message: "Uncaught Error: InvalidCursor: stale cursor").isInvalidCursor)
         #expect(!TeakError.server(message: "Uncaught Error: Something else").isInvalidCursor)

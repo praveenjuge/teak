@@ -16,12 +16,19 @@ export const DEFAULT_MINIMUM_APP_VERSIONS: MinimumAppVersions = {
   apple: "1.0.0",
 };
 
-const VERSION_PATTERN = /^\d{1,6}(?:\.\d{1,6}){0,3}$/;
+const VERSION_PART = /^\d{1,6}$/;
+const MAX_VERSION_PARTS = 4;
 
 /** "1.0.97" → [1, 0, 97]; null for anything but 1–4 dot-separated numbers. */
 export const parseAppVersion = (value: string): number[] | null => {
-  const trimmed = value.trim();
-  return VERSION_PATTERN.test(trimmed) ? trimmed.split(".").map(Number) : null;
+  const parts = value.trim().split(".");
+  if (
+    parts.length > MAX_VERSION_PARTS ||
+    !parts.every((part) => VERSION_PART.test(part))
+  ) {
+    return null;
+  }
+  return parts.map(Number);
 };
 
 /**
@@ -38,11 +45,15 @@ export const isAppVersionBelow = (
   if (!(have && need)) {
     return false;
   }
-  for (let index = 0; index < Math.max(have.length, need.length); index++) {
-    const difference = (have[index] ?? 0) - (need[index] ?? 0);
-    if (difference !== 0) {
-      return difference < 0;
-    }
-  }
-  return false;
+  return sortKey(have) < sortKey(need);
 };
+
+/**
+ * Four parts, each zero-padded to six digits, so comparing two keys as
+ * strings compares the versions part by part.
+ */
+const sortKey = (parts: number[]): string =>
+  [...parts, 0, 0, 0]
+    .slice(0, MAX_VERSION_PARTS)
+    .map((part) => String(part).padStart(6, "0"))
+    .join(".");

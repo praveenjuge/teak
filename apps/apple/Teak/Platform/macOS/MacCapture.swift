@@ -239,6 +239,8 @@ private struct QuickCaptureView: View {
         }
         guard !app.updateRequired else {
             CaptureHUD.show(tr("native.app.updateRequired.message"), isError: true)
+            onClose()
+            AppServices.shared.showMainWindow()
             return
         }
         Task {

@@ -37,9 +37,23 @@ public enum TeakServices {
         cachedAuthMode(config: config)?.requiresUpdate(appVersion: config.version) ?? false
     }
 
-    /// Throws the "Update Teak" message when this version is too old to write. Shortcuts and the
-    /// extensions call it before saving.
+    /// Throws the "Update Teak" message when the cached minimum says this version is too old to write.
     public static func requireCurrentVersion(config: TeakConfig = .current) throws {
-        if requiresUpdate(config: config) { throw TeakError(message: tr("native.app.updateRequired.message")) }
+        if requiresUpdate(config: config) { throw updateRequiredError }
     }
+
+    /// Asks the server for its minimum version first, since the cached one can be stale or missing when the
+    /// app hasn't run, and caches the answer for the app and the extensions. Without an answer (offline), the
+    /// cached minimum decides. Shortcuts and the extensions call it before saving.
+    public static func requireCurrentVersion(using convex: ConvexHTTP, config: TeakConfig = .current) async throws {
+        guard let mode = try? await convex.query(ConvexFunctions.getAuthMode) else {
+            return try requireCurrentVersion(config: config)
+        }
+        if let data = try? JSONEncoder().encode(mode), (try? AuthMode.parse(data)) != nil {
+            sharedDefaults(config: config).set(data, forKey: authModeCacheKey(config: config))
+        }
+        if mode.requiresUpdate(appVersion: config.version) { throw updateRequiredError }
+    }
+
+    static var updateRequiredError: TeakError { TeakError(message: tr("native.app.updateRequired.message")) }
 }

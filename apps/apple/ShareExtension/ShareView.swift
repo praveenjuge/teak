@@ -55,6 +55,10 @@ final class ShareModel {
     func saveFolders() async -> Bool {
         let cardIds = savedCardIds
         guard let convex else { return true }
+        guard !TeakServices.requiresUpdate() else {
+            detailsError = tr("native.app.updateRequired.message")
+            return false
+        }
         let change = FolderChoice.change(selected: folderIds, saved: savedFolderIds, cardCount: cardIds.count)
         guard change != .none else { return true }
         isSavingDetails = true
@@ -130,6 +134,8 @@ final class ShareModel {
         let user = try? await session.restore()
         let convex = TeakServices.http(session: session)
         self.convex = convex
+        // Refreshes the cached minimum the imports below and the detail saves check.
+        if user != nil { try? await TeakServices.requireCurrentVersion(using: convex) }
         let pipeline = UploadPipeline(convex: convex, source: CardSource.shareIntent)
         let importer = ShareImporter(
             createText: { text in

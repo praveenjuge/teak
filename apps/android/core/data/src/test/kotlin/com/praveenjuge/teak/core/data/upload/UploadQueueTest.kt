@@ -81,6 +81,10 @@ class UploadQueueTest {
         return StagedFile(file.path, name, mime, file.length())
     }
 
+    /** A retry count for [file]'s slot, as a network failure leaves it. */
+    private fun failureCount(file: StagedFile): File =
+        StagingArea.failuresOf(File(file.path).parentFile!!).apply { parentFile!!.mkdirs(); writeText("1") }
+
     private fun runQueue() {
         val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
         val deadline = System.currentTimeMillis() + 10_000
@@ -291,11 +295,13 @@ class UploadQueueTest {
         val files = listOf(staged("recording.m4a", "audio/mp4"), staged("photo.jpg", "image/jpeg"))
         val repository = WorkManagerUploadRepository(context)
         repository.enqueue(files)
+        val counter = failureCount(files[0])
 
         runBlocking { repository.discardAll() }
 
         assertTrue(WorkManager.getInstance(context).getWorkInfosByTag(UploadWorker.TAG).get().isEmpty())
         assertFalse(StagingArea.root(context).exists())
+        assertFalse(counter.exists(), "its retry count goes too")
         assertTrue(convex.calls.isEmpty())
     }
 
@@ -308,12 +314,16 @@ class UploadQueueTest {
         val queuedSlot = File(queued.path).parentFile!!.apply { setLastModified(dayAgo) }
         val abandoned = StagingArea.newSlot(context).apply { File(this, "memo.m4a").writeText("half a memo"); setLastModified(dayAgo) }
         val recording = StagingArea.newSlot(context).apply { File(this, "memo.m4a").writeText("still recording") }
+        val queuedCounter = failureCount(queued)
+        val orphanCounter = StagingArea.failuresOf(abandoned).apply { parentFile!!.mkdirs(); writeText("2") }
 
         runBlocking { repository.sweepAbandoned() }
 
         assertFalse(abandoned.exists())
         assertTrue(queuedSlot.exists())
         assertTrue(recording.exists())
+        assertFalse(orphanCounter.exists(), "a retry count without its copy goes")
+        assertTrue(queuedCounter.exists(), "a queued upload keeps its retry count")
     }
 
     @Test

@@ -4,10 +4,11 @@ import TeakCore
 /// It reads only TeakCore, so an extension can run these intents too.
 enum IntentSession {
     static func http() async throws -> ConvexHTTP {
-        try TeakServices.requireCurrentVersion()
         let session = TeakServices.session()
         guard try await session.restore() != nil else { throw signedOut }
-        return TeakServices.http(session: session)
+        let http = TeakServices.http(session: session)
+        try await TeakServices.requireCurrentVersion(using: http)
+        return http
     }
 
     static func requireSignedIn() async throws {
