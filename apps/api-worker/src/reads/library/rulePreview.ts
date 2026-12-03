@@ -48,6 +48,8 @@ type VaultReader = Pick<ReadContext, "vault">;
 const PREVIEW_LIMIT = 500;
 /** `FOLDER_RULE_PREVIEW_BYTES`: the page's `maximumBytesRead`. */
 const PREVIEW_BYTES = 4 * 1024 * 1024;
+/** How many cards the preview decodes at a time. */
+const PREVIEW_READ_BATCH = 50;
 
 const invalidInput = (message: string) =>
   new ReadError({ code: "INVALID_INPUT", message });
@@ -307,25 +309,36 @@ const buildRuleMatcher = (
 const newestCards = (
   ctx: VaultReader
 ): { capped: boolean; page: CardDoc[] } => {
-  const read = documentsFrom<CardDoc>(
-    cards,
-    ctx.vault
-      .select()
-      .from(cards)
-      .where(isNull(cards.isDeleted))
-      .orderBy(desc(cards.savedAt), desc(cards.creationTime), desc(cards.id))
-      .limit(PREVIEW_LIMIT)
-      .values()
-  );
+  const page: CardDoc[] = [];
   let bytes = 0;
-  for (const [index, card] of read.entries()) {
-    bytes += getDocumentSize(card as unknown as Record<string, Value>);
-    if (bytes >= PREVIEW_BYTES) {
-      return { capped: true, page: read.slice(0, index + 1) };
+  // A batch at a time, so the budget ends the read, as `maximumBytesRead`
+  // ends Convex's.
+  while (page.length < PREVIEW_LIMIT) {
+    const want = Math.min(PREVIEW_READ_BATCH, PREVIEW_LIMIT - page.length);
+    const batch = documentsFrom<CardDoc>(
+      cards,
+      ctx.vault
+        .select()
+        .from(cards)
+        .where(isNull(cards.isDeleted))
+        .orderBy(desc(cards.savedAt), desc(cards.creationTime), desc(cards.id))
+        .limit(want)
+        .offset(page.length)
+        .values()
+    );
+    for (const card of batch) {
+      page.push(card);
+      bytes += getDocumentSize(card as unknown as Record<string, Value>);
+      if (bytes >= PREVIEW_BYTES) {
+        return { capped: true, page };
+      }
+    }
+    if (batch.length < want) {
+      return { capped: false, page };
     }
   }
   // A full page may have more after it, as Convex's paginate answers.
-  return { capped: read.length >= PREVIEW_LIMIT, page: read };
+  return { capped: true, page };
 };
 
 export type RulePreview =

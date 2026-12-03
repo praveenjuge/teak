@@ -1,10 +1,12 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { createHash } from "node:crypto";
 import {
   doc,
   type Scenario,
   scenario,
   TEAK_USER,
 } from "../../test/vaultScenario";
+import type { ReadEnv } from "../context";
 import { serveRead } from "../serve";
 
 // The `/v1` card reads on a seeded vault, as an API client sees them: which
@@ -112,7 +114,7 @@ beforeAll(async () => {
   ]);
 });
 
-const v1 = async (path: string) => {
+const v1 = async (path: string, env: ReadEnv = world.env) => {
   const url = `https://api.teak.test${path}`;
   const { pathname } = new URL(url);
   const [, , resource, cardId, rest] = pathname.split("/");
@@ -125,7 +127,7 @@ const v1 = async (path: string) => {
     operationId = rest === "content" ? "getCardContent" : "getCard";
   }
   expect(resource).toBe("cards");
-  const answer = await serveRead(world.stores, world.env, {
+  const answer = await serveRead(world.stores, env, {
     kind: "v1",
     operationId: operationId as "listCards",
     params: cardId ? { cardId } : {},
@@ -362,5 +364,108 @@ describe("GET /v1/cards/changes cursors", () => {
         error: "Query parameter `cursor` is invalid",
       },
     });
+  });
+});
+
+describe("GET /v1/cards/{cardId}/content from storage", () => {
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const full = "The whole document, past its searchable start.";
+  const textKey = `users/${TEAK_USER}/document-text/${sha(full)}.txt`;
+  const documentCard = card({ type: "document", hasExtractedText: true });
+  const markdown = "An article. ![](teak-image:0)";
+  const articleKey = `users/${TEAK_USER}/cards/a/article-text/r1-${sha(markdown)}.md`;
+  const imageKey = `users/${TEAK_USER}/cards/a/article-image/r1-${sha("img")}.webp`;
+  const articleCard = card({
+    type: "link",
+    url: "https://example.com/story",
+    article: {
+      status: "ready",
+      textKey: articleKey,
+      imageKeys: [imageKey],
+      wordCount: 2,
+      readingMinutes: 1,
+      extractedAt: 1,
+    },
+  });
+  const textRow = (of: { _id: string }, kind: string, fields: object) =>
+    doc("cardTextContents", {
+      cardId: of._id,
+      userId: TEAK_USER,
+      kind,
+      ...fields,
+    });
+  /** The Core Worker, serving `body` for every stored object. */
+  const coreServing = (body: string): ReadEnv => ({
+    ...world.env,
+    CORE: {
+      fetch: () => Promise.resolve(new Response(body)),
+    } as unknown as Fetcher,
+  });
+
+  beforeAll(async () => {
+    await world.put("cards", [documentCard, articleCard]);
+    await world.put("cardTextContents", [
+      textRow(documentCard, "document", {
+        text: "The whole document",
+        sourceKey: textKey,
+        charCount: full.length,
+        truncated: false,
+      }),
+      textRow(articleCard, "article", {
+        text: "An article.",
+        charCount: markdown.length,
+        truncated: false,
+      }),
+    ]);
+  });
+
+  test("reads a document's whole text from storage", async () => {
+    expect(
+      (await v1(`/v1/cards/${documentCard._id}/content`, coreServing(full)))
+        .body
+    ).toEqual({
+      cardId: documentCard._id,
+      kind: "document",
+      text: full,
+      charCount: full.length,
+      truncated: false,
+    });
+  });
+
+  test("falls back to the searchable start, truncated, when the text doesn't match its digest", async () => {
+    const { body } = await v1(
+      `/v1/cards/${documentCard._id}/content`,
+      coreServing("Something else entirely")
+    );
+    expect(body).toMatchObject({ text: "The whole document", truncated: true });
+  });
+
+  test("reads an article with its images signed", async () => {
+    const { body } = await v1(
+      `/v1/cards/${articleCard._id}/content`,
+      coreServing(markdown)
+    );
+    expect(body.kind).toBe("article");
+    expect(body.text).toStartWith(
+      "An article. ![](https://files.example.test/"
+    );
+    expect(body.text).toContain(imageKey);
+  });
+
+  test("logs an article image it can't sign, as Convex does", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const { body } = await v1(`/v1/cards/${articleCard._id}/content`, {
+        ...world.env,
+        FILES_SIGNING_SECRET: undefined,
+      });
+      expect(body).toMatchObject({ text: "An article.", truncated: true });
+      expect(warn).toHaveBeenCalledWith(
+        "[publicApi] article image unavailable",
+        { error: "files_worker_not_configured" }
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

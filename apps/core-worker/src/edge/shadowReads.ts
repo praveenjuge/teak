@@ -30,7 +30,8 @@ export interface ShadowReadInput {
   authorization: string | null;
   /** A POST read's JSON body (an app query's arguments). */
   body: string | null;
-  convex: { body: string; status: number };
+  /** Convex's answer; `body` is null when it is too large to compare. */
+  convex: { body: string | null; status: number };
   method: string;
   /** The upstream path (`/v1/cards`, `/app/cards/getCards`) and query. */
   path: string;
@@ -44,7 +45,7 @@ export interface ShadowReadsEnv {
   TEAK_API_SHADOW_WORKOS_USER_ID?: string;
 }
 
-/** Answers larger than this aren't compared. */
+/** Answers larger than this aren't compared, only recorded as skipped. */
 export const SHADOW_MAX_ANSWER_BYTES = 2_000_000;
 
 export type ShadowRequestKind = "read" | "write" | null;
@@ -84,7 +85,9 @@ export const shadowRequestKind = (
     return SHADOW_NEUTRAL_ACTIONS.has(fn.name) ? null : "write";
   }
   if (isMcpPathname(upstreamPath)) {
-    // A tool call may write; the edge can't tell which without parsing it.
+    // Every POST counts, handshakes and read-only tools included: telling
+    // them apart means parsing the JSON-RPC body. A false write only holds
+    // the copy behind (reads compare `stale`) until the next copy.
     return method === "POST" ? "write" : null;
   }
   const match = matchPublicApiOperation(method, upstreamPath);
@@ -239,14 +242,12 @@ export const planShadow = (
           readCapped(forShadow),
           requestCopy ? requestCopy.text() : Promise.resolve(null),
         ]);
-        if (answer === null) {
-          return;
-        }
         const url = new URL(request.url);
         await service.shadowRead({
           at,
           authorization: request.headers.get("authorization"),
           body,
+          // Too large: teak-api records the read as skipped.
           convex: { body: answer, status: upstream.status },
           method: request.method,
           path: upstreamPath,

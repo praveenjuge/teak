@@ -82,22 +82,28 @@ export interface ReadResponse {
   status: number;
 }
 
-const answer = (status: number, body: unknown): ReadResponse => ({
+/** The headers every app API answer carries (`withAppHeaders`). */
+export const appApiHeaders = (): [string, string][] => [
+  ...Object.entries({
+    ...PUBLIC_API_CORS_HEADERS,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  }),
+  ["X-Request-Id", crypto.randomUUID()],
+];
+
+/** A JSON answer with the app API's headers. */
+export const appAnswer = (status: number, body: unknown): ReadResponse => ({
   status,
   body: JSON.stringify(body),
   headers: [
-    ...Object.entries({
-      ...PUBLIC_API_CORS_HEADERS,
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-    }),
+    ...appApiHeaders(),
     ["Cache-Control", "no-store"],
     ["Content-Type", "application/json; charset=utf-8"],
-    ["X-Request-Id", crypto.randomUUID()],
   ],
 });
 
 const invalidInput = (error: string) =>
-  answer(400, { code: "INVALID_INPUT", error });
+  appAnswer(400, { code: "INVALID_INPUT", error });
 
 const isPlainObject = (value: unknown): value is Record<string, Value> =>
   Object.prototype.toString.call(value) === "[object Object]";
@@ -148,10 +154,10 @@ export const runAppRead = async (
   }
   try {
     const result = (await read.run(ctx, parsed.data)) ?? null;
-    return answer(200, convexToJson(result as Value));
+    return appAnswer(200, convexToJson(result as Value));
   } catch (error) {
     if (error instanceof InvalidCursorError) {
-      return answer(400, {
+      return appAnswer(400, {
         code: "INVALID_CURSOR",
         error: "The pagination cursor is invalid",
       });
@@ -160,7 +166,7 @@ export const runAppRead = async (
       const fields = isPlainObject(error.data) ? error.data : {};
       const code =
         typeof fields.code === "string" ? fields.code : "BAD_REQUEST";
-      return answer(APP_ERROR_STATUS.get(code) ?? 400, {
+      return appAnswer(APP_ERROR_STATUS.get(code) ?? 400, {
         code,
         error: error.message,
         data: convexToJson(error.data),
@@ -169,15 +175,20 @@ export const runAppRead = async (
     console.error("[appApi] read failed", {
       error: error instanceof Error ? error.message : String(error),
     });
-    return answer(500, {
+    return appAnswer(500, {
       code: "INTERNAL_ERROR",
       error: "Something went wrong",
     });
   }
 };
 
-/** Convex's `v.id(table)`: an ID string (teak-api keeps Convex IDs as text). */
-export const convexId = () => z.string();
+/**
+ * Convex's `v.id(table)`: a string shaped as a Convex ID, which teak-api
+ * keeps as text. Convex refuses one that doesn't decode; teak-api can't
+ * check the table or checksum an ID encodes, so a well-shaped ID of another
+ * table reads as a missing row.
+ */
+export const convexId = () => z.string().regex(/^[0-9a-z]{31,37}$/u);
 
 /** `paginationOptsValidator`. */
 export const paginationOpts = z.strictObject({

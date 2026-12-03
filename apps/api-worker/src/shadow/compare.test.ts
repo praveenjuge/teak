@@ -73,6 +73,30 @@ describe("compareAnswers", () => {
     ).toBe(false);
   });
 
+  test("records no link's signature in a difference", () => {
+    const link = (file: string) =>
+      `https://files.teakvault.com/o/${file}?exp=1&sig=secret123&ct=image%2Fjpeg`;
+    const result = compareAnswers(
+      ok({ url: link("key.jpg"), cards: [{ thumb: link("a.jpg") }] }),
+      ok({ url: link("other.jpg"), cards: [] })
+    );
+    expect(result.differences).toEqual([
+      { path: ".cards.length", convex: "1", teakApi: "0" },
+      {
+        path: ".url",
+        convex:
+          '"https://files.teakvault.com/o/key.jpg?exp=1&sig=…&ct=image%2Fjpeg"',
+        teakApi:
+          '"https://files.teakvault.com/o/other.jpg?exp=1&sig=…&ct=image%2Fjpeg"',
+      },
+    ]);
+    const nested = compareAnswers(
+      ok({ cards: [{ thumb: link("a.jpg") }] }),
+      ok({ cards: null })
+    );
+    expect(JSON.stringify(nested.differences)).not.toContain("secret123");
+  });
+
   test("keeps order for lists that aren't ranked", () => {
     expect(
       compareAnswers(

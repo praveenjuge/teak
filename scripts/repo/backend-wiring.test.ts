@@ -51,6 +51,15 @@ describe("Core Worker Cron Triggers", () => {
   });
 });
 
+test("teak-api has the Cron Trigger that keeps shadowed accounts' copies recent", () => {
+  // Its scheduled handler (apps/api-worker/src/shadow/freshness.ts) runs on
+  // every trigger; without one, shadowed accounts are never copied again.
+  const { triggers } = Bun.JSONC.parse(
+    read("apps/api-worker/wrangler.jsonc")
+  ) as { triggers?: { crons?: string[] } };
+  expect(triggers?.crons ?? []).not.toEqual([]);
+});
+
 test("the API page documents every /v1 method and path", () => {
   const docs = read("apps/docs/content/docs/(developers)/api.mdx");
   const tableRow = (path: string) =>

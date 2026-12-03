@@ -10,7 +10,10 @@
  *   bun scripts/dev/compare-reads.ts [--only <pattern>] [--json <path>]
  *
  * `--only` keeps the reads whose name (`cards:getCards`, `GET /v1/cards...`)
- * contains any of its `|`-separated parts, such as `cards:search|GET /v1/me`. Exits 1 when any read differs or fails.
+ * contains any of its `|`-separated parts, such as `cards:search|GET /v1/me`.
+ * Exits 1 when any read differs, fails or compares against a copy that is
+ * behind, or when no read matched (a `--only` that names nothing); reads it
+ * skips (Convex's cursors, reads served in a later phase) don't fail it.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -94,6 +97,13 @@ const json = <T>(answer: { body: string }) => JSON.parse(answer.body) as T;
 const { id: apiKeyId, key: apiKey } = json<{ id: string; key: string }>(
   await app("apiKeys:createUserApiKey", { name: "compare-reads" })
 );
+// Revoked however the run ends, a failure included: the account may hold
+// only so many keys, and each run leaves none behind.
+await using _apiKey = {
+  [Symbol.asyncDispose]: async () => {
+    await app("apiKeys:revokeUserApiKey", { keyId: apiKeyId });
+  },
+};
 // Every origin is this machine's local stack (localOrigin).
 // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
 const me = await fetch(`${convexSite}/v1/me`, { headers: bearer(apiKey) });
@@ -712,6 +722,8 @@ if (jsonAt > 0 && process.argv[jsonAt + 1]) {
     `${JSON.stringify({ teakUserId, copyOk: copyReport.ok, counts, results }, null, 2)}\n`
   );
 }
-// The account may hold only so many keys; each run leaves none behind.
-await app("apiKeys:revokeUserApiKey", { keyId: apiKeyId });
-process.exit(results.every((result) => result.outcome === "match") ? 0 : 1);
+const failed = results.some(
+  ({ outcome }) => outcome !== "match" && outcome !== "skipped"
+);
+// Not process.exit: the API key is revoked as the module ends.
+process.exitCode = failed || !counts.match ? 1 : 0;

@@ -183,6 +183,21 @@ beforeAll(async () => {
       createdAt: 1,
       expiresAt: 2,
     }),
+    // Cards like the soup: the soup itself ranks first, as Convex's ranking
+    // can, and is left out.
+    doc("semanticSearchResults", {
+      userId: TEAK_USER,
+      key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nlike\n${soup._id}`),
+      ranking: [
+        { cardId: soup._id, score: 0.99 },
+        { cardId: trashed._id, score: 0.9 },
+        { cardId: tomatoes._id, score: 0.8 },
+        { cardId: meaningOnly._id, score: 0.7 },
+        { cardId: archived._id, score: 0.6 },
+      ],
+      createdAt: 1,
+      expiresAt: 2,
+    }),
     // A "like:" card with no vector yet: no ranking to use.
     doc("semanticSearchResults", {
       userId: TEAK_USER,
@@ -337,6 +352,23 @@ describe("meaning matches", () => {
     expect(
       ids(await search({ searchQuery: "cold soup", mode: "keyword" }))
     ).toEqual(sorted(soup));
+  });
+});
+
+describe("similar cards", () => {
+  test("a like: search leaves out its card and keeps the view", async () => {
+    const page = await search({ searchQuery: `like:${soup._id}` });
+    expect(ids(page)).toEqual(sorted(tomatoes, meaningOnly));
+    expect(page.page.every((entry) => entry.matchedByMeaning)).toBe(true);
+  });
+
+  test("words beside like: must all be in a card", async () => {
+    expect(
+      ids(await search({ searchQuery: `like:${soup._id} growing balcony` }))
+    ).toEqual(sorted(tomatoes));
+    expect(
+      ids(await search({ searchQuery: `like:${soup._id} balcony gazpacho` }))
+    ).toEqual([]);
   });
 });
 

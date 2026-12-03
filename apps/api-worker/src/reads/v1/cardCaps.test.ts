@@ -1,10 +1,11 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, spyOn, test } from "bun:test";
 import {
   doc,
   type Scenario,
   scenario,
   TEAK_USER,
 } from "../../test/vaultScenario";
+import * as common from "../search/common";
 import { serveRead } from "../serve";
 
 // The limits a large account reaches on `/v1/cards`, answered as Convex
@@ -224,5 +225,87 @@ describe("shuffle cursors", () => {
     }
     expect(seen).toHaveLength(images.length + links.length);
     expect(new Set(seen).size).toBe(seen.length);
+  });
+});
+
+describe("a listing's words read file text", () => {
+  // Convex runs each scan window as its own query, so each window has its
+  // own 2 MiB budget for the text a query's words read.
+  test("with a fresh budget for each scan window, as Convex's", async () => {
+    const own = await scenario();
+    const big = (content: string) =>
+      card({ type: "text", content, aiTranscriptCharCount: 1_200_000 });
+    const filler = () => card({ type: "text", content: "filler" });
+    // Newest first: one big card, 99 fillers, then another, then 5 more.
+    saved = 5_000_000;
+    const older = [filler(), filler(), filler(), filler(), filler()];
+    const second = big("second transcript");
+    const middle = Array.from({ length: 99 }, filler);
+    const first = big("first transcript");
+    await own.put("cards", [...older, second, ...middle, first]);
+    await own.put(
+      "cardSearchDocuments",
+      [first, second].map((entry) => ({
+        ...searchDocument(entry),
+        searchableText: `${entry.content} about tomato`,
+      }))
+    );
+    const answer = await serveRead(own.stores, own.env, {
+      kind: "v1",
+      operationId: "listCards",
+      params: {},
+      teakUserId: TEAK_USER,
+      url: "https://api.teak.test/v1/cards?q=-tomato&limit=100",
+    });
+    const found = ids(JSON.parse(answer.body).items);
+    expect(found).toHaveLength(100);
+    expect(found).not.toContain(first._id);
+    expect(found).not.toContain(second._id);
+  });
+});
+
+describe("a tag's cards", () => {
+  test("load as the walk reaches them, not the whole range at once", async () => {
+    const own = await scenario();
+    saved = 9_000_000;
+    const tagged = Array.from({ length: 300 }, () =>
+      card({ type: "text", content: "tagged", tags: ["many"] })
+    );
+    await own.put("cards", tagged);
+    await own.put(
+      "cardSearchTags",
+      tagged.map((entry) =>
+        doc("cardSearchTags", {
+          cardId: entry._id,
+          userId: TEAK_USER,
+          tag: "many",
+          type: "text",
+          cardCreatedAt: entry.createdAt,
+          cardSavedAt: entry.savedAt,
+          sourceUpdatedAt: entry.updatedAt,
+          syncGeneration: 1,
+        })
+      )
+    );
+    const loads = spyOn(common, "loadCardMap");
+    try {
+      const answer = await serveRead(own.stores, own.env, {
+        kind: "v1",
+        operationId: "listCards",
+        params: {},
+        teakUserId: TEAK_USER,
+        url: "https://api.teak.test/v1/cards?tag=many&limit=1",
+      });
+      const { items, pageInfo } = JSON.parse(answer.body);
+      expect(ids(items)).toEqual([tagged.at(-1)?._id]);
+      expect(pageInfo.hasMore).toBe(true);
+      const loadedIds = loads.mock.calls.reduce(
+        (total, [, cardIds]) => total + cardIds.length,
+        0
+      );
+      expect(loadedIds).toBeLessThan(100);
+    } finally {
+      loads.mockRestore();
+    }
   });
 });

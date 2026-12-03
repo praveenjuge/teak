@@ -69,6 +69,9 @@ const MAX_VALUE_CHARS = 160;
 
 const SIGNED_URL = /^https?:\/\/[^\s?#]+\?[^\s#]*\b(?:sig|signature)=/u;
 
+/** A link's signature value, wherever it sits in a shown value. */
+const SIGNATURE_VALUE = /([?&](?:sig|signature)=)[^&"\s#]*/gu;
+
 /** A link without its signature, so two signings of one file are equal. */
 const unsigned = (value: string): string => {
   if (!SIGNED_URL.test(value)) {
@@ -97,11 +100,16 @@ const documentId = (value: Json): string | null => {
   return typeof id === "string" ? id : null;
 };
 
+/**
+ * A value as a difference records it, without any link's signature: a
+ * signature opens the file, and differences are kept in D1 and shown in the
+ * summary. Whether a link is signed still shows.
+ */
 const shown = (value: Json | undefined): string | undefined => {
   if (value === undefined) {
     return;
   }
-  const text = JSON.stringify(value);
+  const text = JSON.stringify(value).replace(SIGNATURE_VALUE, "$1…");
   return text.length > MAX_VALUE_CHARS
     ? `${text.slice(0, MAX_VALUE_CHARS)}…`
     : text;
