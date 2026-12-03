@@ -1,5 +1,7 @@
 package com.praveenjuge.teak.core.data.repository
 
+import com.praveenjuge.teak.core.data.convex.AppApi
+import com.praveenjuge.teak.core.data.convex.TeakException
 import com.praveenjuge.teak.core.model.BulkAction
 import com.praveenjuge.teak.core.model.BulkResult
 import com.praveenjuge.teak.core.model.Card
@@ -31,14 +33,14 @@ class CardPagerTest {
         val cursors = mutableListOf<String?>()
         private var failedOnce = false
 
-        override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
+        override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> {
             cursors += cursor
             if (cursor == null) {
                 return flowOf(Result.success(CardSummaryPage(listOf(Card1), isDone = false, continueCursor = "c1")))
             }
             if (!failedOnce) {
                 failedOnce = true
-                return flowOf(Result.failure(IllegalStateException("[CONVEX Q(cards:searchMobileCardSummariesPaginated)] InvalidCursor")))
+                return flowOf(Result.failure(invalidCursor()))
             }
             return flowOf(Result.success(CardSummaryPage(listOf(Card2), isDone = true)))
         }
@@ -86,7 +88,8 @@ class CardPagerTest {
             val state = pager.state.value
             assertNull(state.error)
             assertEquals(listOf("card_1"), state.cards.map { it.id })
-            assertEquals(listOf(null, "c1", null), repository.cursors)
+            // Loading more pins the first page (a second read from the top), then asks for "c1".
+            assertEquals(listOf(null, null, "c1", null), repository.cursors)
         }
 
     @Test
@@ -95,13 +98,13 @@ class CardPagerTest {
             val alwaysInvalid = object : CardsRepository by DeployedRepository() {
                 val cursors = mutableListOf<String?>()
 
-                override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
+                override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> {
                     cursors += cursor
                     return flowOf(
                         if (cursor == null) {
                             Result.success(CardSummaryPage(listOf(DeployedRepository.Card1), isDone = false, continueCursor = "c1"))
                         } else {
-                            Result.failure(IllegalStateException("InvalidCursor"))
+                            Result.failure(invalidCursor())
                         },
                     )
                 }
@@ -112,8 +115,8 @@ class CardPagerTest {
             pager.loadMore()
             pager.loadMore()
 
-            assertEquals("InvalidCursor", pager.state.value.error?.message)
-            assertEquals(listOf(null, "c1", null, "c1"), alwaysInvalid.cursors)
+            assertEquals(AppApi.INVALID_CURSOR, (pager.state.value.error as? TeakException)?.code)
+            assertEquals(listOf(null, null, "c1", null, null, "c1"), alwaysInvalid.cursors)
         }
 
     @Test
@@ -122,7 +125,7 @@ class CardPagerTest {
             val cursors = mutableListOf<String?>()
             var offline = true
 
-            override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
+            override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> {
                 cursors += cursor
                 return flowOf(
                     when {
@@ -144,14 +147,14 @@ class CardPagerTest {
 
         assertNull(pager.state.value.error)
         assertEquals(listOf("card_1", "card_2"), pager.state.value.cards.map { it.id })
-        assertEquals(listOf(null, "c1", "c1"), flaky.cursors)
+        assertEquals(listOf(null, null, "c1", "c1"), flaky.cursors)
     }
 
     @Test
     fun `a new search keeps showing the last cards until its first page comes`() = runTest(UnconfinedTestDispatcher()) {
         val pages = MutableSharedFlow<Result<CardSummaryPage>>()
         val slow = object : CardsRepository by DeployedRepository() {
-            override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> =
+            override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> =
                 if (query.search.isEmpty()) {
                     flowOf(Result.success(CardSummaryPage(listOf(DeployedRepository.Card1), isDone = true)))
                 } else {
@@ -177,9 +180,33 @@ class CardPagerTest {
     }
 
     @Test
+    fun `loading more pins the page before at the next one's start, so a card added above can't fall between them`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val first = MutableSharedFlow<Result<CardSummaryPage>>(replay = 1)
+            val reads = mutableListOf<Pair<String?, String?>>()
+            val live = object : CardsRepository by DeployedRepository() {
+                override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> {
+                    reads += cursor to endCursor
+                    return if (cursor == null) first else flowOf(Result.success(CardSummaryPage(listOf(DeployedRepository.Card2), isDone = true)))
+                }
+            }
+            val pager = CardPager(live, backgroundScope)
+            first.emit(Result.success(CardSummaryPage(listOf(DeployedRepository.Card1), isDone = false, continueCursor = "c1")))
+
+            pager.load(CardQuery())
+            pager.loadMore()
+            assertEquals(listOf<Pair<String?, String?>>(null to null, null to "c1", "c1" to null), reads)
+
+            // A card added at the top: the pinned first page grows instead of pushing card_1 past "c1".
+            val added = CardSummary(id = "card_0", creationTime = 0.0, type = CardType.Text, title = "Zero")
+            first.emit(Result.success(CardSummaryPage(listOf(added, DeployedRepository.Card1), isDone = false, continueCursor = "c1")))
+            assertEquals(listOf("card_0", "card_1", "card_2"), pager.state.value.cards.map { it.id })
+        }
+
+    @Test
     fun `other page errors are still shown`() = runTest(UnconfinedTestDispatcher()) {
         val failing = object : CardsRepository by DeployedRepository() {
-            override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> =
+            override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> =
                 flowOf(Result.failure(IllegalStateException("Network is unreachable")))
         }
         val pager = CardPager(failing, backgroundScope)
@@ -189,3 +216,6 @@ class CardPagerTest {
         assertEquals("Network is unreachable", pager.state.value.error?.message)
     }
 }
+
+/** The app API's answer for a cursor Convex no longer accepts. */
+private fun invalidCursor() = AppApi.failure(400, """{"code":"INVALID_CURSOR","error":"The pagination cursor is invalid"}""")

@@ -1,16 +1,19 @@
 package com.praveenjuge.teak.core.data.di
 
+import com.praveenjuge.teak.core.data.AndroidDeviceState
+import com.praveenjuge.teak.core.data.DeviceState
 import com.praveenjuge.teak.core.data.TeakConfig
 import com.praveenjuge.teak.core.data.auth.Clock
 import com.praveenjuge.teak.core.data.auth.ConvexUserBootstrap
 import com.praveenjuge.teak.core.data.auth.DefaultWorkOsAuthApi
 import com.praveenjuge.teak.core.data.auth.KeystoreSessionStore
+import com.praveenjuge.teak.core.data.auth.SessionManager
+import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.auth.SessionStore
 import com.praveenjuge.teak.core.data.auth.UserBootstrap
 import com.praveenjuge.teak.core.data.auth.WorkOsAuthApi
 import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.LiveConvexApi
-import com.praveenjuge.teak.core.data.convex.WorkOsConvexAuthProvider
+import com.praveenjuge.teak.core.data.convex.AppApi
 import com.praveenjuge.teak.core.data.offline.DiskOfflineCopies
 import com.praveenjuge.teak.core.data.offline.FileOutbox
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
@@ -34,7 +37,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.convex.android.ConvexClientWithAuth
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -73,21 +76,28 @@ object DataProvidesModule {
 
     @Provides
     @Singleton
-    fun convexClient(
+    fun convexApi(
         config: TeakConfig,
-        authProvider: WorkOsConvexAuthProvider,
+        httpClient: OkHttpClient,
+        device: DeviceState,
+        sessions: SessionManager,
         @ApplicationScope scope: CoroutineScope,
-    ): ConvexClientWithAuth<String> = ConvexClientWithAuth(config.convexUrl, authProvider, scope)
-
-    @Provides
-    @Singleton
-    fun convexApi(client: ConvexClientWithAuth<String>): ConvexApi = LiveConvexApi(client)
+    ): ConvexApi = AppApi(
+        baseUrl = config.appApiUrl,
+        httpClient = httpClient,
+        device = device,
+        token = { forceRefresh -> sessions.accessToken(forceRefresh) },
+        signedIn = { sessions.currentSession != null },
+        sessionChanges = sessions.state.map { (it as? SessionState.SignedIn)?.user?.id },
+        scope = scope,
+    )
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataBindsModule {
     @Binds abstract fun sessionStore(impl: KeystoreSessionStore): SessionStore
+    @Binds abstract fun deviceState(impl: AndroidDeviceState): DeviceState
     @Binds abstract fun workOsAuthApi(impl: DefaultWorkOsAuthApi): WorkOsAuthApi
     @Binds abstract fun userBootstrap(impl: ConvexUserBootstrap): UserBootstrap
     @Binds abstract fun cardsRepository(impl: ConvexCardsRepository): CardsRepository

@@ -131,8 +131,8 @@ class FileOutbox @Inject constructor(
                 if (_items.value.any { it.ownerId != signedIn.user.id }) update { items -> items.filter { it.ownerId == signedIn.user.id } }
             }
         }
-        // WorkManager waits for the device's network; Teak's own connection can come back later, so a reconnect
-        // sends what's waiting too.
+        // WorkManager waits for the network too; the network coming back also schedules another attempt for what's
+        // waiting.
         scope.launch {
             combine(convex.isConnected.distinctUntilChanged(), _items) { connected, items -> connected && items.isNotEmpty() }
                 .distinctUntilChanged()

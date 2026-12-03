@@ -64,7 +64,7 @@ class FavoritesWidgetWriter @Inject constructor(
         while (true) {
             catchingFailures {
                 convex.subscribe(ConvexFunctions.searchCardSummaries, FavoritesSnapshot.searchArgs).collect { result ->
-                    // Until it's signed in, the server answers as no one: an empty page that isn't the account's.
+                    // A page that comes back after signing out isn't the account's.
                     val page = result.getOrNull()?.page ?: return@collect
                     if (!convex.authenticatedNow) return@collect
                     if (save(page)) FavoritesWidget.redraw(context)

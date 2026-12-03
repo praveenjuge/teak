@@ -4,112 +4,27 @@ import com.praveenjuge.teak.core.model.FOLDER_ERROR_MESSAGES
 import com.praveenjuge.teak.core.model.MAX_FILES_PER_UPLOAD
 import com.praveenjuge.teak.core.model.MAX_TAG_NAME_LENGTH
 import com.praveenjuge.teak.core.model.UiText
-import dev.convex.android.AuthState
-import dev.convex.android.ClientException
-import dev.convex.android.ConvexClient
-import dev.convex.android.ConvexClientWithAuth
-import dev.convex.android.ConvexError
-import dev.convex.android.InternalError
-import dev.convex.android.ServerError
-import dev.convex.android.WebSocketState
-import dev.convex.android.toError
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 
+/** Teak's backend: live views of its functions' answers, and writes. [AppApi] reaches it over the app API. */
 interface ConvexApi {
     fun subscribe(name: String, args: Map<String, Any?> = emptyMap()): Flow<Result<JsonElement>>
     suspend fun mutation(name: String, args: Map<String, Any?> = emptyMap()): JsonElement
     suspend fun action(name: String, args: Map<String, Any?> = emptyMap()): JsonElement
+
+    /** Whether the device has a network to reach the server over. */
     val isConnected: Flow<Boolean>
 
     val connectedNow: Boolean
 
-    /** Whether the client is signed in to the server at this moment; queries answer as no one until it is. */
+    /** Whether calls are signed in as the account at this moment. */
     val authenticatedNow: Boolean
-}
-
-class LiveConvexApi(private val client: ConvexClient) : ConvexApi {
-    // The SDK starts a subscription without catching the native client's errors, so one (such as
-    // "channel closed" once its connection has shut down) would crash whoever collects. It arrives
-    // as a failed result instead, like the errors the SDK does report.
-    override fun subscribe(name: String, args: Map<String, Any?>): Flow<Result<JsonElement>> =
-        client.subscribe<JsonElement>(name, args.withNumbersAsDoubles())
-            .catch { error -> if (error is ClientException) emit(Result.failure(error.toError())) else throw error }
-            .map { result -> result.recoverCatching { throw it.toTeakException() } }
-
-    override suspend fun mutation(name: String, args: Map<String, Any?>): JsonElement =
-        convexCall { whileConnected { client.mutation<JsonElement>(name, args.withNumbersAsDoubles()) } }
-
-    override suspend fun action(name: String, args: Map<String, Any?>): JsonElement =
-        convexCall { whileConnected { client.action<JsonElement>(name, args.withNumbersAsDoubles()) } }
-
-    override val isConnected: Flow<Boolean> =
-        client.webSocketStateFlow.map { it == WebSocketState.CONNECTED }
-
-    override val connectedNow: Boolean get() = client.webSocketStateFlow.value == WebSocketState.CONNECTED
-
-    override val authenticatedNow: Boolean
-        get() = (client as? ConvexClientWithAuth<*>)?.authState?.value is AuthState.Authenticated<*>
-
-    /**
-     * Runs [call] only while the socket is up. The native client holds a call made offline, or one whose
-     * connection drops, until a reconnect that may never resend it, so such a call fails as [TeakException.OFFLINE]
-     * instead: the caller can keep the write for later or say it's offline. A socket that's still connecting gets
-     * [CONNECT_GRACE_MS] first, as when the app has just opened.
-     */
-    private suspend fun whileConnected(call: suspend () -> JsonElement): JsonElement {
-        val state = client.webSocketStateFlow
-        withTimeoutOrNull(CONNECT_GRACE_MS) { state.first { it == WebSocketState.CONNECTED } } ?: throw offlineException()
-        return coroutineScope {
-            val result = async { call() }
-            val dropped = async { state.first { it != WebSocketState.CONNECTED } }
-            select {
-                result.onAwait { value -> dropped.cancel(); value }
-                dropped.onAwait { result.cancel(); throw offlineException() }
-            }
-        }
-    }
-
-    private companion object {
-        const val CONNECT_GRACE_MS = 3_000L
-    }
-
-    private inline fun convexCall(block: () -> JsonElement): JsonElement =
-        try {
-            block()
-        } catch (e: ConvexError) {
-            throw e.toTeakException()
-        } catch (e: ServerError) {
-            throw e.toTeakException()
-        } catch (e: InternalError) {
-            throw e.toTeakException()
-        } catch (e: IOException) {
-            throw e.toTeakException()
-        }
-}
-
-/** The SDK sends Int and Long as int64, which the backend's `v.number()` rejects, so every number goes as a Double. */
-internal fun Map<String, Any?>.withNumbersAsDoubles(): Map<String, Any?> = mapValues { (_, value) -> value.numbersAsDoubles() }
-
-private fun Any?.numbersAsDoubles(): Any? = when (this) {
-    is Double -> this
-    is Number -> toDouble()
-    is Map<*, *> -> entries.associate { (key, value) -> key to value.numbersAsDoubles() }
-    is List<*> -> map { it.numbersAsDoubles() }
-    else -> this
 }
 
 /**
@@ -179,24 +94,12 @@ internal val teakJson = Json {
     coerceInputValues = true
 }
 
-private const val GENERIC_FAILURE = "Something went wrong. Please try again."
+internal const val GENERIC_FAILURE = "Something went wrong. Please try again."
 
 fun Throwable.teakText(fallback: UiText): UiText = (this as? TeakException)?.text ?: fallback
 
 fun Throwable.toTeakException(): Throwable = when (this) {
     is TeakException -> this
-    is ConvexError -> {
-        val data = runCatching { teakJson.parseToJsonElement(data) }.getOrNull()
-        val obj = data as? JsonObject
-        val code = obj?.get("code")?.jsonPrimitive?.contentOrNull
-        val message = obj?.get("message")?.jsonPrimitive?.contentOrNull
-            ?: (data?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() })
-        when {
-            message != null -> TeakException(code, message, this)
-            else -> TeakException(code, GENERIC_FAILURE, this, code?.let(TeakException::textFor) ?: UiText.of("native.errors.generic"))
-        }
-    }
-    is ServerError, is InternalError -> TeakException(null, GENERIC_FAILURE, this, UiText.of("native.errors.generic"))
     is IOException -> offlineException(this)
     else -> this
 }
@@ -206,18 +109,13 @@ fun offlineException(cause: Throwable? = null) = TeakException(TeakException.OFF
 val Throwable.isOffline: Boolean get() = (this as? TeakException)?.code == TeakException.OFFLINE
 
 /**
- * A write that can go through later unchanged: Teak was offline, the session wasn't signed in to the server yet,
- * the server asked to slow down, or the native client failed. A Convex outage reaches the app as a dropped socket,
- * so it's offline too.
+ * A write that can go through later unchanged: Teak was offline, the session wasn't signed in to the server yet, the
+ * server asked to slow down, or it was too busy to take the write (two writes to the same rows at once).
  */
 val Throwable.isRetryable: Boolean
-    get() {
-        val error = this as? TeakException ?: return false
-        // InternalError is the native client failing ("channel closed" once its connection shut down), not the server.
-        return error.code in RETRYABLE_CODES || error.cause is InternalError
-    }
+    get() = (this as? TeakException)?.code in RETRYABLE_CODES
 
-private val RETRYABLE_CODES = setOf(TeakException.OFFLINE, TeakException.RATE_LIMITED, "UNAUTHENTICATED")
+private val RETRYABLE_CODES = setOf(TeakException.OFFLINE, TeakException.RATE_LIMITED, "UNAUTHENTICATED", "SERVICE_UNAVAILABLE")
 
 internal fun JsonElement.objectOrNull(): JsonObject? = this as? JsonObject
 

@@ -5,11 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,9 +28,6 @@ class SessionManager @Inject constructor(
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.Loading)
     val state: StateFlow<SessionState> = _state.asStateFlow()
-
-    private val _tokens = MutableSharedFlow<String?>(extraBufferCapacity = 8)
-    val tokens: SharedFlow<String?> = _tokens.asSharedFlow()
 
     private val mutex = Mutex()
     private var session: AuthSession? = null
@@ -95,7 +89,6 @@ class SessionManager @Inject constructor(
         session = refreshed
         store.saveSession(refreshed)
         _state.value = SessionState.SignedIn(refreshed.user)
-        _tokens.tryEmit(refreshed.accessToken)
         refreshed.accessToken
     }
 
@@ -111,7 +104,6 @@ class SessionManager @Inject constructor(
             store.saveSession(newSession)
             _state.value = SessionState.SignedIn(newSession.user)
         }
-        _tokens.tryEmit(newSession.accessToken)
         startRefreshLoop()
     }
 
@@ -123,7 +115,6 @@ class SessionManager @Inject constructor(
         session = null
         withContext(NonCancellable) { store.clearSession() }
         _state.value = SessionState.SignedOut
-        _tokens.tryEmit(null)
         refreshJob?.cancel()
         refreshJob = null
     }

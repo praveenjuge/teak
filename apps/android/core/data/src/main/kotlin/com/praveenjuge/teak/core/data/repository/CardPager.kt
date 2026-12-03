@@ -1,5 +1,7 @@
 package com.praveenjuge.teak.core.data.repository
 
+import com.praveenjuge.teak.core.data.convex.AppApi
+import com.praveenjuge.teak.core.data.convex.TeakException
 import com.praveenjuge.teak.core.model.CardSummary
 import com.praveenjuge.teak.core.model.CardSummaryPage
 import kotlinx.coroutines.CoroutineScope
@@ -22,16 +24,23 @@ data class PagedCards(
 )
 
 /**
- * Infinite scroll over `searchMobileCardSummariesPaginated`. Each page is its own live
- * subscription keyed by its start cursor; Convex keeps a page's end fixed across updates, so pages
- * never overlap or leave gaps when cards are added or removed.
+ * Infinite scroll over `searchMobileCardSummariesPaginated`, like Convex's `usePaginatedQuery`. Each page is its own
+ * live view keyed by its cursors. Once the next page starts, a page reads up to that page's start (`endCursor`), so a
+ * card added or removed grows or shrinks the page instead of moving where the next one begins: pages never overlap or
+ * leave a gap between them.
  */
 class CardPager(
     private val repository: CardsRepository,
     private val scope: CoroutineScope,
     private val pageSize: Int = PAGE_SIZE,
 ) {
-    private class Slot(val cursor: String?, var job: Job? = null, var page: CardSummaryPage? = null, var error: Throwable? = null)
+    private class Slot(
+        val cursor: String?,
+        val endCursor: String? = null,
+        var job: Job? = null,
+        var page: CardSummaryPage? = null,
+        var error: Throwable? = null,
+    )
 
     private val slots = mutableListOf<Slot>()
     private var query = CardQuery()
@@ -61,9 +70,18 @@ class CardPager(
     }
 
     fun loadMore() {
-        val last = slots.lastOrNull()?.page ?: return
-        if (last.isDone || last.continueCursor == null) return
-        subscribe(Slot(last.continueCursor))
+        val lastSlot = slots.lastOrNull() ?: return
+        val last = lastSlot.page ?: return
+        val next = last.continueCursor
+        if (last.isDone || next == null) return
+        if (lastSlot.endCursor == null) {
+            // Keep what it shows while the pinned read comes, so nothing blinks.
+            val pinned = Slot(lastSlot.cursor, endCursor = next, page = last)
+            lastSlot.job?.cancel()
+            slots[slots.lastIndex] = pinned
+            start(pinned)
+        }
+        subscribe(Slot(next))
     }
 
     /** Tries the page that failed again, keeping the pages before it; a failed first page starts over. */
@@ -71,9 +89,9 @@ class CardPager(
         val failed = slots.indexOfFirst { it.error != null }
         if (failed < 0) return
         if (failed == 0) return restart()
-        val cursor = slots[failed].cursor
+        val slot = slots[failed]
         slots.subList(failed, slots.size).apply { forEach { it.job?.cancel() } }.clear()
-        subscribe(Slot(cursor))
+        subscribe(Slot(slot.cursor, slot.endCursor))
     }
 
     private fun restart() {
@@ -86,10 +104,14 @@ class CardPager(
     private fun subscribe(slot: Slot) {
         slots += slot
         publish()
+        start(slot)
+    }
+
+    private fun start(slot: Slot) {
         slot.job = scope.launch {
-            repository.page(query, slot.cursor, pageSize).collect { result ->
+            repository.page(query, slot.cursor, pageSize, slot.endCursor).collect { result ->
                 val error = result.exceptionOrNull()
-                if (slot.cursor != null && error.isInvalidCursor() && !restartedForCursor) {
+                if ((slot.cursor != null || slot.endCursor != null) && error.isInvalidCursor() && !restartedForCursor) {
                     // The paginated query changed underneath us (a backend deploy): start over,
                     // once per load, so a cursor that keeps failing shows its error instead.
                     restartedForCursor = true
@@ -128,6 +150,6 @@ class CardPager(
     companion object {
         const val PAGE_SIZE = 20
 
-        private fun Throwable?.isInvalidCursor() = this?.message?.contains("InvalidCursor") == true
+        private fun Throwable?.isInvalidCursor() = (this as? TeakException)?.code == AppApi.INVALID_CURSOR
     }
 }
