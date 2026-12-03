@@ -104,6 +104,17 @@ describe("compareAnswers", () => {
     ]);
   });
 
+  test("lets a countdown from each backend's clock differ by up to a minute", () => {
+    expect(
+      compareAnswers(ok({ quotaResetMs: 60_000 }), ok({ quotaResetMs: 54_000 }))
+        .match
+    ).toBe(true);
+    expect(
+      compareAnswers(ok({ quotaResetMs: 600_000 }), ok({ quotaResetMs: 1000 }))
+        .match
+    ).toBe(false);
+  });
+
   test("keeps at most 25 differences", () => {
     const many = Array.from({ length: 40 }, (_, i) => i);
     const result = compareAnswers(ok(many), ok(many.map((i) => i + 1)));

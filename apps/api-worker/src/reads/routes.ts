@@ -87,6 +87,7 @@ export const readRoutes = () => {
       body: await c.req.text(),
       requestUrl: c.req.url,
       session,
+      shadow: Boolean(shadowCaller),
     });
   });
 
@@ -115,6 +116,7 @@ export const readRoutes = () => {
       kind: "v1",
       operationId: match.operationId,
       params: { ...match.params },
+      shadow: true,
       teakUserId,
       url: c.req.url,
     });

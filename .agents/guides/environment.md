@@ -67,9 +67,9 @@ Locally, beside the shared dev deployment, its `WORKFLOW_RPC_SECRET` goes only
 in the ignored `.agents/.state/teak-api/dev/.dev.vars`; never the production
 one.
 
-teak-api runs Convex's own read functions, which read Convex's environment
-through `process.env`, so before its answers can match production's it needs
-the production Convex values they read, put on teak-api with the owner's OK:
+teak-api's reads answer as Convex's do from the same deployment values, so
+before its answers can match production's it needs the production Convex
+values they depend on, put on teak-api with the owner's OK:
 `FILES_BASE` and the shared `FILES_SIGNING_SECRET` (file links; this makes
 teak-api one more holder of that shared secret, synced from the Core Worker's
 value) and the four public `WORKOS_CONNECT_*_CLIENT_ID` values (Connected

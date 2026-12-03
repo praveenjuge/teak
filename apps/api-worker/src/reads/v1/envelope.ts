@@ -1,6 +1,11 @@
 import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
-import { InvalidCursorError, type ReadResponse } from "../appApi";
+import {
+  APP_ERROR_STATUS,
+  InvalidCursorError,
+  ReadError,
+  type ReadResponse,
+} from "../appApi";
 import type { ReadContext } from "../context";
 
 // The public API's envelope on teak-api, as `publicApi/http` answers on
@@ -84,6 +89,17 @@ export const runV1Read = async (
           code: error.code,
           error: error.message,
           ...error.extras,
+        })
+      );
+    }
+    if (error instanceof ReadError) {
+      // A ConvexError, as `mapConvexErrorToResponse` answers it.
+      const data = (error.data ?? {}) as { code?: unknown };
+      const code = typeof data.code === "string" ? data.code : "BAD_REQUEST";
+      return respond(
+        v1Json(APP_ERROR_STATUS.get(code) ?? 400, {
+          code,
+          error: error.message,
         })
       );
     }

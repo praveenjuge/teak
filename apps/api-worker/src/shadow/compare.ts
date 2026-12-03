@@ -6,6 +6,7 @@
 //   compared, only whether there is one.
 // - Signed file links. A link's signature and expiry depend on when and
 //   with which key it was signed; its origin and path are compared.
+// - Countdowns from each backend's own clock, within a minute.
 // - Paging hints (`splitCursor`, `pageStatus`): Convex suggests splitting a
 //   page by how much it read; a client that gets none keeps its page whole.
 // - An error message past its first line, which quotes the arguments as
@@ -51,6 +52,14 @@ const CURSOR_KEYS = new Set([
 
 /** Signed-link query parameters (`@teak/files-protocol`). */
 const SIGNATURE_PARAMS = ["exp", "sig", "signature", "expires"];
+
+/**
+ * Countdowns each backend computes from its own clock (until a quota
+ * resets, until the next export may start): they compare as equal within a
+ * minute, since the two answers are computed moments apart.
+ */
+const CLOCK_KEYS = new Set(["nextAvailableAt", "quotaResetMs"]);
+const CLOCK_TOLERANCE_MS = 60_000;
 
 /** Keys that hold a backend's paging hints, never compared. */
 const HINT_KEYS = new Set(["pageStatus", "splitCursor"]);
@@ -151,6 +160,18 @@ class Differ {
     for (const key of [...keys].sort()) {
       const at = `${path}.${key}`;
       if (HINT_KEYS.has(key)) {
+        continue;
+      }
+      const convexValue = convex[key];
+      const teakApiValue = teakApi[key];
+      if (
+        CLOCK_KEYS.has(key) &&
+        typeof convexValue === "number" &&
+        typeof teakApiValue === "number"
+      ) {
+        if (Math.abs(convexValue - teakApiValue) > CLOCK_TOLERANCE_MS) {
+          this.add(at, convexValue, teakApiValue);
+        }
         continue;
       }
       if (

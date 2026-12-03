@@ -196,6 +196,17 @@ describe("runShadowRead", () => {
     expect(ran).toEqual([]);
   });
 
+  test("skips a read Convex refused for its rate limit", async () => {
+    const { db, setCopy } = setup();
+    setCopy(1000, 1500);
+    const result = await runShadowRead(
+      { GLOBAL_DB: db },
+      answer([]),
+      read({ convex: { status: 429, body: '{"code":"RATE_LIMITED"}' } })
+    );
+    expect(result?.reason).toBe("Convex rate-limited the read");
+  });
+
   test("records teak-api's own failure as an error", async () => {
     const { db, setCopy } = setup();
     setCopy(1000, 1500);

@@ -31,7 +31,14 @@ export type Env = Omit<Cloudflare.Env, "CORE" | "WORKOS_CLIENT_ID"> & {
    * More of Convex's deployment values its reads depend on, named as Convex
    * names them (src/reads/context.ts, `ReadEnv`).
    */
+  AI_PAUSED?: string;
+  BILLING_DISABLED?: string;
+  INBOUND_EMAIL_DOMAIN?: string;
+  MINIMUM_ANDROID_APP_VERSION?: string;
+  MINIMUM_APPLE_APP_VERSION?: string;
   R2_KEY_PREFIX?: string;
+  SIGNUPS_PAUSED?: string;
+  SITE_URL?: string;
   TEAK_DEV_DEPLOYMENT?: string;
   TEAK_DEV_APP_URL?: string;
   WORKOS_CONNECT_CHROME_CLIENT_ID?: string;

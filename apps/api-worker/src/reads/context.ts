@@ -21,13 +21,27 @@ export type GlobalDb = DrizzleD1Database<typeof globalSchema>;
  * holds the same values (.agents/guides/environment.md).
  */
 export interface ReadEnv {
+  /** `"true"` while AI work is paused (the Core Worker's switch). */
+  AI_PAUSED?: string;
+  /** `"true"` where a self-hosted deployment runs without Polar. */
+  BILLING_DISABLED?: string;
+  /** The Convex deployment this teak-api shadows, which AI usage is attributed to. */
+  CONVEX_SITE_URL?: string;
   /** The Core Worker (Vectorize, signed links it serves). */
   CORE?: Fetcher;
   /** The files Worker's origin, which signed file links point at. */
   FILES_BASE?: string;
   FILES_SIGNING_SECRET?: string;
+  /** The domain save-by-email accepts mail for. */
+  INBOUND_EMAIL_DOMAIN?: string;
+  MINIMUM_ANDROID_APP_VERSION?: string;
+  MINIMUM_APPLE_APP_VERSION?: string;
   /** `""` in production, `dev/` in development. */
   R2_KEY_PREFIX?: string;
+  /** `"true"` while new sign-ups are paused. */
+  SIGNUPS_PAUSED?: string;
+  /** The web app's origin. */
+  SITE_URL?: string;
   TEAK_DEV_APP_URL?: string;
   /** `"true"` on Convex's development deployment and local backends. */
   TEAK_DEV_DEPLOYMENT?: string;
@@ -70,6 +84,12 @@ export interface ReadContext {
   requestUrl: string;
   /** The app API's caller; null for `/v1` and signed-out calls. */
   session: SessionCaller | null;
+  /**
+   * A shadow read (src/shadow): Convex already answered it, so it must
+   * leave no trace a real read would, such as AI usage attributed to the
+   * account.
+   */
+  shadow: boolean;
   /**
    * The Teak user the read is for: a session's owner when it resolves (as
    * Convex's `getSessionUser`), or the `/v1` caller. Null reads as no one.

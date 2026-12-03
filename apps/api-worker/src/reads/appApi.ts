@@ -55,8 +55,9 @@ export class InvalidCursorError extends Error {
   }
 }
 
-// The public API's statuses, and the codes only the apps' functions throw.
-const APP_ERROR_STATUS = new Map<string, number>([
+// The public API's statuses (`CONVEX_ERROR_STATUS`), and the codes only
+// the apps' functions throw.
+export const APP_ERROR_STATUS = new Map<string, number>([
   ["CONFLICT", 409],
   ["FOLDER_LIMIT", 409],
   ["HIGHLIGHT_LIMIT", 409],

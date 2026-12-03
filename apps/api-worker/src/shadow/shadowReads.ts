@@ -248,6 +248,10 @@ export const runShadowRead = async (
   if (route.convexCursor) {
     return await skip("Convex's cursor");
   }
+  if (input.convex.status === 429) {
+    // Rate limits move to teak-api in phase 13; until then it answers.
+    return await skip("Convex rate-limited the read");
+  }
   const notYet = NOT_YET_SERVED[route.name];
   if (notYet) {
     return await skip(notYet);
