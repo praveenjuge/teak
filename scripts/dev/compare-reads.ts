@@ -55,22 +55,20 @@ const teakApi = localOrigin(stack.urls.teakApiOrigin, "teak-api");
 const emulator = localOrigin(stack.urls.emulatorOrigin, "The WorkOS emulator");
 
 const sessionToken = async () => {
+  const url = new URL("/user_management/authenticate", emulator);
   // Every origin is this machine's local stack (localOrigin).
   // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(
-    new URL("/user_management/authenticate", emulator),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        client_id: EMULATOR_CLIENT_ID,
-        client_secret: EMULATOR_API_KEY,
-        email: stack.account?.email,
-        grant_type: "password",
-        password: stack.account?.password,
-      }),
-    }
-  );
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      client_id: EMULATOR_CLIENT_ID,
+      client_secret: EMULATOR_API_KEY,
+      email: stack.account?.email,
+      grant_type: "password",
+      password: stack.account?.password,
+    }),
+  });
   return ((await response.json()) as { access_token: string }).access_token;
 };
 
