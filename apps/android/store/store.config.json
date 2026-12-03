@@ -1,7 +1,7 @@
 {
   "packageName": "com.praveenjuge.teak",
   "locale": "en-US",
-  "whatsNew": "",
+  "whatsNew": "Teak now syncs in a new, simpler way. Changes you make on your other devices show up when you come back to the app, and links you save fill in on their own. If a future change needs a newer version, you'll see an Update Teak screen with a link to Google Play, and notes you saved offline wait safely until you update.",
   "listing": {
     "title": "Teak: Save Inspirations",
     "shortDescription": "Save anything, organize nothing. A private moodboard for links, images & notes.",

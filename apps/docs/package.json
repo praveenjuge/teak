@@ -1,6 +1,6 @@
 {
   "name": "@teak/docs",
-  "version": "1.0.97",
+  "version": "1.0.98",
   "type": "module",
   "scripts": {
     "audit": "bun run build:site && blume audit --fail-on error",
