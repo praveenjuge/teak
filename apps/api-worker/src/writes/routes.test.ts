@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 import { createApp } from "../app";
 import { clearV1Callers } from "../auth/v1Caller";
 import type { Env } from "../env";
+import { insertKey } from "../global/apiKeys";
+import * as globalSchema from "../global/schema";
 import type { ReadCall } from "../reads/serve";
 import { serveRead } from "../reads/serve";
 import { asShadowRead } from "../shadow/caller";
@@ -18,7 +22,8 @@ import { serveWrite, type WriteCall } from "./serve";
 
 // The write routes through the whole app, with writes on (as on a local
 // stack): an app mutation runs in the session's vault, a `/v1` write in the
-// vault of the caller Convex vouches for, and a shadow call never writes.
+// vault of the API key's owner (or, for a key D1 doesn't hold yet, the
+// caller Convex vouches for), and a shadow call never writes.
 
 const authKit = await fakeAuthKit();
 const CONVEX_SITE = "https://convex.example.test";
@@ -73,7 +78,10 @@ const appWrite = async (
     env(extra)
   );
 
-/** Convex's `/v1/me`, which vouches for `key-ok` only. */
+/** A well-formed key D1 doesn't hold, which only Convex knows. */
+const CONVEX_KEY = `teakapi_secret_live_c0ffee00_${"0".repeat(64)}`;
+
+/** Convex's `/v1/me`, which vouches for `CONVEX_KEY` only. */
 const fakeConvex = () => {
   const calls: string[] = [];
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
@@ -81,7 +89,7 @@ const fakeConvex = () => {
     calls.push(url);
     const authorization = new Headers(init?.headers).get("Authorization");
     return Promise.resolve(
-      authorization === "Bearer key-ok"
+      authorization === `Bearer ${CONVEX_KEY}`
         ? Response.json({
             data: { id: TEAK_USER, email: "reader@example.com" },
           })
@@ -113,9 +121,7 @@ describe("POST /app/<mutation>", () => {
       { TEAK_API_SERVES_WRITES: undefined }
     );
     expect(off.status).toBe(501);
-    const notPorted = await appWrite("/app/folders/createFolder", {
-      name: "x",
-    });
+    const notPorted = await appWrite("/app/dataExport/startExport", {});
     expect(notPorted.status).toBe(501);
     expect(documents(world, vault.cards)).toEqual([]);
   });
@@ -138,13 +144,72 @@ describe("POST /app/<mutation>", () => {
 });
 
 describe("/v1 with writes on", () => {
-  test("takes the caller Convex vouches for, once a minute per key", async () => {
+  test("takes an API key D1 holds, without asking Convex", async () => {
+    const calls = fakeConvex();
+    const { key } = await insertKey(
+      drizzle(world.d1, { schema: globalSchema }),
+      {
+        name: "Default API key",
+        now: Date.now(),
+        ownerId: TEAK_USER,
+        scopes: ["full_access"],
+      }
+    );
+    const created = await app.request(
+      "/v1/cards",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ content: "From a key" }),
+      },
+      env()
+    );
+    expect(created.status).toBe(200);
+    expect(calls).toEqual([]);
+    const db = drizzle(world.d1, { schema: globalSchema });
+    const [row] = await db.select().from(globalSchema.apiKeys);
+    expect(row?.lastUsedAt).toBeNumber();
+    await db
+      .update(globalSchema.apiKeys)
+      .set({ status: "revoked" })
+      .where(eq(globalSchema.apiKeys.id, row?.id ?? ""));
+    const refused = await app.request(
+      "/v1/cards",
+      { headers: { Authorization: `Bearer ${key}` } },
+      env()
+    );
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({
+      code: "INVALID_API_KEY",
+      error: "Invalid or revoked API key",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  test("refuses a missing or malformed credential", async () => {
+    fakeConvex();
+    const missing = await app.request("/v1/cards", {}, env());
+    expect(missing.status).toBe(401);
+    expect(((await missing.json()) as { code: string }).code).toBe(
+      "UNAUTHORIZED"
+    );
+    const malformed = await app.request(
+      "/v1/cards",
+      { headers: { Authorization: "Bearer not-a-key" } },
+      env()
+    );
+    expect(((await malformed.json()) as { code: string }).code).toBe(
+      "INVALID_API_KEY"
+    );
+  });
+
+  test("asks Convex for a key D1 doesn't hold yet, once a minute per key", async () => {
     const calls = fakeConvex();
     const created = await app.request(
       "/v1/cards",
       {
         method: "POST",
-        headers: { Authorization: "Bearer key-ok" },
+        headers: { Authorization: `Bearer ${CONVEX_KEY}` },
         body: JSON.stringify({ content: "From the API" }),
       },
       env()
@@ -153,14 +218,14 @@ describe("/v1 with writes on", () => {
     const { cardId } = (await created.json()) as { cardId: string };
     const read = await app.request(
       `/v1/cards/${cardId}`,
-      { headers: { Authorization: "Bearer key-ok" } },
+      { headers: { Authorization: `Bearer ${CONVEX_KEY}` } },
       env()
     );
     expect(read.status).toBe(200);
     expect(calls).toEqual([`${CONVEX_SITE}/v1/me`]);
     const trashed = await app.request(
       `/v1/cards/${cardId}`,
-      { method: "DELETE", headers: { Authorization: "Bearer key-ok" } },
+      { method: "DELETE", headers: { Authorization: `Bearer ${CONVEX_KEY}` } },
       env()
     );
     expect(trashed.status).toBe(204);
@@ -171,7 +236,11 @@ describe("/v1 with writes on", () => {
     fakeConvex();
     const refused = await app.request(
       "/v1/cards",
-      { headers: { Authorization: "Bearer key-revoked" } },
+      {
+        headers: {
+          Authorization: `Bearer teakapi_secret_live_deadbeef_${"1".repeat(64)}`,
+        },
+      },
       env()
     );
     expect(refused.status).toBe(401);
@@ -187,7 +256,7 @@ describe("/v1 with writes on", () => {
       "/v1/cards",
       {
         method: "POST",
-        headers: { Authorization: "Bearer key-ok" },
+        headers: { Authorization: `Bearer ${CONVEX_KEY}` },
         body: JSON.stringify({ content: "x" }),
       },
       env({ TEAK_API_SERVES_WRITES: undefined })

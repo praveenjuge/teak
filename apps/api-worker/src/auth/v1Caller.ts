@@ -1,21 +1,32 @@
 import { bearerCredentialKind, parseBearer } from "@teak/convex/shared/bearer";
 import { sha256Hex } from "@teak/files-protocol";
+import { drizzle } from "drizzle-orm/d1";
 import { decodeJwt } from "jose";
 import { copySourceConfig, runAccountCopy } from "../copy/run";
 import type { Env } from "../env";
+import {
+  API_KEY_ACCESS,
+  storedOwnerIsLive,
+  validateKey,
+} from "../global/apiKeys";
+import * as globalSchema from "../global/schema";
 
-// Who a `/v1` request is for, until teak-api checks API keys and OAuth tokens
-// itself (phase 12, with the key hashes in D1). Where writes are on (local
-// stacks only, `TEAK_API_SERVES_WRITES`), teak-api asks the Convex
-// deployment it shadows: `GET /v1/me` with the caller's own bearer answers
-// the Teak user it belongs to, after every check Convex makes (revoked keys,
-// deleted accounts, its rate limits). A refusal is passed on as Convex
-// answered it. An answer is kept a minute per credential, as the edge keeps
-// its identity lookups.
+// Who a `/v1` request is for. An API key is checked here, against the hashes
+// in D1 `api_keys` (src/global/apiKeys.ts), as `publicApi/http/auth.ts`
+// checks one: a key that is live, a live secret key with full access, of an
+// owner who is live. WorkOS Connect (OAuth) tokens are checked here from
+// phase 13, with OAuth discovery and the MCP server; until then, and for a
+// key D1 doesn't hold yet, a teak-api that takes writes (local stacks only,
+// `TEAK_API_SERVES_WRITES`) asks the Convex deployment it shadows: `GET
+// /v1/me` with the caller's own bearer answers the Teak user it belongs to,
+// and a refusal is passed on as Convex answered it. An answer is kept a
+// minute per credential, as the edge keeps its identity lookups.
 //
-// An account teak-api meets for the first time (no D1 `users` row, so its
-// vault is still empty) is copied from that Convex deployment first, as an
-// account's move will copy it, so its vault starts where Convex is.
+// An account teak-api meets for the first time that way (no D1 `users` row,
+// so its vault is still empty) is copied from that Convex deployment first,
+// as an account's move will copy it, so its vault starts where Convex is,
+// its key hashes included. The per-owner and invalid-credential rate limits
+// move to teak-api in phase 13.
 
 /** The client behind a public API call: `cardSourceForCaller`. */
 export type ApiCardSource = "api" | "mcp" | "cli" | "raycast" | "extension";
@@ -33,6 +44,74 @@ export interface V1Refusal {
 
 const CACHE_MS = 60_000;
 const cache = new Map<string, { caller: V1Caller; until: number }>();
+
+const refusal = (status: number, code: string, error: string): V1Refusal => ({
+  status,
+  body: { code, error },
+  headers: {},
+});
+
+const INVALID_API_KEY = () =>
+  refusal(401, "INVALID_API_KEY", "Invalid or revoked API key");
+
+/**
+ * `validateComponentApiKey`: the owner of a live API key, or null for a key
+ * D1 doesn't hold or won't accept.
+ */
+const keyOwner = async (
+  env: Env,
+  token: string
+): Promise<{ known: boolean; teakUserId: string | null }> => {
+  const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
+  const key = await validateKey(db, token, Date.now());
+  if (!key) {
+    return { known: key === false, teakUserId: null };
+  }
+  const usable =
+    key.type === "secret" &&
+    key.env === "live" &&
+    key.scopes.includes(API_KEY_ACCESS) &&
+    (await storedOwnerIsLive(db, key.ownerId));
+  return { known: true, teakUserId: usable ? key.ownerId : null };
+};
+
+/**
+ * The `/v1` caller of `request`, or its refusal: an API key from D1, else
+ * (where `takesV1CredentialsViaConvex`) what Convex says.
+ */
+export const authorizeV1 = async (
+  env: Env,
+  request: Request
+): Promise<V1Caller | V1Refusal> => {
+  const token = parseBearer(request.headers.get("Authorization"));
+  const kind = bearerCredentialKind(token);
+  if (!token) {
+    return refusal(
+      401,
+      "UNAUTHORIZED",
+      "Missing or invalid Authorization header"
+    );
+  }
+  if (kind === "malformed") {
+    return INVALID_API_KEY();
+  }
+  if (kind === "api_key") {
+    const owner = await keyOwner(env, token);
+    if (owner.teakUserId) {
+      return { cardSource: "api", teakUserId: owner.teakUserId };
+    }
+    if (owner.known || !takesV1CredentialsViaConvex(env)) {
+      return INVALID_API_KEY();
+    }
+  } else if (!takesV1CredentialsViaConvex(env)) {
+    return refusal(
+      401,
+      "UNAUTHORIZED",
+      "teak-api takes WorkOS Connect tokens from phase 13"
+    );
+  }
+  return await resolveV1Caller(env, request);
+};
 
 /** Whether this teak-api takes `/v1` credentials through Convex. */
 export const takesV1CredentialsViaConvex = (env: Env) =>

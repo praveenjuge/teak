@@ -25,6 +25,20 @@ export type Env = Omit<Cloudflare.Env, "CORE" | "WORKOS_CLIENT_ID"> & {
    * no write reaches a vault there until accounts move (Stage C).
    */
   TEAK_API_SERVES_WRITES?: string;
+  /**
+   * Polar (src/billing/polar.ts), named as Convex names them: the API token
+   * checkout and the portal use, its server (`sandbox` or `production`), and
+   * the secret Polar's webhooks are signed with. Unset, billing links fail
+   * and `/polar/events` answers 404.
+   */
+  POLAR_ACCESS_TOKEN?: string;
+  POLAR_SERVER?: string;
+  POLAR_WEBHOOK_SECRET?: string;
+  /**
+   * The WorkOS Management API key and origin, for signed-in devices,
+   * connected apps and account deletion (src/writes/account).
+   */
+  WORKOS_API_KEY?: string;
   /** Bearer token for `/internal` routes. Unset, they answer 404. */
   TEAK_API_ADMIN_TOKEN?: string;
   /**

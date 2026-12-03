@@ -101,7 +101,7 @@ export const folderSummary = (
  * `readLiveFolders`: folders not being deleted, oldest first, one past the
  * limit at most.
  */
-const readLiveFolders = (ctx: VaultReader): FolderDoc[] =>
+export const readLiveFolders = (ctx: VaultReader): FolderDoc[] =>
   documentsFrom<FolderDoc>(
     folders,
     ctx.vault

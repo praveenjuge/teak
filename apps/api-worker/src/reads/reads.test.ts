@@ -183,7 +183,8 @@ describe("POST /app/<query>", () => {
   test("serves no write where writes are off, answered with the app API's headers", async () => {
     for (const path of [
       "/app/cards/createCard",
-      "/app/apiKeys/listUserApiKeys",
+      "/app/apiKeys/createUserApiKey",
+      "/app/billing/createCheckoutLink",
     ]) {
       const response = await appCall(path, {});
       expect(response.status).toBe(501);

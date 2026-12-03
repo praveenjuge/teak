@@ -41,6 +41,7 @@ describe("lockfile sync", () => {
     expect(isSnapshotFile("apps/docs/package.json")).toBe(true);
     expect(isSnapshotFile("bun.lock")).toBe(true);
     expect(isSnapshotFile("bunfig.toml")).toBe(true);
+    expect(isSnapshotFile("patches/@scope%2Fpkg@1.0.0.patch")).toBe(true);
     expect(isSnapshotFile("apps/docs/bun.lock.md")).toBe(false);
   });
 

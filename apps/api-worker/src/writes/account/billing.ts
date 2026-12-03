@@ -1,0 +1,171 @@
+import { isApprovedPolarProductId } from "@teak/convex/shared/polarPlans";
+import { normalizeErrorClass } from "@teak/convex/shared/telemetry";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { requirePolarApi } from "../../billing/polar";
+import { billingCustomers } from "../../global/schema";
+import {
+  billingDisabled,
+  readCurrentSubscription,
+  sessionProfile,
+} from "../../reads/account/profile";
+import { convexError, refuse } from "../context";
+import { queueBackendEvent } from "../outbox";
+import {
+  type AccountContext,
+  type AccountWrites,
+  accountWrite,
+} from "./context";
+
+// Plan checkout and the billing portal (`billing.ts`): Polar links for the
+// signed-in owner. A new Polar customer is mapped to the owner in D1
+// `billing_customers`, as the Polar component maps it. The analytics events
+// Convex sends straight to PostHog wait in the owner's vault outbox.
+
+// Polar's sandbox refuses mail domains that can't receive mail, so a dev
+// deployment's seeded accounts on reserved domains get an alias on Teak's own
+// domain (`polarCustomerIdentity`); production always uses the real address.
+const DEV_POLAR_CUSTOMER_EMAIL_DOMAIN = "teakvault.com";
+const RESERVED_EMAIL_DOMAIN =
+  /(^|\.)(example\.(com|net|org)|example|test|invalid|localhost)$/;
+
+const customerIdentity = (
+  ctx: AccountContext,
+  user: { email: string; teakUserId: string }
+): { email: string; metadata: Record<string, string> } => {
+  const domain = user.email.split("@").pop()?.toLowerCase() ?? "";
+  const isDev = ctx.env.TEAK_DEV_DEPLOYMENT?.trim().toLowerCase() === "true";
+  if (!(isDev && RESERVED_EMAIL_DOMAIN.test(domain))) {
+    return { email: user.email, metadata: { userId: user.teakUserId } };
+  }
+  const alias = user.teakUserId.replace(/[^A-Za-z0-9_-]/g, "-");
+  return {
+    email: `teak-dev+${alias}@${DEV_POLAR_CUSTOMER_EMAIL_DOMAIN}`,
+    metadata: { userId: user.teakUserId, email: user.email },
+  };
+};
+
+const assertBillingEnabled = (ctx: AccountContext) => {
+  if (billingDisabled(ctx)) {
+    throw refuse("BILLING_DISABLED", "Billing is off on this deployment.");
+  }
+};
+
+/** `getUserInfo`: the session's owner and address. */
+const billingUser = async (ctx: AccountContext) => {
+  const profile = await sessionProfile(ctx);
+  if (!profile) {
+    throw convexError("User not found");
+  }
+  return { teakUserId: profile._id, email: profile.email };
+};
+
+const customerRow = async (ctx: AccountContext, teakUserId: string) => {
+  const rows = await ctx.global
+    .select()
+    .from(billingCustomers)
+    .where(eq(billingCustomers.userId, teakUserId))
+    .limit(2);
+  if (rows.length > 1) {
+    throw new Error("unique() query returned more than one result");
+  }
+  return rows[0] ?? null;
+};
+
+/**
+ * `ensurePolarCustomer`: the owner's Polar customer, made on first checkout.
+ * Two checkouts at once may both make one; the first mapping stays, and the
+ * other customer is deleted.
+ */
+const ensurePolarCustomer = async (
+  ctx: AccountContext,
+  user: { email: string; teakUserId: string }
+): Promise<string> => {
+  const existing = await customerRow(ctx, user.teakUserId);
+  if (existing) {
+    return existing.id;
+  }
+  const polar = requirePolarApi(ctx.env);
+  const created = await polar.customers.create(customerIdentity(ctx, user));
+  if (!created.id) {
+    throw new Error("Customer not created");
+  }
+  await ctx.global
+    .insert(billingCustomers)
+    .values({ id: created.id, userId: user.teakUserId })
+    .onConflictDoNothing();
+  const stored = await customerRow(ctx, user.teakUserId);
+  if (!stored) {
+    throw new Error("Customer not stored");
+  }
+  if (stored.id !== created.id) {
+    await polar.customers.delete({ id: created.id }).catch((error: unknown) => {
+      console.error("[billing] duplicate customer not deleted", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+  }
+  return stored.id;
+};
+
+export const BILLING_WRITES: AccountWrites = {
+  "billing:createCheckoutLink": accountWrite(
+    z.strictObject({ productId: z.string() }),
+    async (ctx, { productId }) => {
+      assertBillingEnabled(ctx);
+      let teakUserId: string | undefined;
+      try {
+        const user = await billingUser(ctx);
+        teakUserId = user.teakUserId;
+        if (!isApprovedPolarProductId(productId)) {
+          throw convexError("Invalid product");
+        }
+        const customerId = await ensurePolarCustomer(ctx, user);
+        const checkout = await requirePolarApi(ctx.env).checkouts.create({
+          products: [productId],
+          allowDiscountCodes: true,
+          customerId,
+        });
+        return checkout.url;
+      } catch (error) {
+        if (teakUserId) {
+          const owner = teakUserId;
+          await ctx.vault((w) =>
+            queueBackendEvent(w, "checkout_failed", owner, {
+              error_class: normalizeErrorClass(error),
+            })
+          );
+        }
+        throw error;
+      }
+    }
+  ),
+  "billing:createCustomerPortal": accountWrite(
+    z.strictObject({}),
+    async (ctx) => {
+      assertBillingEnabled(ctx);
+      const user = await billingUser(ctx);
+      try {
+        const subscription = await readCurrentSubscription(
+          ctx,
+          user.teakUserId
+        );
+        if (!subscription?.customerId) {
+          throw convexError("No active subscription found");
+        }
+        const session = await requirePolarApi(ctx.env).customerSessions.create({
+          customerId: subscription.customerId,
+        });
+        await ctx.vault((w) =>
+          queueBackendEvent(w, "billing_portal_opened", user.teakUserId, {})
+        );
+        return session.customerPortalUrl;
+      } catch (error) {
+        console.error("[billing] portal failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        throw error;
+      }
+    }
+  ),
+};

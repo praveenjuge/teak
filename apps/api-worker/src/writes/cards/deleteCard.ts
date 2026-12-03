@@ -91,7 +91,7 @@ const deleteCardFolderRuleRows = (ctx: WriteContext, cardId: string) => {
 };
 
 /** `cardStorageObjectKeys`: every stored object the card owns. */
-const cardStorageObjectKeys = (card: CardDoc): string[] => {
+export const cardStorageObjectKeys = (card: CardDoc): string[] => {
   const metadata = card.metadata as
     | {
         linkCategory?: { rawStorageKey?: string };

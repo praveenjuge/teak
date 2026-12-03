@@ -7,11 +7,7 @@ import { buildPublicApiOpenApi } from "@teak/convex/shared/publicApiOpenApi/docu
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
-import {
-  resolveV1Caller,
-  takesV1CredentialsViaConvex,
-  type V1Caller,
-} from "../auth/v1Caller";
+import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -31,11 +27,10 @@ import { gatewayHeaders, respond } from "./v1/envelope";
 // `TEAK_API_SERVES_WRITES` is on (local stacks); elsewhere, and for every
 // write not ported yet, they answer 501.
 //
-// `/v1` takes no credential of its own yet: API keys and OAuth tokens move
-// with the API keys port (phase 12). Until then it answers the shadow
-// (src/shadow), which runs a read as the account the edge already
-// authorized, and, where writes are on, callers Convex vouches for
-// (src/auth/v1Caller.ts).
+// `/v1` takes API keys, checked against D1 (src/auth/v1Caller.ts), and the
+// shadow (src/shadow), which runs a read as the account the edge already
+// authorized. WorkOS Connect tokens wait for phase 13; until then, where
+// writes are on, Convex vouches for them.
 
 interface ReadEnv {
   Bindings: Env;
@@ -110,12 +105,7 @@ export const readRoutes = () => {
     const shadowCaller = shadowCallerOf(c.req.raw);
     if (
       kind !== "query" &&
-      !(
-        kind === "mutation" &&
-        writesOn(c.env) &&
-        !shadowCaller &&
-        servesAppWrite(fn.name)
-      )
+      !(writesOn(c.env) && !shadowCaller && servesAppWrite(fn.name))
     ) {
       return appJson(501, notServedBody(fn.name));
     }
@@ -135,13 +125,14 @@ export const readRoutes = () => {
     }
     const vault = vaultFor(c.env, teakUserId ?? NO_USER_VAULT);
     const body = await c.req.text();
-    if (kind === "mutation") {
+    if (kind !== "query") {
       return fromReadResponse(
         await vault.serveWrite({
           kind: "app",
           name: fn.name,
           body,
           requestUrl: c.req.url,
+          session,
           teakUserId,
         })
       );
@@ -177,18 +168,12 @@ export const readRoutes = () => {
     let caller: V1Caller | null = shadowCaller
       ? { teakUserId: shadowCaller, cardSource: "api" }
       : null;
-    if (!caller && takesV1CredentialsViaConvex(c.env)) {
-      const resolved = await resolveV1Caller(c.env, c.req.raw);
+    if (!caller) {
+      const resolved = await authorizeV1(c.env, c.req.raw);
       if (!("teakUserId" in resolved)) {
         return v1Answer(resolved.status, resolved.body, resolved.headers);
       }
       caller = resolved;
-    }
-    if (!caller) {
-      return v1Answer(401, {
-        code: "UNAUTHENTICATED",
-        error: "teak-api takes API keys and OAuth tokens from phase 12",
-      });
     }
     const vault = vaultFor(c.env, caller.teakUserId);
     if (isWrite) {

@@ -132,6 +132,19 @@ export const COPY_SPECS: readonly CopySpec[] = [
       "checkoutId",
     ]
   ),
+  inGlobal(
+    "polar:products",
+    global.billingProducts,
+    "Polar's catalog, not anyone's rows: each copy carries all of it, so a copied subscription finds its product. Polar's product webhooks keep it after the move.",
+    { where: "? IS NOT NULL" },
+    ["modifiedAt", "description"]
+  ),
+  inGlobal(
+    "apiKeys:apiKeys",
+    global.apiKeys,
+    "`/v1` finds a key by its lookup prefix before it knows the owner, so its vault.",
+    byUser("owner_id")
+  ),
   inVault("cards", vault.cards, PER_USER, LARGE_PAGE),
   inVault(
     "cardSearchDocuments",
@@ -200,15 +213,8 @@ export const COPY_SPECS: readonly CopySpec[] = [
   inVault("inboundEmailReceipts", vault.inboundEmailReceipts, PER_USER_SWEPT),
 ];
 
-/**
- * Component tables with a home in teak-api that the copy can't fill yet,
- * and the rate limiter's, which has none.
- */
+/** Component tables the copy leaves behind: the rate limiter's, which has no home. */
 export const NOT_COPIED_COMPONENT_TABLES: Record<string, string> = {
-  "apiKeys:apiKeys":
-    "D1 `api_keys`. The component's queries never return a key's hash, so the API keys port (phase 12) copies them.",
-  "polar:products":
-    "D1 `billing_products`. Polar's catalog, not a user's rows: filled from Polar by the billing port (phase 12), as Convex's product sync does.",
   "rateLimiterV2:rateLimits":
     "No home. Rate limits move to the Workers Rate Limiting binding and per-user quotas in the vault (phase 13); a moved account starts with fresh windows.",
 };

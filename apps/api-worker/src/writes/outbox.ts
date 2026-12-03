@@ -24,13 +24,24 @@ import type { WriteContext } from "./context";
 type CardDoc = Doc<"cards">;
 type DispatchDoc = Doc<"workflowDispatches">;
 
+/**
+ * Work teak-api records that Convex starts some other way (an action it
+ * schedules, or a call inside a Workflow step): an edge identity cache entry
+ * to drop, a deleted account's vectors and its PostHog person. Phase 13's
+ * dispatcher sends them with the rest.
+ */
+export type TeakApiDispatchKind =
+  | "purgeEdgeIdentity"
+  | "purgeUserVectors"
+  | "deleteAnalyticsPerson";
+
 interface NewDispatch {
   cardId?: string;
   delayMs?: number;
   instanceId?: string;
   key: string;
   keys?: string[];
-  kind: DispatchDoc["kind"];
+  kind: DispatchDoc["kind"] | TeakApiDispatchKind;
   params?: unknown;
   reset?: true;
   rev?: number;
@@ -95,7 +106,9 @@ export const queueBackendEvent = <Name extends ServerEventName>(
   ctx: WriteContext,
   event: Name,
   distinctId: string | undefined,
-  properties: ServerEventCatalog[Name]
+  properties: ServerEventCatalog[Name],
+  /** Person properties to set with the event (`{ set: { plan } }`). */
+  set?: Record<string, unknown>
 ): void => {
   insertDispatch(ctx, {
     key: "analytics",
@@ -104,6 +117,7 @@ export const queueBackendEvent = <Name extends ServerEventName>(
       ...(distinctId ? { distinctId } : {}),
       event,
       properties: { surface: "backend", ...properties },
+      ...(set ? { set } : {}),
       timestamp: new Date(ctx.now).toISOString(),
       uuid: crypto.randomUUID(),
     },

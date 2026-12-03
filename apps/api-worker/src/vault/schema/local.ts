@@ -1,4 +1,10 @@
-import { index, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
 import { convexSystemFields, flag, json, whole } from "../../schema/columns";
 
 // Tables teak-api keeps for itself, with no Convex table to copy from.
@@ -57,4 +63,25 @@ export const rateLimits = sqliteTable(
     ts: real("ts").notNull(),
   },
   (t) => [index("rate_limits_name_key").on(t.name, t.key)]
+);
+
+/**
+ * Work a write leaves for later inside the vault: Convex's
+ * `ctx.scheduler.runAfter(delay, ...)` with a delay, such as a deleted
+ * folder's cleanup once its Undo window closes. The vault's alarm runs each
+ * task when it is due, in a write of its own (src/writes/tasks.ts). Nothing
+ * here leaves the vault, and nothing copies it.
+ */
+export const vaultTasks = sqliteTable(
+  "vault_tasks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** The task's name in `VAULT_TASKS`. */
+    name: text("name").notNull(),
+    /** Its arguments, as JSON. */
+    args: text("args", { mode: "json" }).notNull(),
+    runAt: integer("run_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (t) => [index("vault_tasks_run_at").on(t.runAt)]
 );

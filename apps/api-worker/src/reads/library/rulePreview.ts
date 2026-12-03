@@ -70,7 +70,10 @@ const folderNamed = (
   ).find((folder) => folder.deletingAt === undefined);
 
 /** `normalizeSmartFolderQuery`. */
-const normalizeSmartFolderQuery = (ctx: VaultReader, query: string): string => {
+export const normalizeSmartFolderQuery = (
+  ctx: VaultReader,
+  query: string
+): string => {
   const parsed = parseSearchQuery(query);
   const command =
     parsed.qualifiers.length === 0 &&
@@ -111,7 +114,10 @@ const normalizeSmartFolderQuery = (ctx: VaultReader, query: string): string => {
 };
 
 /** `normalizeAutoFileQuery`. */
-const normalizeAutoFileQuery = (ctx: VaultReader, raw: string): string => {
+export const normalizeAutoFileQuery = (
+  ctx: VaultReader,
+  raw: string
+): string => {
   if (!raw.trim()) {
     throw invalidInput(FOLDER_ERROR_MESSAGES.EMPTY_RULE_QUERY);
   }
@@ -172,13 +178,13 @@ const cardHasTag = (card: CardDoc, key: string) =>
     (cardTag) => tagKey(cardTag) === key
   );
 
-type RuleMatcher = (card: CardDoc, text: string) => boolean;
+export type RuleMatcher = (card: CardDoc, text: string) => boolean;
 
 /**
  * `buildRuleMatcher`: `resolveSearch` with `{ archived: "include" }` and
  * `matchesCardSearch`, or null when the search matches nothing.
  */
-const buildRuleMatcher = (
+export const buildRuleMatcher = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   autoFileQuery: string
 ): RuleMatcher | null => {

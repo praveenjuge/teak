@@ -72,10 +72,16 @@ export const COPIED_BY_PARENT = [
   "cardSearchTagSyncStates",
 ] as const satisfies readonly TableNames[];
 
-/** Rows from components, read through their own queries. */
+/**
+ * Rows from components, read through their own queries. Polar's products are
+ * its catalog, not the user's rows: every copy carries the whole catalog, so
+ * a moved account's subscription finds its product.
+ */
 export const COPIED_FROM_COMPONENTS = [
   "polar:customers",
   "polar:subscriptions",
+  "polar:products",
+  "apiKeys:apiKeys",
 ] as const;
 
 /** Tables the copy leaves in Convex, and why. */
@@ -201,13 +207,33 @@ const readByParent = async (
   return { docs, cursor: cards.isDone ? null : cards.continueCursor };
 };
 
-// A user has one Polar customer and a handful of subscriptions, so each is
-// one page. The component's queries leave out `_id` and `_creationTime`.
+// A user has one Polar customer and a handful of subscriptions, and Polar's
+// catalog a handful of products, so each is one page; Polar's queries leave
+// out `_id` and `_creationTime`. API keys come a page at a time, as stored
+// (hashes included: teak-api checks keys against them), through the query
+// Teak's patch adds to the component (patches/@vllnt%2Fconvex-api-keys*).
 const readFromComponent = async (
   ctx: QueryCtx,
   table: (typeof COPIED_FROM_COMPONENTS)[number],
-  userId: string
+  userId: string,
+  cursor: string | null,
+  numItems: number
 ): Promise<Page> => {
+  if (table === "apiKeys:apiKeys") {
+    return await ctx.runQuery(components.apiKeys.queries.exportOwnerKeys, {
+      ownerId: userId,
+      cursor,
+      numItems,
+    });
+  }
+  if (table === "polar:products") {
+    return {
+      docs: await ctx.runQuery(components.polar.lib.listProducts, {
+        includeArchived: true,
+      }),
+      cursor: null,
+    };
+  }
   if (table === "polar:customers") {
     const customer = await ctx.runQuery(
       components.polar.lib.getCustomerByUserId,
@@ -270,7 +296,7 @@ export const readPage = internalQuery({
       return await readByParent(ctx, table, userId, cursor, numItems);
     }
     if (isOneOf(COPIED_FROM_COMPONENTS, table)) {
-      return await readFromComponent(ctx, table, userId);
+      return await readFromComponent(ctx, table, userId, cursor, numItems);
     }
     throw new Error(`account_copy_unknown_table:${table}`);
   },

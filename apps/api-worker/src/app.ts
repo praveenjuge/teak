@@ -8,10 +8,12 @@ import {
   type WorkosSession,
   workosKeySet,
 } from "./auth/workosSession";
+import { handlePolarWebhook } from "./billing/polar";
 import type { Env } from "./env";
 import { checkHealth } from "./health";
 import { internalRoutes, type RunCopy } from "./internal";
 import { readRoutes } from "./reads/routes";
+import { vaultFor } from "./vault/userVault";
 
 interface AppEnv {
   Bindings: Env;
@@ -162,6 +164,20 @@ export const createApp = ({
   app.use("/app/session", checkSession(keySet, { required: true }));
   app.use("/app/*", checkSession(keySet, { required: false }));
   app.openapi(sessionRoute, (c) => c.json(c.get("session"), 200));
+
+  // Polar's webhooks, verified here (src/billing/polar.ts). Like every write,
+  // only where teak-api takes writes, and only with Polar's signing secret.
+  app.post("/polar/events", async (c) => {
+    if (c.env.TEAK_API_SERVES_WRITES !== "true") {
+      return c.json(
+        errorBody("NOT_SERVED", "teak-api doesn't take writes here yet"),
+        501
+      );
+    }
+    return await handlePolarWebhook(c.req.raw, c.env, (event) =>
+      vaultFor(c.env, event.teakUserId).recordAccountEvent(event)
+    );
+  });
 
   app.route(
     "/internal",

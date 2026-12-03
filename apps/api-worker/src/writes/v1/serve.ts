@@ -1,6 +1,12 @@
 import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
 import { ReadError, type ReadResponse } from "../../reads/appApi";
 import { gatewayHeaders, respond, V1Error } from "../../reads/v1/envelope";
+import { FOLDER_V1_FAILURE_MESSAGES, FOLDER_V1_WRITES } from "../folders/v1";
+import {
+  HIGHLIGHT_V1_FAILURE_MESSAGES,
+  HIGHLIGHT_V1_WRITES,
+} from "../highlights/v1";
+import { TAG_V1_FAILURE_MESSAGES, TAG_V1_WRITES } from "../tags/v1";
 import {
   CARD_V1_WRITES,
   V1_FAILURE_MESSAGES,
@@ -93,8 +99,20 @@ const failure = (error: unknown, fallbackMessage: string): ReadResponse => {
 };
 
 const V1_WRITES = new Map(
-  Object.entries(CARD_V1_WRITES) as [PublicApiOperationId, V1Write][]
+  Object.entries({
+    ...CARD_V1_WRITES,
+    ...FOLDER_V1_WRITES,
+    ...TAG_V1_WRITES,
+    ...HIGHLIGHT_V1_WRITES,
+  }) as [PublicApiOperationId, V1Write][]
 );
+
+const FAILURE_MESSAGES: Partial<Record<PublicApiOperationId, string>> = {
+  ...V1_FAILURE_MESSAGES,
+  ...FOLDER_V1_FAILURE_MESSAGES,
+  ...TAG_V1_FAILURE_MESSAGES,
+  ...HIGHLIGHT_V1_FAILURE_MESSAGES,
+};
 
 /** Whether teak-api serves this `/v1` write. */
 export const servesV1Write = (operationId: PublicApiOperationId) =>
@@ -109,7 +127,7 @@ export const runV1Write = async (
   if (!handler) {
     throw new Error(`teak-api has no write ${operationId}`);
   }
-  const fallback = V1_FAILURE_MESSAGES[operationId] ?? "The request failed";
+  const fallback = FAILURE_MESSAGES[operationId] ?? "The request failed";
   try {
     const answer = await handler(call);
     if (answer.status === 204) {
