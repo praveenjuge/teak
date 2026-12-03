@@ -1,0 +1,366 @@
+import {
+  APP_API_PATH_PREFIX,
+  type AppApiFunctionName,
+  appApiFunctionFor,
+} from "@teak/convex/shared/appApiContract";
+import { matchPublicApiOperation } from "@teak/convex/shared/publicApiContract";
+import type { Env } from "../env";
+import { type Comparison, compareAnswers, type Json } from "./compare";
+
+// Shadow reads, teak-api's side. The edge proxy (apps/core-worker,
+// src/edge/shadowReads.ts) hands over each read of a shadowed account with
+// Convex's answer; teak-api runs the same request on its own routes and
+// stores how the answers compare in D1 `shadow_reads`. The vault holds
+// Convex as of its latest copy, so a difference while the account had
+// written since that copy started, or while a copy ran, is `stale`, not a
+// fault (`src/shadow/freshness.ts` keeps the copy recent).
+
+/** What the edge sends for one read (core-worker's `ShadowReadInput`). */
+export interface ShadowReadInput {
+  at: number;
+  authorization: string | null;
+  body: string | null;
+  convex: { body: string; status: number };
+  method: string;
+  path: string;
+  search: string;
+  teakUserId: string;
+}
+
+export type ShadowOutcome = "differs" | "error" | "match" | "skipped" | "stale";
+
+/** What one shadowed read found, as recorded. */
+export interface ShadowResult {
+  comparison?: Comparison;
+  outcome: ShadowOutcome;
+  reason?: string;
+  route: string;
+}
+
+/** Runs a request on teak-api's own routes, as the shadowed account. */
+export type RunRead = (
+  request: Request,
+  teakUserId: string
+) => Promise<Response>;
+
+/** App functions whose answer is a ranked list: compared as a set. */
+const RANKED_APP_READS = new Set<AppApiFunctionName>([
+  "cards:searchCardLinkSuggestions",
+  "cards:searchCards",
+  "cards:searchCardsPaginated",
+  "cards:searchMobileCardSummariesPaginated",
+]);
+
+/** Reads whose data reaches teak-api in a later phase, and when. */
+const NOT_YET_SERVED: Record<string, string> = {
+  "apiKeys:listUserApiKeys":
+    "API keys live in Convex's API keys component until phase 12 copies them",
+};
+
+interface ReadRoute {
+  /** Convex answers a read with a cursor it wrote; teak-api can't read it. */
+  convexCursor: boolean;
+  name: string;
+  ranked: boolean;
+}
+
+const parseJson = (text: string | null): unknown => {
+  if (!text?.trim()) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+const hasCursor = (value: unknown): boolean => {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const paginationOpts = (
+    value as { paginationOpts?: { cursor?: unknown; endCursor?: unknown } }
+  ).paginationOpts;
+  return (
+    typeof paginationOpts?.cursor === "string" ||
+    typeof paginationOpts?.endCursor === "string"
+  );
+};
+
+/** The read a request is, or null when it isn't one teak-api shadows. */
+export const readRoute = (input: ShadowReadInput): ReadRoute | null => {
+  if (input.path.startsWith(APP_API_PATH_PREFIX)) {
+    const fn = appApiFunctionFor(input.path);
+    return fn
+      ? {
+          convexCursor: hasCursor(parseJson(input.body)),
+          name: fn.name,
+          ranked: RANKED_APP_READS.has(fn.name),
+        }
+      : null;
+  }
+  const match = matchPublicApiOperation(input.method, input.path);
+  if (!match) {
+    return null;
+  }
+  const query = new URLSearchParams(input.search);
+  return {
+    convexCursor: Boolean(query.get("cursor")),
+    name: match.operationId,
+    ranked:
+      match.operationId === "listCards" &&
+      Boolean(query.get("q") || query.get("similarTo")),
+  };
+};
+
+export interface AccountState {
+  copyFinishedAt: number | null;
+  copyStartedAt: number | null;
+  lastWriteAt: number | null;
+}
+
+/** Whether the vault may hold an older account than Convex answered from. */
+export const isCopyBehind = (state: AccountState, at: number): boolean => {
+  if (state.copyStartedAt === null) {
+    return true;
+  }
+  const copying =
+    state.copyFinishedAt === null || state.copyFinishedAt < state.copyStartedAt;
+  const wroteSince =
+    state.lastWriteAt !== null && state.lastWriteAt >= state.copyStartedAt;
+  return copying || wroteSince || at < state.copyStartedAt;
+};
+
+export const readAccountState = async (
+  db: D1Database,
+  teakUserId: string
+): Promise<AccountState> => {
+  const row = await db
+    .prepare(
+      "SELECT last_write_at, copy_started_at, copy_finished_at FROM shadow_accounts WHERE teak_user_id = ?"
+    )
+    .bind(teakUserId)
+    .first<{
+      copy_finished_at: number | null;
+      copy_started_at: number | null;
+      last_write_at: number | null;
+    }>();
+  return {
+    copyFinishedAt: row?.copy_finished_at ?? null,
+    copyStartedAt: row?.copy_started_at ?? null,
+    lastWriteAt: row?.last_write_at ?? null,
+  };
+};
+
+/** Records a write of the account: its copy is behind from `at` on. */
+export const noteShadowWrite = async (
+  db: D1Database,
+  { at, teakUserId }: { at: number; teakUserId: string }
+) => {
+  await db
+    .prepare(
+      "INSERT INTO shadow_accounts (teak_user_id, last_write_at) VALUES (?, ?) ON CONFLICT (teak_user_id) DO UPDATE SET last_write_at = max(coalesce(last_write_at, 0), excluded.last_write_at)"
+    )
+    .bind(teakUserId, at)
+    .run();
+};
+
+interface Recorded {
+  comparison?: Comparison;
+  outcome: ShadowOutcome;
+  reason?: string;
+  teakApiMs?: number;
+  teakApiStatus?: number;
+}
+
+const record = async (
+  db: D1Database,
+  input: ShadowReadInput,
+  route: string,
+  state: AccountState,
+  result: Recorded
+) => {
+  await db
+    .prepare(
+      "INSERT INTO shadow_reads (at, teak_user_id, route, method, path, outcome, reason, convex_status, teak_api_status, teak_api_ms, differences, copy_started_at, last_write_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    )
+    .bind(
+      input.at,
+      input.teakUserId,
+      route,
+      input.method,
+      `${input.path}${input.search}`.slice(0, 2000),
+      result.outcome,
+      result.reason ?? null,
+      input.convex.status,
+      result.teakApiStatus ?? null,
+      result.teakApiMs ?? null,
+      result.comparison && !result.comparison.match
+        ? JSON.stringify({
+            items: result.comparison.differences,
+            truncated: result.comparison.truncated,
+          })
+        : null,
+      state.copyStartedAt,
+      state.lastWriteAt
+    )
+    .run();
+  if (result.outcome !== "match") {
+    console.log("[shadow]", {
+      route,
+      outcome: result.outcome,
+      reason: result.reason,
+      differences: result.comparison?.differences.length,
+    });
+  }
+};
+
+const ensureAccount = async (db: D1Database, teakUserId: string) => {
+  await db
+    .prepare(
+      "INSERT INTO shadow_accounts (teak_user_id) VALUES (?) ON CONFLICT (teak_user_id) DO NOTHING"
+    )
+    .bind(teakUserId)
+    .run();
+};
+
+/** Runs one shadowed read and records how it compares. */
+export const runShadowRead = async (
+  env: Pick<Env, "CONVEX_SITE_URL" | "GLOBAL_DB">,
+  runRead: RunRead,
+  input: ShadowReadInput
+): Promise<ShadowResult | null> => {
+  const route = readRoute(input);
+  if (!route) {
+    return null;
+  }
+  const db = env.GLOBAL_DB;
+  await ensureAccount(db, input.teakUserId);
+  const state = await readAccountState(db, input.teakUserId);
+  const skip = async (reason: string): Promise<ShadowResult> => {
+    await record(db, input, route.name, state, { outcome: "skipped", reason });
+    return { outcome: "skipped", reason, route: route.name };
+  };
+  if (state.copyStartedAt === null) {
+    return await skip("the account has no copy yet");
+  }
+  if (route.convexCursor) {
+    return await skip("Convex's cursor");
+  }
+  const notYet = NOT_YET_SERVED[route.name];
+  if (notYet) {
+    return await skip(notYet);
+  }
+  const convexBody = parseJson(input.convex.body);
+  if (convexBody === undefined) {
+    return await skip("Convex's answer isn't JSON");
+  }
+
+  const headers = new Headers();
+  if (input.authorization) {
+    headers.set("Authorization", input.authorization);
+  }
+  if (input.body !== null) {
+    headers.set("Content-Type", "application/json");
+  }
+  // On the origin Convex answered from: answers build links from it.
+  const origin = env.CONVEX_SITE_URL
+    ? new URL(env.CONVEX_SITE_URL).origin
+    : "https://teak-api.shadow";
+  const request = new Request(`${origin}${input.path}${input.search}`, {
+    method: input.method,
+    headers,
+    body: input.body,
+  });
+  const started = Date.now();
+  let teakApi: { body: unknown; status: number };
+  try {
+    const response = await runRead(request, input.teakUserId);
+    const text = await response.text();
+    teakApi = { status: response.status, body: parseJson(text) };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    await record(db, input, route.name, state, {
+      outcome: "error",
+      reason,
+      teakApiMs: Date.now() - started,
+    });
+    return { outcome: "error", reason, route: route.name };
+  }
+  const teakApiMs = Date.now() - started;
+  const comparison = compareAnswers(
+    { status: input.convex.status, body: convexBody as Json },
+    {
+      status: teakApi.status,
+      body: (teakApi.body === undefined ? null : teakApi.body) as Json,
+    },
+    { ranked: route.ranked }
+  );
+  let outcome: ShadowOutcome = "match";
+  if (!comparison.match) {
+    outcome = isCopyBehind(state, input.at) ? "stale" : "differs";
+  }
+  await record(db, input, route.name, state, {
+    comparison,
+    outcome,
+    teakApiMs,
+    teakApiStatus: teakApi.status,
+  });
+  return { comparison, outcome, route: route.name };
+};
+
+export interface ShadowSummary {
+  accounts: Record<string, unknown>[];
+  byRoute: { count: number; outcome: string; route: string }[];
+  latest: Record<string, unknown>[];
+  outcomes: Record<string, number>;
+  since: number;
+}
+
+/**
+ * What the shadow found since `since`: how many reads came out each way,
+ * per route, the latest reads that didn't match, and each account's copy.
+ * The gate reads it: no unexplained `differs`.
+ */
+export const shadowSummary = async (
+  db: D1Database,
+  since: number
+): Promise<ShadowSummary> => {
+  const [byRoute, latest, accounts] = await Promise.all([
+    db
+      .prepare(
+        "SELECT route, outcome, count(*) AS count FROM shadow_reads WHERE at >= ? GROUP BY route, outcome ORDER BY route, outcome"
+      )
+      .bind(since)
+      .all<{ count: number; outcome: string; route: string }>(),
+    db
+      .prepare(
+        "SELECT at, route, method, path, outcome, reason, convex_status, teak_api_status, teak_api_ms, differences FROM shadow_reads WHERE at >= ? AND outcome IN ('differs', 'error') ORDER BY at DESC LIMIT 50"
+      )
+      .bind(since)
+      .all<Record<string, unknown>>(),
+    db
+      .prepare(
+        "SELECT teak_user_id, last_write_at, copy_started_at, copy_finished_at, copy_ok, copy_error FROM shadow_accounts"
+      )
+      .all<Record<string, unknown>>(),
+  ]);
+  const outcomes: Record<string, number> = {};
+  for (const row of byRoute.results) {
+    outcomes[row.outcome] = (outcomes[row.outcome] ?? 0) + row.count;
+  }
+  return {
+    since,
+    outcomes,
+    byRoute: byRoute.results,
+    latest: latest.results.map((row) => ({
+      ...row,
+      differences:
+        typeof row.differences === "string"
+          ? JSON.parse(row.differences)
+          : null,
+    })),
+    accounts: accounts.results,
+  };
+};

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createApp } from "./app";
 import type { CopyReport } from "./copy/copyAccount";
 import type { Env } from "./env";
+import { fakeD1, migratedGlobalDb } from "./test/storage";
 
 const TOKEN = "admin-token-for-tests";
 const SOURCE = {
@@ -10,6 +11,7 @@ const SOURCE = {
 };
 
 const copies: { siteUrl: string; userId: string }[] = [];
+const globalDb = migratedGlobalDb();
 const report = (userId: string): CopyReport => ({
   userId,
   ok: true,
@@ -36,7 +38,7 @@ const copy = (
       method: "POST",
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     },
-    { WORKOS_CLIENT_ID: "client", ...env } as Env
+    { WORKOS_CLIENT_ID: "client", GLOBAL_DB: fakeD1(globalDb), ...env } as Env
   );
 
 describe("POST /internal/accounts/:userId/copy", () => {
@@ -52,6 +54,14 @@ describe("POST /internal/accounts/:userId/copy", () => {
     expect(copies).toEqual([
       { siteUrl: SOURCE.CONVEX_SITE_URL, userId: "teak_owner" },
     ]);
+    // Shadow reads compare against the copy from its start on.
+    expect(
+      globalDb
+        .query(
+          "SELECT copy_ok, copy_error, copy_finished_at >= copy_started_at AS finished FROM shadow_accounts WHERE teak_user_id = 'teak_owner'"
+        )
+        .get()
+    ).toEqual({ copy_ok: 1, copy_error: null, finished: 1 });
   });
 
   test("doesn't exist where no admin token is set", async () => {

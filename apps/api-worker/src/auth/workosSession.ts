@@ -10,6 +10,7 @@ import {
 import {
   createRemoteJWKSet,
   errors,
+  type JWTPayload,
   type JWTVerifyGetKey,
   jwtVerify,
 } from "jose";
@@ -19,6 +20,12 @@ export interface WorkosSession {
   emailVerified: boolean;
   sessionId: string;
   workosUserId: string;
+}
+
+/** A verified session and every claim of its token. */
+export interface VerifiedSession {
+  claims: JWTPayload;
+  session: WorkosSession;
 }
 
 // One key set per JWKS URL for the isolate's life: jose caches the keys and
@@ -88,7 +95,15 @@ const readingKeys =
 export const verifyWorkosSession = async (
   token: string,
   { clientId, keySet }: { clientId: string; keySet: JWTVerifyGetKey }
-): Promise<WorkosSession | null> => {
+): Promise<WorkosSession | null> =>
+  (await verifyWorkosSessionClaims(token, { clientId, keySet }))?.session ??
+  null;
+
+/** `verifyWorkosSession`, with the token's claims. */
+export const verifyWorkosSessionClaims = async (
+  token: string,
+  { clientId, keySet }: { clientId: string; keySet: JWTVerifyGetKey }
+): Promise<VerifiedSession | null> => {
   if (!WORKOS_CLIENT_ID.test(clientId)) {
     throw new Error("WORKOS_CLIENT_ID must be a WorkOS client ID.");
   }
@@ -116,10 +131,13 @@ export const verifyWorkosSession = async (
     return null;
   }
   return {
-    workosUserId: sub,
-    sessionId: sid,
-    // AuthKit's JWT template names it `email_verified`.
-    emailVerified: payload.email_verified === true,
+    claims: payload,
+    session: {
+      workosUserId: sub,
+      sessionId: sid,
+      // AuthKit's JWT template names it `email_verified`.
+      emailVerified: payload.email_verified === true,
+    },
   };
 };
 

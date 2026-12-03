@@ -264,3 +264,55 @@ export const apiKeys = sqliteTable(
     index("api_keys_owner_env_status").on(t.ownerId, t.env, t.status),
   ]
 );
+
+// Shadow reads (src/shadow): while teak-api runs dark, the edge proxy hands
+// it the reads of the accounts it shadows, with Convex's answers, and these
+// tables keep what teak-api found. Not Convex tables; nothing copies them.
+
+/** A shadowed account: when its copy ran and when it last wrote. */
+export const shadowAccounts = sqliteTable("shadow_accounts", {
+  teakUserId: text("teak_user_id").primaryKey(),
+  /** The newest write the edge saw from the account. */
+  lastWriteAt: whole("last_write_at"),
+  /** When the latest copy started: the vault holds Convex as of then. */
+  copyStartedAt: whole("copy_started_at"),
+  /** When that copy ended, null while it runs. */
+  copyFinishedAt: whole("copy_finished_at"),
+  /** Whether that copy's check found every table equal. */
+  copyOk: flag("copy_ok"),
+  copyError: text("copy_error"),
+});
+
+/**
+ * One shadowed read. `outcome` is `match`; `differs`, an unexplained
+ * difference; `stale`, a difference while the copy was behind (the account
+ * wrote after it started, or it was running); `skipped`, a read teak-api
+ * can't repeat (a Convex cursor, no copy yet); or `error`, teak-api failed.
+ */
+export const shadowReads = sqliteTable(
+  "shadow_reads",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    at: whole("at").notNull(),
+    teakUserId: text("teak_user_id").notNull(),
+    /** The `/v1` operation ID or the app function's name. */
+    route: text("route").notNull(),
+    method: text("method").notNull(),
+    path: text("path").notNull(),
+    outcome: text("outcome", {
+      enum: ["match", "differs", "stale", "skipped", "error"],
+    }).notNull(),
+    reason: text("reason"),
+    convexStatus: whole("convex_status").notNull(),
+    teakApiStatus: whole("teak_api_status"),
+    teakApiMs: whole("teak_api_ms"),
+    differences: json("differences"),
+    copyStartedAt: whole("copy_started_at"),
+    lastWriteAt: whole("last_write_at"),
+  },
+  (t) => [
+    index("shadow_reads_at").on(t.at),
+    index("shadow_reads_outcome_at").on(t.outcome, t.at),
+    index("shadow_reads_route_at").on(t.route, t.at),
+  ]
+);

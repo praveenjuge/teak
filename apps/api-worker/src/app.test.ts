@@ -205,11 +205,21 @@ describe("routes", () => {
   });
 
   test("answers 404 for an unknown route", async () => {
-    const response = await get("/v1/cards", stubEnv());
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({
-      code: "NOT_FOUND",
-      error: "No such route",
+    for (const path of ["/v1/nope", "/nope"]) {
+      const response = await get(path, stubEnv());
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({
+        code: "NOT_FOUND",
+        error: "No such route",
+      });
+    }
+  });
+
+  test("answers a /v1 read 401 until it takes API credentials", async () => {
+    const response = await get("/v1/cards", stubEnv(), {
+      Authorization: "Bearer teak_sk_test",
     });
+    expect(response.status).toBe(401);
+    expect((await response.json()).code).toBe("UNAUTHENTICATED");
   });
 });

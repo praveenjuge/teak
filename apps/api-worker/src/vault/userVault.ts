@@ -6,6 +6,13 @@ import type { Row } from "../copy/codec";
 import { type DigestResult, vaultStore, type WriteResult } from "../copy/store";
 import { codecFor, copySpec } from "../copy/tables";
 import type { Env } from "../env";
+import {
+  d1Runner,
+  type ReadCall,
+  type ReadResponse,
+  serveRead,
+  sqliteRunner,
+} from "../reads/serve";
 import * as schema from "./schema";
 
 /** The migrations the vault bundles; a woken vault has applied all of them. */
@@ -42,6 +49,20 @@ export class UserVault extends DurableObject<Env> {
         .onConflictDoNothing()
         .run();
     });
+  }
+
+  /**
+   * Answers a read (src/reads): the Convex function or handler for it runs
+   * here, reading this vault's SQLite in place and D1 for global tables.
+   */
+  serveRead(call: ReadCall): Promise<ReadResponse> {
+    return serveRead(
+      {
+        vault: sqliteRunner(this.ctx.storage.sql),
+        global: d1Runner(this.env.GLOBAL_DB),
+      },
+      call
+    );
   }
 
   /** How many migrations this vault has applied. */

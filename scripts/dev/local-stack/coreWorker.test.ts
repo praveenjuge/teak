@@ -74,6 +74,8 @@ const bindingNames = (config: Record<string, unknown>): string[] => {
 const LEFT_OUT: Record<string, string> = {
   BROWSER:
     "Browser Run needs a Cloudflare account; without it screenshots fail as they do when the service is down",
+  TEAK_API:
+    "Shadow reads compare production's Convex with teak-api; locally, scripts/dev/compare-reads.ts runs the same comparison",
 };
 
 describe("coreWorkerConfigs matches the deployed Worker", () => {

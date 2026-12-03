@@ -78,6 +78,11 @@ export interface TeakApiOptions {
    * unbound, where no Core Worker runs beside teak-api.
    */
   coreWorker?: string;
+  /**
+   * The local files Worker's origin and signing secret, which Convex's
+   * functions read to sign file links, as the local Convex backend does.
+   */
+  files?: { base: string; signingSecret: string };
   /** Wipe the local D1 and vaults first (the E2E stack starts empty). */
   fresh: boolean;
   /** `dev` beside the shared deployment, `e2e` on the local stack. */
@@ -121,6 +126,12 @@ export const teakApiConfig = (
       WORKOS_CLIENT_ID: options.workos.clientId,
       ...(options.workos.apiBaseUrl
         ? { WORKOS_API_BASE_URL: options.workos.apiBaseUrl }
+        : {}),
+      ...(options.files
+        ? {
+            FILES_BASE: options.files.base,
+            FILES_SIGNING_SECRET: options.files.signingSecret,
+          }
         : {}),
       ...(options.copySource
         ? {

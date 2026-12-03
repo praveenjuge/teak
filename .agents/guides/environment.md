@@ -57,15 +57,30 @@ fallback, then is deleted.
 teak-api (`apps/api-worker/wrangler.jsonc`) is deployed by Workers Builds
 from `main` too, with no build variables: it runs `bun install` and
 `bun run deploy`, which applies `teak-global`'s D1 migrations, then deploys.
-Its one runtime value, `WORKOS_CLIENT_ID`, is a var in its config, and it
-holds no secrets yet. Its account copy (`/internal`, see `architecture.mdx`)
-needs three more, none set on the deployed Worker: `CONVEX_SITE_URL` (a var),
-the matching deployment's own `WORKFLOW_RPC_SECRET` and
-`TEAK_API_ADMIN_TOKEN` (`bunx wrangler secret put` from `apps/api-worker`).
-Setting them on production is the owner's call, made when an account first
-moves; until then the routes answer 404. Locally, beside the shared dev
-deployment, its `WORKFLOW_RPC_SECRET` goes only in the ignored
-`.agents/.state/teak-api/dev/.dev.vars`; never the production one.
+Its config holds `WORKOS_CLIENT_ID` as a var. Since the account copy ran on
+Dec 3, 2026, the deployed Worker also holds `CONVEX_SITE_URL` and production
+Convex's own `WORKFLOW_RPC_SECRET` as secrets (put with `bunx wrangler secret
+put` from `apps/api-worker`), which the copy and the shadow cron read;
+`TEAK_API_ADMIN_TOKEN`, which opens `/internal`, is put only while an owner
+uses those routes and deleted after (`echo y | bunx wrangler secret delete`).
+Locally, beside the shared dev deployment, its `WORKFLOW_RPC_SECRET` goes only
+in the ignored `.agents/.state/teak-api/dev/.dev.vars`; never the production
+one.
+
+teak-api runs Convex's own read functions, which read Convex's environment
+through `process.env`, so before its answers can match production's it needs
+the production Convex values they read, put on teak-api with the owner's OK:
+`FILES_BASE` and the shared `FILES_SIGNING_SECRET` (file links; this makes
+teak-api one more holder of that shared secret, synced from the Core Worker's
+value) and the four public `WORKOS_CONNECT_*_CLIENT_ID` values (Connected
+apps). Values Convex production leaves unset (`TEAK_DEV_DEPLOYMENT`,
+`BILLING_DISABLED`, `PUBLIC_ORIGIN`, `WORKOS_RESOURCE_ORIGIN`) stay unset.
+
+Shadow reads (architecture.mdx, "teak-api") are on while the production Core
+Worker holds two secrets naming the one account they compare,
+`TEAK_API_SHADOW_TEAK_USER_ID` and `TEAK_API_SHADOW_WORKOS_USER_ID`; deleting
+either turns them off. They are the owner's to put: shadow mode reads
+production data for that account and copies it into teak-api on a schedule.
 
 Save by email runs in the Core Worker (`apps/core-worker/src/email`) and adds
 one secret, `EMAIL_INBOUND_SIGNING_SECRET`: one value per environment, set in
