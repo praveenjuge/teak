@@ -23,6 +23,7 @@
     {
       "binding": "GLOBAL_DB",
       "database_name": "teak-global",
+      "database_id": "350286e4-a3ef-4953-8cf3-d859e89c918d",
       "migrations_dir": "migrations/global"
     }
   ],
