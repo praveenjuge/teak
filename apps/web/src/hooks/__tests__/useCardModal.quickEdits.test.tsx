@@ -13,23 +13,14 @@ interface Write {
 }
 const writes: Write[] = [];
 const settles: Array<() => void> = [];
-const realConvexReact = await import("convex/react");
 const write = (args: unknown) => {
   writes.push(args as Write);
   return new Promise<null>((resolve) => settles.push(() => resolve(null)));
 };
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useConvex: () => ({}),
-  useMutation: () =>
-    Object.assign(write, { withOptimisticUpdate: () => write }),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-}));
+// The real hooks, over a fake app API: every write goes to `write`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => write(call.args));
 
 const notices: string[] = [];
 mock.module("sonner", () => ({
@@ -70,12 +61,20 @@ async function renderHook(card: Record<string, unknown>) {
     return null;
   }
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
+    )
+  );
   return () => hook;
 }
 
+// Writes go out one at a time, a tick after they're made.
 const settleAll = () =>
   act(async () => {
+    await transport.settle();
     for (const settle of settles.splice(0)) {
       settle();
     }

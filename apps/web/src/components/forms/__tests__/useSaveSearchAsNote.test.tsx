@@ -10,26 +10,15 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const saves: unknown[] = [];
 let finishSave: (() => void) | undefined;
 const { TestRouter } = await import("@/__tests__/helpers/router");
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => {
-  const create = (args: unknown) => {
-    saves.push(args);
-    return new Promise((resolve) => {
-      finishSave = () => resolve({ cardId: "card-1", outcome: "created" });
-    });
-  };
-  return {
-    ...realConvexReact,
-    useMutation: () =>
-      Object.assign(create, { withOptimisticUpdate: () => create }),
-  };
+// The real hooks, over a fake app API: a save waits for `finishSave`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => {
+  saves.push(call.args);
+  return new Promise((resolve) => {
+    finishSave = () => resolve({ cardId: "card-1", outcome: "created" });
+  });
 });
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-}));
 
 mock.module("sonner", () => ({
   toast: Object.assign(() => undefined, {
@@ -64,7 +53,9 @@ async function render(noteText: string | null) {
   await act(() =>
     root?.render(
       <TestRouter>
-        <Harness noteText={noteText} />
+        <transport.Provider>
+          <Harness noteText={noteText} />
+        </transport.Provider>
       </TestRouter>
     )
   );
@@ -72,9 +63,10 @@ async function render(noteText: string | null) {
 
 test("a second tap while the first save is in flight saves nothing more", async () => {
   await render("call the dentist");
-  await act(() => {
+  await act(async () => {
     note.save?.();
     note.save?.();
+    await transport.settle();
   });
   expect(saves).toHaveLength(1);
   expect(saves[0]).toMatchObject({ content: "call the dentist" });
@@ -82,10 +74,13 @@ test("a second tap while the first save is in flight saves nothing more", async 
 
   await act(async () => {
     finishSave?.();
-    await Promise.resolve();
+    await transport.settle();
   });
   expect(note.saving).toBe(false);
-  await act(() => note.save?.());
+  await act(async () => {
+    note.save?.();
+    await transport.settle();
+  });
   expect(saves).toHaveLength(2);
 });
 

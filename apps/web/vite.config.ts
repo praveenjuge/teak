@@ -10,9 +10,9 @@ import { resolveCommitSha } from "./scripts/build-env.ts";
 import { installFilesPlugin } from "./scripts/installFilesPlugin.ts";
 import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
 
-// One copy each of React and Convex: a second copy breaks hooks and the
-// Convex client's shared cache.
-const singletons = ["convex", "convex-helpers", "react", "react-dom"] as const;
+// One copy each of React and Convex: a second copy breaks hooks, and a
+// ConvexError from one copy fails `instanceof` in the other.
+const singletons = ["convex", "react", "react-dom"] as const;
 
 export default defineConfig(({ mode }) => {
   // The env files `bun run setup` writes, plus the build's own environment.
@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: [{ find: /^@\//, replacement: `${path.resolve("src")}/` }],
       // Resolved from the app root through each package's exports map, so a
-      // package that moves its files (convex-helpers into dist/) still works.
+      // package that moves its files still works.
       dedupe: [...singletons],
     },
     build: {

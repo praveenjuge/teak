@@ -1,7 +1,7 @@
 import { api } from "@teak/convex";
-import { ConvexHttpClient } from "convex/browser";
 import { getFunctionName } from "convex/server";
 import { convexToJson, type Value } from "convex/values";
+import { callAppFunctionAs } from "./appApi";
 import {
   type FirstLoadQuery,
   firstLoadQueries,
@@ -10,7 +10,6 @@ import {
 } from "./firstLoadQueries";
 import type { FolderSummary } from "./folders";
 import { folderIdForPath } from "./folders";
-import { getConvexUrl } from "./public-env";
 
 // The page waits this long at most for its first queries; whatever hasn't
 // answered by then loads in the browser as before.
@@ -29,7 +28,6 @@ export async function fetchFirstLoadSeeds(
   budgetMs = FIRST_LOAD_SEED_BUDGET_MS
 ): Promise<QuerySeed[]> {
   const url = new URL(href);
-  const client = new ConvexHttpClient(getConvexUrl(), { auth: token });
   const seeds: QuerySeed[] = [];
   const started = new Set<string>();
   const seed = async ({ query, args }: FirstLoadQuery) => {
@@ -46,7 +44,7 @@ export async function fetchFirstLoadSeeds(
     }
     started.add(key);
     try {
-      const value = await client.query(query, args);
+      const value = await callAppFunctionAs(token, query, args as never);
       seeds.push({ name, args: argsJson, value: convexToJson(value) });
       return value;
     } catch {

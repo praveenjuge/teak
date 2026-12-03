@@ -13,26 +13,9 @@ const holdFrame = (callback: FrameRequestCallback) => frames.push(callback);
 Object.assign(globalThis, { requestAnimationFrame: holdFrame });
 Object.assign(window, { requestAnimationFrame: holdFrame });
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-  useMutation: () =>
-    Object.assign(mock(), { withOptimisticUpdate: () => mock() }),
-}));
-mock.module("convex-helpers/react/cache/hooks", () => ({
-  useQuery: () => undefined,
-}));
-const mockedConvexReact = await import("convex/react");
-const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-  useQuery: mockedCacheHooks.useQuery,
-}));
+// The real hooks, over a fake app API that answers no reads.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -65,14 +48,16 @@ test("a grid made in the browser keeps its cards hidden until the masonry has pl
   root = createRoot(container);
   act(() => {
     root?.render(
-      <MasonryGrid
-        filteredCards={[card("card_a", "First"), card("card_b", "Second")]}
-        onBulkAction={mock(async () => ({ failedIds: [] }))}
-        onCardAction={mock()}
-        onCardClick={mock()}
-        onDeleteForever={mock(async () => ({ failedIds: [] }))}
-        resetKey=""
-      />
+      <transport.Provider>
+        <MasonryGrid
+          filteredCards={[card("card_a", "First"), card("card_b", "Second")]}
+          onBulkAction={mock(async () => ({ failedIds: [] }))}
+          onCardAction={mock()}
+          onCardClick={mock()}
+          onDeleteForever={mock(async () => ({ failedIds: [] }))}
+          resetKey=""
+        />
+      </transport.Provider>
     );
   });
   const grid = container.querySelector<HTMLElement>('[data-slot="card-grid"]');

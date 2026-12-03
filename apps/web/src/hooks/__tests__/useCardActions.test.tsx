@@ -26,18 +26,10 @@ const write = (args: Write) => {
     args.cardIds ? { failedIds: [], updatedIds: args.cardIds } : null
   );
 };
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: () =>
-    Object.assign(write, { withOptimisticUpdate: () => write }),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-}));
+// The real hooks, over a fake app API: every write goes to `write`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => write(call.args as Write));
 
 interface ToastCall {
   action?: () => void;
@@ -105,7 +97,13 @@ afterEach(async () => {
 
 async function render() {
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
+    )
+  );
 }
 
 const card = (extra: Record<string, unknown> = {}) =>

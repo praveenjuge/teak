@@ -148,21 +148,22 @@ describe("WorkOS Initiate login URI", () => {
 });
 
 let authModeReads = 0;
+// The app API on the deployment's `.convex.site` twin, read signed out.
 const authMode = (signupsDisabled: boolean) =>
-  ((input: RequestInfo | URL) => {
-    if (String(input) !== "https://sign-up-tests.convex.cloud/api/query") {
+  ((input: RequestInfo | URL, init?: RequestInit) => {
+    if (
+      String(input) !==
+        "https://sign-up-tests.convex.site/app/auth/getAuthMode" ||
+      new Headers(init?.headers).has("Authorization")
+    ) {
       return offline(input);
     }
     authModeReads += 1;
     return Promise.resolve(
       Response.json({
-        status: "success",
-        value: {
-          primary: "workos",
-          signupsDisabled,
-          accountChangesPaused: false,
-        },
-        logLines: [],
+        primary: "workos",
+        signupsDisabled,
+        accountChangesPaused: false,
       })
     );
   }) as typeof fetch;

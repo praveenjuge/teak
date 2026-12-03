@@ -6,19 +6,13 @@ import {
   useQuery as useTanStackQuery,
 } from "@tanstack/react-query";
 import { useHydrated } from "@tanstack/react-router";
-import type { OptimisticUpdate } from "convex/browser";
-import type {
-  OptionalRestArgsOrSkip,
-  ReactAction,
-  ReactMutation,
-  UsePaginatedQueryResult,
-} from "convex/react";
 import {
   type BetterOmit,
   type FunctionArgs,
   type FunctionReference,
   type FunctionReturnType,
   getFunctionName,
+  type OptionalRestArgs,
   type PaginationOptions,
   type PaginationResult,
 } from "convex/server";
@@ -50,8 +44,43 @@ import {
   type QuerySeed,
   querySeedKey,
 } from "./firstLoadQueries";
-import { asOptimisticLocalStore, QueryCacheStore } from "./optimisticStore";
+import {
+  asOptimisticLocalStore,
+  type OptimisticUpdate,
+  QueryCacheStore,
+} from "./optimisticStore";
 import { holdsWorkInProgress } from "./workInProgress";
+
+/** A query's arguments, or "skip" to not run it, as Convex's hooks take. */
+type OptionalRestArgsOrSkip<Query extends FunctionReference<"query">> =
+  Query["_args"] extends Record<string, never>
+    ? [args?: Query["_args"] | "skip"]
+    : [args: Query["_args"] | "skip"];
+
+/** A paginated query's loaded items and how far it got, as Convex's. */
+export type UsePaginatedQueryResult<Item> = {
+  loadMore: (numItems: number) => void;
+  results: Item[];
+} & (
+  | { isLoading: true; status: "LoadingFirstPage" }
+  | { isLoading: false; status: "CanLoadMore" }
+  | { isLoading: true; status: "LoadingMore" }
+  | { isLoading: false; status: "Exhausted" }
+);
+
+/** A mutation to call, which can carry an optimistic update. */
+export type AppMutation<Mutation extends FunctionReference<"mutation">> = ((
+  ...args: OptionalRestArgs<Mutation>
+) => Promise<FunctionReturnType<Mutation>>) & {
+  withOptimisticUpdate: (
+    update: OptimisticUpdate<FunctionArgs<Mutation>>
+  ) => AppMutation<Mutation>;
+};
+
+/** An action to call. */
+export type AppAction<Action extends FunctionReference<"action">> = (
+  ...args: OptionalRestArgs<Action>
+) => Promise<FunctionReturnType<Action>>;
 
 // Every screen reads and writes the backend through these hooks, over the app
 // API (`lib/appApi.ts`) and one TanStack Query cache. They keep the Convex
@@ -329,6 +358,28 @@ export function usePaginatedQuery<Query extends PageQuery>(
 // one (a full tag list, say) never lands after a later one.
 let lastMutation: Promise<unknown> = Promise.resolve();
 
+// A write waits this long at most for the one before it, so one that never
+// answers can't hold up every later write.
+export const ORDER_WAIT_MS = 30_000;
+
+const afterPrevious = (previous: Promise<unknown>) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ORDER_WAIT_MS);
+    previous.then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+
+/** Sends a mutation once the ones called before it have their answers. */
+const sendInOrder = (name: string, args: Record<string, unknown>) => {
+  const sent = afterPrevious(lastMutation).then(() =>
+    callAppFunction(name, args)
+  );
+  lastMutation = sent.catch(() => undefined);
+  return sent;
+};
+
 async function runWrite<Args extends Record<string, Value>>(
   client: QueryClient,
   name: string,
@@ -346,13 +397,9 @@ async function runWrite<Args extends Record<string, Value>>(
       store = new QueryCacheStore(client);
       update(asOptimisticLocalStore(store), args);
     }
-    if (!inOrder) {
-      return await callAppFunction(name, args);
-    }
-    const previous = lastMutation;
-    const sent = previous.then(() => callAppFunction(name, args));
-    lastMutation = sent.catch(() => undefined);
-    return await sent;
+    return await (inOrder
+      ? sendInOrder(name, args)
+      : callAppFunction(name, args));
   } catch (error) {
     store?.restore();
     throw error;
@@ -368,7 +415,7 @@ const mutationOf = <Mutation extends AnyMutation>(
   client: QueryClient,
   name: string,
   update?: OptimisticUpdate<FunctionArgs<Mutation>>
-): ReactMutation<Mutation> => {
+): AppMutation<Mutation> => {
   const run = (args?: FunctionArgs<Mutation>) =>
     runWrite(client, name, (args ?? {}) as FunctionArgs<Mutation>, {
       inOrder: true,
@@ -377,22 +424,42 @@ const mutationOf = <Mutation extends AnyMutation>(
   return Object.assign(run, {
     withOptimisticUpdate: (next: OptimisticUpdate<FunctionArgs<Mutation>>) =>
       mutationOf<Mutation>(client, name, next),
-  }) as unknown as ReactMutation<Mutation>;
+  }) as unknown as AppMutation<Mutation>;
 };
 
 /** A mutation, called like Convex's: `useMutation(api.cards.createCard)(args)`. */
 export function useMutation<Mutation extends AnyMutation>(
   mutation: Mutation
-): ReactMutation<Mutation> {
+): AppMutation<Mutation> {
   const client = useQueryClient();
   const name = getFunctionName(mutation);
   return useMemo(() => mutationOf<Mutation>(client, name), [client, name]);
 }
 
+/**
+ * A mutation that only keeps bookkeeping no screen shows, such as an
+ * upload's parts: it goes out in order like any mutation, but nothing reads
+ * again after it.
+ */
+export function useBookkeepingMutation<Mutation extends AnyMutation>(
+  mutation: Mutation
+): (
+  ...args: OptionalRestArgs<Mutation>
+) => Promise<FunctionReturnType<Mutation>> {
+  const name = getFunctionName(mutation);
+  return useMemo(
+    () =>
+      ((args?: FunctionArgs<Mutation>) => sendInOrder(name, args ?? {})) as (
+        ...args: OptionalRestArgs<Mutation>
+      ) => Promise<FunctionReturnType<Mutation>>,
+    [name]
+  );
+}
+
 /** An action, called like Convex's. Queries on screen read again after it. */
 export function useAction<Action extends FunctionReference<"action">>(
   action: Action
-): ReactAction<Action> {
+): AppAction<Action> {
   const client = useQueryClient();
   const name = getFunctionName(action);
   return useMemo(
@@ -400,7 +467,7 @@ export function useAction<Action extends FunctionReference<"action">>(
       ((args?: FunctionArgs<Action>) =>
         runWrite(client, name, (args ?? {}) as FunctionArgs<Action>, {
           inOrder: false,
-        })) as unknown as ReactAction<Action>,
+        })) as unknown as AppAction<Action>,
     [client, name]
   );
 }
@@ -414,7 +481,7 @@ export function useAction<Action extends FunctionReference<"action">>(
 export function useReadAction<Action extends FunctionReference<"action">>(
   action: Action,
   { refreshes = [] }: { refreshes?: readonly FunctionReference<"query">[] } = {}
-): ReactAction<Action> {
+): AppAction<Action> {
   const client = useQueryClient();
   const name = getFunctionName(action);
   const refreshed = refreshes.map((query) => getFunctionName(query)).join(",");
@@ -437,6 +504,6 @@ export function useReadAction<Action extends FunctionReference<"action">>(
             .catch(() => undefined);
         }
       }
-    }) as unknown as ReactAction<Action>;
+    }) as unknown as AppAction<Action>;
   }, [client, name, refreshed]);
 }

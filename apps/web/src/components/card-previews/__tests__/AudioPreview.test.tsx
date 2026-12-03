@@ -1,26 +1,22 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
 const refreshMediaUrl = mock(() =>
   Promise.resolve({ url: "https://files.teakvault.com/cards/memo-fresh.m4a" })
 );
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => refreshMediaUrl,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
+// `refreshMediaUrl`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall(() => refreshMediaUrl());
+const renderMarkup = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -47,7 +43,7 @@ const createAudioCard = (overrides?: Record<string, unknown>) => ({
 
 describe("AudioPreview", () => {
   test("renders a player with the stored duration, seek control, and file name", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <AudioPreview card={createAudioCard() as any} />
     );
 
@@ -60,7 +56,7 @@ describe("AudioPreview", () => {
   });
 
   test("shows an hour-long recording's length with its hours, as its card does", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <AudioPreview
         card={
           createAudioCard({
@@ -73,7 +69,7 @@ describe("AudioPreview", () => {
   });
 
   test("disables seeking until the duration is known", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <AudioPreview
         card={
           createAudioCard({ fileMetadata: { mimeType: "audio/webm" } }) as any
@@ -85,7 +81,7 @@ describe("AudioPreview", () => {
   });
 
   test("shows the transcript below the player", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <AudioPreview
         card={
           createAudioCard({
@@ -101,7 +97,7 @@ describe("AudioPreview", () => {
 
   test("draws the 200-bar detail waveform when present", () => {
     const detail = Array.from({ length: 200 }, (_, i) => i % 101);
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <AudioPreview
         card={
           createAudioCard({
@@ -120,7 +116,7 @@ describe("AudioPreview", () => {
   });
 
   test("falls back to the 45 placeholder bars for an invalid waveform", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <AudioPreview
         card={
           createAudioCard({
@@ -152,19 +148,21 @@ describe("AudioPreview playback progress", () => {
     root = createRoot(container);
     await act(() =>
       root?.render(
-        <AudioPreview
-          card={
-            createAudioCard({
-              fileMetadata: {
-                duration: 100,
-                waveform: {
-                  detail: Array.from({ length: 200 }, () => 50),
-                  grid: new Array(45).fill(50),
+        <transport.Provider>
+          <AudioPreview
+            card={
+              createAudioCard({
+                fileMetadata: {
+                  duration: 100,
+                  waveform: {
+                    detail: Array.from({ length: 200 }, () => 50),
+                    grid: new Array(45).fill(50),
+                  },
                 },
-              },
-            }) as any
-          }
-        />
+              }) as any
+            }
+          />
+        </transport.Provider>
       )
     );
     const seek = () =>
@@ -199,14 +197,16 @@ describe("AudioPreview in a dialog left open", () => {
     openRoot = createRoot(container);
     await act(() =>
       openRoot?.render(
-        <AudioPreview
-          card={
-            createAudioCard({
-              fileKey: "cards/memo.m4a",
-              fileUrl: "https://files.teakvault.com/cards/memo.m4a",
-            }) as any
-          }
-        />
+        <transport.Provider>
+          <AudioPreview
+            card={
+              createAudioCard({
+                fileKey: "cards/memo.m4a",
+                fileUrl: "https://files.teakvault.com/cards/memo.m4a",
+              }) as any
+            }
+          />
+        </transport.Provider>
       )
     );
     const audio = () => container.querySelector("audio") as HTMLAudioElement;

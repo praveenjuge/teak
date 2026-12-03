@@ -7,19 +7,12 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
 const refreshMediaUrl = mock(() => Promise.reject(new Error("expired")));
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => refreshMediaUrl,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
+// `refreshMediaUrl`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall(() => refreshMediaUrl());
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -69,7 +62,13 @@ test("a link's image that won't load, even after a fresh URL, falls back to its 
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(() => root?.render(<Tile />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Tile />
+      </transport.Provider>
+    )
+  );
   const img = () => container.querySelector("img");
   expect(img()?.getAttribute("src")).toBe(IMAGE);
 

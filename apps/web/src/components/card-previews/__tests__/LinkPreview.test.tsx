@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -8,18 +9,11 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const renderMarkup = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { LinkPreview } = await import("../LinkPreview");
 const { act } = await import("react");
@@ -48,7 +42,7 @@ const createLinkCard = (overrides?: Record<string, unknown>) => ({
 
 describe("LinkPreview", () => {
   test("shows the title, site, and description linking to the saved URL", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={
           createLinkCard({
@@ -69,7 +63,7 @@ describe("LinkPreview", () => {
   });
 
   test("shows the words saved with the link, outside the link itself", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={
           createLinkCard({
@@ -84,7 +78,7 @@ describe("LinkPreview", () => {
   });
 
   test("shows no note for a link saved on its own", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={
           createLinkCard({ content: "https://x.com/teak/status/123" }) as any
@@ -96,7 +90,7 @@ describe("LinkPreview", () => {
   });
 
   test("shows who wrote the page and when beside the site", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={
           createLinkCard({
@@ -120,15 +114,13 @@ describe("LinkPreview", () => {
   });
 
   test("leaves the byline out when the page has no author or date", () => {
-    const markup = renderToStaticMarkup(
-      <LinkPreview card={createLinkCard() as any} />
-    );
+    const markup = renderMarkup(<LinkPreview card={createLinkCard() as any} />);
     expect(markup).not.toContain("By ");
     expect(markup).not.toContain("·");
   });
 
   test("ignores author data from a failed preview fetch", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={
           createLinkCard({
@@ -143,7 +135,7 @@ describe("LinkPreview", () => {
   });
 
   test("renders each attached post image", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={
           createLinkCard({
@@ -172,7 +164,7 @@ describe("LinkPreview", () => {
   });
 
   test("renders attached video with controls below the preview", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={
           createLinkCard({
@@ -200,7 +192,7 @@ describe("LinkPreview in the card dialog", () => {
   const thumbnail = { onFile: () => undefined };
 
   test("offers a place to drop an image when the link has none", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview card={createLinkCard() as any} thumbnail={thumbnail} />
     );
     expect(markup).toContain("Add an image");
@@ -209,10 +201,10 @@ describe("LinkPreview in the card dialog", () => {
 
   test("shows no drop area where the image can't change, or once there is one", () => {
     expect(
-      renderToStaticMarkup(<LinkPreview card={createLinkCard() as any} />)
+      renderMarkup(<LinkPreview card={createLinkCard() as any} />)
     ).not.toContain("Add an image");
     expect(
-      renderToStaticMarkup(
+      renderMarkup(
         <LinkPreview
           card={
             createLinkCard({
@@ -226,7 +218,7 @@ describe("LinkPreview in the card dialog", () => {
   });
 
   test("shows the file being uploaded in place of the image", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={
           createLinkCard({
@@ -254,7 +246,7 @@ const DEAD = { checkedAt: Date.UTC(2026, 9, 24), outcome: "dead" as const };
 
 describe("LinkPreview and the archived copy", () => {
   test("shows the Archived copy chip beside the site when the last check found the page gone", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={createLinkCard({ pageArchive: ARCHIVE }) as any}
         linkState={DEAD}
@@ -271,7 +263,7 @@ describe("LinkPreview and the archived copy", () => {
     ["no check yet", undefined],
     ["a check that found nothing gone", null],
   ])("shows no chip with %s", (_name, linkState) => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={createLinkCard({ pageArchive: ARCHIVE }) as any}
         linkState={linkState}
@@ -281,7 +273,7 @@ describe("LinkPreview and the archived copy", () => {
   });
 
   test("keeps the page's own address on the link, so middle-click and Copy link address use it", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <LinkPreview
         card={createLinkCard({ pageArchive: ARCHIVE }) as any}
         linkState={DEAD}
@@ -313,7 +305,13 @@ describe("clicking a link with an archived copy", () => {
     const container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
-    await act(() => root?.render(<LinkPreview card={card as any} />));
+    await act(() =>
+      root?.render(
+        <transport.Provider>
+          <LinkPreview card={card as any} />
+        </transport.Provider>
+      )
+    );
     const anchor = container.querySelector("a");
     if (!anchor) {
       throw new Error("the link has no anchor");

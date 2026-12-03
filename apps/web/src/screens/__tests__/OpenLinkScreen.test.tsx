@@ -1,12 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  jest,
-  mock,
-  test,
-} from "bun:test";
+import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import {
   configureAnalytics,
@@ -29,28 +21,10 @@ let checkAnswer: () => Promise<unknown> = () => new Promise(() => undefined);
 let cardAnswer: unknown = CARD;
 const checkedIds: string[] = [];
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => (args: { cardId: string }) => {
-    checkedIds.push(args.cardId);
-    return checkAnswer();
-  },
-}));
-const realCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("convex-helpers/react/cache/hooks", () => ({
-  ...realCacheHooks,
-  useQuery: () => cardAnswer,
-}));
-const mockedConvexReact = await import("convex/react");
-const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-  useQuery: mockedCacheHooks.useQuery,
-}));
+// The real hooks, over a fake app API: the card reads as `cardAnswer`, and
+// the link check answers with `checkAnswer`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -66,6 +40,10 @@ const events: [string, Record<string, unknown>][] = [];
 const realReplace = window.location.replace;
 
 beforeEach(() => {
+  transport.onCall((call) => {
+    checkedIds.push(call.args.cardId as string);
+    return checkAnswer();
+  });
   window.location.replace = ((url: string | URL) => {
     replaced.push(String(url));
   }) as typeof window.location.replace;
@@ -82,25 +60,34 @@ afterEach(async () => {
   replaced.length = 0;
   events.length = 0;
   checkedIds.length = 0;
+  transport.reset();
   cardAnswer = CARD;
   checkAnswer = () => new Promise(() => undefined);
   resetAnalytics();
   jest.useRealTimers();
 });
 
+// Lets the card's read reach the screen. On a fake clock, the cache's
+// timers run by moving it on by nothing.
+const settle = () => transport.settle();
+
 const open = async (answer: () => Promise<unknown>) => {
   checkAnswer = answer;
+  transport.seed("cards:getCardByUrlId", cardAnswer);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () => {
     root?.render(
       <TestRouter>
-        <OpenLinkScreen cardId="k1" />
+        <transport.Provider>
+          <OpenLinkScreen cardId="k1" />
+        </transport.Provider>
       </TestRouter>
     );
     await Promise.resolve();
   });
+  await act(settle);
 };
 
 describe("opening a link card's page", () => {

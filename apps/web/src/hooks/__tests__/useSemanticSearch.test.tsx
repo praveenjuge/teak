@@ -17,16 +17,11 @@ const requestSemanticResults = mock(
     })
 );
 
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  useAction: () => requestSemanticResults,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API: asking for meaning matches goes to
+// `requestSemanticResults`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => requestSemanticResults(call.args));
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -58,7 +53,11 @@ const render = async (props: Parameters<typeof useSemanticSearch>[0]) => {
   const container = document.body.appendChild(document.createElement("div"));
   root ??= createRoot(container);
   await act(() => {
-    root?.render(<Harness {...props} />);
+    root?.render(
+      <transport.Provider>
+        <Harness {...props} />
+      </transport.Provider>
+    );
   });
 };
 

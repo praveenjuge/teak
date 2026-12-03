@@ -1,25 +1,19 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const render = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { GridVideoPreview } = await import("../GridVideoPreview");
 
 describe("GridVideoPreview", () => {
   test("keeps a video's own shape between 3:4 and 16:9, with a 16:9 fallback", () => {
     const shape = (width?: number, height?: number) =>
-      renderToStaticMarkup(
+      render(
         <GridVideoPreview
           height={height}
           thumbnailUrl="https://files.teakvault.com/still.jpg"
@@ -33,7 +27,7 @@ describe("GridVideoPreview", () => {
   });
 
   test("shows its still, not the video, until it is hovered", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <GridVideoPreview
         thumbnailUrl="https://files.teakvault.com/still.jpg"
         videoUrl="https://files.teakvault.com/clip.mp4"
@@ -44,7 +38,7 @@ describe("GridVideoPreview", () => {
   });
 
   test("shows a GIF as an image, never a video", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <GridVideoPreview isGif videoUrl="https://files.teakvault.com/a.gif" />
     );
     expect(markup).not.toContain("<video");
@@ -52,7 +46,7 @@ describe("GridVideoPreview", () => {
   });
 
   test("shows its length in the play badge while idle", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <GridVideoPreview
         durationLabel="0:42"
         thumbnailUrl="https://files.teakvault.com/still.jpg"

@@ -1,24 +1,13 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-  useMutation: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -42,16 +31,18 @@ async function renderPreview(props: Record<string, unknown> = {}) {
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <GridVideoPreview
-        cardId="card_video"
-        height={90}
-        scrub={SCRUB}
-        scrubUrl="https://files.example.com/scrub.jpg"
-        thumbnailUrl="https://files.example.com/thumb.jpg"
-        videoUrl="https://files.example.com/clip.mp4"
-        width={160}
-        {...props}
-      />
+      <transport.Provider>
+        <GridVideoPreview
+          cardId="card_video"
+          height={90}
+          scrub={SCRUB}
+          scrubUrl="https://files.example.com/scrub.jpg"
+          thumbnailUrl="https://files.example.com/thumb.jpg"
+          videoUrl="https://files.example.com/clip.mp4"
+          width={160}
+          {...props}
+        />
+      </transport.Provider>
     )
   );
   const surface = container.firstElementChild as HTMLElement;

@@ -4,10 +4,9 @@ import {
   getSignInUrl,
   getSignUpUrl,
 } from "@workos/authkit-tanstack-react-start";
-import { ConvexHttpClient } from "convex/browser";
+import { callAppFunctionAs } from "@/lib/appApi";
 import { workosEntryRedirect } from "@/lib/auth-entry";
 import { NEXT_PARAM, REAUTH_PARAM } from "@/lib/authUrls";
-import { getConvexUrl } from "@/lib/public-env";
 import { getSafeNextPath } from "@/lib/safe-next-path";
 import { configureWorkos } from "./workos";
 
@@ -15,17 +14,14 @@ const SIGNUPS_FRESH_MS = 60_000;
 let signupsCache: { open: boolean; until: number } | undefined;
 
 // The admin pause switch changes rarely, so every sign-up click shouldn't wait
-// on a Convex round trip to read it. A failed read isn't cached, and counts
+// on a backend round trip to read it. A failed read isn't cached, and counts
 // as closed.
 async function signupsOpen(now = Date.now()): Promise<boolean> {
   if (signupsCache && signupsCache.until > now) {
     return signupsCache.open;
   }
   try {
-    const mode = await new ConvexHttpClient(getConvexUrl()).query(
-      api.auth.getAuthMode,
-      {}
-    );
+    const mode = await callAppFunctionAs(null, api.auth.getAuthMode, {});
     signupsCache = {
       open: !mode.signupsDisabled,
       until: now + SIGNUPS_FRESH_MS,

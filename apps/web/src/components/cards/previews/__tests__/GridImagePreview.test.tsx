@@ -1,18 +1,12 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const render = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { GridImagePreview } = await import("../GridImagePreview");
 
@@ -22,7 +16,7 @@ const COMPACT =
 
 describe("GridImagePreview", () => {
   test("loads lazily, at the shape of the picture before it arrives", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <GridImagePreview height={300} imageUrl={GRID} width={400} />
     );
     expect(markup).toContain('loading="lazy"');
@@ -30,23 +24,19 @@ describe("GridImagePreview", () => {
   });
 
   test("loads a card above the fold first", () => {
-    const markup = renderToStaticMarkup(
-      <GridImagePreview imageUrl={GRID} isPriority />
-    );
+    const markup = render(<GridImagePreview imageUrl={GRID} isPriority />);
     expect(markup).toContain('loading="eager"');
     expect(markup).toContain('fetchPriority="high"');
   });
 
   test("offers the compact rendition for narrow columns, and no second request without one", () => {
     expect(
-      renderToStaticMarkup(
-        <GridImagePreview compactUrl={COMPACT} imageUrl={GRID} />
-      )
+      render(<GridImagePreview compactUrl={COMPACT} imageUrl={GRID} />)
     ).toContain(
       `srcSet="${COMPACT.replaceAll("&", "&amp;")} 256w, ${GRID} 512w"`
     );
-    expect(
-      renderToStaticMarkup(<GridImagePreview imageUrl={GRID} />)
-    ).not.toContain("srcSet");
+    expect(render(<GridImagePreview imageUrl={GRID} />)).not.toContain(
+      "srcSet"
+    );
   });
 });

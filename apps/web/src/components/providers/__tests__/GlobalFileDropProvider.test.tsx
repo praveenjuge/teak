@@ -5,27 +5,22 @@ import type { Root } from "react-dom/client";
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
 const realSonner = await import("sonner");
 
 let finalizeResult: Record<string, unknown>;
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => async () => finalizeResult,
-  useMutation: () => async () => ({
-    success: true,
-    uploadKey: "upload-key",
-    uploadUrl: "https://uploads.test/file",
-  }),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API: a mutation hands out an upload URL,
+// and an action answers with `finalizeResult`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall(async (call) =>
+  call.kind === "action"
+    ? finalizeResult
+    : {
+        success: true,
+        uploadKey: "upload-key",
+        uploadUrl: "https://uploads.test/file",
+      }
+);
 
 const toastError = mock();
 const toastSuccess = mock();
@@ -99,9 +94,11 @@ beforeEach(async () => {
   await act(() =>
     root?.render(
       <TestRouter router={router}>
-        <GlobalFileDropProvider>
-          <Harness />
-        </GlobalFileDropProvider>
+        <transport.Provider>
+          <GlobalFileDropProvider>
+            <Harness />
+          </GlobalFileDropProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );

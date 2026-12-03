@@ -1,39 +1,14 @@
 import { describe, expect, mock, test } from "bun:test";
-import React from "react";
+import React, { type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const realTeakConvex = await import("@teak/convex");
-const realConvexReact = await import("convex/react");
 const realCardUi = await import("@/components/ui/card");
 
-const cardApi = {
-  cards: { refreshCardMediaUrl: {}, reprocessCard: {} },
-};
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("@teak/convex", () => ({
-  ...realTeakConvex,
-  // `api` is a path-dynamic proxy that cannot be spread; fall back to the real
-  // proxy for paths this test does not stub.
-  api: new Proxy(cardApi, {
-    get: (target, prop, receiver) =>
-      typeof prop === "string" && !(prop in target)
-        ? (realTeakConvex.api as any)[prop]
-        : Reflect.get(target, prop, receiver),
-  }),
-}));
-
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-  useMutation: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const renderMarkup = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 mock.module("antd", () => ({
   Image: ({ src, alt, className, ...props }: any) =>
@@ -129,22 +104,18 @@ const createLinkCard = (overrides?: Record<string, unknown>) => ({
 
 describe("Cards/Card", () => {
   test("a card tells screen readers the keys it answers", () => {
-    const markup = renderToStaticMarkup(
-      <Card card={createLinkCard() as any} />
-    );
+    const markup = renderMarkup(<Card card={createLinkCard() as any} />);
     expect(markup).toContain(
       'aria-keyshortcuts="Enter F P T E Delete X Control+C"'
     );
-    const trashed = renderToStaticMarkup(
+    const trashed = renderMarkup(
       <Card card={createLinkCard({ isDeleted: true }) as any} />
     );
     expect(trashed).toContain('aria-keyshortcuts="Enter Delete X"');
   });
 
   test("its menu shows the key for each action a key also does", () => {
-    const markup = renderToStaticMarkup(
-      <Card card={createLinkCard() as any} />
-    );
+    const markup = renderMarkup(<Card card={createLinkCard() as any} />);
     for (const [label, key] of [
       ["Add tags…", "T"],
       ["Archive", "E"],
@@ -161,7 +132,7 @@ describe("Cards/Card", () => {
   });
 
   test("in selection mode, its menu shows only keys that act on this card", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card card={createLinkCard() as any} isSelected isSelectionMode />
     );
     expect(markup).toContain("Deselect<kbd>X</kbd>");
@@ -173,12 +144,10 @@ describe("Cards/Card", () => {
   });
 
   test("offers Refresh details for an active card but not for one in Trash", () => {
-    const active = renderToStaticMarkup(
-      <Card card={createLinkCard() as any} />
-    );
+    const active = renderMarkup(<Card card={createLinkCard() as any} />);
     expect(active).toContain("Refresh details");
 
-    const trashed = renderToStaticMarkup(
+    const trashed = renderMarkup(
       <Card card={createLinkCard({ isDeleted: true }) as any} />
     );
     expect(trashed).not.toContain("Refresh details");
@@ -188,12 +157,12 @@ describe("Cards/Card", () => {
   test("offers Edit link… for an active link only", () => {
     const onEditLink = () => undefined;
     expect(
-      renderToStaticMarkup(
+      renderMarkup(
         <Card card={createLinkCard() as any} onEditLink={onEditLink} />
       )
     ).toContain("Edit link…</div>");
     expect(
-      renderToStaticMarkup(
+      renderMarkup(
         <Card
           card={createLinkCard({ isDeleted: true }) as any}
           onEditLink={onEditLink}
@@ -201,7 +170,7 @@ describe("Cards/Card", () => {
       )
     ).not.toContain("Edit link…");
     expect(
-      renderToStaticMarkup(
+      renderMarkup(
         <Card
           card={createLinkCard({ type: "text", url: undefined }) as any}
           onEditLink={onEditLink}
@@ -211,7 +180,7 @@ describe("Cards/Card", () => {
   });
 
   test("prefers attached X image media over screenshot in masonry preview", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -242,7 +211,7 @@ describe("Cards/Card", () => {
   });
 
   test("shows a chosen image before attached X image media", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -274,7 +243,7 @@ describe("Cards/Card", () => {
   });
 
   test("prefers attached X video poster over screenshot in masonry preview", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -306,7 +275,7 @@ describe("Cards/Card", () => {
   });
 
   test("shows a link image whose size was never stored at a fixed height", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -324,7 +293,7 @@ describe("Cards/Card", () => {
   });
 
   test("prefers a screenshot of known size over a preview image without one", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -348,7 +317,7 @@ describe("Cards/Card", () => {
   });
 
   test("falls back to an unsized screenshot when the link has no other image", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -365,7 +334,7 @@ describe("Cards/Card", () => {
   });
 
   test("offers Copy text for a note", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -381,7 +350,7 @@ describe("Cards/Card", () => {
 
   test("offers no copy for an SVG image, which the clipboard cannot hold", () => {
     const image = (mimeType: string) =>
-      renderToStaticMarkup(
+      renderMarkup(
         <Card
           card={
             createLinkCard({
@@ -397,7 +366,7 @@ describe("Cards/Card", () => {
   });
 
   test("offers no Open link for a link in Trash", () => {
-    const trashed = renderToStaticMarkup(
+    const trashed = renderMarkup(
       <Card card={createLinkCard({ isDeleted: true }) as any} />
     );
     const items = [
@@ -407,7 +376,7 @@ describe("Cards/Card", () => {
   });
 
   test("shows an empty note as Empty note", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({ type: "text", url: undefined, content: "" }) as any
@@ -418,7 +387,7 @@ describe("Cards/Card", () => {
   });
 
   test("shows a note's angle brackets and ampersands as typed", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -434,7 +403,7 @@ describe("Cards/Card", () => {
   });
 
   test("keeps a link to its name in the grid, leaving the words saved with it for the card", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -452,7 +421,7 @@ describe("Cards/Card", () => {
   });
 
   test("shows a link's name, not its description or URL", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -475,10 +444,8 @@ describe("Cards/Card", () => {
   });
 
   test("offers Delete forever only for a card in Trash", () => {
-    const active = renderToStaticMarkup(
-      <Card card={createLinkCard() as any} />
-    );
-    const trashed = renderToStaticMarkup(
+    const active = renderMarkup(<Card card={createLinkCard() as any} />);
+    const trashed = renderMarkup(
       <Card card={createLinkCard({ isDeleted: true }) as any} />
     );
     expect(active).not.toContain("Delete forever");
@@ -487,7 +454,7 @@ describe("Cards/Card", () => {
 
   test("passes scrub data from the card to the video preview", () => {
     const scrub = { frames: 12, frameHeight: 90, frameWidth: 160 };
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -515,7 +482,7 @@ describe("Cards/Card", () => {
 
   test("passes the waveform grid from the card to the audio preview", () => {
     const grid = Array.from({ length: 45 }, () => 100);
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -547,9 +514,7 @@ describe("Cards/Card redesign", () => {
     });
 
   test("names a link by its favicon and title, without spelling out the site", () => {
-    const markup = renderToStaticMarkup(
-      <Card card={linkWithPreview() as any} />
-    );
+    const markup = renderMarkup(<Card card={linkWithPreview() as any} />);
     expect(markup).toContain("A story worth keeping");
     expect(markup).toContain("domain=example.com");
     expect(markup).not.toContain(">example.com<");
@@ -584,23 +549,19 @@ describe("Cards/Card redesign", () => {
     [{ amount: 12.5 }, "12.5"],
     [{ amount: 7, currency: "NOTACODE" }, "7"],
   ])("tags a product tile's image with its price %#", (price, label) => {
-    const markup = renderToStaticMarkup(
-      <Card card={pricedLink(price) as any} />
-    );
+    const markup = renderMarkup(<Card card={pricedLink(price) as any} />);
     expect(markup).toContain(`>${label}</span>`);
   });
 
   test("shows no price tag on a link without a price", () => {
-    const markup = renderToStaticMarkup(
-      <Card card={pricedLink(undefined) as any} />
-    );
+    const markup = renderMarkup(<Card card={pricedLink(undefined) as any} />);
     expect(markup).toContain("Desk lamp");
     expect(markup).not.toContain("$");
     expect(markup).not.toContain("Free");
   });
 
   test("keeps the price badge on a link's cover when it has no image", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={pricedLink({ amount: 24.99, currency: "USD" }, false) as any}
       />
@@ -628,23 +589,19 @@ describe("Cards/Card redesign", () => {
           linkCategory: { ...link.metadata?.linkCategory, category },
         },
       };
-      const markup = renderToStaticMarkup(<Card card={card as any} />);
+      const markup = renderMarkup(<Card card={card as any} />);
       expect(markup).toContain(`aria-label="${label}"`);
       expect(markup).toContain('role="img"');
     }
   );
 
   test("shows no done mark on a link that isn't done", () => {
-    const markup = renderToStaticMarkup(
-      <Card card={pricedLink(undefined) as any} />
-    );
+    const markup = renderMarkup(<Card card={pricedLink(undefined) as any} />);
     expect(markup).not.toContain("Marked as");
   });
 
   test("offers open, favorite and more actions on an active card", () => {
-    const markup = renderToStaticMarkup(
-      <Card card={linkWithPreview() as any} />
-    );
+    const markup = renderMarkup(<Card card={linkWithPreview() as any} />);
     expect(markup).toContain('aria-label="Open link"');
     expect(markup).toContain('aria-label="Favorite"');
     expect(markup).toContain('aria-label="More actions"');
@@ -652,7 +609,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("leaves only More actions and Select on a card in Trash", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card card={linkWithPreview({ isDeleted: true }) as any} />
     );
     expect(markup).toContain('aria-label="More actions"');
@@ -662,7 +619,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("offers Remove from this folder only when the folder is open", () => {
-    const inFolder = renderToStaticMarkup(
+    const inFolder = renderMarkup(
       <Card
         card={linkWithPreview() as any}
         onEditFolders={() => undefined}
@@ -672,7 +629,7 @@ describe("Cards/Card redesign", () => {
     expect(inFolder).toContain("Add to folder…");
     expect(inFolder).toContain("Remove from this folder");
 
-    const elsewhere = renderToStaticMarkup(
+    const elsewhere = renderMarkup(
       <Card card={linkWithPreview() as any} onEditFolders={() => undefined} />
     );
     expect(elsewhere).toContain("Add to folder…");
@@ -680,7 +637,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("hides the hover actions while selecting cards", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card card={linkWithPreview() as any} isSelectionMode />
     );
     expect(markup).not.toContain('aria-label="More actions"');
@@ -688,14 +645,14 @@ describe("Cards/Card redesign", () => {
   });
 
   test("offers Pin to top with its key, and Unpin on a pinned card, which carries no pin mark", () => {
-    const unpinned = renderToStaticMarkup(
+    const unpinned = renderMarkup(
       <Card card={createLinkCard() as any} onTogglePin={() => undefined} />
     );
     expect(unpinned).toContain("Pin to top<kbd>P</kbd>");
     expect(unpinned).toContain('aria-keyshortcuts="P"');
     expect(unpinned).not.toContain('aria-label="Pinned"');
 
-    const pinned = renderToStaticMarkup(
+    const pinned = renderMarkup(
       <Card
         card={createLinkCard({ pinPosition: 0 }) as any}
         onTogglePin={() => undefined}
@@ -706,7 +663,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("offers no Select where cards can't be selected, like the Pinned row", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card actions={STRIP_ACTIONS} card={createLinkCard() as any} />
     );
     expect(markup).not.toContain("Select<kbd>X</kbd>");
@@ -714,28 +671,28 @@ describe("Cards/Card redesign", () => {
   });
 
   test("offers no pin on an archived card, or where pins aren't offered", () => {
-    const archived = renderToStaticMarkup(
+    const archived = renderMarkup(
       <Card
         card={createLinkCard({ isArchived: true }) as any}
         onTogglePin={() => undefined}
       />
     );
     expect(archived).not.toContain("Pin to top");
-    const trashed = renderToStaticMarkup(
+    const trashed = renderMarkup(
       <Card
         card={createLinkCard({ isDeleted: true }) as any}
         onTogglePin={() => undefined}
       />
     );
     expect(trashed).not.toContain("Pin to top");
-    const noHandler = renderToStaticMarkup(
+    const noHandler = renderMarkup(
       <Card actions={new Set(["favorite"])} card={createLinkCard() as any} />
     );
     expect(noHandler).not.toContain("Pin to top");
   });
 
   test("marks a favorite and offers to unfavorite it", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card card={linkWithPreview({ isFavorited: true }) as any} />
     );
     expect(markup).toContain('aria-label="Unfavorite"');
@@ -743,7 +700,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("shows a note's first line as its heading and the rest below", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -759,7 +716,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("shows the site a note was saved from under it", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -776,7 +733,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("shows an audio card's length, with no name or caption", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -795,9 +752,7 @@ describe("Cards/Card redesign", () => {
   // A document's footer is in GridDocumentPreview.test.tsx; it's mocked here.
   test("names a link in a footer inside the card, and no note, picture or recording", () => {
     const footerOf = (card: Record<string, unknown>) =>
-      renderToStaticMarkup(<Card card={card as any} />).includes(
-        "data-card-footer"
-      );
+      renderMarkup(<Card card={card as any} />).includes("data-card-footer");
     expect(footerOf(linkWithPreview())).toBe(true);
     for (const type of ["text", "quote", "image", "video", "audio"]) {
       expect(footerOf(createLinkCard({ type, url: undefined }))).toBe(false);
@@ -814,7 +769,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("keeps a link's favorite and done marks together at the end of its footer", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           linkWithPreview({
@@ -840,7 +795,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("puts a favorite note's heart in the card's bottom right corner", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({
@@ -859,7 +814,7 @@ describe("Cards/Card redesign", () => {
   });
 
   test("shows a text-only social post's words on its cover", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <Card
         card={
           createLinkCard({

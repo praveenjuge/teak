@@ -4,7 +4,13 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
-import { type FunctionReference, getFunctionName } from "convex/server";
+import {
+  type FunctionArgs,
+  type FunctionReference,
+  type FunctionReturnType,
+  getFunctionName,
+  type OptionalRestArgs,
+} from "convex/server";
 import {
   APP_QUERY_ROOT,
   appPagesKey,
@@ -33,7 +39,7 @@ const withoutPageOpts = ({ paginationOpts: _, ...rest }: Args): Args => rest;
  * predictions (`lib/cardQueryOptimisticUpdates.ts`) run unchanged: each page
  * of a paginated query is one query whose `paginationOpts.id` is its index.
  * Every entry it changes is remembered, so a failed write puts it back. It
- * has Convex's `OptimisticLocalStore` methods; `asOptimisticLocalStore` hands
+ * has the `OptimisticLocalStore` methods below; `asOptimisticLocalStore` hands
  * it to an update.
  */
 export class QueryCacheStore {
@@ -137,6 +143,34 @@ export class QueryCacheStore {
   }
 }
 
-/** The store as the type Convex's optimistic updates take. */
+/**
+ * The cache as an optimistic update sees it, with the methods of Convex's
+ * store, so the card edits' predictions read and write queries by reference.
+ */
+export interface OptimisticLocalStore {
+  getAllQueries: <Query extends FunctionReference<"query">>(
+    query: Query
+  ) => {
+    args: FunctionArgs<Query>;
+    value: undefined | FunctionReturnType<Query>;
+  }[];
+  getQuery: <Query extends FunctionReference<"query">>(
+    query: Query,
+    ...args: OptionalRestArgs<Query>
+  ) => undefined | FunctionReturnType<Query>;
+  setQuery: <Query extends FunctionReference<"query">>(
+    query: Query,
+    args: FunctionArgs<Query>,
+    value: undefined | FunctionReturnType<Query>
+  ) => void;
+}
+
+/** What a write predicts it will change, applied to the cache at once. */
+export type OptimisticUpdate<Args extends Record<string, unknown>> = (
+  localStore: OptimisticLocalStore,
+  args: Args
+) => void;
+
+/** The store as the type the optimistic updates take. */
 export const asOptimisticLocalStore = (store: QueryCacheStore) =>
-  store as unknown as import("convex/browser").OptimisticLocalStore;
+  store as unknown as OptimisticLocalStore;

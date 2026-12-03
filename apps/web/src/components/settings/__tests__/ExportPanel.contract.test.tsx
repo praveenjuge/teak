@@ -1,17 +1,12 @@
 import { describe, expect, mock, test } from "bun:test";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const convexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...convexReact,
-  useQuery: () => undefined,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useQuery: mockedConvexReact.useQuery,
-}));
+// The real hooks, over a fake app API that answers no reads.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const render = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 mock.module("sonner", () => ({
   toast: { error: mock(), loading: mock(() => "toast-id"), success: mock() },
@@ -63,7 +58,7 @@ const idleState = {
 
 describe("ExportPanel", () => {
   test("renders the start state with a Start export button", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <ExportPanel
         exportState={idleState}
         isLoading={false}
@@ -75,7 +70,7 @@ describe("ExportPanel", () => {
   });
 
   test("renders a quota-blocked countdown when a new export is not allowed", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <ExportPanel
         exportState={{
           job: null,
@@ -91,7 +86,7 @@ describe("ExportPanel", () => {
   });
 
   test("renders the active state with a Cancel button and spinner", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <ExportPanel
         exportState={activeState}
         isLoading={false}
@@ -104,7 +99,7 @@ describe("ExportPanel", () => {
   });
 
   test("shows a live snapshot count while snapshotting", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <ExportPanel
         exportState={{
           job: {
@@ -128,7 +123,7 @@ describe("ExportPanel", () => {
   });
 
   test("renders the ready state with download and counts", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <ExportPanel
         exportState={readyState}
         isLoading={false}
@@ -154,7 +149,7 @@ describe("ExportPanel", () => {
       canStartNew: true,
       quotaResetMs: 0,
     };
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <ExportPanel
         exportState={failedState}
         isLoading={false}
@@ -166,7 +161,7 @@ describe("ExportPanel", () => {
   });
 
   test("shows a spinner while loading", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <ExportPanel exportState={undefined} isLoading={true} {...noopHandlers} />
     );
     expect(markup).toContain('aria-label="Loading"');

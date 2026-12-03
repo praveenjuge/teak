@@ -17,24 +17,20 @@ let nextOutcome: (args: SaveArgs) => unknown = () => ({
   cardId: "card_new",
   outcome: "created",
 });
-const createCard = Object.assign(
-  mock((args: SaveArgs) => Promise.resolve(nextOutcome(args))),
-  { withOptimisticUpdate: () => createCard }
-);
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: () => createCard,
-}));
-const mockedConvexReact = await import("convex/react");
-// Every query answers with the signed-in account and its card status.
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useQuery: () => ({ _id: "user_a", canCreateCard: true }),
-}));
+const createCard = mock((args: SaveArgs) => Promise.resolve(nextOutcome(args)));
+// The real hooks, over a fake app API: the signed-in account can save cards,
+// and every mutation answers with `createCard`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const answerAsSignedIn = () => {
+  transport.seed("auth:getAuthUser", { _id: "user_a" });
+  transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
+  transport.onCall((call) =>
+    call.kind === "mutation"
+      ? createCard(call.args as unknown as SaveArgs)
+      : Promise.resolve(null)
+  );
+};
 const toast = {
   error: mock(),
   info: mock(),
@@ -71,6 +67,7 @@ const DRAFT_KEY = composerDraftKey("user_a");
 let root: Root | undefined;
 
 beforeEach(() => {
+  answerAsSignedIn();
   window.localStorage.clear();
   nextOutcome = () => ({ cardId: "card_new", outcome: "created" });
 });
@@ -80,6 +77,7 @@ afterEach(async () => {
   root = undefined;
   document.body.innerHTML = "";
   createCard.mockClear();
+  transport.reset();
   for (const fn of Object.values(toast)) {
     fn.mockClear();
   }
@@ -92,12 +90,15 @@ async function mount() {
   await act(() =>
     root?.render(
       <TestRouter>
-        <ComposerProvider>
-          <AddCardForm onOpenCard={() => undefined} />
-        </ComposerProvider>
+        <transport.Provider>
+          <ComposerProvider>
+            <AddCardForm onOpenCard={() => undefined} />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );
+  await act(transport.settle);
 }
 
 const textarea = () =>
@@ -124,7 +125,7 @@ async function pressSaveShortcut() {
   );
   await act(async () => {
     button?.click();
-    await Promise.resolve();
+    await transport.settle();
   });
 }
 
@@ -153,9 +154,11 @@ test("keeps the draft when another composer takes the first one's place", async 
   await act(() =>
     root?.render(
       <TestRouter>
-        <ComposerProvider>
-          <AddCardForm key="grid" onOpenCard={() => undefined} />
-        </ComposerProvider>
+        <transport.Provider>
+          <ComposerProvider>
+            <AddCardForm key="grid" onOpenCard={() => undefined} />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );
@@ -229,8 +232,7 @@ test("a link in Trash isn't saved again, and the toast offers to restore it", as
 
   await act(async () => {
     options.action.onClick();
-    await Promise.resolve();
-    await Promise.resolve();
+    await transport.settle();
   });
   expect(createCard.mock.calls[1]?.[0]).toMatchObject({
     content: "https://example.com/trashed",

@@ -8,23 +8,13 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const writes: unknown[] = [];
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: () => {
-    const write = (args: unknown) => {
-      writes.push(args);
-      return Promise.resolve(null);
-    };
-    return Object.assign(write, { withOptimisticUpdate: () => write });
-  },
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-}));
+// The real hooks, over a fake app API: every write lands in `writes`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => {
+  writes.push(call.args);
+  return Promise.resolve(null);
+});
 
 const toasts: string[] = [];
 mock.module("sonner", () => ({
@@ -58,11 +48,13 @@ async function render() {
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <EditLinkDialog
-        card={{ id: "card_1", url: "https://old.example.com/a" }}
-        onOpenChange={onOpenChange}
-        open
-      />
+      <transport.Provider>
+        <EditLinkDialog
+          card={{ id: "card_1", url: "https://old.example.com/a" }}
+          onOpenChange={onOpenChange}
+          open
+        />
+      </transport.Provider>
     )
   );
 }

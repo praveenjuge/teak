@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { getFunctionName } from "convex/server";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({
@@ -24,36 +23,10 @@ const deleted: string[] = [];
 const toasts: string[] = [];
 const toastDurations: (number | undefined)[] = [];
 
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  useMutation: (reference: never) => {
-    const name = getFunctionName(reference);
-    const run = (args: { folderId: string }) => {
-      if (name === "folders:deleteFolder") {
-        deleted.push(args.folderId);
-      }
-      return Promise.resolve(null);
-    };
-    return Object.assign(run, { withOptimisticUpdate: () => run });
-  },
-}));
-mock.module("convex-helpers/react/cache/hooks", () => ({
-  usePaginatedQuery: () => ({
-    results: [],
-    status: "LoadingFirstPage",
-    isLoading: true,
-    loadMore: () => undefined,
-  }),
-  useQuery: () => folders,
-}));
-const mockedConvexReact = await import("convex/react");
-const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useQuery: mockedCacheHooks.useQuery,
-  usePaginatedQuery: mockedCacheHooks.usePaginatedQuery,
-}));
+// The real hooks, over a fake app API: the account has one folder, and
+// deleting one is recorded.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 mock.module("sonner", () => ({
   toast: Object.assign((message: string) => toasts.push(message), {
@@ -75,6 +48,13 @@ const { FolderNameDialog } = await import("../../lazyDialogs");
 let root: Root | undefined;
 
 beforeEach(() => {
+  transport.seed("folders:listFolders", folders);
+  transport.onCall((call) => {
+    if (call.path === "folders:deleteFolder") {
+      deleted.push(call.args.folderId as string);
+    }
+    return Promise.resolve(null);
+  });
   deleted.length = 0;
   toasts.length = 0;
   toastDurations.length = 0;
@@ -84,6 +64,7 @@ afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
+  transport.reset();
 });
 
 const render = async (
@@ -99,15 +80,18 @@ const render = async (
   await act(() =>
     root?.render(
       <TestRouter router={testRouter("/elsewhere")}>
-        <SidebarProvider defaultOpen={open}>
-          <SidebarFolders
-            activeFolderId={activeFolderId}
-            onActiveFolderDeleted={onActiveFolderDeleted}
-          />
-        </SidebarProvider>
+        <transport.Provider>
+          <SidebarProvider defaultOpen={open}>
+            <SidebarFolders
+              activeFolderId={activeFolderId}
+              onActiveFolderDeleted={onActiveFolderDeleted}
+            />
+          </SidebarProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );
+  await act(transport.settle);
 };
 
 const deleteFromMenu = async () => {
@@ -123,7 +107,7 @@ const deleteFromMenu = async () => {
   }
   await act(async () => {
     remove.click();
-    await Promise.resolve();
+    await transport.settle();
   });
 };
 
@@ -136,14 +120,14 @@ test("deleting the open folder leaves it first, so it never shows as not found",
   expect(deleted).toEqual([]);
 
   await render(null, leave);
-  await act(() => Promise.resolve());
+  await act(transport.settle);
   expect(deleted).toEqual(["folder_1"]);
 });
 
 test("the Deleted toast clips a long folder name", async () => {
   await render(null);
   await deleteFromMenu();
-  await act(() => Promise.resolve());
+  await act(transport.settle);
 
   expect(deleted).toEqual(["folder_1"]);
   const [message] = toasts;

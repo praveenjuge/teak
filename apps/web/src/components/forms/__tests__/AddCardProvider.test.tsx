@@ -9,25 +9,10 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const { TestRouter } = await import("@/__tests__/helpers/router");
-const realConvexReact = await import("convex/react");
-
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-  useMutation: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useAction: (...args: unknown[]) =>
-    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
-  useReadAction: (...args: unknown[]) =>
-    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
-  useQuery: () => ({ canCreateCard: true }),
-}));
+// The real hooks, over a fake app API: the account can save cards.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
 mock.module("@/hooks", () => ({
   useGlobalFileDrop: () => ({
     enqueueFiles: mock(),
@@ -146,13 +131,16 @@ const render = async (node: ReactNode) => {
   await act(() =>
     root?.render(
       <TestRouter>
-        <LibraryCommandsProvider>
-          <CommandProbe />
-          {node}
-        </LibraryCommandsProvider>
+        <transport.Provider>
+          <LibraryCommandsProvider>
+            <CommandProbe />
+            {node}
+          </LibraryCommandsProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );
+  await act(transport.settle);
   return container;
 };
 

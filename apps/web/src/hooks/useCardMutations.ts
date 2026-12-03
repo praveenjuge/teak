@@ -1,9 +1,9 @@
 import { api } from "@teak/convex";
 import type { Doc, Id } from "@teak/convex/_generated/dataModel";
 import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
-import type { OptimisticUpdate } from "convex/browser";
 import type { FunctionArgs, FunctionReference } from "convex/server";
 import { useMemo } from "react";
+import type { OptimisticUpdate } from "@/lib/optimisticStore";
 import { useMutation } from "@/lib/queryHooks";
 import {
   addCaptureToSearchQueries,

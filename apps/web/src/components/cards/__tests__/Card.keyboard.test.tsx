@@ -6,20 +6,9 @@ import { englishTranslator } from "@/lib/englishTranslators";
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-  useMutation: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 // What a copy put on the clipboard, in order.
 const clipboard: string[] = [];
@@ -73,7 +62,13 @@ async function renderCard(props: Record<string, unknown>) {
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(() => root?.render(<Card card={textCard()} {...props} />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Card card={textCard()} {...props} />
+      </transport.Provider>
+    )
+  );
   const element = container.querySelector<HTMLElement>('[role="button"]');
   expect(element).not.toBeNull();
   return element as HTMLElement;
@@ -156,12 +151,14 @@ describe("Card keyboard access", () => {
     root = createRoot(container);
     await act(() =>
       root?.render(
-        <Card
-          card={textCard({
-            content:
-              "See [[Garden plan|teak:k17a8m9x2p3q4r5s6t7u8v9w0y1z2a3b]] first",
-          })}
-        />
+        <transport.Provider>
+          <Card
+            card={textCard({
+              content:
+                "See [[Garden plan|teak:k17a8m9x2p3q4r5s6t7u8v9w0y1z2a3b]] first",
+            })}
+          />
+        </transport.Provider>
       )
     );
     const card = container.querySelector<HTMLElement>('[role="button"]');
@@ -185,7 +182,11 @@ describe("Card keyboard access", () => {
     document.body.append(container);
     root = createRoot(container);
     await act(() =>
-      root?.render(<Card card={textCard({ isDeleted: true })} />)
+      root?.render(
+        <transport.Provider>
+          <Card card={textCard({ isDeleted: true })} />
+        </transport.Provider>
+      )
     );
     const card = container.querySelector<HTMLElement>('[role="button"]');
     expect(card).not.toBeNull();
@@ -212,10 +213,12 @@ describe("Card keyboard access", () => {
     root = createRoot(container);
     await act(() =>
       root?.render(
-        <Card
-          card={textCard({ _id: "0b6f9a8e-1c2d-4e3f-8a9b-0c1d2e3f4a5b" })}
-          onClick={onClick}
-        />
+        <transport.Provider>
+          <Card
+            card={textCard({ _id: "0b6f9a8e-1c2d-4e3f-8a9b-0c1d2e3f4a5b" })}
+            onClick={onClick}
+          />
+        </transport.Provider>
       )
     );
     const card = container.querySelector<HTMLElement>('[role="button"]');

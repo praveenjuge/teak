@@ -18,7 +18,10 @@ export function useSearchSuggestionSources(
       return;
     }
     requested.current = true;
-    requestSummary({}).catch(() => undefined);
+    // A failed request is asked again the next time search opens.
+    requestSummary({}).catch(() => {
+      requested.current = false;
+    });
   }, [requestSummary, tagSummary]);
   const folders: FolderSummary[] | undefined = useQuery(
     api.folders.listFolders,

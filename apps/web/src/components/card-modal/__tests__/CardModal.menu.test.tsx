@@ -9,18 +9,9 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const realPanel = await import("../CardMetadataPanel");
 let panelProps: Parameters<typeof realPanel.CardMetadataPanel>[0] | undefined;
@@ -113,32 +104,34 @@ async function render(
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <CardModal
-        card={card}
-        cardId={card._id}
-        copyImage={copyImage}
-        downloadFile={() => undefined}
-        getCurrentValue={() => undefined}
-        hasUnsavedChanges={false}
-        linkThumbnail={linkThumbnail}
-        onMoreLikeThis={onMoreLikeThis}
-        open
-        openLink={openLink}
-        runAction={runAction}
-        saveChanges={async () => true}
-        savePdf={savePdf}
-        saveState="idle"
-        tags={{
-          addTag: () => undefined,
-          removeAiTag: () => undefined,
-          removeTag: () => undefined,
-          setInput: () => undefined,
-          input: "",
-        }}
-        updateContent={() => undefined}
-        updateNotes={() => undefined}
-        updateTitle={() => undefined}
-      />
+      <transport.Provider>
+        <CardModal
+          card={card}
+          cardId={card._id}
+          copyImage={copyImage}
+          downloadFile={() => undefined}
+          getCurrentValue={() => undefined}
+          hasUnsavedChanges={false}
+          linkThumbnail={linkThumbnail}
+          onMoreLikeThis={onMoreLikeThis}
+          open
+          openLink={openLink}
+          runAction={runAction}
+          saveChanges={async () => true}
+          savePdf={savePdf}
+          saveState="idle"
+          tags={{
+            addTag: () => undefined,
+            removeAiTag: () => undefined,
+            removeTag: () => undefined,
+            setInput: () => undefined,
+            input: "",
+          }}
+          updateContent={() => undefined}
+          updateNotes={() => undefined}
+          updateTitle={() => undefined}
+        />
+      </transport.Provider>
     )
   );
   return { linkThumbnail, onMoreLikeThis, openLink, runAction };

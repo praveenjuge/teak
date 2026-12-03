@@ -24,13 +24,13 @@ export const buildContentSecurityPolicy = (
   environment: PublicEnvironment | undefined = process.env.NODE_ENV,
   nonce?: string
 ) => {
+  // The browser reaches the backend only through the app API (no socket);
+  // the deployment's own origin stays for its stored files.
   const convexOrigin = configuredOrigin(readConvexUrl(), environment);
   const filesHosts = filesOrigins(environment);
   const apiOrigin = appApiOrigin(environment);
   const convexOrigins = [
-    ...(convexOrigin
-      ? [convexOrigin, convexOrigin.replace(/^http/, "ws")]
-      : []),
+    ...(convexOrigin ? [convexOrigin] : []),
     ...(apiOrigin ? [apiOrigin] : []),
   ];
   return [
@@ -60,7 +60,6 @@ export const buildContentSecurityPolicy = (
       "connect-src 'self'",
       ...convexOrigins,
       "https://*.convex.cloud",
-      "wss://*.convex.cloud",
       "https://*.convex.site",
       "https://polar.sh",
       "https://*.polar.sh",

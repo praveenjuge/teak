@@ -30,8 +30,8 @@ export interface QuerySeed {
 }
 
 /**
- * A paginated query's first page exactly as convex-helpers' cached
- * `usePaginatedQuery` asks for it: its page id is always 0.
+ * A paginated query's first page as `usePaginatedQuery` looks up its seed:
+ * the page's id is its index, so always 0.
  */
 export const firstPageArgs = <Args extends object>(
   args: Args,

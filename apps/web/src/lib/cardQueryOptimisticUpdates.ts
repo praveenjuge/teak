@@ -5,9 +5,9 @@ import type { BulkCardAction } from "@teak/convex/shared/bulkCardActions";
 import { isHiddenTagList, normalizeTagList } from "@teak/convex/shared/tags";
 import { extractUrlFromContent } from "@teak/convex/shared/utils/linkDetection";
 import { urlKey } from "@teak/convex/shared/utils/urlKey";
-import type { OptimisticLocalStore } from "convex/browser";
 import type { FunctionArgs } from "convex/server";
 import { findTag, tagsWithAdded, tagsWithout } from "./cardTags";
+import type { OptimisticLocalStore } from "./optimisticStore";
 import { editPaletteColors } from "./paletteColors";
 
 type SearchCardsPaginatedArgs = FunctionArgs<

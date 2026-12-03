@@ -8,29 +8,9 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useConvex: () => ({}),
-  useMutation: () =>
-    Object.assign(async () => null, {
-      withOptimisticUpdate: () => async () => null,
-    }),
-  useQuery: () => undefined,
-}));
-const realCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("convex-helpers/react/cache/hooks", () => ({
-  ...realCacheHooks,
-  useQuery: () => undefined,
-}));
-const mockedConvexReact = await import("convex/react");
-const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useQuery: mockedCacheHooks.useQuery,
-}));
+// The real hooks, over a fake app API whose reads never answer.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -70,34 +50,38 @@ async function renderModal({
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <CardModal
-        backlinks={{
-          backlinks: [{ id: "card_source", title: "Trip notes", type: "text" }],
-          hasMore: false,
-        }}
-        card={card}
-        cardId={card._id}
-        downloadFile={() => undefined}
-        getCurrentValue={() => undefined}
-        hasUnsavedChanges={hasUnsavedChanges}
-        onCancel={() => undefined}
-        onOpenCard={onOpenCard}
-        open
-        openLink={() => undefined}
-        runAction={async () => true}
-        saveChanges={saveChanges}
-        saveState="idle"
-        tags={{
-          addTag: () => undefined,
-          removeAiTag: () => undefined,
-          removeTag: () => undefined,
-          setInput: () => undefined,
-          input: "",
-        }}
-        updateContent={() => undefined}
-        updateNotes={() => undefined}
-        updateTitle={() => undefined}
-      />
+      <transport.Provider>
+        <CardModal
+          backlinks={{
+            backlinks: [
+              { id: "card_source", title: "Trip notes", type: "text" },
+            ],
+            hasMore: false,
+          }}
+          card={card}
+          cardId={card._id}
+          downloadFile={() => undefined}
+          getCurrentValue={() => undefined}
+          hasUnsavedChanges={hasUnsavedChanges}
+          onCancel={() => undefined}
+          onOpenCard={onOpenCard}
+          open
+          openLink={() => undefined}
+          runAction={async () => true}
+          saveChanges={saveChanges}
+          saveState="idle"
+          tags={{
+            addTag: () => undefined,
+            removeAiTag: () => undefined,
+            removeTag: () => undefined,
+            setInput: () => undefined,
+            input: "",
+          }}
+          updateContent={() => undefined}
+          updateNotes={() => undefined}
+          updateTitle={() => undefined}
+        />
+      </transport.Provider>
     )
   );
 }

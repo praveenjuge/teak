@@ -2,34 +2,12 @@ import { describe, expect, mock, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const convexReact = await import("convex/react");
 let importQueryResult: unknown = null;
 let failureSamplesResult: unknown;
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...convexReact,
-  useAction: () => mock(),
-  useMutation: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useAction: (...args: unknown[]) =>
-    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
-  useReadAction: (...args: unknown[]) =>
-    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
-  usePaginatedQuery: () => ({
-    loadMore: mock(),
-    results: [],
-    status: "Exhausted",
-  }),
-  useQuery: (_query: unknown, args?: unknown) =>
-    args && typeof args === "object" && "jobId" in args
-      ? failureSamplesResult
-      : importQueryResult,
-}));
+// The real hooks, over a fake app API. A server render reads nothing, so
+// the last import and its failures come from the page's seeds.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 mock.module("../../ui/button", () => ({
   Button: ({ children, ...props }: any) =>
     React.createElement("button", { type: "button", ...props }, children),
@@ -61,10 +39,28 @@ const {
   importPanelState,
 } = await import("../ImportPanel");
 const { putParts } = await import("../importUpload");
+const { QuerySeedsProvider } = await import("@/lib/queryHooks");
 const { isAbortError } = await import("../../../lib/upload/transport");
 
 function renderImportPanel() {
-  return renderToStaticMarkup(<ImportPanel />);
+  const seeds = [
+    { name: "dataImport:getLatestImport", args: {}, value: importQueryResult },
+  ];
+  const jobId = (importQueryResult as { id?: string } | null)?.id;
+  if (jobId && failureSamplesResult !== undefined) {
+    seeds.push({
+      name: "dataImport:getImportFailureSamples",
+      args: { jobId },
+      value: failureSamplesResult,
+    });
+  }
+  return renderToStaticMarkup(
+    <transport.Provider>
+      <QuerySeedsProvider seeds={seeds as never}>
+        <ImportPanel />
+      </QuerySeedsProvider>
+    </transport.Provider>
+  );
 }
 
 describe("ImportPanel", () => {

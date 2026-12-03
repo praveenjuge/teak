@@ -8,21 +8,21 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let write = mock(async (_args: unknown) => null as unknown);
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useConvex: () => ({}),
-  useMutation: () =>
-    Object.assign((args: unknown) => write(args), {
-      withOptimisticUpdate: () => (args: unknown) => write(args),
-    }),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-}));
+// The real hooks, over a fake app API: every write goes to `write`. Writes
+// go out one at a time, so one a test leaves waiting is let go after it.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const waiting = new Set<() => void>();
+transport.onCall(
+  (call) =>
+    new Promise((resolve, reject) => {
+      const letGo = () => resolve(null);
+      waiting.add(letGo);
+      write(call.args)
+        .then(resolve, reject)
+        .finally(() => waiting.delete(letGo));
+    })
+);
 
 mock.module("sonner", () => ({
   toast: { error: () => undefined, success: () => undefined },
@@ -37,6 +37,13 @@ let root: Root | undefined;
 afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
+  while (waiting.size > 0) {
+    for (const letGo of waiting) {
+      letGo();
+    }
+    waiting.clear();
+    await act(transport.settle);
+  }
 });
 
 const card = {
@@ -57,7 +64,13 @@ async function renderHook() {
     return null;
   }
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
+    )
+  );
   return () => hook;
 }
 
@@ -119,12 +132,24 @@ async function renderSwitchable() {
     return null;
   }
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
+    )
+  );
   return {
     hook: () => hook,
     openCardB: () => {
       open = { id: "card_b", card: cardB };
-      return act(() => root?.render(<Harness />));
+      return act(() =>
+        root?.render(
+          <transport.Provider>
+            <Harness />
+          </transport.Provider>
+        )
+      );
     },
   };
 }

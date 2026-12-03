@@ -5,27 +5,9 @@ import type { Root } from "react-dom/client";
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
-const mutation = () =>
-  Object.assign(mock(), { withOptimisticUpdate: () => mock() });
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-  useMutation: mutation,
-}));
-mock.module("convex-helpers/react/cache/hooks", () => ({
-  useQuery: () => undefined,
-}));
-const mockedConvexReact = await import("convex/react");
-const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-  useQuery: mockedCacheHooks.useQuery,
-}));
+// The real hooks, over a fake app API that answers no reads.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -71,7 +53,14 @@ async function renderGrid(props: Record<string, unknown>) {
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <MasonryGrid filteredCards={cards} resetKey="" {...handlers} {...props} />
+      <transport.Provider>
+        <MasonryGrid
+          filteredCards={cards}
+          resetKey=""
+          {...handlers}
+          {...props}
+        />
+      </transport.Provider>
     )
   );
   const cardElement = (id: string) => {
@@ -379,11 +368,13 @@ describe("MasonryGrid keyboard actions", () => {
       await press(cardElement(deleted), "Enter");
       await act(() =>
         root?.render(
-          <MasonryGrid
-            filteredCards={three.filter((entry) => entry._id !== deleted)}
-            ref={ref}
-            {...handlers}
-          />
+          <transport.Provider>
+            <MasonryGrid
+              filteredCards={three.filter((entry) => entry._id !== deleted)}
+              ref={ref}
+              {...handlers}
+            />
+          </transport.Provider>
         )
       );
 
