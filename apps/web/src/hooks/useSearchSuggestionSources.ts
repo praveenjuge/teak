@@ -1,8 +1,13 @@
 import { api } from "@teak/convex";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@/lib/queryHooks";
 import type { SearchSuggestionSources } from "../components/search/searchSuggestions";
 import { type FolderSummary, manualFolders } from "../lib/folders";
+
+// A failed request for a first tag summary is asked again this often, this
+// many times in all.
+const SUMMARY_RETRY_MS = 30_000;
+const SUMMARY_REQUESTS = 3;
 
 export function useSearchSuggestionSources(
   enabled: boolean
@@ -12,14 +17,34 @@ export function useSearchSuggestionSources(
   // Someone who never opened Tags has no summary yet: ask for it, as Tags
   // does, and the reads that follow a write pick it up once it's built.
   const requestSummary = useMutation(api.tags.requestTagSummary);
-  const requested = useRef(false);
+  // A failed request is asked again a little later, a few times at most.
+  const [request, setRequest] = useState<{
+    sent: number;
+    status: "failed" | "idle" | "sent";
+  }>({ sent: 0, status: "idle" });
   useEffect(() => {
-    if (tagSummary !== null || requested.current) {
+    if (
+      tagSummary !== null ||
+      request.status !== "idle" ||
+      request.sent >= SUMMARY_REQUESTS
+    ) {
       return;
     }
-    requested.current = true;
-    requestSummary({}).catch(() => undefined);
-  }, [requestSummary, tagSummary]);
+    setRequest(({ sent }) => ({ sent: sent + 1, status: "sent" }));
+    requestSummary({}).catch(() => {
+      setRequest(({ sent }) => ({ sent, status: "failed" }));
+    });
+  }, [request, requestSummary, tagSummary]);
+  useEffect(() => {
+    if (request.status !== "failed") {
+      return;
+    }
+    const retry = setTimeout(
+      () => setRequest(({ sent }) => ({ sent, status: "idle" })),
+      SUMMARY_RETRY_MS
+    );
+    return () => clearTimeout(retry);
+  }, [request.status]);
   const folders: FolderSummary[] | undefined = useQuery(
     api.folders.listFolders,
     skip

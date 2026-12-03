@@ -8,21 +8,10 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const write = mock(async (_args: unknown) => null as unknown);
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useConvex: () => ({}),
-  useMutation: () =>
-    Object.assign((args: unknown) => write(args), {
-      withOptimisticUpdate: () => (args: unknown) => write(args),
-    }),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-}));
+// The real hooks, over a fake app API: every write goes to `write`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => write(call.args));
 
 const errors: string[] = [];
 mock.module("sonner", () => ({
@@ -61,7 +50,13 @@ async function addTagTo(tags: string[], input: string) {
     return null;
   }
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
+    )
+  );
   await act(() => hook.setInput(input));
   await act(() => {
     hook.addTag();

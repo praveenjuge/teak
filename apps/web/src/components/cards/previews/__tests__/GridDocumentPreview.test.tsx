@@ -1,18 +1,12 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const render = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { GridDocumentPreview } = await import("../GridDocumentPreview");
 
@@ -20,28 +14,24 @@ const thumbnail = "https://files.teakvault.com/page-1.jpg";
 
 describe("GridDocumentPreview", () => {
   test("reserves the page's shape, or a portrait page when it is unknown", () => {
-    const sized = renderToStaticMarkup(
+    const sized = render(
       <GridDocumentPreview height={600} thumbnailUrl={thumbnail} width={800} />
     );
-    const unsized = renderToStaticMarkup(
-      <GridDocumentPreview thumbnailUrl={thumbnail} />
-    );
+    const unsized = render(<GridDocumentPreview thumbnailUrl={thumbnail} />);
     expect(sized).toContain("aspect-ratio:1.3333333333333333");
     expect(unsized).toContain("aspect-ratio:0.75");
   });
 
   test("keeps a page taller than 3:4 at 3:4, so its top stays in the tile", () => {
-    const receipt = renderToStaticMarkup(
+    const receipt = render(
       <GridDocumentPreview height={900} thumbnailUrl={thumbnail} width={300} />
     );
     expect(receipt).toContain("aspect-ratio:0.75");
   });
 
   test("lazy-loads thumbnails below the fold and prioritizes those above it", () => {
-    const lazy = renderToStaticMarkup(
-      <GridDocumentPreview thumbnailUrl={thumbnail} />
-    );
-    const eager = renderToStaticMarkup(
+    const lazy = render(<GridDocumentPreview thumbnailUrl={thumbnail} />);
+    const eager = render(
       <GridDocumentPreview isPriority thumbnailUrl={thumbnail} />
     );
     expect(lazy).toContain('loading="lazy"');
@@ -51,7 +41,7 @@ describe("GridDocumentPreview", () => {
   });
 
   test("names the file and its format in the footer, with the card's marks", () => {
-    const markup = renderToStaticMarkup(
+    const markup = render(
       <GridDocumentPreview
         fileName="Annual report.pdf"
         formatBadge="PDF"

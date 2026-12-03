@@ -14,28 +14,24 @@ interface PendingSave {
   resolve: () => void;
 }
 const pendingSaves: PendingSave[] = [];
-const createCard = Object.assign(
-  mock(
-    (args: { content: string }) =>
-      new Promise<void>((resolve) => {
-        pendingSaves.push({ content: args.content, resolve });
-      })
-  ),
-  { withOptimisticUpdate: () => createCard }
+const createCard = mock(
+  (args: { content: string }) =>
+    new Promise<void>((resolve) => {
+      pendingSaves.push({ content: args.content, resolve });
+    })
 );
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: () => createCard,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useQuery: () => ({ canCreateCard: true }),
-}));
+// The real hooks, over a fake app API: every mutation goes to `createCard`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const answerCalls = () => {
+  transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
+  transport.onCall((call) =>
+    call.kind === "mutation"
+      ? createCard(call.args as { content: string })
+      : Promise.resolve(null)
+  );
+};
+answerCalls();
 mock.module("sonner", () => ({
   toast: {
     error: mock(),
@@ -70,11 +66,17 @@ const { ComposerProvider } = await import("../ComposerProvider");
 let root: Root | undefined;
 
 afterEach(async () => {
+  // A save left waiting would hold the next test's writes behind it.
+  for (const save of pendingSaves) {
+    save.resolve();
+  }
   await act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
   pendingSaves.length = 0;
   createCard.mockClear();
+  transport.reset();
+  answerCalls();
 });
 
 async function type(text: string) {
@@ -96,7 +98,10 @@ async function pressSaveShortcut() {
   const button = [...document.querySelectorAll("button")].find(
     (element) => element.textContent === "save shortcut"
   );
-  await act(() => button?.click());
+  await act(async () => {
+    button?.click();
+    await transport.settle();
+  });
 }
 
 test("saves a second note with the shortcut while the first is still saving", async () => {
@@ -106,12 +111,15 @@ test("saves a second note with the shortcut while the first is still saving", as
   await act(() =>
     root?.render(
       <TestRouter>
-        <ComposerProvider>
-          <AddCardForm />
-        </ComposerProvider>
+        <transport.Provider>
+          <ComposerProvider>
+            <AddCardForm />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );
+  await act(transport.settle);
 
   await type("first note");
   await pressSaveShortcut();
@@ -119,16 +127,21 @@ test("saves a second note with the shortcut while the first is still saving", as
 
   await type("second note");
   await pressSaveShortcut();
+  // A client's mutations reach the server in order: the second note is sent
+  // once the first has answered.
+  expect(pendingSaves.map((save) => save.content)).toEqual(["first note"]);
+  await act(async () => {
+    pendingSaves[0]?.resolve();
+    await transport.settle();
+  });
   expect(pendingSaves.map((save) => save.content)).toEqual([
     "first note",
     "second note",
   ]);
 
   await act(async () => {
-    for (const save of pendingSaves) {
-      save.resolve();
-    }
-    await Promise.resolve();
+    pendingSaves[1]?.resolve();
+    await transport.settle();
   });
 });
 
@@ -139,12 +152,15 @@ test("never submits the same note twice", async () => {
   await act(() =>
     root?.render(
       <TestRouter>
-        <ComposerProvider>
-          <AddCardForm />
-        </ComposerProvider>
+        <transport.Provider>
+          <ComposerProvider>
+            <AddCardForm />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );
+  await act(transport.settle);
 
   await type("only once");
   await pressSaveShortcut();

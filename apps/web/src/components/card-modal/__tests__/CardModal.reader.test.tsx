@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 import type { ClientCard } from "@/lib/cardTypes";
@@ -8,29 +8,9 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useConvex: () => ({}),
-  useMutation: () =>
-    Object.assign(async () => null, {
-      withOptimisticUpdate: () => async () => null,
-    }),
-  useQuery: () => undefined,
-}));
-const realCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("convex-helpers/react/cache/hooks", () => ({
-  ...realCacheHooks,
-  useQuery: () => undefined,
-}));
-const mockedConvexReact = await import("convex/react");
-const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useQuery: mockedCacheHooks.useQuery,
-}));
+// The real hooks, over a fake app API whose reads never answer.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -75,29 +55,31 @@ const inCategory = (category: string | undefined, extra = {}) =>
   });
 
 const dialog = (shown: ClientCard, toggleDone?: () => void) => (
-  <CardModal
-    card={shown}
-    cardId={shown._id}
-    downloadFile={() => undefined}
-    getCurrentValue={() => undefined}
-    hasUnsavedChanges={false}
-    open
-    openLink={() => undefined}
-    runAction={async () => true}
-    saveChanges={async () => true}
-    saveState="idle"
-    tags={{
-      addTag: () => undefined,
-      removeAiTag: () => undefined,
-      removeTag: () => undefined,
-      setInput: () => undefined,
-      input: "",
-    }}
-    toggleDone={toggleDone}
-    updateContent={() => undefined}
-    updateNotes={() => undefined}
-    updateTitle={() => undefined}
-  />
+  <transport.Provider>
+    <CardModal
+      card={shown}
+      cardId={shown._id}
+      downloadFile={() => undefined}
+      getCurrentValue={() => undefined}
+      hasUnsavedChanges={false}
+      open
+      openLink={() => undefined}
+      runAction={async () => true}
+      saveChanges={async () => true}
+      saveState="idle"
+      tags={{
+        addTag: () => undefined,
+        removeAiTag: () => undefined,
+        removeTag: () => undefined,
+        setInput: () => undefined,
+        input: "",
+      }}
+      toggleDone={toggleDone}
+      updateContent={() => undefined}
+      updateNotes={() => undefined}
+      updateTitle={() => undefined}
+    />
+  </transport.Provider>
 );
 
 async function render(shown: ClientCard, toggleDone?: () => void) {

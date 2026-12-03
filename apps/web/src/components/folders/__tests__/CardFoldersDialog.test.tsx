@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 
@@ -7,32 +7,12 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const { getFunctionName } = await import("convex/server");
 const { MAX_FOLDERS_PER_USER } = await import("@teak/convex/shared/folders");
 
 const writes: string[] = [];
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: (fn: Parameters<typeof getFunctionName>[0]) =>
-    Object.assign(
-      () => {
-        writes.push(getFunctionName(fn));
-        return Promise.resolve({ _id: "folder_new", name: "Fonts" });
-      },
-      { withOptimisticUpdate: () => () => Promise.resolve(null) }
-    ),
-}));
-const mockedConvexReact = await import("convex/react");
-
-let folders: unknown[] = [];
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useQuery: () => folders,
-}));
+// The real hooks, over a fake app API: every write is recorded.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -45,6 +25,7 @@ afterEach(async () => {
   root = undefined;
   document.body.innerHTML = "";
   writes.length = 0;
+  transport.reset();
 });
 
 const foldersNamed = (count: number) =>
@@ -58,19 +39,26 @@ const foldersNamed = (count: number) =>
   }));
 
 async function searchFor(name: string) {
+  transport.onCall((call) => {
+    writes.push(call.path);
+    return Promise.resolve({ _id: "folder_new", name: "Fonts" });
+  });
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <CardFoldersDialog
-        cardId="card_1"
-        folderIds={[]}
-        onOpenChange={() => undefined}
-        open
-      />
+      <transport.Provider>
+        <CardFoldersDialog
+          cardId="card_1"
+          folderIds={[]}
+          onOpenChange={() => undefined}
+          open
+        />
+      </transport.Provider>
     )
   );
+  await act(transport.settle);
   const input = document.querySelector("input") as HTMLInputElement;
   const setValue = Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,
@@ -89,13 +77,13 @@ const createButton = () =>
   );
 
 test("offers to create a folder with a new name", async () => {
-  folders = foldersNamed(2);
+  transport.seed("folders:listFolders", foldersNamed(2));
   await searchFor("Fonts");
   expect(createButton()?.textContent).toContain("Fonts");
 });
 
 test("does not offer a new folder once the account has the most folders", async () => {
-  folders = foldersNamed(MAX_FOLDERS_PER_USER);
+  transport.seed("folders:listFolders", foldersNamed(MAX_FOLDERS_PER_USER));
   const input = await searchFor("Fonts");
   expect(createButton()).toBeUndefined();
   expect(document.querySelector('[role="alert"]')?.textContent).toBe(

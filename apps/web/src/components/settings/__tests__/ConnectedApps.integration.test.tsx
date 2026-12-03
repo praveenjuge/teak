@@ -213,8 +213,9 @@ test("cached app retry retains devices and pages separate same-client grants", a
   transport.onCall(async (call) =>
     call.path === "securitySessions:listAuthkitSessions" ? page([]) : null
   );
-  // What the server lists once Raycast is gone, which the disconnect's
-  // refetch reads from the first page on.
+  // What the server lists once Raycast is gone. The disconnect's refetch
+  // reads every page again: the first is still the empty one whose cursor
+  // points here, so this answers the second.
   await transport.reply(
     "workosConsents:listConnections",
     page([{ ...grants[1], clientId: "client_OTHER", name: "Other app" }]),

@@ -13,23 +13,24 @@ interface Write {
 }
 const writes: Write[] = [];
 const settles: Array<() => void> = [];
-const realConvexReact = await import("convex/react");
 const write = (args: unknown) => {
   writes.push(args as Write);
   return new Promise<null>((resolve) => settles.push(() => resolve(null)));
 };
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useConvex: () => ({}),
-  useMutation: () =>
-    Object.assign(write, { withOptimisticUpdate: () => write }),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-}));
+// The real hooks, over a fake app API: every write goes to `write`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => write(call.args));
+// Writes go out one at a time, each once the one before has landed: lands
+// them all, so every write made has gone out.
+const landAll = () =>
+  act(async () => {
+    await transport.settle();
+    while (settles.length > 0) {
+      settles.shift()?.();
+      await transport.settle();
+    }
+  });
 
 const notices: string[] = [];
 mock.module("sonner", () => ({
@@ -48,6 +49,7 @@ let root: Root | undefined;
 afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
+  await landAll();
   writes.length = 0;
   settles.length = 0;
   notices.length = 0;
@@ -70,7 +72,13 @@ async function renderHook(card: Record<string, unknown>) {
     return null;
   }
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
+    )
+  );
   return () => hook;
 }
 
@@ -78,6 +86,7 @@ test("removing two tags before the card catches up removes both", async () => {
   const hook = await renderHook({ ...baseCard, tags: ["a", "b", "c"] });
   await act(() => hook().removeTag("c"));
   await act(() => hook().removeTag("b"));
+  await landAll();
   expect(writes.map((entry) => entry.value)).toEqual([["a", "b"], ["a"]]);
 });
 
@@ -87,6 +96,7 @@ test("adding two tags before the card catches up keeps both", async () => {
   await act(() => hook().addTag());
   await act(() => hook().setInput("second"));
   await act(() => hook().addTag());
+  await landAll();
   expect(writes.map((entry) => entry.value)).toEqual([
     ["first"],
     ["first", "second"],
@@ -97,6 +107,7 @@ test("a tag the card already has, in any case, clears the field and says so", as
   const hook = await renderHook({ ...baseCard, tags: ["Design"] });
   await act(() => hook().setInput("  design "));
   await act(() => hook().addTag());
+  await landAll();
   expect(writes).toEqual([]);
   expect(hook().input).toBe("");
   expect(notices).toEqual(["Already tagged #Design"]);
@@ -112,6 +123,7 @@ test("keeping a suggested tag adds it to the card's own tags", async () => {
     hook().acceptAiTag("macro");
     await Promise.resolve();
   });
+  await landAll();
   expect(writes[0]).toMatchObject({
     cardId: "card_a",
     field: "tags",
@@ -129,5 +141,6 @@ test("keeping a tag the card already has writes nothing", async () => {
     hook().acceptAiTag("macro");
     await Promise.resolve();
   });
+  await landAll();
   expect(writes).toEqual([]);
 });

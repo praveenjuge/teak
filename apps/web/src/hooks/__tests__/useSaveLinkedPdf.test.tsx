@@ -9,18 +9,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let save = mock(async (_args: unknown) => ({}) as unknown);
 const { TestRouter } = await import("@/__tests__/helpers/router");
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => (args: unknown) => save(args),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API: `saveLinkedPdf` answers with `save`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => save(call.args));
 
 const events: unknown[][] = [];
 const realAnalytics = await import("@teak/convex/shared/analytics");
@@ -66,7 +58,9 @@ const render = async () => {
   await act(() =>
     root?.render(
       <TestRouter>
-        <Harness />
+        <transport.Provider>
+          <Harness />
+        </transport.Provider>
       </TestRouter>
     )
   );

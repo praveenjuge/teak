@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 
@@ -7,44 +7,10 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const { getFunctionName } = await import("convex/server");
-
 const writes: { args: unknown; name: string }[] = [];
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: (fn: Parameters<typeof getFunctionName>[0]) => {
-    const run = (args: unknown) => {
-      writes.push({ name: getFunctionName(fn), args });
-      return Promise.resolve({
-        _id: "folder_1",
-        name: "Fonts",
-        ruleRunId: "run_2",
-      });
-    };
-    return Object.assign(run, { withOptimisticUpdate: () => run });
-  },
-}));
-const mockedConvexReact = await import("convex/react");
-
-let preview: unknown;
-let lastRun: unknown = null;
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useQuery: (fn: Parameters<typeof getFunctionName>[0], args: unknown) => {
-    if (args === "skip") {
-      return;
-    }
-    const name = getFunctionName(fn);
-    if (name.endsWith("listFolders")) {
-      return [];
-    }
-    return name.endsWith("previewFolderRule") ? preview : lastRun;
-  },
-}));
+// The real hooks, over a fake app API: every write is recorded.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const toasts: string[] = [];
 mock.module("sonner", () => ({
@@ -62,14 +28,26 @@ const { FolderNameDialog } = await import("../FolderNameDialog");
 
 let root: Root | undefined;
 
+beforeEach(() => {
+  transport.seed("folders:listFolders", []);
+  transport.seed("folders:getFolderRuleRun", null);
+  transport.onCall((call) => {
+    writes.push({ name: call.path, args: call.args });
+    return Promise.resolve({
+      _id: "folder_1",
+      name: "Fonts",
+      ruleRunId: "run_2",
+    });
+  });
+});
+
 afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
   writes.length = 0;
   toasts.length = 0;
-  preview = undefined;
-  lastRun = null;
+  transport.reset();
 });
 
 interface Rules {
@@ -94,9 +72,12 @@ async function render(target: ReturnType<typeof folder> | null = folder()) {
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <FolderNameDialog folder={target} onOpenChange={() => undefined} open />
+      <transport.Provider>
+        <FolderNameDialog folder={target} onOpenChange={() => undefined} open />
+      </transport.Provider>
     )
   );
+  await act(transport.settle);
 }
 
 const text = () => document.body.textContent ?? "";
@@ -134,12 +115,12 @@ const press = (element: HTMLElement, key: string) =>
 const save = () =>
   act(async () => {
     button("Save")?.click();
-    await Promise.resolve();
+    await transport.settle();
   });
 
 describe("FolderNameDialog rules", () => {
   test("editing a folder shows its rules and the cards its search matches", async () => {
-    preview = { matches: 3, capped: false };
+    transport.seed("folders:previewFolderRule", { matches: 3, capped: false });
     await render(
       folder({
         autoTags: ["type"],
@@ -235,10 +216,10 @@ describe("FolderNameDialog rules", () => {
   });
 
   test("shows why a search can't be a rule and won't save it", async () => {
-    preview = {
+    transport.seed("folders:previewFolderRule", {
       error:
         "Folder rules can't use like: or mood:. Search by words, tags, type or site instead",
-    };
+    });
     await render(
       folder({ autoTags: [], autoFile: { query: "mood:calm", enabled: true } })
     );
@@ -248,7 +229,7 @@ describe("FolderNameDialog rules", () => {
   });
 
   test("sums up the last run in one sentence, and offers to undo it", async () => {
-    lastRun = {
+    transport.seed("folders:getFolderRuleRun", {
       _id: "run_1",
       folderId: "folder_1",
       status: "done",
@@ -257,12 +238,12 @@ describe("FolderNameDialog rules", () => {
       changedCount: 2,
       canUndo: true,
       createdAt: 1,
-    };
+    });
     await render(folder({ autoTags: ["type"], autoFile: null }));
     expect(text()).toContain("Last run updated 2 cards.");
     await act(async () => {
       button("Undo last run")?.click();
-      await Promise.resolve();
+      await transport.settle();
     });
     expect(writes).toEqual([
       {

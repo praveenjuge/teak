@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Doc, Id } from "@teak/convex/_generated/dataModel";
-import type { OptimisticLocalStore } from "convex/browser";
-import { getFunctionName } from "convex/server";
 import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
@@ -11,46 +9,24 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const React = await import("react");
 const { act } = React;
 
-type Optimistic = (
-  store: OptimisticLocalStore,
-  args: { content?: string }
-) => void;
-let optimisticUpdate: Optimistic | undefined;
 let saveResult: unknown;
-const createCard = Object.assign(
-  mock(async (_args: { content: string }) => saveResult),
-  {
-    withOptimisticUpdate: (update: Optimistic) => {
-      optimisticUpdate = update;
-      return createCard;
-    },
-  }
-);
+const createCard = mock(async (_args: { content: string }) => saveResult);
 let pasteResult: () => Promise<unknown>;
 const startLinkPaste = mock((_args: { urls: string[] }) => pasteResult());
 
-let canCreateCard = true;
-let pasteProgress: unknown;
+// The real hooks, over a fake app API: `startLinkPaste` answers the paste,
+// `createCard` every other write, and a test replies with the paste's
+// progress and whether the account can save more cards.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const { appPagesKey } = await import("@/lib/appQueryClient");
+const LINK_PASTE = "card/pasteLinks:getLinkPaste";
+const CARD_STATUS = "auth:getCardCreationStatus";
+const showProgress = (progress: unknown) =>
+  act(() => transport.reply(LINK_PASTE, progress));
+const setCanCreateCard = (canCreateCard: boolean) =>
+  act(() => transport.reply(CARD_STATUS, { canCreateCard }));
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: (reference: unknown) =>
-    getFunctionName(reference as never) === "card/pasteLinks:startLinkPaste"
-      ? startLinkPaste
-      : createCard,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useQuery: (reference: unknown) =>
-    getFunctionName(reference as never) === "card/pasteLinks:getLinkPaste"
-      ? pasteProgress
-      : { canCreateCard },
-}));
 const toast = {
   dismiss: mock(),
   error: mock(),
@@ -105,9 +81,12 @@ let root: Root | undefined;
 let router: ReturnType<typeof testRouter>;
 
 beforeEach(() => {
-  canCreateCard = true;
-  pasteProgress = undefined;
-  optimisticUpdate = undefined;
+  transport.seed(CARD_STATUS, { canCreateCard: true });
+  transport.onCall((call) =>
+    call.path === "card/pasteLinks:startLinkPaste"
+      ? startLinkPaste(call.args as { urls: string[] })
+      : createCard(call.args as { content: string })
+  );
   saveResult = { cardId: "card-1", outcome: "created" };
   pasteResult = () => Promise.resolve({ jobId: "job-1" });
   for (const fn of Object.values(toast)) {
@@ -121,6 +100,7 @@ afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
+  transport.reset();
 });
 
 async function render(props: Record<string, unknown> = {}) {
@@ -131,12 +111,15 @@ async function render(props: Record<string, unknown> = {}) {
   await act(() =>
     root?.render(
       <TestRouter router={router}>
-        <ComposerProvider>
-          <AddCardForm {...props} />
-        </ComposerProvider>
+        <transport.Provider>
+          <ComposerProvider>
+            <AddCardForm {...props} />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );
+  await act(transport.settle);
 }
 
 const nextTick = () =>
@@ -146,9 +129,11 @@ async function rerender(props: Record<string, unknown> = {}) {
   await act(() =>
     root?.render(
       <TestRouter router={router}>
-        <ComposerProvider>
-          <AddCardForm {...props} />
-        </ComposerProvider>
+        <transport.Provider>
+          <ComposerProvider>
+            <AddCardForm {...props} />
+          </ComposerProvider>
+        </transport.Provider>
       </TestRouter>
     )
   );
@@ -181,8 +166,10 @@ async function pressSaveShortcut() {
   );
   await act(async () => {
     button?.click();
-    await Promise.resolve();
+    await transport.settle();
   });
+  // A paste's progress is read once the save has answered.
+  await act(transport.settle);
 }
 
 const submitButton = () =>
@@ -205,6 +192,19 @@ describe("saving a link that's already in Teak", () => {
     saveResult = { cardId: "card-1", outcome: "resaved" };
     const onOpenCard = mock((_cardId: string) => undefined);
     await render({ onOpenCard });
+    // The library's first page, which the save's optimistic update edits.
+    const saved = card({
+      _id: "card-1" as Id<"cards">,
+      content: "http://example.com/post",
+      type: "link",
+      url: "http://example.com/post",
+    });
+    const other = card({ _id: "card-2" as Id<"cards"> });
+    const library = appPagesKey("cards:searchCardsPaginated", {});
+    transport.client.setQueryData(library, {
+      pageParams: [{ cursor: null, numItems: 20 }],
+      pages: [{ continueCursor: "", isDone: true, page: [other, saved] }],
+    });
     await type(KNOWN);
     await pressSaveShortcut();
 
@@ -222,29 +222,12 @@ describe("saving a link that's already in Teak", () => {
     options.action.onClick();
     expect(onOpenCard).toHaveBeenCalledWith("card-1");
 
-    const saved = card({
-      _id: "card-1" as Id<"cards">,
-      content: "http://example.com/post",
-      type: "link",
-      url: "http://example.com/post",
-    });
-    const other = card({ _id: "card-2" as Id<"cards"> });
-    let page: Doc<"cards">[] = [other, saved];
-    const store = {
-      getAllQueries: (query: unknown) =>
-        getFunctionName(query as never) === "cards:searchCardsPaginated"
-          ? [
-              {
-                args: { paginationOpts: { cursor: null, numItems: 20 } },
-                value: { continueCursor: "", isDone: true, page },
-              },
-            ]
-          : [],
-      setQuery: (_query: unknown, _args: unknown, value: { page: never }) => {
-        page = value.page;
-      },
-    } as unknown as OptimisticLocalStore;
-    optimisticUpdate?.(store, { content: KNOWN });
+    const page =
+      (
+        transport.client.getQueryData(library) as {
+          pages: { page: Doc<"cards">[] }[];
+        }
+      ).pages[0]?.page ?? [];
     expect(page.map((entry) => entry._id)).toEqual(["card-1", "card-2"]);
   });
 
@@ -313,7 +296,7 @@ describe("pasting a list of links", () => {
     expect(textarea()?.value).toBe("");
     expect(toast.loading).toHaveBeenCalledWith("Saving links · 0 of 12");
 
-    pasteProgress = {
+    await showProgress({
       status: "running",
       total: 12,
       processed: 8,
@@ -322,13 +305,13 @@ describe("pasting a list of links", () => {
       failed: 0,
       omittedOverLimit: 0,
       omittedRepeats: 0,
-    };
+    });
     await type("a new draft");
     expect(toast.loading).toHaveBeenLastCalledWith("Saving links · 8 of 12", {
       id: "toast-id",
     });
 
-    pasteProgress = {
+    await showProgress({
       status: "done",
       total: 12,
       processed: 12,
@@ -337,7 +320,7 @@ describe("pasting a list of links", () => {
       failed: 0,
       omittedOverLimit: 0,
       omittedRepeats: 0,
-    };
+    });
     await type("a newer draft");
     expect(toast.success).toHaveBeenLastCalledWith(
       "Saved 9 links · 3 already in Teak, moved to the top",
@@ -346,7 +329,7 @@ describe("pasting a list of links", () => {
   });
 
   test("ends at the card limit with Upgrade, which opens the plan page in the app", async () => {
-    pasteProgress = {
+    transport.seed(LINK_PASTE, {
       status: "stopped_at_limit",
       total: 12,
       processed: 7,
@@ -355,7 +338,7 @@ describe("pasting a list of links", () => {
       failed: 0,
       omittedOverLimit: 0,
       omittedRepeats: 0,
-    };
+    });
     await render();
     await type(links(12).join("\n"));
     await pressSaveShortcut();
@@ -388,7 +371,7 @@ describe("pasting a list of links", () => {
   });
 
   test("stays savable at the card limit, where a note offers the upgrade", async () => {
-    canCreateCard = false;
+    transport.seed(CARD_STATUS, { canCreateCard: false });
     await render();
     expect(textarea()?.disabled).toBeFalsy();
     await type("A note");
@@ -415,15 +398,17 @@ describe("pasting a list of links", () => {
     await act(() =>
       root?.render(
         <TestRouter router={router}>
-          <ComposerProvider>
-            <AddCardForm key="grid" />
-          </ComposerProvider>
+          <transport.Provider>
+            <ComposerProvider>
+              <AddCardForm key="grid" />
+            </ComposerProvider>
+          </transport.Provider>
         </TestRouter>
       )
     );
     await nextTick();
     expect(toast.dismiss).not.toHaveBeenCalled();
-    pasteProgress = {
+    await showProgress({
       status: "done",
       total: 3,
       processed: 3,
@@ -432,13 +417,15 @@ describe("pasting a list of links", () => {
       failed: 0,
       omittedOverLimit: 0,
       omittedRepeats: 0,
-    };
+    });
     await act(() =>
       root?.render(
         <TestRouter router={router}>
-          <ComposerProvider>
-            <AddCardForm key="grid" />
-          </ComposerProvider>
+          <transport.Provider>
+            <ComposerProvider>
+              <AddCardForm key="grid" />
+            </ComposerProvider>
+          </transport.Provider>
         </TestRouter>
       )
     );
@@ -458,11 +445,13 @@ describe("pasting a list of links", () => {
     await act(() =>
       root?.render(
         <TestRouter router={router}>
-          <React.StrictMode>
-            <ComposerProvider>
-              <AddCardForm />
-            </ComposerProvider>
-          </React.StrictMode>
+          <transport.Provider>
+            <React.StrictMode>
+              <ComposerProvider>
+                <AddCardForm />
+              </ComposerProvider>
+            </React.StrictMode>
+          </transport.Provider>
         </TestRouter>
       )
     );
@@ -471,7 +460,7 @@ describe("pasting a list of links", () => {
     await nextTick();
     expect(toast.dismiss).not.toHaveBeenCalled();
 
-    pasteProgress = {
+    await showProgress({
       status: "done",
       total: 3,
       processed: 3,
@@ -480,15 +469,17 @@ describe("pasting a list of links", () => {
       failed: 0,
       omittedOverLimit: 0,
       omittedRepeats: 0,
-    };
+    });
     await act(() =>
       root?.render(
         <TestRouter router={router}>
-          <React.StrictMode>
-            <ComposerProvider>
-              <AddCardForm />
-            </ComposerProvider>
-          </React.StrictMode>
+          <transport.Provider>
+            <React.StrictMode>
+              <ComposerProvider>
+                <AddCardForm />
+              </ComposerProvider>
+            </React.StrictMode>
+          </transport.Provider>
         </TestRouter>
       )
     );
@@ -504,11 +495,11 @@ describe("pasting a list of links", () => {
     await type(links(12).join("\n"));
     await pressSaveShortcut();
 
-    canCreateCard = false;
+    await setCanCreateCard(false);
     await rerender();
     expect(limitToasts()).toHaveLength(0);
 
-    pasteProgress = {
+    await showProgress({
       status: "stopped_at_limit",
       total: 12,
       processed: 7,
@@ -517,7 +508,7 @@ describe("pasting a list of links", () => {
       failed: 0,
       omittedOverLimit: 0,
       omittedRepeats: 0,
-    };
+    });
     await rerender();
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error.mock.calls[0]?.[0]).toBe(
@@ -533,11 +524,11 @@ describe("pasting a list of links", () => {
     await type(links(10).join("\n"));
     await pressSaveShortcut();
 
-    canCreateCard = false;
+    await setCanCreateCard(false);
     await rerender();
     expect(limitToasts()).toHaveLength(0);
 
-    pasteProgress = {
+    await showProgress({
       status: "done",
       total: 10,
       processed: 10,
@@ -546,7 +537,7 @@ describe("pasting a list of links", () => {
       failed: 0,
       omittedOverLimit: 0,
       omittedRepeats: 0,
-    };
+    });
     await rerender();
     expect(toast.success).toHaveBeenLastCalledWith("Saved 10 links", {
       id: "toast-id",
@@ -559,7 +550,7 @@ describe("pasting a list of links", () => {
 
   test("offers the upgrade when the limit arrives without a paste", async () => {
     await render();
-    canCreateCard = false;
+    await setCanCreateCard(false);
     await rerender();
     expect(limitToasts()).toHaveLength(1);
   });

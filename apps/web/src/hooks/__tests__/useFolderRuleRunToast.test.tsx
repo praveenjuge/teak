@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 
@@ -8,22 +8,13 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const undoRun = mock(async (_args: unknown) => null);
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: () => undoRun,
-}));
-const mockedConvexReact = await import("convex/react");
-
-let run: Record<string, unknown> | undefined;
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useQuery: (_fn: unknown, args: unknown) =>
-    args === "skip" ? undefined : run,
-}));
+// The real hooks, over a fake app API: the run reads as `showRun` sets it,
+// and undoing it goes to `undoRun`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+beforeEach(() => {
+  transport.onCall((call) => undoRun(call.args));
+});
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -40,7 +31,7 @@ afterEach(() => {
     root?.unmount();
   });
   root = undefined;
-  run = undefined;
+  transport.reset();
   undoRun.mockClear();
   document.body.innerHTML = "";
 });
@@ -58,13 +49,21 @@ const nextTick = () =>
 
 // Re-renders with the run in a new status.
 async function showRun(status: string, extra: Record<string, unknown> = {}) {
-  run = { _id: "run_1", canUndo: true, changedCount: 2, status, ...extra };
+  await act(() =>
+    transport.reply("folders:getFolderRuleRun", {
+      _id: "run_1",
+      canUndo: true,
+      changedCount: 2,
+      status,
+      ...extra,
+    })
+  );
   act(() => {
     root?.render(
-      <>
+      <transport.Provider>
         <Toaster />
         <Harness status={status} />
-      </>
+      </transport.Provider>
     );
   });
   await nextTick();
@@ -122,6 +121,8 @@ test("clicking Undo keeps the toast and confirms the undo, however fast it lands
   act(() => {
     (undoButton() as HTMLButtonElement).click();
   });
+  // A write goes out a tick after it's made.
+  await nextTick();
   expect(undoRun).toHaveBeenCalledWith({
     folderId: "folder_1",
     runId: "run_1",

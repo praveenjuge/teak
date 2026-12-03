@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import type { ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -8,21 +9,16 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
 const refreshMediaUrl = mock(() =>
   Promise.resolve({ url: "https://files.teakvault.com/cards/photo-fresh.jpg" })
 );
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => refreshMediaUrl,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
+// `refreshMediaUrl`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall(() => refreshMediaUrl());
+const renderMarkup = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -51,7 +47,7 @@ describe("ImagePreview", () => {
     [{ content: "", fileMetadata: { fileName: "tulip.jpg" } }, "tulip.jpg"],
     [{ content: "  " }, "Image"],
   ])("names the image by what it shows: %o", (overrides, alt) => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <ImagePreview
         card={
           createImageCard({
@@ -65,7 +61,7 @@ describe("ImagePreview", () => {
   });
 
   test("shows a fallback when no image URL is available", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <ImagePreview
         card={
           createImageCard({
@@ -79,7 +75,7 @@ describe("ImagePreview", () => {
   });
 
   test("renders the file URL for standard images", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <ImagePreview
         card={
           createImageCard({
@@ -95,7 +91,7 @@ describe("ImagePreview", () => {
   });
 
   test("uses thumbnail derivatives for HEIC and tall-image layout", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <ImagePreview
         card={
           createImageCard({
@@ -118,7 +114,7 @@ describe("ImagePreview", () => {
   });
 
   test("renders a tall image full width so the modal scrolls down it", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <ImagePreview
         card={
           createImageCard({
@@ -148,15 +144,17 @@ describe("ImagePreview in a dialog left open", () => {
     root = createRoot(container);
     await act(() =>
       root?.render(
-        <ImagePreview
-          card={
-            createImageCard({
-              fileKey: "cards/photo.jpg",
-              fileMetadata: { fileName: "photo.jpg" },
-              fileUrl: "https://files.teakvault.com/cards/photo.jpg",
-            }) as never
-          }
-        />
+        <transport.Provider>
+          <ImagePreview
+            card={
+              createImageCard({
+                fileKey: "cards/photo.jpg",
+                fileMetadata: { fileName: "photo.jpg" },
+                fileUrl: "https://files.teakvault.com/cards/photo.jpg",
+              }) as never
+            }
+          />
+        </transport.Provider>
       )
     );
     const img = () => container.querySelector("img");
@@ -182,14 +180,16 @@ describe("ImagePreview in a dialog left open", () => {
     const root: Root = createRoot(container);
     await act(() =>
       root.render(
-        <ImagePreview
-          card={
-            createImageCard({
-              fileUrl: "https://cdn.example.com/photo.jpg",
-              fileMetadata: { width: 1200, height: 800 },
-            }) as any
-          }
-        />
+        <transport.Provider>
+          <ImagePreview
+            card={
+              createImageCard({
+                fileUrl: "https://cdn.example.com/photo.jpg",
+                fileMetadata: { width: 1200, height: 800 },
+              }) as any
+            }
+          />
+        </transport.Provider>
       )
     );
     const image = container.querySelector("img") as HTMLImageElement;
@@ -213,15 +213,21 @@ describe("ImagePreview in a dialog left open", () => {
     const root: Root = createRoot(container);
     await act(() =>
       root.render(
-        <ImagePreview
-          card={
-            createImageCard({
-              fileKey: "cards/photo.jpg",
-              fileMetadata: { fileName: "photo.jpg", height: 800, width: 1200 },
-              fileUrl: "https://files.teakvault.com/cards/photo.jpg",
-            }) as any
-          }
-        />
+        <transport.Provider>
+          <ImagePreview
+            card={
+              createImageCard({
+                fileKey: "cards/photo.jpg",
+                fileMetadata: {
+                  fileName: "photo.jpg",
+                  height: 800,
+                  width: 1200,
+                },
+                fileUrl: "https://files.teakvault.com/cards/photo.jpg",
+              }) as any
+            }
+          />
+        </transport.Provider>
       )
     );
     await act(async () => {

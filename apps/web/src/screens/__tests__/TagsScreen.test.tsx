@@ -12,28 +12,10 @@ interface Summary {
 let summary: Summary | null | undefined;
 const requestSummary = mock(async () => null);
 
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({ useMutation: () => requestSummary }));
-mock.module("convex-helpers/react/cache/hooks", () => ({
-  usePaginatedQuery: () => ({
-    results: [],
-    status: "LoadingFirstPage",
-    isLoading: true,
-    loadMore: () => undefined,
-  }),
-  useQuery: (_query: unknown, args: unknown) =>
-    args && typeof args === "object" && Object.keys(args).length === 0
-      ? summary
-      : undefined,
-}));
-const mockedConvexReact = await import("convex/react");
-const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useQuery: mockedCacheHooks.useQuery,
-  usePaginatedQuery: mockedCacheHooks.usePaginatedQuery,
-}));
+// The real hooks, over a fake app API: the tag list reads as `summary`, and
+// asking for a new one goes to `requestSummary`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 mock.module("../../hooks/useTagOperations", () => ({
   useTagOperations: () => ({ latest: null, operation: null, start: mock() }),
@@ -46,19 +28,29 @@ const { TagsScreen } = await import("../TagsScreen");
 
 let root: Root | undefined;
 
+// Lets the tag list's read reach the screen. On a fake clock, the cache's
+// timers run by moving it on by nothing.
+const settle = () => transport.settle();
+
 const render = async (
   props: Partial<Parameters<typeof TagsScreen>[0]> = {}
 ) => {
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  if (summary !== undefined) {
+    transport.seed("tags:listTagSummary", summary);
+  }
   await act(() =>
     root?.render(
       <TestRouter router={testRouter("/tags")}>
-        <TagsScreen {...props} />
+        <transport.Provider>
+          <TagsScreen {...props} />
+        </transport.Provider>
       </TestRouter>
     )
   );
+  await act(settle);
 };
 
 const rows = () =>
@@ -81,6 +73,8 @@ const typeInto = async (input: HTMLInputElement, value: string) => {
 };
 
 beforeEach(() => {
+  transport.reset();
+  transport.onCall(() => requestSummary());
   summary = undefined;
   requestSummary.mockClear();
 });
@@ -317,10 +311,12 @@ test("follows the URL's filter when it changes from outside, not while typing", 
     act(() =>
       root?.render(
         <TestRouter router={testRouter("/tags")}>
-          <TagsScreen
-            initialQuery={initialQuery}
-            onQueryChange={onQueryChange}
-          />
+          <transport.Provider>
+            <TagsScreen
+              initialQuery={initialQuery}
+              onQueryChange={onQueryChange}
+            />
+          </transport.Provider>
         </TestRouter>
       )
     );

@@ -7,24 +7,10 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-  useMutation: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useAction: (...args: unknown[]) =>
-    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
-  useReadAction: (...args: unknown[]) =>
-    (mockedConvexReact.useAction as (...a: unknown[]) => unknown)(...args),
-  useQuery: () => undefined,
-}));
+// The real hooks, over a fake app API whose reads never answer.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+
 mock.module("../useDeviceSessions", () => ({
   useDeviceSessions: () => ({ isCurrentIdentity: () => false }),
 }));
@@ -53,7 +39,13 @@ afterEach(async () => {
 
 test("reopening Delete account starts without the last attempt's error", async () => {
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness />
+      </transport.Provider>
+    )
+  );
   await act(() => controller?.setDeleteDialogOpen(true));
   await act(async () => {
     await controller?.handleDeleteAccount();

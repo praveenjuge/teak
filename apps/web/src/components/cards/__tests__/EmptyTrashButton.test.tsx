@@ -9,7 +9,6 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const toasts: string[] = [];
 const errorToasts: string[] = [];
-const realQueryHooks = await import("@/lib/queryHooks");
 mock.module("sonner", () => ({
   toast: Object.assign(
     (message: string) => {
@@ -25,18 +24,12 @@ mock.module("sonner", () => ({
 }));
 
 let emptyTrashFailure: unknown;
-const realConvexReact = await import("convex/react");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: () => () => Promise.reject(emptyTrashFailure),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  useQuery: () => ({ count: 2, more: false }),
-}));
+// The real hooks, over a fake app API: Trash holds two cards, and emptying it
+// fails with `emptyTrashFailure`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.seed("cards:trashCount", { count: 2, more: false });
+transport.onCall(() => Promise.reject(emptyTrashFailure));
 const { ConvexError } = await import("convex/values");
 
 const { act } = await import("react");
@@ -76,10 +69,12 @@ async function render(
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <LibraryCommandsProvider>
-        <CommandProbe />
-        <EmptyTrashControl count={count} more={more} onEmpty={onEmpty} />
-      </LibraryCommandsProvider>
+      <transport.Provider>
+        <LibraryCommandsProvider>
+          <CommandProbe />
+          <EmptyTrashControl count={count} more={more} onEmpty={onEmpty} />
+        </LibraryCommandsProvider>
+      </transport.Provider>
     )
   );
 }
@@ -162,7 +157,14 @@ describe("EmptyTrashButton", () => {
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
-    await act(() => root?.render(<EmptyTrashButton />));
+    await act(() =>
+      root?.render(
+        <transport.Provider>
+          <EmptyTrashButton />
+        </transport.Provider>
+      )
+    );
+    await act(transport.settle);
 
     for (const failure of [
       new ConvexError({ code: "RATE_LIMITED" }),

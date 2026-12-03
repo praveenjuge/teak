@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { api } from "@teak/convex";
 import type { Doc, Id } from "@teak/convex/_generated/dataModel";
-import type { OptimisticLocalStore } from "convex/browser";
 import { getFunctionName } from "convex/server";
+import type { OptimisticLocalStore } from "@/lib/optimisticStore";
 import {
   addCaptureToSearchQueries,
   addCardToSearchQueries,

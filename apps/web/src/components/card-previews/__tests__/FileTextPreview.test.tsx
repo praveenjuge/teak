@@ -1,18 +1,12 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const renderMarkup = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { FileTextPreview, SafeMarkdownPreview, SourceCodePreview } =
   await import("../FileTextPreview");
@@ -36,7 +30,7 @@ describe("file text previews", () => {
     ["json", '{"value": 1}'],
     ["markdown", "# Heading"],
   ])("highlights the supported %s language", (language, code) => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <SourceCodePreview code={code} language={language} />
     );
 
@@ -55,7 +49,7 @@ describe("file text previews", () => {
     "constructor",
     "toString",
   ])("renders %s source as inert plain text", (language) => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <SourceCodePreview
         code={"<script>alert(1)</script>\n"}
         language={language}
@@ -67,7 +61,7 @@ describe("file text previews", () => {
   });
 
   test("escapes source code instead of executing markup", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <SourceCodePreview
         code={'const value = "<script>alert(1)</script>";'}
         language="tsx"
@@ -79,7 +73,7 @@ describe("file text previews", () => {
   });
 
   test("sanitizes Markdown HTML and unsafe links", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <SafeMarkdownPreview
         source={"# Safe\n<script>alert(1)</script>\n[bad](javascript:alert(1))"}
       />
@@ -91,7 +85,7 @@ describe("file text previews", () => {
   });
 
   test("renders MDX as inert Markdown without a source disclosure", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <SafeMarkdownPreview
         source={'import Widget from "./Widget"\n\n<Widget />'}
       />
@@ -199,7 +193,7 @@ describe("file text previews", () => {
   });
 
   test("shows a Markdown-shaped skeleton while the preview loads", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <FileTextPreview
         fileKey="file-loading-test"
         fileUrl="https://files.example/loading.md"
@@ -214,7 +208,7 @@ describe("file text previews", () => {
 
   test("prefers the rasterized derivative for SVG and HEIC", () => {
     for (const fileName of ["vector.svg", "photo.heic"]) {
-      const markup = renderToStaticMarkup(
+      const markup = renderMarkup(
         <ImagePreview
           card={
             {
@@ -232,7 +226,7 @@ describe("file text previews", () => {
   });
 
   test("keeps GIF motion in a native animated image preview", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <VideoPreview
         card={
           {
@@ -249,7 +243,7 @@ describe("file text previews", () => {
   });
 
   test("falls back quietly when a HEIC thumbnail is unavailable", () => {
-    const markup = renderToStaticMarkup(
+    const markup = renderMarkup(
       <ImagePreview
         card={
           {

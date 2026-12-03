@@ -1,7 +1,12 @@
 import { api } from "@teak/convex";
 import { useTranslations } from "@teak/i18n/react";
 import { useMemo } from "react";
-import { useAction, useMutation } from "@/lib/queryHooks";
+import {
+  useAction,
+  useBookkeepingMutation,
+  useMutation,
+  useReadAction,
+} from "@/lib/queryHooks";
 import {
   type FinalizeUploadedCardArgs,
   type UnifiedFileUploadConfig,
@@ -17,13 +22,18 @@ export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
     api.cards.uploadAndCreateCard
   );
   const finalizeUploadedCardAction = useAction(api.cards.finalizeUploadedCard);
-  const prepareMultipartUpload = useAction(
+  // A large file goes up in parts; the bookkeeping around them changes
+  // nothing on screen, so it doesn't set queries reading again. The card
+  // the upload ends in does (`finalizeUploadedCard`).
+  const prepareMultipartUpload = useReadAction(
     api.fileUploads.prepareMultipartUpload
   );
-  const completeMultipartUpload = useAction(
+  const completeMultipartUpload = useReadAction(
     api.fileUploads.completeMultipartUpload
   );
-  const recordMultipartPart = useMutation(api.fileUploads.recordMultipartPart);
+  const recordMultipartPart = useBookkeepingMutation(
+    api.fileUploads.recordMultipartPart
+  );
 
   const uploadAndCreateCard = (args: UploadAndCreateCardArgs) =>
     uploadAndCreateCardMutation(args);

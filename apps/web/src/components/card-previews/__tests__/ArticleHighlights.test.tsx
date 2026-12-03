@@ -19,18 +19,9 @@ const seed = async (key: string, markdown: string) => {
 const keyOf = (name: string) =>
   `users/u/cards/card_1/article-text/r1-${name.replace(/\W/gu, "")}.md`;
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const {
   indexBodyText,
@@ -169,7 +160,15 @@ describe("the server's reader text", () => {
     (name, markdown) => {
       const key = keyOf(name);
       const host = document.createElement("div");
-      host.innerHTML = renderToStaticMarkup(<ArticleReader card={card(key)} />);
+      host.append(
+        document.createRange().createContextualFragment(
+          renderToStaticMarkup(
+            <transport.Provider>
+              <ArticleReader card={card(key)} />
+            </transport.Provider>
+          )
+        )
+      );
       const body = host.querySelector(`[${ARTICLE_BODY_ATTRIBUTE}]`);
       expect(body).not.toBeNull();
       expect(normalizeReaderText(body?.textContent ?? "")).toBe(
@@ -197,16 +196,18 @@ describe("selecting in the reader", () => {
     root = createRoot(host);
     await act(() => {
       root?.render(
-        <ArticleReader
-          card={card(key)}
-          highlights={{
-            create,
-            highlights: [],
-            isFull: false,
-            remove: mock(async () => undefined),
-            updateNote: mock(async () => undefined),
-          }}
-        />
+        <transport.Provider>
+          <ArticleReader
+            card={card(key)}
+            highlights={{
+              create,
+              highlights: [],
+              isFull: false,
+              remove: mock(async () => undefined),
+              updateNote: mock(async () => undefined),
+            }}
+          />
+        </transport.Provider>
       );
     });
     const body = host.querySelector(
@@ -319,7 +320,9 @@ describe("selecting in the reader", () => {
     ) => {
       await act(async () => {
         root?.render(
-          <ArticleReader card={card(key)} highlights={highlights} />
+          <transport.Provider>
+            <ArticleReader card={card(key)} highlights={highlights} />
+          </transport.Provider>
         );
         await new Promise((resolve) => setTimeout(resolve, 30));
       });
@@ -380,7 +383,9 @@ describe("a highlight's open note", () => {
     const render = async (highlights: never[]) => {
       await act(async () => {
         root?.render(
-          <ArticleReader card={card(key)} highlights={control(highlights)} />
+          <transport.Provider>
+            <ArticleReader card={card(key)} highlights={control(highlights)} />
+          </transport.Provider>
         );
         await new Promise((resolve) => setTimeout(resolve, 30));
       });
@@ -455,16 +460,18 @@ describe("a highlight's open note across the save", () => {
     const render = async (highlights: never[]) => {
       await act(async () => {
         root?.render(
-          <ArticleReader
-            card={card(keyOf("select"))}
-            highlights={{
-              create: mock(async () => true),
-              highlights,
-              isFull: false,
-              remove: mock(async () => undefined),
-              updateNote,
-            }}
-          />
+          <transport.Provider>
+            <ArticleReader
+              card={card(keyOf("select"))}
+              highlights={{
+                create: mock(async () => true),
+                highlights,
+                isFull: false,
+                remove: mock(async () => undefined),
+                updateNote,
+              }}
+            />
+          </transport.Provider>
         );
         await new Promise((resolve) => setTimeout(resolve, 30));
       });

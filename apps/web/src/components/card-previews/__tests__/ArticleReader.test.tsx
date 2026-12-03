@@ -1,18 +1,12 @@
-import { describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const renderMarkup = (node: ReactNode) =>
+  renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
 const { ARTICLE_READER_ATTRIBUTE, ArticleReader, articleReaderState } =
   await import("../ArticleReader");
@@ -91,7 +85,7 @@ const card = (fields: Record<string, unknown> = {}) =>
   }) as never;
 
 const render = (props: Record<string, unknown> = {}) =>
-  renderToStaticMarkup(<ArticleReader card={card()} {...props} />);
+  renderMarkup(<ArticleReader card={card()} {...props} />);
 
 describe("ArticleReader", () => {
   test("shows the site, byline and reading time, then the title once", async () => {
@@ -155,7 +149,7 @@ describe("ArticleReader", () => {
 
   test("a shortened article says so above the link", async () => {
     await seed(TEXT_KEY, MARKDOWN);
-    const html = renderToStaticMarkup(
+    const html = renderMarkup(
       <ArticleReader
         card={card({
           article: {
@@ -177,7 +171,7 @@ describe("ArticleReader", () => {
   });
 
   test("a loading article shows a skeleton", () => {
-    const html = renderToStaticMarkup(
+    const html = renderMarkup(
       <ArticleReader
         card={card({
           article: {
@@ -195,7 +189,7 @@ describe("ArticleReader", () => {
   });
 
   test("an article still being prepared, and one that failed with Try again", () => {
-    const preparing = renderToStaticMarkup(
+    const preparing = renderMarkup(
       <ArticleReader
         card={card({
           article: undefined,
@@ -205,7 +199,7 @@ describe("ArticleReader", () => {
     );
     expect(preparing).toContain("Preparing the article…");
 
-    const failed = renderToStaticMarkup(
+    const failed = renderMarkup(
       <ArticleReader
         card={card({
           article: undefined,

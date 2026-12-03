@@ -2,20 +2,9 @@ import { describe, expect, mock, test } from "bun:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => mock(),
-  useMutation: () => mock(),
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: mockedConvexReact.useMutation,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 mock.module("antd", () => ({
   Image: ({ src, alt, className, ...props }: any) =>
@@ -42,24 +31,28 @@ describe("PinnedStrip", () => {
   test("shows nothing without pinned cards", () => {
     expect(
       renderToStaticMarkup(
-        <PinnedStrip
-          cards={[]}
-          onCardClick={noop}
-          onReorder={noop}
-          onTogglePin={noop}
-        />
+        <transport.Provider>
+          <PinnedStrip
+            cards={[]}
+            onCardClick={noop}
+            onReorder={noop}
+            onTogglePin={noop}
+          />
+        </transport.Provider>
       )
     ).toBe("");
   });
 
   test("lists the pinned cards in their order under a pin badge, each draggable, with how to move them", () => {
     const markup = renderToStaticMarkup(
-      <PinnedStrip
-        cards={[card("b", 0), card("a", 1), card("c", 2)]}
-        onCardClick={noop}
-        onReorder={noop}
-        onTogglePin={noop}
-      />
+      <transport.Provider>
+        <PinnedStrip
+          cards={[card("b", 0), card("a", 1), card("c", 2)]}
+          onCardClick={noop}
+          onReorder={noop}
+          onTogglePin={noop}
+        />
+      </transport.Provider>
     );
     // The heading is for screen readers; a pin badge marks the row.
     expect(markup).toContain(

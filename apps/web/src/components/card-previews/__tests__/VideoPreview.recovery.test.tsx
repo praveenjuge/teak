@@ -7,21 +7,14 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realConvexReact = await import("convex/react");
 const refreshMediaUrl = mock(() =>
   Promise.resolve({ url: "https://files.teakvault.com/cards/clip-fresh.mp4" })
 );
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => refreshMediaUrl,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
+// `refreshMediaUrl`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall(() => refreshMediaUrl());
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -41,17 +34,19 @@ const render = async () => {
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <VideoPreview
-        card={
-          {
-            _id: "card_video",
-            fileKey: "cards/clip.mp4",
-            fileMetadata: { fileName: "clip.mp4", mimeType: "video/mp4" },
-            fileUrl: "https://files.teakvault.com/cards/clip.mp4",
-            type: "video",
-          } as never
-        }
-      />
+      <transport.Provider>
+        <VideoPreview
+          card={
+            {
+              _id: "card_video",
+              fileKey: "cards/clip.mp4",
+              fileMetadata: { fileName: "clip.mp4", mimeType: "video/mp4" },
+              fileUrl: "https://files.teakvault.com/cards/clip.mp4",
+              type: "video",
+            } as never
+          }
+        />
+      </transport.Provider>
     )
   );
   return container;

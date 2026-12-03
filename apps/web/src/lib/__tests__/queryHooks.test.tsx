@@ -4,6 +4,7 @@ import {
   beforeAll,
   describe,
   expect,
+  jest,
   spyOn,
   test,
 } from "bun:test";
@@ -24,8 +25,15 @@ const transport = await createAppTransport();
 const { holdsWorkInProgress, refreshWhenWorkSettles } = await import(
   "@/lib/workInProgress"
 );
-const { QuerySeedsProvider, useMutation, usePaginatedQuery, useQuery } =
-  await import("@/lib/queryHooks");
+const {
+  QuerySeedsProvider,
+  useBookkeepingMutation,
+  useMutation,
+  usePaginatedQuery,
+  useQuery,
+  WRITE_TIMEOUT_MS,
+  WriteTimeoutError,
+} = await import("@/lib/queryHooks");
 const optimisticStore = await import("@/lib/optimisticStore");
 const { appQueryKey, beginWrite, endWrite, readAppFunction, StaleReadError } =
   await import("@/lib/appQueryClient");
@@ -299,6 +307,77 @@ describe("writes", () => {
       await transport.settle();
     });
     expect(shown.textContent).toBe("Reading");
+  });
+
+  test("a write that never answers is stopped, and fails, before the next goes", async () => {
+    let rename: ReturnType<typeof useMutation<typeof api.folders.updateFolder>>;
+    function Renamer() {
+      rename = useMutation(api.folders.updateFolder);
+      return null;
+    }
+    await mount([], <Renamer />);
+    const sentBefore = transport.calls.length;
+    const answers: ((value: unknown) => void)[] = [];
+    transport.onCall(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        })
+    );
+    jest.useFakeTimers();
+    try {
+      let stuck: Promise<unknown> | undefined;
+      await act(async () => {
+        stuck = rename({ folderId, name: "Stuck" } as never);
+        stuck.catch(() => undefined);
+        rename({ folderId, name: "Next" } as never).catch(() => undefined);
+        await transport.settle();
+      });
+      // The next write waits its turn while the first runs.
+      jest.advanceTimersByTime(WRITE_TIMEOUT_MS / 2);
+      await act(transport.settle);
+      expect(transport.calls.length - sentBefore).toBe(1);
+      await act(async () => {
+        jest.advanceTimersByTime(WRITE_TIMEOUT_MS / 2);
+        await transport.settle();
+      });
+      await expect(stuck).rejects.toBeInstanceOf(WriteTimeoutError);
+      expect(
+        transport.calls.slice(sentBefore).map((call) => call.args.name)
+      ).toEqual(["Stuck", "Next"]);
+    } finally {
+      jest.useRealTimers();
+      // Answered at last, so the next test's writes don't wait on them.
+      for (const answer of answers) {
+        answer(null);
+      }
+      await act(transport.settle);
+    }
+  });
+
+  test("a bookkeeping write goes out but reads nothing again", async () => {
+    transport.seed("folders:getFolder", { name: "Reading" });
+    let record: ReturnType<
+      typeof useBookkeepingMutation<typeof api.fileUploads.recordMultipartPart>
+    >;
+    function Uploader() {
+      record = useBookkeepingMutation(api.fileUploads.recordMultipartPart);
+      return <Folder />;
+    }
+    await mount([], <Uploader />);
+    await act(transport.settle);
+    const reads = transport.requests.length;
+    transport.onCall(async () => null);
+
+    await act(async () => {
+      await record({ partNumber: 1 } as never);
+      await transport.settle();
+    });
+
+    expect(transport.calls.at(-1)?.path).toBe(
+      "fileUploads:recordMultipartPart"
+    );
+    expect(transport.requests.length).toBe(reads);
   });
 
   test("mutations go out in the order they were called", async () => {

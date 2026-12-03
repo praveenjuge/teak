@@ -239,14 +239,15 @@ describe("configured local backend security policy", () => {
       ].map((url) => ({ environment, url }))
     )
   )(
-    "allows configured loopback HTTP and WebSocket in $environment: $url",
+    "allows configured loopback HTTP, and no socket, in $environment: $url",
     ({ environment, url }) => {
       const policy = policyFor(environment, url, "http://127.0.0.1:8789");
       const connect = policy
         .split("; ")
         .find((d) => d.startsWith("connect-src "))!;
       expect(connect.split(" ")).toContain(url);
-      expect(connect.split(" ")).toContain(url.replace("http:", "ws:"));
+      // The browser talks to the backend over the app API only.
+      expect(connect.split(" ")).not.toContain(url.replace("http:", "ws:"));
       for (const directive of [
         "img-src",
         "media-src",

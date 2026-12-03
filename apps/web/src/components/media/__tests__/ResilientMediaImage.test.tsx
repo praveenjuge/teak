@@ -11,18 +11,11 @@ const FRESH = "https://files.teakvault.com/__images/v1/grid/u/c/a.jpg?sig=new";
 const refresh = mock((_args: { rendition?: string }) =>
   Promise.resolve({ url: FRESH })
 );
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useAction: () => refresh,
-}));
-const mockedConvexReact = await import("convex/react");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useAction: mockedConvexReact.useAction,
-  useReadAction: mockedConvexReact.useAction,
-}));
+// The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
+// `refresh`.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+transport.onCall((call) => refresh(call.args));
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -45,14 +38,16 @@ async function renderImage(onPermanentError = mock()) {
   root = createRoot(container);
   await act(() =>
     root?.render(
-      <ResilientMediaImage
-        alt="A fern"
-        cardId="card_1"
-        onPermanentError={onPermanentError}
-        src={EXPIRED}
-        srcSet={`${EXPIRED} 1x`}
-        storageKey="u/c/a.jpg"
-      />
+      <transport.Provider>
+        <ResilientMediaImage
+          alt="A fern"
+          cardId="card_1"
+          onPermanentError={onPermanentError}
+          src={EXPIRED}
+          srcSet={`${EXPIRED} 1x`}
+          storageKey="u/c/a.jpg"
+        />
+      </transport.Provider>
     )
   );
   return { container, onPermanentError };

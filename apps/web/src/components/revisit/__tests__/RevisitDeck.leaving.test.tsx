@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 import type { RevisitCard, RevisitDeck } from "../../../hooks/useRevisitDeck";
@@ -7,17 +7,9 @@ if (!GlobalRegistrator.isRegistered) {
   GlobalRegistrator.register({ url: "http://localhost:3000" });
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-const realCacheHooks = await import("convex-helpers/react/cache/hooks");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex-helpers/react/cache/hooks", () => ({
-  ...realCacheHooks,
-  useQuery: () => undefined,
-}));
-const mockedCacheHooks = await import("convex-helpers/react/cache/hooks");
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useQuery: mockedCacheHooks.useQuery,
-}));
+// The real hooks, over a fake app API that answers no reads.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -59,13 +51,15 @@ async function show(deck: RevisitDeck) {
   root ??= createRoot(document.createElement("div"));
   await act(() =>
     root?.render(
-      <Deck
-        deck={deck}
-        onExit={() => undefined}
-        onOpenCard={() => undefined}
-        onStartOver={() => undefined}
-        open
-      />
+      <transport.Provider>
+        <Deck
+          deck={deck}
+          onExit={() => undefined}
+          onOpenCard={() => undefined}
+          onStartOver={() => undefined}
+          open
+        />
+      </transport.Provider>
     )
   );
 }

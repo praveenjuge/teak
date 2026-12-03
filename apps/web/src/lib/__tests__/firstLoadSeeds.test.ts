@@ -1,33 +1,36 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 
 process.env.VITE_PUBLIC_CONVEX_URL ??= "https://fixture.convex.cloud";
-const queryUrl = new URL("/api/query", process.env.VITE_PUBLIC_CONVEX_URL).href;
+// The app API lives on the deployment's `.convex.site` twin.
+const appApiPrefix = new URL(
+  "/app/",
+  process.env.VITE_PUBLIC_CONVEX_URL.replace(/\.convex\.cloud$/, ".convex.site")
+).href;
 
 type Answer = (args: Record<string, unknown>) => Promise<unknown>;
 const answers = new Map<string, Answer>();
 const tokens: (string | null)[] = [];
-// Convex's HTTP query endpoint is the only network this may reach.
+// The app API is the only network this may reach.
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input);
-  if (url !== queryUrl) {
+  if (!url.startsWith(appApiPrefix)) {
     throw new Error(`Must not reach ${url}`);
   }
-  const { path, args } = JSON.parse(String(init?.body)) as {
-    path: string;
-    args: Record<string, unknown>[];
-  };
+  // "/app/card/vaultSetup/getVaultSetup" → "card/vaultSetup:getVaultSetup"
+  const route = url.slice(appApiPrefix.length);
+  const cut = route.lastIndexOf("/");
+  const path = `${route.slice(0, cut)}:${route.slice(cut + 1)}`;
+  const args = JSON.parse(String(init?.body)) as Record<string, unknown>;
   tokens.push(new Headers(init?.headers).get("authorization"));
   const answer = answers.get(path);
   try {
-    const value = answer ? await answer(args[0] ?? {}) : null;
-    return Response.json({ status: "success", value, logLines: [] });
+    return Response.json(answer ? await answer(args) : null);
   } catch (error) {
-    return Response.json({
-      status: "error",
-      errorMessage: (error as Error).message,
-      logLines: [],
-    });
+    return Response.json(
+      { code: "INTERNAL", error: (error as Error).message },
+      { status: 500 }
+    );
   }
 }) as typeof fetch;
 afterAll(() => {

@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 
@@ -12,18 +12,18 @@ interface Target {
   missing: boolean;
   title: string | null;
 }
-const answers = new Map<string, Target[]>();
-const realConvexReact = await import("convex/react");
-const realQueryHooks = await import("@/lib/queryHooks");
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useConvex: () => ({ query: async () => [] }),
-}));
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useQuery: (_query: unknown, args: "skip" | { cardIds: string[] }) =>
-    args === "skip" ? undefined : answers.get(args.cardIds.join(",")),
-}));
+// The real hooks, over a fake app API: `answer` sets what the server says
+// for one id list.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
+const answer = (cardIds: string, targets: Target[]) =>
+  act(() =>
+    transport.reply(
+      "cards:getCardLinkTargets",
+      targets,
+      (args) => (args.cardIds as string[]).join(",") === cardIds
+    )
+  );
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -42,17 +42,24 @@ function Harness({ value }: { value: string }) {
 
 const render = async (value: string) => {
   root ??= createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness value={value} />));
+  await act(() =>
+    root?.render(
+      <transport.Provider>
+        <Harness value={value} />
+      </transport.Provider>
+    )
+  );
+  await act(transport.settle);
 };
 
 afterEach(async () => {
   await act(() => root?.unmount());
   root = undefined;
-  answers.clear();
+  transport.reset();
 });
 
 test("keeps the last targets while a changed id list loads", async () => {
-  answers.set(A, [{ id: A, missing: true, title: null }]);
+  await answer(A, [{ id: A, missing: true, title: null }]);
   await render(formatCardLinkToken("Gone", A));
   expect(hook.targets?.get(A)?.missing).toBe(true);
 
@@ -62,7 +69,7 @@ test("keeps the last targets while a changed id list loads", async () => {
   expect(hook.targets?.get(A)?.missing).toBe(true);
   expect(hook.targets?.has(B)).toBe(false);
 
-  answers.set(`${A},${B}`, [
+  await answer(`${A},${B}`, [
     { id: A, missing: true, title: null },
     { id: B, missing: false, title: "Live title" },
   ]);

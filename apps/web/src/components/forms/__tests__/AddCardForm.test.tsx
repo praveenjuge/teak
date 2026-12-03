@@ -3,13 +3,11 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TestRouter } from "@/__tests__/helpers/router";
 
-let cardCreationStatusResult: { canCreateCard: boolean } | undefined;
-
-const realTeakConvex = await import("@teak/convex");
-const realConvexReact = await import("convex/react");
 const realCardUi = await import("@/components/ui/card");
-
-const realQueryHooks = await import("@/lib/queryHooks");
+// The real hooks, over a fake app API. A server render reads nothing, so
+// what it shows comes from the page's seeds.
+const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const transport = await createAppTransport();
 mock.module("@/components/ui/button", () => ({
   Button: ({ children, type, onClick, disabled, variant, size }: any) =>
     React.createElement(
@@ -66,27 +64,6 @@ mock.module("@/components/ui/dialog", () => ({
     React.createElement("h3", { "data-dialog-title": "" }, children),
 }));
 
-mock.module("convex/react", () => ({
-  ...realConvexReact,
-  useMutation: () => {
-    const mutation = mock().mockResolvedValue({});
-    return Object.assign(mutation, { withOptimisticUpdate: () => mutation });
-  },
-}));
-const mockedConvexReact = await import("convex/react");
-
-mock.module("@/lib/queryHooks", () => ({
-  ...realQueryHooks,
-  useMutation: (...args: unknown[]) =>
-    (mockedConvexReact.useMutation as (...a: unknown[]) => unknown)(...args),
-  usePaginatedQuery: () => ({
-    loadMore: mock(),
-    results: [],
-    status: "Exhausted",
-  }),
-  useQuery: () => cardCreationStatusResult,
-}));
-
 mock.module("@/hooks/useFileUploadCore", () => ({
   useFileUploadCore: () => ({
     uploadFile: mock(() => ({
@@ -103,46 +80,9 @@ mock.module("sonner", () => ({
   },
 }));
 
-const addCardApi = {
-  card: {
-    pasteLinks: { getLinkPaste: {}, startLinkPaste: {} },
-  },
-  cards: {
-    createCard: {},
-    createCardWithOutcome: {},
-    uploadAndCreateCard: {},
-    finalizeUploadedCard: {},
-    searchCards: {},
-  },
-  auth: {
-    getCurrentUser: {},
-    getCardCreationStatus: {},
-  },
-  dataImport: {
-    getImportFailureSamples: {},
-    getLatestImport: {},
-  },
-  importUpload: {
-    cancelImport: {},
-    completeImportUpload: {},
-    createImportUpload: {},
-    getImportReportUrl: {},
-    resumeImportUpload: {},
-  },
-};
-mock.module("@teak/convex", () => ({
-  ...realTeakConvex,
-  // `api` is a path-dynamic proxy that cannot be spread; fall back to the real
-  // proxy for paths this test does not stub.
-  api: new Proxy(addCardApi, {
-    get: (target, prop, receiver) =>
-      typeof prop === "string" && !(prop in target)
-        ? (realTeakConvex.api as any)[prop]
-        : Reflect.get(target, prop, receiver),
-  }),
-}));
-
+const realShared = await import("@teak/convex/shared");
 mock.module("@teak/convex/shared", () => ({
+  ...realShared,
   CARD_ERROR_CODES: {
     CARD_LIMIT_REACHED: "CARD_LIMIT_REACHED",
     RATE_LIMITED: "RATE_LIMITED",
@@ -159,20 +99,36 @@ mock.module("@teak/convex/shared", () => ({
   })),
 }));
 
+const { QuerySeedsProvider } = await import("@/lib/queryHooks");
 const { AddCardForm } = await import("../AddCardForm");
 const { ComposerProvider } = await import("../ComposerProvider");
 
-const composer = () => (
+const composer = (cardCreationStatus?: { canCreateCard: boolean }) => (
   <TestRouter>
-    <ComposerProvider>
-      <AddCardForm />
-    </ComposerProvider>
+    <transport.Provider>
+      <QuerySeedsProvider
+        seeds={
+          cardCreationStatus
+            ? [
+                {
+                  name: "auth:getCardCreationStatus",
+                  args: {},
+                  value: cardCreationStatus,
+                },
+              ]
+            : []
+        }
+      >
+        <ComposerProvider>
+          <AddCardForm />
+        </ComposerProvider>
+      </QuerySeedsProvider>
+    </transport.Provider>
   </TestRouter>
 );
 
 describe("AddCardForm", () => {
   beforeEach(() => {
-    cardCreationStatusResult = undefined;
     global.crypto = {
       ...global.crypto,
       randomUUID: mock(() => "mock-uuid" as ReturnType<Crypto["randomUUID"]>),
@@ -183,8 +139,7 @@ describe("AddCardForm", () => {
     const loadingMarkup = renderToStaticMarkup(composer());
     expect(loadingMarkup).toContain('data-card-creation-status="loading"');
 
-    cardCreationStatusResult = { canCreateCard: true };
-    expect(renderToStaticMarkup(composer())).toContain(
+    expect(renderToStaticMarkup(composer({ canCreateCard: true }))).toContain(
       'data-card-creation-status="ready"'
     );
   });
