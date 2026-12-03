@@ -4,14 +4,14 @@ interface Props {
   variant?: "current" | "default";
 }
 
-const { className = "h-5 w-auto" } = Astro.props;
+const { className = "h-5" } = Astro.props;
 ---
 <img
   alt=""
   aria-hidden="true"
-  class:list={["pointer-events-none shrink-0 select-none", className]}
+  class:list={["pointer-events-none w-auto shrink-0 select-none", className]}
   decoding="async"
   height="20"
   src="/logos/logo-light.svg"
-  width="55"
+  width="57"
 />
