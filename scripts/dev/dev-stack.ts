@@ -343,14 +343,14 @@ export const startDevStack = async (
 
   const stop = async () => {
     stopping = true;
+    // First, before any await: a start still migrating then ends without
+    // spawning teak-api, and stopping never waits for it.
+    teakApiAbort.abort();
     clearInterval(heartbeat);
     if (pusher) {
       await releaseLease(ROOT, holder);
     }
     await stopPusher();
-    // Stopping never waits for teak-api to finish starting: a start still
-    // migrating ends without spawning it.
-    teakApiAbort.abort();
     const api = teakApi;
     await Promise.all([stopGroup(web), ...(api ? [stopGroup(api.child)] : [])]);
     rmSync(STATE_PATH, { force: true });

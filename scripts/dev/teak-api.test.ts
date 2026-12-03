@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import {
   localWranglerEnv,
   readDeployedWorker,
+  startTeakApi,
+  type TeakApiRuntime,
   teakApiConfig,
   WRANGLER_REGISTRY,
 } from "./teak-api.ts";
@@ -102,4 +106,76 @@ test("local Wrangler runs use no account and this checkout's registry", () => {
   expect(WRANGLER_REGISTRY).toBe(
     join(ROOT, ".agents/.state/wrangler-registry")
   );
+});
+
+describe("startTeakApi", () => {
+  const ports = { teakApi: 4999, teakApiInspector: 4998 };
+  const log = { write: () => true } as unknown as NodeJS.WritableStream;
+
+  const fakeRuntime = (onMigrate: () => void = () => undefined) => {
+    const spawned: string[][] = [];
+    const runtime: TeakApiRuntime = {
+      stateRoot: mkdtempSync(join(tmpdir(), "teak-api-test-")),
+      runCommand: () => {
+        onMigrate();
+        return Promise.resolve({
+          exitCode: 0,
+          pid: 1,
+          stderr: "",
+          stdout: "",
+          timedOut: false,
+        });
+      },
+      spawn: ((command: string, args: string[]) => {
+        spawned.push([command, ...args]);
+        return { pid: 2, stdout: null, stderr: null };
+      }) as unknown as TeakApiRuntime["spawn"],
+    };
+    return { runtime, spawned };
+  };
+
+  test("starts wrangler dev once the migrations apply", async () => {
+    const { runtime, spawned } = fakeRuntime();
+    const api = await startTeakApi(
+      ports,
+      log,
+      { fresh: true, kind: "dev", workos },
+      {},
+      runtime
+    );
+    expect(api.origin).toBe("http://127.0.0.1:4999");
+    expect(spawned).toHaveLength(1);
+    expect(spawned[0]?.slice(0, 3)).toEqual(["bunx", "wrangler", "dev"]);
+  });
+
+  test("never spawns it when the stack stops while it migrates", async () => {
+    const abort = new AbortController();
+    const { runtime, spawned } = fakeRuntime(() => abort.abort());
+    await expect(
+      startTeakApi(
+        ports,
+        log,
+        { fresh: true, kind: "dev", signal: abort.signal, workos },
+        {},
+        runtime
+      )
+    ).rejects.toThrow("the stack stopped before teak-api started");
+    expect(spawned).toEqual([]);
+  });
+
+  test("never spawns it when the stack already stopped", async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const { runtime, spawned } = fakeRuntime();
+    await expect(
+      startTeakApi(
+        ports,
+        log,
+        { fresh: true, kind: "dev", signal: abort.signal, workos },
+        {},
+        runtime
+      )
+    ).rejects.toThrow("the stack stopped before teak-api started");
+    expect(spawned).toEqual([]);
+  });
 });

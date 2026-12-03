@@ -7,7 +7,7 @@
     "cf-typegen:check": "wrangler types --check",
     "db:generate": "drizzle-kit generate --config drizzle.global.config.ts && drizzle-kit generate --config drizzle.vault.config.ts",
     "deploy": "bun scripts/deploy.ts",
-    "test": "bun test src",
+    "test": "bun test src scripts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

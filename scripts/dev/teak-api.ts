@@ -126,6 +126,15 @@ export const localWranglerEnv = (
   WRANGLER_SEND_METRICS: "false",
 });
 
+/** What starting teak-api runs and where it keeps state; tests pass fakes. */
+export interface TeakApiRuntime {
+  runCommand: typeof runCommand;
+  spawn: typeof spawn;
+  stateRoot: string;
+}
+
+const RUNTIME: TeakApiRuntime = { runCommand, spawn, stateRoot: STATE_ROOT };
+
 /**
  * Applies teak-api's D1 migrations to its local database, then starts it.
  * Resolves once `wrangler dev` is spawned; wait for `/v1/healthz` to know it
@@ -135,9 +144,10 @@ export const startTeakApi = async (
   ports: Pick<WorktreePorts, "teakApi" | "teakApiInspector">,
   log: NodeJS.WritableStream,
   options: TeakApiOptions,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  runtime: TeakApiRuntime = RUNTIME
 ): Promise<RunningTeakApi> => {
-  const stateDir = join(STATE_ROOT, options.kind);
+  const stateDir = join(runtime.stateRoot, options.kind);
   if (options.fresh) {
     rmSync(stateDir, { force: true, recursive: true });
   }
@@ -147,7 +157,7 @@ export const startTeakApi = async (
   const persist = join(stateDir, "state");
   writeFileSync(config, `${JSON.stringify(teakApiConfig(options), null, 2)}\n`);
 
-  const migrated = await runCommand(
+  const migrated = await runtime.runCommand(
     [
       "bunx",
       "wrangler",
@@ -174,7 +184,7 @@ export const startTeakApi = async (
     throw new Error("the stack stopped before teak-api started");
   }
 
-  const child = spawn(
+  const child = runtime.spawn(
     "bunx",
     [
       "wrangler",
