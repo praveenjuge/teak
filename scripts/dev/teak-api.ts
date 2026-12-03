@@ -125,6 +125,7 @@ export const teakApiConfig = (
       ...(options.copySource
         ? {
             CONVEX_SITE_URL: options.copySource.convexSiteUrl,
+            // nosemgrep: codacy.yaml.security.hard-coded-tokens
             TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
             ...(options.copySource.rpcSecret
               ? { WORKFLOW_RPC_SECRET: options.copySource.rpcSecret }

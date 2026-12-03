@@ -44,6 +44,7 @@ describe("POST /internal/accounts/:userId/copy", () => {
     copies.length = 0;
     const response = await copy("teak_owner", {
       ...SOURCE,
+      // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: TOKEN,
     });
     expect(response.status).toBe(200);

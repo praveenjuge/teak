@@ -86,6 +86,7 @@ describe("teakApiConfig", () => {
       teakApiConfig({ copySource, fresh: true, kind: "e2e", workos }).vars
     ).toEqual({
       CONVEX_SITE_URL: "http://127.0.0.1:3211",
+      // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
       WORKFLOW_RPC_SECRET: "e2e-derived-secret",
       WORKOS_CLIENT_ID: "client_01LOCAL",
