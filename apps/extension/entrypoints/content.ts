@@ -12,6 +12,7 @@ import {
   isInlineLabels,
   withReason,
 } from "../lib/inlineLabels";
+import { startVisiblePoll } from "../lib/visiblePoll";
 import {
   type AuthStateResponse,
   type InlineLabelsResponse,
@@ -65,7 +66,7 @@ export default defineContentScript({
 
     const savedPostKeys = new Set<string>();
     let isAuthenticated = false;
-    let authPollTimer: number | undefined;
+    let stopAuthPoll: (() => void) | undefined;
     let scanTimer: number | undefined;
 
     const scheduleScan = () => {
@@ -136,15 +137,13 @@ export default defineContentScript({
       subtree: true,
     });
 
-    authPollTimer = window.setInterval(() => {
+    stopAuthPoll = startVisiblePoll(document, 15_000, () => {
       void refreshAuthState();
       void refreshLabels();
-    }, 15_000);
+    });
 
     window.addEventListener("beforeunload", () => {
-      if (authPollTimer) {
-        clearInterval(authPollTimer);
-      }
+      stopAuthPoll?.();
       if (scanTimer) {
         clearTimeout(scanTimer);
       }
