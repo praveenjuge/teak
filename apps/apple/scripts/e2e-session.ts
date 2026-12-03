@@ -17,6 +17,7 @@ export { loopbackUrl } from "../../../scripts/lib/e2e-session.ts";
 
 export const launchEnvironment = (session: E2eSession) => ({
   TeakConvexURL: session.urls.convexUrl,
+  TeakAppAPIURL: session.urls.apiOrigin,
   TeakWorkOSURL: session.urls.emulatorOrigin,
   TeakWebURL: session.urls.appOrigin,
   TeakEnvironment: "e2e",
@@ -30,11 +31,13 @@ const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
 /** The XCUITest runner's environment: the stack's URLs, as shell exports. */
 export const runnerExports = (urls: {
+  apiOrigin: string;
   appOrigin: string;
   convexUrl: string;
   emulatorOrigin?: string;
 }): string =>
   [
+    ["TEST_RUNNER_TEAK_E2E_APP_API_URL", urls.apiOrigin],
     ["TEST_RUNNER_TEAK_E2E_CONVEX_URL", urls.convexUrl],
     ["TEST_RUNNER_TEAK_E2E_EMULATOR_URL", urls.emulatorOrigin ?? ""],
     ["TEST_RUNNER_TEAK_E2E_WEB_URL", urls.appOrigin],

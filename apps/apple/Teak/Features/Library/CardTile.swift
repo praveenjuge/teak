@@ -1,7 +1,6 @@
 import AVKit
 import SwiftUI
 import TeakCore
-import TeakSync
 import TeakUI
 
 struct CardTile: View {

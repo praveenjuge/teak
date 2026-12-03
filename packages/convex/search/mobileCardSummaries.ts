@@ -22,6 +22,9 @@ const mobileCardSummaryValidator = v.object({
   fileName: v.optional(v.string()),
   isArchived: v.optional(v.boolean()),
   isFavorited: v.optional(v.boolean()),
+  // A stage is still pending or running, so its title and pictures can still
+  // change: an app not pushed updates reads the list again until it settles.
+  isProcessing: v.optional(v.boolean()),
   linkCategory: v.optional(v.string()),
   linkPrice: v.optional(
     v.object({ amount: v.number(), currency: v.optional(v.string()) })
@@ -65,6 +68,17 @@ const mediaAspectRatio = (card: CardWithUrls) => {
   return ratio(card.fileMetadata?.width, card.fileMetadata?.height);
 };
 
+const RUNNING_STAGES = new Set(["pending", "in_progress"]);
+
+const isProcessing = (card: CardWithUrls) =>
+  Object.values(card.processingStatus ?? {}).some(
+    (stage) =>
+      stage !== undefined &&
+      typeof stage === "object" &&
+      "status" in stage &&
+      RUNNING_STAGES.has(String(stage.status))
+  );
+
 export const toMobileCardSummary = (card: CardWithUrls) => {
   const fileName = card.fileMetadata?.fileName;
   const previewText = cardPreviewText(card);
@@ -82,6 +96,7 @@ export const toMobileCardSummary = (card: CardWithUrls) => {
     hasThumbnailOverride: card.hasThumbnailOverride,
     isArchived: card.isArchived || undefined,
     isFavorited: card.isFavorited || undefined,
+    isProcessing: isProcessing(card) || undefined,
     linkCategory: linkCategory?.category,
     linkPrice: linkCategory?.price,
     linkPreviewImageUrl: card.linkPreviewImageUrl,

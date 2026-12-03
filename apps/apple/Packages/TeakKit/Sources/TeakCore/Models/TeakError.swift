@@ -70,11 +70,6 @@ public struct TeakError: Error, LocalizedError, Sendable, Equatable {
         return tr(key)
     }
 
-    public static func server(message: String) -> TeakError {
-        TeakError(code: message.contains("InvalidCursor") ? invalidCursorCode : nil,
-                  message: ConvexHTTP.userMessage(message))
-    }
-
     public var isCardLimit: Bool { code == Self.cardLimitReached }
     public var isOffline: Bool { code == Self.offlineCode }
     public var isInvalidCursor: Bool { code == Self.invalidCursorCode }

@@ -2,7 +2,6 @@ import Foundation
 import Observation
 import SwiftUI
 import TeakCore
-import TeakSync
 
 @MainActor @Observable
 final class CardDetailModel {

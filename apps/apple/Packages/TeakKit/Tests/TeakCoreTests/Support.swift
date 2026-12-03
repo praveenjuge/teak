@@ -38,6 +38,15 @@ final class ScriptedTransport: HTTPTransport, FileUploadTransport, @unchecked Se
     }
 }
 
+/// The app function a request calls: /app/card/vaultSetup/getVaultSetup → "card/vaultSetup:getVaultSetup".
+func appFunction(_ request: URLRequest) -> String {
+    let path = request.url?.path() ?? ""
+    guard path.hasPrefix("/app/") else { return "" }
+    let route = path.dropFirst("/app/".count)
+    guard let cut = route.lastIndex(of: "/") else { return String(route) }
+    return route[..<cut] + ":" + route[route.index(after: cut)...]
+}
+
 final class MemoryStorage: SessionStorage, @unchecked Sendable {
     private let lock = NSLock()
     private var value: Data?

@@ -7,7 +7,7 @@ The web, Apple and Android apps can reach every Convex function they call over p
 - `app-api-parity` answers each listed function (`packages/convex/shared/appApiContract.ts`) with the same JSON the Convex client returns for the same session, directly and through the edge proxy.
 - `app-api-writes` runs mutations and actions: a card created with `cards/createCard` is readable through the Convex client, and `cards/updateCardField` with `field: "delete"` moves it to Trash.
 - `app-api-signed-out` keeps each function's own signed-out answer: `auth/getAuthMode` answers, `auth/getCurrentUser` answers `null`, and a write answers 401 `UNAUTHENTICATED` with the function's ConvexError `data`. A made-up bearer is the same as none.
-- `app-api-errors` answers a refused argument (missing or extra field) with 400 `INVALID_INPUT` and Convex's `ArgumentValidationError` text, a bad pagination cursor with 400, an unlisted function with 404 `NOT_FOUND`, any method but `POST` with 405 and `Allow: POST, OPTIONS`, a `RATE_LIMITED` function error with 429 and `Retry-After`, and the web app's preflight with 204 and `Access-Control-Allow-Origin: *`.
+- `app-api-errors` answers a refused argument (missing or extra field) with 400 `INVALID_INPUT` and Convex's `ArgumentValidationError` text, a bad pagination cursor with 400 `INVALID_CURSOR`, an unlisted function with 404 `NOT_FOUND`, any method but `POST` with 405 and `Allow: POST, OPTIONS`, a `RATE_LIMITED` function error with 429 and `Retry-After`, and the web app's preflight with 204 and `Access-Control-Allow-Origin: *`.
 - `app-api-edge` passes a request with a bearer through the edge proxy without the edge rate limits; one without a bearer gets them like any request.
 
 ## How to get to it (user POV)

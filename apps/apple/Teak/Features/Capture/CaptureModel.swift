@@ -6,7 +6,6 @@ import Observation
 import PhotosUI
 import SwiftUI
 import TeakCore
-import TeakSync
 import UniformTypeIdentifiers
 
 @MainActor @Observable

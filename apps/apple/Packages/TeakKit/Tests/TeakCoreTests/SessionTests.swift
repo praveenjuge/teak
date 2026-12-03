@@ -304,16 +304,17 @@ private final class TokenLog: @unchecked Sendable {
     var values: [String?] { lock.withLock { _values } }
 }
 
+private let bootstrapURL = URL(string: "https://x.convex.site")!
+
 @Suite(.english) struct BootstrapTests {
     @Test func opensTheVaultWithOneCallThatSaysWhereTheSignupCameFrom() async throws {
         let transport = ScriptedTransport { request, body in
-            #expect(request.url?.path() == "/api/mutation")
-            #expect(body["path"] as? String == "workosBootstrap:ensureUserWithSignup")
-            #expect(body["args"] as? [String: String] == ["platform": "apple", "authMethod": "GoogleOAuth"])
+            #expect(request.url?.path() == "/app/workosBootstrap/ensureUserWithSignup")
+            #expect(body as? [String: String] == ["platform": "apple", "authMethod": "GoogleOAuth"])
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer token")
-            return (200, ["status": "success", "value": ["status": "ok", "teakUserId": "v"]])
+            return (200, ["status": "ok", "teakUserId": "v"])
         }
-        try await UserBootstrap(convexURL: URL(string: "https://x.convex.cloud")!, transport: transport)
+        try await UserBootstrap(appAPIURL: bootstrapURL, transport: transport)
             .ensureUser(accessToken: "token", authMethod: "GoogleOAuth")
         #expect(transport.count == 1)
     }
@@ -324,26 +325,24 @@ private final class TokenLog: @unchecked Sendable {
     }
 
     @Test func fallsBackToEnsureUserOnABackendThatPredatesTheSignupCall() async throws {
-        let transport = ScriptedTransport { _, body in
-            let path = body["path"] as? String ?? ""
-            if path == "workosBootstrap:ensureUserWithSignup" {
-                return (200, ["status": "error",
-                              "errorMessage": "[Request ID: 1] Server Error\nCould not find public function for '\(path)'.\n"])
+        let transport = ScriptedTransport { request, body in
+            if appFunction(request) == "workosBootstrap:ensureUserWithSignup" {
+                return (404, ["code": "NOT_FOUND", "error": "No app function at this path"])
             }
-            #expect(body["args"] as? [String: String] == [:])
-            return (200, ["status": "success", "value": ["status": "ok", "teakUserId": "v"]])
+            #expect(body as? [String: String] == [:])
+            return (200, ["status": "ok", "teakUserId": "v"])
         }
-        try await UserBootstrap(convexURL: URL(string: "https://x.convex.cloud")!, transport: transport)
+        try await UserBootstrap(appAPIURL: bootstrapURL, transport: transport)
             .ensureUser(accessToken: "token", authMethod: "Password")
-        #expect(transport.requests.map { $0.1["path"] as? String } == ["workosBootstrap:ensureUserWithSignup", "workosBootstrap:ensureUser"])
+        #expect(transport.requests.map { appFunction($0.0) } == ["workosBootstrap:ensureUserWithSignup", "workosBootstrap:ensureUser"])
     }
 
     @Test func anyOtherFailureStopsTheSignInWithoutFallingBack() async throws {
         let transport = ScriptedTransport { _, _ in
-            (200, ["status": "error", "errorMessage": "[Request ID: 1] Server Error\nUncaught Error: Boom\n"])
+            (500, ["code": "INTERNAL_ERROR", "error": "Something went wrong"])
         }
-        await #expect(throws: TeakError(message: "Boom")) {
-            try await UserBootstrap(convexURL: URL(string: "https://x.convex.cloud")!, transport: transport)
+        await #expect(throws: TeakError(code: "INTERNAL_ERROR", message: TeakMessages.genericFailure)) {
+            try await UserBootstrap(appAPIURL: bootstrapURL, transport: transport)
                 .ensureUser(accessToken: "token")
         }
         #expect(transport.count == 1)
@@ -354,9 +353,9 @@ private final class TokenLog: @unchecked Sendable {
                       ("frozen", { @Sendable in TeakMessages.signupsPaused }),
                       ("quarantined", { @Sendable in TeakMessages.vaultUnavailable })])
     func explainsWhyAVaultWontOpen(status: String, message: @Sendable () -> String) async throws {
-        let transport = ScriptedTransport { _, _ in (200, ["status": "success", "value": ["status": status, "reason": "x"]]) }
+        let transport = ScriptedTransport { _, _ in (200, ["status": status, "reason": "x"]) }
         await #expect(throws: TeakError(message: message())) {
-            try await UserBootstrap(convexURL: URL(string: "https://x.convex.cloud")!, transport: transport)
+            try await UserBootstrap(appAPIURL: bootstrapURL, transport: transport)
                 .ensureUser(accessToken: "token")
         }
         #expect(transport.count == 1)
@@ -415,21 +414,15 @@ final class Counter: @unchecked Sendable {
         defer { UserDefaults().removePersistentDomain(forName: group) }
         nonisolated(unsafe) var minimum = "1.0.98"
         let transport = ScriptedTransport { _, _ in
-            (200, ["status": "success", "value": ["primary": "workos", "signupsDisabled": false,
-                                                    "authKitClientId": Fixture.clientId,
-                                                    "minimumAppVersions": ["android": "1.0.0", "apple": minimum]]])
+            (200, ["primary": "workos", "signupsDisabled": false, "authKitClientId": Fixture.clientId,
+                   "minimumAppVersions": ["android": "1.0.0", "apple": minimum]])
         }
-        let convex = ConvexHTTP(baseURL: config.convexURL, transport: transport) { nil }
+        let convex = AppAPI(baseURL: config.appAPIURL, transport: transport) { _ in nil }
         // Nothing cached yet, so only the server's answer can stop the save.
         await #expect(throws: TeakError.self) { try await TeakServices.requireCurrentVersion(using: convex, config: config) }
         #expect(TeakServices.requiresUpdate(config: config), "the answer is cached for the app and the extensions")
         minimum = "1.0.97"
         try await TeakServices.requireCurrentVersion(using: convex, config: config)
         #expect(!TeakServices.requiresUpdate(config: config))
-    }
-
-    @Test func aServerCursorErrorIsTypedSoPagingCanRestart() {
-        #expect(TeakError.server(message: "Uncaught Error: InvalidCursor: stale cursor").isInvalidCursor)
-        #expect(!TeakError.server(message: "Uncaught Error: Something else").isInvalidCursor)
     }
 }

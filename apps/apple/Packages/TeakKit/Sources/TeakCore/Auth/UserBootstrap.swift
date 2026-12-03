@@ -5,11 +5,11 @@ public struct UserBootstrap: Sendable {
         let status: String
     }
 
-    let convexURL: URL
+    let appAPIURL: URL
     let transport: any HTTPTransport
 
-    public init(convexURL: URL, transport: any HTTPTransport = URLSessionTransport()) {
-        self.convexURL = convexURL
+    public init(appAPIURL: URL, transport: any HTTPTransport = URLSessionTransport()) {
+        self.appAPIURL = appAPIURL
         self.transport = transport
     }
 
@@ -17,7 +17,7 @@ public struct UserBootstrap: Sendable {
     /// for a new account's `user_signed_up`. A backend deployed before `ensureUserWithSignup` doesn't have it,
     /// so the sign-in carries on through `ensureUser`, as on the web.
     public func ensureUser(accessToken: String, authMethod: String? = nil) async throws {
-        let convex = ConvexHTTP(baseURL: convexURL, transport: transport, timeout: 10) { accessToken }
+        let convex = AppAPI(baseURL: appAPIURL, transport: transport, timeout: 10) { _ in accessToken }
         var signup: ConvexArgs = ["platform": "apple"]
         if let authMethod { signup["authMethod"] = .string(authMethod) }
         let result: Result

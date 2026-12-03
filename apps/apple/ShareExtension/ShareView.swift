@@ -24,7 +24,7 @@ final class ShareModel {
     var folderIds: [String] = []
     private var savedFolderIds: [String] = []
     private let providers: [NSItemProvider]
-    private var convex: ConvexHTTP?
+    private var convex: AppAPI?
 
     init(providers: [NSItemProvider]) {
         self.providers = providers

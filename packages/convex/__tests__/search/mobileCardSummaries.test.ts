@@ -115,6 +115,28 @@ describe("mobile card summaries", () => {
     expect(note.linkPrice).toBeUndefined();
   });
 
+  test("says a card is still processing while any stage is pending or running", () => {
+    const running = toMobileCardSummary({
+      ...base,
+      content: "https://example.com",
+      type: "link",
+      url: "https://example.com",
+      processingStatus: {
+        metadata: { status: "completed" },
+        archive: { status: "in_progress" },
+      },
+    } as never);
+    expect(running.isProcessing).toBe(true);
+
+    const done = toMobileCardSummary({
+      ...base,
+      content: "Hi",
+      type: "text",
+      processingStatus: { ai: { status: "completed" } },
+    } as never);
+    expect(done.isProcessing).toBeUndefined();
+  });
+
   test("names an untitled link after its site instead of its URL", () => {
     const summary = toMobileCardSummary({
       ...base,

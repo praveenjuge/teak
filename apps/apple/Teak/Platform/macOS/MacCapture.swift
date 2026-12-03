@@ -429,7 +429,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate, NSDraggingDestination, NSWind
     func menuWillOpen(_ menu: NSMenu) {
         let services = AppServices.shared
         if let email = services.app.user?.email {
-            statusRow.title = services.app.isConnected ? tr("apple.mac.signedInAs", email) : tr("apple.mac.offline", email)
+            statusRow.title = services.app.isOnline ? tr("apple.mac.signedInAs", email) : tr("apple.mac.offline", email)
         } else {
             statusRow.title = tr("apple.mac.signedOut")
         }

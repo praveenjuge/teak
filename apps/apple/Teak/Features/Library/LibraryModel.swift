@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import TeakCore
-import TeakSync
 
 @MainActor @Observable
 final class LibraryModel {

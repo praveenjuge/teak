@@ -1,7 +1,6 @@
 import Observation
 import SwiftUI
 import TeakCore
-import TeakSync
 import TeakUI
 
 @MainActor @Observable
