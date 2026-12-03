@@ -1,6 +1,6 @@
 {
   "name": "teak-sdk",
-  "version": "1.0.98",
+  "version": "1.0.99",
   "description": "Teak API client and OAuth discovery for browser and Node applications.",
   "keywords": [
     "teak",
