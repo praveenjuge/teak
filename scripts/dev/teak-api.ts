@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { LOCAL_ADMIN_TOKEN } from "../lib/teak-api-local.ts";
 import { runCommand } from "./proc.ts";
 import type { WorktreePorts } from "./worktree-env.ts";
 
@@ -53,11 +54,7 @@ export const readDeployedWorker = (): DeployedWorker =>
     readFileSync(join(WORKER_DIR, "wrangler.jsonc"), "utf8")
   ) as DeployedWorker;
 
-/**
- * The local stacks' token for teak-api's `/internal` routes (the account
- * copy). A local value only: deployed teak-api has none unless one is put.
- */
-export const LOCAL_ADMIN_TOKEN = "teak-api-local-admin-token-0001";
+export { LOCAL_ADMIN_TOKEN } from "../lib/teak-api-local.ts";
 
 /** The Convex deployment a local teak-api's account copy reads. */
 export interface CopySource {
@@ -89,7 +86,8 @@ export interface TeakApiOptions {
   kind: "dev" | "e2e";
   /** Aborted when the stack stops: no Worker starts after it. */
   signal?: AbortSignal;
-  workos: { apiBaseUrl?: string; clientId: string };
+  /** The AuthKit client, and the emulator's API and key on the E2E stack. */
+  workos: { apiBaseUrl?: string; apiKey?: string; clientId: string };
 }
 
 /**
@@ -128,6 +126,10 @@ export const teakApiConfig = (
       WORKOS_CLIENT_ID: options.workos.clientId,
       ...(options.workos.apiBaseUrl
         ? { WORKOS_API_BASE_URL: options.workos.apiBaseUrl }
+        : {}),
+      // The emulator's key: never a real WorkOS key in a local config.
+      ...(options.workos.apiKey
+        ? { WORKOS_API_KEY: options.workos.apiKey }
         : {}),
       ...(options.files
         ? {

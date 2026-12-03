@@ -1,6 +1,6 @@
 import { signUp } from "../helpers/app";
 import { sessionTokenFor } from "../helpers/emulator";
-import { E2E_PASSWORD, env } from "../helpers/env";
+import { E2E_PASSWORD } from "../helpers/env";
 import { test as base } from "../helpers/test";
 import { EditorLibrary } from "./editor-library";
 
@@ -16,7 +16,6 @@ export const test = base
     library: async ({ browser, screen, webAccount }, use) => {
       const library = new EditorLibrary(
         { browser, screen },
-        env.convexUrl,
         await sessionTokenFor(webAccount, E2E_PASSWORD)
       );
       await use(library);

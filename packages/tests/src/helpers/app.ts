@@ -1,6 +1,7 @@
 import { api } from "@teak/convex";
 import { waitForTeakAccount } from "@teak/scripts/lib/teak-account";
 import { createTeakClient } from "teak-sdk";
+import { type BackendClient, backendClient, onTeakApi } from "./backend";
 import {
   createEmulatorUser,
   findEmulatorUser,
@@ -100,11 +101,36 @@ export const expectVault = async ({ browser, screen }: Surface) => {
   await expectHydrated(browser);
 };
 
-const waitForAccount = async (email: string, password = E2E_PASSWORD) =>
-  waitForTeakAccount({
-    accessToken: await sessionTokenFor(email, password),
-    convexUrl: env.convexUrl,
-  });
+/**
+ * Signs the account in on its backend (`ensureUser`) and answers a client
+ * for it: Convex's on Convex, the app API on a teak-api stack.
+ */
+const waitForAccount = async (
+  email: string,
+  password = E2E_PASSWORD
+): Promise<{ client: BackendClient; teakUserId: string }> => {
+  const accessToken = await sessionTokenFor(email, password);
+  if (!onTeakApi()) {
+    return await waitForTeakAccount({ accessToken, convexUrl: env.convexUrl });
+  }
+  const client = backendClient(accessToken);
+  let teakUserId = "";
+  await expect
+    .poll(
+      async () => {
+        const result = await client
+          .mutation(api.workosBootstrap.ensureUser, {})
+          .catch((error: Error) => ({ status: error.message }));
+        if (result.status === "ok" && "teakUserId" in result) {
+          teakUserId = result.teakUserId;
+        }
+        return result.status;
+      },
+      { timeout: 45_000, message: "No Teak account from ensureUser" }
+    )
+    .toBe("ok");
+  return { client, teakUserId };
+};
 
 const emulatorOrigin = () => new URL(env.emulatorUrl).origin;
 
@@ -272,7 +298,12 @@ export const createApiAccount = async (
     emailVerified: true,
     password: E2E_PASSWORD,
   });
-  const { client } = await waitForAccount(email);
+  // The key starts in Convex with the rest of the account, as an E2E seed
+  // does: on a teak-api stack, teak-api copies both when it first sees them.
+  const { client } = await waitForTeakAccount({
+    accessToken: await sessionTokenFor(email, E2E_PASSWORD),
+    convexUrl: env.convexUrl,
+  });
   const { key } = await client.mutation(api.apiKeys.createUserApiKey, {});
   return { email, apiKey: key };
 };

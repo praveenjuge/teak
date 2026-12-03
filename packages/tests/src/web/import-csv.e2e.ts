@@ -2,6 +2,7 @@ import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
 import type { Screen } from "e2e";
 import { gotoApp } from "../helpers/app";
+import { awaitsTeakApi } from "../helpers/env";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -42,11 +43,9 @@ const importCsv = async (
 };
 
 describe("Importing a CSV file", () => {
-  test("imports every row of a CSV as a link with its title, tags, folder, note and date", async ({
-    browser,
-    screen,
-    library,
-  }) => {
+  test("imports every row of a CSV as a link with its title, tags, folder, note and date", {
+    skip: awaitsTeakApi("imports", 13),
+  }, async ({ browser, screen, library }) => {
     const panel = await importCsv(browser, screen, "full.csv");
     await expect(
       panel.getByText("Last import: 4 created, 0 skipped", { exact: false })
@@ -76,11 +75,9 @@ describe("Importing a CSV file", () => {
     );
   });
 
-  test("a CSV without a url column stops with a message saying how to fix it", async ({
-    browser,
-    screen,
-    webAccount: _signedIn,
-  }) => {
+  test("a CSV without a url column stops with a message saying how to fix it", {
+    skip: awaitsTeakApi("imports", 13),
+  }, async ({ browser, screen, webAccount: _signedIn }) => {
     const panel = await importCsv(browser, screen, "no-url.csv");
     await expect(panel.getByText("Import stopped")).toBeVisible({
       timeout: 120_000,

@@ -36,6 +36,8 @@ export interface ReadEnv {
   INBOUND_EMAIL_DOMAIN?: string;
   MINIMUM_ANDROID_APP_VERSION?: string;
   MINIMUM_APPLE_APP_VERSION?: string;
+  /** Addresses and `@domain`s analytics marks internal. */
+  POSTHOG_INTERNAL_ACCOUNTS?: string;
   /** `""` in production, `dev/` in development. */
   R2_KEY_PREFIX?: string;
   /** `"true"` while new sign-ups are paused. */

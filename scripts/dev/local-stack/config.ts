@@ -45,11 +45,15 @@ export const emulatorDeploymentVars = (ports: StackPorts) => ({
 // prefer over apps/web/.env.local, so the E2E stack never rewrites the dev
 // wiring in that file. AuthKit reads WORKOS_API_* to reach a WorkOS API other
 // than api.workos.com.
-export const emulatorWebEnv = (ports: StackPorts) => {
+export const emulatorWebEnv = (
+  ports: StackPorts,
+  /** The app API's origin, where it isn't Convex's: teak-api's. */
+  apiOrigin?: string
+) => {
   const urls = stackUrls(ports);
   return {
     VITE_PUBLIC_CONVEX_URL: urls.convexUrl,
-    VITE_PUBLIC_CONVEX_SITE_URL: urls.apiOrigin,
+    VITE_PUBLIC_CONVEX_SITE_URL: apiOrigin ?? urls.apiOrigin,
     VITE_PUBLIC_FILES_BASE: coreWorkerOrigin(ports),
     VITE_PUBLIC_WORKOS_REDIRECT_URI: `${urls.appOrigin}/callback`,
     WORKOS_CLIENT_ID: EMULATOR_CLIENT_ID,

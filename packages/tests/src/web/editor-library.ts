@@ -1,7 +1,11 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
-import { ConvexHttpClient } from "convex/browser";
 import { gotoApp } from "../helpers/app";
+import {
+  type BackendClient,
+  backendClient,
+  onTeakApi,
+} from "../helpers/backend";
 import {
   type Browser,
   expect,
@@ -11,13 +15,12 @@ import {
 
 export class EditorLibrary {
   readonly ids: Id<"cards">[] = [];
-  readonly client: ConvexHttpClient;
+  readonly client: BackendClient;
   readonly surface: Surface;
 
-  constructor(surface: Surface, url: string, token: string) {
+  constructor(surface: Surface, token: string) {
     this.surface = surface;
-    this.client = new ConvexHttpClient(url);
-    this.client.setAuth(token);
+    this.client = backendClient(token);
   }
 
   async create(content: string): Promise<Id<"cards">> {
@@ -44,7 +47,14 @@ export class EditorLibrary {
     return dialog;
   }
 
+  /**
+   * Waits until card processing has left these cards alone. teak-api runs
+   * no card processing until phase 13, so there it has nothing to wait for.
+   */
   async waitForProcessing(ids: Iterable<Id<"cards">>): Promise<void> {
+    if (onTeakApi()) {
+      return;
+    }
     const cardIds = [...ids];
     const isProcessing = async (id: Id<"cards">) => {
       const card = await this.client.query(api.cards.getCard, { id });

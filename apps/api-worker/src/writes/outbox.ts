@@ -27,13 +27,15 @@ type DispatchDoc = Doc<"workflowDispatches">;
 /**
  * Work teak-api records that Convex starts some other way (an action it
  * schedules, or a call inside a Workflow step): an edge identity cache entry
- * to drop, a deleted account's vectors and its PostHog person. Phase 13's
+ * to drop, a deleted account's vectors and its PostHog person, and a new
+ * account's onboarding cards, whose files the Core Worker stores. Phase 13's
  * dispatcher sends them with the rest.
  */
 export type TeakApiDispatchKind =
   | "purgeEdgeIdentity"
   | "purgeUserVectors"
-  | "deleteAnalyticsPerson";
+  | "deleteAnalyticsPerson"
+  | "addOnboardingCards";
 
 interface NewDispatch {
   cardId?: string;

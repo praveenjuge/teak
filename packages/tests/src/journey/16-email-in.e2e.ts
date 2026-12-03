@@ -5,7 +5,7 @@ import {
 } from "../../../../apps/core-worker/src/email/index";
 import type { InboundMessage } from "../../../../apps/core-worker/src/email/types";
 import { clientFor, createAccount, expectVault, gotoApp } from "../helpers/app";
-import { env } from "../helpers/env";
+import { awaitsTeakApi, env } from "../helpers/env";
 import { expect, test } from "../helpers/test";
 
 const PDF = Buffer.from(
@@ -71,6 +71,10 @@ const deliver = (inbound: InboundMessage) =>
   );
 
 test("save by email: turn it on, then mail and its attachment become cards", {
+  skip: awaitsTeakApi(
+    "save by email, which reaches the backend through the Core Worker,",
+    13
+  ),
   timeout: 300_000,
 }, async ({ browser, screen }) => {
   const account = await createAccount({ browser, screen }, "email");

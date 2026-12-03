@@ -7,6 +7,7 @@ import { buildPublicApiOpenApi } from "@teak/convex/shared/publicApiOpenApi/docu
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
+import { isBootstrapFunction, serveBootstrap } from "../auth/bootstrap";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
@@ -103,6 +104,23 @@ export const readRoutes = () => {
     }
     const kind = APP_API_FUNCTIONS[fn.name];
     const shadowCaller = shadowCallerOf(c.req.raw);
+    // Sign-in's bootstrap may run for a WorkOS user with no Teak owner yet,
+    // so it runs here, not in a vault.
+    if (isBootstrapFunction(fn.name)) {
+      if (!writesOn(c.env) || shadowCaller) {
+        return appJson(501, notServedBody(fn.name));
+      }
+      const verified = c.get("session") as WorkosSession | undefined;
+      return fromReadResponse(
+        await serveBootstrap(
+          c.env,
+          fn.name,
+          verified ? c.get("claims") : null,
+          c.req.raw,
+          await c.req.text()
+        )
+      );
+    }
     if (
       kind !== "query" &&
       !(writesOn(c.env) && !shadowCaller && servesAppWrite(fn.name))

@@ -186,7 +186,7 @@ export const resolveV1Caller = async (
 const copies = new Map<string, Promise<void>>();
 
 /** Copies an account teak-api has never seen, once. */
-const copyFirstVisit = (env: Env, teakUserId: string): Promise<void> => {
+export const copyFirstVisit = (env: Env, teakUserId: string): Promise<void> => {
   let copy = copies.get(teakUserId);
   if (!copy) {
     copy = (async () => {

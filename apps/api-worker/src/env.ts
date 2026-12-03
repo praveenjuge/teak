@@ -56,6 +56,7 @@ export type Env = Omit<Cloudflare.Env, "CORE" | "WORKOS_CLIENT_ID"> & {
   INBOUND_EMAIL_DOMAIN?: string;
   MINIMUM_ANDROID_APP_VERSION?: string;
   MINIMUM_APPLE_APP_VERSION?: string;
+  POSTHOG_INTERNAL_ACCOUNTS?: string;
   R2_KEY_PREFIX?: string;
   SIGNUPS_PAUSED?: string;
   SITE_URL?: string;

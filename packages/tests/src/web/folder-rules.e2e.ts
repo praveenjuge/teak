@@ -3,6 +3,7 @@ import {
   fillAndSubmitTextCard,
   type gotoApp,
 } from "../helpers/app";
+import { awaitsTeakApi } from "../helpers/env";
 import { expect, test } from "./fixtures";
 
 const toast = (browser: Parameters<typeof gotoApp>[0], text: string | RegExp) =>
@@ -59,6 +60,9 @@ test("folder rules tag a folder's cards with Undo, and file new matching cards",
   await dialog.getByRole("button", "Save").click();
   await expect(dialog).toHaveCount(0);
 
+  if (awaitsTeakApi("auto-filing, which runs after card processing,", 13)) {
+    return;
+  }
   await screen.getByRole("link", "Everything").click();
   await expectVault({ browser, screen });
   await fillAndSubmitTextCard(

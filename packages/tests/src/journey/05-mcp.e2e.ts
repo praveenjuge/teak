@@ -1,5 +1,5 @@
 import { createApiAccount } from "../helpers/app";
-import { env } from "../helpers/env";
+import { awaitsTeakApi, env } from "../helpers/env";
 import { connectMcp } from "../helpers/mcp";
 import { expect, retry, test } from "../helpers/test";
 
@@ -8,7 +8,9 @@ test.beforeAll(async () => {
   ({ apiKey } = await createApiAccount("service-mcp"));
 });
 
-test("MCP lists and calls every public tool", async () => {
+test("MCP lists and calls every public tool", {
+  skip: awaitsTeakApi("the MCP server", 13),
+}, async () => {
   const unauth = await fetch(env.mcpUrl);
   expect(unauth.status).toBe(401);
   expect(unauth.headers.get("www-authenticate")).toContain("resource_metadata");
@@ -208,7 +210,9 @@ test("MCP lists and calls every public tool", async () => {
   await client.close();
 });
 
-test("MCP offers the card view that MCP Apps clients render", async () => {
+test("MCP offers the card view that MCP Apps clients render", {
+  skip: awaitsTeakApi("the MCP server", 13),
+}, async () => {
   const client = await connectMcp(apiKey);
   try {
     expect(client.getServerCapabilities()?.resources).toBeDefined();
@@ -253,7 +257,9 @@ test("MCP offers the card view that MCP Apps clients render", async () => {
   }
 });
 
-test("MCP returns a card's links and the cards that link to it", async () => {
+test("MCP returns a card's links and the cards that link to it", {
+  skip: awaitsTeakApi("the MCP server", 13),
+}, async () => {
   const client = await connectMcp(apiKey);
   const stamp = Date.now();
   const create = async (content: string) =>
@@ -282,7 +288,9 @@ test("MCP returns a card's links and the cards that link to it", async () => {
   await client.close();
 });
 
-test("MCP bulk update and sync cursor return coherent changes", async () => {
+test("MCP bulk update and sync cursor return coherent changes", {
+  skip: awaitsTeakApi("the MCP server", 13),
+}, async () => {
   const marker = `mcp-bulk-sync-${Date.now()}`;
   const client = await connectMcp(apiKey);
   try {

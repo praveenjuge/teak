@@ -3,7 +3,8 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import type { CopyReport } from "./copy/copyAccount";
 import { copySourceConfig, runAccountCopy } from "./copy/run";
-import { copySpec } from "./copy/tables";
+import { globalStore } from "./copy/store";
+import { codecFor, copySpec } from "./copy/tables";
 import type { Env } from "./env";
 import { asShadowRead } from "./shadow/caller";
 import { CopyRunningError, copyAndRecord } from "./shadow/freshness";
@@ -114,19 +115,24 @@ export const internalRoutes = (
   });
 
   /**
-   * Every document a user's vault holds for one Convex table, as the copy
-   * reads it back: what `scripts/dev/compare-writes.ts` compares with Convex.
+   * Every document a user has in one copied Convex table, in their vault or
+   * D1, as the copy reads it back: what `scripts/dev/compare-writes.ts`
+   * compares with Convex.
    */
   routes.get("/accounts/:userId/documents/:table", async (c) => {
     const userId = c.req.param("userId");
     const spec = copySpec(c.req.param("table"));
-    if (!(TEAK_USER_ID.test(userId) && spec?.home === "vault")) {
-      return c.json(
-        { code: "INVALID", error: "Not a user's vault table" },
-        400
-      );
+    if (!(TEAK_USER_ID.test(userId) && spec)) {
+      return c.json({ code: "INVALID", error: "Not a copied table" }, 400);
     }
-    const docs = await vaultFor(c.env, userId).copyDocuments(spec.convex);
+    const docs =
+      spec.home === "vault"
+        ? await vaultFor(c.env, userId).copyDocuments(spec.convex)
+        : await globalStore.documents(c.env.GLOBAL_DB, {
+            codec: codecFor(spec),
+            userId,
+            where: spec.scope.where,
+          });
     return c.json({ docs }, 200);
   });
 

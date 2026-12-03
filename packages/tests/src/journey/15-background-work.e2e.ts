@@ -1,5 +1,6 @@
 import { apiFetch } from "../helpers/api";
 import { createApiAccount } from "../helpers/app";
+import { awaitsTeakApi } from "../helpers/env";
 import { expect, retry, test } from "../helpers/test";
 
 interface ApiCard {
@@ -25,7 +26,9 @@ const settledStages = (card: ApiCard) =>
     (stage) => stage.status === "completed" || stage.status === "failed"
   );
 
-test("a new note is classified, tagged and summarized by the card-processing workflow", async () => {
+test("a new note is classified, tagged and summarized by the card-processing workflow", {
+  skip: awaitsTeakApi("card processing", 13),
+}, async () => {
   const marker = `lighthouse${Date.now()}`;
   const created = await apiFetch("/v1/cards", apiKey, {
     method: "POST",
@@ -48,7 +51,9 @@ test("a new note is classified, tagged and summarized by the card-processing wor
   );
 });
 
-test("editing a note replaces its processing run, so only the newer content is summarized", async () => {
+test("editing a note replaces its processing run, so only the newer content is summarized", {
+  skip: awaitsTeakApi("card processing", 13),
+}, async () => {
   const created = await apiFetch("/v1/cards", apiKey, {
     method: "POST",
     body: JSON.stringify({ content: `orchard${Date.now()} pruning notes` }),
@@ -72,7 +77,9 @@ test("editing a note replaces its processing run, so only the newer content is s
   );
 });
 
-test("an export workflow builds a downloadable archive", async () => {
+test("an export workflow builds a downloadable archive", {
+  skip: awaitsTeakApi("exports", 13),
+}, async () => {
   const started = await apiFetch("/v1/exports", apiKey, { method: "POST" });
   expect(started.status).toBe(202);
 

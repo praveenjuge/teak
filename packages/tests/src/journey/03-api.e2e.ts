@@ -504,9 +504,7 @@ test("reads a link's article as Markdown only when asked for it", {
   );
 });
 
-test("highlights a passage of a link's article by its quote, and lists it", {
-  skip: awaitsTeakApi("highlights", 12),
-}, async () => {
+test("highlights a passage of a link's article by its quote, and lists it", async () => {
   const { apiKey: readerKey, email } = await createApiAccount("api-highlights");
   await seedScenario(email, "reader-mix");
   const openapi = await loadOpenApi();

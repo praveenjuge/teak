@@ -194,9 +194,7 @@ test("teak links lists a card's links and the notes that link to it", async () =
   );
 });
 
-test("teak highlights adds a passage by its quote, lists, notes and removes it", {
-  skip: awaitsTeakApi("highlights", 12),
-}, async () => {
+test("teak highlights adds a passage by its quote, lists, notes and removes it", async () => {
   const { apiKey: readerKey, email } = await createApiAccount("cli-highlights");
   await seedScenario(email, "reader-mix");
   let cardId = "";

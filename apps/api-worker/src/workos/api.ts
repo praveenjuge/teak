@@ -25,7 +25,7 @@ export const isWorkosApiConfigured = (env: WorkosEnv) =>
 export const workosUserPath = (workosUserId: string, suffix = "") =>
   `/user_management/users/${encodeURIComponent(workosUserId)}${suffix}`;
 
-export const workosRequest = (
+export const workosRequest = async (
   env: WorkosEnv,
   path: string,
   options: {
@@ -44,16 +44,21 @@ export const workosRequest = (
       url.searchParams.set(name, value);
     }
   }
-  return fetch(url, {
+  // Workers have no `redirect: "error"`: a redirect is refused here instead.
+  const response = await fetch(url, {
     method: options.method,
     headers: {
       Authorization: `Bearer ${env.WORKOS_API_KEY}`,
       ...(options.body ? { "Content-Type": "application/json" } : {}),
     },
     ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS),
   });
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error(`workos_redirect_refused_${response.status}`);
+  }
+  return response;
 };
 
 export interface WorkosSession {

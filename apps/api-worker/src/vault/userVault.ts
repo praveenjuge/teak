@@ -3,6 +3,7 @@ import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import migrations from "../../migrations/vault/migrations.js";
+import type { NewAccount } from "../auth/bootstrap";
 import type { PolarAccountEvent } from "../billing/polar";
 import type { Row } from "../copy/codec";
 import { type DigestResult, vaultStore, type WriteResult } from "../copy/store";
@@ -16,6 +17,7 @@ import {
   continueAccountDeletion,
   vaultIsDeleting,
 } from "../writes/account/deletion";
+import { setUpNewAccount } from "../writes/account/signup";
 import { queueBackendEvent } from "../writes/outbox";
 import { runWrite, type WriteStores } from "../writes/run";
 import { serveWrite, type WriteCall } from "../writes/serve";
@@ -110,6 +112,25 @@ export class UserVault extends DurableObject<Env> {
             plan: event.plan,
           }
         )
+    );
+  }
+
+  /**
+   * Starts a new account's vault (`startVaultSetup`, `queueUserCreated`):
+   * its setup row, its `user_signed_up` event and its onboarding cards,
+   * which the Core Worker stores files for (phase 13).
+   */
+  async setUpNewAccount(account: NewAccount): Promise<void> {
+    this.rememberOwner(account.teakUserId);
+    await runWrite(
+      this.writeStores(),
+      {
+        env: this.env,
+        global: this.writeStores().global,
+        now: Date.now(),
+        teakUserId: account.teakUserId,
+      },
+      (ctx) => setUpNewAccount(ctx, account)
     );
   }
 
