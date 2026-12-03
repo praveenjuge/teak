@@ -13,6 +13,7 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 - `tile-audio` shows the play button, the waveform and the length ("0:17"), with no name.
 - `tile-marks` puts the favorite heart and the done check ("Marked as read", "Marked as bought"…) in small round chips at the end of a link's or document's footer, else in the card's bottom right corner. Hover never moves or hides them.
 - `tile-states` covers the hover actions ("Open link", "Favorite", "More actions") top right and "Select" top left, the selection and focus rings (around the whole card, footer included), the processing bar along the bottom edge, and the faded card in Trash. The loading skeleton uses the same columns and gap.
+- `tile-scroll-stable` adds the next 30 cards when scrolling reaches the grid's end without any card jumping into place: a card the masonry hasn't placed yet stays hidden for that frame.
 
 ## How to get to it (user POV)
 
@@ -26,6 +27,7 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 - **Price.** A read price shows "$…" in the footer, before the marks. Dev rarely gets one; the footer's cases are in `Card.test.tsx`.
 - **Done and favorite.** `POST /v1/cards/<id>/done` and `PATCH /v1/cards/<id>/favorite` `{"isFavorited":true}` on a marked link: its footer ends with the check and heart. On the web, done is the open card's `D` key, not a grid key. `F` on a note or image puts its heart in the bottom right corner.
 - **Pinned.** `PATCH /v1/cards/<id>/pin` `{"isPinned":true}`: the card moves to "Pinned", with no footer or pin mark.
+- **Scroll without shifts.** On a local-stack account with the first page of the `ordering` pack (200 of its 1,000 cards; `seedScenario` seeds page 0), add a `layout-shift` `PerformanceObserver` before load, open `/`, wait for 30 visible cards in `[data-slot="card-grid"]`, then `scrollIntoView` the last card twice: the visible cards grow to 60, then 90, and the shifts without recent input add up to under 0.01 (before Dec 2026, about 0.27). `packages/tests/src/web/grid-layout-stability.e2e.ts` runs this.
 - **States.** `hover` for actions; `tap` "Select" for the selection ring; focus a card and press ArrowRight for the focus ring; `hover` the video for its pill. Screenshot each with 18 px around the card, since the select button sits outside it.
 
 ## Gotchas

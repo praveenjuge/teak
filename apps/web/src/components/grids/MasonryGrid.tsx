@@ -40,6 +40,7 @@ import { copyText } from "../../lib/clipboard";
 import type { FolderSummary } from "../../lib/folders";
 import { gridKeyAction } from "../../lib/gridKeys";
 import { nextCardIndex } from "../../lib/gridNavigation";
+import { cn } from "../../lib/utils";
 import { type CardOpenOrigin, isOptimisticCard } from "../cards/types";
 import {
   BulkTagsDialog,
@@ -79,6 +80,11 @@ const MEASURING_ALONE_STYLE = {
   ...MEASURING_STYLE,
   visibility: "hidden",
 } as const;
+
+// antd renders a card it hasn't measured yet at the grid's top left with no
+// `top`, then moves it into place a frame later. Shown, that move is a layout
+// shift every time scrolling adds cards, so the card stays hidden until placed.
+const UNPLACED_HIDDEN = "[&>.ant-masonry-item:not([style*='top:'])]:invisible";
 
 const FALLBACK_COLUMNS = { xs: 2, sm: 3, md: 4, lg: 5, xl: 5, xxl: 5 };
 /** How far below the screen the next cards start to load. */
@@ -879,7 +885,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         ) : null}
         <ConfigProvider theme={STILL_MASONRY_THEME}>
           <Masonry
-            className={isSelectionMode ? "select-none" : ""}
+            className={cn(UNPLACED_HIDDEN, isSelectionMode && "select-none")}
             columns={resolvedColumns}
             fresh
             gutter={GRID_GUTTER}
