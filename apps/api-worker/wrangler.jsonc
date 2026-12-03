@@ -18,7 +18,8 @@
   // migrator imports as text.
   "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   // Cross-user tables: users, API keys, OAuth consents, email senders,
-  // billing, idempotency. `bun run deploy` applies migrations/global first.
+  // billing, idempotency. Workers Builds deploys with `bun run deploy`, which
+  // applies migrations/global first.
   "d1_databases": [
     {
       "binding": "GLOBAL_DB",

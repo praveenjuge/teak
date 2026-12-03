@@ -18,7 +18,7 @@ is specific to Teak's own production and development deployments.
 | Owner | Values | Examples |
 | --- | --- | --- |
 | Convex dashboard | Backend runtime values | `SITE_URL`, `FILES_BASE` |
-| Workers Builds (`teak-app`, `teak-site`) | Build values for the web app and docs site | `VITE_PUBLIC_CONVEX_URL` |
+| Workers Builds (`teak-app`, `teak-site`, `teak-api`) | Build values for the web app and docs site | `VITE_PUBLIC_CONVEX_URL` |
 | Wrangler / Cloudflare | Worker vars, secrets, bindings | `FILES_SIGNING_SECRET`, `BUCKET`, `WORKOS_COOKIE_PASSWORD` |
 | GitHub variables | Non-secret CI values | release SHAs, origins |
 | GitHub environment secrets | CI credentials | `CONVEX_DEPLOY_KEY` |

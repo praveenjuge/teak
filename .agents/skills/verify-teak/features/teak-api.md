@@ -14,7 +14,7 @@ teak-api (`apps/api-worker`) is the Cloudflare Worker Teak's backend is moving t
 - No user reaches it yet. Developers call it with `curl`.
 - Under `bun run dev --detach`: `urls.teakApiOrigin` in `.agents/.state/stack.json`; the start-up notes say "teak-api answers at …".
 - On the local stack: `bun run dev --local --teak-api --detach`; `bun run dev --status` says "The API backend is teak-api at …", and `urls.apiOrigin` and `urls.teakApiOrigin` are both its origin.
-- Deployed: `https://teak-api.<account subdomain>.workers.dev` (Workers dashboard → teak-api → Domains).
+- Deployed: `https://teak-api.<account subdomain>.workers.dev` (Workers dashboard → teak-api → Domains). Workers Builds deploys it on every push to `main` that touches `apps/api-worker` or what it imports; the build log is under teak-api → Deployments.
 
 ## Driving it with curl and scripts/api-key.ts
 
