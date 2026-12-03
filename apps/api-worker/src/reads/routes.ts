@@ -3,29 +3,39 @@ import {
   appApiFunctionFor,
 } from "@teak/convex/shared/appApiContract";
 import { matchPublicApiOperation } from "@teak/convex/shared/publicApiContract";
+import { buildPublicApiOpenApi } from "@teak/convex/shared/publicApiOpenApi/document";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
+import {
+  resolveV1Caller,
+  takesV1CredentialsViaConvex,
+  type V1Caller,
+} from "../auth/v1Caller";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { shadowCallerOf } from "../shadow/caller";
 import { vaultFor } from "../vault/userVault";
+import { servesAppWrite } from "../writes/app";
+import { servesV1Write } from "../writes/v1/serve";
 import { appAnswer, appApiHeaders, type ReadResponse } from "./appApi";
 import type { SessionCaller } from "./context";
-import { notServedBody, type ReadCall } from "./serve";
+import { notServedBody } from "./serve";
 import { resolveSessionOwner, sessionTeakUserId } from "./session";
-import { gatewayHeaders, respond, v1Json } from "./v1/envelope";
+import { gatewayHeaders, respond } from "./v1/envelope";
 
-// The read routes: every app API query (`POST /app/<module>/<name>`) and
-// every `/v1` GET, each answered by its port (src/reads), inside the
-// caller's vault, as Convex answers it. Writes aren't served yet and
-// answer 501.
+// The app API (`POST /app/<module>/<name>`) and `/v1` routes: every query
+// and GET, and the card writes (src/writes), each answered by its port
+// inside the caller's vault, as Convex answers it. Writes run only where
+// `TEAK_API_SERVES_WRITES` is on (local stacks); elsewhere, and for every
+// write not ported yet, they answer 501.
 //
 // `/v1` takes no credential of its own yet: API keys and OAuth tokens move
-// with the API keys port (phase 12). Until then it answers only the shadow
+// with the API keys port (phase 12). Until then it answers the shadow
 // (src/shadow), which runs a read as the account the edge already
-// authorized.
+// authorized, and, where writes are on, callers Convex vouches for
+// (src/auth/v1Caller.ts).
 
 interface ReadEnv {
   Bindings: Env;
@@ -36,7 +46,7 @@ interface ReadEnv {
 const NO_USER_VAULT = "__no_user__";
 
 const fromReadResponse = (response: ReadResponse) =>
-  new Response(response.body, {
+  new Response(response.status === 204 ? null : response.body, {
     status: response.status,
     headers: response.headers as [string, string][],
   });
@@ -46,12 +56,31 @@ const appJson = (status: number, body: unknown) =>
   fromReadResponse(appAnswer(status, body));
 
 /** A JSON answer with the public API gateway's headers. */
-const v1Answer = (status: number, body: unknown) =>
-  fromReadResponse(respond(v1Json(status, body)));
+const v1Answer = (
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {}
+) => fromReadResponse(respond({ status, body, headers }));
 
-/** Runs a read in a user's vault. */
-const inVault = async (env: Env, vaultName: string, call: ReadCall) =>
-  fromReadResponse(await vaultFor(env, vaultName).serveRead(call));
+const writesOn = (env: Env) => env.TEAK_API_SERVES_WRITES === "true";
+
+/** The verified session and the Teak owner it resolves to, if any. */
+const sessionCaller = async (
+  env: Env,
+  verified: WorkosSession | undefined,
+  claims: JWTPayload
+): Promise<SessionCaller | null> =>
+  verified
+    ? {
+        ...verified,
+        claims,
+        owner: await resolveSessionOwner(
+          drizzle(env.GLOBAL_DB, { schema: globalSchema }),
+          verified.workosUserId,
+          verified.emailVerified
+        ),
+      }
+    : null;
 
 export const readRoutes = () => {
   const routes = new Hono<ReadEnv>();
@@ -66,44 +95,67 @@ export const readRoutes = () => {
     () => new Response(null, { status: 204, headers: gatewayHeaders() })
   );
 
+  // The public API's OpenAPI document, the one Convex serves, listing this
+  // origin as its development server.
+  routes.get("/openapi.json", (c) =>
+    v1Answer(200, buildPublicApiOpenApi(new URL(c.req.url).origin))
+  );
+
   routes.post("/app/*", async (c) => {
     const fn = appApiFunctionFor(new URL(c.req.url).pathname);
     if (!fn) {
       return appJson(404, { code: "NOT_FOUND", error: "Not found" });
     }
-    if (APP_API_FUNCTIONS[fn.name] !== "query") {
+    const kind = APP_API_FUNCTIONS[fn.name];
+    const shadowCaller = shadowCallerOf(c.req.raw);
+    if (
+      kind !== "query" &&
+      !(
+        kind === "mutation" &&
+        writesOn(c.env) &&
+        !shadowCaller &&
+        servesAppWrite(fn.name)
+      )
+    ) {
       return appJson(501, notServedBody(fn.name));
     }
-    // Signed out (no token, or one that doesn't verify), a read runs as no
-    // one, as Convex runs it for a caller it can't verify.
-    const verified = c.get("session") as WorkosSession | undefined;
-    const session: SessionCaller | null = verified
-      ? {
-          ...verified,
-          claims: c.get("claims"),
-          owner: await resolveSessionOwner(
-            drizzle(c.env.GLOBAL_DB, { schema: globalSchema }),
-            verified.workosUserId,
-            verified.emailVerified
-          ),
-        }
-      : null;
+    // Signed out (no token, or one that doesn't verify), a function runs as
+    // no one, as Convex runs it for a caller it can't verify.
+    const session = await sessionCaller(
+      c.env,
+      c.get("session") as WorkosSession | undefined,
+      c.get("claims")
+    );
     const teakUserId = sessionTeakUserId(session);
-    const shadowCaller = shadowCallerOf(c.req.raw);
     if (shadowCaller && teakUserId !== shadowCaller) {
       return appJson(401, {
         code: "UNAUTHENTICATED",
         error: "The session isn't the shadowed account's",
       });
     }
-    return await inVault(c.env, teakUserId ?? NO_USER_VAULT, {
-      kind: "app",
-      name: fn.name,
-      body: await c.req.text(),
-      requestUrl: c.req.url,
-      session,
-      shadow: Boolean(shadowCaller),
-    });
+    const vault = vaultFor(c.env, teakUserId ?? NO_USER_VAULT);
+    const body = await c.req.text();
+    if (kind === "mutation") {
+      return fromReadResponse(
+        await vault.serveWrite({
+          kind: "app",
+          name: fn.name,
+          body,
+          requestUrl: c.req.url,
+          teakUserId,
+        })
+      );
+    }
+    return fromReadResponse(
+      await vault.serveRead({
+        kind: "app",
+        name: fn.name,
+        body,
+        requestUrl: c.req.url,
+        session,
+        shadow: Boolean(shadowCaller),
+      })
+    );
   });
 
   routes.on(["GET", "POST", "PUT", "PATCH", "DELETE"], "/v1/*", async (c) => {
@@ -114,24 +166,55 @@ export const readRoutes = () => {
     if (!match) {
       return v1Answer(404, { code: "NOT_FOUND", error: "No such route" });
     }
-    if (c.req.method !== "GET") {
+    const isWrite = c.req.method !== "GET";
+    const shadowCaller = shadowCallerOf(c.req.raw);
+    if (
+      isWrite &&
+      !(writesOn(c.env) && !shadowCaller && servesV1Write(match.operationId))
+    ) {
       return v1Answer(501, notServedBody(match.operationId));
     }
-    const teakUserId = shadowCallerOf(c.req.raw);
-    if (!teakUserId) {
+    let caller: V1Caller | null = shadowCaller
+      ? { teakUserId: shadowCaller, cardSource: "api" }
+      : null;
+    if (!caller && takesV1CredentialsViaConvex(c.env)) {
+      const resolved = await resolveV1Caller(c.env, c.req.raw);
+      if (!("teakUserId" in resolved)) {
+        return v1Answer(resolved.status, resolved.body, resolved.headers);
+      }
+      caller = resolved;
+    }
+    if (!caller) {
       return v1Answer(401, {
         code: "UNAUTHENTICATED",
         error: "teak-api takes API keys and OAuth tokens from phase 12",
       });
     }
-    return await inVault(c.env, teakUserId, {
-      kind: "v1",
-      operationId: match.operationId,
-      params: { ...match.params },
-      shadow: true,
-      teakUserId,
-      url: c.req.url,
-    });
+    const vault = vaultFor(c.env, caller.teakUserId);
+    if (isWrite) {
+      return fromReadResponse(
+        await vault.serveWrite({
+          kind: "v1",
+          body: await c.req.text(),
+          cardSource: caller.cardSource,
+          idempotencyKey: c.req.header("Idempotency-Key") ?? null,
+          operationId: match.operationId,
+          params: { ...match.params },
+          teakUserId: caller.teakUserId,
+          url: c.req.url,
+        })
+      );
+    }
+    return fromReadResponse(
+      await vault.serveRead({
+        kind: "v1",
+        operationId: match.operationId,
+        params: { ...match.params },
+        shadow: Boolean(shadowCaller),
+        teakUserId: caller.teakUserId,
+        url: c.req.url,
+      })
+    );
   });
 
   return routes;

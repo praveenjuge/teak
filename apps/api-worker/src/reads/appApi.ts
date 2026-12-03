@@ -125,60 +125,100 @@ const argumentError = (error: z.ZodError): string => {
   return `ArgumentValidationError: ${reason}\n\nPath: ${path}`;
 };
 
+/**
+ * A request body checked against a function's arguments, as Convex checks
+ * them before the function runs: the arguments, or the 400 that refuses them.
+ */
+export const parseAppArgs = <A>(
+  schema: z.ZodType<A>,
+  body: string
+): { args: A } | { answer: ReadResponse } => {
+  let args: Value = {};
+  if (body.trim()) {
+    try {
+      args = jsonToConvex(JSON.parse(body) as JSONValue);
+    } catch (error) {
+      return {
+        answer: invalidInput(
+          error instanceof SyntaxError
+            ? "The request body must be JSON"
+            : `The request body is invalid: ${(error as Error).message}`
+        ),
+      };
+    }
+  }
+  if (!isPlainObject(args)) {
+    return { answer: invalidInput("The request body must be a JSON object") };
+  }
+  // With the input on each issue, a present value of the wrong type isn't
+  // reported as a missing field.
+  const parsed = schema.safeParse(args, { reportInput: true });
+  return parsed.success
+    ? { args: parsed.data }
+    : { answer: invalidInput(argumentError(parsed.error)) };
+};
+
+// RateLimit-Reset and Retry-After are delta-seconds, as the app API sends
+// them with a RATE_LIMITED refusal (`buildRateLimitHeaders`).
+const rateLimitHeaders = (retryAt: unknown): string[][] => {
+  if (!(typeof retryAt === "number" && Number.isFinite(retryAt))) {
+    return [];
+  }
+  const seconds = String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)));
+  return [
+    ["RateLimit-Remaining", "0"],
+    ["RateLimit-Reset", seconds],
+    ["Retry-After", seconds],
+  ];
+};
+
+/** What the app API answers for a function that threw. */
+export const appFailure = (error: unknown, kind: string): ReadResponse => {
+  if (error instanceof InvalidCursorError) {
+    return appAnswer(400, {
+      code: "INVALID_CURSOR",
+      error: "The pagination cursor is invalid",
+    });
+  }
+  if (error instanceof ReadError) {
+    const fields = isPlainObject(error.data) ? error.data : {};
+    const code = typeof fields.code === "string" ? fields.code : "BAD_REQUEST";
+    const answer = appAnswer(APP_ERROR_STATUS.get(code) ?? 400, {
+      code,
+      error: error.message,
+      data: convexToJson(error.data),
+    });
+    return code === "RATE_LIMITED"
+      ? {
+          ...answer,
+          headers: [...answer.headers, ...rateLimitHeaders(fields.retryAt)],
+        }
+      : answer;
+  }
+  console.error(`[appApi] ${kind} failed`, {
+    error: error instanceof Error ? error.message : String(error),
+  });
+  return appAnswer(500, {
+    code: "INTERNAL_ERROR",
+    error: "Something went wrong",
+  });
+};
+
 /** Runs one app read on its request body, answered as the app API answers. */
 export const runAppRead = async (
   read: AppRead,
   ctx: ReadContext,
   body: string
 ): Promise<ReadResponse> => {
-  let args: Value = {};
-  if (body.trim()) {
-    try {
-      args = jsonToConvex(JSON.parse(body) as JSONValue);
-    } catch (error) {
-      return invalidInput(
-        error instanceof SyntaxError
-          ? "The request body must be JSON"
-          : `The request body is invalid: ${(error as Error).message}`
-      );
-    }
-  }
-  if (!isPlainObject(args)) {
-    return invalidInput("The request body must be a JSON object");
-  }
-  // With the input on each issue, a present value of the wrong type isn't
-  // reported as a missing field.
-  const parsed = read.args.safeParse(args, { reportInput: true });
-  if (!parsed.success) {
-    return invalidInput(argumentError(parsed.error));
+  const parsed = parseAppArgs(read.args, body);
+  if ("answer" in parsed) {
+    return parsed.answer;
   }
   try {
-    const result = (await read.run(ctx, parsed.data)) ?? null;
+    const result = (await read.run(ctx, parsed.args)) ?? null;
     return appAnswer(200, convexToJson(result as Value));
   } catch (error) {
-    if (error instanceof InvalidCursorError) {
-      return appAnswer(400, {
-        code: "INVALID_CURSOR",
-        error: "The pagination cursor is invalid",
-      });
-    }
-    if (error instanceof ReadError) {
-      const fields = isPlainObject(error.data) ? error.data : {};
-      const code =
-        typeof fields.code === "string" ? fields.code : "BAD_REQUEST";
-      return appAnswer(APP_ERROR_STATUS.get(code) ?? 400, {
-        code,
-        error: error.message,
-        data: convexToJson(error.data),
-      });
-    }
-    console.error("[appApi] read failed", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return appAnswer(500, {
-      code: "INTERNAL_ERROR",
-      error: "Something went wrong",
-    });
+    return appFailure(error, "read");
   }
 };
 

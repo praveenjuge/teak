@@ -19,6 +19,12 @@ export type Env = Omit<Cloudflare.Env, "CORE" | "WORKOS_CLIENT_ID"> & {
   CONVEX_SITE_URL?: string;
   /** That deployment's own WORKFLOW_RPC_SECRET, which signs the copy's reads. */
   WORKFLOW_RPC_SECRET?: string;
+  /**
+   * `"true"` where teak-api takes writes: local stacks only
+   * (scripts/dev/teak-api.ts sets it). The deployed Worker has it unset, so
+   * no write reaches a vault there until accounts move (Stage C).
+   */
+  TEAK_API_SERVES_WRITES?: string;
   /** Bearer token for `/internal` routes. Unset, they answer 404. */
   TEAK_API_ADMIN_TOKEN?: string;
   /**

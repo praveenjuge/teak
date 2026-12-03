@@ -1,6 +1,7 @@
 import { apiFetch } from "../helpers/api";
 import { createApiAccount } from "../helpers/app";
 import { runCli } from "../helpers/cli";
+import { awaitsTeakApi } from "../helpers/env";
 import { seedScenario } from "../helpers/seed";
 import { expect, retry, test } from "../helpers/test";
 
@@ -131,7 +132,9 @@ test("CLI marks a link done, finds it with is:done, and undoes it", async () => 
   expect(await listsDone()).toBe(false);
 });
 
-test("CLI save-pdf refuses a note", async () => {
+test("CLI save-pdf refuses a note", {
+  skip: awaitsTeakApi("Save PDF, which runs on the Core Worker,", 13),
+}, async () => {
   const note = JSON.parse(
     await runCli(
       ["--json", "cards", "create", `cli save pdf ${Date.now()}`],
@@ -191,7 +194,9 @@ test("teak links lists a card's links and the notes that link to it", async () =
   );
 });
 
-test("teak highlights adds a passage by its quote, lists, notes and removes it", async () => {
+test("teak highlights adds a passage by its quote, lists, notes and removes it", {
+  skip: awaitsTeakApi("highlights", 12),
+}, async () => {
   const { apiKey: readerKey, email } = await createApiAccount("cli-highlights");
   await seedScenario(email, "reader-mix");
   let cardId = "";

@@ -54,6 +54,16 @@ export const stackAppUrl = (): string =>
 
 export const stackMode = () => readStackState(ROOT)?.mode;
 
+/**
+ * A skip reason for a spec whose feature teak-api serves only from a later
+ * phase of the move off Convex, while the stack's API is teak-api
+ * (`e2e:stack --teak-api`); false on Convex, where every spec runs.
+ */
+export const awaitsTeakApi = (what: string, phase: number): string | false =>
+  readStackState(ROOT)?.backend === "teak-api"
+    ? `teak-api serves ${what} from phase ${phase}`
+    : false;
+
 let urls: E2eUrls | undefined;
 const current = () => {
   urls ??= resolveStackUrls(

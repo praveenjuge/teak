@@ -1,7 +1,4 @@
-import {
-  MAX_FOLDERS_PER_CARD,
-  MAX_FOLDERS_PER_USER,
-} from "../../shared/folders";
+import { MAX_FOLDERS_PER_CARD, MAX_FOLDERS_PER_USER } from "../folders";
 import { apiKeySecurity, folderIdParameters } from "./components";
 import type { OpenApiOperations } from "./operations";
 

@@ -1,0 +1,89 @@
+import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
+import {
+  PUBLIC_API_OPERATIONS,
+  type PublicApiOperationId,
+  type PublicApiOperationSpec,
+} from "@teak/convex/shared/publicApiContract";
+import type { ApiCardSource } from "../auth/v1Caller";
+import type { ReadResponse } from "../reads/appApi";
+import type { ReadEnv } from "../reads/context";
+import { respond } from "../reads/v1/envelope";
+import { runAppWrite } from "./app";
+import type { WriteStores } from "./run";
+import { runV1Write } from "./v1/serve";
+
+// One write, inside the caller's vault (the UserVault Durable Object): an
+// app mutation or a `/v1` write, ported from Convex and run in the vault's
+// own transaction (src/writes/run.ts).
+
+export type WriteCall =
+  | {
+      body: string;
+      kind: "app";
+      name: AppApiFunctionName;
+      requestUrl: string;
+      /** The session's owner; null for a signed-out call. */
+      teakUserId: string | null;
+    }
+  | {
+      body: string;
+      cardSource: ApiCardSource;
+      idempotencyKey: string | null;
+      kind: "v1";
+      operationId: PublicApiOperationId;
+      params: Record<string, string>;
+      teakUserId: string;
+      url: string;
+    };
+
+export const serveWrite = async (
+  stores: WriteStores,
+  env: ReadEnv,
+  call: WriteCall
+): Promise<ReadResponse> => {
+  const now = Date.now();
+  if (call.kind === "app") {
+    return await runAppWrite(
+      stores,
+      { env, global: stores.global, now, teakUserId: call.teakUserId },
+      call.name,
+      call.body
+    );
+  }
+  let body: unknown;
+  if (
+    (PUBLIC_API_OPERATIONS[call.operationId] as PublicApiOperationSpec).body
+  ) {
+    try {
+      body = JSON.parse(call.body);
+    } catch {
+      return respond({
+        status: 400,
+        body: { code: "BAD_REQUEST", error: "Invalid JSON body" },
+      });
+    }
+  }
+  const prepare = {
+    env,
+    global: stores.global,
+    now,
+    teakUserId: call.teakUserId,
+  };
+  return await runV1Write(call.operationId, {
+    body,
+    cardSource: call.cardSource,
+    idempotencyKey: call.idempotencyKey,
+    params: call.params,
+    prepare,
+    query: new URL(call.url).searchParams,
+    read: {
+      ...prepare,
+      requestUrl: call.url,
+      session: null,
+      shadow: false,
+      vault: stores.vault,
+    },
+    stores,
+    url: call.url,
+  });
+};

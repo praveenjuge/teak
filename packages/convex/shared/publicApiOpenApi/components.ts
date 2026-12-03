@@ -1,27 +1,18 @@
-import {
-  MAX_SOURCE_TITLE_LENGTH,
-  MAX_SOURCE_URL_LENGTH,
-} from "../../shared/cardSource";
-import { MAX_CARD_TITLE_LENGTH } from "../../shared/cardTitle";
-import { FOLDER_COLORS, MAX_FOLDERS_PER_CARD } from "../../shared/folders";
+import { MAX_SOURCE_TITLE_LENGTH, MAX_SOURCE_URL_LENGTH } from "../cardSource";
+import { MAX_CARD_TITLE_LENGTH } from "../cardTitle";
+import { FOLDER_COLORS, MAX_FOLDERS_PER_CARD } from "../folders";
 import {
   HIGHLIGHT_SOURCES,
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
-} from "../../shared/highlights/constants";
-import { MAX_PINNED_CARDS } from "../../shared/pins";
-import { THUMBNAIL_TYPES_DESCRIPTION } from "../../shared/publicApiBodies";
-import {
-  PUBLIC_API_CARD_TYPES,
-  SEARCH_MODES,
-} from "../../shared/publicApiContract";
-import { PUBLIC_API_MAX_BULK_ITEMS } from "../../shared/publicApiLimits";
-import {
-  MAX_TAG_NAME_LENGTH,
-  TAG_OPERATION_COUNT_LIMIT,
-} from "../../shared/tags";
-import { MAX_PALETTE_COLORS } from "../../shared/utils/colorUtils";
+} from "../highlights/constants";
+import { MAX_PINNED_CARDS } from "../pins";
+import { THUMBNAIL_TYPES_DESCRIPTION } from "../publicApiBodies";
+import { PUBLIC_API_CARD_TYPES, SEARCH_MODES } from "../publicApiContract";
+import { PUBLIC_API_MAX_BULK_ITEMS } from "../publicApiLimits";
+import { MAX_TAG_NAME_LENGTH, TAG_OPERATION_COUNT_LIMIT } from "../tags";
+import { MAX_PALETTE_COLORS } from "../utils/colorUtils";
 import { requestBodySchema } from "./requestBodies";
 export const apiKeySecurity = [{ bearerAuth: [] }];
 export const folderIdParameters = [

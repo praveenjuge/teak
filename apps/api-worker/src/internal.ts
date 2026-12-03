@@ -3,6 +3,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
 import type { CopyReport } from "./copy/copyAccount";
 import { copySourceConfig, runAccountCopy } from "./copy/run";
+import { copySpec } from "./copy/tables";
 import type { Env } from "./env";
 import { asShadowRead } from "./shadow/caller";
 import { CopyRunningError, copyAndRecord } from "./shadow/freshness";
@@ -11,6 +12,7 @@ import {
   type ShadowReadInput,
   shadowSummary,
 } from "./shadow/shadowReads";
+import { vaultFor } from "./vault/userVault";
 
 // Operator routes: not part of the API, not in its OpenAPI document. They
 // answer 404 unless TEAK_API_ADMIN_TOKEN is set, and then only to that
@@ -109,6 +111,23 @@ export const internalRoutes = (
       );
     }
     return c.json(await shadowSummary(c.env.GLOBAL_DB, since), 200);
+  });
+
+  /**
+   * Every document a user's vault holds for one Convex table, as the copy
+   * reads it back: what `scripts/dev/compare-writes.ts` compares with Convex.
+   */
+  routes.get("/accounts/:userId/documents/:table", async (c) => {
+    const userId = c.req.param("userId");
+    const spec = copySpec(c.req.param("table"));
+    if (!(TEAK_USER_ID.test(userId) && spec?.home === "vault")) {
+      return c.json(
+        { code: "INVALID", error: "Not a user's vault table" },
+        400
+      );
+    }
+    const docs = await vaultFor(c.env, userId).copyDocuments(spec.convex);
+    return c.json({ docs }, 200);
   });
 
   /**

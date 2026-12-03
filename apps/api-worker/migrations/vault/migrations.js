@@ -1,6 +1,7 @@
 import m0000 from "./0000_vault_meta.sql";
 import m0001 from "./0001_convex_vault_tables.sql";
 import m0002 from "./0002_card_search_fts.sql";
+import m0003 from "./0003_outbox_and_rate_limits.sql";
 import journal from "./meta/_journal.json";
 
 export default {
@@ -9,5 +10,6 @@ export default {
     m0000,
     m0001,
     m0002,
+    m0003,
   },
 };

@@ -276,13 +276,12 @@ const TRASHED_CARDS: KeyedRange<CardDoc> = {
   order: "asc",
 };
 
-const trashCount = appRead(z.strictObject({}), (ctx) => {
-  if (!ctx.teakUserId) {
-    return { count: 0, more: false };
-  }
-  // As Convex's one page of trashed cards, oldest saved first: it stops at
-  // `TRASH_COUNT_LIMIT` cards or once it has read 8 MiB of them, and a page
-  // that stops says there may be more without looking.
+/**
+ * `countTrashedCards`: Convex's one page of trashed cards, oldest saved
+ * first. It stops at `TRASH_COUNT_LIMIT` cards or once it has read 8 MiB of
+ * them, and a page that stops says there may be more without looking.
+ */
+export const countTrashedCards = (ctx: Pick<ReadContext, "vault">) => {
   let count = 0;
   let bytes = 0;
   let cursor: string | null = null;
@@ -303,7 +302,11 @@ const trashCount = appRead(z.strictObject({}), (ctx) => {
     }
     cursor = batch.continueCursor;
   }
-});
+};
+
+const trashCount = appRead(z.strictObject({}), (ctx) =>
+  ctx.teakUserId ? countTrashedCards(ctx) : { count: 0, more: false }
+);
 
 const findDuplicateCard = appRead(
   z.strictObject({ url: z.string() }),

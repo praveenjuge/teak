@@ -45,6 +45,7 @@ describe("teakApiConfig", () => {
     ]);
     expect(config.vars).toEqual({
       FEATURE: "on",
+      TEAK_API_SERVES_WRITES: "true",
       WORKOS_CLIENT_ID: "client_01LOCAL",
     });
   });
@@ -74,7 +75,17 @@ describe("teakApiConfig", () => {
     ]) {
       expect(config).not.toHaveProperty(key);
     }
-    expect(config.vars).toEqual({ WORKOS_CLIENT_ID: "client_01LOCAL" });
+    expect(config.vars).toEqual({
+      TEAK_API_SERVES_WRITES: "true",
+      WORKOS_CLIENT_ID: "client_01LOCAL",
+    });
+  });
+
+  test("takes writes locally only: the deployed Worker never does", () => {
+    expect(deployed.vars).not.toHaveProperty("TEAK_API_SERVES_WRITES");
+    expect(
+      teakApiConfig({ fresh: true, kind: "e2e", workos }).vars
+    ).toHaveProperty("TEAK_API_SERVES_WRITES", "true");
   });
 
   test("points the account copy at its Convex deployment, with the local token", () => {
@@ -88,6 +99,7 @@ describe("teakApiConfig", () => {
       CONVEX_SITE_URL: "http://127.0.0.1:3211",
       // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
+      TEAK_API_SERVES_WRITES: "true",
       WORKFLOW_RPC_SECRET: "e2e-derived-secret",
       WORKOS_CLIENT_ID: "client_01LOCAL",
     });

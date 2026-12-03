@@ -123,6 +123,8 @@ export const teakApiConfig = (
       : deployed.services.filter((service) => service.binding !== "CORE"),
     vars: {
       ...deployed.vars,
+      // Local vaults take writes; the deployed Worker never sets this.
+      TEAK_API_SERVES_WRITES: "true",
       WORKOS_CLIENT_ID: options.workos.clientId,
       ...(options.workos.apiBaseUrl
         ? { WORKOS_API_BASE_URL: options.workos.apiBaseUrl }

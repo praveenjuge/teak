@@ -1,4 +1,4 @@
-import { MAX_HIGHLIGHTS_PER_CARD } from "../../shared/highlights/constants";
+import { MAX_HIGHLIGHTS_PER_CARD } from "../highlights/constants";
 import { apiErrorContent, apiKeySecurity, cardIdParameter } from "./components";
 import type { OpenApiOperations } from "./operations";
 
