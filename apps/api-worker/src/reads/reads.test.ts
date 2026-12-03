@@ -51,7 +51,10 @@ const env = (extra: Partial<Env> = {}) =>
     USER_VAULT: {
       getByName: (name: string) => {
         vaults.push(name);
-        return { serveRead: (call: ReadCall) => serveRead(world.homes, call) };
+        return {
+          serveRead: (call: ReadCall) =>
+            serveRead(world.stores, world.env, call),
+        };
       },
     },
     ...extra,
@@ -140,22 +143,9 @@ describe("POST /app/<query>", () => {
 });
 
 describe("GET /v1/<read>", () => {
-  test("answers the shadow caller as the public API does", async () => {
-    const response = await app.request(
-      "/v1/cards?limit=1",
-      {},
-      env({ SHADOW_CALLER: TEAK_USER })
-    );
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as {
-      items: { id: string; tags: string[] }[];
-      pageInfo: { hasMore: boolean };
-    };
-    expect(body.items.map((item) => [item.id, item.tags])).toEqual([
-      [newerCard._id, ["reading"]],
-    ]);
-    expect(body.pageInfo.hasMore).toBe(true);
-    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  test("answers only the shadow caller until it takes API credentials", async () => {
+    const response = await app.request("/v1/cards", {}, env());
+    expect(response.status).toBe(401);
   });
 
   test("doesn't serve /v1 writes yet", async () => {

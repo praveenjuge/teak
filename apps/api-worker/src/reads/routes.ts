@@ -3,18 +3,22 @@ import {
   appApiFunctionFor,
 } from "@teak/convex/shared/appApiContract";
 import { matchPublicApiOperation } from "@teak/convex/shared/publicApiContract";
-import type { UserIdentity } from "convex/server";
+import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
+import * as globalSchema from "../global/schema";
 import { vaultFor } from "../vault/userVault";
-import { fromReadResponse, type ReadCall, toReadRequest } from "./serve";
+import type { ReadResponse } from "./appApi";
+import type { SessionCaller } from "./context";
+import type { ReadCall } from "./serve";
+import { resolveSessionOwner, sessionTeakUserId } from "./session";
 
 // The read routes: every app API query (`POST /app/<module>/<name>`) and
-// every `/v1` GET, answered by the Convex function or handler Convex runs
-// for them, inside the caller's vault (src/reads/serve.ts). Writes aren't
-// served yet and answer 501.
+// every `/v1` GET, each answered by its port (src/reads), inside the
+// caller's vault, as Convex answers it. Writes aren't served yet and
+// answer 501.
 //
 // `/v1` takes no credential of its own yet: API keys and OAuth tokens move
 // with the API keys port (phase 12). Until then it answers only the shadow
@@ -35,37 +39,13 @@ const notServed = (what: string) =>
 /** A vault no user owns, for a session with no Teak user: every read is empty. */
 const NO_USER_VAULT = "__no_user__";
 
-/** The Teak user a WorkOS user signs in as, from D1 `users`. */
-export const teakUserFor = async (
-  db: D1Database,
-  workosUserId: string
-): Promise<string | null> => {
-  const row = await db
-    .prepare(
-      "SELECT teak_user_id FROM users WHERE workos_user_id = ? ORDER BY deleted_at IS NOT NULL, creation_time LIMIT 1"
-    )
-    .bind(workosUserId)
-    .first<{ teak_user_id: string }>();
-  return row?.teak_user_id ?? null;
-};
+const fromReadResponse = (response: ReadResponse) =>
+  new Response(response.body, {
+    status: response.status,
+    headers: response.headers as [string, string][],
+  });
 
-/**
- * The caller as Convex's `ctx.auth.getUserIdentity()` gives it for an
- * AuthKit token: the token's claims as they are (Convex passes a custom
- * JWT's claims through raw), with Convex's own `issuer`, `subject` and
- * `tokenIdentifier`.
- */
-export const identityFromClaims = (claims: JWTPayload): UserIdentity => {
-  const { iss, sub, ...rest } = claims;
-  return {
-    ...rest,
-    issuer: String(iss),
-    subject: String(sub),
-    tokenIdentifier: `${iss}|${sub}`,
-  } as UserIdentity;
-};
-
-/** Runs a read in its user's vault. */
+/** Runs a read in a user's vault. */
 const inVault = async (env: Env, vaultName: string, call: ReadCall) =>
   fromReadResponse(await vaultFor(env, vaultName).serveRead(call));
 
@@ -80,8 +60,17 @@ export const readRoutes = () => {
     if (APP_API_FUNCTIONS[fn.name] !== "query") {
       return notServed(fn.name);
     }
-    const session = c.get("session");
-    const teakUserId = await teakUserFor(c.env.GLOBAL_DB, session.workosUserId);
+    const verified = c.get("session");
+    const session: SessionCaller = {
+      ...verified,
+      claims: c.get("claims"),
+      owner: await resolveSessionOwner(
+        drizzle(c.env.GLOBAL_DB, { schema: globalSchema }),
+        verified.workosUserId,
+        verified.emailVerified
+      ),
+    };
+    const teakUserId = sessionTeakUserId(session);
     const shadowCaller = c.env.SHADOW_CALLER;
     if (shadowCaller && teakUserId !== shadowCaller) {
       return c.json(
@@ -92,10 +81,12 @@ export const readRoutes = () => {
         401
       );
     }
-    return inVault(c.env, teakUserId ?? NO_USER_VAULT, {
+    return await inVault(c.env, teakUserId ?? NO_USER_VAULT, {
       kind: "app",
-      identity: identityFromClaims(c.get("claims")),
-      request: await toReadRequest(c.req.raw),
+      name: fn.name,
+      body: await c.req.text(),
+      requestUrl: c.req.url,
+      session,
     });
   });
 
@@ -120,10 +111,12 @@ export const readRoutes = () => {
         401
       );
     }
-    return inVault(c.env, teakUserId, {
+    return await inVault(c.env, teakUserId, {
       kind: "v1",
+      operationId: match.operationId,
+      params: { ...match.params },
       teakUserId,
-      request: await toReadRequest(c.req.raw),
+      url: c.req.url,
     });
   });
 

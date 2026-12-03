@@ -63,6 +63,8 @@ export const fakeD1 = (db: Database) => {
       meta: {},
     }),
     first: async () => db.query(sql).get(...params),
+    // Drizzle's D1 driver reads selected rows as arrays of values.
+    raw: async () => db.query(sql).values(...params),
     run: async () => ({
       results: [],
       success: true,

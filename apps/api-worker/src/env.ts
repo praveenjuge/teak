@@ -22,12 +22,22 @@ export type Env = Omit<Cloudflare.Env, "CORE" | "WORKOS_CLIENT_ID"> & {
   /** Bearer token for `/internal` routes. Unset, they answer 404. */
   TEAK_API_ADMIN_TOKEN?: string;
   /**
-   * The files Worker's origin and signing secret, which Convex's functions
-   * read (through `process.env`) to sign file links in their answers. Unset,
-   * answers have no file links.
+   * The files Worker's origin and signing secret, which sign file links in
+   * answers, as Convex's do (src/reads/cards/fileUrls.ts).
    */
   FILES_BASE?: string;
   FILES_SIGNING_SECRET?: string;
+  /**
+   * More of Convex's deployment values its reads depend on, named as Convex
+   * names them (src/reads/context.ts, `ReadEnv`).
+   */
+  R2_KEY_PREFIX?: string;
+  TEAK_DEV_DEPLOYMENT?: string;
+  TEAK_DEV_APP_URL?: string;
+  WORKOS_CONNECT_CHROME_CLIENT_ID?: string;
+  WORKOS_CONNECT_CLI_CLIENT_ID?: string;
+  WORKOS_CONNECT_FIREFOX_CLIENT_ID?: string;
+  WORKOS_CONNECT_RAYCAST_CLIENT_ID?: string;
   /**
    * Never a binding: the Teak user a shadow read runs as, which only the
    * ShadowReads entrypoint sets on the env it passes its own requests

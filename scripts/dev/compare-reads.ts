@@ -7,9 +7,10 @@
  * to teak-api's shadow comparison (`POST /internal/shadow/reads`), the same
  * comparison the edge proxy runs in production.
  *
- *   bun scripts/dev/compare-reads.ts [--json <path>]
+ *   bun scripts/dev/compare-reads.ts [--only <pattern>] [--json <path>]
  *
- * Exits 1 when any read differs or fails.
+ * `--only` keeps the reads whose name (`cards:getCards`, `GET /v1/cards...`)
+ * matches the regular expression. Exits 1 when any read differs or fails.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -106,7 +107,19 @@ console.log(
 // Each read, with arguments that reach real rows. Queries not named here run
 // with no arguments.
 const page = (numItems = 20) => ({ numItems, cursor: null });
-const APP_ARGS: Partial<Record<AppApiFunctionName, unknown[]>> = {
+type AppCases = Partial<Record<AppApiFunctionName, unknown[]>>;
+
+// Cases per domain of src/reads; a query named in none runs with `{}`.
+// cases: search (src/reads/search)
+const SEARCH_CASES: AppCases = {};
+// cases: library, account, jobs (src/reads/library, account, jobs)
+const LIBRARY_CASES: AppCases = {};
+// cases: /v1 cards (src/reads/v1)
+const V1_CARD_CASES: string[] = [];
+// cases: /v1 library and account
+const V1_LIBRARY_CASES: string[] = [];
+
+const BASE_ARGS: AppCases = {
   "cards:getCards": [
     {},
     { limit: 5 },
@@ -163,7 +176,13 @@ const APP_ARGS: Partial<Record<AppApiFunctionName, unknown[]>> = {
   "dataImport:getImportFailureSamples": [],
 };
 
-const V1_READS = [
+const APP_ARGS: AppCases = {
+  ...BASE_ARGS,
+  ...SEARCH_CASES,
+  ...LIBRARY_CASES,
+};
+
+const BASE_V1_READS = [
   "/v1/me",
   "/v1/cards",
   "/v1/cards?limit=5",
@@ -181,6 +200,8 @@ const V1_READS = [
   ...folders.slice(0, 2).map((folder) => `/v1/folders/${folder._id}`),
   "/v1/exports/latest",
 ];
+
+const V1_READS = [...BASE_V1_READS, ...V1_CARD_CASES, ...V1_LIBRARY_CASES];
 
 interface Result {
   comparison?: { differences: unknown[]; match: boolean };
@@ -204,13 +225,17 @@ const shadow = async (input: Record<string, unknown>) => {
   return (await response.json()) as Result;
 };
 
+const onlyAt = process.argv.indexOf("--only");
+const only = onlyAt > 0 ? new RegExp(process.argv[onlyAt + 1] ?? "") : null;
+const wanted = (name: string) => !only || only.test(name);
+
 const results: (Result & { request: string })[] = [];
 
 for (const [name, kind] of Object.entries(APP_API_FUNCTIONS) as [
   AppApiFunctionName,
   string,
 ][]) {
-  if (kind !== "query") {
+  if (kind !== "query" || !wanted(name)) {
     continue;
   }
   for (const args of APP_ARGS[name] ?? [{}]) {
@@ -230,7 +255,7 @@ for (const [name, kind] of Object.entries(APP_API_FUNCTIONS) as [
   }
 }
 
-for (const target of V1_READS) {
+for (const target of V1_READS.filter((path) => wanted(`GET ${path}`))) {
   const url = new URL(target, convexSite);
   const response = await fetch(url, { headers: bearer(apiKey) });
   results.push({

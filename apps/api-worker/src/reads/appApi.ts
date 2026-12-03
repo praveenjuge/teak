@@ -1,0 +1,185 @@
+import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
+import {
+  convexToJson,
+  type JSONValue,
+  jsonToConvex,
+  type Value,
+} from "convex/values";
+import { z } from "zod";
+import type { ReadContext } from "./context";
+
+// The app API's envelope on teak-api, as `packages/convex/appApi/http.ts`
+// answers it: `POST /app/<module>/<name>` with the function's arguments as
+// the JSON body, answered with its result as Convex JSON, or `{ code,
+// error, data }` with the status Convex gives that code. Each read is
+// registered with a zod schema for its arguments (strict, as Convex's
+// validators are) and a function that runs it.
+
+export interface AppRead<A = unknown> {
+  args: z.ZodType<A>;
+  run: (ctx: ReadContext, args: A) => unknown;
+}
+
+/** A read with typed arguments. */
+export const appRead = <S extends z.ZodType>(
+  args: S,
+  run: (ctx: ReadContext, args: z.infer<S>) => unknown
+): AppRead => ({ args, run: run as AppRead["run"] });
+
+export type AppReads = Partial<Record<AppApiFunctionName, AppRead>>;
+
+/**
+ * A ConvexError a read throws on Convex: its data (usually `{ code,
+ * message }`) reaches the app as the error's code, message and data.
+ */
+export class ReadError extends Error {
+  readonly data: Value;
+
+  constructor(data: Value) {
+    const fields =
+      data && typeof data === "object" && !Array.isArray(data)
+        ? (data as Record<string, Value>)
+        : {};
+    super(typeof fields.message === "string" ? fields.message : String(data));
+    this.name = "ReadError";
+    this.data = data;
+  }
+}
+
+/** A pagination cursor the read can't continue from. */
+export class InvalidCursorError extends Error {
+  constructor() {
+    super("The pagination cursor is invalid");
+    this.name = "InvalidCursorError";
+  }
+}
+
+// The public API's statuses, and the codes only the apps' functions throw.
+const APP_ERROR_STATUS = new Map<string, number>([
+  ["CONFLICT", 409],
+  ["FOLDER_LIMIT", 409],
+  ["HIGHLIGHT_LIMIT", 409],
+  ["NO_ARTICLE", 409],
+  ["QUOTE_NOT_FOUND", 422],
+  ["LIMIT_REACHED", 409],
+  ["NOT_FOUND", 404],
+  ["NOT_IN_TRASH", 409],
+  ["PAGE_SNAPSHOT_TOO_LARGE", 413],
+  ["RULE_LIMIT", 409],
+  ["SMART_FOLDER", 409],
+  ["TAG_EXISTS", 409],
+  ["TAG_OPERATION_RUNNING", 409],
+  ["RATE_LIMITED", 429],
+  ["UNAUTHENTICATED", 401],
+]);
+
+/** An answer as it crosses back out of the Durable Object. */
+export interface ReadResponse {
+  body: string;
+  headers: string[][];
+  status: number;
+}
+
+const answer = (status: number, body: unknown): ReadResponse => ({
+  status,
+  body: JSON.stringify(body),
+  headers: [
+    ...Object.entries(PUBLIC_API_CORS_HEADERS),
+    ["Access-Control-Allow-Methods", "POST, OPTIONS"],
+    ["Cache-Control", "no-store"],
+    ["Content-Type", "application/json; charset=utf-8"],
+    ["X-Request-Id", crypto.randomUUID()],
+  ],
+});
+
+const invalidInput = (error: string) =>
+  answer(400, { code: "INVALID_INPUT", error });
+
+const isPlainObject = (value: unknown): value is Record<string, Value> =>
+  Object.prototype.toString.call(value) === "[object Object]";
+
+/** A zod issue as the first line of Convex's ArgumentValidationError. */
+const argumentError = (error: z.ZodError): string => {
+  const [issue] = error.issues;
+  let reason = "Value does not match validator.";
+  if (issue?.code === "unrecognized_keys") {
+    reason = `Object contains extra field \`${issue.keys[0]}\` that is not in the validator.`;
+  } else if (
+    issue?.code === "invalid_type" &&
+    issue.input === undefined &&
+    issue.path.length > 0
+  ) {
+    reason = `Object is missing the required field \`${String(issue.path.at(-1))}\`. Consider wrapping the field validator in \`v.optional(...)\` if this is expected.`;
+  }
+  const path = issue?.path.length ? `.${issue.path.join(".")}` : ".";
+  return `ArgumentValidationError: ${reason}\n\nPath: ${path}`;
+};
+
+/** Runs one app read on its request body, answered as the app API answers. */
+export const runAppRead = async (
+  read: AppRead,
+  ctx: ReadContext,
+  body: string
+): Promise<ReadResponse> => {
+  let args: Value = {};
+  if (body.trim()) {
+    try {
+      args = jsonToConvex(JSON.parse(body) as JSONValue);
+    } catch (error) {
+      return invalidInput(
+        error instanceof SyntaxError
+          ? "The request body must be JSON"
+          : `The request body is invalid: ${(error as Error).message}`
+      );
+    }
+  }
+  if (!isPlainObject(args)) {
+    return invalidInput("The request body must be a JSON object");
+  }
+  const parsed = read.args.safeParse(args);
+  if (!parsed.success) {
+    return invalidInput(argumentError(parsed.error));
+  }
+  try {
+    const result = (await read.run(ctx, parsed.data)) ?? null;
+    return answer(200, convexToJson(result as Value));
+  } catch (error) {
+    if (error instanceof InvalidCursorError) {
+      return answer(400, {
+        code: "INVALID_CURSOR",
+        error: "The pagination cursor is invalid",
+      });
+    }
+    if (error instanceof ReadError) {
+      const fields = isPlainObject(error.data) ? error.data : {};
+      const code =
+        typeof fields.code === "string" ? fields.code : "BAD_REQUEST";
+      return answer(APP_ERROR_STATUS.get(code) ?? 400, {
+        code,
+        error: error.message,
+        data: convexToJson(error.data),
+      });
+    }
+    console.error("[appApi] read failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return answer(500, {
+      code: "INTERNAL_ERROR",
+      error: "Something went wrong",
+    });
+  }
+};
+
+/** Convex's `v.id(table)`: an ID string (teak-api keeps Convex IDs as text). */
+export const convexId = () => z.string();
+
+/** `paginationOptsValidator`. */
+export const paginationOpts = z.strictObject({
+  numItems: z.number(),
+  cursor: z.string().nullable(),
+  endCursor: z.string().nullable().optional(),
+  id: z.number().optional(),
+  maximumRowsRead: z.number().optional(),
+  maximumBytesRead: z.number().optional(),
+});

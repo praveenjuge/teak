@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import migrations from "../../migrations/vault/migrations.js";
@@ -6,13 +7,10 @@ import type { Row } from "../copy/codec";
 import { type DigestResult, vaultStore, type WriteResult } from "../copy/store";
 import { codecFor, copySpec } from "../copy/tables";
 import type { Env } from "../env";
-import {
-  d1Runner,
-  type ReadCall,
-  type ReadResponse,
-  serveRead,
-  sqliteRunner,
-} from "../reads/serve";
+import * as globalSchema from "../global/schema";
+import type { ReadResponse } from "../reads/appApi";
+import type { VaultDb } from "../reads/context";
+import { type ReadCall, serveRead } from "../reads/serve";
 import * as schema from "./schema";
 
 /** The migrations the vault bundles; a woken vault has applied all of them. */
@@ -52,15 +50,16 @@ export class UserVault extends DurableObject<Env> {
   }
 
   /**
-   * Answers a read (src/reads): the Convex function or handler for it runs
-   * here, reading this vault's SQLite in place and D1 for global tables.
+   * Answers a read (src/reads): its port runs here, reading this vault's
+   * SQLite in place and D1 for global tables.
    */
   serveRead(call: ReadCall): Promise<ReadResponse> {
     return serveRead(
       {
-        vault: sqliteRunner(this.ctx.storage.sql),
-        global: d1Runner(this.env.GLOBAL_DB),
+        vault: this.db as unknown as VaultDb,
+        global: drizzleD1(this.env.GLOBAL_DB, { schema: globalSchema }),
       },
+      this.env,
       call
     );
   }
