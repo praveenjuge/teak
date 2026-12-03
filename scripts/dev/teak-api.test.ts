@@ -1,0 +1,181 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import {
+  localWranglerEnv,
+  readDeployedWorker,
+  startTeakApi,
+  type TeakApiRuntime,
+  teakApiConfig,
+  WRANGLER_REGISTRY,
+} from "./teak-api.ts";
+
+const ROOT = join(import.meta.dir, "../..");
+const deployed = readDeployedWorker();
+const workos = { clientId: "client_01LOCAL" };
+
+describe("teakApiConfig", () => {
+  test("runs the deployed Worker's code, runtime and bindings", () => {
+    const config = teakApiConfig({ fresh: true, kind: "e2e", workos });
+    expect(config.main).toBe(join(ROOT, "apps/api-worker/src/index.ts"));
+    for (const key of [
+      "compatibility_date",
+      "compatibility_flags",
+      "durable_objects",
+      "exports",
+      "rules",
+    ]) {
+      expect(config).toHaveProperty(key, deployed[key]);
+    }
+  });
+
+  test("carries a binding or var the deployed Worker gains", () => {
+    const config = teakApiConfig(
+      { fresh: true, kind: "dev", workos },
+      {
+        ...deployed,
+        kv_namespaces: [{ binding: "CACHE", id: "abc" }],
+        vars: { ...deployed.vars, FEATURE: "on" },
+      }
+    );
+    expect(config).toHaveProperty("kv_namespaces", [
+      { binding: "CACHE", id: "abc" },
+    ]);
+    expect(config.vars).toEqual({
+      FEATURE: "on",
+      WORKOS_CLIENT_ID: "client_01LOCAL",
+    });
+  });
+
+  test("keeps local D1 apart from any real database", () => {
+    const [global] = teakApiConfig({
+      fresh: true,
+      kind: "dev",
+      workos,
+    }).d1_databases;
+    expect(global).toMatchObject({
+      binding: "GLOBAL_DB",
+      database_name: "teak-global",
+      database_id: "teak-global-local",
+    });
+    expect(isAbsolute(global?.migrations_dir ?? "")).toBe(true);
+  });
+
+  test("names no account, routes or production client", () => {
+    const config = teakApiConfig({ fresh: true, kind: "dev", workos });
+    for (const key of [
+      "account_id",
+      "routes",
+      "workers_dev",
+      "preview_urls",
+      "observability",
+    ]) {
+      expect(config).not.toHaveProperty(key);
+    }
+    expect(config.vars).toEqual({ WORKOS_CLIENT_ID: "client_01LOCAL" });
+  });
+
+  test("binds CORE to the local Core Worker, or leaves it unbound", () => {
+    expect(
+      teakApiConfig({
+        coreWorker: "teak-files-e2e",
+        fresh: true,
+        kind: "e2e",
+        workos: { ...workos, apiBaseUrl: "http://localhost:4100" },
+      })
+    ).toMatchObject({
+      services: [{ binding: "CORE", service: "teak-files-e2e" }],
+      vars: { WORKOS_API_BASE_URL: "http://localhost:4100" },
+    });
+    expect(
+      teakApiConfig({ fresh: false, kind: "dev", workos }).services
+    ).toEqual([]);
+  });
+});
+
+test("local Wrangler runs use no account and this checkout's registry", () => {
+  expect(
+    localWranglerEnv({ CLOUDFLARE_API_TOKEN: "token", PATH: "/bin" })
+  ).toEqual({
+    CLOUDFLARE_API_TOKEN: "",
+    PATH: "/bin",
+    WRANGLER_REGISTRY_PATH: WRANGLER_REGISTRY,
+    WRANGLER_SEND_METRICS: "false",
+  });
+  expect(WRANGLER_REGISTRY).toBe(
+    join(ROOT, ".agents/.state/wrangler-registry")
+  );
+});
+
+describe("startTeakApi", () => {
+  const ports = { teakApi: 4999, teakApiInspector: 4998 };
+  const log = { write: () => true } as unknown as NodeJS.WritableStream;
+
+  const fakeRuntime = (onMigrate: () => void = () => undefined) => {
+    const spawned: string[][] = [];
+    const runtime: TeakApiRuntime = {
+      stateRoot: mkdtempSync(join(tmpdir(), "teak-api-test-")),
+      runCommand: () => {
+        onMigrate();
+        return Promise.resolve({
+          exitCode: 0,
+          pid: 1,
+          stderr: "",
+          stdout: "",
+          timedOut: false,
+        });
+      },
+      spawn: ((command: string, args: string[]) => {
+        spawned.push([command, ...args]);
+        return { pid: 2, stdout: null, stderr: null };
+      }) as unknown as TeakApiRuntime["spawn"],
+    };
+    return { runtime, spawned };
+  };
+
+  test("starts wrangler dev once the migrations apply", async () => {
+    const { runtime, spawned } = fakeRuntime();
+    const api = await startTeakApi(
+      ports,
+      log,
+      { fresh: true, kind: "dev", workos },
+      {},
+      runtime
+    );
+    expect(api.origin).toBe("http://127.0.0.1:4999");
+    expect(spawned).toHaveLength(1);
+    expect(spawned[0]?.slice(0, 3)).toEqual(["bunx", "wrangler", "dev"]);
+  });
+
+  test("never spawns it when the stack stops while it migrates", async () => {
+    const abort = new AbortController();
+    const { runtime, spawned } = fakeRuntime(() => abort.abort());
+    await expect(
+      startTeakApi(
+        ports,
+        log,
+        { fresh: true, kind: "dev", signal: abort.signal, workos },
+        {},
+        runtime
+      )
+    ).rejects.toThrow("the stack stopped before teak-api started");
+    expect(spawned).toEqual([]);
+  });
+
+  test("never spawns it when the stack already stopped", async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const { runtime, spawned } = fakeRuntime();
+    await expect(
+      startTeakApi(
+        ports,
+        log,
+        { fresh: true, kind: "dev", signal: abort.signal, workos },
+        {},
+        runtime
+      )
+    ).rejects.toThrow("the stack stopped before teak-api started");
+    expect(spawned).toEqual([]);
+  });
+});

@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // teak-api: the backend that replaces Convex (Stage B of the move). It runs
+  // dark: no route sends user traffic here until the edge proxy moves an
+  // account (Stage C). Local runs never read this file directly; the dev
+  // scripts write a local copy from it (scripts/dev/teak-api.ts).
+  "name": "teak-api",
+  "account_id": "dd19e45b8f2f3cc0393cc2deb51fa27d",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Reachable only on workers.dev while it is dark. Set explicitly so a
+  // dashboard toggle can't turn preview URLs on after a deploy.
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [],
+  // The UserVault migrations (migrations/vault) are SQL files Drizzle's
+  // migrator imports as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
+  // Cross-user tables: users, API keys, OAuth consents, email senders,
+  // billing, idempotency. Workers Builds deploys with `bun run deploy`, which
+  // applies migrations/global first.
+  "d1_databases": [
+    {
+      "binding": "GLOBAL_DB",
+      "database_name": "teak-global",
+      "database_id": "350286e4-a3ef-4953-8cf3-d859e89c918d",
+      "migrations_dir": "migrations/global"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "USER_VAULT", "class_name": "UserVault" }]
+  },
+  // One SQLite Durable Object per user. Its tables migrate when it wakes
+  // (src/vault/userVault.ts), not on deploy.
+  "exports": {
+    "UserVault": { "type": "durable-object", "storage": "sqlite" }
+  },
+  // The Core Worker, called in place of signed HTTP.
+  "services": [{ "binding": "CORE", "service": "core-worker" }],
+  "vars": {
+    // Production AuthKit client: session tokens must be issued for it.
+    "WORKOS_CLIENT_ID": "client_01M46HC8K0DD50SC59QX9DV3MX"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    // A deploy without this key turns Issues off, even if the dashboard
+    // turned it on.
+    "issues": { "enabled": true },
+    "traces": { "enabled": true, "head_sampling_rate": 1 }
+  }
+}

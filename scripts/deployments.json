@@ -18,6 +18,8 @@
     "emulator": 4100,
     "emulatorUpstream": 4101,
     "coreWorker": 4102,
-    "coreWorkerInspector": 4103
+    "coreWorkerInspector": 4103,
+    "teakApi": 4104,
+    "teakApiInspector": 4105
   }
 }

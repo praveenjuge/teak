@@ -10,6 +10,7 @@ import {
   needsWebEnv,
   parseDevArgs,
   planDevLaunch,
+  runsRequestedBackend,
   statusReport,
   usesWebStack,
 } from "./dev.ts";
@@ -28,6 +29,7 @@ describe("parseDevArgs", () => {
       local: false,
       push: false,
       target: "web",
+      teakApi: false,
       wait: false,
     });
   });
@@ -48,6 +50,15 @@ describe("parseDevArgs", () => {
     expect(() => parseDevArgs(["--local", "--push"])).toThrow("--push");
     expect(() => parseDevArgs(["extension", "--local"])).toThrow("web stack");
     expect(() => parseDevArgs(["--all", "--local"])).toThrow("web stack");
+  });
+
+  test("--teak-api runs teak-api as the local stack's backend", () => {
+    expect(parseDevArgs(["--local", "--teak-api"])).toMatchObject({
+      local: true,
+      teakApi: true,
+    });
+    expect(() => parseDevArgs(["--teak-api"])).toThrow("--local");
+    expect(() => parseDevArgs(["--detach", "--teak-api"])).toThrow("--local");
   });
 
   test("parses --push, --status and --stop for the web stack", () => {
@@ -256,6 +267,63 @@ describe("describeStatus", () => {
     expect(text).toContain("bun run dev --push");
   });
 
+  test("matches a running local stack's backend with --teak-api", () => {
+    const starting = {
+      groups: [41],
+      local: true,
+      mode: "e2e" as const,
+      ready: false,
+      logPath: "/tmp/stack.log",
+      pid: 42,
+      ports: mainWorktreePorts(),
+      startedAt: "2026-12-03T00:00:00.000Z",
+      urls: {
+        appOrigin: "http://localhost:3000",
+        apiOrigin: "http://127.0.0.1:3211",
+        convexUrl: "http://127.0.0.1:3210",
+      },
+    };
+    expect(runsRequestedBackend(starting, false)).toBe(true);
+    expect(runsRequestedBackend(starting, true)).toBe(false);
+    const teakApi = { ...starting, backend: "teak-api" as const };
+    expect(runsRequestedBackend(teakApi, true)).toBe(true);
+    expect(runsRequestedBackend(teakApi, false)).toBe(false);
+  });
+
+  test("names teak-api as the local stack's API once it is ready", () => {
+    const state = {
+      backend: "teak-api" as const,
+      groups: [41],
+      local: true,
+      mode: "e2e" as const,
+      ready: false,
+      logPath: "/tmp/stack.log",
+      pid: 42,
+      ports: mainWorktreePorts(),
+      startedAt: "2026-12-03T00:00:00.000Z",
+      urls: {
+        appOrigin: "http://localhost:3000",
+        apiOrigin: "http://127.0.0.1:3211",
+        convexUrl: "http://127.0.0.1:3210",
+      },
+    };
+    expect(describeStatus(mainWorktreePorts(), state)).not.toContain(
+      "teak-api"
+    );
+    const ready = describeStatus(mainWorktreePorts(), {
+      ...state,
+      ready: true,
+      urls: {
+        ...state.urls,
+        apiOrigin: "http://127.0.0.1:4104",
+        teakApiOrigin: "http://127.0.0.1:4104",
+      },
+    });
+    expect(ready).toContain(
+      "The API backend is teak-api at http://127.0.0.1:4104"
+    );
+  });
+
   test("tells a local dev stack apart from an E2E run", () => {
     const state = {
       groups: [41],
@@ -320,12 +388,17 @@ describe("planDevLaunch", () => {
     {
       argv: ["--local"],
       hasNodeModules: true,
-      launch: { detach: false, install: false, kind: "local" },
+      launch: { detach: false, install: false, kind: "local", teakApi: false },
+    },
+    {
+      argv: ["--local", "--teak-api"],
+      hasNodeModules: true,
+      launch: { detach: false, install: false, kind: "local", teakApi: true },
     },
     {
       argv: ["--local", "--detach"],
       hasNodeModules: false,
-      launch: { detach: true, install: true, kind: "local" },
+      launch: { detach: true, install: true, kind: "local", teakApi: false },
     },
     {
       argv: ["extension"],
@@ -365,6 +438,7 @@ test("--local runs the local stack in dev mode, without .env files", () => {
     join(ROOT, "scripts/dev/local-stack/run.ts"),
     "--dev",
   ]);
+  expect(localStackCommand(true).at(-1)).toBe("--teak-api");
   expect(existsSync(join(ROOT, "scripts/dev/local-stack/run.ts"))).toBe(true);
 });
 

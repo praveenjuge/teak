@@ -53,6 +53,7 @@ Agents start the stack with `bun run dev --detach`, which runs it in its own ses
 
 - Web app: http://localhost:3000 (each git worktree gets its own ports; `bun run dev --status` prints them)
 - Docs (proxies `/api` and `/mcp` to the development deployment): http://localhost:3001
+- teak-api, the backend Teak is moving to, in workerd: http://127.0.0.1:4104/v1/healthz (in a worktree, `bun run dev --status` prints its port; [teak-api](/docs/architecture#teak-api-appsapi-worker))
 - iPhone, iPad and Mac app with its Safari extension: Xcode (`apps/apple`)
 - Android app: Gradle (`apps/android`)
 
@@ -63,6 +64,7 @@ bun run dev              # Set up, then start the web app on the development dep
 bun run dev --push       # Same, and push this checkout's backend code
 bun run dev --detach     # Start in the background and return once ready (combine with --push)
 bun run dev --local      # Same app on a local backend, WorkOS emulator and Core Worker (combine with --detach)
+bun run dev --local --teak-api  # Same, with teak-api as the API backend
 bun run dev --status     # This checkout's ports, URLs and sign-in, and whether it pushes
 bun run dev --status --json  # The same for scripts; --wait waits until a starting stack is ready
 bun run dev --stop       # Stop this checkout's stack
@@ -153,6 +155,8 @@ Every linked worktree leases its own block of ports the first time it runs, reco
 ### A local backend
 
 `bun run dev --local` (add `--detach` to return once it's ready) runs the web app on the local stack in `scripts/dev/local-stack/` (the one the [end-to-end suite](/docs/testing#end-to-end-suite) runs against) instead of the shared deployment: a local Convex backend that pushes this checkout's `packages/convex` as you edit it, the WorkOS emulator, and the Core Worker in Miniflare. It needs no Convex login or deploy key, and nothing you do there reaches another checkout, so it suits schema changes and destructive work, and checkouts without access to the development deployment.
+
+Add `--teak-api` to run [teak-api](/docs/architecture#teak-api-appsapi-worker) in the stack too, as the API its clients call; the web app stays on the local Convex backend.
 
 It creates `dev+local-<checkout>@example.org` on the emulator with a new password each time it starts, and seeds its vault with the same sample cards. `bun run dev --status` prints the sign-in. Link fetching, screenshots, transcripts, embeddings, WorkOS Connect and billing don't run there ([What the local stack doesn't cover](/docs/testing#what-the-local-stack-doesnt-cover)). It takes over `packages/convex/.env.local`; after `bun run dev --stop`, the next `bun run dev` selects the development deployment again.
 

@@ -1,0 +1,26 @@
+{
+  "name": "@teak/api-worker",
+  "version": "1.0.98",
+  "private": true,
+  "scripts": {
+    "cf-typegen": "wrangler types",
+    "cf-typegen:check": "wrangler types --check",
+    "db:generate": "drizzle-kit generate --config drizzle.global.config.ts && drizzle-kit generate --config drizzle.vault.config.ts",
+    "deploy": "wrangler d1 migrations apply teak-global --remote && wrangler deploy",
+    "deploy:dry-run": "wrangler deploy --dry-run",
+    "test": "bun test src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/zod-openapi": "1.6.3",
+    "@teak/convex": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "hono": "^4.13.7",
+    "jose": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.11",
+    "wrangler": "catalog:"
+  }
+}

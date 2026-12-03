@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildWorkflowRpcSecretPayload } from "@teak/files-protocol";
+import { localWranglerEnv, WRANGLER_REGISTRY } from "../teak-api.ts";
 import {
   coreWorkerOrigin,
   E2E_EMAIL_INBOUND_SIGNING_SECRET,
@@ -70,12 +71,15 @@ const localName = (name: string) => name.replace(/^teak-/, "teak-e2e-");
 
 const FAKE_AI_WORKER = "teak-e2e-fake-ai";
 
+/** The local Core Worker's name, which teak-api's `CORE` binding names. */
+export const E2E_CORE_WORKER = "teak-files-e2e";
+
 export const coreWorkerConfigs = (ports: StackPorts) => {
   const deployed = readDeployedWorker();
   const compatibilityDate = deployed.compatibility_date;
   const urls = stackUrls(ports);
   const worker = {
-    name: "teak-files-e2e",
+    name: E2E_CORE_WORKER,
     main: join(WORKER_DIR, "src/index.ts"),
     compatibility_date: compatibilityDate,
     compatibility_flags: deployed.compatibility_flags,
@@ -181,6 +185,7 @@ export const startCoreWorker = (
 ): RunningCoreWorker => {
   rmSync(STATE_DIR, { force: true, recursive: true });
   mkdirSync(STATE_DIR, { recursive: true });
+  mkdirSync(WRANGLER_REGISTRY, { recursive: true });
   const { fakeAi, worker } = coreWorkerConfigs(ports);
   const workerConfig = join(STATE_DIR, "wrangler.json");
   const fakeAiConfig = join(STATE_DIR, "fake-ai.wrangler.json");
@@ -210,12 +215,9 @@ export const startCoreWorker = (
     {
       cwd: WORKER_DIR,
       detached: true,
-      env: {
-        ...env,
-        // Local mode needs no account; never pick up a developer's login.
-        CLOUDFLARE_API_TOKEN: "",
-        WRANGLER_SEND_METRICS: "false",
-      },
+      // teak-api finds it in this checkout's registry, and no other
+      // checkout's Workers do.
+      env: localWranglerEnv(env),
       stdio: ["ignore", "pipe", "pipe"],
     }
   );

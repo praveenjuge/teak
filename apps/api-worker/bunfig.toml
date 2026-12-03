@@ -1,0 +1,6 @@
+[loader]
+# Drizzle's vault migrations import their SQL as text, as Wrangler bundles it.
+".sql" = "text"
+
+[test]
+preload = ["./src/test/workersRuntime.ts"]

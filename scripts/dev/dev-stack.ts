@@ -34,6 +34,7 @@ import {
 } from "./convex-push-lease.ts";
 import { DEV_DEPLOYMENT_URLS } from "./dev-deployment.ts";
 import { onExitSignal, runCommand } from "./proc.ts";
+import { type RunningTeakApi, startTeakApi } from "./teak-api.ts";
 import { isPortInUse, type WorktreePorts } from "./worktree-env.ts";
 
 const ROOT = join(import.meta.dir, "../..");
@@ -188,9 +189,26 @@ export const startDevStack = async (
   });
   pipe(web);
 
+  // teak-api runs beside the web app, on its own local D1 and vaults; the
+  // shared deployment's Core Worker is remote, so CORE stays unbound.
+  const env = loadTargetEnv("web").values;
+  const teakApiAbort = new AbortController();
+  const teakApiStarting = startTeakApi(ports, log, {
+    fresh: false,
+    kind: "dev",
+    signal: teakApiAbort.signal,
+    workos: { clientId: env.get("WORKOS_CLIENT_ID") ?? "" },
+  }).catch((error: Error) => {
+    notes.push(`teak-api didn't start (${error.message}).`);
+    return null;
+  });
+  let teakApi: RunningTeakApi | null = null;
+  const groupPids = () =>
+    [web.pid, teakApi?.child.pid].filter((pid): pid is number => Boolean(pid));
+
   const { save: writeState, state } = recordStartingStack(ROOT, {
     mode: "dev",
-    groups: web.pid ? [web.pid] : [],
+    groups: groupPids(),
     pid: process.pid,
     ports,
     urls: {
@@ -203,6 +221,17 @@ export const startDevStack = async (
   });
 
   let stopping = false;
+  // Recorded once spawned, so `--stop` and the pusher's rewrites of
+  // `groups` keep teak-api from the start.
+  const teakApiReady = teakApiStarting.then((api) => {
+    teakApi = api;
+    if (api && !stopping) {
+      state.urls.teakApiOrigin = api.origin;
+      state.groups = [...new Set([...state.groups, ...groupPids()])];
+      writeState();
+    }
+    return api;
+  });
   let finish: () => void = () => undefined;
   const exited = new Promise<void>((resolve) => {
     finish = resolve;
@@ -244,7 +273,7 @@ export const startDevStack = async (
     });
     pusher = child;
     state.pushing = true;
-    state.groups = [web.pid, child.pid].filter((pid): pid is number =>
+    state.groups = [...groupPids(), child.pid].filter((pid): pid is number =>
       Boolean(pid)
     );
     writeState();
@@ -257,7 +286,7 @@ export const startDevStack = async (
     pusher = null;
     await stopGroup(child);
     state.pushing = false;
-    state.groups = web.pid ? [web.pid] : [];
+    state.groups = groupPids();
     writeState();
   };
 
@@ -314,12 +343,16 @@ export const startDevStack = async (
 
   const stop = async () => {
     stopping = true;
+    // First, before any await: a start still migrating then ends without
+    // spawning teak-api, and stopping never waits for it.
+    teakApiAbort.abort();
     clearInterval(heartbeat);
     if (pusher) {
       await releaseLease(ROOT, holder);
     }
     await stopPusher();
-    await stopGroup(web);
+    const api = teakApi;
+    await Promise.all([stopGroup(web), ...(api ? [stopGroup(api.child)] : [])]);
     rmSync(STATE_PATH, { force: true });
   };
   onExitSignal((signal) => {
@@ -333,7 +366,18 @@ export const startDevStack = async (
     throw error;
   }
 
-  const env = loadTargetEnv("web").values;
+  const api = await teakApiReady;
+  if (api) {
+    try {
+      await waitFor(`${api.origin}/v1/healthz`, api.child, 90_000);
+      notes.push(`teak-api answers at ${api.origin}/v1/healthz.`);
+    } catch (error) {
+      notes.push(
+        `teak-api didn't answer (${(error as Error).message}); see the log.`
+      );
+    }
+  }
+
   const workos = {
     apiKey: await readDevWorkosApiKey(),
     clientId: env.get("WORKOS_CLIENT_ID") ?? "",

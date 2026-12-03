@@ -23,6 +23,7 @@ Teak is a Turborepo monorepo. Every app talks to one Convex backend; one Cloudfl
 | `apps/raycast` | The Raycast extension | Raycast API | Raycast Store |
 | `apps/cli` | The `teak` command line, published as `teak-cli` | Bun, TypeScript | npm |
 | `apps/core-worker` | File delivery, uploads, card processing, imports, exports, save by email and the API edge proxy | Cloudflare Workers | Cloudflare |
+| `apps/api-worker` | `teak-api`, the backend that will replace Convex. It runs dark: no user traffic reaches it yet | Hono, Drizzle, D1, Durable Objects | Cloudflare |
 
 ## Packages
 
@@ -180,6 +181,17 @@ A public function the web, Apple or Android app calls is listed in `shared/appAp
 
 - `bun run dev cli` watch-builds `apps/cli/dist`; run it with `bun dist/index.js <args>`. `bun run build` is the executable build.
 - `packages/sdk/src/index.ts` is the SDK's only entry; tests sit beside the code (`bun run --cwd packages/sdk test`). Import shared values from `@teak/convex/shared/*`, never from Convex functions. `package.json` points `exports` at `src/` for the monorepo; `build.ts` writes the published manifest into `dist/`, and `scripts/repo/sdk-package.test.ts` installs that outside the monorepo and type-checks it. Run it after changing `build.ts` or the public types.
+
+### teak-api (`apps/api-worker`)
+
+Teak is moving its backend off Convex onto this Worker, `teak-api`; until accounts move, it serves no user traffic and Convex stays the backend. It is Hono with `@hono/zod-openapi`, so every route declares its zod schemas and `GET /v1/openapi.json` is generated from them.
+
+- **Data.** Each user's data will live in their own `UserVault`, a SQLite Durable Object named by their Teak user ID (`vaultFor` in `src/vault/userVault.ts`). Tables that span users live in the D1 database `teak-global` (`GLOBAL_DB`). Both use Drizzle: the schemas are `src/global/schema.ts` and `src/vault/schema.ts`. Convex IDs stay as opaque text keys.
+- **Migrations.** After changing a schema, run `bun run db:generate` from `apps/api-worker` and commit what it writes to `migrations/`; `src/migrations.test.ts` fails while a schema change has no migration. Workers Builds deploys teak-api from `main` with `bun run deploy`, which applies D1's migrations to production first; check the bundle with `bun run deploy:dry-run`, which touches no database. A vault applies its own when it wakes, before it takes a call, so a deploy never touches every user's storage; never edit a migration that has shipped.
+- **Sign-in.** `/app` routes take an AuthKit session token as a bearer and check it as Convex does (`src/auth/workosSession.ts`): RS256 from the client's WorkOS keys, issued by `https://api.workos.com/user_management/<client>`, with a WorkOS user and session. `GET /app/session` answers whose token it is.
+- **Core Worker.** teak-api calls it over the `CORE` service binding instead of signed HTTP. `GET /v1/healthz` checks D1, a vault and the Core Worker's `/__health` through it.
+- **Running it.** `bun run dev` runs teak-api beside the web app in workerd, on its own local D1 and vaults, with `CORE` unbound because the shared deployment's Core Worker is remote; `bun run dev --status` and `.agents/.state/stack.json` (`urls.teakApiOrigin`) give its URL. `bun run dev --local --teak-api` and `bun run --cwd packages/tests e2e:stack --teak-api` add it to the local stack with `CORE` bound to the local Core Worker, and make it the API the API, CLI and MCP specs call, while the web app stays on Convex until teak-api serves the app API. `scripts/dev/teak-api.ts` writes each local config from `wrangler.jsonc`, so a binding added there runs locally too. `wrangler.jsonc` is the deployed Worker (workers.dev only, the production AuthKit client); don't run it with `wrangler dev`.
+- **Checks.** `bun run --cwd apps/api-worker test` and `typecheck`; after changing `wrangler.jsonc`, `bun run --cwd apps/api-worker cf-typegen`.
 
 ### Repository scripts (`scripts`)
 

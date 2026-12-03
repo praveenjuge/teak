@@ -32,6 +32,7 @@ jobs:
       - name: Check generated Worker types
         run: |
           bun run --cwd apps/core-worker cf-typegen:check
+          bun run --cwd apps/api-worker cf-typegen:check
           bun run --cwd apps/web cf-typegen:check
       - name: Typecheck every workspace
         run: bun run typecheck

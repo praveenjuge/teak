@@ -116,7 +116,7 @@ Turbo replays a cached pass until a task's inputs change, and a task's inputs ar
 - the Core Worker under `wrangler dev` in local mode (`scripts/dev/local-stack/coreWorker.ts`, which takes its Workflows, queues and Cron Triggers from `apps/core-worker/wrangler.jsonc`), which serves files and runs background work on Workflows, Queues, R2, KV and Analytics Engine as Miniflare emulates them,
 - the web app.
 
-It needs no secrets, model or API key, so you can run it without access to the development deployment: every WorkOS value and the Core Worker's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, Convex 3210/3211, the emulator 4100/4101 and the Core Worker 4102 (its inspector on 4103); each linked worktree uses its own ports.
+It needs no secrets, model or API key, so you can run it without access to the development deployment: every WorkOS value and the Core Worker's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, Convex 3210/3211, the emulator 4100/4101 and the Core Worker 4102 (its inspector on 4103), and teak-api 4104 (its inspector on 4105); each linked worktree uses its own ports.
 
 ### Run it
 
@@ -129,6 +129,8 @@ bun run --cwd packages/tests e2e
 ```
 
 `e2e` checks the pinned runtimes and packages, sets up the local backend (`scripts/dev/local-stack/backend.ts`), starts the stack, warms it up (`e2e.warmup.config.ts`), runs the Chromium suite (`e2e.config.ts`) and the WebKit half of the browser matrix (`e2e.webkit.config.ts`), and stops everything. Pass `e2e run` arguments to run something narrower, for example `bun run --cwd packages/tests e2e src/journey/03-api.e2e.ts` or `bun run --cwd packages/tests e2e -- --grep editor`.
+
+`bun run --cwd packages/tests e2e:stack --teak-api` starts the stack with [teak-api](/docs/architecture#teak-api-appsapi-worker) as its API backend: the API, CLI and MCP specs call it, and the web app stays on the local Convex backend. Until teak-api serves those routes, most of those specs fail there.
 
 To iterate, keep the stack up in one terminal and run e2e in another:
 

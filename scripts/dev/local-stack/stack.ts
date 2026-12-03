@@ -11,10 +11,11 @@ import {
   stopGroup,
   waitFor,
 } from "../../lib/stack-state.ts";
+import { type RunningTeakApi, startTeakApi } from "../teak-api.ts";
 import { isPortInUse, type WorktreePorts } from "../worktree-env.ts";
 import { localBackendEnv } from "./backend.ts";
-import { emulatorWebEnv, stackUrls } from "./config.ts";
-import { startCoreWorker } from "./coreWorker.ts";
+import { EMULATOR_CLIENT_ID, emulatorWebEnv, stackUrls } from "./config.ts";
+import { E2E_CORE_WORKER, startCoreWorker } from "./coreWorker.ts";
 import { startEmulator } from "./emulator.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
@@ -22,7 +23,16 @@ const CONVEX_DIR = join(ROOT, "packages/convex");
 const STATE_PATH = stackStatePath(ROOT);
 export const STACK_LOG_PATH = join(dirname(STATE_PATH), "stack.log");
 
+/**
+ * The backend the stack's API clients use. With `teak-api`, teak-api also runs
+ * (on the Core Worker's service binding) and answers at `urls.apiOrigin`; the
+ * web app and its sign-in stay on the local Convex backend until teak-api
+ * serves the app API.
+ */
+export type StackBackend = "convex" | "teak-api";
+
 export interface StackOptions {
+  backend?: StackBackend;
   /**
    * Runs once the stack answers, before it is recorded as ready: the sign-in
    * and notes it returns are what `bun run dev --status` prints.
@@ -65,6 +75,7 @@ export const startStack = async (
   options: StackOptions
 ): Promise<RunningStack> => {
   const { ports } = options;
+  const backend = options.backend ?? "convex";
   const urls = stackUrls(ports);
   const busy: number[] = [];
   for (const port of [
@@ -75,6 +86,7 @@ export const startStack = async (
     ports.emulatorUpstream,
     ports.coreWorker,
     ports.coreWorkerInspector,
+    ...(backend === "teak-api" ? [ports.teakApi, ports.teakApiInspector] : []),
   ]) {
     if (await isPortInUse(port)) {
       busy.push(port);
@@ -119,6 +131,7 @@ export const startStack = async (
   );
   const log = createWriteStream(STACK_LOG_PATH);
   const coreWorker = startCoreWorker(ports, log, env);
+  let teakApi: RunningTeakApi | null = null;
   for (const stream of [convex.stdout, convex.stderr]) {
     stream?.pipe(log);
     if (options.echo) {
@@ -128,6 +141,8 @@ export const startStack = async (
 
   const { save: saveState, state } = recordStartingStack(ROOT, {
     ...(options.watch ? { local: true } : {}),
+    // From the start, so a second `--teak-api --detach` sees the same stack.
+    ...(backend === "teak-api" ? { backend } : {}),
     groups: [convex.pid, coreWorker.child.pid].filter(
       (pid): pid is number => pid !== undefined
     ),
@@ -139,31 +154,78 @@ export const startStack = async (
   });
 
   let stopping = false;
-  const stop = async () => {
-    stopping = true;
-    await Promise.all([stopGroup(convex), stopGroup(coreWorker.child)]);
-    await emulator.close();
-    rmSync(STATE_PATH, { force: true });
+  const teakApiAbort = new AbortController();
+  let stopped: Promise<void> | null = null;
+  // Once only: a signal and a failed start can both ask. A teak-api start
+  // still migrating ends without spawning it.
+  const stop = () => {
+    stopped ??= (async () => {
+      stopping = true;
+      teakApiAbort.abort();
+      await Promise.all([
+        stopGroup(convex),
+        stopGroup(coreWorker.child),
+        ...(teakApi ? [stopGroup(teakApi.child)] : []),
+      ]);
+      await emulator.close();
+      rmSync(STATE_PATH, { force: true });
+    })();
+    return stopped;
   };
   const onSignal = (signal: NodeJS.Signals) => {
     stop().finally(() => process.exit(signal === "SIGINT" ? 130 : 143));
   };
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
+  // The stack ends when the backend its clients call exits: Convex, and
+  // teak-api where it runs.
+  let finish: () => void = () => undefined;
   const exited = new Promise<void>((resolve) => {
-    convex.once("exit", () => {
-      if (!stopping) {
-        resolve();
-      }
-    });
+    finish = resolve;
   });
+  const backendExited = () => {
+    if (!stopping) {
+      finish();
+    }
+  };
+  convex.once("exit", backendExited);
 
   try {
+    if (backend === "teak-api") {
+      teakApi = await startTeakApi(
+        ports,
+        log,
+        {
+          coreWorker: E2E_CORE_WORKER,
+          fresh: true,
+          kind: "e2e",
+          signal: teakApiAbort.signal,
+          workos: {
+            apiBaseUrl: urls.emulatorOrigin,
+            clientId: EMULATOR_CLIENT_ID,
+          },
+        },
+        env
+      );
+      teakApi.child.once("exit", backendExited);
+      state.groups.push(...(teakApi.child.pid ? [teakApi.child.pid] : []));
+      saveState();
+    }
     await waitFor(`${coreWorker.origin}/__health`, coreWorker.child, 180_000);
+    if (teakApi) {
+      await waitFor(`${teakApi.origin}/v1/healthz`, teakApi.child, 180_000);
+    }
     await waitFor(`${urls.apiOrigin}/healthz`, convex, 180_000);
     await waitFor(urls.appOrigin, convex, 180_000);
     await warmBackend(urls.convexUrl);
     Object.assign(state, await options.beforeReady?.(urls));
+    if (teakApi) {
+      state.urls = {
+        ...urls,
+        apiOrigin: teakApi.origin,
+        teakApiOrigin: teakApi.origin,
+      };
+    }
   } catch (error) {
     await stop();
     throw error;
@@ -171,5 +233,5 @@ export const startStack = async (
 
   state.ready = true;
   saveState();
-  return { exited, stop, urls };
+  return { exited, stop, urls: state.urls };
 };

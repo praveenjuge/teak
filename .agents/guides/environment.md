@@ -54,6 +54,12 @@ no longer read and can be deleted). Its config has no `vars` and no `keep_vars`,
 runtime values as secrets. The Vercel `teak` project stays for a week as a
 fallback, then is deleted.
 
+teak-api (`apps/api-worker/wrangler.jsonc`) is deployed by Workers Builds
+from `main` too, with no build variables: it runs `bun install` and
+`bun run deploy`, which applies `teak-global`'s D1 migrations, then deploys.
+Its one runtime value, `WORKOS_CLIENT_ID`, is a var in its config, and it
+holds no secrets.
+
 Save by email runs in the Core Worker (`apps/core-worker/src/email`) and adds
 one secret, `EMAIL_INBOUND_SIGNING_SECRET`: one value per environment, set in
 that Convex deployment's dashboard and with `bunx wrangler secret put` on the

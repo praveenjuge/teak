@@ -1,0 +1,43 @@
+# teak-api
+
+teak-api (`apps/api-worker`) is the Cloudflare Worker Teak's backend is moving to. It runs dark: no user traffic reaches it until an account moves off Convex. `GET /v1/healthz` answers whether it and what it depends on work (D1 `teak-global` with its migrations applied, a UserVault Durable Object that wakes with its migrations applied, and the Core Worker over its service binding), and `GET /app/session` answers whose AuthKit session token a request carries.
+
+## Sub-features
+
+- `teak-api-healthz` answers 200 `{"service":"teak-api","ok":true,…}` with `global` and `vault` each `{"ok":true,"migrations":<n>}` (at least the migrations it ships) and `core` `{"ok":true}`, or `{"ok":null,"reason":"not bound"}` where no Core Worker runs beside it. A failed check answers 503 with `ok: false` and a short `error` (`unreachable`, `applied 0 of 1 migrations`, `answered 503`); the detail is in the Worker's log.
+- `teak-api-session` answers 200 `{"workosUserId","sessionId","emailVerified"}` for a valid AuthKit session token of the run's WorkOS client, and 401 `{"code":"UNAUTHENTICATED",…}` without one, for a made-up bearer, or for a real token with its signature changed.
+- `teak-api-local` runs in workerd per checkout: beside the web app under `bun run dev` (Core unbound), and in the local stack with `--teak-api` (Core bound to the local Core Worker, `urls.apiOrigin` pointing at teak-api).
+- `teak-api-deployed` answers the same healthz on its workers.dev URL, with Core reached over the production service binding.
+
+## How to get to it (user POV)
+
+- No user reaches it yet. Developers call it with `curl`.
+- Under `bun run dev --detach`: `urls.teakApiOrigin` in `.agents/.state/stack.json`; the start-up notes say "teak-api answers at …".
+- On the local stack: `bun run dev --local --teak-api --detach`; `bun run dev --status` says "The API backend is teak-api at …", and `urls.apiOrigin` and `urls.teakApiOrigin` are both its origin.
+- Deployed: `https://teak-api.<account subdomain>.workers.dev` (Workers dashboard → teak-api → Domains). Workers Builds deploys it on every push to `main` that touches `apps/api-worker` or what it imports; the build log is under teak-api → Deployments.
+
+## Driving it with curl and scripts/api-key.ts
+
+Preconditions: one of the stacks above is running, and the run has an evidence folder.
+
+```bash
+E=.agents/.state/verify/<run-id> && mkdir -p "$E"
+API="$(jq -r .urls.teakApiOrigin .agents/.state/stack.json)"
+bun .agents/skills/verify-teak/scripts/api-key.ts session   # a 15-minute AuthKit session token for the stack's account
+TOKEN="$(jq -r .accessToken .agents/.state/verify/session.json)"
+redact() { sed -E 's/"(workosUserId|sessionId)":"[^"]+"/"\1":"<redacted>"/g'; }
+```
+
+Steps:
+
+- **Health.** `curl -sS -w '  [%{http_code}]\n' "$API/v1/healthz" | tee "$E/teak-api-healthz.txt"` answers 200 with `global` and `vault` at `migrations: 1` (or the current count) and `core` `ok: true` on the local stack, `ok: null` under `bun run dev`.
+- **Session.** `curl -sS -w '  [%{http_code}]\n' -H "Authorization: Bearer $TOKEN" "$API/app/session" | redact | tee "$E/teak-api-session.txt"` answers 200 with `emailVerified: true`. Without the header, with `Bearer aaa.bbb.ccc`, and with `Bearer ${TOKEN%?????}AAAAA` (signature changed), each answers 401 `UNAUTHENTICATED`; append each with `| tee -a "$E/teak-api-session.txt"`. Every answer carries `Cache-Control: private, no-store`.
+- **Routes.** `curl -sS "$API/v1/openapi.json" | jq -c '.paths|keys'` lists every route; an unknown path such as `$API/v1/cards` answers 404 `NOT_FOUND` until a later phase adds it.
+- **Deployed.** With `API=https://teak-api.<subdomain>.workers.dev`, **Health** answers 200 with `core` `ok: true`. **Session** needs a production session token, so a deployed check stops at the 401 cases.
+
+## Gotchas
+
+- `bun run dev` wipes nothing: its local D1 and vaults persist in `.agents/.state/teak-api/dev`. The local stack starts teak-api empty each time (`.agents/.state/teak-api/e2e`).
+- The local stack and its Core Worker share a per-checkout Wrangler registry (`.agents/.state/wrangler-registry`), so `core` only reaches this checkout's Core Worker. A `core` 503 there means the Core Worker isn't up yet or crashed; read `.agents/.state/stack.log`.
+- A token from another WorkOS environment (staging against the local stack's emulator, or the reverse) answers 401: teak-api trusts only the issuer of its own client.
+- The healthz vault is a probe named `__healthz__`, never a real user's.
