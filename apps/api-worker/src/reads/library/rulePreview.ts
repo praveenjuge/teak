@@ -27,6 +27,7 @@ import {
   tagKey,
 } from "@teak/convex/shared/tags";
 import { cardUrlHost } from "@teak/convex/shared/utils/urlHost";
+import { getDocumentSize, type Value } from "convex/values";
 import { asc, desc, eq, isNull } from "drizzle-orm";
 import { cards, folders } from "../../vault/schema";
 import { ReadError } from "../appApi";
@@ -45,6 +46,8 @@ type VaultReader = Pick<ReadContext, "vault">;
 
 /** `FOLDER_RULE_PREVIEW_LIMIT`. */
 const PREVIEW_LIMIT = 500;
+/** `FOLDER_RULE_PREVIEW_BYTES`: the page's `maximumBytesRead`. */
+const PREVIEW_BYTES = 4 * 1024 * 1024;
 
 const invalidInput = (message: string) =>
   new ReadError({ code: "INVALID_INPUT", message });
@@ -294,9 +297,17 @@ const buildRuleMatcher = (
     matchesWords(text);
 };
 
-/** The newest cards not in Trash, as the preview reads them. */
-const newestCards = (ctx: VaultReader): CardDoc[] =>
-  documentsFrom<CardDoc>(
+/**
+ * The newest cards not in Trash, as the preview's page reads them: up to
+ * `PREVIEW_LIMIT`, and no more once `PREVIEW_BYTES` are read. Convex counts
+ * each document's size as it reads it and ends the page after the one that
+ * reaches the budget, so a library of large cards previews fewer of them.
+ * `capped` says the page stopped before the end of the cards.
+ */
+const newestCards = (
+  ctx: VaultReader
+): { capped: boolean; page: CardDoc[] } => {
+  const read = documentsFrom<CardDoc>(
     cards,
     ctx.vault
       .select()
@@ -306,6 +317,16 @@ const newestCards = (ctx: VaultReader): CardDoc[] =>
       .limit(PREVIEW_LIMIT)
       .values()
   );
+  let bytes = 0;
+  for (const [index, card] of read.entries()) {
+    bytes += getDocumentSize(card as unknown as Record<string, Value>);
+    if (bytes >= PREVIEW_BYTES) {
+      return { capped: true, page: read.slice(0, index + 1) };
+    }
+  }
+  // A full page may have more after it, as Convex's paginate answers.
+  return { capped: read.length >= PREVIEW_LIMIT, page: read };
+};
 
 export type RulePreview =
   | { capped: boolean; matches: number }
@@ -331,13 +352,12 @@ export const previewFolderRule = (
     throw error;
   }
   const matches = buildRuleMatcher(ctx, canonical);
-  const page = newestCards(ctx);
+  const { capped, page } = newestCards(ctx);
   let count = 0;
   for (const card of page) {
     if (matches?.(card, buildCardSearchText(card))) {
       count += 1;
     }
   }
-  // Convex's page is done once it reads short of a full page.
-  return { matches: count, capped: page.length >= PREVIEW_LIMIT };
+  return { matches: count, capped };
 };

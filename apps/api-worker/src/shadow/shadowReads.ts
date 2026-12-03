@@ -293,6 +293,16 @@ export const runShadowRead = async (
     return { outcome: "error", reason, route: route.name };
   }
   const teakApiMs = Date.now() - started;
+  if (teakApi.status === 401 && input.path.startsWith(APP_API_PATH_PREFIX)) {
+    // teak-api refused the session token: the edge picked the account from
+    // a token it can't verify, so there is nothing of the account's to
+    // compare, and nothing is recorded.
+    return {
+      outcome: "skipped",
+      reason: "teak-api refused the token",
+      route: route.name,
+    };
+  }
   const comparison = compareAnswers(
     { status: input.convex.status, body: convexBody as Json },
     {
@@ -302,10 +312,14 @@ export const runShadowRead = async (
     { ranked: route.ranked }
   );
   let outcome: ShadowOutcome = "match";
+  let recordedState = state;
   if (!comparison.match) {
-    outcome = isCopyBehind(state, input.at) ? "stale" : "differs";
+    // The edge notes a write only after Convex answers it, so a write that
+    // raced this read may land after the state read above: read it again.
+    recordedState = await readAccountState(db, input.teakUserId);
+    outcome = isCopyBehind(recordedState, input.at) ? "stale" : "differs";
   }
-  await record(db, input, route.name, state, {
+  await record(db, input, route.name, recordedState, {
     comparison,
     outcome,
     teakApiMs,

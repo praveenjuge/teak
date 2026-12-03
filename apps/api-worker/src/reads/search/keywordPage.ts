@@ -21,6 +21,7 @@ import { encodePageCursor } from "../pagination";
 import { readRelevanceScores, readSemanticRanking } from "./caches";
 import { cardSavedAt, isSavedAtInRange, loadCard } from "./common";
 import {
+  isSearchTooBroad,
   loadSemanticMatches,
   type SearchCandidate,
   searchCandidateOf,
@@ -29,7 +30,7 @@ import {
   searchCardsByOcrText,
 } from "./documentSearch";
 import type { normalizeVisualFilterArgs } from "./filters";
-import type { CardSearchDocument } from "./fts";
+import { type CardSearchDocument, SEARCH_INDEX_RESULT_LIMIT } from "./fts";
 import type { searchCardsPaginatedArgs } from "./paginated";
 import type { resolveSearch } from "./planner";
 
@@ -147,13 +148,25 @@ export const searchPage = async (
         ? keepDocument(candidate.document, candidate.savedAt)
         : candidate.card !== undefined &&
           matchesFilters(candidate.card, candidate.searchableText);
-    const candidates = keywordSearch
-      ? searchCandidatesByDocument(ctx, {
+    let candidates: SearchCandidate[] = [];
+    try {
+      if (keywordSearch) {
+        candidates = searchCandidatesByDocument(ctx, {
           ...searchArgs,
           keepDocument,
           resultFilter: matchesFilters,
-        })
-      : [];
+        });
+      }
+    } catch (error) {
+      if (!isSearchTooBroad(error)) {
+        throw error;
+      }
+      // As Convex: read the index's full 1,024 without filters, then filter.
+      candidates = searchCandidatesByDocument(ctx, {
+        ...searchArgs,
+        limit: SEARCH_INDEX_RESULT_LIMIT,
+      });
+    }
     const matched = candidates
       .filter(keeps)
       .slice(0, SEARCH_PAGE_CANDIDATE_LIMIT);
@@ -217,8 +230,11 @@ export const searchPage = async (
   }
 
   const searchTexts = new Map<string, string>();
-  const readKeywordMatches = (): CardDoc[] => {
-    const read = { ...searchArgs, resultFilter: matchesFilters, searchTexts };
+  const readKeywordMatches = (options: {
+    limit: number;
+    resultFilter?: typeof matchesFilters;
+  }): CardDoc[] => {
+    const read = { ...searchArgs, ...options, searchTexts };
     if (!resolved.ocrText) {
       return searchCardsByDocument(ctx, read);
     }
@@ -234,7 +250,22 @@ export const searchPage = async (
     );
     return imageMatches.filter((card) => wordMatches.has(card._id));
   };
-  const uniqueResults = (keywordSearch ? readKeywordMatches() : [])
+  let searchResults: CardDoc[] = [];
+  try {
+    if (keywordSearch) {
+      searchResults = readKeywordMatches({
+        limit: SEARCH_PAGE_CANDIDATE_LIMIT,
+        resultFilter: matchesFilters,
+      });
+    }
+  } catch (error) {
+    if (!isSearchTooBroad(error)) {
+      throw error;
+    }
+    // A retry that is too broad again fails the search, as on Convex.
+    searchResults = readKeywordMatches({ limit: SEARCH_INDEX_RESULT_LIMIT });
+  }
+  const uniqueResults = searchResults
     .filter((card) => matchesFilters(card, searchTexts.get(card._id)))
     .slice(0, SEARCH_PAGE_CANDIDATE_LIMIT);
 

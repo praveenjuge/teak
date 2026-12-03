@@ -13,6 +13,7 @@ import {
 } from "@teak/convex/shared/search/sort";
 import { cardUrlHost, hostForDisplay } from "@teak/convex/shared/utils/urlHost";
 import { urlKey } from "@teak/convex/shared/utils/urlKey";
+import { getDocumentSize, type Value } from "convex/values";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { cards } from "../../vault/schema";
@@ -49,6 +50,7 @@ import {
   searchCardsPaginatedArgs,
   searchCardsPaginatedHandler,
 } from "./paginated";
+import { type KeyedRange, pageKeyed, type RowPage } from "./paging";
 import { quickCommandList } from "./planner";
 import { similarAnchorSummary } from "./similar";
 
@@ -263,19 +265,44 @@ const listTopSites = appRead(
   }
 );
 
+const TRASH_COUNT_BYTES = 8 * 1024 * 1024;
+const TRASH_COUNT_BATCH = 50;
+
+const TRASHED_CARDS: KeyedRange<CardDoc> = {
+  table: cards,
+  where: eq(cards.isDeleted, true),
+  columns: [cards.savedAt, cards.creationTime, cards.id],
+  keyOf: (card) => [card.savedAt, card._creationTime, card._id],
+  order: "asc",
+};
+
 const trashCount = appRead(z.strictObject({}), (ctx) => {
   if (!ctx.teakUserId) {
     return { count: 0, more: false };
   }
-  // As Convex's page of `TRASH_COUNT_LIMIT`: a full one says there may be
-  // more without looking.
-  const count = ctx.vault
-    .select({ id: cards.id })
-    .from(cards)
-    .where(eq(cards.isDeleted, true))
-    .limit(TRASH_COUNT_LIMIT)
-    .all().length;
-  return { count, more: count === TRASH_COUNT_LIMIT };
+  // As Convex's one page of trashed cards, oldest saved first: it stops at
+  // `TRASH_COUNT_LIMIT` cards or once it has read 8 MiB of them, and a page
+  // that stops says there may be more without looking.
+  let count = 0;
+  let bytes = 0;
+  let cursor: string | null = null;
+  for (;;) {
+    const batch: RowPage<CardDoc> = pageKeyed(ctx, TRASHED_CARDS, {
+      cursor,
+      numItems: TRASH_COUNT_BATCH,
+    });
+    for (const card of batch.rows) {
+      count += 1;
+      bytes += getDocumentSize(card as unknown as Record<string, Value>);
+      if (count >= TRASH_COUNT_LIMIT || bytes >= TRASH_COUNT_BYTES) {
+        return { count, more: true };
+      }
+    }
+    if (batch.isDone) {
+      return { count, more: false };
+    }
+    cursor = batch.continueCursor;
+  }
 });
 
 const findDuplicateCard = appRead(

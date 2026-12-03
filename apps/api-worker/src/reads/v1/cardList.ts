@@ -1,3 +1,5 @@
+import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { CardType } from "@teak/convex/shared/constants";
 import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
 import { clampPublicApiLimit } from "@teak/convex/shared/publicApiLimits";
 import {
@@ -7,22 +9,21 @@ import {
 } from "@teak/convex/shared/search/relevance";
 import { shuffleBySeed, shuffleRank } from "@teak/convex/shared/search/shuffle";
 import { savedAtOf } from "@teak/convex/shared/search/sort";
-import { asc, gte } from "drizzle-orm";
-import { cards } from "../../vault/schema";
+import { and, asc, eq, gte, isNull, lte, type SQL } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import { cards, folderCards } from "../../vault/schema";
 import type { CardDoc } from "../cards/finish";
 import type { ReadContext } from "../context";
 import { documentsFrom } from "../documents";
 import { decodePageCursor } from "../pagination";
-import { loadCard } from "../search/common";
+import { flagEquals, loadCard } from "../search/common";
 import {
-  cardListRange,
   folderCardRange,
-  hostCardListRange,
   pageShuffleWalk,
   tagCardRange,
   takeRange,
 } from "../search/lists";
-import { pageKeyed } from "../search/paging";
+import { type KeyedRange, pageKeyed } from "../search/paging";
 import {
   type ApiCursor,
   decodeShuffleCursor,
@@ -35,6 +36,7 @@ import {
   matchAnchorOf,
   type ShuffleApiCursor,
 } from "./cardCursors";
+import { searchTooBroad } from "./cardDocuments";
 import {
   cardListScope,
   isAfterMatchAnchor,
@@ -72,6 +74,95 @@ const anchoredBounds = (
     lower = Math.max(lower ?? anchor.savedAt, anchor.savedAt);
   }
   return { gte: lower, lte: upper };
+};
+
+const savedBounds = (
+  column: SQLiteColumn,
+  bounds: { gte?: number; lte?: number }
+): SQL[] => [
+  ...(bounds.gte === undefined ? [] : [gte(column, bounds.gte)]),
+  ...(bounds.lte === undefined ? [] : [lte(column, bounds.lte)]),
+];
+
+/**
+ * Convex's `.paginate({ numItems: cap, maximumRowsRead: cap })` over an
+ * index range with a `.filter()`: it reads at most `cap` rows of the range
+ * and keeps the ones `keep` passes, so a page of filtered-out rows comes
+ * back short, or empty, with a cursor to read on from.
+ */
+const pageCapped = <T>(
+  ctx: Pick<ReadContext, "vault">,
+  range: KeyedRange<T>,
+  keep: (row: T) => boolean,
+  { cap, cursor }: { cap: number; cursor: string | null }
+) => {
+  const read = pageKeyed(ctx, range, { cursor, numItems: cap });
+  return { ...read, rows: read.rows.filter(keep) };
+};
+
+/**
+ * `createBaseQuery`: the index range a listing reads (`where`), and what
+ * Convex filters out of the rows it reads there (`keep`): types and
+ * favourites the index doesn't cover, and hidden cards.
+ */
+const cardIndexRange = (
+  options: SearchOptions,
+  anchor: ListAnchor | undefined
+): { keep: (card: CardDoc) => boolean; where: SQL | undefined } => {
+  const bounds = savedBounds(cards.savedAt, anchoredBounds(options, anchor));
+  const scope = cardListScope(options.archived, options.showTrashOnly);
+  const archived = scopeArchivedMatch(scope);
+  const visible = (card: CardDoc) =>
+    options.includeHidden === true || card.isHidden !== true;
+  const host = options.sites?.length === 1 ? options.sites[0] : undefined;
+  if (host && (scope === "library" || scope === "archive")) {
+    return {
+      where: and(
+        isNull(cards.isDeleted),
+        flagEquals(cards.isArchived, scope === "archive" ? true : undefined),
+        eq(cards.urlHost, host),
+        ...bounds
+      ),
+      keep: visible,
+    };
+  }
+  const types = options.type ? [options.type] : options.types;
+  const ofTypes = (card: CardDoc) =>
+    !types?.length || types.includes(card.type);
+  const favorites = options.favorited === true;
+  if (archived === "any") {
+    return {
+      where: and(
+        flagEquals(cards.isDeleted, scope === "trash" ? true : undefined),
+        ...bounds
+      ),
+      keep: (card) =>
+        ofTypes(card) &&
+        (!favorites || card.isFavorited === true) &&
+        visible(card),
+    };
+  }
+  const indexed = [
+    isNull(cards.isDeleted),
+    flagEquals(cards.isArchived, archived),
+  ];
+  if (favorites) {
+    return {
+      where: and(...indexed, eq(cards.isFavorited, true), ...bounds),
+      keep: (card) => ofTypes(card) && visible(card),
+    };
+  }
+  const single = types?.length === 1 ? types[0] : undefined;
+  if (single) {
+    return {
+      where: and(...indexed, eq(cards.type, single), ...bounds),
+      keep: visible,
+    };
+  }
+  return {
+    where: and(...indexed, ...bounds),
+    keep: (card) => ofTypes(card) && visible(card),
+  };
 };
 
 export interface ScanPage {
@@ -113,18 +204,26 @@ const scanFolderCards = (
   scanLimit: number
 ): ScanPage => {
   const order = normalizeSort(options.sort) === "newest" ? "desc" : "asc";
-  const page = pageKeyed(
+  const scope = cardListScope(options.archived, options.showTrashOnly);
+  const archived = scopeArchivedMatch(scope);
+  const types = options.type ? [options.type] : options.types;
+  const f = folderCards;
+  const page = pageCapped<Doc<"folderCards">>(
     ctx,
-    folderCardRange(
-      {
-        folderId: options.folderId,
-        scope: cardListScope(options.archived, options.showTrashOnly),
-        types: options.type ? [options.type] : options.types,
-        savedAt: anchoredBounds(options, anchor),
-      },
-      order
-    ),
-    { cursor: pageCursor, numItems: scanLimit }
+    {
+      table: f,
+      where: and(
+        eq(f.folderId, options.folderId),
+        flagEquals(f.isDeleted, scope === "trash" ? true : undefined),
+        ...(archived === "any" ? [] : [flagEquals(f.isArchived, archived)]),
+        ...savedBounds(f.cardSavedAt, anchoredBounds(options, anchor))
+      ),
+      columns: [f.cardSavedAt, f.creationTime, f.id],
+      keyOf: (row) => [row.cardSavedAt, row._creationTime, row._id],
+      order,
+    },
+    (row) => !types?.length || types.includes(row.type as CardType),
+    { cursor: pageCursor, cap: scanLimit }
   );
   const matches: CardDoc[] = [];
   const itemCursors: string[] = [];
@@ -182,29 +281,19 @@ export const scanCards = (
     );
   }
   const order = normalizeSort(options.sort) === "newest" ? "desc" : "asc";
-  const savedAt = anchoredBounds(options, anchor);
-  const scope = cardListScope(options.archived, options.showTrashOnly);
-  const host = options.sites?.length === 1 ? options.sites[0] : undefined;
-  const range =
-    host && (scope === "library" || scope === "archive")
-      ? hostCardListRange(
-          { host, scope, savedAt, includeHidden: options.includeHidden },
-          order
-        )
-      : cardListRange(
-          {
-            scope,
-            savedAt,
-            includeHidden: options.includeHidden,
-            favoritesOnly: options.favorited === true,
-            types: options.type ? [options.type] : options.types,
-          },
-          order
-        );
-  const page = pageKeyed(ctx, range, {
-    cursor: pageCursor,
-    numItems: scanLimit,
-  });
+  const { keep, where } = cardIndexRange(options, anchor);
+  const page = pageCapped<CardDoc>(
+    ctx,
+    {
+      table: cards,
+      where,
+      columns: [cards.savedAt, cards.creationTime, cards.id],
+      keyOf: (card) => [card.savedAt, card._creationTime, card._id],
+      order,
+    },
+    keep,
+    { cursor: pageCursor, cap: scanLimit }
+  );
   const matches: CardDoc[] = [];
   const itemCursors: string[] = [];
   for (const card of page.rows) {
@@ -261,6 +350,7 @@ const relevancePage = (
   options: SearchOptions,
   args: {
     cursor: ApiCursor;
+    hasCursor: boolean;
     limit: number;
     scores: RelevanceScore[] | undefined;
   }
@@ -273,14 +363,22 @@ const relevancePage = (
   ) {
     throw invalidCursor();
   }
-  const found = searchCardsByQuery(ctx, { ...options, keepSearchOrder: true });
+  const result = searchCardsByQuery(ctx, {
+    ...options,
+    keepSearchOrder: true,
+  });
+  const found = result.cards;
   const ordered = ranked
     ? orderByRelevance(found, currentRelevanceScores(args.scores, found))
     : found;
   const offset = cursor.mode === "relevance" ? cursor.offset : 0;
+  const hasMore = ordered.length > offset + args.limit;
+  if (!(hasMore || args.hasCursor) && result.hitScanBudget) {
+    throw searchTooBroad();
+  }
   return page(
     ordered.slice(offset, offset + args.limit),
-    ordered.length > offset + args.limit
+    hasMore
       ? encodeCursor({ mode: "relevance", offset: offset + args.limit, ranked })
       : null
   );
@@ -290,7 +388,11 @@ const relevancePage = (
 export const searchPage = (
   ctx: Ctx,
   options: SearchOptions,
-  args: { cursor: ApiCursor; relevance?: { scores?: RelevanceScore[] } }
+  args: {
+    cursor: ApiCursor;
+    hasCursor: boolean;
+    relevance?: { scores?: RelevanceScore[] };
+  }
 ): CardsPage => {
   const limit = clampPublicApiLimit(options.limit);
   const sort = normalizeSort(options.sort);
@@ -304,6 +406,7 @@ export const searchPage = (
   if (args.relevance && options.searchQuery) {
     return relevancePage(ctx, options, {
       cursor,
+      hasCursor: args.hasCursor,
       limit,
       scores: args.relevance.scores,
     });
@@ -312,12 +415,15 @@ export const searchPage = (
   let items: CardDoc[];
   let hasMore: boolean;
   if (options.searchQuery || options.ocrTexts || options.similarity) {
-    const found = searchCardsByQuery(ctx, options);
+    const result = searchCardsByQuery(ctx, options);
     const remaining = anchor
-      ? found.filter((card) => isAfterMatchAnchor(card, anchor, sort))
-      : found;
+      ? result.cards.filter((card) => isAfterMatchAnchor(card, anchor, sort))
+      : result.cards;
     items = remaining.slice(0, limit);
     hasMore = remaining.length > limit;
+    if (!(hasMore || args.hasCursor) && result.hitScanBudget) {
+      throw searchTooBroad();
+    }
   } else {
     const result = searchCardsByTag(ctx, options, limit, anchor);
     items = result.cards;
@@ -334,10 +440,15 @@ export const searchPage = (
 
 const SHUFFLE_SET_ROWS = 2000;
 
-/** The walk's segment a walk cursor of app search holds. */
-const walkSegment = (cursor: string): number => {
-  const position = decodePageCursor<{ walk?: { segment?: number } }>(cursor);
-  return position && position !== "end" ? (position.walk?.segment ?? 0) : 0;
+/**
+ * The segment an app search walk cursor holds (src/reads/search/lists.ts),
+ * or null. A page cursor teak-api didn't write throws as invalid.
+ */
+const walkSegment = (cursor: string): number | null => {
+  const position = decodePageCursor<{ walk?: { segment?: unknown } }>(cursor);
+  const segment =
+    position && position !== "end" ? position.walk?.segment : undefined;
+  return typeof segment === "number" ? segment : null;
 };
 
 /** `shuffleCardsPageForUser`: one read of a shuffled listing. */
@@ -396,7 +507,7 @@ export const shufflePage = (
   const scope = cardListScope(options.archived, options.showTrashOnly);
   const types = options.type ? [options.type] : options.types;
   if (options.searchQuery || options.ocrTexts || options.similarity) {
-    const found = searchCardsByQuery(ctx, options);
+    const found = searchCardsByQuery(ctx, options).cards;
     return setPage(
       found.map((card) => card._id),
       new Map(found.map((card) => [card._id, card]))
@@ -433,7 +544,14 @@ export const shufflePage = (
   const segments = scopeArchivedMatch(scope) === "any" ? 4 : 2;
   const position =
     cursor.mode === "walk" ? cursor.position : { segment: 0, page: null };
-  if (position.segment >= segments) {
+  // teak-api's walk cursors always hold its own page cursor, in the segment
+  // they name; one at a segment's start (`page: null`) is Convex's.
+  if (
+    position.segment >= segments ||
+    (cursor.mode === "walk" &&
+      (position.page === null ||
+        walkSegment(position.page) !== position.segment))
+  ) {
     throw invalidCursor();
   }
   const result = pageShuffleWalk(
@@ -457,7 +575,7 @@ export const shufflePage = (
     next
       ? {
           mode: "walk",
-          position: { segment: walkSegment(next), page: next },
+          position: { segment: walkSegment(next) ?? 0, page: next },
         }
       : null
   );

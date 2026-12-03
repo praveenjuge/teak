@@ -6,7 +6,6 @@ import {
 } from "@teak/convex/shared/search/shuffle";
 import { and, eq, gte, inArray, lt, lte, type SQL, sql } from "drizzle-orm";
 import { cardSearchTags, cards, folderCards } from "../../vault/schema";
-import { InvalidCursorError } from "../appApi";
 import type { CardDoc } from "../cards/finish";
 import {
   type CardListOptions,
@@ -208,24 +207,31 @@ const shuffleSegmentRange = (
   };
 };
 
-const decodeWalk = (cursor: string | null): WalkPosition => {
-  const position = decodePageCursor<{ walk?: WalkPosition }>(cursor);
-  if (position === null) {
-    return { segment: 0, after: null };
-  }
-  const walk = position === "end" ? undefined : position.walk;
+/**
+ * Where a walk resumes (`decodeShuffleWalkCursor`). A walk cursor holds its
+ * seed; one for another seed, or one that doesn't hold a walk, starts the
+ * walk over, as on Convex. A cursor teak-api didn't write is refused.
+ */
+const decodeWalk = (seed: number, cursor: string | null): WalkPosition => {
+  const start = { segment: 0, after: null };
+  const position = decodePageCursor<{
+    walk?: WalkPosition & { seed?: unknown };
+  }>(cursor);
+  const walk =
+    position === null || position === "end" ? undefined : position.walk;
   if (
     !(
       walk &&
+      walk.seed === seed &&
       Number.isInteger(walk.segment) &&
       walk.segment >= 0 &&
       walk.segment < 4 &&
       (walk.after === null || typeof walk.after === "string")
     )
   ) {
-    throw new InvalidCursorError();
+    return start;
   }
-  return walk;
+  return { segment: walk.segment, after: walk.after };
 };
 
 /**
@@ -240,7 +246,7 @@ export const pageShuffleWalk = (
   cursor: string | null,
   numItems: number
 ): { cards: CardDoc[]; continueCursor: string | null } => {
-  const position = decodeWalk(cursor);
+  const position = decodeWalk(options.seed, cursor);
   const segments = archiveStates(options).length * 2;
   if (position.segment >= segments) {
     return { cards: [], continueCursor: null };
@@ -257,6 +263,8 @@ export const pageShuffleWalk = (
   }
   return {
     cards: keepVisible(page.rows, options.includeHidden),
-    continueCursor: next ? encodePageCursor({ walk: next }) : null,
+    continueCursor: next
+      ? encodePageCursor({ walk: { seed: options.seed, ...next } })
+      : null,
   };
 };

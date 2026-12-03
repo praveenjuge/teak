@@ -159,6 +159,18 @@ describe("the edge proxy's shadow", () => {
     ]);
   });
 
+  test("never shadows a /v1 read for a token the edge didn't resolve", async () => {
+    const { proxy, reads, settle } = setup();
+    // An unrecognised credential claiming the account's WorkOS user.
+    await proxy(
+      new Request("https://teakvault.com/api/v1/cards?q=private", {
+        headers: { Authorization: `Bearer ${jwtFor(WORKOS_USER)}` },
+      })
+    );
+    await settle();
+    expect(reads).toEqual([]);
+  });
+
   test("leaves every other account alone", async () => {
     const { proxy, reads, settle, writes } = setup({
       identity: {

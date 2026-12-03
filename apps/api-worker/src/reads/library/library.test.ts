@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { getDocumentSize, type Value } from "convex/values";
 import { callApp, callV1 } from "../../test/readCalls";
 import {
   doc,
@@ -255,6 +256,31 @@ describe("folders:previewFolderRule", () => {
       matches: 2,
       capped: false,
     });
+  });
+
+  test("stops reading at Convex's 4 MiB page budget, then at 500 cards", async () => {
+    const large = await scenario();
+    const big = Array.from({ length: 300 }, (_, index) =>
+      card({ content: `citrus ${"x".repeat(20_000)}`, savedAt: index })
+    );
+    await large.put("cards", big);
+    const size = getDocumentSize(big[0] as Record<string, Value>);
+    expect(
+      (await callApp(large, "folders:previewFolderRule", { query: "citrus" }))
+        .body
+    ).toEqual({ matches: Math.ceil((4 * 1024 * 1024) / size), capped: true });
+
+    const many = await scenario();
+    await many.put(
+      "cards",
+      Array.from({ length: 501 }, (_, index) =>
+        card({ content: "citrus", savedAt: index })
+      )
+    );
+    expect(
+      (await callApp(many, "folders:previewFolderRule", { query: "citrus" }))
+        .body
+    ).toEqual({ matches: 500, capped: true });
   });
 
   test("explains a search that can't be a rule", async () => {

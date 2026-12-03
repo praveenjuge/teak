@@ -6,6 +6,7 @@ import {
 } from "@teak/convex/shared/search/semantic";
 import { isCardHidden } from "@teak/convex/shared/tags";
 import { cardSiteHost } from "@teak/convex/shared/utils/urlHost";
+import { ReadError } from "../appApi";
 import { type CardDoc, readCardTranscript } from "../cards/finish";
 import { scopeArchived } from "../cards/list";
 import type { ReadContext } from "../context";
@@ -27,8 +28,23 @@ import {
 // Keyword and meaning reads behind search (`search/searchReads.ts` on
 // Convex): search documents found by their text, cards found by their
 // file's or article's text, and cards a cached meaning ranking names.
-// Convex's read budgets (and the "too broad" error past them) are left out:
-// a search reads every match the index gives, up to its 1,024 results.
+// A search reads up to the index's 1,024 results; when it reads them all and
+// fewer cards than it wants pass its filters, it can't tell whether more
+// would, and fails "too broad" as Convex does.
+
+const SEARCH_TOO_BROAD = "search_too_broad";
+
+/** Convex's `searchTooBroad()`: clients see `INVALID_INPUT` and the message. */
+export const searchTooBroad = () =>
+  new ReadError({
+    code: "INVALID_INPUT",
+    message: "Search is too broad. Add a type or date filter.",
+    reason: SEARCH_TOO_BROAD,
+  });
+
+export const isSearchTooBroad = (error: unknown): boolean =>
+  error instanceof ReadError &&
+  (error.data as { reason?: unknown } | null)?.reason === SEARCH_TOO_BROAD;
 
 export interface DocumentSearchArgs {
   archived?: ArchivedFilter;
@@ -91,6 +107,14 @@ const keepSearchDocuments = (
       cardsById.set(card._id, card);
       args.searchTexts?.set(card._id, document.searchableText);
     }
+  }
+  // Convex checks its 1,024-result cap before probing exhaustion, so a
+  // saturated search can't prove every match was examined.
+  if (
+    documents.length === SEARCH_INDEX_RESULT_LIMIT &&
+    cardsById.size < matchLimit
+  ) {
+    throw searchTooBroad();
   }
   return { cardsById, matchLimit };
 };
@@ -179,6 +203,12 @@ export const searchCandidatesByDocument = (
         searchableText: document.searchableText,
       });
     }
+  }
+  if (
+    documents.length === SEARCH_INDEX_RESULT_LIMIT &&
+    found.size < matchLimit
+  ) {
+    throw searchTooBroad();
   }
   if (found.size < matchLimit) {
     addCardsFoundByFileText(ctx, args, archived, {

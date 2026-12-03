@@ -196,6 +196,32 @@ describe("runShadowRead", () => {
     expect(ran).toEqual([]);
   });
 
+  test("records nothing for an app read whose token teak-api refuses", async () => {
+    const { db, rows, setCopy } = setup();
+    setCopy(1000, 1500);
+    const result = await runShadowRead(
+      { GLOBAL_DB: db },
+      answer({ code: "UNAUTHENTICATED" }, 401),
+      read()
+    );
+    expect(result?.reason).toBe("teak-api refused the token");
+    expect(rows()).toEqual([]);
+  });
+
+  test("calls a difference stale when a racing write lands during the read", async () => {
+    const { db, setCopy } = setup();
+    setCopy(1000, 1500);
+    const result = await runShadowRead(
+      { GLOBAL_DB: db },
+      async () => {
+        await noteShadowWrite(db, { at: 2100, teakUserId: USER });
+        return Response.json([]);
+      },
+      read()
+    );
+    expect(result?.outcome).toBe("stale");
+  });
+
   test("skips a read Convex refused for its rate limit", async () => {
     const { db, setCopy } = setup();
     setCopy(1000, 1500);

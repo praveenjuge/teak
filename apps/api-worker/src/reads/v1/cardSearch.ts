@@ -10,14 +10,16 @@ import { cardSearchTags } from "../../vault/schema";
 import type { CardDoc } from "../cards/finish";
 import type { ReadContext } from "../context";
 import { type ArchivedFilter, flagEquals, loadCardMap } from "../search/common";
-import {
-  type DocumentSearchArgs,
-  loadSemanticMatches,
-  searchCardsByDocument,
-  searchCardsByOcrText,
-} from "../search/documentSearch";
+import { loadSemanticMatches } from "../search/documentSearch";
 import { loadSimilarCards } from "../search/similar";
 import type { MatchAnchor } from "./cardCursors";
+import {
+  type BudgetedSearch,
+  type ScanBudget,
+  searchCardsByDocument,
+  searchCardsByOcrText,
+  searchTooBroad,
+} from "./cardDocuments";
 import {
   cardListScope,
   isAfterMatchAnchor,
@@ -33,21 +35,26 @@ import {
 import { isSimilarAnchorAvailable } from "./cardSemantic";
 
 // Card search for `/v1/cards`, as `publicApi/search.ts` runs it on Convex.
-// Keyword search, image text, meaning matches and similar cards are app
-// search's own (src/reads/search: FTS5 where Convex reads its search
-// indexes); this file joins them the way the public API does, and reads a
-// tag's cards from `cardSearchTags`. As in app search, Convex's read budgets
-// (and its "too broad" error past them) are left out.
+// Meaning matches and similar cards are app search's own (src/reads/search);
+// keyword and image-text reads keep Convex's read budgets (cardDocuments.ts),
+// and a tag's cards come from `cardSearchTags`, at most 4,096 rows a search,
+// as on Convex. Past a budget the answer is Convex's "too broad" error.
 
 type Ctx = Pick<ReadContext, "teakUserId" | "vault">;
 
 export const MAX_QUERY_SCAN = 400;
 
+export interface QueryMatches {
+  cards: CardDoc[];
+  /** A read filled its cap, so the matches may not be all of them. */
+  hitScanBudget: boolean;
+}
+
 /** `searchCardsByQuery`: a search's cards, by words, image text or meaning. */
 export const searchCardsByQuery = (
   ctx: Ctx,
   options: SearchOptions
-): CardDoc[] => {
+): QueryMatches => {
   const userId = ctx.teakUserId ?? "";
   const sort = normalizeSort(options.sort);
   const keep = (card: CardDoc, searchableText?: string) =>
@@ -58,28 +65,27 @@ export const searchCardsByQuery = (
       similarity.kind === "like" &&
       !isSimilarAnchorAvailable(ctx, similarity.cardId)
     ) {
-      return [];
+      return { cards: [], hitScanBudget: false };
     }
-    return sortCards(
-      loadSimilarCards(ctx, {
-        userId,
-        similarity,
-        ranking,
-        keep,
-        text: options.searchQuery ?? "",
-        readText: readTextFor(ctx, options),
-      }),
-      sort
-    );
+    const similar = loadSimilarCards(ctx, {
+      userId,
+      similarity,
+      ranking,
+      keep,
+      text: options.searchQuery ?? "",
+      readText: readTextFor(ctx, options),
+    });
+    return { cards: sortCards(similar, sort), hitScanBudget: false };
   }
   const searchQuery = options.searchQuery?.trim() || undefined;
   const ocrText = options.ocrTexts?.join(" ") ?? "";
   if (!(searchQuery || ocrText)) {
-    return [];
+    return { cards: [], hitScanBudget: false };
   }
+  const scanBudget: ScanBudget = { remaining: 4096, hitSearchLimit: false };
   const indexFilters = {
     userId,
-    isDeleted: options.showTrashOnly ? true : undefined,
+    isDeleted: options.showTrashOnly ? (true as const) : undefined,
     archived: options.archived,
     isFavorited: options.favorited,
     urlHost: options.sites?.length === 1 ? options.sites[0] : undefined,
@@ -90,11 +96,12 @@ export const searchCardsByQuery = (
   for (const type of semantic?.mode === "semantic"
     ? []
     : (options.types ?? [options.type])) {
-    const read: DocumentSearchArgs = {
+    const read: BudgetedSearch = {
       ...indexFilters,
       searchQuery: searchQuery ?? "",
       type,
       limit: MAX_QUERY_SCAN,
+      scanBudget,
       resultFilter: keep,
     };
     if (!ocrText) {
@@ -117,11 +124,15 @@ export const searchCardsByQuery = (
   const unique = [
     ...new Map(found.flat().map((card) => [card._id, card] as const)).values(),
   ];
+  const hitScanBudget = scanBudget.hitSearchLimit === true;
   if (!semantic) {
-    return (options.keepSearchOrder ? unique : sortCards(unique, sort)).slice(
-      0,
-      MAX_QUERY_SCAN
-    );
+    return {
+      cards: (options.keepSearchOrder ? unique : sortCards(unique, sort)).slice(
+        0,
+        MAX_QUERY_SCAN
+      ),
+      hitScanBudget,
+    };
   }
   // Keyword matches by rank across the type groups, then blended with the
   // meaning ranking.
@@ -155,7 +166,10 @@ export const searchCardsByQuery = (
     limit: MAX_QUERY_SCAN,
     minScore,
   }).flatMap((cardId) => cardsById.get(cardId) ?? []);
-  return options.keepSearchOrder ? fused : sortCards(fused, sort);
+  return {
+    cards: options.keepSearchOrder ? fused : sortCards(fused, sort),
+    hitScanBudget,
+  };
 };
 
 /**
@@ -173,6 +187,7 @@ const searchCardsByExactTag = (
     isFavorited?: boolean;
     limit: number;
     resultFilter: (card: CardDoc) => boolean;
+    scanBudget: { remaining: number };
     sort: "newest" | "oldest";
     tag: string;
     type?: CardType;
@@ -209,16 +224,8 @@ const searchCardsByExactTag = (
       )
     )
     .orderBy(by(t.cardSavedAt), by(t.cardId), by(t.creationTime), by(t.id))
-    .all()
-    .filter(
-      (row) =>
-        indexed ||
-        !(
-          (type !== undefined && row.type !== type) ||
-          (isFavorited !== undefined &&
-            (row.isFavorited === true) !== isFavorited)
-        )
-    );
+    .limit(Math.max(0, args.scanBudget.remaining) + 1)
+    .all();
   const matchLimit = Math.min(4096, Math.max(1, args.limit));
   const loaded = loadCardMap(
     ctx,
@@ -226,6 +233,19 @@ const searchCardsByExactTag = (
   );
   const found = new Map<string, CardDoc>();
   for (const row of rows) {
+    // Every row read counts, even one the archive-wide range filters out.
+    if (args.scanBudget.remaining <= 0) {
+      throw searchTooBroad();
+    }
+    args.scanBudget.remaining -= 1;
+    if (
+      !indexed &&
+      ((type !== undefined && row.type !== type) ||
+        (isFavorited !== undefined &&
+          (row.isFavorited === true) !== isFavorited))
+    ) {
+      continue;
+    }
     const card = loaded.get(row.cardId);
     if (
       card &&
@@ -259,8 +279,10 @@ export const searchCardsByTag = (
   } else if (anchor) {
     createdAfter = Math.max(createdAfter ?? anchor.savedAt, anchor.savedAt);
   }
+  const scanBudget = { remaining: 4096 };
   const found = (options.types ?? [options.type]).map((type) =>
     searchCardsByExactTag(ctx, {
+      scanBudget,
       tag,
       isDeleted: options.showTrashOnly ? true : undefined,
       archived: options.archived,

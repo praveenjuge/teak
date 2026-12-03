@@ -158,7 +158,11 @@ const searchCardsPage = (
   return searchPage(
     ctx,
     searchOptions(ctx, args, { folderIds, limit: page.limit }),
-    { cursor: decodeCursor(page.cursor), relevance: page.relevance }
+    {
+      cursor: decodeCursor(page.cursor),
+      hasCursor: Boolean(page.cursor),
+      relevance: page.relevance,
+    }
   );
 };
 

@@ -116,14 +116,18 @@ const jwtSubject = (token: string): string | null => {
 };
 
 /**
- * Whether a request is the shadowed account's. A forged token naming the
- * account only makes teak-api run a read it then refuses, since teak-api
- * checks the credential itself; the edge's own identity (an API key or OAuth
- * token it resolved) is trusted as it is for rate limits.
+ * Whether a request is the shadowed account's. The edge's own identity (an
+ * API key or OAuth token it resolved, as for rate limits) is trusted. An app
+ * request's AuthKit session isn't checked at the edge, so its token's
+ * unverified `sub` only picks the account: teak-api verifies the token
+ * before it reads anything, and records nothing for one it refuses. `/v1`
+ * and MCP requests are never picked by an unverified token, since teak-api
+ * runs them as the account the edge names.
  */
 export const isShadowAccount = (
   env: ShadowReadsEnv,
   request: Request,
+  upstreamPath: string,
   identity: EdgeIdentity | undefined
 ): boolean => {
   const teakUserId = env.TEAK_API_SHADOW_TEAK_USER_ID;
@@ -136,6 +140,9 @@ export const isShadowAccount = (
     identity?.key === `workos:${workosUserId}`
   ) {
     return true;
+  }
+  if (!upstreamPath.startsWith(APP_API_PATH_PREFIX)) {
+    return false;
   }
   const token = parseBearer(request.headers.get("authorization"));
   return token !== null && jwtSubject(token) === workosUserId;
@@ -192,7 +199,7 @@ export const planShadow = (
     return null;
   }
   const kind = shadowRequestKind(request.method, upstreamPath);
-  if (!(kind && isShadowAccount(env, request, identity))) {
+  if (!(kind && isShadowAccount(env, request, upstreamPath, identity))) {
     return null;
   }
   const report = (work: () => Promise<void>) =>
