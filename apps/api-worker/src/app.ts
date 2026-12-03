@@ -9,6 +9,7 @@ import {
 } from "./auth/workosSession";
 import type { Env } from "./env";
 import { checkHealth } from "./health";
+import { internalRoutes, type RunCopy } from "./internal";
 
 interface AppEnv {
   Bindings: Env;
@@ -90,6 +91,8 @@ const sessionRoute = createRoute({
 export interface AppOptions {
   /** The AuthKit signing keys; tests pass their own. */
   keySet?: (env: Env) => JWTVerifyGetKey;
+  /** The account copy behind `/internal`; tests pass their own. */
+  runCopy?: RunCopy;
 }
 
 const requireSession =
@@ -123,6 +126,7 @@ const requireSession =
 
 export const createApp = ({
   keySet = (env) => workosKeySet(env.WORKOS_CLIENT_ID, env.WORKOS_API_BASE_URL),
+  runCopy,
 }: AppOptions = {}) => {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -142,6 +146,8 @@ export const createApp = ({
 
   app.use("/app/*", requireSession(keySet));
   app.openapi(sessionRoute, (c) => c.json(c.get("session"), 200));
+
+  app.route("/internal", internalRoutes(runCopy));
 
   app.openAPIRegistry.registerComponent("securitySchemes", "session", {
     type: "http",

@@ -8,14 +8,13 @@ import {
   WORKFLOW_RPC_FUNCTIONS,
 } from "../../workflows/rpcAllowlist";
 
-// The gateway runs only the functions on the allowlist, and the Core Worker
-// is its only caller. The list has to name exactly the internal functions
-// the Worker calls: one it misses fails a workflow step in production, and
-// one nothing calls is a function the gateway exposes for no reason.
+// The gateway runs only the functions on the allowlist, and its callers are
+// the Core Worker and teak-api. The list has to name exactly the internal
+// functions they call: one it misses fails a workflow step in production,
+// and one nothing calls is a function the gateway exposes for no reason.
 
-const WORKER_SOURCE = resolve(
-  import.meta.dir,
-  "../../../../apps/core-worker/src"
+const WORKER_SOURCES = ["core-worker", "api-worker"].map((app) =>
+  resolve(import.meta.dir, `../../../../apps/${app}/src`)
 );
 const CONVEX = resolve(import.meta.dir, "../..");
 
@@ -41,7 +40,7 @@ const functionName = (reference: string) => {
 
 const workerCalls = () =>
   new Set(
-    workerFiles(WORKER_SOURCE).flatMap((file) =>
+    WORKER_SOURCES.flatMap(workerFiles).flatMap((file) =>
       [...readFileSync(file, "utf8").matchAll(INTERNAL_REFERENCE)].map(
         ([, reference]) => functionName(reference ?? "")
       )
@@ -79,7 +78,7 @@ const takesCardId = (fn: RegisteredFunction | undefined) => {
 };
 
 describe("workflow RPC allowlist", () => {
-  test("names exactly the internal functions the Core Worker calls", () => {
+  test("names exactly the internal functions the Workers call", () => {
     expect([...WORKFLOW_RPC_FUNCTIONS].sort()).toEqual(
       [...workerCalls()].sort()
     );

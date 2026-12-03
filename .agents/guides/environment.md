@@ -58,7 +58,14 @@ teak-api (`apps/api-worker/wrangler.jsonc`) is deployed by Workers Builds
 from `main` too, with no build variables: it runs `bun install` and
 `bun run deploy`, which applies `teak-global`'s D1 migrations, then deploys.
 Its one runtime value, `WORKOS_CLIENT_ID`, is a var in its config, and it
-holds no secrets.
+holds no secrets yet. Its account copy (`/internal`, see `architecture.mdx`)
+needs three more, none set on the deployed Worker: `CONVEX_SITE_URL` (a var),
+the matching deployment's own `WORKFLOW_RPC_SECRET` and
+`TEAK_API_ADMIN_TOKEN` (`bunx wrangler secret put` from `apps/api-worker`).
+Setting them on production is the owner's call, made when an account first
+moves; until then the routes answer 404. Locally, beside the shared dev
+deployment, its `WORKFLOW_RPC_SECRET` goes only in the ignored
+`.agents/.state/teak-api/dev/.dev.vars`; never the production one.
 
 Save by email runs in the Core Worker (`apps/core-worker/src/email`) and adds
 one secret, `EMAIL_INBOUND_SIGNING_SECRET`: one value per environment, set in

@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { createApp } from "./app";
 import type { Env } from "./env";
+import { GLOBAL_MIGRATIONS } from "./health";
 import { CLIENT_ID, fakeAuthKit, SESSION_ID, USER_ID } from "./test/authKit";
+import { VAULT_MIGRATIONS } from "./vault/userVault";
 
 const authKit = await fakeAuthKit();
 
@@ -16,8 +18,8 @@ const vaultNames: string[] = [];
 // Each binding answers the way the real one does for the call teak-api makes.
 const stubEnv = ({
   core = async () => Response.json({ ok: true }),
-  d1Migrations = async () => 1,
-  vaultMigrations = async () => 1,
+  d1Migrations = async () => GLOBAL_MIGRATIONS,
+  vaultMigrations = async () => VAULT_MIGRATIONS,
 }: Stubs = {}): Env => {
   const env = {
     WORKOS_CLIENT_ID: CLIENT_ID,
@@ -49,8 +51,8 @@ describe("GET /v1/healthz", () => {
       service: "teak-api",
       ok: true,
       checks: {
-        global: { ok: true, migrations: 1 },
-        vault: { ok: true, migrations: 1 },
+        global: { ok: true, migrations: GLOBAL_MIGRATIONS },
+        vault: { ok: true, migrations: VAULT_MIGRATIONS },
         core: { ok: true },
       },
     });
@@ -65,7 +67,10 @@ describe("GET /v1/healthz", () => {
   test("passes a database a newer Worker migrated further", async () => {
     const response = await get(
       "/v1/healthz",
-      stubEnv({ d1Migrations: async () => 2, vaultMigrations: async () => 2 })
+      stubEnv({
+        d1Migrations: async () => GLOBAL_MIGRATIONS + 1,
+        vaultMigrations: async () => VAULT_MIGRATIONS + 1,
+      })
     );
     expect(response.status).toBe(200);
   });
@@ -97,7 +102,7 @@ describe("GET /v1/healthz", () => {
       [
         { d1Migrations: async () => 0 },
         "global",
-        { ok: false, error: "applied 0 of 1 migrations" },
+        { ok: false, error: `applied 0 of ${GLOBAL_MIGRATIONS} migrations` },
       ],
       [
         {
@@ -109,7 +114,7 @@ describe("GET /v1/healthz", () => {
       [
         { vaultMigrations: async () => 0 },
         "vault",
-        { ok: false, error: "applied 0 of 1 migrations" },
+        { ok: false, error: `applied 0 of ${VAULT_MIGRATIONS} migrations` },
       ],
       [
         { core: async () => new Response(null, { status: 503 }) },

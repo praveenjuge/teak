@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accountCopy from "../accountCopy.js";
 import type * as accountDeletion from "../accountDeletion.js";
 import type * as accountDeletion_analytics from "../accountDeletion/analytics.js";
 import type * as accountDeletion_batch from "../accountDeletion/batch.js";
@@ -360,6 +361,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accountCopy: typeof accountCopy;
   accountDeletion: typeof accountDeletion;
   "accountDeletion/analytics": typeof accountDeletion_analytics;
   "accountDeletion/batch": typeof accountDeletion_batch;

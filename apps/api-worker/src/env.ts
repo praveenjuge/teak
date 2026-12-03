@@ -12,4 +12,13 @@ export type Env = Omit<Cloudflare.Env, "CORE" | "WORKOS_CLIENT_ID"> & {
   WORKOS_CLIENT_ID: string;
   /** Local runs only: the WorkOS emulator's origin. */
   WORKOS_API_BASE_URL?: string;
+  /**
+   * The Convex deployment's HTTP origin (`https://<name>.convex.site`) the
+   * account copy reads. Unset, `/internal` routes answer 404.
+   */
+  CONVEX_SITE_URL?: string;
+  /** That deployment's own WORKFLOW_RPC_SECRET, which signs the copy's reads. */
+  WORKFLOW_RPC_SECRET?: string;
+  /** Bearer token for `/internal` routes. Unset, they answer 404. */
+  TEAK_API_ADMIN_TOKEN?: string;
 };

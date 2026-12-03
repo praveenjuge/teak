@@ -15,7 +15,11 @@ import { type RunningTeakApi, startTeakApi } from "../teak-api.ts";
 import { isPortInUse, type WorktreePorts } from "../worktree-env.ts";
 import { localBackendEnv } from "./backend.ts";
 import { EMULATOR_CLIENT_ID, emulatorWebEnv, stackUrls } from "./config.ts";
-import { E2E_CORE_WORKER, startCoreWorker } from "./coreWorker.ts";
+import {
+  E2E_CORE_WORKER,
+  e2eWorkflowRpcSecret,
+  startCoreWorker,
+} from "./coreWorker.ts";
 import { startEmulator } from "./emulator.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
@@ -197,6 +201,10 @@ export const startStack = async (
         log,
         {
           coreWorker: E2E_CORE_WORKER,
+          copySource: {
+            convexSiteUrl: urls.apiOrigin,
+            rpcSecret: e2eWorkflowRpcSecret(urls.apiOrigin),
+          },
           fresh: true,
           kind: "e2e",
           signal: teakApiAbort.signal,

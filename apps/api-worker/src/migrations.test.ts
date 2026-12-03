@@ -13,6 +13,7 @@ import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import vaultBundle from "../migrations/vault/migrations.js";
 import * as globalSchema from "./global/schema";
 import * as vaultSchema from "./vault/schema";
+import { SEARCH_INDEXES } from "./vault/userVault";
 
 const MIGRATIONS = join(import.meta.dir, "../migrations");
 
@@ -100,12 +101,25 @@ const declaredShape = (table: SQLiteTable) => {
   };
 };
 
+const schemaTables = (schema: Record<string, unknown>) =>
+  Object.values(schema)
+    .filter((table): table is SQLiteTable => table instanceof SQLiteTable)
+    .map((table) => getTableConfig(table).name);
+
+// An external-content FTS5 index is a virtual table and four shadow tables.
+const ftsTables = (index: string) =>
+  ["", "_config", "_data", "_docsize", "_idx"].map(
+    (suffix) => `${index}${suffix}`
+  );
+
 describe.each([
-  ["global", globalSchema, ["api_idempotency_keys"]],
-  ["vault", vaultSchema, ["vault_meta"]],
-] as const)("%s migrations", (folder, schema, expected) => {
+  ["global", globalSchema, []],
+  ["vault", vaultSchema, SEARCH_INDEXES.flatMap(ftsTables)],
+] as const)("%s migrations", (folder, schema, virtualTables) => {
   test("apply in order to an empty database", () => {
-    expect(tables(migrated(folder))).toEqual([...expected]);
+    expect(tables(migrated(folder))).toEqual(
+      [...schemaTables(schema), ...virtualTables].sort()
+    );
   });
 
   test("build each table as the schema declares it", () => {
@@ -138,4 +152,97 @@ test("the vault's bundle holds every migration in its journal", () => {
       readFileSync(join(MIGRATIONS, "vault", `${tag}.sql`), "utf8")
     );
   }
+});
+
+describe("vault keyword search", () => {
+  const searchDocument = (id: string, searchableText: string) => [
+    id,
+    1,
+    `card_${id}`,
+    "user_1",
+    searchableText,
+    "link",
+    1,
+    1,
+    1,
+    1,
+  ];
+  const insert = (db: Database, id: string, text: string) =>
+    db.run(
+      `INSERT INTO card_search_documents (id, creation_time, card_id, user_id, searchable_text, type, source_updated_at, card_created_at, card_saved_at, card_creation_time) VALUES (${new Array(10).fill("?").join(", ")})`,
+      searchDocument(id, text)
+    );
+  const matches = (db: Database, query: string) =>
+    (
+      db
+        .query(
+          "SELECT d.id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH ? ORDER BY d.id"
+        )
+        .all(query) as { id: string }[]
+    ).map((row) => row.id);
+
+  test("finds a card by its text, accents and word starts included", () => {
+    const db = migrated("vault");
+    insert(db, "a", "Crème brûlée recipe");
+    insert(db, "b", "Sourdough starter");
+    expect(matches(db, "creme")).toEqual(["a"]);
+    expect(matches(db, "sour*")).toEqual(["b"]);
+  });
+
+  test("follows every update and delete of its table", () => {
+    const db = migrated("vault");
+    insert(db, "a", "first words");
+    db.run(
+      "UPDATE card_search_documents SET searchable_text = 'second words' WHERE id = 'a'"
+    );
+    expect(matches(db, "first")).toEqual([]);
+    expect(matches(db, "second")).toEqual(["a"]);
+    db.run("DELETE FROM card_search_documents WHERE id = 'a'");
+    expect(matches(db, "words")).toEqual([]);
+    for (const index of SEARCH_INDEXES) {
+      db.run(
+        `INSERT INTO ${index}(${index}, rank) VALUES ('integrity-check', 1)`
+      );
+    }
+  });
+
+  test("finds document text through the text index", () => {
+    const db = migrated("vault");
+    db.run(
+      "INSERT INTO card_text_contents (id, creation_time, card_id, user_id, kind, text, char_count, truncated) VALUES ('t', 1, 'card_t', 'user_1', 'document', 'quarterly revenue table', 23, 0)"
+    );
+    const found = db
+      .query(
+        "SELECT c.card_id FROM card_text_fts f JOIN card_text_contents c ON c.seq = f.rowid WHERE card_text_fts MATCH 'revenue'"
+      )
+      .all();
+    expect(found).toEqual([{ card_id: "card_t" }]);
+  });
+});
+
+test("the D1 rebuild of api_idempotency_keys keeps phase 8's rows", () => {
+  const sqlite = new Database(":memory:");
+  const run = (tag: string) => {
+    for (const statement of readFileSync(
+      join(MIGRATIONS, "global", `${tag}.sql`),
+      "utf8"
+    ).split("--> statement-breakpoint")) {
+      sqlite.run(statement);
+    }
+  };
+  const [first, second] = journal("global").entries.map((entry) => entry.tag);
+  run(first ?? "");
+  sqlite.run(
+    "INSERT INTO api_idempotency_keys (id, user_id, key_hash, method, path, request_hash, state, response_status, response_body, expires_at, created_at, updated_at) VALUES ('k', 'u', 'h', 'POST', '/v1/cards', 'r', 'pending', 0, NULL, 3, 1, 2)"
+  );
+  run(second ?? "");
+  expect(
+    sqlite
+      .query(
+        "SELECT id, creation_time, response_body, created_at FROM api_idempotency_keys"
+      )
+      .all()
+  ).toEqual([
+    { id: "k", creation_time: 1, response_body: "null", created_at: 1 },
+  ]);
 });
