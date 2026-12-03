@@ -1,8 +1,3 @@
-# Convex's native client is reached through JNA and UniFFI callbacks.
--keep class dev.convex.android.** { *; }
--keep class com.sun.jna.** { *; }
--dontwarn java.awt.**
-
 # Models decoded with kotlinx.serialization.
 -keepclassmembers @kotlinx.serialization.Serializable class com.praveenjuge.teak.** {
     *** Companion;

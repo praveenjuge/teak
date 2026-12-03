@@ -1,13 +1,13 @@
 package com.praveenjuge.teak.core.data.auth
 
 import com.praveenjuge.teak.core.data.TeakConfig
+import com.praveenjuge.teak.core.data.convex.AppApi
 import com.praveenjuge.teak.core.data.convex.ConvexFunctions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -50,27 +50,21 @@ class ConvexUserBootstrap @Inject constructor(
         }
     }
 
-    /** The mutation's result, or null when the backend has no such function yet. */
-    private suspend fun call(accessToken: String, path: String, args: JsonObject): JsonObject? = withContext(Dispatchers.IO) {
-        val body = buildJsonObject {
-            put("path", path)
-            put("args", args)
-            put("format", "json")
-        }.toString().toRequestBody("application/json".toMediaType())
+    /** The mutation's result over the app API, or null when the backend has no such function yet. */
+    private suspend fun call(accessToken: String, name: String, args: JsonObject): JsonObject? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("${config.convexUrl.trimEnd('/')}/api/mutation")
+            .url("${config.appApiUrl.trimEnd('/')}/app/${name.replace(':', '/')}")
             .header("Authorization", "Bearer $accessToken")
-            .post(body)
+            .post(args.toString().toRequestBody("application/json".toMediaType()))
             .build()
         try {
             httpClient.newCall(request).execute().use { response ->
-                val root = Json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
-                if (root["status"]?.jsonPrimitive?.content != "success") {
-                    val message = root["errorMessage"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    if (message.contains("Could not find public function")) return@use null
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    if (AppApi.failure(response.code, text).code == AppApi.MISSING_FUNCTION) return@use null
                     throw SignInException.vaultUnavailable()
                 }
-                root["value"]?.jsonObject ?: throw SignInException.vaultUnavailable()
+                Json.parseToJsonElement(text).jsonObject
             }
         } catch (e: IOException) {
             throw SignInException.connectFailed(e)

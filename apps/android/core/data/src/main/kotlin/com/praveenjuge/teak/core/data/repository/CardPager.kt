@@ -1,5 +1,7 @@
 package com.praveenjuge.teak.core.data.repository
 
+import com.praveenjuge.teak.core.data.convex.AppApi
+import com.praveenjuge.teak.core.data.convex.TeakException
 import com.praveenjuge.teak.core.model.CardSummary
 import com.praveenjuge.teak.core.model.CardSummaryPage
 import kotlinx.coroutines.CoroutineScope
@@ -128,6 +130,6 @@ class CardPager(
     companion object {
         const val PAGE_SIZE = 20
 
-        private fun Throwable?.isInvalidCursor() = this?.message?.contains("InvalidCursor") == true
+        private fun Throwable?.isInvalidCursor() = (this as? TeakException)?.code == AppApi.INVALID_CURSOR
     }
 }

@@ -13,44 +13,39 @@ import kotlin.test.assertFailsWith
 
 class ConvexUserBootstrapTest {
     private val server = MockWebServer().apply { start() }
-    private val bootstrap = ConvexUserBootstrap(OkHttpClient(), TeakConfig(server.url("/").toString(), "1.0.0", true))
+    // A local backend serves the app API on the port after its own, so the config names the one before the server's.
+    private val bootstrap = ConvexUserBootstrap(OkHttpClient(), TeakConfig("http://${server.hostName}:${server.port - 1}", "1.0.0", true))
 
     @After fun tearDown() = server.shutdown()
 
-    private fun respond(value: String) =
-        server.enqueue(MockResponse().setBody("""{"status":"success","value":$value}"""))
+    private fun respond(value: String) = server.enqueue(MockResponse().setBody(value))
 
     @Test
     fun `opens the vault with one call that says where the signup came from`() = runTest {
         respond("""{"status":"ok","teakUserId":"teak_1"}""")
         bootstrap.ensureUser("token", "GoogleOAuth")
         val first = server.takeRequest()
-        assertEquals("/api/mutation", first.path)
+        assertEquals("/app/workosBootstrap/ensureUserWithSignup", first.path)
         assertEquals("Bearer token", first.getHeader("Authorization"))
-        assertEquals(
-            """{"path":"workosBootstrap:ensureUserWithSignup","args":{"platform":"android","authMethod":"GoogleOAuth"},"format":"json"}""",
-            first.body.readUtf8(),
-        )
+        assertEquals("""{"platform":"android","authMethod":"GoogleOAuth"}""", first.body.readUtf8())
         assertEquals(1, server.requestCount)
     }
 
     @Test
     fun `falls back to ensureUser on a backend that predates the signup call`() = runTest {
-        server.enqueue(
-            MockResponse().setBody(
-                """{"status":"error","errorMessage":"[Request ID: 1] Server Error\nCould not find public function for 'workosBootstrap:ensureUserWithSignup'.\n"}""",
-            ),
-        )
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"code":"NOT_FOUND","error":"Not found"}"""))
         respond("""{"status":"ok","teakUserId":"teak_1"}""")
         bootstrap.ensureUser("token", "Password")
         server.takeRequest()
-        assertEquals("""{"path":"workosBootstrap:ensureUser","args":{},"format":"json"}""", server.takeRequest().body.readUtf8())
+        val fallback = server.takeRequest()
+        assertEquals("/app/workosBootstrap/ensureUser", fallback.path)
+        assertEquals("{}", fallback.body.readUtf8())
         assertEquals(2, server.requestCount)
     }
 
     @Test
     fun `any other server error fails the sign-in without falling back`() = runTest {
-        server.enqueue(MockResponse().setBody("""{"status":"error","errorMessage":"Server Error\nUncaught Error: Boom"}"""))
+        server.enqueue(MockResponse().setResponseCode(500).setBody("""{"code":"INTERNAL_ERROR","error":"Something went wrong"}"""))
         assertEquals(
             ConvexUserBootstrap.UNABLE_TO_OPEN_VAULT,
             assertFailsWith<SignInException> { bootstrap.ensureUser("t") }.message,

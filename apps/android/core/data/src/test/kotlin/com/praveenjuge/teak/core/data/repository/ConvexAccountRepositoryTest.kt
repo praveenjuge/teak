@@ -1,9 +1,6 @@
 package com.praveenjuge.teak.core.data.repository
 
-import android.content.Context
 import android.net.Uri
-import androidx.test.core.app.ApplicationProvider
-import com.praveenjuge.teak.core.data.ClosedChannelClient
 import com.praveenjuge.teak.core.data.FakeConvexApi
 import com.praveenjuge.teak.core.data.FakeOfflineCopies
 import com.praveenjuge.teak.core.data.FakeOutbox
@@ -17,14 +14,12 @@ import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.auth.SignInMethod
 import com.praveenjuge.teak.core.data.auth.UserBootstrap
 import com.praveenjuge.teak.core.data.auth.WorkOsAuthApi
-import com.praveenjuge.teak.core.data.convex.WorkOsConvexAuthProvider
 import com.praveenjuge.teak.core.data.prefs.PreferencesRepository
 import com.praveenjuge.teak.core.data.prefs.ThemePreference
 import com.praveenjuge.teak.core.data.upload.StageResult
 import com.praveenjuge.teak.core.data.upload.StagedFile
 import com.praveenjuge.teak.core.data.upload.UploadRepository
 import com.praveenjuge.teak.core.data.upload.UploadStatus
-import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -75,20 +70,13 @@ class ConvexAccountRepositoryTest {
     }
 
     @Test
-    fun `a native client whose connection has shut down neither crashes launch nor stops signing out`() = runTest {
+    fun `offline, launching keeps the session and signing out still clears it`() = runTest {
         val now = 1_000_000_000L
         val store = InMemorySessionStore().apply { session = Tokens.session(expiresAtMillis = now + 3_600_000) }
         val sessions = SessionManager(store, NoAuthApi, NoBootstrap, backgroundScope, Clock { now })
-        val client = ConvexClientWithAuth(
-            deploymentUrl = "https://test.convex.cloud",
-            authProvider = WorkOsConvexAuthProvider(sessions, backgroundScope),
-            coroutineScope = backgroundScope,
-        ) { _, _, _ -> ClosedChannelClient }
         val account = ConvexAccountRepository(
-            ApplicationProvider.getApplicationContext<Context>(),
             sessions,
-            FakeConvexApi(),
-            client,
+            FakeConvexApi().apply { offline = true },
             NoPreferences,
             NoUploads,
             FakeOutbox(),

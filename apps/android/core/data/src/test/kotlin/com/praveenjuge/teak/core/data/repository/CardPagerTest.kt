@@ -1,5 +1,7 @@
 package com.praveenjuge.teak.core.data.repository
 
+import com.praveenjuge.teak.core.data.convex.AppApi
+import com.praveenjuge.teak.core.data.convex.TeakException
 import com.praveenjuge.teak.core.model.BulkAction
 import com.praveenjuge.teak.core.model.BulkResult
 import com.praveenjuge.teak.core.model.Card
@@ -38,7 +40,7 @@ class CardPagerTest {
             }
             if (!failedOnce) {
                 failedOnce = true
-                return flowOf(Result.failure(IllegalStateException("[CONVEX Q(cards:searchMobileCardSummariesPaginated)] InvalidCursor")))
+                return flowOf(Result.failure(invalidCursor()))
             }
             return flowOf(Result.success(CardSummaryPage(listOf(Card2), isDone = true)))
         }
@@ -101,7 +103,7 @@ class CardPagerTest {
                         if (cursor == null) {
                             Result.success(CardSummaryPage(listOf(DeployedRepository.Card1), isDone = false, continueCursor = "c1"))
                         } else {
-                            Result.failure(IllegalStateException("InvalidCursor"))
+                            Result.failure(invalidCursor())
                         },
                     )
                 }
@@ -112,7 +114,7 @@ class CardPagerTest {
             pager.loadMore()
             pager.loadMore()
 
-            assertEquals("InvalidCursor", pager.state.value.error?.message)
+            assertEquals(AppApi.INVALID_CURSOR, (pager.state.value.error as? TeakException)?.code)
             assertEquals(listOf(null, "c1", null, "c1"), alwaysInvalid.cursors)
         }
 
@@ -189,3 +191,6 @@ class CardPagerTest {
         assertEquals("Network is unreachable", pager.state.value.error?.message)
     }
 }
+
+/** The app API's answer for a cursor Convex no longer accepts. */
+private fun invalidCursor() = AppApi.failure(400, """{"code":"INVALID_CURSOR","error":"The pagination cursor is invalid"}""")

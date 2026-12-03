@@ -264,7 +264,7 @@ class ConvexCardsRepository @Inject constructor(
         outbox.add(changes.map { OutboxItem.Edit(OutboxItem.newId(), id, it) })
 
     /**
-     * Text waits only when the socket is down before it's sent. Making a card isn't safe to send twice, so one whose
+     * Text waits only when the device is offline before it's sent. Making a card isn't safe to send twice, so one whose
      * connection drops mid-call fails as offline instead of waiting: the server may already have saved it.
      */
     override suspend fun createFromText(text: String, source: String): String? {
@@ -281,7 +281,7 @@ class ConvexCardsRepository @Inject constructor(
     }
 
     /**
-     * An edit waits when the socket is down, as it's sent the moment it's back, and behind an edit that's still
+     * An edit waits while the device is offline, as it's sent the moment it's back, and behind an edit that's still
      * waiting, so the server gets them in the order they were made.
      */
     private suspend fun mustQueue(): Boolean = !convex.connectedNow || outbox.hasPending()

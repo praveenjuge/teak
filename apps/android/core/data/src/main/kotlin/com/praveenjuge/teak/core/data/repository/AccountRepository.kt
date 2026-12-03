@@ -1,6 +1,5 @@
 package com.praveenjuge.teak.core.data.repository
 
-import android.content.Context
 import com.praveenjuge.teak.core.data.auth.AuthSession
 import com.praveenjuge.teak.core.data.auth.SessionManager
 import com.praveenjuge.teak.core.data.auth.SessionState
@@ -21,8 +20,6 @@ import com.praveenjuge.teak.core.data.offline.Outbox
 import com.praveenjuge.teak.core.data.upload.UploadRepository
 import com.praveenjuge.teak.core.model.AuthMode
 import com.praveenjuge.teak.core.model.CurrentUser
-import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -58,10 +55,8 @@ interface AccountRepository {
 
 @Singleton
 class ConvexAccountRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val sessions: SessionManager,
     private val convex: ConvexApi,
-    private val client: ConvexClientWithAuth<String>,
     private val preferences: PreferencesRepository,
     private val uploads: UploadRepository,
     private val outbox: Outbox,
@@ -94,16 +89,6 @@ class ConvexAccountRepository @Inject constructor(
             }
         }
         sessions.restore()
-        if (sessions.state.value is SessionState.SignedIn) {
-            signInToServer()
-        }
-    }
-
-    // The SDK lets the native client's errors out of signing in and out (such as "channel closed" once its
-    // connection has shut down), which would crash the app at launch, sign-in or sign-out. Such a step fails
-    // instead: Teak's own session is unchanged and the server answers as no one, as it does offline.
-    private suspend fun signInToServer() {
-        catchingFailures { client.loginFromCache() }
     }
 
     override suspend fun signInUrl(method: SignInMethod): String {
@@ -113,9 +98,7 @@ class ConvexAccountRepository @Inject constructor(
     }
 
     override suspend fun completeSignIn(code: String?, state: String?, error: String?): SignInOutcome {
-        val outcome = sessions.completeSignIn(code, state, error)
-        if (outcome == SignInOutcome.SignedIn) signInToServer()
-        return outcome
+        return sessions.completeSignIn(code, state, error)
     }
 
     override suspend fun signOut() {
@@ -133,7 +116,7 @@ class ConvexAccountRepository @Inject constructor(
         if (stored.clientId != clientId) clearLocalSession()
     }
 
-    /** Signing out doesn't wait on the server for long: offline, the request could hang until the socket gives up. */
+    /** Signing out doesn't wait on the server for long: offline, the request could hang until it times out. */
     private suspend fun revokeOnServerBestEffort(session: AuthSession) {
         withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
             catchingFailures {
@@ -149,10 +132,7 @@ class ConvexAccountRepository @Inject constructor(
             catchingFailures { offlineCopies.clear() }
             uploads.discardAll()
         },
-        clearSession = {
-            sessions.clear()
-            catchingFailures { client.logout(context) } // see signInToServer
-        },
+        clearSession = { sessions.clear() },
     )
 
     private companion object {
@@ -173,8 +153,8 @@ internal suspend fun signOutLocally(discardQueued: suspend () -> Unit, clearSess
     }
 
 /**
- * Teak's connection has been down for a few seconds: long enough not to flash while the app connects or a socket
- * reconnects, short enough to say so before someone wonders why nothing loads.
+ * The device has been offline for a few seconds: long enough not to flash while the network switches, short enough
+ * to say so before someone wonders why nothing loads.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 val AccountRepository.isOffline: Flow<Boolean>
