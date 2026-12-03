@@ -2,7 +2,6 @@ import Foundation
 import Observation
 import SwiftUI
 import TeakCore
-import TeakSync
 import TeakUI
 
 /// Keeps the app on the account's language, as the web does. Settings → Language

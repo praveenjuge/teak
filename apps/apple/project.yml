@@ -33,7 +33,7 @@ settings:
     SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
     SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
     TARGETED_DEVICE_FAMILY: "1,2"
-    # ConvexMobile ships its Rust core for Apple silicon only.
+    # Apple silicon only.
     "ARCHS[sdk=macosx*]": arm64
     "ARCHS[sdk=iphonesimulator*]": arm64
     ENABLE_HARDENED_RUNTIME: YES
@@ -78,8 +78,6 @@ targets:
     dependencies:
       - package: TeakKit
         product: TeakCore
-      - package: TeakKit
-        product: TeakSync
       - package: TeakKit
         product: TeakUI
       - package: PostHog

@@ -121,9 +121,13 @@ const convexErrorResponse = (error: ConvexError<Value>): Response => {
 
 const failureResponse = (name: AppApiFunctionName, error: unknown) => {
   const kind = convexFailureKind(error);
-  // Convex names a bad cursor with a ConvexError of its own.
+  // Convex names a bad cursor with a ConvexError of its own. Its own code
+  // lets an app start the list again from the top.
   if (kind === "invalidCursor") {
-    return invalidInput("The pagination cursor is invalid");
+    return json(400, {
+      code: "INVALID_CURSOR",
+      error: "The pagination cursor is invalid",
+    });
   }
   if (error instanceof ConvexError) {
     return convexErrorResponse(error);

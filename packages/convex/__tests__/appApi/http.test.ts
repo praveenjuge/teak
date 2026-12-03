@@ -259,7 +259,7 @@ describe("errors", () => {
     ).toEqual({
       status: 400,
       body: {
-        code: "INVALID_INPUT",
+        code: "INVALID_CURSOR",
         error: "The pagination cursor is invalid",
       },
     });

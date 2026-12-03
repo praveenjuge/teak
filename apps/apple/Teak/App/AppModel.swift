@@ -5,7 +5,6 @@ import Observation
 import Security
 import SwiftUI
 import TeakCore
-import TeakSync
 
 enum AppPhase: Equatable {
     case updateRequired
@@ -28,7 +27,6 @@ final class AppModel {
     private(set) var user: SessionUser?
     private(set) var sessionLoaded = false
     private(set) var isOnline = true
-    private(set) var isConnected = false
     private(set) var isConvexAuthenticated = false
     private(set) var configurationError: String?
     private(set) var keychainUnavailable = false
@@ -46,7 +44,7 @@ final class AppModel {
     init(config: TeakConfig = .current) {
         self.config = config
         session = TeakServices.session(config: config)
-        backend = TeakBackend(convexURL: config.convexURL, session: session)
+        backend = TeakBackend(config: config, session: session)
         spotlight = SpotlightIndexer(session: session)
         favoritesWidget = FavoritesWidgetWriter(backend: backend, container: config.sharedContainer)
         defaults = TeakServices.sharedDefaults(config: config)
@@ -74,7 +72,6 @@ final class AppModel {
         authMode = cachedAuthMode()
         tasks.append(Task { await self.watchSession() })
         tasks.append(Task { await self.watchAuthMode() })
-        tasks.append(Task { for await connected in self.backend.connectionStates() { self.isConnected = connected } })
         tasks.append(Task {
             for await authed in self.backend.authStates() {
                 self.isConvexAuthenticated = authed
@@ -129,6 +126,8 @@ final class AppModel {
         // `restoreSession` also connects Convex once the session reads.
         if keychainUnavailable || keychainFailed { restoreSession() }
         Task { await session.reloadIfChanged() }
+        // Nothing is pushed: what's on screen reads again as the app comes back.
+        backend.refresh()
         if isConvexAuthenticated { refreshSpotlight() }
     }
 
@@ -271,7 +270,7 @@ final class AppModel {
     func signOut() async throws {
         let token = await firstOrNil(within: .seconds(4)) { [session] in try? await session.accessToken() }
         guard let sessionId = await session.clear(), let token else { return }
-        let convex = ConvexHTTP(baseURL: config.convexURL, timeout: 10) { token }
+        let convex = AppAPI(baseURL: config.appAPIURL, timeout: 10) { _ in token }
         Task.detached {
             let _: ConvexVoid? = try? await convex.action(ConvexFunctions.revokeAuthkitSession,
                                                           ["sessionId": .string(sessionId)])

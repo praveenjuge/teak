@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import TeakCore
-import TeakSync
 
 /// Infinite scroll over `ConvexFunctions.searchCardSummaries`, like Convex's
 /// `usePaginatedQuery`: each page is its own live subscription keyed by its

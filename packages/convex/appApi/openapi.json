@@ -5522,6 +5522,9 @@
                           "isFavorited": {
                             "type": "boolean"
                           },
+                          "isProcessing": {
+                            "type": "boolean"
+                          },
                           "linkCategory": {
                             "type": "string"
                           },

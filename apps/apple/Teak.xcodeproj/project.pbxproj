@@ -29,7 +29,7 @@
 		32D18DBF4311E084D1853F5C /* TeakCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1358010ADD171359F5432971 /* TeakCore */; };
 		36BAA88FD7392559A8424D31 /* AlloVariableFriendly.woff2 in Resources */ = {isa = PBXBuildFile; fileRef = 759A827A12B43101930C74A2 /* AlloVariableFriendly.woff2 */; };
 		3B09E374EB56BA539F61359D /* RemoteImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1241428612C78B46F9261153 /* RemoteImage.swift */; };
-		3BA71F9BEC7161BD5DADDE25 /* TeakUI in Frameworks */ = {isa = PBXBuildFile; productRef = 3046B73655D6061E5C61DCCE /* TeakUI */; };
+		3BA71F9BEC7161BD5DADDE25 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 05A6A4C24A841ACBD88F153D /* PostHog */; };
 		3CFE72D197FCA573B94B309A /* SaveToTeakIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD2EBF243733EF9F23C428D /* SaveToTeakIntent.swift */; };
 		3FB93CA1D16CBC6A5741165C /* SidebarMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73BD742C40C369AC491243AC /* SidebarMainView.swift */; };
 		406A5760D80DADA5E1F337CA /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 81BE157FBAE13A3511575988 /* manifest.json */; };
@@ -67,14 +67,13 @@
 		A468F94175235B9899B77BA3 /* CardTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBEA95678E058CFC665ADECF /* CardTile.swift */; };
 		A9E00FF787473D152CD47860 /* IntentSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81E005238D5BA1EF90E3FA7 /* IntentSession.swift */; };
 		AA14AE3E3DD9CBD06D777480 /* LibraryFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CB415C3CD2A76F708857831 /* LibraryFlowTests.swift */; };
-		AB4CB582214A6AED33EF2DCD /* TeakSync in Frameworks */ = {isa = PBXBuildFile; productRef = 5CE8FF720AF1C66F003874A9 /* TeakSync */; };
+		AB4CB582214A6AED33EF2DCD /* TeakUI in Frameworks */ = {isa = PBXBuildFile; productRef = 3046B73655D6061E5C61DCCE /* TeakUI */; };
 		AC18D4A737BE12F096486102 /* FolderViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E967113DEC38E0E2D38A690 /* FolderViews.swift */; };
 		AC3D4437E1462BC4D4FB3E68 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4CC063380FDEB159F2101F64 /* AppShortcuts.xcstrings */; };
 		ADD04D6DA903EF65CC7A87F4 /* TeakCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4A0CC010CD48DA681F8998DC /* TeakCore */; };
 		AE8769CA0B4D22B2F28E644E /* SignInTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAAA31B47AA2D7E2A831C533 /* SignInTests.swift */; };
 		AF55BC39EBC04C40378BB4FD /* CardPreviews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D536980FFE491122D6407C /* CardPreviews.swift */; };
 		B33C43CAFF9E6D3A752F0878 /* SpotlightIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73398FFB255AE0403EB2DDE3 /* SpotlightIndexer.swift */; };
-		BA6AA56ECC778EF921A6A451 /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = 05A6A4C24A841ACBD88F153D /* PostHog */; };
 		BABE0E920FA931BDF96D06B5 /* AppIntents.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D606D982DC768AADB4134838 /* AppIntents.xcstrings */; };
 		C122C1D02C0878AF7F8FC1CE /* Allo-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 83CF07DB5AA88936684946E9 /* Allo-OFL.txt */; };
 		C83C290350B432DEC81C2DA8 /* CardDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C31EB7F1B7572867D99BCC /* CardDetailView.swift */; };
@@ -251,9 +250,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				E0AE5D5D8F80E276096A2F7A /* TeakCore in Frameworks */,
-				AB4CB582214A6AED33EF2DCD /* TeakSync in Frameworks */,
-				3BA71F9BEC7161BD5DADDE25 /* TeakUI in Frameworks */,
-				BA6AA56ECC778EF921A6A451 /* PostHog in Frameworks */,
+				AB4CB582214A6AED33EF2DCD /* TeakUI in Frameworks */,
+				3BA71F9BEC7161BD5DADDE25 /* PostHog in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -565,7 +563,6 @@
 			name = Teak;
 			packageProductDependencies = (
 				C514F569EE7DFB45299EF550 /* TeakCore */,
-				5CE8FF720AF1C66F003874A9 /* TeakSync */,
 				3046B73655D6061E5C61DCCE /* TeakUI */,
 				05A6A4C24A841ACBD88F153D /* PostHog */,
 			);
@@ -1332,10 +1329,6 @@
 		4A0CC010CD48DA681F8998DC /* TeakCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = TeakCore;
-		};
-		5CE8FF720AF1C66F003874A9 /* TeakSync */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = TeakSync;
 		};
 		6F6A3A42782815CB35DFE813 /* TeakUI */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -6,6 +6,7 @@ enum E2EStack {
     static let apiKey = "sk_test_default"
 
     struct Urls {
+        let appAPI: String?
         let convex: String
         let emulator: String
         let web: String
@@ -18,7 +19,8 @@ enum E2EStack {
         else {
             throw XCTSkip("Start the E2E stack and pass TEAK_E2E_CONVEX_URL and TEAK_E2E_EMULATOR_URL (scripts/ui-tests.sh does both)")
         }
-        return Urls(convex: convex, emulator: emulator, web: environment["TEAK_E2E_WEB_URL"] ?? "http://localhost:3000")
+        return Urls(appAPI: environment["TEAK_E2E_APP_API_URL"], convex: convex, emulator: emulator,
+                    web: environment["TEAK_E2E_WEB_URL"] ?? "http://localhost:3000")
     }
 
     struct Account {
@@ -36,6 +38,7 @@ enum E2EStack {
             "email": email, "email_verified": true, "first_name": "Teak", "last_name": "Test", "password": password,
         ])
         var environment = [
+            "TeakAppAPIURL": urls.appAPI ?? "",
             "TeakConvexURL": urls.convex,
             "TeakWorkOSURL": urls.emulator,
             "TeakWebURL": urls.web,

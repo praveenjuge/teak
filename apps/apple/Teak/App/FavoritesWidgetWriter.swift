@@ -1,6 +1,5 @@
 import Foundation
 import TeakCore
-import TeakSync
 import WidgetKit
 
 /// Keeps the Favorites widget's snapshot in the app group: while Convex is

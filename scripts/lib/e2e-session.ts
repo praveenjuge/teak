@@ -61,12 +61,18 @@ export interface E2eSession {
   email: string;
   response: { user: { id: string } };
   stack: StackState;
-  urls: { appOrigin: string; convexUrl: string; emulatorOrigin: string };
+  urls: {
+    apiOrigin: string;
+    appOrigin: string;
+    convexUrl: string;
+    emulatorOrigin: string;
+  };
 }
 
 export const createSession = async (label: string): Promise<E2eSession> => {
   const stack = loadE2eStack();
   const urls = {
+    apiOrigin: stack.urls.apiOrigin,
     appOrigin: stack.urls.appOrigin,
     convexUrl: stack.urls.convexUrl,
     emulatorOrigin: stack.urls.emulatorOrigin ?? "",
