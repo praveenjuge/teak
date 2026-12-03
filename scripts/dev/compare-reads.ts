@@ -10,7 +10,7 @@
  *   bun scripts/dev/compare-reads.ts [--only <pattern>] [--json <path>]
  *
  * `--only` keeps the reads whose name (`cards:getCards`, `GET /v1/cards...`)
- * matches the regular expression. Exits 1 when any read differs or fails.
+ * contains any of its `|`-separated parts, such as `cards:search|GET /v1/me`. Exits 1 when any read differs or fails.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +19,7 @@ import {
   type AppApiFunctionName,
   appApiPath,
 } from "@teak/convex/shared/appApiContract";
+import { isLocalDevelopmentUrl } from "@teak/convex/shared/localHosts";
 import { EMULATOR_API_KEY, EMULATOR_CLIENT_ID } from "./local-stack/config.ts";
 import { LOCAL_ADMIN_TOKEN } from "./teak-api.ts";
 
@@ -39,12 +40,25 @@ if (!(stack.local && stack.account && stack.urls.teakApiOrigin)) {
     "Start the local stack with teak-api first: bun run dev --local --teak-api --detach"
   );
 }
-const convexSite = `http://127.0.0.1:${stack.ports.convexSite}`;
-const teakApi = stack.urls.teakApiOrigin;
+/** An origin from the stack's state, refused unless it is on this machine. */
+const localOrigin = (value: string | undefined, what: string): string => {
+  if (!(value && isLocalDevelopmentUrl(value))) {
+    throw new Error(`${what} isn't on this machine (${value ?? "unset"})`);
+  }
+  return new URL(value).origin;
+};
+const convexSite = localOrigin(
+  `http://127.0.0.1:${stack.ports.convexSite}`,
+  "The local Convex backend"
+);
+const teakApi = localOrigin(stack.urls.teakApiOrigin, "teak-api");
+const emulator = localOrigin(stack.urls.emulatorOrigin, "The WorkOS emulator");
 
 const sessionToken = async () => {
+  // Every origin is this machine's local stack (localOrigin).
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   const response = await fetch(
-    new URL("/user_management/authenticate", stack.urls.emulatorOrigin),
+    new URL("/user_management/authenticate", emulator),
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -66,6 +80,8 @@ const bearer = (credential: string) => ({
 });
 
 const app = async (name: AppApiFunctionName, args: unknown = {}) => {
+  // Every origin is this machine's local stack (localOrigin).
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   const response = await fetch(`${convexSite}${appApiPath(name)}`, {
     method: "POST",
     headers: { ...bearer(token), "Content-Type": "application/json" },
@@ -80,6 +96,8 @@ const json = <T>(answer: { body: string }) => JSON.parse(answer.body) as T;
 const { id: apiKeyId, key: apiKey } = json<{ id: string; key: string }>(
   await app("apiKeys:createUserApiKey", { name: "compare-reads" })
 );
+// Every origin is this machine's local stack (localOrigin).
+// nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
 const me = await fetch(`${convexSite}/v1/me`, { headers: bearer(apiKey) });
 const teakUserId = ((await me.json()) as { data: { id: string } }).data.id;
 const cards = json<{ _id: string; content: string; type: string }[]>(
@@ -95,6 +113,8 @@ const words = cards
   .filter((word) => word.length > 4)
   .slice(0, 3);
 
+// Every origin is this machine's local stack (localOrigin).
+// nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
 const copy = await fetch(`${teakApi}/internal/accounts/${teakUserId}/copy`, {
   method: "POST",
   headers: bearer(LOCAL_ADMIN_TOKEN),
@@ -310,6 +330,8 @@ const library = await (async () => {
   const importJob = json<{ id: string } | null>(
     await app("dataImport:getLatestImport")
   );
+  // Every origin is this machine's local stack (localOrigin).
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   await fetch(`${teakApi}/internal/accounts/${teakUserId}/copy`, {
     method: "POST",
     headers: bearer(LOCAL_ADMIN_TOKEN),
@@ -599,6 +621,8 @@ interface Result {
 }
 
 const shadow = async (input: Record<string, unknown>) => {
+  // Every origin is this machine's local stack (localOrigin).
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   const response = await fetch(`${teakApi}/internal/shadow/reads`, {
     method: "POST",
     headers: {
@@ -614,8 +638,12 @@ const shadow = async (input: Record<string, unknown>) => {
 };
 
 const onlyAt = process.argv.indexOf("--only");
-const only = onlyAt > 0 ? new RegExp(process.argv[onlyAt + 1] ?? "") : null;
-const wanted = (name: string) => !only || only.test(name);
+const only =
+  onlyAt > 0
+    ? (process.argv[onlyAt + 1] ?? "").split("|").filter(Boolean)
+    : null;
+const wanted = (name: string) =>
+  !only || only.some((part) => name.includes(part));
 
 const results: (Result & { request: string })[] = [];
 
@@ -645,6 +673,8 @@ for (const [name, kind] of Object.entries(APP_API_FUNCTIONS) as [
 
 for (const target of V1_READS.filter((path) => wanted(`GET ${path}`))) {
   const url = new URL(target, convexSite);
+  // Every origin is this machine's local stack (localOrigin).
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   const response = await fetch(url, { headers: bearer(apiKey) });
   results.push({
     request: `GET ${target}`,
