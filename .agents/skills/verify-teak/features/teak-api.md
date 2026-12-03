@@ -4,7 +4,7 @@ teak-api (`apps/api-worker`) is the Cloudflare Worker Teak's backend is moving t
 
 ## Sub-features
 
-- `teak-api-healthz` answers 200 `{"service":"teak-api","ok":true,…}` with `global` and `vault` each `{"ok":true,"migrations":<n>}` and `core` `{"ok":true}`, or `{"ok":null,"reason":"not bound"}` where no Core Worker runs beside it. A failed check answers 503 with `ok: false` and that check's `error`.
+- `teak-api-healthz` answers 200 `{"service":"teak-api","ok":true,…}` with `global` and `vault` each `{"ok":true,"migrations":<n>}` (at least the migrations it ships) and `core` `{"ok":true}`, or `{"ok":null,"reason":"not bound"}` where no Core Worker runs beside it. A failed check answers 503 with `ok: false` and a short `error` (`unreachable`, `applied 0 of 1 migrations`, `answered 503`); the detail is in the Worker's log.
 - `teak-api-session` answers 200 `{"workosUserId","sessionId","emailVerified"}` for a valid AuthKit session token of the run's WorkOS client, and 401 `{"code":"UNAUTHENTICATED",…}` without one, for a made-up bearer, or for a real token with its signature changed.
 - `teak-api-local` runs in workerd per checkout: beside the web app under `bun run dev` (Core unbound), and in the local stack with `--teak-api` (Core bound to the local Core Worker, `urls.apiOrigin` pointing at teak-api).
 - `teak-api-deployed` answers the same healthz on its workers.dev URL, with Core reached over the production service binding.
@@ -31,7 +31,7 @@ redact() { sed -E 's/"(workosUserId|sessionId)":"[^"]+"/"\1":"<redacted>"/g'; }
 Steps:
 
 - **Health.** `curl -sS -w '  [%{http_code}]\n' "$API/v1/healthz" | tee "$E/teak-api-healthz.txt"` answers 200 with `global` and `vault` at `migrations: 1` (or the current count) and `core` `ok: true` on the local stack, `ok: null` under `bun run dev`.
-- **Session.** `curl -sS -w '  [%{http_code}]\n' -H "Authorization: Bearer $TOKEN" "$API/app/session" | redact` answers 200 with `emailVerified: true`. Without the header, with `Bearer aaa.bbb.ccc`, and with `Bearer ${TOKEN%?????}AAAAA` (signature changed), each answers 401 `UNAUTHENTICATED`. Save to `$E/teak-api-session.txt`.
+- **Session.** `curl -sS -w '  [%{http_code}]\n' -H "Authorization: Bearer $TOKEN" "$API/app/session" | redact | tee "$E/teak-api-session.txt"` answers 200 with `emailVerified: true`. Without the header, with `Bearer aaa.bbb.ccc`, and with `Bearer ${TOKEN%?????}AAAAA` (signature changed), each answers 401 `UNAUTHENTICATED`; append each with `| tee -a "$E/teak-api-session.txt"`. Every answer carries `Cache-Control: private, no-store`.
 - **Routes.** `curl -sS "$API/v1/openapi.json" | jq -c '.paths|keys'` lists every route; an unknown path such as `$API/v1/cards` answers 404 `NOT_FOUND` until a later phase adds it.
 - **Deployed.** With `API=https://teak-api.<subdomain>.workers.dev`, **Health** answers 200 with `core` `ok: true`. **Session** needs a production session token, so a deployed check stops at the 401 cases.
 

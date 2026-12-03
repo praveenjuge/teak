@@ -25,22 +25,30 @@ export const WRANGLER_REGISTRY = join(ROOT, ".agents/.state/wrangler-registry");
 export const teakApiOrigin = (ports: Pick<WorktreePorts, "teakApi">) =>
   `http://127.0.0.1:${ports.teakApi}`;
 
-interface DeployedWorker {
-  compatibility_date: string;
-  compatibility_flags: string[];
+export interface DeployedWorker {
   d1_databases: {
     binding: string;
+    database_id?: string;
     database_name: string;
     migrations_dir: string;
   }[];
-  durable_objects: { bindings: { class_name: string; name: string }[] };
-  exports: Record<string, unknown>;
-  name: string;
-  rules: unknown[];
   services: { binding: string; service: string }[];
+  vars?: Record<string, string>;
+  [key: string]: unknown;
 }
 
-const readDeployedWorker = (): DeployedWorker =>
+// Keys that only make sense for the deployed Worker: its account, where it is
+// served, and its log settings.
+const DEPLOYED_ONLY = new Set([
+  "$schema",
+  "account_id",
+  "observability",
+  "preview_urls",
+  "routes",
+  "workers_dev",
+]);
+
+export const readDeployedWorker = (): DeployedWorker =>
   Bun.JSONC.parse(
     readFileSync(join(WORKER_DIR, "wrangler.jsonc"), "utf8")
   ) as DeployedWorker;
@@ -58,23 +66,28 @@ export interface TeakApiOptions {
   workos: { apiBaseUrl?: string; clientId: string };
 }
 
-/** The local Worker's config: the deployed one, with local-only values. */
-export const teakApiConfig = (options: TeakApiOptions) => {
-  const deployed = readDeployedWorker();
+/**
+ * The local Worker's config: the deployed one without its deployed-only keys,
+ * so every binding and var it gains runs locally too, with local values for
+ * its name, entry, D1, Core Worker and WorkOS client.
+ */
+export const teakApiConfig = (
+  options: TeakApiOptions,
+  deployed: DeployedWorker = readDeployedWorker()
+) => {
+  const shared = Object.fromEntries(
+    Object.entries(deployed).filter(([key]) => !DEPLOYED_ONLY.has(key))
+  );
   return {
+    ...shared,
     name: `teak-api-${options.kind}`,
     main: join(WORKER_DIR, "src/index.ts"),
-    compatibility_date: deployed.compatibility_date,
-    compatibility_flags: deployed.compatibility_flags,
-    rules: deployed.rules,
     d1_databases: deployed.d1_databases.map((database) => ({
       ...database,
       // Local D1 keys its file by this ID; it never names a real database.
       database_id: `${database.database_name}-local`,
       migrations_dir: join(WORKER_DIR, database.migrations_dir),
     })),
-    durable_objects: deployed.durable_objects,
-    exports: deployed.exports,
     services: options.coreWorker
       ? deployed.services.map((service) =>
           service.binding === "CORE"
@@ -83,11 +96,12 @@ export const teakApiConfig = (options: TeakApiOptions) => {
         )
       : deployed.services.filter((service) => service.binding !== "CORE"),
     vars: {
+      ...deployed.vars,
       WORKOS_CLIENT_ID: options.workos.clientId,
       ...(options.workos.apiBaseUrl
         ? { WORKOS_API_BASE_URL: options.workos.apiBaseUrl }
         : {}),
-    },
+    } as Record<string, string>,
   };
 };
 
@@ -96,7 +110,13 @@ export interface RunningTeakApi {
   origin: string;
 }
 
-const wranglerEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+/**
+ * The environment for a local `wrangler` run on this checkout's stack: no
+ * account, no telemetry, and this checkout's own dev registry.
+ */
+export const localWranglerEnv = (
+  env: NodeJS.ProcessEnv
+): NodeJS.ProcessEnv => ({
   ...env,
   // Local mode needs no account; never pick up a developer's login.
   CLOUDFLARE_API_TOKEN: "",
@@ -139,7 +159,7 @@ export const startTeakApi = async (
       "--persist-to",
       persist,
     ],
-    { cwd: WORKER_DIR, env: wranglerEnv(env), timeoutMs: 120_000 }
+    { cwd: WORKER_DIR, env: localWranglerEnv(env), timeoutMs: 120_000 }
   );
   log.write(migrated.stdout);
   log.write(migrated.stderr);
@@ -168,7 +188,7 @@ export const startTeakApi = async (
     {
       cwd: WORKER_DIR,
       detached: true,
-      env: wranglerEnv(env),
+      env: localWranglerEnv(env),
       stdio: ["ignore", "pipe", "pipe"],
     }
   );

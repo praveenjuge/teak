@@ -18,9 +18,13 @@ export const fakeAuthKit = async () => {
   const keySet = createLocalJWKSet({ keys: [jwk] });
   const sign = (
     claims: JWTPayload = {},
-    { expiresIn = "5m", issuer = ISSUER, key = privateKey } = {}
-  ) =>
-    new SignJWT({
+    {
+      expiresIn = "5m" as string | null,
+      issuer = ISSUER,
+      key = privateKey,
+    } = {}
+  ) => {
+    const jwt = new SignJWT({
       sub: USER_ID,
       sid: SESSION_ID,
       email_verified: true,
@@ -28,8 +32,8 @@ export const fakeAuthKit = async () => {
     })
       .setProtectedHeader({ alg: "RS256", kid: "test" })
       .setIssuer(issuer)
-      .setIssuedAt()
-      .setExpirationTime(expiresIn)
-      .sign(key);
+      .setIssuedAt();
+    return (expiresIn ? jwt.setExpirationTime(expiresIn) : jwt).sign(key);
+  };
   return { keySet, sign };
 };

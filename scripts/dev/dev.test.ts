@@ -266,6 +266,40 @@ describe("describeStatus", () => {
     expect(text).toContain("bun run dev --push");
   });
 
+  test("names teak-api as the local stack's API once it is ready", () => {
+    const state = {
+      backend: "teak-api" as const,
+      groups: [41],
+      local: true,
+      mode: "e2e" as const,
+      ready: false,
+      logPath: "/tmp/stack.log",
+      pid: 42,
+      ports: mainWorktreePorts(),
+      startedAt: "2026-12-03T00:00:00.000Z",
+      urls: {
+        appOrigin: "http://localhost:3000",
+        apiOrigin: "http://127.0.0.1:3211",
+        convexUrl: "http://127.0.0.1:3210",
+      },
+    };
+    expect(describeStatus(mainWorktreePorts(), state)).not.toContain(
+      "teak-api"
+    );
+    const ready = describeStatus(mainWorktreePorts(), {
+      ...state,
+      ready: true,
+      urls: {
+        ...state.urls,
+        apiOrigin: "http://127.0.0.1:4104",
+        teakApiOrigin: "http://127.0.0.1:4104",
+      },
+    });
+    expect(ready).toContain(
+      "The API backend is teak-api at http://127.0.0.1:4104"
+    );
+  });
+
   test("tells a local dev stack apart from an E2E run", () => {
     const state = {
       groups: [41],

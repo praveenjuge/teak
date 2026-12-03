@@ -53,7 +53,7 @@ Agents start the stack with `bun run dev --detach`, which runs it in its own ses
 
 - Web app: http://localhost:3000 (each git worktree gets its own ports; `bun run dev --status` prints them)
 - Docs (proxies `/api` and `/mcp` to the development deployment): http://localhost:3001
-- teak-api, the backend Teak is moving to, in workerd: http://127.0.0.1:4104/v1/healthz ([teak-api](/docs/architecture#teak-api-appsapi-worker))
+- teak-api, the backend Teak is moving to, in workerd: http://127.0.0.1:4104/v1/healthz (in a worktree, `bun run dev --status` prints its port; [teak-api](/docs/architecture#teak-api-appsapi-worker))
 - iPhone, iPad and Mac app with its Safari extension: Xcode (`apps/apple`)
 - Android app: Gradle (`apps/android`)
 

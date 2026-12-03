@@ -249,7 +249,8 @@ const describeRunning = (running: StackState): string[] => {
   }
   return [
     `  ${running.ready ? "Running" : "Starting"} at ${running.urls.appOrigin} (pid ${running.pid}). Stop it with \`bun run dev --stop\`.`,
-    ...(running.backend === "teak-api"
+    // Until it's ready, urls.apiOrigin still names the Convex backend.
+    ...(running.backend === "teak-api" && running.ready
       ? [
           `  The API backend is teak-api at ${running.urls.apiOrigin}; the web app stays on the local Convex backend.`,
         ]
@@ -431,6 +432,13 @@ const runDetached = async (
       console.log(describeStatus(await resolveWorktree(ROOT), running));
       console.error(
         `Another stack is using this checkout's ports; stop it with \`bun run dev --stop\` first.`
+      );
+      return 1;
+    }
+    if (local && (running.backend === "teak-api") !== teakApi) {
+      console.log(describeStatus(await resolveWorktree(ROOT), running));
+      console.error(
+        `This checkout's local stack is already running ${running.backend === "teak-api" ? "with" : "without"} teak-api as its backend; stop it with \`bun run dev --stop\` and start it again${teakApi ? " with" : " without"} \`--teak-api\`.`
       );
       return 1;
     }

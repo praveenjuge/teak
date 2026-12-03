@@ -34,9 +34,13 @@ describe("verifyWorkosSession", () => {
     expect(await verify(connect)).toBeNull();
   });
 
-  test("refuses an expired token", async () => {
-    const token = await authKit.sign({}, { expiresIn: "-1s" });
-    expect(await verify(token)).toBeNull();
+  test("refuses an expired token, or one that never expires", async () => {
+    expect(
+      await verify(await authKit.sign({}, { expiresIn: "-1s" }))
+    ).toBeNull();
+    expect(
+      await verify(await authKit.sign({}, { expiresIn: null }))
+    ).toBeNull();
   });
 
   test("refuses a token signed with another key", async () => {
@@ -74,11 +78,18 @@ describe("verifyWorkosSession", () => {
 
   test("throws when WorkOS's keys can't be read", async () => {
     const token = await authKit.sign();
-    const unreachable = () =>
-      Promise.reject(new errors.JWKSTimeout("request timed out"));
-    expect(
-      verifyWorkosSession(token, { clientId: CLIENT_ID, keySet: unreachable })
-    ).rejects.toThrow("timed out");
+    // A timeout, and jose's generic error for a non-200 or non-JSON answer.
+    for (const failure of [
+      new errors.JWKSTimeout("request timed out"),
+      new errors.JOSEError(
+        "Expected 200 OK from the JSON Web Key Set HTTP response"
+      ),
+    ]) {
+      const keySet = () => Promise.reject(failure);
+      expect(
+        verifyWorkosSession(token, { clientId: CLIENT_ID, keySet })
+      ).rejects.toBe(failure);
+    }
   });
 });
 

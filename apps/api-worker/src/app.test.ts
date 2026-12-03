@@ -62,6 +62,26 @@ describe("GET /v1/healthz", () => {
     expect(vaultNames).toEqual(["__healthz__"]);
   });
 
+  test("passes a database a newer Worker migrated further", async () => {
+    const response = await get(
+      "/v1/healthz",
+      stubEnv({ d1Migrations: async () => 2, vaultMigrations: async () => 2 })
+    );
+    expect(response.status).toBe(200);
+  });
+
+  test("gives the Core Worker 5 seconds to answer", async () => {
+    let signal: AbortSignal | undefined;
+    const core = {
+      fetch: (_: string, init?: RequestInit) => {
+        signal = init?.signal ?? undefined;
+        return Promise.resolve(Response.json({ ok: true }));
+      },
+    };
+    await get("/v1/healthz", { ...stubEnv(), CORE: core } as unknown as Env);
+    expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
   test("answers 200 with the Core Worker unbound", async () => {
     const env = { ...stubEnv(), CORE: undefined };
     const response = await get("/v1/healthz", env);
@@ -77,14 +97,14 @@ describe("GET /v1/healthz", () => {
       [
         { d1Migrations: async () => 0 },
         "global",
-        { ok: false, error: "no migrations applied" },
+        { ok: false, error: "applied 0 of 1 migrations" },
       ],
       [
         {
           d1Migrations: () => Promise.reject(new Error("no such table")),
         },
         "global",
-        { ok: false, error: "no such table" },
+        { ok: false, error: "unreachable" },
       ],
       [
         { vaultMigrations: async () => 0 },
@@ -99,7 +119,7 @@ describe("GET /v1/healthz", () => {
       [
         { core: () => Promise.reject(new Error("connection refused")) },
         "core",
-        { ok: false, error: "connection refused" },
+        { ok: false, error: "unreachable" },
       ],
     ];
     for (const [stubs, check, expected] of cases) {
@@ -165,6 +185,18 @@ describe("routes", () => {
       "/app/session",
       "/v1/healthz",
     ]);
+  });
+
+  test("lets no cache keep an answer", async () => {
+    const token = await authKit.sign();
+    for (const [path, headers] of [
+      ["/v1/healthz", {}],
+      ["/app/session", { Authorization: `Bearer ${token}` }],
+      ["/app/session", {}],
+    ] as const) {
+      const response = await get(path, stubEnv(), headers);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    }
   });
 
   test("answers 404 for an unknown route", async () => {

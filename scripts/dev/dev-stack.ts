@@ -219,6 +219,17 @@ export const startDevStack = async (
   });
 
   let stopping = false;
+  // Recorded once spawned, so `--stop` and the pusher's rewrites of
+  // `groups` keep teak-api from the start.
+  const teakApiReady = teakApiStarting.then((api) => {
+    teakApi = api;
+    if (api && !stopping) {
+      state.urls.teakApiOrigin = api.origin;
+      state.groups = [...new Set([...state.groups, ...groupPids()])];
+      writeState();
+    }
+    return api;
+  });
   let finish: () => void = () => undefined;
   const exited = new Promise<void>((resolve) => {
     finish = resolve;
@@ -350,16 +361,11 @@ export const startDevStack = async (
     throw error;
   }
 
-  teakApi = await teakApiStarting;
-  if (teakApi) {
-    state.urls.teakApiOrigin = teakApi.origin;
-    state.groups = [...state.groups, teakApi.child.pid].filter(
-      (pid): pid is number => Boolean(pid)
-    );
-    writeState();
+  const api = await teakApiReady;
+  if (api) {
     try {
-      await waitFor(`${teakApi.origin}/v1/healthz`, teakApi.child, 90_000);
-      notes.push(`teak-api answers at ${teakApi.origin}/v1/healthz.`);
+      await waitFor(`${api.origin}/v1/healthz`, api.child, 90_000);
+      notes.push(`teak-api answers at ${api.origin}/v1/healthz.`);
     } catch (error) {
       notes.push(
         `teak-api didn't answer (${(error as Error).message}); see the log.`

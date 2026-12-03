@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildWorkflowRpcSecretPayload } from "@teak/files-protocol";
-import { WRANGLER_REGISTRY } from "../teak-api.ts";
+import { localWranglerEnv, WRANGLER_REGISTRY } from "../teak-api.ts";
 import {
   coreWorkerOrigin,
   E2E_EMAIL_INBOUND_SIGNING_SECRET,
@@ -215,14 +215,9 @@ export const startCoreWorker = (
     {
       cwd: WORKER_DIR,
       detached: true,
-      env: {
-        ...env,
-        // Local mode needs no account; never pick up a developer's login.
-        CLOUDFLARE_API_TOKEN: "",
-        // teak-api finds it here, and no other checkout's Workers do.
-        WRANGLER_REGISTRY_PATH: WRANGLER_REGISTRY,
-        WRANGLER_SEND_METRICS: "false",
-      },
+      // teak-api finds it in this checkout's registry, and no other
+      // checkout's Workers do.
+      env: localWranglerEnv(env),
       stdio: ["ignore", "pipe", "pipe"],
     }
   );

@@ -126,6 +126,12 @@ export const createApp = ({
 }: AppOptions = {}) => {
   const app = new OpenAPIHono<AppEnv>();
 
+  // Every answer is about one caller or one moment; no cache keeps any.
+  app.use("*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "private, no-store");
+  });
+
   app.openapi(healthzRoute, async (c) => {
     const health = await checkHealth(c.env);
     return c.json(

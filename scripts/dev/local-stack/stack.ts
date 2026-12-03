@@ -167,13 +167,18 @@ export const startStack = async (
   };
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
+  // The stack ends when the backend its clients call exits: Convex, and
+  // teak-api where it runs.
+  let finish: () => void = () => undefined;
   const exited = new Promise<void>((resolve) => {
-    convex.once("exit", () => {
-      if (!stopping) {
-        resolve();
-      }
-    });
+    finish = resolve;
   });
+  const backendExited = () => {
+    if (!stopping) {
+      finish();
+    }
+  };
+  convex.once("exit", backendExited);
 
   try {
     if (backend === "teak-api") {
@@ -191,6 +196,7 @@ export const startStack = async (
         },
         env
       );
+      teakApi.child.once("exit", backendExited);
       state.backend = backend;
       state.groups.push(...(teakApi.child.pid ? [teakApi.child.pid] : []));
       saveState();

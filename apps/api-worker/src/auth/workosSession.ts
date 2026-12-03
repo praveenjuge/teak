@@ -45,12 +45,18 @@ export const workosKeySet = (
 };
 
 // Failures that say nothing about the token: WorkOS's keys couldn't be read.
-const KEY_SET_FAILURES = new Set(["ERR_JWKS_TIMEOUT", "ERR_JWKS_INVALID"]);
+// jose throws its generic code only when the key set's response isn't a 200
+// or isn't JSON; every token failure has a code of its own.
+const KEY_SET_FAILURES = new Set([
+  "ERR_JWKS_TIMEOUT",
+  "ERR_JWKS_INVALID",
+  "ERR_JOSE_GENERIC",
+]);
 
 /**
  * The caller of an AuthKit session token, or null when the token isn't one:
- * a bad signature, another issuer, expired, or without a WorkOS user and
- * session. The rules Convex's auth config and `securitySessions.ts` apply:
+ * a bad signature, another issuer, expired or without an expiry, or without
+ * a WorkOS user and session. The rules Convex's auth config and `securitySessions.ts` apply:
  * RS256 signed by the client's keys, issued by
  * `https://api.workos.com/user_management/<client>`, and no audience check.
  * Throws when WorkOS's keys can't be read, which is not the caller's fault.
@@ -67,6 +73,8 @@ export const verifyWorkosSession = async (
     ({ payload } = await jwtVerify(token, keySet, {
       algorithms: ["RS256"],
       issuer: workosIssuer(clientId),
+      // jose checks expiry only when the claim is there.
+      requiredClaims: ["exp"],
     }));
   } catch (error) {
     if (
