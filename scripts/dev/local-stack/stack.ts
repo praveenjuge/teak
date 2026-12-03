@@ -141,6 +141,8 @@ export const startStack = async (
 
   const { save: saveState, state } = recordStartingStack(ROOT, {
     ...(options.watch ? { local: true } : {}),
+    // From the start, so a second `--teak-api --detach` sees the same stack.
+    ...(backend === "teak-api" ? { backend } : {}),
     groups: [convex.pid, coreWorker.child.pid].filter(
       (pid): pid is number => pid !== undefined
     ),
@@ -206,7 +208,6 @@ export const startStack = async (
         env
       );
       teakApi.child.once("exit", backendExited);
-      state.backend = backend;
       state.groups.push(...(teakApi.child.pid ? [teakApi.child.pid] : []));
       saveState();
     }

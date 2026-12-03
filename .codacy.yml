@@ -1,6 +1,7 @@
+---
 # SQLint parses SQL as PostgreSQL; teak-api's migrations are SQLite that
 # Drizzle generates (backtick identifiers), so it can't read them.
 engines:
-  sqlint:
+  SQLint:
     exclude_paths:
       - "apps/api-worker/migrations/**"

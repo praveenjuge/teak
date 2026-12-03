@@ -10,6 +10,7 @@ import {
   needsWebEnv,
   parseDevArgs,
   planDevLaunch,
+  runsRequestedBackend,
   statusReport,
   usesWebStack,
 } from "./dev.ts";
@@ -264,6 +265,29 @@ describe("describeStatus", () => {
     expect(text).toContain("bun run dev --stop");
     expect(text).toContain("dev+mac-main@example.org");
     expect(text).toContain("bun run dev --push");
+  });
+
+  test("matches a running local stack's backend with --teak-api", () => {
+    const starting = {
+      groups: [41],
+      local: true,
+      mode: "e2e" as const,
+      ready: false,
+      logPath: "/tmp/stack.log",
+      pid: 42,
+      ports: mainWorktreePorts(),
+      startedAt: "2026-12-03T00:00:00.000Z",
+      urls: {
+        appOrigin: "http://localhost:3000",
+        apiOrigin: "http://127.0.0.1:3211",
+        convexUrl: "http://127.0.0.1:3210",
+      },
+    };
+    expect(runsRequestedBackend(starting, false)).toBe(true);
+    expect(runsRequestedBackend(starting, true)).toBe(false);
+    const teakApi = { ...starting, backend: "teak-api" as const };
+    expect(runsRequestedBackend(teakApi, true)).toBe(true);
+    expect(runsRequestedBackend(teakApi, false)).toBe(false);
   });
 
   test("names teak-api as the local stack's API once it is ready", () => {

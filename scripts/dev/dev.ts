@@ -236,6 +236,16 @@ const stopStack = async (): Promise<number> => {
   return 0;
 };
 
+/**
+ * Whether a running local stack has the backend `--teak-api` asks for. The
+ * stack records its backend when it starts, so this holds while it starts too.
+ */
+export const runsRequestedBackend = (
+  running: StackState,
+  teakApi: boolean
+): boolean =>
+  (running.backend ?? "convex") === (teakApi ? "teak-api" : "convex");
+
 // Recorded when the stack starts, so a second `--local --detach` and
 // `--status` see it as local before its account is seeded.
 const isLocalDevStack = (running: StackState | null): boolean =>
@@ -435,7 +445,7 @@ const runDetached = async (
       );
       return 1;
     }
-    if (local && (running.backend === "teak-api") !== teakApi) {
+    if (local && !runsRequestedBackend(running, teakApi)) {
       console.log(describeStatus(await resolveWorktree(ROOT), running));
       console.error(
         `This checkout's local stack is already running ${running.backend === "teak-api" ? "with" : "without"} teak-api as its backend; stop it with \`bun run dev --stop\` and start it again${teakApi ? " with" : " without"} \`--teak-api\`.`
