@@ -132,7 +132,7 @@ test("the docs state the main checkout's ports", () => {
     `The main checkout keeps web ${p.web}, docs ${p.docs} and extension ${p.extension}.`
   );
   expect(read("apps/docs/content/docs/(open-source)/testing.mdx")).toContain(
-    `The main checkout uses web ${p.web}, Convex ${p.convex}/${p.convexSite}, the emulator ${p.emulator}/${p.emulatorUpstream} and the Core Worker ${p.coreWorker} (its inspector on ${p.coreWorkerInspector})`
+    `The main checkout uses web ${p.web}, Convex ${p.convex}/${p.convexSite}, the emulator ${p.emulator}/${p.emulatorUpstream} and the Core Worker ${p.coreWorker} (its inspector on ${p.coreWorkerInspector}), and teak-api ${p.teakApi} (its inspector on ${p.teakApiInspector})`
   );
 });
 

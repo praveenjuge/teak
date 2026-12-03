@@ -46,6 +46,7 @@ Each feature file has an H1 title and one paragraph on the user-visible behavior
 - [Pinned cards](./pinning.md) covers pinning up to 12 cards from menus, `P` and the API, MCP, SDK and CLI, the "Pinned" row, reordering, unpinning, `is:pinned`, and pins in exports and imports.
 - [Search operators](./search-operators.md) covers `-` exclusions, uppercase `OR` and parentheses in search, smart folders, the API, CLI and MCP, and their suggestions, pills and help.
 - [Tables in notes](./note-tables.md) covers `/table`, cell keys, the ⋯ menu and Alt+F10, pasting, Focus, round-trips and table text on tiles.
+- [teak-api](./teak-api.md) covers the dark Worker replacing Convex: `/v1/healthz` (D1, a UserVault, the Core Worker over its binding) and `/app/session` (AuthKit token checks), under `bun run dev`, on the local stack with `--teak-api`, and deployed.
 - [Card processing](./card-processing.md) covers the background work after a save, read through the local Core Worker's runs, logs, files and crons in Cloudflare's Local Explorer.
 - [Self-hosting](./self-hosting.md) covers `bun run deploy:self-host` (`self-host/.env`, `--with-secrets`), booting the self-host config with `wrangler dev`, the `default` AI Gateway, telemetry off until the self-hoster's own PostHog token, and `BILLING_DISABLED` giving every account Pro.
 - [Save by email](./save-by-email.md) covers the Settings switch, mail becoming cards tagged email, attachments, and what's refused or dropped.

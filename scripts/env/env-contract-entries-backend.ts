@@ -3,16 +3,21 @@ import { type EnvVarSpec, spec } from "./env-contract-types.ts";
 
 export const BACKEND_ENTRIES: EnvVarSpec[] = [
   spec("WORKOS_CLIENT_ID", {
-    owners: ["@teak/convex", "@teak/web"],
-    targets: ["convex", "web"],
+    owners: ["@teak/convex", "@teak/web", "@teak/api-worker"],
+    targets: ["convex", "web", "api-worker"],
     profiles: ["local", "preview", "production"],
     secret: false,
     validation: "string",
-    providers: ["convex-dashboard", "dotenv-local", "wrangler-secret"],
+    providers: [
+      "convex-dashboard",
+      "dotenv-local",
+      "wrangler-secret",
+      "wrangler-var",
+    ],
     required: true,
     requiredIn: ["local", "preview", "production"],
     implicit: true,
-    note: "Convex-managed source, synced by setup to the web server dotenv (the teak-app Worker's secret by hand) for the same deployment. Local and CI use a WorkOS staging environment; production stays separate.",
+    note: "Convex-managed source, synced by setup to the web server dotenv (the teak-app Worker's secret by hand) for the same deployment. Local and CI use a WorkOS staging environment; production stays separate. teak-api holds the production client as a Wrangler var; its local runs pass the web dotenv's or the emulator's.",
   }),
   spec("WORKOS_API_KEY", {
     owners: ["@teak/convex"],
@@ -64,14 +69,14 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     })
   ),
   spec("WORKOS_API_BASE_URL", {
-    owners: ["@teak/convex"],
-    targets: ["convex"],
+    owners: ["@teak/convex", "@teak/api-worker"],
+    targets: ["convex", "api-worker"],
     profiles: ["e2e"],
     secret: false,
     validation: "url",
     providers: ["convex-dashboard", "shell"],
     required: false,
-    note: "Unset in hosted deployments. Only the E2E suite's local backend sets it, to the WorkOS emulator's loopback origin.",
+    note: "Unset in hosted deployments. Only the E2E suite's local backend, and teak-api on the local stack, set it, to the WorkOS emulator's loopback origin.",
   }),
   spec("SITE_URL", {
     owners: ["@teak/convex"],

@@ -2,6 +2,7 @@ export type EnvTarget =
   | "web"
   | "convex"
   | "core-worker"
+  | "api-worker"
   | "extension"
   | "cli"
   | "raycast"

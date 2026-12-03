@@ -24,6 +24,8 @@ export interface StackUrls {
   appOrigin: string;
   convexUrl: string;
   emulatorOrigin?: string;
+  /** teak-api in workerd, where this stack runs it (`/v1/healthz`). */
+  teakApiOrigin?: string;
 }
 
 export const stackStatePath = (root: string): string =>
@@ -31,6 +33,11 @@ export const stackStatePath = (root: string): string =>
 
 export interface StackState {
   account?: { email: string; password: string };
+  /**
+   * The local stack's backend: Convex, or teak-api (`--teak-api`), which then
+   * answers at `urls.apiOrigin` while the web app stays on Convex.
+   */
+  backend?: "convex" | "teak-api";
   groups: number[];
   local?: boolean;
   logPath: string;

@@ -11,7 +11,7 @@ import {
   type StackUrls,
 } from "@teak/scripts/lib/stack-state";
 
-type E2eUrls = Required<StackUrls>;
+type E2eUrls = Required<Omit<StackUrls, "teakApiOrigin">>;
 
 // Hermetic suites (auth-runtime) route every request themselves. They opt in
 // with TEAK_E2E_HERMETIC=1 and get origins on a reserved TLD that no real

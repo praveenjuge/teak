@@ -10,11 +10,18 @@ import { prepareCheckout } from "../../setup/setup.ts";
 import { resolveWorktree } from "../worktree-env.ts";
 import { localBackendEnv, setupBackend } from "./backend.ts";
 import { seedLocalDevAccount } from "./devAccount.ts";
-import { type RunningStack, STACK_LOG_PATH, startStack } from "./stack.ts";
+import {
+  type RunningStack,
+  STACK_LOG_PATH,
+  type StackBackend,
+  startStack,
+} from "./stack.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 
 export interface LocalStackOptions {
+  /** The backend API clients use (`--teak-api`); Convex by default. */
+  backend?: StackBackend;
   /** Watch the backend and seed the dev account, for `bun run dev --local`. */
   dev?: boolean;
   /**
@@ -41,6 +48,7 @@ const dashboardDownloadCrashed = () => {
 
 /** Starts the stack, runs `whileUp` or waits for it to exit, and stops it. */
 export const runLocalStack = async ({
+  backend = "convex",
   dev = false,
   whileUp,
 }: LocalStackOptions = {}): Promise<number> => {
@@ -65,6 +73,7 @@ export const runLocalStack = async ({
   }
 
   const startOptions = {
+    backend,
     echo: false,
     env,
     ports,
@@ -94,7 +103,7 @@ export const runLocalStack = async ({
   let exitCode = 1;
   try {
     console.log(
-      `${dev ? "Local dev" : "E2E"} stack is up: web ${stack.urls.appOrigin}, API ${stack.urls.apiOrigin}, WorkOS emulator ${stack.urls.emulatorOrigin}. Logs: ${STACK_LOG_PATH}`
+      `${dev ? "Local dev" : "E2E"} stack is up: web ${stack.urls.appOrigin}, API ${stack.urls.apiOrigin}${backend === "teak-api" ? " (teak-api)" : ""}, WorkOS emulator ${stack.urls.emulatorOrigin}. Logs: ${STACK_LOG_PATH}`
     );
     if (whileUp) {
       exitCode = await whileUp(env);
@@ -111,5 +120,10 @@ export const runLocalStack = async ({
 };
 
 if (import.meta.main) {
-  process.exit(await runLocalStack({ dev: process.argv.includes("--dev") }));
+  process.exit(
+    await runLocalStack({
+      backend: process.argv.includes("--teak-api") ? "teak-api" : "convex",
+      dev: process.argv.includes("--dev"),
+    })
+  );
 }

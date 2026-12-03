@@ -28,6 +28,7 @@ describe("parseDevArgs", () => {
       local: false,
       push: false,
       target: "web",
+      teakApi: false,
       wait: false,
     });
   });
@@ -48,6 +49,15 @@ describe("parseDevArgs", () => {
     expect(() => parseDevArgs(["--local", "--push"])).toThrow("--push");
     expect(() => parseDevArgs(["extension", "--local"])).toThrow("web stack");
     expect(() => parseDevArgs(["--all", "--local"])).toThrow("web stack");
+  });
+
+  test("--teak-api runs teak-api as the local stack's backend", () => {
+    expect(parseDevArgs(["--local", "--teak-api"])).toMatchObject({
+      local: true,
+      teakApi: true,
+    });
+    expect(() => parseDevArgs(["--teak-api"])).toThrow("--local");
+    expect(() => parseDevArgs(["--detach", "--teak-api"])).toThrow("--local");
   });
 
   test("parses --push, --status and --stop for the web stack", () => {
@@ -320,12 +330,17 @@ describe("planDevLaunch", () => {
     {
       argv: ["--local"],
       hasNodeModules: true,
-      launch: { detach: false, install: false, kind: "local" },
+      launch: { detach: false, install: false, kind: "local", teakApi: false },
+    },
+    {
+      argv: ["--local", "--teak-api"],
+      hasNodeModules: true,
+      launch: { detach: false, install: false, kind: "local", teakApi: true },
     },
     {
       argv: ["--local", "--detach"],
       hasNodeModules: false,
-      launch: { detach: true, install: true, kind: "local" },
+      launch: { detach: true, install: true, kind: "local", teakApi: false },
     },
     {
       argv: ["extension"],
@@ -365,6 +380,7 @@ test("--local runs the local stack in dev mode, without .env files", () => {
     join(ROOT, "scripts/dev/local-stack/run.ts"),
     "--dev",
   ]);
+  expect(localStackCommand(true).at(-1)).toBe("--teak-api");
   expect(existsSync(join(ROOT, "scripts/dev/local-stack/run.ts"))).toBe(true);
 });
 

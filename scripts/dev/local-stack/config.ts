@@ -9,6 +9,8 @@ export type StackPorts = Pick<
   | "emulatorUpstream"
   | "coreWorker"
   | "coreWorkerInspector"
+  | "teakApi"
+  | "teakApiInspector"
   | "web"
 >;
 
@@ -22,7 +24,9 @@ export const EMULATOR_COOKIE_PASSWORD =
 export const coreWorkerOrigin = (ports: Pick<StackPorts, "coreWorker">) =>
   `http://127.0.0.1:${ports.coreWorker}`;
 
-export const stackUrls = (ports: StackPorts): Required<StackUrls> => ({
+export const stackUrls = (
+  ports: StackPorts
+): Required<Omit<StackUrls, "teakApiOrigin">> => ({
   appOrigin: `http://localhost:${ports.web}`,
   convexUrl: `http://127.0.0.1:${ports.convex}`,
   apiOrigin: `http://127.0.0.1:${ports.convexSite}`,

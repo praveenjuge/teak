@@ -35,17 +35,19 @@ describe("worktree-env", () => {
       emulatorUpstream: 4321,
       coreWorker: 4322,
       coreWorkerInspector: 4323,
+      teakApi: 4324,
+      teakApiInspector: 4325,
       siteUrl: "http://localhost:4300",
     });
-    expect(new Set(stackPorts(ports)).size).toBe(9);
+    expect(new Set(stackPorts(ports)).size).toBe(11);
   });
 
-  test("a slot reserves the emulator upstream and the Core Worker ports", () => {
+  test("a slot reserves the emulator upstream, Core Worker and teak-api ports", () => {
     expect(stackPorts(slotPorts(3))).toEqual(
-      expect.arrayContaining([4321, 4322, 4323])
+      expect.arrayContaining([4321, 4322, 4323, 4324, 4325])
     );
     expect(stackPorts(mainWorktreePorts())).toEqual(
-      expect.arrayContaining([4101, 4102, 4103])
+      expect.arrayContaining([4101, 4102, 4103, 4104, 4105])
     );
   });
 
