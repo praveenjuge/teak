@@ -16,6 +16,7 @@ import { isPortInUse, type WorktreePorts } from "../worktree-env.ts";
 import { localBackendEnv } from "./backend.ts";
 import { EMULATOR_CLIENT_ID, emulatorWebEnv, stackUrls } from "./config.ts";
 import {
+  coreWorkerDeploymentVars,
   E2E_CORE_WORKER,
   e2eWorkflowRpcSecret,
   startCoreWorker,
@@ -204,6 +205,10 @@ export const startStack = async (
           copySource: {
             convexSiteUrl: urls.apiOrigin,
             rpcSecret: e2eWorkflowRpcSecret(urls.apiOrigin),
+          },
+          files: {
+            base: coreWorkerDeploymentVars(ports).FILES_BASE,
+            signingSecret: coreWorkerDeploymentVars(ports).FILES_SIGNING_SECRET,
           },
           fresh: true,
           kind: "e2e",

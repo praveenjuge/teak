@@ -1,0 +1,475 @@
+import type { Doc } from "@teak/convex/_generated/dataModel";
+import { applyQuoteFormattingToList } from "@teak/convex/shared/quoteFormatting";
+import type { FilesImageRendition } from "@teak/files-protocol";
+import { asc, eq } from "drizzle-orm";
+import { cardTextContents } from "../../vault/schema";
+import type { ReadContext, ReadEnv } from "../context";
+import { documentsFrom } from "../documents";
+import { tryResolveImageUrl, tryResolveObjectUrl } from "./fileUrls";
+
+// The last step of every read that returns cards, as `card/queryUtils.ts`
+// takes it on Convex: sign each card's file links (full, grid or summary
+// renditions), drop what a list doesn't show, and show quote cards without
+// their quote marks.
+
+export type CardDoc = Doc<"cards">;
+
+export interface LinkPreviewMediaUrl {
+  contentType?: string;
+  height?: number;
+  posterContentType?: string;
+  posterHeight?: number;
+  posterUrl?: string;
+  posterWidth?: number;
+  type: "image" | "video";
+  url: string;
+  width?: number;
+}
+
+export type CardWithUrls = Omit<
+  CardDoc,
+  "workflowArtifactKeys" | "aiOcrText"
+> & {
+  aiOcrText?: string;
+  aiTranscript?: string;
+  articleImageUrls?: string[];
+  articleUrl?: string;
+  compactUrl?: string;
+  detailUrl?: string;
+  fileUrl?: string;
+  hasOcrText?: true;
+  hasThumbnailOverride?: true;
+  linkPreviewImageUrl?: string;
+  linkPreviewMedia?: LinkPreviewMediaUrl[];
+  matchedByMeaning?: true;
+  placeholderUrl?: string;
+  screenshotUrl?: string;
+  scrubUrl?: string;
+  thumbnailUrl?: string;
+};
+
+export type AttachCardUrls = (
+  env: ReadEnv,
+  cards: CardDoc[]
+) => Promise<CardWithUrls[]>;
+
+/** An object without its `undefined` fields, as Convex returns values. */
+export const withoutUndefined = <T extends Record<string, unknown>>(
+  value: T
+): T =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, inner]) => inner !== undefined)
+  ) as T;
+
+/**
+ * A card without its image text, which only its detail shows;
+ * `hasOcrText` says it has some.
+ */
+export const omitCardText = <
+  T extends { aiOcrText?: string; aiTranscript?: string },
+>(
+  card: T
+): Omit<T, "aiOcrText" | "aiTranscript"> & { hasOcrText?: true } => {
+  const { aiOcrText, aiTranscript: _aiTranscript, ...rest } = card;
+  return {
+    ...rest,
+    ...(aiOcrText?.trim() ? { hasOcrText: true as const } : {}),
+  };
+};
+
+const resolveImageRenditions = async (
+  env: ReadEnv,
+  key: string,
+  renditions: readonly FilesImageRendition[]
+): Promise<Partial<Record<FilesImageRendition, string>>> => {
+  const resolved = await Promise.all(
+    renditions.map(
+      async (rendition) =>
+        [rendition, await tryResolveImageUrl(env, key, rendition)] as const
+    )
+  );
+  return Object.fromEntries(
+    resolved.filter((entry): entry is [FilesImageRendition, string] =>
+      Boolean(entry[1])
+    )
+  );
+};
+
+interface CardStorageKeys {
+  fileKey?: string;
+  linkPreviewImageKey?: string;
+  linkPreviewMedia?: {
+    contentType?: string;
+    height?: number;
+    posterContentType?: string;
+    posterHeight?: number;
+    posterKey?: string;
+    posterWidth?: number;
+    storageKey: string;
+    type: "image" | "video";
+    width?: number;
+  }[];
+  screenshotKey?: string;
+  scrubKey?: string;
+  thumbnailKey?: string;
+  thumbnailOverrideKey?: string;
+}
+
+/** `attachFileUrls`: every link a card shows, full size unless `gridOnly`. */
+export const attachFileUrls = async (
+  env: ReadEnv,
+  cards: CardDoc[],
+  options: { gridOnly?: boolean } = {}
+): Promise<CardWithUrls[]> => {
+  const storageKeys = new Set<string>();
+  const gridImageKeys = new Set<string>();
+  const keysByCard = new Map<string, CardStorageKeys>();
+
+  for (const card of cards) {
+    const keys: CardStorageKeys = {};
+    if (card.fileKey) {
+      if (!(options.gridOnly && card.type === "image")) {
+        storageKeys.add(card.fileKey);
+      }
+      keys.fileKey = card.fileKey;
+    }
+    if (card.thumbnailKey) {
+      gridImageKeys.add(card.thumbnailKey);
+      keys.thumbnailKey = card.thumbnailKey;
+    }
+    if (card.scrubKey && card.fileMetadata?.scrub) {
+      storageKeys.add(card.scrubKey);
+      keys.scrubKey = card.scrubKey;
+    }
+    const preview = card.metadata?.linkPreview;
+    if (preview?.imageStorageKey) {
+      gridImageKeys.add(preview.imageStorageKey);
+      keys.linkPreviewImageKey = preview.imageStorageKey;
+    }
+    if (card.thumbnailOverride) {
+      gridImageKeys.add(card.thumbnailOverride.storageKey);
+      keys.thumbnailOverrideKey = card.thumbnailOverride.storageKey;
+    }
+    const media = (preview?.media ?? []).flatMap((item) => {
+      if (!item.storageKey) {
+        return [];
+      }
+      if (item.type === "video") {
+        storageKeys.add(item.storageKey);
+      }
+      if (item.posterStorageKey) {
+        gridImageKeys.add(item.posterStorageKey);
+      }
+      if (item.type === "image") {
+        gridImageKeys.add(item.storageKey);
+      }
+      return [
+        {
+          type: item.type,
+          storageKey: item.storageKey,
+          posterKey: item.posterStorageKey,
+          contentType: item.contentType,
+          width: item.width,
+          height: item.height,
+          posterContentType: item.posterContentType,
+          posterWidth: item.posterWidth,
+          posterHeight: item.posterHeight,
+        },
+      ];
+    });
+    if (media.length) {
+      keys.linkPreviewMedia = media;
+    }
+    if (preview?.screenshotStorageKey) {
+      gridImageKeys.add(preview.screenshotStorageKey);
+      keys.screenshotKey = preview.screenshotStorageKey;
+    }
+    keysByCard.set(card._id, keys);
+  }
+
+  const fileNamesByKey = new Map(
+    cards.flatMap((card) =>
+      card.fileKey
+        ? [[card.fileKey, card.fileMetadata?.fileName ?? null] as const]
+        : []
+    )
+  );
+  const urlMap = new Map(
+    await Promise.all(
+      [...storageKeys].map(
+        async (key) =>
+          [
+            key,
+            await tryResolveObjectUrl(env, key, fileNamesByKey.get(key)),
+          ] as const
+      )
+    )
+  );
+  const gridUrlMap = new Map(
+    await Promise.all(
+      [...gridImageKeys].map(
+        async (key) =>
+          [key, await tryResolveImageUrl(env, key, "grid")] as const
+      )
+    )
+  );
+  const imageRenditions = new Map(
+    await Promise.all(
+      cards
+        .filter((card) => card.type === "image" && card.fileKey)
+        .map(
+          async (card) =>
+            [
+              card._id,
+              await resolveImageRenditions(
+                env,
+                card.fileKey as string,
+                options.gridOnly
+                  ? ["compact", "grid"]
+                  : ["compact", "detail", "tiny", "grid"]
+              ),
+            ] as const
+        )
+    )
+  );
+
+  return cards.map((stored) => {
+    const { workflowArtifactKeys: _artifacts, ...card } = stored;
+    const keys = keysByCard.get(card._id) ?? {};
+    const linkPreviewMedia = keys.linkPreviewMedia?.flatMap((item) => {
+      const url =
+        item.type === "image"
+          ? gridUrlMap.get(item.storageKey)
+          : urlMap.get(item.storageKey);
+      if (!url) {
+        return [];
+      }
+      return [
+        withoutUndefined({
+          type: item.type,
+          url,
+          contentType: item.contentType,
+          width: item.width,
+          height: item.height,
+          posterUrl: item.posterKey
+            ? (gridUrlMap.get(item.posterKey) ?? undefined)
+            : undefined,
+          posterContentType: item.posterContentType,
+          posterWidth: item.posterWidth,
+          posterHeight: item.posterHeight,
+        }),
+      ];
+    });
+    const fallbackLinkPreviewImageUrl =
+      linkPreviewMedia?.find((item) => item.type === "image")?.url ??
+      linkPreviewMedia?.find((item) => item.type === "video")?.posterUrl;
+    const imageUrls = imageRenditions.get(card._id);
+    const overrideUrl = keys.thumbnailOverrideKey
+      ? gridUrlMap.get(keys.thumbnailOverrideKey)
+      : undefined;
+    const scrapedImageUrl = keys.linkPreviewImageKey
+      ? (gridUrlMap.get(keys.linkPreviewImageKey) ?? undefined)
+      : fallbackLinkPreviewImageUrl;
+    return withoutUndefined({
+      ...omitCardText(card),
+      fileUrl:
+        keys.fileKey && !(options.gridOnly && card.type === "image")
+          ? (urlMap.get(keys.fileKey) ?? undefined)
+          : undefined,
+      detailUrl: imageUrls?.detail ?? undefined,
+      thumbnailUrl:
+        imageUrls?.grid ??
+        (keys.thumbnailKey
+          ? (gridUrlMap.get(keys.thumbnailKey) ?? undefined)
+          : undefined),
+      compactUrl: imageUrls?.compact ?? undefined,
+      placeholderUrl: imageUrls?.tiny ?? undefined,
+      screenshotUrl: keys.screenshotKey
+        ? (gridUrlMap.get(keys.screenshotKey) ?? undefined)
+        : undefined,
+      scrubUrl: keys.scrubKey
+        ? (urlMap.get(keys.scrubKey) ?? undefined)
+        : undefined,
+      linkPreviewMedia: linkPreviewMedia?.length ? linkPreviewMedia : undefined,
+      linkPreviewImageUrl: overrideUrl ?? scrapedImageUrl,
+      ...(overrideUrl ? { hasThumbnailOverride: true as const } : {}),
+    }) as CardWithUrls;
+  });
+};
+
+/** `attachGridFileUrls`: grid links, and link metadata without its raw fields. */
+export const attachGridFileUrls: AttachCardUrls = (env, cards) =>
+  attachFileUrls(
+    env,
+    cards.map((card) => {
+      if (!card.metadata) {
+        return card;
+      }
+      const metadata = { ...card.metadata };
+      if (metadata.linkPreview) {
+        const { raw: _raw, ...preview } = metadata.linkPreview;
+        metadata.linkPreview = preview;
+      }
+      if (metadata.linkCategory) {
+        const { raw: _raw, ...category } = metadata.linkCategory;
+        metadata.linkCategory = category;
+      }
+      return { ...card, metadata };
+    }),
+    { gridOnly: true }
+  );
+
+/** `attachCardSummaryUrls`: the few links a card summary shows. */
+export const attachCardSummaryUrls: AttachCardUrls = async (env, cards) => {
+  const thumbnailKeys = new Set<string>();
+  const screenshotKeys = new Set<string>();
+  const linkImageKeys = new Set<string>();
+  for (const card of cards) {
+    if (card.thumbnailKey) {
+      thumbnailKeys.add(card.thumbnailKey);
+    }
+    if (card.metadata?.linkPreview?.screenshotStorageKey) {
+      screenshotKeys.add(card.metadata.linkPreview.screenshotStorageKey);
+    }
+    if (card.metadata?.linkPreview?.imageStorageKey) {
+      linkImageKeys.add(card.metadata.linkPreview.imageStorageKey);
+    }
+    if (card.thumbnailOverride) {
+      linkImageKeys.add(card.thumbnailOverride.storageKey);
+    }
+  }
+  const renditionMap = new Map(
+    await Promise.all(
+      [...thumbnailKeys].map(
+        async (key) =>
+          [
+            key,
+            await resolveImageRenditions(env, key, ["grid", "compact", "tiny"]),
+          ] as const
+      )
+    )
+  );
+  const gridUrls = async (keys: Set<string>) =>
+    new Map(
+      await Promise.all(
+        [...keys].map(
+          async (key) =>
+            [key, await tryResolveImageUrl(env, key, "grid")] as const
+        )
+      )
+    );
+  const screenshotUrlMap = await gridUrls(screenshotKeys);
+  const linkImageUrlMap = await gridUrls(linkImageKeys);
+  const imageCardUrls = new Map(
+    await Promise.all(
+      cards
+        .filter((card) => card.type === "image" && card.fileKey)
+        .map(
+          async (card) =>
+            [
+              card._id,
+              await resolveImageRenditions(env, card.fileKey as string, [
+                "compact",
+                "tiny",
+                "grid",
+              ]),
+            ] as const
+        )
+    )
+  );
+  return cards.map(({ workflowArtifactKeys: _artifacts, ...card }) => {
+    const overrideUrl = card.thumbnailOverride
+      ? linkImageUrlMap.get(card.thumbnailOverride.storageKey)
+      : undefined;
+    const thumbnails = card.thumbnailKey
+      ? renditionMap.get(card.thumbnailKey)
+      : undefined;
+    const image = imageCardUrls.get(card._id);
+    const screenshotKey = card.metadata?.linkPreview?.screenshotStorageKey;
+    const imageKey = card.metadata?.linkPreview?.imageStorageKey;
+    return withoutUndefined({
+      ...card,
+      thumbnailUrl: image?.grid ?? thumbnails?.grid ?? undefined,
+      compactUrl: image?.compact ?? thumbnails?.compact ?? undefined,
+      placeholderUrl: image?.tiny ?? thumbnails?.tiny ?? undefined,
+      screenshotUrl: screenshotKey
+        ? (screenshotUrlMap.get(screenshotKey) ?? undefined)
+        : undefined,
+      linkPreviewImageUrl:
+        overrideUrl ??
+        (imageKey ? (linkImageUrlMap.get(imageKey) ?? undefined) : undefined),
+      ...(overrideUrl ? { hasThumbnailOverride: true as const } : {}),
+    }) as CardWithUrls;
+  });
+};
+
+/** `finishCards`: links signed by `attach`, quote cards without quote marks. */
+export const finishCards = async (
+  ctx: Pick<ReadContext, "env">,
+  cards: CardDoc[],
+  attach: AttachCardUrls = attachFileUrls
+): Promise<CardWithUrls[]> =>
+  applyQuoteFormattingToList(
+    (await attach(ctx.env, cards)) as unknown as CardDoc[]
+  ) as unknown as CardWithUrls[];
+
+const MAX_TEXT_ROWS_PER_CARD = 33;
+
+/** A card's transcript, its parts joined in order (`readCardTranscript`). */
+export const readCardTranscript = (
+  ctx: Pick<ReadContext, "vault">,
+  card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">
+): string | undefined => {
+  if (card.aiTranscriptCharCount === undefined) {
+    return;
+  }
+  const rows = documentsFrom<Doc<"cardTextContents">>(
+    cardTextContents,
+    ctx.vault
+      .select()
+      .from(cardTextContents)
+      .where(eq(cardTextContents.cardId, card._id))
+      .orderBy(asc(cardTextContents.creationTime), asc(cardTextContents.id))
+      .limit(MAX_TEXT_ROWS_PER_CARD)
+      .values()
+  )
+    .filter((row) => row.kind === "transcript")
+    .sort((left, right) => (left.part ?? 0) - (right.part ?? 0));
+  return rows.length ? rows.map((row) => row.text).join("") : undefined;
+};
+
+/** A ready article's Markdown link and image links, in order. */
+const articleUrls = async (
+  env: ReadEnv,
+  card: CardDoc
+): Promise<Pick<CardWithUrls, "articleImageUrls" | "articleUrl">> => {
+  if (card.article?.status !== "ready") {
+    return {};
+  }
+  const [articleUrl, ...imageUrls] = await Promise.all(
+    [card.article.textKey, ...card.article.imageKeys].map((key) =>
+      tryResolveObjectUrl(env, key)
+    )
+  );
+  return articleUrl
+    ? { articleUrl, articleImageUrls: imageUrls.map((url) => url ?? "") }
+    : {};
+};
+
+/** `finishCardDetail`: a card's detail, with its full text and article. */
+export const finishCardDetail = async (
+  ctx: Pick<ReadContext, "env" | "vault">,
+  card: CardDoc
+): Promise<CardWithUrls> => {
+  const [withUrls] = await finishCards(ctx, [card]);
+  if (!withUrls) {
+    throw new Error("A card's detail is missing");
+  }
+  const aiTranscript = readCardTranscript(ctx, card);
+  return {
+    ...withUrls,
+    ...(await articleUrls(ctx.env, card)),
+    ...(aiTranscript === undefined ? {} : { aiTranscript }),
+    ...(card.aiOcrText === undefined ? {} : { aiOcrText: card.aiOcrText }),
+  };
+};

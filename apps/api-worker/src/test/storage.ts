@@ -41,11 +41,11 @@ export const fakeState = (db: Database) => {
 };
 
 /** A UserVault over `db`, once it has woken and migrated. */
-export const wakeVault = async (db: Database) => {
+export const wakeVault = async (db: Database, env: Partial<Env> = {}) => {
   const { state, woken } = fakeState(db);
   const vault = new UserVault(
     state as unknown as DurableObjectState,
-    {} as Env
+    env as Env
   );
   await woken();
   return vault;
@@ -63,6 +63,8 @@ export const fakeD1 = (db: Database) => {
       meta: {},
     }),
     first: async () => db.query(sql).get(...params),
+    // Drizzle's D1 driver reads selected rows as arrays of values.
+    raw: async () => db.query(sql).values(...params),
     run: async () => ({
       results: [],
       success: true,

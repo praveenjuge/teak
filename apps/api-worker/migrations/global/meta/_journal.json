@@ -15,6 +15,13 @@
       "when": 1796288660834,
       "tag": "0001_convex_global_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796305789963,
+      "tag": "0002_shadow_reads",
+      "breakpoints": true
     }
   ]
 }

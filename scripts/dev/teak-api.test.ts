@@ -102,6 +102,22 @@ describe("teakApiConfig", () => {
     ).not.toHaveProperty("WORKFLOW_RPC_SECRET");
   });
 
+  test("signs file links with the local files Worker's secret, as local Convex does", () => {
+    const files = {
+      base: "http://127.0.0.1:4102",
+      signingSecret: "local-files-secret",
+    };
+    expect(
+      teakApiConfig({ files, fresh: true, kind: "e2e", workos }).vars
+    ).toMatchObject({
+      FILES_BASE: files.base,
+      FILES_SIGNING_SECRET: files.signingSecret,
+    });
+    expect(
+      teakApiConfig({ fresh: true, kind: "dev", workos }).vars
+    ).not.toHaveProperty("FILES_SIGNING_SECRET");
+  });
+
   test("binds CORE to the local Core Worker, or leaves it unbound", () => {
     expect(
       teakApiConfig({

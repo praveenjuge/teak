@@ -1,19 +1,21 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
-import type { JWTVerifyGetKey } from "jose";
+import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import {
   bearerToken,
-  verifyWorkosSession,
+  type VerifiedSession,
+  verifyWorkosSessionClaims,
   type WorkosSession,
   workosKeySet,
 } from "./auth/workosSession";
 import type { Env } from "./env";
 import { checkHealth } from "./health";
 import { internalRoutes, type RunCopy } from "./internal";
+import { readRoutes } from "./reads/routes";
 
 interface AppEnv {
   Bindings: Env;
-  Variables: { session: WorkosSession };
+  Variables: { claims: JWTPayload; session: WorkosSession };
 }
 
 /** Every error answers `{ code, error }`, as Convex's API does. */
@@ -95,14 +97,22 @@ export interface AppOptions {
   runCopy?: RunCopy;
 }
 
-const requireSession =
-  (keySet: NonNullable<AppOptions["keySet"]>): MiddlewareHandler<AppEnv> =>
+/**
+ * Checks the request's AuthKit session. `required`, a request without a
+ * valid one is refused; otherwise it goes on signed out, as Convex runs an
+ * app function for a caller it can't verify.
+ */
+const checkSession =
+  (
+    keySet: NonNullable<AppOptions["keySet"]>,
+    { required }: { required: boolean }
+  ): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
     const token = bearerToken(c.req.header("Authorization"));
-    let session: WorkosSession | null = null;
+    let verified: VerifiedSession | null = null;
     if (token) {
       try {
-        session = await verifyWorkosSession(token, {
+        verified = await verifyWorkosSessionClaims(token, {
           clientId: c.env.WORKOS_CLIENT_ID,
           keySet: keySet(c.env),
         });
@@ -114,13 +124,18 @@ const requireSession =
         );
       }
     }
-    if (!session) {
+    if (!verified) {
+      if (!required) {
+        await next();
+        return;
+      }
       return c.json(
         errorBody("UNAUTHENTICATED", "Sign in to use this route"),
         401
       );
     }
-    c.set("session", session);
+    c.set("session", verified.session);
+    c.set("claims", verified.claims);
     await next();
   };
 
@@ -144,10 +159,17 @@ export const createApp = ({
     );
   });
 
-  app.use("/app/*", requireSession(keySet));
+  app.use("/app/session", checkSession(keySet, { required: true }));
+  app.use("/app/*", checkSession(keySet, { required: false }));
   app.openapi(sessionRoute, (c) => c.json(c.get("session"), 200));
 
-  app.route("/internal", internalRoutes(runCopy));
+  app.route(
+    "/internal",
+    internalRoutes(
+      runCopy,
+      async (request, env) => await app.fetch(request, env)
+    )
+  );
 
   app.openAPIRegistry.registerComponent("securitySchemes", "session", {
     type: "http",
@@ -158,6 +180,9 @@ export const createApp = ({
     openapi: "3.1.0",
     info: { title: "teak-api", version: "0" },
   });
+
+  // Registered last: `/v1/*` would otherwise catch the routes above.
+  app.route("/", readRoutes());
 
   app.notFound((c) => c.json(errorBody("NOT_FOUND", "No such route"), 404));
   app.onError((error, c) => {

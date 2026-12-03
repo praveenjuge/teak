@@ -226,6 +226,17 @@
   // Put with `wrangler secret put` (README, "Secrets and local vars"). A
   // deploy fails while any of them is missing. The optional AI_PAUSED and
   // LINK_FETCH_PAUSED switches aren't listed.
+  // teak-api's shadow reads entrypoint (src/edge/shadowReads.ts). Shadow mode
+  // stays off until the account it compares is put as two secrets,
+  // TEAK_API_SHADOW_TEAK_USER_ID and TEAK_API_SHADOW_WORKOS_USER_ID; delete
+  // either to turn it off.
+  "services": [
+    {
+      "binding": "TEAK_API",
+      "service": "teak-api",
+      "entrypoint": "ShadowReads"
+    }
+  ],
   "secrets": {
     "required": [
       "EMAIL_INBOUND_SIGNING_SECRET",

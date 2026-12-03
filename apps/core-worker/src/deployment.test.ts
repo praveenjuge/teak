@@ -179,12 +179,17 @@ test("dev:local sends nothing to PostHog", () => {
 const readWorkerConfig = (path: string) =>
   unstable_readConfig({ config: resolve(import.meta.dir, path) });
 
+// Production alone binds teak-api, for shadow reads while Teak moves off
+// Convex (src/edge/shadowReads.ts); no other deployment runs teak-api.
+const PRODUCTION_ONLY_SERVICES = new Set(["TEAK_API"]);
+
 // What a self-hosted deployment may change: its name, where it answers,
 // resource IDs Wrangler provisions, container app names and per-deployment
 // vars. Everything else must match production, so a binding, queue, cron or
 // limit added to one config is added to both.
 const deploymentNeutral = (path: string) => {
   const {
+    services,
     name: _name,
     account_id: _accountId,
     routes: _routes,
@@ -202,6 +207,14 @@ const deploymentNeutral = (path: string) => {
     Record<string, unknown>;
   return {
     ...rest,
+    // Left out of production's side only: another config that gains one
+    // differs from production and fails.
+    services:
+      path === "../wrangler.jsonc"
+        ? services?.filter(
+            (service) => !PRODUCTION_ONLY_SERVICES.has(service.binding)
+          )
+        : services,
     assets: assets && {
       ...assets,
       directory:
@@ -346,4 +359,18 @@ test.each([
     config: resolve(import.meta.dir, path),
   });
   expect(config.vars.FILES_PUBLIC_ORIGIN).toBe(origin);
+});
+
+test("production binds teak-api's shadow reads, off until its secrets are put", () => {
+  const config = readWorkerConfig("../wrangler.jsonc");
+  expect(
+    config.services?.find((service) => service.binding === "TEAK_API")
+  ).toEqual({
+    binding: "TEAK_API",
+    service: "teak-api",
+    entrypoint: "ShadowReads",
+  });
+  // The shadowed account is a secret, put and deleted outside a deploy.
+  expect(config.vars.TEAK_API_SHADOW_TEAK_USER_ID).toBeUndefined();
+  expect(config.vars.TEAK_API_SHADOW_WORKOS_USER_ID).toBeUndefined();
 });

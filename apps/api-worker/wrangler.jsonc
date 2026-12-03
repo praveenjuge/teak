@@ -38,6 +38,13 @@
   },
   // The Core Worker, called in place of signed HTTP.
   "services": [{ "binding": "CORE", "service": "core-worker" }],
+  // Keeps each shadowed account's copy recent enough to compare reads
+  // against (src/shadow/freshness.ts); does nothing while no account is
+  // shadowed.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  // A copy of a large account runs inside one cron invocation (and one
+  // `/internal` request): give it the Core Worker's CPU limit.
+  "limits": { "cpu_ms": 300000 },
   "vars": {
     // Production AuthKit client: session tokens must be issued for it.
     "WORKOS_CLIENT_ID": "client_01M46HC8K0DD50SC59QX9DV3MX"

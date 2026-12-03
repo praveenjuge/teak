@@ -5,6 +5,7 @@ import {
   bearerToken,
   KeySetUnavailable,
   verifyWorkosSession,
+  verifyWorkosSessionClaims,
 } from "./workosSession";
 
 const authKit = await fakeAuthKit();
@@ -17,6 +18,19 @@ describe("verifyWorkosSession", () => {
       workosUserId: USER_ID,
       sessionId: SESSION_ID,
       emailVerified: true,
+    });
+  });
+
+  test("passes on every claim of the token, as Convex's identity carries them", async () => {
+    const verified = await verifyWorkosSessionClaims(
+      await authKit.sign({ email: "reader@example.com", name: "Reader" }),
+      { clientId: CLIENT_ID, keySet: authKit.keySet }
+    );
+    expect(verified?.claims).toMatchObject({
+      email: "reader@example.com",
+      name: "Reader",
+      sub: USER_ID,
+      sid: SESSION_ID,
     });
   });
 

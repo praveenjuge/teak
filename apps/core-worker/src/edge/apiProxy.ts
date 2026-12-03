@@ -5,8 +5,9 @@ import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
 import { EDGE_RATE_LIMIT_HEADER } from "@teak/files-protocol";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
+import { planShadow, type ShadowReadsEnv } from "./shadowReads";
 
-export interface ApiProxyEnv {
+export interface ApiProxyEnv extends ShadowReadsEnv {
   API_PUBLIC_HOST?: string;
   API_UPSTREAM_ORIGIN?: string;
 }
@@ -268,6 +269,8 @@ export const handleApiProxyRequest = async (
   }
   upstreamUrl.search = url.search;
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  // Planned before the body goes upstream: a shadowed read keeps a copy.
+  const shadow = planShadow(env, ctx, request, upstreamPath, identity);
 
   let upstream: Response;
   try {
@@ -295,5 +298,5 @@ export const handleApiProxyRequest = async (
     return withSecurityHeaders(new Response(forClient, upstream));
   }
 
-  return withSecurityHeaders(upstream);
+  return withSecurityHeaders(shadow ? shadow.afterAnswer(upstream) : upstream);
 };

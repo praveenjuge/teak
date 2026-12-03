@@ -21,4 +21,28 @@ export type Env = Omit<Cloudflare.Env, "CORE" | "WORKOS_CLIENT_ID"> & {
   WORKFLOW_RPC_SECRET?: string;
   /** Bearer token for `/internal` routes. Unset, they answer 404. */
   TEAK_API_ADMIN_TOKEN?: string;
+  /**
+   * The files Worker's origin and signing secret, which sign file links in
+   * answers, as Convex's do (src/reads/cards/fileUrls.ts).
+   */
+  FILES_BASE?: string;
+  FILES_SIGNING_SECRET?: string;
+  /**
+   * More of Convex's deployment values its reads depend on, named as Convex
+   * names them (src/reads/context.ts, `ReadEnv`).
+   */
+  AI_PAUSED?: string;
+  BILLING_DISABLED?: string;
+  INBOUND_EMAIL_DOMAIN?: string;
+  MINIMUM_ANDROID_APP_VERSION?: string;
+  MINIMUM_APPLE_APP_VERSION?: string;
+  R2_KEY_PREFIX?: string;
+  SIGNUPS_PAUSED?: string;
+  SITE_URL?: string;
+  TEAK_DEV_DEPLOYMENT?: string;
+  TEAK_DEV_APP_URL?: string;
+  WORKOS_CONNECT_CHROME_CLIENT_ID?: string;
+  WORKOS_CONNECT_CLI_CLIENT_ID?: string;
+  WORKOS_CONNECT_FIREFOX_CLIENT_ID?: string;
+  WORKOS_CONNECT_RAYCAST_CLIENT_ID?: string;
 };
