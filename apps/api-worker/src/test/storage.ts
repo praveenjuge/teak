@@ -41,11 +41,11 @@ export const fakeState = (db: Database) => {
 };
 
 /** A UserVault over `db`, once it has woken and migrated. */
-export const wakeVault = async (db: Database) => {
+export const wakeVault = async (db: Database, env: Partial<Env> = {}) => {
   const { state, woken } = fakeState(db);
   const vault = new UserVault(
     state as unknown as DurableObjectState,
-    {} as Env
+    env as Env
   );
   await woken();
   return vault;

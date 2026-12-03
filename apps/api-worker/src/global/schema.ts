@@ -314,5 +314,6 @@ export const shadowReads = sqliteTable(
     index("shadow_reads_at").on(t.at),
     index("shadow_reads_outcome_at").on(t.outcome, t.at),
     index("shadow_reads_route_at").on(t.route, t.at),
+    index("shadow_reads_user_at").on(t.teakUserId, t.at),
   ]
 );

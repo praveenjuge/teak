@@ -346,3 +346,21 @@ describe("GET /v1/cards/{cardId} and friends", () => {
     );
   });
 });
+
+describe("GET /v1/cards/changes cursors", () => {
+  test("refuses a teak-api cursor whose position isn't the feed's shape", async () => {
+    const inner = `tk1.${btoa(encodeURIComponent(JSON.stringify({})))}`;
+    const cursor = btoa(
+      JSON.stringify({ v: 2, phase: "cards", cursor: inner })
+    );
+    expect(
+      await v1(`/v1/cards/changes?since=0&cursor=${encodeURIComponent(cursor)}`)
+    ).toEqual({
+      status: 400,
+      body: {
+        code: "INVALID_INPUT",
+        error: "Query parameter `cursor` is invalid",
+      },
+    });
+  });
+});

@@ -207,9 +207,14 @@ const deploymentNeutral = (path: string) => {
     Record<string, unknown>;
   return {
     ...rest,
-    services: services?.filter(
-      (service) => !PRODUCTION_ONLY_SERVICES.has(service.binding)
-    ),
+    // Left out of production's side only: another config that gains one
+    // differs from production and fails.
+    services:
+      path === "../wrangler.jsonc"
+        ? services?.filter(
+            (service) => !PRODUCTION_ONLY_SERVICES.has(service.binding)
+          )
+        : services,
     assets: assets && {
       ...assets,
       directory:

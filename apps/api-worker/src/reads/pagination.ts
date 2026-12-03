@@ -26,10 +26,12 @@ export const encodePageCursor = (position: unknown): string =>
 /**
  * Where a page starts: `null` for the first page, `"end"` past the last,
  * or the position a cursor holds. Throws InvalidCursorError for a cursor
- * teak-api didn't write.
+ * teak-api didn't write, or, given `isPosition`, one whose position isn't
+ * the shape the read writes.
  */
 export const decodePageCursor = <T>(
-  cursor: string | null | undefined
+  cursor: string | null | undefined,
+  isPosition?: (value: unknown) => value is T
 ): T | "end" | null => {
   if (!cursor) {
     return null;
@@ -40,13 +42,18 @@ export const decodePageCursor = <T>(
   if (!cursor.startsWith(PREFIX)) {
     throw new InvalidCursorError();
   }
+  let position: unknown;
   try {
-    return JSON.parse(
+    position = JSON.parse(
       decodeURIComponent(atob(cursor.slice(PREFIX.length)))
-    ) as T;
+    );
   } catch {
     throw new InvalidCursorError();
   }
+  if (isPosition && !isPosition(position)) {
+    throw new InvalidCursorError();
+  }
+  return position as T;
 };
 
 /** A page that ends the list. */

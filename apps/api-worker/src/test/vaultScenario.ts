@@ -102,11 +102,14 @@ export const scenario = async (): Promise<Scenario> => {
       }
       return;
     }
-    await globalStore.write(
+    const result = await globalStore.write(
       d1,
       { codec: codecFor(spec), userId: TEAK_USER, where: spec.scope.where },
       rows
     );
+    if (result.failed.length) {
+      throw new Error(JSON.stringify(result.failed));
+    }
   };
   return { d1, env, put, stores };
 };

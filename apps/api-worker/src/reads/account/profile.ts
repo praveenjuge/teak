@@ -1,6 +1,5 @@
 import type { Doc } from "@teak/convex/_generated/dataModel";
 import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
-import { isLocalDevelopmentHostname } from "@teak/convex/shared/localHosts";
 import { isApprovedActiveSubscription } from "@teak/convex/shared/polarPlans";
 import { workosDisplayName } from "@teak/convex/shared/workosIds";
 import { DEFAULT_LOCALE, isSupportedLocale } from "@teak/i18n/locales";
@@ -17,6 +16,7 @@ import {
   userCardUsageShards,
   userPreferences,
 } from "../../vault/schema";
+import { appBaseUrl as appBaseUrlFor } from "../appUrl";
 import type { ReadContext, ReadEnv } from "../context";
 import { documentsFrom } from "../documents";
 
@@ -291,54 +291,8 @@ export const readAccountLocale = (ctx: Pick<ReadContext, "vault">): string => {
   return isSupportedLocale(stored) ? stored : DEFAULT_LOCALE;
 };
 
-const APP_PROD_URL = "https://app.teakvault.com";
-const DEFAULT_TEAK_DEV_APP_URL = "http://localhost:3000";
-
-const isTeakHost = (hostname: string) =>
-  hostname === "teakvault.com" || hostname.endsWith(".teakvault.com");
-
-/** `resolveTeakDevAppUrl`: the configured dev app's origin, no trailing slash. */
-const devAppUrl = (configured: string | undefined) => {
-  const url = new URL(configured?.trim() || DEFAULT_TEAK_DEV_APP_URL);
-  url.pathname = "";
-  url.search = "";
-  url.hash = "";
-  return url.toString().replace(/\/$/, "");
-};
-
-/** `readSelfHostedAppUrl`. */
-const selfHostedAppUrl = (raw: string | undefined): string | undefined => {
-  const value = raw?.trim();
-  if (!value) {
-    return;
-  }
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return;
-  }
-  if (
-    !(url.protocol === "https:" || url.protocol === "http:") ||
-    isTeakHost(url.hostname)
-  ) {
-    return;
-  }
-  return url.origin;
-};
-
 /** `getAppBaseUrl`: the web app links in answers point at. */
 export const appBaseUrl = (
   ctx: Pick<ReadContext, "env">,
   requestUrl: string
-): string => {
-  const env = accountEnv(ctx);
-  const { hostname } = new URL(requestUrl);
-  if (
-    isLocalDevelopmentHostname(hostname) ||
-    env.TEAK_DEV_DEPLOYMENT === "true"
-  ) {
-    return devAppUrl(env.TEAK_DEV_APP_URL);
-  }
-  return selfHostedAppUrl(env.SITE_URL) ?? APP_PROD_URL;
-};
+): string => appBaseUrlFor(ctx.env, requestUrl);

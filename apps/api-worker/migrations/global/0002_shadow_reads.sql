@@ -26,4 +26,5 @@ CREATE TABLE `shadow_reads` (
 --> statement-breakpoint
 CREATE INDEX `shadow_reads_at` ON `shadow_reads` (`at`);--> statement-breakpoint
 CREATE INDEX `shadow_reads_outcome_at` ON `shadow_reads` (`outcome`,`at`);--> statement-breakpoint
-CREATE INDEX `shadow_reads_route_at` ON `shadow_reads` (`route`,`at`);
+CREATE INDEX `shadow_reads_route_at` ON `shadow_reads` (`route`,`at`);--> statement-breakpoint
+CREATE INDEX `shadow_reads_user_at` ON `shadow_reads` (`teak_user_id`,`at`);

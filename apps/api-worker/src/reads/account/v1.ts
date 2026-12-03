@@ -98,7 +98,10 @@ export const ACCOUNT_V1_READS: V1Reads = {
         nextAvailableAt:
           latest.quotaResetMs > 0 ? ctx.now + latest.quotaResetMs : null,
       });
-    } catch {
+    } catch (error) {
+      console.error("[publicApi] latest export unavailable", {
+        error: error instanceof Error ? error.message : String(error),
+      });
       return failure("Failed to load export");
     }
   },

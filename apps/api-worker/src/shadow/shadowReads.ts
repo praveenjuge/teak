@@ -1,4 +1,5 @@
 import {
+  APP_API_FUNCTIONS,
   APP_API_PATH_PREFIX,
   type AppApiFunctionName,
   appApiFunctionFor,
@@ -92,7 +93,11 @@ const hasCursor = (value: unknown): boolean => {
 export const readRoute = (input: ShadowReadInput): ReadRoute | null => {
   if (input.path.startsWith(APP_API_PATH_PREFIX)) {
     const fn = appApiFunctionFor(input.path);
-    return fn
+    // Only queries: a mutation or action may write, and teak-api answers
+    // writes 501 until phase 11.
+    return fn &&
+      input.method === "POST" &&
+      APP_API_FUNCTIONS[fn.name] === "query"
       ? {
           convexCursor: hasCursor(parseJson(input.body)),
           name: fn.name,
@@ -100,7 +105,10 @@ export const readRoute = (input: ShadowReadInput): ReadRoute | null => {
         }
       : null;
   }
-  const match = matchPublicApiOperation(input.method, input.path);
+  const match =
+    input.method === "GET"
+      ? matchPublicApiOperation(input.method, input.path)
+      : null;
   if (!match) {
     return null;
   }

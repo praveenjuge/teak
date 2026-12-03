@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { wakeVault } from "../test/storage";
+import { fakeD1, migratedGlobalDb, wakeVault } from "../test/storage";
 import { VAULT_MIGRATIONS } from "./userVault";
 
 const createdAt = (db: Database) =>
@@ -39,5 +39,34 @@ describe("UserVault", () => {
     db.run("DROP TRIGGER card_text_contents_fts_delete");
     db.run("DELETE FROM card_text_contents");
     expect(vault.checkSearchIndexes()).toMatch(/^card_text_fts: /);
+  });
+
+  test("answers a read from its own SQLite and D1", async () => {
+    const db = new Database(":memory:");
+    const vault = await wakeVault(db, {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()),
+      WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+    });
+    db.run(
+      "INSERT INTO cards (id, creation_time, user_id, content, type, created_at, updated_at, saved_at) VALUES ('k1', 1, 'teak_reader', 'From the vault', 'text', 1, 1, 1)"
+    );
+    const answer = await vault.serveRead({
+      kind: "app",
+      name: "cards:getCards",
+      body: "{}",
+      requestUrl: "https://teak-api.test/app/cards/getCards",
+      session: {
+        claims: {},
+        emailVerified: true,
+        owner: { status: "ok", teakUserId: "teak_reader" },
+        sessionId: "session_01X",
+        workosUserId: "user_01X",
+      },
+      shadow: false,
+    });
+    expect(answer.status).toBe(200);
+    expect(
+      (JSON.parse(answer.body) as { content: string }[]).map((c) => c.content)
+    ).toEqual(["From the vault"]);
   });
 });

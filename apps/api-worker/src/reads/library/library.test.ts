@@ -9,6 +9,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
+import { listTags } from "./tags";
 
 // The library's reads against a seeded vault: what each answers, and the
 // signed-out and not-found answers Convex gives.
@@ -64,6 +65,11 @@ const archived = card({
   tags: ["citrus"],
 });
 const trashed = card({ content: "Citrus in the bin", isDeleted: true });
+const theirs = card({
+  userId: OTHER_USER,
+  content: "Someone else's notes",
+  hasHighlights: true,
+});
 
 const highlight = (fields: Record<string, unknown>) =>
   doc("highlights", {
@@ -118,11 +124,17 @@ beforeAll(async () => {
       count: -1,
     }),
   ]);
-  await world.put("cards", [citrus, linked, archived, trashed]);
+  await world.put("cards", [citrus, linked, archived, trashed, theirs]);
   await world.put("highlights", [
     highlight({ quote: "later", start: 50, end: 60, createdAt: 1 }),
     highlight({ quote: "loose", unanchored: true, createdAt: 0 }),
     highlight({ quote: "first", start: 5, end: 9, createdAt: 2 }),
+    highlight({
+      quote: "not yours",
+      userId: OTHER_USER,
+      cardId: theirs._id,
+      createdAt: 3,
+    }),
   ]);
   await world.put("folderRuleRuns", [run]);
   await world.put("cardSearchTags", [
@@ -333,6 +345,38 @@ describe("tags", () => {
     });
   });
 
+  test("a live count past 500 tags stops and asks for a summary", async () => {
+    const local = await scenario();
+    await local.put(
+      "cardSearchTags",
+      Array.from({ length: 501 }, (_, index) =>
+        tagRow(`tag${String(index).padStart(3, "0")}`)
+      )
+    );
+    const listing = listTags(local.stores);
+    expect(listing.isComplete).toBe(false);
+    expect(listing.requestSummary).toBe(true);
+    expect(listing.items).toHaveLength(500);
+    expect(listing.items.at(-1)).toEqual({ name: "tag499", count: 1 });
+    const v1 = await callV1(local, "listTags");
+    expect(v1.body.isComplete).toBe(false);
+    expect(v1.body).not.toHaveProperty("requestSummary");
+  });
+
+  test("a live count past 8,000 rows stops and asks for a summary", async () => {
+    const local = await scenario();
+    await local.put(
+      "cardSearchTags",
+      Array.from({ length: 8000 }, () => tagRow("big"))
+    );
+    // Reading the tag spends one row of the budget, so 7,999 are counted.
+    expect(listTags(local.stores)).toEqual({
+      items: [{ name: "big", count: 7999 }],
+      isComplete: false,
+      requestSummary: true,
+    });
+  });
+
   test("tag operations: the caller's own, by ID, and the latest", async () => {
     const local = await scenario();
     const operation = (fields: Record<string, unknown>) =>
@@ -349,7 +393,8 @@ describe("tags", () => {
       });
     const older = operation({ createdAt: 1, to: "b" });
     const newer = operation({ createdAt: 2, kind: "delete" });
-    const theirs = operation({ createdAt: 0, userId: OTHER_USER });
+    // The newest operation is someone else's.
+    const theirs = operation({ createdAt: 3, userId: OTHER_USER });
     await local.put("tagOperations", [older, newer, theirs]);
     const latest = (await callApp(local, "tags:getLatestTagOperation")).body;
     expect(latest._id).toBe(newer._id);
@@ -390,7 +435,23 @@ describe("highlights", () => {
     });
   });
 
-  test("a card flagged without highlights, or someone else's, has none", async () => {
+  test("someone else's card: the app answers none, /v1 not found", async () => {
+    expect(
+      (
+        await callApp(world, "highlight/highlights:listForCard", {
+          cardId: theirs._id,
+        })
+      ).body
+    ).toEqual([]);
+    expect(
+      await callV1(world, "listHighlights", { cardId: theirs._id })
+    ).toEqual({
+      status: 404,
+      body: { code: "NOT_FOUND", error: "Card not found" },
+    });
+  });
+
+  test("a card flagged without highlights has none, and a missing one isn't found", async () => {
     expect(
       (
         await callApp(world, "highlight/highlights:listForCard", {

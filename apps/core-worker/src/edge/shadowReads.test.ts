@@ -199,6 +199,42 @@ describe("the edge proxy's shadow", () => {
     expect(writes.map((write) => write.teakUserId)).toEqual([TEAK_USER]);
   });
 
+  test("notes no write Convex refused", async () => {
+    const reads: ShadowReadInput[] = [];
+    const writes: unknown[] = [];
+    await handleApiProxyRequest(
+      new Request("https://teakvault.com/api/app/cards/createCard", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${jwtFor(WORKOS_USER)}` },
+        body: "{}",
+      }),
+      {
+        API_PUBLIC_HOST: "teakvault.com",
+        API_UPSTREAM_ORIGIN: "https://upstream.example.convex.site",
+        TEAK_API: {
+          shadowRead: (input) => {
+            reads.push(input);
+            return Promise.resolve();
+          },
+          noteWrite: (input) => {
+            writes.push(input);
+            return Promise.resolve();
+          },
+        },
+        TEAK_API_SHADOW_TEAK_USER_ID: TEAK_USER,
+        TEAK_API_SHADOW_WORKOS_USER_ID: WORKOS_USER,
+      },
+      { waitUntil: () => undefined },
+      {
+        fetcher: (() =>
+          Promise.resolve(
+            Response.json({ code: "UNAUTHENTICATED" }, { status: 401 })
+          )) as unknown as typeof fetch,
+      }
+    );
+    expect(writes).toEqual([]);
+  });
+
   test("never changes or holds the client's answer when teak-api fails", async () => {
     const { proxy, settle } = setup({ failing: true });
     const response = await proxy(appRead(WORKOS_USER));

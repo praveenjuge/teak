@@ -121,13 +121,15 @@ export const getTagOperation = (
 
 /** `tags:getLatestTagOperation`, for a signed-in caller. */
 export const getLatestTagOperation = (
-  ctx: VaultReader
+  ctx: VaultReader,
+  userId: string
 ): TagOperationSummary | null => {
   const latest = documentFrom<TagOperationDoc>(
     tagOperations,
     ctx.vault
       .select()
       .from(tagOperations)
+      .where(eq(tagOperations.userId, userId))
       .orderBy(
         desc(tagOperations.createdAt),
         desc(tagOperations.creationTime),

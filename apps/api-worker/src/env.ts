@@ -45,10 +45,4 @@ export type Env = Omit<Cloudflare.Env, "CORE" | "WORKOS_CLIENT_ID"> & {
   WORKOS_CONNECT_CLI_CLIENT_ID?: string;
   WORKOS_CONNECT_FIREFOX_CLIENT_ID?: string;
   WORKOS_CONNECT_RAYCAST_CLIENT_ID?: string;
-  /**
-   * Never a binding: the Teak user a shadow read runs as, which only the
-   * ShadowReads entrypoint sets on the env it passes its own requests
-   * (src/shadow).
-   */
-  SHADOW_CALLER?: string;
 };

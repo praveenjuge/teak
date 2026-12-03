@@ -4,13 +4,13 @@ import {
   cardDisplayTitle,
   cardPreviewText,
 } from "@teak/convex/shared/cardTitle";
-import { isLocalDevelopmentHostname } from "@teak/convex/shared/localHosts";
 import { isLinkPrice } from "@teak/convex/shared/price";
 import type { CardListInclude } from "@teak/convex/shared/publicApiContract";
 import { isCardHidden } from "@teak/convex/shared/tags";
 import { cardAppUrl } from "@teak/convex/shared/webRoutes";
 import { and, desc, eq } from "drizzle-orm";
 import { cardLinks, cards } from "../../vault/schema";
+import { appBaseUrl } from "../appUrl";
 import {
   type CardDoc,
   type CardWithUrls,
@@ -22,49 +22,6 @@ import { documentFrom, documentsFrom } from "../documents";
 // Cards as the public API returns them (`publicApi/http/serializers.ts`),
 // with a single card's links and backlinks (`card/cardLinks.ts`) and the
 // transcripts a list includes on request (`card/textContents.ts`).
-
-const APP_PROD_URL = "https://app.teakvault.com";
-const DEFAULT_TEAK_DEV_APP_URL = "http://localhost:3000";
-
-const isTeakHost = (hostname: string) =>
-  hostname === "teakvault.com" || hostname.endsWith(".teakvault.com");
-
-const selfHostedAppUrl = (env: ReadEnv): string | undefined => {
-  const raw = env.SITE_URL?.trim();
-  if (!raw) {
-    return;
-  }
-  try {
-    const url = new URL(raw);
-    return (url.protocol === "https:" || url.protocol === "http:") &&
-      !isTeakHost(url.hostname)
-      ? url.origin
-      : undefined;
-  } catch {
-    // A SITE_URL that isn't a URL names no app.
-  }
-};
-
-/** `resolveTeakDevAppUrl` (devUrls.ts): the dev app's origin, no slash. */
-const devAppUrl = (env: ReadEnv): string => {
-  const url = new URL(env.TEAK_DEV_APP_URL?.trim() || DEFAULT_TEAK_DEV_APP_URL);
-  url.pathname = "";
-  url.search = "";
-  url.hash = "";
-  return url.toString().replace(/\/$/, "");
-};
-
-/** `getAppBaseUrl`: the web app a card's `appUrl` opens. */
-export const appBaseUrl = (env: ReadEnv, requestUrl: string): string => {
-  const { hostname } = new URL(requestUrl);
-  if (
-    isLocalDevelopmentHostname(hostname) ||
-    env.TEAK_DEV_DEPLOYMENT === "true"
-  ) {
-    return devAppUrl(env);
-  }
-  return selfHostedAppUrl(env) ?? APP_PROD_URL;
-};
 
 const serializeLinkPrice = (price: unknown) =>
   isLinkPrice(price)

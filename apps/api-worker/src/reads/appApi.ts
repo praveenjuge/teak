@@ -86,8 +86,10 @@ const answer = (status: number, body: unknown): ReadResponse => ({
   status,
   body: JSON.stringify(body),
   headers: [
-    ...Object.entries(PUBLIC_API_CORS_HEADERS),
-    ["Access-Control-Allow-Methods", "POST, OPTIONS"],
+    ...Object.entries({
+      ...PUBLIC_API_CORS_HEADERS,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+    }),
     ["Cache-Control", "no-store"],
     ["Content-Type", "application/json; charset=utf-8"],
     ["X-Request-Id", crypto.randomUUID()],
@@ -138,7 +140,9 @@ export const runAppRead = async (
   if (!isPlainObject(args)) {
     return invalidInput("The request body must be a JSON object");
   }
-  const parsed = read.args.safeParse(args);
+  // With the input on each issue, a present value of the wrong type isn't
+  // reported as a missing field.
+  const parsed = read.args.safeParse(args, { reportInput: true });
   if (!parsed.success) {
     return invalidInput(argumentError(parsed.error));
   }

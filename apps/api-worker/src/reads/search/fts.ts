@@ -8,9 +8,9 @@ import { flagEquals } from "./common";
 
 // Convex keyword search (`withSearchIndex`) on the vault's FTS5 indexes
 // (migrations/vault/0002_card_search_fts.sql). Convex splits the query into
-// terms on whitespace and punctuation, lowercases them, keeps 16 terms of up
-// to 32 characters, and finds documents holding any of them, the last as a
-// prefix, ranked by relevance (BM25, newest first on a tie), at most 1,024.
+// terms on whitespace and punctuation, drops a term of 32 bytes or more,
+// lowercases the rest, keeps 16, and finds documents holding any of them,
+// the last as a prefix, ranked by relevance (BM25, newest first on a tie), at most 1,024.
 // FTS5 matches the same documents; its ranking may differ.
 
 export type CardSearchDocument = Doc<"cardSearchDocuments">;
@@ -20,8 +20,16 @@ export type CardTextContent = Doc<"cardTextContents">;
 export const SEARCH_INDEX_RESULT_LIMIT = 1024;
 
 const MAX_TERMS = 16;
-const MAX_TERM_CHARS = 32;
-const TERM_SEPARATOR = /[^\p{L}\p{N}]+/u;
+/** `MAX_TEXT_TERM_LENGTH`: tantivy's `RemoveLongFilter` drops a term this
+ * many UTF-8 bytes or longer, before lowercasing. */
+const MAX_TERM_BYTES = 32;
+const utf8 = new TextEncoder();
+// Convex's tokenizer (tantivy's `SimpleTokenizer`) ends a term at any
+// character that isn't Rust's `char::is_alphanumeric`: the Unicode
+// Alphabetic property or a number. Alphabetic covers most combining marks,
+// such as Thai and Devanagari vowel signs, so a word keeps them; a virama
+// isn't Alphabetic and splits it, as there.
+const TERM_SEPARATOR = /[^\p{Alphabetic}\p{N}]+/u;
 
 /**
  * The FTS5 query for a Convex search string, or null when it has no terms
@@ -29,20 +37,16 @@ const TERM_SEPARATOR = /[^\p{L}\p{N}]+/u;
  */
 export const ftsQuery = (column: string, text: string): string | null => {
   const terms = text
-    .toLowerCase()
     .split(TERM_SEPARATOR)
-    .filter(Boolean)
+    .filter((term) => term && utf8.encode(term).length < MAX_TERM_BYTES)
+    .map((term) => term.toLowerCase())
     .slice(0, MAX_TERMS);
   if (terms.length === 0) {
     return null;
   }
-  const parts = terms.map((term, index) => {
-    // Convex indexes a longer word by its first 32 characters, so a long
-    // term matches every word that starts with them.
-    const cut = [...term].slice(0, MAX_TERM_CHARS).join("");
-    const prefix = index === terms.length - 1 || cut !== term;
-    return `"${cut}"${prefix ? "*" : ""}`;
-  });
+  const parts = terms.map(
+    (term, index) => `"${term}"${index === terms.length - 1 ? "*" : ""}`
+  );
   return `{${column}} : (${parts.join(" OR ")})`;
 };
 

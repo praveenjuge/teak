@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { fakeAuthKit } from "../../test/authKit";
 import {
   doc,
+  OTHER_USER,
   type Scenario,
   scenario,
   TEAK_USER,
@@ -32,6 +33,8 @@ const KEY_ROOT = "users/teak_reader/cards";
 const seeded = {
   plain: card(100),
   favorite: card(200, { isFavorited: true, pinPosition: 2 }),
+  // The newest favorite, hidden by its tag.
+  hiddenFavorite: card(250, { isFavorited: true, tags: ["secret"] }),
   quote: card(300, { type: "quote", content: "“Stay curious.”" }),
   flaggedHidden: card(400, { isHidden: true }),
   taggedHidden: card(500, { tags: ["secret"], pinPosition: 1 }),
@@ -45,6 +48,13 @@ const seeded = {
       fileSize: 10,
       mimeType: "image/jpeg",
     },
+  }),
+  // Another account's card. Archived, as the list reads trust the vault to
+  // hold one account's cards.
+  theirs: card(50, {
+    userId: OTHER_USER,
+    isArchived: true,
+    archivedAt: 50,
   }),
 };
 
@@ -131,6 +141,12 @@ describe("cards:getCard and getCardByUrlId", () => {
     expect(
       (await read("cards:getCardByUrlId", { id: "nope" })).body
     ).toBeNull();
+    expect(
+      (await read("cards:getCard", { id: seeded.theirs._id })).body
+    ).toBeNull();
+    expect(
+      (await read("cards:getCardByUrlId", { id: seeded.theirs._id })).body
+    ).toBeNull();
   });
 
   test("refuses arguments Convex's validator refuses", async () => {
@@ -156,7 +172,7 @@ describe("cards:getPinnedCards and viewHasHiddenCards", () => {
     expect((await read("cards:viewHasHiddenCards", {})).body).toBe(false);
     expect(
       (await read("cards:viewHasHiddenCards", { view: "favorites" })).body
-    ).toBe(false);
+    ).toBe(true);
     expect(
       (await read("cards:viewHasHiddenCards", { view: "trash" })).body
     ).toBe(false);

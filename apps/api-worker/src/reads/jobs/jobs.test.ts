@@ -2,11 +2,13 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { callApp, callV1 } from "../../test/readCalls";
 import {
   doc,
+  OTHER_USER,
   type Scenario,
   scenario,
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
+import { exportDownloadUrl } from "./exports";
 
 // Exports, imports, link checks, pasted links and the sample cards' setup.
 
@@ -14,7 +16,7 @@ const DAY = 24 * 60 * 60 * 1000;
 let world: Scenario;
 
 const now = Date.now();
-const readyExport = doc("exportJobs", {
+const readyExportFields = {
   userId: TEAK_USER,
   status: "ready",
   artifactKey: `exports/${TEAK_USER}/archive.zip`,
@@ -25,7 +27,8 @@ const readyExport = doc("exportJobs", {
   completedAt: now - DAY,
   quotaCountedAt: now - DAY,
   expiresAt: now + 6 * DAY,
-});
+};
+const readyExport = doc("exportJobs", readyExportFields);
 const importJob = doc("importJobs", {
   userId: TEAK_USER,
   mode: "teak",
@@ -129,6 +132,32 @@ describe("exports", () => {
       canStartNew: false,
       job: { sizeBytes: 1234, filesIncluded: null, stage: null },
     });
+  });
+
+  test("a download link only for the caller's ready, unexpired export", async () => {
+    const local = await scenario();
+    const job = (fields: Record<string, unknown>) =>
+      doc("exportJobs", { ...readyExportFields, ...fields });
+    const expired = job({ expiresAt: now - 1 });
+    const running = job({ status: "running" });
+    const theirs = job({ userId: OTHER_USER });
+    const outside = job({ artifactKey: `files/${TEAK_USER}/archive.zip` });
+    const inUsers = job({ artifactKey: `users/${TEAK_USER}/archive.zip` });
+    await local.put("exportJobs", [expired, running, theirs, outside, inUsers]);
+    const url = (jobId: string) =>
+      exportDownloadUrl(
+        { ...local.stores, env: local.env, now, teakUserId: TEAK_USER },
+        jobId
+      );
+    expect(await url(expired._id)).toBeNull();
+    expect(await url(running._id)).toBeNull();
+    await expect(url(theirs._id)).rejects.toThrow("Export job not found");
+    await expect(url(outside._id)).rejects.toThrow(
+      "invalid_storage_key_namespace"
+    );
+    expect(await url(inUsers._id)).toStartWith(
+      `${local.env.FILES_BASE}/users/${TEAK_USER}/archive.zip?exp=`
+    );
   });
 
   test("no export yet: one may start now", async () => {

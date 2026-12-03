@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { relevanceSearchKey } from "@teak/convex/shared/search/relevance";
 import { CARD_EMBEDDING_VERSION, sha256Hex } from "@teak/files-protocol";
 import {
   doc,
@@ -8,6 +9,8 @@ import {
 } from "../../test/vaultScenario";
 import { runAppRead } from "../appApi";
 import type { ReadContext } from "../context";
+import { readRelevanceScores, readSemanticRanking } from "./caches";
+import { ftsQuery } from "./fts";
 import { SEARCH_READS } from "./reads";
 
 // Search and the card reads around it, on a seeded vault: which cards a
@@ -95,6 +98,18 @@ const linker = card({
   content: `See [[Broth|teak:${soup._id}]] and [[Gone|teak:missing]]`,
 });
 const meaningOnly = card({ content: "Gazpacho, served chilled" });
+// Split at its vowel signs, "दुनिया" would be "द", "न" and the prefix "य",
+// which "यह" (this) starts with.
+const hindi = card({ content: "नमस्ते दुनिया" });
+const hindiDecoy = card({ content: "यह किताब" });
+// Link suggestions for "sketch": an exact title, a whole-word start, a plain
+// prefix and a match inside, saved newest first in the reverse order.
+const sketchInside = card({ content: "A quick sketch" });
+const sketchPrefix = card({ content: "Sketchbook ideas" });
+const sketchWord = card({ content: "Sketch of the porch" });
+const sketchExact = card({ content: "Sketch" });
+// 34 bytes: Convex's index and query both drop it.
+const longWord = card({ content: "Supercalifragilisticexpialidocious tune" });
 const all = [
   soup,
   bread,
@@ -106,6 +121,13 @@ const all = [
   linkCard,
   linker,
   meaningOnly,
+  hindi,
+  hindiDecoy,
+  sketchInside,
+  sketchPrefix,
+  sketchWord,
+  sketchExact,
+  longWord,
 ];
 
 beforeAll(async () => {
@@ -160,6 +182,32 @@ beforeAll(async () => {
       ],
       createdAt: 1,
       expiresAt: 2,
+    }),
+    // A "like:" card with no vector yet: no ranking to use.
+    doc("semanticSearchResults", {
+      userId: TEAK_USER,
+      key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nwarm soup`),
+      status: "pending",
+      ranking: [{ cardId: meaningOnly._id, score: 0.6 }],
+      createdAt: 1,
+      expiresAt: 2,
+    }),
+  ]);
+  await world.put("searchRelevanceResults", [
+    doc("searchRelevanceResults", {
+      userId: TEAK_USER,
+      key: await relevanceSearchKey("tomato soup"),
+      scores: [{ cardId: soup._id, score: 0.8, cardUpdatedAt: soup.updatedAt }],
+      createdAt: 1,
+      expiresAt: 2,
+    }),
+  ]);
+  await world.put("cardEmbeddings", [
+    doc("cardEmbeddings", { cardId: soup._id, userId: TEAK_USER }),
+    doc("cardEmbeddings", {
+      cardId: pdf._id,
+      userId: TEAK_USER,
+      hash: "a".repeat(64),
     }),
   ]);
 });
@@ -224,6 +272,29 @@ describe("keyword search", () => {
     );
   });
 
+  test("keeps a word's combining marks, as Convex's tokenizer does", async () => {
+    expect(ids(await search({ searchQuery: "दुनिया" }))).toEqual(sorted(hindi));
+    expect(ftsQuery("text", "สวัสดี ครับ")).toBe('{text} : ("สวัสดี" OR "ครับ"*)');
+    // A virama isn't Alphabetic, so Convex splits the word there.
+    expect(ftsQuery("text", "नमस्ते")).toBe('{text} : ("नमस" OR "ते"*)');
+  });
+
+  test("drops a term of 32 bytes or more, as Convex does", async () => {
+    expect(
+      ids(await search({ searchQuery: "supercalifragilisticexpialidocious" }))
+    ).toEqual([]);
+    expect(
+      ids(
+        await search({ searchQuery: "supercalifragilisticexpialidocious tun" })
+      )
+    ).toEqual(sorted(longWord));
+    // 31 bytes stays; 11 Devanagari code points are 33 bytes and go, and the
+    // last term kept is the prefix.
+    expect(ftsQuery("text", `${"a".repeat(31)} दुनियादुनियादु`)).toBe(
+      `{text} : ("${"a".repeat(31)}"*)`
+    );
+  });
+
   test("leaves hidden, trashed and archived cards to their own views", async () => {
     expect(
       ids(await search({ searchQuery: "tomato", showTrashOnly: true }))
@@ -266,6 +337,44 @@ describe("meaning matches", () => {
     expect(
       ids(await search({ searchQuery: "cold soup", mode: "keyword" }))
     ).toEqual(sorted(soup));
+  });
+});
+
+describe("the search caches", () => {
+  test("a pending meaning entry reads as no ranking", async () => {
+    expect(await readSemanticRanking(context(), TEAK_USER, "warm soup")).toBe(
+      null
+    );
+    expect(ids(await search({ searchQuery: "warm soup" }))).toEqual(
+      sorted(soup)
+    );
+  });
+
+  test("a relevance entry returns its scores", async () => {
+    expect(
+      await readRelevanceScores(context(), TEAK_USER, "tomato soup")
+    ).toEqual([
+      { cardId: soup._id, score: 0.8, cardUpdatedAt: soup.updatedAt },
+    ]);
+    expect(
+      await readRelevanceScores(context(), TEAK_USER, "tomato stew")
+    ).toBeNull();
+  });
+});
+
+describe("similarAnchorSummary", () => {
+  test("pending until the card's vector is stored, then ok", async () => {
+    expect(
+      (await call("cards:similarAnchorSummary", { cardId: soup._id })).body
+    ).toEqual({ status: "pending", title: "Tomato soup with basil" });
+    // No content line: the file's name stands in.
+    expect(
+      (await call("cards:similarAnchorSummary", { cardId: pdf._id })).body
+    ).toEqual({ status: "ok", title: "Guide.pdf" });
+    // No embedding row at all reads as pending too.
+    expect(
+      (await call("cards:similarAnchorSummary", { cardId: linkCard._id })).body
+    ).toEqual({ status: "pending", title: "https://example.com/a" });
   });
 });
 
@@ -334,6 +443,19 @@ describe("card links", () => {
     expect(suggestions.body.map((entry) => entry.id).sort()).toEqual(
       sorted(tomatoes, archived)
     );
+  });
+
+  test("suggestions rank an exact title, a whole-word start, then a prefix", async () => {
+    const { body } = await call<{ title: string }[]>(
+      "cards:searchCardLinkSuggestions",
+      { query: "sketch" }
+    );
+    expect(body.map((entry) => entry.title)).toEqual([
+      "Sketch",
+      "Sketch of the porch",
+      "Sketchbook ideas",
+      "A quick sketch",
+    ]);
   });
 });
 

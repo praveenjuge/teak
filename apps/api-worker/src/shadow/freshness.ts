@@ -16,10 +16,22 @@ import type { RunCopy } from "../internal";
 export const SHADOW_QUIET_MS = 10 * 60_000;
 /** The oldest a copy may get, writes or not. */
 export const SHADOW_MAX_COPY_AGE_MS = 24 * 60 * 60_000;
+/** How long after a failed copy the next one is tried. */
+export const SHADOW_FAILED_RETRY_MS = 60 * 60_000;
 /** A copy that hasn't ended in this long is taken as dead. */
 export const SHADOW_COPY_TIMEOUT_MS = 30 * 60_000;
 /** An account with no shadow activity in this long isn't copied. */
 export const SHADOW_IDLE_MS = 48 * 60 * 60_000;
+/** How long shadow comparisons are kept, for the gate's review. */
+export const SHADOW_RETENTION_MS = 30 * 24 * 60 * 60_000;
+
+/** A copy is already running for the account: one copy runs at a time. */
+export class CopyRunningError extends Error {
+  constructor() {
+    super("A copy of this account is already running");
+    this.name = "CopyRunningError";
+  }
+}
 
 interface AccountRow {
   copy_finished_at: number | null;
@@ -51,8 +63,14 @@ export const copyDue = (row: AccountRow, now: number): boolean => {
     lastWrite !== null &&
     lastWrite >= started &&
     now - lastWrite >= SHADOW_QUIET_MS;
-  // A copy that failed, or ended with tables unequal, runs again next time.
-  const failed = row.copy_ok !== 1;
+  // A copy that failed, or ended with tables unequal, is tried again an
+  // hour after it ended, not on every run.
+  const quiet = lastWrite === null || now - lastWrite >= SHADOW_QUIET_MS;
+  const failed =
+    row.copy_ok !== 1 &&
+    quiet &&
+    row.copy_finished_at !== null &&
+    now - row.copy_finished_at >= SHADOW_FAILED_RETRY_MS;
   return failed || settledAfterWrite || now - started >= SHADOW_MAX_COPY_AGE_MS;
 };
 
@@ -67,6 +85,10 @@ export const refreshShadowCopies = async (
     return [];
   }
   const db = env.GLOBAL_DB;
+  await db
+    .prepare("DELETE FROM shadow_reads WHERE at < ?")
+    .bind(now() - SHADOW_RETENTION_MS)
+    .run();
   const { results } = await db
     .prepare(
       "SELECT a.teak_user_id, a.last_write_at, a.copy_started_at, a.copy_finished_at, a.copy_ok, (SELECT max(r.at) FROM shadow_reads r WHERE r.teak_user_id = a.teak_user_id) AS last_activity_at FROM shadow_accounts a"
@@ -101,12 +123,24 @@ export const copyAndRecord = async (
 ): Promise<CopyReport> => {
   const db = env.GLOBAL_DB;
   const startedAt = now();
+  // A lease: the copy starts only when none is running (or one stopped
+  // answering past the timeout), and only the copy that holds it records
+  // its end, so a late copy never overwrites a newer one's state.
   await db
     .prepare(
-      "INSERT INTO shadow_accounts (teak_user_id, copy_started_at, copy_finished_at) VALUES (?, ?, NULL) ON CONFLICT (teak_user_id) DO UPDATE SET copy_started_at = excluded.copy_started_at, copy_finished_at = NULL"
+      "INSERT INTO shadow_accounts (teak_user_id) VALUES (?) ON CONFLICT (teak_user_id) DO NOTHING"
     )
-    .bind(teakUserId, startedAt)
+    .bind(teakUserId)
     .run();
+  const claimed = await db
+    .prepare(
+      "UPDATE shadow_accounts SET copy_started_at = ?, copy_finished_at = NULL WHERE teak_user_id = ? AND (copy_started_at IS NULL OR copy_finished_at >= copy_started_at OR copy_started_at < ?)"
+    )
+    .bind(startedAt, teakUserId, startedAt - SHADOW_COPY_TIMEOUT_MS)
+    .run();
+  if (claimed.meta.changes !== 1) {
+    throw new CopyRunningError();
+  }
   let report: CopyReport | null = null;
   let error: string | null = null;
   try {
@@ -120,9 +154,9 @@ export const copyAndRecord = async (
   }
   await db
     .prepare(
-      "UPDATE shadow_accounts SET copy_finished_at = ?, copy_ok = ?, copy_error = ? WHERE teak_user_id = ?"
+      "UPDATE shadow_accounts SET copy_finished_at = ?, copy_ok = ?, copy_error = ? WHERE teak_user_id = ? AND copy_started_at = ?"
     )
-    .bind(now(), report?.ok ? 1 : 0, error, teakUserId)
+    .bind(now(), report?.ok ? 1 : 0, error, teakUserId, startedAt)
     .run();
   console.log("[shadow] copied", {
     teakUserId,

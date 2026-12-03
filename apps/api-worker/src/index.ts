@@ -2,6 +2,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { createApp } from "./app";
 import { runAccountCopy } from "./copy/run";
 import type { Env } from "./env";
+import { asShadowRead } from "./shadow/caller";
 import { refreshShadowCopies } from "./shadow/freshness";
 import {
   noteShadowWrite,
@@ -23,11 +24,7 @@ export class ShadowReads extends WorkerEntrypoint<Env> {
     await runShadowRead(
       this.env,
       async (request, teakUserId) =>
-        await app.fetch(
-          request,
-          { ...this.env, SHADOW_CALLER: teakUserId },
-          this.ctx
-        ),
+        await app.fetch(asShadowRead(request, teakUserId), this.env, this.ctx),
       input
     );
   }

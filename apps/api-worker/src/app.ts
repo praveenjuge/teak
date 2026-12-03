@@ -97,8 +97,16 @@ export interface AppOptions {
   runCopy?: RunCopy;
 }
 
-const requireSession =
-  (keySet: NonNullable<AppOptions["keySet"]>): MiddlewareHandler<AppEnv> =>
+/**
+ * Checks the request's AuthKit session. `required`, a request without a
+ * valid one is refused; otherwise it goes on signed out, as Convex runs an
+ * app function for a caller it can't verify.
+ */
+const checkSession =
+  (
+    keySet: NonNullable<AppOptions["keySet"]>,
+    { required }: { required: boolean }
+  ): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
     const token = bearerToken(c.req.header("Authorization"));
     let verified: VerifiedSession | null = null;
@@ -117,6 +125,10 @@ const requireSession =
       }
     }
     if (!verified) {
+      if (!required) {
+        await next();
+        return;
+      }
       return c.json(
         errorBody("UNAUTHENTICATED", "Sign in to use this route"),
         401
@@ -147,7 +159,8 @@ export const createApp = ({
     );
   });
 
-  app.use("/app/*", requireSession(keySet));
+  app.use("/app/session", checkSession(keySet, { required: true }));
+  app.use("/app/*", checkSession(keySet, { required: false }));
   app.openapi(sessionRoute, (c) => c.json(c.get("session"), 200));
 
   app.route(

@@ -2,7 +2,14 @@ import type { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import type { Env } from "../env";
 import { fakeD1, migratedGlobalDb } from "../test/storage";
-import { copyDue, refreshShadowCopies, SHADOW_QUIET_MS } from "./freshness";
+import {
+  CopyRunningError,
+  copyAndRecord,
+  copyDue,
+  refreshShadowCopies,
+  SHADOW_QUIET_MS,
+  SHADOW_RETENTION_MS,
+} from "./freshness";
 import {
   isCopyBehind,
   noteShadowWrite,
@@ -104,6 +111,15 @@ describe("which reads are compared", () => {
         })
       )?.convexCursor
     ).toBe(true);
+  });
+});
+
+describe("reads that aren't compared", () => {
+  test("app mutations and /v1 writes", () => {
+    expect(readRoute(read({ path: "/app/cards/createCard" }))).toBeNull();
+    expect(
+      readRoute(read({ method: "POST", path: "/v1/cards", body: "{}" }))
+    ).toBeNull();
   });
 });
 
@@ -290,8 +306,11 @@ describe("keeping the copy recent", () => {
     copy_ok: 1 as number | null,
   };
 
-  test("copies again after a copy that failed", () => {
-    expect(copyDue({ ...row, copy_ok: 0 }, now)).toBe(true);
+  test("tries a failed copy again an hour after it ended", () => {
+    expect(copyDue({ ...row, copy_ok: 0 }, now)).toBe(false);
+    expect(
+      copyDue({ ...row, copy_ok: 0, copy_finished_at: now - 61 * 60_000 }, now)
+    ).toBe(true);
   });
 
   test("copies an account it never copied", () => {
@@ -364,5 +383,97 @@ describe("keeping the copy recent", () => {
       copy_ok: 1,
       copy_error: null,
     });
+  });
+
+  const copyEnv = (db: D1Database) =>
+    ({
+      GLOBAL_DB: db,
+      CONVEX_SITE_URL: "https://example.convex.site",
+      WORKFLOW_RPC_SECRET: "secret",
+    }) as Env;
+  const source = { secret: "secret", siteUrl: "https://example.convex.site" };
+  const okReport = (userId: string) => ({
+    ok: true,
+    searchIndexes: null,
+    startedAt: 0,
+    finishedAt: 0,
+    tables: [],
+    userId,
+  });
+
+  test("runs one copy of an account at a time", async () => {
+    const { db } = setup();
+    let release: () => void = () => undefined;
+    const first = copyAndRecord(
+      copyEnv(db),
+      source,
+      (_env, _source, userId) =>
+        new Promise((resolve) => {
+          release = () => resolve(okReport(userId));
+        }),
+      USER,
+      () => 1000
+    );
+    await Bun.sleep(5);
+    await expect(
+      copyAndRecord(
+        copyEnv(db),
+        source,
+        async (_e, _s, u) => okReport(u),
+        USER,
+        () => 2000
+      )
+    ).rejects.toBeInstanceOf(CopyRunningError);
+    release();
+    await first;
+  });
+
+  test("lets a copy past the timeout be replaced, and keeps the newer copy's state", async () => {
+    const { db, sqlite } = setup();
+    let releaseStale: () => void = () => undefined;
+    const stale = copyAndRecord(
+      copyEnv(db),
+      source,
+      (_env, _source, userId) =>
+        new Promise((resolve) => {
+          releaseStale = () => resolve({ ...okReport(userId), ok: false });
+        }),
+      USER,
+      () => 1000
+    );
+    await Bun.sleep(5);
+    const later = 1000 + 31 * 60_000;
+    await copyAndRecord(
+      copyEnv(db),
+      source,
+      async (_e, _s, u) => okReport(u),
+      USER,
+      () => later
+    );
+    releaseStale();
+    await stale;
+    expect(
+      sqlite.query("SELECT copy_started_at, copy_ok FROM shadow_accounts").get()
+    ).toEqual({ copy_started_at: later, copy_ok: 1 });
+  });
+
+  test("keeps shadow comparisons for 30 days", async () => {
+    const { db, sqlite } = setup();
+    const now = 100 * 24 * 60 * 60_000;
+    for (const at of [now - SHADOW_RETENTION_MS - 1, now - 1000]) {
+      sqlite
+        .query(
+          "INSERT INTO shadow_reads (at, teak_user_id, route, method, path, outcome, convex_status) VALUES (?, ?, 'cards:getCards', 'POST', '/app/cards/getCards', 'match', 200)"
+        )
+        .run(at, USER);
+    }
+    await refreshShadowCopies(
+      copyEnv(db),
+      async (_e, _s, u) => okReport(u),
+      () => now
+    );
+    expect(
+      sqlite.query("SELECT at FROM shadow_reads ORDER BY at").all()
+    ).toEqual([{ at: now - 1000 }]);
   });
 });

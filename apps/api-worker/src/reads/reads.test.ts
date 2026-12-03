@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createApp } from "../app";
 import type { Env } from "../env";
+import { asShadowRead } from "../shadow/caller";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
 import {
   doc,
@@ -65,20 +66,21 @@ const app = createApp({ keySet: () => authKit.keySet });
 const appCall = async (
   path: string,
   body: unknown,
-  { token, extra }: { token?: string; extra?: Partial<Env> } = {}
-) =>
-  app.request(
-    path,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token ?? (await authKit.sign())}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
+  { token, shadowFor }: { shadowFor?: string; token?: string } = {}
+) => {
+  const request = new Request(`https://teak-api.test${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token ?? (await authKit.sign())}`,
+      "Content-Type": "application/json",
     },
-    env(extra)
+    body: JSON.stringify(body),
+  });
+  return await app.fetch(
+    shadowFor ? asShadowRead(request, shadowFor) : request,
+    env()
   );
+};
 
 describe("POST /app/<query>", () => {
   test("runs the query in the caller's vault and answers its result", async () => {
@@ -107,6 +109,22 @@ describe("POST /app/<query>", () => {
     );
   });
 
+  test("tells a value of the wrong type from a missing one", async () => {
+    const response = await appCall("/app/cards/getCard", { id: 5 });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: string };
+    expect(body.error.split("\n")[0]).toBe(
+      "ArgumentValidationError: Value does not match validator."
+    );
+  });
+
+  test("answers with the app API's one set of CORS methods", async () => {
+    const response = await appCall("/app/cards/getCards", {});
+    expect(response.headers.get("access-control-allow-methods")).toBe(
+      "POST, OPTIONS"
+    );
+  });
+
   test("reads as no one for a session with no Teak user", async () => {
     vaults.length = 0;
     const token = await authKit.sign({ sub: "user_01NOBODYHERE" });
@@ -124,19 +142,32 @@ describe("POST /app/<query>", () => {
     );
   });
 
-  test("needs a session, and a shadow read the shadowed account's", async () => {
-    const signedOut = await app.request(
-      "/app/cards/getCards",
-      { method: "POST", body: "{}" },
+  test("reads as no one signed out, as Convex does; a shadow read only as its account", async () => {
+    for (const headers of [{}, { Authorization: "Bearer not-a-token" }]) {
+      const signedOut = await app.request(
+        "/app/cards/getCards",
+        { method: "POST", body: "{}", headers },
+        env()
+      );
+      expect(signedOut.status).toBe(200);
+      expect(await signedOut.json()).toEqual([]);
+    }
+    const unverified = await app.fetch(
+      asShadowRead(
+        new Request("https://teak-api.test/app/cards/getCards", {
+          method: "POST",
+          body: "{}",
+          headers: { Authorization: "Bearer not-a-token" },
+        }),
+        TEAK_USER
+      ),
       env()
     );
-    expect(signedOut.status).toBe(401);
+    expect(unverified.status).toBe(401);
     const otherAccount = await appCall(
       "/app/cards/getCards",
       {},
-      {
-        extra: { SHADOW_CALLER: "teak_someone_else" },
-      }
+      { shadowFor: "teak_someone_else" }
     );
     expect(otherAccount.status).toBe(401);
   });
@@ -148,11 +179,24 @@ describe("GET /v1/<read>", () => {
     expect(response.status).toBe(401);
   });
 
+  test("never takes the shadow caller from the environment", async () => {
+    const response = await app.request("/v1/cards", {}, {
+      ...env(),
+      SHADOW_CALLER: TEAK_USER,
+    } as unknown as Env);
+    expect(response.status).toBe(401);
+  });
+
   test("doesn't serve /v1 writes yet", async () => {
-    const response = await app.request(
-      "/v1/cards",
-      { method: "POST", body: "{}" },
-      env({ SHADOW_CALLER: TEAK_USER })
+    const response = await app.fetch(
+      asShadowRead(
+        new Request("https://teak-api.test/v1/cards", {
+          method: "POST",
+          body: "{}",
+        }),
+        TEAK_USER
+      ),
+      env()
     );
     expect(response.status).toBe(501);
   });

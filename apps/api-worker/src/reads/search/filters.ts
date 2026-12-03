@@ -122,6 +122,8 @@ export const findVisualMatches = (
   const sort = options.sort ?? "newest";
   const perType = visualTypesWithin(options.types, options.visualFilters).map(
     (type) => {
+      // Convex streams every row, flagged-hidden ones too, and counts each
+      // against the scan limit before it drops hidden cards.
       const rows = takeRange(
         ctx,
         cardListRange(

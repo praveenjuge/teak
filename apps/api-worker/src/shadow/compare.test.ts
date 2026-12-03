@@ -65,6 +65,14 @@ describe("compareAnswers", () => {
     ).toBe(false);
   });
 
+  test("tells a signed link from the same link unsigned", () => {
+    const path = "https://files.teakvault.com/o/key.jpg";
+    expect(
+      compareAnswers(ok({ url: `${path}?exp=1&sig=aaa` }), ok({ url: path }))
+        .match
+    ).toBe(false);
+  });
+
   test("keeps order for lists that aren't ranked", () => {
     expect(
       compareAnswers(

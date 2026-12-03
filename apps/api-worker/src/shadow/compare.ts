@@ -130,7 +130,11 @@ class Differ {
 
   compare(path: string, convex: Json | undefined, teakApi: Json | undefined) {
     if (typeof convex === "string" && typeof teakApi === "string") {
-      if (unsigned(convex) !== unsigned(teakApi)) {
+      // A link signed on one side only differs, whatever its path.
+      if (
+        SIGNED_URL.test(convex) !== SIGNED_URL.test(teakApi) ||
+        unsigned(convex) !== unsigned(teakApi)
+      ) {
         this.add(path, convex, teakApi);
       }
       return;

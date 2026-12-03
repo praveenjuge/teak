@@ -454,6 +454,13 @@ const listCards = async (ctx: ReadContext, call: V1Call) => {
 /** Cards changed since a time, in update order (teak-api's own cursor). */
 type ChangesPosition = [number, number, string];
 
+const isChangesPosition = (value: unknown): value is ChangesPosition =>
+  Array.isArray(value) &&
+  value.length === 3 &&
+  typeof value[0] === "number" &&
+  typeof value[1] === "number" &&
+  typeof value[2] === "string";
+
 const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
   const since = parseTimestampQuery(call.query.get("since"));
   if (!(typeof since === "number" && Number.isFinite(since))) {
@@ -478,7 +485,7 @@ const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
     });
   };
   if (decoded.phase === "cards") {
-    const position = decodePageCursor<ChangesPosition>(decoded.cursor);
+    const position = decodePageCursor(decoded.cursor, isChangesPosition);
     const rows =
       position === "end"
         ? []

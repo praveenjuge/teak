@@ -9,6 +9,7 @@ import type { JWTPayload } from "jose";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
+import { shadowCallerOf } from "../shadow/caller";
 import { vaultFor } from "../vault/userVault";
 import type { ReadResponse } from "./appApi";
 import type { SessionCaller } from "./context";
@@ -60,18 +61,22 @@ export const readRoutes = () => {
     if (APP_API_FUNCTIONS[fn.name] !== "query") {
       return notServed(fn.name);
     }
-    const verified = c.get("session");
-    const session: SessionCaller = {
-      ...verified,
-      claims: c.get("claims"),
-      owner: await resolveSessionOwner(
-        drizzle(c.env.GLOBAL_DB, { schema: globalSchema }),
-        verified.workosUserId,
-        verified.emailVerified
-      ),
-    };
+    // Signed out (no token, or one that doesn't verify), a read runs as no
+    // one, as Convex runs it for a caller it can't verify.
+    const verified = c.get("session") as WorkosSession | undefined;
+    const session: SessionCaller | null = verified
+      ? {
+          ...verified,
+          claims: c.get("claims"),
+          owner: await resolveSessionOwner(
+            drizzle(c.env.GLOBAL_DB, { schema: globalSchema }),
+            verified.workosUserId,
+            verified.emailVerified
+          ),
+        }
+      : null;
     const teakUserId = sessionTeakUserId(session);
-    const shadowCaller = c.env.SHADOW_CALLER;
+    const shadowCaller = shadowCallerOf(c.req.raw);
     if (shadowCaller && teakUserId !== shadowCaller) {
       return c.json(
         {
@@ -102,7 +107,7 @@ export const readRoutes = () => {
     if (c.req.method !== "GET") {
       return notServed(match.operationId);
     }
-    const teakUserId = c.env.SHADOW_CALLER;
+    const teakUserId = shadowCallerOf(c.req.raw);
     if (!teakUserId) {
       return c.json(
         {

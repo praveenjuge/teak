@@ -166,14 +166,13 @@ const readCapped = async (
     }
     chunks.push(value);
   }
-  return new TextDecoder().decode(
-    chunks.reduce((all, chunk) => {
-      const next = new Uint8Array(all.byteLength + chunk.byteLength);
-      next.set(all);
-      next.set(chunk, all.byteLength);
-      return next;
-    }, new Uint8Array())
-  );
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 };
 
 export interface ShadowPlan {
@@ -215,7 +214,11 @@ export const planShadow = (
   if (kind === "write") {
     return {
       afterAnswer: (upstream) => {
-        report(() => service.noteWrite({ at: Date.now(), teakUserId }));
+        // A write Convex refused changed nothing (and may carry a token the
+        // edge couldn't verify), so only an accepted one is noted.
+        if (upstream.ok) {
+          report(() => service.noteWrite({ at: Date.now(), teakUserId }));
+        }
         return upstream;
       },
     };

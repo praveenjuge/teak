@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9fe6cfa2-cf24-44e5-a2d3-4af0adb82e81",
+  "id": "70d6db6f-111f-41c5-ac82-86e49a2d993b",
   "prevId": "5a9cbeb6-ef20-4b2a-964d-138e8a4d89de",
   "tables": {
     "account_deletion_states": {
@@ -1084,6 +1084,11 @@
         "shadow_reads_route_at": {
           "name": "shadow_reads_route_at",
           "columns": ["route", "at"],
+          "isUnique": false
+        },
+        "shadow_reads_user_at": {
+          "name": "shadow_reads_user_at",
+          "columns": ["teak_user_id", "at"],
           "isUnique": false
         }
       },
