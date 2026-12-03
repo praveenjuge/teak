@@ -65,7 +65,9 @@ put` from `apps/api-worker`), which the copy and the shadow cron read;
 uses those routes and deleted after (`echo y | bunx wrangler secret delete`).
 Locally, beside the shared dev deployment, its `WORKFLOW_RPC_SECRET` goes only
 in the ignored `.agents/.state/teak-api/dev/.dev.vars`; never the production
-one.
+one. `TEAK_API_SERVES_WRITES`, which turns teak-api's writes on, is set only
+by the local configs; never put it on the deployed Worker before its accounts
+move.
 
 teak-api's reads answer as Convex's do from the same deployment values, so
 before its answers can match production's it needs the production Convex
