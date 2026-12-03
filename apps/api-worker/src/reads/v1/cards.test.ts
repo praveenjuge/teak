@@ -264,6 +264,40 @@ describe("GET /v1/cards/changes", () => {
       ].length
     ).toBe(all.length + 1);
   });
+
+  test("pages through tombstones one at a time, ties on deletion time included", async () => {
+    const later = [
+      doc("cardTombstones", {
+        userId: TEAK_USER,
+        cardId: "k_gone_a",
+        deletedAt: 60_000,
+      }),
+      doc("cardTombstones", {
+        userId: TEAK_USER,
+        cardId: "k_gone_b",
+        deletedAt: 60_000,
+      }),
+      doc("cardTombstones", {
+        userId: TEAK_USER,
+        cardId: "k_gone_c",
+        deletedAt: 70_000,
+      }),
+    ];
+    await world.put("cardTombstones", later);
+    const seen: string[] = [];
+    let cursor = "";
+    for (let page = 0; page < 10; page += 1) {
+      const { body } = await v1(
+        `/v1/cards/changes?since=55000&limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+      );
+      seen.push(...body.deletedIds);
+      if (!body.pageInfo.hasMore) {
+        break;
+      }
+      cursor = body.pageInfo.nextCursor;
+    }
+    expect(seen).toEqual(["k_gone_a", "k_gone_b", "k_gone_c"]);
+  });
 });
 
 describe("GET /v1/cards/{cardId} and friends", () => {

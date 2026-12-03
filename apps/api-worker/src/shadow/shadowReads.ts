@@ -116,13 +116,22 @@ export const readRoute = (input: ShadowReadInput): ReadRoute | null => {
 
 export interface AccountState {
   copyFinishedAt: number | null;
+  /** Whether the latest copy ended with every table equal. */
+  copyOk: boolean;
   copyStartedAt: number | null;
   lastWriteAt: number | null;
 }
 
-/** Whether the vault may hold an older account than Convex answered from. */
+/**
+ * Whether the vault may hold an older account than Convex answered from: no
+ * copy yet, a copy running, one that failed or ended with tables unequal,
+ * or a write since it started.
+ */
 export const isCopyBehind = (state: AccountState, at: number): boolean => {
   if (state.copyStartedAt === null) {
+    return true;
+  }
+  if (state.copyFinishedAt !== null && !state.copyOk) {
     return true;
   }
   const copying =
@@ -138,16 +147,18 @@ export const readAccountState = async (
 ): Promise<AccountState> => {
   const row = await db
     .prepare(
-      "SELECT last_write_at, copy_started_at, copy_finished_at FROM shadow_accounts WHERE teak_user_id = ?"
+      "SELECT last_write_at, copy_started_at, copy_finished_at, copy_ok FROM shadow_accounts WHERE teak_user_id = ?"
     )
     .bind(teakUserId)
     .first<{
       copy_finished_at: number | null;
+      copy_ok: number | null;
       copy_started_at: number | null;
       last_write_at: number | null;
     }>();
   return {
     copyFinishedAt: row?.copy_finished_at ?? null,
+    copyOk: row?.copy_ok === 1,
     copyStartedAt: row?.copy_started_at ?? null,
     lastWriteAt: row?.last_write_at ?? null,
   };

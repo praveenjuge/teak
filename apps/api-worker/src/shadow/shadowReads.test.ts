@@ -31,12 +31,12 @@ const setup = () => {
       reason: string | null;
       route: string;
     }[];
-  const setCopy = (started: number, finished: number | null) =>
+  const setCopy = (started: number, finished: number | null, ok = true) =>
     sqlite
       .query(
-        "INSERT INTO shadow_accounts (teak_user_id, copy_started_at, copy_finished_at) VALUES (?, ?, ?) ON CONFLICT (teak_user_id) DO UPDATE SET copy_started_at = excluded.copy_started_at, copy_finished_at = excluded.copy_finished_at"
+        "INSERT INTO shadow_accounts (teak_user_id, copy_started_at, copy_finished_at, copy_ok) VALUES (?, ?, ?, ?) ON CONFLICT (teak_user_id) DO UPDATE SET copy_started_at = excluded.copy_started_at, copy_finished_at = excluded.copy_finished_at, copy_ok = excluded.copy_ok"
       )
-      .run(USER, started, finished);
+      .run(USER, started, finished, ok ? 1 : 0);
   return { db, rows, setCopy, sqlite };
 };
 
@@ -111,6 +111,7 @@ describe("isCopyBehind", () => {
   const state = {
     copyStartedAt: 1000,
     copyFinishedAt: 1500,
+    copyOk: true,
     lastWriteAt: null,
   };
   test("is current once a copy finished and nothing was written since", () => {
@@ -118,6 +119,9 @@ describe("isCopyBehind", () => {
   });
   test("is behind after a write since the copy started", () => {
     expect(isCopyBehind({ ...state, lastWriteAt: 1200 }, 2000)).toBe(true);
+  });
+  test("is behind after a copy that failed or found tables unequal", () => {
+    expect(isCopyBehind({ ...state, copyOk: false }, 2000)).toBe(true);
   });
   test("is behind while a copy runs, and for answers older than the copy", () => {
     expect(isCopyBehind({ ...state, copyFinishedAt: null }, 2000)).toBe(true);
@@ -158,6 +162,13 @@ describe("runShadowRead", () => {
       items: [{ path: "[0].title", convex: '"One"', teakApi: '"Two"' }],
       truncated: false,
     });
+  });
+
+  test("calls a difference stale when the last copy failed", async () => {
+    const { db, setCopy } = setup();
+    setCopy(1000, 1500, false);
+    const result = await runShadowRead({ GLOBAL_DB: db }, answer([]), read());
+    expect(result?.outcome).toBe("stale");
   });
 
   test("calls a difference stale when the account wrote after the copy", async () => {
@@ -276,7 +287,12 @@ describe("keeping the copy recent", () => {
     last_write_at: null as number | null,
     copy_started_at: (now - 60 * 60_000) as number | null,
     copy_finished_at: (now - 59 * 60_000) as number | null,
+    copy_ok: 1 as number | null,
   };
+
+  test("copies again after a copy that failed", () => {
+    expect(copyDue({ ...row, copy_ok: 0 }, now)).toBe(true);
+  });
 
   test("copies an account it never copied", () => {
     expect(copyDue({ ...row, copy_started_at: null }, now)).toBe(true);

@@ -534,25 +534,31 @@ const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
     });
   }
   const lowerBound = Math.max(since, tombstoneAfter?.deletedAt ?? since);
+  // As `listCardTombstonesSince` streams them: past the cursor, and one
+  // more than the page needs, so a page reads only what it may return.
   const tombstones = documentsFrom<Doc<"cardTombstones">>(
     cardTombstones,
     ctx.vault
       .select()
       .from(cardTombstones)
-      .where(gte(cardTombstones.deletedAt, lowerBound))
+      .where(
+        and(
+          gte(cardTombstones.deletedAt, lowerBound),
+          tombstoneAfter
+            ? or(
+                gt(cardTombstones.deletedAt, tombstoneAfter.deletedAt),
+                gt(cardTombstones.creationTime, tombstoneAfter.creationTime)
+              )
+            : undefined
+        )
+      )
       .orderBy(
         asc(cardTombstones.deletedAt),
         asc(cardTombstones.creationTime),
         asc(cardTombstones.id)
       )
+      .limit(remaining + 1)
       .values()
-  ).filter(
-    (row) =>
-      !(
-        tombstoneAfter &&
-        row.deletedAt === tombstoneAfter.deletedAt &&
-        row._creationTime <= tombstoneAfter.creationTime
-      )
   );
   const taken = tombstones.slice(0, remaining);
   deletedIds.push(...taken.map((row) => row.cardId));

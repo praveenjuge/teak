@@ -23,6 +23,7 @@ export const SHADOW_IDLE_MS = 48 * 60 * 60_000;
 
 interface AccountRow {
   copy_finished_at: number | null;
+  copy_ok: number | null;
   copy_started_at: number | null;
   last_activity_at: number | null;
   last_write_at: number | null;
@@ -50,7 +51,9 @@ export const copyDue = (row: AccountRow, now: number): boolean => {
     lastWrite !== null &&
     lastWrite >= started &&
     now - lastWrite >= SHADOW_QUIET_MS;
-  return settledAfterWrite || now - started >= SHADOW_MAX_COPY_AGE_MS;
+  // A copy that failed, or ended with tables unequal, runs again next time.
+  const failed = row.copy_ok !== 1;
+  return failed || settledAfterWrite || now - started >= SHADOW_MAX_COPY_AGE_MS;
 };
 
 /** Copies every shadowed account whose copy is due, one after another. */
@@ -66,7 +69,7 @@ export const refreshShadowCopies = async (
   const db = env.GLOBAL_DB;
   const { results } = await db
     .prepare(
-      "SELECT a.teak_user_id, a.last_write_at, a.copy_started_at, a.copy_finished_at, (SELECT max(r.at) FROM shadow_reads r WHERE r.teak_user_id = a.teak_user_id) AS last_activity_at FROM shadow_accounts a"
+      "SELECT a.teak_user_id, a.last_write_at, a.copy_started_at, a.copy_finished_at, a.copy_ok, (SELECT max(r.at) FROM shadow_reads r WHERE r.teak_user_id = a.teak_user_id) AS last_activity_at FROM shadow_accounts a"
     )
     .all<AccountRow>();
   const copied: string[] = [];
