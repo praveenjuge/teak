@@ -73,13 +73,39 @@ export const filesOrigin = (): string =>
   filesOrigins()[0] ?? TEAK_FILES_ORIGINS.production;
 
 /**
- * Where the app API (`POST /app/<module>/<name>`) lives: the deployment's
- * HTTP-actions origin, `VITE_PUBLIC_CONVEX_SITE_URL` when set, else the
- * Convex URL's own `.convex.site` twin.
+ * A configured base URL with `configuredOrigin`'s rules, keeping its path
+ * (`https://teakvault.com/api`) without a trailing slash.
  */
-export const appApiOrigin = (
+const configuredBase = (
+  value: string | undefined,
+  environment: PublicEnvironment | undefined
+): string | null => {
+  const origin = configuredOrigin(value, environment);
+  if (!(origin && value)) {
+    return null;
+  }
+  const url = new URL(value.trim());
+  if (url.search || url.hash) {
+    return null;
+  }
+  return `${origin}${url.pathname.replace(/\/+$/, "")}`;
+};
+
+/**
+ * Where the app API (`POST <base>/app/<module>/<name>`) lives: the edge
+ * proxy at `VITE_PUBLIC_API_URL` (`https://teakvault.com/api` for Teak's own
+ * app), which routes each account to its backend. Unset, as for a
+ * self-hosted deployment without an edge proxy or the shared development
+ * deployment, it is the deployment's HTTP-actions origin:
+ * `VITE_PUBLIC_CONVEX_SITE_URL`, else the Convex URL's `.convex.site` twin.
+ */
+export const appApiBase = (
   environment: PublicEnvironment | undefined = process.env.NODE_ENV
 ): string | null => {
+  const edge = configuredBase(import.meta.env.VITE_PUBLIC_API_URL, environment);
+  if (edge) {
+    return edge;
+  }
   const site = configuredOrigin(
     import.meta.env.VITE_PUBLIC_CONVEX_SITE_URL,
     environment

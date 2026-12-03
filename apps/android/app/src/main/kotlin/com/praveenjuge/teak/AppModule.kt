@@ -14,6 +14,8 @@ import java.util.Optional
  */
 interface E2ELaunch {
     val convexUrl: String?
+    /** The stack's edge proxy, where the app calls the app API as release builds do teakvault.com/api. */
+    val appApiUrl: String?
     val workosUrl: String?
 
     /** Saves the test session before the app restores its own. */
@@ -38,6 +40,7 @@ object AppModule {
             versionName = BuildConfig.VERSION_NAME,
             isDebug = BuildConfig.DEBUG,
             workosBaseUrl = launch?.workosUrl ?: TeakConfig.HOSTED_WORKOS,
+            appApiBaseUrl = launch?.appApiUrl ?: BuildConfig.APP_API_URL,
         )
     }
 }

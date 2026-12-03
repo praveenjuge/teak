@@ -255,8 +255,25 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
             == "https://happy-otter-123.convex.site")
         #expect(TeakConfig.appAPIOrigin(for: URL(string: "http://127.0.0.1:4410")!).absoluteString
             == "http://127.0.0.1:4411")
-        #expect(TeakConfig.trustedAppAPIOrigin("https://happy-otter-123.convex.site") != nil)
-        #expect(TeakConfig.trustedAppAPIOrigin("https://evil.example.com") == nil)
+        #expect(TeakConfig.trustedAppAPIURL("https://happy-otter-123.convex.site") != nil)
+        #expect(TeakConfig.trustedAppAPIURL("https://evil.example.com") == nil)
+    }
+
+    @Test func trustsTeaksEdgeProxy() {
+        #expect(TeakConfig.trustedAppAPIURL("https://teakvault.com/api") == TeakConfig.edgeAPIURL)
+        #expect(TeakConfig.trustedAppAPIURL("https://teakvault.com/api/") == TeakConfig.edgeAPIURL)
+        #expect(TeakConfig.trustedAppAPIURL("https://evil.example.com/api") == nil)
+        #expect(TeakConfig.trustedAppAPIURL("http://teakvault.com/api") == nil)
+        #expect(TeakConfig.trustedAppAPIURL("https://teakvault.com/api?x=1") == nil)
+        #expect(TeakConfig.trustedAppAPIURL("https://happy-otter-123.convex.site/api") == nil)
+        #expect(TeakConfig.trustedAppAPIURL("http://localhost:4615/api")?.absoluteString == "http://localhost:4615/api")
+    }
+
+    @Test func callsTheAppAPIUnderTheEdgeProxysPath() async throws {
+        let transport = ScriptedTransport { _, _ in (200, NSNull()) }
+        let _: ConvexVoid = try await AppAPI(baseURL: TeakConfig.edgeAPIURL, transport: transport) { _ in nil }
+            .query("cards:getCards", [:])
+        #expect(transport.requests[0].0.url?.absoluteString == "https://teakvault.com/api/app/cards/getCards")
     }
 
     @Test func trustsOnlyConvexOrigins() {

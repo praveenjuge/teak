@@ -5,7 +5,12 @@ const session = (convexUrl: string, emulatorOrigin: string) =>
   ({
     email: "e2e-android@example.org",
     response: { access_token: "a", user: { id: "user_1" } },
-    urls: { appOrigin: "http://localhost:4600", convexUrl, emulatorOrigin },
+    urls: {
+      appOrigin: "http://localhost:4600",
+      convexUrl,
+      edgeApiUrl: "http://localhost:4615/api",
+      emulatorOrigin,
+    },
   }) as unknown as Parameters<typeof launchFile>[0];
 
 test("points the app only at a stack on this machine", () => {
@@ -13,6 +18,7 @@ test("points the app only at a stack on this machine", () => {
     session("http://127.0.0.1:4610", "http://localhost:4620")
   );
   expect(file.convexUrl).toBe("http://127.0.0.1:4610");
+  expect(file.appApiUrl).toBe("http://localhost:4615/api");
   expect(JSON.parse(Buffer.from(file.session, "base64").toString())).toEqual({
     access_token: "a",
     user: { id: "user_1" },
@@ -28,8 +34,9 @@ test("reverses the ports the app talks to", () => {
       convex: 4610,
       convexSite: 4611,
       emulator: 4620,
+      coreWorker: 4615,
       docs: 4601,
       namespace: "wt-6",
     })
-  ).toEqual([4610, 4611, 4620]);
+  ).toEqual([4610, 4611, 4620, 4615]);
 });

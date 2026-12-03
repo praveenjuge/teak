@@ -277,6 +277,27 @@ describe("the edge proxy's shadow", () => {
     expect(reads).toHaveLength(1);
   });
 
+  test("answers a web page's burst of reads unchanged while teak-api is held", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { proxy, reads, settle } = setup({ held });
+    const burst = Array.from({ length: 40 }, (_, index) =>
+      proxy(appRead(WORKOS_USER, `{"limit":${index}}`)).then((response) =>
+        response?.text()
+      )
+    );
+    const answers = await Promise.all(burst);
+    expect(answers).toEqual(
+      Array.from({ length: 40 }, () => '{"items":[{"id":"card_1"}]}')
+    );
+    expect(reads).toEqual([]);
+    release();
+    await settle();
+    expect(reads).toHaveLength(40);
+  });
+
   test("notes no write Convex refused", async () => {
     const reads: ShadowReadInput[] = [];
     const writes: unknown[] = [];

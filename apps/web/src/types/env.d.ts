@@ -10,6 +10,7 @@ declare namespace NodeJS {
 // The public values Vite inlines (vite.config.ts and the env contract in
 // scripts/env). Unset ones are undefined.
 interface ImportMetaEnv {
+  readonly VITE_PUBLIC_API_URL?: string;
   readonly VITE_PUBLIC_APP_VERSION?: string;
   readonly VITE_PUBLIC_COMMIT_SHA?: string;
   readonly VITE_PUBLIC_CONVEX_SITE_URL?: string;

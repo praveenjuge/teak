@@ -6,6 +6,12 @@
   "main": "src/server.ts",
   // Node.js compatibility is on by default from 2026-08-04.
   "compatibility_date": "2026-11-19",
+  // Page loads call the app API at the edge proxy (VITE_PUBLIC_API_URL,
+  // teakvault.com/api), a Core Worker route on this Worker's zone. Without
+  // this flag a same-zone fetch skips that route and reaches the zone's
+  // origin instead; with it the request goes through Cloudflare's front door
+  // like any visitor's.
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": false,
   // Page loads query Convex before they answer, so the Worker runs next to
   // it rather than near the visitor. Production Convex is in AWS us-east-1

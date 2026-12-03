@@ -1,5 +1,5 @@
 import {
-  appApiOrigin,
+  appApiBase,
   configuredOrigin,
   filesOrigins,
   type PublicEnvironment,
@@ -24,11 +24,13 @@ export const buildContentSecurityPolicy = (
   environment: PublicEnvironment | undefined = process.env.NODE_ENV,
   nonce?: string
 ) => {
-  // The browser reaches the backend only through the app API (no socket);
-  // the deployment's own origin stays for its stored files.
+  // The browser reaches the backend only through the app API (no socket),
+  // at the edge proxy where one is configured; the deployment's own origin
+  // stays for its stored files.
   const convexOrigin = configuredOrigin(readConvexUrl(), environment);
   const filesHosts = filesOrigins(environment);
-  const apiOrigin = appApiOrigin(environment);
+  const apiBase = appApiBase(environment);
+  const apiOrigin = apiBase ? new URL(apiBase).origin : null;
   const convexOrigins = [
     ...(convexOrigin ? [convexOrigin] : []),
     ...(apiOrigin ? [apiOrigin] : []),

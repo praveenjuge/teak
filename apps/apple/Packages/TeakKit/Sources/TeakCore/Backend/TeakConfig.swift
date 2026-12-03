@@ -2,7 +2,8 @@ import Foundation
 
 public struct TeakConfig: Sendable {
     public let convexURL: URL
-    /// Where the app API answers: the deployment's HTTP origin.
+    /// Where the app API answers: Teak's edge proxy in release builds, which routes each account to its
+    /// backend, or the deployment's HTTP origin.
     public let appAPIURL: URL
     public let webURL: URL
     public let workosURL: URL
@@ -30,6 +31,9 @@ public struct TeakConfig: Sendable {
 
     public static let current = TeakConfig(bundle: .main)
     public static let hostedWorkOS = URL(string: "https://api.workos.com")!
+    /// Teak's edge proxy: release builds call the app API here (`TEAK_APP_API_URL`), on a domain Teak owns,
+    /// so moving an account to another backend needs no app update.
+    public static let edgeAPIURL = URL(string: "https://teakvault.com/api")!
     /// Teak on the App Store, for iPhone, iPad and Mac.
     public static let appStoreURL = URL(string: "https://apps.apple.com/app/id6756574989")!
 
@@ -46,7 +50,7 @@ public struct TeakConfig: Sendable {
             fatalError("TeakConvexURL is missing or not a trusted Convex origin")
         }
         convexURL = convex
-        appAPIURL = value("TeakAppAPIURL").flatMap(Self.trustedAppAPIOrigin) ?? Self.appAPIOrigin(for: convex)
+        appAPIURL = value("TeakAppAPIURL").flatMap(Self.trustedAppAPIURL) ?? Self.appAPIOrigin(for: convex)
         webURL = value("TeakWebURL").flatMap(URL.init(string:)) ?? URL(string: "https://app.teakvault.com")!
         workosURL = value("TeakWorkOSURL").flatMap(Self.trustedWorkOSOrigin) ?? Self.hostedWorkOS
         appGroup = value("TeakAppGroup") ?? "group.com.praveenjuge.teak"
@@ -88,19 +92,25 @@ public struct TeakConfig: Sendable {
         return components.url ?? convexURL
     }
 
-    static func trustedAppAPIOrigin(_ value: String) -> URL? {
+    /// Teak's edge proxy, a deployment's `.convex.site` origin, or (debug builds) the local stack's
+    /// backend or edge proxy (`/api`); anything else is ignored.
+    static func trustedAppAPIURL(_ value: String) -> URL? {
         guard let components = URLComponents(string: value), let host = components.host?.lowercased(),
               let scheme = components.scheme?.lowercased(),
               components.user == nil, components.password == nil, components.query == nil,
-              components.fragment == nil, ["", "/"].contains(components.path)
+              components.fragment == nil
         else { return nil }
+        let path = components.path.hasSuffix("/") ? String(components.path.dropLast()) : components.path
         let origin = "\(scheme)://\(host)\(components.port.map { ":\($0)" } ?? "")"
-        if scheme == "https", components.port == nil, host.wholeMatch(of: /[a-z0-9][a-z0-9-]*\.convex\.site/) != nil {
+        if "\(origin)\(path)" == edgeAPIURL.absoluteString { return edgeAPIURL }
+        if scheme == "https", components.port == nil, path.isEmpty,
+           host.wholeMatch(of: /[a-z0-9][a-z0-9-]*\.convex\.site/) != nil {
             return URL(string: origin)
         }
         #if DEBUG
-        if ["http", "https"].contains(scheme), ["localhost", "127.0.0.1", "[::1]"].contains(host) {
-            return URL(string: origin)
+        if ["http", "https"].contains(scheme), ["localhost", "127.0.0.1", "[::1]"].contains(host),
+           ["", "/api"].contains(path) {
+            return URL(string: origin + path)
         }
         #endif
         return nil
