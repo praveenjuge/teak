@@ -10,6 +10,7 @@ final class SignInTests: XCTestCase {
         let account = try await E2EStack.account(signedIn: false)
         let app = XCUIApplication()
         app.launchEnvironment = account.launchEnvironment
+        app.launchArguments = account.launchArguments
         app.launch()
         app.buttons["signIn.emailSignIn"].waitToAppear(30)
         XCTAssertTrue(app.buttons["signIn.apple"].exists)
@@ -23,6 +24,7 @@ final class SignInTests: XCTestCase {
         let account = try await E2EStack.account(signedIn: false)
         let app = XCUIApplication()
         app.launchEnvironment = account.launchEnvironment
+        app.launchArguments = account.launchArguments
         app.launch()
         app.buttons["signIn.emailSignIn"].waitToAppear(30).tap()
 

@@ -110,6 +110,21 @@ private struct Summaries: Decodable, Equatable {
         await #expect(throws: TeakError.signedOut) { _ = try await view.next() }
     }
 
+    @Test func signedOutCallsGoWithoutATokenSoTheAuthModeStillReads() async throws {
+        let session = TeakSession(storage: MemoryStorage(),
+                                  lock: FileCredentialLock(directory: Fixture.tempDirectory(), environment: "test"))
+        _ = try await session.restore()
+        let transport = ScriptedTransport { request, _ in
+            if request.value(forHTTPHeaderField: "Authorization") != nil { return (401, ["code": "UNAUTHENTICATED"]) }
+            return appFunction(request) == "auth:getAuthMode" ? (200, ["count": 1]) : (401, ["code": "UNAUTHENTICATED"])
+        }
+        let backend = TeakBackend(appAPIURL: URL(string: "https://x.convex.site")!, session: session, transport: transport)
+        var authMode = backend.subscribe("auth:getAuthMode", [:], as: Count.self).makeAsyncIterator()
+        #expect(try await authMode.next() == Count(count: 1))
+        var trash = backend.subscribe("cards:trashCount", [:], as: Count.self).makeAsyncIterator()
+        await #expect(throws: TeakError.signedOut) { _ = try await trash.next() }
+    }
+
     @Test func readsWorkInProgressTheWayTheWebDoes() {
         func holds(_ json: String) -> Bool { WorkInProgress.holds(Data(json.utf8)) }
         #expect(holds(#"{"processingStatus":{"ai":{"status":"pending"}}}"#))

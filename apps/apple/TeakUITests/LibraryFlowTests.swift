@@ -11,6 +11,7 @@ final class LibraryFlowTests: XCTestCase {
         let account = try await E2EStack.account()
         app = XCUIApplication()
         app.launchEnvironment = account.launchEnvironment
+        app.launchArguments = account.launchArguments
         app.launch()
         app.searchFields.firstMatch.waitToAppear(30)
     }
@@ -156,13 +157,11 @@ final class LibraryFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// "Delete forever", in Title Case in Mac menus.
-    private var deleteForever: String {
-        #if os(macOS)
-        "Delete Forever"
-        #else
-        "Delete forever"
-        #endif
+    private let deleteForever = "Delete forever"
+
+    /// Text starting with `prefix`. A Mac text shows its words as its value, where iOS shows them as its label.
+    @MainActor private func text(beginningWith prefix: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", prefix, prefix)).firstMatch
     }
 
     @MainActor private func menuItem(_ name: String) -> XCUIElement {
@@ -341,7 +340,7 @@ final class LibraryFlowTests: XCTestCase {
         tile(containing: "example.org").waitToAppear()
 
         filter("Revisit")
-        let position = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 of ")).firstMatch
+        let position = text(beginningWith: "1 of ")
         position.waitToAppear(20)
         tap(app.buttons["Keep"].firstMatch)
         position.waitToDisappear()
@@ -358,7 +357,7 @@ final class LibraryFlowTests: XCTestCase {
         }
 
         filter("Revisit")
-        let first = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 of ")).firstMatch
+        let first = text(beginningWith: "1 of ")
         first.waitToAppear(20)
         tap(byId("revisit.archive"))
         first.waitToDisappear()
@@ -367,7 +366,7 @@ final class LibraryFlowTests: XCTestCase {
             tap(byId("revisit.keep").waitToAppear())
         }
         finished.waitToAppear()
-        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 archived")).firstMatch.waitToAppear()
+        text(beginningWith: "1 archived").waitToAppear()
 
         tap(app.buttons["Undo last archive"].firstMatch)
         first.waitToAppear()
@@ -392,7 +391,11 @@ final class LibraryFlowTests: XCTestCase {
         #endif
         enter(name, into: field)
         tap(app.buttons["Create folder"].firstMatch)
+        #if os(macOS)
+        let row = text(beginningWith: name)
+        #else
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        #endif
         tap(row.waitToAppear())
         app.staticTexts["Empty folder"].firstMatch.waitToAppear()
         #if os(iOS)
