@@ -8,7 +8,10 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "allowJs": true,
-    "noEmit": true
+    "noEmit": true,
+    // node:crypto, which nodejs_compat provides; the account copy hashes
+    // with it.
+    "types": ["node"]
   },
   "include": [
     "src/**/*.ts",

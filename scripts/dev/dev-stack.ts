@@ -190,10 +190,14 @@ export const startDevStack = async (
   pipe(web);
 
   // teak-api runs beside the web app, on its own local D1 and vaults; the
-  // shared deployment's Core Worker is remote, so CORE stays unbound.
+  // shared deployment's Core Worker is remote, so CORE stays unbound. Its
+  // account copy reads the shared deployment once a developer puts that
+  // deployment's WORKFLOW_RPC_SECRET in its `.dev.vars`.
   const env = loadTargetEnv("web").values;
+  const convexSiteUrl = env.get("VITE_PUBLIC_CONVEX_SITE_URL");
   const teakApiAbort = new AbortController();
   const teakApiStarting = startTeakApi(ports, log, {
+    ...(convexSiteUrl ? { copySource: { convexSiteUrl } } : {}),
     fresh: false,
     kind: "dev",
     signal: teakApiAbort.signal,

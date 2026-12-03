@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import {
+  LOCAL_ADMIN_TOKEN,
   localWranglerEnv,
   readDeployedWorker,
   startTeakApi,
@@ -74,6 +75,31 @@ describe("teakApiConfig", () => {
       expect(config).not.toHaveProperty(key);
     }
     expect(config.vars).toEqual({ WORKOS_CLIENT_ID: "client_01LOCAL" });
+  });
+
+  test("points the account copy at its Convex deployment, with the local token", () => {
+    const copySource = {
+      convexSiteUrl: "http://127.0.0.1:3211",
+      rpcSecret: "e2e-derived-secret",
+    };
+    expect(
+      teakApiConfig({ copySource, fresh: true, kind: "e2e", workos }).vars
+    ).toEqual({
+      CONVEX_SITE_URL: "http://127.0.0.1:3211",
+      // nosemgrep: codacy.yaml.security.hard-coded-tokens
+      TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
+      WORKFLOW_RPC_SECRET: "e2e-derived-secret",
+      WORKOS_CLIENT_ID: "client_01LOCAL",
+    });
+    // Beside the shared deployment the secret stays out of the config.
+    expect(
+      teakApiConfig({
+        copySource: { convexSiteUrl: "https://dev.convex.site" },
+        fresh: false,
+        kind: "dev",
+        workos,
+      }).vars
+    ).not.toHaveProperty("WORKFLOW_RPC_SECRET");
   });
 
   test("binds CORE to the local Core Worker, or leaves it unbound", () => {

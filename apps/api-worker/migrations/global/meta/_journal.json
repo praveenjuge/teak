@@ -8,6 +8,13 @@
       "when": 1796282202213,
       "tag": "0000_api_idempotency_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796288660834,
+      "tag": "0001_convex_global_tables",
+      "breakpoints": true
     }
   ]
 }

@@ -53,7 +53,26 @@ export const readDeployedWorker = (): DeployedWorker =>
     readFileSync(join(WORKER_DIR, "wrangler.jsonc"), "utf8")
   ) as DeployedWorker;
 
+/**
+ * The local stacks' token for teak-api's `/internal` routes (the account
+ * copy). A local value only: deployed teak-api has none unless one is put.
+ */
+export const LOCAL_ADMIN_TOKEN = "teak-api-local-admin-token-0001";
+
+/** The Convex deployment a local teak-api's account copy reads. */
+export interface CopySource {
+  convexSiteUrl: string;
+  /**
+   * That deployment's WORKFLOW_RPC_SECRET. The E2E stack derives its own;
+   * beside the shared deployment it is left out, and a developer who wants
+   * to copy from it puts it in `.dev.vars` beside the local config.
+   */
+  rpcSecret?: string;
+}
+
 export interface TeakApiOptions {
+  /** Where the account copy reads from; unset, `/internal` answers 404. */
+  copySource?: CopySource;
   /**
    * The local Worker the `CORE` service binding names. Unset leaves it
    * unbound, where no Core Worker runs beside teak-api.
@@ -102,6 +121,16 @@ export const teakApiConfig = (
       WORKOS_CLIENT_ID: options.workos.clientId,
       ...(options.workos.apiBaseUrl
         ? { WORKOS_API_BASE_URL: options.workos.apiBaseUrl }
+        : {}),
+      ...(options.copySource
+        ? {
+            CONVEX_SITE_URL: options.copySource.convexSiteUrl,
+            // nosemgrep: codacy.yaml.security.hard-coded-tokens
+            TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
+            ...(options.copySource.rpcSecret
+              ? { WORKFLOW_RPC_SECRET: options.copySource.rpcSecret }
+              : {}),
+          }
         : {}),
     } as Record<string, string>,
   };

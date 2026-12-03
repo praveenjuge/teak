@@ -14,6 +14,8 @@
   "dependencies": {
     "@hono/zod-openapi": "1.6.3",
     "@teak/convex": "workspace:*",
+    "@teak/files-protocol": "workspace:*",
+    "convex": "catalog:",
     "drizzle-orm": "0.45.4",
     "hono": "^4.13.7",
     "jose": "catalog:",

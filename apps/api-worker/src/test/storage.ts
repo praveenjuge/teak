@@ -1,0 +1,93 @@
+import { Database } from "bun:sqlite";
+import { join } from "node:path";
+import { drizzle } from "drizzle-orm/bun-sqlite";
+import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import type { Env } from "../env";
+import { UserVault } from "../vault/userVault";
+
+// The storage teak-api runs on, over bun:sqlite: a Durable Object's state
+// (the SQL cursor and transaction calls Drizzle and the vault make, and the
+// constructor's blockConcurrencyWhile) and a D1 binding (the prepare, bind,
+// run, all and batch calls the copy makes).
+
+type Params = (string | number | null)[];
+
+/** A Durable Object's state over `db`. */
+export const fakeState = (db: Database) => {
+  let woken: Promise<unknown> = Promise.resolve();
+  const exec = (query: string, ...params: unknown[]) => {
+    const rows = db.query(query).all(...(params as Params)) as Record<
+      string,
+      unknown
+    >[];
+    return {
+      toArray: () => rows,
+      raw: () => ({ toArray: () => rows.map((row) => Object.values(row)) }),
+      one: () => rows[0],
+      next: () => ({ value: rows[0], done: rows.length === 0 }),
+    };
+  };
+  const state = {
+    storage: {
+      sql: { exec },
+      transactionSync: <T>(fn: () => T): T => db.transaction(fn)(),
+    },
+    blockConcurrencyWhile: (fn: () => Promise<unknown>) => {
+      woken = fn();
+      return woken;
+    },
+  };
+  return { state, woken: () => woken };
+};
+
+/** A UserVault over `db`, once it has woken and migrated. */
+export const wakeVault = async (db: Database) => {
+  const { state, woken } = fakeState(db);
+  const vault = new UserVault(
+    state as unknown as DurableObjectState,
+    {} as Env
+  );
+  await woken();
+  return vault;
+};
+
+/** A D1 database over `db`. A batch is one transaction, as on D1. */
+export const fakeD1 = (db: Database) => {
+  const statement = (sql: string, params: Params = []) => ({
+    sql,
+    params,
+    bind: (...values: Params) => statement(sql, values),
+    all: async () => ({
+      results: db.query(sql).all(...params),
+      success: true,
+      meta: {},
+    }),
+    first: async () => db.query(sql).get(...params),
+    run: async () => ({
+      results: [],
+      success: true,
+      meta: { changes: db.query(sql).run(...params).changes },
+    }),
+  });
+  type Statement = ReturnType<typeof statement>;
+  return {
+    prepare: (sql: string) => statement(sql),
+    batch: async (statements: Statement[]) =>
+      db.transaction(() =>
+        statements.map((s) => ({
+          results: [],
+          success: true,
+          meta: { changes: db.query(s.sql).run(...s.params).changes },
+        }))
+      )(),
+  } as unknown as D1Database;
+};
+
+/** An empty D1 `teak-global` with every migration applied. */
+export const migratedGlobalDb = () => {
+  const sqlite = new Database(":memory:");
+  migrate(drizzle(sqlite), {
+    migrationsFolder: join(import.meta.dir, "../../migrations/global"),
+  });
+  return sqlite;
+};

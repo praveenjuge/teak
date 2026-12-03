@@ -1,46 +1,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import type { Env } from "../env";
-import { UserVault, VAULT_MIGRATIONS } from "./userVault";
-
-// A Durable Object's state over bun:sqlite: the SQL cursor and transaction
-// calls Drizzle makes, and the constructor's blockConcurrencyWhile.
-const fakeState = (db: Database) => {
-  let woken: Promise<unknown> = Promise.resolve();
-  const exec = (query: string, ...params: unknown[]) => {
-    const rows = db.query(query).all(...(params as never[])) as Record<
-      string,
-      unknown
-    >[];
-    return {
-      toArray: () => rows,
-      raw: () => ({ toArray: () => rows.map((row) => Object.values(row)) }),
-      one: () => rows[0],
-      next: () => ({ value: rows[0], done: rows.length === 0 }),
-    };
-  };
-  const state = {
-    storage: {
-      sql: { exec },
-      transactionSync: <T>(fn: () => T): T => db.transaction(fn)(),
-    },
-    blockConcurrencyWhile: (fn: () => Promise<unknown>) => {
-      woken = fn();
-      return woken;
-    },
-  };
-  return { state, woken: () => woken };
-};
-
-const wake = async (db: Database) => {
-  const { state, woken } = fakeState(db);
-  const vault = new UserVault(
-    state as unknown as DurableObjectState,
-    {} as Env
-  );
-  await woken();
-  return vault;
-};
+import { wakeVault } from "../test/storage";
+import { VAULT_MIGRATIONS } from "./userVault";
 
 const createdAt = (db: Database) =>
   (
@@ -52,17 +13,31 @@ const createdAt = (db: Database) =>
 describe("UserVault", () => {
   test("applies every bundled migration when it first wakes", async () => {
     const db = new Database(":memory:");
-    const vault = await wake(db);
+    const vault = await wakeVault(db);
     expect(vault.appliedMigrations()).toBe(VAULT_MIGRATIONS);
     expect(Number(createdAt(db))).toBeGreaterThan(0);
   });
 
   test("wakes again without migrating twice or forgetting when it began", async () => {
     const db = new Database(":memory:");
-    await wake(db);
+    await wakeVault(db);
     const first = createdAt(db);
-    const vault = await wake(db);
+    const vault = await wakeVault(db);
     expect(vault.appliedMigrations()).toBe(VAULT_MIGRATIONS);
     expect(createdAt(db)).toBe(first);
+  });
+
+  test("reports a search index out of step with its table", async () => {
+    const db = new Database(":memory:");
+    const vault = await wakeVault(db);
+    expect(vault.checkSearchIndexes()).toBeNull();
+    db.run(
+      "INSERT INTO card_text_contents (id, creation_time, card_id, user_id, kind, text, char_count, truncated) VALUES ('t', 1, 'c', 'u', 'document', 'some text', 9, 0)"
+    );
+    expect(vault.checkSearchIndexes()).toBeNull();
+    // A write that went around the triggers.
+    db.run("DROP TRIGGER card_text_contents_fts_delete");
+    db.run("DELETE FROM card_text_contents");
+    expect(vault.checkSearchIndexes()).toMatch(/^card_text_fts: /);
   });
 });
