@@ -18,7 +18,7 @@ is specific to Teak's own production and development deployments.
 | Owner | Values | Examples |
 | --- | --- | --- |
 | Convex dashboard | Backend runtime values | `SITE_URL`, `FILES_BASE` |
-| Workers Builds (`teak-app`, `teak-site`, `teak-api`) | Build values for the web app and docs site | `VITE_PUBLIC_CONVEX_URL` |
+| Workers Builds (`teak-app`, `teak-site`) | Build values for the web app and docs site | `VITE_PUBLIC_CONVEX_URL` |
 | Wrangler / Cloudflare | Worker vars, secrets, bindings | `FILES_SIGNING_SECRET`, `BUCKET`, `WORKOS_COOKIE_PASSWORD` |
 | GitHub variables | Non-secret CI values | release SHAs, origins |
 | GitHub environment secrets | CI credentials | `CONVEX_DEPLOY_KEY` |
@@ -53,6 +53,12 @@ no longer read and can be deleted). Its config has no `vars` and no `keep_vars`,
 `wrangler deploy` deletes plain variables set in the dashboard, so keep
 runtime values as secrets. The Vercel `teak` project stays for a week as a
 fallback, then is deleted.
+
+teak-api (`apps/api-worker/wrangler.jsonc`) is deployed by Workers Builds
+from `main` too, with no build variables: it runs `bun install` and
+`bun run deploy`, which applies `teak-global`'s D1 migrations, then deploys.
+Its one runtime value, `WORKOS_CLIENT_ID`, is a var in its config, and it
+holds no secrets.
 
 Save by email runs in the Core Worker (`apps/core-worker/src/email`) and adds
 one secret, `EMAIL_INBOUND_SIGNING_SECRET`: one value per environment, set in
