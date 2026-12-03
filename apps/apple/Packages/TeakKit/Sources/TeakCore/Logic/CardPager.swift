@@ -1,14 +1,14 @@
 import Foundation
 import Observation
-import TeakCore
 
 /// Infinite scroll over `ConvexFunctions.searchCardSummaries`, like Convex's
-/// `usePaginatedQuery`: each page is its own live subscription keyed by its
-/// cursors. Convex pins a page's end across updates, so new cards grow a page
-/// instead of shifting the next one; a page that grows too big is split.
+/// `usePaginatedQuery`: each page is its own live view keyed by its cursors.
+/// Once the next page starts, a page reads up to that page's start
+/// (`endCursor`), so a card added or removed grows or shrinks the page instead
+/// of moving where the next one begins; a page that grows too big is split.
 @MainActor @Observable
-final class CardPager {
-    static let pageSize = 20
+public final class CardPager {
+    public static let pageSize = 20
 
     private final class Slot {
         let cursor: String?
@@ -17,19 +17,20 @@ final class CardPager {
         var page: CardSummaryPage?
         var error: (any Error)?
 
-        init(cursor: String?, endCursor: String? = nil) {
+        init(cursor: String?, endCursor: String? = nil, page: CardSummaryPage? = nil) {
             self.cursor = cursor
             self.endCursor = endCursor
+            self.page = page
         }
     }
 
-    private(set) var cards: [CardSummary] = []
-    private(set) var isLoading = true
-    private(set) var isLoadingMore = false
-    private(set) var isDone = false
-    private(set) var error: (any Error)?
-    private(set) var isStale = false
-    @ObservationIgnored var onLoad: (@MainActor (_ cards: [CardSummary], _ left: [String]) -> Void)?
+    public private(set) var cards: [CardSummary] = []
+    public private(set) var isLoading = true
+    public private(set) var isLoadingMore = false
+    public private(set) var isDone = false
+    public private(set) var error: (any Error)?
+    public private(set) var isStale = false
+    @ObservationIgnored public var onLoad: (@MainActor (_ cards: [CardSummary], _ left: [String]) -> Void)?
 
     @ObservationIgnored private let backend: TeakBackend
     @ObservationIgnored private var slots: [Slot] = []
@@ -38,17 +39,17 @@ final class CardPager {
     @ObservationIgnored private var loadedIds: (generation: Int, ids: Set<String>)?
     @ObservationIgnored private var kept: [CardSummary]?
 
-    init(backend: TeakBackend) {
+    public init(backend: TeakBackend) {
         self.backend = backend
     }
 
-    func load(_ args: ConvexArgs, force: Bool = false) {
+    public func load(_ args: ConvexArgs, force: Bool = false) {
         guard force || args != self.args || slots.isEmpty else { return }
         self.args = args
         restart()
     }
 
-    func refresh() async {
+    public func refresh() async {
         restart(keepingCards: true)
         let generation = generation
         while !Task.isCancelled, generation == self.generation, let first = slots.first, first.page == nil, first.error == nil {
@@ -56,19 +57,26 @@ final class CardPager {
         }
     }
 
-    func loadMore() {
-        guard let page = slots.last?.page, !page.isDone, let cursor = page.continueCursor else { return }
+    public func loadMore() {
+        guard let last = slots.last, let page = last.page, !page.isDone, let cursor = page.continueCursor else { return }
+        if last.endCursor == nil {
+            // Pin the page where the next one starts, keeping what it shows while that read comes, so nothing blinks.
+            let pinned = Slot(cursor: last.cursor, endCursor: cursor, page: page)
+            last.task?.cancel()
+            slots[slots.count - 1] = pinned
+            start(pinned)
+        }
         subscribe(Slot(cursor: cursor))
     }
 
-    func retry() {
+    public func retry() {
         guard let index = slots.firstIndex(where: { $0.error != nil }) else { return }
         guard index > 0 else { return restart(keepingCards: !cards.isEmpty) }
         let failed = slots.remove(at: index)
         subscribe(Slot(cursor: failed.cursor, endCursor: failed.endCursor), at: index)
     }
 
-    func stop() {
+    public func stop() {
         slots.forEach { $0.task?.cancel() }
         slots.removeAll()
     }
@@ -83,6 +91,10 @@ final class CardPager {
     private func subscribe(_ slot: Slot, at index: Int? = nil) {
         if let index { slots.insert(slot, at: index) } else { slots.append(slot) }
         publish()
+        start(slot)
+    }
+
+    private func start(_ slot: Slot) {
         var options: ConvexArgs = ["numItems": .number(Self.pageSize), "cursor": slot.cursor.map(ConvexValue.string) ?? .null]
         if let end = slot.endCursor { options["endCursor"] = .string(end) }
         var query = args

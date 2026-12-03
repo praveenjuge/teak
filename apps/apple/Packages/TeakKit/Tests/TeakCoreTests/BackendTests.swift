@@ -3,7 +3,7 @@ import Testing
 @testable import TeakCore
 
 /// A backend signed in with a stored session; WorkOS refuses to refresh it, so a refused token signs out.
-private func signedInBackend(_ transport: ScriptedTransport, pollInterval: Duration = .seconds(60)) async throws
+func signedInBackend(_ transport: ScriptedTransport, pollInterval: Duration = .seconds(60)) async throws
     -> TeakBackend {
     let storage = MemoryStorage(Fixture.stored(expiry: Date().addingTimeInterval(3600)))
     let session = TeakSession(storage: storage,

@@ -33,7 +33,6 @@
 		3CFE72D197FCA573B94B309A /* SaveToTeakIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFD2EBF243733EF9F23C428D /* SaveToTeakIntent.swift */; };
 		3FB93CA1D16CBC6A5741165C /* SidebarMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73BD742C40C369AC491243AC /* SidebarMainView.swift */; };
 		406A5760D80DADA5E1F337CA /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 81BE157FBAE13A3511575988 /* manifest.json */; };
-		41A9F462D1A9D7B15BCF2B43 /* CardPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D43730182DF3AE363D581845 /* CardPager.swift */; };
 		435531015D521B1295BD6684 /* images in Resources */ = {isa = PBXBuildFile; fileRef = 6C85399EBC56ADF34B6DE69D /* images */; };
 		4BEF04DA93BAA35F146DDFA8 /* AppIntents.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D606D982DC768AADB4134838 /* AppIntents.xcstrings */; };
 		4D2C4E4BAA75709A532DCE88 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B195766D8684A763BB1AB093 /* LibraryView.swift */; };
@@ -207,7 +206,6 @@
 		CA9809E63BCC7E5636D5A222 /* FolderEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderEntity.swift; sourceTree = "<group>"; };
 		CB834A92D5E9C12ED538973C /* TeakKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = TeakKit; path = Packages/TeakKit; sourceTree = SOURCE_ROOT; };
 		D02A3CA9E5B01345E12A9686 /* TeakApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeakApp.swift; sourceTree = "<group>"; };
-		D43730182DF3AE363D581845 /* CardPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardPager.swift; sourceTree = "<group>"; };
 		D4C91E3F9825B47431347263 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		D606D982DC768AADB4134838 /* AppIntents.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppIntents.xcstrings; sourceTree = "<group>"; };
 		D7540E18BA147E28A80B9210 /* RevisitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevisitView.swift; sourceTree = "<group>"; };
@@ -361,7 +359,6 @@
 			isa = PBXGroup;
 			children = (
 				A4FE4699DD01CF9DF68B709D /* CardContextMenu.swift */,
-				D43730182DF3AE363D581845 /* CardPager.swift */,
 				BBEA95678E058CFC665ADECF /* CardTile.swift */,
 				C33080F59C53DEC2AAC7D61E /* LibraryModel.swift */,
 				B195766D8684A763BB1AB093 /* LibraryView.swift */,
@@ -780,7 +777,6 @@
 				E738416E3CA2119066466800 /* CardEntity.swift in Sources */,
 				2A7543B5D7CF619ACC795271 /* CardFiles.swift in Sources */,
 				26ACDCCE13BC4CC10CFEF958 /* CardLinkPicker.swift in Sources */,
-				41A9F462D1A9D7B15BCF2B43 /* CardPager.swift in Sources */,
 				AF55BC39EBC04C40378BB4FD /* CardPreviews.swift in Sources */,
 				00396219B50278C661B770E7 /* CardSections.swift in Sources */,
 				A468F94175235B9899B77BA3 /* CardTile.swift in Sources */,
