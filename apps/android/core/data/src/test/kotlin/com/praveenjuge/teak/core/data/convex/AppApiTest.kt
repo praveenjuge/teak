@@ -299,6 +299,14 @@ class AppApiTest {
         assertEquals("http://127.0.0.1:4411", TeakConfig.appApiOrigin("http://127.0.0.1:4410/"))
     }
 
+    @Test
+    fun `release builds call the app API through the edge proxy`() {
+        val dev = TeakConfig("https://happy-otter-123.convex.cloud", "1.0.99", isDebug = true)
+        assertEquals("https://happy-otter-123.convex.site", dev.appApiUrl)
+        val release = dev.copy(isDebug = false, appApiBaseUrl = "https://teakvault.com/api/")
+        assertEquals("https://teakvault.com/api", release.appApiUrl)
+    }
+
     private suspend fun waitFor(condition: () -> Boolean) = withTimeout(5_000) {
         while (!condition()) delay(10)
     }

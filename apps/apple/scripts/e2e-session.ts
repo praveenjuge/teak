@@ -10,6 +10,8 @@ import { EMULATOR_CLIENT_ID } from "../../../scripts/dev/local-stack/config.ts";
 import {
   createSession,
   type E2eSession,
+  type E2eUrls,
+  e2eUrls,
   loadE2eStack,
 } from "../../../scripts/lib/e2e-session.ts";
 
@@ -17,7 +19,7 @@ export { loopbackUrl } from "../../../scripts/lib/e2e-session.ts";
 
 export const launchEnvironment = (session: E2eSession) => ({
   TeakConvexURL: session.urls.convexUrl,
-  TeakAppAPIURL: session.urls.apiOrigin,
+  TeakAppAPIURL: session.urls.edgeApiUrl,
   TeakWorkOSURL: session.urls.emulatorOrigin,
   TeakWebURL: session.urls.appOrigin,
   TeakEnvironment: "e2e",
@@ -29,17 +31,15 @@ export const launchEnvironment = (session: E2eSession) => ({
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
-/** The XCUITest runner's environment: the stack's URLs, as shell exports. */
-export const runnerExports = (urls: {
-  apiOrigin: string;
-  appOrigin: string;
-  convexUrl: string;
-  emulatorOrigin?: string;
-}): string =>
+/**
+ * The XCUITest runner's environment: the stack's URLs, as shell exports. The
+ * app calls the app API through the stack's edge proxy, as release builds do.
+ */
+export const runnerExports = (urls: E2eUrls): string =>
   [
-    ["TEST_RUNNER_TEAK_E2E_APP_API_URL", urls.apiOrigin],
+    ["TEST_RUNNER_TEAK_E2E_APP_API_URL", urls.edgeApiUrl],
     ["TEST_RUNNER_TEAK_E2E_CONVEX_URL", urls.convexUrl],
-    ["TEST_RUNNER_TEAK_E2E_EMULATOR_URL", urls.emulatorOrigin ?? ""],
+    ["TEST_RUNNER_TEAK_E2E_EMULATOR_URL", urls.emulatorOrigin],
     ["TEST_RUNNER_TEAK_E2E_WEB_URL", urls.appOrigin],
   ]
     .map(([name, value]) => `export ${name}=${shellQuote(value)}`)
@@ -48,7 +48,7 @@ export const runnerExports = (urls: {
 if (import.meta.main) {
   if (process.argv.includes("--runner-env")) {
     try {
-      console.log(runnerExports(loadE2eStack().urls));
+      console.log(runnerExports(e2eUrls(loadE2eStack())));
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
       process.exit(1);

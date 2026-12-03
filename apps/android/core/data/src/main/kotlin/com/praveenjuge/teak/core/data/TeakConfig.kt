@@ -7,9 +7,14 @@ data class TeakConfig(
     val versionName: String,
     val isDebug: Boolean,
     val workosBaseUrl: String = HOSTED_WORKOS,
+    /**
+     * The app API's base: Teak's edge proxy (`https://teakvault.com/api`, `APP_API_URL` in release builds),
+     * which routes each account to its backend, on a domain Teak owns. Blank, the deployment's own HTTP origin.
+     */
+    val appApiBaseUrl: String = "",
 ) {
-    /** Where the app API answers: the deployment's HTTP origin beside its `.convex.cloud` one. */
-    val appApiUrl: String get() = appApiOrigin(convexUrl)
+    /** Where the app API answers: [appApiBaseUrl], else the deployment's HTTP origin beside its `.convex.cloud` one. */
+    val appApiUrl: String get() = appApiBaseUrl.trim().trimEnd('/').ifEmpty { appApiOrigin(convexUrl) }
 
     companion object {
         const val HOSTED_WORKOS = "https://api.workos.com"

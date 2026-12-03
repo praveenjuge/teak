@@ -24,6 +24,14 @@ export const EMULATOR_COOKIE_PASSWORD =
 export const coreWorkerOrigin = (ports: Pick<StackPorts, "coreWorker">) =>
   `http://127.0.0.1:${ports.coreWorker}`;
 
+/**
+ * The local Core Worker's edge proxy, where the web and native apps call the
+ * app API as they do teakvault.com/api. It answers the API on the web app's
+ * host name (its API_PUBLIC_HOST), so it is reached as `localhost`.
+ */
+export const edgeApiUrl = (ports: Pick<StackPorts, "coreWorker">) =>
+  `http://localhost:${ports.coreWorker}/api`;
+
 export const stackUrls = (
   ports: StackPorts
 ): Required<Omit<StackUrls, "teakApiOrigin">> => ({
@@ -50,6 +58,7 @@ export const emulatorWebEnv = (ports: StackPorts) => {
   return {
     VITE_PUBLIC_CONVEX_URL: urls.convexUrl,
     VITE_PUBLIC_CONVEX_SITE_URL: urls.apiOrigin,
+    VITE_PUBLIC_API_URL: edgeApiUrl(ports),
     VITE_PUBLIC_FILES_BASE: coreWorkerOrigin(ports),
     VITE_PUBLIC_WORKOS_REDIRECT_URI: `${urls.appOrigin}/callback`,
     WORKOS_CLIENT_ID: EMULATOR_CLIENT_ID,

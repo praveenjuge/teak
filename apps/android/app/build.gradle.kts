@@ -30,6 +30,9 @@ val posthogToken: String = providers.gradleProperty("POSTHOG_ANDROID_TOKEN")
 
 val sharedDevConvexUrl = "https://reminiscent-kangaroo-59.convex.cloud"
 val productionConvexUrl = "https://uncommon-ladybug-882.convex.cloud"
+// Release builds call the app API through Teak's edge proxy, which routes each account to its backend. Debug
+// builds call the shared development deployment's .convex.site origin: it has no edge proxy.
+val productionApiUrl = "https://teakvault.com/api"
 
 android {
     namespace = "com.praveenjuge.teak"
@@ -60,6 +63,7 @@ android {
             applicationIdSuffix = ".debug"
             resValue("string", "app_name", "Teak Dev")
             buildConfigField("String", "CONVEX_URL", "\"$sharedDevConvexUrl\"")
+            buildConfigField("String", "APP_API_URL", "\"\"")
             buildConfigField("String", "POSTHOG_TOKEN", "\"\"")
         }
         release {
@@ -67,6 +71,7 @@ android {
             isShrinkResources = true
             resValue("string", "app_name", "Teak")
             buildConfigField("String", "CONVEX_URL", "\"$productionConvexUrl\"")
+            buildConfigField("String", "APP_API_URL", "\"$productionApiUrl\"")
             buildConfigField("String", "POSTHOG_TOKEN", "\"$posthogToken\"")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("upload")

@@ -924,6 +924,7 @@
 				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				TEAK_APP_API_URL = "https://teakvault.com/api";
 				TEAK_CONVEX_URL = "https://uncommon-ladybug-882.convex.cloud";
 				TEAK_DISPLAY_NAME = Teak;
 				TEAK_ENVIRONMENT = production;
@@ -1180,6 +1181,7 @@
 				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+				TEAK_APP_API_URL = "";
 				TEAK_CONVEX_URL = "https://reminiscent-kangaroo-59.convex.cloud";
 				TEAK_DISPLAY_NAME = "Teak Dev";
 				TEAK_ENVIRONMENT = development;
