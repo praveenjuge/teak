@@ -62,15 +62,21 @@ export const v1Json = (status: number, body: unknown): V1Answer => ({
   body,
 });
 
-const respond = (answer: V1Answer): ReadResponse => ({
+/** The headers every `/v1` answer carries (`withPublicApiGatewayHeaders`). */
+export const gatewayHeaders = (): [string, string][] => [
+  ...Object.entries(PUBLIC_API_CORS_HEADERS),
+  ["X-Request-Id", crypto.randomUUID()],
+];
+
+/** A `/v1` answer as it leaves teak-api, with the gateway's headers. */
+export const respond = (answer: V1Answer): ReadResponse => ({
   status: answer.status,
   body: JSON.stringify(answer.body),
   headers: [
     ["Cache-Control", "no-store"],
     ["Content-Type", "application/json; charset=utf-8"],
     ...Object.entries(answer.headers ?? {}),
-    ...Object.entries(PUBLIC_API_CORS_HEADERS),
-    ["X-Request-Id", crypto.randomUUID()],
+    ...gatewayHeaders(),
   ],
 });
 

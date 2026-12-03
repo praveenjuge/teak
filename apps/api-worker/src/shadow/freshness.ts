@@ -52,10 +52,11 @@ export const copyDue = (row: AccountRow, now: number): boolean => {
   if (started === null) {
     return true;
   }
-  const running =
-    (row.copy_finished_at === null || row.copy_finished_at < started) &&
-    now - started < SHADOW_COPY_TIMEOUT_MS;
-  if (running) {
+  const finishedAt =
+    row.copy_finished_at !== null && row.copy_finished_at >= started
+      ? row.copy_finished_at
+      : null;
+  if (finishedAt === null && now - started < SHADOW_COPY_TIMEOUT_MS) {
     return false;
   }
   const lastWrite = row.last_write_at;
@@ -63,14 +64,13 @@ export const copyDue = (row: AccountRow, now: number): boolean => {
     lastWrite !== null &&
     lastWrite >= started &&
     now - lastWrite >= SHADOW_QUIET_MS;
-  // A copy that failed, or ended with tables unequal, is tried again an
-  // hour after it ended, not on every run.
+  // A copy that failed, ended with tables unequal, or never ended (it timed
+  // out) is tried again an hour after it ended or started, not on every run.
   const quiet = lastWrite === null || now - lastWrite >= SHADOW_QUIET_MS;
   const failed =
-    row.copy_ok !== 1 &&
+    (finishedAt === null || row.copy_ok !== 1) &&
     quiet &&
-    row.copy_finished_at !== null &&
-    now - row.copy_finished_at >= SHADOW_FAILED_RETRY_MS;
+    now - (finishedAt ?? started) >= SHADOW_FAILED_RETRY_MS;
   return failed || settledAfterWrite || now - started >= SHADOW_MAX_COPY_AGE_MS;
 };
 
@@ -125,7 +125,8 @@ export const copyAndRecord = async (
   const startedAt = now();
   // A lease: the copy starts only when none is running (or one stopped
   // answering past the timeout), and only the copy that holds it records
-  // its end, so a late copy never overwrites a newer one's state.
+  // its end, so a late copy never overwrites a newer one's state. Until it
+  // ends, the account has no successful copy on record.
   await db
     .prepare(
       "INSERT INTO shadow_accounts (teak_user_id) VALUES (?) ON CONFLICT (teak_user_id) DO NOTHING"
@@ -134,7 +135,7 @@ export const copyAndRecord = async (
     .run();
   const claimed = await db
     .prepare(
-      "UPDATE shadow_accounts SET copy_started_at = ?, copy_finished_at = NULL WHERE teak_user_id = ? AND (copy_started_at IS NULL OR copy_finished_at >= copy_started_at OR copy_started_at < ?)"
+      "UPDATE shadow_accounts SET copy_started_at = ?, copy_finished_at = NULL, copy_ok = NULL, copy_error = NULL WHERE teak_user_id = ? AND (copy_started_at IS NULL OR copy_finished_at >= copy_started_at OR copy_started_at < ?)"
     )
     .bind(startedAt, teakUserId, startedAt - SHADOW_COPY_TIMEOUT_MS)
     .run();

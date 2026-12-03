@@ -1,7 +1,6 @@
 import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
-import type { ReadResponse } from "./appApi";
-import { runAppRead } from "./appApi";
+import { appAnswer, type ReadResponse, runAppRead } from "./appApi";
 import type {
   GlobalDb,
   ReadContext,
@@ -11,7 +10,7 @@ import type {
 } from "./context";
 import { APP_READS } from "./registry";
 import { sessionTeakUserId } from "./session";
-import { runV1Read } from "./v1/envelope";
+import { respond, runV1Read, v1Json } from "./v1/envelope";
 import { V1_READS } from "./v1/reads";
 
 // One read, inside the caller's vault (the UserVault Durable Object): the
@@ -41,13 +40,10 @@ export interface ReadStores {
   vault: VaultDb;
 }
 
-const notServed = (what: string): ReadResponse => ({
-  status: 501,
-  body: JSON.stringify({
-    code: "NOT_SERVED",
-    error: `teak-api doesn't serve ${what} yet`,
-  }),
-  headers: [["Content-Type", "application/json; charset=utf-8"]],
+/** What teak-api answers for an app function or operation it doesn't serve. */
+export const notServedBody = (what: string) => ({
+  code: "NOT_SERVED",
+  error: `teak-api doesn't serve ${what} yet`,
 });
 
 export const serveRead = async (
@@ -59,7 +55,7 @@ export const serveRead = async (
   if (call.kind === "app") {
     const read = APP_READS[call.name];
     if (!read) {
-      return notServed(call.name);
+      return appAnswer(501, notServedBody(call.name));
     }
     const ctx: ReadContext = {
       ...base,
@@ -71,7 +67,7 @@ export const serveRead = async (
   }
   const read = V1_READS[call.operationId];
   if (!read) {
-    return notServed(call.operationId);
+    return respond(v1Json(501, notServedBody(call.operationId)));
   }
   const ctx: ReadContext = {
     ...base,

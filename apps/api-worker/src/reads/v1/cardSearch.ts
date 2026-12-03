@@ -172,6 +172,9 @@ export const searchCardsByQuery = (
   };
 };
 
+/** How many of a tag's cards load at once while its rows are walked. */
+const TAG_CARD_CHUNK = 64;
+
 /**
  * `searchCardsByExactTag`: one tag's cards from its tag rows, in the tag
  * index's order (saved date, card, then creation time and ID).
@@ -227,12 +230,25 @@ const searchCardsByExactTag = (
     .limit(Math.max(0, args.scanBudget.remaining) + 1)
     .all();
   const matchLimit = Math.min(4096, Math.max(1, args.limit));
-  const loaded = loadCardMap(
-    ctx,
-    rows.map((row) => row.cardId)
-  );
+  // Cards load as the walk reaches their rows, as Convex gets each one, so
+  // a short page doesn't load the whole range.
+  const loaded = new Map<string, CardDoc>();
+  let loadedThrough = 0;
+  const cardFor = (index: number) => {
+    if (index >= loadedThrough) {
+      loadedThrough = index + TAG_CARD_CHUNK;
+      const chunk = rows.slice(index, loadedThrough);
+      for (const [id, card] of loadCardMap(
+        ctx,
+        chunk.map((row) => row.cardId)
+      )) {
+        loaded.set(id, card);
+      }
+    }
+    return loaded.get(rows[index]?.cardId ?? "");
+  };
   const found = new Map<string, CardDoc>();
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     // Every row read counts, even one the archive-wide range filters out.
     if (args.scanBudget.remaining <= 0) {
       throw searchTooBroad();
@@ -246,7 +262,7 @@ const searchCardsByExactTag = (
     ) {
       continue;
     }
-    const card = loaded.get(row.cardId);
+    const card = cardFor(index);
     if (
       card &&
       (includeHidden || !isCardHidden(card)) &&

@@ -19,7 +19,7 @@ import type { CardDoc, CardWithUrls } from "../cards/finish";
 import type { ReadContext } from "../context";
 import { encodePageCursor } from "../pagination";
 import { readRelevanceScores, readSemanticRanking } from "./caches";
-import { cardSavedAt, isSavedAtInRange, loadCard } from "./common";
+import { cardSavedAt, isSavedAtInRange, loadCardMap } from "./common";
 import {
   isSearchTooBroad,
   loadSemanticMatches,
@@ -112,12 +112,15 @@ export const searchPage = async (
     ordered: SearchCandidate[],
     matchedByMeaning: ReadonlySet<string>
   ): Promise<SearchPage> => {
-    const page = ordered
-      .slice(offset, offset + pageSize)
-      .flatMap((candidate) => {
-        const card = candidate.card ?? loadCard(ctx, candidate.cardId);
-        return card ? [withMeaning(card, matchedByMeaning)] : [];
-      });
+    const slice = ordered.slice(offset, offset + pageSize);
+    const loaded = loadCardMap(
+      ctx,
+      slice.flatMap((candidate) => (candidate.card ? [] : [candidate.cardId]))
+    );
+    const page = slice.flatMap((candidate) => {
+      const card = candidate.card ?? loaded.get(candidate.cardId);
+      return card ? [withMeaning(card, matchedByMeaning)] : [];
+    });
     const isDone = ordered.length <= offset + pageSize;
     return {
       page: await input.finishPage(page),

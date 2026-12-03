@@ -7,6 +7,7 @@ import {
 import { matchPublicApiOperation } from "@teak/convex/shared/publicApiContract";
 import type { Env } from "../env";
 import { type Comparison, compareAnswers, type Json } from "./compare";
+import { SHADOW_MAX_COPY_AGE_MS } from "./freshness";
 
 // Shadow reads, teak-api's side. The edge proxy (apps/core-worker,
 // src/edge/shadowReads.ts) hands over each read of a shadowed account with
@@ -21,7 +22,8 @@ export interface ShadowReadInput {
   at: number;
   authorization: string | null;
   body: string | null;
-  convex: { body: string; status: number };
+  /** Convex's answer; `body` is null when it was too large to hand over. */
+  convex: { body: string | null; status: number };
   method: string;
   path: string;
   search: string;
@@ -133,7 +135,9 @@ export interface AccountState {
 /**
  * Whether the vault may hold an older account than Convex answered from: no
  * copy yet, a copy running, one that failed or ended with tables unequal,
- * or a write since it started.
+ * a write since it started, or a copy older than the daily refresh keeps
+ * it (what changes without a request through the edge, such as save by
+ * email, isn't noted as a write).
  */
 export const isCopyBehind = (state: AccountState, at: number): boolean => {
   if (state.copyStartedAt === null) {
@@ -146,7 +150,12 @@ export const isCopyBehind = (state: AccountState, at: number): boolean => {
     state.copyFinishedAt === null || state.copyFinishedAt < state.copyStartedAt;
   const wroteSince =
     state.lastWriteAt !== null && state.lastWriteAt >= state.copyStartedAt;
-  return copying || wroteSince || at < state.copyStartedAt;
+  return (
+    copying ||
+    wroteSince ||
+    at < state.copyStartedAt ||
+    at - state.copyStartedAt >= SHADOW_MAX_COPY_AGE_MS
+  );
 };
 
 export const readAccountState = async (
@@ -275,6 +284,9 @@ export const runShadowRead = async (
   if (notYet) {
     return await skip(notYet);
   }
+  if (input.convex.body === null) {
+    return await skip("Convex's answer is too large to compare");
+  }
   const convexBody = parseJson(input.convex.body);
   if (convexBody === undefined) {
     return await skip("Convex's answer isn't JSON");
@@ -314,8 +326,10 @@ export const runShadowRead = async (
   const teakApiMs = Date.now() - started;
   if (teakApi.status === 401 && input.path.startsWith(APP_API_PATH_PREFIX)) {
     // teak-api refused the session token: the edge picked the account from
-    // a token it can't verify, so there is nothing of the account's to
-    // compare, and nothing is recorded.
+    // a token it can't verify, and Convex answers a token it can't verify
+    // as signed out, so a forged token would compare too. Nothing of the
+    // account's is compared and nothing is recorded; it is only logged.
+    console.warn("[shadow] teak-api refused the token", { route: route.name });
     return {
       outcome: "skipped",
       reason: "teak-api refused the token",
@@ -335,8 +349,13 @@ export const runShadowRead = async (
   if (!comparison.match) {
     // The edge notes a write only after Convex answers it, so a write that
     // raced this read may land after the state read above: read it again.
+    // Either state behind makes it stale: a copy running at the first read
+    // may have ended by the second, after the replay read part of it.
     recordedState = await readAccountState(db, input.teakUserId);
-    outcome = isCopyBehind(recordedState, input.at) ? "stale" : "differs";
+    outcome =
+      isCopyBehind(state, input.at) || isCopyBehind(recordedState, input.at)
+        ? "stale"
+        : "differs";
   }
   await record(db, input, route.name, recordedState, {
     comparison,

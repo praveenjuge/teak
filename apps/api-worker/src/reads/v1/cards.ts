@@ -222,7 +222,14 @@ const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
       PUBLIC_API_MAX_LIMIT,
       MAX_QUERY_SCAN - scannedRows
     );
-    const scan = scanCards(ctx, options, decodeCursor(cursor), scanLimit);
+    // Each window is its own query on Convex (`scanCardsPageForUser`), so
+    // its own options, and its own budget for the text words read.
+    const scan = scanCards(
+      ctx,
+      { ...options },
+      decodeCursor(cursor),
+      scanLimit
+    );
     const rowsRead = Math.max(0, Math.min(scanLimit, scan.scannedRows));
     scannedRows += rowsRead;
     for (const [index, card] of scan.matches.entries()) {

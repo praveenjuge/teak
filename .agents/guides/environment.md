@@ -1,6 +1,6 @@
 # Environment ownership and Teak's own credentials
 
-Last reviewed: 2026-11-21
+Last reviewed: 2026-12-03
 
 Every environment value in Teak has one owner and one classification. Names and
 metadata live in `scripts/env/env-contract.ts`; values are never committed,

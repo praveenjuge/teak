@@ -190,13 +190,36 @@ describe("shuffle cursors", () => {
   test("continue the walk of their own seed and start another seed over", async () => {
     const first = (await shuffled(7, null)).body;
     const next = (await shuffled(7, first.continueCursor)).body;
-    expect(next.page.map((card) => card._id)).not.toEqual(
-      first.page.map((card) => card._id)
-    );
+    const opening = [...first.page, ...next.page].map((card) => card._id);
+    expect(opening).toHaveLength(6);
+    expect(new Set(opening).size).toBe(6);
     const otherSeed = (await shuffled(8, first.continueCursor)).body;
     const otherStart = (await shuffled(8, null)).body;
     expect(otherSeed.page.map((card) => card._id)).toEqual(
       otherStart.page.map((card) => card._id)
     );
+  });
+
+  test("walk every card once", async () => {
+    const walk = async (args: Record<string, unknown>) => {
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      for (let pages = 0; pages < 50; pages += 1) {
+        const { body }: { body: Page } = await call<Page>(
+          "cards:searchCardsPaginated",
+          { ...args, paginationOpts: { numItems: 100, cursor } }
+        );
+        seen.push(...body.page.map((card) => card._id));
+        if (body.isDone) {
+          return seen;
+        }
+        cursor = body.continueCursor;
+      }
+      throw new Error("the walk didn't finish");
+    };
+    const shuffledIds = await walk({ sort: "shuffle", shuffleSeed: 7 });
+    const listedIds = await walk({});
+    expect(new Set(shuffledIds).size).toBe(shuffledIds.length);
+    expect([...shuffledIds].sort()).toEqual([...listedIds].sort());
   });
 });

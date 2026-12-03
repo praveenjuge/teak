@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { asShadowRead } from "../shadow/caller";
@@ -118,11 +119,54 @@ describe("POST /app/<query>", () => {
     );
   });
 
+  test("refuses an ID that can't be a Convex ID, as `v.id` does", async () => {
+    for (const id of ["", "not a card", "K".repeat(32)]) {
+      const response = await appCall("/app/cards/getCard", { id });
+      expect(response.status).toBe(400);
+      const body = (await response.json()) as { code: string; error: string };
+      expect(body.code).toBe("INVALID_INPUT");
+      expect(body.error.split("\n")[0]).toBe(
+        "ArgumentValidationError: Value does not match validator."
+      );
+    }
+    const found = await appCall("/app/cards/getCard", { id: newerCard._id });
+    expect(found.status).toBe(200);
+  });
+
   test("answers with the app API's one set of CORS methods", async () => {
     const response = await appCall("/app/cards/getCards", {});
     expect(response.headers.get("access-control-allow-methods")).toBe(
       "POST, OPTIONS"
     );
+  });
+
+  test("answers a CORS preflight as the app API does", async () => {
+    const response = await app.request(
+      "/app/cards/getCards",
+      { method: "OPTIONS" },
+      env()
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("access-control-allow-methods")).toBe(
+      "POST, OPTIONS"
+    );
+  });
+
+  test("runs a shadow read as its own account", async () => {
+    vaults.length = 0;
+    const response = await appCall(
+      "/app/cards/getCards",
+      {},
+      { shadowFor: TEAK_USER }
+    );
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { _id: string }[];
+    expect(answer.map((card) => card._id)).toEqual([
+      newerCard._id,
+      olderCard._id,
+    ]);
+    expect(vaults).toEqual([TEAK_USER]);
   });
 
   test("reads as no one for a session with no Teak user", async () => {
@@ -134,12 +178,21 @@ describe("POST /app/<query>", () => {
     expect(vaults).toEqual(["__no_user__"]);
   });
 
-  test("doesn't serve writes yet", async () => {
-    const response = await appCall("/app/cards/createCard", { content: "x" });
-    expect(response.status).toBe(501);
-    expect(((await response.json()) as { code: string }).code).toBe(
-      "NOT_SERVED"
-    );
+  test("doesn't serve writes yet, answered with the app API's headers", async () => {
+    for (const path of [
+      "/app/cards/createCard",
+      "/app/apiKeys/listUserApiKeys",
+    ]) {
+      const response = await appCall(path, {});
+      expect(response.status).toBe(501);
+      expect(((await response.json()) as { code: string }).code).toBe(
+        "NOT_SERVED"
+      );
+      expect(response.headers.get("access-control-allow-methods")).toBe(
+        "POST, OPTIONS"
+      );
+      expect(response.headers.get("x-request-id")).toBeTruthy();
+    }
   });
 
   test("reads as no one signed out, as Convex does; a shadow read only as its account", async () => {
@@ -187,7 +240,22 @@ describe("GET /v1/<read>", () => {
     expect(response.status).toBe(401);
   });
 
-  test("doesn't serve /v1 writes yet", async () => {
+  test("runs a shadow read in its account's vault", async () => {
+    vaults.length = 0;
+    const response = await app.fetch(
+      asShadowRead(new Request("https://teak-api.test/v1/cards"), TEAK_USER),
+      env()
+    );
+    expect(response.status).toBe(200);
+    const answer = (await response.json()) as { items: { id: string }[] };
+    expect(answer.items.map((card) => card.id)).toEqual([
+      newerCard._id,
+      olderCard._id,
+    ]);
+    expect(vaults).toEqual([TEAK_USER]);
+  });
+
+  test("doesn't serve /v1 writes yet, answered with the gateway's headers", async () => {
     const response = await app.fetch(
       asShadowRead(
         new Request("https://teak-api.test/v1/cards", {
@@ -199,5 +267,23 @@ describe("GET /v1/<read>", () => {
       env()
     );
     expect(response.status).toBe(501);
+    expect(response.headers.get("access-control-allow-methods")).toBe(
+      PUBLIC_API_CORS_HEADERS["Access-Control-Allow-Methods"]
+    );
+    expect(response.headers.get("x-request-id")).toBeTruthy();
+  });
+
+  test("answers a CORS preflight as the public API does", async () => {
+    const response = await app.request(
+      "/v1/cards",
+      { method: "OPTIONS" },
+      env()
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("access-control-allow-methods")).toBe(
+      PUBLIC_API_CORS_HEADERS["Access-Control-Allow-Methods"]
+    );
+    expect(response.headers.get("x-request-id")).toBeTruthy();
   });
 });

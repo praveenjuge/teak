@@ -49,7 +49,7 @@ const ShadowReadBody = z.object({
   at: z.number(),
   authorization: z.string().nullable(),
   body: z.string().nullable(),
-  convex: z.object({ body: z.string(), status: z.number().int() }),
+  convex: z.object({ body: z.string().nullable(), status: z.number().int() }),
   method: z.string(),
   path: z.string().startsWith("/"),
   search: z.string(),

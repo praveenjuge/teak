@@ -181,6 +181,15 @@ describe("the shadow routes", () => {
         env
       );
     expect((await post({ teakUserId: TEAK_USER })).status).toBe(400);
+    // An answer too large to hand over comes without its body: skipped.
+    const tooLarge = await post({
+      ...input({}),
+      convex: { status: 200, body: null },
+    });
+    expect(tooLarge.status).toBe(200);
+    expect(((await tooLarge.json()) as { outcome: string }).outcome).toBe(
+      "skipped"
+    );
     expect(
       (await post({ ...input({}), method: "POST", path: "/v1/cards" })).status
     ).toBe(400);

@@ -116,10 +116,10 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     profiles: ["local", "preview", "production"],
     secret: false,
     validation: "url",
-    providers: ["convex-dashboard", "wrangler-var"],
+    providers: ["convex-dashboard", "wrangler-var", "wrangler-secret"],
     required: false,
     implicit: true,
-    note: "Canonical deployment HTTP-actions URL. Setup expands it into the NEXT/VITE_PUBLIC_CONVEX_SITE_URL aliases. On teak-api, the Convex deployment its account copy reads; unset there (as in production today), the copy route answers 404.",
+    note: "Canonical deployment HTTP-actions URL. Setup expands it into the NEXT/VITE_PUBLIC_CONVEX_SITE_URL aliases. On teak-api, the Convex deployment its account copy and the shadow cron read, put on the deployed Worker as a secret since Dec 3, 2026 (so a deploy keeps it); unset, the copy route answers 503 and the cron copies nothing.",
   }),
   spec("EMAIL_INBOUND_SIGNING_SECRET", {
     owners: ["@teak/convex", "@teak/core-worker"],

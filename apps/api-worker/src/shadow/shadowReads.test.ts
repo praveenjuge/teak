@@ -7,6 +7,9 @@ import {
   copyAndRecord,
   copyDue,
   refreshShadowCopies,
+  SHADOW_COPY_TIMEOUT_MS,
+  SHADOW_FAILED_RETRY_MS,
+  SHADOW_MAX_COPY_AGE_MS,
   SHADOW_QUIET_MS,
   SHADOW_RETENTION_MS,
 } from "./freshness";
@@ -143,6 +146,10 @@ describe("isCopyBehind", () => {
     expect(isCopyBehind({ ...state, copyFinishedAt: null }, 2000)).toBe(true);
     expect(isCopyBehind(state, 900)).toBe(true);
   });
+  test("is behind once the copy is older than the daily refresh keeps it", () => {
+    expect(isCopyBehind(state, 1000 + SHADOW_MAX_COPY_AGE_MS - 1)).toBe(false);
+    expect(isCopyBehind(state, 1000 + SHADOW_MAX_COPY_AGE_MS)).toBe(true);
+  });
 });
 
 describe("runShadowRead", () => {
@@ -261,7 +268,7 @@ describe("runShadowRead", () => {
   });
 
   test("records teak-api's own failure as an error", async () => {
-    const { db, setCopy } = setup();
+    const { db, rows, setCopy } = setup();
     setCopy(1000, 1500);
     const result = await runShadowRead(
       { GLOBAL_DB: db },
@@ -273,6 +280,51 @@ describe("runShadowRead", () => {
       reason: "vault unreachable",
       route: "cards:getCards",
     });
+    expect(rows()).toEqual([
+      {
+        route: "cards:getCards",
+        outcome: "error",
+        reason: "vault unreachable",
+        differences: null,
+      },
+    ]);
+  });
+
+  test("records an answer too large to hand over as skipped", async () => {
+    const { db, rows, setCopy } = setup();
+    setCopy(1000, 1500);
+    const result = await runShadowRead(
+      { GLOBAL_DB: db },
+      answer([]),
+      read({ convex: { status: 200, body: null } })
+    );
+    expect(result?.outcome).toBe("skipped");
+    expect(rows()).toEqual([
+      {
+        route: "cards:getCards",
+        outcome: "skipped",
+        reason: "Convex's answer is too large to compare",
+        differences: null,
+      },
+    ]);
+  });
+
+  test("calls a difference stale when a copy ran at the first look, even if it ended by the second", async () => {
+    const { db, sqlite, setCopy } = setup();
+    setCopy(1000, null);
+    const result = await runShadowRead(
+      { GLOBAL_DB: db },
+      () => {
+        sqlite
+          .query(
+            "UPDATE shadow_accounts SET copy_finished_at = 2100, copy_ok = 1"
+          )
+          .run();
+        return Promise.resolve(Response.json([]));
+      },
+      read()
+    );
+    expect(result?.outcome).toBe("stale");
   });
 
   test("sends the read as it came: path, query, credential and body", async () => {
@@ -292,6 +344,27 @@ describe("runShadowRead", () => {
     expect(new URL(seen?.url ?? "").pathname).toBe("/app/cards/getCards");
     expect(seen?.headers.get("authorization")).toBe("Bearer token");
     expect(await seen?.text()).toBe('{"limit":5}');
+
+    await runShadowRead(
+      { GLOBAL_DB: db },
+      (request) => {
+        seen = request;
+        return Promise.resolve(Response.json({ items: [] }));
+      },
+      read({
+        method: "GET",
+        path: "/v1/cards",
+        search: "?limit=5&type=link",
+        body: null,
+        convex: { status: 200, body: '{"items":[]}' },
+      })
+    );
+    const url = new URL(seen?.url ?? "");
+    expect([seen?.method, url.pathname, url.search]).toEqual([
+      "GET",
+      "/v1/cards",
+      "?limit=5&type=link",
+    ]);
   });
 });
 
@@ -310,6 +383,23 @@ describe("keeping the copy recent", () => {
     expect(copyDue({ ...row, copy_ok: 0 }, now)).toBe(false);
     expect(
       copyDue({ ...row, copy_ok: 0, copy_finished_at: now - 61 * 60_000 }, now)
+    ).toBe(true);
+  });
+
+  test("tries a copy that never ended (it timed out) again, even after a good one", () => {
+    const dead = {
+      ...row,
+      copy_ok: 1,
+      copy_started_at: now - SHADOW_COPY_TIMEOUT_MS - 60_000,
+      copy_finished_at: now - 2 * 60 * 60_000,
+    };
+    // Still inside the hour after it started.
+    expect(copyDue(dead, now)).toBe(false);
+    expect(
+      copyDue(
+        { ...dead, copy_started_at: now - SHADOW_FAILED_RETRY_MS - 60_000 },
+        now
+      )
     ).toBe(true);
   });
 
@@ -399,6 +489,31 @@ describe("keeping the copy recent", () => {
     finishedAt: 0,
     tables: [],
     userId,
+  });
+
+  test("holds no successful copy on record while a copy runs", async () => {
+    const { db, sqlite } = setup();
+    await copyAndRecord(
+      copyEnv(db),
+      source,
+      async (_e, _s, u) => okReport(u),
+      USER,
+      () => 1000
+    );
+    let during: unknown;
+    await copyAndRecord(
+      copyEnv(db),
+      source,
+      (_e, _s, u) => {
+        during = sqlite
+          .query("SELECT copy_finished_at, copy_ok FROM shadow_accounts")
+          .get();
+        return Promise.resolve(okReport(u));
+      },
+      USER,
+      () => 2000
+    );
+    expect(during).toEqual({ copy_finished_at: null, copy_ok: null });
   });
 
   test("runs one copy of an account at a time", async () => {
