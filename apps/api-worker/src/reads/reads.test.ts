@@ -15,7 +15,9 @@ import { type ReadCall, serveRead } from "./serve";
 
 // The read routes through the whole app: the AuthKit session picks the
 // caller's vault, the app API query runs there and answers as Convex does,
-// writes aren't served yet, and `/v1` answers only the shadow caller.
+// writes aren't served where writes are off (the deployed Worker), and `/v1`
+// answers only the shadow caller there. src/writes/routes.test.ts has the
+// routes with writes on.
 
 const authKit = await fakeAuthKit();
 let world: Scenario;
@@ -178,7 +180,7 @@ describe("POST /app/<query>", () => {
     expect(vaults).toEqual(["__no_user__"]);
   });
 
-  test("doesn't serve writes yet, answered with the app API's headers", async () => {
+  test("serves no write where writes are off, answered with the app API's headers", async () => {
     for (const path of [
       "/app/cards/createCard",
       "/app/apiKeys/listUserApiKeys",
@@ -255,7 +257,7 @@ describe("GET /v1/<read>", () => {
     expect(vaults).toEqual([TEAK_USER]);
   });
 
-  test("doesn't serve /v1 writes yet, answered with the gateway's headers", async () => {
+  test("serves no /v1 write where writes are off, answered with the gateway's headers", async () => {
     const response = await app.fetch(
       asShadowRead(
         new Request("https://teak-api.test/v1/cards", {

@@ -119,6 +119,13 @@ export const vaultStore = {
     return removed;
   },
 
+  /** Every stored row of the table, read back as its document. */
+  documents(sql: SyncSql, codec: TableCodec) {
+    return (
+      sql.exec(selectStatement(codec, allColumns(codec))).toArray() as Row[]
+    ).map((row) => decodeRow(codec, row));
+  },
+
   digest(sql: SyncSql, codec: TableCodec): DigestResult {
     return digestOf(
       codec,

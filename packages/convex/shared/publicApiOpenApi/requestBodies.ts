@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   PUBLIC_API_BODIES,
   type PublicApiBodyOperationId,
-} from "../../shared/publicApiBodies";
+} from "../publicApiBodies";
 
 type JsonSchema = Record<string, unknown>;
 

@@ -9,6 +9,7 @@ import * as globalSchema from "../global/schema";
 import type { ReadEnv, VaultDb } from "../reads/context";
 import type { ReadStores } from "../reads/serve";
 import * as vaultSchema from "../vault/schema";
+import type { WriteStores } from "../writes/run";
 import { CLIENT_ID, USER_ID } from "./authKit";
 import { convexDocument } from "./convexDocuments";
 import { fakeD1, migratedGlobalDb, wakeVault } from "./storage";
@@ -61,6 +62,8 @@ export interface Scenario {
   /** Writes documents where the copy would: the vault or D1. */
   put: (table: string, documents: ConvexDocument[]) => Promise<void>;
   stores: ReadStores;
+  /** The same stores with the vault's transactions, for writes. */
+  writeStores: WriteStores;
 }
 
 /** An empty vault and D1, migrated, with teak-api's environment. */
@@ -111,5 +114,11 @@ export const scenario = async (): Promise<Scenario> => {
       throw new Error(JSON.stringify(result.failed));
     }
   };
-  return { d1, env, put, stores };
+  const writeStores: WriteStores = {
+    ...stores,
+    // bun:sqlite nests a transaction as a savepoint, as the vault's
+    // `transactionSync` does.
+    transactionSync: (fn) => vaultDb.transaction(fn)(),
+  };
+  return { d1, env, put, stores, writeStores };
 };

@@ -9,6 +9,7 @@ import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 export * from "./schema/cards";
 export * from "./schema/jobs";
 export * from "./schema/library";
+export * from "./schema/local";
 
 /** Facts about the vault itself, one row per key (`created_at`, …). */
 export const vaultMeta = sqliteTable("vault_meta", {

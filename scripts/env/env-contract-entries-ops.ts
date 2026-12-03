@@ -326,6 +326,16 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: "Bearer token for teak-api's `/internal` operator routes (the account copy). Unset, they answer 404; the local stack sets a local-only value.",
   }),
+  spec("TEAK_API_SERVES_WRITES", {
+    owners: ["@teak/api-worker"],
+    targets: ["api-worker"],
+    profiles: ["local"],
+    secret: false,
+    validation: "string",
+    providers: ["cloudflare"],
+    required: false,
+    note: "`true` where teak-api takes writes (card writes, and `/v1` credentials checked through the Convex deployment it stands beside). Only the local configs set it (`scripts/dev/teak-api.ts`); the deployed Worker never does, so it answers every write 501 until accounts move.",
+  }),
   spec("FILES_PUBLIC_ORIGIN", {
     owners: ["@teak/core-worker"],
     targets: ["core-worker"],

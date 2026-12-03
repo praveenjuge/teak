@@ -11,6 +11,7 @@ import * as globalSchema from "../global/schema";
 import type { ReadResponse } from "../reads/appApi";
 import type { VaultDb } from "../reads/context";
 import { type ReadCall, serveRead } from "../reads/serve";
+import { serveWrite, type WriteCall } from "../writes/serve";
 import * as schema from "./schema";
 
 /** The migrations the vault bundles; a woken vault has applied all of them. */
@@ -64,6 +65,22 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
+  /**
+   * Runs a write (src/writes): its port runs here in one transaction of this
+   * vault's SQLite, reading D1 for global facts first.
+   */
+  serveWrite(call: WriteCall): Promise<ReadResponse> {
+    return serveWrite(
+      {
+        vault: this.db as unknown as VaultDb,
+        global: drizzleD1(this.env.GLOBAL_DB, { schema: globalSchema }),
+        transactionSync: (fn) => this.ctx.storage.transactionSync(fn),
+      },
+      this.env,
+      call
+    );
+  }
+
   /** How many migrations this vault has applied. */
   appliedMigrations(): number {
     const { applied } = this.ctx.storage.sql
@@ -96,6 +113,11 @@ export class UserVault extends DurableObject<Env> {
     return this.ctx.storage.transactionSync(() =>
       vaultStore.remove(this.ctx.storage.sql, codec, ids)
     );
+  }
+
+  /** Every document the vault holds for a Convex table. */
+  copyDocuments(table: string) {
+    return vaultStore.documents(this.ctx.storage.sql, vaultCodec(table));
   }
 
   /** The count and digest of a table's rows, read back as documents. */

@@ -484,7 +484,7 @@ const STEPS = [
   ["Internal function", "packages/convex/publicApi*.ts"],
   ["HTTP handler", "publicApi/http/*.ts"],
   ["Route and OPTIONS", "http.ts"],
-  ["OpenAPI operation", "publicApi/openApi/"],
+  ["OpenAPI operation", "shared/publicApiOpenApi/"],
   ["MCP tool", "mcp/tools.ts"],
   ["SDK method", "packages/sdk/src/index.ts"],
   ["CLI command", "apps/cli/src/index.ts"],

@@ -1,0 +1,122 @@
+import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import { ReadError, type ReadResponse } from "../../reads/appApi";
+import { gatewayHeaders, respond, V1Error } from "../../reads/v1/envelope";
+import {
+  CARD_V1_WRITES,
+  V1_FAILURE_MESSAGES,
+  type V1Write,
+  type V1WriteCall,
+} from "./cards";
+
+// A `/v1` write answered as Convex's router answers one: a handler's own
+// refusal with its status, a ConvexError as `mapConvexErrorToResponse` maps
+// it (its own status table, RATE_LIMITED with Retry-After), and anything
+// else as the API's JSON 500 with the operation's failure message.
+
+/** `CONVEX_ERROR_STATUS`: the codes the public API answers with more than 400. */
+const CONVEX_ERROR_STATUS: Partial<Record<string, number>> = {
+  CONFLICT: 409,
+  FOLDER_LIMIT: 409,
+  HIGHLIGHT_LIMIT: 409,
+  NO_ARTICLE: 409,
+  QUOTE_NOT_FOUND: 422,
+  LIMIT_REACHED: 409,
+  NOT_FOUND: 404,
+  NOT_IN_TRASH: 409,
+  PAGE_SNAPSHOT_TOO_LARGE: 413,
+  RULE_LIMIT: 409,
+  SMART_FOLDER: 409,
+  TAG_EXISTS: 409,
+  TAG_OPERATION_RUNNING: 409,
+};
+
+/** `buildRateLimitHeaders`. */
+const rateLimitHeaders = (retryAt?: number, limit?: number) => {
+  if (!(typeof retryAt === "number" && Number.isFinite(retryAt))) {
+    return {};
+  }
+  const seconds = String(Math.max(1, Math.ceil((retryAt - Date.now()) / 1000)));
+  return {
+    ...(typeof limit === "number" && Number.isFinite(limit)
+      ? { "RateLimit-Limit": String(limit) }
+      : {}),
+    "RateLimit-Remaining": "0",
+    "RateLimit-Reset": seconds,
+    "Retry-After": seconds,
+  };
+};
+
+const failure = (error: unknown, fallbackMessage: string): ReadResponse => {
+  if (error instanceof V1Error) {
+    return respond({
+      status: error.status,
+      body: { code: error.code, error: error.message, ...error.extras },
+    });
+  }
+  if (error instanceof ReadError) {
+    const payload = (error.data ?? {}) as {
+      code?: unknown;
+      limit?: unknown;
+      message?: unknown;
+      retryAt?: unknown;
+    };
+    const code =
+      typeof payload.code === "string" ? payload.code : "BAD_REQUEST";
+    const message =
+      typeof payload.message === "string" ? payload.message : fallbackMessage;
+    if (code === "RATE_LIMITED") {
+      const retryAt =
+        typeof payload.retryAt === "number" && Number.isFinite(payload.retryAt)
+          ? payload.retryAt
+          : undefined;
+      return respond({
+        status: 429,
+        body: { code, error: message, ...(retryAt ? { retryAt } : {}) },
+        headers: rateLimitHeaders(
+          retryAt,
+          typeof payload.limit === "number" ? payload.limit : undefined
+        ),
+      });
+    }
+    return respond({
+      status: CONVEX_ERROR_STATUS[code] ?? 400,
+      body: { code, error: message },
+    });
+  }
+  console.error("[publicApi] operation failed", {
+    error: error instanceof Error ? error.message : String(error),
+  });
+  return respond({
+    status: 500,
+    body: { code: "INTERNAL_ERROR", error: fallbackMessage },
+  });
+};
+
+const V1_WRITES = new Map(
+  Object.entries(CARD_V1_WRITES) as [PublicApiOperationId, V1Write][]
+);
+
+/** Whether teak-api serves this `/v1` write. */
+export const servesV1Write = (operationId: PublicApiOperationId) =>
+  V1_WRITES.has(operationId);
+
+/** Runs one `/v1` write and answers it as the public API does. */
+export const runV1Write = async (
+  operationId: PublicApiOperationId,
+  call: V1WriteCall
+): Promise<ReadResponse> => {
+  const handler = V1_WRITES.get(operationId);
+  if (!handler) {
+    throw new Error(`teak-api has no write ${operationId}`);
+  }
+  const fallback = V1_FAILURE_MESSAGES[operationId] ?? "The request failed";
+  try {
+    const answer = await handler(call);
+    if (answer.status === 204) {
+      return { status: 204, body: "", headers: gatewayHeaders() };
+    }
+    return respond(answer);
+  } catch (error) {
+    return failure(error, fallback);
+  }
+};

@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { apiFetch, loadOpenApi } from "../helpers/api";
 import { createApiAccount } from "../helpers/app";
+import { awaitsTeakApi } from "../helpers/env";
 import { seedScenario } from "../helpers/seed";
 import { expect, retry, test } from "../helpers/test";
 
@@ -234,7 +235,9 @@ test("a link is marked done and found with is:done; a note can't be", async () =
   expect(await refused.json()).toMatchObject({ code: "TYPE_MISMATCH" });
 });
 
-test("Save PDF refuses a card that isn't an arXiv paper, and another account's card", async () => {
+test("Save PDF refuses a card that isn't an arXiv paper, and another account's card", {
+  skip: awaitsTeakApi("Save PDF, which runs on the Core Worker,", 13),
+}, async () => {
   const openapi = await loadOpenApi();
   const note = await (
     await apiFetch("/v1/cards", apiKey, {
@@ -327,7 +330,12 @@ test("REST text cards preserve raw Markdown and enforce the UTF-8 limit", async 
   expect(await oversized.json()).toMatchObject({ code: "CONTENT_TOO_LARGE" });
 });
 
-test("saving a color as content creates a palette card, not a text card", async () => {
+test("saving a color as content creates a palette card, not a text card", {
+  skip: awaitsTeakApi(
+    "card processing, which turns a color into a palette,",
+    13
+  ),
+}, async () => {
   const created = await apiFetch("/v1/cards", apiKey, {
     method: "POST",
     body: JSON.stringify({
@@ -397,7 +405,9 @@ test("a card's links and backlinks are on the card, not on lists", async () => {
   }
 });
 
-test("a page snapshot becomes the link's saved copy", async () => {
+test("a page snapshot becomes the link's saved copy", {
+  skip: awaitsTeakApi("uploads and saved copies", 13),
+}, async () => {
   const marker = `page-snapshot-${Date.now()}`;
   const page = gzipSync(
     `<!doctype html><html><head><title>${marker}</title><script>alert(1)</script></head><body><h1>As the browser showed it</h1><p>${marker}</p></body></html>`
@@ -446,7 +456,9 @@ test("a page snapshot becomes the link's saved copy", async () => {
   });
 });
 
-test("reads a link's article as Markdown only when asked for it", async () => {
+test("reads a link's article as Markdown only when asked for it", {
+  skip: awaitsTeakApi("articles, which card processing writes,", 13),
+}, async () => {
   const { apiKey: readerKey, email } = await createApiAccount("api-reader");
   await seedScenario(email, "reader-mix");
   const openapi = await loadOpenApi();
@@ -492,7 +504,9 @@ test("reads a link's article as Markdown only when asked for it", async () => {
   );
 });
 
-test("highlights a passage of a link's article by its quote, and lists it", async () => {
+test("highlights a passage of a link's article by its quote, and lists it", {
+  skip: awaitsTeakApi("highlights", 12),
+}, async () => {
   const { apiKey: readerKey, email } = await createApiAccount("api-highlights");
   await seedScenario(email, "reader-mix");
   const openapi = await loadOpenApi();

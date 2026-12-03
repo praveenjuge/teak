@@ -2,7 +2,7 @@ import {
   PUBLIC_API_OPERATION_IDS,
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
-} from "../../shared/publicApiContract";
+} from "../publicApiContract";
 
 /** An OpenAPI operation object, without its `operationId`. */
 export type OpenApiOperation = Readonly<Record<string, unknown>>;

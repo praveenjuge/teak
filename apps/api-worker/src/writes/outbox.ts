@@ -1,0 +1,261 @@
+import type { Doc } from "@teak/convex/_generated/dataModel";
+import type {
+  ServerEventCatalog,
+  ServerEventName,
+} from "@teak/convex/shared/analytics";
+import {
+  cardProcessingInstanceId,
+  filesExportKeyRoot,
+  filesUserKeyRoot,
+  MAX_DISPATCH_DELETE_KEYS,
+  parseFilesKeyPrefix,
+} from "@teak/files-protocol";
+import { and, eq } from "drizzle-orm";
+import { cards, workflowDispatches } from "../vault/schema";
+import type { WriteContext } from "./context";
+
+// The work a write starts outside the vault, recorded in the vault's outbox
+// in the same transaction (`workflowDispatch/outbox.ts`,
+// `card/processingRuns.ts`, `storage/objectDeletion.ts`,
+// `telemetry/schedule.ts`): card-processing runs, stored objects to delete
+// and backend analytics events. Phase 13 flushes the outbox to the Core
+// Worker on the vault's alarm; until then rows wait as `pending`.
+
+type CardDoc = Doc<"cards">;
+type DispatchDoc = Doc<"workflowDispatches">;
+
+interface NewDispatch {
+  cardId?: string;
+  delayMs?: number;
+  instanceId?: string;
+  key: string;
+  keys?: string[];
+  kind: DispatchDoc["kind"];
+  params?: unknown;
+  reset?: true;
+  rev?: number;
+}
+
+/** `insertDispatch`: one pending row, due after `delayMs`. */
+export const insertDispatch = (
+  ctx: WriteContext,
+  { delayMs = 0, ...fields }: NewDispatch
+): string =>
+  ctx.docs.insert(workflowDispatches, {
+    ...fields,
+    createdAt: ctx.now,
+    notBefore: ctx.now + delayMs,
+    state: "pending",
+  });
+
+/** `assertR2KeyInNamespace`: Teak only deletes keys it built. */
+const assertKeyInNamespace = (ctx: WriteContext, key: string) => {
+  const prefix = parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX);
+  if (
+    !(
+      key.startsWith(filesUserKeyRoot(prefix)) ||
+      key.startsWith(filesExportKeyRoot(prefix))
+    )
+  ) {
+    throw new Error("invalid_storage_key_namespace");
+  }
+};
+
+/**
+ * `queueObjectDeletion`: queues stored objects to delete, in batches the
+ * Core Worker takes. Missing and repeated keys are skipped.
+ */
+export const queueObjectDeletion = (
+  ctx: WriteContext,
+  keys: string | undefined | readonly (string | undefined)[]
+): number => {
+  const listed = typeof keys === "object" ? keys : [keys];
+  const usable = [
+    ...new Set(listed.filter((key): key is string => Boolean(key))),
+  ];
+  for (const key of usable) {
+    assertKeyInNamespace(ctx, key);
+  }
+  for (let i = 0; i < usable.length; i += MAX_DISPATCH_DELETE_KEYS) {
+    insertDispatch(ctx, {
+      key: "deleteObjects",
+      keys: usable.slice(i, i + MAX_DISPATCH_DELETE_KEYS),
+      kind: "deleteObjects",
+    });
+  }
+  return usable.length;
+};
+
+/**
+ * `queueBackendEvent`: one backend analytics event for the Core Worker to
+ * send to PostHog. Phase 13 sends it only where capture is on, as Convex
+ * queues one only then.
+ */
+export const queueBackendEvent = <Name extends ServerEventName>(
+  ctx: WriteContext,
+  event: Name,
+  distinctId: string | undefined,
+  properties: ServerEventCatalog[Name]
+): void => {
+  insertDispatch(ctx, {
+    key: "analytics",
+    kind: "analyticsEvent",
+    params: {
+      ...(distinctId ? { distinctId } : {}),
+      event,
+      properties: { surface: "backend", ...properties },
+      timestamp: new Date(ctx.now).toISOString(),
+      uuid: crypto.randomUUID(),
+    },
+  });
+};
+
+/** `queueCardOutcome`: `card_created` or `card_create_failed`. */
+export const queueCardOutcome = (
+  ctx: WriteContext,
+  args: {
+    cardId?: string;
+    cardType?: string;
+    errorClass?: string;
+    outcome: "success" | "failure";
+    source?: string;
+    userId?: string;
+  }
+): void => {
+  const properties = {
+    card_type: args.cardType ?? "unknown",
+    source: args.source ?? "unknown",
+  };
+  if (args.outcome === "success") {
+    queueBackendEvent(ctx, "card_created", args.userId, properties);
+  } else {
+    queueBackendEvent(ctx, "card_create_failed", args.userId, {
+      ...properties,
+      error_class: args.errorClass,
+    });
+  }
+};
+
+const runOf = (ctx: WriteContext, card: CardDoc): DispatchDoc | null => {
+  const rev = card.processingRev;
+  if (!rev) {
+    return null;
+  }
+  const [row] = ctx.docs.decode<DispatchDoc>(
+    workflowDispatches,
+    ctx.docs
+      .select(workflowDispatches)
+      .where(
+        eq(
+          workflowDispatches.instanceId,
+          cardProcessingInstanceId(card._id, rev)
+        )
+      )
+      .orderBy(workflowDispatches.creationTime)
+      .limit(1)
+      .values()
+  );
+  return row ?? null;
+};
+
+/**
+ * `isCardRunInFlight`: the card's current run was handed to the Worker and
+ * hasn't finished, so a new run would drop its work.
+ */
+export const isCardRunInFlight = (ctx: WriteContext, card: CardDoc) =>
+  runOf(ctx, card)?.state === "sent";
+
+interface CardRunParams {
+  archiveOnly?: true;
+  articleOnly?: true;
+  cardId: string;
+  metadataOnly?: true;
+  refresh?: true;
+  rev: number;
+}
+
+/**
+ * `queueCardProcessing`: bumps the card's processing revision (which stops
+ * any older run's writes) and records the run that processes it. A run that
+ * takes over a pending one keeps the work that one asked for.
+ */
+export const queueCardProcessing = (
+  ctx: WriteContext,
+  cardId: string,
+  options: {
+    archiveOnly?: boolean;
+    articleOnly?: boolean;
+    delayMs?: number;
+    metadataOnly?: boolean;
+    refresh?: boolean;
+    reset?: boolean;
+  } = {}
+): { instanceId: string; rev: number } | null => {
+  const card = ctx.docs.get<CardDoc>(cards, cardId);
+  if (!card) {
+    return null;
+  }
+  const current = runOf(ctx, card);
+  const replacedRow = current?.state === "pending" ? current : null;
+  const replaced =
+    replacedRow?.kind === "cardProcessing"
+      ? ((replacedRow.params as CardRunParams | undefined) ?? null)
+      : null;
+  const reset = options.reset === true || replacedRow?.reset === true;
+  const refresh = options.refresh === true || replaced?.refresh === true;
+  const metadataOnly =
+    !refresh &&
+    options.metadataOnly === true &&
+    (!replaced || replaced.metadataOnly === true);
+  const narrowed = (params?: {
+    archiveOnly?: boolean;
+    articleOnly?: boolean;
+  }) => params?.archiveOnly === true || params?.articleOnly === true;
+  const narrow =
+    !(reset || metadataOnly) &&
+    narrowed(options) &&
+    (!replaced || narrowed(replaced));
+  const archiveOnly =
+    narrow && (options.archiveOnly === true || replaced?.archiveOnly === true);
+  const articleOnly = narrow && !archiveOnly;
+  const rev = (card.processingRev ?? 0) + 1;
+  ctx.docs.patch(cards, cardId, { processingRev: rev });
+  const instanceId = cardProcessingInstanceId(cardId, rev);
+  insertDispatch(ctx, {
+    cardId,
+    delayMs: options.delayMs,
+    instanceId,
+    key: `card:${cardId}`,
+    kind: "cardProcessing",
+    params: {
+      cardId,
+      rev,
+      ...(archiveOnly ? { archiveOnly: true as const } : {}),
+      ...(articleOnly ? { articleOnly: true as const } : {}),
+      ...(metadataOnly ? { metadataOnly: true as const } : {}),
+      ...(refresh ? { refresh: true as const } : {}),
+    },
+    rev,
+    ...(reset ? { reset: true as const } : {}),
+  });
+  return { instanceId, rev };
+};
+
+/** The outbox's pending rows for one card, oldest first (for tests and checks). */
+export const pendingCardRuns = (
+  ctx: Pick<WriteContext, "docs">,
+  cardId: string
+) =>
+  ctx.docs.decode<DispatchDoc>(
+    workflowDispatches,
+    ctx.docs
+      .select(workflowDispatches)
+      .where(
+        and(
+          eq(workflowDispatches.key, `card:${cardId}`),
+          eq(workflowDispatches.state, "pending")
+        )
+      )
+      .orderBy(workflowDispatches.createdAt, workflowDispatches.creationTime)
+      .values()
+  );
