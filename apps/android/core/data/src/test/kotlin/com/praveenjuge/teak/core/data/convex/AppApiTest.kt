@@ -171,6 +171,22 @@ class AppApiTest {
     }
 
     @Test
+    fun `the same answer signed out and then signed in is passed on both times`() = runBlocking {
+        answering { _, _ -> json("null") }
+        var signedIn = false
+        val api = AppApi(server.url("/").toString(), OkHttpClient(), device, { null }, { signedIn }, emptyFlow(), scope)
+        val view = api.subscribe("cards:getCard").produceIn(scope)
+        view.receive()
+
+        // Signed out, no card is anyone's; signed in, null means this one is gone.
+        signedIn = true
+        api.refresh()
+
+        assertEquals(kotlinx.serialization.json.JsonNull, withTimeout(5_000) { view.receive() }.getOrThrow())
+        view.cancel()
+    }
+
+    @Test
     fun `a view showing work in progress reads on its own until it settles`() = runBlocking {
         val reads = AtomicInteger()
         answering { _, _ ->

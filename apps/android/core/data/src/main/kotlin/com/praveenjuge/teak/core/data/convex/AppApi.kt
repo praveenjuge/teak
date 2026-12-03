@@ -81,13 +81,16 @@ class AppApi(
     fun refresh() = generation.update { it + 1 }
 
     override fun subscribe(name: String, args: Map<String, Any?>): Flow<Result<JsonElement>> = flow {
-        // What was shown last: the answer's JSON, or a failure's code, so an unchanged answer isn't passed on again.
+        // What was shown last: the answer's JSON, or a failure's code, and whether it was read signed in, so an
+        // unchanged answer isn't passed on again, but the same one signed in and out is (a card is null to no one).
         var shown: String? = null
         var working = false
         while (true) {
             var seen = generation.value
+            val asAccount = signedIn()
             val outcome = read(name, args)
-            val key = outcome.fold({ it.toString() }, { "!" + ((it as? TeakException)?.let { e -> e.code ?: e.message } ?: it) })
+            val key = outcome.fold({ it.toString() }, { "!" + ((it as? TeakException)?.let { e -> e.code ?: e.message } ?: it) }) +
+                "|" + asAccount
             if (key != shown) {
                 emit(outcome)
                 shown = key
