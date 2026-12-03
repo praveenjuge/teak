@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { errors, generateKeyPair, SignJWT } from "jose";
 import { CLIENT_ID, fakeAuthKit, SESSION_ID, USER_ID } from "../test/authKit";
-import { bearerToken, verifyWorkosSession } from "./workosSession";
+import {
+  bearerToken,
+  KeySetUnavailable,
+  verifyWorkosSession,
+} from "./workosSession";
 
 const authKit = await fakeAuthKit();
 const verify = (token: string, clientId = CLIENT_ID) =>
@@ -84,12 +88,25 @@ describe("verifyWorkosSession", () => {
       new errors.JOSEError(
         "Expected 200 OK from the JSON Web Key Set HTTP response"
       ),
+      new TypeError("fetch failed"),
     ]) {
       const keySet = () => Promise.reject(failure);
-      expect(
-        verifyWorkosSession(token, { clientId: CLIENT_ID, keySet })
-      ).rejects.toBe(failure);
+      const thrown = await verifyWorkosSession(token, {
+        clientId: CLIENT_ID,
+        keySet,
+      }).catch((error: unknown) => error);
+      expect(thrown).toBeInstanceOf(KeySetUnavailable);
+      expect((thrown as Error).cause).toBe(failure);
     }
+  });
+
+  test("refuses a token that names a key WorkOS doesn't have", async () => {
+    const token = await new SignJWT({ sub: USER_ID, sid: SESSION_ID })
+      .setProtectedHeader({ alg: "RS256", kid: "retired" })
+      .setIssuer(`https://api.workos.com/user_management/${CLIENT_ID}`)
+      .setExpirationTime("5m")
+      .sign((await generateKeyPair("RS256")).privateKey);
+    expect(await verify(token)).toBeNull();
   });
 });
 

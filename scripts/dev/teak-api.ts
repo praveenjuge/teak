@@ -63,6 +63,8 @@ export interface TeakApiOptions {
   fresh: boolean;
   /** `dev` beside the shared deployment, `e2e` on the local stack. */
   kind: "dev" | "e2e";
+  /** Aborted when the stack stops: no Worker starts after it. */
+  signal?: AbortSignal;
   workos: { apiBaseUrl?: string; clientId: string };
 }
 
@@ -165,6 +167,11 @@ export const startTeakApi = async (
   log.write(migrated.stderr);
   if (migrated.exitCode !== 0) {
     throw new Error("teak-api's local D1 migrations failed; see the stack log");
+  }
+  // The stack stopped while the migrations ran; nothing would stop a Worker
+  // spawned now.
+  if (options.signal?.aborted) {
+    throw new Error("the stack stopped before teak-api started");
   }
 
   const child = spawn(

@@ -152,15 +152,23 @@ export const startStack = async (
   });
 
   let stopping = false;
-  const stop = async () => {
-    stopping = true;
-    await Promise.all([
-      stopGroup(convex),
-      stopGroup(coreWorker.child),
-      ...(teakApi ? [stopGroup(teakApi.child)] : []),
-    ]);
-    await emulator.close();
-    rmSync(STATE_PATH, { force: true });
+  const teakApiAbort = new AbortController();
+  let stopped: Promise<void> | null = null;
+  // Once only: a signal and a failed start can both ask. A teak-api start
+  // still migrating ends without spawning it.
+  const stop = () => {
+    stopped ??= (async () => {
+      stopping = true;
+      teakApiAbort.abort();
+      await Promise.all([
+        stopGroup(convex),
+        stopGroup(coreWorker.child),
+        ...(teakApi ? [stopGroup(teakApi.child)] : []),
+      ]);
+      await emulator.close();
+      rmSync(STATE_PATH, { force: true });
+    })();
+    return stopped;
   };
   const onSignal = (signal: NodeJS.Signals) => {
     stop().finally(() => process.exit(signal === "SIGINT" ? 130 : 143));
@@ -189,6 +197,7 @@ export const startStack = async (
           coreWorker: E2E_CORE_WORKER,
           fresh: true,
           kind: "e2e",
+          signal: teakApiAbort.signal,
           workos: {
             apiBaseUrl: urls.emulatorOrigin,
             clientId: EMULATOR_CLIENT_ID,

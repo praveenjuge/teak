@@ -44,14 +44,38 @@ export const workosKeySet = (
   return keySet;
 };
 
-// Failures that say nothing about the token: WorkOS's keys couldn't be read.
-// jose throws its generic code only when the key set's response isn't a 200
-// or isn't JSON; every token failure has a code of its own.
-const KEY_SET_FAILURES = new Set([
-  "ERR_JWKS_TIMEOUT",
-  "ERR_JWKS_INVALID",
-  "ERR_JOSE_GENERIC",
+/** WorkOS's signing keys couldn't be read: not the caller's fault. */
+export class KeySetUnavailable extends Error {
+  constructor(cause: unknown) {
+    super("WorkOS's signing keys couldn't be read", { cause });
+    this.name = "KeySetUnavailable";
+  }
+}
+
+// What the key set throws when it was read and the token names no key in it.
+const TOKEN_KEY_FAILURES = new Set([
+  "ERR_JWKS_NO_MATCHING_KEY",
+  "ERR_JWKS_MULTIPLE_MATCHING_KEYS",
 ]);
+
+// Tells the two apart by the step that failed: anything else the key set
+// throws (a timeout, a non-200 or non-JSON answer, a network error) means the
+// keys couldn't be read, whatever its code.
+const readingKeys =
+  (keySet: JWTVerifyGetKey): JWTVerifyGetKey =>
+  async (...args) => {
+    try {
+      return await keySet(...args);
+    } catch (error) {
+      if (
+        error instanceof errors.JOSEError &&
+        TOKEN_KEY_FAILURES.has(error.code)
+      ) {
+        throw error;
+      }
+      throw new KeySetUnavailable(error);
+    }
+  };
 
 /**
  * The caller of an AuthKit session token, or null when the token isn't one:
@@ -70,17 +94,14 @@ export const verifyWorkosSession = async (
   }
   let payload: Awaited<ReturnType<typeof jwtVerify>>["payload"];
   try {
-    ({ payload } = await jwtVerify(token, keySet, {
+    ({ payload } = await jwtVerify(token, readingKeys(keySet), {
       algorithms: ["RS256"],
       issuer: workosIssuer(clientId),
       // jose checks expiry only when the claim is there.
       requiredClaims: ["exp"],
     }));
   } catch (error) {
-    if (
-      error instanceof errors.JOSEError &&
-      !KEY_SET_FAILURES.has(error.code)
-    ) {
+    if (error instanceof errors.JOSEError) {
       return null;
     }
     throw error;

@@ -192,9 +192,11 @@ export const startDevStack = async (
   // teak-api runs beside the web app, on its own local D1 and vaults; the
   // shared deployment's Core Worker is remote, so CORE stays unbound.
   const env = loadTargetEnv("web").values;
+  const teakApiAbort = new AbortController();
   const teakApiStarting = startTeakApi(ports, log, {
     fresh: false,
     kind: "dev",
+    signal: teakApiAbort.signal,
     workos: { clientId: env.get("WORKOS_CLIENT_ID") ?? "" },
   }).catch((error: Error) => {
     notes.push(`teak-api didn't start (${error.message}).`);
@@ -346,7 +348,10 @@ export const startDevStack = async (
       await releaseLease(ROOT, holder);
     }
     await stopPusher();
-    const api = await teakApiStarting;
+    // Stopping never waits for teak-api to finish starting: a start still
+    // migrating ends without spawning it.
+    teakApiAbort.abort();
+    const api = teakApi;
     await Promise.all([stopGroup(web), ...(api ? [stopGroup(api.child)] : [])]);
     rmSync(STATE_PATH, { force: true });
   };
