@@ -358,24 +358,42 @@ export function usePaginatedQuery<Query extends PageQuery>(
 // one (a full tag list, say) never lands after a later one.
 let lastMutation: Promise<unknown> = Promise.resolve();
 
-// A write waits this long at most for the one before it, so one that never
-// answers can't hold up every later write.
-export const ORDER_WAIT_MS = 30_000;
+// How long a write may take once sent. One that takes longer is stopped and
+// fails, and only then does the next write go, so writes never land out of
+// order (a tag edit sends the whole list) and one that never answers can't
+// hold up every write after it.
+export const WRITE_TIMEOUT_MS = 30_000;
 
-const afterPrevious = (previous: Promise<unknown>) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ORDER_WAIT_MS);
-    previous.then(() => {
-      clearTimeout(timer);
-      resolve();
-    });
+/** A write that took longer than `WRITE_TIMEOUT_MS`. */
+export class WriteTimeoutError extends Error {
+  constructor(name: string) {
+    super(`${name} took too long to answer`);
+  }
+}
+
+/** Sends a write, stopping it once it has taken too long. */
+const sendWithTimeout = (name: string, args: Record<string, unknown>) => {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new WriteTimeoutError(name);
+      controller.abort(error);
+      reject(error);
+    }, WRITE_TIMEOUT_MS);
   });
+  return Promise.race([
+    callAppFunction(name, args, { signal: controller.signal }),
+    timedOut,
+  ]).finally(() => clearTimeout(timer));
+};
 
-/** Sends a mutation once the ones called before it have their answers. */
+/**
+ * Sends a mutation once the ones called before it have answered or failed;
+ * its time starts as it goes out.
+ */
 const sendInOrder = (name: string, args: Record<string, unknown>) => {
-  const sent = afterPrevious(lastMutation).then(() =>
-    callAppFunction(name, args)
-  );
+  const sent = lastMutation.then(() => sendWithTimeout(name, args));
   lastMutation = sent.catch(() => undefined);
   return sent;
 };

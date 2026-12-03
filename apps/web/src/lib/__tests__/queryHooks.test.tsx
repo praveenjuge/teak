@@ -26,12 +26,13 @@ const { holdsWorkInProgress, refreshWhenWorkSettles } = await import(
   "@/lib/workInProgress"
 );
 const {
-  ORDER_WAIT_MS,
   QuerySeedsProvider,
   useBookkeepingMutation,
   useMutation,
   usePaginatedQuery,
   useQuery,
+  WRITE_TIMEOUT_MS,
+  WriteTimeoutError,
 } = await import("@/lib/queryHooks");
 const optimisticStore = await import("@/lib/optimisticStore");
 const { appQueryKey, beginWrite, endWrite, readAppFunction, StaleReadError } =
@@ -308,7 +309,7 @@ describe("writes", () => {
     expect(shown.textContent).toBe("Reading");
   });
 
-  test("a write that never answers holds the next one back only so long", async () => {
+  test("a write that never answers is stopped, and fails, before the next goes", async () => {
     let rename: ReturnType<typeof useMutation<typeof api.folders.updateFolder>>;
     function Renamer() {
       rename = useMutation(api.folders.updateFolder);
@@ -325,16 +326,22 @@ describe("writes", () => {
     );
     jest.useFakeTimers();
     try {
+      let stuck: Promise<unknown> | undefined;
       await act(async () => {
-        rename({ folderId, name: "Stuck" } as never);
-        rename({ folderId, name: "Next" } as never);
+        stuck = rename({ folderId, name: "Stuck" } as never);
+        stuck.catch(() => undefined);
+        rename({ folderId, name: "Next" } as never).catch(() => undefined);
         await transport.settle();
       });
+      // The next write waits its turn while the first runs.
+      jest.advanceTimersByTime(WRITE_TIMEOUT_MS / 2);
+      await act(transport.settle);
       expect(transport.calls.length - sentBefore).toBe(1);
       await act(async () => {
-        jest.advanceTimersByTime(ORDER_WAIT_MS);
+        jest.advanceTimersByTime(WRITE_TIMEOUT_MS / 2);
         await transport.settle();
       });
+      await expect(stuck).rejects.toBeInstanceOf(WriteTimeoutError);
       expect(
         transport.calls.slice(sentBefore).map((call) => call.args.name)
       ).toEqual(["Stuck", "Next"]);

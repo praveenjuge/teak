@@ -160,10 +160,14 @@ describe("the server's reader text", () => {
     (name, markdown) => {
       const key = keyOf(name);
       const host = document.createElement("div");
-      host.innerHTML = renderToStaticMarkup(
-        <transport.Provider>
-          <ArticleReader card={card(key)} />
-        </transport.Provider>
+      host.append(
+        document.createRange().createContextualFragment(
+          renderToStaticMarkup(
+            <transport.Provider>
+              <ArticleReader card={card(key)} />
+            </transport.Provider>
+          )
+        )
       );
       const body = host.querySelector(`[${ARTICLE_BODY_ATTRIBUTE}]`);
       expect(body).not.toBeNull();

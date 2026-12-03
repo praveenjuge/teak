@@ -172,9 +172,13 @@ export async function createAppTransport() {
     settle: async () => {
       for (let tick = 0; tick < 10; tick += 1) {
         if (jest.isFakeTimers()) {
-          // Fake timers hold every timer, the real one taken above too.
+          // Fake timers hold every timer, the real one taken above too, so
+          // each step runs what's due and then lets a chain of promises
+          // (a write, its refresh, the render) run through.
           jest.advanceTimersByTime(0);
-          await Promise.resolve();
+          for (let turn = 0; turn < 20; turn += 1) {
+            await Promise.resolve();
+          }
         } else {
           await new Promise((resolve) => realSetTimeout(resolve, 0));
         }

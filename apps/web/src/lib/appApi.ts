@@ -97,7 +97,12 @@ const failureOf = (status: number, body: AppErrorBody): Error =>
     ? new Error(body.error ?? `The request failed (${status})`)
     : new ConvexError(jsonToConvex(body.data) as Value);
 
-const post = (url: string, body: string, token: string | null) =>
+const post = (
+  url: string,
+  body: string,
+  token: string | null,
+  signal?: AbortSignal
+) =>
   fetch(url, {
     method: "POST",
     headers: {
@@ -105,7 +110,13 @@ const post = (url: string, body: string, token: string | null) =>
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body,
+    signal,
   });
+
+/** How a call can be stopped, such as a write that waited too long. */
+export interface CallOptions {
+  signal?: AbortSignal;
+}
 
 // The function each failure came from, so a screen's error boundary can
 // catch failures of its own read (Convex put the name in the message).
@@ -124,15 +135,17 @@ export function callAppFunction<Fn extends AppFunction>(
 ): Promise<FunctionReturnType<Fn>>;
 export function callAppFunction<Result = unknown>(
   fn: string,
-  args?: Record<string, unknown>
+  args?: Record<string, unknown>,
+  options?: CallOptions
 ): Promise<Result>;
 export async function callAppFunction(
   fn: AppFunction | string,
-  args: Record<string, unknown> = {}
+  args: Record<string, unknown> = {},
+  { signal }: CallOptions = {}
 ): Promise<unknown> {
   const name = functionNameOf(fn);
   try {
-    return await run(name, args);
+    return await run(name, args, signal);
   } catch (error) {
     if (error instanceof Error) {
       failedFunctions.set(error, name);
@@ -162,15 +175,21 @@ const resultOf = async (response: Response): Promise<unknown> => {
 
 async function run(
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  signal?: AbortSignal
 ): Promise<unknown> {
   const { url, body } = requestFor(name, args);
   const source = await currentTokenSource();
   const token = await source({ forceRefresh: false });
-  let response = await post(url, body, token);
+  let response = await post(url, body, token, signal);
   // An access token can expire between asking for it and using it.
   if (response.status === 401 && token) {
-    response = await post(url, body, await source({ forceRefresh: true }));
+    response = await post(
+      url,
+      body,
+      await source({ forceRefresh: true }),
+      signal
+    );
     if (response.status === 401) {
       onSessionRejected();
     }

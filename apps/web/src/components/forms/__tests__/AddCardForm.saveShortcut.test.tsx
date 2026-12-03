@@ -23,12 +23,15 @@ const createCard = mock(
 // The real hooks, over a fake app API: every mutation goes to `createCard`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
-transport.onCall((call) =>
-  call.kind === "mutation"
-    ? createCard(call.args as { content: string })
-    : Promise.resolve(null)
-);
+const answerCalls = () => {
+  transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
+  transport.onCall((call) =>
+    call.kind === "mutation"
+      ? createCard(call.args as { content: string })
+      : Promise.resolve(null)
+  );
+};
+answerCalls();
 mock.module("sonner", () => ({
   toast: {
     error: mock(),
@@ -63,11 +66,17 @@ const { ComposerProvider } = await import("../ComposerProvider");
 let root: Root | undefined;
 
 afterEach(async () => {
+  // A save left waiting would hold the next test's writes behind it.
+  for (const save of pendingSaves) {
+    save.resolve();
+  }
   await act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
   pendingSaves.length = 0;
   createCard.mockClear();
+  transport.reset();
+  answerCalls();
 });
 
 async function type(text: string) {
