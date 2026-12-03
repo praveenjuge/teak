@@ -7,6 +7,7 @@
     "cf-typegen:check": "wrangler types --check",
     "db:generate": "drizzle-kit generate --config drizzle.global.config.ts && drizzle-kit generate --config drizzle.vault.config.ts",
     "deploy": "wrangler d1 migrations apply teak-global --remote && wrangler deploy",
+    "deploy:dry-run": "wrangler deploy --dry-run",
     "test": "bun test src",
     "typecheck": "tsc --noEmit"
   },
