@@ -10,6 +10,7 @@ import {
 import { documents, writeV1 } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { serveWrite } from "../serve";
+import { respondIdempotently } from "./idempotency";
 
 // The `/v1` card writes in a test vault, answered as Convex's public API
 // answers them: statuses, error codes, bodies, idempotent replays.
@@ -266,5 +267,49 @@ describe("a card's writes", () => {
       body: { isFavorited: true },
     });
     expect(missing.status).toBe(404);
+  });
+});
+
+describe("Idempotency-Key after a failure", () => {
+  const args = (idempotencyKey: string) => ({
+    idempotencyKey,
+    operation: "createCard" as const,
+    requestBody: { content: "x" },
+    userId: TEAK_USER,
+  });
+
+  test("a failure before the write commits frees the key for a retry", async () => {
+    await expect(
+      respondIdempotently(world.stores.global, args("before"), () =>
+        Promise.reject(new Error("refused"))
+      )
+    ).rejects.toThrow("refused");
+    const retry = await respondIdempotently(
+      world.stores.global,
+      args("before"),
+      () => Promise.resolve({ ok: true })
+    );
+    expect(retry).toEqual({ status: 200, body: { ok: true } });
+  });
+
+  test("a failure after the write committed keeps the key, so a retry can't save twice", async () => {
+    await expect(
+      respondIdempotently(world.stores.global, args("after"), (committed) => {
+        committed();
+        return Promise.reject(new Error("answer failed"));
+      })
+    ).rejects.toThrow("answer failed");
+    let ran = false;
+    const retry = await respondIdempotently(
+      world.stores.global,
+      args("after"),
+      () => {
+        ran = true;
+        return Promise.resolve({ ok: true });
+      }
+    );
+    expect(ran).toBe(false);
+    expect(retry.status).toBe(409);
+    expect(retry.body).toMatchObject({ code: "IN_PROGRESS" });
   });
 });

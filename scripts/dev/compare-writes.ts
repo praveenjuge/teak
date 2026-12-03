@@ -527,37 +527,41 @@ const TIMES = new Set([
   "updatedAt",
 ]);
 /** Fields card processing writes (phase 13), and an embedding job's state. */
-const SET_ASIDE: Record<string, readonly string[]> = {
-  cards: ["processingStatus", "metadataStatus"],
-  cardEmbeddings: [
-    "dueAt",
-    "attempts",
-    "lastError",
-    "leaseUntil",
-    "embeddedAt",
-  ],
-};
+const SET_ASIDE = new Map<string, readonly string[]>(
+  Object.entries({
+    cards: ["processingStatus", "metadataStatus"],
+    cardEmbeddings: [
+      "dueAt",
+      "attempts",
+      "lastError",
+      "leaseUntil",
+      "embeddedAt",
+    ],
+  })
+);
 /** Tables whose rows spread a count over shards picked by card ID. */
 interface ShardCount {
   activeCardCount: number;
   count: number;
   folderId: string;
 }
-const TOTALS: Record<string, (docs: ShardCount[]) => unknown[]> = {
-  userCardUsageShards: (docs) => [
-    {
-      total: docs.reduce((sum, doc) => sum + doc.activeCardCount, 0),
-      rows: docs.length,
+const TOTALS = new Map<string, (docs: ShardCount[]) => unknown[]>(
+  Object.entries({
+    userCardUsageShards: (docs) => [
+      {
+        total: docs.reduce((sum, doc) => sum + doc.activeCardCount, 0),
+        rows: docs.length,
+      },
+    ],
+    folderCardCounts: (docs) => {
+      const totals = new Map<string, number>();
+      for (const doc of docs) {
+        totals.set(doc.folderId, (totals.get(doc.folderId) ?? 0) + doc.count);
+      }
+      return [...totals].map(([folderId, count]) => ({ folderId, count }));
     },
-  ],
-  folderCardCounts: (docs) => {
-    const totals = new Map<string, number>();
-    for (const doc of docs) {
-      totals.set(doc.folderId, (totals.get(doc.folderId) ?? 0) + doc.count);
-    }
-    return [...totals].map(([folderId, count]) => ({ folderId, count }));
-  },
-};
+  } as Record<string, (docs: ShardCount[]) => unknown[]>)
+);
 const toConvexIds = new Map<string, string>();
 for (const [name, teakId] of teak.ids) {
   toConvexIds.set(teakId, convex.ids.get(name) as string);
@@ -585,7 +589,7 @@ const normalize = (
       if (
         field === "_id" ||
         field === "_creationTime" ||
-        SET_ASIDE[table]?.includes(field)
+        SET_ASIDE.get(table)?.includes(field)
       ) {
         continue;
       }
@@ -599,7 +603,7 @@ const normalize = (
     }
     return next;
   });
-  const rows = TOTALS[table]?.(shaped as unknown as ShardCount[]) ?? shaped;
+  const rows = TOTALS.get(table)?.(shaped as unknown as ShardCount[]) ?? shaped;
   return rows
     .map((row) => {
       let text = canonical(row);
@@ -689,7 +693,7 @@ console.log(
 if (jsonPath) {
   writeFileSync(
     jsonPath,
-    `${JSON.stringify({ teakUserId, steps, tables: report, setAside: SET_ASIDE }, null, 2)}\n`
+    `${JSON.stringify({ teakUserId, steps, tables: report, setAside: Object.fromEntries(SET_ASIDE) }, null, 2)}\n`
   );
 }
 process.exit(differingSteps + differingTables > 0 ? 1 : 0);

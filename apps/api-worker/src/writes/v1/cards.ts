@@ -196,7 +196,7 @@ const createCard: V1Write = async (call) => {
       requestBody: payload,
       userId: call.prepare.teakUserId,
     },
-    async () => {
+    async (committed) => {
       const outcome = await write(call, (ctx) => {
         const submittedContent = payload.content;
         const normalizedUrl = payload.url?.trim();
@@ -249,6 +249,7 @@ const createCard: V1Write = async (call) => {
           { source: call.cardSource }
         );
       });
+      committed();
       return {
         appUrl: cardAppUrl(appBaseUrl(call.read.env, call.url), outcome.cardId),
         card: (await serializedCard(call, outcome.cardId)) ?? undefined,
@@ -319,15 +320,18 @@ const bulkCards: V1Write = async (call) => {
       requestBody: { items, operation },
       userId: call.prepare.teakUserId,
     },
-    () =>
-      write(call, (ctx) =>
+    async (committed) => {
+      const result = await write(call, (ctx) =>
         executeBulkCards(ctx, {
           acceptedSnapshots: accepted,
           cardSource: call.cardSource,
           items,
           operation,
         })
-      )
+      );
+      committed();
+      return result;
+    }
   );
 };
 

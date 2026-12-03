@@ -1,7 +1,12 @@
 import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
 import { ReadError, type ReadResponse } from "../../reads/appApi";
 import { gatewayHeaders, respond, V1Error } from "../../reads/v1/envelope";
-import { CARD_V1_WRITES, V1_FAILURE_MESSAGES, type V1WriteCall } from "./cards";
+import {
+  CARD_V1_WRITES,
+  V1_FAILURE_MESSAGES,
+  type V1Write,
+  type V1WriteCall,
+} from "./cards";
 
 // A `/v1` write answered as Convex's router answers one: a handler's own
 // refusal with its status, a ConvexError as `mapConvexErrorToResponse` maps
@@ -87,16 +92,20 @@ const failure = (error: unknown, fallbackMessage: string): ReadResponse => {
   });
 };
 
+const V1_WRITES = new Map(
+  Object.entries(CARD_V1_WRITES) as [PublicApiOperationId, V1Write][]
+);
+
 /** Whether teak-api serves this `/v1` write. */
 export const servesV1Write = (operationId: PublicApiOperationId) =>
-  operationId in CARD_V1_WRITES;
+  V1_WRITES.has(operationId);
 
 /** Runs one `/v1` write and answers it as the public API does. */
 export const runV1Write = async (
   operationId: PublicApiOperationId,
   call: V1WriteCall
 ): Promise<ReadResponse> => {
-  const handler = CARD_V1_WRITES[operationId];
+  const handler = V1_WRITES.get(operationId);
   if (!handler) {
     throw new Error(`teak-api has no write ${operationId}`);
   }

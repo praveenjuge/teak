@@ -125,7 +125,14 @@ const copyFirstVisit = (env: Env, teakUserId: string): Promise<void> => {
         teakUserId,
         ok: report.ok,
       });
-    })();
+      if (!report.ok) {
+        // The next request tries the copy again.
+        copies.delete(teakUserId);
+      }
+    })().catch((error) => {
+      copies.delete(teakUserId);
+      throw error;
+    });
     copies.set(teakUserId, copy);
   }
   return copy;

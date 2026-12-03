@@ -148,7 +148,9 @@ const holdsLease = (userId: string, reservation: Reservation) =>
 
 /**
  * Runs a write under the request's `Idempotency-Key`, when it has one. `run`
- * answers the request's body; a refusal it throws frees the key for a retry.
+ * answers the request's body and calls `committed` once its write is in; a
+ * failure before that frees the key for a retry, one after it keeps the key,
+ * so a retry can't save the card twice.
  */
 export const respondIdempotently = async (
   db: GlobalDb,
@@ -158,11 +160,11 @@ export const respondIdempotently = async (
     requestBody: unknown;
     userId: string;
   },
-  run: () => Promise<unknown>
+  run: (committed: () => void) => Promise<unknown>
 ): Promise<V1Answer> => {
   const key = parseOptionalString(args.idempotencyKey);
   if (!key) {
-    return { status: 200, body: await run() };
+    return { status: 200, body: await run(() => undefined) };
   }
   const path = IDEMPOTENCY_NAMESPACES[args.operation];
   const [keyHash, requestHash] = await Promise.all([
@@ -179,15 +181,20 @@ export const respondIdempotently = async (
     return reservation;
   }
   let body: unknown;
+  let committed = false;
   try {
-    body = await run();
+    body = await run(() => {
+      committed = true;
+    });
   } catch (error) {
-    await db
-      .delete(apiIdempotencyKeys)
-      .where(holdsLease(args.userId, reservation))
-      .catch((release) => {
-        console.error("[idempotency] Release failed", { error: release });
-      });
+    if (!committed) {
+      await db
+        .delete(apiIdempotencyKeys)
+        .where(holdsLease(args.userId, reservation))
+        .catch((release) => {
+          console.error("[idempotency] Release failed", { error: release });
+        });
+    }
     throw error;
   }
   const now = Date.now();

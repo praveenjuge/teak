@@ -143,7 +143,8 @@ const APP_WRITES: Partial<Record<AppApiFunctionName, AppWrite>> = {
 };
 
 /** Whether teak-api serves this app mutation. */
-export const servesAppWrite = (name: AppApiFunctionName) => name in APP_WRITES;
+export const servesAppWrite = (name: AppApiFunctionName) =>
+  Object.hasOwn(APP_WRITES, name);
 
 /**
  * Runs one app mutation for the session's owner (null: signed out, which

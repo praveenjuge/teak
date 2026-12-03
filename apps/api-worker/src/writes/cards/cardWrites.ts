@@ -33,8 +33,9 @@ export type NewCard = Omit<
   shuffleKey?: number;
 };
 
-/** `newShuffleKey`: a card's place in a shuffled library. */
-const newShuffleKey = (): number => Math.random();
+/** `newShuffleKey`: a card's place in a shuffled library, in [0, 1). */
+const newShuffleKey = (): number =>
+  (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) / 2 ** 32;
 
 /**
  * `insertCard`: stores a card, counts it toward the free plan unless it is in
