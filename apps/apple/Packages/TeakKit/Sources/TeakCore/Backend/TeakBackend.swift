@@ -34,10 +34,8 @@ public final class TeakBackend: ConvexCaller, @unchecked Sendable {
                 pollInterval: Duration = TeakBackend.pollInterval) {
         self.session = session
         self.pollInterval = pollInterval
-        api = AppAPI(baseURL: appAPIURL, transport: transport) { forceRefresh in
-            guard let token = try await session.accessToken(forceRefresh: forceRefresh) else { throw TeakError.signedOut }
-            return token
-        }
+        // Signed out, calls go without a token: the auth mode answers anyone, and the rest answer 401 (signed out).
+        api = AppAPI(baseURL: appAPIURL, transport: transport) { try await session.accessToken(forceRefresh: $0) }
     }
 
     /// Whether the stored session can sign calls in.

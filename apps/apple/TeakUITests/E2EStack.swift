@@ -27,6 +27,10 @@ enum E2EStack {
         let email: String
         let password: String
         let launchEnvironment: [String: String]
+        /// With "Close windows when quitting an app" off, macOS reopens the windows a Mac app last had, and a run
+        /// that ends with no window (or the installed Teak, which shares this container) leaves none to reopen.
+        /// Every launch starts from the app's own first window instead.
+        let launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
     }
 
     static func account(signedIn: Bool = true) async throws -> Account {
