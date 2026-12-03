@@ -43,7 +43,7 @@ class FakeCardsRepository : CardsRepository {
     var linkSuggestionError: Exception? = null
     var hiddenCards = false
 
-    override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
+    override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> {
         queries += query
         return summaries.map { all ->
             val start = cursor?.toInt() ?: 0

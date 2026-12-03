@@ -109,13 +109,13 @@ fun offlineException(cause: Throwable? = null) = TeakException(TeakException.OFF
 val Throwable.isOffline: Boolean get() = (this as? TeakException)?.code == TeakException.OFFLINE
 
 /**
- * A write that can go through later unchanged: Teak was offline, the session wasn't signed in to the server yet, or
- * the server asked to slow down.
+ * A write that can go through later unchanged: Teak was offline, the session wasn't signed in to the server yet, the
+ * server asked to slow down, or it was too busy to take the write (two writes to the same rows at once).
  */
 val Throwable.isRetryable: Boolean
     get() = (this as? TeakException)?.code in RETRYABLE_CODES
 
-private val RETRYABLE_CODES = setOf(TeakException.OFFLINE, TeakException.RATE_LIMITED, "UNAUTHENTICATED")
+private val RETRYABLE_CODES = setOf(TeakException.OFFLINE, TeakException.RATE_LIMITED, "UNAUTHENTICATED", "SERVICE_UNAVAILABLE")
 
 internal fun JsonElement.objectOrNull(): JsonObject? = this as? JsonObject
 

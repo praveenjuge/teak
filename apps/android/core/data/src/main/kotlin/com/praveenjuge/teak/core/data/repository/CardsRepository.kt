@@ -70,7 +70,8 @@ enum class LibraryView(val wireName: String) { All("all"), Favorites("favorites"
  * needs the server fails offline with [TeakException.OFFLINE].
  */
 interface CardsRepository {
-    fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>>
+    /** One page from [cursor]; with [endCursor], up to there however many cards that is, so the page keeps its end. */
+    fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String? = null): Flow<Result<CardSummaryPage>>
 
     /** The full card, or null when it's gone or belongs to someone else. A card kept offline shows at once. */
     fun card(id: String): Flow<Result<Card?>>
@@ -128,9 +129,9 @@ class ConvexCardsRepository @Inject constructor(
     private val outbox: Outbox,
     private val copies: OfflineCopies,
 ) : CardsRepository {
-    override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
+    override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> {
         val args = buildMap<String, Any?> {
-            put("paginationOpts", mapOf("numItems" to numItems, "cursor" to cursor))
+            put("paginationOpts", buildMap { put("numItems", numItems); put("cursor", cursor); endCursor?.let { put("endCursor", it) } })
             putAll(query.filters.toSearchArgs(query.search))
             query.folderId?.let { put("folderId", it) }
             query.range?.let { put("createdAtRange", mapOf("start" to it.start, "end" to it.endExclusive)) }

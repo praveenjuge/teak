@@ -31,8 +31,12 @@ class FakeConvexApi : ConvexApi {
     /** The device is online, but each call's connection drops before the reply comes. */
     var dropsMidCall = false
 
+    /** Reads fail as the app API's do offline, too. */
+    var readsOffline = false
+
     override fun subscribe(name: String, args: Map<String, Any?>): Flow<Result<JsonElement>> {
         calls += Call(name, args)
+        if (readsOffline) return flowOf(Result.failure(com.praveenjuge.teak.core.data.convex.offlineException()))
         return flowOf(Result.success(responses[name]?.invoke(args) ?: JsonNull))
     }
 

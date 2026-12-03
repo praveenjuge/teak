@@ -76,7 +76,10 @@ class ConvexAccountRepositoryTest {
         val sessions = SessionManager(store, NoAuthApi, NoBootstrap, backgroundScope, Clock { now })
         val account = ConvexAccountRepository(
             sessions,
-            FakeConvexApi().apply { offline = true },
+            FakeConvexApi().apply {
+                offline = true
+                readsOffline = true
+            },
             NoPreferences,
             NoUploads,
             FakeOutbox(),
@@ -85,6 +88,9 @@ class ConvexAccountRepositoryTest {
         )
 
         account.start()
+        advanceUntilIdle()
+        // Nothing reached the server: no sign-in settings came, and the stored session still stands.
+        assertEquals(null, account.authMode.value)
         assertIs<SessionState.SignedIn>(account.session.value)
 
         account.signOut()

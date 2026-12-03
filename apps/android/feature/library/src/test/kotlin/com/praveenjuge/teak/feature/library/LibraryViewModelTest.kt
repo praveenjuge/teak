@@ -86,7 +86,7 @@ class LibraryViewModelTest {
         repository.summaries.value = listOf(summary("a"), summary("b"))
         // Trash never answers here, like a slow first page on a bad connection.
         val slowTrash = object : CardsRepository by repository {
-            override fun page(query: CardQuery, cursor: String?, numItems: Int) =
+            override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?) =
                 if (query.filters.trashOnly) emptyFlow() else repository.page(query, cursor, numItems)
 
             override fun trashCount() = emptyFlow<Result<TrashCount>>()
@@ -112,7 +112,7 @@ class LibraryViewModelTest {
         var answered = false
         // Only the first page ever answers, so the refresh and the new view both stay loading.
         val slowAfterFirst = object : CardsRepository by repository {
-            override fun page(query: CardQuery, cursor: String?, numItems: Int) =
+            override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?) =
                 if (answered) emptyFlow() else repository.page(query, cursor, numItems).also { answered = true }
         }
         val viewModel = LibraryViewModel(null, null, slowAfterFirst, folders, language, account, SavedStateHandle())

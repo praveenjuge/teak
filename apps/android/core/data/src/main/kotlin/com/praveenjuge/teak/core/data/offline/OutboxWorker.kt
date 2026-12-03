@@ -9,6 +9,7 @@ import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.convex.ConvexApi
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -27,23 +28,22 @@ class OutboxWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // A run WorkManager starts with the app closed comes before the session is restored.
-        val owner = withTimeoutOrNull(READY_TIMEOUT_MS) { signedInUser() } ?: return Result.retry()
+        val owner = withTimeoutOrNull(READY_TIMEOUT_MS) { signedInOnline(sessions.state, convex.isConnected) }
+            ?: return Result.retry()
         return when (sender.sendAll(owner)) {
             OutboxSender.Outcome.Done -> Result.success()
             OutboxSender.Outcome.Retry -> Result.retry()
         }
     }
 
-    /** The signed-in account's user id, once the device is online. */
-    private suspend fun signedInUser(): String =
-        combine(sessions.state, convex.isConnected) { session, connected ->
-            (session as? SessionState.SignedIn)?.user?.id?.takeIf { connected }
-        }
-            .filterNotNull()
-            .first()
-
     companion object {
         const val QUEUE = "teak-outbox"
         private const val READY_TIMEOUT_MS = 30_000L
     }
 }
+
+/** The signed-in account's user id, once someone is signed in and the device is online. */
+internal suspend fun signedInOnline(session: Flow<SessionState>, online: Flow<Boolean>): String =
+    combine(session, online) { state, connected -> (state as? SessionState.SignedIn)?.user?.id?.takeIf { connected } }
+        .filterNotNull()
+        .first()

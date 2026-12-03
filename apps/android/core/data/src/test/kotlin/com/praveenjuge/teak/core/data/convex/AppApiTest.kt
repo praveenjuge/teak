@@ -139,6 +139,8 @@ class AppApiTest {
         assertEquals(UiText.of("native.errors.generic"), failure(500, """{"code":"INTERNAL_ERROR","error":"Something went wrong"}""").text)
         assertEquals(UiText.of("native.errors.generic"), failure(502, "<html>Bad gateway</html>").text)
         assertFalse(failure(500, """{"code":"INTERNAL_ERROR"}""").isRetryable)
+        // Two writes to the same rows at once: the server asks for the write again, so the outbox keeps it.
+        assertTrue(failure(503, """{"code":"SERVICE_UNAVAILABLE","error":"The service is busy. Retry the request."}""").isRetryable)
     }
 
     @Test
@@ -182,6 +184,34 @@ class AppApiTest {
         delay(250)
         assertEquals(settled, reads.get(), "nothing left to watch, so it waits to be asked")
         view.cancel()
+    }
+
+    @Test
+    fun `when the work a view watched settles, the other views read again`() = runBlocking {
+        val cardReads = AtomicInteger()
+        val linkReads = AtomicInteger()
+        answering { name, _ ->
+            when (name) {
+                "cards:getCard" ->
+                    if (cardReads.getAndIncrement() == 0) json("""{"processingStatus":{"metadata":{"status":"in_progress"}}}""")
+                    else json("""{"processingStatus":{"metadata":{"status":"completed"}}}""")
+                else -> json("""[{"id":"card_2","title":"Title ${linkReads.incrementAndGet()}"}]""")
+            }
+        }
+        val api = api()
+        val links = api.subscribe("cards:getCardLinkTargets").produceIn(scope)
+        links.receive()
+        val card = api.subscribe("cards:getCard").produceIn(scope)
+
+        card.receive()
+        card.receive()
+
+        // The link targets carry no work of their own, yet read again once the card settled.
+        assertTrue(links.receive().getOrThrow().toString().contains("Title 2"))
+        delay(150)
+        assertEquals(2, linkReads.get(), "and only once")
+        links.cancel()
+        card.cancel()
     }
 
     @Test

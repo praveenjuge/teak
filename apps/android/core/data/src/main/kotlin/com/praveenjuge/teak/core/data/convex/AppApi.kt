@@ -1,6 +1,7 @@
 package com.praveenjuge.teak.core.data.convex
 
 import com.praveenjuge.teak.core.data.DeviceState
+import com.praveenjuge.teak.core.data.auth.SignInException
 import com.praveenjuge.teak.core.model.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -83,33 +83,50 @@ class AppApi(
     override fun subscribe(name: String, args: Map<String, Any?>): Flow<Result<JsonElement>> = flow {
         // What was shown last: the answer's JSON, or a failure's code, so an unchanged answer isn't passed on again.
         var shown: String? = null
+        var working = false
         while (true) {
-            val seen = generation.value
-            val outcome = try {
-                Result.success(raw(name, args))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Result.failure(e.toTeakException())
-            }
+            var seen = generation.value
+            val outcome = read(name, args)
             val key = outcome.fold({ it.toString() }, { "!" + ((it as? TeakException)?.let { e -> e.code ?: e.message } ?: it) })
             if (key != shown) {
                 emit(outcome)
                 shown = key
             }
-            waitForRefresh(seen, nextReadAfter(outcome))
+            val stillWorking = outcome.getOrNull()?.let(WorkInProgress::holds) ?: working
+            // The work this view watched has settled, and what it changed can show in other views too (a linked
+            // card's title), so they read again. This view has just read, so it doesn't count the refresh.
+            if (working && !stillWorking) {
+                refresh()
+                seen = generation.value
+            }
+            working = stillWorking
+            waitForRefresh(seen, nextReadAfter(outcome, working))
         }
     }
 
+    private suspend fun read(name: String, args: Map<String, Any?>): Result<JsonElement> =
+        try {
+            Result.success(raw(name, args))
+        } catch (e: IOException) {
+            Result.failure(offlineException(e))
+        } catch (e: TeakException) {
+            Result.failure(e)
+        } catch (e: SignInException) {
+            Result.failure(e)
+        } catch (e: IllegalArgumentException) {
+            // An answer that isn't JSON, or arguments that can't be sent.
+            Result.failure(e)
+        }
+
     /** How long a view waits before reading on its own; null waits until something asks it to. */
-    private fun nextReadAfter(outcome: Result<JsonElement>): Long? {
+    private fun nextReadAfter(outcome: Result<JsonElement>, working: Boolean): Long? {
         if (!device.foreground.value || !device.online.value) return null
-        val answer = outcome.getOrElse { error ->
+        if (outcome.isFailure) {
             // Signed out, a view waits for the next sign-in; any other failure is tried again after a while.
-            return if ((error as? TeakException)?.code == UNAUTHENTICATED) null else retryMs
+            return if ((outcome.exceptionOrNull() as? TeakException)?.code == UNAUTHENTICATED) null else retryMs
         }
         val recentWrite = now() - lastWriteEndedAt < afterWriteWindowMs
-        return if (recentWrite || WorkInProgress.holds(answer)) pollIntervalMs else null
+        return if (recentWrite || working) pollIntervalMs else null
     }
 
     private suspend fun waitForRefresh(seen: Long, atMostMs: Long?) {
@@ -146,10 +163,8 @@ class AppApi(
     private suspend fun call(name: String, args: Map<String, Any?>): JsonElement =
         try {
             raw(name, args)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw e.toTeakException()
+        } catch (e: IOException) {
+            throw offlineException(e)
         }
 
     /** The function's result; throws [TeakException] for an answer the app API refused and [IOException] offline. */
