@@ -23,11 +23,17 @@ export const reversePorts = (ports: Record<string, unknown>): number[] =>
     .filter((port): port is number => typeof port === "number");
 
 export const launchFile = (session: E2eSession) => {
-  for (const url of [session.urls.convexUrl, session.urls.emulatorOrigin]) {
+  for (const url of [
+    session.urls.convexUrl,
+    session.urls.edgeApiUrl,
+    session.urls.emulatorOrigin,
+  ]) {
     loopbackUrl("/", url);
   }
   return {
     convexUrl: session.urls.convexUrl,
+    // The app API through the stack's edge proxy, as release builds call it.
+    appApiUrl: session.urls.edgeApiUrl,
     workosUrl: session.urls.emulatorOrigin,
     clientId: EMULATOR_CLIENT_ID,
     session: Buffer.from(JSON.stringify(session.response)).toString("base64"),

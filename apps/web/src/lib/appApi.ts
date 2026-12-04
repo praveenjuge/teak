@@ -16,7 +16,7 @@ import {
   jsonToConvex,
   type Value,
 } from "convex/values";
-import { appApiOrigin } from "./public-env";
+import { appApiBase } from "./public-env";
 
 /**
  * The web app's one way to the backend: `POST /app/<module>/<name>` with
@@ -64,12 +64,12 @@ export const setAppApiSessionRejectedHandler = (handler: () => void) => {
 const isAppApiFunction = (name: string): name is AppApiFunctionName =>
   Object.hasOwn(APP_API_FUNCTIONS, name);
 
-/** Only the functions the app API lists get a URL, on the app API's origin. */
-const appApiUrl = (origin: string, name: string): string => {
+/** Only the functions the app API lists get a URL, under the app API's base. */
+const appApiUrl = (base: string, name: string): string => {
   if (!isAppApiFunction(name)) {
     throw new Error(`${name} isn't an app API function`);
   }
-  return new URL(appApiPath(name), origin).toString();
+  return `${base}${appApiPath(name)}`;
 };
 
 /** A function to run: its reference or its name ("cards:getCard"). */
@@ -154,14 +154,14 @@ export async function callAppFunction(
   }
 }
 
-/** The function's URL and body, on the app API's origin. */
+/** The function's URL and body, under the app API's base. */
 const requestFor = (name: string, args: Record<string, unknown>) => {
-  const origin = appApiOrigin();
-  if (!origin) {
+  const base = appApiBase();
+  if (!base) {
     throw new Error("Missing VITE_PUBLIC_CONVEX_SITE_URL (run: bun run setup)");
   }
   return {
-    url: appApiUrl(origin, name),
+    url: appApiUrl(base, name),
     body: JSON.stringify(convexToJson(args as Value)),
   };
 };

@@ -3,6 +3,28 @@ import { formatBytes } from "@teak/convex/shared/utils/formatBytes";
 import type { Card, CardLinkRef, CardLinks } from "teak-sdk";
 import { plainOutput } from "./mode";
 
+// Characters a terminal draws two columns wide: CJK, Hangul, fullwidth forms
+// and emoji shown as emoji (™ or ↔ without U+FE0F stay one). Combining marks
+// and joiners draw none.
+const WIDE =
+  /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]|\p{Emoji_Presentation}|\uFE0F/u;
+const ZERO_WIDTH = /^(?:\p{M}|[\u200B-\u200F]|\p{Variation_Selector})+$/u;
+const segmenter = new Intl.Segmenter();
+
+/** How many terminal columns a string takes, so wide text still lines up. */
+export const displayWidth = (text: string) => {
+  let width = 0;
+  for (const { segment } of segmenter.segment(text)) {
+    if (!ZERO_WIDTH.test(segment)) {
+      width += WIDE.test(segment) ? 2 : 1;
+    }
+  }
+  return width;
+};
+
+const padDisplay = (text: string, width: number) =>
+  text + " ".repeat(Math.max(0, width - displayWidth(text)));
+
 const relativeAge = (ms: number) => {
   const minutes = Math.max(1, Math.floor(ms / 60_000));
   if (minutes < 60) {
@@ -112,18 +134,42 @@ export const formatCardTable = (
   }
   const rows = [CARD_HEADERS, ...cards.map(cardCells)];
   const widths = CARD_HEADERS.map((_, column) =>
-    Math.max(...rows.map((row) => (row[column] ?? "").length))
+    Math.max(...rows.map((row) => displayWidth(row[column] ?? "")))
   );
   return rows
     .map((row) =>
       row
         .map((cell, column) =>
-          column === row.length - 1 ? cell : cell.padEnd(widths[column] ?? 0)
+          column === row.length - 1
+            ? cell
+            : padDisplay(cell, widths[column] ?? 0)
         )
         .join("  ")
         .trimEnd()
     )
     .join("\n");
+};
+
+/**
+ * Tags with how many cards carry each: names padded and counts right-aligned
+ * for a person, tab-separated for a pipe, so `cut -f` works.
+ */
+export const formatTagRows = (
+  tags: { count: number; name: string }[],
+  plain = plainOutput()
+) => {
+  if (plain) {
+    return tags.map((tag) => `${tag.name}\t${tag.count}`);
+  }
+  const nameWidth = Math.max(0, ...tags.map((tag) => displayWidth(tag.name)));
+  const countWidth = Math.max(
+    0,
+    ...tags.map((tag) => String(tag.count).length)
+  );
+  return tags.map(
+    (tag) =>
+      `${padDisplay(tag.name, nameWidth)}  ${String(tag.count).padStart(countWidth)}`
+  );
 };
 
 const TRANSCRIPT_PREVIEW_CHARS = 600;
@@ -205,8 +251,7 @@ export const formatDetail = (card: Card) =>
       : null,
     card.aiSummary ? `summary: ${card.aiSummary}` : null,
     `open: ${card.appUrl}`,
-    "",
-    card.content,
+    ...(card.content.trim() ? ["", card.content] : []),
     ...transcriptBlock(card.aiTranscript),
   ]
     .filter((line) => line !== null)

@@ -75,6 +75,8 @@
 	</array>
 	<key>TeakAppGroup</key>
 	<string>group.com.praveenjuge.teak</string>
+	<key>TeakAppAPIURL</key>
+	<string>$(TEAK_APP_API_URL)</string>
 	<key>TeakConvexURL</key>
 	<string>$(TEAK_CONVEX_URL)</string>
 	<key>TeakEnvironment</key>

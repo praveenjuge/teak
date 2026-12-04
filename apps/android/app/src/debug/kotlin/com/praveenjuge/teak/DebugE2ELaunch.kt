@@ -27,6 +27,7 @@ import javax.inject.Singleton
 private data class LaunchFile(
     val convexUrl: String,
     val workosUrl: String,
+    val appApiUrl: String? = null,
     val clientId: String? = null,
     val session: String? = null,
 )
@@ -38,6 +39,7 @@ private class FileE2ELaunch(
     private val bootstrap: Provider<UserBootstrap>,
 ) : E2ELaunch {
     override val convexUrl: String = launch.convexUrl
+    override val appApiUrl: String? = launch.appApiUrl
     override val workosUrl: String = launch.workosUrl
 
     override suspend fun adoptSession() {
@@ -77,7 +79,7 @@ object DebugE2ELaunchModule {
         val file = AtomicFile(File(context.filesDir, "e2e/launch.json"))
         val launch = file.baseFile.takeIf(File::exists)
             ?.let { runCatching { json.decodeFromString(LaunchFile.serializer(), file.readFully().decodeToString()) }.getOrNull() }
-            ?.takeIf { isLoopback(it.convexUrl) && isLoopback(it.workosUrl) }
+            ?.takeIf { isLoopback(it.convexUrl) && isLoopback(it.workosUrl) && it.appApiUrl?.let(::isLoopback) != false }
             ?: return NoE2ELaunch
         return FileE2ELaunch(file, launch, store, bootstrap)
     }
@@ -85,6 +87,7 @@ object DebugE2ELaunchModule {
 
 private object NoE2ELaunch : E2ELaunch {
     override val convexUrl: String? = null
+    override val appApiUrl: String? = null
     override val workosUrl: String? = null
     override suspend fun adoptSession() = Unit
 }

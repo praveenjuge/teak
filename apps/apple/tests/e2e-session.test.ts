@@ -13,14 +13,14 @@ test("posts only to an emulator on this machine", () => {
 test("exports the stack's URLs for the XCUITest runner, shell-quoted", () => {
   expect(
     runnerExports({
-      apiOrigin: "http://127.0.0.1:4611",
       appOrigin: "http://localhost:4600",
       convexUrl: "http://127.0.0.1:4610",
+      edgeApiUrl: "http://localhost:4615/api",
       emulatorOrigin: "http://localhost:4620/it's",
     })
   ).toBe(
     [
-      "export TEST_RUNNER_TEAK_E2E_APP_API_URL='http://127.0.0.1:4611'",
+      "export TEST_RUNNER_TEAK_E2E_APP_API_URL='http://localhost:4615/api'",
       "export TEST_RUNNER_TEAK_E2E_CONVEX_URL='http://127.0.0.1:4610'",
       "export TEST_RUNNER_TEAK_E2E_EMULATOR_URL='http://localhost:4620/it'\\''s'",
       "export TEST_RUNNER_TEAK_E2E_WEB_URL='http://localhost:4600'",

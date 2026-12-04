@@ -85,6 +85,24 @@ describe("web security headers", () => {
     );
   });
 
+  test("lets the page call the app API at the edge proxy's origin", () => {
+    const previous = process.env.VITE_PUBLIC_API_URL;
+    process.env.VITE_PUBLIC_API_URL = "https://teakvault.com/api";
+    try {
+      const connect = buildContentSecurityPolicy("production")
+        .split("; ")
+        .find((directive) => directive.startsWith("connect-src "))
+        ?.split(" ");
+      expect(connect).toContain("https://teakvault.com");
+    } finally {
+      if (previous === undefined) {
+        delete process.env.VITE_PUBLIC_API_URL;
+      } else {
+        process.env.VITE_PUBLIC_API_URL = previous;
+      }
+    }
+  });
+
   test("allows self-hosted file origins from build-time configuration", () => {
     const names = ["VITE_PUBLIC_FILES_BASE"];
     const previous = new Map(

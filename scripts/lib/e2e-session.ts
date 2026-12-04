@@ -8,6 +8,7 @@ import { join } from "node:path";
 import {
   EMULATOR_API_KEY,
   EMULATOR_CLIENT_ID,
+  edgeApiUrl,
 } from "../dev/local-stack/config.ts";
 import { currentStack, type StackState } from "./stack-state.ts";
 
@@ -57,26 +58,32 @@ const emulator = async (origin: string, path: string, body: unknown) => {
   return response.json();
 };
 
+export interface E2eUrls {
+  appOrigin: string;
+  convexUrl: string;
+  /** The Core Worker's edge proxy, where the apps call the app API. */
+  edgeApiUrl: string;
+  emulatorOrigin: string;
+}
+
+/** The URLs the native apps use against a running E2E stack. */
+export const e2eUrls = (stack: StackState): E2eUrls => ({
+  appOrigin: stack.urls.appOrigin,
+  convexUrl: stack.urls.convexUrl,
+  edgeApiUrl: edgeApiUrl(stack.ports),
+  emulatorOrigin: stack.urls.emulatorOrigin ?? "",
+});
+
 export interface E2eSession {
   email: string;
   response: { user: { id: string } };
   stack: StackState;
-  urls: {
-    apiOrigin: string;
-    appOrigin: string;
-    convexUrl: string;
-    emulatorOrigin: string;
-  };
+  urls: E2eUrls;
 }
 
 export const createSession = async (label: string): Promise<E2eSession> => {
   const stack = loadE2eStack();
-  const urls = {
-    apiOrigin: stack.urls.apiOrigin,
-    appOrigin: stack.urls.appOrigin,
-    convexUrl: stack.urls.convexUrl,
-    emulatorOrigin: stack.urls.emulatorOrigin ?? "",
-  };
+  const urls = e2eUrls(stack);
   const email = `e2e-${label}-${Date.now()}-${randomBytes(4).toString("hex")}@example.org`;
   const password = `Teak-${randomBytes(12).toString("hex")}-Aa1`;
   await emulator(urls.emulatorOrigin, "/user_management/users", {

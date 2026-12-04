@@ -21,7 +21,7 @@ settings:
   base:
     DEVELOPMENT_TEAM: LW385M78LW
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: 1.0.98
+    MARKETING_VERSION: 1.0.99
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
@@ -40,6 +40,9 @@ settings:
     DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
     TEAK_POSTHOG_TOKEN: ""
     TEAK_WORKOS_URL: https://api.workos.com
+    # The app API's base. Empty, the app calls the deployment's .convex.site
+    # origin (the development deployment has no edge proxy).
+    TEAK_APP_API_URL: ""
   configs:
     Debug:
       TEAK_CONVEX_URL: https://reminiscent-kangaroo-59.convex.cloud
@@ -48,6 +51,8 @@ settings:
       TEAK_DISPLAY_NAME: Teak Dev
     Release:
       TEAK_CONVEX_URL: https://uncommon-ladybug-882.convex.cloud
+      # Teak's edge proxy, which routes each account to its backend.
+      TEAK_APP_API_URL: https://teakvault.com/api
       TEAK_WEB_URL: https://app.teakvault.com
       TEAK_ENVIRONMENT: production
       TEAK_DISPLAY_NAME: Teak

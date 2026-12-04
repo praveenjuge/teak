@@ -305,6 +305,8 @@ VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/callback
 VITE_PUBLIC_FILES_BASE=https://files.yourdomain.com # Same as FILES_BASE, for the Content-Security-Policy
 ```
 
+The web app calls the app API at `VITE_PUBLIC_CONVEX_SITE_URL`. If you serve the API through an edge proxy (see "Public API and MCP" below), add `VITE_PUBLIC_API_URL=https://yourdomain.com/api` so the web app goes through it, as Teak's own does; the page's server-side loads then fetch your API host from the web app's Worker, which `apps/web/wrangler.jsonc` allows with the `global_fetch_strictly_public` flag when both are on one zone.
+
 `bun run --cwd apps/web dev` reads this file, and the Cloudflare Vite plugin loads it into the Worker it runs locally. A production build inlines the `VITE_PUBLIC_*` values, so changing one means building and deploying again; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets at runtime ([Build and deploy the web app](#production-basics)).
 
 The Content-Security-Policy always allows Teak's own file origins; `VITE_PUBLIC_FILES_BASE` adds yours at build time.
