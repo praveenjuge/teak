@@ -1,4 +1,11 @@
-import { beforeEach, describe, expect, spyOn, test } from "bun:test";
+import {
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import { createHash } from "node:crypto";
 import { anchorContext } from "@teak/convex/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/convex/shared/highlights/readerText";
@@ -356,23 +363,39 @@ describe("notes and removal", () => {
     expect(events("highlight_removed")).toHaveLength(2);
   });
 
-  test("past 120 writes a minute the next is RATE_LIMITED", async () => {
-    const id = await insert({});
-    const highlightId = (await create(id, "Mulch keeps")).body.highlight._id;
-    for (let index = 1; index < 120; index += 1) {
-      expect((await updateNote(highlightId, `note ${index}`)).status).toBe(200);
+  test("past 120 writes a minute the next is RATE_LIMITED, until a token refills", async () => {
+    // The bucket refills two tokens a second, so the writes share one frozen
+    // instant: on a slow machine 120 real writes take long enough to earn
+    // tokens back, and the 121st would pass.
+    const start = Date.now();
+    setSystemTime(new Date(start));
+    try {
+      const id = await insert({});
+      const highlightId = (await create(id, "Mulch keeps")).body.highlight._id;
+      for (let index = 1; index < 120; index += 1) {
+        expect((await updateNote(highlightId, `note ${index}`)).status).toBe(
+          200
+        );
+      }
+      const refused = await updateNote(highlightId, "one too many");
+      expect(refused).toMatchObject({
+        status: 429,
+        body: {
+          code: "RATE_LIMITED",
+          error: "Too many changes. Try again in a moment.",
+          data: { limit: 120 },
+        },
+      });
+      expect(refused.headers.get("Retry-After")).toBe("1");
+      expect(rows()[0]?.note).toBe("note 119");
+      // Half a second later one token is back, and only one.
+      setSystemTime(new Date(start + 500));
+      expect((await updateNote(highlightId, "refilled")).status).toBe(200);
+      expect((await updateNote(highlightId, "too soon")).status).toBe(429);
+      expect(rows()[0]?.note).toBe("refilled");
+    } finally {
+      setSystemTime();
     }
-    const refused = await updateNote(highlightId, "one too many");
-    expect(refused).toMatchObject({
-      status: 429,
-      body: {
-        code: "RATE_LIMITED",
-        error: "Too many changes. Try again in a moment.",
-        data: { limit: 120 },
-      },
-    });
-    expect(refused.headers.get("Retry-After")).toBe("1");
-    expect(rows()[0]?.note).toBe("note 119");
   });
 
   test("signed out is UNAUTHENTICATED; another account's highlight is NOT_FOUND", async () => {
