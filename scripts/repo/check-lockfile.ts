@@ -13,7 +13,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const ROOT = join(import.meta.dir, "../..");
-const SNAPSHOT_FILE_RE = /(^|\/)package\.json$|^bun\.lock$|^bunfig\.toml$/;
+// Patches are part of the install: `patchedDependencies` names them.
+const SNAPSHOT_FILE_RE =
+  /(^|\/)package\.json$|^bun\.lock$|^bunfig\.toml$|^patches\/.+\.patch$/;
 export const FROZEN_CHECK = ["install", "--frozen-lockfile", "--lockfile-only"];
 
 export const pinnedBunVersion = (packageJson: string): string | undefined =>

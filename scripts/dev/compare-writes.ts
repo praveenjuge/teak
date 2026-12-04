@@ -12,13 +12,15 @@
  *    phase 13, and AI tags would otherwise differ on purpose.
  * 3. Copies the account into teak-api (`/internal/accounts/<id>/copy`), so
  *    both start equal.
- * 4. Sends every step of one scenario (app API mutations and `/v1` writes,
+ * 4. Sends every step of one scenario (app API mutations and `/v1` writes:
+ *    cards, folders and rule runs, tags, highlights, settings and API keys,
  *    with the account's session token and API key) to both backends, and
  *    compares each answer's status and error code.
  * 5. Waits for Convex's scheduled follow-ups (tag sync, card links, the tag
- *    summary's 15 s rebuild, Empty Trash's pages) to settle, then reads every
- *    vault table from both: Convex through the copy's signed reader, teak-api
- *    through `/internal/accounts/<id>/documents/<table>`.
+ *    summary's 15 s rebuild, Empty Trash's pages, a deleted folder's cleanup)
+ *    to settle, then reads every copied table, in the vault and D1, from
+ *    both: Convex through the copy's signed reader, teak-api through
+ *    `/internal/accounts/<id>/documents/<table>`.
  * 6. Compares each table by count and SHA-256 of its normalized documents:
  *    IDs of rows each side made on its own are left out (a card's maps to the
  *    other side's), times become their presence, shuffle keys and per-card
@@ -436,6 +438,175 @@ const SCENARIO: [string, Step][] = [
         items: [{ cardId: id(b, "setupQuote") }],
       }),
   ],
+  // Phase 12: folders and rule runs, tags, highlights, settings, API keys.
+  [
+    "app addCardsToFolder",
+    (b) =>
+      app(b, "folders:addCardsToFolder", {
+        folderId: readingFolder,
+        cardIds: [id(b, "setupNote"), id(b, "setupQuote")],
+      }),
+  ],
+  [
+    "app updateFolder starts a rule run",
+    remember(
+      "readingRun",
+      (body) => (body as { ruleRunId: string }).ruleRunId,
+      (b) =>
+        app(b, "folders:updateFolder", {
+          folderId: readingFolder,
+          autoTags: ["reading"],
+        })
+    ),
+  ],
+  [
+    "app undoFolderRuleRun",
+    (b) =>
+      app(b, "folders:undoFolderRuleRun", {
+        folderId: readingFolder,
+        runId: id(b, "readingRun"),
+      }),
+  ],
+  [
+    "app createFolder (smart)",
+    remember(
+      "smartFolder",
+      (body) => (body as { _id: string })._id,
+      (b) =>
+        app(b, "folders:createFolder", {
+          name: "Lemon notes",
+          kind: "smart",
+          query: "lemons",
+        })
+    ),
+  ],
+  [
+    "app updateFolder (rename)",
+    (b) =>
+      app(b, "folders:updateFolder", {
+        folderId: id(b, "smartFolder"),
+        name: "Lemony",
+      }),
+  ],
+  [
+    "app setCardFolders (into a rule folder)",
+    (b) =>
+      app(b, "folders:setCardFolders", {
+        cardId: id(b, "setupLink"),
+        folderIds: [readingFolder, rulesFolder],
+      }),
+  ],
+  [
+    "app removeCardsFromFolder",
+    (b) =>
+      app(b, "folders:removeCardsFromFolder", {
+        folderId: readingFolder,
+        cardIds: [id(b, "setupQuote")],
+      }),
+  ],
+  [
+    "app deleteFolder",
+    (b) => app(b, "folders:deleteFolder", { folderId: id(b, "smartFolder") }),
+  ],
+  [
+    "app restoreFolder",
+    (b) => app(b, "folders:restoreFolder", { folderId: id(b, "smartFolder") }),
+  ],
+  [
+    "v1 createFolder",
+    remember(
+      "apiFolder",
+      (body) => (body as { id: string }).id,
+      (b) => v1(b, "POST", "/v1/folders", { name: "From the API" })
+    ),
+  ],
+  [
+    "v1 updateFolder",
+    (b) =>
+      v1(b, "PATCH", `/v1/folders/${id(b, "apiFolder")}`, {
+        name: "From the API, renamed",
+      }),
+  ],
+  [
+    "v1 addCardsToFolder",
+    (b) =>
+      v1(b, "POST", `/v1/folders/${id(b, "apiFolder")}/cards`, {
+        cardIds: [id(b, "setupNote")],
+      }),
+  ],
+  [
+    "v1 removeCardsFromFolder",
+    (b) =>
+      v1(b, "DELETE", `/v1/folders/${id(b, "apiFolder")}/cards`, {
+        cardIds: [id(b, "setupNote")],
+      }),
+  ],
+  [
+    "v1 deleteFolder",
+    (b) => v1(b, "DELETE", `/v1/folders/${id(b, "apiFolder")}`),
+  ],
+  [
+    "app startTagOperation (rename)",
+    (b) =>
+      app(b, "tags:startTagOperation", {
+        kind: "rename",
+        from: "shared",
+        to: "common",
+      }),
+  ],
+  [
+    "app getLatestTagOperation: the rename finishes",
+    async (b) => {
+      const deadline = Date.now() + 60_000;
+      for (;;) {
+        const answer = await app(b, "tags:getLatestTagOperation");
+        const status = (answer.body as { status?: string } | null)?.status;
+        if (status === "completed" || Date.now() > deadline) {
+          return { status: answer.status, body: { code: status ?? null } };
+        }
+        await sleep(1000);
+      }
+    },
+  ],
+  [
+    "v1 mergeTags",
+    (b) => v1(b, "POST", "/v1/tags/merge", { from: "Setup", into: "common" }),
+  ],
+  ["v1 deleteTag", (b) => v1(b, "POST", "/v1/tags/delete", { tag: "auto" })],
+  ["app requestTagSummary", (b) => app(b, "tags:requestTagSummary")],
+  [
+    "v1 createHighlight",
+    (b) =>
+      v1(b, "POST", `/v1/cards/${id(b, "setupLink")}/highlights`, {
+        quote: "Example Domain",
+      }),
+  ],
+  [
+    "app setLocale",
+    (b) => app(b, "settings/preferences:setLocale", { locale: "fr" }),
+  ],
+  ["app inbound enable", (b) => app(b, "inbound/settings:enable")],
+  [
+    "app createUserApiKey",
+    remember(
+      "parityKey",
+      (body) => (body as { id: string }).id,
+      (b) => app(b, "apiKeys:createUserApiKey", { name: "parity" })
+    ),
+  ],
+  [
+    "app rotateUserApiKey",
+    remember(
+      "parityKeyRotated",
+      (body) => (body as { id: string }).id,
+      (b) => app(b, "apiKeys:rotateUserApiKey", { keyId: id(b, "parityKey") })
+    ),
+  ],
+  [
+    "app revokeUserApiKey",
+    (b) =>
+      app(b, "apiKeys:revokeUserApiKey", { keyId: id(b, "parityKeyRotated") }),
+  ],
 ];
 
 const codeOf = (body: unknown) =>
@@ -517,18 +688,28 @@ const TIMES = new Set([
   "computedAt",
   "createdAt",
   "deletedAt",
+  "expiresAt",
   "labelAt",
+  "lastUsedAt",
   "pendingPageSnapshotAt",
   "pendingVectorDeleteAt",
+  "revokedAt",
   "refreshingSince",
   "savedAt",
   "shardedAt",
   "sourceUpdatedAt",
   "updatedAt",
 ]);
-/** Fields card processing writes (phase 13), and an embedding job's state. */
+/**
+ * Fields card processing writes (phase 13), an embedding job's state, and an
+ * API key's secret parts, which each side mints at random, and the hash of
+ * the Idempotency-Key, which differs per backend on purpose.
+ */
 const SET_ASIDE = new Map<string, readonly string[]>(
   Object.entries({
+    "apiKeys:apiKeys": ["hash", "lookupPrefix"],
+    // The scenario sends each backend its own Idempotency-Key.
+    apiIdempotencyKeys: ["keyHash"],
     cards: ["processingStatus", "metadataStatus"],
     cardEmbeddings: [
       "dueAt",
@@ -578,6 +759,22 @@ const canonical = (value: unknown): string =>
       : inner
   );
 
+/** Times inside a stored object (a replayed answer's card) become their presence. */
+const withoutTimes = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(withoutTimes);
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, inner]) => [
+        key,
+        TIMES.has(key) && inner !== null ? "<time>" : withoutTimes(inner),
+      ])
+    );
+  }
+  return value;
+};
+
 const normalize = (
   table: string,
   docs: Record<string, unknown>[],
@@ -598,7 +795,7 @@ const normalize = (
       } else if (field === "shuffleKey") {
         next[field] = "<random>";
       } else {
-        next[field] = value;
+        next[field] = withoutTimes(value);
       }
     }
     return next;
@@ -623,12 +820,9 @@ const digest = (rows: string[]) =>
 const snapshot = async () => {
   const tables: Record<string, { convex: string[]; teak: string[] }> = {};
   for (const table of COPIED_TABLES) {
-    if (table.includes(":")) {
-      continue;
-    }
     const teakDocs = await teakDocuments(table);
     if (teakDocs === null) {
-      continue; // A table that lives in D1.
+      continue;
     }
     tables[table] = {
       convex: normalize(table, await convexDocuments(table), convex),

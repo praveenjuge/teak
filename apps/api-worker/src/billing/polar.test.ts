@@ -1,0 +1,240 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import { POLAR_PLAN_IDS } from "@teak/convex/shared/polarPlans";
+import { drizzle } from "drizzle-orm/d1";
+import { Webhook } from "standardwebhooks";
+import { createApp } from "../app";
+import type { Env } from "../env";
+import * as globalSchema from "../global/schema";
+import { readCardEntitlement } from "../reads/account/profile";
+import { CLIENT_ID } from "../test/authKit";
+import { type Scenario, scenario, TEAK_USER } from "../test/vaultScenario";
+import type { PolarAccountEvent } from "./polar";
+
+// `POST /polar/events` through the app: a webhook Polar signed is mirrored
+// into D1 as the Polar component mirrors it, and the plan reads follow it.
+
+const SECRET = "polar_whs_test_secret";
+const PRODUCT = POLAR_PLAN_IDS.production.monthly;
+let world: Scenario;
+let events: PolarAccountEvent[];
+
+beforeEach(async () => {
+  world = await scenario();
+  events = [];
+});
+
+const env = (extra: Partial<Env> = {}) =>
+  ({
+    WORKOS_CLIENT_ID: CLIENT_ID,
+    GLOBAL_DB: world.d1,
+    TEAK_API_SERVES_WRITES: "true",
+    POLAR_WEBHOOK_SECRET: SECRET,
+    USER_VAULT: {
+      getByName: () => ({
+        recordAccountEvent: (event: PolarAccountEvent) => {
+          events.push(event);
+          return Promise.resolve();
+        },
+      }),
+    },
+    ...extra,
+  }) as unknown as Env;
+
+const app = createApp();
+
+const customer = {
+  id: "cus_1",
+  created_at: "2026-12-01T00:00:00Z",
+  modified_at: null,
+  metadata: { userId: TEAK_USER },
+  external_id: null,
+  email: "reader@example.com",
+  email_verified: true,
+  name: null,
+  billing_name: null,
+  billing_address: null,
+  tax_id: null,
+  organization_id: "org_1",
+  deleted_at: null,
+  avatar_url: "https://avatars.example.test/r.png",
+  type: "individual",
+};
+
+const product = {
+  id: PRODUCT,
+  created_at: "2026-01-01T00:00:00Z",
+  modified_at: null,
+  trial_interval: null,
+  trial_interval_count: null,
+  name: "Teak Pro",
+  description: null,
+  recurring_interval: "month",
+  recurring_interval_count: 1,
+  is_recurring: true,
+  is_archived: false,
+  organization_id: "org_1",
+  metadata: {},
+  prices: [],
+  benefits: [],
+  medias: [],
+  attached_custom_fields: [],
+  visibility: "public",
+  meter_interval: null,
+  meter_interval_count: null,
+};
+
+const subscription = (modifiedAt: string, status = "active") => ({
+  id: "sub_1",
+  created_at: "2026-12-01T00:00:00Z",
+  modified_at: modifiedAt,
+  amount: 500,
+  currency: "usd",
+  recurring_interval: "month",
+  recurring_interval_count: 1,
+  status,
+  current_period_start: "2026-12-01T00:00:00Z",
+  current_period_end: "2027-01-01T00:00:00Z",
+  current_meter_period_start: null,
+  current_meter_period_end: null,
+  trial_start: null,
+  trial_end: null,
+  cancel_at_period_end: false,
+  canceled_at: null,
+  started_at: "2026-12-01T00:00:00Z",
+  ends_at: null,
+  ended_at: null,
+  pause_at_period_end: false,
+  paused_at: null,
+  resumes_at: null,
+  pending_update: null,
+  customer_id: "cus_1",
+  product_id: PRODUCT,
+  discount_id: null,
+  checkout_id: "chk_1",
+  customer_cancellation_reason: null,
+  customer_cancellation_comment: null,
+  metadata: {},
+  custom_field_data: {},
+  customer,
+  product,
+  discount: null,
+  prices: [],
+  meters: [],
+});
+
+let messages = 0;
+
+const deliver = async (
+  payload: unknown,
+  {
+    secret = SECRET,
+    extra = {},
+  }: { extra?: Partial<Env>; secret?: string } = {}
+) => {
+  const body = JSON.stringify(payload);
+  const id = `msg_${++messages}`;
+  const at = new Date();
+  return await app.fetch(
+    new Request("https://teak-api.test/polar/events", {
+      method: "POST",
+      headers: {
+        "webhook-id": id,
+        "webhook-timestamp": String(Math.floor(at.getTime() / 1000)),
+        "webhook-signature": new Webhook(btoa(secret)).sign(id, at, body),
+      },
+      body,
+    }),
+    env(extra)
+  );
+};
+
+const subscriptions = () =>
+  drizzle(world.d1, { schema: globalSchema })
+    .select()
+    .from(globalSchema.billingSubscriptions);
+
+describe("POST /polar/events", () => {
+  test("mirrors a new subscription and reports the checkout", async () => {
+    const answer = await deliver({
+      type: "subscription.created",
+      timestamp: "2026-12-02T00:00:00Z",
+      data: subscription("2026-12-02T00:00:00Z"),
+    });
+    expect(answer.status).toBe(202);
+    const [row] = await subscriptions();
+    expect(row).toMatchObject({
+      id: "sub_1",
+      customerId: "cus_1",
+      productId: PRODUCT,
+      status: "active",
+      currentPeriodStart: "2026-12-01T00:00:00.000Z",
+      modifiedAt: "2026-12-02T00:00:00.000Z",
+      endedAt: null,
+      checkoutId: "chk_1",
+    });
+    expect(events).toEqual([
+      { event: "checkout_completed", plan: "pro", teakUserId: TEAK_USER },
+    ]);
+  });
+
+  test("skips an update older than the stored row", async () => {
+    await deliver({
+      type: "subscription.updated",
+      timestamp: "2026-12-03T00:00:00Z",
+      data: subscription("2026-12-03T00:00:00Z", "past_due"),
+    });
+    await deliver({
+      type: "subscription.updated",
+      timestamp: "2026-12-02T00:00:00Z",
+      data: subscription("2026-12-02T00:00:00Z", "active"),
+    });
+    expect((await subscriptions()).map((row) => row.status)).toEqual([
+      "past_due",
+    ]);
+  });
+
+  test("makes the account Pro once its customer, product and subscription are in", async () => {
+    const ctx = {
+      env: world.env,
+      global: drizzle(world.d1, { schema: globalSchema }),
+      now: Date.now(),
+    };
+    await world.put("polar:customers", [
+      { id: "cus_1", userId: TEAK_USER, metadata: {} },
+    ]);
+    await deliver({
+      type: "subscription.created",
+      timestamp: "2026-12-02T00:00:00Z",
+      data: subscription("2026-12-02T00:00:00Z"),
+    });
+    expect(await readCardEntitlement(ctx, TEAK_USER)).toBe(false);
+    await deliver({
+      type: "product.created",
+      timestamp: "2026-12-02T00:00:00Z",
+      data: product,
+    });
+    expect(await readCardEntitlement(ctx, TEAK_USER)).toBe(true);
+  });
+
+  test("refuses a signature it can't verify, and serves nothing where writes are off", async () => {
+    const forged = await deliver(
+      {
+        type: "product.created",
+        timestamp: "2026-12-02T00:00:00Z",
+        data: product,
+      },
+      { secret: "someone-else" }
+    );
+    expect(forged.status).toBe(403);
+    const off = await deliver(
+      {
+        type: "product.created",
+        timestamp: "2026-12-02T00:00:00Z",
+        data: product,
+      },
+      { extra: { TEAK_API_SERVES_WRITES: undefined } }
+    );
+    expect(off.status).toBe(501);
+    expect(await subscriptions()).toEqual([]);
+  });
+});

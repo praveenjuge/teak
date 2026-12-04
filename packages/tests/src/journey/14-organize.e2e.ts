@@ -6,10 +6,12 @@ import {
   onScreenText,
 } from "../helpers/app";
 import { runCli } from "../helpers/cli";
+import { awaitsTeakApi } from "../helpers/env";
 import { connectMcp } from "../helpers/mcp";
 import { expect, test } from "../helpers/test";
 
 test("organize a library across the web, API, CLI and MCP", {
+  skip: awaitsTeakApi("the MCP server, which this journey ends on,", 13),
   timeout: 300_000,
 }, async ({ browser, screen }) => {
   const account = await createAccount({ browser, screen }, "organize");

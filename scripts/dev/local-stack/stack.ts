@@ -11,10 +11,19 @@ import {
   stopGroup,
   waitFor,
 } from "../../lib/stack-state.ts";
-import { type RunningTeakApi, startTeakApi } from "../teak-api.ts";
+import {
+  type RunningTeakApi,
+  startTeakApi,
+  teakApiOrigin,
+} from "../teak-api.ts";
 import { isPortInUse, type WorktreePorts } from "../worktree-env.ts";
 import { localBackendEnv } from "./backend.ts";
-import { EMULATOR_CLIENT_ID, emulatorWebEnv, stackUrls } from "./config.ts";
+import {
+  EMULATOR_API_KEY,
+  EMULATOR_CLIENT_ID,
+  emulatorWebEnv,
+  stackUrls,
+} from "./config.ts";
 import {
   coreWorkerDeploymentVars,
   E2E_CORE_WORKER,
@@ -29,10 +38,11 @@ const STATE_PATH = stackStatePath(ROOT);
 export const STACK_LOG_PATH = join(dirname(STATE_PATH), "stack.log");
 
 /**
- * The backend the stack's API clients use. With `teak-api`, teak-api also runs
- * (on the Core Worker's service binding) and answers at `urls.apiOrigin`; the
- * web app and its sign-in stay on the local Convex backend until teak-api
- * serves the app API.
+ * The backend the stack's clients use. With `teak-api`, teak-api also runs
+ * (on the Core Worker's service binding) and answers at `urls.apiOrigin`:
+ * the web app signs in and calls the app API there, and API, CLI and MCP
+ * clients call it. Convex still runs beside it, for the account copy, the
+ * E2E seeds and what teak-api doesn't serve until phase 13.
  */
 export type StackBackend = "convex" | "teak-api";
 
@@ -129,7 +139,12 @@ export const startStack = async (
       env: {
         ...env,
         PORT: String(ports.web),
-        ...emulatorWebEnv(ports),
+        // On a teak-api stack the web app signs in and calls the app API
+        // there; the dev stack and the default E2E stack stay on Convex.
+        ...emulatorWebEnv(
+          ports,
+          backend === "teak-api" ? teakApiOrigin(ports) : undefined
+        ),
       },
       stdio: ["ignore", "pipe", "pipe"],
     }
@@ -215,6 +230,7 @@ export const startStack = async (
           signal: teakApiAbort.signal,
           workos: {
             apiBaseUrl: urls.emulatorOrigin,
+            apiKey: EMULATOR_API_KEY,
             clientId: EMULATOR_CLIENT_ID,
           },
         },

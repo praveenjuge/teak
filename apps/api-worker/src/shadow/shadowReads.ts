@@ -54,12 +54,6 @@ const RANKED_APP_READS = new Set<AppApiFunctionName>([
   "cards:searchMobileCardSummariesPaginated",
 ]);
 
-/** Reads whose data reaches teak-api in a later phase, and when. */
-const NOT_YET_SERVED: Record<string, string> = {
-  "apiKeys:listUserApiKeys":
-    "API keys live in Convex's API keys component until phase 12 copies them",
-};
-
 interface ReadRoute {
   /** Convex answers a read with a cursor it wrote; teak-api can't read it. */
   convexCursor: boolean;
@@ -279,10 +273,6 @@ export const runShadowRead = async (
   if (input.convex.status === 429) {
     // Rate limits move to teak-api in phase 13; until then it answers.
     return await skip("Convex rate-limited the read");
-  }
-  const notYet = NOT_YET_SERVED[route.name];
-  if (notYet) {
-    return await skip(notYet);
   }
   if (input.convex.body === null) {
     return await skip("Convex's answer is too large to compare");

@@ -206,6 +206,15 @@ export const globalStore = {
     return answers.reduce((sum, answer) => sum + (answer.meta.changes ?? 0), 0);
   },
 
+  /** Every stored row of the user's in the table, read back as its document. */
+  async documents(db: GlobalDb, { codec, userId, where }: GlobalTable) {
+    const { results } = await db
+      .prepare(selectStatement(codec, allColumns(codec), where))
+      .bind(userId)
+      .all<Row>();
+    return results.map((row) => decodeRow(codec, row));
+  },
+
   async digest(
     db: GlobalDb,
     { codec, userId, where }: GlobalTable

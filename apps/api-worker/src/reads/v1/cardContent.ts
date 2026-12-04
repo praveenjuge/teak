@@ -132,7 +132,10 @@ const digestOfStoredTextKey = (key: string): string | null =>
   articleObjectDigest(key);
 
 /** `readDocumentText`: the stored text object, checked against its digest. */
-const readStoredText = async (env: ReadEnv, key: string): Promise<string> => {
+export const readStoredText = async (
+  env: ReadEnv,
+  key: string
+): Promise<string> => {
   const digest = digestOfStoredTextKey(key);
   if (!digest) {
     throw new Error("document_text_invalid_key");

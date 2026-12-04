@@ -6,7 +6,7 @@ import {
 } from "@teak/convex/shared/publicApiContract";
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
-import type { ReadEnv } from "../reads/context";
+import type { ReadEnv, SessionCaller } from "../reads/context";
 import { respond } from "../reads/v1/envelope";
 import { runAppWrite } from "./app";
 import type { WriteStores } from "./run";
@@ -22,6 +22,8 @@ export type WriteCall =
       kind: "app";
       name: AppApiFunctionName;
       requestUrl: string;
+      /** The verified session; null for a signed-out call. */
+      session: SessionCaller | null;
       /** The session's owner; null for a signed-out call. */
       teakUserId: string | null;
     }
@@ -45,7 +47,14 @@ export const serveWrite = async (
   if (call.kind === "app") {
     return await runAppWrite(
       stores,
-      { env, global: stores.global, now, teakUserId: call.teakUserId },
+      {
+        env,
+        global: stores.global,
+        now,
+        requestUrl: call.requestUrl,
+        session: call.session,
+        teakUserId: call.teakUserId,
+      },
       call.name,
       call.body
     );

@@ -130,7 +130,7 @@ bun run --cwd packages/tests e2e
 
 `e2e` checks the pinned runtimes and packages, sets up the local backend (`scripts/dev/local-stack/backend.ts`), starts the stack, warms it up (`e2e.warmup.config.ts`), runs the Chromium suite (`e2e.config.ts`) and the WebKit half of the browser matrix (`e2e.webkit.config.ts`), and stops everything. Pass `e2e run` arguments to run something narrower, for example `bun run --cwd packages/tests e2e src/journey/03-api.e2e.ts` or `bun run --cwd packages/tests e2e -- --grep editor`.
 
-`bun run --cwd packages/tests e2e:stack --teak-api` starts the stack with [teak-api](/docs/architecture#teak-api-appsapi-worker) as its API backend: the API, CLI and MCP specs call it, and the web app stays on the local Convex backend. A spec whose feature teak-api serves only from a later phase of the move skips there with that phase as its reason (`awaitsTeakApi` in `src/helpers/env.ts`); the API and CLI specs otherwise run as on Convex.
+`bun run --cwd packages/tests e2e:stack --teak-api` starts the stack with [teak-api](/docs/architecture#teak-api-appsapi-worker) as its API backend: the web app signs in and calls the app API there, and the API, CLI and MCP specs call it. Accounts still start on the local Convex backend (sign-in links them there, and `seedScenario` seeds there), and teak-api copies each one when it first sees it, and again after a seed. A spec whose feature teak-api serves only from a later phase of the move skips there with that phase as its reason (`awaitsTeakApi` in `src/helpers/env.ts`); every other spec runs as on Convex.
 
 To iterate, keep the stack up in one terminal and run e2e in another:
 

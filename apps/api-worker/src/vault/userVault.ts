@@ -3,6 +3,8 @@ import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import migrations from "../../migrations/vault/migrations.js";
+import type { NewAccount } from "../auth/bootstrap";
+import type { PolarAccountEvent } from "../billing/polar";
 import type { Row } from "../copy/codec";
 import { type DigestResult, vaultStore, type WriteResult } from "../copy/store";
 import { codecFor, copySpec } from "../copy/tables";
@@ -11,7 +13,15 @@ import * as globalSchema from "../global/schema";
 import type { ReadResponse } from "../reads/appApi";
 import type { VaultDb } from "../reads/context";
 import { type ReadCall, serveRead } from "../reads/serve";
+import {
+  continueAccountDeletion,
+  vaultIsDeleting,
+} from "../writes/account/deletion";
+import { setUpNewAccount } from "../writes/account/signup";
+import { queueBackendEvent } from "../writes/outbox";
+import { runWrite, type WriteStores } from "../writes/run";
 import { serveWrite, type WriteCall } from "../writes/serve";
+import { nextTaskAt, runDueTasks } from "../writes/tasks";
 import * as schema from "./schema";
 
 /** The migrations the vault bundles; a woken vault has applied all of them. */
@@ -69,16 +79,123 @@ export class UserVault extends DurableObject<Env> {
    * Runs a write (src/writes): its port runs here in one transaction of this
    * vault's SQLite, reading D1 for global facts first.
    */
-  serveWrite(call: WriteCall): Promise<ReadResponse> {
-    return serveWrite(
+  async serveWrite(call: WriteCall): Promise<ReadResponse> {
+    if (call.teakUserId) {
+      this.rememberOwner(call.teakUserId);
+    }
+    const answer = await serveWrite(this.writeStores(), this.env, call);
+    await this.armAlarm();
+    return answer;
+  }
+
+  /**
+   * Queues a backend analytics event for the vault's owner, in its outbox:
+   * what a Polar webhook reports about the account (src/billing/polar.ts).
+   */
+  async recordAccountEvent(event: PolarAccountEvent): Promise<void> {
+    this.rememberOwner(event.teakUserId);
+    await runWrite(
+      this.writeStores(),
       {
-        vault: this.db as unknown as VaultDb,
-        global: drizzleD1(this.env.GLOBAL_DB, { schema: globalSchema }),
-        transactionSync: (fn) => this.ctx.storage.transactionSync(fn),
+        env: this.env,
+        global: this.writeStores().global,
+        now: Date.now(),
+        teakUserId: event.teakUserId,
       },
-      this.env,
-      call
+      (ctx) =>
+        queueBackendEvent(
+          ctx,
+          event.event,
+          event.teakUserId,
+          {},
+          {
+            plan: event.plan,
+          }
+        )
     );
+  }
+
+  /**
+   * Starts a new account's vault (`startVaultSetup`, `queueUserCreated`):
+   * its setup row, its `user_signed_up` event and its onboarding cards,
+   * which the Core Worker stores files for (phase 13).
+   */
+  async setUpNewAccount(account: NewAccount): Promise<void> {
+    this.rememberOwner(account.teakUserId);
+    await runWrite(
+      this.writeStores(),
+      {
+        env: this.env,
+        global: this.writeStores().global,
+        now: Date.now(),
+        teakUserId: account.teakUserId,
+      },
+      (ctx) => setUpNewAccount(ctx, account)
+    );
+  }
+
+  /** Runs the vault tasks that are due (src/writes/tasks.ts). */
+  async alarm(): Promise<void> {
+    const owner = this.ctx.storage.sql
+      .exec<{ value: string }>(
+        "SELECT value FROM vault_meta WHERE key = 'teak_user_id'"
+      )
+      .toArray()[0]?.value;
+    if (!owner) {
+      return;
+    }
+    await runDueTasks(this.writeStores(), this.env, owner);
+    let deletionAt: number | null = null;
+    if (vaultIsDeleting(this.writeStores())) {
+      deletionAt = await continueAccountDeletion({
+        env: this.env,
+        global: this.writeStores().global,
+        now: Date.now,
+        stores: this.writeStores(),
+        teakUserId: owner,
+      });
+    }
+    await this.armAlarm(deletionAt);
+  }
+
+  private writeStores(): WriteStores {
+    return {
+      vault: this.db as unknown as VaultDb,
+      global: drizzleD1(this.env.GLOBAL_DB, { schema: globalSchema }),
+      transactionSync: (fn) => this.ctx.storage.transactionSync(fn),
+    };
+  }
+
+  /** The vault's owner, which its alarm runs tasks as. */
+  private rememberOwner(teakUserId: string): void {
+    this.db
+      .insert(schema.vaultMeta)
+      .values({ key: "teak_user_id", value: teakUserId })
+      .onConflictDoNothing()
+      .run();
+  }
+
+  /**
+   * Sets the alarm for the next vault task, or for an account deletion
+   * running here (now, or at `deletionAt` after a failure), if either waits.
+   */
+  private async armAlarm(deletionAt?: number | null): Promise<void> {
+    const stores = this.writeStores();
+    const deleting =
+      deletionAt !== null && vaultIsDeleting(stores)
+        ? (deletionAt ?? Date.now())
+        : null;
+    const due = [nextTaskAt(stores), deleting].filter(
+      (at): at is number => at !== null
+    );
+    if (!due.length) {
+      return;
+    }
+    const next = Math.min(...due);
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > next) {
+      await this.ctx.storage.setAlarm(next);
+    }
   }
 
   /** How many migrations this vault has applied. */

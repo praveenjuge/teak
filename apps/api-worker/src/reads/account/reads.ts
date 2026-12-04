@@ -11,6 +11,7 @@ import {
 import { inboundEmailDomain, inboundSaveAddress } from "@teak/files-protocol";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { listApiKeys } from "../../global/apiKeys";
 import { inboundEmailSettings, workosConsents } from "../../global/schema";
 import { vaultSetups } from "../../vault/schema";
 import { type AppReads, appRead, paginationOpts } from "../appApi";
@@ -170,6 +171,10 @@ const inboundSettings = async (ctx: ReadContext, userId: string) => {
 };
 
 export const ACCOUNT_READS: AppReads = {
+  // `apiKeys:listUserApiKeys`: the session owner's keys that aren't revoked.
+  "apiKeys:listUserApiKeys": appRead(z.strictObject({}), (ctx) =>
+    ctx.teakUserId ? listApiKeys(ctx.global, ctx.teakUserId) : []
+  ),
   "auth:getAuthMode": appRead(z.strictObject({}), (ctx) => {
     const env = accountEnv(ctx);
     return {

@@ -16,7 +16,7 @@ import { getTagOperation, listTags, type TagOperationSummary } from "./tags";
 // handlers in `publicApi/http/{folders,tags,highlights}.ts` answer them,
 // with the public API's serializers (`publicApi/http/serializers.ts`).
 
-const serializeFolder = (folder: FolderSummary) => ({
+export const serializeFolder = (folder: FolderSummary) => ({
   id: folder._id,
   name: folder.name,
   color: folder.color ?? null,
@@ -32,7 +32,7 @@ const serializeFolder = (folder: FolderSummary) => ({
   updatedAt: folder.updatedAt,
 });
 
-const serializeFolderRuleRun = (run: FolderRuleRunSummary) => ({
+export const serializeFolderRuleRun = (run: FolderRuleRunSummary) => ({
   id: run._id,
   folderId: run.folderId,
   status: run.status,
@@ -43,7 +43,7 @@ const serializeFolderRuleRun = (run: FolderRuleRunSummary) => ({
   completedAt: run.completedAt ?? null,
 });
 
-const serializeHighlight = (highlight: {
+export const serializeHighlight = (highlight: {
   _id: string;
   cardId: string;
   createdAt: number;
@@ -63,7 +63,7 @@ const serializeHighlight = (highlight: {
   updatedAt: highlight.updatedAt,
 });
 
-const serializeTagOperation = (operation: TagOperationSummary) => ({
+export const serializeTagOperation = (operation: TagOperationSummary) => ({
   id: operation._id,
   kind: operation.kind,
   from: operation.from,

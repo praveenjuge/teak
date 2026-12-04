@@ -35,6 +35,9 @@ test("Empty Trash deletes every card in Trash for good", {
   await expect(screen.getByText("Trash is empty.")).toBeVisible({
     timeout: 60_000,
   });
+  // A backend that empties Trash in one write can answer before the
+  // confirmation has finished closing.
+  await expect(confirm).toHaveCount(0);
   await expect(screen.getByRole("button", "Empty Trash")).toBeDisabled();
   for (const cardId of [first.cardId, second.cardId]) {
     await expect

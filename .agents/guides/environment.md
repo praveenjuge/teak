@@ -78,6 +78,15 @@ value) and the four public `WORKOS_CONNECT_*_CLIENT_ID` values (Connected
 apps). Values Convex production leaves unset (`TEAK_DEV_DEPLOYMENT`,
 `BILLING_DISABLED`, `PUBLIC_ORIGIN`, `WORKOS_RESOURCE_ORIGIN`) stay unset.
 
+teak-api's writes (phase 12) read more of Convex's values, named as Convex
+names them: `POLAR_ACCESS_TOKEN` and `POLAR_SERVER` (checkout and the billing
+portal), `POLAR_WEBHOOK_SECRET` (`POST /polar/events`; unset, it answers
+404) and `WORKOS_API_KEY` (signed-in devices, connected apps, deleting a
+WorkOS user). None is on the deployed Worker: they matter only once it takes
+writes (Stage C), and each is put with the owner's OK then, with Polar's
+webhook pointed at teak-api only when accounts move. The local E2E stack gives
+teak-api the WorkOS emulator's key and no Polar values.
+
 Shadow reads (architecture.mdx, "teak-api") are on while the production Core
 Worker holds two secrets naming the one account they compare,
 `TEAK_API_SHADOW_TEAK_USER_ID` and `TEAK_API_SHADOW_WORKOS_USER_ID`; deleting

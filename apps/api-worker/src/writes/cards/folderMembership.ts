@@ -14,7 +14,7 @@ import { patchCard } from "./cardWrites";
 // and PATCH /v1/cards' `folderIds` (`folder/membership.ts`,
 // `folder/lookup.ts`). A rule folder the card joins adds its auto-tags
 // (`autoTagsForJoinedFolders` in `folder/rules.ts`). The folder's own
-// routes (create, edit, add and remove in bulk) come with the folders port.
+// writes and its rule runs are in src/writes/folders.
 
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
@@ -57,7 +57,8 @@ const requireOwnedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   return card;
 };
 
-const readApplication = (
+/** The rule record for a card and folder (`by_cardId_and_folderId`). */
+export const readApplication = (
   ctx: WriteContext,
   cardId: string,
   folderId: string
@@ -111,22 +112,22 @@ const recordApplication = (
 
 /**
  * `autoTagsForJoinedFolders`: the auto-tags of each rule folder the card
- * joins. A tag a rule gave the card once is never added again, so taking it
- * off by hand sticks.
+ * joins, and the tags each folder added. A tag a rule gave the card once is
+ * never added again, so taking it off by hand sticks.
  */
-const autoTagsForJoinedFolders = (
+export const autoTagsForJoinedFolders = (
   ctx: WriteContext,
   card: CardDoc,
-  nextFolderIds: readonly string[]
-): { tags?: string[] } => {
-  const previousFolderIds: readonly string[] = card.folderIds ?? [];
+  nextFolderIds: readonly string[],
+  previousFolderIds: readonly string[] = card.folderIds ?? []
+): { added: Map<string, string[]>; tags?: string[] } => {
+  const added = new Map<string, string[]>();
   const joined = nextFolderIds.filter((id) => !previousFolderIds.includes(id));
   if (joined.length === 0 || card.isDeleted === true) {
-    return {};
+    return { added };
   }
   const tags = [...(card.tags ?? [])];
   const keys = new Set(tags.map(tagKey));
-  let added = false;
   for (const folderId of joined) {
     const folder = ctx.docs.get<FolderDoc>(folders, folderId);
     if (
@@ -139,6 +140,7 @@ const autoTagsForJoinedFolders = (
     const existing = readApplication(ctx, card._id, folderId);
     const done = new Set(existing?.tagKeys ?? []);
     const applied: string[] = [];
+    const addedHere: string[] = [];
     for (const tag of folder.autoTags ?? []) {
       const key = tagKey(tag);
       if (done.has(key)) {
@@ -154,11 +156,14 @@ const autoTagsForJoinedFolders = (
       tags.push(tag);
       keys.add(key);
       applied.push(key);
-      added = true;
+      addedHere.push(tag);
     }
     recordApplication(ctx, card, folderId, existing, applied);
+    if (addedHere.length > 0) {
+      added.set(folderId, addedHere);
+    }
   }
-  return added ? { tags } : {};
+  return added.size > 0 ? { added, tags } : { added };
 };
 
 const sameFolders = (a: readonly string[], b: readonly string[]) =>

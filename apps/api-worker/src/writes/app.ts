@@ -10,27 +10,25 @@ import {
   parseAppArgs,
   type ReadResponse,
 } from "../reads/appApi";
+import type { SessionCaller } from "../reads/context";
+import type { AccountContext, AccountWrite } from "./account/context";
+import { ACCOUNT_WRITES } from "./account/registry";
+import { type AppWrites, appWrite } from "./appWrite";
 import { applyBulkCardAction } from "./cards/bulk";
 import { type CreateCardArgs, createCardForUser } from "./cards/createCard";
 import { emptyTrash, permanentDeleteCard } from "./cards/deleteCard";
 import { reorderPinnedCards, setCardPinned } from "./cards/pins";
 import { UPDATE_CARD_FIELDS, updateCardField } from "./cards/updateCard";
 import { refuse, type WriteContext } from "./context";
+import { FOLDER_APP_WRITES } from "./folders/app";
+import { HIGHLIGHT_APP_WRITES } from "./highlights/app";
 import { type PrepareContext, runWrite, type WriteStores } from "./run";
+import { SETTINGS_APP_WRITES } from "./settings/app";
+import { TAG_APP_WRITES } from "./tags/app";
 
-// The app API's card mutations on teak-api (`POST /app/<module>/<name>`),
+// The app API's mutations on teak-api (`POST /app/<module>/<name>`),
 // each checked with a strict zod schema shaped as Convex's validator and
 // answered in the app API's envelope, as `appApi/http.ts` answers them.
-
-interface AppWrite<A = unknown> {
-  args: z.ZodType<A>;
-  run: (ctx: WriteContext, args: A) => unknown;
-}
-
-const appWrite = <S extends z.ZodType>(
-  args: S,
-  run: (ctx: WriteContext, args: z.infer<S>) => unknown
-): AppWrite => ({ args, run: run as AppWrite["run"] });
 
 const cardType = z.enum(cardTypes as unknown as [string, ...string[]]);
 
@@ -77,7 +75,7 @@ const bulkAction = z.enum(
   ]
 );
 
-const APP_WRITES: Partial<Record<AppApiFunctionName, AppWrite>> = {
+const CARD_APP_WRITES: AppWrites = {
   "cards:createCard": appWrite(
     z.strictObject(createCardArgs),
     (ctx, args) => createFor(ctx, args).cardId
@@ -142,20 +140,84 @@ const APP_WRITES: Partial<Record<AppApiFunctionName, AppWrite>> = {
   ),
 };
 
-/** Whether teak-api serves this app mutation. */
+const APP_WRITES: AppWrites = {
+  ...CARD_APP_WRITES,
+  ...FOLDER_APP_WRITES,
+  ...TAG_APP_WRITES,
+  ...HIGHLIGHT_APP_WRITES,
+  ...SETTINGS_APP_WRITES,
+};
+
+/** Whether teak-api serves this app mutation or action. */
 export const servesAppWrite = (name: AppApiFunctionName) =>
-  Object.hasOwn(APP_WRITES, name);
+  Object.hasOwn(APP_WRITES, name) || Object.hasOwn(ACCOUNT_WRITES, name);
+
+/** An app write's caller: the session's owner, null when signed out. */
+export type AppWritePrepare = Omit<PrepareContext, "teakUserId"> & {
+  requestUrl: string;
+  session: SessionCaller | null;
+  teakUserId: string | null;
+};
+
+/** Runs an account write (src/writes/account) for the session. */
+const runAccountWrite = async (
+  stores: WriteStores,
+  prepare: AppWritePrepare,
+  write: AccountWrite,
+  body: string
+): Promise<ReadResponse> => {
+  const parsed = parseAppArgs(write.args, body);
+  if ("answer" in parsed) {
+    return parsed.answer;
+  }
+  const { teakUserId } = prepare;
+  const ctx: AccountContext = {
+    env: prepare.env,
+    global: prepare.global,
+    now: prepare.now,
+    requestUrl: prepare.requestUrl,
+    session: prepare.session,
+    teakUserId,
+    read: {
+      env: prepare.env,
+      global: prepare.global,
+      now: prepare.now,
+      requestUrl: prepare.requestUrl,
+      session: prepare.session,
+      shadow: false,
+      teakUserId,
+      vault: stores.vault,
+    },
+    vault: (work) => {
+      if (!teakUserId) {
+        throw refuse("UNAUTHENTICATED", "User must be authenticated");
+      }
+      return runWrite(stores, { ...prepare, teakUserId }, work);
+    },
+  };
+  try {
+    const result = await write.run(ctx, parsed.args);
+    return appAnswer(200, convexToJson((result ?? null) as Value));
+  } catch (error) {
+    return appFailure(error, "write");
+  }
+};
 
 /**
- * Runs one app mutation for the session's owner (null: signed out, which
- * every card mutation refuses as UNAUTHENTICATED, after its arguments).
+ * Runs one app mutation or action for the session's owner (null: signed
+ * out, which every card mutation refuses as UNAUTHENTICATED, after its
+ * arguments).
  */
 export const runAppWrite = async (
   stores: WriteStores,
-  prepare: Omit<PrepareContext, "teakUserId"> & { teakUserId: string | null },
+  prepare: AppWritePrepare,
   name: AppApiFunctionName,
   body: string
 ): Promise<ReadResponse> => {
+  const accountWrite = ACCOUNT_WRITES[name];
+  if (accountWrite) {
+    return await runAccountWrite(stores, prepare, accountWrite, body);
+  }
   const write = APP_WRITES[name];
   if (!write) {
     throw new Error(`teak-api has no write ${name}`);
@@ -167,10 +229,23 @@ export const runAppWrite = async (
   try {
     const { teakUserId } = prepare;
     if (!teakUserId) {
+      if (write.signedOut) {
+        return appAnswer(
+          200,
+          convexToJson((write.signedOut.value ?? null) as Value)
+        );
+      }
       throw refuse("UNAUTHENTICATED", "User must be authenticated");
     }
-    const result = await runWrite(stores, { ...prepare, teakUserId }, (ctx) =>
-      write.run(ctx, parsed.args)
+    const result = await runWrite(
+      stores,
+      {
+        env: prepare.env,
+        global: prepare.global,
+        now: prepare.now,
+        teakUserId,
+      },
+      (ctx) => write.run(ctx, parsed.args)
     );
     return appAnswer(200, convexToJson((result ?? null) as Value));
   } catch (error) {

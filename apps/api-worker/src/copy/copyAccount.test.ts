@@ -76,6 +76,70 @@ const polarDocuments = (): [string, ConvexDocument[]][] => [
       },
     ],
   ],
+  [
+    "polar:products",
+    [
+      {
+        id: "prod_pro",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        modifiedAt: null,
+        name: "Teak Pro",
+        description: null,
+        recurringInterval: "month",
+        isRecurring: true,
+        isArchived: false,
+        organizationId: "org_1",
+        metadata: {},
+        prices: [
+          {
+            id: "price_1",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            modifiedAt: null,
+            isArchived: false,
+            productId: "prod_pro",
+            priceAmount: 500,
+            priceCurrency: "usd",
+          },
+        ],
+        medias: [],
+      },
+    ],
+  ],
+  [
+    "apiKeys:apiKeys",
+    [
+      {
+        _id: "k57a1b2c3d4e5f6g7h8j9k0m1n2p3q4r5",
+        _creationTime: 1_764_000_000_000.5,
+        hash: "a".repeat(64),
+        lookupPrefix: "0a1b2c3d",
+        keyPrefix: "teak",
+        type: "secret",
+        env: "live",
+        ownerId: USER,
+        name: "Default API key",
+        scopes: ["full_access"],
+        tags: [],
+        status: "active",
+        lastUsedAt: 1_764_000_100_000,
+      },
+      {
+        _id: "k57a1b2c3d4e5f6g7h8j9k0m1n2p3q4r6",
+        _creationTime: 1_764_000_000_001.5,
+        hash: "b".repeat(64),
+        lookupPrefix: "4e5f6a7b",
+        keyPrefix: "teak",
+        type: "secret",
+        env: "live",
+        ownerId: USER,
+        name: "Old key",
+        scopes: ["full_access"],
+        tags: [],
+        status: "revoked",
+        revokedAt: 1_764_000_200_000,
+      },
+    ],
+  ],
 ];
 
 /** Every copied table's documents, in three variants each. */
@@ -223,7 +287,10 @@ describe("copyAccount", () => {
         .query("SELECT count(*) AS n FROM users WHERE teak_user_id = ?")
         .get(OTHER);
 
-    const { source } = fakeConvex(new Map());
+    // Polar's catalog isn't anyone's: every copy reads all of it.
+    const { source } = fakeConvex(
+      new Map([["polar:products", otherData.get("polar:products") ?? []]])
+    );
     const report = await copyAccount({ source, targets, userId: USER });
     expect(report.ok).toBe(true);
     expect(total(report, "removed")).toBe(0);

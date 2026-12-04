@@ -28,7 +28,8 @@ type UserDoc = Doc<"users">;
 type UsageDoc = Doc<"userCardUsage">;
 type UsageShardDoc = Doc<"userCardUsageShards">;
 /** The fields of a Polar subscription the premium check reads. */
-interface SubscriptionDoc {
+export interface SubscriptionDoc {
+  customerId: string;
   productId: string;
   status: string;
   trialEnd?: string | null;
@@ -105,16 +106,16 @@ export const sessionProfile = async (
 };
 
 /**
- * `readHasPremium`: an active subscription to an approved plan. Polar's
- * `getCurrentSubscription` throws when a lookup finds two rows or a
- * subscription's product is missing, and Convex then applies free limits;
- * teak-api does the same, so until the billing port fills
- * `billing_products`, a subscription reads as free here.
+ * Polar's `getCurrentSubscription`: the customer's one subscription that
+ * hasn't ended, or null. Polar throws where a lookup finds two rows or the
+ * subscription's product is missing; this answers null there, which every
+ * caller treats as none. Products come from the account copy and Polar's
+ * product webhooks (src/billing/polar.ts).
  */
-const readHasPremium = async (
+export const readCurrentSubscription = async (
   ctx: Pick<ReadContext, "global" | "now">,
   userId: string
-): Promise<boolean> => {
+): Promise<SubscriptionDoc | null> => {
   const customers = await ctx.global
     .select({ id: billingCustomers.id })
     .from(billingCustomers)
@@ -122,7 +123,7 @@ const readHasPremium = async (
     .limit(2);
   const [customer] = customers;
   if (customers.length !== 1 || !customer) {
-    return false;
+    return null;
   }
   const subscriptions = documentsFrom<SubscriptionDoc>(
     billingSubscriptions,
@@ -140,25 +141,29 @@ const readHasPremium = async (
   );
   const [subscription] = subscriptions;
   if (subscriptions.length !== 1 || !subscription) {
-    return false;
+    return null;
   }
   if (
     subscription.status === "trialing" &&
     subscription.trialEnd &&
     subscription.trialEnd <= new Date(ctx.now).toISOString()
   ) {
-    return false;
+    return null;
   }
   const [product] = await ctx.global
     .select({ id: billingProducts.id })
     .from(billingProducts)
     .where(eq(billingProducts.id, subscription.productId))
     .limit(1);
-  if (!product) {
-    return false;
-  }
-  return isApprovedActiveSubscription(subscription);
+  return product ? subscription : null;
 };
+
+/** `readHasPremium`: an active subscription to an approved plan. */
+const readHasPremium = async (
+  ctx: Pick<ReadContext, "global" | "now">,
+  userId: string
+): Promise<boolean> =>
+  isApprovedActiveSubscription(await readCurrentSubscription(ctx, userId));
 
 /** `readCardEntitlement`: Pro, or everyone while billing is off. */
 export const readCardEntitlement = async (

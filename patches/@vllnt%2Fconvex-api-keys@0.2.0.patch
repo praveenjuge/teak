@@ -1,0 +1,52 @@
+diff --git a/dist/component/_generated/component.d.ts b/dist/component/_generated/component.d.ts
+index e63d0d22d157150c3594497af303c85a5667d4cb..d0ac9e385fbfb5da0794ce2a1b593d124da2f5dc 100644
+--- a/dist/component/_generated/component.d.ts
++++ b/dist/component/_generated/component.d.ts
+@@ -92,6 +92,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
+         }, Name>;
+     };
+     queries: {
++        exportOwnerKeys: FunctionReference<"query", "internal", {
++            cursor: string | null;
++            numItems: number;
++            ownerId: string;
++        }, {
++            cursor: string | null;
++            docs: Array<any>;
++        }, Name>;
+         getUsage: FunctionReference<"query", "internal", {
+             keyId: string;
+             ownerId: string;
+diff --git a/dist/component/queries.js b/dist/component/queries.js
+index 15726d55ecc19c84aaa77265bff34fd93ccc8de8..d3e3561d0ee0bd088fef0f44cfb56ffe8380d40c 100644
+--- a/dist/component/queries.js
++++ b/dist/component/queries.js
+@@ -114,4 +114,26 @@ export const getUsage = query({
+         };
+     },
+ });
+-//# sourceMappingURL=queries.js.map
+\ No newline at end of file
++//# sourceMappingURL=queries.js.map// Teak: one owner's keys as stored, hashes included, a page at a time, so
++// Teak's account copy can carry them to teak-api (packages/convex/accountCopy.ts).
++export const exportOwnerKeys = query({
++    args: {
++        ownerId: v.string(),
++        cursor: v.union(v.string(), v.null()),
++        numItems: v.number(),
++    },
++    returns: v.object({
++        docs: v.array(v.any()),
++        cursor: v.union(v.string(), v.null()),
++    }),
++    handler: async (ctx, { ownerId, cursor, numItems }) => {
++        const page = await ctx.db
++            .query("apiKeys")
++            .withIndex("by_owner_status", (q) => q.eq("ownerId", ownerId))
++            .paginate({ cursor, numItems });
++        return {
++            docs: page.page,
++            cursor: page.isDone ? null : page.continueCursor,
++        };
++    },
++});

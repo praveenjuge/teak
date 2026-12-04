@@ -215,11 +215,11 @@ describe("routes", () => {
     }
   });
 
-  test("answers a /v1 read 401 until it takes API credentials", async () => {
+  test("refuses a /v1 read with a credential that isn't an API key", async () => {
     const response = await get("/v1/cards", stubEnv(), {
       Authorization: "Bearer teak_sk_test",
     });
     expect(response.status).toBe(401);
-    expect((await response.json()).code).toBe("UNAUTHENTICATED");
+    expect((await response.json()).code).toBe("INVALID_API_KEY");
   });
 });

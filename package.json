@@ -73,6 +73,7 @@
     "node": "24.21.0"
   },
   "catalog": {
+    "@polar-sh/sdk": "^0.49.0",
     "@cf-wasm/photon": "^0.4.0",
     "@radix-ui/react-slot": "^1.5.0",
     "@tailwindcss/vite": "^4.3.5",
@@ -101,6 +102,9 @@
     "vite": "8.3.8",
     "wrangler": "^4.166.0",
     "zod": "4.6.7"
+  },
+  "patchedDependencies": {
+    "@vllnt/convex-api-keys@0.2.0": "patches/@vllnt%2Fconvex-api-keys@0.2.0.patch"
   },
   "trustedDependencies": [
     "@posthog/cli",

@@ -24,6 +24,13 @@ export interface WriteContext {
   account: WriteAccount;
   docs: VaultDocs;
   env: ReadEnv;
+  /**
+   * Convex's `ctx.scheduler.runAfter(delayMs, ...)` with a delay: stores a
+   * vault task (src/writes/tasks.ts, by its name in `VAULT_TASKS`) that the
+   * vault's alarm runs once it is due, in a write of its own. Its arguments
+   * must survive JSON. A follow-up with no delay is `schedule`.
+   */
+  later: (delayMs: number, task: string, args: Value) => void;
   /** The time the write runs at, in ms: Convex's `Date.now()` in a mutation. */
   now: number;
   /**
