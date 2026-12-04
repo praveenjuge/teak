@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `moved_to_cloudflare_at` integer;

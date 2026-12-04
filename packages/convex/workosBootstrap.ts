@@ -2,6 +2,7 @@ import type { FunctionReturnType } from "convex/server";
 import { type ObjectType, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, mutation } from "./_generated/server";
+import { isUpdateRequiredError } from "./accountMove";
 import { getWorkosBootstrapIdentity } from "./securitySessions";
 import { isStorableEmail, normalizeIdentityEmail } from "./shared/workosIds";
 import { signupContextArgs } from "./workos/users";
@@ -43,12 +44,24 @@ const bootstrap = async (
       ? { status: "frozen" as const }
       : linked;
   }
-  const resolved: FunctionReturnType<
+  let resolved: FunctionReturnType<
     typeof internal.workos.identity.resolveWorkosOwner
-  > = await ctx.runQuery(internal.workos.identity.resolveWorkosOwner, {
-    workosUserId: identity.workosUserId,
-    verification: { kind: "session", emailVerified: identity.emailVerified },
-  });
+  >;
+  try {
+    resolved = await ctx.runQuery(internal.workos.identity.resolveWorkosOwner, {
+      workosUserId: identity.workosUserId,
+      verification: { kind: "session", emailVerified: identity.emailVerified },
+    });
+  } catch (error) {
+    // A moved account signs in without a write, so a build too old for its
+    // own update screen opens its library, where every call answers "Update
+    // Teak". Those builds show any failed sign-in as "Unable to open your
+    // vault" instead of the server's words.
+    if (isUpdateRequiredError(error)) {
+      return { status: "ok" as const, teakUserId: linked.teakUserId };
+    }
+    throw error;
+  }
   return resolved.status === "ok"
     ? resolved
     : { status: "quarantined" as const, reason: resolved.reason };

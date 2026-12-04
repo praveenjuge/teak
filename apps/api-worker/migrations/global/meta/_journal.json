@@ -22,6 +22,13 @@
       "when": 1796305789963,
       "tag": "0002_shadow_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796352566956,
+      "tag": "0003_users_moved_to_cloudflare",
+      "breakpoints": true
     }
   ]
 }

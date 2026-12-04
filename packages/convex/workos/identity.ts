@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
+import { refuseMovedAccount } from "../accountMove";
 import {
   logResolverDenial,
   type ResolverDenialReason,
@@ -60,7 +61,8 @@ export const resolveWorkosOwner = internalQuery({
 });
 
 // Every signed-in call runs this, so it reads one row: the owner's mapping,
-// which also carries its deletion and the WorkOS address's verification. A
+// which also carries its deletion, its move to Cloudflare and the WorkOS
+// address's verification. A
 // Teak owner ID is unique by construction (`teak_<row id>`).
 const resolve = async (
   ctx: Pick<QueryCtx, "db">,
@@ -99,6 +101,7 @@ export const checkOwnerRow = (
   if (row.deletionStartedAt !== undefined) {
     return { status: "denied" as const, reason: "deleting_user" as const };
   }
+  refuseMovedAccount(row);
   // A session token carries its own signed verification. A Connect token
   // carries none, so it needs the stored address verified.
   if (
