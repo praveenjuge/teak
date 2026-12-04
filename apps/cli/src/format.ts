@@ -4,9 +4,10 @@ import type { Card, CardLinkRef, CardLinks } from "teak-sdk";
 import { plainOutput } from "./mode";
 
 // Characters a terminal draws two columns wide: CJK, Hangul, fullwidth forms
-// and emoji. Combining marks and joiners draw none.
+// and emoji shown as emoji (™ or ↔ without U+FE0F stay one). Combining marks
+// and joiners draw none.
 const WIDE =
-  /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]|\p{Extended_Pictographic}/u;
+  /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFD}]|\p{Emoji_Presentation}|\uFE0F/u;
 const ZERO_WIDTH = /^(?:\p{M}|[\u200B-\u200F]|\p{Variation_Selector})+$/u;
 const segmenter = new Intl.Segmenter();
 

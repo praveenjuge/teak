@@ -496,6 +496,9 @@ describe("tag list", () => {
     expect(rows.map((row) => displayWidth(row))).toEqual([12, 12, 12, 12]);
     expect(displayWidth("cafe\u0301")).toBe(4);
     expect(displayWidth("👩‍💻")).toBe(2);
+    expect(displayWidth("brand™")).toBe(6);
+    expect(displayWidth("↔")).toBe(1);
+    expect(displayWidth("❤️")).toBe(2);
   });
 
   test("a pipe gets one tab between name and count", () => {
