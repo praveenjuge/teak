@@ -11,6 +11,7 @@ import {
   InterruptedError,
 } from "./errors";
 import {
+  displayWidth,
   formatCardLine,
   formatCardTable,
   formatDetail,
@@ -480,6 +481,21 @@ describe("tag list", () => {
       "getting-started  12",
       "design            3",
     ]);
+  });
+
+  test("wide and combining characters still line up", () => {
+    const rows = formatTagRows(
+      [
+        { count: 4, name: "デザイン" },
+        { count: 2, name: "café" },
+        { count: 1, name: "🎨art" },
+        { count: 9, name: "plain-tag" },
+      ],
+      false
+    );
+    expect(rows.map((row) => displayWidth(row))).toEqual([12, 12, 12, 12]);
+    expect(displayWidth("cafe\u0301")).toBe(4);
+    expect(displayWidth("👩‍💻")).toBe(2);
   });
 
   test("a pipe gets one tab between name and count", () => {
