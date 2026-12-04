@@ -110,7 +110,7 @@ Steps:
   - Filters and files. `$T add "$M other" --tags $M-b` then `$T ls --tag $M --tag $M-b` lists both cards. For a file card `<file-id>`, `$T download <file-id> -o - | wc -c` is the file's size, `$T download <file-id> -o json` exits 2, and `ls -a` shows no `.part` file after `$T download <file-id> -o $E/f --force`.
   - Key and version. `printf '%s' "$TEAK_API_KEY" | TEAK_API_KEY= $T --api-key - whoami` prints the account; `$T -v` and `$T -V` print the same version.
   - Ctrl+C. `$T export --wait & sleep 2; kill -INT $!; wait $!; echo $?` prints "Stopped." and "The export keeps going on Teak. Check on it with: teak export status", then 130 (skip if an export ran this week: the rate limit exits first).
-  - Terminal-only output. In a real terminal (`script -qc "$T ls --tag $M" /dev/null`) the listing starts with `ID  Type  Content  Tags  Age`; piped it has no header.
+  - Terminal-only output. In a real terminal (`script -qc "$T ls --tag $M" /dev/null`) the listing starts with `ID  Type  Content  Tags  Age`; piped it has no header. `script -qc "$T tags" /dev/null` lines the counts up in one right-aligned column (piped: `name<TAB>count`). `script -qc "$T cards get <audio-id>" /dev/null` for the seeded voice memo shows one blank line between `open:` and `Transcript:`, and an image card ends at its `open:` line.
 - **Unauthenticated.** `POST $SITE/mcp` and `GET $SITE/v1/me` without a key return 401.
 - **Key state.** `bun .agents/skills/verify-teak/scripts/api-key.ts check` prints `GET /v1/me`'s status for the saved key: 200, or 401 once revoked.
 - **Cross-surface proof.** An API card's marker finds it in the web app ([find](./find.md)).

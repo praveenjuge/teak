@@ -31,6 +31,7 @@ import {
   formatCardTable,
   formatCreated,
   formatDetail,
+  formatTagRows,
 } from "./format";
 import {
   addExamples,
@@ -76,7 +77,7 @@ import {
   updateFolder,
   whoami,
 } from "./library";
-import { canPrompt, plainOutput } from "./mode";
+import { canPrompt } from "./mode";
 import { CLI_OPERATIONS } from "./operations";
 import {
   collectInputProblems,
@@ -375,12 +376,7 @@ const listTags = async (options: GlobalOptions) => {
     write(result, options);
     return;
   }
-  const separator = plainOutput() ? "\t" : "  ";
-  writeList(
-    result.items.map((tag) => `${tag.name}${separator}${tag.count}`),
-    "No tags yet.",
-    options
-  );
+  writeList(formatTagRows(result.items), "No tags yet.", options);
 };
 
 // A search that leaves something out (`teak search -tag:old`) reads as a flag

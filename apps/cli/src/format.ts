@@ -126,6 +126,28 @@ export const formatCardTable = (
     .join("\n");
 };
 
+/**
+ * Tags with how many cards carry each: names padded and counts right-aligned
+ * for a person, tab-separated for a pipe, so `cut -f` works.
+ */
+export const formatTagRows = (
+  tags: { count: number; name: string }[],
+  plain = plainOutput()
+) => {
+  if (plain) {
+    return tags.map((tag) => `${tag.name}\t${tag.count}`);
+  }
+  const nameWidth = Math.max(0, ...tags.map((tag) => tag.name.length));
+  const countWidth = Math.max(
+    0,
+    ...tags.map((tag) => String(tag.count).length)
+  );
+  return tags.map(
+    (tag) =>
+      `${tag.name.padEnd(nameWidth)}  ${String(tag.count).padStart(countWidth)}`
+  );
+};
+
 const TRANSCRIPT_PREVIEW_CHARS = 600;
 
 const fileLine = (card: Card) => {
@@ -205,8 +227,7 @@ export const formatDetail = (card: Card) =>
       : null,
     card.aiSummary ? `summary: ${card.aiSummary}` : null,
     `open: ${card.appUrl}`,
-    "",
-    card.content,
+    ...(card.content.trim() ? ["", card.content] : []),
     ...transcriptBlock(card.aiTranscript),
   ]
     .filter((line) => line !== null)

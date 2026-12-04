@@ -10,7 +10,12 @@ import {
   formatErrorText,
   InterruptedError,
 } from "./errors";
-import { formatCardLine, formatCardTable } from "./format";
+import {
+  formatCardLine,
+  formatCardTable,
+  formatDetail,
+  formatTagRows,
+} from "./format";
 import {
   commandPath,
   completionScript,
@@ -461,6 +466,59 @@ describe("card table", () => {
   test("a pipe gets tab-separated rows and no header", () => {
     const out = formatCardTable([row("card_a", "short")], true);
     expect(out.startsWith("card_a\ttext\tshort\t")).toBe(true);
+  });
+});
+
+describe("tag list", () => {
+  const tags = [
+    { count: 12, name: "getting-started" },
+    { count: 3, name: "design" },
+  ];
+
+  test("a person gets names and counts in aligned columns", () => {
+    expect(formatTagRows(tags, false)).toEqual([
+      "getting-started  12",
+      "design            3",
+    ]);
+  });
+
+  test("a pipe gets one tab between name and count", () => {
+    expect(formatTagRows(tags, true)).toEqual([
+      "getting-started\t12",
+      "design\t3",
+    ]);
+  });
+});
+
+describe("card detail", () => {
+  const card = {
+    aiSummary: null,
+    aiTags: [],
+    aiTranscript: null,
+    appUrl: "https://app.teakvault.com/?card=card_a",
+    colors: [],
+    content: "",
+    createdAt: Date.UTC(2026, 0, 2),
+    fileName: "memo.m4a",
+    id: "card_a",
+    notes: null,
+    tags: [],
+    type: "audio",
+    updatedAt: Date.UTC(2026, 0, 2),
+    url: null,
+  } as unknown as Parameters<typeof formatDetail>[0];
+
+  test("a file card with no text ends at its link, with no blank lines", () => {
+    expect(formatDetail(card)).toEndWith(
+      "open: https://app.teakvault.com/?card=card_a"
+    );
+  });
+
+  test("one blank line sets off the transcript, and the text when there is some", () => {
+    const transcript = formatDetail({ ...card, aiTranscript: "Hello there." });
+    expect(transcript).toEndWith("?card=card_a\n\nTranscript:\nHello there.");
+    const text = formatDetail({ ...card, content: "A caption" });
+    expect(text).toEndWith("?card=card_a\n\nA caption");
   });
 });
 

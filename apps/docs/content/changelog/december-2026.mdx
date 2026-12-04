@@ -2,7 +2,7 @@
 title: "December 2026"
 description: The browser extension's toolbar button speaks your language.
 type: changelog
-date: "2026-12-01"
+date: "2026-12-04"
 changelog:
   category: Product updates
 ---
@@ -12,3 +12,4 @@ changelog:
 - The browser extension's toolbar button speaks your language. Its tooltips ("Save to Teak", "Already in Teak", "Saving to Teak…", why a save failed, and why a browser page can't be saved) were always in English; now they follow your Teak language, like the popup and the right-click menu.
 - Scrolling your library no longer makes cards jump. When you reached the end and the next cards loaded, each new card flashed at the top of the grid and then moved into place, which also shook the cards around it. New cards now appear where they belong.
 - The browser extension stays quiet in background tabs. On sites with inline Save buttons, such as X and Hacker News, it checked your sign-in every 15 seconds even while the tab sat unseen. It now checks only while you're looking at the tab, and once as soon as you come back to it.
+- The `teak` command line tool reads more cleanly. `teak tags` lines up its counts in one column, and `teak cards get` on an image, video, audio or PDF card no longer ends with stray blank lines, so a voice memo's transcript sits right under its details. Output piped to another program is unchanged.
