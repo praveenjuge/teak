@@ -45,6 +45,7 @@ export const workosRequest = async (
     }
   }
   // Workers have no `redirect: "error"`: a redirect is refused here instead.
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   const response = await fetch(url, {
     method: options.method,
     headers: {

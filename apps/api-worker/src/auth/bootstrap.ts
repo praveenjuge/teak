@@ -271,6 +271,8 @@ export const serveBootstrap = async (
   try {
     if (takesV1CredentialsViaConvex(env)) {
       const authorization = request.headers.get("Authorization");
+      // The deployment's own Convex origin and a path from the fixed list.
+      // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
       const response = await fetch(
         new URL(appApiPath(name), env.CONVEX_SITE_URL),
         {

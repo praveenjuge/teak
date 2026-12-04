@@ -48,6 +48,8 @@ export const onTeakApi = () => readStackState(ROOT)?.backend === "teak-api";
 const appApiClient = (token: string): BackendClient => {
   const call = async (fn: FunctionReference<Kind>, args: unknown) => {
     const name = getFunctionName(fn) as Parameters<typeof appApiPath>[0];
+    // The local stack's own API origin and a path from the fixed list.
+    // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
     const response = await fetch(new URL(appApiPath(name), env.apiUrl), {
       method: "POST",
       headers: {
