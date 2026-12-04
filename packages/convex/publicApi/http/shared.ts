@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { isUpdateRequiredError } from "../../accountMove";
 import { convexFailureKind } from "../../convexFailures";
 import type { PublicApiErrorCode } from "../../shared/publicApiContract";
 import {
@@ -190,6 +191,15 @@ const RATE_LIMIT_CONTENTION_ERROR = (): Response => {
 const AUTH_INTERNAL_ERROR = (): Response =>
   errorResponse(500, "INTERNAL_ERROR", "Failed to authorize request");
 
+// A moved account (accountMove.ts) reaches Convex's API only at its own
+// address; the documented one routes it to teak-api.
+const ACCOUNT_MOVED_ERROR = (): Response =>
+  errorResponse(
+    403,
+    "FORBIDDEN",
+    "This account has moved to Teak's new servers. Send requests to https://teakvault.com/api."
+  );
+
 const CONVEX_ERROR_STATUS: Partial<Record<string, number>> = {
   CONFLICT: 409,
   FOLDER_LIMIT: 409,
@@ -210,6 +220,9 @@ const mapConvexErrorToResponse = (
   error: unknown,
   fallbackMessage: string
 ): Response => {
+  if (isUpdateRequiredError(error)) {
+    return ACCOUNT_MOVED_ERROR();
+  }
   if (error instanceof ConvexError) {
     const payload = (error.data ?? {}) as {
       code?: unknown;
@@ -285,6 +298,7 @@ const parseTimestampQuery = (value: string | null): number | undefined => {
 };
 
 export {
+  ACCOUNT_MOVED_ERROR,
   AUTH_INTERNAL_ERROR,
   type AuthorizedUser,
   type AuthResult,

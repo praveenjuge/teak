@@ -22,6 +22,7 @@ import type * as accountDeletion_workflowRun from "../accountDeletion/workflowRu
 import type * as accountDeletionActions from "../accountDeletionActions.js";
 import type * as accountDeletionData from "../accountDeletionData.js";
 import type * as accountDeletionJobs from "../accountDeletionJobs.js";
+import type * as accountMove from "../accountMove.js";
 import type * as ai_backfill from "../ai/backfill.js";
 import type * as ai_mutations from "../ai/mutations.js";
 import type * as ai_queries from "../ai/queries.js";
@@ -376,6 +377,7 @@ declare const fullApi: ApiFromModules<{
   accountDeletionActions: typeof accountDeletionActions;
   accountDeletionData: typeof accountDeletionData;
   accountDeletionJobs: typeof accountDeletionJobs;
+  accountMove: typeof accountMove;
   "ai/backfill": typeof ai_backfill;
   "ai/mutations": typeof ai_mutations;
   "ai/queries": typeof ai_queries;

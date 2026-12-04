@@ -7,6 +7,7 @@ import {
   type Value,
 } from "convex/values";
 import { type ActionCtx, httpAction } from "../_generated/server";
+import { UPDATE_REQUIRED_CODE } from "../accountMove";
 import { convexFailureKind } from "../convexFailures";
 import {
   buildRateLimitHeaders,
@@ -89,6 +90,7 @@ const APP_ERROR_STATUS = new Map<string, number>([
   ...(Object.entries(CONVEX_ERROR_STATUS) as [string, number][]),
   ["RATE_LIMITED", 429],
   ["UNAUTHENTICATED", 401],
+  [UPDATE_REQUIRED_CODE, 403],
 ]);
 
 /**
