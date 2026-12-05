@@ -14,13 +14,14 @@ test("signup, create, and search", { timeout: 180_000 }, async ({
   const account = await createAccount(surface, "matrix");
   const marker = `matrix-${Date.now()}`;
   await gotoApp(browser, "/");
+  // The card's text, not its button's name, which repeats it.
   await expect(
-    screen.getByText(
-      "Welcome to Teak, a home for everything that inspires you",
-      {
+    screen
+      .getByRole("main")
+      .getByText("Welcome to Teak, a home for everything that inspires you", {
         exact: false,
-      }
-    )
+      })
+      .first()
   ).toBeVisible();
   await fillAndSubmitTextCard(surface, marker);
   const api = clientFor(account.apiKey ?? "");
