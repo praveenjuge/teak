@@ -178,7 +178,7 @@ const answer = async (ctx: ActionCtx, request: Request): Promise<Response> => {
   try {
     // Before the call: with OLD_BUILDS_MUST_UPDATE on, a session the app API
     // never served is an old build's.
-    await rememberAppApiSession(ctx, await getCallerSessionId(ctx));
+    await rememberAppApiSession(ctx, () => getCallerSessionId(ctx));
     // Convex returns null for a function that returns nothing.
     const result = (await run(ctx, fn, args)) ?? null;
     return json(200, convexToJson(result as Value));

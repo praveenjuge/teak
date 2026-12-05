@@ -50,12 +50,13 @@ export const recordAppApiSession = internalMutation({
  */
 export const rememberAppApiSession = async (
   ctx: Pick<ActionCtx, "runMutation">,
-  sessionId: string | null
+  readSessionId: () => Promise<string | null>
 ): Promise<void> => {
-  if (
-    !(readOldBuildsMustUpdate() && sessionId) ||
-    recordedHere.has(sessionId)
-  ) {
+  if (!readOldBuildsMustUpdate()) {
+    return;
+  }
+  const sessionId = await readSessionId();
+  if (!sessionId || recordedHere.has(sessionId)) {
     return;
   }
   await ctx.runMutation(internal.appApiSessions.recordAppApiSession, {
