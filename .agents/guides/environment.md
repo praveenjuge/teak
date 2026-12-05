@@ -133,6 +133,19 @@ Worker holds two secrets naming the one account they compare,
 either turns them off. They are the owner's to put: shadow mode reads
 production data for that account and copies it into teak-api on a schedule.
 
+The app version gate has two parts that move together. `MINIMUM_APPLE_APP_VERSION`
+and `MINIMUM_ANDROID_APP_VERSION` (Convex env, read by `auth:getAuthMode`,
+and teak-api vars in `wrangler.jsonc`, kept equal) make builds below them
+show "Update Teak". Builds before 1.0.98 call Convex directly and only learn
+they're too old when Convex refuses them: with Convex's
+`OLD_BUILDS_MUST_UPDATE=true`, a signed-in call over Convex's own client
+answers `UPDATE_REQUIRED` unless its WorkOS session has called the app API
+first (`appApiSessions`, written by `/app`), which the web app and 1.0.98+
+builds always do; the extension and Raycast use `/v1` with their own tokens,
+which the gate doesn't read. Phase 15 sets production to 1.0.99
+and `true`. To undo, `bunx convex env remove OLD_BUILDS_MUST_UPDATE --prod`
+and put the earlier minimums back on both sides.
+
 Save by email runs in the Core Worker (`apps/core-worker/src/email`) and adds
 one secret, `EMAIL_INBOUND_SIGNING_SECRET`: one value per environment, set in
 that Convex deployment's dashboard and with `bunx wrangler secret put` on the

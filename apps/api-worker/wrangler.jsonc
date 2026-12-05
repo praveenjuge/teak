@@ -88,7 +88,12 @@
     // Where an account the routing table doesn't know (a new one) goes
     // (src/router/accounts.ts): teak-api since phase 15, with Convex's own
     // NEW_ACCOUNT_BACKEND set to match. Set both back to `convex` to undo.
-    "NEW_ACCOUNT_BACKEND": "cloudflare"
+    "NEW_ACCOUNT_BACKEND": "cloudflare",
+    // The oldest app builds that may sync (auth:getAuthMode); older ones show
+    // "Update Teak". Keep them equal to production Convex's
+    // MINIMUM_*_APP_VERSION while both backends serve accounts.
+    "MINIMUM_APPLE_APP_VERSION": "1.0.99",
+    "MINIMUM_ANDROID_APP_VERSION": "1.0.99"
   },
   "observability": {
     "enabled": true,

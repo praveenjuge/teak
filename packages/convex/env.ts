@@ -41,6 +41,16 @@ export const readSignupsPaused = (): boolean =>
 export const readNewAccountsOnCloudflare = (): boolean =>
   env.NEW_ACCOUNT_BACKEND?.trim().toLowerCase() === "cloudflare";
 
+/**
+ * OLD_BUILDS_MUST_UPDATE=true tells every Teak 1.0.97 and older to update.
+ * Those builds call Convex over its WebSocket and have no update screen of
+ * their own; the web app and 1.0.98 and later call the app API over HTTP
+ * (`appApiSessions.ts`). With it on, a signed-in session the app API has
+ * never served answers "Update Teak", whichever backend its account is on.
+ */
+export const readOldBuildsMustUpdate = (): boolean =>
+  env.OLD_BUILDS_MUST_UPDATE?.trim().toLowerCase() === "true";
+
 const minimumAppVersionOr = (
   name: string,
   raw: string | undefined,

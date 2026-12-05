@@ -47,6 +47,13 @@ export default defineSchema({
       v.object({ label: v.string(), commit: v.string(), at: v.number() })
     ),
   }).index("by_name", ["name"]),
+  // AuthKit sessions the app API has served (`appApiSessions.ts`), so an old
+  // build's session, which only ever calls over Convex's WebSocket, can be
+  // told to update (OLD_BUILDS_MUST_UPDATE).
+  appApiSessions: defineTable({
+    sessionId: v.string(),
+    firstSeenAt: v.number(),
+  }).index("by_sessionId", ["sessionId"]),
   workosConsents: defineTable({
     consentId: v.string(),
     userId: v.string(),
