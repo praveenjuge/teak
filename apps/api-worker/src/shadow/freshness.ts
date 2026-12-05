@@ -1,8 +1,9 @@
 import type { CopyReport } from "../copy/copyAccount";
-import { copySourceConfig } from "../copy/run";
+import { CopyRefusedError } from "../copy/copyAccount";
+import { copyRefusal, copySourceConfig } from "../copy/run";
 import type { Env } from "../env";
 import type { RunCopy } from "../internal";
-import { writeAccounts } from "../writeAccess";
+import { accountBackend } from "../router/accounts";
 
 // Keeping a shadowed account's copy recent enough to compare against. The
 // vault holds Convex as of its latest copy, and a read of anything the
@@ -96,11 +97,15 @@ export const refreshShadowCopies = async (
     )
     .all<AccountRow>();
   const copied: string[] = [];
-  const writing = writeAccounts(env);
   for (const row of results) {
-    // A vault teak-api takes writes for is the account's own now; a copy
-    // would rewrite it from Convex.
-    if (writing.has(row.teak_user_id) || !copyDue(row, now())) {
+    if (!copyDue(row, now())) {
+      continue;
+    }
+    // Only an account Convex still serves: once one moves (or while it
+    // does), its vault is its own, and a copy would rewrite it from Convex.
+    // `runAccountCopy` and the vault refuse such a copy too.
+    const backend = await accountBackend(db, row.teak_user_id);
+    if (backend !== null && backend !== "convex") {
       continue;
     }
     try {
@@ -123,9 +128,16 @@ export const copyAndRecord = async (
   source: { secret: string; siteUrl: string },
   runCopy: RunCopy,
   teakUserId: string,
-  now: () => number = Date.now
+  now: () => number = Date.now,
+  options: { moveId?: string } = {}
 ): Promise<CopyReport> => {
   const db = env.GLOBAL_DB;
+  // Never for an account teak-api serves (src/copy/run.ts): refused before
+  // it takes the lease, so its state is left as it is.
+  const refusal = await copyRefusal(db, teakUserId, options.moveId);
+  if (refusal) {
+    throw new CopyRefusedError(refusal);
+  }
   const startedAt = now();
   // A lease: the copy starts only when none is running (or one stopped
   // answering past the timeout), and only the copy that holds it records
@@ -149,7 +161,7 @@ export const copyAndRecord = async (
   let report: CopyReport | null = null;
   let error: string | null = null;
   try {
-    report = await runCopy(env, source, teakUserId);
+    report = await runCopy(env, source, teakUserId, options);
     if (!report.ok) {
       const differing = report.tables.filter((table) => !table.ok);
       error = `tables differ: ${differing.map((table) => table.table).join(", ")}`;

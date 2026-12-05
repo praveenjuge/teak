@@ -22,6 +22,7 @@ const app = defineApp({
     INBOUND_EMAIL_DOMAIN: v.optional(v.string()),
     BILLING_DISABLED: v.optional(v.string()),
     SIGNUPS_PAUSED: v.optional(v.string()),
+    NEW_ACCOUNT_BACKEND: v.optional(v.string()),
     AI_PAUSED: v.optional(v.string()),
     MINIMUM_APPLE_APP_VERSION: v.optional(v.string()),
     MINIMUM_ANDROID_APP_VERSION: v.optional(v.string()),

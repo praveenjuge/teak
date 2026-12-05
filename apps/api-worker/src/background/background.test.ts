@@ -12,6 +12,7 @@ import { convexToJson } from "convex/values";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../env";
+import { registerAccount } from "../router/accounts";
 import {
   doc,
   type Scenario,
@@ -481,7 +482,7 @@ describe("sweeps", () => {
     ]);
   });
 
-  test("fans out to the listed accounts alone while writes are off", async () => {
+  test("fans out to the accounts on teak-api alone while writes are off", async () => {
     const sent: unknown[] = [];
     const sweeps = {
       sendBatch: (messages: { body: unknown }[]) => {
@@ -489,18 +490,23 @@ describe("sweeps", () => {
         return Promise.resolve();
       },
     };
-    const sweepEnv = (accounts?: string) =>
-      ({
-        GLOBAL_DB: world.d1,
-        SWEEPS: sweeps,
-        TEAK_API_WRITE_ACCOUNTS: accounts,
-      }) as unknown as Env;
-    await startVaultSweep(sweepEnv(TEAK_USER), ["cleanupOldDeletedCards"]);
+    const sweepEnv = { GLOBAL_DB: world.d1, SWEEPS: sweeps } as unknown as Env;
+    await startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]);
+    expect(sent).toEqual([]);
+    await registerAccount(world.d1, {
+      backend: "convex",
+      teakUserId: "teak_someone",
+      workosUserId: null,
+    });
+    await registerAccount(world.d1, {
+      backend: "cloudflare",
+      teakUserId: TEAK_USER,
+      workosUserId: null,
+    });
+    await startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]);
     expect(sent).toMatchObject([
       { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },
     ]);
-    await startVaultSweep(sweepEnv("teak_someone"), ["cleanupOldDeletedCards"]);
-    expect(sent).toHaveLength(1);
   });
 
   test("deletes cards Trash kept past its retention", async () => {

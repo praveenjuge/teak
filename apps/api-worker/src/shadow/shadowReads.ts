@@ -6,6 +6,7 @@ import {
 } from "@teak/convex/shared/appApiContract";
 import { matchPublicApiOperation } from "@teak/convex/shared/publicApiContract";
 import type { Env } from "../env";
+import { accountBackend } from "../router/accounts";
 import { type Comparison, compareAnswers, type Json } from "./compare";
 import { SHADOW_MAX_COPY_AGE_MS } from "./freshness";
 
@@ -258,6 +259,16 @@ export const runShadowRead = async (
     return null;
   }
   const db = env.GLOBAL_DB;
+  // Only an account Convex serves: once one moves, there is no Convex
+  // answer worth comparing, and its vault is no copy.
+  const backend = await accountBackend(db, input.teakUserId);
+  if (backend !== null && backend !== "convex") {
+    return {
+      outcome: "skipped",
+      reason: "the account isn't on Convex",
+      route: route.name,
+    };
+  }
   await ensureAccount(db, input.teakUserId);
   const state = await readAccountState(db, input.teakUserId);
   const skip = async (reason: string): Promise<ShadowResult> => {

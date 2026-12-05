@@ -1,3 +1,5 @@
+import type { AccountRouterService } from "@teak/files-protocol";
+
 /** An inbound route's answer, as teak-api gives it: its status and JSON body. */
 export interface InboundAnswer {
   body: unknown;
@@ -17,7 +19,9 @@ export interface InboundEmailEnv {
   INBOUND_BACKEND?: string;
   INBOUND_EMAIL_DOMAIN?: string;
   MAX_BODY_BYTES?: string;
-  /** teak-api's `InboundEmail` entrypoint; only the local stack binds it. */
+  /** teak-api's routing table, which picks the sender's backend. */
+  TEAK_API_EDGE?: AccountRouterService;
+  /** teak-api's `InboundEmail` entrypoint. */
   TEAK_API_INBOUND?: TeakApiInbound;
 }
 

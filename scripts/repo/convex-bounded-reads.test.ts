@@ -55,7 +55,6 @@ const SHRINK_ONLY_LEGACY: Record<string, string[]> = {
     "TOP_SITES_SCAN_LIMIT",
     "TOP_SITES_TEXT_SCAN_LIMIT",
   ],
-  "packages/convex/card/trashCleanup.ts": ["limit"],
   "packages/convex/dataExport.ts": [
     "RECENT_JOBS_SCAN",
     "RECENT_JOBS_SCAN",

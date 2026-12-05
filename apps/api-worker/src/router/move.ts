@@ -1,0 +1,524 @@
+import {
+  ACCOUNT_ROUTE_CACHE_MS,
+  parseFilesKeyPrefix,
+  vectorNamespaceForUser,
+} from "@teak/files-protocol";
+import type { Digest } from "../copy/codec";
+import { type CopyReport, sourceDigests } from "../copy/copyAccount";
+import { convexCopySource } from "../copy/run";
+import type { Env } from "../env";
+import type { RunCopy } from "../internal";
+import { CopyRunningError, copyAndRecord } from "../shadow/freshness";
+import { vaultFor } from "../vault/userVault";
+import { readAccount, registerAccount, setAccountBackend } from "./accounts";
+import {
+  type ConvexMoveFacts,
+  type ConvexSource,
+  convexMoveFacts,
+  setConvexMoved,
+} from "./convex";
+
+// The move job: hands one account from Convex to teak-api.
+//
+//  0. copy once while Convex still serves it, so the routing table can
+//     find the account by its API keys and email sender once it is held
+//     (those rows live in the copy), and the held copy has little to do
+//  1. mark it `moving`: the edge answers its writes 503 (retry) and sends its
+//     reads to Convex, so Convex changes only by its own background work
+//  2. wait out the edge's route cache; a Convex workflow still running for
+//     the account is left to the revision guard (step 7)
+//  3. check both backends name its stored objects and vectors the same way,
+//     then copy until a pass changes nothing (at most three), each pass
+//     checked by count and hash
+//  4. mark the vault as the account's own (copies refuse from now on) and
+//     clear the embedding leases Convex held
+//  5. set the row to `cloudflare` (the commit) and wait out the route cache
+//     again; compare Convex's tables now with the last copy, and log any
+//     drift (Convex's own background work since that copy)
+//  6. set Convex's moved marker, which stands Convex's background work down
+//     and answers old builds "Update Teak" (and copy it to the D1 owner row)
+//  7. start over, on teak-api, every card whose processing was underway
+//
+// A failure before the commit sets the row back to `convex` and leaves the
+// vault as it is, for inspection. After the commit nothing rolls back: a
+// rerun of the same account finishes what is left. Every step is logged in
+// D1 `account_move_steps`, under the run's row in `account_moves`.
+
+/** A little longer than the edge keeps a route. */
+export const ROUTE_SETTLE_MS = ACCOUNT_ROUTE_CACHE_MS + 5000;
+const MAX_COPY_PASSES = 3;
+/** A run whose last step is older than this died; a new run may take over. */
+export const STALE_MOVE_MS = 10 * 60_000;
+const COPY_BUSY_RETRIES = 6;
+const COPY_BUSY_WAIT_MS = 10_000;
+
+export interface MoveVault {
+  finishMove: (teakUserId: string) => Promise<{ restarted: string[] }>;
+  releaseAccount: () => Promise<void>;
+  takeAccount: (teakUserId: string) => Promise<{ leasesCleared: number }>;
+}
+
+export interface MoveDeps {
+  convex: {
+    digests: (teakUserId: string) => Promise<Map<string, Digest>>;
+    moveFacts: (teakUserId: string) => Promise<ConvexMoveFacts | null>;
+    setMoved: (
+      teakUserId: string,
+      moved: boolean
+    ) => Promise<{ movedToCloudflareAt: number | null }>;
+  };
+  /**
+   * One checked copy pass: as the move holding the account, or (`null`)
+   * the warm-up before it holds it.
+   */
+  copy: (teakUserId: string, moveId: string | null) => Promise<CopyReport>;
+  db: D1Database;
+  now: () => number;
+  /** This deployment's `R2_KEY_PREFIX`. */
+  r2KeyPrefix: string | undefined;
+  settleMs: number;
+  sleep: (ms: number) => Promise<void>;
+  vault: (teakUserId: string) => MoveVault;
+}
+
+export type MoveOutcome = "moved" | "rolled_back" | "failed";
+
+export interface MoveStep {
+  detail?: unknown;
+  outcome: "ok" | "failed" | "skipped";
+  step: string;
+}
+
+export interface MoveResult {
+  error: string | null;
+  moveId: string;
+  outcome: MoveOutcome;
+  steps: MoveStep[];
+  teakUserId: string;
+}
+
+/** A check that failed: the move stops (and, while it holds the account, rolls back). */
+class MoveStopped extends Error {
+  override readonly name = "MoveStopped";
+}
+
+const message = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+/** The wiring for a real move, from teak-api's own bindings. */
+export const moveDeps = (
+  env: Env,
+  source: ConvexSource,
+  runCopy: RunCopy
+): MoveDeps => ({
+  convex: {
+    digests: (teakUserId) =>
+      sourceDigests({ source: convexCopySource(source), userId: teakUserId }),
+    moveFacts: (teakUserId) => convexMoveFacts(source, teakUserId),
+    setMoved: (teakUserId, moved) => setConvexMoved(source, teakUserId, moved),
+  },
+  copy: (teakUserId, moveId) =>
+    copyAndRecord(env, source, runCopy, teakUserId, Date.now, {
+      moveId: moveId ?? undefined,
+    }),
+  db: env.GLOBAL_DB,
+  now: Date.now,
+  r2KeyPrefix: env.R2_KEY_PREFIX,
+  settleMs: ROUTE_SETTLE_MS,
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  vault: (teakUserId) => {
+    const vault = vaultFor(env, teakUserId);
+    return {
+      finishMove: (id) => vault.finishMove(id),
+      releaseAccount: () => vault.releaseAccount(),
+      takeAccount: (id) => vault.takeAccount(id),
+    };
+  },
+});
+
+/** Records the run's steps in D1 and keeps its heartbeat. */
+const moveLog = (deps: MoveDeps, moveId: string) => {
+  const steps: MoveStep[] = [];
+  const record = async (entry: MoveStep) => {
+    steps.push(entry);
+    const at = deps.now();
+    console.log("[move]", { moveId, ...entry });
+    await deps.db.batch([
+      deps.db
+        .prepare(
+          "INSERT INTO account_move_steps (move_id, step, outcome, detail, at) VALUES (?, ?, ?, ?, ?)"
+        )
+        .bind(
+          moveId,
+          entry.step,
+          entry.outcome,
+          entry.detail === undefined ? null : JSON.stringify(entry.detail),
+          at
+        ),
+      deps.db
+        .prepare("UPDATE account_moves SET heartbeat_at = ? WHERE id = ?")
+        .bind(at, moveId),
+    ]);
+  };
+  return { record, steps };
+};
+
+/**
+ * Takes the account for this run: from `convex`, or from a `moving` run that
+ * died (no step for `STALE_MOVE_MS`), which is marked failed. Answers
+ * whether it took it.
+ */
+const claimAccount = async (
+  deps: MoveDeps,
+  teakUserId: string,
+  moveId: string
+): Promise<boolean> => {
+  const now = deps.now();
+  const live = now - STALE_MOVE_MS;
+  const result = await deps.db
+    .prepare(
+      "UPDATE accounts SET backend = 'moving', move_id = ?, updated_at = ? WHERE teak_user_id = ? AND (backend = 'convex' OR (backend = 'moving' AND NOT EXISTS (SELECT 1 FROM account_moves m WHERE m.id = accounts.move_id AND m.outcome = 'running' AND m.heartbeat_at > ?)))"
+    )
+    .bind(moveId, now, teakUserId, live)
+    .run();
+  if (result.meta.changes !== 1) {
+    return false;
+  }
+  await deps.db
+    .prepare(
+      "UPDATE account_moves SET outcome = 'failed', finished_at = ?, error = 'a later run took over' WHERE teak_user_id = ? AND outcome = 'running' AND id != ?"
+    )
+    .bind(now, teakUserId, moveId)
+    .run();
+  return true;
+};
+
+/** Step 3's first half: both backends must share the account's objects and vectors. */
+const checkStorage = (
+  deps: MoveDeps,
+  teakUserId: string,
+  facts: ConvexMoveFacts
+) => {
+  const prefix = parseFilesKeyPrefix(deps.r2KeyPrefix);
+  const namespace = vectorNamespaceForUser(`${prefix}${teakUserId}`);
+  const detail = {
+    convex: {
+      filesKeyPrefix: facts.filesKeyPrefix,
+      vectorNamespace: facts.vectorNamespace,
+    },
+    teakApi: { filesKeyPrefix: prefix, vectorNamespace: namespace },
+  };
+  const same =
+    facts.filesKeyPrefix === prefix && facts.vectorNamespace === namespace;
+  return { detail, same };
+};
+
+const copyPass = async (
+  deps: MoveDeps,
+  teakUserId: string,
+  moveId: string | null
+) => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await deps.copy(teakUserId, moveId);
+    } catch (error) {
+      // A shadow refresh holds the copy lease; it ends within minutes.
+      if (
+        !(error instanceof CopyRunningError) ||
+        attempt >= COPY_BUSY_RETRIES
+      ) {
+        throw error;
+      }
+      await deps.sleep(COPY_BUSY_WAIT_MS);
+    }
+  }
+};
+
+const passSummary = (pass: number, report: CopyReport) => ({
+  pass,
+  ok: report.ok,
+  written: report.tables.reduce((sum, table) => sum + table.written, 0),
+  removed: report.tables.reduce((sum, table) => sum + table.removed, 0),
+  differing: report.tables.filter((t) => !t.ok).map((t) => t.table),
+  searchIndexes: report.searchIndexes,
+});
+
+/** Steps 1 to 4, holding the account `moving`. Answers the last copy. */
+const prepareMove = async (
+  deps: MoveDeps,
+  log: ReturnType<typeof moveLog>,
+  teakUserId: string,
+  moveId: string,
+  facts: ConvexMoveFacts
+): Promise<CopyReport> => {
+  await deps.sleep(deps.settleMs);
+  await log.record({
+    step: "settle",
+    outcome: "ok",
+    detail: { ms: deps.settleMs },
+  });
+
+  const storage = checkStorage(deps, teakUserId, facts);
+  await log.record({
+    step: "check_storage",
+    outcome: storage.same ? "ok" : "failed",
+    detail: storage.detail,
+  });
+  if (!storage.same) {
+    throw new MoveStopped(
+      "Convex and teak-api name the account's objects or vectors differently"
+    );
+  }
+
+  let last: CopyReport | null = null;
+  for (let pass = 1; pass <= MAX_COPY_PASSES; pass += 1) {
+    last = await copyPass(deps, teakUserId, moveId);
+    const summary = passSummary(pass, last);
+    await log.record({
+      step: "copy",
+      outcome: last.ok ? "ok" : "failed",
+      detail: summary,
+    });
+    if (!last.ok) {
+      throw new MoveStopped(
+        `copy pass ${pass} doesn't match Convex: ${summary.differing.join(", ") || "search indexes"}`
+      );
+    }
+    if (summary.written === 0 && summary.removed === 0) {
+      break;
+    }
+  }
+
+  const taken = await deps.vault(teakUserId).takeAccount(teakUserId);
+  await log.record({ step: "take_vault", outcome: "ok", detail: taken });
+  return last as CopyReport;
+};
+
+/** Steps 5 (after the commit) to 7. Safe to run again. */
+const finishMove = async (
+  deps: MoveDeps,
+  log: ReturnType<typeof moveLog>,
+  teakUserId: string,
+  lastCopy: CopyReport | null
+) => {
+  await deps.sleep(deps.settleMs);
+  await log.record({
+    step: "settle",
+    outcome: "ok",
+    detail: { ms: deps.settleMs },
+  });
+
+  // Before the marker, which changes Convex's owner row: any other
+  // difference is Convex's background work since the last copy.
+  if (lastCopy) {
+    const now = await deps.convex.digests(teakUserId);
+    const drift = lastCopy.tables
+      .filter((table) => {
+        const digest = now.get(table.table);
+        return !(
+          digest &&
+          digest.count === table.source.count &&
+          digest.hash === table.source.hash
+        );
+      })
+      .map((table) => ({
+        table: table.table,
+        copied: table.source,
+        convex: now.get(table.table) ?? null,
+      }));
+    if (drift.length) {
+      console.warn("[move] Convex changed after the last copy", {
+        teakUserId,
+        drift,
+      });
+    }
+    await log.record({ step: "audit", outcome: "ok", detail: { drift } });
+  } else {
+    await log.record({
+      step: "audit",
+      outcome: "skipped",
+      detail: { reason: "a rerun has no copy to compare" },
+    });
+  }
+
+  // The copied owner row carries the same mark, so it still matches Convex.
+  const { movedToCloudflareAt } = await deps.convex.setMoved(teakUserId, true);
+  await deps.db
+    .prepare(
+      "UPDATE users SET moved_to_cloudflare_at = ? WHERE teak_user_id = ?"
+    )
+    .bind(movedToCloudflareAt, teakUserId)
+    .run();
+  await log.record({
+    step: "convex_marker",
+    outcome: "ok",
+    detail: { movedToCloudflareAt },
+  });
+
+  const { restarted } = await deps.vault(teakUserId).finishMove(teakUserId);
+  await log.record({
+    step: "restart_cards",
+    outcome: "ok",
+    detail: { count: restarted.length, cardIds: restarted.slice(0, 50) },
+  });
+};
+
+const finish = async (
+  deps: MoveDeps,
+  moveId: string,
+  outcome: MoveOutcome,
+  error: string | null
+) => {
+  await deps.db
+    .prepare(
+      "UPDATE account_moves SET outcome = ?, finished_at = ?, error = ? WHERE id = ?"
+    )
+    .bind(outcome, deps.now(), error, moveId)
+    .run();
+};
+
+/** Moves one account from Convex to teak-api, or finishes a move that committed. */
+export const moveAccount = async (
+  deps: MoveDeps,
+  teakUserId: string
+): Promise<MoveResult> => {
+  const moveId = crypto.randomUUID();
+  const startedAt = deps.now();
+  await deps.db
+    .prepare(
+      "INSERT INTO account_moves (id, teak_user_id, started_at, heartbeat_at, outcome) VALUES (?, ?, ?, ?, 'running')"
+    )
+    .bind(moveId, teakUserId, startedAt, startedAt)
+    .run();
+  const log = moveLog(deps, moveId);
+  const result = (outcome: MoveOutcome, error: string | null): MoveResult => ({
+    error,
+    moveId,
+    outcome,
+    steps: log.steps,
+    teakUserId,
+  });
+
+  // Not yet holding the account: a failure here changes nothing.
+  let facts: ConvexMoveFacts | null;
+  try {
+    const row = await readAccount(deps.db, teakUserId);
+    if (row?.backend === "cloudflare") {
+      await log.record({
+        step: "resume",
+        outcome: "ok",
+        detail: { reason: "the account is on teak-api; finishing its move" },
+      });
+      await finishMove(deps, log, teakUserId, null);
+      await finish(deps, moveId, "moved", null);
+      return result("moved", null);
+    }
+    facts = await deps.convex.moveFacts(teakUserId);
+    if (!facts) {
+      throw new MoveStopped("Convex has no such account");
+    }
+    if (facts.moved) {
+      throw new MoveStopped(
+        "Convex marks the account moved, but the routing table doesn't"
+      );
+    }
+    if (!row) {
+      await registerAccount(deps.db, {
+        backend: "convex",
+        teakUserId,
+        workosUserId: facts.workosUserId,
+      });
+    }
+    // Writes still land on Convex during this pass, so a difference is
+    // expected; the held passes check the copy. A run taking over from one
+    // that died finds the account held, and that run already copied it.
+    if (row?.backend !== "moving") {
+      const { written, removed } = passSummary(
+        0,
+        await copyPass(deps, teakUserId, null)
+      );
+      await log.record({
+        step: "precopy",
+        outcome: "ok",
+        detail: { written, removed },
+      });
+    }
+    if (!(await claimAccount(deps, teakUserId, moveId))) {
+      throw new MoveStopped("Another move holds the account");
+    }
+    await log.record({ step: "mark_moving", outcome: "ok" });
+  } catch (error) {
+    await log
+      .record({
+        step: "start",
+        outcome: "failed",
+        detail: { error: message(error) },
+      })
+      .catch(() => undefined);
+    await finish(deps, moveId, "failed", message(error));
+    return result("failed", message(error));
+  }
+
+  // Holding it `moving`: a failure here hands it back to Convex.
+  let lastCopy: CopyReport;
+  try {
+    lastCopy = await prepareMove(deps, log, teakUserId, moveId, facts);
+    const committed = await setAccountBackend(deps.db, teakUserId, {
+      from: ["moving"],
+      moveId,
+      to: "cloudflare",
+      holder: null,
+    });
+    if (!committed) {
+      throw new MoveStopped("The account's row changed during the move");
+    }
+    await log.record({ step: "commit", outcome: "ok" });
+  } catch (error) {
+    await rollBack(deps, log, teakUserId, moveId, error);
+    await finish(deps, moveId, "rolled_back", message(error));
+    return result("rolled_back", message(error));
+  }
+
+  // Committed: teak-api serves the account. A failure here is finished by a
+  // rerun.
+  try {
+    await finishMove(deps, log, teakUserId, lastCopy);
+  } catch (error) {
+    await log
+      .record({
+        step: "finish",
+        outcome: "failed",
+        detail: { error: message(error) },
+      })
+      .catch(() => undefined);
+    await finish(deps, moveId, "failed", message(error));
+    return result("failed", message(error));
+  }
+  await finish(deps, moveId, "moved", null);
+  return result("moved", null);
+};
+
+/** Hands a held account back to Convex; the vault stays as it is. */
+const rollBack = async (
+  deps: MoveDeps,
+  log: ReturnType<typeof moveLog>,
+  teakUserId: string,
+  moveId: string,
+  cause: unknown
+) => {
+  const detail: Record<string, unknown> = { cause: message(cause) };
+  try {
+    await deps.vault(teakUserId).releaseAccount();
+  } catch (error) {
+    detail.release = message(error);
+  }
+  detail.backToConvex = await setAccountBackend(deps.db, teakUserId, {
+    from: ["moving"],
+    moveId,
+    to: "convex",
+    holder: null,
+  }).catch((error: unknown) => message(error));
+  await log
+    .record({ step: "rollback", outcome: "ok", detail })
+    .catch(() => undefined);
+};

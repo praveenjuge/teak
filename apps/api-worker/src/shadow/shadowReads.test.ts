@@ -1,6 +1,9 @@
 import type { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import { CopyRefusedError } from "../copy/copyAccount";
+import { copyRefusal } from "../copy/run";
 import type { Env } from "../env";
+import { registerAccount, setAccountBackend } from "../router/accounts";
 import { fakeD1, migratedGlobalDb } from "../test/storage";
 import {
   CopyRunningError,
@@ -475,20 +478,53 @@ describe("keeping the copy recent", () => {
     });
   });
 
-  test("never copies over an account teak-api takes writes for", async () => {
-    const { db } = setup();
-    await noteShadowWrite(db, { at: 1000, teakUserId: USER });
-    const copied = await refreshShadowCopies(
-      {
+  for (const backend of ["moving", "cloudflare"] as const) {
+    test(`never copies over an account that is ${backend}`, async () => {
+      const { db, sqlite } = setup();
+      await noteShadowWrite(db, { at: 1000, teakUserId: USER });
+      await registerAccount(db, {
+        backend: "convex",
+        teakUserId: USER,
+        workosUserId: null,
+      });
+      await setAccountBackend(db, USER, { from: ["convex"], to: backend });
+      const env = {
         GLOBAL_DB: db,
         CONVEX_SITE_URL: "https://example.convex.site",
-        TEAK_API_WRITE_ACCOUNTS: USER,
         WORKFLOW_RPC_SECRET: "secret",
-      } as Env,
-      () => Promise.reject(new Error("must not copy")),
-      () => 1000 + SHADOW_QUIET_MS + 1
+      } as Env;
+      const mustNotCopy = () => Promise.reject(new Error("must not copy"));
+      const later = () => 1000 + SHADOW_QUIET_MS + 1;
+      expect(await refreshShadowCopies(env, mustNotCopy, later)).toEqual([]);
+      // Asked directly, the copy refuses before it takes the lease.
+      await expect(
+        copyAndRecord(env, source, mustNotCopy, USER, later)
+      ).rejects.toBeInstanceOf(CopyRefusedError);
+      expect(
+        sqlite.query("SELECT copy_started_at FROM shadow_accounts").get()
+      ).toEqual({ copy_started_at: null });
+    });
+  }
+
+  test("a move's own copy runs while it holds the account, and no other", async () => {
+    const { db } = setup();
+    await registerAccount(db, {
+      backend: "convex",
+      teakUserId: USER,
+      workosUserId: null,
+    });
+    await setAccountBackend(db, USER, {
+      from: ["convex"],
+      to: "moving",
+      holder: "move-1",
+    });
+    expect(await copyRefusal(db, USER, "move-1")).toBeNull();
+    expect(await copyRefusal(db, USER, "move-2")).toBe(
+      "This account is moving to teak-api"
     );
-    expect(copied).toEqual([]);
+    expect(await copyRefusal(db, USER)).toBe(
+      "This account is moving to teak-api"
+    );
   });
 
   const copyEnv = (db: D1Database) =>

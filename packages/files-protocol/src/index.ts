@@ -80,6 +80,7 @@ export type FilesImportMarkdownResult =
       failureReason: string;
     };
 
+export * from "./accountRouting";
 export * from "./article";
 export * from "./cardProcessing";
 export * from "./decisions";

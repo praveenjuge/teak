@@ -8,7 +8,10 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "../_generated/server";
-import { getAccountDeletionState } from "../accountDeletion/gate";
+import {
+  accountDeletionOwnsRows,
+  createAccountDeletionGate,
+} from "../accountDeletion/gate";
 import {
   getArticleTextRow,
   getDocumentTextRow,
@@ -195,6 +198,8 @@ export const claimDueEmbeddings = internalMutation({
     const owners = new Set<string>();
     const overflow: Id<"cards">[] = [];
     const later: { cardId: Id<"cards">; dueAt: number }[] = [];
+    // A deleting or moved account's rows are not this backend's to embed.
+    const standsDown = createAccountDeletionGate(ctx);
     const claim = async (row: Doc<"cardEmbeddings">) => {
       await ctx.db.patch("cardEmbeddings", row._id, {
         leaseUntil: now + EMBED_CLAIM_LEASE_MS,
@@ -209,7 +214,8 @@ export const claimDueEmbeddings = internalMutation({
         row.dueAt === undefined ||
         row.pendingVectorDeleteAt !== undefined ||
         isClaimed(row, now) ||
-        claimed.has(cardId)
+        claimed.has(cardId) ||
+        (await standsDown(row.userId))
       ) {
         continue;
       }
@@ -268,7 +274,7 @@ export const loadForEmbedding = internalQuery({
       if (
         !(row && card) ||
         row.pendingVectorDeleteAt !== undefined ||
-        (await getAccountDeletionState(ctx, card.userId))
+        (await accountDeletionOwnsRows(ctx, card.userId))
       ) {
         continue;
       }

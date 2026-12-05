@@ -1,5 +1,7 @@
-import type { ReadEnv } from "../reads/context";
-import { servesWritesFor } from "../writeAccess";
+import { eq } from "drizzle-orm";
+import type { ReadEnv, VaultDb } from "../reads/context";
+import { vaultMeta } from "../vault/schema";
+import { servesAllWrites } from "../writeAccess";
 import type { WriteContext } from "../writes/context";
 import { runWrite, type WriteStores } from "../writes/run";
 import type { CoreEnv } from "./core";
@@ -19,18 +21,32 @@ export interface BackgroundEnv extends ReadEnv, CoreEnv {
   POSTHOG_PROJECT_TOKEN?: string;
   /** `"true"` where teak-api takes writes and starts background work. */
   TEAK_API_SERVES_WRITES?: string;
-  /** The accounts teak-api takes writes for when the switch above is off. */
-  TEAK_API_WRITE_ACCOUNTS?: string;
 }
 
 /**
- * Background work runs for an account only where its writes do
- * (src/writeAccess.ts).
+ * The vault's mark that it is its account's source of truth: set when the
+ * account's row turns `cloudflare` (a move's commit, or a sign-up born
+ * here), cleared only by a move rolled back before its commit.
+ */
+export const SERVES_ACCOUNT_KEY = "serves_account";
+
+/** Whether this vault serves its account (`SERVES_ACCOUNT_KEY`). */
+export const vaultServesAccount = (vault: VaultDb): boolean =>
+  vault
+    .select({ value: vaultMeta.value })
+    .from(vaultMeta)
+    .where(eq(vaultMeta.key, SERVES_ACCOUNT_KEY))
+    .all().length > 0;
+
+/**
+ * Background work runs in a vault only where its account's writes do
+ * (src/writeAccess.ts): every vault on a local stack, else a vault that
+ * serves its account.
  */
 export const servesBackgroundWork = (
   env: BackgroundEnv,
-  teakUserId: string | null | undefined
-): boolean => servesWritesFor(env, teakUserId);
+  vault: VaultDb
+): boolean => servesAllWrites(env) || vaultServesAccount(vault);
 
 export interface BackgroundContext {
   env: BackgroundEnv;

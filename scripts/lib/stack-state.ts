@@ -34,10 +34,11 @@ export const stackStatePath = (root: string): string =>
 export interface StackState {
   account?: { email: string; password: string };
   /**
-   * The local stack's backend: Convex, or teak-api (`--teak-api`), which then
-   * answers at `urls.apiOrigin` while the web app stays on Convex.
+   * The local stack's backend: Convex, teak-api (`--teak-api`), which then
+   * answers at `urls.apiOrigin` while the web app stays on Convex, or both
+   * behind the edge's routing table (`--routed`).
    */
-  backend?: "convex" | "teak-api";
+  backend?: "convex" | "routed" | "teak-api";
   groups: number[];
   local?: boolean;
   logPath: string;

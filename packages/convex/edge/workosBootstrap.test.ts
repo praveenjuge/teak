@@ -1,8 +1,10 @@
 import type { UserIdentity } from "convex/server";
+import { ConvexError, type Value } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { setSignupsPaused } from "../__tests__/helpers/signups.test-utils";
 import { api, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
+import { UPDATE_REQUIRED_ERROR } from "../accountMove";
 import { newBackend } from "./helpers.testUtils";
 
 const ensure = api.workosBootstrap.ensureUser;
@@ -337,5 +339,25 @@ describe("signed WorkOS bootstrap", () => {
     expect(after.users).toHaveLength(1);
     expect(after.users[0].workosUserId).toBe("user_NEW");
     expect(after.jobs).toHaveLength(1);
+  });
+
+  test("once new accounts are born on teak-api, a new WorkOS user gets Update Teak and nothing is made", async () => {
+    vi.stubEnv("NEW_ACCOUNT_BACKEND", "cloudflare");
+    const t = setup();
+    const error = await signed(t)
+      .mutation(ensure, {})
+      .then(
+        () => null,
+        (caught: unknown) => caught
+      );
+    expect(error).toBeInstanceOf(ConvexError);
+    expect((error as ConvexError<Value>).data).toEqual(UPDATE_REQUIRED_ERROR);
+    expect(await state(t)).toEqual({ users: [], jobs: [] });
+
+    await seed(t);
+    expect(await signed(t).mutation(ensure, {})).toEqual({
+      status: "ok",
+      teakUserId: "permanent-owner",
+    });
   });
 });

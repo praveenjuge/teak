@@ -46,15 +46,16 @@ export type Env = Omit<
   /**
    * `"true"` where teak-api takes writes: local stacks only
    * (scripts/dev/teak-api.ts sets it). The deployed Worker has it unset, so
-   * no write reaches a vault there until accounts move (Stage C).
+   * a vault takes writes only once its account moves (src/writeAccess.ts).
    */
   TEAK_API_SERVES_WRITES?: string;
   /**
-   * Teak user IDs teak-api takes writes and runs background work for while
-   * `TEAK_API_SERVES_WRITES` is off, comma-separated (src/writeAccess.ts):
-   * a test account on the deployed Worker. Unset, no account.
+   * Where an account the routing table doesn't know goes, `convex` or
+   * `cloudflare` (src/router/accounts.ts): a new account. `convex` until new
+   * sign-ups move to teak-api, set together with Convex's own
+   * `NEW_ACCOUNT_BACKEND`.
    */
-  TEAK_API_WRITE_ACCOUNTS?: string;
+  NEW_ACCOUNT_BACKEND?: string;
   /**
    * Polar (src/billing/polar.ts), named as Convex names them: the API token
    * checkout and the portal use, its server (`sandbox` or `production`), and

@@ -8,6 +8,7 @@ import { insertKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
 import type { ReadCall } from "../reads/serve";
 import { serveRead } from "../reads/serve";
+import { registerAccount, setAccountBackend } from "../router/accounts";
 import { asShadowRead } from "../shadow/caller";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
 import {
@@ -272,7 +273,7 @@ describe("/v1 with writes on", () => {
   });
 });
 
-describe("writes for listed accounts only", () => {
+describe("writes for accounts on teak-api only", () => {
   const mintKey = async () =>
     (
       await insertKey(drizzle(world.d1, { schema: globalSchema }), {
@@ -292,35 +293,40 @@ describe("writes for listed accounts only", () => {
       },
       env(extra)
     );
-  const darkExcept = (accounts?: string): Partial<Env> => ({
-    TEAK_API_SERVES_WRITES: undefined,
-    TEAK_API_WRITE_ACCOUNTS: accounts,
-  });
+  const dark: Partial<Env> = { TEAK_API_SERVES_WRITES: undefined };
+  const routeTo = async (backend: "convex" | "cloudflare") => {
+    await registerAccount(world.d1, {
+      backend: "convex",
+      teakUserId: TEAK_USER,
+      workosUserId: null,
+    });
+    await setAccountBackend(world.d1, TEAK_USER, {
+      from: ["convex", "moving", "cloudflare"],
+      to: backend,
+    });
+  };
 
-  test("a listed account writes while every other stays refused", async () => {
+  test("an account on teak-api writes, and one on Convex is refused", async () => {
     fakeConvex();
     const key = await mintKey();
-    expect((await v1Create(key, darkExcept(TEAK_USER))).status).toBe(200);
+    expect((await v1Create(key, dark)).status).toBe(501);
+    await routeTo("cloudflare");
+    expect((await v1Create(key, dark)).status).toBe(200);
     expect(
       (
         await appWrite(
           "/app/cards/createCard",
           { content: "From the app" },
-          darkExcept(` teak_someone , ${TEAK_USER}`)
+          dark
         )
       ).status
     ).toBe(200);
-    expect((await v1Create(key, darkExcept("teak_someone"))).status).toBe(501);
+    await routeTo("convex");
+    expect((await v1Create(key, dark)).status).toBe(501);
     expect(
-      (
-        await appWrite(
-          "/app/cards/createCard",
-          { content: "Refused" },
-          darkExcept("teak_someone")
-        )
-      ).status
+      (await appWrite("/app/cards/createCard", { content: "Refused" }, dark))
+        .status
     ).toBe(501);
-    expect((await v1Create(key, darkExcept())).status).toBe(501);
     expect(
       documents(world, vault.cards)
         .map((card) => card.content)

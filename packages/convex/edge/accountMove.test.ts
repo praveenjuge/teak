@@ -189,3 +189,68 @@ describe("a moved account on Convex", () => {
     expect(await cardCount(t)).toBe(1);
   });
 });
+
+describe("what teak-api's router and move job read", () => {
+  test("findAccount, moveFacts and listAccountsPage name the account and where its files live", async () => {
+    vi.stubEnv("R2_KEY_PREFIX", "dev/");
+    const { t, workosUserId } = await setup();
+    expect(
+      await t.query(internal.accountMove.findAccount, { workosUserId })
+    ).toEqual({ teakUserId: OWNER, moved: false });
+    expect(
+      await t.query(internal.accountMove.findAccount, {
+        workosUserId: "user_UNKNOWN",
+      })
+    ).toBeNull();
+
+    const facts = await t.query(internal.accountMove.moveFacts, {
+      teakUserId: OWNER,
+    });
+    expect(facts).toMatchObject({
+      filesKeyPrefix: "dev/",
+      moved: false,
+      workosUserId,
+    });
+    expect(facts?.vectorNamespace).toEqual(expect.any(String));
+    expect(
+      await t.query(internal.accountMove.moveFacts, { teakUserId: "nobody" })
+    ).toBeNull();
+
+    await setMoved(t, true);
+    const page = await t.query(internal.accountMove.listAccountsPage, {
+      paginationOpts: { cursor: null, numItems: 10 },
+    });
+    expect(page.isDone).toBe(true);
+    expect(page.accounts).toContainEqual({
+      teakUserId: OWNER,
+      workosUserId,
+      moved: true,
+    });
+  });
+
+  test("trash cleanup passes over a moved account's cards and leaves their files", async () => {
+    const { t, owner } = await setup();
+    const cardId = await owner.mutation(api.cards.createCard, {
+      content: "In the trash",
+    });
+    await t.run((ctx) =>
+      ctx.db.patch("cards", cardId, { isDeleted: true, deletedAt: 1 })
+    );
+    const pending = () =>
+      t.query(internal.card.trashCleanup.getCardsPendingCleanup, {
+        olderThan: Date.now(),
+        limit: 10,
+      });
+    expect(await pending()).toEqual([{ _id: cardId }]);
+
+    await setMoved(t, true);
+    expect(await pending()).toEqual([]);
+    expect(
+      await t.mutation(internal.card.trashCleanup.cleanupDeletedCard, {
+        cardId,
+        cutoff: Date.now(),
+      })
+    ).toEqual({ deleted: false });
+    expect(await cardCount(t)).toBe(1);
+  });
+});

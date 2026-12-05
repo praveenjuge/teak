@@ -7,19 +7,19 @@ import {
   WORKOS_FAILED_EVENTS,
 } from "@teak/convex/shared/workosAuthFailures";
 import type { AnalyticsEventItem } from "@teak/files-protocol";
-import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
+import { cloudflareAccountIds } from "../router/accounts";
 import { vaultFor } from "../vault/userVault";
 import { workosRequest } from "../workos/api";
 import {
   servesAllWrites,
   servesAnyWrites,
-  writeAccounts,
+  servesWritesFor,
 } from "../writeAccess";
-import { servesBackgroundWork } from "./context";
 
 // teak-api's crons: Convex's two (the dispatch watchdog, WorkOS's failed
 // sign-ins) and the Core Worker's that call Convex today
@@ -100,18 +100,17 @@ const SEND_BATCH = 100;
 
 /**
  * The accounts a sweep visits: every live owner D1 knows where writes are on
- * for everyone, else only the accounts `TEAK_API_WRITE_ACCOUNTS` names.
- * Phase 14 narrows the first to accounts on teak-api
- * (`accounts.backend = cloudflare`).
+ * for everyone (the local stacks), else the accounts on teak-api
+ * (`accounts.backend = cloudflare`, src/router/accounts.ts).
  */
 const sweepAccounts = async (
   env: Env,
   db: ReturnType<typeof drizzle<typeof globalSchema>>,
   after: string | null
 ) => {
-  const listed = servesAllWrites(env) ? null : [...writeAccounts(env)];
-  if (listed?.length === 0) {
-    return [];
+  if (!servesAllWrites(env)) {
+    const ids = await cloudflareAccountIds(env.GLOBAL_DB, after, SEND_BATCH);
+    return ids.map((teakUserId) => ({ teakUserId }));
   }
   return await db
     .select({ teakUserId: users.teakUserId })
@@ -119,7 +118,6 @@ const sweepAccounts = async (
     .where(
       and(
         isNull(users.deletedAt),
-        listed ? inArray(users.teakUserId, listed) : undefined,
         after === null ? undefined : sql`${users.teakUserId} > ${after}`
       )
     )
@@ -216,7 +214,7 @@ export const handleSweepBatch = async (
     if (
       !(
         isSweepMessage(message.body) &&
-        servesBackgroundWork(env, message.body.teakUserId)
+        (await servesWritesFor(env, message.body.teakUserId))
       )
     ) {
       message.ack();
@@ -371,7 +369,7 @@ export const runBackgroundCrons = async (
   env: Env,
   scheduledTime: number
 ): Promise<void> => {
-  if (!servesAnyWrites(env)) {
+  if (!(await servesAnyWrites(env))) {
     return;
   }
   const tick = tickOf(scheduledTime);

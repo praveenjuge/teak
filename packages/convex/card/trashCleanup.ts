@@ -1,6 +1,26 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
+import {
+  internalMutation,
+  internalQuery,
+  type QueryCtx,
+} from "../_generated/server";
+import { accountMovedToCloudflare } from "../accountDeletion/gate";
 import { deleteCardForever } from "./deleteCard";
+
+const MOVED_SCAN_FACTOR = 10;
+
+const createAccountMovedGate = (ctx: QueryCtx) => {
+  const moved = new Map<string, Promise<boolean>>();
+  return (userId: string): Promise<boolean> => {
+    let result = moved.get(userId);
+    if (!result) {
+      result = accountMovedToCloudflare(ctx, userId);
+      moved.set(userId, result);
+    }
+    return result;
+  };
+};
 
 export const getCardsPendingCleanup = internalQuery({
   args: {
@@ -13,16 +33,25 @@ export const getCardsPendingCleanup = internalQuery({
     })
   ),
   handler: async (ctx, { olderThan, limit }) => {
-    const candidates = await ctx.db
+    // A moved account's cards stay (teak-api empties its own Trash), so they
+    // are passed over, reading at most `limit * MOVED_SCAN_FACTOR` cards.
+    const movedOwner = createAccountMovedGate(ctx);
+    const found: { _id: Id<"cards"> }[] = [];
+    let scanned = 0;
+    for await (const card of ctx.db
       .query("cards")
       .withIndex("by_isDeleted_deletedAt", (q) =>
         q.eq("isDeleted", true).gte("deletedAt", 0).lt("deletedAt", olderThan)
-      )
-      .take(limit);
-
-    return candidates.map((card) => ({
-      _id: card._id,
-    }));
+      )) {
+      scanned += 1;
+      if (!(await movedOwner(card.userId))) {
+        found.push({ _id: card._id });
+      }
+      if (found.length >= limit || scanned >= limit * MOVED_SCAN_FACTOR) {
+        break;
+      }
+    }
+    return found;
   },
 });
 
@@ -45,7 +74,7 @@ export const cleanupDeletedCard = internalMutation({
     const isEligible =
       card.isDeleted === true && deletedAt !== null && deletedAt < cutoff;
 
-    if (!isEligible) {
+    if (!isEligible || (await accountMovedToCloudflare(ctx, card.userId))) {
       return { deleted: false };
     }
 

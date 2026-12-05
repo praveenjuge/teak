@@ -8,7 +8,10 @@ import {
   internalQuery,
   type MutationCtx,
 } from "../_generated/server";
-import { accountDeletionOwnsRows } from "../accountDeletion/gate";
+import {
+  accountDeletionOwnsRows,
+  accountMovedToCloudflare,
+} from "../accountDeletion/gate";
 import { cardStorageObjectKeys } from "./cardObjectKeys";
 import { queueObjectDeletion } from "./objectDeletion";
 import { ensureObjectOwnership } from "./ownership";
@@ -78,7 +81,11 @@ const commitArchiveOutcome = async (
     return "card_gone";
   }
   if (await accountDeletionOwnsRows(ctx, card.userId)) {
-    if (card.metadata?.[kind]?.rawStorageKey !== key) {
+    // A moved account's objects are teak-api's to keep or delete.
+    if (
+      card.metadata?.[kind]?.rawStorageKey !== key &&
+      !(await accountMovedToCloudflare(ctx, card.userId))
+    ) {
       await queueObjectDeletion(ctx, key);
     }
     return "account_deleting";

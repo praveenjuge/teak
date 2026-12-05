@@ -243,6 +243,21 @@
       "binding": "TEAK_API_GATEWAY",
       "service": "teak-api",
       "entrypoint": "WorkflowGateway"
+    },
+    // teak-api's routing table (src/edge/accountRouting.ts): the edge proxy,
+    // Save by email and Polar's webhooks ask it which backend serves each
+    // account, and send an account on teak-api there. Every account stays on
+    // Convex until one is moved.
+    {
+      "binding": "TEAK_API_EDGE",
+      "service": "teak-api",
+      "entrypoint": "EdgeRouter"
+    },
+    // Save by email for an account on teak-api (src/email/target.ts).
+    {
+      "binding": "TEAK_API_INBOUND",
+      "service": "teak-api",
+      "entrypoint": "InboundEmail"
     }
   ],
   "secrets": {

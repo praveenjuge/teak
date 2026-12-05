@@ -86,6 +86,11 @@ export const WORKFLOW_RPC_FUNCTIONS: ReadonlySet<string> = new Set<string>([
   "search/semanticCache:cleanupExpired",
   // teak-api, copying an account off Convex (read only).
   "accountCopy:readPage",
+  // teak-api's routing table and move job (src/router).
+  "accountMove:findAccount",
+  "accountMove:listAccountsPage",
+  "accountMove:moveFacts",
+  "accountMove:setMovedToCloudflare",
 ]);
 
 export const isWorkflowRpcFunction = (name: string): boolean =>

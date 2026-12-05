@@ -2,12 +2,22 @@ import { APP_API_PATH_PREFIX } from "@teak/convex/shared/appApiContract";
 import { parseBearer } from "@teak/convex/shared/bearer";
 import { WELL_KNOWN_PATHS } from "@teak/convex/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
-import { EDGE_RATE_LIMIT_HEADER } from "@teak/files-protocol";
+import {
+  ACCOUNT_RETRY_AFTER_SECONDS,
+  EDGE_RATE_LIMIT_HEADER,
+} from "@teak/files-protocol";
+import { type AccountRoutingEnv, routeAccount } from "./accountRouteCache";
+import { accountRouteKey } from "./accountRouting";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
-import { planShadow, type ShadowReadsEnv } from "./shadowReads";
+import { isPolarEvent, polarEventOwner } from "./polarRouting";
+import {
+  planShadow,
+  type ShadowReadsEnv,
+  shadowRequestKind,
+} from "./shadowReads";
 
-export interface ApiProxyEnv extends ShadowReadsEnv {
+export interface ApiProxyEnv extends ShadowReadsEnv, AccountRoutingEnv {
   API_PUBLIC_HOST?: string;
   API_UPSTREAM_ORIGIN?: string;
 }
@@ -179,6 +189,37 @@ const cacheableCopy = (response: Response): Response => {
   return new Response(response.body, { status: response.status, headers });
 };
 
+/**
+ * Sends a request to teak-api over its `EdgeRouter` entrypoint: the same
+ * path, query and headers Convex would get. The host is never looked at.
+ */
+const forwardToTeakApi = async (
+  service: NonNullable<AccountRoutingEnv["TEAK_API_EDGE"]>,
+  request: Request,
+  pathAndQuery: string,
+  headers: Headers
+): Promise<Response> => {
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  try {
+    return withSecurityHeaders(
+      await service.fetch(
+        new Request(`https://teak-api.internal${pathAndQuery}`, {
+          method: request.method,
+          headers,
+          body: hasBody ? request.body : undefined,
+          redirect: "manual",
+        })
+      )
+    );
+  } catch {
+    return errorResponse(
+      502,
+      "SERVICE_UNAVAILABLE",
+      "The service is unreachable. Retry the request."
+    );
+  }
+};
+
 export const handleApiProxyRequest = async (
   incoming: Request,
   env: ApiProxyEnv,
@@ -259,6 +300,50 @@ export const handleApiProxyRequest = async (
     }
   }
 
+  // The account's backend (src/edge/accountRouteCache.ts): teak-api once it
+  // moved, Convex before. While it moves, writes wait (503, retry) and reads
+  // still go to Convex, which changes no more until the move is done.
+  // Polar's webhooks name the account in their body (src/edge/polarRouting.ts);
+  // one about no account goes to both backends.
+  const polar = isPolarEvent(request, upstreamPath);
+  const polarOwner = polar ? await polarEventOwner(request) : null;
+  const route = cacheable
+    ? null
+    : await routeAccount(
+        env,
+        polarOwner
+          ? { teakUserId: polarOwner }
+          : await accountRouteKey(request, upstreamPath, identity)
+      );
+  const isWrite =
+    polar || shadowRequestKind(request.method, upstreamPath) === "write";
+  if (route?.backend === "moving" && isWrite) {
+    const moving = errorResponse(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "Your account is moving. Try again in a moment."
+    );
+    moving.headers.set("Retry-After", String(ACCOUNT_RETRY_AFTER_SECONDS));
+    return moving;
+  }
+  if (polar && !polarOwner && env.TEAK_API_EDGE) {
+    const service = env.TEAK_API_EDGE;
+    const copy = request.clone();
+    const headers = upstreamHeaders(request, publicHost, attestation);
+    ctx.waitUntil(
+      forwardToTeakApi(service, copy, upstreamPath, headers).then((answer) =>
+        answer.body?.cancel()
+      )
+    );
+  } else if (route?.backend === "cloudflare" && env.TEAK_API_EDGE) {
+    return await forwardToTeakApi(
+      env.TEAK_API_EDGE,
+      request,
+      `${upstreamPath}${url.search}`,
+      upstreamHeaders(request, publicHost, attestation)
+    );
+  }
+
   // Append the path to the origin rather than resolving it against the
   // origin: resolved, a path like "//evil.example/x" (from "/api//evil...")
   // is protocol-relative and would point the proxy at another host.
@@ -270,7 +355,11 @@ export const handleApiProxyRequest = async (
   upstreamUrl.search = url.search;
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   // Planned before the body goes upstream: a shadowed read keeps a copy.
-  const shadow = planShadow(env, ctx, request, upstreamPath, identity);
+  // Only for an account Convex serves: a moving or moved one has no copy.
+  const shadow =
+    route === null || route.backend === "convex"
+      ? planShadow(env, ctx, request, upstreamPath, identity)
+      : null;
 
   let upstream: Response;
   try {

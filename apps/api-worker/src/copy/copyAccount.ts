@@ -227,3 +227,30 @@ export const copyAccount = async ({
     finishedAt: now(),
   };
 };
+
+/**
+ * Each table's digest as the source has it now, written nowhere: what a
+ * move's audit compares with its last copy (src/router/move.ts).
+ */
+export const sourceDigests = async ({
+  source,
+  specs = COPY_SPECS,
+  userId,
+}: {
+  source: CopySource;
+  specs?: readonly CopySpec[];
+  userId: string;
+}): Promise<Map<string, Digest>> => {
+  const digests = new Map<string, Digest>();
+  for (const spec of specs) {
+    const codec = codecFor(spec);
+    const hashes: [string, string][] = [];
+    for await (const docs of readTable(source, spec, userId)) {
+      for (const doc of docs) {
+        hashes.push([documentId(codec, doc) ?? "(no id)", documentHash(doc)]);
+      }
+    }
+    digests.set(spec.convex, tableDigest(hashes));
+  }
+  return digests;
+};

@@ -87,6 +87,11 @@ export interface TeakApiOptions {
   fresh: boolean;
   /** `dev` beside the shared deployment, `e2e` on the local stack. */
   kind: "dev" | "e2e";
+  /**
+   * Writes on for every account (the default). Off, they follow the routing
+   * table as the deployed Worker's do (the routed stack).
+   */
+  servesWrites?: boolean;
   /** Aborted when the stack stops: no Worker starts after it. */
   signal?: AbortSignal;
   /** The AuthKit client, and the emulator's API and key on the E2E stack. */
@@ -129,7 +134,9 @@ export const teakApiConfig = (
     vars: {
       ...deployed.vars,
       // Local vaults take writes; the deployed Worker never sets this.
-      TEAK_API_SERVES_WRITES: "true",
+      ...(options.servesWrites === false
+        ? {}
+        : { TEAK_API_SERVES_WRITES: "true" }),
       WORKOS_CLIENT_ID: options.workos.clientId,
       ...(options.workos.apiBaseUrl
         ? { WORKOS_API_BASE_URL: options.workos.apiBaseUrl }

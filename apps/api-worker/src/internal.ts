@@ -1,11 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Hono, type MiddlewareHandler } from "hono";
 import { z } from "zod";
-import type { CopyReport } from "./copy/copyAccount";
+import { CopyRefusedError, type CopyReport } from "./copy/copyAccount";
 import { copySourceConfig, runAccountCopy } from "./copy/run";
 import { globalStore } from "./copy/store";
 import { codecFor, copySpec } from "./copy/tables";
 import type { Env } from "./env";
+import { routerRoutes } from "./router/routes";
 import { asShadowRead } from "./shadow/caller";
 import { CopyRunningError, copyAndRecord } from "./shadow/freshness";
 import {
@@ -62,7 +63,9 @@ const ShadowReadBody = z.object({
 export type RunCopy = (
   env: Env,
   source: { secret: string; siteUrl: string },
-  userId: string
+  userId: string,
+  /** A move's own copy names the move (src/router/move.ts). */
+  options?: { moveId?: string }
 ) => Promise<CopyReport>;
 
 /** Runs a request on teak-api's own routes with this env. */
@@ -156,7 +159,10 @@ export const internalRoutes = (
     try {
       report = await copyAndRecord(c.env, source, runCopy, userId);
     } catch (error) {
-      if (error instanceof CopyRunningError) {
+      if (
+        error instanceof CopyRunningError ||
+        error instanceof CopyRefusedError
+      ) {
         return c.json({ code: "CONFLICT", error: error.message }, 409);
       }
       throw error;
@@ -170,5 +176,7 @@ export const internalRoutes = (
     });
     return c.json(report, 200);
   });
+
+  routes.route("/", routerRoutes(runCopy));
   return routes;
 };
