@@ -57,6 +57,31 @@ export const logResolverDenial = async (input: {
     });
   });
 
+/**
+ * One line per owner Convex resolves for a call: the account (hashed, as
+ * denials are), how it signed in, and whether it moved to Cloudflare, with
+ * the plain Teak user ID only then. Convex's log stream carries these to
+ * PostHog Logs, where the daily Convex report counts accounts and an alert
+ * fires on a moved one (`.agents/runbooks/account-moves.md`).
+ */
+export const OWNER_CALL_LOG = "convex_owner_call";
+
+export const logOwnerCall = (input: {
+  moved: boolean;
+  teakUserId: string;
+  verification: ResolverVerification;
+}): Promise<boolean> =>
+  ignoreTelemetryErrorAsync(async () => {
+    // One string, so the log stream's message is `convex_owner_call {json}`.
+    const fields = {
+      account: await hashMonitoringSubject(input.teakUserId),
+      moved: input.moved,
+      verification: input.verification.kind,
+      ...(input.moved ? { teakUserId: input.teakUserId } : {}),
+    };
+    console.log(`${OWNER_CALL_LOG} ${JSON.stringify(fields)}`);
+  });
+
 export type PublicApiAuthReason =
   | "ok"
   | "missing_bearer"

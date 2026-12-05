@@ -86,6 +86,54 @@ describe("read-only canonical WorkOS owner resolution", () => {
     }
   });
 
+  test("each resolved owner logs one hashed call, naming the account only once it moved", async () => {
+    const t = setup();
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      await seed(t);
+      expect((await resolve(t)).status).toBe("ok");
+      await t.run((ctx) =>
+        ctx.db
+          .query("users")
+          .first()
+          .then((row) =>
+            row ? ctx.db.patch(row._id, { movedToCloudflareAt: 1 }) : undefined
+          )
+      );
+      await expect(resolve(t)).rejects.toThrow("UPDATE_REQUIRED");
+      await expect(
+        t.query(internal.workos.identity.resolveStoredWorkosOwner, {
+          teakUserId: "permanent-owner",
+        })
+      ).rejects.toThrow("UPDATE_REQUIRED");
+      const lines = log.mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => line.startsWith("convex_owner_call "))
+        .map((line) => JSON.parse(line.slice("convex_owner_call ".length)));
+      const account = expect.stringMatching(/^s_[0-9a-f]{16}$/);
+      expect(lines).toEqual([
+        { account, moved: false, verification: "connect" },
+        {
+          account,
+          moved: true,
+          verification: "connect",
+          teakUserId: "permanent-owner",
+        },
+        {
+          account,
+          moved: true,
+          verification: "stored",
+          teakUserId: "permanent-owner",
+        },
+      ]);
+      expect(JSON.stringify(lines[0])).not.toMatch(
+        /user_provider|@example\.com|permanent-owner/
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test("an unverified mapping row denies every token kind despite a verified claim", async () => {
     const t = setup();
     await seed(t, { emailVerified: false });

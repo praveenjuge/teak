@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
 import {
+  logOwnerCall,
   logResolverDenial,
   type ResolverDenialReason,
   type ResolverVerification,
@@ -82,6 +83,11 @@ const resolve = async (
         : ("missing_mapping" as const),
     };
   }
+  await logOwnerCall({
+    moved: rows[0].movedToCloudflareAt !== undefined,
+    teakUserId: rows[0].teakUserId,
+    verification: args.verification,
+  });
   return checkOwnerRow(rows[0], args.verification);
 };
 
@@ -128,6 +134,11 @@ export async function resolveStoredOwner(
   if (!row?.workosUserId) {
     return { status: "denied" as const, reason: "missing_mapping" as const };
   }
+  await logOwnerCall({
+    moved: row.movedToCloudflareAt !== undefined,
+    teakUserId: row.teakUserId,
+    verification: { kind: "stored" },
+  });
   const result = checkOwnerRow(row, { kind: "stored" });
   if (result.status === "denied") {
     await logResolverDenial({
