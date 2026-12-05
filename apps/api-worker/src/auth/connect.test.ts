@@ -12,6 +12,7 @@ import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { type ReadCall, serveRead } from "../reads/serve";
+import { registerAccount } from "../router/accounts";
 import { CLIENT_ID, fakeAuthKit, USER_ID } from "../test/authKit";
 import {
   CONNECT_CLIENT,
@@ -106,6 +107,19 @@ describe("a Connect token on /v1", () => {
     });
     expect(answer.status).toBe(200);
     expect(await consents()).toEqual([]);
+  });
+
+  test("records it for an account on teak-api, with the all-writes switch off", async () => {
+    await registerAccount(world.d1, {
+      backend: "cloudflare",
+      teakUserId: TEAK_USER,
+      workosUserId: USER_ID,
+    });
+    const answer = await getMe(await issuer.sign(), {
+      TEAK_API_SERVES_WRITES: undefined,
+    });
+    expect(answer.status).toBe(200);
+    expect(await consents()).toHaveLength(1);
   });
 
   test("touches a consent last seen over five minutes ago", async () => {

@@ -98,14 +98,20 @@ const resolveConnectOwner = async (
 };
 
 /**
+ * Whether teak-api keeps an owner's consents: where it takes the owner's
+ * writes (src/writeAccess.ts), since Convex keeps them otherwise.
+ */
+export type RecordConsent = (teakUserId: string) => Promise<boolean>;
+
+/**
  * `checkConsent` then `authorizeConnectConsent`, without the rate limit: the
- * owner a verified token acts as. `record` writes the consent's first and
- * latest use.
+ * owner a verified token acts as. Where `record` says so for the owner, it
+ * writes the consent's first and latest use.
  */
 export const authorizeConsent = async (
   db: GlobalDb,
   principal: WorkosConnectPrincipal,
-  { now, record }: { now: number; record: boolean }
+  { now, record: recordFor }: { now: number; record: RecordConsent }
 ): Promise<ConsentAuthorization> => {
   if (
     !(
@@ -145,6 +151,8 @@ export const authorizeConsent = async (
   ) {
     return { status: "denied", reason: "consent_binding_conflict" };
   }
+  const due = !existing || now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS;
+  const record = due && (await recordFor(owner.teakUserId));
   if (record && !existing) {
     await db.insert(workosConsents).values({
       id: newDocumentId(),
@@ -196,7 +204,7 @@ export const checkConnectToken = async (
     now = Date.now(),
     record,
     resource,
-  }: { now?: number; record: boolean; resource: WorkosResource }
+  }: { now?: number; record: RecordConsent; resource: WorkosResource }
 ): Promise<ConnectCheck> => {
   const issuer = connectIssuer(env);
   if (!issuer) {

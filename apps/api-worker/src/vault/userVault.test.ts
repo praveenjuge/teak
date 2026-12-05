@@ -164,4 +164,26 @@ describe("UserVault", () => {
     vault.releaseAccount();
     expect(vault.copyRemove("folders", [row.id])).toBe(1);
   });
+  test("names the copied jobs still running, which hold a move off", async () => {
+    const db = new Database(":memory:");
+    const vault = await wakeVault(db, {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()),
+      WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+    });
+    const job = (id: string, status: string) => ({
+      id,
+      creation_time: 1,
+      created_at: 1,
+      status,
+      updated_at: 1,
+      user_id: "teak_mover",
+    });
+    vault.copyWrite("exportJobs", [
+      job("k57export000000000000000000running", "running"),
+      job("k57export000000000000000000done000", "ready"),
+    ]);
+    expect(vault.activeJobs()).toEqual([
+      "export:k57export000000000000000000running",
+    ]);
+  });
 });

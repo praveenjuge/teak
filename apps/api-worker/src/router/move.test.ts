@@ -33,6 +33,8 @@ const report = (tables: TableReport[]): CopyReport => ({
 });
 
 interface Fakes {
+  /** Jobs the vault's copy finds running, by copy: warm-up, then held. */
+  active: string[][];
   calls: string[];
   copies: CopyReport[];
   facts: ConvexMoveFacts | null;
@@ -44,6 +46,7 @@ const setup = (copies: CopyReport[], facts: Partial<ConvexMoveFacts> = {}) => {
   let clock = 1_000_000;
   const db = fakeD1(migratedGlobalDb());
   const fakes: Fakes = {
+    active: [],
     calls: [],
     copies: [...copies],
     facts: {
@@ -116,6 +119,7 @@ const setup = (copies: CopyReport[], facts: Partial<ConvexMoveFacts> = {}) => {
         fakes.vaultMarked = false;
         return Promise.resolve();
       },
+      activeJobs: () => Promise.resolve(fakes.active.shift() ?? []),
       unfinishedCards: () => Promise.resolve(["card_1", "card_2"]),
       takeAccount: () => {
         fakes.calls.push("takeAccount");
@@ -155,12 +159,14 @@ describe("moveAccount", () => {
     ).toEqual({ at: 1234 });
     expect(stepNames(result)).toEqual([
       "precopy",
+      "check_jobs",
       "mark_moving",
       "settle",
       "check_storage",
       "fence_convex",
       "copy",
       "copy",
+      "check_jobs",
       "take_vault",
       "commit",
       "settle",
@@ -252,6 +258,7 @@ describe("moveAccount", () => {
     expect(result.outcome).toBe("rolled_back");
     expect(stepNames(result)).toEqual([
       "precopy",
+      "check_jobs",
       "mark_moving",
       "settle",
       "check_storage",
@@ -342,6 +349,58 @@ describe("moveAccount", () => {
     expect((await readAccount(db, USER))?.backend).toBe("cloudflare");
     expect(fakes.calls).not.toContain("releaseAccount");
     expect(fakes.vaultMarked).toBe(true);
+  });
+
+  test("an export running on Convex holds the move off, before or after the fence", async () => {
+    const early = setup([]);
+    early.fakes.active = [["export:job_1"]];
+    expect(await moveAccount(early.deps, USER)).toMatchObject({
+      outcome: "failed",
+    });
+    expect(await readAccount(early.db, USER)).toMatchObject({
+      backend: "convex",
+      move_id: null,
+    });
+    expect(early.fakes.calls).not.toContain("setMoved:true");
+
+    // One that started just before the fence: found on the held copy.
+    const late = setup([report([table()])]);
+    late.fakes.active = [[], ["import:job_2"]];
+    const result = await moveAccount(late.deps, USER);
+    expect(result.outcome).toBe("rolled_back");
+    expect(result.error).toContain("still running");
+    expect(late.fakes.calls).not.toContain("takeAccount");
+    expect(late.fakes.facts?.moved).toBe(false);
+    expect((await readAccount(late.db, USER))?.backend).toBe("convex");
+  });
+
+  test("a run that lost the account to a later move leaves its state alone", async () => {
+    const { db, deps, fakes } = setup([]);
+    // This run's copy outlives the stale window; a later run takes over and
+    // commits while it waits.
+    deps.copy = async (_id, moveId) => {
+      if (moveId === null) {
+        return report([table()]);
+      }
+      await db
+        .prepare(
+          "UPDATE accounts SET backend = 'cloudflare', move_id = NULL WHERE teak_user_id = ?"
+        )
+        .bind(USER)
+        .run();
+      fakes.vaultMarked = true;
+      return report([table({ ok: false, target: digest("b") })]);
+    };
+    const result = await moveAccount(deps, USER);
+    expect(result.outcome).toBe("rolled_back");
+    expect(result.steps.at(-1)).toMatchObject({
+      step: "rollback",
+      outcome: "skipped",
+    });
+    expect(fakes.calls).not.toContain("releaseAccount");
+    expect(fakes.calls).not.toContain("setMoved:false");
+    expect(fakes.vaultMarked).toBe(true);
+    expect((await readAccount(db, USER))?.backend).toBe("cloudflare");
   });
 
   test("refuses while another live move holds the account", async () => {

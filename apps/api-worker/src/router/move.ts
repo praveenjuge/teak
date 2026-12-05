@@ -58,6 +58,7 @@ const COPY_BUSY_RETRIES = 6;
 const COPY_BUSY_WAIT_MS = 10_000;
 
 export interface MoveVault {
+  activeJobs: () => Promise<string[]>;
   finishMove: (teakUserId: string) => Promise<{ restarted: string[] }>;
   releaseAccount: () => Promise<void>;
   takeAccount: (teakUserId: string) => Promise<{ leasesCleared: number }>;
@@ -139,6 +140,7 @@ export const moveDeps = (
     const vault = vaultFor(env, teakUserId);
     return {
       finishMove: (id) => vault.finishMove(id),
+      activeJobs: () => vault.activeJobs(),
       releaseAccount: () => vault.releaseAccount(),
       unfinishedCards: () => vault.unfinishedCards(),
       takeAccount: (id) => vault.takeAccount(id),
@@ -244,6 +246,30 @@ const copyPass = async (
   }
 };
 
+/**
+ * An export, import or link paste running on Convex can't move: its run
+ * answers to Convex. The move waits until each finishes; checked on the
+ * warm-up copy (nothing held yet) and on the last held copy (Convex fenced,
+ * so nothing new starts).
+ */
+const checkJobs = async (
+  deps: MoveDeps,
+  log: ReturnType<typeof moveLog>,
+  teakUserId: string
+) => {
+  const active = await deps.vault(teakUserId).activeJobs();
+  await log.record({
+    step: "check_jobs",
+    outcome: active.length ? "failed" : "ok",
+    detail: { active: active.slice(0, 20) },
+  });
+  if (active.length) {
+    throw new MoveStopped(
+      "An export, import or link paste is still running; move the account once it finishes"
+    );
+  }
+};
+
 const passSummary = (pass: number, report: CopyReport) => ({
   pass,
   ok: report.ok,
@@ -302,6 +328,13 @@ const prepareMove = async (
     }
   }
 
+  await checkJobs(deps, log, teakUserId);
+
+  // A later run may have taken the account over while a pass ran long.
+  const held = await readAccount(deps.db, teakUserId);
+  if (!(held?.backend === "moving" && held.move_id === moveId)) {
+    throw new MoveStopped("A later move took the account over");
+  }
   const taken = await deps.vault(teakUserId).takeAccount(teakUserId);
   await log.record({ step: "take_vault", outcome: "ok", detail: taken });
   return last as CopyReport;
@@ -457,6 +490,7 @@ export const moveAccount = async (
         outcome: "ok",
         detail: { written, removed },
       });
+      await checkJobs(deps, log, teakUserId);
     }
     if (!(await claimAccount(deps, teakUserId, moveId))) {
       throw new MoveStopped("Another move holds the account");
@@ -523,6 +557,17 @@ const rollBack = async (
   cause: unknown
 ) => {
   const detail: Record<string, unknown> = { cause: message(cause) };
+  // A run whose step outlasted `STALE_MOVE_MS` may have lost the account to
+  // a later run, which may have committed it: then the vault, Convex's fence
+  // and the row are that run's, and nothing here may touch them.
+  const row = await readAccount(deps.db, teakUserId).catch(() => null);
+  if (!(row?.backend === "moving" && row.move_id === moveId)) {
+    detail.heldBy = row ? { backend: row.backend, moveId: row.move_id } : null;
+    await log
+      .record({ step: "rollback", outcome: "skipped", detail })
+      .catch(() => undefined);
+    return;
+  }
   try {
     await deps.vault(teakUserId).releaseAccount();
   } catch (error) {

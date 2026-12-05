@@ -10,6 +10,7 @@ import {
   validateKey,
 } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
+import { servesWritesFor } from "../writeAccess";
 import { checkConnectToken } from "./connect";
 
 // Who a `/v1` or `/mcp` request is for (`publicApi/http/auth.ts`). An API
@@ -114,7 +115,12 @@ export const authorizeV1 = async (
       env,
       drizzle(env.GLOBAL_DB, { schema: globalSchema }),
       token,
-      { record: env.TEAK_API_SERVES_WRITES === "true", resource }
+      {
+        // An account on teak-api keeps its consents here, as Settings lists
+        // and disconnects them from D1.
+        record: (teakUserId) => servesWritesFor(env, teakUserId),
+        resource,
+      }
     );
     if (checked.status === "ok") {
       return {
