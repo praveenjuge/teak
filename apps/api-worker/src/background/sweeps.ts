@@ -7,13 +7,18 @@ import {
   WORKOS_FAILED_EVENTS,
 } from "@teak/convex/shared/workosAuthFailures";
 import type { AnalyticsEventItem } from "@teak/files-protocol";
-import { and, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { vaultFor } from "../vault/userVault";
 import { workosRequest } from "../workos/api";
+import {
+  servesAllWrites,
+  servesAnyWrites,
+  writeAccounts,
+} from "../writeAccess";
 import { servesBackgroundWork } from "./context";
 
 // teak-api's crons: Convex's two (the dispatch watchdog, WorkOS's failed
@@ -94,24 +99,33 @@ export const dueVaultSweeps = (scheduledTime: number): string[] => {
 const SEND_BATCH = 100;
 
 /**
- * The accounts a sweep visits: every live owner D1 knows. Phase 14 narrows
- * this to accounts on teak-api (`accounts.backend = cloudflare`).
+ * The accounts a sweep visits: every live owner D1 knows where writes are on
+ * for everyone, else only the accounts `TEAK_API_WRITE_ACCOUNTS` names.
+ * Phase 14 narrows the first to accounts on teak-api
+ * (`accounts.backend = cloudflare`).
  */
 const sweepAccounts = async (
+  env: Env,
   db: ReturnType<typeof drizzle<typeof globalSchema>>,
   after: string | null
-) =>
-  await db
+) => {
+  const listed = servesAllWrites(env) ? null : [...writeAccounts(env)];
+  if (listed?.length === 0) {
+    return [];
+  }
+  return await db
     .select({ teakUserId: users.teakUserId })
     .from(users)
     .where(
       and(
         isNull(users.deletedAt),
+        listed ? inArray(users.teakUserId, listed) : undefined,
         after === null ? undefined : sql`${users.teakUserId} > ${after}`
       )
     )
     .orderBy(users.teakUserId)
     .limit(SEND_BATCH);
+};
 
 /** Queues the tick's per-account tasks, one message per account. */
 export const startVaultSweep = async (
@@ -135,7 +149,7 @@ export const startVaultSweep = async (
   let enqueued = 0;
   let after: string | null = null;
   for (;;) {
-    const accounts = await sweepAccounts(db, after);
+    const accounts = await sweepAccounts(env, db, after);
     if (accounts.length === 0) {
       break;
     }
@@ -199,7 +213,12 @@ export const handleSweepBatch = async (
   env: Env
 ): Promise<void> => {
   for (const message of batch.messages) {
-    if (!(servesBackgroundWork(env) && isSweepMessage(message.body))) {
+    if (
+      !(
+        isSweepMessage(message.body) &&
+        servesBackgroundWork(env, message.body.teakUserId)
+      )
+    ) {
       message.ack();
       continue;
     }
@@ -352,17 +371,19 @@ export const runBackgroundCrons = async (
   env: Env,
   scheduledTime: number
 ): Promise<void> => {
-  if (!servesBackgroundWork(env)) {
+  if (!servesAnyWrites(env)) {
     return;
   }
   const tick = tickOf(scheduledTime);
   const jobs: [string, () => Promise<unknown>][] = [
     ["vault sweep", () => startVaultSweep(env, dueVaultSweeps(scheduledTime))],
   ];
-  if (isDue(HOURLY_45, tick)) {
+  // Work that belongs to no one account runs only where every account's
+  // writes do: elsewhere Convex still runs it for everyone.
+  if (servesAllWrites(env) && isDue(HOURLY_45, tick)) {
     jobs.push(["idempotency cleanup", () => cleanUpIdempotencyKeys(env)]);
   }
-  if (isDue(HOURLY_30, tick)) {
+  if (servesAllWrites(env) && isDue(HOURLY_30, tick)) {
     jobs.push([
       "WorkOS auth failures",
       () => reportAuthFailures(env, scheduledTime),

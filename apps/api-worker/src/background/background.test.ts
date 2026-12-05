@@ -10,6 +10,7 @@ import {
 } from "@teak/files-protocol";
 import { convexToJson } from "convex/values";
 import { z } from "zod";
+import type { Env } from "../env";
 import {
   doc,
   type Scenario,
@@ -33,7 +34,7 @@ import {
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import { type GatewayFunctions, gateway, serveGateway } from "./gateway";
 import { GATEWAY_FUNCTIONS } from "./registry";
-import { dueVaultSweeps } from "./sweeps";
+import { dueVaultSweeps, startVaultSweep } from "./sweeps";
 import { runVaultSweeps } from "./vaultSweeps";
 
 // The background frame in a test vault: the workflow gateway, the outbox
@@ -420,6 +421,28 @@ describe("sweeps", () => {
     expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 5, 15))).toEqual([
       "cleanupExpiredFolderRuleRuns",
     ]);
+  });
+
+  test("fans out to the listed accounts alone while writes are off", async () => {
+    const sent: unknown[] = [];
+    const sweeps = {
+      sendBatch: (messages: { body: unknown }[]) => {
+        sent.push(...messages.map((message) => message.body));
+        return Promise.resolve();
+      },
+    };
+    const sweepEnv = (accounts?: string) =>
+      ({
+        GLOBAL_DB: world.d1,
+        SWEEPS: sweeps,
+        TEAK_API_WRITE_ACCOUNTS: accounts,
+      }) as unknown as Env;
+    await startVaultSweep(sweepEnv(TEAK_USER), ["cleanupOldDeletedCards"]);
+    expect(sent).toMatchObject([
+      { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },
+    ]);
+    await startVaultSweep(sweepEnv("teak_someone"), ["cleanupOldDeletedCards"]);
+    expect(sent).toHaveLength(1);
   });
 
   test("deletes cards Trash kept past its retention", async () => {

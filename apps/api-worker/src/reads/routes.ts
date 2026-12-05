@@ -18,6 +18,11 @@ import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { shadowCallerOf } from "../shadow/caller";
 import { vaultFor } from "../vault/userVault";
+import {
+  servesAllWrites,
+  servesAnyWrites,
+  servesWritesFor,
+} from "../writeAccess";
 import { servesAppWrite } from "../writes/app";
 import { servesV1Write } from "../writes/v1/serve";
 import { appAnswer, appApiHeaders, type ReadResponse } from "./appApi";
@@ -62,7 +67,10 @@ const v1Answer = (
   headers: Record<string, string> = {}
 ) => fromReadResponse(respond({ status, body, headers }));
 
-const writesOn = (env: Env) => env.TEAK_API_SERVES_WRITES === "true";
+// Writes run where they're on for everyone, or for the caller's account
+// alone (src/writeAccess.ts). Where they're on for no one, a write answers
+// 501 before its caller is even resolved.
+const writesOn = (env: Env) => servesAllWrites(env);
 
 /** The verified session and the Teak owner it resolves to, if any. */
 const sessionCaller = async (
@@ -127,7 +135,7 @@ export const readRoutes = () => {
     }
     if (
       kind !== "query" &&
-      !(writesOn(c.env) && !shadowCaller && servesAppWrite(fn.name))
+      !(servesAnyWrites(c.env) && !shadowCaller && servesAppWrite(fn.name))
     ) {
       return appJson(501, notServedBody(fn.name));
     }
@@ -144,6 +152,9 @@ export const readRoutes = () => {
         code: "UNAUTHENTICATED",
         error: "The session isn't the shadowed account's",
       });
+    }
+    if (kind !== "query" && !servesWritesFor(c.env, teakUserId)) {
+      return appJson(501, notServedBody(fn.name));
     }
     const vault = vaultFor(c.env, teakUserId ?? NO_USER_VAULT);
     const body = await c.req.text();
@@ -237,11 +248,20 @@ export interface V1OperationCall {
 
 /**
  * Whether teak-api answers the operation here: every read, and a write it
- * has ported where writes are on (never for a shadow call).
+ * has ported where writes are on, for the caller's account once it is known
+ * (never for a shadow call).
  */
-export const servesV1Operation = (env: Env, call: V1OperationCall) =>
+export const servesV1Operation = (
+  env: Env,
+  call: V1OperationCall,
+  teakUserId?: string
+) =>
   call.method === "GET" ||
-  (writesOn(env) && !call.shadow && servesV1Write(call.operationId));
+  ((teakUserId === undefined
+    ? servesAnyWrites(env)
+    : servesWritesFor(env, teakUserId)) &&
+    !call.shadow &&
+    servesV1Write(call.operationId));
 
 /**
  * Runs one `/v1` operation for a caller already authorized, in its vault:
@@ -252,7 +272,7 @@ export const serveV1Operation = async (
   caller: V1Caller,
   call: V1OperationCall
 ): Promise<Response> => {
-  if (!servesV1Operation(env, call)) {
+  if (!servesV1Operation(env, call, caller.teakUserId)) {
     return v1Answer(501, notServedBody(call.operationId));
   }
   const vault = vaultFor(env, caller.teakUserId);

@@ -10,6 +10,7 @@ import {
 } from "@teak/files-protocol";
 import type { Env } from "../env";
 import { vaultFor } from "../vault/userVault";
+import { servesAnyWrites, servesWritesFor } from "../writeAccess";
 
 // The public API's request limits on teak-api, as `publicApi/http/auth.ts`
 // and `rateLimiter.ts` keep them on Convex. Each caller's own limit
@@ -91,8 +92,6 @@ export const edgeRateLimitCharge = async (
 /** The shared bucket's key (`INVALID_API_AUTH_BUCKET_KEY`). */
 const INVALID_API_AUTH_KEY = "public-api-invalid-auth";
 
-const chargesHere = (env: Env) => env.TEAK_API_SERVES_WRITES === "true";
-
 /**
  * `limitInvalidApiAuth`, for a credential that didn't check out: null while
  * the shared limit holds, else the refusal to answer instead.
@@ -102,7 +101,7 @@ export const limitInvalidAuth = async (
   request: Request
 ): Promise<RateLimitRefusal | null> => {
   const limiter = env.INVALID_AUTH_LIMITER;
-  if (!(chargesHere(env) && limiter)) {
+  if (!(servesAnyWrites(env) && limiter)) {
     return null;
   }
   if ((await edgeRateLimitCharge(env, request)) !== null) {
@@ -123,7 +122,7 @@ export const limitApiRequest = async (
   request: Request,
   caller: { rateLimitKey: string; teakUserId: string }
 ): Promise<RateLimitRefusal | null> => {
-  if (!chargesHere(env)) {
+  if (!servesWritesFor(env, caller.teakUserId)) {
     return null;
   }
   if ((await edgeRateLimitCharge(env, request)) === "owner") {

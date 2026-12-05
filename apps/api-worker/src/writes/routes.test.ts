@@ -271,3 +271,60 @@ describe("/v1 with writes on", () => {
     expect(response.status).toBe(501);
   });
 });
+
+describe("writes for listed accounts only", () => {
+  const mintKey = async () =>
+    (
+      await insertKey(drizzle(world.d1, { schema: globalSchema }), {
+        name: "Default API key",
+        now: Date.now(),
+        ownerId: TEAK_USER,
+        scopes: ["full_access"],
+      })
+    ).key;
+  const v1Create = async (key: string, extra: Partial<Env>) =>
+    await app.request(
+      "/v1/cards",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ content: "From a listed account" }),
+      },
+      env(extra)
+    );
+  const darkExcept = (accounts?: string): Partial<Env> => ({
+    TEAK_API_SERVES_WRITES: undefined,
+    TEAK_API_WRITE_ACCOUNTS: accounts,
+  });
+
+  test("a listed account writes while every other stays refused", async () => {
+    fakeConvex();
+    const key = await mintKey();
+    expect((await v1Create(key, darkExcept(TEAK_USER))).status).toBe(200);
+    expect(
+      (
+        await appWrite(
+          "/app/cards/createCard",
+          { content: "From the app" },
+          darkExcept(` teak_someone , ${TEAK_USER}`)
+        )
+      ).status
+    ).toBe(200);
+    expect((await v1Create(key, darkExcept("teak_someone"))).status).toBe(501);
+    expect(
+      (
+        await appWrite(
+          "/app/cards/createCard",
+          { content: "Refused" },
+          darkExcept("teak_someone")
+        )
+      ).status
+    ).toBe(501);
+    expect((await v1Create(key, darkExcept())).status).toBe(501);
+    expect(
+      documents(world, vault.cards)
+        .map((card) => card.content)
+        .sort()
+    ).toEqual(["From a listed account", "From the app"]);
+  });
+});

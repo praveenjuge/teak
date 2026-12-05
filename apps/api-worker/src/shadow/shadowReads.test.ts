@@ -475,6 +475,22 @@ describe("keeping the copy recent", () => {
     });
   });
 
+  test("never copies over an account teak-api takes writes for", async () => {
+    const { db } = setup();
+    await noteShadowWrite(db, { at: 1000, teakUserId: USER });
+    const copied = await refreshShadowCopies(
+      {
+        GLOBAL_DB: db,
+        CONVEX_SITE_URL: "https://example.convex.site",
+        TEAK_API_WRITE_ACCOUNTS: USER,
+        WORKFLOW_RPC_SECRET: "secret",
+      } as Env,
+      () => Promise.reject(new Error("must not copy")),
+      () => 1000 + SHADOW_QUIET_MS + 1
+    );
+    expect(copied).toEqual([]);
+  });
+
   const copyEnv = (db: D1Database) =>
     ({
       GLOBAL_DB: db,

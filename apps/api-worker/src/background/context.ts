@@ -1,4 +1,5 @@
 import type { ReadEnv } from "../reads/context";
+import { servesWritesFor } from "../writeAccess";
 import type { WriteContext } from "../writes/context";
 import { runWrite, type WriteStores } from "../writes/run";
 import type { CoreEnv } from "./core";
@@ -18,11 +19,18 @@ export interface BackgroundEnv extends ReadEnv, CoreEnv {
   POSTHOG_PROJECT_TOKEN?: string;
   /** `"true"` where teak-api takes writes and starts background work. */
   TEAK_API_SERVES_WRITES?: string;
+  /** The accounts teak-api takes writes for when the switch above is off. */
+  TEAK_API_WRITE_ACCOUNTS?: string;
 }
 
-/** Background work runs only where writes do (`TEAK_API_SERVES_WRITES`). */
-export const servesBackgroundWork = (env: BackgroundEnv): boolean =>
-  env.TEAK_API_SERVES_WRITES === "true";
+/**
+ * Background work runs for an account only where its writes do
+ * (src/writeAccess.ts).
+ */
+export const servesBackgroundWork = (
+  env: BackgroundEnv,
+  teakUserId: string | null | undefined
+): boolean => servesWritesFor(env, teakUserId);
 
 export interface BackgroundContext {
   env: BackgroundEnv;

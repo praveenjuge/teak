@@ -15,6 +15,7 @@ import {
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { vaultFor } from "../vault/userVault";
+import { servesAnyWrites, servesWritesFor } from "../writeAccess";
 import {
   type FinalizeAttachmentArgs,
   finalizeAttachmentAnswer,
@@ -49,7 +50,9 @@ const json = (status: number, body: unknown): InboundAnswer => ({
 
 const NOT_SERVED = json(501, { error: "not_served" });
 
-const writesOn = (env: Env) => env.TEAK_API_SERVES_WRITES === "true";
+// Only for an account teak-api takes writes for (src/writeAccess.ts): the
+// sender's, once it is found.
+const writesOn = (env: Env) => servesAnyWrites(env);
 
 const byteLength = (value: unknown) =>
   new TextEncoder().encode(JSON.stringify(value ?? null)).byteLength;
@@ -75,6 +78,9 @@ export const serveInboundEmail = async (
   );
   if (!teakUserId) {
     return json(404, { error: "unknown_sender" });
+  }
+  if (!servesWritesFor(env, teakUserId)) {
+    return NOT_SERVED;
   }
   return await vaultFor(env, teakUserId).serveInbound({
     email,
@@ -112,6 +118,9 @@ export const serveInboundAttachment = async (
   if (!(receipt && isVaultName(receipt.teakUserId))) {
     return json(404, { error: "unknown_attachment" });
   }
+  if (!servesWritesFor(env, receipt.teakUserId)) {
+    return NOT_SERVED;
+  }
   return await vaultFor(env, receipt.teakUserId).serveInbound({
     args: {
       fileKey: body.fileKey,
@@ -129,7 +138,7 @@ export const serveInboundInVault = async (
   bg: BackgroundContext,
   call: InboundCall
 ): Promise<InboundAnswer> => {
-  if (!servesBackgroundWork(bg.env)) {
+  if (!servesBackgroundWork(bg.env, bg.teakUserId)) {
     return NOT_SERVED;
   }
   return call.kind === "email"

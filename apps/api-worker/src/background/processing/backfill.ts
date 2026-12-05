@@ -153,7 +153,7 @@ export const releaseAiBackfillCards = (
  * Answers how many cards it queued.
  */
 export const runAiBackfill = async (bg: BackgroundContext): Promise<number> => {
-  if (!servesBackgroundWork(bg.env)) {
+  if (!servesBackgroundWork(bg.env, bg.teakUserId)) {
     return 0;
   }
   const { cards: claimed, exhausted } = await bg.write(claimAiBackfillCards);

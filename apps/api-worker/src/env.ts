@@ -50,6 +50,12 @@ export type Env = Omit<
    */
   TEAK_API_SERVES_WRITES?: string;
   /**
+   * Teak user IDs teak-api takes writes and runs background work for while
+   * `TEAK_API_SERVES_WRITES` is off, comma-separated (src/writeAccess.ts):
+   * a test account on the deployed Worker. Unset, no account.
+   */
+  TEAK_API_WRITE_ACCOUNTS?: string;
+  /**
    * Polar (src/billing/polar.ts), named as Convex names them: the API token
    * checkout and the portal use, its server (`sandbox` or `production`), and
    * the secret Polar's webhooks are signed with. Unset, billing links fail

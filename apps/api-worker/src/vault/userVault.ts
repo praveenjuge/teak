@@ -168,7 +168,7 @@ export class UserVault extends DurableObject<Env> {
     teakUserId: string,
     payload: unknown
   ): Promise<WorkflowRpcResponse> {
-    if (!servesBackgroundWork(this.env)) {
+    if (!servesBackgroundWork(this.env, teakUserId)) {
       return {
         error: { code: "gateway_closed", message: "teak-api takes no writes" },
         ok: false,
@@ -220,7 +220,7 @@ export class UserVault extends DurableObject<Env> {
     teakUserId: string,
     tasks: string[]
   ): Promise<{ failed: string[] }> {
-    if (!servesBackgroundWork(this.env)) {
+    if (!servesBackgroundWork(this.env, teakUserId)) {
       return { failed: [] };
     }
     this.rememberOwner(teakUserId);
@@ -243,7 +243,7 @@ export class UserVault extends DurableObject<Env> {
       return;
     }
     await runDueTasks(this.writeStores(), this.env, owner);
-    if (servesBackgroundWork(this.env)) {
+    if (servesBackgroundWork(this.env, owner)) {
       await runAlarmJobs(
         backgroundContext(this.writeStores(), this.env, owner)
       );
@@ -297,15 +297,14 @@ export class UserVault extends DurableObject<Env> {
       deletionAt !== null && vaultIsDeleting(stores)
         ? (deletionAt ?? Date.now())
         : null;
-    const jobs =
-      servesBackgroundWork(this.env) && this.owner()
-        ? nextAlarmJobAt({
-            docs: new VaultDocs(stores.vault),
-            env: this.env,
-            now: Date.now(),
-            vault: stores.vault,
-          })
-        : null;
+    const jobs = servesBackgroundWork(this.env, this.owner())
+      ? nextAlarmJobAt({
+          docs: new VaultDocs(stores.vault),
+          env: this.env,
+          now: Date.now(),
+          vault: stores.vault,
+        })
+      : null;
     const due = [nextTaskAt(stores), deleting, jobs].filter(
       (at): at is number => at !== null
     );

@@ -16,6 +16,7 @@ import { discoveryRoutes } from "./mcp/discovery";
 import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
 import { vaultFor } from "./vault/userVault";
+import { servesAllWrites } from "./writeAccess";
 
 interface AppEnv {
   Bindings: Env;
@@ -173,7 +174,8 @@ export const createApp = ({
   // Polar's webhooks, verified here (src/billing/polar.ts). Like every write,
   // only where teak-api takes writes, and only with Polar's signing secret.
   app.post("/polar/events", async (c) => {
-    if (c.env.TEAK_API_SERVES_WRITES !== "true") {
+    // Billing events reach every account, so only where all writes are on.
+    if (!servesAllWrites(c.env)) {
       return c.json(
         errorBody("NOT_SERVED", "teak-api doesn't take writes here yet"),
         501
