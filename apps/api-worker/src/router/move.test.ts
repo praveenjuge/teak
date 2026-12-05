@@ -62,6 +62,10 @@ const setup = (copies: CopyReport[], facts: Partial<ConvexMoveFacts> = {}) => {
         return Promise.resolve(new Map([["cards", digest("a")]]));
       },
       moveFacts: () => Promise.resolve(fakes.facts),
+      restartCards: (_id, cardIds) => {
+        fakes.calls.push(`restartCards:${cardIds.join(",")}`);
+        return Promise.resolve(cardIds.slice(0, 1));
+      },
       setMoved: (_id, moved) => {
         fakes.calls.push(`setMoved:${moved}`);
         if (fakes.facts) {
@@ -112,6 +116,7 @@ const setup = (copies: CopyReport[], facts: Partial<ConvexMoveFacts> = {}) => {
         fakes.vaultMarked = false;
         return Promise.resolve();
       },
+      unfinishedCards: () => Promise.resolve(["card_1", "card_2"]),
       takeAccount: () => {
         fakes.calls.push("takeAccount");
         fakes.vaultMarked = true;
@@ -204,8 +209,16 @@ describe("moveAccount", () => {
       backend: "convex",
       move_id: null,
     });
-    // The fence is taken back before the row returns to Convex.
-    expect(fakes.calls.slice(-2)).toEqual(["releaseAccount", "setMoved:false"]);
+    // The fence is taken back before the row returns to Convex, then Convex
+    // starts over the cards the copy found unfinished.
+    expect(fakes.calls.slice(-3)).toEqual([
+      "releaseAccount",
+      "setMoved:false",
+      "restartCards:card_1,card_2",
+    ]);
+    expect(result.steps.at(-1)?.detail).toMatchObject({
+      restarted: { candidates: 2, restarted: 1 },
+    });
     expect(fakes.facts?.moved).toBe(false);
     expect(fakes.vaultMarked).toBe(false);
   });
@@ -246,6 +259,8 @@ describe("moveAccount", () => {
     ]);
     expect(fakes.calls).not.toContain("copy");
     expect(fakes.calls).not.toContain("setMoved:true");
+    // Never fenced, so Convex's work ran on: nothing to restart.
+    expect(fakes.calls.some((c) => c.startsWith("restartCards"))).toBe(false);
     expect((await readAccount(db, USER))?.backend).toBe("convex");
   });
 

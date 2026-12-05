@@ -321,15 +321,21 @@ export const handleApiProxyRequest = async (
     moving.headers.set("Retry-After", String(ACCOUNT_RETRY_AFTER_SECONDS));
     return moving;
   }
+  // An event about no account (the product catalog) goes to both backends,
+  // and Polar is told it arrived only once both took it: otherwise it
+  // retries, and each backend takes a repeat as a no-op. teak-api's 501
+  // means it takes no writes yet, so it has nothing to keep.
+  let catalogOnTeakApi: Promise<boolean> | null = null;
   if (polar && !polarOwner && env.TEAK_API_EDGE) {
-    const service = env.TEAK_API_EDGE;
-    const copy = request.clone();
-    const headers = upstreamHeaders(request, publicHost, attestation);
-    ctx.waitUntil(
-      forwardToTeakApi(service, copy, upstreamPath, headers).then((answer) =>
-        answer.body?.cancel()
-      )
-    );
+    catalogOnTeakApi = forwardToTeakApi(
+      env.TEAK_API_EDGE,
+      request.clone(),
+      upstreamPath,
+      upstreamHeaders(request, publicHost, attestation)
+    ).then(async (answer) => {
+      await answer.body?.cancel();
+      return answer.ok || answer.status === 501;
+    });
   } else if (route?.backend === "cloudflare" && env.TEAK_API_EDGE) {
     return await forwardToTeakApi(
       env.TEAK_API_EDGE,
@@ -369,6 +375,15 @@ export const handleApiProxyRequest = async (
       502,
       "SERVICE_UNAVAILABLE",
       "The service is unreachable. Retry the request."
+    );
+  }
+
+  if (catalogOnTeakApi && !(await catalogOnTeakApi) && upstream.ok) {
+    await upstream.body?.cancel();
+    return errorResponse(
+      502,
+      "SERVICE_UNAVAILABLE",
+      "teak-api didn't take the event. Retry the request."
     );
   }
 

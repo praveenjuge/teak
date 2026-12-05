@@ -29,6 +29,7 @@ import {
   clearEmbeddingLeases,
   markServesAccount,
   restartUnfinishedCards,
+  unfinishedCardIds,
   unmarkServesAccount,
 } from "../router/vaultMove";
 import {
@@ -332,6 +333,11 @@ export class UserVault extends DurableObject<Env> {
   /** Hands the account back: a move that failed before it committed. */
   releaseAccount(): void {
     unmarkServesAccount(this.db as unknown as VaultDb);
+  }
+
+  /** The copied cards whose processing was unfinished on Convex. */
+  unfinishedCards(): string[] {
+    return unfinishedCardIds(this.db as unknown as VaultDb);
   }
 
   /**

@@ -1,7 +1,9 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { accountDeletionOwnsRows } from "./accountDeletion/gate";
+import { queueCardProcessing } from "./card/processingRuns";
 import { userVectorNamespace } from "./embedding/userVectors";
 import { getR2KeyPrefix } from "./storage/r2Keys";
 
@@ -42,8 +44,8 @@ export const refuseMovedAccount = (row: Doc<"users">): void => {
 /**
  * Marks one account as moved to Cloudflare, or back on Convex when `moved` is
  * false. teak-api's move job (apps/api-worker, src/router/move.ts) calls it
- * through the workflow RPC gateway once the routing table points the account
- * at teak-api.
+ * through the workflow RPC gateway while it holds the account, before it
+ * copies it, and takes it back when the move rolls back.
  */
 export const setMovedToCloudflare = internalMutation({
   args: { teakUserId: v.string(), moved: v.boolean() },
@@ -157,5 +159,48 @@ export const moveFacts = internalQuery({
       vectorNamespace: userVectorNamespace(teakUserId),
       workosUserId: row.workosUserId ?? null,
     };
+  },
+});
+
+/** The most cards one restart call takes. */
+export const MAX_RESTART_CARDS = 100;
+
+/**
+ * After a move rolled back: starts over each named card of the account whose
+ * processing is still unfinished here (a stage pending or in progress). While
+ * Convex was fenced its background work stood down, so a run that reached
+ * one of these cards then left it half done. teak-api names the cards its
+ * copy found unfinished; each is checked again here. Answers the cards it
+ * restarted. Nothing restarts while the account is still fenced or deleting.
+ */
+export const restartUnfinishedCards = internalMutation({
+  args: { teakUserId: v.string(), cardIds: v.array(v.string()) },
+  returns: v.array(v.id("cards")),
+  handler: async (ctx, { teakUserId, cardIds }) => {
+    if (cardIds.length > MAX_RESTART_CARDS) {
+      throw new Error(`At most ${MAX_RESTART_CARDS} cards per call`);
+    }
+    if (await accountDeletionOwnsRows(ctx, teakUserId)) {
+      return [];
+    }
+    const restarted: Id<"cards">[] = [];
+    for (const raw of cardIds) {
+      const cardId = ctx.db.normalizeId("cards", raw);
+      const card = cardId ? await ctx.db.get("cards", cardId) : null;
+      const unfinished = Object.values(card?.processingStatus ?? {}).some(
+        (stage) =>
+          stage?.status === "pending" || stage?.status === "in_progress"
+      );
+      if (
+        card &&
+        card.userId === teakUserId &&
+        card.isDeleted !== true &&
+        unfinished &&
+        (await queueCardProcessing(ctx, card._id))
+      ) {
+        restarted.push(card._id);
+      }
+    }
+    return restarted;
   },
 });

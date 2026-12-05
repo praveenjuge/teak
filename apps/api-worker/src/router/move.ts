@@ -15,6 +15,7 @@ import {
   type ConvexMoveFacts,
   type ConvexSource,
   convexMoveFacts,
+  restartConvexCards,
   setConvexMoved,
 } from "./convex";
 
@@ -41,13 +42,16 @@ import {
 //  7. start over, on teak-api, every card whose processing was underway
 //
 // A failure before the commit takes Convex's marker back, sets the row back
-// to `convex` and leaves the vault as it is, for inspection. After the commit nothing rolls back: a
+// to `convex`, has Convex start over the cards its fenced background work
+// left unfinished, and leaves the vault as it is, for inspection. After the commit nothing rolls back: a
 // rerun of the same account finishes what is left. Every step is logged in
 // D1 `account_move_steps`, under the run's row in `account_moves`.
 
 /** A little longer than the edge keeps a route. */
 export const ROUTE_SETTLE_MS = ACCOUNT_ROUTE_CACHE_MS + 5000;
 const MAX_COPY_PASSES = 3;
+/** Convex's `restartUnfinishedCards` takes at most this many cards a call. */
+const RESTART_BATCH = 100;
 /** A run whose last step is older than this died; a new run may take over. */
 export const STALE_MOVE_MS = 10 * 60_000;
 const COPY_BUSY_RETRIES = 6;
@@ -57,12 +61,14 @@ export interface MoveVault {
   finishMove: (teakUserId: string) => Promise<{ restarted: string[] }>;
   releaseAccount: () => Promise<void>;
   takeAccount: (teakUserId: string) => Promise<{ leasesCleared: number }>;
+  unfinishedCards: () => Promise<string[]>;
 }
 
 export interface MoveDeps {
   convex: {
     digests: (teakUserId: string) => Promise<Map<string, Digest>>;
     moveFacts: (teakUserId: string) => Promise<ConvexMoveFacts | null>;
+    restartCards: (teakUserId: string, cardIds: string[]) => Promise<string[]>;
     setMoved: (
       teakUserId: string,
       moved: boolean
@@ -116,6 +122,8 @@ export const moveDeps = (
     digests: (teakUserId) =>
       sourceDigests({ source: convexCopySource(source), userId: teakUserId }),
     moveFacts: (teakUserId) => convexMoveFacts(source, teakUserId),
+    restartCards: (teakUserId, cardIds) =>
+      restartConvexCards(source, teakUserId, cardIds),
     setMoved: (teakUserId, moved) => setConvexMoved(source, teakUserId, moved),
   },
   copy: (teakUserId, moveId) =>
@@ -132,6 +140,7 @@ export const moveDeps = (
     return {
       finishMove: (id) => vault.finishMove(id),
       releaseAccount: () => vault.releaseAccount(),
+      unfinishedCards: () => vault.unfinishedCards(),
       takeAccount: (id) => vault.takeAccount(id),
     };
   },
@@ -535,6 +544,17 @@ const rollBack = async (
       to: "convex",
       holder: null,
     }).catch((error: unknown) => message(error)));
+  // While fenced, Convex's background work stood down, so a card it was
+  // processing was left half done. The copy names the cards unfinished;
+  // Convex starts over those that still are.
+  if (
+    detail.backToConvex === true &&
+    log.steps.some((step) => step.step === "fence_convex")
+  ) {
+    detail.restarted = await restartOnConvex(deps, teakUserId).catch(
+      (error: unknown) => message(error)
+    );
+  }
   await log
     .record({
       step: "rollback",
@@ -542,4 +562,14 @@ const rollBack = async (
       detail,
     })
     .catch(() => undefined);
+};
+
+const restartOnConvex = async (deps: MoveDeps, teakUserId: string) => {
+  const cardIds = await deps.vault(teakUserId).unfinishedCards();
+  let restarted = 0;
+  for (let start = 0; start < cardIds.length; start += RESTART_BATCH) {
+    const batch = cardIds.slice(start, start + RESTART_BATCH);
+    restarted += (await deps.convex.restartCards(teakUserId, batch)).length;
+  }
+  return { candidates: cardIds.length, restarted };
 };

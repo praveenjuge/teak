@@ -55,6 +55,18 @@ export const convexMoveFacts = (source: ConvexSource, teakUserId: string) =>
     args: { teakUserId },
   });
 
+/** After a rolled-back move: Convex starts these cards over if still unfinished. */
+export const restartConvexCards = (
+  source: ConvexSource,
+  teakUserId: string,
+  cardIds: string[]
+) =>
+  callConvexRpc<string[]>(source, {
+    kind: "mutation",
+    name: getFunctionName(internal.accountMove.restartUnfinishedCards),
+    args: { teakUserId, cardIds },
+  });
+
 /** Sets Convex's moved marker, or takes it back. */
 export const setConvexMoved = (
   source: ConvexSource,

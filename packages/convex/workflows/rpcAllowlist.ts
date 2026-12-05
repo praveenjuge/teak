@@ -90,6 +90,7 @@ export const WORKFLOW_RPC_FUNCTIONS: ReadonlySet<string> = new Set<string>([
   "accountMove:findAccount",
   "accountMove:listAccountsPage",
   "accountMove:moveFacts",
+  "accountMove:restartUnfinishedCards",
   "accountMove:setMovedToCloudflare",
 ]);
 

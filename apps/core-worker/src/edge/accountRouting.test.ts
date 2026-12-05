@@ -300,4 +300,34 @@ describe("the proxy, by the account's backend", () => {
       "https://teak-api.internal/polar/events",
     ]);
   });
+
+  test("a catalog event is acknowledged only once teak-api took it too", async () => {
+    let status = 500;
+    const router: AccountRouterService = {
+      fetch: () => Promise.resolve(new Response(null, { status })),
+      route: () => Promise.resolve(on("convex")),
+    };
+    const env = { ...ENV, TEAK_API_EDGE: router };
+    const deliver = async () => {
+      const upstream = convex();
+      const answer = await handleApiProxyRequest(
+        new Request("https://teakvault.com/api/polar/events", {
+          body: JSON.stringify({ type: "product.updated", data: { id: "p" } }),
+          method: "POST",
+        }),
+        env,
+        ctx,
+        { fetcher: upstream.fetcher }
+      );
+      expect(upstream.calls).toHaveLength(1);
+      return answer?.status;
+    };
+    // teak-api failed: Polar retries, and Convex takes the repeat.
+    expect(await deliver()).toBe(502);
+    // teak-api takes no writes yet: nothing to keep there.
+    status = 501;
+    expect(await deliver()).toBe(200);
+    status = 202;
+    expect(await deliver()).toBe(200);
+  });
 });

@@ -256,4 +256,38 @@ describe("what teak-api's router and move job read", () => {
     ).toEqual({ deleted: false });
     expect(await cardCount(t)).toBe(1);
   });
+  test("after a rolled-back move, cards left unfinished start over, and only then", async () => {
+    const { t, owner } = await setup();
+    const unfinished = await owner.mutation(api.cards.createCard, {
+      content: "Half processed",
+    });
+    const finished = await owner.mutation(api.cards.createCard, {
+      content: "Done",
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.patch("cards", unfinished, {
+        processingStatus: {
+          metadata: { status: "in_progress", startedAt: 1 },
+        },
+      });
+      await ctx.db.patch("cards", finished, { processingStatus: {} });
+    });
+    const rev = async () =>
+      (await t.run((ctx) => ctx.db.get("cards", unfinished)))?.processingRev;
+    const before = await rev();
+    const restart = () =>
+      t.mutation(internal.accountMove.restartUnfinishedCards, {
+        teakUserId: OWNER,
+        cardIds: [unfinished, finished, "not-a-card"],
+      });
+
+    // Still fenced: nothing restarts.
+    await setMoved(t, true);
+    expect(await restart()).toEqual([]);
+    expect(await rev()).toBe(before);
+
+    await setMoved(t, false);
+    expect(await restart()).toEqual([unfinished]);
+    expect(await rev()).toBe((before ?? 0) + 1);
+  });
 });
