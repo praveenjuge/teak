@@ -170,19 +170,13 @@ export type AppWritePrepare = Omit<PrepareContext, "teakUserId"> & {
   teakUserId: string | null;
 };
 
-/** Runs an account write (src/writes/account) for the session. */
-const runAccountWrite = async (
+/** An account write's context (src/writes/account) for the caller. */
+export const accountContext = (
   stores: WriteStores,
-  prepare: AppWritePrepare,
-  write: AccountWrite,
-  body: string
-): Promise<ReadResponse> => {
-  const parsed = parseAppArgs(write.args, body);
-  if ("answer" in parsed) {
-    return parsed.answer;
-  }
+  prepare: AppWritePrepare
+): AccountContext => {
   const { teakUserId } = prepare;
-  const ctx: AccountContext = {
+  return {
     ...(teakUserId
       ? { background: backgroundContext(stores, prepare.env, teakUserId) }
       : {}),
@@ -209,6 +203,20 @@ const runAccountWrite = async (
       return runWrite(stores, { ...prepare, teakUserId }, work);
     },
   };
+};
+
+/** Runs an account write (src/writes/account) for the session. */
+const runAccountWrite = async (
+  stores: WriteStores,
+  prepare: AppWritePrepare,
+  write: AccountWrite,
+  body: string
+): Promise<ReadResponse> => {
+  const parsed = parseAppArgs(write.args, body);
+  if ("answer" in parsed) {
+    return parsed.answer;
+  }
+  const ctx = accountContext(stores, prepare);
   try {
     const result = await write.run(ctx, parsed.args);
     return appAnswer(200, convexToJson((result ?? null) as Value));

@@ -7,8 +7,9 @@ import {
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
 import type { ReadEnv, SessionCaller } from "../reads/context";
-import { respond } from "../reads/v1/envelope";
-import { runAppWrite } from "./app";
+import { gatewayHeaders, respond } from "../reads/v1/envelope";
+import { disconnectApplication } from "./account/workos";
+import { accountContext, runAppWrite } from "./app";
 import type { WriteStores } from "./run";
 import { runV1Write } from "./v1/serve";
 
@@ -36,6 +37,13 @@ export type WriteCall =
       params: Record<string, string>;
       teakUserId: string;
       url: string;
+    }
+  | {
+      /** A Connect grant's disconnect (src/auth/oauthDisconnect.ts). */
+      kind: "oauthDisconnect";
+      principal: { clientId: string; consentId: string; workosUserId: string };
+      requestUrl: string;
+      teakUserId: string;
     };
 
 export const serveWrite = async (
@@ -44,6 +52,22 @@ export const serveWrite = async (
   call: WriteCall
 ): Promise<ReadResponse> => {
   const now = Date.now();
+  if (call.kind === "oauthDisconnect") {
+    const ctx = accountContext(stores, {
+      env,
+      global: stores.global,
+      now,
+      requestUrl: call.requestUrl,
+      session: null,
+      teakUserId: call.teakUserId,
+    });
+    const status = await disconnectApplication(ctx, call.principal);
+    return {
+      status,
+      body: "",
+      headers: [...gatewayHeaders(), ["Cache-Control", "no-store"]],
+    };
+  }
   if (call.kind === "app") {
     return await runAppWrite(
       stores,

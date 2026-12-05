@@ -6,6 +6,7 @@ import {
 } from "@teak/convex/shared/appApiContract";
 import { parseBearer } from "@teak/convex/shared/bearer";
 import { matchPublicApiOperation } from "@teak/convex/shared/publicApiContract";
+import { jwtSubject } from "./accountRouting";
 import type { EdgeIdentity } from "./edgeIdentity";
 import { isMcpPathname } from "./mcpEdge";
 
@@ -101,21 +102,6 @@ export const shadowRequestKind = (
     match.operationId === "getApiDiscovery"
     ? null
     : "read";
-};
-
-/** The `sub` of a JWT's payload, unverified: it only picks the account. */
-const jwtSubject = (token: string): string | null => {
-  const payload = token.split(".")[1];
-  if (!payload) {
-    return null;
-  }
-  try {
-    const json = atob(payload.replace(/-/gu, "+").replace(/_/gu, "/"));
-    const { sub } = JSON.parse(json) as { sub?: unknown };
-    return typeof sub === "string" ? sub : null;
-  } catch {
-    return null;
-  }
 };
 
 /**

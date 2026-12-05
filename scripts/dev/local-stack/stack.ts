@@ -21,6 +21,7 @@ import { localBackendEnv } from "./backend.ts";
 import {
   EMULATOR_API_KEY,
   EMULATOR_CLIENT_ID,
+  edgeApiUrl,
   emulatorWebEnv,
   stackUrls,
 } from "./config.ts";
@@ -43,8 +44,14 @@ export const STACK_LOG_PATH = join(dirname(STATE_PATH), "stack.log");
  * the web app signs in and calls the app API there, and API, CLI and MCP
  * clients call it. Convex still runs beside it, for the account copy, the
  * E2E seeds and what teak-api doesn't serve until phase 13.
+ *
+ * With `routed`, teak-api runs as production's does: it takes writes only
+ * for accounts its routing table puts on it, and every client calls the
+ * Core Worker's edge proxy (`urls.apiOrigin`), which sends each account to
+ * its backend. Accounts start on Convex; `scripts/dev/move-account.ts`
+ * moves one.
  */
-export type StackBackend = "convex" | "teak-api";
+export type StackBackend = "convex" | "routed" | "teak-api";
 
 export interface StackOptions {
   backend?: StackBackend;
@@ -91,6 +98,7 @@ export const startStack = async (
 ): Promise<RunningStack> => {
   const { ports } = options;
   const backend = options.backend ?? "convex";
+  const runsTeakApi = backend !== "convex";
   const urls = stackUrls(ports);
   const busy: number[] = [];
   for (const port of [
@@ -101,7 +109,7 @@ export const startStack = async (
     ports.emulatorUpstream,
     ports.coreWorker,
     ports.coreWorkerInspector,
-    ...(backend === "teak-api" ? [ports.teakApi, ports.teakApiInspector] : []),
+    ...(runsTeakApi ? [ports.teakApi, ports.teakApiInspector] : []),
   ]) {
     if (await isPortInUse(port)) {
       busy.push(port);
@@ -150,9 +158,7 @@ export const startStack = async (
     }
   );
   const log = createWriteStream(STACK_LOG_PATH);
-  const coreWorker = startCoreWorker(ports, log, env, {
-    teakApi: backend === "teak-api",
-  });
+  const coreWorker = startCoreWorker(ports, log, env, { backend });
   let teakApi: RunningTeakApi | null = null;
   for (const stream of [convex.stdout, convex.stderr]) {
     stream?.pipe(log);
@@ -164,7 +170,7 @@ export const startStack = async (
   const { save: saveState, state } = recordStartingStack(ROOT, {
     ...(options.watch ? { local: true } : {}),
     // From the start, so a second `--teak-api --detach` sees the same stack.
-    ...(backend === "teak-api" ? { backend } : {}),
+    ...(runsTeakApi ? { backend } : {}),
     groups: [convex.pid, coreWorker.child.pid].filter(
       (pid): pid is number => pid !== undefined
     ),
@@ -213,7 +219,7 @@ export const startStack = async (
   convex.once("exit", backendExited);
 
   try {
-    if (backend === "teak-api") {
+    if (runsTeakApi) {
       teakApi = await startTeakApi(
         ports,
         log,
@@ -229,6 +235,7 @@ export const startStack = async (
           },
           fresh: true,
           kind: "e2e",
+          servesWrites: backend === "teak-api",
           signal: teakApiAbort.signal,
           workos: {
             apiBaseUrl: urls.emulatorOrigin,
@@ -253,7 +260,8 @@ export const startStack = async (
     if (teakApi) {
       state.urls = {
         ...urls,
-        apiOrigin: teakApi.origin,
+        // A routed stack's clients go through the edge, as in production.
+        apiOrigin: backend === "routed" ? edgeApiUrl(ports) : teakApi.origin,
         teakApiOrigin: teakApi.origin,
       };
     }

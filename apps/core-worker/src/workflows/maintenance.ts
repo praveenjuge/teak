@@ -29,8 +29,8 @@ import {
 } from "./runtime";
 
 const CARD_CLEANUP_BATCH = 10;
-// Each page re-reads the cards that failed before it, so a run that keeps
-// failing ends here rather than reading past a growing skip list.
+// A run whose deletes keep failing ends here rather than trying every card
+// in Trash; the rest wait for the next run.
 const MAX_FAILED_CARDS = 100;
 const EXPORT_CLEANUP_BATCH = 25;
 const MAX_PAGES = 1000;
@@ -103,48 +103,44 @@ const cleanUpCards = async ({ convex, run }: TaskContext) => {
     Promise.resolve(Date.now() - TRASH_RETENTION_MS)
   );
   let cleaned = 0;
-  const skipped = new Set<string>();
+  let failed = 0;
+  // Each step result carries the cursor, so a replayed run resumes where it
+  // left off. A card left behind the cursor (one whose delete failed, or a
+  // moved account's) waits for the next run without holding up the rest.
+  let cursor: string | null = null;
   for await (const result of stepPages(
     step,
     "clean up cards",
     CONVEX_STEP,
     async () => {
       const startedAt = Date.now();
-      const failedIds: string[] = [];
+      let next = cursor;
       let deleted = 0;
+      let pageFailed = 0;
       for (;;) {
-        if (skipped.size + failedIds.length >= MAX_FAILED_CARDS) {
-          return { deleted, failedIds, more: false };
-        }
-        const limit = CARD_CLEANUP_BATCH + skipped.size + failedIds.length;
-        const candidates = await convex.query(
+        const page = await convex.query(
           internal.card.trashCleanup.getCardsPendingCleanup,
-          { limit, olderThan: cutoff }
+          { cursor: next, limit: CARD_CLEANUP_BATCH, olderThan: cutoff }
         );
-        const fresh = candidates.filter(
-          (row) => !(skipped.has(row._id) || failedIds.includes(row._id))
-        );
-        for (const candidate of fresh) {
+        for (const candidate of page.cards) {
           if (await cleanUpCard(convex, candidate._id, cutoff)) {
             deleted += 1;
           } else {
-            failedIds.push(candidate._id);
+            pageFailed += 1;
           }
         }
-        if (candidates.length < limit || fresh.length === 0) {
-          return { deleted, failedIds, more: false };
-        }
-        if (!withinBudget(startedAt)) {
-          return { deleted, failedIds, more: true };
+        next = page.cursor;
+        const more = !page.done && failed + pageFailed < MAX_FAILED_CARDS;
+        if (!(more && withinBudget(startedAt))) {
+          return { cursor: next, deleted, failed: pageFailed, more };
         }
       }
     },
     { maxPages: MAX_PAGES }
   )) {
     cleaned += result.deleted;
-    for (const id of result.failedIds) {
-      skipped.add(id);
-    }
+    failed += result.failed;
+    cursor = result.cursor;
     if (!result.more) {
       break;
     }

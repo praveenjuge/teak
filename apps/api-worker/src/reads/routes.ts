@@ -11,6 +11,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
 import { isBootstrapFunction, serveBootstrap } from "../auth/bootstrap";
+import { serveOAuthDisconnect } from "../auth/oauthDisconnect";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { WorkosSession } from "../auth/workosSession";
@@ -18,11 +19,7 @@ import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { shadowCallerOf } from "../shadow/caller";
 import { vaultFor } from "../vault/userVault";
-import {
-  servesAllWrites,
-  servesAnyWrites,
-  servesWritesFor,
-} from "../writeAccess";
+import { servesAnyWrites, servesWritesFor } from "../writeAccess";
 import { servesAppWrite } from "../writes/app";
 import { servesV1Write } from "../writes/v1/serve";
 import { appAnswer, appApiHeaders, type ReadResponse } from "./appApi";
@@ -66,11 +63,6 @@ const v1Answer = (
   body: unknown,
   headers: Record<string, string> = {}
 ) => fromReadResponse(respond({ status, body, headers }));
-
-// Writes run where they're on for everyone, or for the caller's account
-// alone (src/writeAccess.ts). Where they're on for no one, a write answers
-// 501 before its caller is even resolved.
-const writesOn = (env: Env) => servesAllWrites(env);
 
 /** The verified session and the Teak owner it resolves to, if any. */
 const sessionCaller = async (
@@ -119,7 +111,9 @@ export const readRoutes = () => {
     // Sign-in's bootstrap may run for a WorkOS user with no Teak owner yet,
     // so it runs here, not in a vault.
     if (isBootstrapFunction(fn.name)) {
-      if (!writesOn(c.env) || shadowCaller) {
+      // Where writes are on for some account; `serveBootstrap` decides
+      // whether this one signs in here.
+      if (shadowCaller || !(await servesAnyWrites(c.env))) {
         return appJson(501, notServedBody(fn.name));
       }
       const verified = c.get("session") as WorkosSession | undefined;
@@ -135,7 +129,11 @@ export const readRoutes = () => {
     }
     if (
       kind !== "query" &&
-      !(servesAnyWrites(c.env) && !shadowCaller && servesAppWrite(fn.name))
+      !(
+        !shadowCaller &&
+        servesAppWrite(fn.name) &&
+        (await servesAnyWrites(c.env))
+      )
     ) {
       return appJson(501, notServedBody(fn.name));
     }
@@ -153,7 +151,7 @@ export const readRoutes = () => {
         error: "The session isn't the shadowed account's",
       });
     }
-    if (kind !== "query" && !servesWritesFor(c.env, teakUserId)) {
+    if (kind !== "query" && !(await servesWritesFor(c.env, teakUserId))) {
       return appJson(501, notServedBody(fn.name));
     }
     const vault = vaultFor(c.env, teakUserId ?? NO_USER_VAULT);
@@ -191,6 +189,11 @@ export const readRoutes = () => {
       return v1Answer(404, { code: "NOT_FOUND", error: "No such route" });
     }
     const shadowCaller = shadowCallerOf(c.req.raw);
+    // A Connect grant's disconnect answers with no body and needs no live
+    // token, so it runs outside the `/v1` operations.
+    if (match.operationId === "disconnectOAuthConsent" && !shadowCaller) {
+      return await serveOAuthDisconnect(c.env, c.req.raw);
+    }
     const call: V1OperationCall = {
       body: c.req.method === "GET" ? "" : await c.req.text(),
       idempotencyKey: c.req.header("Idempotency-Key") ?? null,
@@ -200,7 +203,7 @@ export const readRoutes = () => {
       shadow: Boolean(shadowCaller),
       url: c.req.url,
     };
-    if (!servesV1Operation(c.env, call)) {
+    if (!(await servesV1Operation(c.env, call))) {
       return v1Answer(501, notServedBody(match.operationId));
     }
     let caller: V1Caller | null = shadowCaller
@@ -251,17 +254,17 @@ export interface V1OperationCall {
  * has ported where writes are on, for the caller's account once it is known
  * (never for a shadow call).
  */
-export const servesV1Operation = (
+export const servesV1Operation = async (
   env: Env,
   call: V1OperationCall,
   teakUserId?: string
-) =>
+): Promise<boolean> =>
   call.method === "GET" ||
-  ((teakUserId === undefined
-    ? servesAnyWrites(env)
-    : servesWritesFor(env, teakUserId)) &&
-    !call.shadow &&
-    servesV1Write(call.operationId));
+  (!call.shadow &&
+    servesV1Write(call.operationId) &&
+    (teakUserId === undefined
+      ? await servesAnyWrites(env)
+      : await servesWritesFor(env, teakUserId)));
 
 /**
  * Runs one `/v1` operation for a caller already authorized, in its vault:
@@ -272,7 +275,7 @@ export const serveV1Operation = async (
   caller: V1Caller,
   call: V1OperationCall
 ): Promise<Response> => {
-  if (!servesV1Operation(env, call, caller.teakUserId)) {
+  if (!(await servesV1Operation(env, call, caller.teakUserId))) {
     return v1Answer(501, notServedBody(call.operationId));
   }
   const vault = vaultFor(env, caller.teakUserId);

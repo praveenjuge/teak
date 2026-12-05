@@ -1,28 +1,57 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
+import {
+  internalMutation,
+  internalQuery,
+  type QueryCtx,
+} from "../_generated/server";
+import { accountMovedToCloudflare } from "../accountDeletion/gate";
 import { deleteCardForever } from "./deleteCard";
 
+const createAccountMovedGate = (ctx: QueryCtx) => {
+  const moved = new Map<string, Promise<boolean>>();
+  return (userId: string): Promise<boolean> => {
+    let result = moved.get(userId);
+    if (!result) {
+      result = accountMovedToCloudflare(ctx, userId);
+      moved.set(userId, result);
+    }
+    return result;
+  };
+};
+
+/**
+ * One page of cards trashed before `olderThan`, oldest first. The caller
+ * carries `cursor` to the next call, so cards left behind (a moved account's,
+ * which teak-api empties itself, or one whose delete failed) never hold back
+ * the cards trashed after them.
+ */
 export const getCardsPendingCleanup = internalQuery({
   args: {
     olderThan: v.number(),
     limit: v.number(),
+    cursor: v.union(v.string(), v.null()),
   },
-  returns: v.array(
-    v.object({
-      _id: v.id("cards"),
-    })
-  ),
-  handler: async (ctx, { olderThan, limit }) => {
-    const candidates = await ctx.db
+  returns: v.object({
+    cards: v.array(v.object({ _id: v.id("cards") })),
+    cursor: v.string(),
+    done: v.boolean(),
+  }),
+  handler: async (ctx, { olderThan, limit, cursor }) => {
+    const page = await ctx.db
       .query("cards")
       .withIndex("by_isDeleted_deletedAt", (q) =>
         q.eq("isDeleted", true).gte("deletedAt", 0).lt("deletedAt", olderThan)
       )
-      .take(limit);
-
-    return candidates.map((card) => ({
-      _id: card._id,
-    }));
+      .paginate({ cursor, numItems: limit });
+    const movedOwner = createAccountMovedGate(ctx);
+    const cards: { _id: Id<"cards"> }[] = [];
+    for (const card of page.page) {
+      if (!(await movedOwner(card.userId))) {
+        cards.push({ _id: card._id });
+      }
+    }
+    return { cards, cursor: page.continueCursor, done: page.isDone };
   },
 });
 
@@ -45,7 +74,7 @@ export const cleanupDeletedCard = internalMutation({
     const isEligible =
       card.isDeleted === true && deletedAt !== null && deletedAt < cutoff;
 
-    if (!isEligible) {
+    if (!isEligible || (await accountMovedToCloudflare(ctx, card.userId))) {
       return { deleted: false };
     }
 

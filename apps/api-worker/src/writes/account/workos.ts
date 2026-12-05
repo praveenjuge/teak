@@ -235,7 +235,7 @@ const revokeOthers = async (ctx: AccountContext) => {
 const MAX_APP_PAGES = 20;
 const WORKOS_APP_TIMEOUT_MS = 10_000;
 
-const consentRows = (ctx: AccountContext, consentId: string) =>
+const consentRows = (ctx: Pick<AccountContext, "global">, consentId: string) =>
   ctx.global
     .select()
     .from(workosConsents)
@@ -279,8 +279,8 @@ const findApp = async (
  * `applicationDisconnect.check`: whether the consent may be disconnected by
  * this WorkOS user and app, and whose it is.
  */
-const checkConsent = async (
-  ctx: AccountContext,
+export const checkConsent = async (
+  ctx: Pick<AccountContext, "global">,
   principal: { clientId: string; consentId: string; workosUserId: string }
 ): Promise<
   | { status: "denied" }
@@ -391,7 +391,7 @@ const recordRevocation = async (
 };
 
 /** `disconnectApplication`: 204 done, 401 refused, 503 WorkOS unavailable. */
-const disconnectApplication = async (
+export const disconnectApplication = async (
   ctx: AccountContext,
   principal: { clientId: string; consentId: string; workosUserId: string }
 ): Promise<204 | 401 | 503> => {

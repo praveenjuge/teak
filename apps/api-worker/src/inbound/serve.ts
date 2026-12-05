@@ -62,7 +62,7 @@ export const serveInboundEmail = async (
   env: Env,
   payload: unknown
 ): Promise<InboundAnswer> => {
-  if (!writesOn(env)) {
+  if (!(await writesOn(env))) {
     return NOT_SERVED;
   }
   if (byteLength(payload) > INBOUND_EMAIL_MAX_REQUEST_BYTES) {
@@ -79,7 +79,7 @@ export const serveInboundEmail = async (
   if (!teakUserId) {
     return json(404, { error: "unknown_sender" });
   }
-  if (!servesWritesFor(env, teakUserId)) {
+  if (!(await servesWritesFor(env, teakUserId))) {
     return NOT_SERVED;
   }
   return await vaultFor(env, teakUserId).serveInbound({
@@ -94,7 +94,7 @@ export const serveInboundAttachment = async (
   env: Env,
   body: unknown
 ): Promise<InboundAnswer> => {
-  if (!writesOn(env)) {
+  if (!(await writesOn(env))) {
     return NOT_SERVED;
   }
   if (byteLength(body) > MAX_ATTACHMENT_REQUEST_BYTES) {
@@ -118,7 +118,7 @@ export const serveInboundAttachment = async (
   if (!(receipt && isVaultName(receipt.teakUserId))) {
     return json(404, { error: "unknown_attachment" });
   }
-  if (!servesWritesFor(env, receipt.teakUserId)) {
+  if (!(await servesWritesFor(env, receipt.teakUserId))) {
     return NOT_SERVED;
   }
   return await vaultFor(env, receipt.teakUserId).serveInbound({
@@ -138,7 +138,7 @@ export const serveInboundInVault = async (
   bg: BackgroundContext,
   call: InboundCall
 ): Promise<InboundAnswer> => {
-  if (!servesBackgroundWork(bg.env, bg.teakUserId)) {
+  if (!servesBackgroundWork(bg.env, bg.stores.vault)) {
     return NOT_SERVED;
   }
   return call.kind === "email"

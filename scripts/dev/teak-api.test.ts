@@ -45,6 +45,7 @@ describe("teakApiConfig", () => {
     ]);
     expect(config.vars).toEqual({
       FEATURE: "on",
+      NEW_ACCOUNT_BACKEND: "convex",
       TEAK_API_SERVES_WRITES: "true",
       WORKOS_CLIENT_ID: "client_01LOCAL",
     });
@@ -76,6 +77,7 @@ describe("teakApiConfig", () => {
       expect(config).not.toHaveProperty(key);
     }
     expect(config.vars).toEqual({
+      NEW_ACCOUNT_BACKEND: "convex",
       TEAK_API_SERVES_WRITES: "true",
       WORKOS_CLIENT_ID: "client_01LOCAL",
     });
@@ -88,6 +90,13 @@ describe("teakApiConfig", () => {
     ).toHaveProperty("TEAK_API_SERVES_WRITES", "true");
   });
 
+  test("leaves writes to the routing table on a routed stack", () => {
+    expect(
+      teakApiConfig({ fresh: true, kind: "e2e", servesWrites: false, workos })
+        .vars
+    ).not.toHaveProperty("TEAK_API_SERVES_WRITES");
+  });
+
   test("points the account copy at its Convex deployment, with the local token", () => {
     const copySource = {
       convexSiteUrl: "http://127.0.0.1:3211",
@@ -97,6 +106,7 @@ describe("teakApiConfig", () => {
       teakApiConfig({ copySource, fresh: true, kind: "e2e", workos }).vars
     ).toEqual({
       CONVEX_SITE_URL: "http://127.0.0.1:3211",
+      NEW_ACCOUNT_BACKEND: "convex",
       // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
       TEAK_API_SERVES_WRITES: "true",

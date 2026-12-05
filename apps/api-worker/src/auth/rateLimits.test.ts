@@ -6,6 +6,7 @@ import {
   sha256Hex,
 } from "@teak/files-protocol";
 import type { Env } from "../env";
+import { fakeD1, migratedGlobalDb } from "../test/storage";
 import {
   edgeRateLimitCharge,
   limitApiRequest,
@@ -41,6 +42,7 @@ const attested = async (charge?: "owner" | "unknown_credential") => {
 const envWith = (fields: Partial<Env>) =>
   ({
     FILES_SIGNING_SECRET: SECRET,
+    GLOBAL_DB: fakeD1(migratedGlobalDb()),
     TEAK_API_SERVES_WRITES: "true",
     ...fields,
   }) as Env;

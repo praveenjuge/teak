@@ -10,7 +10,7 @@ import {
   type PlannedUpload,
 } from "./convex";
 import { buildPayload, maxBodyBytes } from "./payload";
-import { type InboundTarget, inboundTarget } from "./target";
+import { type InboundTarget, inboundConfigured, inboundTarget } from "./target";
 import type { Deps, EmailEnv, InboundMessage } from "./types";
 
 // Save by email. Mail to save@<INBOUND_EMAIL_DOMAIN> from a Teak account's
@@ -165,8 +165,7 @@ export const handleEmail = async (
     reject("too_big", REJECT_TOO_BIG);
     return;
   }
-  const target = inboundTarget(env);
-  if (!target) {
+  if (!inboundConfigured(env)) {
     // Thrown, so the sender retries once the Worker is configured.
     throw new Error("email_worker_not_configured");
   }
@@ -181,6 +180,11 @@ export const handleEmail = async (
   if (!verdict.ok) {
     reject(verdict.reason, REJECT_CANT_SAVE);
     return;
+  }
+  // Thrown while the sender's account moves, so the sender retries.
+  const target = await inboundTarget(env, verdict.from);
+  if (!target) {
+    throw new Error("email_worker_not_configured");
   }
   const attachments = selectAttachments(email);
   const result = await ingestEmail(

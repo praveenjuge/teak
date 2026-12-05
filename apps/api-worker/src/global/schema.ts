@@ -264,6 +264,8 @@ export const apiKeys = sqliteTable(
     index("api_keys_lookup_prefix").on(t.lookupPrefix),
     index("api_keys_owner_status").on(t.ownerId, t.status),
     index("api_keys_owner_env_status").on(t.ownerId, t.env, t.status),
+    // The edge routes a `/v1` call by its key's owner (src/router).
+    index("api_keys_hash").on(t.hash),
   ]
 );
 
@@ -339,4 +341,66 @@ export const sweepRuns = sqliteTable(
     finishedAt: whole("finished_at"),
   },
   (table) => [index("sweep_runs_started").on(table.startedAt)]
+);
+
+// The account router (src/router): which backend serves each account while
+// Teak moves off Convex, and what each move did. teak-api's own tables:
+// never copied, and never pruned by a copy.
+
+/**
+ * One account's backend: `convex` until it moves, `moving` while the move
+ * job copies it (the edge refuses its writes), then `cloudflare`, when its
+ * vault here is the source of truth. An account with no row is new, and goes
+ * where `NEW_ACCOUNT_BACKEND` says.
+ */
+export const accounts = sqliteTable(
+  "accounts",
+  {
+    teakUserId: text("teak_user_id").primaryKey(),
+    workosUserId: text("workos_user_id"),
+    backend: text("backend", {
+      enum: ["convex", "moving", "cloudflare"],
+    }).notNull(),
+    /** The move that holds the account while it is `moving`. */
+    moveId: text("move_id"),
+    createdAt: whole("created_at").notNull(),
+    updatedAt: whole("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("accounts_workos_user").on(t.workosUserId),
+    index("accounts_backend").on(t.backend),
+  ]
+);
+
+/** One run of the move job for one account (src/router/move.ts). */
+export const accountMoves = sqliteTable(
+  "account_moves",
+  {
+    id: text("id").primaryKey(),
+    teakUserId: text("teak_user_id").notNull(),
+    startedAt: whole("started_at").notNull(),
+    /** Last step finished, so a stuck move can be told from a running one. */
+    heartbeatAt: whole("heartbeat_at").notNull(),
+    finishedAt: whole("finished_at"),
+    /** `running`, then `moved`, `rolled_back` or `failed` (after the commit). */
+    outcome: text("outcome", {
+      enum: ["running", "moved", "rolled_back", "failed"],
+    }).notNull(),
+    error: text("error"),
+  },
+  (t) => [index("account_moves_user_started").on(t.teakUserId, t.startedAt)]
+);
+
+/** Each step a move ran, in order, with what it found. */
+export const accountMoveSteps = sqliteTable(
+  "account_move_steps",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    moveId: text("move_id").notNull(),
+    step: text("step").notNull(),
+    outcome: text("outcome", { enum: ["ok", "failed", "skipped"] }).notNull(),
+    detail: json("detail"),
+    at: whole("at").notNull(),
+  },
+  (t) => [index("account_move_steps_move").on(t.moveId, t.id)]
 );

@@ -93,11 +93,10 @@ describe("UserVault", () => {
     });
   });
 
-  test("opens its gateway for a listed account while writes are off", async () => {
+  test("opens its gateway and alarm work once it serves its account", async () => {
     const db = new Database(":memory:");
     const vault = await wakeVault(db, {
       GLOBAL_DB: fakeD1(migratedGlobalDb()),
-      TEAK_API_WRITE_ACCOUNTS: "teak_listed",
       WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
     });
     const complete = {
@@ -105,13 +104,64 @@ describe("UserVault", () => {
       kind: "mutation",
       name: "workflowDispatch:complete",
     };
-    expect(await vault.serveGateway("teak_listed", complete)).toEqual({
-      ok: true,
-      value: null,
-    });
-    expect(await vault.serveGateway("teak_other", complete)).toMatchObject({
+    expect(await vault.serveGateway("teak_moved", complete)).toMatchObject({
       error: { code: "gateway_closed" },
       ok: false,
     });
+    expect(vault.takeAccount("teak_moved")).toEqual({ leasesCleared: 0 });
+    expect(vault.servesAccount()).toBe(true);
+    expect(await vault.serveGateway("teak_moved", complete)).toEqual({
+      ok: true,
+      value: null,
+    });
+    vault.releaseAccount();
+    expect(await vault.serveGateway("teak_moved", complete)).toMatchObject({
+      error: { code: "gateway_closed" },
+      ok: false,
+    });
+  });
+
+  test("serves an account born here from its setup on", async () => {
+    const db = new Database(":memory:");
+    const vault = await wakeVault(db, {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()),
+      WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+    });
+    expect(vault.servesAccount()).toBe(false);
+    await vault.setUpNewAccount({
+      email: "e2e-person@example.org",
+      platform: "web",
+      teakUserId: "teak_born_here",
+    });
+    // Its background work (gateway, alarm, sweeps) asks this mark.
+    expect(vault.servesAccount()).toBe(true);
+  });
+
+  test("refuses the copy's writes once it serves its account", async () => {
+    const db = new Database(":memory:");
+    const vault = await wakeVault(db, {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()),
+      WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+    });
+    const row = {
+      id: "k57folder0000000000000000000000",
+      creation_time: 1,
+      created_at: 1,
+      kind: "manual",
+      name: "Design",
+      name_key: "design",
+      updated_at: 1,
+      user_id: "teak_moved",
+    };
+    expect(vault.copyWrite("folders", [row])).toEqual({
+      failed: [],
+      written: 1,
+    });
+    vault.takeAccount("teak_moved");
+    expect(() => vault.copyWrite("folders", [row])).toThrow(/on teak-api/);
+    expect(() => vault.copyRemove("folders", [row.id])).toThrow(/on teak-api/);
+    expect(vault.copyIds("folders")).toEqual([row.id]);
+    vault.releaseAccount();
+    expect(vault.copyRemove("folders", [row.id])).toBe(1);
   });
 });

@@ -81,6 +81,23 @@ describe("startMaintenanceTask", () => {
   });
 });
 
+// Convex's paginated read over Trash: the cursor is a position in the
+// original order, so cards deleted behind it are never read again.
+const trashPages =
+  (order: string[], inTrash: (id: string) => boolean = () => true) =>
+  ({ cursor, limit }: Record<string, unknown>) => {
+    const start = cursor === null ? 0 : Number(cursor);
+    const end = start + (limit as number);
+    return {
+      cards: order
+        .slice(start, end)
+        .filter(inTrash)
+        .map((_id) => ({ _id })),
+      cursor: String(end),
+      done: end >= order.length,
+    };
+  };
+
 describe("card cleanup", () => {
   test("pages through every card past retention, then prunes tombstones", async () => {
     const trash = Array.from({ length: 23 }, (_, index) => `card-${index}`);
@@ -91,8 +108,9 @@ describe("card cleanup", () => {
         trash.splice(trash.indexOf(cardId as string), 1);
         return { deleted: true };
       },
-      "card/trashCleanup:getCardsPendingCleanup": ({ limit }) =>
-        trash.slice(0, limit as number).map((_id) => ({ _id })),
+      "card/trashCleanup:getCardsPendingCleanup": trashPages([...trash], (id) =>
+        trash.includes(id)
+      ),
       "publicApiTombstones:pruneExpiredCardTombstones": () => ({
         deleted: 0,
         hasMore: false,
@@ -122,8 +140,9 @@ describe("card cleanup", () => {
         trash.splice(trash.indexOf(cardId as string), 1);
         return { deleted: true };
       },
-      "card/trashCleanup:getCardsPendingCleanup": ({ limit }) =>
-        trash.slice(0, limit as number).map((_id) => ({ _id })),
+      "card/trashCleanup:getCardsPendingCleanup": trashPages([...trash], (id) =>
+        trash.includes(id)
+      ),
       "publicApiTombstones:pruneExpiredCardTombstones": () => ({
         deleted: 0,
         hasMore: false,
@@ -147,8 +166,9 @@ describe("card cleanup", () => {
         trash.splice(trash.indexOf(cardId as string), 1);
         return { deleted: true };
       },
-      "card/trashCleanup:getCardsPendingCleanup": ({ limit }) =>
-        trash.slice(0, limit as number).map((_id) => ({ _id })),
+      "card/trashCleanup:getCardsPendingCleanup": trashPages([...trash], (id) =>
+        trash.includes(id)
+      ),
       "publicApiTombstones:pruneExpiredCardTombstones": () => ({
         deleted: 0,
         hasMore: false,
@@ -167,8 +187,9 @@ describe("card cleanup", () => {
     }));
     const test = setup("card-cleanup", {
       "card/trashCleanup:cleanupDeletedCard": () => ({ deleted: false }),
-      "card/trashCleanup:getCardsPendingCleanup": ({ limit }) =>
-        stuck.slice(0, limit as number),
+      "card/trashCleanup:getCardsPendingCleanup": trashPages(
+        stuck.map((card) => card._id)
+      ),
       "publicApiTombstones:pruneExpiredCardTombstones": () => ({
         deleted: 0,
         hasMore: false,
@@ -184,16 +205,15 @@ describe("card cleanup", () => {
     expect(tried).toEqual(stuck.map((card) => card._id));
   });
 
-  test("a run stops once too many cards have failed, so no read grows past a bound", async () => {
-    const stuck = Array.from({ length: 500 }, (_, index) => ({
-      _id: `card-${index}`,
-    }));
+  test("a run stops once too many cards have failed", async () => {
+    const stuck = Array.from({ length: 500 }, (_, index) => `card-${index}`);
     const limits: number[] = [];
+    const pages = trashPages(stuck);
     const test = setup("card-cleanup", {
       "card/trashCleanup:cleanupDeletedCard": () => ({ deleted: false }),
-      "card/trashCleanup:getCardsPendingCleanup": ({ limit }) => {
-        limits.push(limit as number);
-        return stuck.slice(0, limit as number);
+      "card/trashCleanup:getCardsPendingCleanup": (args) => {
+        limits.push(args.limit as number);
+        return pages(args);
       },
       "publicApiTombstones:pruneExpiredCardTombstones": () => ({
         deleted: 0,
@@ -204,10 +224,35 @@ describe("card cleanup", () => {
     expect(await runMaintenance(test.run, { convex: test.convex })).toEqual({
       cleaned: 0,
     });
-    expect(Math.max(...limits)).toBeLessThanOrEqual(110);
-    expect(
-      test.callsTo("card/trashCleanup:cleanupDeletedCard").length
-    ).toBeLessThanOrEqual(100);
+    expect(new Set(limits)).toEqual(new Set([10]));
+    expect(test.callsTo("card/trashCleanup:cleanupDeletedCard")).toHaveLength(
+      100
+    );
+  });
+
+  test("pages with nothing to clean don't end the run before a later card", async () => {
+    // A moved account's cards fill the first pages: Convex passes them over.
+    const moved = Array.from({ length: 35 }, (_, index) => `moved-${index}`);
+    const trash = ["card-good"];
+    const test = setup("card-cleanup", {
+      "card/trashCleanup:cleanupDeletedCard": ({ cardId }) => {
+        trash.splice(trash.indexOf(cardId as string), 1);
+        return { deleted: true };
+      },
+      "card/trashCleanup:getCardsPendingCleanup": trashPages(
+        [...moved, "card-good"],
+        (id) => trash.includes(id)
+      ),
+      "publicApiTombstones:pruneExpiredCardTombstones": () => ({
+        deleted: 0,
+        hasMore: false,
+      }),
+    });
+
+    expect(await runMaintenance(test.run, { convex: test.convex })).toEqual({
+      cleaned: 1,
+    });
+    expect(trash).toEqual([]);
   });
 });
 

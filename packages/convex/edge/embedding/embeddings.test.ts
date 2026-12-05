@@ -1012,6 +1012,31 @@ describe("ledger repair", () => {
     }
   });
 
+  test("an account that moved to Cloudflare has nothing embedded here", async () => {
+    const calls = stubWorker();
+    const t = setup();
+    const lost = await insertOldCard(t, "due when the account moved", {
+      dueAt: Date.now() - 2 * HOUR,
+    });
+    await t.run((ctx) =>
+      ctx.db.insert("users", {
+        email: "moved@example.org",
+        emailVerified: true,
+        movedToCloudflareAt: Date.now(),
+        teakUserId: USER,
+      })
+    );
+    const before = await rowOf(t, lost);
+
+    await sweep(t);
+    await runScheduled(t);
+    const result = await backfill(t, { dryRun: false, force: true });
+
+    expect(calls).toEqual([]);
+    expect(await rowOf(t, lost)).toEqual(before);
+    expect(result.totals.queued).toBe(0);
+  });
+
   test("the sweep retries a vector delete that gave up a day ago", async () => {
     const calls = stubWorker();
     const t = setup();

@@ -101,7 +101,7 @@ export const limitInvalidAuth = async (
   request: Request
 ): Promise<RateLimitRefusal | null> => {
   const limiter = env.INVALID_AUTH_LIMITER;
-  if (!(servesAnyWrites(env) && limiter)) {
+  if (!(limiter && (await servesAnyWrites(env)))) {
     return null;
   }
   if ((await edgeRateLimitCharge(env, request)) !== null) {
@@ -122,7 +122,7 @@ export const limitApiRequest = async (
   request: Request,
   caller: { rateLimitKey: string; teakUserId: string }
 ): Promise<RateLimitRefusal | null> => {
-  if (!servesWritesFor(env, caller.teakUserId)) {
+  if (!(await servesWritesFor(env, caller.teakUserId))) {
     return null;
   }
   if ((await edgeRateLimitCharge(env, request)) === "owner") {

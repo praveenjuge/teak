@@ -1,9 +1,10 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
+import { UPDATE_REQUIRED_ERROR } from "../accountMove";
 import { startVaultSetup } from "../card/defaultCards";
-import { readSignupsPaused } from "../env";
+import { readNewAccountsOnCloudflare, readSignupsPaused } from "../env";
 import { SIGNUP_PLATFORMS, signupMethodFromWorkos } from "../shared/analytics";
 import {
   isStorableEmail,
@@ -154,6 +155,10 @@ export const linkWorkosUser = internalMutation({
     }
     if (readSignupsPaused()) {
       return quarantine("signups_frozen");
+    }
+    // New accounts are born on teak-api: one Convex doesn't know is there.
+    if (readNewAccountsOnCloudflare()) {
+      throw new ConvexError(UPDATE_REQUIRED_ERROR);
     }
     if (!(WORKOS_USER_ID.test(args.workosUserId) && isStorableEmail(email))) {
       throw new Error("Invalid WorkOS creation input");

@@ -10,6 +10,7 @@ import {
   type StackPorts,
   stackUrls,
 } from "./config.ts";
+import type { StackBackend } from "./stack.ts";
 
 // The Core Worker on the E2E stack: `wrangler dev` in local mode, with
 // Workflows, Queues, R2, KV, Durable Objects and Analytics Engine emulated by
@@ -78,14 +79,18 @@ const E2E_TEAK_API_WORKER = "teak-api-e2e";
 export const E2E_CORE_WORKER = "teak-files-e2e";
 
 /**
- * `teakApi`: the stack runs teak-api too, so Save by email goes there
- * (`inboundTarget`, apps/core-worker/src/email/target.ts) over its
- * `InboundEmail` entrypoint instead of to local Convex.
+ * `teak-api`: the stack runs teak-api for every account, so Save by email
+ * goes there (`inboundTarget`, apps/core-worker/src/email/target.ts) over its
+ * `InboundEmail` entrypoint instead of to local Convex. `routed`: teak-api
+ * runs as in production, and the edge proxy and Save by email ask its
+ * routing table (`TEAK_API_EDGE`) where each account goes.
  */
 export const coreWorkerConfigs = (
   ports: StackPorts,
-  { teakApi = false }: { teakApi?: boolean } = {}
+  { backend = "convex" }: { backend?: StackBackend } = {}
 ) => {
+  const teakApi = backend === "teak-api";
+  const routed = backend === "routed";
   const deployed = readDeployedWorker();
   const compatibilityDate = deployed.compatibility_date;
   const urls = stackUrls(ports);
@@ -163,7 +168,16 @@ export const coreWorkerConfigs = (
         entrypoint: "FakeVectorize",
         service: FAKE_AI_WORKER,
       },
-      ...(teakApi
+      ...(routed
+        ? [
+            {
+              binding: "TEAK_API_EDGE",
+              entrypoint: "EdgeRouter",
+              service: E2E_TEAK_API_WORKER,
+            },
+          ]
+        : []),
+      ...(teakApi || routed
         ? [
             {
               binding: "TEAK_API_INBOUND",
@@ -210,7 +224,7 @@ export const startCoreWorker = (
   ports: StackPorts,
   log: NodeJS.WritableStream,
   env: NodeJS.ProcessEnv = process.env,
-  options: { teakApi?: boolean } = {}
+  options: { backend?: StackBackend } = {}
 ): RunningCoreWorker => {
   rmSync(STATE_DIR, { force: true, recursive: true });
   mkdirSync(STATE_DIR, { recursive: true });

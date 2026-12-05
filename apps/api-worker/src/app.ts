@@ -16,7 +16,7 @@ import { discoveryRoutes } from "./mcp/discovery";
 import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
 import { vaultFor } from "./vault/userVault";
-import { servesAllWrites } from "./writeAccess";
+import { servesAnyWrites, servesWritesFor } from "./writeAccess";
 
 interface AppEnv {
   Bindings: Env;
@@ -171,19 +171,22 @@ export const createApp = ({
   app.use("/app/*", checkSession(keySet, { required: false }));
   app.openapi(sessionRoute, (c) => c.json(c.get("session"), 200));
 
-  // Polar's webhooks, verified here (src/billing/polar.ts). Like every write,
-  // only where teak-api takes writes, and only with Polar's signing secret.
+  // Polar's webhooks, verified here (src/billing/polar.ts). The edge sends an
+  // account's events to the backend that serves it and the rest (products)
+  // to both, so teak-api keeps D1's billing rows where any writes are on and
+  // records an account's event only once the account is on teak-api.
   app.post("/polar/events", async (c) => {
-    // Billing events reach every account, so only where all writes are on.
-    if (!servesAllWrites(c.env)) {
+    if (!(await servesAnyWrites(c.env))) {
       return c.json(
         errorBody("NOT_SERVED", "teak-api doesn't take writes here yet"),
         501
       );
     }
-    return await handlePolarWebhook(c.req.raw, c.env, (event) =>
-      vaultFor(c.env, event.teakUserId).recordAccountEvent(event)
-    );
+    return await handlePolarWebhook(c.req.raw, c.env, async (event) => {
+      if (await servesWritesFor(c.env, event.teakUserId)) {
+        await vaultFor(c.env, event.teakUserId).recordAccountEvent(event);
+      }
+    });
   });
 
   app.route(

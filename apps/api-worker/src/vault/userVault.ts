@@ -6,7 +6,11 @@ import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import migrations from "../../migrations/vault/migrations.js";
 import type { NewAccount } from "../auth/bootstrap";
 import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
-import { backgroundContext, servesBackgroundWork } from "../background/context";
+import {
+  backgroundContext,
+  servesBackgroundWork,
+  vaultServesAccount,
+} from "../background/context";
 import { serveGateway } from "../background/gateway";
 import { GATEWAY_FUNCTIONS } from "../background/registry";
 import { runVaultSweeps } from "../background/vaultSweeps";
@@ -21,6 +25,13 @@ import { type InboundCall, serveInboundInVault } from "../inbound/serve";
 import type { ReadResponse } from "../reads/appApi";
 import type { VaultDb } from "../reads/context";
 import { type ReadCall, serveRead } from "../reads/serve";
+import {
+  clearEmbeddingLeases,
+  markServesAccount,
+  restartUnfinishedCards,
+  unfinishedCardIds,
+  unmarkServesAccount,
+} from "../router/vaultMove";
 import {
   continueAccountDeletion,
   vaultIsDeleting,
@@ -132,6 +143,10 @@ export class UserVault extends DurableObject<Env> {
    */
   async setUpNewAccount(account: NewAccount): Promise<void> {
     this.rememberOwner(account.teakUserId);
+    // Born here, with a `cloudflare` row from its first request
+    // (src/auth/bootstrap.ts): the vault is its account's own from the
+    // start, so its background work runs.
+    markServesAccount(this.db as unknown as VaultDb, Date.now());
     await runWrite(
       this.writeStores(),
       {
@@ -168,7 +183,7 @@ export class UserVault extends DurableObject<Env> {
     teakUserId: string,
     payload: unknown
   ): Promise<WorkflowRpcResponse> {
-    if (!servesBackgroundWork(this.env, teakUserId)) {
+    if (!this.servesWork()) {
       return {
         error: { code: "gateway_closed", message: "teak-api takes no writes" },
         ok: false,
@@ -220,7 +235,7 @@ export class UserVault extends DurableObject<Env> {
     teakUserId: string,
     tasks: string[]
   ): Promise<{ failed: string[] }> {
-    if (!servesBackgroundWork(this.env, teakUserId)) {
+    if (!this.servesWork()) {
       return { failed: [] };
     }
     this.rememberOwner(teakUserId);
@@ -243,7 +258,7 @@ export class UserVault extends DurableObject<Env> {
       return;
     }
     await runDueTasks(this.writeStores(), this.env, owner);
-    if (servesBackgroundWork(this.env, owner)) {
+    if (this.servesWork()) {
       await runAlarmJobs(
         backgroundContext(this.writeStores(), this.env, owner)
       );
@@ -287,6 +302,76 @@ export class UserVault extends DurableObject<Env> {
       .run();
   }
 
+  /** Background work runs here: the vault is its account's (or all are). */
+  private servesWork(): boolean {
+    return servesBackgroundWork(this.env, this.db as unknown as VaultDb);
+  }
+
+  // A move (src/router/move.ts) hands the account to this vault through
+  // these.
+
+  /** Whether the vault is its account's source of truth. */
+  servesAccount(): boolean {
+    return vaultServesAccount(this.db as unknown as VaultDb);
+  }
+
+  /**
+   * Makes the vault its account's source of truth, just before the routing
+   * table says `cloudflare`: copies stop landing here, and the leases
+   * Convex's embedding job held on copied rows are cleared. Answers how many
+   * leases it cleared.
+   */
+  takeAccount(teakUserId: string): { leasesCleared: number } {
+    this.rememberOwner(teakUserId);
+    const vault = this.db as unknown as VaultDb;
+    return this.ctx.storage.transactionSync(() => {
+      markServesAccount(vault, Date.now());
+      return { leasesCleared: clearEmbeddingLeases(vault) };
+    });
+  }
+
+  /** Hands the account back: a move that failed before it committed. */
+  releaseAccount(): void {
+    unmarkServesAccount(this.db as unknown as VaultDb);
+  }
+
+  /** The copied cards whose processing was unfinished on Convex. */
+  unfinishedCards(): string[] {
+    return unfinishedCardIds(this.db as unknown as VaultDb);
+  }
+
+  /**
+   * Once the account is on teak-api: starts over the cards whose processing
+   * was underway on Convex, and arms the alarm for the vault's background
+   * work. Answers the cards it restarted.
+   */
+  async finishMove(teakUserId: string): Promise<{ restarted: string[] }> {
+    if (!this.servesAccount()) {
+      throw new Error("This vault doesn't serve its account yet");
+    }
+    const restarted = await runWrite(
+      this.writeStores(),
+      {
+        env: this.env,
+        global: this.writeStores().global,
+        now: Date.now(),
+        teakUserId,
+      },
+      (ctx) => restartUnfinishedCards(ctx)
+    );
+    await this.armAlarm();
+    return { restarted };
+  }
+
+  /** The copy tool never writes to a vault that serves its account. */
+  private assertCopyable(): void {
+    if (this.servesAccount()) {
+      throw new Error(
+        "This account is on teak-api: its vault is its own, so a copy from Convex would overwrite it"
+      );
+    }
+  }
+
   /**
    * Sets the alarm for the next vault task, or for an account deletion
    * running here (now, or at `deletionAt` after a failure), if either waits.
@@ -297,14 +382,15 @@ export class UserVault extends DurableObject<Env> {
       deletionAt !== null && vaultIsDeleting(stores)
         ? (deletionAt ?? Date.now())
         : null;
-    const jobs = servesBackgroundWork(this.env, this.owner())
-      ? nextAlarmJobAt({
-          docs: new VaultDocs(stores.vault),
-          env: this.env,
-          now: Date.now(),
-          vault: stores.vault,
-        })
-      : null;
+    const jobs =
+      this.owner() && this.servesWork()
+        ? nextAlarmJobAt({
+            docs: new VaultDocs(stores.vault),
+            env: this.env,
+            now: Date.now(),
+            vault: stores.vault,
+          })
+        : null;
     const due = [nextTaskAt(stores), deleting, jobs].filter(
       (at): at is number => at !== null
     );
@@ -334,6 +420,7 @@ export class UserVault extends DurableObject<Env> {
 
   /** Stores copied rows of a Convex table, one page in one transaction. */
   copyWrite(table: string, rows: Row[]): WriteResult {
+    this.assertCopyable();
     const codec = vaultCodec(table);
     return this.ctx.storage.transactionSync(() =>
       vaultStore.write(this.ctx.storage.sql, codec, rows)
@@ -347,6 +434,7 @@ export class UserVault extends DurableObject<Env> {
 
   /** Deletes rows the source no longer has. */
   copyRemove(table: string, ids: string[]): number {
+    this.assertCopyable();
     const codec = vaultCodec(table);
     return this.ctx.storage.transactionSync(() =>
       vaultStore.remove(this.ctx.storage.sql, codec, ids)

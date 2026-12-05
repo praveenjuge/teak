@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { internalMutation } from "../_generated/server";
-import { getAccountDeletionState } from "../accountDeletion/gate";
+import { accountDeletionOwnsRows } from "../accountDeletion/gate";
 import { isCoreWorkerConfigured } from "../storage/coreWorkerClient";
 import { classifyEmbeddingRow, queueCardEmbedding } from "./state";
 import { buildEmbeddingText } from "./text";
@@ -128,7 +128,7 @@ export const backfillEmbeddings = internalMutation({
       }
       let deleting = deletingAccounts.get(card.userId);
       if (deleting === undefined) {
-        deleting = Boolean(await getAccountDeletionState(ctx, card.userId));
+        deleting = await accountDeletionOwnsRows(ctx, card.userId);
         deletingAccounts.set(card.userId, deleting);
       }
       if (deleting) {

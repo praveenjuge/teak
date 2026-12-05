@@ -1,40 +1,47 @@
-// Whom teak-api takes writes and runs background work for. Two switches:
-// `TEAK_API_SERVES_WRITES` (`"true"`) turns them on for every account, which
-// only the local stacks set; `TEAK_API_WRITE_ACCOUNTS`, a comma-separated
-// list of Teak user IDs, turns them on for those accounts alone, so a
-// deployed teak-api that is otherwise dark can run a test account end to end
-// while every other account stays on Convex. Never list a shadowed account:
-// its vault is a copy of Convex that the shadow refresh rewrites (and skips
-// while it is listed). Work that belongs to no one account (sign-in's
-// bootstrap, Polar's webhooks, the global crons) follows the first switch
-// only.
+import {
+  accountBackend,
+  hasCloudflareAccounts,
+  newAccountBackend,
+} from "./router/accounts";
+
+// Whom teak-api takes writes and runs background work for. An account's
+// writes are on exactly while the routing table says `cloudflare`
+// (src/router/accounts.ts): the move job sets it once the account's copy is
+// checked, and a sign-up born here starts with it. `TEAK_API_SERVES_WRITES`
+// (`"true"`) turns writes on for every account, which only the local stacks
+// set. Work that belongs to no one account (the global crons) follows that
+// switch alone.
+//
+// Inside a vault, background work asks the vault's own mark instead
+// (`UserVault.servesAccount`), set in the same step as the row.
 
 interface WriteAccessEnv {
+  GLOBAL_DB: D1Database;
+  NEW_ACCOUNT_BACKEND?: string;
   TEAK_API_SERVES_WRITES?: string;
-  TEAK_API_WRITE_ACCOUNTS?: string;
 }
 
 /** Writes are on for every account (the local stacks). */
-export const servesAllWrites = (env: WriteAccessEnv): boolean =>
-  env.TEAK_API_SERVES_WRITES === "true";
-
-/** The accounts `TEAK_API_WRITE_ACCOUNTS` names. */
-export const writeAccounts = (env: WriteAccessEnv): ReadonlySet<string> =>
-  new Set(
-    (env.TEAK_API_WRITE_ACCOUNTS ?? "")
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean)
-  );
+export const servesAllWrites = (env: {
+  TEAK_API_SERVES_WRITES?: string;
+}): boolean => env.TEAK_API_SERVES_WRITES === "true";
 
 /** Writes and background work are on for this account. */
-export const servesWritesFor = (
+export const servesWritesFor = async (
   env: WriteAccessEnv,
   teakUserId: string | null | undefined
-): boolean =>
+): Promise<boolean> =>
   servesAllWrites(env) ||
-  (Boolean(teakUserId) && writeAccounts(env).has(teakUserId as string));
+  (Boolean(teakUserId) &&
+    (await accountBackend(env.GLOBAL_DB, teakUserId as string)) ===
+      "cloudflare");
 
-/** Writes are on for at least one account. */
-export const servesAnyWrites = (env: WriteAccessEnv): boolean =>
-  servesAllWrites(env) || writeAccounts(env).size > 0;
+/**
+ * Writes may be on for some account: every account here, or at least one
+ * on teak-api, or new accounts born here. Checks that need no caller yet
+ * answer 501 early when this is false.
+ */
+export const servesAnyWrites = async (env: WriteAccessEnv): Promise<boolean> =>
+  servesAllWrites(env) ||
+  newAccountBackend(env) === "cloudflare" ||
+  (await hasCloudflareAccounts(env.GLOBAL_DB));

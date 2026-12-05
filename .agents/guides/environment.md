@@ -67,9 +67,11 @@ Locally, beside the shared dev deployment, its `WORKFLOW_RPC_SECRET` goes only
 in the ignored `.agents/.state/teak-api/dev/.dev.vars`; never the production
 one. `TEAK_API_SERVES_WRITES`, which turns teak-api's writes on, is set only
 by the local configs; never put it on the deployed Worker before its accounts
-move. `TEAK_API_WRITE_ACCOUNTS` (comma-separated Teak user IDs) turns writes and
-background work on for those accounts alone on the deployed Worker: only a
-test account Praveen names, never a shadowed account, and only with his OK.
+move. Since phase 14 the routing table (D1 `accounts`) decides which accounts
+teak-api takes writes for; `TEAK_API_WRITE_ACCOUNTS` is gone, and an account
+moves only with `POST /internal/accounts/<id>/move`, with Praveen's OK.
+`NEW_ACCOUNT_BACKEND` (teak-api var and Convex env, both `convex`) says where
+new accounts are born; flipping it is phase 15, and both sides flip together.
 
 teak-api's reads answer as Convex's do from the same deployment values, so
 before its answers can match production's it needs the production Convex

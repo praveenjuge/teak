@@ -1,11 +1,17 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { isVaultName, type WorkflowRpcResponse } from "@teak/files-protocol";
+import {
+  type AccountRoute,
+  type AccountRouteKey,
+  isVaultName,
+  type WorkflowRpcResponse,
+} from "@teak/files-protocol";
 import { createApp } from "./app";
 import { handleSweepBatch, runBackgroundCrons } from "./background/sweeps";
 import { runAccountCopy } from "./copy/run";
 import type { Env } from "./env";
 import type { InboundAnswer } from "./inbound/ingest";
 import { serveInboundAttachment, serveInboundEmail } from "./inbound/serve";
+import { routeAccount } from "./router/accounts";
 import { asShadowRead } from "./shadow/caller";
 import { refreshShadowCopies } from "./shadow/freshness";
 import {
@@ -36,6 +42,23 @@ export class ShadowReads extends WorkerEntrypoint<Env> {
 
   async noteWrite(input: { at: number; teakUserId: string }): Promise<void> {
     await noteShadowWrite(this.env.GLOBAL_DB, input);
+  }
+}
+
+/**
+ * The routing table (src/router/accounts.ts) and the app, for the Core
+ * Worker's edge proxy, Save by email and Polar's webhooks over the
+ * `TEAK_API_EDGE` service binding: never on the internet. `route` answers
+ * which backend serves the account a request names; `fetch` runs a request
+ * the edge sends here because the answer was teak-api.
+ */
+export class EdgeRouter extends WorkerEntrypoint<Env> {
+  async route(key: AccountRouteKey): Promise<AccountRoute> {
+    return await routeAccount(this.env, key);
+  }
+
+  override async fetch(request: Request): Promise<Response> {
+    return await app.fetch(request, this.env, this.ctx);
   }
 }
 

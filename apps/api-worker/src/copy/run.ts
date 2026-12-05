@@ -6,6 +6,7 @@ import {
 } from "@teak/files-protocol";
 import { getFunctionName } from "convex/server";
 import type { Env } from "../env";
+import { readAccount } from "../router/accounts";
 import { vaultFor } from "../vault/userVault";
 import type { ConvexDocument } from "./codec";
 import {
@@ -33,45 +34,58 @@ export const copySourceConfig = (env: Env) => {
     : null;
 };
 
-export const convexCopySource = (
+/**
+ * One signed call to the Convex deployment's workflow RPC gateway, as the
+ * Core Worker makes them. A 401, 403 or 503 throws `CopyRefusedError`.
+ */
+export const callConvexRpc = async <T>(
   { secret, siteUrl }: { secret: string; siteUrl: string },
+  call: { args: unknown; kind: "mutation" | "query"; name: string },
+  fetcher: typeof fetch = fetch
+): Promise<T> => {
+  const body = JSON.stringify(call);
+  const signed = await signWorkflowRpcRequest({
+    body,
+    convexSiteUrl: siteUrl,
+    secret,
+  });
+  const response = await fetcher(signed.url, {
+    body,
+    headers: signed.headers,
+    method: "POST",
+    redirect: "manual",
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+  });
+  if ([401, 403, 503].includes(response.status)) {
+    await response.body?.cancel();
+    throw new CopyRefusedError(`Convex refused the call (${response.status})`);
+  }
+  const envelope = (await response
+    .json()
+    .catch(() => null)) as WorkflowRpcResponse | null;
+  if (!(response.ok && envelope)) {
+    throw new Error(`Convex answered ${response.status}`);
+  }
+  if (!envelope.ok) {
+    throw new Error(envelope.error.message);
+  }
+  return envelope.value as T;
+};
+
+export const convexCopySource = (
+  source: { secret: string; siteUrl: string },
   fetcher: typeof fetch = fetch
 ): CopySource => ({
-  async readPage(table, userId, cursor, numItems) {
-    const body = JSON.stringify({
-      kind: "query",
-      name: READ_PAGE,
-      args: { table, userId, cursor, numItems },
-    });
-    const signed = await signWorkflowRpcRequest({
-      body,
-      convexSiteUrl: siteUrl,
-      secret,
-    });
-    const response = await fetcher(signed.url, {
-      body,
-      headers: signed.headers,
-      method: "POST",
-      redirect: "manual",
-      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
-    });
-    if ([401, 403, 503].includes(response.status)) {
-      await response.body?.cancel();
-      throw new CopyRefusedError(
-        `Convex refused the read (${response.status})`
-      );
-    }
-    const envelope = (await response
-      .json()
-      .catch(() => null)) as WorkflowRpcResponse | null;
-    if (!(response.ok && envelope)) {
-      throw new Error(`Convex answered ${response.status}`);
-    }
-    if (!envelope.ok) {
-      throw new Error(envelope.error.message);
-    }
-    return envelope.value as { cursor: string | null; docs: ConvexDocument[] };
-  },
+  readPage: (table, userId, cursor, numItems) =>
+    callConvexRpc<{ cursor: string | null; docs: ConvexDocument[] }>(
+      source,
+      {
+        kind: "query",
+        name: READ_PAGE,
+        args: { table, userId, cursor, numItems },
+      },
+      fetcher
+    ),
 });
 
 export const copyTargets = (env: Env, userId: string): CopyTargets => {
@@ -101,14 +115,44 @@ export const copyTargets = (env: Env, userId: string): CopyTargets => {
   };
 };
 
+/**
+ * Why a copy from Convex may not run for this account now, or null. Only an
+ * account Convex serves is copied, and one being moved only by its own move
+ * (`moveId`): once it is on teak-api its vault is the account's own, and a
+ * copy would overwrite it. The vault refuses such writes too
+ * (`UserVault.copyWrite`).
+ */
+export const copyRefusal = async (
+  db: D1Database,
+  userId: string,
+  moveId?: string
+): Promise<string | null> => {
+  const account = await readAccount(db, userId);
+  if (!account || account.backend === "convex") {
+    return null;
+  }
+  if (account.backend === "moving" && moveId && account.move_id === moveId) {
+    return null;
+  }
+  return account.backend === "moving"
+    ? "This account is moving to teak-api"
+    : "This account is on teak-api";
+};
+
 /** Copies one user's rows from the configured Convex deployment. */
-export const runAccountCopy = (
+export const runAccountCopy = async (
   env: Env,
   source: { secret: string; siteUrl: string },
-  userId: string
-): Promise<CopyReport> =>
-  copyAccount({
+  userId: string,
+  options: { moveId?: string } = {}
+): Promise<CopyReport> => {
+  const refusal = await copyRefusal(env.GLOBAL_DB, userId, options.moveId);
+  if (refusal) {
+    throw new CopyRefusedError(refusal);
+  }
+  return await copyAccount({
     source: convexCopySource(source),
     targets: copyTargets(env, userId),
     userId,
   });
+};

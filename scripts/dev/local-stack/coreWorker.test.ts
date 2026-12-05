@@ -30,13 +30,38 @@ describe("coreWorkerConfigs", () => {
     expect(convex.services.map((service) => service.binding)).not.toContain(
       "TEAK_API_INBOUND"
     );
-    const teakApi = coreWorkerConfigs(slotPorts(3), { teakApi: true }).worker;
+    const teakApi = coreWorkerConfigs(slotPorts(3), {
+      backend: "teak-api",
+    }).worker;
     expect(teakApi.vars).toMatchObject({ INBOUND_BACKEND: "teak-api" });
     expect(teakApi.services).toContainEqual({
       binding: "TEAK_API_INBOUND",
       entrypoint: "InboundEmail",
       service: "teak-api-e2e",
     });
+  });
+
+  test("routes by account through teak-api's routing table on a routed stack", () => {
+    const routed = coreWorkerConfigs(slotPorts(3), {
+      backend: "routed",
+    }).worker;
+    expect(routed.vars).not.toHaveProperty("INBOUND_BACKEND");
+    expect(routed.services).toContainEqual({
+      binding: "TEAK_API_EDGE",
+      entrypoint: "EdgeRouter",
+      service: "teak-api-e2e",
+    });
+    expect(routed.services).toContainEqual({
+      binding: "TEAK_API_INBOUND",
+      entrypoint: "InboundEmail",
+      service: "teak-api-e2e",
+    });
+    const teakApi = coreWorkerConfigs(slotPorts(3), {
+      backend: "teak-api",
+    }).worker;
+    expect(teakApi.services.map((service) => service.binding)).not.toContain(
+      "TEAK_API_EDGE"
+    );
   });
 
   test("binds the link fetcher to the fake worker's stand-in", () => {
@@ -94,7 +119,8 @@ const LEFT_OUT: Record<string, string> = {
 };
 
 describe("coreWorkerConfigs matches the deployed Worker", () => {
-  const { worker } = coreWorkerConfigs(slotPorts(3));
+  // The routed stack's, which runs teak-api as production does.
+  const { worker } = coreWorkerConfigs(slotPorts(3), { backend: "routed" });
 
   test("binds everything the deployed Worker binds", () => {
     const local = new Set(bindingNames(worker));
