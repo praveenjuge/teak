@@ -154,7 +154,7 @@ const describeArgumentIssue = (
       ? `${name} must be ${issue.maximum} or less`
       : `${name} must be ${issue.minimum} or more`;
   }
-  return `${path}: ${issue.message}`;
+  return `${name}: ${issue.message}`;
 };
 
 /**

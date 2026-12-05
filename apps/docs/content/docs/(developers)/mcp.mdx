@@ -229,7 +229,7 @@ Tool failures are MCP tool errors with this shape:
 }
 ```
 
-Invalid arguments, such as a `limit` outside 1 to 100, return `"status": 400` and `"code": "INVALID_INPUT"`, naming the argument (`cardId: …`). An argument a tool doesn't take is refused, not ignored, and the error lists the ones it takes: `teak_v1_search_cards` with `query` answers ``Unknown argument `query`; this tool takes `q`, …``. Ids (`cardId`, `folderId`, `highlightId`) are the ids Teak returns: letters, digits, `_` and `-`.
+Invalid arguments, such as a `limit` outside 1 to 100, return `"status": 400` and `"code": "INVALID_INPUT"`, naming the argument once (``` `name`: Name the folder ```). An argument a tool doesn't take is refused, not ignored, and the error lists the ones it takes: `teak_v1_search_cards` with `query` answers ``Unknown argument `query`; this tool takes `q`, …``. Ids (`cardId`, `folderId`, `highlightId`) are the ids Teak returns: letters, digits, `_` and `-`.
 
 Protocol problems are JSON-RPC errors instead:
 
