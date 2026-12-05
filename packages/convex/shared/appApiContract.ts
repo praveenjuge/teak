@@ -30,6 +30,7 @@ export const APP_API_FUNCTIONS = {
   "billing:createCheckoutLink": "action",
   "billing:createCustomerPortal": "action",
   "billing:getBillingStatus": "query",
+  "billing:getSubscriptionStatus": "query",
   "card/linkCheck:checkCardLinkForOpen": "action",
   "card/linkCheck:getLinkCheck": "query",
   "card/pasteLinks:getLinkPaste": "query",

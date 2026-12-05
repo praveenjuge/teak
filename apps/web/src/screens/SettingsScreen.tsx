@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { api } from "@teak/convex";
 import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
 import { useEffect } from "react";
 import {
@@ -12,6 +13,8 @@ import {
 } from "@/components/settings";
 import { useSettings } from "@/components/settings/SettingsProvider";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
+import { useCheckoutReturn } from "@/hooks/useCheckoutReturn";
+import { useQuery } from "@/lib/queryHooks";
 
 export function SettingsPage() {
   const { inboundEmail, language, settings } = useSettings();
@@ -44,6 +47,11 @@ export function PlanPage() {
   const { checkout, settings } = useSettings();
   const billingEnabled = useBillingEnabled();
   const navigate = useNavigate();
+  const subscription = useQuery(
+    api.billing.getSubscriptionStatus,
+    billingEnabled && settings.hasPremium ? {} : "skip"
+  );
+  const finishingUpgrade = useCheckoutReturn(settings.hasPremium);
   useEffect(() => {
     if (!billingEnabled) {
       navigate({ href: SETTINGS_PATHS.account, replace: true });
@@ -57,6 +65,8 @@ export function PlanPage() {
       accountLoading={settings.accountLoading}
       cardCount={settings.cardCount}
       checkout={checkout}
+      endsAt={subscription?.endsAt}
+      finishingUpgrade={finishingUpgrade}
       hasPremium={settings.hasPremium}
       onCreateCustomerPortal={settings.handleCreateCustomerPortal}
     />

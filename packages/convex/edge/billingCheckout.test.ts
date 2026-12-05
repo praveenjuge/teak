@@ -55,7 +55,8 @@ const checkout = (client: Awaited<ReturnType<typeof setup>>["client"]) =>
 
 const syncSubscription = (
   t: Awaited<ReturnType<typeof setup>>["t"],
-  customerId: string
+  customerId: string,
+  fields: { cancelAtPeriodEnd?: boolean; currentPeriodEnd?: string } = {}
 ) =>
   t.run(async (ctx) => {
     const productId = POLAR_PLAN_IDS.development.monthly;
@@ -93,6 +94,7 @@ const syncSubscription = (
         productId,
         checkoutId: null,
         metadata: {},
+        ...fields,
       },
     });
   });
@@ -123,8 +125,13 @@ describe("checkout on the shared dev deployment", () => {
       email: `teak-dev+${OWNER}@teakvault.com`,
       metadata: { userId: OWNER, email: "dev+vm-main@example.org" },
     });
+    // Polar sends people back to the dev app's Settings › Plan.
     expect(polarSdk.checkoutsCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ customerId: "cust_sandbox" })
+      expect.objectContaining({
+        customerId: "cust_sandbox",
+        returnUrl: "http://localhost:3000/settings/plan",
+        successUrl: "http://localhost:3000/settings/plan?checkout=success",
+      })
     );
 
     expect(await client.query(api.auth.getCurrentUser, {})).toMatchObject({
@@ -199,4 +206,23 @@ test("two checkouts at once both use the one Polar customer Teak keeps", async (
   expect(polarSdk.customersDelete).toHaveBeenCalledWith(
     expect.objectContaining({ id: "cust_first" })
   );
+});
+
+test("a cancelled Pro plan says when it ends", async () => {
+  const { t, client } = await setup("owner@teakvault.com");
+  expect(await client.query(api.billing.getSubscriptionStatus, {})).toBeNull();
+  await syncSubscription(t, "cust_sandbox", {
+    cancelAtPeriodEnd: true,
+    currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+  });
+  await t.run((ctx) =>
+    ctx.runMutation(components.polar.lib.insertCustomer, {
+      id: "cust_sandbox",
+      userId: OWNER,
+      metadata: {},
+    })
+  );
+  expect(await client.query(api.billing.getSubscriptionStatus, {})).toEqual({
+    endsAt: "2027-01-05T00:00:00.000Z",
+  });
 });

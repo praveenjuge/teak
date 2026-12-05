@@ -203,6 +203,39 @@ describe("PlanSettings", () => {
     expect(markup).not.toContain('role="progressbar"');
   });
 
+  test("a cancelled Pro plan says when it ends and offers to keep it", () => {
+    const markup = renderSettings(
+      <PlanSettings
+        accountLoading={false}
+        cardCount={12}
+        checkout={checkout}
+        endsAt="2027-01-05T12:00:00.000Z"
+        hasPremium
+        onCreateCustomerPortal={mock(() => Promise.resolve())}
+      />
+    );
+
+    expect(markup).toContain("Ends on January 5, 2027");
+    expect(markup).toContain("Keep Pro");
+    expect(markup).not.toContain("Manage subscription");
+  });
+
+  test("back from checkout, the upgrade finishes instead of offering it again", () => {
+    const markup = renderSettings(
+      <PlanSettings
+        accountLoading={false}
+        cardCount={12}
+        checkout={checkout}
+        finishingUpgrade
+        hasPremium={false}
+        onCreateCustomerPortal={mock(() => Promise.resolve())}
+      />
+    );
+
+    expect(markup).toContain("Finishing your upgrade");
+    expect(markup).not.toContain("Continue to checkout");
+  });
+
   test("shows neither plan while the account loads", () => {
     const markup = renderSettings(
       <PlanSettings

@@ -418,7 +418,10 @@
       "proEyebrow": "Teak Pro",
       "proTitle": "すべて無制限。",
       "proThanks": "Teak をご支援いただきありがとうございます。",
-      "billingTitle": "請求"
+      "billingTitle": "請求",
+      "endsOn": "{date} に終了",
+      "keepPro": "Pro を続ける",
+      "finishingUpgrade": "アップグレードを完了しています。数秒かかります。"
     },
     "appearance": {
       "themeTitle": "テーマ",
@@ -453,6 +456,7 @@
     "settings": {
       "deletionRequested": "アカウントの削除をリクエストしました。サインアウトしています。",
       "welcomePro": "Pro へようこそ！サブスクリプションが有効になりました。",
+      "upgradeSlow": "お支払いは完了しましたが、Pro の反映に時間がかかっています。1 分後にページを再読み込みしてください。",
       "openingCheckout": "購入手続きを開いています…",
       "checkoutNewTab": "購入手続きを新しいタブで開きました",
       "checkoutFailed": "購入手続きを開始できませんでした。もう一度お試しください。"

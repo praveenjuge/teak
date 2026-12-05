@@ -418,7 +418,10 @@
       "proEyebrow": "Teak Pro",
       "proTitle": "Tout, sans limite.",
       "proThanks": "Merci de soutenir Teak.",
-      "billingTitle": "Facturation"
+      "billingTitle": "Facturation",
+      "endsOn": "Se termine le {date}",
+      "keepPro": "Garder Pro",
+      "finishingUpgrade": "Finalisation de votre passage à Pro. Cela prend quelques secondes."
     },
     "appearance": {
       "themeTitle": "Thème",
@@ -453,6 +456,7 @@
     "settings": {
       "deletionRequested": "Suppression du compte demandée. Vous allez être déconnecté.",
       "welcomePro": "Bienvenue dans Pro ! Votre abonnement est activé.",
+      "upgradeSlow": "Votre paiement est passé, mais Pro met du temps à apparaître. Rechargez la page dans une minute.",
       "openingCheckout": "Ouverture du paiement…",
       "checkoutNewTab": "Le paiement s’est ouvert dans un nouvel onglet",
       "checkoutFailed": "Impossible de lancer le paiement. Veuillez réessayer."

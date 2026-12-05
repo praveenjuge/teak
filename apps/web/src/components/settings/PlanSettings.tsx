@@ -100,6 +100,10 @@ interface PlanSettingsProps {
   accountLoading: boolean;
   cardCount: number;
   checkout: PlanCheckout;
+  /** When a cancelled Pro plan stops (ISO 8601), or null while it renews. */
+  endsAt?: string | null;
+  /** Back from checkout, waiting for the account to turn Pro. */
+  finishingUpgrade?: boolean;
   hasPremium?: boolean;
   onCreateCustomerPortal: () => Promise<void>;
 }
@@ -108,14 +112,18 @@ export function PlanSettings({
   accountLoading,
   cardCount,
   checkout,
+  endsAt,
+  finishingUpgrade,
   hasPremium,
   onCreateCustomerPortal,
 }: PlanSettingsProps) {
   const t = useTranslations("settings.plan");
   const tPages = useTranslations("settings.pages");
   const tContent = useTranslations("settings.content");
+  const locale = useIntlLocale();
   const pro = !accountLoading && hasPremium;
   const free = !(accountLoading || hasPremium);
+  const ending = pro && endsAt ? new Date(endsAt) : null;
 
   let usage: ReactNode = (
     <span aria-hidden className="flex items-center gap-3">
@@ -155,6 +163,15 @@ export function PlanSettings({
                   </Badge>
                 )
               }
+              description={
+                ending
+                  ? t("endsOn", {
+                      date: ending.toLocaleDateString(locale, {
+                        dateStyle: "long",
+                      }),
+                    })
+                  : null
+              }
               label={t("currentTitle")}
               labelId="current-plan-title"
             />
@@ -179,11 +196,13 @@ export function PlanSettings({
               <SettingsRow
                 action={
                   <CustomerPortalButton
-                    aria-label={tContent("manageSubscription")}
+                    aria-label={
+                      ending ? t("keepPro") : tContent("manageSubscription")
+                    }
                     className="inline-flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground"
                     onCreatePortal={onCreateCustomerPortal}
                   >
-                    {tContent("manageSubscription")}
+                    {ending ? t("keepPro") : tContent("manageSubscription")}
                     <ArrowUpRight className="size-3.5" />
                   </CustomerPortalButton>
                 }
@@ -207,7 +226,15 @@ export function PlanSettings({
             </SettingsGroup>
           </section>
         ) : null}
-        {free ? <UpgradeCard {...checkout} /> : null}
+        {free && finishingUpgrade ? (
+          <p
+            className="rounded-xl border bg-card px-5 py-4 text-[13px] text-muted-foreground leading-5"
+            role="status"
+          >
+            {t("finishingUpgrade")}
+          </p>
+        ) : null}
+        {free && !finishingUpgrade ? <UpgradeCard {...checkout} /> : null}
       </SettingsStack>
     </>
   );

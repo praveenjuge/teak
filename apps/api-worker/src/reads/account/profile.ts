@@ -29,7 +29,10 @@ type UsageDoc = Doc<"userCardUsage">;
 type UsageShardDoc = Doc<"userCardUsageShards">;
 /** The fields of a Polar subscription the premium check reads. */
 export interface SubscriptionDoc {
+  cancelAtPeriodEnd?: boolean;
+  currentPeriodEnd?: string | null;
   customerId: string;
+  endsAt?: string | null;
   productId: string;
   status: string;
   trialEnd?: string | null;

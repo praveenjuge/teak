@@ -18,16 +18,23 @@ mock.module("@polar-sh/sdk", () => ({
 }));
 
 // A deployment that sells plans has a Polar token; without one, checkout
-// and the portal refuse before calling Polar.
-const originalToken = process.env.POLAR_ACCESS_TOKEN;
+// and the portal refuse before calling Polar. Convex sets every
+// deployment's site URL, which Polar's back links start from.
+const originalEnv = {
+  CONVEX_SITE_URL: process.env.CONVEX_SITE_URL,
+  POLAR_ACCESS_TOKEN: process.env.POLAR_ACCESS_TOKEN,
+};
 beforeEach(() => {
   process.env.POLAR_ACCESS_TOKEN = "polar_test_token";
+  process.env.CONVEX_SITE_URL = "https://prod-deployment.convex.site";
 });
 afterEach(() => {
-  if (originalToken === undefined) {
-    delete process.env.POLAR_ACCESS_TOKEN;
-  } else {
-    process.env.POLAR_ACCESS_TOKEN = originalToken;
+  for (const [name, value] of Object.entries(originalEnv)) {
+    if (value === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = value;
+    }
   }
 });
 
@@ -53,6 +60,10 @@ describe("billing.ts", () => {
     expect(mockCheckoutsCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         products: [POLAR_PLAN_IDS.production.monthly],
+        // The suite runs as a self-hosted deployment (SITE_URL), whose own
+        // app Polar sends people back to.
+        returnUrl: "http://localhost:3000/settings/plan",
+        successUrl: "http://localhost:3000/settings/plan?checkout=success",
       })
     );
   });

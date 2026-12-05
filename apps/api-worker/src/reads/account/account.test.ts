@@ -176,6 +176,29 @@ describe("plan", () => {
     ).toBe(false);
   });
 
+  test("a cancelled Pro plan says when it ends", async () => {
+    const renewing = await subscribed({
+      currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+    });
+    await addProduct(renewing, PRO);
+    expect(
+      (await callApp(renewing, "billing:getSubscriptionStatus")).body
+    ).toEqual({ endsAt: null });
+
+    const cancelled = await subscribed({
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+    });
+    await addProduct(cancelled, PRO);
+    expect(
+      (await callApp(cancelled, "billing:getSubscriptionStatus")).body
+    ).toEqual({ endsAt: "2027-01-05T00:00:00.000Z" });
+
+    expect(
+      (await callApp(world, "billing:getSubscriptionStatus")).body
+    ).toBeNull();
+  });
+
   test("everyone has Pro while billing is off", async () => {
     const env = { BILLING_DISABLED: "true" } as object;
     expect(

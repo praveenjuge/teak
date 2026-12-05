@@ -5,13 +5,19 @@ import { api, components } from "./_generated/api";
 import {
   type ActionCtx,
   action,
+  env,
   type QueryCtx,
   query,
 } from "./_generated/server";
 import { polar, polarCustomerOwnerId, requirePolarApi } from "./billing/polar";
 import { readBillingDisabled, readIsDevDeployment } from "./env";
+import { getAppBaseUrl } from "./publicApi/http/serializers";
 import { getSessionProfile } from "./securitySessions";
-import { isApprovedPolarProductId } from "./shared/polarPlans";
+import {
+  billingReturnUrls,
+  isApprovedPolarProductId,
+  subscriptionStatusOf,
+} from "./shared/polarPlans";
 import { normalizeErrorClass } from "./shared/telemetry";
 import {
   captureBackendEvent,
@@ -35,6 +41,26 @@ export const getBillingStatus = query({
   args: {},
   returns: v.object({ enabled: v.boolean() }),
   handler: () => ({ enabled: !readBillingDisabled() }),
+});
+
+export const getSubscriptionStatusHandler = async (ctx: QueryCtx) => {
+  const profile = await getSessionProfile(ctx);
+  if (!profile || readBillingDisabled()) {
+    return null;
+  }
+  return subscriptionStatusOf(
+    await polar.getCurrentSubscription(ctx, { userId: profile.teakUserId })
+  );
+};
+
+// When a cancelled Pro plan ends, for Settings › Plan.
+export const getSubscriptionStatus = query({
+  args: {},
+  returns: v.union(
+    v.object({ endsAt: v.union(v.string(), v.null()) }),
+    v.null()
+  ),
+  handler: getSubscriptionStatusHandler,
 });
 
 export const getUserInfoHandler = async (ctx: QueryCtx) => {
@@ -123,6 +149,14 @@ const ensurePolarCustomer = async (
   return stored.id;
 };
 
+/**
+ * Settings › Plan in the web app this deployment serves, for Polar's back
+ * links. An action has no request, so the deployment's own site URL stands
+ * in for one, as `getAppBaseUrl` reads it.
+ */
+const planReturnUrls = () =>
+  billingReturnUrls(getAppBaseUrl(env.CONVEX_SITE_URL));
+
 export const createCheckoutLinkHandler = async (
   ctx: ActionCtx,
   args: { productId: string }
@@ -138,10 +172,13 @@ export const createCheckoutLinkHandler = async (
     const polarClient = requirePolarApi();
     const customerId = await ensurePolarCustomer(ctx, polarClient, user);
 
+    const { returnUrl, successUrl } = planReturnUrls();
     const checkout = await polarClient.checkouts.create({
       products: [args.productId],
       allowDiscountCodes: true,
       customerId,
+      returnUrl,
+      successUrl,
     });
 
     return checkout.url;
@@ -174,6 +211,7 @@ export const createCustomerPortalHandler = async (ctx: ActionCtx) => {
 
     const result = await requirePolarApi().customerSessions.create({
       customerId: subscription.customerId,
+      returnUrl: planReturnUrls().returnUrl,
     });
 
     await captureBackendEvent("billing_portal_opened", userId, {});

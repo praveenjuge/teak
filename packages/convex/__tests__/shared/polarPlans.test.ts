@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  billingReturnUrls,
   getPolarPlanIds,
   isApprovedActiveSubscription,
   isApprovedPolarProductId,
   POLAR_PLAN_IDS,
+  subscriptionStatusOf,
 } from "../../shared/polarPlans";
 
 describe("polarPlans", () => {
@@ -36,5 +38,35 @@ describe("polarPlans", () => {
         status: "canceled",
       })
     ).toBe(false);
+  });
+
+  test("a cancelled Pro plan ends at the close of its period", () => {
+    const pro = {
+      productId: POLAR_PLAN_IDS.production.monthly,
+      status: "active",
+      currentPeriodEnd: "2027-01-05T00:00:00.000Z",
+    };
+    expect(subscriptionStatusOf({ ...pro, cancelAtPeriodEnd: false })).toEqual({
+      endsAt: null,
+    });
+    expect(subscriptionStatusOf({ ...pro, cancelAtPeriodEnd: true })).toEqual({
+      endsAt: "2027-01-05T00:00:00.000Z",
+    });
+    expect(
+      subscriptionStatusOf({
+        ...pro,
+        cancelAtPeriodEnd: true,
+        endsAt: "2027-01-04T00:00:00.000Z",
+      })
+    ).toEqual({ endsAt: "2027-01-04T00:00:00.000Z" });
+    expect(subscriptionStatusOf({ ...pro, status: "canceled" })).toBeNull();
+    expect(subscriptionStatusOf(null)).toBeNull();
+  });
+
+  test("Polar sends people back to Settings › Plan", () => {
+    expect(billingReturnUrls("https://app.teakvault.com")).toEqual({
+      returnUrl: "https://app.teakvault.com/settings/plan",
+      successUrl: "https://app.teakvault.com/settings/plan?checkout=success",
+    });
   });
 });

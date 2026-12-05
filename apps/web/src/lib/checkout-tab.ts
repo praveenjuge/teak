@@ -13,11 +13,11 @@ export interface ReservedCheckoutTab {
 }
 
 /**
- * Opens a blank tab for Polar checkout, which refuses to be framed. Call it
- * inside the click: browsers block `window.open` after an awaited call, so
- * the tab is opened before the checkout URL exists. `navigate` points it at
- * checkout, closes it if checkout can't start, and uses this tab when the
- * browser blocked the new one anyway.
+ * Opens a blank tab for Polar checkout or its billing portal, which refuse to
+ * be framed. Call it inside the click: browsers block `window.open` after an
+ * awaited call, so the tab is opened before Polar's URL exists. `navigate`
+ * points it at Polar, closes it if Polar's page can't start, and uses this
+ * tab when the browser blocked the new one anyway.
  */
 export function reserveCheckoutTab({
   assign,

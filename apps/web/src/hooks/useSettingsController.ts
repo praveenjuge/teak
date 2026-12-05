@@ -13,7 +13,7 @@ import {
   useReadAction,
 } from "@/lib/queryHooks";
 import { TOAST_IDS } from "../constants/toast";
-import { openCustomerPortal } from "../lib/customerPortal";
+import { reserveCheckoutTab } from "../lib/checkout-tab";
 import type { ConnectionTarget } from "../lib/securitySessions";
 import { ALL_SETTINGS_DATA, type SettingsData } from "../lib/settingsSections";
 import { useDeviceSessions } from "./useDeviceSessions";
@@ -155,17 +155,26 @@ export function useSettingsController({
     await disconnectConsent({ consentId: target.consentId });
   };
 
+  // Opens Polar's portal in a new tab, as checkout does. The tab is opened
+  // inside the click, before the portal link exists.
   const handleCreateCustomerPortal = async () => {
+    const portalTab = reserveCheckoutTab({
+      assign: (url) => {
+        window.location.assign(url);
+      },
+      openWindow: (url, target) => window.open(url, target),
+    });
     const toastId = toast.loading(t("openingPortal"), {
       id: TOAST_IDS.customerPortal,
     });
 
     try {
-      await openCustomerPortal({
-        createCustomerPortal: () => createCustomerPortal({}),
-        openPortal: onOpenExternal,
-      });
-      toast.success(t("portalOpened"), { id: toastId });
+      const openedIn = await portalTab.navigate(() => createCustomerPortal({}));
+      if (openedIn === "new-tab") {
+        toast.success(t("portalOpened"), { id: toastId });
+      } else {
+        toast.dismiss(toastId);
+      }
     } catch (error) {
       captureClientException(error, {
         operation: "billing.customer_portal",

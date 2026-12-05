@@ -4,6 +4,7 @@ import {
   parseAppVersion,
 } from "@teak/convex/shared/appVersions";
 import { OAUTH_SURFACES } from "@teak/convex/shared/oauthSurfaces";
+import { subscriptionStatusOf } from "@teak/convex/shared/polarPlans";
 import {
   CONNECT_CONSENT_ID,
   WORKOS_CLIENT_ID,
@@ -24,6 +25,7 @@ import {
   readAccountLocale,
   readCardAllowance,
   readCardEntitlement,
+  readCurrentSubscription,
   readFreeCardAllowance,
   readOwnerRow,
   sessionProfile,
@@ -228,6 +230,12 @@ export const ACCOUNT_READS: AppReads = {
   "billing:getBillingStatus": appRead(z.strictObject({}), (ctx) => ({
     enabled: !billingDisabled(ctx),
   })),
+
+  "billing:getSubscriptionStatus": appRead(z.strictObject({}), async (ctx) =>
+    ctx.teakUserId && !billingDisabled(ctx)
+      ? subscriptionStatusOf(await readCurrentSubscription(ctx, ctx.teakUserId))
+      : null
+  ),
 
   "settings/preferences:getPreferences": appRead(z.strictObject({}), (ctx) =>
     ctx.teakUserId ? { locale: readAccountLocale(ctx) } : null

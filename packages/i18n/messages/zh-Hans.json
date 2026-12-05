@@ -418,7 +418,10 @@
       "proEyebrow": "Teak Pro",
       "proTitle": "一切，无限制。",
       "proThanks": "感谢您支持 Teak。",
-      "billingTitle": "账单"
+      "billingTitle": "账单",
+      "endsOn": "将于 {date} 结束",
+      "keepPro": "保留 Pro",
+      "finishingUpgrade": "正在完成升级，只需几秒钟。"
     },
     "appearance": {
       "themeTitle": "主题",
@@ -453,6 +456,7 @@
     "settings": {
       "deletionRequested": "已申请删除账户。正在为你退出登录。",
       "welcomePro": "欢迎使用 Pro！你的订阅已激活。",
+      "upgradeSlow": "付款已完成，但 Pro 需要一点时间才会显示。请一分钟后刷新页面。",
       "openingCheckout": "正在打开结账页面…",
       "checkoutNewTab": "已在新标签页中打开结账页面",
       "checkoutFailed": "无法开始结账，请重试。"

@@ -418,7 +418,10 @@
       "proEyebrow": "Teak Pro",
       "proTitle": "Everything, unlimited.",
       "proThanks": "Thanks for supporting Teak.",
-      "billingTitle": "Billing"
+      "billingTitle": "Billing",
+      "endsOn": "Ends on {date}",
+      "keepPro": "Keep Pro",
+      "finishingUpgrade": "Finishing your upgrade. This takes a few seconds."
     },
     "appearance": {
       "themeTitle": "Theme",
@@ -453,6 +456,7 @@
     "settings": {
       "deletionRequested": "Account deletion requested. You’re being signed out.",
       "welcomePro": "Welcome to Pro! Your subscription has been activated.",
+      "upgradeSlow": "Your payment went through, but Pro is taking a while to show up. Refresh the page in a minute.",
       "openingCheckout": "Opening checkout…",
       "checkoutNewTab": "Checkout opened in a new tab",
       "checkoutFailed": "Failed to start checkout. Please try again."

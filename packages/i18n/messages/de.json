@@ -418,7 +418,10 @@
       "proEyebrow": "Teak Pro",
       "proTitle": "Alles, unbegrenzt.",
       "proThanks": "Danke, dass Sie Teak unterstützen.",
-      "billingTitle": "Abrechnung"
+      "billingTitle": "Abrechnung",
+      "endsOn": "Endet am {date}",
+      "keepPro": "Pro behalten",
+      "finishingUpgrade": "Ihr Upgrade wird abgeschlossen. Das dauert nur ein paar Sekunden."
     },
     "appearance": {
       "themeTitle": "Design",
@@ -453,6 +456,7 @@
     "settings": {
       "deletionRequested": "Kontolöschung angefordert. Sie werden abgemeldet.",
       "welcomePro": "Willkommen bei Pro! Ihr Abo wurde aktiviert.",
+      "upgradeSlow": "Ihre Zahlung ist eingegangen, aber Pro braucht etwas länger. Laden Sie die Seite in einer Minute neu.",
       "openingCheckout": "Bezahlvorgang wird geöffnet…",
       "checkoutNewTab": "Bezahlvorgang in neuem Tab geöffnet",
       "checkoutFailed": "Der Bezahlvorgang konnte nicht gestartet werden. Bitte versuchen Sie es erneut."

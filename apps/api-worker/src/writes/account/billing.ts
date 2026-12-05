@@ -1,4 +1,7 @@
-import { isApprovedPolarProductId } from "@teak/convex/shared/polarPlans";
+import {
+  billingReturnUrls,
+  isApprovedPolarProductId,
+} from "@teak/convex/shared/polarPlans";
 import { normalizeErrorClass } from "@teak/convex/shared/telemetry";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -9,6 +12,7 @@ import {
   readCurrentSubscription,
   sessionProfile,
 } from "../../reads/account/profile";
+import { appBaseUrl } from "../../reads/appUrl";
 import { convexError, refuse } from "../context";
 import { queueBackendEvent } from "../outbox";
 import {
@@ -44,6 +48,10 @@ const customerIdentity = (
     metadata: { userId: user.teakUserId, email: user.email },
   };
 };
+
+/** Settings › Plan in the web app, for Polar's back links. */
+const planReturnUrls = (ctx: AccountContext) =>
+  billingReturnUrls(appBaseUrl(ctx.env, ctx.requestUrl));
 
 const assertBillingEnabled = (ctx: AccountContext) => {
   if (billingDisabled(ctx)) {
@@ -125,6 +133,7 @@ export const BILLING_WRITES: AccountWrites = {
           products: [productId],
           allowDiscountCodes: true,
           customerId,
+          ...planReturnUrls(ctx),
         });
         return checkout.url;
       } catch (error) {
@@ -155,6 +164,7 @@ export const BILLING_WRITES: AccountWrites = {
         }
         const session = await requirePolarApi(ctx.env).customerSessions.create({
           customerId: subscription.customerId,
+          returnUrl: planReturnUrls(ctx).returnUrl,
         });
         await ctx.vault((w) =>
           queueBackendEvent(w, "billing_portal_opened", user.teakUserId, {})

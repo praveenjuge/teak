@@ -418,7 +418,10 @@
       "proEyebrow": "Teak Pro",
       "proTitle": "Tudo, sem limites.",
       "proThanks": "Obrigado por apoiar o Teak.",
-      "billingTitle": "Cobrança"
+      "billingTitle": "Cobrança",
+      "endsOn": "Termina em {date}",
+      "keepPro": "Manter Pro",
+      "finishingUpgrade": "Concluindo seu upgrade. Leva alguns segundos."
     },
     "appearance": {
       "themeTitle": "Tema",
@@ -453,6 +456,7 @@
     "settings": {
       "deletionRequested": "Exclusão da conta solicitada. Você está sendo desconectado.",
       "welcomePro": "Boas-vindas ao Pro! Sua assinatura foi ativada.",
+      "upgradeSlow": "Seu pagamento foi concluído, mas o Pro está demorando para aparecer. Recarregue a página em um minuto.",
       "openingCheckout": "Abrindo o pagamento…",
       "checkoutNewTab": "O pagamento foi aberto em uma nova aba",
       "checkoutFailed": "Não foi possível iniciar o pagamento. Tente novamente."

@@ -1,3 +1,5 @@
+import { SETTINGS_PATHS } from "./webRoutes";
+
 export const POLAR_PLAN_IDS = {
   development: {
     monthly: "a02153cd-c49d-49ae-8be6-464296a39a23",
@@ -49,3 +51,52 @@ export const isApprovedActiveSubscription = (
 ): boolean =>
   subscription?.status === "active" &&
   isApprovedPolarProductId(subscriptionProductId(subscription));
+
+interface PolarSubscriptionDates extends PolarSubscriptionLike {
+  cancelAtPeriodEnd?: unknown;
+  currentPeriodEnd?: unknown;
+  endsAt?: unknown;
+}
+
+/** What Settings › Plan shows about a Pro subscription. */
+export interface SubscriptionStatus {
+  /** When a cancelled subscription stops (ISO 8601); null while it renews. */
+  endsAt: string | null;
+}
+
+/**
+ * `billing:getSubscriptionStatus`: when the account's Pro plan ends, if it
+ * was cancelled; null without an active Pro subscription. Both backends
+ * answer it from their copy of Polar's subscription.
+ */
+export const subscriptionStatusOf = (
+  subscription: PolarSubscriptionDates | null | undefined
+): SubscriptionStatus | null => {
+  if (!(subscription && isApprovedActiveSubscription(subscription))) {
+    return null;
+  }
+  const endsAt =
+    typeof subscription.endsAt === "string" ? subscription.endsAt : null;
+  const periodEnd =
+    typeof subscription.currentPeriodEnd === "string"
+      ? subscription.currentPeriodEnd
+      : null;
+  return {
+    endsAt:
+      subscription.cancelAtPeriodEnd === true ? (endsAt ?? periodEnd) : endsAt,
+  };
+};
+
+/** The query param Settings › Plan opens with after a finished checkout. */
+export const CHECKOUT_DONE_PARAM = "checkout";
+
+/**
+ * Where Polar sends people back to Teak's web app at `appBase`: Settings ›
+ * Plan, flagged after a finished checkout so it can welcome them to Pro.
+ */
+export const billingReturnUrls = (appBase: string) => {
+  const plan = new URL(SETTINGS_PATHS.plan, appBase);
+  const done = new URL(plan);
+  done.searchParams.set(CHECKOUT_DONE_PARAM, "success");
+  return { returnUrl: plan.toString(), successUrl: done.toString() };
+};
