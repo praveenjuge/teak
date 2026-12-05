@@ -297,6 +297,38 @@ describe("moveAccount", () => {
     expect(fakes.calls).not.toContain("copy");
   });
 
+  test("a commit whose log fails stays committed, its vault marked", async () => {
+    const { db, deps, fakes } = setup([report([table()])]);
+    // The step log's batch for `commit` fails, after the row committed.
+    const commitLogs = new WeakSet<object>();
+    const prepare = db.prepare.bind(db);
+    db.prepare = ((sql: string) => {
+      const statement = prepare(sql);
+      const bind = statement.bind.bind(statement);
+      statement.bind = (...values: unknown[]) => {
+        const bound = bind(...values);
+        if (
+          sql.startsWith("INSERT INTO account_move_steps") &&
+          values[1] === "commit"
+        ) {
+          commitLogs.add(bound);
+        }
+        return bound;
+      };
+      return statement;
+    }) as typeof db.prepare;
+    const batch = db.batch.bind(db);
+    db.batch = ((statements: D1PreparedStatement[]) =>
+      statements.some((statement) => commitLogs.has(statement))
+        ? Promise.reject(new Error("D1 busy"))
+        : batch(statements)) as typeof db.batch;
+    const result = await moveAccount(deps, USER);
+    expect(result).toMatchObject({ error: "D1 busy", outcome: "failed" });
+    expect((await readAccount(db, USER))?.backend).toBe("cloudflare");
+    expect(fakes.calls).not.toContain("releaseAccount");
+    expect(fakes.vaultMarked).toBe(true);
+  });
+
   test("refuses while another live move holds the account", async () => {
     const { db, deps } = setup([report([table()])]);
     await registerAccount(db, {

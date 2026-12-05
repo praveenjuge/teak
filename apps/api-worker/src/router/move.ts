@@ -478,16 +478,17 @@ export const moveAccount = async (
     if (!committed) {
       throw new MoveStopped("The account's row changed during the move");
     }
-    await log.record({ step: "commit", outcome: "ok" });
   } catch (error) {
     await rollBack(deps, log, teakUserId, moveId, error);
     await finish(deps, moveId, "rolled_back", message(error));
     return result("rolled_back", message(error));
   }
 
-  // Committed: teak-api serves the account. A failure here is finished by a
+  // Committed: teak-api serves the account and its vault stays marked. A
+  // failure from here on, logging the commit included, is finished by a
   // rerun.
   try {
+    await log.record({ step: "commit", outcome: "ok" });
     await finishMove(deps, log, teakUserId, lastCopy);
   } catch (error) {
     await log

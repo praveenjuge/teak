@@ -11,6 +11,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
 import { isBootstrapFunction, serveBootstrap } from "../auth/bootstrap";
+import { serveOAuthDisconnect } from "../auth/oauthDisconnect";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { WorkosSession } from "../auth/workosSession";
@@ -188,6 +189,11 @@ export const readRoutes = () => {
       return v1Answer(404, { code: "NOT_FOUND", error: "No such route" });
     }
     const shadowCaller = shadowCallerOf(c.req.raw);
+    // A Connect grant's disconnect answers with no body and needs no live
+    // token, so it runs outside the `/v1` operations.
+    if (match.operationId === "disconnectOAuthConsent" && !shadowCaller) {
+      return await serveOAuthDisconnect(c.env, c.req.raw);
+    }
     const call: V1OperationCall = {
       body: c.req.method === "GET" ? "" : await c.req.text(),
       idempotencyKey: c.req.header("Idempotency-Key") ?? null,
