@@ -1,6 +1,11 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { fakeD1, migratedGlobalDb, wakeVault } from "../test/storage";
+import {
+  fakeD1,
+  migratedGlobalDb,
+  wakeVault,
+  wakeVaultWithState,
+} from "../test/storage";
 import { VAULT_MIGRATIONS } from "./userVault";
 
 const createdAt = (db: Database) =>
@@ -123,11 +128,12 @@ describe("UserVault", () => {
 
   test("serves an account born here from its setup on", async () => {
     const db = new Database(":memory:");
-    const vault = await wakeVault(db, {
+    const { alarm, vault } = await wakeVaultWithState(db, {
       GLOBAL_DB: fakeD1(migratedGlobalDb()),
       WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
     });
     expect(vault.servesAccount()).toBe(false);
+    const before = Date.now();
     await vault.setUpNewAccount({
       email: "e2e-person@example.org",
       platform: "web",
@@ -135,6 +141,10 @@ describe("UserVault", () => {
     });
     // Its background work (gateway, alarm, sweeps) asks this mark.
     expect(vault.servesAccount()).toBe(true);
+    // The onboarding cards wait in the outbox: the alarm that sends them is
+    // set now, not at the account's first write.
+    expect(alarm()).toBeGreaterThanOrEqual(before);
+    expect(alarm()).toBeLessThanOrEqual(Date.now() + 1000);
   });
 
   test("refuses the copy's writes once it serves its account", async () => {

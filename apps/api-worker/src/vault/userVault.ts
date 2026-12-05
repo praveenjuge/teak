@@ -158,6 +158,9 @@ export class UserVault extends DurableObject<Env> {
       },
       (ctx) => setUpNewAccount(ctx, account)
     );
+    // Its onboarding cards and `user_signed_up` wait in the outbox, which
+    // only the alarm sends: a new account may make no write for a while.
+    await this.armAlarm();
   }
 
   /**
