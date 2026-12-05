@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import deployed from "../../../apps/core-worker/wrangler.jsonc";
+import { LOCAL_TEAK_API_WORKER } from "../teak-api.ts";
 import { slotPorts } from "../worktree-env.ts";
-import { coreWorkerOrigin } from "./config.ts";
+import { coreWorkerOrigin, teakApiOrigin } from "./config.ts";
 import { coreWorkerConfigs } from "./coreWorker.ts";
 
 describe("coreWorkerConfigs", () => {
@@ -24,43 +25,45 @@ describe("coreWorkerConfigs", () => {
     ).toBe(true);
   });
 
-  test("sends Save by email to teak-api only on a stack that runs it", () => {
-    const convex = coreWorkerConfigs(slotPorts(3)).worker;
-    expect(convex.vars).not.toHaveProperty("INBOUND_BACKEND");
-    expect(convex.services.map((service) => service.binding)).not.toContain(
-      "TEAK_API_INBOUND"
-    );
-    const teakApi = coreWorkerConfigs(slotPorts(3), {
-      backend: "teak-api",
-    }).worker;
-    expect(teakApi.vars).toMatchObject({ INBOUND_BACKEND: "teak-api" });
-    expect(teakApi.services).toContainEqual({
+  test("sends the API and Save by email to teak-api", () => {
+    const ports = slotPorts(3);
+    const { services, vars } = coreWorkerConfigs(ports).worker;
+    expect(vars).toMatchObject({
+      API_UPSTREAM_ORIGIN: teakApiOrigin(ports),
+      INBOUND_BACKEND: "teak-api",
+    });
+    expect(services).toContainEqual({
+      binding: "TEAK_API_EDGE",
+      entrypoint: "EdgeRouter",
+      service: LOCAL_TEAK_API_WORKER,
+    });
+    expect(services).toContainEqual({
       binding: "TEAK_API_INBOUND",
       entrypoint: "InboundEmail",
-      service: "teak-api-e2e",
+      service: LOCAL_TEAK_API_WORKER,
     });
   });
 
-  test("routes by account through teak-api's routing table on a routed stack", () => {
-    const routed = coreWorkerConfigs(slotPorts(3), {
-      backend: "routed",
+  test("uses fakes for E2E and real services where dev has them", () => {
+    const e2e = coreWorkerConfigs(slotPorts(3)).worker;
+    expect(e2e).not.toHaveProperty("ai");
+    expect(e2e).not.toHaveProperty("containers");
+    expect(e2e.vars).not.toHaveProperty("AI_GATEWAY_ID");
+    const dev = coreWorkerConfigs(slotPorts(3), {
+      containers: true,
+      kind: "dev",
+      remote: true,
     }).worker;
-    expect(routed.vars).not.toHaveProperty("INBOUND_BACKEND");
-    expect(routed.services).toContainEqual({
-      binding: "TEAK_API_EDGE",
-      entrypoint: "EdgeRouter",
-      service: "teak-api-e2e",
+    expect(dev).toMatchObject({
+      ai: { binding: "AI", remote: true },
+      browser: { binding: "BROWSER", remote: true },
+      vars: { AI_GATEWAY_ID: "teak-files-development" },
     });
-    expect(routed.services).toContainEqual({
-      binding: "TEAK_API_INBOUND",
-      entrypoint: "InboundEmail",
-      service: "teak-api-e2e",
-    });
-    const teakApi = coreWorkerConfigs(slotPorts(3), {
-      backend: "teak-api",
-    }).worker;
-    expect(teakApi.services.map((service) => service.binding)).not.toContain(
-      "TEAK_API_EDGE"
+    expect(dev.containers?.map((container) => container.max_instances)).toEqual(
+      [1, 1]
+    );
+    expect(dev.durable_objects.bindings).not.toContainEqual(
+      expect.objectContaining({ class_name: "FakeLinkFetcher" })
     );
   });
 
@@ -72,7 +75,7 @@ describe("coreWorkerConfigs", () => {
       script_name: fakeAi.name,
     });
     expect(fakeAi.migrations).toEqual([
-      { tag: "e2e-v1", new_sqlite_classes: ["FakeLinkFetcher"] },
+      { tag: "local-v1", new_sqlite_classes: ["FakeLinkFetcher"] },
     ]);
   });
 });
@@ -115,12 +118,11 @@ const LEFT_OUT: Record<string, string> = {
   BROWSER:
     "Browser Run needs a Cloudflare account; without it screenshots fail as they do when the service is down",
   TEAK_API:
-    "Shadow reads compare production's Convex with teak-api; locally, scripts/dev/compare-reads.ts runs the same comparison",
+    "Shadow reads compare production's Convex with teak-api; no local stack runs Convex",
 };
 
 describe("coreWorkerConfigs matches the deployed Worker", () => {
-  // The routed stack's, which runs teak-api as production does.
-  const { worker } = coreWorkerConfigs(slotPorts(3), { backend: "routed" });
+  const { worker } = coreWorkerConfigs(slotPorts(3));
 
   test("binds everything the deployed Worker binds", () => {
     const local = new Set(bindingNames(worker));
@@ -151,7 +153,7 @@ describe("coreWorkerConfigs matches the deployed Worker", () => {
       ]),
     ].filter(Boolean);
     expect(names.length).toBeGreaterThan(0);
-    expect(names.every((name) => name.startsWith("teak-e2e-"))).toBe(true);
+    expect(names.every((name) => name.startsWith("teak-local-"))).toBe(true);
     // Every consumer's dead-letter queue is one the Worker also consumes.
     const consumed = new Set(worker.queues.consumers.map((c) => c.queue));
     for (const consumer of worker.queues.consumers) {

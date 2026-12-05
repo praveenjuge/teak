@@ -5,6 +5,7 @@ import { CopyRefusedError, type CopyReport } from "./copy/copyAccount";
 import { copySourceConfig, runAccountCopy } from "./copy/run";
 import { globalStore } from "./copy/store";
 import { codecFor, copySpec } from "./copy/tables";
+import { devSeedRoutes } from "./devSeed/routes";
 import type { Env } from "./env";
 import { routerRoutes } from "./router/routes";
 import { asShadowRead } from "./shadow/caller";
@@ -177,6 +178,7 @@ export const internalRoutes = (
     return c.json(report, 200);
   });
 
+  routes.route("/dev", devSeedRoutes());
   routes.route("/", routerRoutes(runCopy));
   return routes;
 };

@@ -24,8 +24,7 @@ In a link's **Read** tab on the web, selecting text shows **Highlight** (a botto
 
 Preconditions:
 
-- Seed `reader-mix`, wait for its articles (`GET /v1/cards?q=%23scenario-reader&include=metadata` shows `article.wordCount`), then `highlights-mix`:
-  `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"highlights-mix"}'`.
+- Seed `reader-mix` ([README](./README.md), "Seeding a pack") and wait for its articles (`GET /v1/cards?q=%23scenario-reader&include=metadata` shows `article.wordCount`). The `highlights-mix` pack is only in Convex's seed, which no local stack runs: on the local stack make the highlights a step needs by hand in the Read tab, or report it unreachable.
 - Import fixtures: `packages/tests/src/web/import-fixtures/instapaper-highlights.csv` (50 rows, 49 with a selection) and `omnivore-highlights.zip` (20 items, 19 highlight files with notes and one malformed file that stays a note).
 
 Steps:

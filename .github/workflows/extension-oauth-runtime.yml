@@ -19,6 +19,7 @@ on:
       - scripts/dev/worktree-env.ts
       - scripts/dev/production-surfaces.ts
       - scripts/deployments.json
+      - scripts/lib/app-api.ts
       - scripts/lib/stack-state.ts
       - scripts/lib/teak-account.ts
       - packages/tests/src/extension/oauth-runtime.e2e.ts

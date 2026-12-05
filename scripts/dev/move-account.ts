@@ -35,8 +35,7 @@ const flag = (name: string) => {
   return index === -1 ? undefined : args.splice(index, 2)[1];
 };
 const json = args.includes("--json");
-const origin =
-  flag("--origin") ?? readStackState(ROOT)?.urls.teakApiOrigin ?? null;
+const origin = flag("--origin") ?? readStackState(ROOT)?.urls.apiOrigin ?? null;
 const [command, userId] = args.filter((arg) => arg !== "--json");
 if (!origin) {
   console.error("No running teak-api: start one with `bun run dev`.");

@@ -7,10 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
-import { MAIN_PORTS, MAIN_SITE_URL } from "../dev/worktree-env.ts";
-
-export const LOCAL_CONVEX_URL = `http://127.0.0.1:${MAIN_PORTS.convex}`;
-export const LOCAL_CONVEX_SITE_URL = `http://127.0.0.1:${MAIN_PORTS.convexSite}`;
+import { MAIN_SITE_URL } from "../dev/worktree-env.ts";
 
 export const derivedEnvTemplate = (entries: Record<string, string>): string =>
   [
@@ -19,18 +16,17 @@ export const derivedEnvTemplate = (entries: Record<string, string>): string =>
     "",
   ].join("\n");
 
-export const webEnvTemplate = (overrides?: {
-  convexUrl?: string;
-  convexSiteUrl?: string;
+export const webEnvTemplate = (values: {
+  convexUrl: string;
+  convexSiteUrl: string;
   siteUrl?: string;
 }): string =>
   derivedEnvTemplate({
-    VITE_PUBLIC_CONVEX_URL: overrides?.convexUrl ?? LOCAL_CONVEX_URL,
-    VITE_PUBLIC_CONVEX_SITE_URL:
-      overrides?.convexSiteUrl ?? LOCAL_CONVEX_SITE_URL,
+    VITE_PUBLIC_CONVEX_URL: values.convexUrl,
+    VITE_PUBLIC_CONVEX_SITE_URL: values.convexSiteUrl,
     VITE_PUBLIC_WORKOS_REDIRECT_URI: new URL(
       "/callback",
-      overrides?.siteUrl ?? MAIN_SITE_URL
+      values.siteUrl ?? MAIN_SITE_URL
     ).toString(),
   });
 

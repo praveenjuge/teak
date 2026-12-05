@@ -25,7 +25,7 @@ A user pins up to 12 cards into a "Pinned" row above Everything from a card's me
 
 Preconditions:
 
-- A stack running this checkout's backend (the schema changed): `bun run dev --local --detach` (or `--push` on the shared deployment), then the doctor.
+- The local stack (`bun run dev --detach`), whose teak-api runs this checkout's code, then the doctor.
 - Three marked notes, `verify-<run-id> one`, `two`, `three`, from the composer or `POST /v1/cards`; for the cap, 13 more with `POST /v1/cards/bulk` (`operation: "create"`).
 - A key (`scripts/api-key.ts mint`) for the API, CLI and MCP steps.
 

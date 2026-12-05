@@ -29,7 +29,7 @@ A user picks Teak's language in Settings on the web, Apple and Android apps: Eng
 Preconditions:
 
 - Start in English: if the account isn't, switch it in Settings → Appearance → Language.
-- For `language-persist`, seed the pack from `packages/convex`: `bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"locale-switch"}'`, with the id from `.agents/.state/dev-account.json`. It sets the account to German and adds no cards.
+- For `language-persist`, the account must be set to German. Convex's `locale-switch` pack did that; no local stack seeds it, so switch to Deutsch in Settings → Appearance → Language, or call `settings/preferences:setLocale` (below).
 
 Steps:
 
@@ -59,5 +59,5 @@ Steps:
 - Signed in, the native apps use the account's language, so an account that never chose one is English even on a German device; signed out they follow the device.
 - The Mac Debug app shares `com.praveenjuge.teak` with an installed Teak, so after a language run `defaults delete com.praveenjuge.teak` each of `AppleLanguages`, `teak.language.applied` and `teak.language.pending`, and run `PlistBuddy -c "Delete :teak.language"` on the `group.com.praveenjuge.teak` group container's plist.
 - Android asks for a region after a language with several regions (Français → France); the app maps it back to Teak's language.
-- To change the account's language without the web or a native app, call `settings/preferences:setLocale` over the local backend's `/api/mutation` with the test session's access token (the Apple launch environment's `TEAK_UI_TEST_SESSION`).
+- To change the account's language without the web or a native app, call it over the app API: `POST <apiOrigin>/app/settings/preferences/setLocale` with the account's session token (`scripts/api-key.ts session` for the dev account, or the Apple launch environment's `TEAK_UI_TEST_SESSION`) and `{"locale":"de"}` as the body.
 - iOS and macOS apply a per-app language to system controls (share sheets, pickers, system alerts) only after a relaunch.

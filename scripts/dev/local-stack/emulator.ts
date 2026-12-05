@@ -6,6 +6,7 @@ import {
 } from "node:http";
 import { createEmulator } from "@workos/emulate";
 import { emulatorSeed, type StackPorts, stackUrls } from "./config.ts";
+import type { emulatorDevIdentity } from "./devAccount.ts";
 
 // Hosted AuthKit treats a refresh token as single use, but replaying it
 // within 30 seconds returns the same rotated tokens, so a refresh the browser
@@ -76,13 +77,22 @@ const forward = async (
   };
 };
 
-export const startEmulator = async (ports: StackPorts) => {
+/**
+ * Starts the emulator behind its refresh-grace proxy. `dev` pins the dev
+ * user and the signing key, so both outlive a restart; without it (the E2E
+ * stack) every start is a fresh emulator.
+ */
+export const startEmulator = async (
+  ports: StackPorts,
+  dev?: ReturnType<typeof emulatorDevIdentity>
+) => {
   const upstream = `http://localhost:${ports.emulatorUpstream}`;
   // Hosted AuthKit asks for the password after the email, and its tokens
   // name api.workos.com as the issuer; the emulator does both when told to.
   const emulator = await createEmulator({
     port: ports.emulatorUpstream,
-    seed: emulatorSeed(),
+    seed: { ...emulatorSeed(), ...(dev ? { users: [dev.user] } : {}) },
+    ...(dev ? { signingKey: dev.signingKey } : {}),
     issuer: "https://api.workos.com",
     interactiveAuth: { password: true },
     allowedRedirectHosts: [new URL(APPLE_APP_REDIRECT_URI).host],

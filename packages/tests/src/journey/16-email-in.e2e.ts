@@ -1,12 +1,7 @@
-import { E2E_EMAIL_INBOUND_SIGNING_SECRET } from "@teak/scripts/dev/local-stack/config";
-import {
-  handleEmail,
-  REJECT_CANT_SAVE,
-} from "../../../../apps/core-worker/src/email/index";
+import { REJECT_CANT_SAVE } from "../../../../apps/core-worker/src/email/index";
 import type { InboundMessage } from "../../../../apps/core-worker/src/email/types";
 import { clientFor, createAccount, expectVault, gotoApp } from "../helpers/app";
-import { onTeakApi } from "../helpers/backend";
-import { coreWorkerUrl, env } from "../helpers/env";
+import { coreWorkerUrl } from "../helpers/env";
 import { expect, test } from "../helpers/test";
 
 const PDF = Buffer.from(
@@ -54,47 +49,27 @@ const message = (from: string, marker: string, dmarc = "pass") => {
 };
 
 /**
- * Hands a message to the Core Worker's email handler. On a Convex stack the
- * handler runs here with the stack's settings; on a teak-api stack it runs
- * in the local Core Worker (wrangler's local email route), which reaches
- * teak-api over its service binding, as Email Routing reaches it deployed.
+ * Hands a message to the local Core Worker's email handler (wrangler's local
+ * email route), which reaches teak-api over its service binding, as Email
+ * Routing reaches it deployed.
  */
 const deliver = async (inbound: InboundMessage) => {
-  if (onTeakApi()) {
-    const url = new URL("/cdn-cgi/local/email", coreWorkerUrl());
-    url.searchParams.set("from", inbound.from);
-    url.searchParams.set("to", inbound.to);
-    const response = await fetch(url, {
-      body: inbound.raw as string,
-      method: "POST",
-    });
-    const answer = await response.text();
-    const rejected = /rejected email with the following reason: (.*)$/u.exec(
-      answer
-    );
-    if (rejected?.[1]) {
-      inbound.setReject(rejected[1]);
-    } else if (!response.ok) {
-      throw new Error(`email handler failed: ${response.status} ${answer}`);
-    }
-    return;
-  }
-  await handleEmail(
-    inbound,
-    {
-      CONVEX_SITE_URL: env.apiUrl,
-      EMAIL_INBOUND_SIGNING_SECRET: E2E_EMAIL_INBOUND_SIGNING_SECRET,
-      INBOUND_EMAIL_DOMAIN: "in.teakvault.com",
-      MAX_BODY_BYTES: "1048576",
-    },
-    {
-      fetch: (input, init) => fetch(input, init),
-      log: () => undefined,
-      now: () => Date.now(),
-      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      timeout: (ms) => AbortSignal.timeout(ms),
-    }
+  const url = new URL("/cdn-cgi/local/email", coreWorkerUrl());
+  url.searchParams.set("from", inbound.from);
+  url.searchParams.set("to", inbound.to);
+  const response = await fetch(url, {
+    body: inbound.raw as string,
+    method: "POST",
+  });
+  const answer = await response.text();
+  const rejected = /rejected email with the following reason: (.*)$/u.exec(
+    answer
   );
+  if (rejected?.[1]) {
+    inbound.setReject(rejected[1]);
+  } else if (!response.ok) {
+    throw new Error(`email handler failed: ${response.status} ${answer}`);
+  }
 };
 
 test("save by email: turn it on, then mail and its attachment become cards", {

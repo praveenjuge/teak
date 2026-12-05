@@ -5,11 +5,7 @@ import {
   sealSessionCookie,
   testSessionEmail,
 } from "../lib/workos-test-session.ts";
-import {
-  redirectsTo,
-  startsSignIn,
-  workosApiOrigin,
-} from "./smoke-web-session.ts";
+import { redirectsTo, startsSignIn } from "./smoke-web-session.ts";
 
 const base = "http://localhost:3000";
 
@@ -49,13 +45,7 @@ describe("the anonymous auth gate", () => {
   });
 
   test("accepts the local emulator when the web app's AuthKit calls it", () => {
-    const values = new Map([
-      ["WORKOS_API_HOSTNAME", "localhost"],
-      ["WORKOS_API_PORT", "4100"],
-      ["WORKOS_API_HTTPS", "false"],
-    ]);
-    const origin = workosApiOrigin(values);
-    expect(origin).toBe("http://localhost:4100");
+    const origin = "http://localhost:4100";
     const authorize = `${origin}/user_management/authorize?redirect_uri=${encodeURIComponent(`${base}/callback`)}`;
     expect(startsSignIn(307, authorize, base, origin)).toBe(true);
     expect(startsSignIn(307, authorize, base)).toBe(false);

@@ -8,7 +8,6 @@ import { inferFileFormat } from "@teak/convex/shared/fileFormats";
 import type { FolderColor } from "@teak/convex/shared/folders";
 import { folderNameKey } from "@teak/convex/shared/folders";
 import {
-  type DefaultCardDef,
   finishOnboardingCard,
   ONBOARDING_CARDS,
   ONBOARDING_FOLDER,
@@ -17,14 +16,8 @@ import {
   type OnboardingStored,
   planOnboardingFiles,
 } from "@teak/convex/shared/onboarding/cards";
-import {
-  buildInitialProcessingStatus,
-  type ProcessingStatus,
-  stageCompleted,
-} from "@teak/convex/shared/processingStatus";
 import { parseSearchQuery } from "@teak/convex/shared/search/qualifiers";
 import { codePointLength } from "@teak/convex/shared/utils/codePoints";
-import { buildColorFacets } from "@teak/convex/shared/utils/colorUtils";
 import {
   buildCardObjectKey,
   extractDocumentFileText,
@@ -35,17 +28,17 @@ import {
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { cards, folders, vaultSetups } from "../vault/schema";
-import { insertCard, type NewCard } from "../writes/cards/cardWrites";
-import { ensureCardUsageShards } from "../writes/cards/usage";
+import {
+  type CompletedCardDef,
+  insertCompletedCards,
+} from "../writes/cards/completedCards";
 import type { WriteContext } from "../writes/context";
 import { insertFolder } from "../writes/folders/folders";
-import { queueCardProcessing } from "../writes/outbox";
 import type { BackgroundContext } from "./context";
 import { callCoreOp, isCoreConfigured, putObject } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
 import { saveDocumentText } from "./processing/documentText";
 import { registerOwnedObject } from "./processing/ownership";
-import { storeCardTranscript } from "./processing/textContents";
 
 // A new account's getting-started cards: Convex's `addOnboardingCards`
 // (`card/onboardingFiles.ts`) and `insertOnboardingCards`
@@ -148,90 +141,6 @@ const storeOnboardingFiles = async (
   }
 };
 
-const completedProcessingStatus = (now: number): ProcessingStatus => ({
-  classify: stageCompleted(now, 1),
-  categorize: stageCompleted(now, 1),
-  metadata: stageCompleted(now, 1),
-  renderables: stageCompleted(now, 1),
-});
-
-const withoutUndefined = <T extends object>(value: T): T =>
-  Object.fromEntries(
-    Object.entries(value).filter(([, field]) => field !== undefined)
-  ) as T;
-
-type OnboardingCard = DefaultCardDef & { folderIds?: string[] };
-
-/**
- * `insertCompletedCards` for the getting-started set: each card finished as
- * processed (a link without its files is processed instead), a transcript
- * stored with its card. Answers the IDs of the document cards to read.
- */
-const insertCompletedCards = (
-  ctx: WriteContext,
-  defs: OnboardingCard[]
-): string[] => {
-  ensureCardUsageShards(ctx, ctx.account.hasPremium);
-  const processingStatus = completedProcessingStatus(ctx.now);
-  const documents: string[] = [];
-  for (const [i, def] of defs.entries()) {
-    const timestamp = def.createdAt ?? ctx.now + i * 1000;
-    const { colorHexes, colorHues } = buildColorFacets(def.colors);
-    const { aiTranscript } = def;
-    const card = withoutUndefined({
-      userId: ctx.teakUserId,
-      type: def.type,
-      content: def.content,
-      url: def.url,
-      ...(def.sourceUrl
-        ? { sourceUrl: def.sourceUrl, sourceTitle: def.sourceTitle }
-        : {}),
-      tags: def.tags,
-      notes: def.notes,
-      colors: def.colors,
-      colorHexes,
-      colorHues,
-      aiTags: def.aiTags,
-      aiSummary: def.aiSummary,
-      fileKey: def.fileKey,
-      fileMetadata: def.fileMetadata,
-      thumbnailKey: def.thumbnailKey,
-      scrubKey: def.scrubKey,
-      isFavorited: def.isFavorited,
-      ...(def.folderIds?.length ? { folderIds: def.folderIds } : {}),
-      metadata: def.metadata,
-      metadataTitle: def.metadataTitle,
-      metadataDescription: def.metadataDescription,
-      onboarding: def.onboarding,
-      ...(def.runProcessing
-        ? {
-            processingStatus: buildInitialProcessingStatus({
-              now: ctx.now,
-              cardType: def.type,
-              classificationStatus: stageCompleted(ctx.now, 1),
-            }),
-            ...(def.type === "link" && { metadataStatus: "pending" as const }),
-          }
-        : { metadataStatus: "completed" as const, processingStatus }),
-      createdAt: timestamp,
-      savedAt: timestamp,
-      updatedAt: timestamp,
-    }) as unknown as NewCard;
-    const cardId = insertCard(ctx, card, {
-      finish: aiTranscript
-        ? (inserted) => storeCardTranscript(ctx, inserted, aiTranscript)
-        : undefined,
-    });
-    if (def.type === "document" && def.fileKey && !def.runProcessing) {
-      documents.push(cardId);
-    }
-    if (def.runProcessing) {
-      queueCardProcessing(ctx, cardId);
-    }
-  }
-  return documents;
-};
-
 /** `ensureFolder`: the account's folder of that name, made if it has none. */
 const ensureFolder = (
   ctx: WriteContext,
@@ -308,7 +217,7 @@ export const insertOnboardingCards = (
   const folderId = ensureFolder(ctx, ONBOARDING_FOLDER, ctx.now);
   ensureFolder(ctx, ONBOARDING_SMART_FOLDER, ctx.now + 1);
   const byCard = new Map(stored.map((entry) => [entry.onboarding, entry]));
-  const defs: OnboardingCard[] = [];
+  const defs: CompletedCardDef[] = [];
   for (const [index, def] of ONBOARDING_CARDS.entries()) {
     const card = finishOnboardingCard(def, byCard.get(def.onboarding), ctx.now);
     if (card) {
@@ -320,7 +229,10 @@ export const insertOnboardingCards = (
       });
     }
   }
-  return { count: defs.length, documents: insertCompletedCards(ctx, defs) };
+  return {
+    count: defs.length,
+    documents: insertCompletedCards(ctx, defs).documents,
+  };
 };
 
 /**

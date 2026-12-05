@@ -28,17 +28,10 @@ describe("resolveStackUrls", () => {
     );
   });
 
-  test("never runs against the dev stack and its shared deployment", () => {
-    const dev: StackState = {
-      ...running,
-      mode: "dev",
-      urls: {
-        appOrigin: "http://localhost:4300",
-        convexUrl: "https://dev-example.convex.cloud",
-        apiOrigin: "https://dev-example.convex.site",
-      },
-    };
-    expect(() => resolveStackUrls(dev, false)).toThrow("dev stack");
+  test("never runs against the dev stack and its kept vault", () => {
+    expect(() => resolveStackUrls({ ...running, mode: "dev" }, false)).toThrow(
+      "dev stack"
+    );
   });
 
   test("hermetic suites never reach a real stack", () => {

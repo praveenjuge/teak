@@ -17,11 +17,7 @@ const ROOT = join(import.meta.dir, "../..");
 /** The running E2E stack, or an error that says how to start one. */
 export const loadE2eStack = (root = ROOT): StackState => {
   const { phase, state } = currentStack(root);
-  if (
-    phase !== "ready" ||
-    state?.mode !== "e2e" ||
-    !state.urls.emulatorOrigin
-  ) {
+  if (phase !== "ready" || state?.mode !== "e2e") {
     throw new Error(
       "Start the E2E stack first: bun run --cwd packages/tests e2e:stack"
     );
@@ -60,6 +56,11 @@ const emulator = async (origin: string, path: string, body: unknown) => {
 
 export interface E2eUrls {
   appOrigin: string;
+  /**
+   * The native apps' launch config still names a Convex URL, which they
+   * check is on this machine; they call the app API at `edgeApiUrl`, so this
+   * is teak-api's origin.
+   */
   convexUrl: string;
   /** The Core Worker's edge proxy, where the apps call the app API. */
   edgeApiUrl: string;
@@ -69,9 +70,9 @@ export interface E2eUrls {
 /** The URLs the native apps use against a running E2E stack. */
 export const e2eUrls = (stack: StackState): E2eUrls => ({
   appOrigin: stack.urls.appOrigin,
-  convexUrl: stack.urls.convexUrl,
+  convexUrl: stack.urls.apiOrigin,
   edgeApiUrl: edgeApiUrl(stack.ports),
-  emulatorOrigin: stack.urls.emulatorOrigin ?? "",
+  emulatorOrigin: stack.urls.emulatorOrigin,
 });
 
 export interface E2eSession {

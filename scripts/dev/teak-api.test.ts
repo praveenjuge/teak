@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import {
   LOCAL_ADMIN_TOKEN,
+  LOCAL_CORE_WORKER,
+  LOCAL_TEAK_API_WORKER,
   localWranglerEnv,
   readDeployedWorker,
   startTeakApi,
@@ -14,11 +16,34 @@ import {
 
 const ROOT = join(import.meta.dir, "../..");
 const deployed = readDeployedWorker();
-const workos = { clientId: "client_01LOCAL" };
+const workos = {
+  apiBaseUrl: "http://localhost:4100",
+  apiKey: "sk_test_default",
+  clientId: "client_01LOCAL",
+};
+const files = {
+  base: "http://127.0.0.1:4102",
+  signingSecret: "local-files-secret",
+};
+const appOrigin = "http://localhost:4000";
+const options = { appOrigin, files, kind: "e2e" as const, workos };
+
+/** Every var the local Worker sets on top of the deployed ones. */
+const LOCAL_VARS = {
+  FILES_BASE: files.base,
+  FILES_SIGNING_SECRET: files.signingSecret,
+  // nosemgrep: codacy.yaml.security.hard-coded-tokens
+  TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
+  TEAK_API_SERVES_WRITES: "true",
+  TEAK_DEV_APP_URL: appOrigin,
+  WORKOS_API_BASE_URL: workos.apiBaseUrl,
+  WORKOS_API_KEY: workos.apiKey,
+  WORKOS_CLIENT_ID: workos.clientId,
+};
 
 describe("teakApiConfig", () => {
   test("runs the deployed Worker's code, runtime and bindings", () => {
-    const config = teakApiConfig({ fresh: true, kind: "e2e", workos });
+    const config = teakApiConfig(options);
     expect(config.main).toBe(join(ROOT, "apps/api-worker/src/index.ts"));
     for (const key of [
       "compatibility_date",
@@ -33,7 +58,7 @@ describe("teakApiConfig", () => {
 
   test("carries a binding or var the deployed Worker gains", () => {
     const config = teakApiConfig(
-      { fresh: true, kind: "dev", workos },
+      { ...options, kind: "dev" },
       {
         ...deployed,
         kv_namespaces: [{ binding: "CACHE", id: "abc" }],
@@ -44,21 +69,16 @@ describe("teakApiConfig", () => {
       { binding: "CACHE", id: "abc" },
     ]);
     expect(config.vars).toEqual({
+      ...LOCAL_VARS,
       FEATURE: "on",
       MINIMUM_ANDROID_APP_VERSION: "1.0.99",
       MINIMUM_APPLE_APP_VERSION: "1.0.99",
       NEW_ACCOUNT_BACKEND: "cloudflare",
-      TEAK_API_SERVES_WRITES: "true",
-      WORKOS_CLIENT_ID: "client_01LOCAL",
     });
   });
 
   test("keeps local D1 apart from any real database", () => {
-    const [global] = teakApiConfig({
-      fresh: true,
-      kind: "dev",
-      workos,
-    }).d1_databases;
+    const [global] = teakApiConfig(options).d1_databases;
     expect(global).toMatchObject({
       binding: "GLOBAL_DB",
       database_name: "teak-global",
@@ -68,7 +88,7 @@ describe("teakApiConfig", () => {
   });
 
   test("names no account, routes or production client", () => {
-    const config = teakApiConfig({ fresh: true, kind: "dev", workos });
+    const config = teakApiConfig(options);
     for (const key of [
       "account_id",
       "routes",
@@ -79,95 +99,34 @@ describe("teakApiConfig", () => {
       expect(config).not.toHaveProperty(key);
     }
     expect(config.vars).toEqual({
+      ...LOCAL_VARS,
       MINIMUM_ANDROID_APP_VERSION: "1.0.99",
       MINIMUM_APPLE_APP_VERSION: "1.0.99",
       NEW_ACCOUNT_BACKEND: "cloudflare",
-      TEAK_API_SERVES_WRITES: "true",
-      WORKOS_CLIENT_ID: "client_01LOCAL",
     });
+    expect(config.vars).not.toHaveProperty("WORKOS_AUTHKIT_DOMAIN");
   });
 
   test("takes writes locally only: the deployed Worker never does", () => {
     expect(deployed.vars).not.toHaveProperty("TEAK_API_SERVES_WRITES");
-    expect(
-      teakApiConfig({ fresh: true, kind: "e2e", workos }).vars
-    ).toHaveProperty("TEAK_API_SERVES_WRITES", "true");
+    expect(teakApiConfig(options).vars).toHaveProperty(
+      "TEAK_API_SERVES_WRITES",
+      "true"
+    );
   });
 
-  test("leaves writes to the routing table on a routed stack", () => {
-    expect(
-      teakApiConfig({ fresh: true, kind: "e2e", servesWrites: false, workos })
-        .vars
-    ).not.toHaveProperty("TEAK_API_SERVES_WRITES");
-  });
-
-  test("points the account copy at its Convex deployment, with the local token", () => {
-    const copySource = {
-      convexSiteUrl: "http://127.0.0.1:3211",
-      rpcSecret: "e2e-derived-secret",
-    };
-    expect(
-      teakApiConfig({ copySource, fresh: true, kind: "e2e", workos }).vars
-    ).toEqual({
-      CONVEX_SITE_URL: "http://127.0.0.1:3211",
-      MINIMUM_ANDROID_APP_VERSION: "1.0.99",
-      MINIMUM_APPLE_APP_VERSION: "1.0.99",
-      NEW_ACCOUNT_BACKEND: "cloudflare",
-      // nosemgrep: codacy.yaml.security.hard-coded-tokens
-      TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
-      TEAK_API_SERVES_WRITES: "true",
-      WORKFLOW_RPC_SECRET: "e2e-derived-secret",
-      WORKOS_CLIENT_ID: "client_01LOCAL",
-    });
-    // Beside the shared deployment the secret stays out of the config.
-    expect(
-      teakApiConfig({
-        copySource: { convexSiteUrl: "https://dev.convex.site" },
-        fresh: false,
-        kind: "dev",
-        workos,
-      }).vars
-    ).not.toHaveProperty("WORKFLOW_RPC_SECRET");
-  });
-
-  test("signs file links with the local files Worker's secret, as local Convex does", () => {
-    const files = {
-      base: "http://127.0.0.1:4102",
-      signingSecret: "local-files-secret",
-    };
-    expect(
-      teakApiConfig({ files, fresh: true, kind: "e2e", workos }).vars
-    ).toMatchObject({
-      FILES_BASE: files.base,
-      FILES_SIGNING_SECRET: files.signingSecret,
-    });
-    expect(
-      teakApiConfig({ fresh: true, kind: "dev", workos }).vars
-    ).not.toHaveProperty("FILES_SIGNING_SECRET");
-  });
-
-  test("binds the Core Worker's ops and background entrypoint to the local one, or leaves both unbound", () => {
-    expect(
-      teakApiConfig({
-        coreWorker: "teak-files-e2e",
-        fresh: true,
-        kind: "e2e",
-        workos: { ...workos, apiBaseUrl: "http://localhost:4100" },
-      })
-    ).toMatchObject({
+  test("binds the Core Worker's ops and background entrypoint to the local one", () => {
+    expect(teakApiConfig(options)).toMatchObject({
+      name: LOCAL_TEAK_API_WORKER,
       services: [
-        { binding: "CORE", service: "teak-files-e2e" },
+        { binding: "CORE", service: LOCAL_CORE_WORKER },
         {
           binding: "CORE_BACKGROUND",
           entrypoint: "TeakApiBackground",
-          service: "teak-files-e2e",
+          service: LOCAL_CORE_WORKER,
         },
       ],
-      vars: { WORKOS_API_BASE_URL: "http://localhost:4100" },
     });
-    expect(
-      teakApiConfig({ fresh: false, kind: "dev", workos }).services
-    ).toEqual([]);
   });
 });
 
@@ -216,7 +175,7 @@ describe("startTeakApi", () => {
     const api = await startTeakApi(
       ports,
       log,
-      { fresh: true, kind: "dev", workos },
+      { ...options, kind: "dev" },
       {},
       runtime
     );
@@ -232,7 +191,7 @@ describe("startTeakApi", () => {
       startTeakApi(
         ports,
         log,
-        { fresh: true, kind: "dev", signal: abort.signal, workos },
+        { ...options, kind: "dev", signal: abort.signal },
         {},
         runtime
       )
@@ -248,7 +207,7 @@ describe("startTeakApi", () => {
       startTeakApi(
         ports,
         log,
-        { fresh: true, kind: "dev", signal: abort.signal, workos },
+        { ...options, kind: "dev", signal: abort.signal },
         {},
         runtime
       )

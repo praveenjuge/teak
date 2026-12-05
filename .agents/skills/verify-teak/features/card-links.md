@@ -20,9 +20,7 @@ Typing `[[` in a note links another card, stored as `[[Title|teak:<cardId>]]` an
 
 Preconditions:
 
-- Seed the packs on the signed-in account (local stack shown; on the dev deployment, drop the `env` prefix):
-  - `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"card-links"}'`
-  - `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"backlinks"}'`
+- The steps use the `card-links` and `backlinks` packs, which are only in Convex's seed, which no local stack runs ([README](./README.md), "Seeding a pack"): on the local stack make the cards a step needs by hand, or report it unreachable.
 - Pill titles and "Linked from" update within a second of a save.
 
 Steps:

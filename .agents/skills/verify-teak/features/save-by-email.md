@@ -19,9 +19,7 @@ A user turns on Save by email in Settings and sends or forwards anything to `sav
 
 Preconditions:
 
-- Seed the packs on the signed-in account (local stack shown; on the dev deployment, drop the `env` prefix):
-  - `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"email-in"}'` (also turns Save by email on)
-  - `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"email-attachments"}'`
+- The `email-in` and `email-attachments` packs are only in Convex's seed, which no local stack runs ([README](./README.md), "Seeding a pack"): on the local stack turn Save by email on in Settings and mail the messages a step needs through the Core Worker's email handler (`POST <coreWorker origin>/cdn-cgi/local/email`), or report the step unreachable.
 - On dev, Email Routing on `in-dev.teakvault.com` delivers to `core-worker-dev` ("Save by email" in `apps/core-worker/README.md`). Locally, `packages/tests/src/journey/16-email-in.e2e.ts` delivers `.eml` messages through the Core Worker's email handler.
 
 Steps:

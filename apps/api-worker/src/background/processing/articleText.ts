@@ -114,7 +114,7 @@ interface SaveArticleTextArgs {
 }
 
 /** `saveArticleTextHandler`. */
-const saveArticleText = (
+export const saveArticleText = (
   ctx: WriteContext,
   args: SaveArticleTextArgs
 ): boolean => {

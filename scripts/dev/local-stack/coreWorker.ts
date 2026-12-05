@@ -1,52 +1,71 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { createHmac } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildWorkflowRpcSecretPayload } from "@teak/files-protocol";
-import { localWranglerEnv, WRANGLER_REGISTRY } from "../teak-api.ts";
+import {
+  LOCAL_CORE_WORKER,
+  LOCAL_TEAK_API_WORKER,
+  localWranglerEnv,
+  WRANGLER_REGISTRY,
+} from "../teak-api.ts";
 import {
   coreWorkerOrigin,
   E2E_EMAIL_INBOUND_SIGNING_SECRET,
   type StackPorts,
   stackUrls,
 } from "./config.ts";
-import type { StackBackend } from "./stack.ts";
 
-// The Core Worker on the E2E stack: `wrangler dev` in local mode, with
-// Workflows, Queues, R2, KV, Durable Objects and Analytics Engine emulated by
-// Miniflare. What needs a Cloudflare account or Docker is left out: Workers
-// AI and the Vectorize index are service bindings to fakes
-// (apps/core-worker/e2e/fakeAi.ts); Browser Run and the two Containers are
-// absent, so link fetching, screenshots and media rendering fail the way they
-// do when those services are down. The link fetcher is a fake that answers
-// like the missing Container, except for a hop to a `/teak-e2e-forward/<port>`
-// path, which it makes to a server on that local port
-// (apps/core-worker/e2e/fakeLinkFetcher.ts), so a link check can reach it.
+// The Core Worker on the local stack: `wrangler dev`, with Workflows, Queues,
+// R2, KV, Durable Objects and Analytics Engine emulated by Miniflare, and
+// teak-api (scripts/dev/teak-api.ts) on its service bindings.
+//
+// The E2E stack needs no Cloudflare account or Docker. Workers AI and the
+// Vectorize index are service bindings to fakes (apps/core-worker/e2e/fakeAi.ts);
+// Browser Run and the two Containers are absent, so screenshots and media
+// rendering fail the way they do when those services are down. The link
+// fetcher is a fake that answers like the missing Container, except for a
+// hop to a `/teak-e2e-forward/<port>` path, which it makes to a server on
+// that local port (apps/core-worker/e2e/fakeLinkFetcher.ts), so a link check
+// can reach it.
+//
+// `bun run dev` uses the real services where it can, so a saved link is
+// fetched, summarized and searchable: the Containers run in Docker when it
+// is running, and Workers AI, Browser Run and the development Vectorize
+// index are remote bindings while Wrangler is signed in. Without either, it
+// falls back to the E2E stack's fakes.
 
 const ROOT = join(import.meta.dir, "../../..");
 const WORKER_DIR = join(ROOT, "apps/core-worker");
-const STATE_DIR = join(ROOT, ".agents/.state/e2e-core-worker");
+const STATE_ROOT = join(ROOT, ".agents/.state/core-worker");
 
 export const E2E_FILES_SIGNING_SECRET =
   "teak-e2e-files-signing-secret-local-only-0001";
 
-export const E2E_WORKFLOW_RPC_ROOT_SECRET =
+/**
+ * Turns on the Workflows the ops report lists (src/ops.ts); nothing signs
+ * with it locally.
+ */
+const LOCAL_WORKFLOW_RPC_ROOT_SECRET =
   "teak-e2e-workflow-rpc-root-secret-local-only-0001";
 
-export const e2eWorkflowRpcSecret = (origin: string) =>
-  createHmac("sha256", E2E_WORKFLOW_RPC_ROOT_SECRET)
-    .update(buildWorkflowRpcSecretPayload(origin))
-    .digest("hex");
-
-export const coreWorkerDeploymentVars = (ports: StackPorts) => ({
-  FILES_BASE: coreWorkerOrigin(ports),
-  FILES_SIGNING_SECRET: E2E_FILES_SIGNING_SECRET,
-  WORKFLOW_RPC_SECRET: e2eWorkflowRpcSecret(stackUrls(ports).apiOrigin),
+/** The local files origin and signing secret teak-api signs file links with. */
+export const localFiles = (ports: StackPorts) => ({
+  base: coreWorkerOrigin(ports),
+  signingSecret: E2E_FILES_SIGNING_SECRET,
 });
+
+interface DeployedContainer {
+  class_name: string;
+  image: string;
+  image_build_context?: string;
+  instance_type: string;
+  max_instances: number;
+  name: string;
+}
 
 interface DeployedWorker {
   compatibility_date: string;
   compatibility_flags: string[];
+  containers: DeployedContainer[];
   durable_objects: { bindings: { class_name: string; name: string }[] };
   queues: {
     consumers: { dead_letter_queue?: string; queue: string }[];
@@ -67,35 +86,55 @@ const readDeployedWorker = (): DeployedWorker =>
     readFileSync(join(WORKER_DIR, "wrangler.jsonc"), "utf8")
   ) as DeployedWorker;
 
-/** `teak-export` → `teak-e2e-export`, so local names never meet deployed ones. */
-const localName = (name: string) => name.replace(/^teak-/, "teak-e2e-");
+/** `teak-export` → `teak-local-export`, so local names never meet deployed ones. */
+const localName = (name: string) => name.replace(/^teak-/, "teak-local-");
 
-const FAKE_AI_WORKER = "teak-e2e-fake-ai";
+const FAKE_AI_WORKER = "teak-local-fake-ai";
 
-/** The local teak-api's name (`teakApiConfig`, kind `e2e`). */
-const E2E_TEAK_API_WORKER = "teak-api-e2e";
+/** The development Vectorize index, which the remote binding uses. */
+const DEV_VECTOR_INDEX = "teak-dev-cards-0";
 
-/** The local Core Worker's name, which teak-api's `CORE` binding names. */
-export const E2E_CORE_WORKER = "teak-files-e2e";
+/** The development AI Gateway, so local traffic stays out of production's. */
+const DEV_AI_GATEWAY = "teak-files-development";
+
+export interface CoreWorkerOptions {
+  /** Run the link fetcher and media renderer Containers in Docker. */
+  containers: boolean;
+  /**
+   * `dev` keeps its R2, KV and Workflow state between runs, beside the dev
+   * vault; `e2e` starts empty.
+   */
+  kind: "dev" | "e2e";
+  /** Workers AI, Browser Run and Vectorize as remote bindings. */
+  remote: boolean;
+}
+
+/** The E2E stack's Core Worker: fakes only, fresh state. */
+export const E2E_CORE_WORKER_OPTIONS: CoreWorkerOptions = {
+  containers: false,
+  kind: "e2e",
+  remote: false,
+};
+
+/** Where a local Core Worker of this kind keeps its config and state. */
+export const coreWorkerStateDir = (kind: CoreWorkerOptions["kind"]) =>
+  join(STATE_ROOT, kind);
 
 /**
- * `teak-api`: the stack runs teak-api for every account, so Save by email
- * goes there (`inboundTarget`, apps/core-worker/src/email/target.ts) over its
- * `InboundEmail` entrypoint instead of to local Convex. `routed`: teak-api
- * runs as in production, and the edge proxy and Save by email ask its
- * routing table (`TEAK_API_EDGE`) where each account goes.
+ * The local Core Worker's config, and the fake services' Worker beside it.
+ * Save by email goes to teak-api (`inboundTarget`,
+ * apps/core-worker/src/email/target.ts) over its `InboundEmail` entrypoint,
+ * and the edge proxy forwards the API to teak-api's origin.
  */
 export const coreWorkerConfigs = (
   ports: StackPorts,
-  { backend = "convex" }: { backend?: StackBackend } = {}
+  options: CoreWorkerOptions = E2E_CORE_WORKER_OPTIONS
 ) => {
-  const teakApi = backend === "teak-api";
-  const routed = backend === "routed";
   const deployed = readDeployedWorker();
   const compatibilityDate = deployed.compatibility_date;
   const urls = stackUrls(ports);
   const worker = {
-    name: E2E_CORE_WORKER,
+    name: LOCAL_CORE_WORKER,
     main: join(WORKER_DIR, "src/index.ts"),
     compatibility_date: compatibilityDate,
     compatibility_flags: deployed.compatibility_flags,
@@ -104,15 +143,15 @@ export const coreWorkerConfigs = (
       binding: "ASSETS",
       run_worker_first: true,
     },
-    r2_buckets: [{ binding: "BUCKET", bucket_name: "teak-files-e2e" }],
+    r2_buckets: [{ binding: "BUCKET", bucket_name: "teak-local-files" }],
     kv_namespaces: [
-      { binding: "EDGE_IDENTITY", id: "teak-e2e-edge-identity" },
-      { binding: "LINK_PAGE_CACHE", id: "teak-e2e-link-page-cache" },
+      { binding: "EDGE_IDENTITY", id: "teak-local-edge-identity" },
+      { binding: "LINK_PAGE_CACHE", id: "teak-local-link-page-cache" },
     ],
     durable_objects: {
-      // The link fetcher is a Container; the fake worker stands in for it.
+      // Without Docker, the fake worker stands in for the link fetcher.
       bindings: deployed.durable_objects.bindings.map((binding) =>
-        binding.name === "LINK_FETCHER"
+        binding.name === "LINK_FETCHER" && !options.containers
           ? {
               name: binding.name,
               class_name: "FakeLinkFetcher",
@@ -121,9 +160,28 @@ export const coreWorkerConfigs = (
           : binding
       ),
     },
+    ...(options.containers
+      ? {
+          // The deployed Containers, built from this checkout, one each.
+          containers: deployed.containers.map((container) => ({
+            ...container,
+            name: `${LOCAL_CORE_WORKER}-${container.class_name.toLowerCase()}`,
+            image: join(WORKER_DIR, container.image),
+            ...(container.image_build_context
+              ? {
+                  image_build_context: join(
+                    WORKER_DIR,
+                    container.image_build_context
+                  ),
+                }
+              : {}),
+            max_instances: 1,
+          })),
+        }
+      : {}),
     migrations: [
       {
-        tag: "e2e-v1",
+        tag: "local-v1",
         new_sqlite_classes: deployed.durable_objects.bindings.map(
           (binding) => binding.class_name
         ),
@@ -152,55 +210,65 @@ export const coreWorkerConfigs = (
       })),
     },
     analytics_engine_datasets: [
-      { binding: "AI_USAGE", dataset: "teak_e2e_ai_usage" },
+      { binding: "AI_USAGE", dataset: "teak_local_ai_usage" },
     ],
+    ...(options.remote
+      ? {
+          ai: { binding: "AI", remote: true },
+          browser: { binding: "BROWSER", remote: true },
+          vectorize: [
+            {
+              binding: "CARD_VECTORS_0",
+              index_name: DEV_VECTOR_INDEX,
+              remote: true,
+            },
+          ],
+        }
+      : {}),
     services: [
-      { binding: "AI", service: FAKE_AI_WORKER },
-      // teak-api's workflow gateway, for runs a local vault started; unused
-      // while the stack runs without teak-api.
+      ...(options.remote
+        ? []
+        : [
+            { binding: "AI", service: FAKE_AI_WORKER },
+            {
+              binding: "CARD_VECTORS_0",
+              entrypoint: "FakeVectorize",
+              service: FAKE_AI_WORKER,
+            },
+          ]),
+      // teak-api's workflow gateway: a run reads and writes its vault here.
       {
         binding: "TEAK_API_GATEWAY",
         entrypoint: "WorkflowGateway",
-        service: E2E_TEAK_API_WORKER,
+        service: LOCAL_TEAK_API_WORKER,
+      },
+      // The edge asks teak-api's routing table where each account goes, as
+      // deployed; every local account is teak-api's own.
+      {
+        binding: "TEAK_API_EDGE",
+        entrypoint: "EdgeRouter",
+        service: LOCAL_TEAK_API_WORKER,
       },
       {
-        binding: "CARD_VECTORS_0",
-        entrypoint: "FakeVectorize",
-        service: FAKE_AI_WORKER,
+        binding: "TEAK_API_INBOUND",
+        entrypoint: "InboundEmail",
+        service: LOCAL_TEAK_API_WORKER,
       },
-      ...(routed
-        ? [
-            {
-              binding: "TEAK_API_EDGE",
-              entrypoint: "EdgeRouter",
-              service: E2E_TEAK_API_WORKER,
-            },
-          ]
-        : []),
-      ...(teakApi || routed
-        ? [
-            {
-              binding: "TEAK_API_INBOUND",
-              entrypoint: "InboundEmail",
-              service: E2E_TEAK_API_WORKER,
-            },
-          ]
-        : []),
     ],
     images: { binding: "IMAGES" },
     triggers: { crons: deployed.triggers.crons },
     vars: {
-      CONVEX_SITE_URLS: urls.apiOrigin,
       FILES_PUBLIC_ORIGIN: coreWorkerOrigin(ports),
       FILES_SIGNING_SECRET: E2E_FILES_SIGNING_SECRET,
-      WORKFLOW_RPC_ROOT_SECRET: E2E_WORKFLOW_RPC_ROOT_SECRET,
+      WORKFLOW_RPC_ROOT_SECRET: LOCAL_WORKFLOW_RPC_ROOT_SECRET,
       EMAIL_INBOUND_SIGNING_SECRET: E2E_EMAIL_INBOUND_SIGNING_SECRET,
       INBOUND_EMAIL_DOMAIN: "in.teakvault.com",
       API_PUBLIC_HOST: new URL(urls.appOrigin).hostname,
       API_UPSTREAM_ORIGIN: urls.apiOrigin,
       MEDIA_RENDERER_INSTANCES: "1",
       LINK_FETCHER_INSTANCES: "1",
-      ...(teakApi ? { INBOUND_BACKEND: "teak-api" } : {}),
+      INBOUND_BACKEND: "teak-api",
+      ...(options.remote ? { AI_GATEWAY_ID: DEV_AI_GATEWAY } : {}),
     },
   };
   const fakeAi = {
@@ -210,7 +278,7 @@ export const coreWorkerConfigs = (
     durable_objects: {
       bindings: [{ name: "LINK_FETCHER", class_name: "FakeLinkFetcher" }],
     },
-    migrations: [{ tag: "e2e-v1", new_sqlite_classes: ["FakeLinkFetcher"] }],
+    migrations: [{ tag: "local-v1", new_sqlite_classes: ["FakeLinkFetcher"] }],
   };
   return { fakeAi, worker };
 };
@@ -220,18 +288,25 @@ export interface RunningCoreWorker {
   origin: string;
 }
 
+/**
+ * Starts the local Core Worker and the fake services' Worker beside it. An
+ * E2E run starts from empty state; a dev run keeps it, beside the dev vault.
+ */
 export const startCoreWorker = (
   ports: StackPorts,
   log: NodeJS.WritableStream,
-  env: NodeJS.ProcessEnv = process.env,
-  options: { backend?: StackBackend } = {}
+  options: CoreWorkerOptions,
+  env: NodeJS.ProcessEnv = process.env
 ): RunningCoreWorker => {
-  rmSync(STATE_DIR, { force: true, recursive: true });
-  mkdirSync(STATE_DIR, { recursive: true });
+  const stateDir = coreWorkerStateDir(options.kind);
+  if (options.kind === "e2e") {
+    rmSync(stateDir, { force: true, recursive: true });
+  }
+  mkdirSync(stateDir, { recursive: true });
   mkdirSync(WRANGLER_REGISTRY, { recursive: true });
   const { fakeAi, worker } = coreWorkerConfigs(ports, options);
-  const workerConfig = join(STATE_DIR, "wrangler.json");
-  const fakeAiConfig = join(STATE_DIR, "fake-ai.wrangler.json");
+  const workerConfig = join(stateDir, "wrangler.json");
+  const fakeAiConfig = join(stateDir, "fake-ai.wrangler.json");
   writeFileSync(workerConfig, `${JSON.stringify(worker, null, 2)}\n`);
   writeFileSync(fakeAiConfig, `${JSON.stringify(fakeAi, null, 2)}\n`);
   const child = spawn(
@@ -243,7 +318,8 @@ export const startCoreWorker = (
       workerConfig,
       "--config",
       fakeAiConfig,
-      "--local",
+      // `--local` turns remote bindings off.
+      ...(options.remote ? [] : ["--local"]),
       "--ip",
       "127.0.0.1",
       "--port",
@@ -251,7 +327,7 @@ export const startCoreWorker = (
       "--inspector-port",
       String(ports.coreWorkerInspector),
       "--persist-to",
-      join(STATE_DIR, "state"),
+      join(stateDir, "state"),
       "--show-interactive-dev-session=false",
       "--test-scheduled",
     ],

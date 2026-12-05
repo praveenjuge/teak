@@ -119,9 +119,9 @@ describe("needsConvexChecks", () => {
     expect(needsConvexChecks("docs")).toBe(false);
     expect(needsConvexChecks("cli")).toBe(false);
     expect(needsConvexChecks("core")).toBe(false);
-    for (const target of ["web", "convex", "extension"] as const) {
-      expect(needsConvexChecks(target)).toBe(true);
-    }
+    expect(needsConvexChecks("web")).toBe(false);
+    expect(needsConvexChecks("extension")).toBe(true);
+    expect(needsConvexChecks("convex")).toBe(true);
   });
 });
 

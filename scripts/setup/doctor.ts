@@ -464,10 +464,10 @@ export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
     const path = join(ROOT, "apps/web/.env.local");
     if (!existsSync(path)) {
       return {
-        detail: "apps/web/.env.local is missing",
+        detail:
+          "web needs no local dotenv: bun run dev hands it the local stack's URLs",
         id,
-        ok: false,
-        remediation: ["Run bun run setup to derive it"],
+        ok: true,
         severity: "error",
       };
     }
@@ -484,7 +484,7 @@ export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
       };
     }
     return {
-      detail: "web Convex and WorkOS configuration is present and valid",
+      detail: "apps/web/.env.local is valid (bun run dev overrides its URLs)",
       id,
       ok: true,
       severity: "error",
@@ -542,11 +542,11 @@ export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
           severity: "error",
         }
       : {
-          detail: `${target} .env.local is missing (shell-provided values still work)`,
+          detail: `${target} .env.local is missing (bun run dev ${target} and shell-provided values still work)`,
           id,
           ok: true,
           remediation: [
-            `Run bun run setup --target ${target} to derive VITE_PUBLIC_CONVEX_*`,
+            `Run bun run setup --target ${target} to derive VITE_PUBLIC_CONVEX_* for a standalone build`,
           ],
           severity: "warn",
         };
@@ -563,6 +563,7 @@ const NON_CONVEX_TARGETS: ReadonlySet<DoctorTarget> = new Set([
   "cli",
   "docs",
   "core",
+  "web",
 ]);
 
 export const needsConvexChecks = (target: DoctorTarget): boolean =>

@@ -31,12 +31,11 @@ test("points the app only at a stack on this machine", () => {
 test("reverses the ports the app talks to", () => {
   expect(
     reversePorts({
-      convex: 4610,
-      convexSite: 4611,
+      teakApi: 4624,
       emulator: 4620,
       coreWorker: 4615,
       docs: 4601,
       namespace: "wt-6",
     })
-  ).toEqual([4610, 4611, 4620, 4615]);
+  ).toEqual([4624, 4620, 4615]);
 });

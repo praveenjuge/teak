@@ -1,104 +1,148 @@
-import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { join } from "node:path";
-import { api } from "@teak/convex";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { api } from "@teak/convex/_generated/api";
 import type { StackState, StackUrls } from "../../lib/stack-state.ts";
 import { waitForTeakAccount } from "../../lib/teak-account.ts";
+import { seedDevPack } from "../../lib/teak-api-local.ts";
 import { EMULATOR_API_KEY, EMULATOR_CLIENT_ID } from "./config.ts";
 
-// The account `bun run dev --local` signs in with: made on the WorkOS
-// emulator once the stack answers, given its Teak vault by a first sign-in
-// (`ensureUser`), then seeded with the dev deployment's sample cards
-// (`devSeed:seed` accepts a local backend wired to the emulator). The
-// emulator keeps users in memory, so every start makes it again.
+// The account `bun run dev` signs in with. Its WorkOS identity (user ID,
+// email, password) and the emulator's signing key are made once per checkout
+// and kept in .agents/.state, so the emulator, which keeps everything in
+// memory, comes back with the same user and keys on every start: the local
+// vault stays this user's, and a session the browser holds still verifies.
+// Once the stack answers, a first sign-in opens the vault (`ensureUser`) and
+// teak-api's dev seed adds the sample cards to a vault that has only its
+// onboarding ones.
 
-const CONVEX_DIR = join(import.meta.dir, "../../../packages/convex");
+const IDENTITY_PATH = join(
+  import.meta.dir,
+  "../../../.agents/.state/local-dev-account.json"
+);
 
-const emulatorFetch = async (
-  origin: string,
-  path: string,
-  body: Record<string, unknown>
-) => {
-  // The origin is this checkout's local emulator; callers pass only literal paths.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(new URL(path, origin), {
-    body: JSON.stringify(body),
-    headers: {
-      Authorization: `Bearer ${EMULATOR_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    method: "POST",
-  });
-  if (!response.ok) {
-    throw new Error(`WorkOS emulator POST ${path}: ${response.status}`);
-  }
-  return response.json() as Promise<Record<string, unknown>>;
-};
+export interface LocalDevIdentity {
+  email: string;
+  password: string;
+  /** The emulator's pinned RSA signing key, PEM. */
+  signingKey: string;
+  /** The emulator's pinned WorkOS user ID. */
+  userId: string;
+}
+
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/** A WorkOS-shaped user ID: `user_` and a 26-character ULID. */
+const workosUserId = () =>
+  `user_01${Array.from(randomBytes(24), (byte) => CROCKFORD[byte % 32]).join("")}`;
 
 export const localDevEmail = (namespace: string) =>
   `dev+local-${namespace.replace(/[^a-z0-9-]/gi, "-").toLowerCase()}@example.org`;
 
-export const seedLocalDevAccount = async (
-  urls: StackUrls,
+const isIdentity = (value: unknown): value is LocalDevIdentity => {
+  const identity = value as Partial<LocalDevIdentity> | null;
+  return (
+    typeof identity?.email === "string" &&
+    typeof identity.password === "string" &&
+    typeof identity.signingKey === "string" &&
+    typeof identity.userId === "string"
+  );
+};
+
+/** This checkout's dev identity, made on first use. */
+export const localDevIdentity = (
   namespace: string,
-  env: NodeJS.ProcessEnv
-): Promise<Pick<StackState, "account" | "notes">> => {
-  const origin = urls.emulatorOrigin;
-  if (!origin) {
-    throw new Error("The local stack has no WorkOS emulator");
+  path = IDENTITY_PATH
+): LocalDevIdentity => {
+  if (existsSync(path)) {
+    const saved: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (isIdentity(saved)) {
+      return saved;
+    }
   }
-  const account = {
+  const identity: LocalDevIdentity = {
     email: localDevEmail(namespace),
     password: `Teak-${randomBytes(12).toString("base64url")}1!`,
+    signingKey: generateKeyPairSync("rsa", { modulusLength: 2048 })
+      .privateKey.export({ format: "pem", type: "pkcs8" })
+      .toString(),
+    userId: workosUserId(),
   };
-  const user = await emulatorFetch(origin, "/user_management/users", {
-    email: account.email,
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(identity, null, 2)}\n`, {
+    mode: 0o600,
+  });
+  return identity;
+};
+
+/** The emulator's seed user and signing key for this identity. */
+export const emulatorDevIdentity = (identity: LocalDevIdentity) => ({
+  signingKey: { privateKey: identity.signingKey },
+  user: {
+    email: identity.email,
     email_verified: true,
     first_name: "Teak",
+    id: identity.userId,
     last_name: "Dev",
-    password: account.password,
-  });
-  const session = await emulatorFetch(origin, "/user_management/authenticate", {
-    client_id: EMULATOR_CLIENT_ID,
-    client_secret: EMULATOR_API_KEY,
-    email: account.email,
-    grant_type: "password",
-    password: account.password,
-  });
-  const { client } = await waitForTeakAccount({
-    accessToken: String(session.access_token),
-    convexUrl: urls.convexUrl,
-  });
-  const seeded = spawnSync(
-    "bunx",
-    [
-      "convex",
-      "run",
-      "devSeed:seed",
-      JSON.stringify({ workosUserId: user.id }),
-    ],
-    { cwd: CONVEX_DIR, encoding: "utf-8", env, timeout: 60_000 }
-  );
-  const vault =
-    seeded.status === 0
-      ? "its vault is seeded with sample cards"
-      : `seeding skipped (${seeded.stderr.trim().split("\n").at(-1)})`;
-  // The stack warms the modules the app reads first without auth; a signed-in
-  // first read still loads more of them, which can outlast the 1 s query limit
-  // on a busy VM while Vite compiles the page. Do that read here.
-  for (let round = 0; round < 2; round += 1) {
-    await Promise.allSettled([
-      client.query(api.auth.getAuthUser, {}),
-      client.query(api.cards.searchCardsPaginated, {
-        paginationOpts: { cursor: null, numItems: 30 },
+    password: identity.password,
+  },
+});
+
+/**
+ * Opens the dev user's vault, seeds the sample cards into a new one, and
+ * returns the sign-in `bun run dev --status` prints.
+ */
+export const seedLocalDevAccount = async (
+  urls: StackUrls,
+  identity: LocalDevIdentity
+): Promise<Pick<StackState, "account" | "notes">> => {
+  // The origin is this checkout's local emulator.
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
+  const response = await fetch(
+    new URL("/user_management/authenticate", urls.emulatorOrigin),
+    {
+      body: JSON.stringify({
+        client_id: EMULATOR_CLIENT_ID,
+        client_secret: EMULATOR_API_KEY,
+        email: identity.email,
+        grant_type: "password",
+        password: identity.password,
       }),
-    ]);
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    }
+  );
+  if (!response.ok) {
+    throw new Error(
+      `The WorkOS emulator refused the dev sign-in: ${response.status}`
+    );
   }
+  const session = (await response.json()) as { access_token: string };
+  const { client } = await waitForTeakAccount({
+    accessToken: session.access_token,
+    apiOrigin: urls.apiOrigin,
+  });
+  const seeded = await seedDevPack(urls.apiOrigin, {
+    pack: "sample",
+    workosUserId: identity.userId,
+  }).then(
+    (result) =>
+      result.status === "seeded"
+        ? `its vault is seeded with ${result.cards} sample cards`
+        : "its vault is kept from the last run",
+    (error: unknown) =>
+      `seeding skipped (${error instanceof Error ? error.message : String(error)})`
+  );
+  // Compile the reads the app makes first, so the first page load is quick.
+  await client
+    .query(api.cards.searchCardsPaginated, {
+      paginationOpts: { cursor: null, numItems: 30 },
+    })
+    .catch(() => undefined);
   return {
-    account,
+    account: { email: identity.email, password: identity.password },
     notes: [
-      `Sign in as ${account.email} / ${account.password} (WorkOS emulator); ${vault}.`,
-      "Local backend, WorkOS emulator and Core Worker in Miniflare; Convex pushes this checkout's backend as you edit it.",
+      `Sign in as ${identity.email} / ${identity.password} (WorkOS emulator); ${seeded}.`,
     ],
   };
 };

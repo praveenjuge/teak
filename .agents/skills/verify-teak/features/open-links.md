@@ -21,9 +21,8 @@ On the web, every way to open a link card's page goes one path. A link with an a
 
 Preconditions:
 
-- Seed the `dead-links` pack on the signed-in account (on dev its links point at httpbin.org):
-  - `bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"dead-links"}'`
-- On the local E2E stack the link fetcher only reaches a local server. Start one that answers `/status/<code>` with that status (for example `bun -e 'Bun.serve({port:4590,fetch:(r)=>new Response(null,{status:Number(new URL(r.url).pathname.split("/")[2])||200})})'`), then seed with `"origin":"http://1.1.1.1/teak-e2e-forward/4590"` and prefix the command with `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous`.
+- Seed the `dead-links` pack on the signed-in account ([README](./README.md), "Seeding a pack"); without an `origin` its links point at httpbin.org.
+- On the local E2E stack the link fetcher only reaches a local server. Start one that answers `/status/<code>` with that status (for example `bun -e 'Bun.serve({port:4590,fetch:(r)=>new Response(null,{status:Number(new URL(r.url).pathname.split("/")[2])||200})})'`), then seed with `"origin":"http://1.1.1.1/teak-e2e-forward/4590"`.
 - Search `#scenario-dead-links`. A copy whose page never loads shows the missing state.
 
 Steps:

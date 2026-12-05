@@ -27,7 +27,7 @@ When a read or save fails or the connection drops, Teak says what happened where
 
 ## Driving it with Playwright
 
-`scripts/convex-faults.cjs` makes named Convex functions fail on one page's sync socket; `page.route` fails images. Sign in first (save `storageState`), then per check:
+`scripts/app-api-faults.cjs` makes named app API functions fail (or answer something else) on one page's `POST <apiOrigin>/app/...` requests; `page.route` fails images. Sign in first (save `storageState`), then per check:
 
 - **Page.** `injectFaults(page, { failQuery: (n) => n === "listTagSummary" })`, open `/tags`: alert "Something went wrong. Please try again." with "Try again"; link "Everything" still visible.
 - **Folders.** `failQuery: (n) => n === "listFolders"`, open `/`: alert "Couldn't load your folders." in the sidebar; "Everything" still visible.
@@ -35,15 +35,15 @@ When a read or save fails or the connection drops, Teak says what happened where
 - **Recording.** Chromium with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` and microphone permission; `failRequest: (n) => n === "uploadAndCreateCard"`. `r`, wait 2 s, "Stop and Save": dialog "Recording audio" shows the failure and its three buttons. "Download" downloads; "Discard" closes; nothing is saved.
 - **Link image.** Route the seeded "Tomato soup" preview image (URL contains `link-preview-image%2F`) to 404 and `failRequest: (n) => n === "refreshCardMediaUrl"`; search `tomato`: the tile shows its screenshot, no page error.
 - **Dialog image.** Answer the "Coral lily" card's first `/detail/` image request with 403, pass the `teak_retry` one; open `/?card=<id>`: the image loads from the `teak_retry` URL.
-- **Bulk delete forever.** Create two marked notes via the API and trash them; `failRequest: (n, m) => n === "permanentDeleteCard" && JSON.stringify(m.args).includes(<first id>)`; in `/trash?q=<marker>` select both (`x`), Delete, "Delete forever": "1 card selected", the first card pressed. Delete both for good via the API.
+- **Bulk delete forever.** Create two marked notes via the API and trash them; `failRequest: (n, args) => n === "permanentDeleteCard" && JSON.stringify(args).includes(<first id>)`; in `/trash?q=<marker>` select both (`x`), Delete, "Delete forever": "1 card selected", the first card pressed. Delete both for good via the API.
 - **Sign out.** `page.route` `abort()`s POSTs with a `next-action` header; palette → "Sign out": the sign-out toast, still on `/`.
 - **Offline.** `context.setOffline(true)`: the offline toast; save a marked note: the note's offline message; `setOffline(false)`: "Saved". Delete it for good.
 - **Theme toggle.** `colorScheme: "light"`, theme on System: "Toggle theme" twice; `localStorage.theme` goes `dark`, then `system`.
 
 ## Gotchas
 
-- Inject faults before the page's first navigation: the helper wraps the socket as it opens.
+- Inject faults before the page's first navigation. A page load's server render seeds some reads from the Worker, where `page.route` can't reach, but the browser reads each again as its screen mounts, so the fault still shows once the page is up.
 - Playwright's WebKit, unlike Safari, allows clipboard writes after an await, so it can't catch image-copy bugs; `hooks/__tests__/useCardClipboard.test.ts` checks the write starts within the click.
 - "Try again" on the page and folders errors reloads the page, since the query cache would return the same error to a plain retry; Tags' and the recording's retry in place.
 - The sign-out check really signs out if the route misses the request; sign in again, save new `storageState`.
-- Account deletion can't be driven on the shared dev account; `lib/__tests__/accountDeletion.test.ts` and `hooks/__tests__/useSettingsController.delete.test.tsx` cover it.
+- Don't drive account deletion on the stack's dev account (it would delete it); `lib/__tests__/accountDeletion.test.ts` and `hooks/__tests__/useSettingsController.delete.test.tsx` cover it.

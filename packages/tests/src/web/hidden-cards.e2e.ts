@@ -16,7 +16,10 @@ test("a secret tag hides a card, Undo brings it back, and #secret shows it", asy
 
   await gotoApp(browser, "/");
   const grid = screen.getByRole("main");
-  await expect(grid.getByText(hidden)).toBeVisible({ timeout: 30_000 });
+  // A tile's button is named after its text, so match the button alone.
+  const hiddenTile = grid.getByRole("button", `Text: ${hidden}`);
+  const shownTile = grid.getByRole("button", `Text: ${shown}`);
+  await expect(hiddenTile).toBeVisible({ timeout: 30_000 });
 
   const dialog = await library.open(hiddenId);
   await dialog.getByRole("textbox", "Add a tag").fill("Secret");
@@ -29,28 +32,28 @@ test("a secret tag hides a card, Undo brings it back, and #secret shows it", asy
 
   await browser.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(grid.getByText(hidden)).not.toBeVisible();
-  await expect(grid.getByText(shown)).toBeVisible();
+  await expect(hiddenTile).not.toBeVisible();
+  await expect(shownTile).toBeVisible();
 
   await screen.getByRole("button", "Undo").click();
   await expect.poll(tagsOf).toEqual(undefined);
-  await expect(grid.getByText(hidden)).toBeVisible();
+  await expect(hiddenTile).toBeVisible();
 
   await library.client.mutation(api.cards.updateCardField, {
     cardId: hiddenId,
     field: "tags",
     value: ["hidden"],
   });
-  await expect(grid.getByText(hidden)).not.toBeVisible();
+  await expect(hiddenTile).not.toBeVisible();
   const search = screen.getByRole("combobox");
   await search.fill("hidden");
   await search.press("Enter");
-  await expect(grid.getByText(shown)).not.toBeVisible();
-  await expect(grid.getByText(hidden)).not.toBeVisible();
+  await expect(shownTile).not.toBeVisible();
+  await expect(hiddenTile).not.toBeVisible();
 
   await search.fill("#hidden");
   await search.press("Enter");
   await expect(screen.getByRole("button", "Remove tag hidden")).toBeVisible();
-  await expect(grid.getByText(hidden)).toBeVisible();
-  await expect(grid.getByText(shown)).not.toBeVisible();
+  await expect(hiddenTile).toBeVisible();
+  await expect(shownTile).not.toBeVisible();
 });

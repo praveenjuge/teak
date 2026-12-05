@@ -21,9 +21,9 @@ const state = (pid: number): StackState => ({
   ready: true,
   startedAt: "2026-10-09T00:00:00.000Z",
   urls: {
+    apiOrigin: "http://127.0.0.1:3024",
     appOrigin: "http://localhost:3000",
-    convexUrl: "https://dev-example.convex.cloud",
-    apiOrigin: "https://dev-example.convex.site",
+    emulatorOrigin: "http://localhost:3020",
   },
 });
 

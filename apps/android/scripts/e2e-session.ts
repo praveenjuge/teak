@@ -16,9 +16,9 @@ import {
 export const DEBUG_PACKAGE = "com.praveenjuge.teak.debug";
 const LAUNCH_PATH = "files/e2e/launch.json";
 
-/** The ports the app reaches: Convex, its HTTP site, the WorkOS emulator and the Core Worker. */
+/** The ports the app reaches: teak-api, the WorkOS emulator, the Core Worker and the web app. */
 export const reversePorts = (ports: Record<string, unknown>): number[] =>
-  ["convex", "convexSite", "emulator", "coreWorker", "web"]
+  ["teakApi", "emulator", "coreWorker", "web"]
     .map((key) => ports[key])
     .filter((port): port is number => typeof port === "number");
 

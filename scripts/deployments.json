@@ -13,8 +13,6 @@
     "web": 3000,
     "docs": 3001,
     "extension": 3003,
-    "convex": 3210,
-    "convexSite": 3211,
     "emulator": 4100,
     "emulatorUpstream": 4101,
     "coreWorker": 4102,

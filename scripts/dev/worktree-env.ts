@@ -12,8 +12,6 @@ import deployments from "../deployments.json" with { type: "json" };
 import { runCommand } from "./proc.ts";
 
 export interface WorktreePorts {
-  convex: number;
-  convexSite: number;
   coreWorker: number;
   coreWorkerInspector: number;
   docs: number;
@@ -45,8 +43,6 @@ export const stackPorts = (ports: WorktreePorts): number[] => [
   ports.web,
   ports.docs,
   ports.extension,
-  ports.convex,
-  ports.convexSite,
   ports.emulator,
   ports.emulatorUpstream,
   ports.coreWorker,
@@ -96,8 +92,6 @@ export const slotPorts = (slot: number): WorktreePorts => {
     web,
     docs: web + 1,
     extension: web + 2,
-    convex: web + 10,
-    convexSite: web + 11,
     emulator: web + 20,
     emulatorUpstream: web + 21,
     coreWorker: web + 22,

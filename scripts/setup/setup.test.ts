@@ -78,7 +78,7 @@ describe("resolveSetupConvex", () => {
   });
 
   test("matrix defaults apply without an explicit mode", () => {
-    expect(resolveSetupConvex("web", null)).toBe("cloud");
+    expect(resolveSetupConvex("web", null)).toBe("skip");
     expect(resolveSetupConvex("extension", null)).toBe("cloud");
     expect(resolveSetupConvex("docs", null)).toBe("skip");
     expect(resolveSetupConvex("cli", null)).toBe("skip");
