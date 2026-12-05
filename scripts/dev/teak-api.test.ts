@@ -45,7 +45,7 @@ describe("teakApiConfig", () => {
     ]);
     expect(config.vars).toEqual({
       FEATURE: "on",
-      NEW_ACCOUNT_BACKEND: "convex",
+      NEW_ACCOUNT_BACKEND: "cloudflare",
       TEAK_API_SERVES_WRITES: "true",
       WORKOS_CLIENT_ID: "client_01LOCAL",
     });
@@ -77,7 +77,7 @@ describe("teakApiConfig", () => {
       expect(config).not.toHaveProperty(key);
     }
     expect(config.vars).toEqual({
-      NEW_ACCOUNT_BACKEND: "convex",
+      NEW_ACCOUNT_BACKEND: "cloudflare",
       TEAK_API_SERVES_WRITES: "true",
       WORKOS_CLIENT_ID: "client_01LOCAL",
     });
@@ -106,7 +106,7 @@ describe("teakApiConfig", () => {
       teakApiConfig({ copySource, fresh: true, kind: "e2e", workos }).vars
     ).toEqual({
       CONVEX_SITE_URL: "http://127.0.0.1:3211",
-      NEW_ACCOUNT_BACKEND: "convex",
+      NEW_ACCOUNT_BACKEND: "cloudflare",
       // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
       TEAK_API_SERVES_WRITES: "true",

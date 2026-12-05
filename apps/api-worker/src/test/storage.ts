@@ -15,6 +15,7 @@ type Params = (string | number | null)[];
 /** A Durable Object's state over `db`. */
 export const fakeState = (db: Database) => {
   let woken: Promise<unknown> = Promise.resolve();
+  let alarm: number | null = null;
   const exec = (query: string, ...params: unknown[]) => {
     const rows = db.query(query).all(...(params as Params)) as Record<
       string,
@@ -31,25 +32,37 @@ export const fakeState = (db: Database) => {
     storage: {
       sql: { exec },
       transactionSync: <T>(fn: () => T): T => db.transaction(fn)(),
+      getAlarm: () => Promise.resolve(alarm),
+      setAlarm: (at: number) => {
+        alarm = at;
+        return Promise.resolve();
+      },
     },
     blockConcurrencyWhile: (fn: () => Promise<unknown>) => {
       woken = fn();
       return woken;
     },
   };
-  return { state, woken: () => woken };
+  return { alarm: () => alarm, state, woken: () => woken };
+};
+
+/** A UserVault over `db` and its state, once it has woken and migrated. */
+export const wakeVaultWithState = async (
+  db: Database,
+  env: Partial<Env> = {}
+) => {
+  const fake = fakeState(db);
+  const vault = new UserVault(
+    fake.state as unknown as DurableObjectState,
+    env as Env
+  );
+  await fake.woken();
+  return { alarm: fake.alarm, vault };
 };
 
 /** A UserVault over `db`, once it has woken and migrated. */
-export const wakeVault = async (db: Database, env: Partial<Env> = {}) => {
-  const { state, woken } = fakeState(db);
-  const vault = new UserVault(
-    state as unknown as DurableObjectState,
-    env as Env
-  );
-  await woken();
-  return vault;
-};
+export const wakeVault = async (db: Database, env: Partial<Env> = {}) =>
+  (await wakeVaultWithState(db, env)).vault;
 
 /** A D1 database over `db`. A batch is one transaction, as on D1. */
 export const fakeD1 = (db: Database) => {

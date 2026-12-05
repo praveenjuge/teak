@@ -6,7 +6,7 @@ interface __BaseEnv_Env {
 	SWEEPS: Queue;
 	INVALID_AUTH_LIMITER: RateLimit;
 	WORKOS_CLIENT_ID: "client_01M46HC8K0DD50SC59QX9DV3MX";
-	NEW_ACCOUNT_BACKEND: "convex";
+	NEW_ACCOUNT_BACKEND: "cloudflare";
 	USER_VAULT: DurableObjectNamespace<import("./src/index").UserVault>;
 	CORE: Fetcher /* core-worker */;
 	CORE_BACKGROUND: Service /* entrypoint TeakApiBackground from core-worker */;

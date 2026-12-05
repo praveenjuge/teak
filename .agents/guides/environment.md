@@ -77,8 +77,12 @@ teak-api takes writes for (`src/writeAccess.ts`), and an account moves only
 with `POST /internal/accounts/<id>/move`, with Praveen's OK.
 `TEAK_API_WRITE_ACCOUNTS`, the list it replaced, left the code in phase 14
 and the deployed Worker on Dec 5, 2026. `NEW_ACCOUNT_BACKEND` (teak-api var
-and Convex env, both `convex`) says where new accounts are born; flipping it
-is phase 15, and both sides flip together.
+and production Convex env) says where new accounts are born; both have said
+`cloudflare` since phase 15 (Dec 5, 2026), and both sides flip together. To
+send new sign-ups back to Convex: set the var to `convex` in
+`apps/api-worker/wrangler.jsonc` and merge (Workers Builds deploys it), then
+`bunx convex env set NEW_ACCOUNT_BACKEND convex --prod` from
+`packages/convex`. Accounts already born on teak-api stay there.
 
 teak-api's reads answer as Convex's do from the same deployment values, so
 it holds the production Convex values they depend on, put with the owner's
