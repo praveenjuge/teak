@@ -1,7 +1,16 @@
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { SERVES_ACCOUNT_KEY } from "../background/context";
+import { ACTIVE_IMPORT_STATUSES } from "../background/imports/constants";
 import type { VaultDb } from "../reads/context";
-import { cardEmbeddings, cards, vaultMeta } from "../vault/schema";
+import { ACTIVE_EXPORT_STATUSES } from "../reads/jobs/exports";
+import {
+  cardEmbeddings,
+  cards,
+  exportJobs,
+  importJobs,
+  linkPasteJobs,
+  vaultMeta,
+} from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import { queueCardProcessing } from "../writes/outbox";
 
@@ -19,6 +28,32 @@ export const markServesAccount = (vault: VaultDb, now: number) => {
     .onConflictDoNothing()
     .run();
 };
+
+/**
+ * The copied jobs still running on Convex: exports, imports and link pastes.
+ * Their runs answer to Convex, which stands down once the account moves, so
+ * a copy of one would stay active here for good. A move waits for them.
+ */
+export const activeJobs = (vault: VaultDb): string[] => [
+  ...vault
+    .select({ id: exportJobs.id })
+    .from(exportJobs)
+    .where(inArray(exportJobs.status, [...ACTIVE_EXPORT_STATUSES]))
+    .all()
+    .map((job) => `export:${job.id}`),
+  ...vault
+    .select({ id: importJobs.id })
+    .from(importJobs)
+    .where(inArray(importJobs.status, [...ACTIVE_IMPORT_STATUSES]))
+    .all()
+    .map((job) => `import:${job.id}`),
+  ...vault
+    .select({ id: linkPasteJobs.id })
+    .from(linkPasteJobs)
+    .where(eq(linkPasteJobs.status, "running"))
+    .all()
+    .map((job) => `linkPaste:${job.id}`),
+];
 
 /** Takes the mark back: a move that failed before it committed. */
 export const unmarkServesAccount = (vault: VaultDb) => {

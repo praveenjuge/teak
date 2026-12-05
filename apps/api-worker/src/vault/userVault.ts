@@ -26,6 +26,7 @@ import type { ReadResponse } from "../reads/appApi";
 import type { VaultDb } from "../reads/context";
 import { type ReadCall, serveRead } from "../reads/serve";
 import {
+  activeJobs,
   clearEmbeddingLeases,
   markServesAccount,
   restartUnfinishedCards,
@@ -333,6 +334,11 @@ export class UserVault extends DurableObject<Env> {
   /** Hands the account back: a move that failed before it committed. */
   releaseAccount(): void {
     unmarkServesAccount(this.db as unknown as VaultDb);
+  }
+
+  /** The copied exports, imports and link pastes still running on Convex. */
+  activeJobs(): string[] {
+    return activeJobs(this.db as unknown as VaultDb);
   }
 
   /** The copied cards whose processing was unfinished on Convex. */
