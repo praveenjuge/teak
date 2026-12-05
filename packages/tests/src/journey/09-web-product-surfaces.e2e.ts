@@ -12,6 +12,8 @@ import { DIALOG_EDITOR, goToEnd } from "../web/editor-library";
 const enterSearch = async (screen: Screen, query: string) => {
   const search = screen.getByRole("combobox");
   await search.fill(query);
+  // Closes the suggestions, which can list a card's tags over the grid.
+  await search.press("Tab");
 };
 
 const searchFor = async ({ browser, screen }: Surface, query: string) => {
