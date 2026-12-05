@@ -1,6 +1,6 @@
 import { ConvexError } from "convex/values";
-import { isUpdateRequiredError } from "../../accountMove";
 import { convexFailureKind } from "../../convexFailures";
+import { isUpdateRequiredError } from "../../movedAccount";
 import type { PublicApiErrorCode } from "../../shared/publicApiContract";
 import {
   PUBLIC_API_DEFAULT_LIMIT,

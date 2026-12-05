@@ -32,7 +32,7 @@ export default defineSchema({
     deletionStartedAt: v.optional(v.number()),
     deletedAt: v.optional(v.number()),
     // Set when the account moves to teak-api; Convex then refuses every call
-    // for it with "Update Teak" (accountMove.ts).
+    // for it with "Update Teak" (movedAccount.ts).
     movedToCloudflareAt: v.optional(v.number()),
   })
     .index("by_teakUserId", ["teakUserId"])

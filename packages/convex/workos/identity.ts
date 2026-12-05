@@ -1,12 +1,12 @@
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
-import { refuseMovedAccount } from "../accountMove";
 import {
   logResolverDenial,
   type ResolverDenialReason,
   type ResolverVerification,
 } from "../authMonitoring";
+import { refuseMovedAccount } from "../movedAccount";
 
 export interface ResolveArgs {
   verification: ResolverVerification;
