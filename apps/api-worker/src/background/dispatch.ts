@@ -122,6 +122,11 @@ export const DISPATCH_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_DISPATCH_ATTEMPTS = 20;
 /** How many rounds one alarm flushes before it re-arms. */
 const FLUSH_ROUNDS = 10;
+/**
+ * A `call` the vault started and never settled (its execution was cut off)
+ * is retried this long after it was sent.
+ */
+const CALL_LEASE_MS = 10 * 60 * 1000;
 /** A checked run that still runs is looked up again this much later. */
 const RECONCILE_EVERY_MS = 60 * 60 * 1000;
 
@@ -379,7 +384,25 @@ const runCalls = async (
  * `flush`: hands every due row to the Core Worker, a page at a time, and
  * settles them. The alarm runs it; rows left over wait for the next.
  */
+/** `call` rows sent before the lease ran out, whose execution never settled. */
+const reclaimInterruptedCalls = (ctx: WriteContext) => {
+  const interrupted = readRows(
+    ctx,
+    and(
+      eq(workflowDispatches.state, "sent"),
+      lt(workflowDispatches.sentAt, ctx.now - CALL_LEASE_MS)
+    ),
+    MAX_DISPATCH_ITEMS
+  ).filter((row) => dispatchSpecFor(row.kind)?.delivery === "call");
+  release(
+    ctx,
+    interrupted.map((row) => row._id),
+    "interrupted"
+  );
+};
+
 export const flushOutbox = async (bg: BackgroundContext): Promise<void> => {
+  await bg.write(reclaimInterruptedCalls);
   const captureEvents = Boolean(bg.env.POSTHOG_PROJECT_TOKEN?.trim());
   for (let round = 0; round < FLUSH_ROUNDS; round += 1) {
     const claimed = await bg.write((ctx) => claim(ctx, captureEvents));
@@ -560,9 +583,13 @@ export const nextDispatchAt = (
   const checks = sent.flatMap((row) => {
     const spec = workflowSpec(row);
     if (!spec) {
-      // A deletion that never heard back is settled by the prune.
-      return row.kind === "deleteObjects"
-        ? [(row.sentAt ?? 0) + 60 * 60 * 1000]
+      // A deletion that never heard back is settled by the prune, and an
+      // interrupted call is reclaimed when its lease runs out.
+      if (row.kind === "deleteObjects") {
+        return [(row.sentAt ?? 0) + 60 * 60 * 1000];
+      }
+      return dispatchSpecFor(row.kind)?.delivery === "call"
+        ? [(row.sentAt ?? 0) + CALL_LEASE_MS]
         : [];
     }
     return [

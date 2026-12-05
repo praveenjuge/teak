@@ -9,6 +9,7 @@ import {
   WORKFLOW_INSTANCE_MISSING,
 } from "@teak/files-protocol";
 import { convexToJson } from "convex/values";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../env";
 import {
@@ -338,6 +339,41 @@ describe("outbox dispatcher", () => {
       outbox().find((row) => row.kind === "purgeEdgeIdentity")?.state
     ).toBe("done");
   });
+  test("retries a call whose execution was cut off", async () => {
+    await bg().write((ctx) =>
+      insertDispatch(ctx, {
+        key: "purgeEdgeIdentity",
+        keys: ["token:abc"],
+        kind: "purgeEdgeIdentity",
+      })
+    );
+    const id = outbox()[0]?._id as string;
+    // Claimed and sent, then the vault was evicted before it settled.
+    await bg().write((ctx) => {
+      ctx.docs.patch(vault.workflowDispatches, id, {
+        attempts: 1,
+        sentAt: now - 11 * 60 * 1000,
+        state: "sent",
+      });
+    });
+    expect(
+      nextDispatchAt({ docs: new VaultDocs(world.writeStores.vault) })
+    ).toBe(now - 60 * 1000);
+    const ops = fakeOps(() => ({ purged: 1 }));
+    await flushOutbox(
+      bg({ CORE: ops.fetcher, CORE_BACKGROUND: fakeCore().background })
+    );
+    expect(outbox().find((row) => row._id === id)).toMatchObject({
+      error: "interrupted",
+      state: "pending",
+    });
+    now += 31_000;
+    await flushOutbox(
+      bg({ CORE: ops.fetcher, CORE_BACKGROUND: fakeCore().background })
+    );
+    expect(ops.calls).toHaveLength(1);
+    expect(outbox().find((row) => row._id === id)?.state).toBe("done");
+  });
 });
 
 describe("embeddings", () => {
@@ -390,6 +426,28 @@ describe("embeddings", () => {
     const row = documents(world, vault.cardEmbeddings)[0];
     expect(row?.attempts).toBe(1);
     expect(row?.dueAt).toBe(now + 60_000);
+  });
+
+  test("deletes a vector written for a card deleted mid-upsert", async () => {
+    const id = await createCard({ content: "Short lived", type: "text" });
+    now += 31_000;
+    const ops = fakeOps((op) => {
+      if (op === "embed-upsert") {
+        // The card goes while its first vector is written.
+        world.writeStores.vault.run(
+          sql`DELETE FROM card_embeddings WHERE card_id = ${id}`
+        );
+        world.writeStores.vault.run(sql`DELETE FROM cards WHERE id = ${id}`);
+      }
+      return { deleted: 1 };
+    });
+    await EMBEDDING_ALARM_JOB.run(bg({ CORE: ops.fetcher }));
+    expect(documents(world, vault.cardEmbeddings)).toEqual([]);
+    expect(ops.calls.map((call) => call.op)).toEqual([
+      "embed-upsert",
+      "vector-delete",
+    ]);
+    expect(ops.calls[1]?.params).toEqual({ ids: [id], shard: 0 });
   });
 
   test("deletes a deleted card's vector", async () => {

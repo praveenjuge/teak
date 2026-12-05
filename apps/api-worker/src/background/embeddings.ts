@@ -222,6 +222,23 @@ const recordEmbedded = (
           shard,
         });
       }
+    } else if (args.hash !== undefined && args.shard !== undefined) {
+      // This job wrote a vector the ledger no longer accounts for: a card
+      // deleted mid-upsert (its unsharded row went with it) or a tombstone
+      // without a shard. A tombstone with the shard deletes it, as Convex's
+      // `deleteVectorIds` and `parkVectorDeletes` do.
+      if (row) {
+        if (row.shard === undefined) {
+          ctx.docs.patch(cardEmbeddings, row._id, { shard: args.shard });
+        }
+      } else {
+        ctx.docs.insert(cardEmbeddings, {
+          cardId: args.cardId,
+          pendingVectorDeleteAt: ctx.now,
+          shard: args.shard,
+          userId: ctx.teakUserId,
+        });
+      }
     }
     return;
   }
