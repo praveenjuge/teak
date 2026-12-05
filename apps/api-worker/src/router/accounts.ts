@@ -15,7 +15,7 @@ import { findSender } from "../inbound/ingest";
 // takes an account's writes only while its row says `cloudflare`
 // (src/writeAccess.ts). Every existing Convex account is backfilled as
 // `convex`, so an account with no row is new, and goes where
-// `NEW_ACCOUNT_BACKEND` says (`convex` until new sign-ups move, phase 15).
+// `NEW_ACCOUNT_BACKEND` says (`cloudflare` since phase 15).
 
 export interface RouterEnv {
   GLOBAL_DB: D1Database;

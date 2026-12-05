@@ -420,7 +420,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["wrangler-var", "convex-dashboard"],
     required: false,
-    note: "Where a new account is born: `convex` (the default) or `cloudflare`. teak-api's routing table sends an account it has no row for there (a wrangler var, `convex` in apps/api-worker/wrangler.jsonc); Convex makes no new accounts once it is `cloudflare` and answers old builds \"Update Teak\". Flip both together, and only on the owner's OK (phase 15).",
+    note: "Where a new account is born: `convex` (the default) or `cloudflare`. teak-api's routing table sends an account it has no row for there (a wrangler var in apps/api-worker/wrangler.jsonc, `cloudflare` since phase 15); Convex makes no new accounts once it is `cloudflare` and answers old builds \"Update Teak\". Production sets both to `cloudflare`; flip both together, and only on the owner's OK.",
   }),
   spec("FILES_PUBLIC_ORIGIN", {
     owners: ["@teak/core-worker"],

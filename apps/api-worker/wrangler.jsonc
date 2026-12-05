@@ -86,9 +86,9 @@
     // API_WORKOS_ISSUER. Without it every such token is refused with a 500.
     "WORKOS_AUTHKIT_DOMAIN": "https://teak.authkit.app",
     // Where an account the routing table doesn't know (a new one) goes
-    // (src/router/accounts.ts). `cloudflare` is phase 15, with Convex's own
-    // NEW_ACCOUNT_BACKEND.
-    "NEW_ACCOUNT_BACKEND": "convex"
+    // (src/router/accounts.ts): teak-api since phase 15, with Convex's own
+    // NEW_ACCOUNT_BACKEND set to match. Set both back to `convex` to undo.
+    "NEW_ACCOUNT_BACKEND": "cloudflare"
   },
   "observability": {
     "enabled": true,
