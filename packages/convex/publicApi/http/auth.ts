@@ -1,5 +1,6 @@
 import { internal } from "../../_generated/api";
 import type { ActionCtx } from "../../_generated/server";
+import { isUpdateRequiredError } from "../../accountMove";
 import {
   logPublicApiAuthOutcome,
   type PublicApiAuthReason,
@@ -24,6 +25,7 @@ import {
   isConsentSeenRecently,
 } from "../../workosConsents";
 import {
+  ACCOUNT_MOVED_ERROR,
   AUTH_INTERNAL_ERROR,
   type AuthorizedUser,
   type AuthResult,
@@ -47,9 +49,13 @@ const decide = (result: AuthResult, reason: PublicApiAuthReason): Decision => ({
   reason,
 });
 
-// A limit or credential check that threw: contention on the rate limiter or
-// another write conflict passes in a moment; anything else is ours.
+// A limit or credential check that threw: a moved account is refused for
+// good, contention on the rate limiter or another write conflict passes in a
+// moment; anything else is ours.
 const decideFromLimitError = (error: unknown): Decision => {
+  if (isUpdateRequiredError(error)) {
+    return decide({ error: ACCOUNT_MOVED_ERROR() }, "owner_moved");
+  }
   if (isRateLimitContentionError(error)) {
     return decide(
       { error: RATE_LIMIT_CONTENTION_ERROR() },

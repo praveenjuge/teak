@@ -1309,6 +1309,23 @@ describe("MCP tools", () => {
     ["teak_v1_search_cards", { limit: "ten" }, "`limit` must be a number"],
     ["teak_v1_search_cards", { limit: 500 }, "`limit` must be 100 or less"],
     ["teak_v1_search_cards", { limit: 0 }, "`limit` must be 1 or more"],
+    ["teak_v1_create_folder", { name: "  " }, "`name`: Name the folder"],
+    [
+      "teak_v1_update_folder",
+      { folderId: "folder_1", name: "" },
+      "`name`: Name the folder",
+    ],
+    [
+      "teak_v1_create_folder",
+      { name: "a".repeat(301) },
+      "`name`: Folder names can be at most 300 characters",
+    ],
+    ["teak_v1_rename_tag", { from: "a", to: "" }, "`to`: Name the tag"],
+    [
+      "teak_v1_create_folder",
+      { name: "Reading", kind: "smart" },
+      "A smart folder needs a `query`",
+    ],
   ])(
     "%s %j says what is wrong in plain words: %s",
     async (tool, args, message) => {

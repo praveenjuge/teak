@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6655c53f-e996-44bc-8276-e36c0bcd4101",
+  "id": "d778bd6f-4c6a-4e4a-94ab-32ff3abb0c5c",
   "prevId": "70d6db6f-111f-41c5-ac82-86e49a2d993b",
   "tables": {
     "account_deletion_states": {
@@ -1097,71 +1097,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "sweep_runs": {
-      "name": "sweep_runs",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "tasks": {
-          "name": "tasks",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "enqueued": {
-          "name": "enqueued",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "done": {
-          "name": "done",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "failed": {
-          "name": "failed",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "sweep_runs_started": {
-          "name": "sweep_runs_started",
-          "columns": ["started_at"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "users": {
       "name": "users",
       "columns": {
@@ -1237,6 +1172,13 @@
         },
         "deleted_at": {
           "name": "deleted_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "moved_to_cloudflare_at": {
+          "name": "moved_to_cloudflare_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

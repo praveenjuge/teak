@@ -27,6 +27,8 @@ export const users = sqliteTable(
     name: text("name"),
     deletionStartedAt: whole("deletion_started_at"),
     deletedAt: whole("deleted_at"),
+    // Convex's marker that the account left it; teak-api never reads it.
+    movedToCloudflareAt: whole("moved_to_cloudflare_at"),
   },
   (t) => [
     index("users_teak_user_id").on(t.teakUserId),

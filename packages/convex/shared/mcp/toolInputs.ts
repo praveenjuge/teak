@@ -139,7 +139,9 @@ export const bodyToolSchema = <
         )
       );
       for (const issue of parsed.success ? [] : parsed.error.issues) {
-        if (issue.code === "custom") {
+        // A field's own check already failed on the tool's shape above;
+        // only the body's rules across fields are new here.
+        if (issue.code === "custom" && issue.path.length === 0) {
           ctx.addIssue({ code: "custom", message: issue.message });
         }
       }

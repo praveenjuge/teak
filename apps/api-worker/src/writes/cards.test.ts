@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
 import {
   doc,
@@ -165,15 +165,22 @@ describe("creating a card", () => {
   });
 
   test("spends the creation limit: the 31st save in a minute is refused", async () => {
-    for (let index = 0; index < 30; index += 1) {
-      await create({ content: `note ${index}` });
+    // The bucket refills a token every 2 s; a frozen clock keeps the saves in
+    // one instant however slowly the machine runs them.
+    setSystemTime(new Date(Date.now()));
+    try {
+      for (let index = 0; index < 30; index += 1) {
+        await create({ content: `note ${index}` });
+      }
+      const refused = await writeApp(world, "cards:createCard", {
+        content: "too many",
+      });
+      expect(refused.status).toBe(429);
+      expect(refused.body.code).toBe("RATE_LIMITED");
+      expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
+    } finally {
+      setSystemTime();
     }
-    const refused = await writeApp(world, "cards:createCard", {
-      content: "too many",
-    });
-    expect(refused.status).toBe(429);
-    expect(refused.body.code).toBe("RATE_LIMITED");
-    expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
   });
 
   test("checks arguments as Convex does, then the session", async () => {

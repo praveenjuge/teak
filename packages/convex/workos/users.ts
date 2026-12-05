@@ -137,6 +137,14 @@ export const linkWorkosUser = internalMutation({
       return quarantine("workos_deleted_user");
     }
     if (linked) {
+      // A moved account's row stays as the move copied it (accountMove.ts).
+      if (linked.movedToCloudflareAt !== undefined) {
+        return {
+          status: "linked" as const,
+          teakUserId: linked.teakUserId,
+          changed: false,
+        };
+      }
       await syncOwnerFromClaims(ctx, linked, email, args.name);
       return {
         status: "linked" as const,

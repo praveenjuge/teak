@@ -31,6 +31,9 @@ export default defineSchema({
     // Set when account deletion starts, so sign-in stops at the mapping row.
     deletionStartedAt: v.optional(v.number()),
     deletedAt: v.optional(v.number()),
+    // Set when the account moves to teak-api; Convex then refuses every call
+    // for it with "Update Teak" (accountMove.ts).
+    movedToCloudflareAt: v.optional(v.number()),
   })
     .index("by_teakUserId", ["teakUserId"])
     .index("by_workosUserId", ["workosUserId"])

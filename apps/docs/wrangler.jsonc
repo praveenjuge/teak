@@ -19,5 +19,11 @@
   "routes": [
     { "pattern": "teakvault.com", "custom_domain": true },
     { "pattern": "www.teakvault.com", "custom_domain": true }
-  ]
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": true },
+    "traces": { "enabled": true },
+    "issues": { "enabled": true }
+  }
 }
