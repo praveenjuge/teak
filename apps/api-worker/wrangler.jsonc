@@ -81,6 +81,10 @@
   "vars": {
     // Production AuthKit client: session tokens must be issued for it.
     "WORKOS_CLIENT_ID": "client_01M46HC8K0DD50SC59QX9DV3MX",
+    // Issuer of Connect (OAuth) tokens from the CLI, Raycast, the extensions
+    // and MCP clients (src/auth/connect.ts), as the Core Worker's
+    // API_WORKOS_ISSUER. Without it every such token is refused with a 500.
+    "WORKOS_AUTHKIT_DOMAIN": "https://teak.authkit.app",
     // Where an account the routing table doesn't know (a new one) goes
     // (src/router/accounts.ts): teak-api since phase 15, with Convex's own
     // NEW_ACCOUNT_BACKEND set to match. Set both back to `convex` to undo.

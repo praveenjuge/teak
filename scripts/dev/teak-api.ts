@@ -49,6 +49,12 @@ const DEPLOYED_ONLY = new Set([
   "workers_dev",
 ]);
 
+/**
+ * Deployed vars that name production WorkOS: a local Worker never trusts
+ * production's Connect tokens.
+ */
+const PRODUCTION_VARS = new Set(["WORKOS_AUTHKIT_DOMAIN"]);
+
 export const readDeployedWorker = (): DeployedWorker =>
   Bun.JSONC.parse(
     readFileSync(join(WORKER_DIR, "wrangler.jsonc"), "utf8")
@@ -132,7 +138,11 @@ export const teakApiConfig = (
           (service) => service.service !== CORE_WORKER_SERVICE
         ),
     vars: {
-      ...deployed.vars,
+      ...Object.fromEntries(
+        Object.entries(deployed.vars ?? {}).filter(
+          ([key]) => !PRODUCTION_VARS.has(key)
+        )
+      ),
       // Local vaults take writes; the deployed Worker never sets this.
       ...(options.servesWrites === false
         ? {}
