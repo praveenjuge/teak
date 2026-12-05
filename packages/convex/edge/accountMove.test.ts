@@ -236,11 +236,14 @@ describe("what teak-api's router and move job read", () => {
     await t.run((ctx) =>
       ctx.db.patch("cards", cardId, { isDeleted: true, deletedAt: 1 })
     );
-    const pending = () =>
-      t.query(internal.card.trashCleanup.getCardsPendingCleanup, {
-        olderThan: Date.now(),
-        limit: 10,
-      });
+    const pending = async () =>
+      (
+        await t.query(internal.card.trashCleanup.getCardsPendingCleanup, {
+          cursor: null,
+          olderThan: Date.now(),
+          limit: 10,
+        })
+      ).cards;
     expect(await pending()).toEqual([{ _id: cardId }]);
 
     await setMoved(t, true);

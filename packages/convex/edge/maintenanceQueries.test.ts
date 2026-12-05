@@ -99,9 +99,12 @@ describe("maintenance queries", () => {
 
     const result = await t.query(
       internal.card.trashCleanup.getCardsPendingCleanup,
-      { limit: 10, olderThan: cutoff }
+      { cursor: null, limit: 10, olderThan: cutoff }
     );
-    expect(result).toEqual([{ _id: ids.eligible }]);
+    expect(result).toMatchObject({
+      cards: [{ _id: ids.eligible }],
+      done: true,
+    });
   });
 });
 

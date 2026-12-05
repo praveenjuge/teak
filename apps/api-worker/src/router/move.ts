@@ -23,24 +23,25 @@ import {
 //  0. copy once while Convex still serves it, so the routing table can
 //     find the account by its API keys and email sender once it is held
 //     (those rows live in the copy), and the held copy has little to do
-//  1. mark it `moving`: the edge answers its writes 503 (retry) and sends its
-//     reads to Convex, so Convex changes only by its own background work
+//  1. mark it `moving`: the edge answers its requests 503 (retry)
 //  2. wait out the edge's route cache; a Convex workflow still running for
 //     the account is left to the revision guard (step 7)
 //  3. check both backends name its stored objects and vectors the same way,
-//     then copy until a pass changes nothing (at most three), each pass
-//     checked by count and hash
+//     then fence Convex: its moved marker refuses old builds that call it
+//     directly ("Update Teak") and stands its background work down, so
+//     nothing changes Convex while it is copied. Copy until a pass changes
+//     nothing (at most three), each pass checked by count and hash
 //  4. mark the vault as the account's own (copies refuse from now on) and
 //     clear the embedding leases Convex held
 //  5. set the row to `cloudflare` (the commit) and wait out the route cache
 //     again; compare Convex's tables now with the last copy, and log any
-//     drift (Convex's own background work since that copy)
-//  6. set Convex's moved marker, which stands Convex's background work down
-//     and answers old builds "Update Teak" (and copy it to the D1 owner row)
+//     drift
+//  6. confirm Convex's moved marker and copy it to the D1 owner row (a
+//     rerun after a failure may find it unset)
 //  7. start over, on teak-api, every card whose processing was underway
 //
-// A failure before the commit sets the row back to `convex` and leaves the
-// vault as it is, for inspection. After the commit nothing rolls back: a
+// A failure before the commit takes Convex's marker back, sets the row back
+// to `convex` and leaves the vault as it is, for inspection. After the commit nothing rolls back: a
 // rerun of the same account finishes what is left. Every step is logged in
 // D1 `account_move_steps`, under the run's row in `account_moves`.
 
@@ -270,6 +271,9 @@ const prepareMove = async (
     );
   }
 
+  const fence = await deps.convex.setMoved(teakUserId, true);
+  await log.record({ step: "fence_convex", outcome: "ok", detail: fence });
+
   let last: CopyReport | null = null;
   for (let pass = 1; pass <= MAX_COPY_PASSES; pass += 1) {
     last = await copyPass(deps, teakUserId, moveId);
@@ -341,7 +345,8 @@ const finishMove = async (
     });
   }
 
-  // The copied owner row carries the same mark, so it still matches Convex.
+  // The fence set it before the copies, so the copied owner row carries it
+  // already; a rerun after a rolled-back fence sets it here.
   const { movedToCloudflareAt } = await deps.convex.setMoved(teakUserId, true);
   await deps.db
     .prepare(
@@ -417,7 +422,8 @@ export const moveAccount = async (
     if (!facts) {
       throw new MoveStopped("Convex has no such account");
     }
-    if (facts.moved) {
+    // A run taking over from one that died may find its fence in place.
+    if (facts.moved && row?.backend !== "moving") {
       throw new MoveStopped(
         "Convex marks the account moved, but the routing table doesn't"
       );
@@ -498,7 +504,7 @@ export const moveAccount = async (
   return result("moved", null);
 };
 
-/** Hands a held account back to Convex; the vault stays as it is. */
+/** Hands a held account back to Convex, unfenced; the vault stays as it is. */
 const rollBack = async (
   deps: MoveDeps,
   log: ReturnType<typeof moveLog>,
@@ -512,13 +518,27 @@ const rollBack = async (
   } catch (error) {
     detail.release = message(error);
   }
-  detail.backToConvex = await setAccountBackend(deps.db, teakUserId, {
-    from: ["moving"],
-    moveId,
-    to: "convex",
-    holder: null,
-  }).catch((error: unknown) => message(error));
+  // Before the row: an account back on `convex` must find Convex serving it.
+  // If Convex can't take the marker back, the account stays `moving` (its
+  // requests answer "try again") for a rerun to take over, rather than going
+  // to a Convex that refuses it.
+  detail.unfenced = await deps.convex
+    .setMoved(teakUserId, false)
+    .then(() => true)
+    .catch((error: unknown) => message(error));
+  detail.backToConvex =
+    detail.unfenced === true &&
+    (await setAccountBackend(deps.db, teakUserId, {
+      from: ["moving"],
+      moveId,
+      to: "convex",
+      holder: null,
+    }).catch((error: unknown) => message(error)));
   await log
-    .record({ step: "rollback", outcome: "ok", detail })
+    .record({
+      step: "rollback",
+      outcome: detail.backToConvex === true ? "ok" : "failed",
+      detail,
+    })
     .catch(() => undefined);
 };

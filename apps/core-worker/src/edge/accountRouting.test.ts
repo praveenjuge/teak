@@ -240,28 +240,18 @@ describe("the proxy, by the account's backend", () => {
     expect(shadowed).toEqual([]);
   });
 
-  test("a moving account's writes wait and its reads stay on Convex", async () => {
+  test("a moving account's reads and writes both wait", async () => {
     const teakApi = fakeRouter(() => on("moving"));
     const env = { ...ENV, TEAK_API_EDGE: teakApi.router };
-    const write = convex();
-    const refused = await handleApiProxyRequest(
-      appRequest("cards/createCard"),
-      env,
-      ctx,
-      { fetcher: write.fetcher }
-    );
-    expect(refused?.status).toBe(503);
-    expect(refused?.headers.get("Retry-After")).toBe("5");
-    expect(write.calls).toEqual([]);
-
-    const read = convex();
-    const answered = await handleApiProxyRequest(
-      appRequest("cards/getCards"),
-      env,
-      ctx,
-      { fetcher: read.fetcher }
-    );
-    expect(await answered?.json()).toEqual({ from: "convex" });
+    for (const name of ["cards/createCard", "cards/getCards"]) {
+      const upstream = convex();
+      const refused = await handleApiProxyRequest(appRequest(name), env, ctx, {
+        fetcher: upstream.fetcher,
+      });
+      expect(refused?.status).toBe(503);
+      expect(refused?.headers.get("Retry-After")).toBe("5");
+      expect(upstream.calls).toEqual([]);
+    }
     expect(teakApi.forwarded).toEqual([]);
   });
 

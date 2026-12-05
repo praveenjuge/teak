@@ -11,11 +11,7 @@ import { accountRouteKey } from "./accountRouting";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
 import { isPolarEvent, polarEventOwner } from "./polarRouting";
-import {
-  planShadow,
-  type ShadowReadsEnv,
-  shadowRequestKind,
-} from "./shadowReads";
+import { planShadow, type ShadowReadsEnv } from "./shadowReads";
 
 export interface ApiProxyEnv extends ShadowReadsEnv, AccountRoutingEnv {
   API_PUBLIC_HOST?: string;
@@ -301,8 +297,9 @@ export const handleApiProxyRequest = async (
   }
 
   // The account's backend (src/edge/accountRouteCache.ts): teak-api once it
-  // moved, Convex before. While it moves, writes wait (503, retry) and reads
-  // still go to Convex, which changes no more until the move is done.
+  // moved, Convex before. While it moves, every request waits (503, retry):
+  // Convex refuses the account once the move fences it, and teak-api serves
+  // it only after the commit.
   // Polar's webhooks name the account in their body (src/edge/polarRouting.ts);
   // one about no account goes to both backends.
   const polar = isPolarEvent(request, upstreamPath);
@@ -315,9 +312,7 @@ export const handleApiProxyRequest = async (
           ? { teakUserId: polarOwner }
           : await accountRouteKey(request, upstreamPath, identity)
       );
-  const isWrite =
-    polar || shadowRequestKind(request.method, upstreamPath) === "write";
-  if (route?.backend === "moving" && isWrite) {
+  if (route?.backend === "moving") {
     const moving = errorResponse(
       503,
       "SERVICE_UNAVAILABLE",

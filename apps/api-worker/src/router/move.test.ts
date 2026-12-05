@@ -78,8 +78,10 @@ const setup = (copies: CopyReport[], facts: Partial<ConvexMoveFacts> = {}) => {
         fakes.calls.push("precopy");
         return report([table({ written: 9 })]);
       }
-      // Every other pass runs only while this move holds the account.
+      // Every other pass runs only while this move holds the account, with
+      // Convex fenced.
       expect(row).toMatchObject({ backend: "moving", move_id: moveId });
+      expect(fakes.facts?.moved).toBe(true);
       fakes.calls.push("copy");
       const next = fakes.copies.shift();
       if (!next) {
@@ -151,6 +153,7 @@ describe("moveAccount", () => {
       "mark_moving",
       "settle",
       "check_storage",
+      "fence_convex",
       "copy",
       "copy",
       "take_vault",
@@ -163,6 +166,7 @@ describe("moveAccount", () => {
     expect(fakes.calls).toEqual([
       "precopy",
       "sleep:20000",
+      "setMoved:true",
       "copy",
       "copy",
       "takeAccount",
@@ -200,9 +204,33 @@ describe("moveAccount", () => {
       backend: "convex",
       move_id: null,
     });
-    expect(fakes.calls).not.toContain("setMoved:true");
-    expect(fakes.calls).toContain("releaseAccount");
+    // The fence is taken back before the row returns to Convex.
+    expect(fakes.calls.slice(-2)).toEqual(["releaseAccount", "setMoved:false"]);
+    expect(fakes.facts?.moved).toBe(false);
     expect(fakes.vaultMarked).toBe(false);
+  });
+
+  test("a rollback Convex can't unfence leaves the account moving for a rerun", async () => {
+    const { db, deps, fakes } = setup([
+      report([table({ ok: false, target: digest("b") })]),
+    ]);
+    const setMoved = deps.convex.setMoved;
+    deps.convex.setMoved = (id, moved) =>
+      moved ? setMoved(id, moved) : Promise.reject(new Error("Convex down"));
+    const result = await moveAccount(deps, USER);
+    expect(result.outcome).toBe("rolled_back");
+    expect(result.steps.at(-1)).toMatchObject({
+      step: "rollback",
+      outcome: "failed",
+    });
+    expect((await readAccount(db, USER))?.backend).toBe("moving");
+    expect(fakes.facts?.moved).toBe(true);
+
+    // The held run is over, so a rerun takes over and finishes the move.
+    fakes.copies.push(report([table()]));
+    deps.convex.setMoved = setMoved;
+    expect((await moveAccount(deps, USER)).outcome).toBe("moved");
+    expect((await readAccount(db, USER))?.backend).toBe("cloudflare");
   });
 
   test("storage named differently on each side stops before any copy", async () => {
@@ -217,6 +245,7 @@ describe("moveAccount", () => {
       "rollback",
     ]);
     expect(fakes.calls).not.toContain("copy");
+    expect(fakes.calls).not.toContain("setMoved:true");
     expect((await readAccount(db, USER))?.backend).toBe("convex");
   });
 
@@ -298,8 +327,8 @@ describe("moveAccount", () => {
     });
   });
 
-  test("takes over from a move that died", async () => {
-    const { db, deps } = setup([report([table()])]);
+  test("takes over from a move that died, its fence in place", async () => {
+    const { db, deps } = setup([report([table()])], { moved: true });
     await registerAccount(db, {
       backend: "convex",
       teakUserId: USER,
