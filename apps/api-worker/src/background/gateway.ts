@@ -182,7 +182,7 @@ export const serveGateway = async (
   if (!request) {
     return { error: { message: "Invalid workflow request" }, ok: false };
   }
-  const fn = functions[request.name];
+  const fn = functions[request.name] as GatewayFunction | undefined;
   if (!fn || fn.kind !== request.kind) {
     return {
       error: { message: `Unknown workflow function ${request.name}` },

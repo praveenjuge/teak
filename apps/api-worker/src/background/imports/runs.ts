@@ -96,7 +96,9 @@ export const cleanupImportJob = async (
     return;
   }
   await abortImportUpload(bg, job.sourceKey, job.uploadId);
-  await bg.write((ctx) => queueImportJobObjects(ctx, job));
+  await bg.write((ctx) => {
+    queueImportJobObjects(ctx, job);
+  });
   while (
     (await bg.write((ctx) => deleteItemsPage(ctx, jobId, CLEANUP_PAGE))) > 0
   ) {

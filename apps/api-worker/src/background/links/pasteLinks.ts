@@ -304,6 +304,7 @@ export const LINK_PASTE_APP_WRITES: AppWrites = {
 
 /** The paste's next batch, once due (`processLinkPaste`). */
 export const LINK_TASKS: VaultTasks = {
-  [LINK_PASTE_TASK]: (ctx, { jobId }: { jobId: string }) =>
-    runLinkPasteBatch(ctx, jobId),
+  [LINK_PASTE_TASK]: (ctx, { jobId }: { jobId: string }) => {
+    runLinkPasteBatch(ctx, jobId);
+  },
 };

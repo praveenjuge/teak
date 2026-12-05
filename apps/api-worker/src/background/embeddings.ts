@@ -296,12 +296,12 @@ export const embedDueCards = async (bg: BackgroundContext): Promise<void> => {
         if (item.embeddedAt !== undefined && item.shard !== undefined) {
           await deleteVectorIds(bg.env, item.shard, [item.cardId]);
         }
-        await bg.write((ctx) =>
+        await bg.write((ctx) => {
           recordEmbedded(ctx, {
             cardId: item.cardId,
             expectedDueAt: item.dueAt,
-          })
-        );
+          });
+        });
         continue;
       }
       const hash = await embeddingHash(item.text, item.type);
@@ -309,17 +309,19 @@ export const embedDueCards = async (bg: BackgroundContext): Promise<void> => {
         toEmbed.push({ hash, item });
         continue;
       }
-      await bg.write((ctx) =>
+      await bg.write((ctx) => {
         recordEmbedded(ctx, {
           cardId: item.cardId,
           expectedDueAt: item.dueAt,
           hash,
           namespace: item.namespace,
           shard: item.shard,
-        })
-      );
+        });
+      });
     } catch (error) {
-      await bg.write((ctx) => recordFailures(ctx, [item], errorText(error)));
+      await bg.write((ctx) => {
+        recordFailures(ctx, [item], errorText(error));
+      });
     }
   }
   const namespace = namespaceFor(bg.env, bg.teakUserId);
@@ -362,13 +364,13 @@ export const embedDueCards = async (bg: BackgroundContext): Promise<void> => {
         "[embedding] card embed failed",
         { cards: batch.length, message }
       );
-      await bg.write((ctx) =>
+      await bg.write((ctx) => {
         recordFailures(
           ctx,
           batch.map(({ item }) => item),
           message
-        )
-      );
+        );
+      });
     }
   }
 };

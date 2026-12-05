@@ -132,7 +132,9 @@ const patchRow = (
   ctx: WriteContext,
   id: string,
   fields: Partial<DispatchRow>
-) => ctx.docs.patch(workflowDispatches, id, fields);
+) => {
+  ctx.docs.patch(workflowDispatches, id, fields);
+};
 
 /** The outbox rows `where` matches, due first. */
 const readRows = (
@@ -362,9 +364,13 @@ const runCalls = async (
         throw new Error("not_a_call");
       }
       await spec.run(bg, row);
-      await bg.write((ctx) => markDelivered(ctx, [id]));
+      await bg.write((ctx) => {
+        markDelivered(ctx, [id]);
+      });
     } catch (error) {
-      await bg.write((ctx) => release(ctx, [id], errorText(error)));
+      await bg.write((ctx) => {
+        release(ctx, [id], errorText(error));
+      });
     }
   }
 };

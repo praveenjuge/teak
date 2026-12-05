@@ -289,7 +289,9 @@ export const cleanupExpiredExports = async (
           continue;
         }
       }
-      await bg.write((ctx) => expireJob(ctx, job._id));
+      await bg.write((ctx) => {
+        expireJob(ctx, job._id);
+      });
       expired += 1;
     }
     if (jobs.length < limit) {
