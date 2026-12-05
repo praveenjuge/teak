@@ -1,6 +1,5 @@
 import { internal } from "../../_generated/api";
 import type { ActionCtx } from "../../_generated/server";
-import { isUpdateRequiredError } from "../../accountMove";
 import {
   logPublicApiAuthOutcome,
   type PublicApiAuthReason,
@@ -11,6 +10,7 @@ import {
 } from "../../convexFailures";
 import { edgeRateLimitCharge } from "../../edgeIdentity";
 import { findWorkosConnectIssuer, findWorkosResources } from "../../env";
+import { isUpdateRequiredError } from "../../movedAccount";
 import { workosRateLimitKey } from "../../rateLimiter";
 import type { TeakUserId } from "../../securitySessions";
 import { bearerCredentialKind, parseBearer } from "../../shared/bearer";

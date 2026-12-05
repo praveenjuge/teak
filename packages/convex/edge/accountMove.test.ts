@@ -5,7 +5,7 @@ import { ConvexError, type Value } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { seedWorkosOwner } from "../__tests__/helpers/workosOwner.test-utils";
 import { api, internal } from "../_generated/api";
-import { UPDATE_REQUIRED_ERROR } from "../accountMove";
+import { UPDATE_REQUIRED_ERROR } from "../movedAccount";
 import {
   type Backend,
   newBackend,

@@ -2,7 +2,7 @@ import type { FunctionReturnType } from "convex/server";
 import { type ObjectType, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { type MutationCtx, mutation } from "./_generated/server";
-import { isUpdateRequiredError } from "./accountMove";
+import { isUpdateRequiredError } from "./movedAccount";
 import { getWorkosBootstrapIdentity } from "./securitySessions";
 import { isStorableEmail, normalizeIdentityEmail } from "./shared/workosIds";
 import { signupContextArgs } from "./workos/users";

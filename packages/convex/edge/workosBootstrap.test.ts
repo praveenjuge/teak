@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { setSignupsPaused } from "../__tests__/helpers/signups.test-utils";
 import { api, internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
-import { UPDATE_REQUIRED_ERROR } from "../accountMove";
+import { UPDATE_REQUIRED_ERROR } from "../movedAccount";
 import { newBackend } from "./helpers.testUtils";
 
 const ensure = api.workosBootstrap.ensureUser;

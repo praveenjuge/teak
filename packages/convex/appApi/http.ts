@@ -7,8 +7,8 @@ import {
   type Value,
 } from "convex/values";
 import { type ActionCtx, httpAction } from "../_generated/server";
-import { UPDATE_REQUIRED_CODE } from "../accountMove";
 import { convexFailureKind } from "../convexFailures";
+import { UPDATE_REQUIRED_CODE } from "../movedAccount";
 import {
   buildRateLimitHeaders,
   CONVEX_ERROR_STATUS,

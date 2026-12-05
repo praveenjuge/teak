@@ -2,9 +2,9 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
-import { UPDATE_REQUIRED_ERROR } from "../accountMove";
 import { startVaultSetup } from "../card/defaultCards";
 import { readNewAccountsOnCloudflare, readSignupsPaused } from "../env";
+import { UPDATE_REQUIRED_ERROR } from "../movedAccount";
 import { SIGNUP_PLATFORMS, signupMethodFromWorkos } from "../shared/analytics";
 import {
   isStorableEmail,

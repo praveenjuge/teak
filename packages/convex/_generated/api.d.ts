@@ -151,6 +151,7 @@ import type * as linkMetadata from "../linkMetadata.js";
 import type * as mcp_httpServer from "../mcp/httpServer.js";
 import type * as mcp_tools from "../mcp/tools.js";
 import type * as migration_runner from "../migration/runner.js";
+import type * as movedAccount from "../movedAccount.js";
 import type * as operationalRetention from "../operationalRetention.js";
 import type * as ownerOperation from "../ownerOperation.js";
 import type * as publicApi_cards from "../publicApi/cards.js";
@@ -511,6 +512,7 @@ declare const fullApi: ApiFromModules<{
   "mcp/httpServer": typeof mcp_httpServer;
   "mcp/tools": typeof mcp_tools;
   "migration/runner": typeof migration_runner;
+  movedAccount: typeof movedAccount;
   operationalRetention: typeof operationalRetention;
   ownerOperation: typeof ownerOperation;
   "publicApi/cards": typeof publicApi_cards;

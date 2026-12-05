@@ -36,7 +36,7 @@ export const readSignupsPaused = (): boolean =>
  * with teak-api's own `NEW_ACCOUNT_BACKEND` (apps/api-worker). Convex then
  * makes no new accounts: a WorkOS user it doesn't know signed up on teak-api,
  * and only a build too old to go through the edge proxy asks Convex, so it
- * gets "Update Teak" (`accountMove.ts`). Unset, Convex makes them.
+ * gets "Update Teak" (`movedAccount.ts`). Unset, Convex makes them.
  */
 export const readNewAccountsOnCloudflare = (): boolean =>
   env.NEW_ACCOUNT_BACKEND?.trim().toLowerCase() === "cloudflare";
