@@ -17,7 +17,7 @@ Before editing, read `packages/convex/_generated/ai/guidelines.md` and "Convex b
 ## Prove the change
 
 1. `bun run --cwd packages/convex test:unit` (Bun tests in `__tests__/`, mirroring the source path) and `test:edge` (`convex-test` files listed in `vitest.config.ts`), then `bun run --cwd packages/convex typecheck` and `lint`.
-2. Your backend is live on the dev deployment only while this checkout holds the push lease: `bun run dev --stop && bun run dev --detach --push`, then `bun .agents/skills/verify-teak/scripts/doctor.ts` must show this checkout's backend. For schema or destructive work use `bun run dev --local --detach`.
+2. `bun run dev` no longer runs Convex: its local stack runs teak-api (`apps/api-worker`), so a Convex change can't be driven in the app locally. Prove it with the tests above, and if teak-api has a port of the same behavior, change and drive that on `bun run dev`.
 3. Drive the affected feature through `.agents/skills/verify-teak` and keep the evidence.
 
 Report what changed, the commands run with results, and any step you couldn't reach.

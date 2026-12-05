@@ -29,8 +29,6 @@ describe("worktree-env", () => {
       web: 4300,
       docs: 4301,
       extension: 4302,
-      convex: 4310,
-      convexSite: 4311,
       emulator: 4320,
       emulatorUpstream: 4321,
       coreWorker: 4322,
@@ -39,7 +37,7 @@ describe("worktree-env", () => {
       teakApiInspector: 4325,
       siteUrl: "http://localhost:4300",
     });
-    expect(new Set(stackPorts(ports)).size).toBe(11);
+    expect(new Set(stackPorts(ports)).size).toBe(9);
   });
 
   test("a slot reserves the emulator upstream, Core Worker and teak-api ports", () => {

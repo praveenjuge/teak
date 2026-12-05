@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Prepares a fresh Linux VM for a cloud agent: the pinned Node and Bun,
-# workspace packages, the E2E suite's browsers, and this checkout's wiring to the shared cloud dev
-# deployment. That last step needs CONVEX_DEPLOY_KEY, a dev deploy key for the
-# dev deployment, in the environment's secrets; without it the VM still runs
-# unit tests and the E2E suite (which needs no secrets). Safe to re-run.
+# workspace packages, the E2E suite's browsers, and the extension's env file.
+# That last step needs CONVEX_DEPLOY_KEY, a dev deploy key for the shared dev
+# deployment, in the environment's secrets; without it the VM still runs
+# `bun run dev`, unit tests and the E2E suite (none need secrets). Safe to
+# re-run.
 #
 # - Claude Code on the web: set the environment's setup script to
 #   `bash .agents/setup`; the SessionStart hook also runs it when needed.
@@ -354,11 +355,12 @@ warm_turbo_cache() {
 }
 
 bootstrap_development() {
+  # `bun run dev` needs no secrets: it runs teak-api, the Core Worker and the
+  # WorkOS emulator on this VM.
   if [[ "${CONVEX_DEPLOY_KEY:-}" != dev:* ]]; then
-    printf 'Skipped: add CONVEX_DEPLOY_KEY (a dev deploy key for the shared dev deployment) to this environment'"'"'s secrets to run bun run dev. See apps/docs/content/docs/(open-source)/development.mdx.\n'
+    printf 'Skipped the extension'"'"'s env file: a standalone extension build needs CONVEX_DEPLOY_KEY (a dev deploy key) in this environment'"'"'s secrets. bun run dev needs none. See apps/docs/content/docs/(open-source)/development.mdx.\n'
     return
   fi
-  TURBO_UI=false bun run setup
   # The extension reads its own VITE_PUBLIC_* file; without it `wxt build`
   # stops with a pointer back here.
   TURBO_UI=false bun run setup --target extension

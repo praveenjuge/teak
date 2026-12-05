@@ -1,23 +1,22 @@
-import { ConvexHttpClient } from "convex/browser";
-import { api } from "../../packages/convex/_generated/api.js";
+import { api } from "@teak/convex/_generated/api";
+import { type AppApiClient, appApiClient } from "./app-api.ts";
 
 /**
  * Opens the Teak vault for this WorkOS session the way the web app's first
- * sign-in does, retrying `workosBootstrap.ensureUser` until it answers `ok`
- * (a cold backend can refuse the first calls). Throws with the bootstrap's
- * last answer when the deadline passes. Runs under Bun and under the e2e
- * CLI's Node.
+ * sign-in does, retrying `workosBootstrap.ensureUser` on teak-api's app API
+ * until it answers `ok` (a cold Worker can refuse the first calls). Throws
+ * with the bootstrap's last answer when the deadline passes. Runs under Bun
+ * and under the e2e CLI's Node.
  */
 export const waitForTeakAccount = async (options: {
   accessToken: string;
-  convexUrl: string;
+  apiOrigin: string;
   intervalMs?: number;
   timeoutMs?: number;
-}): Promise<{ client: ConvexHttpClient; teakUserId: string }> => {
+}): Promise<{ client: AppApiClient; teakUserId: string }> => {
   const timeoutMs = options.timeoutMs ?? 45_000;
   const intervalMs = options.intervalMs ?? 1000;
-  const client = new ConvexHttpClient(options.convexUrl);
-  client.setAuth(options.accessToken);
+  const client = appApiClient(options.apiOrigin, options.accessToken);
   const deadline = Date.now() + timeoutMs;
   let last: string;
   for (;;) {

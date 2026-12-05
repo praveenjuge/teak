@@ -5,7 +5,7 @@ This directory is how to verify Teak's user-facing behavior. Read this index, th
 ## Baseline preconditions
 
 - The dev stack is running (`bun run dev --detach`) and `bun .agents/skills/verify-teak/scripts/doctor.ts` exits 0.
-- The account is the one in `.agents/.state/stack.json`. Its vault is seeded (`packages/convex/devSeed.ts`, `packages/convex/card/defaultCards.ts`): text, link, quote, palette, image and video cards; the folder "Start here"; the smart folder "Moodboard" (`type:image type:palette`); and favorites, including the "Welcome to Teak…" card. Never assume the grid is empty or that a new card comes first.
+- The account is the one in `.agents/.state/stack.json`. Its vault holds the onboarding cards (`packages/convex/shared/onboarding/cards.ts`) and teak-api's `sample` pack (`apps/api-worker/src/devSeed/sample.ts`): text, link, quote, palette, image and video cards; the folder "Start here"; the smart folder "Moodboard" (`type:image type:palette`); and favorites, including the "Welcome to Teak…" card. Never assume the grid is empty or that a new card comes first.
 - The run has a marker, `verify-<run-id>`, and an evidence folder, `.agents/.state/verify/<run-id>/`.
 - Never drive a stack this run didn't health-check, and never drive the E2E suite's stack while `bun run --cwd packages/tests e2e` is running.
 
@@ -16,6 +16,7 @@ This directory is how to verify Teak's user-facing behavior. Read this index, th
 - Hover-only card buttons ("Favorite", "More actions", "Select", "Open link") are hidden until the card is hovered: `hover` it first, or `right_click` it for the same menu.
 - Markers must not be color, style or time words ("orange", "minimal", "today"), or words Teak treats as commands ("fav", "trash", "archive"): search turns those into filters or navigates.
 - API, CLI and MCP steps run from the repository root with the key from `scripts/api-key.ts` (see [api-cli-mcp](./api-cli-mcp.md)).
+- Seeding a pack: on a local stack, teak-api seeds it into an account that has signed in once: `curl -sS -X POST "$(jq -r .urls.apiOrigin .agents/.state/stack.json)/internal/dev/seed" -H 'Authorization: Bearer teak-api-local-admin-token-0001' -H 'content-type: application/json' -d '{"workosUserId":"<id>","pack":"<pack>"}'`. The dev account's `<id>` is `jq -r .userId .agents/.state/local-dev-account.json`; an E2E account's is its emulator user's `id`. teak-api has four packs: `sample`, `ordering` (add `"page"` 0–4), `reader-mix` and `dead-links` (add `"origin"`). Every other pack a recipe names is only in Convex's seed (`packages/convex/devSeed.ts`), which no local stack runs: there, make the cards by hand or report the step unreachable.
 - Undo every favorite, tag, archive or folder change you make to a seeded card.
 
 ## Proof and skip reporting
@@ -39,14 +40,14 @@ Each feature file has an H1 title and one paragraph on the user-visible behavior
 - [Palette colors](./palette-colors.md) covers adding and removing a palette's colors in the card dialog, its limits, color search, and `addColors`/`removeColors` in the API, MCP, SDK and CLI.
 - [Settings](./settings.md) covers the Settings pages, their nav and `G S` shortcut, theme, devices, API keys, plan and usage, and delete account.
 - [API, CLI and MCP](./api-cli-mcp.md) covers the REST API, CLI and MCP server with an API key.
-- [App API](./app-api.md) covers `POST /app/<module>/<name>`, the apps' Convex functions over HTTP with an AuthKit session: parity with the Convex client, writes, signed-out answers, errors and the edge proxy.
+- [App API](./app-api.md) covers `POST /app/<module>/<name>`, the apps' functions over HTTP with an AuthKit session: answers, writes, signed-out answers, errors and the edge proxy.
 - [Teak in Claude](./claude-connector.md) covers the card view MCP clients render for Teak's card tools, the Claude plugin from this repository's marketplace, and the reviewer-account seed.
 - [Link transcripts and video facts](./link-transcripts.md) covers Vimeo and podcast transcripts found by a spoken phrase, and YouTube's Channel, Length and Uploaded facts.
 - [Card links](./card-links.md) covers `[[` links, their pills, "Missing card", "Linked from", and `links`/`backlinks` in the API, MCP, SDK and CLI.
 - [Pinned cards](./pinning.md) covers pinning up to 12 cards from menus, `P` and the API, MCP, SDK and CLI, the "Pinned" row, reordering, unpinning, `is:pinned`, and pins in exports and imports.
 - [Search operators](./search-operators.md) covers `-` exclusions, uppercase `OR` and parentheses in search, smart folders, the API, CLI and MCP, and their suggestions, pills and help.
 - [Tables in notes](./note-tables.md) covers `/table`, cell keys, the ⋯ menu and Alt+F10, pasting, Focus, round-trips and table text on tiles.
-- [teak-api](./teak-api.md) covers the dark Worker replacing Convex: `/v1/healthz` (D1, a UserVault, the Core Worker over its binding) and `/app/session` (AuthKit token checks) and the account copy from Convex (`/internal/accounts/<id>/copy`), under `bun run dev`, on the local stack with `--teak-api`, and deployed.
+- [teak-api](./teak-api.md) covers the Worker replacing Convex, the local stack's only backend: `/v1/healthz` (D1, a UserVault, the Core Worker over its binding), `/app/session` (AuthKit token checks), new accounts born there, background work and crons, and the account copy and moves that only run beside a Convex deployment.
 - [Card processing](./card-processing.md) covers the background work after a save, read through the local Core Worker's runs, logs, files and crons in Cloudflare's Local Explorer.
 - [Self-hosting](./self-hosting.md) covers `bun run deploy:self-host` (`self-host/.env`, `--with-secrets`), booting the self-host config with `wrangler dev`, the `default` AI Gateway, telemetry off until the self-hoster's own PostHog token, and `BILLING_DISABLED` giving every account Pro.
 - [Save by email](./save-by-email.md) covers the Settings switch, mail becoming cards tagged email, attachments, and what's refused or dropped.

@@ -18,15 +18,15 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" == "true" ]]; then
     # Setup output goes to stderr; stdout becomes the agent's context.
     .agents/setup >&2
   elif [[ "$(cat node_modules/.teak-install 2>/dev/null)" != "$(sha256sum bun.lock | cut -c1-64)" ]] ||
-    [[ "${CONVEX_DEPLOY_KEY:-}" == dev:* && ! -f apps/web/.env.local ]]; then
+    [[ "${CONVEX_DEPLOY_KEY:-}" == dev:* && ! -f apps/extension/.env.local ]]; then
     # The cached snapshot predates this checkout's bun.lock, or the setup
     # script ran without the environment's secrets (it always does) and so
-    # never wired the checkout to the dev deployment. About 15 seconds. A
-    # failure doesn't stop the session, but the agent hears about it.
+    # never wrote the extension's env file. About 15 seconds. A failure
+    # doesn't stop the session, but the agent hears about it.
     mkdir -p .agents/.state
     setup_log=.agents/.state/session-setup.log
     if ! .agents/setup --session 2>&1 | tee "$setup_log" >&2; then
-      printf 'Warning: .agents/setup --session failed, so packages or the dev deployment wiring may be stale; see %s and run it again before bun run dev.\n' "$setup_log"
+      printf 'Warning: .agents/setup --session failed, so packages or the extension env file may be stale; see %s and run it again before bun run dev.\n' "$setup_log"
     fi
   fi
   # A cold typecheck takes about three minutes, so fill the Turbo cache in the
@@ -66,7 +66,7 @@ if [[ "${CLAUDE_CODE_REMOTE:-}" == "true" ]]; then
     [[ -n "${!name:-}" ]] && stray+=("$name")
   done
   if ((${#stray[@]} > 0)); then
-    printf 'Warning: this cloud environment exports %s. They override the dotenv files bun run dev writes; remove them from the environment settings (only CONVEX_DEPLOY_KEY is needed) or unset them for the command. See "Cloud sessions in detail" in apps/docs/content/docs/(open-source)/development.mdx.\n' "${stray[*]}"
+    printf 'Warning: this cloud environment exports %s. They override the values bun run dev and the E2E suite set; remove them from the environment settings (bun run dev needs no secrets) or unset them for the command. See "Cloud sessions in detail" in apps/docs/content/docs/(open-source)/development.mdx.\n' "${stray[*]}"
   fi
   # The image ships Docker without running it; the Core Worker's Containers
   # need it (development.mdx, "Cloud sessions in detail"). Processes aren't cached with the

@@ -22,9 +22,8 @@ Every saved link gets a private copy of its page: one HTML file with text, style
 
 Preconditions:
 
-- Seed the pack on the signed-in account (local stack shown; on the dev deployment, drop the `env` prefix):
-  `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"page-archive-mix"}'`
-- The local E2E stack has no link-fetch Container (no Docker), so a live save there ends "Couldn't save a copy" with "The page couldn't be reached"; an extension save or `POST /v1/page-snapshots/upload` still archives.
+- The `page-archive-mix` pack is only in Convex's seed, which no local stack runs ([README](./README.md), "Seeding a pack"): on the local stack report the seeded steps unreachable, and prove saved copies with live saves or uploads.
+- The E2E stack has no link-fetch Container, nor the dev stack without x86-64 Docker or `TEAK_DEV_CONTAINERS=1`, so a live save there ends "Couldn't save a copy" with "The page couldn't be reached"; an extension save or `POST /v1/page-snapshots/upload` still archives.
 
 Steps:
 

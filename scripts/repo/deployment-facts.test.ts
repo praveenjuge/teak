@@ -45,15 +45,12 @@ const PRODUCTION_COPIES: Record<string, number> = {
 
 const DEVELOPMENT_COPIES: Record<string, number> = {
   ".agents/runbooks/convex-costs.md": 3,
-  ".agents/skills/verify-teak/SKILL.md": 2,
-  ".agents/skills/verify-teak/features/api-cli-mcp.md": 4,
-  ".agents/skills/verify-teak/features/claude-connector.md": 2,
   "apps/android/app/build.gradle.kts": 1,
   "apps/apple/Teak.xcodeproj/project.pbxproj": 1,
   "apps/apple/project.yml": 1,
   "apps/core-worker/README.md": 1,
   "apps/core-worker/development/wrangler.jsonc": 2,
-  "apps/docs/content/docs/(open-source)/development.mdx": 3,
+  "apps/docs/content/docs/(open-source)/development.mdx": 1,
   "apps/raycast/src/__tests__/constants.test.ts": 1,
   "apps/raycast/src/__tests__/request.test.ts": 1,
   "apps/raycast/src/lib/constants.ts": 1,
@@ -133,7 +130,7 @@ test("the docs state the main checkout's ports", () => {
     `The main checkout keeps web ${p.web}, docs ${p.docs} and extension ${p.extension}.`
   );
   expect(read("apps/docs/content/docs/(open-source)/testing.mdx")).toContain(
-    `The main checkout uses web ${p.web}, Convex ${p.convex}/${p.convexSite}, the emulator ${p.emulator}/${p.emulatorUpstream} and the Core Worker ${p.coreWorker} (its inspector on ${p.coreWorkerInspector}), and teak-api ${p.teakApi} (its inspector on ${p.teakApiInspector})`
+    `The main checkout uses web ${p.web}, the emulator ${p.emulator}/${p.emulatorUpstream} and the Core Worker ${p.coreWorker} (its inspector on ${p.coreWorkerInspector}), and teak-api ${p.teakApi} (its inspector on ${p.teakApiInspector})`
   );
 });
 

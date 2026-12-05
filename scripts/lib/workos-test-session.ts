@@ -1,6 +1,6 @@
 /**
- * Headless WorkOS AuthKit session against the dev web app, through WorkOS
- * staging.
+ * Headless WorkOS AuthKit session against a web app, through WorkOS or the
+ * local stack's emulator (`apiOrigin`).
  *
  * Creates a throwaway, already-verified WorkOS user with a random password,
  * signs in with the password grant, and seals the tokens into the session
@@ -28,6 +28,8 @@ export const TEST_SESSION_EMAIL_DOMAIN = "example.org";
 export interface WorkosTestSessionOptions {
   account?: { email: string; password: string };
   apiKey: string;
+  /** The WorkOS API to call; unset, api.workos.com. */
+  apiOrigin?: string;
   clientId: string;
   cookiePassword: string;
   label?: string;
@@ -120,7 +122,15 @@ export const createWorkosTestSession = async (
   if (options.cookiePassword.length < 32) {
     throw new Error("WORKOS_COOKIE_PASSWORD must be at least 32 characters");
   }
-  const workos = new WorkOS(options.apiKey, { clientId: options.clientId });
+  const api = options.apiOrigin ? new URL(options.apiOrigin) : null;
+  const workos = new WorkOS(options.apiKey, {
+    clientId: options.clientId,
+    ...(api && {
+      apiHostname: api.hostname,
+      https: api.protocol === "https:",
+      ...(api.port && { port: Number(api.port) }),
+    }),
+  });
   if (options.account) {
     const auth = await workos.userManagement.authenticateWithPassword({
       clientId: options.clientId,

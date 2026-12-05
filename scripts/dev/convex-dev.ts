@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
 
 import { join } from "node:path";
-import { currentStack } from "../lib/stack-state.ts";
 import {
   acquireLease,
   describeLease,
@@ -16,14 +15,6 @@ import { onExitSignal } from "./proc.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 const idle = () => new Promise(() => undefined);
-
-const { phase, state: stack } = currentStack(ROOT);
-if (stack && phase !== "gone") {
-  console.log(
-    `Using this checkout's running stack and the backend at ${stack.urls.convexUrl}.`
-  );
-  await idle();
-}
 
 const holder = await leaseHolder(ROOT);
 const lease = await acquireLease(ROOT, holder, false);

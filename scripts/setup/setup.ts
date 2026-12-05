@@ -320,7 +320,9 @@ export const runSetup = async (
     convexEnv = cloud.env;
   }
 
-  const plans = DERIVED_FILE_PLANS[target];
+  // The dev stack hands the web app and the extension their URLs, so only
+  // an explicit `--convex cloud` writes Convex ones into their env files.
+  const plans = convex === "cloud" ? DERIVED_FILE_PLANS[target] : [];
   if (plans.length === 0) {
     checks.push({
       id: "setup-derived-env",

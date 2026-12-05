@@ -23,7 +23,7 @@ A user types `/table` in a web note to add a table with a header row, fills it w
 
 Preconditions:
 
-- Seed the pack from `packages/convex`: `bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"note-tables"}'`, with the id from `.agents/.state/dev-account.json`. It adds 12 notes and a pack card tagged `scenario-note-tables`.
+- The `note-tables` pack (12 notes and a pack card tagged `scenario-note-tables`) is only in Convex's seed, which no local stack runs ([README](./README.md), "Seeding a pack"): on the local stack make the cards a step needs by hand, or report it unreachable.
 - Mint a key (`scripts/api-key.ts mint`) to read stored strings with `GET $SITE/v1/cards/<id>`.
 
 Steps:

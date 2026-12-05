@@ -12,7 +12,7 @@ import {
   type StackUrls,
 } from "@teak/scripts/lib/stack-state";
 
-type E2eUrls = Required<Omit<StackUrls, "teakApiOrigin">>;
+type E2eUrls = StackUrls;
 
 // Hermetic suites (auth-runtime) route every request themselves. They opt in
 // with TEAK_E2E_HERMETIC=1 and get origins on a reserved TLD that no real
@@ -22,7 +22,6 @@ type E2eUrls = Required<Omit<StackUrls, "teakApiOrigin">>;
 export const FIXTURE_URLS: E2eUrls = {
   appOrigin: "https://app.teak-fixture.test",
   apiOrigin: "https://api.teak-fixture.test",
-  convexUrl: "https://convex.teak-fixture.test",
   emulatorOrigin: "https://workos.teak-fixture.test",
 };
 
@@ -38,13 +37,12 @@ export const resolveStackUrls = (
       "No local stack is running for this checkout. Start one with `bun run --cwd packages/tests e2e:stack`."
     );
   }
-  const { emulatorOrigin } = state.urls;
-  if (state.mode !== "e2e" || !emulatorOrigin) {
+  if (state.mode !== "e2e") {
     throw new Error(
-      "This checkout runs the dev stack, which uses the shared dev deployment. Stop it with `bun run dev --stop`, then start the E2E stack with `bun run --cwd packages/tests e2e:stack`."
+      "This checkout runs the dev stack, whose vault is kept between runs. Stop it with `bun run dev --stop`, then start the E2E stack with `bun run --cwd packages/tests e2e:stack`."
     );
   }
-  return { ...state.urls, emulatorOrigin };
+  return state.urls;
 };
 
 // e2e loads this file under Node, so the root comes from import.meta.url.
@@ -54,9 +52,6 @@ export const stackAppUrl = (): string =>
   readStackState(ROOT)?.urls.appOrigin ?? MAIN_SITE_URL;
 
 export const stackMode = () => readStackState(ROOT)?.mode;
-
-/** The stack's backend: Convex, or teak-api (`e2e:stack --teak-api`). */
-export const stackBackend = () => readStackState(ROOT)?.backend ?? "convex";
 
 /** The local Core Worker's origin, which wrangler serves its handlers on. */
 export const coreWorkerUrl = (): string => {
@@ -82,9 +77,6 @@ export const env = {
   },
   get apiUrl() {
     return current().apiOrigin;
-  },
-  get convexUrl() {
-    return current().convexUrl;
   },
   get mcpUrl() {
     return `${current().apiOrigin}/mcp`;

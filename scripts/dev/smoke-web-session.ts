@@ -1,11 +1,18 @@
 #!/usr/bin/env bun
-import { loadTargetEnv } from "../env/env-loader.ts";
+import { join } from "node:path";
+import { currentStack, type StackState } from "../lib/stack-state.ts";
 import {
   cookieHeader,
   createWorkosTestSession,
   describeWorkosError,
 } from "../lib/workos-test-session.ts";
-import { readDevWorkosApiKey } from "../setup/setup-workos.ts";
+import {
+  EMULATOR_API_KEY,
+  EMULATOR_CLIENT_ID,
+  EMULATOR_COOKIE_PASSWORD,
+} from "./local-stack/config.ts";
+
+const ROOT = join(import.meta.dir, "../..");
 
 export const SMOKE_VERSION = 2;
 
@@ -39,24 +46,6 @@ export const redirectsTo = (
 
 /** Hosted AuthKit's authorize endpoint lives on the WorkOS API. */
 export const WORKOS_API_ORIGIN = "https://api.workos.com";
-
-/**
- * The WorkOS API the web app's AuthKit calls: api.workos.com, or the host
- * WORKOS_API_HOSTNAME, WORKOS_API_PORT and WORKOS_API_HTTPS name (the local
- * stack's emulator).
- */
-export const workosApiOrigin = (values: {
-  get: (name: string) => string | undefined;
-}): string => {
-  const host = values.get("WORKOS_API_HOSTNAME");
-  if (!host) {
-    return WORKOS_API_ORIGIN;
-  }
-  const protocol =
-    values.get("WORKOS_API_HTTPS") === "false" ? "http" : "https";
-  const port = values.get("WORKOS_API_PORT");
-  return new URL(`${protocol}://${host}${port ? `:${port}` : ""}`).origin;
-};
 
 /**
  * Whether an anonymous page load was sent to sign in: to the app's own
@@ -102,23 +91,17 @@ const fetchStatus = async (
 
 const authenticatedStep = async (
   baseUrl: string,
-  config: {
-    apiKey: string;
-    clientId: string;
-    cookiePassword: string;
-    redirectUri: string;
-  }
+  config: Parameters<typeof createWorkosTestSession>[0]
 ): Promise<SmokeStep[]> => {
-  const who = "throwaway WorkOS user";
   let session: Awaited<ReturnType<typeof createWorkosTestSession>>;
   try {
-    session = await createWorkosTestSession({ ...config, label: "smoke" });
+    session = await createWorkosTestSession(config);
   } catch (error) {
     return [
       {
         id: "smoke-workos-session",
         ok: false,
-        detail: `signing in as ${who} failed: ${describeWorkosError(error)}`,
+        detail: `signing in as the stack's account failed: ${describeWorkosError(error)}`,
       },
     ];
   }
@@ -126,7 +109,7 @@ const authenticatedStep = async (
     {
       id: "smoke-workos-session",
       ok: true,
-      detail: `${who} signed in with a password`,
+      detail: "the stack's account signed in with its password",
     },
   ];
   try {
@@ -152,29 +135,17 @@ const authenticatedStep = async (
       ok: false,
       detail: `authenticated GET / failed: ${error instanceof Error ? error.name : "unknown error"}`,
     });
-  } finally {
-    try {
-      await session.cleanup();
-      steps.push({
-        id: "smoke-workos-cleanup",
-        ok: true,
-        detail: "throwaway WorkOS user deleted",
-      });
-    } catch (error) {
-      steps.push({
-        id: "smoke-workos-cleanup",
-        ok: false,
-        detail: `deleting the throwaway WorkOS user failed: ${describeWorkosError(error)}`,
-      });
-    }
   }
   return steps;
 };
 
-const webSettings = (): ReadonlyMap<string, string> =>
-  loadTargetEnv("web").values;
-
-export const runSmoke = async (baseUrl: string): Promise<SmokeReport> => {
+/**
+ * Checks the running dev stack's web app: an anonymous visit goes to sign-in,
+ * and the stack's account, signed in through its WorkOS emulator, gets the
+ * library.
+ */
+export const runSmoke = async (state: StackState): Promise<SmokeReport> => {
+  const baseUrl = state.urls.appOrigin;
   const steps: SmokeStep[] = [];
   const report = (): SmokeReport => ({
     version: SMOKE_VERSION,
@@ -183,35 +154,13 @@ export const runSmoke = async (baseUrl: string): Promise<SmokeReport> => {
     steps,
   });
 
-  const values = webSettings();
-  const config = {
-    apiKey: await readDevWorkosApiKey(),
-    clientId: values.get("WORKOS_CLIENT_ID") ?? "",
-    cookiePassword: values.get("WORKOS_COOKIE_PASSWORD") ?? "",
-    redirectUri: values.get("VITE_PUBLIC_WORKOS_REDIRECT_URI") ?? "",
-  };
-  if (!Object.values(config).every(Boolean)) {
-    steps.push({
-      id: "smoke-config",
-      ok: false,
-      detail:
-        "WorkOS sign-in values are missing: run bun run setup --target web, and check WORKOS_API_KEY on the dev deployment",
-    });
-    return report();
-  }
-  steps.push({
-    id: "smoke-config",
-    ok: true,
-    detail: "web sign-in config loaded",
-  });
-
   const anonymous = await fetchStatus(`${baseUrl}/`);
   steps.push(
     startsSignIn(
       anonymous.status,
       anonymous.location,
       baseUrl,
-      workosApiOrigin(values)
+      state.urls.emulatorOrigin
     )
       ? {
           id: "smoke-auth-gate",
@@ -224,22 +173,38 @@ export const runSmoke = async (baseUrl: string): Promise<SmokeReport> => {
           detail: `anonymous GET / returned ${anonymous.status} (expected a sign-in redirect)`,
         }
   );
-
-  steps.push(...(await authenticatedStep(baseUrl, config)));
+  if (!state.account) {
+    steps.push({
+      id: "smoke-workos-session",
+      ok: false,
+      detail: "the stack records no account to sign in with",
+    });
+    return report();
+  }
+  steps.push(
+    ...(await authenticatedStep(baseUrl, {
+      account: state.account,
+      apiKey: EMULATOR_API_KEY,
+      apiOrigin: state.urls.emulatorOrigin,
+      clientId: EMULATOR_CLIENT_ID,
+      cookiePassword: EMULATOR_COOKIE_PASSWORD,
+      redirectUri: `${baseUrl}/callback`,
+    }))
+  );
   return report();
 };
 
 const main = async (): Promise<void> => {
-  const args = process.argv.slice(2);
-  const redirectUri = webSettings().get("VITE_PUBLIC_WORKOS_REDIRECT_URI");
-  const fallback = redirectUri
-    ? new URL(redirectUri).origin
-    : "http://localhost:3000";
-  const baseUrl = args.includes("--base-url")
-    ? (args[args.indexOf("--base-url") + 1] ?? fallback)
-    : fallback;
-  const json = args.includes("--json");
-  const report = await runSmoke(baseUrl);
+  const json = process.argv.includes("--json");
+  const { phase, state } = currentStack(ROOT);
+  if (!(state && phase === "ready" && state.mode === "dev")) {
+    console.error(
+      "smoke:web: no dev stack is ready in this checkout. Start one with `bun run dev --detach`."
+    );
+    process.exitCode = 1;
+    return;
+  }
+  const report = await runSmoke(state);
   if (json) {
     console.log(JSON.stringify(report, null, 2));
   } else {

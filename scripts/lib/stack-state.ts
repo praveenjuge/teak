@@ -1,7 +1,7 @@
 /**
  * The state file a running stack records, and the process helpers that start
- * and stop one. `bun run dev` (scripts/dev/dev-stack.ts) and the E2E suite's stack
- * (scripts/dev/local-stack) share them, so each refuses to start on the
+ * and stop one. `bun run dev` and the E2E suite run the same local stack
+ * (scripts/dev/local-stack) and share them, so each refuses to start on the
  * other's ports and either can be stopped after a crash.
  *
  * The e2e CLI loads this file under Node (packages/tests/src/helpers/env.ts),
@@ -20,12 +20,10 @@ import { dirname, join } from "node:path";
 import type { WorktreePorts } from "../dev/worktree-env.ts";
 
 export interface StackUrls {
+  /** teak-api in workerd, the backend every client calls (`/v1/healthz`). */
   apiOrigin: string;
   appOrigin: string;
-  convexUrl: string;
-  emulatorOrigin?: string;
-  /** teak-api in workerd, where this stack runs it (`/v1/healthz`). */
-  teakApiOrigin?: string;
+  emulatorOrigin: string;
 }
 
 export const stackStatePath = (root: string): string =>
@@ -33,20 +31,13 @@ export const stackStatePath = (root: string): string =>
 
 export interface StackState {
   account?: { email: string; password: string };
-  /**
-   * The local stack's backend: Convex, teak-api (`--teak-api`), which then
-   * answers at `urls.apiOrigin` while the web app stays on Convex, or both
-   * behind the edge's routing table (`--routed`).
-   */
-  backend?: "convex" | "routed" | "teak-api";
   groups: number[];
-  local?: boolean;
   logPath: string;
+  /** `bun run dev` (kept between runs, seeded) or the E2E suite's (fresh). */
   mode: "dev" | "e2e";
   notes?: string[];
   pid: number;
   ports: WorktreePorts;
-  pushing?: boolean;
   ready: boolean;
   startedAt: string;
   urls: StackUrls;
@@ -91,7 +82,8 @@ const isStackState = (value: unknown): value is StackState => {
     (state.mode === "dev" || state.mode === "e2e") &&
     typeof state.urls === "object" &&
     state.urls !== null &&
-    typeof state.urls.appOrigin === "string"
+    typeof state.urls.appOrigin === "string" &&
+    typeof state.urls.apiOrigin === "string"
   );
 };
 
@@ -147,7 +139,7 @@ const STACK_OWNERS = [
   // The e2e suite runs the stack in its own process.
   "run-local-suite.ts",
 ];
-const STACK_MEMBERS = ["convex", "vite", "workerd"];
+const STACK_MEMBERS = ["vite", "workerd"];
 
 /**
  * The recorded owner is alive and is still a Teak stack process. Without
@@ -189,8 +181,8 @@ export const currentStack = (
   return { phase: state.ready ? "ready" : "starting", state };
 };
 
-// The backend and web app's process group, if any of its members is still a
-// Convex, Vite or workerd process. Without `ps` membership can't be proven, and a
+// A process group the stack started, if any of its members is still a Vite or
+// workerd process. Without `ps` membership can't be proven, and a
 // group ID may have been reused, so the group is never signaled.
 const groupAlive = (group: number): boolean => {
   if (!(validPid(group) && exists(-group))) {
@@ -259,10 +251,7 @@ export const waitFor = async (
       if (response.ok) {
         return;
       }
-      // A local backend answers this 404 until its first push lands, which
-      // takes longer than the refusal budget on slower machines (cloud VMs).
-      const pushing = body.includes("does not have HTTP actions enabled");
-      refusals = response.status < 500 && !pushing ? refusals + 1 : 0;
+      refusals = response.status < 500 ? refusals + 1 : 0;
       if (refusals >= 15) {
         throw new Error(
           `${url} keeps answering ${response.status}: ${body.slice(0, 200).trim()}`
@@ -281,15 +270,15 @@ export const waitFor = async (
 const signalChildGroup = (child: ChildProcess, signal: NodeJS.Signals) =>
   child.pid !== undefined && signalGroup(child.pid, signal);
 
-// `convex dev` runs the web server in its own process group and stops it
-// only on SIGINT, so interrupt first and force-stop whatever remains.
+// Each stack process runs in its own process group (wrangler and Vite start
+// children), so interrupt the group first and force-stop whatever remains.
 export const stopGroup = async (child: ChildProcess) => {
   if (!child.pid) {
     return;
   }
   if (child.exitCode !== null || child.signalCode !== null) {
     // The leader is gone, but what it started may still run in its group: a
-    // `convex dev` that crashed leaves its local backend holding the port.
+    // `wrangler dev` that crashed can leave workerd holding its port.
     signalChildGroup(child, "SIGKILL");
     return;
   }

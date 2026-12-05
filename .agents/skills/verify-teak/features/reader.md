@@ -22,9 +22,8 @@ A link whose saved copy holds an article gets a **Preview · Read** toggle in th
 
 Preconditions:
 
-- Seed the packs on the signed-in account (on the dev deployment, drop the `env` prefix):
-  `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"reader-mix"}'`, then `reader-search-1000` with `"page"` 0–4.
-- A live save's saved copy needs the link-fetch Container (not on the local E2E stack); without it, save through `POST /v1/page-snapshots/upload` and `pageSnapshotKey` ([Saved copies of pages](./page-archive.md)).
+- Seed the `reader-mix` pack on the signed-in account ([README](./README.md), "Seeding a pack"). `reader-search-1000` is only in Convex's seed, which no local stack runs: report its steps unreachable there.
+- A live save's saved copy needs the link-fetch Container (not on the E2E stack, and on the dev stack only with x86-64 Docker or `TEAK_DEV_CONTAINERS=1`); without it, save through `POST /v1/page-snapshots/upload` and `pageSnapshotKey` ([Saved copies of pages](./page-archive.md)).
 
 Steps:
 

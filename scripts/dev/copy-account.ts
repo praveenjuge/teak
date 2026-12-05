@@ -43,8 +43,7 @@ const flag = (name: string) => {
   return index === -1 ? undefined : args.splice(index, 2)[1];
 };
 const json = args.includes("--json");
-const origin =
-  flag("--origin") ?? readStackState(ROOT)?.urls.teakApiOrigin ?? null;
+const origin = flag("--origin") ?? readStackState(ROOT)?.urls.apiOrigin ?? null;
 const userId = args.find((arg) => arg !== "--json");
 if (!(userId && origin)) {
   if (!origin) {

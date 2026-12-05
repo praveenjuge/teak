@@ -97,7 +97,7 @@ Turbo replays a cached pass until a task's inputs change, and a task's inputs ar
   - `insertTestCard` (`packages/convex/__tests__/helpers/cards.test-utils.ts`) saves a card through the real write path; `packages/convex/edge/card/occContention.test.ts` has change-hook and tag-sync fixtures.
   - `packages/convex/edge/helpers.testUtils.ts` sets up every edge test: `newBackend()` is the real schema and modules with the rate limiter registered (register `polarTest` or `apiKeysTest` on it as needed), `signIn(t, teakUserId)` seeds a WorkOS user and returns the backend signed in as them, and `workosIdentity` and `workosClaims` build the session claims `auth.config.ts` accepts.
   - In edge tests, save cards with `insertTestCard`, never `ctx.db.insert("cards")` with hand-written `isHidden`, `urlHost`, `urlKey` or `aiPending`. Write a row straight to the table only to build one the write path can't (a card from before a field existed), say why in a comment, and spread `deriveCardFields` from `card/derivedFields.ts` into it.
-- **End-to-end:** `packages/tests/src/helpers/app.ts` (sign-up, hosted sign-in, API keys, deletion), `emulator.ts` (WorkOS users, emailed codes, session tokens), `page-hooks.ts` (page errors, blocked requests, Convex socket routing), `test.ts` (`retry`, `firstVisible`), `api.ts`, `cli.ts` and `mcp.ts`. Headless WorkOS sessions against staging: `scripts/lib/workos-test-session.ts`.
+- **End-to-end:** `packages/tests/src/helpers/app.ts` (sign-up, hosted sign-in, API keys, deletion), `emulator.ts` (WorkOS users, emailed codes, session tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts`, `cli.ts` and `mcp.ts`. Headless WorkOS sessions, against the emulator or WorkOS: `scripts/lib/workos-test-session.ts`.
 - **Raycast:** `createRaycastApiMock` in `apps/raycast/src/__tests__/raycastApiMock.ts`.
 
 ## Before you finish
@@ -109,14 +109,14 @@ Turbo replays a cached pass until a task's inputs change, and a task's inputs ar
 
 ## End-to-end suite
 
-`packages/tests` holds [e2e](https://e2e.tester.army/docs) journeys across the web app, REST API, CLI and MCP server. They run against a local stack, never the [shared development deployment](/docs/development#the-shared-development-deployment). The stack lives in `scripts/dev/local-stack/`, and the same stack runs the app for development with `bun run dev --local` ([A local backend](/docs/development#a-local-backend)). The stack is:
+`packages/tests` holds [e2e](https://e2e.tester.army/docs) journeys across the web app, REST API, CLI and MCP server. They run against a local stack. The stack lives in `scripts/dev/local-stack/`, and the same stack runs the app for development with `bun run dev` ([The local stack](/docs/development#the-local-stack)); the suite's copy starts with empty data every run. The stack is:
 
 - the official WorkOS emulator ([`@workos/emulate`](https://www.npmjs.com/package/@workos/emulate)), standing in for hosted AuthKit,
-- a local Convex backend (its HTTP routes on the next port),
+- [teak-api](/docs/architecture#teak-api-appsapi-worker) under `wrangler dev` in local mode (`scripts/dev/teak-api.ts`), the only backend: the web app signs in and calls the app API there, and the API, CLI and MCP specs call it,
 - the Core Worker under `wrangler dev` in local mode (`scripts/dev/local-stack/coreWorker.ts`, which takes its Workflows, queues and Cron Triggers from `apps/core-worker/wrangler.jsonc`), which serves files and runs background work on Workflows, Queues, R2, KV and Analytics Engine as Miniflare emulates them,
 - the web app.
 
-It needs no secrets, model or API key, so you can run it without access to the development deployment: every WorkOS value and the Core Worker's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, Convex 3210/3211, the emulator 4100/4101 and the Core Worker 4102 (its inspector on 4103), and teak-api 4104 (its inspector on 4105); each linked worktree uses its own ports.
+It needs no secrets, model or API key, so you can run it without access to the development deployment: every WorkOS value and the Core Worker's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, the emulator 4100/4101 and the Core Worker 4102 (its inspector on 4103), and teak-api 4104 (its inspector on 4105); each linked worktree uses its own ports.
 
 ### Run it
 
@@ -128,9 +128,9 @@ bun install
 bun run --cwd packages/tests e2e
 ```
 
-`e2e` checks the pinned runtimes and packages, sets up the local backend (`scripts/dev/local-stack/backend.ts`), starts the stack, warms it up (`e2e.warmup.config.ts`), runs the Chromium suite (`e2e.config.ts`) and the WebKit half of the browser matrix (`e2e.webkit.config.ts`), and stops everything. Pass `e2e run` arguments to run something narrower, for example `bun run --cwd packages/tests e2e src/journey/03-api.e2e.ts` or `bun run --cwd packages/tests e2e -- --grep editor`.
+`e2e` checks the pinned runtimes and packages, starts the stack, warms it up (`e2e.warmup.config.ts`), runs the Chromium suite (`e2e.config.ts`) and the WebKit half of the browser matrix (`e2e.webkit.config.ts`), and stops everything. Pass `e2e run` arguments to run something narrower, for example `bun run --cwd packages/tests e2e src/journey/03-api.e2e.ts` or `bun run --cwd packages/tests e2e -- --grep editor`.
 
-`bun run --cwd packages/tests e2e:stack --teak-api` starts the stack with [teak-api](/docs/architecture#teak-api-appsapi-worker) as its API backend: the web app signs in and calls the app API there, and the API, CLI and MCP specs call it. Accounts still start on the local Convex backend (sign-in links them there, and `seedScenario` seeds there), and teak-api copies each one when it first sees it, and again after a seed. Every spec runs there as on Convex; Save by email's goes through the local Core Worker's email handler (wrangler's `/cdn-cgi/local/email`), which hands the message to teak-api over its service binding.
+Save by email's spec goes through the local Core Worker's email handler (wrangler's `/cdn-cgi/local/email`), which hands the message to teak-api over its service binding. `seedScenario` (`src/helpers/seed.ts`) fills an account's vault through teak-api's local-only `/internal/dev/seed` route.
 
 To iterate, keep the stack up in one terminal and run e2e in another:
 
@@ -139,7 +139,7 @@ bun run --cwd packages/tests e2e:stack
 cd packages/tests && E2E_TELEMETRY_DISABLED=1 bunx e2e run src/web/markdown-editor.e2e.ts:42
 ```
 
-Specs also run against the stack `bun run dev --local` starts. A running stack records its URLs in `.agents/.state/stack.json`, which the configs and helpers read, and logs to `.agents/.state/stack.log`. A failed test prints the path of its trace page (`.e2e/<suite>/results/<test>/trace.md`): every step with what it hit, the app's console errors and failed requests, and the screen at the failure. Read it before re-running. Add `--headed` to watch a run, `--video on` to record every attempt, and `--trace on` to keep traces for passing tests too. `--last-failed`, `--repeat-each=<n>`, `--grep`, `--max-failures` and `path:line` selection also work.
+Specs that only need a signed-in account also run against the stack `bun run dev` starts. A running stack records its URLs in `.agents/.state/stack.json`, which the configs and helpers read, and logs to `.agents/.state/stack.log`. A failed test prints the path of its trace page (`.e2e/<suite>/results/<test>/trace.md`): every step with what it hit, the app's console errors and failed requests, and the screen at the failure. Read it before re-running. Add `--headed` to watch a run, `--video on` to record every attempt, and `--trace on` to keep traces for passing tests too. `--last-failed`, `--repeat-each=<n>`, `--grep`, `--max-failures` and `path:line` selection also work.
 
 The `E2E (pull request)` workflow (`.github/workflows/e2e-pr.yml`) runs the Chromium suite on every pull request and push to `main`, split into four shards that each start their own stack (`--shard 1/4` and so on), so a change that breaks a spec fails before it merges. It retries a failed test once, so a test has to fail twice to block a pull request; the report still marks one that passed on its retry as flaky. The `E2E` workflow (`.github/workflows/e2e.yml`) runs the Chromium and WebKit suites daily and on demand. Both upload `.e2e/` and the stack log. The `Clean Container Smoke` workflow runs `src/matrix` in Chromium from a clean checkout on every pull request and posts the result on it.
 
@@ -165,7 +165,7 @@ Files in a suite run in parallel and share nothing: every spec makes its own acc
 
 ### How the stack is wired
 
-`scripts/dev/local-stack/backend.ts` points `packages/convex/.env.local` at a local backend and sets `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and `WORKOS_API_BASE_URL` on it. The stack passes the web app its emulator settings (no API key: it signs in as a public client), including `WORKOS_API_HOSTNAME`, `WORKOS_API_PORT` and `WORKOS_API_HTTPS` for AuthKit, as process environment with `CLOUDFLARE_INCLUDE_PROCESS_ENV=true`. Vite and the Worker prefer it over `apps/web/.env.local`, so the development wiring in that file stays as it is.
+`scripts/dev/teak-api.ts` writes teak-api's local config from `apps/api-worker/wrangler.jsonc`, with the emulator's `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and `WORKOS_API_BASE_URL`, and its service bindings pointed at the local Core Worker. The stack passes the web app its emulator settings (no API key: it signs in as a public client), including `WORKOS_API_HOSTNAME`, `WORKOS_API_PORT` and `WORKOS_API_HTTPS` for AuthKit, as process environment with `CLOUDFLARE_INCLUDE_PROCESS_ENV=true`. Vite and the Worker prefer it over `apps/web/.env.local`, so a file left from an older setup changes nothing.
 
 The emulator runs with:
 
@@ -173,7 +173,7 @@ The emulator runs with:
 - `https://api.workos.com` as the token issuer, which the backend requires,
 - a JWT template that adds `email`, `email_verified`, `first_name` and `last_name` to session tokens, like Teak's WorkOS environment.
 
-A small proxy in front of the emulator adds hosted AuthKit's 30-second refresh-token grace window ([session resilience](https://workos.com/docs/authkit/session-resilience)). The web client refreshes its session on every page load, and without the window a navigation that interrupts that refresh would end the session. The backend runs with `convex dev --once --start`, so the suite's own file writes never trigger a push. Its queries and mutations may run for 5 seconds instead of Convex's 1 (`DATABASE_UDF_USER_TIMEOUT_SECONDS`, set in `scripts/dev/local-stack/backend.ts`): the backend shares the machine with the browser and the dev server, and a cold module load could otherwise use up the second before a sign-in's first query started.
+A small proxy in front of the emulator adds hosted AuthKit's 30-second refresh-token grace window ([session resilience](https://workos.com/docs/authkit/session-resilience)). The web client refreshes its session on every page load, and without the window a navigation that interrupts that refresh would end the session.
 
 ### Accounts
 
@@ -184,8 +184,8 @@ Accounts are real WorkOS users in the emulator. Their first sign-in gives them a
 `src/helpers/page-hooks.ts` covers the Playwright features the specs need that e2e doesn't have, with init scripts in the page:
 
 - `capturePageErrors` records uncaught errors and unhandled rejections (Playwright's `pageerror`).
+- `recordToasts` records the toasts the page shows.
 - `blockAndRecordRequests` records and aborts requests to a URL pattern (the `request` event, for "never fetched" checks).
-- `routeConvexSocket` routes the browser's Convex sync socket through interceptors that run in the page: a backend that can't be reached, an injected mutation failure, a rewritten query result (`routeWebSocket`).
 
 `retry` and `firstVisible` in `src/helpers/test.ts` stand in for `expect(...).toPass()` and `locator.or()`. Each test has one page: a second user signs in after `app.clearState()`, or the check runs at the API.
 

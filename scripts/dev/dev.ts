@@ -9,29 +9,26 @@ import {
   type StackState,
   stopOrphanedStack,
 } from "../lib/stack-state.ts";
-import {
-  resolveSetupConvex,
-  runSetup,
-  type SetupReport,
-} from "../setup/setup.ts";
-import { DEV_DEPLOYMENT, DEV_DEPLOYMENT_URLS } from "./dev-deployment.ts";
 import { resolveWorktree, type WorktreePorts } from "./worktree-env.ts";
 
 /**
  * `bun run dev` starts here. This module imports no installed packages, so it
- * can install them and set up the checkout before it replaces itself with
- * scripts/dev/dev-main.ts, which imports the packages that run the app.
+ * can install them before it starts the local stack
+ * (scripts/dev/local-stack/run.ts) or replaces itself with
+ * scripts/dev/dev-main.ts, which runs the other surfaces against it.
  */
 
 const ROOT = join(import.meta.dir, "../..");
 const DEV_MAIN = join(ROOT, "scripts/dev/dev-main.ts");
 const LOCAL_STACK = join(ROOT, "scripts/dev/local-stack/run.ts");
 
+/**
+ * The surfaces `bun run dev <target>` runs beside the local stack, by turbo
+ * filter. The web app is the stack's own (`web`, the default).
+ */
 export const DEV_TARGETS: Record<string, string[]> = {
-  web: ["@teak/web", "@teak/convex"],
-  convex: ["@teak/convex"],
   docs: ["@teak/docs"],
-  extension: ["@teak/extension", "@teak/convex"],
+  extension: ["@teak/extension"],
   cli: ["teak-cli"],
   raycast: ["./apps/raycast"],
 };
@@ -45,23 +42,29 @@ export const TARGET_ALIASES: Record<string, string> = {
 const resolveTarget = (target: string): string =>
   TARGET_ALIASES[target] ?? target;
 
+/** Flags `bun run dev` had before it always ran the local stack. */
+const RETIRED_FLAGS: Record<string, string> = {
+  "--local": "`bun run dev` always runs the local stack now; drop --local.",
+  "--push":
+    "`bun run dev` no longer uses the shared Convex dev deployment, so there is nothing to push to; drop --push.",
+  "--teak-api":
+    "`bun run dev` always runs teak-api as the backend now; drop --teak-api.",
+};
+
 export const DEV_USAGE =
-  "Usage: bun run dev [target] [--push] [--local [--teak-api]] [--detach] [--status [--json] [--wait]] [--stop] [--all] [--check] [--headless]";
+  "Usage: bun run dev [target] [--detach] [--status [--json] [--wait]] [--stop] [--all] [--check] [--headless]";
 
 export const describeTargets = (): string =>
   [
     "Available dev targets:",
-    "  web (default) — TanStack Start on the shared cloud dev deployment, seeded",
-    "  web --local — TanStack Start on a local backend, WorkOS emulator and Core Worker, seeded",
-    "  web --local --teak-api — the same, with teak-api as the API backend (the web app stays on Convex)",
-    "  convex — Convex backend only",
-    "  docs — Docs site",
-    "  extension — Chrome extension + Convex",
-    "  cli — CLI",
-    "  raycast — Raycast extension",
+    "  web (default) — the local stack: the web app on teak-api, the Core Worker and the WorkOS emulator, with a seeded account",
+    "  docs — Docs site, against the local stack",
+    "  extension — Chrome extension, against the local stack",
+    "  cli — CLI, against the local stack",
+    "  raycast — Raycast extension, against the local stack",
     "  core — core-worker (development config, remote dev bindings)",
     "  core:local — core-worker (isolated Miniflare)",
-    "  --all — every surface",
+    "  --all — the local stack and every surface",
   ].join("\n");
 
 export interface DevArgs {
@@ -70,10 +73,7 @@ export interface DevArgs {
   detach: boolean;
   headless: boolean;
   json: boolean;
-  local: boolean;
-  push: boolean;
   target: string;
-  teakApi: boolean;
   wait: boolean;
 }
 
@@ -85,12 +85,13 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
       detach: false,
       headless: false,
       json: false,
-      local: false,
-      push: false,
       target: "web",
-      teakApi: false,
       wait: false,
     };
+  }
+  const retired = argv.find((arg) => RETIRED_FLAGS[arg]);
+  if (retired) {
+    throw new Error(RETIRED_FLAGS[retired]);
   }
   const flags = new Set([
     "--all",
@@ -98,14 +99,12 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
     "--detach",
     "--headless",
     "--json",
-    "--local",
-    "--push",
     "--status",
     "--stop",
-    "--teak-api",
     "--wait",
   ]);
   const isTarget = (arg: string) =>
+    arg === "web" ||
     Boolean(DEV_TARGETS[arg]) ||
     CORE_TARGETS.has(arg) ||
     Boolean(TARGET_ALIASES[arg]);
@@ -118,23 +117,9 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
   }
   const all = argv.includes("--all");
   const target = resolveTarget(targets[0] ?? "web");
-  const push = argv.includes("--push");
-  if (push && (all || target !== "web")) {
-    throw new Error("--push applies only to the web stack");
-  }
   const detach = argv.includes("--detach");
   if (detach && (all || target !== "web")) {
     throw new Error("--detach applies only to the web stack");
-  }
-  const local = argv.includes("--local");
-  if (local && (all || target !== "web" || push)) {
-    throw new Error(
-      "--local applies only to the web stack, and has no shared backend to --push to"
-    );
-  }
-  const teakApi = argv.includes("--teak-api");
-  if (teakApi && !local) {
-    throw new Error("--teak-api applies only to the local stack (--local)");
   }
   let action: DevArgs["action"] = "run";
   if (argv.includes("--stop")) {
@@ -155,10 +140,7 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
     detach,
     headless: argv.includes("--headless"),
     json,
-    local,
-    push,
     target,
-    teakApi,
     wait,
   };
 };
@@ -166,12 +148,9 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
 export const usesWebStack = (args: DevArgs): boolean =>
   args.target === "web" && !args.all;
 
-export const needsWebEnv = (target: string, all = false): boolean => {
-  if (all) {
-    return true;
-  }
-  return (DEV_TARGETS[target] ?? []).includes("@teak/web");
-};
+/** Whether a target's surfaces call the local stack, which must run first. */
+export const needsStack = (args: DevArgs): boolean =>
+  args.all || Boolean(DEV_TARGETS[args.target]);
 
 export const buildDevCommand = (
   target: string,
@@ -184,16 +163,15 @@ export const buildDevCommand = (
   const ui = opts?.headless
     ? ["--ui=stream", "--log-order=stream"]
     : ["--ui=tui"];
-  if (opts?.all) {
-    return ["turbo", "watch", "dev", ...ui];
-  }
   if (target === "core") {
     return ["bun", "run", "--filter", "@teak/core-worker", "dev"];
   }
   if (target === "core:local") {
     return ["bun", "run", "--filter", "@teak/core-worker", "dev:local"];
   }
-  const filters = DEV_TARGETS[target] ?? DEV_TARGETS.web ?? [];
+  const filters = opts?.all
+    ? Object.values(DEV_TARGETS).flat()
+    : (DEV_TARGETS[target] ?? []);
   return [
     "turbo",
     "watch",
@@ -236,35 +214,17 @@ const stopStack = async (): Promise<number> => {
   return 0;
 };
 
-/**
- * Whether a running local stack has the backend `--teak-api` asks for. The
- * stack records its backend when it starts, so this holds while it starts too.
- */
-export const runsRequestedBackend = (
-  running: StackState,
-  teakApi: boolean
-): boolean =>
-  (running.backend ?? "convex") === (teakApi ? "teak-api" : "convex");
-
-// Recorded when the stack starts, so a second `--local --detach` and
-// `--status` see it as local before its account is seeded.
-const isLocalDevStack = (running: StackState | null): boolean =>
-  running?.mode === "e2e" && running.local === true;
+const isDevStack = (running: StackState | null): boolean =>
+  running?.mode === "dev";
 
 const describeRunning = (running: StackState): string[] => {
-  if (running.mode === "e2e" && !isLocalDevStack(running)) {
+  if (!isDevStack(running)) {
     return [
       `  An E2E run is using this checkout's ports (pid ${running.pid}); it stops when the run ends.`,
     ];
   }
   return [
     `  ${running.ready ? "Running" : "Starting"} at ${running.urls.appOrigin} (pid ${running.pid}). Stop it with \`bun run dev --stop\`.`,
-    // Until it's ready, urls.apiOrigin still names the Convex backend.
-    ...(running.backend === "teak-api" && running.ready
-      ? [
-          `  The API backend is teak-api at ${running.urls.apiOrigin}; the web app stays on the local Convex backend.`,
-        ]
-      : []),
     ...(running.notes ?? []).map((note) => `  ${note}`),
   ];
 };
@@ -330,23 +290,20 @@ export const describeStatus = (
   running: StackState | null
 ): string =>
   [
-    isLocalDevStack(running)
-      ? `Teak dev stack for this checkout (${ports.namespace}), on a local backend (bun run dev --local):`
-      : `Teak dev stack for this checkout (${ports.namespace}), on the shared dev deployment ${DEV_DEPLOYMENT}:`,
+    `Teak dev stack for this checkout (${ports.namespace}): the web app on a local teak-api, Core Worker and WorkOS emulator.`,
     ...(running
       ? describeRunning(running)
       : [
           "  Not running. Start it with `bun run dev --detach` (it returns once the app is ready and stays up until `bun run dev --stop`).",
         ]),
-    `  Ports: web ${ports.web}, docs ${ports.docs}, extension ${ports.extension}. The backend is ${isLocalDevStack(running) ? running?.urls.convexUrl : DEV_DEPLOYMENT_URLS.convexUrl}.`,
+    `  Ports: web ${ports.web}, teak-api ${ports.teakApi}, Core Worker ${ports.coreWorker}, docs ${ports.docs}, extension ${ports.extension}.`,
     "  A running stack records its URLs and sign-in in .agents/.state/stack.json and logs to .agents/.state/stack.log.",
   ].join("\n");
 
 export type DevLaunch =
   | { kind: "check" | "help" | "status" | "stop" }
-  | { install: boolean; kind: "detach" }
-  | { detach: boolean; install: boolean; kind: "local"; teakApi: boolean }
-  | { install: boolean; kind: "main"; setup: boolean };
+  | { detach: boolean; install: boolean; kind: "stack" }
+  | { install: boolean; kind: "surfaces" };
 
 export const planDevLaunch = (
   args: DevArgs,
@@ -356,18 +313,9 @@ export const planDevLaunch = (
     return { kind: args.action };
   }
   const install = !hasNodeModules;
-  if (args.local) {
-    return {
-      detach: args.detach,
-      install,
-      kind: "local",
-      teakApi: args.teakApi,
-    };
-  }
-  if (usesWebStack(args) && args.detach) {
-    return { install, kind: "detach" };
-  }
-  return { install, kind: "main", setup: usesWebStack(args) };
+  return usesWebStack(args)
+    ? { detach: args.detach, install, kind: "stack" }
+    : { install, kind: "surfaces" };
 };
 
 export const devMainCommand = (argv: string[]): string[] => [
@@ -387,87 +335,38 @@ const installPackages = (): number => {
   return install.exitCode ?? 1;
 };
 
-const setUpWebStack = async (): Promise<boolean> => {
-  await stopOrphans();
-  const running = runningStack();
-  if (running) {
-    console.error(
-      `This checkout's stack is already ${running.ready ? "running" : "starting"} at ${running.urls.appOrigin} (pid ${running.pid}). Stop it with \`bun run dev --stop\`.`
-    );
-    return false;
-  }
-  console.log("Setting up this checkout…");
-  let report: SetupReport;
-  try {
-    report = await runSetup("web", resolveSetupConvex("web", null), false);
-  } catch (error) {
-    console.error(
-      `✗ setup failed: ${error instanceof Error ? error.message : String(error)}`
-    );
-    return false;
-  }
-  for (const check of report.checks.filter(
-    (entry) => !entry.ok || entry.severity === "warn"
-  )) {
-    console.error(`${check.ok ? "~" : "✗"} ${check.id}: ${check.detail ?? ""}`);
-    for (const line of check.remediation ?? []) {
-      console.error(`    → ${line}`);
-    }
-  }
-  return report.ok;
-};
-
 const DETACHED_LOG = join(ROOT, ".agents/.state/dev-detached.log");
-const DETACH_READY_TIMEOUT_MS = 300_000;
+// A first run with Docker builds both Container images before it is ready.
+const DETACH_READY_TIMEOUT_MS = 1_200_000;
 
-export const localStackCommand = (teakApi = false): string[] => [
+export const localStackCommand = (): string[] => [
   process.execPath,
   "--no-env-file",
   LOCAL_STACK,
   "--dev",
-  ...(teakApi ? ["--teak-api"] : []),
 ];
 
-const runDetached = async (
-  push: boolean,
-  local = false,
-  teakApi = false
-): Promise<number> => {
+/**
+ * Starts the local dev stack in the background, or finds it running, and
+ * returns once it is ready.
+ */
+const runDetached = async (): Promise<number> => {
   await stopOrphans();
   const logPath = DETACHED_LOG.replace(`${ROOT}/`, "");
   let exitCode: number | null = null;
   const running = runningStack();
   if (running) {
-    if (local ? !isLocalDevStack(running) : running.mode !== "dev") {
+    if (!isDevStack(running)) {
       console.log(describeStatus(await resolveWorktree(ROOT), running));
       console.error(
-        `Another stack is using this checkout's ports; stop it with \`bun run dev --stop\` first.`
+        "Another stack is using this checkout's ports; stop it with `bun run dev --stop` first."
       );
       return 1;
-    }
-    if (local && !runsRequestedBackend(running, teakApi)) {
-      console.log(describeStatus(await resolveWorktree(ROOT), running));
-      console.error(
-        `This checkout's local stack is already running ${running.backend === "teak-api" ? "with" : "without"} teak-api as its backend; stop it with \`bun run dev --stop\` and start it again${teakApi ? " with" : " without"} \`--teak-api\`.`
-      );
-      return 1;
-    }
-    if (push && running.pushing === false) {
-      console.error(
-        "This checkout's stack is already running without pushing the backend; stop it with `bun run dev --stop` and start it again with `--push` to take over."
-      );
     }
   } else {
     mkdirSync(join(ROOT, ".agents/.state"), { recursive: true });
     const log = openSync(DETACHED_LOG, "w");
-    const [command = process.execPath, ...commandArgs] = local
-      ? localStackCommand(teakApi)
-      : [
-          process.execPath,
-          "--no-env-file",
-          join(ROOT, "scripts/dev/dev.ts"),
-          ...(push ? ["--push"] : []),
-        ];
+    const [command = process.execPath, ...commandArgs] = localStackCommand();
     const child = spawn(command, commandArgs, {
       cwd: ROOT,
       detached: true,
@@ -478,7 +377,7 @@ const runDetached = async (
     });
     child.unref();
     console.log(
-      `Starting the ${local ? "local " : ""}web stack in the background (pid ${child.pid}); its output goes to ${logPath}…`
+      `Starting the local stack in the background (pid ${child.pid}); its output goes to ${logPath}…`
     );
   }
   const deadline = Date.now() + DETACH_READY_TIMEOUT_MS;
@@ -510,17 +409,28 @@ const runDetached = async (
 };
 
 const describeCheck = (args: DevArgs): string => {
-  if (args.local) {
-    return `Would run the web app on a local backend, the WorkOS emulator and the Core Worker in Miniflare, with a seeded account${args.teakApi ? ", and teak-api as the API backend" : ""}${args.detach ? ", in the background" : ""}`;
-  }
   if (usesWebStack(args)) {
-    return `Would run setup, then the web app on this checkout's port against ${DEV_DEPLOYMENT}${args.push ? ", taking over pushing the backend" : ""}${args.detach ? ", in the background" : ""}`;
+    return `Would run the web app on a local teak-api, Core Worker and WorkOS emulator, with a seeded account${args.detach ? ", in the background" : ""}`;
   }
   const command = buildDevCommand(args.target, {
     all: args.all,
     headless: args.headless,
   });
-  return `Would run${args.headless ? " (headless, TURBO_UI=false)" : ""}: ${command.join(" ")}`;
+  return `Would ${needsStack(args) ? "start the local stack in the background if it isn't running, then " : ""}run${args.headless ? " (headless, TURBO_UI=false)" : ""}: ${command.join(" ")}`;
+};
+
+const runStackInForeground = async (): Promise<number> => {
+  await stopOrphans();
+  const running = runningStack();
+  if (running) {
+    console.log(describeStatus(await resolveWorktree(ROOT), running));
+    return 1;
+  }
+  const [command = process.execPath, ...commandArgs] = localStackCommand();
+  const child = spawn(command, commandArgs, { cwd: ROOT, stdio: "inherit" });
+  return await new Promise<number>((resolve) =>
+    child.once("exit", (code) => resolve(code ?? 1))
+  );
 };
 
 const main = async (argv: string[]): Promise<number> => {
@@ -552,29 +462,14 @@ const main = async (argv: string[]): Promise<number> => {
       return installed;
     }
   }
-  if (launch.kind === "detach") {
-    return await runDetached(args.push);
+  if (launch.kind === "stack") {
+    return launch.detach ? await runDetached() : await runStackInForeground();
   }
-  if (launch.kind === "local") {
-    if (launch.detach) {
-      return await runDetached(false, true, launch.teakApi);
+  if (needsStack(args)) {
+    const started = await runDetached();
+    if (started !== 0) {
+      return started;
     }
-    await stopOrphans();
-    const running = runningStack();
-    if (running) {
-      console.log(describeStatus(await resolveWorktree(ROOT), running));
-      return 1;
-    }
-    const [command = process.execPath, ...commandArgs] = localStackCommand(
-      launch.teakApi
-    );
-    const child = spawn(command, commandArgs, { cwd: ROOT, stdio: "inherit" });
-    return await new Promise<number>((resolve) =>
-      child.once("exit", (code) => resolve(code ?? 1))
-    );
-  }
-  if (launch.setup && !(await setUpWebStack())) {
-    return 1;
   }
   if (!process.execve) {
     console.error(

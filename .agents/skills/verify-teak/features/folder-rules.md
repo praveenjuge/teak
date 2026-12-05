@@ -21,8 +21,8 @@ A manual folder can have rules: tags every card put in the folder gets, and a se
 
 Preconditions:
 
-- The local stack (`bun run dev --local --detach`), whose fake AI tags new text cards so auto-file runs. The doctor passes.
-- Seed the `folder-rules` pack on the signed-in account: `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"folder-rules"}'` (the newest row of `bunx convex data users` gives the id). It creates and runs "Rules: tags only", "Rules: typography", "Rules: sourdough", "Rules: paused" and "Rules: private": "Rules: typography" holds the two typography cards and "Rules: sourdough" the sourdough cards, tagged `recipe`.
+- A local stack with the fake AI (the E2E stack, or the dev stack without `bunx wrangler login`), which tags new text cards so auto-file runs. The doctor passes.
+- **Auto-file** and **Guards** use Convex's `folder-rules` pack, which no local stack seeds ([README](./README.md), "Seeding a pack"): make the folder a step names by hand in "Edit folder", with the rules the step reads, or report the step unreachable. Where it's seeded, it creates and runs "Rules: tags only", "Rules: typography", "Rules: sourdough", "Rules: paused" and "Rules: private": "Rules: typography" holds the two typography cards and "Rules: sourdough" the sourdough cards, tagged `recipe`.
 
 Steps:
 
@@ -41,4 +41,4 @@ Cleanup: remove `verify-<run-id>` from "Start here"'s rules (delete the chip, Sa
 - New cards are filed seconds after saving, once AI-tagged; save from Everything so the card starts in no folder.
 - The match count checks your 500 newest cards; past that it reads "N of your newest cards match".
 - Undo lasts 24 hours and takes back only what is still true: a tag removed by hand stays removed, and a card the run filed stays out even if it still matches.
-- Rules on the shared dev deployment need its backend from this checkout (`bun run dev --detach --push`); the local stack is simpler.
+- With real Workers AI (after `bunx wrangler login`) a card's tags come from the model, so whether auto-file matches varies; the fake AI is simpler.

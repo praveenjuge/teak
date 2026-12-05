@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 /**
  * Mints or revokes an API key for the running dev stack's seeded account, so
- * the API, CLI and MCP recipes run without a browser. It signs in to WorkOS
- * staging with the account in .agents/.state/stack.json and calls the same
- * mutations Settings → Security → API keys does. The key goes to the ignored
+ * the API, CLI and MCP recipes run without a browser. It signs in to the
+ * stack's WorkOS emulator with the account in .agents/.state/stack.json and
+ * calls the mutations Settings → Security → API keys does on teak-api. The key goes to the ignored
  * .agents/.state/verify/api-key.json (owner-only); stdout shows only its
  * masked prefix. Creating keys through Settings is itself a feature to
  * verify: use the browser recipe for that, and this helper for everything
@@ -13,7 +13,7 @@
  *   bun .agents/skills/verify-teak/scripts/api-key.ts mint
  *   bun .agents/skills/verify-teak/scripts/api-key.ts check    # 200 or 401
  *   bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # also clears a key revoked in Settings
- *   bun .agents/skills/verify-teak/scripts/api-key.ts session  # an AuthKit access token, for the app API (dev or local stack)
+ *   bun .agents/skills/verify-teak/scripts/api-key.ts session  # an AuthKit access token, for the app API
  * Then: export TEAK_API_KEY="$(jq -r .key .agents/.state/verify/api-key.json)"
  * The session token (15 minutes) goes to .agents/.state/verify/session.json.
  */
@@ -26,17 +26,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { WorkOS } from "@workos-inc/node";
 import { api } from "../../../../packages/convex/_generated/api.js";
 import {
   EMULATOR_API_KEY,
   EMULATOR_CLIENT_ID,
 } from "../../../../scripts/dev/local-stack/config.ts";
-import { loadTargetEnv } from "../../../../scripts/env/env-loader.ts";
 import { currentStack } from "../../../../scripts/lib/stack-state.ts";
 import { waitForTeakAccount } from "../../../../scripts/lib/teak-account.ts";
-import { describeWorkosError } from "../../../../scripts/lib/workos-test-session.ts";
-import { readDevWorkosApiKey } from "../../../../scripts/setup/setup-workos.ts";
 
 const ROOT = join(import.meta.dir, "../../../..");
 const KEY_PATH = join(ROOT, ".agents/.state/verify/api-key.json");
@@ -47,54 +43,16 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
-const signIn = async () => {
-  const { phase, state } = currentStack(ROOT);
-  if (!(state && phase === "ready")) {
-    return fail(
-      "the dev stack isn't running; start it with `bun run dev --detach`"
-    );
-  }
-  if (state.mode !== "dev" || !state.account) {
-    return fail(
-      "only the dev stack's seeded account is supported; on the E2E stack, create keys in Settings"
-    );
-  }
-  const env = loadTargetEnv("web").values;
-  // The web app runs without the key; the dev deployment holds it.
-  const apiKey = await readDevWorkosApiKey();
-  const clientId = env.get("WORKOS_CLIENT_ID") ?? "";
-  let accessToken: string;
-  try {
-    ({ accessToken } = await new WorkOS(apiKey, {
-      clientId,
-    }).userManagement.authenticateWithPassword({
-      clientId,
-      email: state.account.email,
-      password: state.account.password,
-    }));
-  } catch (error) {
-    return fail(`WorkOS sign-in failed (${describeWorkosError(error)})`);
-  }
-  const { client } = await waitForTeakAccount({
-    accessToken,
-    convexUrl: state.urls.convexUrl,
-  });
-  return { accessToken, client, apiUrl: state.urls.apiOrigin };
-};
-
-/**
- * A session on the local stack (`bun run dev --local`), signed in to its
- * WorkOS emulator as the stack's own account.
- */
-const signInToEmulator = async () => {
-  const { state } = currentStack(ROOT);
-  const origin = state?.urls.emulatorOrigin;
-  if (!(state?.account && origin)) {
-    return fail("the local stack has no WorkOS emulator or account");
+/** An AuthKit access token for the stack's account, from its WorkOS emulator. */
+const emulatorToken = async (
+  state: NonNullable<ReturnType<typeof currentStack>["state"]>
+) => {
+  if (!state.account) {
+    return fail("this stack has no seeded account");
   }
   // The origin is this checkout's local emulator, from its stack state.
   const response = await fetch(
-    new URL("/user_management/authenticate", origin),
+    new URL("/user_management/authenticate", state.urls.emulatorOrigin),
     {
       method: "POST",
       headers: {
@@ -116,16 +74,33 @@ const signInToEmulator = async () => {
   const { access_token: accessToken } = (await response.json()) as {
     access_token?: unknown;
   };
-  return { accessToken: String(accessToken), apiUrl: state.urls.apiOrigin };
+  return String(accessToken);
+};
+
+/** The dev stack's seeded account, signed in on its teak-api. */
+const signIn = async () => {
+  const { phase, state } = currentStack(ROOT);
+  if (!(state && phase === "ready")) {
+    return fail(
+      "the dev stack isn't running; start it with `bun run dev --detach`"
+    );
+  }
+  if (state.mode !== "dev" || !state.account) {
+    return fail(
+      "only the dev stack's seeded account is supported; on the E2E stack, create keys in Settings"
+    );
+  }
+  const accessToken = await emulatorToken(state);
+  const { client } = await waitForTeakAccount({
+    accessToken,
+    apiOrigin: state.urls.apiOrigin,
+  });
+  return { accessToken, client, apiUrl: state.urls.apiOrigin };
 };
 
 /** The app API signs in with the session itself, as the apps do. */
 const session = async () => {
-  const { phase, state } = currentStack(ROOT);
-  const { accessToken, apiUrl } =
-    phase === "ready" && state?.mode === "e2e"
-      ? await signInToEmulator()
-      : await signIn();
+  const { accessToken, apiUrl } = await signIn();
   mkdirSync(dirname(SESSION_PATH), { recursive: true });
   writeFileSync(
     SESSION_PATH,

@@ -7,10 +7,9 @@ import {
   describeStatus,
   devMainCommand,
   localStackCommand,
-  needsWebEnv,
+  needsStack,
   parseDevArgs,
   planDevLaunch,
-  runsRequestedBackend,
   statusReport,
   usesWebStack,
 } from "./dev.ts";
@@ -26,10 +25,7 @@ describe("parseDevArgs", () => {
       detach: false,
       headless: false,
       json: false,
-      local: false,
-      push: false,
       target: "web",
-      teakApi: false,
       wait: false,
     });
   });
@@ -44,30 +40,19 @@ describe("parseDevArgs", () => {
     expect(() => parseDevArgs(["--detach", "--wait"])).toThrow("--status");
   });
 
-  test("parses --local for the web stack only, without --push", () => {
-    expect(parseDevArgs(["--local"]).local).toBe(true);
-    expect(parseDevArgs(["--local", "--detach"]).detach).toBe(true);
-    expect(() => parseDevArgs(["--local", "--push"])).toThrow("--push");
-    expect(() => parseDevArgs(["extension", "--local"])).toThrow("web stack");
-    expect(() => parseDevArgs(["--all", "--local"])).toThrow("web stack");
+  test("explains the flags the shared deployment and Convex needed", () => {
+    expect(() => parseDevArgs(["--local"])).toThrow("drop --local");
+    expect(() => parseDevArgs(["--push"])).toThrow("drop --push");
+    expect(() => parseDevArgs(["--detach", "--teak-api"])).toThrow(
+      "drop --teak-api"
+    );
+    expect(() => parseDevArgs(["convex"])).toThrow("Unknown dev target");
   });
 
-  test("--teak-api runs teak-api as the local stack's backend", () => {
-    expect(parseDevArgs(["--local", "--teak-api"])).toMatchObject({
-      local: true,
-      teakApi: true,
-    });
-    expect(() => parseDevArgs(["--teak-api"])).toThrow("--local");
-    expect(() => parseDevArgs(["--detach", "--teak-api"])).toThrow("--local");
-  });
-
-  test("parses --push, --status and --stop for the web stack", () => {
-    expect(parseDevArgs(["--push"]).push).toBe(true);
+  test("parses --detach, --status and --stop for the web stack", () => {
     expect(parseDevArgs(["--status"]).action).toBe("status");
     expect(parseDevArgs(["--stop"]).action).toBe("stop");
-    expect(() => parseDevArgs(["extension", "--push"])).toThrow("web stack");
     expect(parseDevArgs(["--detach"]).detach).toBe(true);
-    expect(parseDevArgs(["--detach", "--push"]).push).toBe(true);
     expect(() => parseDevArgs(["extension", "--detach"])).toThrow("web stack");
     expect(() => parseDevArgs(["--all", "--detach"])).toThrow("web stack");
   });
@@ -77,6 +62,13 @@ describe("parseDevArgs", () => {
     expect(usesWebStack(parseDevArgs(["web"]))).toBe(true);
     expect(usesWebStack(parseDevArgs(["--all"]))).toBe(false);
     expect(usesWebStack(parseDevArgs(["extension"]))).toBe(false);
+  });
+
+  test("surfaces other than the core Worker need the stack running", () => {
+    expect(needsStack(parseDevArgs(["extension"]))).toBe(true);
+    expect(needsStack(parseDevArgs(["--all"]))).toBe(true);
+    expect(needsStack(parseDevArgs(["core"]))).toBe(false);
+    expect(needsStack(parseDevArgs([]))).toBe(false);
   });
 
   test("parses --headless and matrix aliases", () => {
@@ -107,39 +99,34 @@ describe("parseDevArgs", () => {
 });
 
 describe("buildDevCommand", () => {
-  test("web maps to web + convex filters", () => {
-    expect(buildDevCommand("web")).toEqual([
+  test("a surface maps to its own filter", () => {
+    expect(buildDevCommand("extension")).toEqual([
       "turbo",
       "watch",
       "dev",
       "--ui=tui",
       "--filter",
-      "@teak/web",
-      "--filter",
-      "@teak/convex",
+      "@teak/extension",
     ]);
   });
 
-  test("--all starts every surface", () => {
-    expect(buildDevCommand("web", { all: true })).toEqual([
-      "turbo",
-      "watch",
-      "dev",
-      "--ui=tui",
-    ]);
+  test("--all starts every surface but the stack's own web app", () => {
+    const command = buildDevCommand("web", { all: true });
+    expect(command.slice(0, 4)).toEqual(["turbo", "watch", "dev", "--ui=tui"]);
+    expect(command).toContain("@teak/docs");
+    expect(command).not.toContain("@teak/web");
+    expect(command).not.toContain("@teak/convex");
   });
 
   test("headless streams task output as it arrives", () => {
-    expect(buildDevCommand("web", { headless: true })).toEqual([
+    expect(buildDevCommand("docs", { headless: true })).toEqual([
       "turbo",
       "watch",
       "dev",
       "--ui=stream",
       "--log-order=stream",
       "--filter",
-      "@teak/web",
-      "--filter",
-      "@teak/convex",
+      "@teak/docs",
     ]);
   });
 
@@ -219,148 +206,51 @@ describe("dev target filters", () => {
   });
 });
 
-describe("needsWebEnv", () => {
-  test("web and --all need web env", () => {
-    expect(needsWebEnv("web")).toBe(true);
-    expect(needsWebEnv("convex", true)).toBe(true);
-  });
-
-  test("extension and convex do not need web env", () => {
-    expect(needsWebEnv("extension")).toBe(false);
-    expect(needsWebEnv("convex")).toBe(false);
-  });
-});
-
 describe("describeStatus", () => {
+  const state = {
+    groups: [41],
+    mode: "dev" as const,
+    ready: true,
+    logPath: "/tmp/stack.log",
+    pid: 42,
+    ports: mainWorktreePorts(),
+    startedAt: "2026-12-06T00:00:00.000Z",
+    urls: {
+      apiOrigin: "http://127.0.0.1:3024",
+      appOrigin: "http://localhost:3000",
+      emulatorOrigin: "http://localhost:3020",
+    },
+  };
+
   test("tells an agent how to start a stopped stack", () => {
     const text = describeStatus(slotPorts(2), null);
     expect(text).toContain("wt-2");
-    expect(text).toContain("bun run dev");
+    expect(text).toContain("bun run dev --detach");
     expect(text).toContain("web 4200");
-    expect(text).toContain("shared dev deployment");
+    expect(text).toContain("local teak-api");
+    expect(text).not.toContain("Convex");
   });
 
   test("points at a running dev stack and its sign-in", () => {
     const text = describeStatus(mainWorktreePorts(), {
-      account: { email: "dev+mac-main@example.org", password: "pw-123" },
-      groups: [41],
-      mode: "dev",
+      ...state,
+      account: { email: "dev+local-main@example.org", password: "pw-123" },
       notes: [
-        "main (~/teak on mac) pushes the backend. This checkout runs the web app only; `bun run dev --push` pushes its backend instead.",
-        "Sign in as dev+mac-main@example.org / pw-123 (WorkOS staging); its vault already has cards.",
+        "Sign in as dev+local-main@example.org / pw-123 (WorkOS emulator); its vault is seeded with 12 sample cards.",
       ],
-      pushing: false,
-      ready: true,
-      logPath: "/tmp/stack.log",
-      pid: 42,
-      ports: mainWorktreePorts(),
-      startedAt: "2026-10-09T00:00:00.000Z",
-      urls: {
-        appOrigin: "http://localhost:3000",
-        apiOrigin: "https://dev-example.convex.site",
-        convexUrl: "https://dev-example.convex.cloud",
-      },
     });
     expect(text).toContain("Running at http://localhost:3000 (pid 42)");
     expect(text).toContain("bun run dev --stop");
-    expect(text).toContain("dev+mac-main@example.org");
-    expect(text).toContain("bun run dev --push");
+    expect(text).toContain("dev+local-main@example.org");
   });
 
-  test("matches a running local stack's backend with --teak-api", () => {
-    const starting = {
-      groups: [41],
-      local: true,
-      mode: "e2e" as const,
-      ready: false,
-      logPath: "/tmp/stack.log",
-      pid: 42,
-      ports: mainWorktreePorts(),
-      startedAt: "2026-12-03T00:00:00.000Z",
-      urls: {
-        appOrigin: "http://localhost:3000",
-        apiOrigin: "http://127.0.0.1:3211",
-        convexUrl: "http://127.0.0.1:3210",
-      },
-    };
-    expect(runsRequestedBackend(starting, false)).toBe(true);
-    expect(runsRequestedBackend(starting, true)).toBe(false);
-    const teakApi = { ...starting, backend: "teak-api" as const };
-    expect(runsRequestedBackend(teakApi, true)).toBe(true);
-    expect(runsRequestedBackend(teakApi, false)).toBe(false);
-  });
-
-  test("names teak-api as the local stack's API once it is ready", () => {
-    const state = {
-      backend: "teak-api" as const,
-      groups: [41],
-      local: true,
-      mode: "e2e" as const,
-      ready: false,
-      logPath: "/tmp/stack.log",
-      pid: 42,
-      ports: mainWorktreePorts(),
-      startedAt: "2026-12-03T00:00:00.000Z",
-      urls: {
-        appOrigin: "http://localhost:3000",
-        apiOrigin: "http://127.0.0.1:3211",
-        convexUrl: "http://127.0.0.1:3210",
-      },
-    };
-    expect(describeStatus(mainWorktreePorts(), state)).not.toContain(
-      "teak-api"
-    );
-    const ready = describeStatus(mainWorktreePorts(), {
-      ...state,
-      ready: true,
-      urls: {
-        ...state.urls,
-        apiOrigin: "http://127.0.0.1:4104",
-        teakApiOrigin: "http://127.0.0.1:4104",
-      },
-    });
-    expect(ready).toContain(
-      "The API backend is teak-api at http://127.0.0.1:4104"
-    );
-  });
-
-  test("tells a local dev stack apart from an E2E run", () => {
-    const state = {
-      groups: [41],
-      mode: "e2e" as const,
-      ready: true,
-      logPath: "/tmp/stack.log",
-      pid: 42,
-      ports: mainWorktreePorts(),
-      startedAt: "2026-10-25T00:00:00.000Z",
-      urls: {
-        appOrigin: "http://localhost:3000",
-        apiOrigin: "http://localhost:3211",
-        convexUrl: "http://127.0.0.1:3210",
-      },
-    };
-    const run = describeStatus(mainWorktreePorts(), state);
-    expect(run).toContain("An E2E run is using this checkout's ports");
-    const starting = describeStatus(mainWorktreePorts(), {
-      ...state,
-      local: true,
-      ready: false,
-    });
-    expect(starting).toContain("on a local backend (bun run dev --local)");
-    expect(starting).toContain("Starting at http://localhost:3000 (pid 42)");
-    const local = describeStatus(mainWorktreePorts(), {
-      ...state,
-      local: true,
-      account: { email: "dev+local-main@example.org", password: "pw-123" },
-      notes: [
-        "Sign in as dev+local-main@example.org / pw-123 (WorkOS emulator); its vault is seeded with sample cards.",
-      ],
-    });
-    expect(local).toContain("on a local backend (bun run dev --local)");
-    expect(local).toContain("Running at http://localhost:3000 (pid 42)");
-    expect(local).toContain("dev+local-main@example.org");
-    expect(local).toContain("The backend is http://127.0.0.1:3210");
-    expect(local).not.toContain("shared dev deployment");
+  test("tells a dev stack apart from an E2E run", () => {
+    expect(
+      describeStatus(mainWorktreePorts(), { ...state, mode: "e2e" })
+    ).toContain("An E2E run is using this checkout's ports");
+    expect(
+      describeStatus(mainWorktreePorts(), { ...state, ready: false })
+    ).toContain("Starting at http://localhost:3000 (pid 42)");
   });
 });
 
@@ -373,42 +263,22 @@ describe("planDevLaunch", () => {
     {
       argv: [],
       hasNodeModules: true,
-      launch: { install: false, kind: "main", setup: true },
-    },
-    {
-      argv: ["--push"],
-      hasNodeModules: false,
-      launch: { install: true, kind: "main", setup: true },
+      launch: { detach: false, install: false, kind: "stack" },
     },
     {
       argv: ["--detach"],
       hasNodeModules: false,
-      launch: { install: true, kind: "detach" },
-    },
-    {
-      argv: ["--local"],
-      hasNodeModules: true,
-      launch: { detach: false, install: false, kind: "local", teakApi: false },
-    },
-    {
-      argv: ["--local", "--teak-api"],
-      hasNodeModules: true,
-      launch: { detach: false, install: false, kind: "local", teakApi: true },
-    },
-    {
-      argv: ["--local", "--detach"],
-      hasNodeModules: false,
-      launch: { detach: true, install: true, kind: "local", teakApi: false },
+      launch: { detach: true, install: true, kind: "stack" },
     },
     {
       argv: ["extension"],
       hasNodeModules: false,
-      launch: { install: true, kind: "main", setup: false },
+      launch: { install: true, kind: "surfaces" },
     },
     {
       argv: ["--all", "--headless"],
       hasNodeModules: true,
-      launch: { install: false, kind: "main", setup: false },
+      launch: { install: false, kind: "surfaces" },
     },
   ])(
     "$argv with node_modules=$hasNodeModules",
@@ -431,14 +301,13 @@ describe("planDevLaunch", () => {
   });
 });
 
-test("--local runs the local stack in dev mode, without .env files", () => {
+test("runs the local stack in dev mode, without .env files", () => {
   expect(localStackCommand()).toEqual([
     process.execPath,
     "--no-env-file",
     join(ROOT, "scripts/dev/local-stack/run.ts"),
     "--dev",
   ]);
-  expect(localStackCommand(true).at(-1)).toBe("--teak-api");
   expect(existsSync(join(ROOT, "scripts/dev/local-stack/run.ts"))).toBe(true);
 });
 
@@ -474,10 +343,10 @@ describe("dev.ts before install", () => {
     expect(packageImports(join(ROOT, "scripts/dev/dev.ts"))).toEqual([]);
   });
 
-  test("dev-main loads the installed packages that run the app", () => {
+  test("the local stack loads the installed packages that run the app", () => {
     expect(
-      packageImports(join(ROOT, "scripts/dev/dev-main.ts")).some((entry) =>
-        entry.startsWith("@workos-inc/node ")
+      packageImports(join(ROOT, "scripts/dev/local-stack/run.ts")).some(
+        (entry) => entry.startsWith("@workos/emulate ")
       )
     ).toBe(true);
   });
@@ -502,16 +371,16 @@ describe("statusReport", () => {
   const ports = slotPorts(2);
   const recorded = {
     groups: [41],
-    mode: "e2e" as const,
+    mode: "dev" as const,
     ready: true,
     logPath: "/tmp/stack.log",
     pid: 42,
     ports,
     startedAt: "2026-10-25T00:00:00.000Z",
     urls: {
+      apiOrigin: `http://127.0.0.1:${ports.teakApi}`,
       appOrigin: `http://localhost:${ports.web}`,
-      apiOrigin: `http://localhost:${ports.convexSite}`,
-      convexUrl: `http://127.0.0.1:${ports.convex}`,
+      emulatorOrigin: `http://localhost:${ports.emulator}`,
     },
   };
 
@@ -531,13 +400,13 @@ describe("statusReport", () => {
       state: {
         ...recorded,
         account: { email: "a@b.test", password: sample },
-        notes: [`Sign in as a@b.test / ${sample} (WorkOS staging).`],
+        notes: [`Sign in as a@b.test / ${sample} (WorkOS emulator).`],
       },
     });
     expect(report.stack?.account).toEqual({ email: "a@b.test" });
     expect(JSON.stringify(report)).not.toContain(sample);
     expect(report.stack?.notes).toEqual([
-      "Sign in as a@b.test / <in .agents/.state/stack.json> (WorkOS staging).",
+      "Sign in as a@b.test / <in .agents/.state/stack.json> (WorkOS emulator).",
     ]);
   });
 

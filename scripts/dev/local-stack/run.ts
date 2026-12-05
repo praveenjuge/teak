@@ -1,28 +1,23 @@
 #!/usr/bin/env bun
-// The local stack (a local Convex backend, the WorkOS emulator, the Core
-// Worker under `wrangler dev` and the web app), started for this checkout.
-// `bun run dev --local` runs it with `--dev` (watching, with a seeded dev
-// account); packages/tests runs the e2e suite against it.
-import { existsSync, readFileSync } from "node:fs";
+// The local stack (the WorkOS emulator, the Core Worker and teak-api under
+// `wrangler dev`, and the web app), started for this checkout. `bun run dev`
+// runs it with `--dev` (kept between runs, with a seeded dev account);
+// packages/tests runs the E2E suite against a fresh one.
 import { join } from "node:path";
-import { currentStack, type StackUrls } from "../../lib/stack-state.ts";
+import { currentStack } from "../../lib/stack-state.ts";
 import { prepareCheckout } from "../../setup/setup.ts";
 import { resolveWorktree } from "../worktree-env.ts";
-import { localBackendEnv, setupBackend } from "./backend.ts";
-import { seedLocalDevAccount } from "./devAccount.ts";
 import {
-  type RunningStack,
-  STACK_LOG_PATH,
-  type StackBackend,
-  startStack,
-} from "./stack.ts";
+  emulatorDevIdentity,
+  localDevIdentity,
+  seedLocalDevAccount,
+} from "./devAccount.ts";
+import { STACK_LOG_PATH, startStack } from "./stack.ts";
 
 const ROOT = join(import.meta.dir, "../../..");
 
 export interface LocalStackOptions {
-  /** The backend API clients use (`--teak-api`); Convex by default. */
-  backend?: StackBackend;
-  /** Watch the backend and seed the dev account, for `bun run dev --local`. */
+  /** Keep state, use real services where it can, and seed the dev account. */
   dev?: boolean;
   /**
    * Runs once the stack is up, with the environment it runs under; the stack
@@ -32,35 +27,12 @@ export interface LocalStackOptions {
   whileUp?: (env: NodeJS.ProcessEnv) => Promise<number>;
 }
 
-// Without --once, `convex dev` first downloads its local dashboard, and that
-// download sometimes crashes the CLI behind a cloud session's HTTPS proxy
-// (an assertion in its HTTP parser). A finished download is cached, so the
-// next attempt gets past it.
-const dashboardDownloadCrashed = () => {
-  const log = existsSync(STACK_LOG_PATH)
-    ? readFileSync(STACK_LOG_PATH, "utf-8")
-    : "";
-  return (
-    log.includes("Downloading Convex dashboard") &&
-    log.includes("ERR_ASSERTION")
-  );
-};
-
-/** `--teak-api` or `--routed` (see `StackBackend`); Convex by default. */
-export const stackBackendFrom = (argv: readonly string[]): StackBackend => {
-  if (argv.includes("--routed")) {
-    return "routed";
-  }
-  return argv.includes("--teak-api") ? "teak-api" : "convex";
-};
-
 /** Starts the stack, runs `whileUp` or waits for it to exit, and stops it. */
 export const runLocalStack = async ({
-  backend = "convex",
   dev = false,
   whileUp,
 }: LocalStackOptions = {}): Promise<number> => {
-  const env = localBackendEnv();
+  const env = process.env;
   const { phase } = currentStack(ROOT);
   if (phase === "ready" || phase === "starting") {
     throw new Error(
@@ -76,42 +48,24 @@ export const runLocalStack = async ({
     throw new Error("The pinned runtimes or packages aren't ready; see above");
   }
   const ports = await resolveWorktree(ROOT);
-  for (const line of await setupBackend(ROOT, ports, env)) {
-    console.log(`✓ e2e-backend: ${line}`);
-  }
+  const identity = dev ? localDevIdentity(ports.namespace) : null;
 
-  const startOptions = {
-    backend,
+  const stack = await startStack({
     echo: false,
     env,
+    kind: dev ? "dev" : "e2e",
     ports,
-    ...(dev
+    ...(identity
       ? {
-          beforeReady: (urls: StackUrls) =>
-            seedLocalDevAccount(urls, ports.namespace, env),
-          watch: true,
+          beforeReady: (urls) => seedLocalDevAccount(urls, identity),
+          devIdentity: emulatorDevIdentity(identity),
         }
       : {}),
-  };
-  const startWithRetries = async (attempt = 1): Promise<RunningStack> => {
-    try {
-      return await startStack(startOptions);
-    } catch (error) {
-      if (!dev || attempt >= 3 || !dashboardDownloadCrashed()) {
-        throw error;
-      }
-      console.log(
-        "The Convex CLI crashed downloading its dashboard; starting again."
-      );
-      return startWithRetries(attempt + 1);
-    }
-  };
-
-  const stack = await startWithRetries();
+  });
   let exitCode = 1;
   try {
     console.log(
-      `${dev ? "Local dev" : "E2E"} stack is up: web ${stack.urls.appOrigin}, API ${stack.urls.apiOrigin}${backend === "convex" ? "" : ` (${backend})`}, WorkOS emulator ${stack.urls.emulatorOrigin}. Logs: ${STACK_LOG_PATH}`
+      `${dev ? "Local dev" : "E2E"} stack is up: web ${stack.urls.appOrigin}, API ${stack.urls.apiOrigin}, WorkOS emulator ${stack.urls.emulatorOrigin}. Logs: ${STACK_LOG_PATH}`
     );
     if (whileUp) {
       exitCode = await whileUp(env);
@@ -128,10 +82,5 @@ export const runLocalStack = async ({
 };
 
 if (import.meta.main) {
-  process.exit(
-    await runLocalStack({
-      backend: stackBackendFrom(process.argv),
-      dev: process.argv.includes("--dev"),
-    })
-  );
+  process.exit(await runLocalStack({ dev: process.argv.includes("--dev") }));
 }

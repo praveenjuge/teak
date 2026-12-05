@@ -15,12 +15,13 @@ The primary surface is the web app at this checkout's `appOrigin` (each worktree
 bun run dev --detach
 ```
 
-It starts the web app against the shared dev deployment (`dev:reminiscent-kangaroo-59`) with WorkOS staging sign-in and returns once ready (about 50 seconds cold, 10 warm); then run the doctor. The first signed-in load compiles routes, so "Loading cards" can show for up to a minute.
+It starts this checkout's local stack (teak-api and the Core Worker in workerd, the WorkOS emulator and the web app; "The local stack" in `apps/docs/content/docs/(open-source)/development.mdx`) and returns once ready; then run the doctor. The first signed-in load compiles routes, so "Loading cards" can show for up to a minute.
 
-- The account is in `.agents/.state/stack.json` (`account.email`, `account.password`). A cloud session gets its own account with about 30 sample cards (`packages/convex/devSeed.ts`).
-- When the change touches `packages/convex`, test this checkout's backend: start with `bun run dev --detach --push` (takes the push lease) and confirm with the doctor.
-- Don't run plain `bun run dev` in the background: the agent tool stops it after 30 minutes.
-- For destructive or schema-changing work, or without `CONVEX_DEPLOY_KEY`, use a local backend: `bun run dev --stop`, then `bun run dev --local --detach` (local Convex pushing this checkout, the WorkOS emulator, the Core Worker in Miniflare; `development.mdx`, "A local backend"). Its account is in `stack.json` with a new password each start, and both emulator sign-in buttons read "Continue". Link previews, screenshots, transcripts and embeddings don't run there.
+- The account is in `.agents/.state/stack.json` (`account.email`, `account.password`): `dev+local-<checkout>@example.org`, with the same password every run (`.agents/.state/local-dev-account.json`) and a vault seeded once with about 30 sample cards. Both emulator sign-in buttons read "Continue".
+- Both Workers reload this checkout's code on save, so a change to `apps/api-worker` or `apps/core-worker` is live without a restart. There is no local Convex: Convex's own functions in `packages/convex` don't run on the stack, only the shared code teak-api imports from it.
+- Don't run plain `bun run dev` in the background: the agent tool stops it after 30 minutes. `--local`, `--push` and `--teak-api` are gone and exit with an error.
+- Without `bunx wrangler login`, Workers AI, Browser Rendering and Vectorize are fakes (placeholder tags and summaries, no search by meaning). The Containers (link fetching, screenshots, the renderer) run only when Docker is x86-64 or `TEAK_DEV_CONTAINERS=1`, so on Apple silicon a saved link keeps its address as its title and gets no picture. `bun run dev --status` says which are real.
+- The stack keeps its data between runs. To start over, `bun run dev --stop`, then move `.agents/.state/teak-api/dev`, `.agents/.state/core-worker/dev` and `.agents/.state/local-dev-account.json` to the trash.
 
 ## Doctor
 
@@ -30,7 +31,7 @@ Run it before the first drive and after anything surprising or failed:
 bun .agents/skills/verify-teak/scripts/doctor.ts
 ```
 
-Read-only. It checks the recorded stack is alive and ready, the web app answers (anonymous `/` redirects to sign-in), whether the live dev backend matches this checkout's `packages/convex`, and that the last push passed schema validation. Exit 1 means don't drive. A `!` backend line means the live backend isn't this checkout's: fine for frontend-only changes; for backend ones relaunch with `--push`. If the doctor passes but the UI is stuck (a spinner, "We couldn't check your session"), reload or sign in again before driving on.
+Read-only. It checks the recorded stack is alive and ready, the web app answers (anonymous `/` redirects to sign-in), teak-api answers `/v1/healthz`, and the Core Worker answers `/__health`. Exit 1 means don't drive. If the doctor passes but the UI is stuck (a spinner, "We couldn't check your session"), reload or sign in again before driving on.
 
 ## Drive
 
@@ -40,7 +41,7 @@ Read-only. It checks the recorded stack is alive and ready, the web app answers 
 - Target nodes by role and accessible name from the feature files, never by coordinates unless a feature file says the control has no accessible node.
 - `locate` checks a locator against the live page and prints the spec line; use it to turn a proof into a regression test in `packages/tests`.
 - Node ids are valid only for the newest observation; observe again after navigation.
-- Each `open_session` starts signed out; sign in through the hosted WorkOS page ([sign-in](features/sign-in.md)).
+- Each `open_session` starts signed out; sign in through the WorkOS emulator's page ([sign-in](features/sign-in.md)).
 
 **API, CLI and MCP:** mint a key with the helper, which stores it in the ignored `.agents/.state/verify/api-key.json` and prints only a masked prefix:
 
@@ -48,11 +49,12 @@ Read-only. It checks the recorded stack is alive and ready, the web app answers 
 bun .agents/skills/verify-teak/scripts/api-key.ts mint     # then: export TEAK_API_KEY="$(jq -r .key .agents/.state/verify/api-key.json)"
 bun .agents/skills/verify-teak/scripts/api-key.ts check    # 200 while the key works, 401 once revoked
 bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # in cleanup
+bun .agents/skills/verify-teak/scripts/api-key.ts session  # a 15-minute AuthKit session token, for the app API
 ```
 
-The dev deployment serves the API and MCP at `https://reminiscent-kangaroo-59.convex.site` (`/v1/...`, `/mcp`). Run the CLI from this checkout ([api-cli-mcp](features/api-cli-mcp.md)). Never copy a key off the screen; prove keys with the helper.
+teak-api serves the API and MCP at the stack's `urls.apiOrigin` (`/v1/...`, `/mcp`; `bun run dev --status` prints it). Run the CLI from this checkout ([api-cli-mcp](features/api-cli-mcp.md)). Never copy a key off the screen; prove keys with the helper.
 
-**Data:** mark everything a run creates with `verify-<run-id>` (for example `verify-20261018-0427`) so concurrent runs on the shared account don't collide and cleanup finds exactly this run's data. Edit or delete seeded cards only through a recipe that restores them.
+**Data:** mark everything a run creates with `verify-<run-id>` (for example `verify-20261018-0427`) so concurrent runs on the account don't collide and cleanup finds exactly this run's data. Edit or delete seeded cards only through a recipe that restores them.
 
 ## Evidence
 

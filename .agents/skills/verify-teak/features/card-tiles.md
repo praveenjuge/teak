@@ -33,4 +33,4 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 ## Gotchas
 
 - Link images load lazily and the grid adds cards in batches on scroll: scroll and wait before a screenshot or looking further down.
-- The local stack (`bun run dev --local`) doesn't fetch link previews, so its links show their address as the title.
+- The local stack fetches link previews only with its Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`; off on Apple silicon); without them its links show their address as the title.

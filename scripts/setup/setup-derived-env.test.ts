@@ -12,14 +12,6 @@ import {
 } from "./setup-derived-env.ts";
 
 describe("webEnvTemplate", () => {
-  test("contains the local Convex URLs", () => {
-    const template = webEnvTemplate();
-    expect(template).toContain("VITE_PUBLIC_CONVEX_URL=http://127.0.0.1:3210");
-    expect(template).toContain(
-      "VITE_PUBLIC_CONVEX_SITE_URL=http://127.0.0.1:3211"
-    );
-  });
-
   test("accepts derived overrides", () => {
     const template = webEnvTemplate({
       convexUrl: "https://cloud.example",

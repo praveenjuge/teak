@@ -26,9 +26,9 @@ People and agents use Teak without the web app through the public REST API, the 
 
 ## How to get to it (user POV)
 
-- REST: `https://reminiscent-kangaroo-59.convex.site/v1/...` on dev, with `Authorization: Bearer <key>`; production `https://teakvault.com/api/...`; OpenAPI at `/openapi.json`.
+- REST: `<apiOrigin>/v1/...` on the local stack (teak-api, `urls.apiOrigin` from `bun run dev --status`), with `Authorization: Bearer <key>`; production `https://teakvault.com/api/...`; OpenAPI at `/openapi.json`.
 - CLI: `bun apps/cli/src/index.ts …` from the repo root, with `TEAK_API_KEY` and `TEAK_API_URL`.
-- MCP: `POST https://reminiscent-kangaroo-59.convex.site/mcp`, JSON-RPC, same bearer key.
+- MCP: `POST <apiOrigin>/mcp`, JSON-RPC, same bearer key.
 - A key: Settings → Integrations → API keys ([settings](./settings.md)), or `scripts/api-key.ts` below.
 
 ## Driving it with curl, the CLI and scripts/api-key.ts
@@ -41,7 +41,7 @@ Preconditions:
 ```bash
 bun .agents/skills/verify-teak/scripts/api-key.ts mint
 export TEAK_API_KEY="$(jq -r .key .agents/.state/verify/api-key.json)"
-export TEAK_API_URL=https://reminiscent-kangaroo-59.convex.site SITE=https://reminiscent-kangaroo-59.convex.site
+export TEAK_API_URL="$(jq -r .apiUrl .agents/.state/verify/api-key.json)" SITE="$(jq -r .apiUrl .agents/.state/verify/api-key.json)"
 E=.agents/.state/verify/<run-id> && mkdir -p "$E"
 ```
 
@@ -49,17 +49,17 @@ Steps:
 
 - **REST create.** `curl -sS -H "Authorization: Bearer $TEAK_API_KEY" -H "Content-Type: application/json" $SITE/v1/cards -d '{"content":"verify-<run-id> api note","cardType":"text"}' | tee $E/api-create.json` returns 200 with `{"status":"created","cardId":…}`.
 - **REST search.** `curl -sS -H "Authorization: Bearer $TEAK_API_KEY" "$SITE/v1/cards?q=verify-<run-id>&mode=keyword&include=content"` lists the card with its content (none without `include=content`).
-- **REST saved order.** `sort=newest` and `sort=oldest` follow the last save (`savedAt`), not the first. Seed `ordering-saved` (see [find](./find.md)), then `curl -sS -H "Authorization: Bearer $TEAK_API_KEY" "$SITE/v1/cards?tag=scenario-ordering-saved&include=content"`: first comes the link `…/resaved#…` (saved 400 days ago, again yesterday); last with `&sort=oldest`. `createdAfter=<ms a week ago>` lists it and `…/two-days`. Paging with `limit=1` and `cursor` lists each card once. Save to `$E/api-saved-order.txt`.
+- **REST saved order.** `sort=newest` and `sort=oldest` follow the last save (`savedAt`), not the first. Needs Convex's `ordering-saved` pack, which no local stack seeds ([README](./README.md), "Seeding a pack"); where it's seeded, `curl -sS -H "Authorization: Bearer $TEAK_API_KEY" "$SITE/v1/cards?tag=scenario-ordering-saved&include=content"`: first comes the link `…/resaved#…` (saved 400 days ago, again yesterday); last with `&sort=oldest`. `createdAfter=<ms a week ago>` lists it and `…/two-days`. Paging with `limit=1` and `cursor` lists each card once. Save to `$E/api-saved-order.txt`.
 - **REST bulk.** `curl -sS -H "Authorization: Bearer $TEAK_API_KEY" -H "Content-Type: application/json" $SITE/v1/cards/bulk -d '{"operation":"create","items":[{"content":"verify-<run-id> bulk note","cardType":"text","tags":["  ux ","ux",""]}]}' | tee $E/api-bulk.json` returns `summary.succeeded` 1 and `results[0].cardId`; `GET $SITE/v1/cards/<id>` shows `"tags":["ux"]`, as `POST /v1/cards` with that body would. An `"operation":"update"` item `{"cardId":…,"tags":["  design ","design",""]}` leaves `"tags":["design"]`. The CLI's `cards bulk create` (JSON on stdin) and MCP's `teak_v1_bulk_cards` share the route.
 - **REST tag limits.** With the REST create headers, `POST $SITE/v1/cards` with `{"content":"verify-<run-id> tags101","cardType":"text","tags":<101 tags>}` (from `jq -nc '[range(101)|"t\(.)"]'`) returns 400 `{"code":"INVALID_INPUT","error":"A card can have at most 100 tags"}`; one 65-character tag, 400 `"Each tag must be at most 64 characters"`. 100 tags, one of 64 characters, return 200. `"tags":["  Design ","design","DESIGN","","  ","ux"]` saves `"tags":["Design","ux"]` (`GET $SITE/v1/cards/<id>` too). `PATCH` gives the same 400s; a bulk `create` item with 101 tags fails alone with `results[0].code` `INVALID_INPUT`. Save to `$E/api-tag-limits.txt`.
 - **REST bulk rules.** With a marked link card `L` and a marked text card `T` in Trash: bulk `update` `{"cardId":L,"url":""}` fails with `INVALID_INPUT` and `GET` still shows the url; `{"cardId":L,"content":""}` fails with "Text content cannot be empty for this card type"; bulk `update` and `favorite` on `T` fail with `NOT_FOUND`, leaving it unchanged (`GET /v1/cards?trashed=true`); bulk `restore` succeeds. Bulk `create` `{"cardType":"image","url":"https://example.com/a.png"}` fails with the same "needs an uploaded file" message as `POST /v1/cards`.
 - **REST tag ops.** `POST $SITE/v1/tags/delete` with a 70-character `tag` answers 404 "Tag not found" (not 400) when no card has it; `POST /v1/tags/rename` with a 65-character `to` returns 400.
-- **Duplicate check.** Seed the `url-variants` pack from `packages/convex`: `bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"url-variants"}'`, with the id from `.agents/.state/dev-account.json`. Links are under `https://example.com/url-variants/k/…`. With `curl -sS -G -H "Authorization: Bearer $TEAK_API_KEY" $SITE/v1/cards/duplicate --data-urlencode "url=<url>"`:
+- **Duplicate check.** Needs Convex's `url-variants` pack, which no local stack seeds ([README](./README.md), "Seeding a pack"): report it unreachable on the local stack. Its links are under `https://example.com/url-variants/k/…`. With `curl -sS -G -H "Authorization: Bearer $TEAK_API_KEY" $SITE/v1/cards/duplicate --data-urlencode "url=<url>"`:
   - a `cardId` for `http://example.com/url-variants/k/www`, `https://www.example.com/url-variants/k/utm?utm_campaign=z#x` and `https://example.com:443/url-variants/k/slash`;
   - `null` for `https://example.com/url-variants/k/ids?id=3`, `https://example.com/url-variants/k/app#/other`, `http://example.com:443/url-variants/k/scheme` and `https://example.com:80/url-variants/k/slash`;
 
   `bun apps/cli/src/index.ts cards duplicate '<url>'` prints the id (exit 0) or "No card saves this URL" (exit 4). Save to `$E/api-duplicate.txt`, then permanently delete the pack's cards (list them with `GET $SITE/v1/cards?q=url-variants&mode=keyword`, plus `archived=only` and `trashed=true`; `DELETE $SITE/v1/cards/<id>`, then `DELETE …?permanent=true`).
-- **Re-save.** Seed `resave` (`bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"resave"}'`). With the REST create headers:
+- **Re-save.** Needs Convex's `resave` pack (and `resave-at-limit` below), which no local stack seeds: report it unreachable on the local stack. Where it's seeded, with the REST create headers:
   - `POST $SITE/v1/cards` with `{"url":"http://example.com/resave/015?utm_source=x#top","tags":["ignored"]}` (an archived card) answers `resaved: true`, `wasArchived: true`, and the card with `isArchived: false`, no `ignored` tag, `createdAt` from 2023 and `savedAt` now; `GET $SITE/v1/cards?limit=1` lists it first.
   - `{"url":"https://example.com/resave/utm-variant"}` re-saves the card saved with `utm_source`; `{"url":"https://example.com/resave/trashed-1"}` and `{"content":"Read again https://example.com/resave/001"}` each make a new card.
   - Send the first request twice with `-H "Idempotency-Key: verify-<run-id>-resave"`: both answers match and `savedAt` doesn't move.
@@ -68,7 +68,7 @@ Steps:
   - On a second, free account, seed `resave-at-limit` (200 of 200): `POST` `{"url":"https://example.com/resave-limit/5"}` re-saves it out of Archive; a new link answers 400 `CARD_LIMIT_REACHED`.
 
   Save to `$E/api-resave.txt`; delete the pack's cards as above (`q=resave`).
-- **Folder rules.** Use the local stack (`bun run dev --local --detach`), whose fake AI writes tags for text cards, which is when rules match. Get an account and key from `createApiAccount` in `packages/tests/src/helpers/app.ts` (key to an ignored file, never printed), and set `TEAK_API_URL` to `urls.apiOrigin` in `stack.json`.
+- **Folder rules.** Use the local stack with the fake AI (no `bunx wrangler login`), which writes tags for text cards, which is when rules match. Get an account and key from `createApiAccount` in `packages/tests/src/helpers/app.ts` (key to an ignored file, never printed), and set `TEAK_API_URL` to `urls.apiOrigin` in `stack.json`.
   - `teak --json cards create "verify-<run-id> sourdough starter notes"`, then `teak folders create "verify-<run-id> Baking" --auto-tag baking --auto-file sourdough` prints the folder with `adds tags: baking  files: sourdough`; `teak folders rule-run "verify-<run-id> Baking" --wait` prints `done  filed 1 card, tagged 1 card  (can be undone)`, and `GET $SITE/v1/cards/<id>` shows `"tags":["baking"]` and the folder in `folderIds`.
   - `POST $SITE/v1/cards` a text card with "sourdough" and one without: once `GET …?include=processing` shows `metadata` `completed`, the first is in the folder with `baking`, the second in none.
   - `teak folders remove "verify-<run-id> Baking" <id>`, then `POST $SITE/v1/cards/<id>/refresh`: once AI is done again, the card is still out.
@@ -118,12 +118,12 @@ Steps:
 
 ## Gotchas
 
-- Without `TEAK_API_URL`, the CLI silently targets production (`https://teakvault.com/api`). Set it to the dev `.convex.site` origin, with no `/v1` or `/api` suffix; the `/api` prefix exists only behind the production edge proxy.
+- Without `TEAK_API_URL`, the CLI silently targets production (`https://teakvault.com/api`). Set it to the stack's `urls.apiOrigin`, with no `/v1` or `/api` suffix; the `/api` prefix exists only behind an edge proxy.
 - `?permanent=true` on a card not in Trash returns 409 `NOT_IN_TRASH`; trash it first.
 - Default hybrid search lists related seeded cards too; pass `mode=keyword` (REST, MCP) or `--mode keyword` (CLI) for exact checks.
 - A hex color or quoted text is reclassified after creation (poll for the type); `"cardType":"text"` pins it.
 - `--permanent` without `--yes` exits 2 outside a terminal or in an agent's shell (`CLAUDECODE`). CLI exit codes: 0 ok, 1 API error or a `--wait` timeout, 2 usage, 3 auth, 4 not found, 5 rate limited, 130 Ctrl+C.
-- The live backend may be another branch's push (the doctor says which); backend changes need `bun run dev --detach --push`.
+- The stack's teak-api runs this checkout's code and reloads on save; there is nothing to push.
 - Past a free account's card limit (for example after seeding `shuffle-partial`), every create answers 400 `CARD_LIMIT_REACHED` before tags are checked; create on an account with room.
 - MCP is stateless JSON-RPC (no session id, plain JSON responses) and refuses undeclared tool arguments (`teak_v1_search_cards` takes `q`, not `query`). It needs `Content-Type: application/json` (415 otherwise) and an `Accept` that includes JSON (406 otherwise).
 - Never paste the key into notes, PRs or chat; write `<redacted>`.

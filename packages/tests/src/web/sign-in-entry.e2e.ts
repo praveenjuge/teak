@@ -1,6 +1,6 @@
 import { appPath, expectVault, gotoApp, signUp } from "../helpers/app";
 import { env } from "../helpers/env";
-import { capturePageErrors, routeConvexSocket } from "../helpers/page-hooks";
+import { capturePageErrors } from "../helpers/page-hooks";
 import { describe, expect, test } from "../helpers/test";
 
 const redirectTarget = async (path: string, accept = "*/*") => {
@@ -52,7 +52,6 @@ describe("Web sign-in entry", () => {
     browser,
     screen,
   }) => {
-    await routeConvexSocket(browser, { unreachable: true });
     await browser.route(/\/app\//, (route) => route.abort());
     await gotoApp(browser, "/sign-in");
     await expect(screen.getByLabel("Email")).toBeVisible();

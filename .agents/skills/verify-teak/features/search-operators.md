@@ -27,7 +27,7 @@ A user leaves cards out with `-` before a word, phrase or filter, matches either
 
 Preconditions:
 
-- Seed the pack from `packages/convex`: `bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"search-operators"}'`, with the id from `.agents/.state/dev-account.json`. It adds 400 cards tagged `scenario-search-operators`, the folders "Inbox" and "Reading list" (reused when they exist) and three smart folders. Every search below starts with `#scenario-search-operators` to keep other cards out.
+- The steps use Convex's `search-operators` pack, which no local stack seeds ([README](./README.md), "Seeding a pack"): on the local stack report the counted steps unreachable. Where it's seeded, it adds 400 cards tagged `scenario-search-operators`, the folders "Inbox" and "Reading list" (reused when they exist) and three smart folders. Every search below starts with `#scenario-search-operators` to keep other cards out.
 - Mint a key (`scripts/api-key.ts mint`) for the API, CLI and MCP steps.
 
 Expected counts (`packages/convex/edge/devSeed.test.ts` checks them):

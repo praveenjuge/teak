@@ -18,6 +18,12 @@ import type { PolarAccountEvent } from "../billing/polar";
 import type { Row } from "../copy/codec";
 import { type DigestResult, vaultStore, type WriteResult } from "../copy/store";
 import { codecFor, copySpec } from "../copy/tables";
+import type { SeedResult } from "../devSeed/cards";
+import {
+  type DevSeedInput,
+  isLocalDevWorker,
+  runDevSeed,
+} from "../devSeed/packs";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import type { InboundAnswer } from "../inbound/ingest";
@@ -202,6 +208,26 @@ export class UserVault extends DurableObject<Env> {
     );
     await this.armAlarm();
     return answer;
+  }
+
+  /**
+   * Seeds a dev pack into the vault's account (src/devSeed), on a local
+   * teak-api only, then arms the alarm so the cards' processing runs start.
+   */
+  async runDevSeed(
+    teakUserId: string,
+    input: DevSeedInput
+  ): Promise<SeedResult> {
+    if (!isLocalDevWorker(this.env)) {
+      throw new Error("Dev seeding runs only on a local teak-api");
+    }
+    this.rememberOwner(teakUserId);
+    const result = await runDevSeed(
+      backgroundContext(this.writeStores(), this.env, teakUserId),
+      input
+    );
+    await this.armAlarm();
+    return result;
   }
 
   /**

@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOCAL_ADMIN_TOKEN } from "../lib/teak-api-local.ts";
+import { teakApiOrigin } from "./local-stack/config.ts";
 import { runCommand } from "./proc.ts";
 import type { WorktreePorts } from "./worktree-env.ts";
 
@@ -22,9 +23,6 @@ const STATE_ROOT = join(ROOT, ".agents/.state/teak-api");
  * Worker's would match another checkout's.
  */
 export const WRANGLER_REGISTRY = join(ROOT, ".agents/.state/wrangler-registry");
-
-export const teakApiOrigin = (ports: Pick<WorktreePorts, "teakApi">) =>
-  `http://127.0.0.1:${ports.teakApi}`;
 
 export interface DeployedWorker {
   d1_databases: {
@@ -62,52 +60,37 @@ export const readDeployedWorker = (): DeployedWorker =>
 
 export { LOCAL_ADMIN_TOKEN } from "../lib/teak-api-local.ts";
 
-/** The Convex deployment a local teak-api's account copy reads. */
 /** The deployed Core Worker's name, which teak-api's service bindings name. */
 const CORE_WORKER_SERVICE = "core-worker";
 
-export interface CopySource {
-  convexSiteUrl: string;
-  /**
-   * That deployment's WORKFLOW_RPC_SECRET. The E2E stack derives its own;
-   * beside the shared deployment it is left out, and a developer who wants
-   * to copy from it puts it in `.dev.vars` beside the local config.
-   */
-  rpcSecret?: string;
-}
+/**
+ * The local Workers' names. One stack runs per checkout, and each checkout
+ * has its own dev registry (`WRANGLER_REGISTRY`), so the names are fixed.
+ */
+export const LOCAL_CORE_WORKER = "teak-core-local";
+export const LOCAL_TEAK_API_WORKER = "teak-api-local";
 
 export interface TeakApiOptions {
-  /** Where the account copy reads from; unset, `/internal` answers 404. */
-  copySource?: CopySource;
+  /** The stack's web app, which links in answers open. */
+  appOrigin: string;
+  /** The local files Worker's origin and signing secret, to sign file links. */
+  files: { base: string; signingSecret: string };
   /**
-   * The local Worker the `CORE` service binding names. Unset leaves it
-   * unbound, where no Core Worker runs beside teak-api.
+   * `dev` for `bun run dev`, whose D1 and vaults are kept between runs;
+   * `e2e` for the E2E suite, which wipes them first.
    */
-  coreWorker?: string;
-  /**
-   * The local files Worker's origin and signing secret, which Convex's
-   * functions read to sign file links, as the local Convex backend does.
-   */
-  files?: { base: string; signingSecret: string };
-  /** Wipe the local D1 and vaults first (the E2E stack starts empty). */
-  fresh: boolean;
-  /** `dev` beside the shared deployment, `e2e` on the local stack. */
   kind: "dev" | "e2e";
-  /**
-   * Writes on for every account (the default). Off, they follow the routing
-   * table as the deployed Worker's do (the routed stack).
-   */
-  servesWrites?: boolean;
   /** Aborted when the stack stops: no Worker starts after it. */
   signal?: AbortSignal;
-  /** The AuthKit client, and the emulator's API and key on the E2E stack. */
-  workos: { apiBaseUrl?: string; apiKey?: string; clientId: string };
+  /** The WorkOS emulator: its AuthKit client, API and key. */
+  workos: { apiBaseUrl: string; apiKey: string; clientId: string };
 }
 
 /**
  * The local Worker's config: the deployed one without its deployed-only keys,
  * so every binding and var it gains runs locally too, with local values for
- * its name, entry, D1, Core Worker and WorkOS client.
+ * its name, entry, D1, Core Worker and WorkOS. It takes writes for every
+ * account and opens `/internal` to the local admin token (the dev seeds).
  */
 export const teakApiConfig = (
   options: TeakApiOptions,
@@ -118,7 +101,7 @@ export const teakApiConfig = (
   );
   return {
     ...shared,
-    name: `teak-api-${options.kind}`,
+    name: LOCAL_TEAK_API_WORKER,
     main: join(WORKER_DIR, "src/index.ts"),
     d1_databases: deployed.d1_databases.map((database) => ({
       ...database,
@@ -127,16 +110,12 @@ export const teakApiConfig = (
       migrations_dir: join(WORKER_DIR, database.migrations_dir),
     })),
     // Every binding to the deployed Core Worker (its ops, its background
-    // entrypoint) names the local one, or is left out without one.
-    services: options.coreWorker
-      ? deployed.services.map((service) =>
-          service.service === CORE_WORKER_SERVICE
-            ? { ...service, service: options.coreWorker }
-            : service
-        )
-      : deployed.services.filter(
-          (service) => service.service !== CORE_WORKER_SERVICE
-        ),
+    // entrypoint) names the local one.
+    services: deployed.services.map((service) =>
+      service.service === CORE_WORKER_SERVICE
+        ? { ...service, service: LOCAL_CORE_WORKER }
+        : service
+    ),
     vars: {
       ...Object.fromEntries(
         Object.entries(deployed.vars ?? {}).filter(
@@ -144,33 +123,16 @@ export const teakApiConfig = (
         )
       ),
       // Local vaults take writes; the deployed Worker never sets this.
-      ...(options.servesWrites === false
-        ? {}
-        : { TEAK_API_SERVES_WRITES: "true" }),
+      TEAK_API_SERVES_WRITES: "true",
+      TEAK_DEV_APP_URL: options.appOrigin,
       WORKOS_CLIENT_ID: options.workos.clientId,
-      ...(options.workos.apiBaseUrl
-        ? { WORKOS_API_BASE_URL: options.workos.apiBaseUrl }
-        : {}),
+      WORKOS_API_BASE_URL: options.workos.apiBaseUrl,
       // The emulator's key: never a real WorkOS key in a local config.
-      ...(options.workos.apiKey
-        ? { WORKOS_API_KEY: options.workos.apiKey }
-        : {}),
-      ...(options.files
-        ? {
-            FILES_BASE: options.files.base,
-            FILES_SIGNING_SECRET: options.files.signingSecret,
-          }
-        : {}),
-      ...(options.copySource
-        ? {
-            CONVEX_SITE_URL: options.copySource.convexSiteUrl,
-            // nosemgrep: codacy.yaml.security.hard-coded-tokens
-            TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
-            ...(options.copySource.rpcSecret
-              ? { WORKFLOW_RPC_SECRET: options.copySource.rpcSecret }
-              : {}),
-          }
-        : {}),
+      WORKOS_API_KEY: options.workos.apiKey,
+      FILES_BASE: options.files.base,
+      FILES_SIGNING_SECRET: options.files.signingSecret,
+      // nosemgrep: codacy.yaml.security.hard-coded-tokens
+      TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
     } as Record<string, string>,
   };
 };
@@ -182,13 +144,14 @@ export interface RunningTeakApi {
 
 /**
  * The environment for a local `wrangler` run on this checkout's stack: no
- * account, no telemetry, and this checkout's own dev registry.
+ * telemetry and this checkout's own dev registry. A token in the environment
+ * may be a deploy one, so it is cleared; remote bindings (the dev Core
+ * Worker's) use the developer's own `wrangler login`.
  */
 export const localWranglerEnv = (
   env: NodeJS.ProcessEnv
 ): NodeJS.ProcessEnv => ({
   ...env,
-  // Local mode needs no account; never pick up a developer's login.
   CLOUDFLARE_API_TOKEN: "",
   WRANGLER_REGISTRY_PATH: WRANGLER_REGISTRY,
   WRANGLER_SEND_METRICS: "false",
@@ -216,7 +179,7 @@ export const startTeakApi = async (
   runtime: TeakApiRuntime = RUNTIME
 ): Promise<RunningTeakApi> => {
   const stateDir = join(runtime.stateRoot, options.kind);
-  if (options.fresh) {
+  if (options.kind === "e2e") {
     rmSync(stateDir, { force: true, recursive: true });
   }
   mkdirSync(stateDir, { recursive: true });

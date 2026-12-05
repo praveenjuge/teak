@@ -19,10 +19,8 @@ Vimeo videos and podcast episodes are found by what's said in them: Teak keeps V
 
 Preconditions:
 
-- Seed both packs on the signed-in account (local stack shown; on the dev deployment, drop the `env` prefix):
-  - `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"video-captions"}'`
-  - `env -u CONVEX_DEPLOY_KEY CONVEX_AGENT_MODE=anonymous bunx convex run devSeed:seedScenario '{"workosUserId":"<id>","scenario":"podcast-transcripts"}'`
-- A real save needs the deployed dev Core Worker with its link-fetch and media Containers. The local E2E stack has none (no Docker), so live links fail there by design; its Whisper is fake.
+- The steps use the `video-captions` and `podcast-transcripts` packs, which are only in Convex's seed, which no local stack runs ([README](./README.md), "Seeding a pack"): on the local stack report the seeded steps unreachable.
+- A real save needs the deployed dev Core Worker with its link-fetch and media Containers. The E2E stack has none, and the dev stack runs them only on x86-64 Docker or with `TEAK_DEV_CONTAINERS=1`, so live links fail there by design; Whisper is fake without `bunx wrangler login`.
 
 Steps:
 
