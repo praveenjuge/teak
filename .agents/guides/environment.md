@@ -57,7 +57,10 @@ fallback, then is deleted.
 teak-api (`apps/api-worker/wrangler.jsonc`) is deployed by Workers Builds
 from `main` too, with no build variables: it runs `bun install` and
 `bun run deploy`, which applies `teak-global`'s D1 migrations, then deploys.
-Its config holds `WORKOS_CLIENT_ID` and `NEW_ACCOUNT_BACKEND` as vars.
+Its config holds `WORKOS_CLIENT_ID`, `NEW_ACCOUNT_BACKEND` and
+`WORKOS_AUTHKIT_DOMAIN` (the Connect token issuer; until Dec 5, 2026 it was
+missing and every CLI, Raycast, extension and MCP token for a moved account
+got a 500) as vars.
 Secrets go on with `cf workers secrets update <NAME> --worker teak-api` and
 off with `cf workers secrets delete <NAME> --worker teak-api --force`
 (`cf workers secrets list --worker teak-api` names them, never the values);
@@ -101,6 +104,16 @@ Convex's `/polar/events` to `https://teakvault.com/api/polar/events`, where
 the edge proxy sends each event to the backend of the account it's about,
 and an event about no account to both. The local E2E stack gives teak-api
 the WorkOS emulator's key and no Polar values.
+
+Analytics read Convex's values too: `POSTHOG_PROJECT_TOKEN` (backend events
+and the hourly `auth_failed` report; unset, teak-api drops every backend
+event of a moved account) and `POSTHOG_PERSON_DELETION_API_KEY` (account
+deletion's PostHog person purge, which fails without it once the token is
+set). Both were copied from production Convex onto the deployed Worker on
+Dec 5, 2026, with the owner's OK, after moved accounts' events had been
+dropped since that morning's moves. A rotation changes both backends.
+`SITE_URL` and `INBOUND_EMAIL_DOMAIN` stay unset: teak-api's defaults match
+production Convex's values.
 
 Shadow reads (architecture.mdx, "teak-api") are on while the production Core
 Worker holds two secrets naming the one account they compare,
