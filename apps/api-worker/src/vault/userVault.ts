@@ -142,6 +142,10 @@ export class UserVault extends DurableObject<Env> {
    */
   async setUpNewAccount(account: NewAccount): Promise<void> {
     this.rememberOwner(account.teakUserId);
+    // Born here, with a `cloudflare` row from its first request
+    // (src/auth/bootstrap.ts): the vault is its account's own from the
+    // start, so its background work runs.
+    markServesAccount(this.db as unknown as VaultDb, Date.now());
     await runWrite(
       this.writeStores(),
       {

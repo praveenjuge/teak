@@ -121,6 +121,22 @@ describe("UserVault", () => {
     });
   });
 
+  test("serves an account born here from its setup on", async () => {
+    const db = new Database(":memory:");
+    const vault = await wakeVault(db, {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()),
+      WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+    });
+    expect(vault.servesAccount()).toBe(false);
+    await vault.setUpNewAccount({
+      email: "e2e-person@example.org",
+      platform: "web",
+      teakUserId: "teak_born_here",
+    });
+    // Its background work (gateway, alarm, sweeps) asks this mark.
+    expect(vault.servesAccount()).toBe(true);
+  });
+
   test("refuses the copy's writes once it serves its account", async () => {
     const db = new Database(":memory:");
     const vault = await wakeVault(db, {
