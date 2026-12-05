@@ -14,6 +14,7 @@ import {
 import {
   buildProtectedResourceMetadata,
   discoveryV1,
+  healthzV1,
   teakOAuthClients,
 } from "@teak/convex/publicApi/http/meta";
 import { TEAK_APP_RESOURCE_URI } from "@teak/convex/shared/mcp/appResource";
@@ -199,6 +200,25 @@ describe("OAuth discovery", () => {
       { WORKOS_AUTHKIT_DOMAIN: undefined }
     );
     expect(ours.status).toBe(500);
+  });
+
+  // The edge sends a request that names no account here (phase 15), so the
+  // public health check must answer as Convex's does.
+  test("GET /healthz is Convex's health check", async () => {
+    const ours = await fetchApp("/healthz");
+    const convex = await (healthzV1 as unknown as HttpAction)._handler(
+      {},
+      new Request("https://api.teakvault.com/healthz")
+    );
+    expect(ours.status).toBe(200);
+    expect(await ours.json()).toEqual(await convex.json());
+    expect(ours.headers.get("Content-Type")).toBe(
+      convex.headers.get("Content-Type")
+    );
+    expect(ours.headers.get("Access-Control-Allow-Origin")).toBe(
+      convex.headers.get("Access-Control-Allow-Origin")
+    );
+    expect(ours.headers.get("X-Request-Id")).toBeTruthy();
   });
 });
 

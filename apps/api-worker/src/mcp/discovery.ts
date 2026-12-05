@@ -18,7 +18,9 @@ import type { Env } from "../env";
 // (`publicApi/http/meta.ts`, and `mcp/httpServer.ts`'s protected resource
 // route): `/.well-known/oauth-protected-resource` (and `/mcp` under it) for
 // MCP clients, `/.well-known/teak-oauth-clients.json` for Teak's own
-// clients and the SDK, and `GET /v1`. None takes a credential. A deployment
+// clients and the SDK, `GET /v1`, and the public API's `GET /healthz` (a
+// liveness answer; `GET /v1/healthz` in app.ts checks what teak-api depends
+// on). None takes a credential. A deployment
 // missing its Connect issuer, resources or clients answers 500, as Convex's
 // throw does.
 
@@ -259,6 +261,13 @@ export const discoveryRoutes = () => {
           auth: API_AUTH_HINT,
         },
       })
+    )
+  );
+
+  // `healthzV1`: the public API's health check (`getHealth`).
+  routes.get("/healthz", () =>
+    withGatewayHeaders(
+      apiJson(200, { status: "ok", service: "teak-api", version: API_VERSION })
     )
   );
 
