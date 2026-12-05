@@ -14,6 +14,7 @@ import {
   buildLinkMetadataPrompt,
   isScannedPdf,
   MAX_AI_METADATA_INPUT_CHARS,
+  workflowOriginLabel,
 } from "@teak/files-protocol";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
@@ -515,7 +516,7 @@ export const generateCardMetadata = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      convexSiteUrl: job.convexSiteUrl,
+      convexSiteUrl: workflowOriginLabel(job.origin),
       userId: card.userId,
     },
     async () => {

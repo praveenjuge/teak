@@ -10,7 +10,7 @@ import { insertDispatch, queueBackendEvent } from "../outbox";
 // A new account's first write in its vault (`linkWorkosUser`'s tail):
 // `startVaultSetup`, `queueUserCreated`, and the onboarding cards Convex's
 // `createDefaultCardsForUser` adds once the Core Worker has stored their
-// files. Those wait in the outbox for phase 13.
+// files. Those go through the outbox (src/background/onboarding.ts).
 
 /**
  * `isInternalAccount`: Teak's E2E accounts and the addresses or `@domain`s

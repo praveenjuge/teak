@@ -4,7 +4,7 @@ import {
   TEAK_TOOLS,
   type TeakTool,
   toolInputSchema,
-} from "../../packages/convex/mcp/catalog";
+} from "../../packages/convex/shared/mcp/catalog";
 import {
   PUBLIC_API_OPERATION_IDS,
   type PublicApiOperationId,

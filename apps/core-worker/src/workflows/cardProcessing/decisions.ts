@@ -1,4 +1,8 @@
-import { CLEF_FLASH_MODEL_ID, CLEF_MODEL_ID } from "@teak/files-protocol";
+import {
+  CLEF_FLASH_MODEL_ID,
+  CLEF_MODEL_ID,
+  workflowOriginLabel,
+} from "@teak/files-protocol";
 import { currentAiUsageContext, runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";
@@ -88,7 +92,7 @@ export const runDecision = async <T, Op extends DecisionOp = DecisionOp>(
         : runWithAiUsage(
             {
               cardId: job.cardId,
-              convexSiteUrl: job.convexSiteUrl,
+              convexSiteUrl: workflowOriginLabel(job.origin),
               userId,
             },
             () => decide(batch)

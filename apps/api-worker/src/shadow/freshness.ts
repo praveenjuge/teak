@@ -2,6 +2,7 @@ import type { CopyReport } from "../copy/copyAccount";
 import { copySourceConfig } from "../copy/run";
 import type { Env } from "../env";
 import type { RunCopy } from "../internal";
+import { writeAccounts } from "../writeAccess";
 
 // Keeping a shadowed account's copy recent enough to compare against. The
 // vault holds Convex as of its latest copy, and a read of anything the
@@ -95,8 +96,11 @@ export const refreshShadowCopies = async (
     )
     .all<AccountRow>();
   const copied: string[] = [];
+  const writing = writeAccounts(env);
   for (const row of results) {
-    if (!copyDue(row, now())) {
+    // A vault teak-api takes writes for is the account's own now; a copy
+    // would rewrite it from Convex.
+    if (writing.has(row.teak_user_id) || !copyDue(row, now())) {
       continue;
     }
     try {

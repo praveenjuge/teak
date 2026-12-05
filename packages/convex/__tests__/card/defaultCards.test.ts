@@ -2,14 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { isOnboardingSourceName } from "@teak/files-protocol";
+import { validateTextCardContent } from "../../card/markdown";
+import { validateFileFormat } from "../../shared/fileFormats";
 import {
   finishOnboardingCard,
   isOnboardingCard,
   ONBOARDING_CARDS,
   type OnboardingCardDef,
-} from "../../card/defaultCards";
-import { validateTextCardContent } from "../../card/markdown";
-import { validateFileFormat } from "../../shared/fileFormats";
+} from "../../shared/onboarding/cards";
 
 const WORKER_ONBOARDING_ASSETS = join(
   import.meta.dir,

@@ -1,7 +1,11 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { isVaultName, type WorkflowRpcResponse } from "@teak/files-protocol";
 import { createApp } from "./app";
+import { handleSweepBatch, runBackgroundCrons } from "./background/sweeps";
 import { runAccountCopy } from "./copy/run";
 import type { Env } from "./env";
+import type { InboundAnswer } from "./inbound/ingest";
+import { serveInboundAttachment, serveInboundEmail } from "./inbound/serve";
 import { asShadowRead } from "./shadow/caller";
 import { refreshShadowCopies } from "./shadow/freshness";
 import {
@@ -9,6 +13,7 @@ import {
   runShadowRead,
   type ShadowReadInput,
 } from "./shadow/shadowReads";
+import { vaultFor } from "./vault/userVault";
 
 export { UserVault } from "./vault/userVault";
 
@@ -34,10 +39,43 @@ export class ShadowReads extends WorkerEntrypoint<Env> {
   }
 }
 
+/**
+ * teak-api's workflow gateway (src/background/gateway.ts), for the Core
+ * Worker's runs over the `TEAK_API_GATEWAY` service binding: never on the
+ * internet. Each call runs in the vault of the account the run belongs to.
+ */
+export class WorkflowGateway extends WorkerEntrypoint<Env> {
+  async call(vault: string, payload: unknown): Promise<WorkflowRpcResponse> {
+    if (!isVaultName(vault)) {
+      return { error: { message: "Invalid vault" }, ok: false };
+    }
+    return await vaultFor(this.env, vault).serveGateway(vault, payload);
+  }
+}
+
+/**
+ * Save by email (src/inbound), for the Core Worker's email handler over the
+ * `TEAK_API_INBOUND` service binding: never on the internet. It hands over
+ * what it posts to Convex's `/inbound/email` and `/inbound/email/attachments`
+ * and gets their answers back.
+ */
+export class InboundEmail extends WorkerEntrypoint<Env> {
+  async ingest(payload: unknown): Promise<InboundAnswer> {
+    return await serveInboundEmail(this.env, payload);
+  }
+
+  async attachment(request: unknown): Promise<InboundAnswer> {
+    return await serveInboundAttachment(this.env, request);
+  }
+}
+
 export default {
   fetch: app.fetch,
-  scheduled(_controller, env, ctx) {
+  scheduled(controller, env, ctx) {
     // Keeps each shadowed account's copy recent (src/shadow/freshness.ts).
     ctx.waitUntil(refreshShadowCopies(env, runAccountCopy));
+    // Background crons and sweeps; nothing where teak-api takes no writes.
+    ctx.waitUntil(runBackgroundCrons(env, controller.scheduledTime));
   },
+  queue: (batch, env) => handleSweepBatch(batch, env),
 } satisfies ExportedHandler<Env>;

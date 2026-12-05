@@ -213,7 +213,7 @@ message in the body (one, or a batch of up to 100) is one of them, the Worker
 replies with the JSON-RPC result, `202` with no body for notifications alone,
 and the headers Convex adds (`MCP_CORS_HEADERS`, the API's CORS headers,
 `X-Request-Id`, `no-store`). The lists come from
-`packages/convex/mcp/protocol.ts`, which Convex's `mcp/httpServer.ts` uses too,
+`packages/convex/shared/mcp/protocol.ts`, which Convex's `mcp/httpServer.ts` uses too,
 so both answer byte for byte the same; `ping` answers `{}` in both.
 `initialize` always goes to Convex, so a key revoked in the last few minutes
 fails there, and so does `resources/read`, whose card view carries a sandbox

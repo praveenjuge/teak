@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { TEAK_V1_TOOLS } from "../../mcp/catalog";
 import { openApiSpec } from "../../publicApi/openApi/spec";
+import { TEAK_V1_TOOLS } from "../../shared/mcp/catalog";
 
 /**
  * What API and MCP clients read about Teak: the OpenAPI document served at

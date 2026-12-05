@@ -5,8 +5,6 @@ import { initiateAccountDeletion } from "./accountDeletion/start";
 import {
   type DevScenarioCardDef,
   insertCompletedCards,
-  isOnboardingCard,
-  ONBOARDING_CARDS,
 } from "./card/defaultCards";
 import { link, palette } from "./devSeed/helpers";
 import { SCENARIOS } from "./devSeed/scenarios";
@@ -15,6 +13,7 @@ import {
   CLOUD_DEV_ACCOUNT_EMAIL,
   CLOUD_DEV_ACCOUNT_EMAIL_RANGE,
 } from "./shared/devAccounts";
+import { isOnboardingCard, ONBOARDING_CARDS } from "./shared/onboarding/cards";
 import { isWorkosProductionApi } from "./shared/workosApi";
 
 export const DEV_SEED_CARDS: DevScenarioCardDef[] = [

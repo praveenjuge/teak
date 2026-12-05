@@ -159,7 +159,7 @@ export const unroutedV1Response = (
 // retired with Teak for Mac. Nothing uses that ID, so it repeats the CLI's.
 // teak-sdk after 1.0.91 reads all it needs for sign-in from this document
 // alone: the MCP resource, and AuthKit's authorize and token endpoints, which
-// AuthKit serves at fixed paths on the issuer (`workos/tokens.ts` reads its
+// AuthKit serves at fixed paths on the issuer (`shared/workosConnectTokens.ts` reads its
 // JWKS the same way). Older SDKs still read the other two documents.
 const buildTeakOAuthClients = () => {
   const clients = readWorkosConnectClients();

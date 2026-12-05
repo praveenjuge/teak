@@ -3,6 +3,12 @@ import { bulkCardActionValidator } from "@teak/convex/shared/bulkCardActions";
 import { cardTypes } from "@teak/convex/shared/constants";
 import { convexToJson, type Value } from "convex/values";
 import { z } from "zod";
+import { backgroundContext } from "../background/context";
+import { EXPORT_APP_WRITES } from "../background/exports/app";
+import { IMPORT_APP_WRITES } from "../background/imports/app";
+import { LINK_PASTE_APP_WRITES } from "../background/links/pasteLinks";
+import { PROCESSING_APP_WRITES } from "../background/processing/reprocess";
+import { UPLOAD_APP_WRITES } from "../background/uploads/registry";
 import {
   appAnswer,
   appFailure,
@@ -142,10 +148,15 @@ const CARD_APP_WRITES: AppWrites = {
 
 const APP_WRITES: AppWrites = {
   ...CARD_APP_WRITES,
+  ...PROCESSING_APP_WRITES,
   ...FOLDER_APP_WRITES,
   ...TAG_APP_WRITES,
   ...HIGHLIGHT_APP_WRITES,
   ...SETTINGS_APP_WRITES,
+  ...EXPORT_APP_WRITES,
+  ...IMPORT_APP_WRITES,
+  ...LINK_PASTE_APP_WRITES,
+  ...UPLOAD_APP_WRITES,
 };
 
 /** Whether teak-api serves this app mutation or action. */
@@ -172,6 +183,9 @@ const runAccountWrite = async (
   }
   const { teakUserId } = prepare;
   const ctx: AccountContext = {
+    ...(teakUserId
+      ? { background: backgroundContext(stores, prepare.env, teakUserId) }
+      : {}),
     env: prepare.env,
     global: prepare.global,
     now: prepare.now,

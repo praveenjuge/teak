@@ -29,8 +29,8 @@ import { spendLimit } from "../rateLimits";
 // link's article, each with an optional note. Every write keeps the card's
 // `hasHighlights` and `highlightCount` in step in the same transaction and
 // moves its `updatedAt`, so `/v1/cards/changes` reports it. Imported
-// highlights, and anchoring them once a card's article is saved, come with
-// the card-processing port (phase 13).
+// highlights wait unanchored until card processing saves the card's article
+// and finds them in it (`applyAnchors`, src/background/processing/anchors.ts).
 
 type CardDoc = Doc<"cards">;
 export type HighlightDoc = Doc<"highlights">;
@@ -191,6 +191,8 @@ const spanOf = (row: HighlightDoc & { end: number; start: number }) => ({
 
 interface Placement {
   createdAt: number;
+  /** The row being placed, when it is one already stored (an anchoring). */
+  id?: string;
   note?: string;
   span: HighlightSpan;
 }
@@ -200,19 +202,21 @@ interface Placement {
  * or merged with every one it overlaps into one spanning them all. The
  * oldest of a merge keeps its row and the first note, oldest first. Answers
  * the row it ends in, whether a merge happened, and the change in the
- * card's count. (Convex's anchoring of a stored row, the other caller, comes
- * with phase 13.)
+ * card's count. An anchoring places a stored row (`placement.id`), whose
+ * imported quote may run past the cap (`capQuote: false`).
  */
 const placeSpan = (
   ctx: WriteContext,
   {
     articleKey,
+    capQuote = true,
     card,
     others,
     placement,
     source,
   }: {
     articleKey: string;
+    capQuote?: boolean;
     card: CardDoc;
     others: HighlightDoc[];
     placement: Placement;
@@ -234,8 +238,21 @@ const placeSpan = (
       }
     }
   }
-  if (highlightLength(union.quote) > MAX_HIGHLIGHT_QUOTE_CHARS) {
+  if (capQuote && highlightLength(union.quote) > MAX_HIGHLIGHT_QUOTE_CHARS) {
     fail("INVALID_INPUT", HIGHLIGHT_ERROR_MESSAGES.QUOTE_TOO_LONG);
+  }
+  if (group.length === 0 && placement.id) {
+    ctx.docs.patch(highlights, placement.id, {
+      quote: union.quote,
+      prefix: union.prefix,
+      suffix: union.suffix,
+      start: union.start,
+      end: union.end,
+      articleKey,
+      unanchored: undefined,
+      updatedAt: now,
+    });
+    return { delta: 0, id: placement.id, merged: false };
   }
   if (group.length === 0) {
     const id = ctx.docs.insert(highlights, {
@@ -260,7 +277,7 @@ const placeSpan = (
       id: row._id as string | undefined,
       note: row.note,
     })),
-    { createdAt: placement.createdAt, id: undefined, note: placement.note },
+    { createdAt: placement.createdAt, id: placement.id, note: placement.note },
   ].sort((a, b) => a.createdAt - b.createdAt);
   const keeperId = members.find((member) => member.id !== undefined)
     ?.id as string;
@@ -452,4 +469,144 @@ export const removeHighlight = (
   }
   queueBackendEvent(ctx, "highlight_removed", ctx.teakUserId, { source });
   return row;
+};
+
+/** An imported highlight found in an article: its row and where it is. */
+export type HighlightAnchor = HighlightSpan & { highlightId: string };
+
+/**
+ * `pendingSource`: a live card's ready article and the imported highlights
+ * still waiting to be found in it, or null with none waiting.
+ */
+export const pendingAnchors = (ctx: WriteContext, cardId: string) => {
+  const card = ctx.docs.get<CardDoc>(cards, cardId);
+  const article = card?.article?.status === "ready" ? card.article : null;
+  if (!(card?.hasHighlights && article) || card.isDeleted) {
+    return null;
+  }
+  const pending = loadCardHighlights(ctx, cardId)
+    .filter((row) => row.unanchored === true)
+    .map((row) => ({ highlightId: row._id, quote: row.quote }));
+  return pending.length > 0
+    ? {
+        imageCount: article.imageKeys.length,
+        textKey: article.textKey,
+        // `readerTitleOf`: what the reader shows as the title.
+        title:
+          article.title ??
+          card.metadataTitle ??
+          card.metadata?.linkPreview?.title ??
+          undefined,
+        pending,
+      }
+    : null;
+};
+
+/**
+ * `applyAnchors`: anchors a card's imported highlights in its article's
+ * text: each found one gets its offsets and context (and merges with any
+ * it overlaps); the rest stay waiting. Only for the article the anchors
+ * were found in.
+ */
+export const applyAnchors = (
+  ctx: WriteContext,
+  {
+    anchors,
+    cardId,
+    textKey,
+  }: { anchors: HighlightAnchor[]; cardId: string; textKey: string }
+): number => {
+  const card = ctx.docs.get<CardDoc>(cards, cardId);
+  if (card?.article?.status !== "ready" || card.article.textKey !== textKey) {
+    return 0;
+  }
+  let rows = loadCardHighlights(ctx, cardId);
+  let placedCount = 0;
+  for (const { highlightId, ...span } of anchors) {
+    const row = rows.find((candidate) => candidate._id === highlightId);
+    if (row?.unanchored !== true) {
+      continue;
+    }
+    const placed = placeSpan(ctx, {
+      articleKey: textKey,
+      capQuote: false,
+      card,
+      others: rows.filter((candidate) => candidate._id !== row._id),
+      placement: {
+        createdAt: row.createdAt,
+        id: row._id,
+        note: row.note,
+        span,
+      },
+      source: row.source,
+    });
+    placedCount += 1;
+    // Only a merge deletes rows; an anchoring changes just its own.
+    if (placed.merged) {
+      rows = loadCardHighlights(ctx, cardId);
+    } else {
+      const fresh = ctx.docs.get<HighlightDoc>(highlights, placed.id);
+      rows = rows.map((candidate) =>
+        candidate._id === placed.id && fresh ? fresh : candidate
+      );
+    }
+  }
+  if (placedCount > 0) {
+    recordCount(ctx, card, rows.length, ctx.now);
+  }
+  return placedCount;
+};
+
+/**
+ * `insertImportedHighlights`: a source's highlights of an imported link,
+ * stored unanchored in their order while the card has room; ones too long
+ * are skipped. Answers how many were stored.
+ */
+export const insertImportedHighlights = (
+  ctx: WriteContext,
+  card: Pick<CardDoc, "_id" | "userId">,
+  imported: Array<{ note?: string; quote: string }>,
+  now = ctx.now
+): number => {
+  const existing = loadCardHighlights(ctx, card._id);
+  const room = MAX_HIGHLIGHTS_PER_CARD - existing.length;
+  let written = 0;
+  for (const highlight of imported) {
+    if (written >= room) {
+      break;
+    }
+    const quote = highlight.quote.trim();
+    const note = cleanHighlightNote(highlight.note);
+    if (
+      !quote ||
+      highlightLength(quote) > MAX_HIGHLIGHT_QUOTE_CHARS ||
+      (note !== undefined && highlightLength(note) > MAX_HIGHLIGHT_NOTE_CHARS)
+    ) {
+      continue;
+    }
+    ctx.docs.insert(highlights, {
+      userId: card.userId,
+      cardId: card._id,
+      quote,
+      ...(note ? { note } : {}),
+      unanchored: true,
+      source: "import",
+      // Imported in their order: one millisecond apart keeps it.
+      createdAt: now + written,
+      updatedAt: now,
+    });
+    written += 1;
+  }
+  if (written > 0) {
+    const fresh = ctx.docs.get<CardDoc>(cards, card._id);
+    if (fresh) {
+      recordCount(ctx, fresh, existing.length + written, now);
+    }
+    queueBackendEvent(ctx, "highlight_created", card.userId, {
+      count: written,
+      merged: false,
+      source: "import",
+    });
+  }
+  return written;
 };

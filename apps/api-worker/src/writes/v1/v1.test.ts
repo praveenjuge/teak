@@ -62,10 +62,16 @@ describe("POST /v1/cards", () => {
       code: "INVALID_INPUT",
       error: "Unknown field `colour`",
     });
+    // An uploaded file needs the Core Worker (src/background/uploads tests
+    // save one); without it the save fails as Convex's does.
     const upload = await writeV1(world, "createCard", {
       body: { fileKey: "k", fileName: "a.png", mimeType: "image/png" },
     });
-    expect(upload.status).toBe(501);
+    expect(upload.status).toBe(500);
+    expect(upload.body).toEqual({
+      code: "INTERNAL_ERROR",
+      error: "Failed to save card",
+    });
   });
 
   test("replays an Idempotency-Key's answer, and refuses its reuse", async () => {

@@ -34,13 +34,13 @@ const classify = async (mutations: ReturnType<typeof mock>) => {
   const env = testEnv();
   const job: CardJob = {
     cardId: (card?._id ?? "c1") as CardJob["cardId"],
-    convexSiteUrl: TEST_CONVEX_SITE_URL,
     deps: testDeps(
       env,
       convex.fetcher,
       createFakeOps({ "decide-card-type": { data: NO_DECISION } }).ops
     ),
     env,
+    origin: { convexSiteUrl: TEST_CONVEX_SITE_URL },
     rev: 0,
   };
   const result = await classifyCard(job);

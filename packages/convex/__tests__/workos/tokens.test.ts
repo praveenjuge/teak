@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { UserIdentity } from "convex/server";
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { readWorkosSessionIdentity } from "../../securitySessions";
-import { verifyWorkosConnectTokenSignature } from "../../workos/tokens";
+import { verifyWorkosConnectTokenSignature } from "../../shared/workosConnectTokens";
 import { asFetch } from "../helpers/convex.test-utils";
 
 const issuer = "https://workos-token-test.authkit.app";

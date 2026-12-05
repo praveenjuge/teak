@@ -69,4 +69,49 @@ describe("UserVault", () => {
       (JSON.parse(answer.body) as { content: string }[]).map((c) => c.content)
     ).toEqual(["From the vault"]);
   });
+
+  test("refuses gateway calls and runs no background work where writes are off", async () => {
+    const db = new Database(":memory:");
+    const vault = await wakeVault(db, {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()),
+      WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+    });
+    expect(
+      await vault.serveGateway("teak_user", {
+        args: { instanceId: "card-x-1", status: "complete" },
+        kind: "mutation",
+        name: "workflowDispatch:complete",
+      })
+    ).toEqual({
+      error: { code: "gateway_closed", message: "teak-api takes no writes" },
+      ok: false,
+    });
+    expect(
+      await vault.runSweeps("teak_user", ["cleanupOldDeletedCards"])
+    ).toEqual({
+      failed: [],
+    });
+  });
+
+  test("opens its gateway for a listed account while writes are off", async () => {
+    const db = new Database(":memory:");
+    const vault = await wakeVault(db, {
+      GLOBAL_DB: fakeD1(migratedGlobalDb()),
+      TEAK_API_WRITE_ACCOUNTS: "teak_listed",
+      WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
+    });
+    const complete = {
+      args: { instanceId: "card-x-1", status: "complete" },
+      kind: "mutation",
+      name: "workflowDispatch:complete",
+    };
+    expect(await vault.serveGateway("teak_listed", complete)).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(await vault.serveGateway("teak_other", complete)).toMatchObject({
+      error: { code: "gateway_closed" },
+      ok: false,
+    });
+  });
 });

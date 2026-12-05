@@ -130,7 +130,7 @@ describe("teakApiConfig", () => {
     ).not.toHaveProperty("FILES_SIGNING_SECRET");
   });
 
-  test("binds CORE to the local Core Worker, or leaves it unbound", () => {
+  test("binds the Core Worker's ops and background entrypoint to the local one, or leaves both unbound", () => {
     expect(
       teakApiConfig({
         coreWorker: "teak-files-e2e",
@@ -139,7 +139,14 @@ describe("teakApiConfig", () => {
         workos: { ...workos, apiBaseUrl: "http://localhost:4100" },
       })
     ).toMatchObject({
-      services: [{ binding: "CORE", service: "teak-files-e2e" }],
+      services: [
+        { binding: "CORE", service: "teak-files-e2e" },
+        {
+          binding: "CORE_BACKGROUND",
+          entrypoint: "TeakApiBackground",
+          service: "teak-files-e2e",
+        },
+      ],
       vars: { WORKOS_API_BASE_URL: "http://localhost:4100" },
     });
     expect(

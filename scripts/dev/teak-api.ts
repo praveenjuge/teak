@@ -33,7 +33,7 @@ export interface DeployedWorker {
     database_name: string;
     migrations_dir: string;
   }[];
-  services: { binding: string; service: string }[];
+  services: { binding: string; entrypoint?: string; service: string }[];
   vars?: Record<string, string>;
   [key: string]: unknown;
 }
@@ -57,6 +57,9 @@ export const readDeployedWorker = (): DeployedWorker =>
 export { LOCAL_ADMIN_TOKEN } from "../lib/teak-api-local.ts";
 
 /** The Convex deployment a local teak-api's account copy reads. */
+/** The deployed Core Worker's name, which teak-api's service bindings name. */
+const CORE_WORKER_SERVICE = "core-worker";
+
 export interface CopySource {
   convexSiteUrl: string;
   /**
@@ -112,13 +115,17 @@ export const teakApiConfig = (
       database_id: `${database.database_name}-local`,
       migrations_dir: join(WORKER_DIR, database.migrations_dir),
     })),
+    // Every binding to the deployed Core Worker (its ops, its background
+    // entrypoint) names the local one, or is left out without one.
     services: options.coreWorker
       ? deployed.services.map((service) =>
-          service.binding === "CORE"
+          service.service === CORE_WORKER_SERVICE
             ? { ...service, service: options.coreWorker }
             : service
         )
-      : deployed.services.filter((service) => service.binding !== "CORE"),
+      : deployed.services.filter(
+          (service) => service.service !== CORE_WORKER_SERVICE
+        ),
     vars: {
       ...deployed.vars,
       // Local vaults take writes; the deployed Worker never sets this.
@@ -245,6 +252,8 @@ export const startTeakApi = async (
       "--persist-to",
       persist,
       "--show-interactive-dev-session=false",
+      // `/__scheduled` runs a Cron Trigger tick on demand (the sweeps).
+      "--test-scheduled",
     ],
     {
       cwd: WORKER_DIR,

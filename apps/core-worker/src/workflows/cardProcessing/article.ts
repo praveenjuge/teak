@@ -11,7 +11,11 @@ import {
   articleTextObjectKey,
 } from "@teak/convex/shared/article";
 import { searchPrefix } from "@teak/convex/shared/documentText";
-import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
+import {
+  filesCardKeyPrefix,
+  sha256Hex,
+  workflowOriginLabel,
+} from "@teak/files-protocol";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { exponentialStep, type StepConfig } from "../runtime";
 import type { WorkflowTelemetry } from "../telemetry";
@@ -205,7 +209,7 @@ export const summarizeArticle = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      convexSiteUrl: job.convexSiteUrl,
+      convexSiteUrl: workflowOriginLabel(job.origin),
       userId: card.userId,
     },
     async (): Promise<SummaryOutcome> => {

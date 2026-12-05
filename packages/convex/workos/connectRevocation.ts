@@ -3,7 +3,7 @@ import { httpAction } from "../_generated/server";
 import { findWorkosConnectIssuer, findWorkosResources } from "../env";
 import { MAX_BEARER_LENGTH, parseBearer } from "../shared/bearer";
 import { PUBLIC_API_CORS_HEADERS } from "../shared/publicApiHeaders";
-import { verifyWorkosConnectTokenSignatureForRevocation } from "./tokens";
+import { verifyWorkosConnectTokenSignatureForRevocation } from "../shared/workosConnectTokens";
 
 export const disconnectWorkosConsent = httpAction(async (ctx, request) => {
   const headers = { ...PUBLIC_API_CORS_HEADERS, "Cache-Control": "no-store" };

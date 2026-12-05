@@ -12,6 +12,7 @@ import {
   WORKFLOW_BINDINGS,
   type WorkflowBindingName,
   type WorkflowName,
+  type WorkflowOriginParams,
 } from "@teak/files-protocol";
 import {
   allowedConvexSiteUrl,
@@ -198,7 +199,24 @@ export const runDispatch = async (
   if (!(await hasValidDispatchProof(env, convexSiteUrl, params, now))) {
     throw new InvalidOpInput("invalid_dispatch_proof");
   }
-  const items = parseDispatchItems(params);
+  return await dispatchItems(
+    env,
+    parseDispatchItems(params),
+    { convexSiteUrl },
+    ctx
+  );
+};
+
+/**
+ * Starts the runs, queues the deletions and sends the events a backend
+ * handed over; each run's params gain the origin it calls back.
+ */
+export const dispatchItems = async (
+  env: WorkflowBindingsEnv,
+  items: (DispatchItem | null)[],
+  origin: WorkflowOriginParams,
+  ctx?: Pick<ExecutionContext, "waitUntil">
+): Promise<DispatchResult> => {
   const results: DispatchItemResult[] = items.map((item, index) => ({
     index,
     ok: false,
@@ -273,7 +291,7 @@ export const runDispatch = async (
       const { errors } = await binding.createBatch({
         instances: group.map(({ item }) => ({
           id: item.id,
-          params: { ...item.params, convexSiteUrl },
+          params: { ...item.params, ...origin },
         })),
       });
       const failed = new Map<number, string>();

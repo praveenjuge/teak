@@ -21,6 +21,7 @@ import {
 } from "../../global/schema";
 import type { GlobalDb } from "../../reads/context";
 import {
+  cardEmbeddings,
   cards,
   exportJobs,
   fileUploadSessions,
@@ -52,7 +53,7 @@ import {
 // `account_deletion_states` as Convex keeps them, and backs off after a
 // failure as Convex's retries do. Nothing crosses users, so it needs no
 // queue. What leaves teak-api (the stored objects, the account's vectors,
-// its PostHog person) is queued in the vault's outbox for phase 13 to send;
+// its PostHog person) is queued in the vault's outbox, which sends it;
 // WorkOS and Polar are called directly, as Convex's stages call them.
 
 type StateRow = typeof accountDeletionStates.$inferSelect;
@@ -339,6 +340,35 @@ const VAULT_DATA_TABLES = [
   rateLimits,
 ];
 
+/** How many vector IDs one purge row carries. */
+const PURGE_IDS_PER_ROW = 500;
+
+/**
+ * `purgeVectors`: every vector the ledger knows, by shard, queued for
+ * deletion before the ledger goes with the rest of the vault
+ * (src/background/purges.ts sends them).
+ */
+const queueVectorPurge = (ctx: WriteContext) => {
+  const byShard = new Map<number, string[]>();
+  for (const row of ctx.vault
+    .select({ cardId: cardEmbeddings.cardId, shard: cardEmbeddings.shard })
+    .from(cardEmbeddings)
+    .all()) {
+    if (row.shard !== null) {
+      byShard.set(row.shard, [...(byShard.get(row.shard) ?? []), row.cardId]);
+    }
+  }
+  for (const [shard, ids] of byShard) {
+    for (let start = 0; start < ids.length; start += PURGE_IDS_PER_ROW) {
+      insertDispatch(ctx, {
+        kind: "purgeUserVectors",
+        key: "purgeUserVectors",
+        params: { ids: ids.slice(start, start + PURGE_IDS_PER_ROW), shard },
+      });
+    }
+  }
+};
+
 /**
  * The account's data: the vault emptied (its stored objects and vectors
  * queued for deletion), then its D1 rows other than the owner's own and the
@@ -349,11 +379,7 @@ const accountData = async (deps: DeletionDeps) => {
     // One batch of cards per write.
   }
   await vaultWrite(deps, (ctx) => {
-    insertDispatch(ctx, {
-      kind: "purgeUserVectors",
-      key: "purgeUserVectors",
-      params: { userId: ctx.teakUserId },
-    });
+    queueVectorPurge(ctx);
     for (const table of VAULT_DATA_TABLES) {
       ctx.vault.run(sql`DELETE FROM ${table}`);
     }
@@ -404,7 +430,7 @@ const workosUser = async (deps: DeletionDeps, state: StateRow) => {
   }
 };
 
-/** `deletePostHogPerson`, queued: PostHog is reached from phase 13. */
+/** `deletePostHogPerson`, queued (src/background/purges.ts sends it). */
 const analytics = (deps: DeletionDeps) =>
   vaultWrite(deps, (ctx) =>
     insertDispatch(ctx, {

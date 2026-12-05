@@ -5,7 +5,7 @@ import {
   cleanEmailSubject,
   type EmailCardPlan,
   planEmailCards,
-} from "../../inbound/emailContent";
+} from "../../shared/emailContent";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "../../shared/markdown";
 
 const plan = (email: {

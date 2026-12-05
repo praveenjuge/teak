@@ -6,6 +6,7 @@ import {
 
 export { ObjectDeletionGate } from "./deletionGate";
 export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
+export { TeakApiBackground } from "./teakApiBackground";
 export {
   AccountDeletionWorkflow,
   CardProcessingWorkflow,
@@ -612,8 +613,10 @@ export default {
         {
           CONVEX_SITE_URL: convexSiteUrls(env)[0],
           EMAIL_INBOUND_SIGNING_SECRET: env.EMAIL_INBOUND_SIGNING_SECRET,
+          INBOUND_BACKEND: env.INBOUND_BACKEND,
           INBOUND_EMAIL_DOMAIN: env.INBOUND_EMAIL_DOMAIN,
           MAX_BODY_BYTES: env.MAX_BODY_BYTES,
+          TEAK_API_INBOUND: env.TEAK_API_INBOUND,
         },
         emailDeps(ownFetch)
       );

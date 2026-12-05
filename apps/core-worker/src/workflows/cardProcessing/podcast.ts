@@ -1,5 +1,6 @@
 import { internal } from "@teak/convex/_generated/api";
 import { buildRawSelectorMap } from "@teak/convex/shared/linkCategory/enrichment";
+import { workflowOriginLabel } from "@teak/files-protocol";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import type { WorkflowTelemetry } from "../telemetry";
@@ -200,7 +201,7 @@ export const transcribeFoundEpisode = async (
     return await runWithAiUsage(
       {
         cardId: job.cardId,
-        convexSiteUrl: job.convexSiteUrl,
+        convexSiteUrl: workflowOriginLabel(job.origin),
         userId: card.userId,
       },
       async () => {

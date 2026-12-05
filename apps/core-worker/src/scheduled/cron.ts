@@ -85,7 +85,9 @@ export const handleScheduled = async (
       forEachDeployment(
         "ai-backfill",
         withConvex((url) =>
-          (deps.enqueueAiBackfill ?? enqueueAiBackfill)(env, url)
+          (deps.enqueueAiBackfill ?? enqueueAiBackfill)(env, {
+            convexSiteUrl: url,
+          })
         )
       ),
     cleanupAbandonedImportUploads: () =>

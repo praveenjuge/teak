@@ -1,6 +1,6 @@
 import type { DevScenarioCardDef } from "../card/defaultCards";
-import { AUDIO_WAVEFORM } from "../card/onboarding/processed";
 import { LINK_CATEGORIES, type LinkCategory } from "../shared/linkCategories";
+import { AUDIO_WAVEFORM } from "../shared/onboarding/processed";
 import {
   type FolderScenarioCard,
   type FolderScenarioPack,

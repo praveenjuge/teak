@@ -1,7 +1,7 @@
 import { bearerCredentialKind, parseBearer } from "@teak/convex/shared/bearer";
+import type { WorkosResource } from "@teak/convex/shared/workosConnectTokens";
 import { sha256Hex } from "@teak/files-protocol";
 import { drizzle } from "drizzle-orm/d1";
-import { decodeJwt } from "jose";
 import { copySourceConfig, runAccountCopy } from "../copy/run";
 import type { Env } from "../env";
 import {
@@ -10,29 +10,37 @@ import {
   validateKey,
 } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
+import { checkConnectToken } from "./connect";
 
-// Who a `/v1` request is for. An API key is checked here, against the hashes
-// in D1 `api_keys` (src/global/apiKeys.ts), as `publicApi/http/auth.ts`
-// checks one: a key that is live, a live secret key with full access, of an
-// owner who is live. WorkOS Connect (OAuth) tokens are checked here from
-// phase 13, with OAuth discovery and the MCP server; until then, and for a
-// key D1 doesn't hold yet, a teak-api that takes writes (local stacks only,
+// Who a `/v1` or `/mcp` request is for (`publicApi/http/auth.ts`). An API
+// key is checked against the hashes in D1 `api_keys` (src/global/apiKeys.ts):
+// a key that is live, a live secret key with full access, of an owner who is
+// live. A WorkOS Connect (OAuth) token is checked for the resource it was
+// asked for, `api` or `mcp` (src/auth/connect.ts). For a key D1 doesn't hold
+// yet, a teak-api that takes writes (local stacks only,
 // `TEAK_API_SERVES_WRITES`) asks the Convex deployment it shadows: `GET
 // /v1/me` with the caller's own bearer answers the Teak user it belongs to,
-// and a refusal is passed on as Convex answered it. An answer is kept a
+// and a refusal is passed on as Convex answered it. That answer is kept a
 // minute per credential, as the edge keeps its identity lookups.
 //
 // An account teak-api meets for the first time that way (no D1 `users` row,
 // so its vault is still empty) is copied from that Convex deployment first,
 // as an account's move will copy it, so its vault starts where Convex is,
 // its key hashes included. The per-owner and invalid-credential rate limits
-// move to teak-api in phase 13.
+// are charged by the caller.
 
 /** The client behind a public API call: `cardSourceForCaller`. */
 export type ApiCardSource = "api" | "mcp" | "cli" | "raycast" | "extension";
 
 export interface V1Caller {
   cardSource: ApiCardSource;
+  /**
+   * The `publicApiRequests` key the call is charged to, as Convex keys it:
+   * `component:<keyId>` for an API key, `workos:<clientId>:<teakUserId>`
+   * (`workosRateLimitKey`) for a Connect token. A key Convex vouched for
+   * (`resolveV1Caller`) has no key ID here, so it is keyed by its hash.
+   */
+  rateLimitKey: string;
   teakUserId: string;
 }
 
@@ -61,7 +69,7 @@ const INVALID_API_KEY = () =>
 const keyOwner = async (
   env: Env,
   token: string
-): Promise<{ known: boolean; teakUserId: string | null }> => {
+): Promise<{ keyId?: string; known: boolean; teakUserId: string | null }> => {
   const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
   const key = await validateKey(db, token, Date.now());
   if (!key) {
@@ -72,16 +80,22 @@ const keyOwner = async (
     key.env === "live" &&
     key.scopes.includes(API_KEY_ACCESS) &&
     (await storedOwnerIsLive(db, key.ownerId));
-  return { known: true, teakUserId: usable ? key.ownerId : null };
+  return {
+    keyId: key.keyId,
+    known: true,
+    teakUserId: usable ? key.ownerId : null,
+  };
 };
 
 /**
- * The `/v1` caller of `request`, or its refusal: an API key from D1, else
- * (where `takesV1CredentialsViaConvex`) what Convex says.
+ * The caller of `request` for `resource` (`withAuthorizedUser`), or its
+ * refusal: an API key from D1, else (where `takesV1CredentialsViaConvex`)
+ * what Convex says; a Connect token, checked here.
  */
 export const authorizeV1 = async (
   env: Env,
-  request: Request
+  request: Request,
+  resource: WorkosResource = "api"
 ): Promise<V1Caller | V1Refusal> => {
   const token = parseBearer(request.headers.get("Authorization"));
   const kind = bearerCredentialKind(token);
@@ -95,38 +109,53 @@ export const authorizeV1 = async (
   if (kind === "malformed") {
     return INVALID_API_KEY();
   }
-  if (kind === "api_key") {
-    const owner = await keyOwner(env, token);
-    if (owner.teakUserId) {
-      return { cardSource: "api", teakUserId: owner.teakUserId };
-    }
-    if (owner.known || !takesV1CredentialsViaConvex(env)) {
-      return INVALID_API_KEY();
-    }
-  } else if (!takesV1CredentialsViaConvex(env)) {
-    return refusal(
-      401,
-      "UNAUTHORIZED",
-      "teak-api takes WorkOS Connect tokens from phase 13"
+  if (kind === "workos_connect") {
+    const checked = await checkConnectToken(
+      env,
+      drizzle(env.GLOBAL_DB, { schema: globalSchema }),
+      token,
+      { record: env.TEAK_API_SERVES_WRITES === "true", resource }
     );
+    if (checked.status === "ok") {
+      return {
+        cardSource: cardSourceFor(env, checked.clientId, resource),
+        rateLimitKey: `workos:${checked.clientId}:${checked.teakUserId}`,
+        teakUserId: checked.teakUserId,
+      };
+    }
+    return checked.unconfigured
+      ? refusal(500, "INTERNAL_ERROR", "Failed to authorize request")
+      : refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
   }
-  return await resolveV1Caller(env, request);
+  const owner = await keyOwner(env, token);
+  if (owner.teakUserId) {
+    return {
+      cardSource: cardSourceFor(env, undefined, resource),
+      rateLimitKey: `component:${owner.keyId}`,
+      teakUserId: owner.teakUserId,
+    };
+  }
+  if (owner.known || !takesV1CredentialsViaConvex(env)) {
+    return INVALID_API_KEY();
+  }
+  return await resolveV1Caller(env, request, resource);
 };
 
 /** Whether this teak-api takes `/v1` credentials through Convex. */
 export const takesV1CredentialsViaConvex = (env: Env) =>
   env.TEAK_API_SERVES_WRITES === "true" && Boolean(env.CONVEX_SITE_URL);
 
-/** `cardSourceForCaller`: Teak's own OAuth clients by client ID, else `api`. */
-const cardSourceFor = (env: Env, token: string | null): ApiCardSource => {
-  if (bearerCredentialKind(token) !== "workos_connect" || !token) {
-    return "api";
-  }
-  let clientId: unknown;
-  try {
-    clientId = decodeJwt(token).client_id;
-  } catch {
-    return "api";
+/**
+ * `cardSourceForCaller`: `mcp` on the MCP server, Teak's own OAuth clients by
+ * client ID, else `api`.
+ */
+const cardSourceFor = (
+  env: Env,
+  clientId: string | undefined,
+  resource: WorkosResource
+): ApiCardSource => {
+  if (resource === "mcp") {
+    return "mcp";
   }
   const surfaces: [string | undefined, ApiCardSource][] = [
     [env.WORKOS_CONNECT_CLI_CLIENT_ID, "cli"],
@@ -134,19 +163,19 @@ const cardSourceFor = (env: Env, token: string | null): ApiCardSource => {
     [env.WORKOS_CONNECT_CHROME_CLIENT_ID, "extension"],
     [env.WORKOS_CONNECT_FIREFOX_CLIENT_ID, "extension"],
   ];
-  return (
-    surfaces.find(([id]) => id !== undefined && id === clientId)?.[1] ?? "api"
-  );
+  return surfaces.find(([id]) => Boolean(id) && id === clientId)?.[1] ?? "api";
 };
 
 /** The `/v1` caller of `request`, or Convex's refusal. */
 export const resolveV1Caller = async (
   env: Env,
   request: Request,
+  resource: WorkosResource = "api",
   fetcher: typeof fetch = fetch
 ): Promise<V1Caller | V1Refusal> => {
   const authorization = request.headers.get("Authorization") ?? "";
-  const key = await sha256Hex(authorization);
+  const hash = await sha256Hex(authorization);
+  const key = `${resource}:${hash}`;
   const cached = cache.get(key);
   if (cached && cached.until > Date.now()) {
     return cached.caller;
@@ -160,7 +189,8 @@ export const resolveV1Caller = async (
   const id = (body as { data?: { id?: unknown } } | null)?.data?.id;
   if (response.ok && typeof id === "string") {
     const caller: V1Caller = {
-      cardSource: cardSourceFor(env, parseBearer(authorization)),
+      cardSource: cardSourceFor(env, undefined, resource),
+      rateLimitKey: `convex:${hash}`,
       teakUserId: id,
     };
     await copyFirstVisit(env, id);

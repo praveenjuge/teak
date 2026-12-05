@@ -216,7 +216,7 @@ export const COPY_SPECS: readonly CopySpec[] = [
 /** Component tables the copy leaves behind: the rate limiter's, which has no home. */
 export const NOT_COPIED_COMPONENT_TABLES: Record<string, string> = {
   "rateLimiterV2:rateLimits":
-    "No home. Rate limits move to the Workers Rate Limiting binding and per-user quotas in the vault (phase 13); a moved account starts with fresh windows.",
+    "No home. Rate limits move to the Workers Rate Limiting binding and per-user quotas in the vault; a moved account starts with fresh windows.",
 };
 
 const codecs = new Map<string, TableCodec>(

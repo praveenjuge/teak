@@ -315,9 +315,28 @@ export interface DispatchParams {
   signature: string;
 }
 
-export interface WorkflowOriginParams {
-  convexSiteUrl: string;
-}
+/**
+ * Where a run reads and writes: a Convex deployment's HTTP origin, through
+ * its signed workflow gateway, or, for an account on teak-api, the account's
+ * vault (its Teak user ID), through teak-api's `WorkflowGateway` over a
+ * service binding. Exactly one is set.
+ */
+export type WorkflowOriginParams =
+  | { convexSiteUrl: string; vault?: undefined }
+  | { convexSiteUrl?: undefined; vault: string };
+
+const VAULT_NAME = /^[A-Za-z0-9_-]{1,200}$/u;
+
+/** A Teak user ID that can name a vault. */
+export const isVaultName = (value: unknown): value is string =>
+  typeof value === "string" && VAULT_NAME.test(value);
+
+/**
+ * Names a run's backend in logs and AI usage: the Convex origin, or
+ * `teak-api` for a vault.
+ */
+export const workflowOriginLabel = (origin: WorkflowOriginParams): string =>
+  origin.convexSiteUrl ?? "teak-api";
 
 export const normalizeConvexSiteUrl = (value: unknown): string | null => {
   if (typeof value !== "string" || value.length > 300) {

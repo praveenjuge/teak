@@ -5,12 +5,10 @@ import type {
 } from "@teak/convex/shared/analytics";
 import {
   cardProcessingInstanceId,
-  filesExportKeyRoot,
-  filesUserKeyRoot,
   MAX_DISPATCH_DELETE_KEYS,
-  parseFilesKeyPrefix,
 } from "@teak/files-protocol";
 import { and, eq } from "drizzle-orm";
+import { assertKeyInNamespace } from "../background/core";
 import { cards, workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "./context";
 
@@ -18,8 +16,8 @@ import type { WriteContext } from "./context";
 // in the same transaction (`workflowDispatch/outbox.ts`,
 // `card/processingRuns.ts`, `storage/objectDeletion.ts`,
 // `telemetry/schedule.ts`): card-processing runs, stored objects to delete
-// and backend analytics events. Phase 13 flushes the outbox to the Core
-// Worker on the vault's alarm; until then rows wait as `pending`.
+// and backend analytics events. The vault's alarm hands due rows to the
+// Core Worker (src/background/dispatch.ts).
 
 type CardDoc = Doc<"cards">;
 type DispatchDoc = Doc<"workflowDispatches">;
@@ -28,14 +26,18 @@ type DispatchDoc = Doc<"workflowDispatches">;
  * Work teak-api records that Convex starts some other way (an action it
  * schedules, or a call inside a Workflow step): an edge identity cache entry
  * to drop, a deleted account's vectors and its PostHog person, and a new
- * account's onboarding cards, whose files the Core Worker stores. Phase 13's
- * dispatcher sends them with the rest.
+ * account's onboarding cards, whose files the Core Worker stores. The vault
+ * does these itself when they come due (`call` kinds in
+ * src/background/dispatch.ts).
  */
 export type TeakApiDispatchKind =
   | "purgeEdgeIdentity"
   | "purgeUserVectors"
   | "deleteAnalyticsPerson"
-  | "addOnboardingCards";
+  | "addOnboardingCards"
+  | "anchorPendingHighlights"
+  | "cleanupImport"
+  | "retryEmailAttachment";
 
 interface NewDispatch {
   cardId?: string;
@@ -61,19 +63,6 @@ export const insertDispatch = (
     state: "pending",
   });
 
-/** `assertR2KeyInNamespace`: Teak only deletes keys it built. */
-const assertKeyInNamespace = (ctx: WriteContext, key: string) => {
-  const prefix = parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX);
-  if (
-    !(
-      key.startsWith(filesUserKeyRoot(prefix)) ||
-      key.startsWith(filesExportKeyRoot(prefix))
-    )
-  ) {
-    throw new Error("invalid_storage_key_namespace");
-  }
-};
-
 /**
  * `queueObjectDeletion`: queues stored objects to delete, in batches the
  * Core Worker takes. Missing and repeated keys are skipped.
@@ -87,7 +76,7 @@ export const queueObjectDeletion = (
     ...new Set(listed.filter((key): key is string => Boolean(key))),
   ];
   for (const key of usable) {
-    assertKeyInNamespace(ctx, key);
+    assertKeyInNamespace(ctx.env, key);
   }
   for (let i = 0; i < usable.length; i += MAX_DISPATCH_DELETE_KEYS) {
     insertDispatch(ctx, {
@@ -101,8 +90,8 @@ export const queueObjectDeletion = (
 
 /**
  * `queueBackendEvent`: one backend analytics event for the Core Worker to
- * send to PostHog. Phase 13 sends it only where capture is on, as Convex
- * queues one only then.
+ * send to PostHog. The dispatcher sends it only where capture is on
+ * (`POSTHOG_PROJECT_TOKEN`), as Convex queues one only then.
  */
 export const queueBackendEvent = <Name extends ServerEventName>(
   ctx: WriteContext,

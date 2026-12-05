@@ -5,7 +5,8 @@ import {
 } from "../../../../apps/core-worker/src/email/index";
 import type { InboundMessage } from "../../../../apps/core-worker/src/email/types";
 import { clientFor, createAccount, expectVault, gotoApp } from "../helpers/app";
-import { awaitsTeakApi, env } from "../helpers/env";
+import { onTeakApi } from "../helpers/backend";
+import { coreWorkerUrl, env } from "../helpers/env";
 import { expect, test } from "../helpers/test";
 
 const PDF = Buffer.from(
@@ -52,8 +53,33 @@ const message = (from: string, marker: string, dmarc = "pass") => {
   return { inbound, rejections };
 };
 
-const deliver = (inbound: InboundMessage) =>
-  handleEmail(
+/**
+ * Hands a message to the Core Worker's email handler. On a Convex stack the
+ * handler runs here with the stack's settings; on a teak-api stack it runs
+ * in the local Core Worker (wrangler's local email route), which reaches
+ * teak-api over its service binding, as Email Routing reaches it deployed.
+ */
+const deliver = async (inbound: InboundMessage) => {
+  if (onTeakApi()) {
+    const url = new URL("/cdn-cgi/local/email", coreWorkerUrl());
+    url.searchParams.set("from", inbound.from);
+    url.searchParams.set("to", inbound.to);
+    const response = await fetch(url, {
+      body: inbound.raw as string,
+      method: "POST",
+    });
+    const answer = await response.text();
+    const rejected = /rejected email with the following reason: (.*)$/u.exec(
+      answer
+    );
+    if (rejected?.[1]) {
+      inbound.setReject(rejected[1]);
+    } else if (!response.ok) {
+      throw new Error(`email handler failed: ${response.status} ${answer}`);
+    }
+    return;
+  }
+  await handleEmail(
     inbound,
     {
       CONVEX_SITE_URL: env.apiUrl,
@@ -69,12 +95,9 @@ const deliver = (inbound: InboundMessage) =>
       timeout: (ms) => AbortSignal.timeout(ms),
     }
   );
+};
 
 test("save by email: turn it on, then mail and its attachment become cards", {
-  skip: awaitsTeakApi(
-    "save by email, which reaches the backend through the Core Worker,",
-    13
-  ),
   timeout: 300_000,
 }, async ({ browser, screen }) => {
   const account = await createAccount({ browser, screen }, "email");

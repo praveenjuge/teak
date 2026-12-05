@@ -13,3 +13,6 @@ export class WorkflowEntrypoint<Env = unknown> {
     this.env = env;
   }
 }
+
+/** A service binding's entrypoint (the Core Worker's `TeakApiBackground`). */
+export class WorkerEntrypoint<Env = unknown> extends WorkflowEntrypoint<Env> {}

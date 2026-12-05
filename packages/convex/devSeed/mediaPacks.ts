@@ -1,6 +1,6 @@
 import type { MutationCtx } from "../_generated/server";
 import type { DevScenarioCardDef } from "../card/defaultCards";
-import { planEmailCards } from "../inbound/emailContent";
+import { planEmailCards } from "../shared/emailContent";
 import type { RemoteDetails } from "../shared/linkCategory/remoteDetails";
 import {
   classifyLinkCategory,

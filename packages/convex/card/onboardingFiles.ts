@@ -1,21 +1,12 @@
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { type ActionCtx, internalAction } from "../_generated/server";
+import {
+  type OnboardingStored,
+  planOnboardingFiles,
+} from "../shared/onboarding/cards";
 import { callCoreWorkerOp } from "../storage/coreWorkerClient";
 import { buildR2ObjectKey } from "../storage/r2";
-import {
-  ONBOARDING_CARDS,
-  type OnboardingSlot,
-  type OnboardingStored,
-} from "./defaultCards";
-
-const SLOT_ROLES: Record<OnboardingSlot, string> = {
-  file: "file",
-  linkImage: "link-preview-image",
-  screenshot: "screenshot",
-  scrub: "scrub",
-  thumbnail: "thumbnail",
-};
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -29,20 +20,9 @@ const deleteObjects = (keys: string[]) =>
       );
 
 const planFiles = (userId: string) =>
-  ONBOARDING_CARDS.filter((card) => card.uploads?.length).map((card) => ({
-    onboarding: card.onboarding,
-    files: (card.uploads ?? []).map((upload) => ({
-      contentType: upload.mimeType,
-      key: buildR2ObjectKey({
-        userId,
-        cardId: "stored",
-        role: SLOT_ROLES[upload.slot],
-        fileName: upload.name,
-      }),
-      slot: upload.slot,
-      source: upload.source,
-    })),
-  }));
+  planOnboardingFiles(({ fileName, role }) =>
+    buildR2ObjectKey({ userId, cardId: "stored", role, fileName })
+  );
 
 const storeOnboardingFiles = async (
   ctx: Pick<ActionCtx, "runMutation">,

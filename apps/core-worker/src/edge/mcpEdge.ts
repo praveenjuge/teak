@@ -1,9 +1,9 @@
+import { readResponseTextWithinLimit } from "@teak/convex/shared/boundedResponse";
 import {
   answerProtocolMessage,
   MAX_MCP_JSON_RPC_BATCH,
   MCP_CORS_HEADERS,
-} from "@teak/convex/mcp/protocol";
-import { readResponseTextWithinLimit } from "@teak/convex/shared/boundedResponse";
+} from "@teak/convex/shared/mcp/protocol";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
 import type { EdgeIdentity } from "./edgeIdentity";
 

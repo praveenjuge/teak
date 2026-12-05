@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { coreWorkerOrigin } from "@teak/scripts/dev/local-stack/config";
 import {
   PRODUCTION_APP_URL,
   PRODUCTION_SITE_URL,
@@ -54,15 +55,17 @@ export const stackAppUrl = (): string =>
 
 export const stackMode = () => readStackState(ROOT)?.mode;
 
-/**
- * A skip reason for a spec whose feature teak-api serves only from a later
- * phase of the move off Convex, while the stack's API is teak-api
- * (`e2e:stack --teak-api`); false on Convex, where every spec runs.
- */
-export const awaitsTeakApi = (what: string, phase: number): string | false =>
-  readStackState(ROOT)?.backend === "teak-api"
-    ? `teak-api serves ${what} from phase ${phase}`
-    : false;
+/** The stack's backend: Convex, or teak-api (`e2e:stack --teak-api`). */
+export const stackBackend = () => readStackState(ROOT)?.backend ?? "convex";
+
+/** The local Core Worker's origin, which wrangler serves its handlers on. */
+export const coreWorkerUrl = (): string => {
+  const ports = readStackState(ROOT)?.ports;
+  if (!ports) {
+    throw new Error("No local stack is running for this checkout.");
+  }
+  return coreWorkerOrigin(ports);
+};
 
 let urls: E2eUrls | undefined;
 const current = () => {

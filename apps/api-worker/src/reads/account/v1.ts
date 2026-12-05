@@ -43,7 +43,10 @@ const profileFor = async (ctx: ReadContext, teakUserId: string) => {
 };
 
 /** `serializeExport`. */
-const serializeExport = (job: ExportSummary, downloadUrl: string | null) => ({
+export const serializeExport = (
+  job: ExportSummary,
+  downloadUrl: string | null
+) => ({
   id: job.id,
   status: job.status,
   stage: job.stage ?? null,

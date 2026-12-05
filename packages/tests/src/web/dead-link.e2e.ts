@@ -3,7 +3,6 @@ import type { AddressInfo } from "node:net";
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
 import { gotoApp } from "../helpers/app";
-import { awaitsTeakApi } from "../helpers/env";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -39,9 +38,12 @@ const startGoneSite = async () => {
 };
 
 describe("Opening a link whose page is gone", () => {
-  test("shows Teak's archived copy, sandboxed with no scripts", {
-    skip: awaitsTeakApi("link checks and saved page copies", 13),
-  }, async ({ browser, library, screen, webAccount }) => {
+  test("shows Teak's archived copy, sandboxed with no scripts", async ({
+    browser,
+    library,
+    screen,
+    webAccount,
+  }) => {
     const site = await startGoneSite();
     try {
       await seedScenario(webAccount, "dead-links", { origin: site.origin });

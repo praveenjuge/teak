@@ -99,9 +99,13 @@ describe("enqueueAiBackfill", () => {
     const { queue, sent } = fakeQueue();
     const env = testEnv({ AI_BACKFILL: queue });
 
-    const queued = await enqueueAiBackfill(env, TEST_CONVEX_SITE_URL, {
-      convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
-    });
+    const queued = await enqueueAiBackfill(
+      env,
+      { convexSiteUrl: TEST_CONVEX_SITE_URL },
+      {
+        convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
+      }
+    );
 
     expect(queued).toBe(2);
     expect(sent).toEqual([
@@ -114,9 +118,13 @@ describe("enqueueAiBackfill", () => {
     const convex = createFakeConvex({});
     const env = testEnv();
     await expect(
-      enqueueAiBackfill(env, TEST_CONVEX_SITE_URL, {
-        convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
-      })
+      enqueueAiBackfill(
+        env,
+        { convexSiteUrl: TEST_CONVEX_SITE_URL },
+        {
+          convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
+        }
+      )
     ).rejects.toThrow("ai_backfill_queue_missing");
     expect(convex.calls).toEqual([]);
   });
@@ -146,9 +154,13 @@ describe("enqueueAiBackfill", () => {
     const env = testEnv({ AI_BACKFILL: queue });
 
     await expect(
-      enqueueAiBackfill(env, TEST_CONVEX_SITE_URL, {
-        convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
-      })
+      enqueueAiBackfill(
+        env,
+        { convexSiteUrl: TEST_CONVEX_SITE_URL },
+        {
+          convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
+        }
+      )
     ).rejects.toThrow("queue_unavailable");
     expect(attempts).toEqual({ c1: 0, c2: 2 });
   });

@@ -1,4 +1,9 @@
 import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import { EXPORT_V1_WRITES } from "../../background/exports/app";
+import {
+  UPLOAD_V1_FAILURE_MESSAGES,
+  UPLOAD_V1_WRITES,
+} from "../../background/uploads/registry";
 import { ReadError, type ReadResponse } from "../../reads/appApi";
 import { gatewayHeaders, respond, V1Error } from "../../reads/v1/envelope";
 import { FOLDER_V1_FAILURE_MESSAGES, FOLDER_V1_WRITES } from "../folders/v1";
@@ -104,6 +109,8 @@ const V1_WRITES = new Map(
     ...FOLDER_V1_WRITES,
     ...TAG_V1_WRITES,
     ...HIGHLIGHT_V1_WRITES,
+    ...EXPORT_V1_WRITES,
+    ...UPLOAD_V1_WRITES,
   }) as [PublicApiOperationId, V1Write][]
 );
 
@@ -112,6 +119,7 @@ const FAILURE_MESSAGES: Partial<Record<PublicApiOperationId, string>> = {
   ...FOLDER_V1_FAILURE_MESSAGES,
   ...TAG_V1_FAILURE_MESSAGES,
   ...HIGHLIGHT_V1_FAILURE_MESSAGES,
+  ...UPLOAD_V1_FAILURE_MESSAGES,
 };
 
 /** Whether teak-api serves this `/v1` write. */

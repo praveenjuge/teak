@@ -1,3 +1,9 @@
+import { EXPORT_ACCOUNT_WRITES } from "../../background/exports/app";
+import { IMPORT_ACCOUNT_WRITES } from "../../background/imports/app";
+import { LINK_CHECK_WRITES } from "../../background/links/linkCheck";
+import { PROCESSING_ACCOUNT_WRITES } from "../../background/processing/reprocess";
+import { UPLOAD_ACCOUNT_WRITES } from "../../background/uploads/registry";
+import { SEARCH_ACTIONS } from "../search/actions";
 import { API_KEY_WRITES } from "./apiKeys";
 import { BILLING_WRITES } from "./billing";
 import type { AccountWrites } from "./context";
@@ -12,4 +18,10 @@ export const ACCOUNT_WRITES: AccountWrites = {
   ...BILLING_WRITES,
   ...WORKOS_WRITES,
   ...DELETION_WRITES,
+  ...SEARCH_ACTIONS,
+  ...PROCESSING_ACCOUNT_WRITES,
+  ...EXPORT_ACCOUNT_WRITES,
+  ...IMPORT_ACCOUNT_WRITES,
+  ...LINK_CHECK_WRITES,
+  ...UPLOAD_ACCOUNT_WRITES,
 };

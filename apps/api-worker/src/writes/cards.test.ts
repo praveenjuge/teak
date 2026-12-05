@@ -318,7 +318,7 @@ describe("deleting for good", () => {
     expect(documents(world, vault.cardTombstones)).toMatchObject([
       { cardId: id },
     ]);
-    // The vector's row stays until phase 13's job deletes the vector.
+    // The vector's row stays until the embedding job deletes the vector.
     const embeddings = documents(world, vault.cardEmbeddings);
     expect(embeddings.filter((row) => row.pendingVectorDeleteAt)).toHaveLength(
       1

@@ -150,7 +150,9 @@ export const startStack = async (
     }
   );
   const log = createWriteStream(STACK_LOG_PATH);
-  const coreWorker = startCoreWorker(ports, log, env);
+  const coreWorker = startCoreWorker(ports, log, env, {
+    teakApi: backend === "teak-api",
+  });
   let teakApi: RunningTeakApi | null = null;
   for (const stream of [convex.stdout, convex.stderr]) {
     stream?.pipe(log);

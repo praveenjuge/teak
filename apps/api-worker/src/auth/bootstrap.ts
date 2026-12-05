@@ -34,7 +34,7 @@ import { copyFirstVisit, takesV1CredentialsViaConvex } from "./v1Caller";
 // are open, then answer whether the session may use it. The owner is a D1
 // `users` row; a new account's vault starts its setup (`startVaultSetup`)
 // and queues its `user_signed_up` event and its onboarding cards, which the
-// Core Worker stores files for (phase 13).
+// Core Worker stores files for (src/background/onboarding.ts).
 
 export type BootstrapResult =
   | { status: "ok"; teakUserId: string }

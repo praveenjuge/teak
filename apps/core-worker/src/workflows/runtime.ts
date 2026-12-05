@@ -5,12 +5,19 @@ import type {
   WorkflowCompletionStatus,
   WorkflowOriginParams,
 } from "@teak/files-protocol";
-import { type ConvexRpc, createConvexRpc } from "../convexRpc";
+import {
+  type ConvexRpc,
+  createWorkflowRpc,
+  type TeakApiGatewayEnv,
+} from "../convexRpc";
 import { errorMessage } from "../errors";
 import type { FilesOpsEnv } from "../ops";
 import type { TelemetryEnvVars } from "../telemetry";
 
-export interface BackgroundEnv extends FilesOpsEnv, TelemetryEnvVars {
+export interface BackgroundEnv
+  extends FilesOpsEnv,
+    TeakApiGatewayEnv,
+    TelemetryEnvVars {
   AI_BACKFILL?: Queue<unknown>;
   AI_USAGE?: AnalyticsEngineDataset;
   R2_EVENTS?: Queue<unknown>;
@@ -41,10 +48,18 @@ export interface WorkflowRun<Params> {
   step: Steps;
 }
 
+/** Only the origin fields of a run's params: a Convex deployment or a vault. */
+export const workflowOrigin = (
+  params: WorkflowOriginParams
+): WorkflowOriginParams =>
+  params.vault === undefined
+    ? { convexSiteUrl: params.convexSiteUrl }
+    : { vault: params.vault };
+
 export const convexFor = (
   env: BackgroundEnv,
   params: WorkflowOriginParams
-): ConvexRpc => createConvexRpc(env, params.convexSiteUrl);
+): ConvexRpc => createWorkflowRpc(env, workflowOrigin(params));
 
 export const CONVEX_STEP: StepConfig = {
   retries: { backoff: "exponential", delay: "5 seconds", limit: 8 },

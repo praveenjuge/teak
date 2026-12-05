@@ -71,10 +71,21 @@ const localName = (name: string) => name.replace(/^teak-/, "teak-e2e-");
 
 const FAKE_AI_WORKER = "teak-e2e-fake-ai";
 
+/** The local teak-api's name (`teakApiConfig`, kind `e2e`). */
+const E2E_TEAK_API_WORKER = "teak-api-e2e";
+
 /** The local Core Worker's name, which teak-api's `CORE` binding names. */
 export const E2E_CORE_WORKER = "teak-files-e2e";
 
-export const coreWorkerConfigs = (ports: StackPorts) => {
+/**
+ * `teakApi`: the stack runs teak-api too, so Save by email goes there
+ * (`inboundTarget`, apps/core-worker/src/email/target.ts) over its
+ * `InboundEmail` entrypoint instead of to local Convex.
+ */
+export const coreWorkerConfigs = (
+  ports: StackPorts,
+  { teakApi = false }: { teakApi?: boolean } = {}
+) => {
   const deployed = readDeployedWorker();
   const compatibilityDate = deployed.compatibility_date;
   const urls = stackUrls(ports);
@@ -140,11 +151,27 @@ export const coreWorkerConfigs = (ports: StackPorts) => {
     ],
     services: [
       { binding: "AI", service: FAKE_AI_WORKER },
+      // teak-api's workflow gateway, for runs a local vault started; unused
+      // while the stack runs without teak-api.
+      {
+        binding: "TEAK_API_GATEWAY",
+        entrypoint: "WorkflowGateway",
+        service: E2E_TEAK_API_WORKER,
+      },
       {
         binding: "CARD_VECTORS_0",
         entrypoint: "FakeVectorize",
         service: FAKE_AI_WORKER,
       },
+      ...(teakApi
+        ? [
+            {
+              binding: "TEAK_API_INBOUND",
+              entrypoint: "InboundEmail",
+              service: E2E_TEAK_API_WORKER,
+            },
+          ]
+        : []),
     ],
     images: { binding: "IMAGES" },
     triggers: { crons: deployed.triggers.crons },
@@ -159,6 +186,7 @@ export const coreWorkerConfigs = (ports: StackPorts) => {
       API_UPSTREAM_ORIGIN: urls.apiOrigin,
       MEDIA_RENDERER_INSTANCES: "1",
       LINK_FETCHER_INSTANCES: "1",
+      ...(teakApi ? { INBOUND_BACKEND: "teak-api" } : {}),
     },
   };
   const fakeAi = {
@@ -181,12 +209,13 @@ export interface RunningCoreWorker {
 export const startCoreWorker = (
   ports: StackPorts,
   log: NodeJS.WritableStream,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  options: { teakApi?: boolean } = {}
 ): RunningCoreWorker => {
   rmSync(STATE_DIR, { force: true, recursive: true });
   mkdirSync(STATE_DIR, { recursive: true });
   mkdirSync(WRANGLER_REGISTRY, { recursive: true });
-  const { fakeAi, worker } = coreWorkerConfigs(ports);
+  const { fakeAi, worker } = coreWorkerConfigs(ports, options);
   const workerConfig = join(STATE_DIR, "wrangler.json");
   const fakeAiConfig = join(STATE_DIR, "fake-ai.wrangler.json");
   writeFileSync(workerConfig, `${JSON.stringify(worker, null, 2)}\n`);

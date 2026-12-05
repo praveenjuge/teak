@@ -20,16 +20,16 @@ type VaultReader = Pick<ReadContext, "vault">;
 /** `RECENT_JOBS_SCAN`. */
 const RECENT_JOBS_SCAN = 50;
 /** `EXPORT_QUOTA_WINDOW_MS`: one export a week. */
-const EXPORT_QUOTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+export const EXPORT_QUOTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 /** `DOWNLOAD_URL_TTL_SECONDS`. */
-const DOWNLOAD_URL_TTL_SECONDS = 15 * 60;
-const ACTIVE_EXPORT_STATUSES: readonly string[] = ["pending", "running"];
+export const DOWNLOAD_URL_TTL_SECONDS = 15 * 60;
+export const ACTIVE_EXPORT_STATUSES: readonly string[] = ["pending", "running"];
 
 const isExpired = (expiresAt: number | undefined, now: number) =>
   expiresAt !== undefined && now >= expiresAt;
 
 /** `summarizeJob`, without the fields a job doesn't have. */
-const summarizeJob = (job: ExportJobDoc, now: number) => {
+export const summarizeJob = (job: ExportJobDoc, now: number) => {
   const summary = {
     id: job._id,
     status: job.status,
@@ -56,7 +56,7 @@ const summarizeJob = (job: ExportJobDoc, now: number) => {
 
 export type ExportSummary = ReturnType<typeof summarizeJob>;
 
-const newestJobs = (ctx: VaultReader, status?: string) =>
+export const newestJobs = (ctx: VaultReader, status?: string) =>
   documentsFrom<ExportJobDoc>(
     exportJobs,
     ctx.vault
@@ -76,7 +76,7 @@ const newestJobs = (ctx: VaultReader, status?: string) =>
  * `readLastSuccessfulAt`: when the quota was last spent, from the recent
  * jobs and the recent ready ones.
  */
-const lastSuccessfulAt = (ctx: VaultReader, recent: ExportJobDoc[]) => {
+export const lastSuccessfulAt = (ctx: VaultReader, recent: ExportJobDoc[]) => {
   const byStatus = documentsFrom<ExportJobDoc>(
     exportJobs,
     ctx.vault

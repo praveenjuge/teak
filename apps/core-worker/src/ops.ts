@@ -597,7 +597,11 @@ const aiUsageParam = (
     return null;
   }
   const { convexSiteUrl, userId } = value as Record<string, unknown>;
-  const origin = allowedConvexSiteUrl(env, convexSiteUrl);
+  // teak-api's ops name their backend `teak-api` (`workflowOriginLabel`).
+  const origin =
+    convexSiteUrl === "teak-api"
+      ? convexSiteUrl
+      : allowedConvexSiteUrl(env, convexSiteUrl);
   return origin &&
     typeof userId === "string" &&
     userId.length > 0 &&

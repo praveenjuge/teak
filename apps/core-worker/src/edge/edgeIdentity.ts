@@ -1,6 +1,6 @@
 import { bearerCredentialKind, parseBearer } from "@teak/convex/shared/bearer";
+import { verifyWorkosConnectTokenSignature } from "@teak/convex/shared/workosConnectTokens";
 import { workosResourcesFor } from "@teak/convex/shared/workosResources";
-import { verifyWorkosConnectTokenSignature } from "@teak/convex/workos/tokens";
 import {
   buildEdgeIdentitySigningPayload,
   EDGE_IDENTITY_MAX_TTL_SECONDS,

@@ -1,6 +1,5 @@
 import { apiFetch } from "../helpers/api";
 import { clientFor, createAccount, gotoApp, reloadApp } from "../helpers/app";
-import { awaitsTeakApi } from "../helpers/env";
 import {
   describe,
   expect,
@@ -13,6 +12,8 @@ import { DIALOG_EDITOR, goToEnd } from "../web/editor-library";
 const enterSearch = async (screen: Screen, query: string) => {
   const search = screen.getByRole("combobox");
   await search.fill(query);
+  // Closes the suggestions, which can list a card's tags over the grid.
+  await search.press("Tab");
 };
 
 const searchFor = async ({ browser, screen }: Surface, query: string) => {
@@ -192,9 +193,6 @@ https://example.com/editor
       url: "https://example.com",
     });
     await searchForVisibleCard(surface, marker, /^example\.com$/);
-    if (awaitsTeakApi("link metadata, which card processing writes,", 13)) {
-      return;
-    }
     await expect
       .poll(
         async () => {

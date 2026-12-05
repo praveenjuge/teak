@@ -56,6 +56,8 @@ const env = (extra: Partial<Env> = {}) =>
             serveRead(world.stores, world.env, call),
           serveWrite: (call: WriteCall) =>
             serveWrite(world.writeStores, world.env, call),
+          // The caller's own `/v1` limit, never spent in these tests.
+          chargeApiRequest: () => Promise.resolve({ ok: true }),
         };
       },
     },
@@ -114,16 +116,21 @@ describe("POST /app/<mutation>", () => {
     ]);
   });
 
-  test("serves no write where writes are off, nor one not ported", async () => {
+  test("serves no write where writes are off", async () => {
     const off = await appWrite(
       "/app/cards/createCard",
       { content: "x" },
       { TEAK_API_SERVES_WRITES: undefined }
     );
     expect(off.status).toBe(501);
-    const notPorted = await appWrite("/app/dataExport/startExport", {});
-    expect(notPorted.status).toBe(501);
+    const exportOff = await appWrite(
+      "/app/dataExport/startExport",
+      {},
+      { TEAK_API_SERVES_WRITES: undefined }
+    );
+    expect(exportOff.status).toBe(501);
     expect(documents(world, vault.cards)).toEqual([]);
+    expect(documents(world, vault.exportJobs)).toEqual([]);
   });
 
   test("never writes for a shadow call", async () => {
@@ -262,5 +269,62 @@ describe("/v1 with writes on", () => {
       env({ TEAK_API_SERVES_WRITES: undefined })
     );
     expect(response.status).toBe(501);
+  });
+});
+
+describe("writes for listed accounts only", () => {
+  const mintKey = async () =>
+    (
+      await insertKey(drizzle(world.d1, { schema: globalSchema }), {
+        name: "Default API key",
+        now: Date.now(),
+        ownerId: TEAK_USER,
+        scopes: ["full_access"],
+      })
+    ).key;
+  const v1Create = async (key: string, extra: Partial<Env>) =>
+    await app.request(
+      "/v1/cards",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ content: "From a listed account" }),
+      },
+      env(extra)
+    );
+  const darkExcept = (accounts?: string): Partial<Env> => ({
+    TEAK_API_SERVES_WRITES: undefined,
+    TEAK_API_WRITE_ACCOUNTS: accounts,
+  });
+
+  test("a listed account writes while every other stays refused", async () => {
+    fakeConvex();
+    const key = await mintKey();
+    expect((await v1Create(key, darkExcept(TEAK_USER))).status).toBe(200);
+    expect(
+      (
+        await appWrite(
+          "/app/cards/createCard",
+          { content: "From the app" },
+          darkExcept(` teak_someone , ${TEAK_USER}`)
+        )
+      ).status
+    ).toBe(200);
+    expect((await v1Create(key, darkExcept("teak_someone"))).status).toBe(501);
+    expect(
+      (
+        await appWrite(
+          "/app/cards/createCard",
+          { content: "Refused" },
+          darkExcept("teak_someone")
+        )
+      ).status
+    ).toBe(501);
+    expect((await v1Create(key, darkExcept())).status).toBe(501);
+    expect(
+      documents(world, vault.cards)
+        .map((card) => card.content)
+        .sort()
+    ).toEqual(["From a listed account", "From the app"]);
   });
 });

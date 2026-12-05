@@ -3,13 +3,15 @@ import { seedWorkosOwner } from "../../__tests__/helpers/workosOwner.test-utils"
 import { api, internal } from "../../_generated/api";
 import {
   ONBOARDING_BACKSTOP_MS,
+  startVaultSetup,
+} from "../../card/defaultCards";
+import { readCardTranscript } from "../../card/textContents";
+import {
   ONBOARDING_CARDS,
   ONBOARDING_FOLDER,
   ONBOARDING_SMART_FOLDER,
   ONBOARDING_TAG,
-  startVaultSetup,
-} from "../../card/defaultCards";
-import { readCardTranscript } from "../../card/textContents";
+} from "../../shared/onboarding/cards";
 import { buildR2ObjectKey } from "../../storage/r2";
 import { newBackend, workosIdentity } from "../helpers.testUtils";
 

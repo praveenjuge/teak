@@ -4,8 +4,8 @@
  * packages/convex/publicApi/http/serializers.ts).
  */
 
-import type { TeakToolName } from "@teak/convex/mcp/catalog";
 import { type CardType, cardTypes } from "@teak/convex/shared/constants";
+import type { TeakToolName } from "@teak/convex/shared/mcp/catalog";
 import type { Card } from "teak-sdk";
 
 export type { CardType } from "@teak/convex/shared/constants";

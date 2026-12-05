@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { TEAK_APP_HTML } from "../../mcp/appHtml.generated";
+import { handleMcpV1Request } from "../../mcp/httpServer";
+import { TEAK_APP_HTML } from "../../shared/mcp/appHtml.generated";
 import {
   TEAK_APP_RESOURCE,
   TEAK_APP_RESOURCE_URI,
-} from "../../mcp/appResource";
-import { TEAK_V1_TOOLS } from "../../mcp/catalog";
-import { handleMcpV1Request } from "../../mcp/httpServer";
+} from "../../shared/mcp/appResource";
+import { TEAK_V1_TOOLS } from "../../shared/mcp/catalog";
 import {
   answerProtocolMessage,
   buildInitializeResult,
   jsonRpcResponse,
   MCP_CORS_HEADERS,
-} from "../../mcp/protocol";
+} from "../../shared/mcp/protocol";
 import { mockActionCtx } from "../helpers/convex.test-utils";
 import { mcpRequest, setUpMcpEnv } from "../helpers/mcp.test-utils";
 import { withMappedOwner } from "../helpers/session.test-utils";

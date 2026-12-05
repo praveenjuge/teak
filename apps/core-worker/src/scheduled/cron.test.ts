@@ -52,7 +52,7 @@ const setup = (
       { waitUntil: () => undefined },
       {
         convex: (url) => createConvexRpc(cronEnv, url, fakes.get(url)?.fetcher),
-        enqueueAiBackfill: (_env, url) => {
+        enqueueAiBackfill: (_env, { convexSiteUrl: url }) => {
           calls.push(`ai-backfill ${url}`);
           return Promise.resolve(3);
         },
@@ -206,7 +206,7 @@ describe("Cron Triggers", () => {
 
   test("one deployment's failure doesn't stop another", async () => {
     const { calls, run } = setup({
-      enqueueAiBackfill: (_env, url) => {
+      enqueueAiBackfill: (_env, { convexSiteUrl: url }) => {
         calls.push(`ai-backfill ${url}`);
         return url === PROD
           ? Promise.reject(new Error("claim failed"))
@@ -219,7 +219,7 @@ describe("Cron Triggers", () => {
 
   test("a deployment whose task throws synchronously doesn't stop another", async () => {
     const { calls, run } = setup({
-      enqueueAiBackfill: (_env, url) => {
+      enqueueAiBackfill: (_env, { convexSiteUrl: url }) => {
         calls.push(`ai-backfill ${url}`);
         if (url === PROD) {
           throw new Error("claim failed");

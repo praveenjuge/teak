@@ -24,6 +24,21 @@ describe("coreWorkerConfigs", () => {
     ).toBe(true);
   });
 
+  test("sends Save by email to teak-api only on a stack that runs it", () => {
+    const convex = coreWorkerConfigs(slotPorts(3)).worker;
+    expect(convex.vars).not.toHaveProperty("INBOUND_BACKEND");
+    expect(convex.services.map((service) => service.binding)).not.toContain(
+      "TEAK_API_INBOUND"
+    );
+    const teakApi = coreWorkerConfigs(slotPorts(3), { teakApi: true }).worker;
+    expect(teakApi.vars).toMatchObject({ INBOUND_BACKEND: "teak-api" });
+    expect(teakApi.services).toContainEqual({
+      binding: "TEAK_API_INBOUND",
+      entrypoint: "InboundEmail",
+      service: "teak-api-e2e",
+    });
+  });
+
   test("binds the link fetcher to the fake worker's stand-in", () => {
     const { fakeAi, worker } = coreWorkerConfigs(slotPorts(3));
     expect(worker.durable_objects.bindings).toContainEqual({

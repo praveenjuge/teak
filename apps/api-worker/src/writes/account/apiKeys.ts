@@ -25,7 +25,7 @@ import {
 // does. Convex also keeps a validation cache (`apiKeyAuthCache`); teak-api
 // reads each key's hash in one indexed D1 read, so it has none, and only the
 // edge's own identity cache has to forget a revoked key: that purge waits in
-// the vault outbox for phase 13 to send.
+// the vault's outbox.
 
 const API_KEY_NAME_DEFAULT = "Default API key";
 const MAX_ACTIVE_KEYS_PER_OWNER = 10;

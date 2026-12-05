@@ -1,11 +1,14 @@
+// WorkOS Connect (OAuth) access tokens, checked against the issuer's keys
+// with every claim Teak requires. Free of Convex, so Convex's public API,
+// teak-api (apps/api-worker) and the Core Worker's edge check them alike.
 import { createRemoteJWKSet, customFetch, errors, jwtVerify } from "jose";
-import { looksLikeAccessToken } from "../shared/bearer";
-import { isWorkosIssuer } from "../shared/oauthUrl";
+import { looksLikeAccessToken } from "./bearer";
+import { isWorkosIssuer } from "./oauthUrl";
 import {
   CONNECT_CONSENT_ID,
   WORKOS_CLIENT_ID,
   WORKOS_USER_ID,
-} from "../shared/workosIds";
+} from "./workosIds";
 
 export type WorkosResource = "api" | "mcp";
 

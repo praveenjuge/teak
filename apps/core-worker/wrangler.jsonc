@@ -235,6 +235,14 @@
       "binding": "TEAK_API",
       "service": "teak-api",
       "entrypoint": "ShadowReads"
+    },
+    // teak-api's workflow gateway (src/convexRpc.ts): a run started for an
+    // account on teak-api reads and writes its vault through it. Unused
+    // until accounts move (Stage C).
+    {
+      "binding": "TEAK_API_GATEWAY",
+      "service": "teak-api",
+      "entrypoint": "WorkflowGateway"
     }
   ],
   "secrets": {

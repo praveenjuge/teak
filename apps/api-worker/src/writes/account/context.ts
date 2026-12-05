@@ -1,5 +1,6 @@
 import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
 import type { z } from "zod";
+import type { BackgroundContext } from "../../background/context";
 import type {
   GlobalDb,
   ReadContext,
@@ -29,6 +30,11 @@ export interface AccountEnv extends ReadEnv {
 }
 
 export interface AccountContext {
+  /**
+   * Background work as the signed-in owner: Core Worker ops, D1 ownership
+   * and vault writes, as an action reaches them. Absent signed out.
+   */
+  background?: BackgroundContext;
   env: AccountEnv;
   global: GlobalDb;
   now: number;

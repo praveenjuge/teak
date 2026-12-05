@@ -1,7 +1,7 @@
 import type { ActionCtx } from "../../_generated/server";
 import type { ApiCardSource } from "../../card/createCard";
 import type { TeakUserId } from "../../securitySessions";
-import type { WorkosResource } from "../../workos/tokens";
+import type { WorkosResource } from "../../shared/workosConnectTokens";
 
 /** One authorized call to a public operation, as its handler receives it. */
 export interface PublicApiCall {

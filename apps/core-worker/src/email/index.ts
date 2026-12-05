@@ -3,7 +3,6 @@ import PostalMime from "postal-mime";
 import { type SelectedAttachment, selectAttachments } from "./attachments";
 import { verifySender } from "./auth";
 import {
-  type ConvexTarget,
   DeliveryError,
   finalizeAttachment,
   ingestEmail,
@@ -11,12 +10,14 @@ import {
   type PlannedUpload,
 } from "./convex";
 import { buildPayload, maxBodyBytes } from "./payload";
+import { type InboundTarget, inboundTarget } from "./target";
 import type { Deps, EmailEnv, InboundMessage } from "./types";
 
 // Save by email. Mail to save@<INBOUND_EMAIL_DOMAIN> from a Teak account's
-// sign-in address, proven by DMARC, becomes cards: Convex plans the body card
-// and hands back upload URLs for the attachments, which this Worker's own
-// upload route stores. Anything that can't be saved is refused while the
+// sign-in address, proven by DMARC, becomes cards: the backend (Convex, or
+// teak-api where `inboundTarget` picks it) plans the body card and hands
+// back upload URLs for the attachments, which this Worker's own upload route
+// stores. Anything that can't be saved is refused while the
 // sender's server is still connected; this Worker never sends mail. Logs carry
 // outcomes and counts only, never addresses, subjects, bodies or file names.
 
@@ -98,7 +99,7 @@ export const isIncomplete = (counts: Record<string, number>): boolean =>
  */
 export const uploadAttachments = async (
   deps: Deps,
-  target: ConvexTarget,
+  target: InboundTarget,
   receiptKey: string,
   uploads: PlannedUpload[],
   attachments: SelectedAttachment[]
@@ -164,9 +165,8 @@ export const handleEmail = async (
     reject("too_big", REJECT_TOO_BIG);
     return;
   }
-  const secret = env.EMAIL_INBOUND_SIGNING_SECRET;
-  const siteUrl = env.CONVEX_SITE_URL;
-  if (!(secret && siteUrl)) {
+  const target = inboundTarget(env);
+  if (!target) {
     // Thrown, so the sender retries once the Worker is configured.
     throw new Error("email_worker_not_configured");
   }
@@ -183,7 +183,6 @@ export const handleEmail = async (
     return;
   }
   const attachments = selectAttachments(email);
-  const target = { secret, siteUrl };
   const result = await ingestEmail(
     deps,
     target,
