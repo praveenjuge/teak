@@ -223,6 +223,16 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: 'The oldest Android app version, like 1.0.98, that auth:getAuthMode reports. Builds with the check (1.0.98 and later) show "Update Teak" below it and stop syncing; older builds and the backend ignore it, so it rejects no request. Unset blocks nothing. Set with `bunx convex env set MINIMUM_ANDROID_APP_VERSION 1.0.98`.',
   }),
+  spec("OLD_BUILDS_MUST_UPDATE", {
+    owners: ["@teak/convex"],
+    targets: ["convex"],
+    profiles: ["production"],
+    secret: false,
+    validation: "string",
+    providers: ["convex-dashboard"],
+    required: false,
+    note: 'true tells every Teak 1.0.97 and older to update: those builds call Convex over its WebSocket, so a signed-in session the app API has never served (appApiSessions.ts) answers "Update Teak", whichever backend its account is on. The app API records each session it serves while this is on. Set with `bunx convex env set OLD_BUILDS_MUST_UPDATE true`; remove it to let old builds sync again.',
+  }),
   spec("POLAR_ACCESS_TOKEN", {
     owners: ["@teak/convex", "@teak/api-worker"],
     targets: ["convex", "api-worker"],

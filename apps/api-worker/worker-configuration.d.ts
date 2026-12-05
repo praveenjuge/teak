@@ -8,6 +8,8 @@ interface __BaseEnv_Env {
 	WORKOS_CLIENT_ID: "client_01M46HC8K0DD50SC59QX9DV3MX";
 	WORKOS_AUTHKIT_DOMAIN: "https://teak.authkit.app";
 	NEW_ACCOUNT_BACKEND: "convex";
+	MINIMUM_APPLE_APP_VERSION: "1.0.99";
+	MINIMUM_ANDROID_APP_VERSION: "1.0.99";
 	USER_VAULT: DurableObjectNamespace<import("./src/index").UserVault>;
 	CORE: Fetcher /* core-worker */;
 	CORE_BACKGROUND: Service /* entrypoint TeakApiBackground from core-worker */;
@@ -24,7 +26,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "WORKOS_CLIENT_ID" | "WORKOS_AUTHKIT_DOMAIN" | "NEW_ACCOUNT_BACKEND">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "WORKOS_CLIENT_ID" | "WORKOS_AUTHKIT_DOMAIN" | "NEW_ACCOUNT_BACKEND" | "MINIMUM_APPLE_APP_VERSION" | "MINIMUM_ANDROID_APP_VERSION">> {}
 }
 declare module "*.sql" {
 	const value: string;

@@ -82,6 +82,16 @@ async function readCallerIdentity(
   }
 }
 
+/** The caller's AuthKit session ID, or null for any other caller. */
+export async function getCallerSessionId(
+  ctx: Pick<ActionCtx, "auth">
+): Promise<string | null> {
+  const identity = await readCallerIdentity(ctx);
+  return (
+    readWorkosSessionClaims(identity, readWorkosClientId())?.sessionId ?? null
+  );
+}
+
 export async function getWorkosBootstrapIdentity(ctx: Pick<ActionCtx, "auth">) {
   const identity = await readCallerIdentity(ctx);
   const claims = readWorkosSessionClaims(identity, readWorkosClientId());
@@ -163,6 +173,7 @@ export async function getSessionUser(
     return null;
   }
   const owner = await resolveOwnerFor(ctx, {
+    sessionId: principal.sessionId,
     workosUserId: principal.workosUserId,
     verification: { kind: "session", emailVerified: principal.emailVerified },
   });

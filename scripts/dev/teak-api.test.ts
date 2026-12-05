@@ -45,6 +45,8 @@ describe("teakApiConfig", () => {
     ]);
     expect(config.vars).toEqual({
       FEATURE: "on",
+      MINIMUM_ANDROID_APP_VERSION: "1.0.99",
+      MINIMUM_APPLE_APP_VERSION: "1.0.99",
       NEW_ACCOUNT_BACKEND: "convex",
       TEAK_API_SERVES_WRITES: "true",
       WORKOS_CLIENT_ID: "client_01LOCAL",
@@ -77,6 +79,8 @@ describe("teakApiConfig", () => {
       expect(config).not.toHaveProperty(key);
     }
     expect(config.vars).toEqual({
+      MINIMUM_ANDROID_APP_VERSION: "1.0.99",
+      MINIMUM_APPLE_APP_VERSION: "1.0.99",
       NEW_ACCOUNT_BACKEND: "convex",
       TEAK_API_SERVES_WRITES: "true",
       WORKOS_CLIENT_ID: "client_01LOCAL",
@@ -106,6 +110,8 @@ describe("teakApiConfig", () => {
       teakApiConfig({ copySource, fresh: true, kind: "e2e", workos }).vars
     ).toEqual({
       CONVEX_SITE_URL: "http://127.0.0.1:3211",
+      MINIMUM_ANDROID_APP_VERSION: "1.0.99",
+      MINIMUM_APPLE_APP_VERSION: "1.0.99",
       NEW_ACCOUNT_BACKEND: "convex",
       // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
