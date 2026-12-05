@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
+import { refuseOldBuildSession } from "../appApiSessions";
 import {
-  logOwnerCall,
   logResolverDenial,
   type ResolverDenialReason,
   type ResolverVerification,
@@ -10,6 +10,8 @@ import {
 import { refuseMovedAccount } from "../movedAccount";
 
 export interface ResolveArgs {
+  /** A signed-in session's ID, which an old build's session is told apart by. */
+  sessionId?: string;
   verification: ResolverVerification;
   workosUserId: string;
 }
@@ -50,6 +52,7 @@ const resolvedOwnerValidator = v.union(
 
 export const resolveWorkosOwner = internalQuery({
   args: {
+    sessionId: v.optional(v.string()),
     workosUserId: v.string(),
     verification: v.union(
       v.object({ kind: v.literal("session"), emailVerified: v.boolean() }),
@@ -83,12 +86,11 @@ const resolve = async (
         : ("missing_mapping" as const),
     };
   }
-  await logOwnerCall({
-    moved: rows[0].movedToCloudflareAt !== undefined,
-    teakUserId: rows[0].teakUserId,
-    verification: args.verification,
-  });
-  return checkOwnerRow(rows[0], args.verification);
+  const result = checkOwnerRow(rows[0], args.verification);
+  if (result.status === "ok" && args.sessionId !== undefined) {
+    await refuseOldBuildSession(ctx, args.sessionId);
+  }
+  return result;
 };
 
 export const checkOwnerRow = (
@@ -134,11 +136,6 @@ export async function resolveStoredOwner(
   if (!row?.workosUserId) {
     return { status: "denied" as const, reason: "missing_mapping" as const };
   }
-  await logOwnerCall({
-    moved: row.movedToCloudflareAt !== undefined,
-    teakUserId: row.teakUserId,
-    verification: { kind: "stored" },
-  });
   const result = checkOwnerRow(row, { kind: "stored" });
   if (result.status === "denied") {
     await logResolverDenial({

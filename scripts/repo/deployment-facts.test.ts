@@ -23,6 +23,7 @@ const ROOT = join(import.meta.dir, "../..");
 // Each copy and how many times it names the deployment, so one URL in a file
 // switched to another deployment fails even when the file still names it.
 const PRODUCTION_COPIES: Record<string, number> = {
+  ".agents/runbooks/account-moves.md": 1,
   ".github/workflows/apple-release.yml": 1,
   ".github/workflows/extension-release.yml": 4,
   ".github/workflows/unit-tests.yml": 2,

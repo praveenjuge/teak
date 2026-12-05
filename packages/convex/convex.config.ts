@@ -23,6 +23,7 @@ const app = defineApp({
     BILLING_DISABLED: v.optional(v.string()),
     SIGNUPS_PAUSED: v.optional(v.string()),
     NEW_ACCOUNT_BACKEND: v.optional(v.string()),
+    OLD_BUILDS_MUST_UPDATE: v.optional(v.string()),
     AI_PAUSED: v.optional(v.string()),
     MINIMUM_APPLE_APP_VERSION: v.optional(v.string()),
     MINIMUM_ANDROID_APP_VERSION: v.optional(v.string()),

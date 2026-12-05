@@ -80,8 +80,20 @@ teak-api takes writes for (`src/writeAccess.ts`), and an account moves only
 with `POST /internal/accounts/<id>/move`, with Praveen's OK.
 `TEAK_API_WRITE_ACCOUNTS`, the list it replaced, left the code in phase 14
 and the deployed Worker on Dec 5, 2026. `NEW_ACCOUNT_BACKEND` (teak-api var
-and Convex env, both `convex`) says where new accounts are born; flipping it
-is phase 15, and both sides flip together.
+and production Convex env) says where new accounts are born; both have said
+`cloudflare` since phase 15 (Dec 5, 2026). Order matters both ways, because
+only the backfill (`bun scripts/dev/move-account.ts backfill`) gives an
+account Convex made a routing row, and the edge sends an account without one
+where the var says. Flipping to `cloudflare`: set Convex first (it stops
+making accounts), check that no Convex `users` row is newer than the newest
+D1 `accounts.created_at` (backfill if one is), then merge the var. Sign-ups
+fail for the few minutes in between instead of a Convex account getting a
+second, empty one on teak-api. Sending new sign-ups back to Convex:
+`bunx convex env set NEW_ACCOUNT_BACKEND convex --prod` from
+`packages/convex` first, then set the var to `convex` in
+`apps/api-worker/wrangler.jsonc` and merge (Workers Builds deploys it).
+Accounts already born on teak-api stay there, but a build before 1.0.98
+calls Convex directly and could make a second account on Convex for one.
 
 teak-api's reads answer as Convex's do from the same deployment values, so
 it holds the production Convex values they depend on, put with the owner's
@@ -120,6 +132,19 @@ Worker holds two secrets naming the one account they compare,
 `TEAK_API_SHADOW_TEAK_USER_ID` and `TEAK_API_SHADOW_WORKOS_USER_ID`; deleting
 either turns them off. They are the owner's to put: shadow mode reads
 production data for that account and copies it into teak-api on a schedule.
+
+The app version gate has two parts that move together. `MINIMUM_APPLE_APP_VERSION`
+and `MINIMUM_ANDROID_APP_VERSION` (Convex env, read by `auth:getAuthMode`,
+and teak-api vars in `wrangler.jsonc`, kept equal) make builds below them
+show "Update Teak". Builds before 1.0.98 call Convex directly and only learn
+they're too old when Convex refuses them: with Convex's
+`OLD_BUILDS_MUST_UPDATE=true`, a signed-in call over Convex's own client
+answers `UPDATE_REQUIRED` unless its WorkOS session has called the app API
+first (`appApiSessions`, written by `/app`), which the web app and 1.0.98+
+builds always do; the extension and Raycast use `/v1` with their own tokens,
+which the gate doesn't read. Phase 15 sets production to 1.0.99
+and `true`. To undo, `bunx convex env remove OLD_BUILDS_MUST_UPDATE --prod`
+and put the earlier minimums back on both sides.
 
 Save by email runs in the Core Worker (`apps/core-worker/src/email`) and adds
 one secret, `EMAIL_INBOUND_SIGNING_SECRET`: one value per environment, set in

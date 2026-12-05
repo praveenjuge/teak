@@ -28,8 +28,11 @@ so once the person updates, the account can move.
    in a scratch folder outside the repository, then from `apps/api-worker`:
 
    ```bash
-   cf workers secrets update TEAK_API_ADMIN_TOKEN --worker teak-api --body @<file>
+   cf workers secrets update TEAK_API_ADMIN_TOKEN --worker teak-api --type secret_text --text "$(cat <file>)"
    ```
+
+   It takes effect within a few seconds; `status <teakUserId>` (step 2)
+   answers once it has.
 
 2. Move one account, from the repository root, with the same value in
    `TEAK_API_ADMIN_TOKEN`:
@@ -38,7 +41,8 @@ so once the person updates, the account can move.
    bun scripts/dev/move-account.ts move <teakUserId> --origin https://teak-api.praveenjuge.workers.dev
    ```
 
-   It prints each step and exits 1 when the move fails or rolls back.
+   It prints each step and exits 1 when the move fails or rolls back. A move
+   takes about two minutes, most of it two 20-second settles.
    `status <teakUserId>` prints the account's row and its moves. A rerun of a
    failed move starts over, or finishes one that failed after its commit.
 
@@ -52,7 +56,7 @@ so once the person updates, the account can move.
    Read the failed account's steps (`status`, or D1 `account_move_steps`)
    before going on.
 
-4. Delete the token, and check `/internal` answers 404 again:
+4. Delete the token, and check `status <teakUserId>` is refused again:
 
    ```bash
    cf workers secrets delete TEAK_API_ADMIN_TOKEN --worker teak-api --force
@@ -66,24 +70,38 @@ move's outcome and steps.
 
 ## Watching Convex
 
-Convex logs one line per call it resolves an owner for:
-`convex_owner_call {"account":"s_…","moved":false,"verification":"session"}`
-(`logOwnerCall` in `packages/convex/authMonitoring.ts`). `account` is a
-hash of the Teak user ID, as Convex's other auth logs use; `verification` is
-`session`, `connect` (a Connected app) or `stored` (an API key or background
-work). A moved account's line also carries `teakUserId`.
+Convex stays up after the move, and we watch it with one rough daily count
+from the totals Convex already keeps. Nothing new runs or streams for this.
 
-Convex's log stream sends these, and a `function_execution` record for every
-call, to PostHog Logs (Convex dashboard, production deployment, Settings →
-Integrations → Log streams → PostHog, with the project token from
-`.agents/guides/analytics.md`). In PostHog:
+From `packages/convex`, naming production by its deployment (a worktree's
+`.env.local` may point `--prod` at another project):
 
-| Item | What it shows |
-| --- | --- |
-| Dashboard: Convex after the move | Calls per function per day, and distinct accounts per day by how they signed in |
-| Subscription | Emails the dashboard every morning |
-| Alert: Moved account reached Convex | Fires when any `convex_owner_call` line has `"moved":true` |
+```bash
+bunx convex deployment usage --deployment uncommon-ladybug-882 --json | jq '{calls: .metrics.functionCalls.usage, databaseIoGb: .metrics.databaseIoGb.usage}'
+```
 
-A moved account reaching Convex is refused ("Update Teak"), so the alert
-means an old build on a moved account, or something that skipped the edge
-proxy. Look up the `teakUserId` in D1 `accounts` and its latest app version.
+`current_day` is the UTC day so far (Convex's usage windows are UTC) and
+`current_month` the month so far. Read it once a day, at about the same
+time, and note `current_month` each time: the difference from the last
+reading is the last day's calls and database I/O.
+
+- **Function calls** counts every query, mutation, action and HTTP call,
+  including Convex's own crons and scheduled work.
+- **Database I/O** is the data read and written, together, in GB. It's the
+  closest thing to a read and write count that Convex exposes.
+
+Before the phase 15 move, production ran about 14,000 calls and 0.17 GB of
+database I/O a day (Dec 1–4, 2026). Both should fall as accounts move.
+
+What this can't show:
+
+- Which accounts still call Convex, or how many. Nothing here names or
+  counts accounts.
+- Whether a moved account reaches Convex. Convex refuses it with "Update
+  Teak", but nothing alerts on it.
+- Which functions the calls go to, or reads apart from writes.
+- Anything within the day: a spike and its cause only show as a bigger
+  total.
+
+For any of these, read the production logs (`bunx convex logs --prod`) or
+Convex's Logs page while it happens; they aren't kept or counted.

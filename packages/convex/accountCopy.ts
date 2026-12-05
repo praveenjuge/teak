@@ -94,6 +94,8 @@ export const NOT_COPIED: Partial<Record<TableNames, string>> = {
     "A cursor over Convex's own `cardEmbeddings` table, meaningless outside it.",
   operationalRetentionStates:
     "A cursor over Convex's own `apiIdempotencyKeys` table; teak-api sweeps by `expires_at`.",
+  appApiSessions:
+    "Which AuthKit sessions Convex's app API served, so Convex can tell old builds apart: not account data, and teak-api serves no old build.",
   apiKeyAuthCache:
     "A cache in front of the API keys component. teak-api keeps each key's hash in D1 `api_keys`, one indexed read, so it has nothing to cache.",
 };

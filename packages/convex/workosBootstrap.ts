@@ -49,14 +49,16 @@ const bootstrap = async (
   >;
   try {
     resolved = await ctx.runQuery(internal.workos.identity.resolveWorkosOwner, {
+      sessionId: identity.sessionId,
       workosUserId: identity.workosUserId,
       verification: { kind: "session", emailVerified: identity.emailVerified },
     });
   } catch (error) {
-    // A moved account signs in without a write, so a build too old for its
-    // own update screen opens its library, where every call answers "Update
-    // Teak". Those builds show any failed sign-in as "Unable to open your
-    // vault" instead of the server's words.
+    // A moved account, or an old build's session (`appApiSessions.ts`),
+    // signs in without a write, so a build too old for its own update screen
+    // opens its library, where every call answers "Update Teak". Those
+    // builds show any failed sign-in as "Unable to open your vault" instead
+    // of the server's words.
     if (isUpdateRequiredError(error)) {
       return { status: "ok" as const, teakUserId: linked.teakUserId };
     }

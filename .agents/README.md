@@ -28,7 +28,7 @@ would need too.
 | `runbooks/self-driving.md` | run the daily production check or the weekly guide audit |
 | `runbooks/claude-directory.md` | submit or update Teak's listing in Claude's directory (connector and plugin) |
 | `runbooks/convex-costs.md` | run Convex maintenance, retention, or a raw-metadata migration |
-| `runbooks/account-moves.md` | move an account from Convex to teak-api, or read the Convex usage report and moved-account alert |
+| `runbooks/account-moves.md` | move an account from Convex to teak-api, or read the daily Convex usage count |
 
 Every file in `guides/` and `runbooks/` starts with a
 `Last reviewed: YYYY-MM-DD` line; update it when you check the file against

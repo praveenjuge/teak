@@ -29,6 +29,7 @@ import type * as ai_queries from "../ai/queries.js";
 import type * as ai_usage from "../ai/usage.js";
 import type * as apiKeys from "../apiKeys.js";
 import type * as appApi_http from "../appApi/http.js";
+import type * as appApiSessions from "../appApiSessions.js";
 import type * as auth from "../auth.js";
 import type * as authMonitoring from "../authMonitoring.js";
 import type * as billing from "../billing.js";
@@ -390,6 +391,7 @@ declare const fullApi: ApiFromModules<{
   "ai/usage": typeof ai_usage;
   apiKeys: typeof apiKeys;
   "appApi/http": typeof appApi_http;
+  appApiSessions: typeof appApiSessions;
   auth: typeof auth;
   authMonitoring: typeof authMonitoring;
   billing: typeof billing;

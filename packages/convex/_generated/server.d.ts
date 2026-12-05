@@ -40,6 +40,7 @@ type Env = {
   readonly MINIMUM_ANDROID_APP_VERSION: string | undefined;
   readonly MINIMUM_APPLE_APP_VERSION: string | undefined;
   readonly NEW_ACCOUNT_BACKEND: string | undefined;
+  readonly OLD_BUILDS_MUST_UPDATE: string | undefined;
   readonly POLAR_ACCESS_TOKEN: string | undefined;
   readonly POLAR_SERVER: string | undefined;
   readonly POSTHOG_INTERNAL_ACCOUNTS: string | undefined;
