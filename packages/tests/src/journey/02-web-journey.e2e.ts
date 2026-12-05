@@ -7,7 +7,6 @@ import {
   openSecurity,
   revokeVisibleKey,
 } from "../helpers/app";
-import { awaitsTeakApi } from "../helpers/env";
 import { describe, expect, test } from "../helpers/test";
 
 let email = "";
@@ -86,11 +85,6 @@ describe("web core journey", { serial: true }, () => {
     browser,
     screen,
   }) => {
-    if (
-      awaitsTeakApi("card processing, which turns a color into a palette,", 13)
-    ) {
-      return;
-    }
     expect(apiKey, "web-core API key from the journey").toMatch(/^teakapi_/);
     const hex = "#2050D0";
 

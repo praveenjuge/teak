@@ -1,5 +1,9 @@
 import { internal } from "@teak/convex/_generated/api";
-import { linkOcrSourceKeys, normalizeImageOcrText } from "@teak/files-protocol";
+import {
+  linkOcrSourceKeys,
+  normalizeImageOcrText,
+  workflowOriginLabel,
+} from "@teak/files-protocol";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { type CardJob, guardOf, loadCard } from "./context";
 
@@ -22,7 +26,7 @@ export const readLinkImageText = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      convexSiteUrl: job.convexSiteUrl,
+      convexSiteUrl: workflowOriginLabel(job.origin),
       userId: card.userId,
     },
     async (): Promise<LinkTextOutcome> => {

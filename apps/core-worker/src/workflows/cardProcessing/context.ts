@@ -6,11 +6,12 @@ import {
   FILES_UPLOAD_MAX_BYTES,
   filesUserKeyRoot,
   WORKFLOW_RPC_MAX_BATCH_OPS,
+  type WorkflowOriginParams,
 } from "@teak/files-protocol";
 import type { DnsResolver, PinnedFetch } from "@teak/files-protocol/ssrf";
 import type { FunctionArgs } from "convex/server";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
-import { batchOp, type ConvexRpc, createConvexRpc } from "../../convexRpc";
+import { batchOp, type ConvexRpc, createWorkflowRpc } from "../../convexRpc";
 import { createDohResolver } from "../../dns";
 import {
   createContainerPinnedFetch,
@@ -34,10 +35,10 @@ export interface CardProcessingDeps {
 
 export const createCardProcessingDeps = (
   env: BackgroundEnv,
-  convexSiteUrl: string,
+  origin: WorkflowOriginParams,
   overrides: Partial<CardProcessingDeps> = {}
 ): CardProcessingDeps => {
-  const convex = overrides.convex ?? createConvexRpc(env, convexSiteUrl);
+  const convex = overrides.convex ?? createWorkflowRpc(env, origin);
   return {
     aiGate: overrides.aiGate ?? createAiGateReader(env),
     convex,
@@ -58,9 +59,10 @@ export const createCardProcessingDeps = (
 
 export interface CardJob {
   cardId: Id<"cards">;
-  convexSiteUrl: string;
   deps: CardProcessingDeps;
   env: BackgroundEnv;
+  /** The backend the run reads and writes (a Convex deployment or a vault). */
+  origin: WorkflowOriginParams;
   refresh?: boolean;
   rev: number;
 }

@@ -271,7 +271,7 @@ export const runShadowRead = async (
     return await skip("Convex's cursor");
   }
   if (input.convex.status === 429) {
-    // Rate limits move to teak-api in phase 13; until then it answers.
+    // A shadow read spends no limit on teak-api, so it would answer.
     return await skip("Convex rate-limited the read");
   }
   if (input.convex.body === null) {

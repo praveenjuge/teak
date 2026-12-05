@@ -31,7 +31,7 @@ const DERIVED_FROM_FIELDS = [
   "url",
 ] as const satisfies readonly (keyof CardDoc)[];
 
-const cardNeedsAiMetadata = (
+export const cardNeedsAiMetadata = (
   card: Pick<CardDoc, "aiSummary" | "aiTags" | "aiTranscriptCharCount">
 ): boolean =>
   card.aiSummary === undefined &&

@@ -2,12 +2,16 @@ import {
   APP_API_FUNCTIONS,
   appApiFunctionFor,
 } from "@teak/convex/shared/appApiContract";
-import { matchPublicApiOperation } from "@teak/convex/shared/publicApiContract";
+import {
+  matchPublicApiOperation,
+  type PublicApiOperationId,
+} from "@teak/convex/shared/publicApiContract";
 import { buildPublicApiOpenApi } from "@teak/convex/shared/publicApiOpenApi/document";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
 import { isBootstrapFunction, serveBootstrap } from "../auth/bootstrap";
+import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
@@ -28,10 +32,10 @@ import { gatewayHeaders, respond } from "./v1/envelope";
 // `TEAK_API_SERVES_WRITES` is on (local stacks); elsewhere, and for every
 // write not ported yet, they answer 501.
 //
-// `/v1` takes API keys, checked against D1 (src/auth/v1Caller.ts), and the
-// shadow (src/shadow), which runs a read as the account the edge already
-// authorized. WorkOS Connect tokens wait for phase 13; until then, where
-// writes are on, Convex vouches for them.
+// `/v1` takes API keys, checked against D1, and WorkOS Connect tokens
+// (src/auth/v1Caller.ts), and the shadow (src/shadow), which runs a read as
+// the account the edge already authorized. The MCP server (src/mcp) runs its
+// tool calls through `serveV1Operation`, as its caller.
 
 interface ReadEnv {
   Bindings: Env;
@@ -175,50 +179,105 @@ export const readRoutes = () => {
     if (!match) {
       return v1Answer(404, { code: "NOT_FOUND", error: "No such route" });
     }
-    const isWrite = c.req.method !== "GET";
     const shadowCaller = shadowCallerOf(c.req.raw);
-    if (
-      isWrite &&
-      !(writesOn(c.env) && !shadowCaller && servesV1Write(match.operationId))
-    ) {
+    const call: V1OperationCall = {
+      body: c.req.method === "GET" ? "" : await c.req.text(),
+      idempotencyKey: c.req.header("Idempotency-Key") ?? null,
+      method: c.req.method,
+      operationId: match.operationId,
+      params: { ...match.params },
+      shadow: Boolean(shadowCaller),
+      url: c.req.url,
+    };
+    if (!servesV1Operation(c.env, call)) {
       return v1Answer(501, notServedBody(match.operationId));
     }
     let caller: V1Caller | null = shadowCaller
-      ? { teakUserId: shadowCaller, cardSource: "api" }
+      ? // A shadow call is never charged: Convex charged the real one.
+        {
+          cardSource: "api",
+          rateLimitKey: `shadow:${shadowCaller}`,
+          teakUserId: shadowCaller,
+        }
       : null;
     if (!caller) {
       const resolved = await authorizeV1(c.env, c.req.raw);
       if (!("teakUserId" in resolved)) {
-        return v1Answer(resolved.status, resolved.body, resolved.headers);
+        // A credential that didn't check out spends the shared limit.
+        const limited =
+          resolved.status === 401
+            ? await limitInvalidAuth(c.env, c.req.raw)
+            : null;
+        const answer = limited ?? resolved;
+        return v1Answer(answer.status, answer.body, answer.headers);
+      }
+      const limited = await limitApiRequest(c.env, c.req.raw, resolved);
+      if (limited) {
+        return v1Answer(limited.status, limited.body, limited.headers);
       }
       caller = resolved;
     }
-    const vault = vaultFor(c.env, caller.teakUserId);
-    if (isWrite) {
-      return fromReadResponse(
-        await vault.serveWrite({
-          kind: "v1",
-          body: await c.req.text(),
-          cardSource: caller.cardSource,
-          idempotencyKey: c.req.header("Idempotency-Key") ?? null,
-          operationId: match.operationId,
-          params: { ...match.params },
-          teakUserId: caller.teakUserId,
-          url: c.req.url,
-        })
-      );
-    }
-    return fromReadResponse(
-      await vault.serveRead({
-        kind: "v1",
-        operationId: match.operationId,
-        params: { ...match.params },
-        shadow: Boolean(shadowCaller),
-        teakUserId: caller.teakUserId,
-        url: c.req.url,
-      })
-    );
+    return await serveV1Operation(c.env, caller, call);
   });
 
   return routes;
+};
+
+/** One `/v1` operation, as a route or an MCP tool call asks for it. */
+export interface V1OperationCall {
+  /** The request's JSON body, `""` for a GET. */
+  body: string;
+  idempotencyKey: string | null;
+  method: string;
+  operationId: PublicApiOperationId;
+  params: Record<string, string>;
+  shadow: boolean;
+  url: string;
+}
+
+/**
+ * Whether teak-api answers the operation here: every read, and a write it
+ * has ported where writes are on (never for a shadow call).
+ */
+export const servesV1Operation = (env: Env, call: V1OperationCall) =>
+  call.method === "GET" ||
+  (writesOn(env) && !call.shadow && servesV1Write(call.operationId));
+
+/**
+ * Runs one `/v1` operation for a caller already authorized, in its vault:
+ * the `/v1` routes' and the MCP server's tool calls' (src/mcp) way in.
+ */
+export const serveV1Operation = async (
+  env: Env,
+  caller: V1Caller,
+  call: V1OperationCall
+): Promise<Response> => {
+  if (!servesV1Operation(env, call)) {
+    return v1Answer(501, notServedBody(call.operationId));
+  }
+  const vault = vaultFor(env, caller.teakUserId);
+  if (call.method !== "GET") {
+    return fromReadResponse(
+      await vault.serveWrite({
+        kind: "v1",
+        body: call.body,
+        cardSource: caller.cardSource,
+        idempotencyKey: call.idempotencyKey,
+        operationId: call.operationId,
+        params: call.params,
+        teakUserId: caller.teakUserId,
+        url: call.url,
+      })
+    );
+  }
+  return fromReadResponse(
+    await vault.serveRead({
+      kind: "v1",
+      operationId: call.operationId,
+      params: call.params,
+      shadow: call.shadow,
+      teakUserId: caller.teakUserId,
+      url: call.url,
+    })
+  );
 };

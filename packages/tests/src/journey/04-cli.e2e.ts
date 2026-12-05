@@ -1,7 +1,6 @@
 import { apiFetch } from "../helpers/api";
 import { createApiAccount } from "../helpers/app";
 import { runCli } from "../helpers/cli";
-import { awaitsTeakApi } from "../helpers/env";
 import { seedScenario } from "../helpers/seed";
 import { expect, retry, test } from "../helpers/test";
 
@@ -132,9 +131,7 @@ test("CLI marks a link done, finds it with is:done, and undoes it", async () => 
   expect(await listsDone()).toBe(false);
 });
 
-test("CLI save-pdf refuses a note", {
-  skip: awaitsTeakApi("Save PDF, which runs on the Core Worker,", 13),
-}, async () => {
+test("CLI save-pdf refuses a note", async () => {
   const note = JSON.parse(
     await runCli(
       ["--json", "cards", "create", `cli save pdf ${Date.now()}`],

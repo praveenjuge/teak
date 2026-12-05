@@ -40,13 +40,16 @@ const newShuffleKey = (): number =>
 /**
  * `insertCard`: stores a card, counts it toward the free plan unless it is in
  * Trash, and runs the hook. A refusal at the limit leaves nothing behind:
- * the write (or the bulk item's savepoint) rolls back. Convex's `finish`
- * option, which only imports use, comes with the import port.
+ * the write (or the bulk item's savepoint) rolls back. `finish` adds fields
+ * that need the card's id (an import's folders) before the hook runs.
  */
 export const insertCard = (
   ctx: WriteContext,
   card: NewCard,
-  options: { hasPremium?: boolean } = {}
+  options: {
+    finish?: (card: CardDoc) => CardPatch | undefined;
+    hasPremium?: boolean;
+  } = {}
 ): string => {
   const full = {
     ...card,
@@ -59,6 +62,19 @@ export const insertCard = (
   } as Fields);
   if (!card.isDeleted) {
     recordActiveCardCreated(ctx, cardId, { hasPremium: options.hasPremium });
+  }
+  if (options.finish) {
+    const inserted = ctx.docs.get<CardDoc>(cards, cardId) as CardDoc;
+    const extra = options.finish(inserted);
+    if (extra && Object.keys(extra).length > 0) {
+      ctx.docs.patch(cards, cardId, {
+        ...extra,
+        ...changedDerivedFields(
+          inserted,
+          deriveCardFields({ ...inserted, ...extra })
+        ),
+      } as Fields);
+    }
   }
   onCardChanged(ctx, cardId, card.userId);
   return cardId;

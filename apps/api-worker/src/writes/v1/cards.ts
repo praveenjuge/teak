@@ -20,6 +20,8 @@ import {
 } from "@teak/files-protocol";
 import { eq } from "drizzle-orm";
 import type { ApiCardSource } from "../../auth/v1Caller";
+import { reprocessCardForUser } from "../../background/processing/reprocess";
+import { createUploadedCardForV1 } from "../../background/uploads/cards";
 import { accountStorageObjects } from "../../global/schema";
 import { convexId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
@@ -91,7 +93,7 @@ const write = <T>(call: V1WriteCall, work: (ctx: WriteContext) => T) =>
  * `loadCard`: the caller's card for `{cardId}`, or the API's 404. Most
  * operations see only cards outside Trash.
  */
-const loadCard = (
+export const loadCard = (
   call: V1WriteCall,
   options: { includeDeleted?: boolean; precheck?: () => void } = {}
 ): CardDoc => {
@@ -121,7 +123,7 @@ const serializedCard = async (call: V1WriteCall, cardId: string) => {
   );
 };
 
-const cardAnswer = async (call: V1WriteCall, cardId: string) => {
+export const cardAnswer = async (call: V1WriteCall, cardId: string) => {
   const body = await serializedCard(call, cardId);
   if (!body) {
     throw notFound();
@@ -173,29 +175,42 @@ const normalizeTags = (tags?: string[]) => {
   return normalized.length > 0 ? normalized : undefined;
 };
 
-/** POST /v1/cards (`quickSaveForUser`). Uploaded files wait for phase 13. */
+/**
+ * POST /v1/cards (`quickSaveForUser`, or `finalizeUploadedCardForUser` for
+ * an uploaded file, whose answer carries no `card`).
+ */
 const createCard: V1Write = async (call) => {
   const parsed = parseCreatePayload(call.body);
   if ("error" in parsed) {
     throw invalid(parsed.error, parsed.code ?? "INVALID_INPUT");
   }
   const payload = parsed.payload;
+  const idempotency = {
+    idempotencyKey: call.idempotencyKey,
+    operation: "createCard" as const,
+    requestBody: payload,
+    userId: call.prepare.teakUserId,
+  };
   if (payload.fileKey !== undefined) {
-    throw new V1Error(
-      501,
-      "NOT_SERVED",
-      "teak-api doesn't save uploaded files yet"
+    const upload = payload;
+    return await respondIdempotently(
+      call.prepare.global,
+      idempotency,
+      async (committed) => {
+        const cardId = await createUploadedCardForV1(call, upload);
+        committed();
+        return {
+          appUrl: cardAppUrl(appBaseUrl(call.read.env, call.url), cardId),
+          cardId,
+          status: "created" as const,
+        };
+      }
     );
   }
   const accepted = await acceptPageSnapshots(call, [payload.pageSnapshotKey]);
   return await respondIdempotently(
     call.prepare.global,
-    {
-      idempotencyKey: call.idempotencyKey,
-      operation: "createCard",
-      requestBody: payload,
-      userId: call.prepare.teakUserId,
-    },
+    idempotency,
     async (committed) => {
       const outcome = await write(call, (ctx) => {
         const submittedContent = payload.content;
@@ -535,10 +550,20 @@ const setPinned: V1Write = async (call) => {
   return await cardAnswer(call, card._id);
 };
 
+/** POST /v1/cards/{cardId}/refresh: Refresh details (`reprocessCardForUser`). */
+const refreshCard: V1Write = async (call) => {
+  const card = loadCard(call, { includeDeleted: true });
+  const result = await write(call, (ctx) =>
+    reprocessCardForUser(ctx, card._id)
+  );
+  return { status: 202, body: { ...result, status: "queued" } };
+};
+
 /** Every `/v1` card write teak-api serves, by operation ID. */
 export const CARD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   createCard,
   bulkCards,
+  refreshCard,
   reorderPinnedCards: reorderPins,
   updateCard,
   deleteCard,

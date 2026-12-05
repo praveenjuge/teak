@@ -137,9 +137,9 @@ export const normalizeCardTags = (
   return normalized.length > 0 ? normalized : undefined;
 };
 
-type ReprocessLimitName = "cardReprocessPerCard" | "cardReprocess";
+export type ReprocessLimitName = "cardReprocessPerCard" | "cardReprocess";
 
-const assertReprocessAllowed = (
+export const assertReprocessAllowed = (
   ctx: WriteContext,
   name: ReprocessLimitName,
   result: LimitResult,

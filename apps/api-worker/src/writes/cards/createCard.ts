@@ -1,6 +1,7 @@
 import type { Doc } from "@teak/convex/_generated/dataModel";
 import type { CardCreationSource } from "@teak/convex/shared/analytics";
 import { normalizeCardSource } from "@teak/convex/shared/cardSource";
+import { truncateCardTitle } from "@teak/convex/shared/cardTitle";
 import {
   CARD_ERROR_CODES,
   CARD_ERROR_MESSAGES,
@@ -36,6 +37,7 @@ import {
 } from "../outbox";
 import { spendLimit } from "../rateLimits";
 import { type CardPatch, insertCard, patchCard } from "./cardWrites";
+import { autoTagsForJoinedFolders } from "./folderMembership";
 import {
   normalizeCardTags,
   updateCardField,
@@ -74,6 +76,17 @@ export interface CreateCardOutcome {
 }
 
 export type TrashedDuplicate = "report" | "restore" | undefined;
+
+/** What an import keeps from its source (`ImportedVisibleFields`). */
+export interface ImportedVisibleFields {
+  completedAt?: number;
+  createdAt?: number;
+  isArchived?: boolean;
+  isFavorited?: boolean;
+  metadataTitle?: string;
+  /** When the card was last saved; never before `createdAt`. */
+  savedAt?: number;
+}
 
 const PIPELINE_OWNED_METADATA_FIELDS = ["linkCategory", "linkPreview"] as const;
 
@@ -144,7 +157,7 @@ const assertClientKeysInUserNamespace = (
 };
 
 /** `authorizeCardSave`: spends a card creation token and reads the plan. */
-const authorizeCardSave = (ctx: WriteContext) => {
+export const authorizeCardSave = (ctx: WriteContext) => {
   const limited = spendLimit(ctx, "cardCreation", { key: ctx.teakUserId });
   if (!limited.ok) {
     throw convexError({
@@ -163,7 +176,7 @@ const authorizeCardSave = (ctx: WriteContext) => {
 };
 
 /** `findLiveCardByUrl` / `findTrashedCardByUrl`: the newest card of a link. */
-const findCardByUrl = (
+export const findCardByUrl = (
   ctx: WriteContext,
   url: string,
   trashed: boolean
@@ -261,6 +274,10 @@ export const createCardForUser = (
   ctx: WriteContext,
   args: CreateCardArgs,
   options: {
+    importedVisibleFields?: ImportedVisibleFields;
+    /** Runs once the card is counted, so a refused card makes no folders. */
+    resolveFolderIds?: () => string[];
+    skipResave?: boolean;
     source?: CardCreationSource;
     trashedDuplicate?: TrashedDuplicate;
   } = {}
@@ -315,6 +332,7 @@ export const createCardForUser = (
     cardType === "link" ? args.pageSnapshotKey : undefined;
 
   if (
+    !options.skipResave &&
     cardType === "link" &&
     finalUrl &&
     !(args.fileKey || args.thumbnailKey) &&
@@ -361,6 +379,9 @@ export const createCardForUser = (
   }
   const { colorHexes, colorHues } = buildColorFacets(resolvedColors);
 
+  const imported = options.importedVisibleFields;
+  const importedTitle = truncateCardTitle(imported?.metadataTitle ?? "");
+  const { resolveFolderIds } = options;
   const cardId = insertCard(
     ctx,
     {
@@ -395,11 +416,47 @@ export const createCardForUser = (
             pendingPageSnapshotAt: ctx.now,
           }
         : {}),
-      createdAt: ctx.now,
+      createdAt: imported?.createdAt ?? ctx.now,
+      ...(imported?.savedAt === undefined
+        ? {}
+        : {
+            savedAt: Math.max(imported.savedAt, imported.createdAt ?? ctx.now),
+          }),
       updatedAt: ctx.now,
+      isFavorited: imported?.isFavorited,
+      ...(cardType === "link" &&
+        imported?.completedAt !== undefined && {
+          completedAt: imported.completedAt,
+        }),
+      ...(imported?.isArchived
+        ? { isArchived: true as const, archivedAt: ctx.now }
+        : {}),
+      ...(importedTitle
+        ? { metadataTitle: importedTitle, metadataTitleEdited: true }
+        : {}),
       ...(cardType === "link" && { metadataStatus: "pending" as const }),
     } as Parameters<typeof insertCard>[1],
-    { hasPremium }
+    {
+      hasPremium,
+      finish: resolveFolderIds
+        ? (inserted) => {
+            const folderIds = resolveFolderIds();
+            if (!folderIds.length) {
+              return;
+            }
+            const { tags: folderTags } = autoTagsForJoinedFolders(
+              ctx,
+              inserted,
+              folderIds,
+              []
+            );
+            return {
+              folderIds: folderIds as CardDoc["folderIds"],
+              ...(folderTags ? { tags: folderTags } : {}),
+            };
+          }
+        : undefined,
+    }
   );
   queueCardProcessing(ctx, cardId);
   queueCardOutcome(ctx, {

@@ -8,7 +8,7 @@ import type {
   MaintenanceParams,
   MaintenanceTask,
 } from "@teak/files-protocol";
-import { sha256Hex } from "@teak/files-protocol";
+import { sha256Hex, workflowOriginLabel } from "@teak/files-protocol";
 import type { FunctionArgs } from "convex/server";
 import { type ConvexRpc, isConvexRpcUnavailable } from "../convexRpc";
 import { errorMessage } from "../errors";
@@ -376,7 +376,7 @@ export const runMaintenance = async (
     return result;
   } catch (error) {
     await reportBackgroundError(run.env, undefined, error, {
-      convexSiteUrl: run.params.convexSiteUrl,
+      convexSiteUrl: workflowOriginLabel(run.params),
       task: `maintenance:${task}`,
     });
     throw error;

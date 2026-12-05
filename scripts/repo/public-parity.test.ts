@@ -7,13 +7,13 @@ import {
   CLI_OPERATIONS,
 } from "../../apps/cli/src/operations";
 import { listFlagFor } from "../../apps/cli/src/options";
+import { callTeakV1Tool } from "../../packages/convex/mcp/tools";
+import { CARD_ERROR_CODES } from "../../packages/convex/shared/constants";
 import {
   TEAK_TOOLS,
   TEAK_V1_TOOLS,
   toolInputSchema,
-} from "../../packages/convex/mcp/catalog";
-import { callTeakV1Tool } from "../../packages/convex/mcp/tools";
-import { CARD_ERROR_CODES } from "../../packages/convex/shared/constants";
+} from "../../packages/convex/shared/mcp/catalog";
 import {
   APP_ONLY_CARD_ERROR_CODES,
   CARD_LIST_PARAMS,

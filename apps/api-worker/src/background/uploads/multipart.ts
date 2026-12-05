@@ -1,0 +1,372 @@
+import type { Doc } from "@teak/convex/_generated/dataModel";
+import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/convex/shared/constants";
+import {
+  buildCardObjectKey,
+  FILES_PENDING_CARD_SEGMENT,
+  parseFilesKeyPrefix,
+} from "@teak/files-protocol";
+import { and, asc, desc, eq, lt } from "drizzle-orm";
+import { z } from "zod";
+import { convexId } from "../../reads/appApi";
+import { fileUploadSessions } from "../../vault/schema";
+import { type AccountWrites, accountWrite } from "../../writes/account/context";
+import { type AppWrites, appWrite } from "../../writes/appWrite";
+import { refuse, type WriteContext } from "../../writes/context";
+import {
+  ensureCardQuotaAvailable,
+  registerPendingUpload,
+  validateUploadRequest,
+} from "../../writes/uploads/mint";
+import type { BackgroundContext } from "../context";
+import {
+  type CoreEnv,
+  callCoreOp,
+  isCoreConfigured,
+  signedMultipartPartUrl,
+} from "../core";
+import { ownerBackground } from "./owner";
+
+// A large file's upload in parts (`fileUploads.ts`): the app asks for a
+// session and a signed URL per part, records each part it PUT, and
+// completes the upload, which the Core Worker joins into one object the
+// app then finalizes into a card (`cards:finalizeUploadedCard`). A session
+// lasts a day; the hourly sweep deletes expired ones
+// (`cleanupExpiredUploadSessions`).
+
+type SessionDoc = Doc<"fileUploadSessions">;
+
+/** `MULTIPART_PART_SIZE`. */
+export const MULTIPART_PART_SIZE = 8 * 1024 * 1024;
+/** `SESSION_TTL_MS`. */
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+/** Expired sessions one sweep page handles (`EXPIRED_PAGE`). */
+const EXPIRED_PAGE = 50;
+/** Pages one sweep reads before it stops (`MAX_PAGES`). */
+const MAX_PAGES = 100;
+
+const ETAG_PATTERN = /^"?[A-Za-z0-9+/=_-]{1,128}"?$/u;
+
+interface SessionResponse {
+  partSize: number;
+  partUrls: { partNumber: number; uploadUrl: string }[];
+  sessionId: string;
+  uploadedParts: number[];
+  uploadKey: string;
+}
+
+const readSession = (ctx: Pick<WriteContext, "docs">, sessionId: string) =>
+  ctx.docs.get<SessionDoc>(fileUploadSessions, sessionId);
+
+/** `signMissingParts`: an upload URL for each part not yet recorded. */
+const signMissingParts = async (
+  env: CoreEnv,
+  session: Pick<
+    SessionDoc,
+    "fileSize" | "partSize" | "parts" | "sourceKey" | "uploadId"
+  >
+) => {
+  const uploaded = new Set(session.parts.map((part) => part.partNumber));
+  const count = Math.ceil(session.fileSize / session.partSize);
+  return await Promise.all(
+    Array.from({ length: count }, (_, index) => index + 1)
+      .filter((partNumber) => !uploaded.has(partNumber))
+      .map(async (partNumber) => ({
+        partNumber,
+        uploadUrl: await signedMultipartPartUrl(env, {
+          key: session.sourceKey,
+          partNumber,
+          uploadId: session.uploadId,
+        }),
+      }))
+  );
+};
+
+/** `findActiveSession`: the newest live session for the same file. */
+const findActiveSession = (
+  ctx: WriteContext,
+  file: { fileLastModified: number; fileName: string; fileSize: number }
+): SessionDoc | null => {
+  const [session] = ctx.docs.decode<SessionDoc>(
+    fileUploadSessions,
+    ctx.docs
+      .select(fileUploadSessions)
+      .where(
+        and(
+          eq(fileUploadSessions.teakUserId, ctx.teakUserId),
+          eq(fileUploadSessions.fileName, file.fileName),
+          eq(fileUploadSessions.fileSize, file.fileSize),
+          eq(fileUploadSessions.fileLastModified, file.fileLastModified)
+        )
+      )
+      .orderBy(desc(fileUploadSessions.creationTime))
+      .limit(1)
+      .values()
+  );
+  return session &&
+    ["uploading", "completed"].includes(session.status) &&
+    session.expiresAt > ctx.now
+    ? session
+    : null;
+};
+
+/** `getSessionForUser`: the caller's session, or null. */
+const sessionForOwner = (ctx: WriteContext, sessionId: string) => {
+  const session = readSession(ctx, sessionId);
+  return session?.teakUserId === ctx.teakUserId ? session : null;
+};
+
+const prepareArgs = z.strictObject({
+  fileName: z.string(),
+  fileSize: z.number(),
+  fileType: z.string(),
+  fileLastModified: z.number(),
+});
+
+type PrepareArgs = z.infer<typeof prepareArgs>;
+
+/** `prepareMultipartUpload`: resumes the file's live session or starts one. */
+const prepareMultipartUpload = async (
+  bg: BackgroundContext,
+  args: PrepareArgs
+): Promise<SessionResponse> => {
+  validateUploadRequest({
+    fileName: args.fileName,
+    fileSize: args.fileSize,
+    mimeType: args.fileType,
+  });
+  if (args.fileSize < MULTIPART_UPLOAD_THRESHOLD) {
+    throw refuse(
+      "INVALID_INPUT",
+      "Multipart upload is reserved for large files"
+    );
+  }
+  if (!isCoreConfigured(bg.env)) {
+    throw new Error("files_worker_not_configured");
+  }
+  const existing = await bg.write((ctx) => findActiveSession(ctx, args));
+  if (existing) {
+    return {
+      sessionId: existing._id,
+      uploadKey: existing.sourceKey,
+      partSize: existing.partSize,
+      uploadedParts: existing.parts.map((part) => part.partNumber),
+      partUrls: await signMissingParts(bg.env, existing),
+    };
+  }
+  const sourceKey = buildCardObjectKey({
+    envPrefix: parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX),
+    userId: bg.teakUserId,
+    cardId: FILES_PENDING_CARD_SEGMENT,
+    role: "file",
+    fileName: `${crypto.randomUUID()}-${args.fileName}`,
+  });
+  await registerPendingUpload(bg, sourceKey);
+  const created = await callCoreOp(bg.env, {
+    op: "create-multipart",
+    params: { key: sourceKey, contentType: args.fileType },
+  });
+  if (created.kind !== "ok") {
+    throw new Error("multipart_create_rejected");
+  }
+  const { uploadId } = created.data;
+  let sessionId: string;
+  try {
+    // `insertSession`.
+    sessionId = await bg.write((ctx) => {
+      ensureCardQuotaAvailable(ctx);
+      return ctx.docs.insert(fileUploadSessions, {
+        ...args,
+        sourceKey,
+        uploadId,
+        teakUserId: ctx.teakUserId,
+        userId: ctx.teakUserId,
+        createdAt: ctx.now,
+        expiresAt: ctx.now + SESSION_TTL_MS,
+        partSize: MULTIPART_PART_SIZE,
+        parts: [],
+        status: "uploading",
+        updatedAt: ctx.now,
+      });
+    });
+  } catch (error) {
+    await callCoreOp(bg.env, {
+      op: "abort-multipart",
+      params: { key: sourceKey, uploadId },
+    }).catch(() => undefined);
+    throw error;
+  }
+  return {
+    sessionId,
+    uploadKey: sourceKey,
+    partSize: MULTIPART_PART_SIZE,
+    uploadedParts: [],
+    partUrls: await signMissingParts(bg.env, {
+      fileSize: args.fileSize,
+      partSize: MULTIPART_PART_SIZE,
+      parts: [],
+      sourceKey,
+      uploadId,
+    }),
+  };
+};
+
+/** `recordMultipartPart`: one part the app PUT, checked against the session. */
+const recordMultipartPart = (
+  ctx: WriteContext,
+  args: { etag: string; partNumber: number; sessionId: string; size: number }
+) => {
+  const session = readSession(ctx, args.sessionId);
+  if (
+    !session ||
+    session.teakUserId !== ctx.teakUserId ||
+    session.status !== "uploading" ||
+    session.expiresAt <= ctx.now
+  ) {
+    throw refuse("NOT_FOUND", "Upload expired");
+  }
+  const totalParts = Math.ceil(session.fileSize / session.partSize);
+  const expectedSize =
+    args.partNumber === totalParts
+      ? session.fileSize - session.partSize * (totalParts - 1)
+      : session.partSize;
+  if (
+    !Number.isSafeInteger(args.partNumber) ||
+    args.partNumber < 1 ||
+    args.partNumber > totalParts ||
+    args.size !== expectedSize ||
+    !ETAG_PATTERN.test(args.etag)
+  ) {
+    throw refuse("INVALID_INPUT", "Uploaded part metadata is invalid");
+  }
+  const parts = session.parts
+    .filter((part) => part.partNumber !== args.partNumber)
+    .concat({ partNumber: args.partNumber, etag: args.etag, size: args.size })
+    .sort((left, right) => left.partNumber - right.partNumber);
+  ctx.docs.patch(fileUploadSessions, args.sessionId, {
+    parts,
+    updatedAt: ctx.now,
+  });
+  return null;
+};
+
+/** `completeMultipartUpload`: the Core Worker joins the recorded parts. */
+const completeMultipartUpload = async (
+  bg: BackgroundContext,
+  sessionId: string
+): Promise<{ etag: string; size: number; uploadKey: string }> => {
+  const session = await bg.write((ctx) => sessionForOwner(ctx, sessionId));
+  if (!(session && ["uploading", "completed"].includes(session.status))) {
+    throw refuse("NOT_FOUND", "Upload not found");
+  }
+  if (
+    session.status === "completed" &&
+    session.completedEtag &&
+    session.completedSize === session.fileSize
+  ) {
+    return {
+      uploadKey: session.sourceKey,
+      etag: session.completedEtag,
+      size: session.completedSize,
+    };
+  }
+  const totalParts = Math.ceil(session.fileSize / session.partSize);
+  if (session.parts.length !== totalParts) {
+    throw refuse("CONFLICT", "Upload has incomplete parts");
+  }
+  const completed = await callCoreOp(bg.env, {
+    op: "complete-multipart",
+    params: {
+      key: session.sourceKey,
+      expectedSize: session.fileSize,
+      parts: session.parts.map((part) => ({
+        etag: part.etag,
+        partNumber: part.partNumber,
+      })),
+      uploadId: session.uploadId,
+    },
+  });
+  if (completed.kind !== "ok" || completed.data.size !== session.fileSize) {
+    throw new Error("multipart_complete_failed");
+  }
+  // `markSessionCompleted`.
+  await bg.write((ctx) =>
+    ctx.docs.patch(fileUploadSessions, sessionId, {
+      completedEtag: completed.data.etag,
+      completedSize: completed.data.size,
+      status: "completed",
+      updatedAt: ctx.now,
+    })
+  );
+  return {
+    uploadKey: completed.data.key,
+    etag: completed.data.etag,
+    size: completed.data.size,
+  };
+};
+
+export const MULTIPART_APP_WRITES: AppWrites = {
+  "fileUploads:recordMultipartPart": appWrite(
+    z.strictObject({
+      sessionId: convexId(),
+      partNumber: z.number(),
+      etag: z.string(),
+      size: z.number(),
+    }),
+    recordMultipartPart
+  ),
+};
+
+export const MULTIPART_ACCOUNT_WRITES: AccountWrites = {
+  "fileUploads:prepareMultipartUpload": accountWrite(prepareArgs, (ctx, args) =>
+    prepareMultipartUpload(ownerBackground(ctx), args)
+  ),
+  "fileUploads:completeMultipartUpload": accountWrite(
+    z.strictObject({ sessionId: convexId() }),
+    (ctx, { sessionId }) =>
+      completeMultipartUpload(ownerBackground(ctx), sessionId)
+  ),
+};
+
+/**
+ * `expireUploadSessions` (the Core Worker's hourly cleanup, for one vault):
+ * expired sessions are deleted, a still-uploading one's multipart upload
+ * aborted first; an abort that fails is left to the bucket's lifecycle.
+ * Answers how many it deleted.
+ */
+export const cleanupExpiredUploadSessions = async (
+  bg: BackgroundContext
+): Promise<number> => {
+  let cleaned = 0;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    // `findExpiredSessions`.
+    const sessions = await bg.write((ctx) =>
+      ctx.docs.decode<SessionDoc>(
+        fileUploadSessions,
+        ctx.docs
+          .select(fileUploadSessions)
+          .where(lt(fileUploadSessions.expiresAt, ctx.now))
+          .orderBy(
+            asc(fileUploadSessions.expiresAt),
+            asc(fileUploadSessions.creationTime)
+          )
+          .limit(EXPIRED_PAGE)
+          .values()
+      )
+    );
+    for (const session of sessions) {
+      if (session.status === "uploading") {
+        await callCoreOp(bg.env, {
+          op: "abort-multipart",
+          params: { key: session.sourceKey, uploadId: session.uploadId },
+        }).catch(() => undefined);
+      }
+      // `deleteSession`.
+      await bg.write((ctx) => ctx.docs.delete(fileUploadSessions, session._id));
+      cleaned += 1;
+    }
+    if (sessions.length < EXPIRED_PAGE) {
+      break;
+    }
+  }
+  return cleaned;
+};

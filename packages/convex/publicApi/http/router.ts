@@ -11,11 +11,11 @@ import {
   publicApiMethodsFor,
   publicApiPath,
 } from "../../shared/publicApiContract";
+import type { WorkosResource } from "../../shared/workosConnectTokens";
 import {
   captureBackendEvent,
   withBackendTelemetryScope,
 } from "../../telemetry/posthog";
-import type { WorkosResource } from "../../workos/tokens";
 import { chargeAuthorizedCall, withAuthorizedUser } from "./auth";
 import { cardSourceForCaller } from "./callerSource";
 import {

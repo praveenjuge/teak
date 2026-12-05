@@ -317,3 +317,24 @@ export const shadowReads = sqliteTable(
     index("shadow_reads_user_at").on(t.teakUserId, t.at),
   ]
 );
+
+/**
+ * One cross-user sweep a Cron Trigger started (src/background/sweeps.ts):
+ * which tasks it fans out, how many accounts' messages it queued, and how
+ * many the queue's consumer has finished. teak-api's own: never copied.
+ */
+export const sweepRuns = sqliteTable(
+  "sweep_runs",
+  {
+    id: text("id").primaryKey(),
+    /** The tasks every account runs, as JSON text. */
+    tasks: text("tasks", { mode: "json" }).$type<string[]>().notNull(),
+    startedAt: whole("started_at").notNull(),
+    /** Accounts queued; set once every message is sent. */
+    enqueued: whole("enqueued").notNull(),
+    done: whole("done").notNull(),
+    failed: whole("failed").notNull(),
+    finishedAt: whole("finished_at"),
+  },
+  (table) => [index("sweep_runs_started").on(table.startedAt)]
+);

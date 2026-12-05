@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { api } from "@teak/convex";
 import type { Doc } from "@teak/convex/_generated/dataModel";
 import { gotoApp, reloadApp } from "../helpers/app";
-import { awaitsTeakApi } from "../helpers/env";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
 
@@ -49,7 +48,6 @@ const expectSourcePreview = async (browser: Browser) => {
 
 describe("File code previews and native labels", () => {
   test("an uploaded source file keeps highlighted, inert code after reload", {
-    skip: awaitsTeakApi("uploads", 13),
     timeout: 180_000,
   }, async ({ browser, library }) => {
     // e2e has no file-chooser fixture; send the same DataTransfer as a drop.

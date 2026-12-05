@@ -1,11 +1,11 @@
 /** The arguments Teak's MCP tools take, as the Zod schemas that check them. */
 import { z } from "zod";
-import { MAX_SOURCE_URL_LENGTH } from "../shared/cardSource";
-import { COLOR_HUE_BUCKETS, VISUAL_STYLE_TAXONOMY } from "../shared/constants";
+import { MAX_SOURCE_URL_LENGTH } from "../cardSource";
+import { COLOR_HUE_BUCKETS, VISUAL_STYLE_TAXONOMY } from "../constants";
 import {
   PUBLIC_API_BODIES,
   type PublicApiBodyOperationId,
-} from "../shared/publicApiBodies";
+} from "../publicApiBodies";
 import {
   ARCHIVED_FILTERS,
   BULK_CARD_OPERATIONS,
@@ -19,8 +19,8 @@ import {
   PUBLIC_API_MAX_LIMIT,
   SEARCH_MODES,
   SEARCH_QUERY_HELP,
-} from "../shared/publicApiContract";
-import { MAX_PALETTE_COLORS } from "../shared/utils/colorUtils";
+} from "../publicApiContract";
+import { MAX_PALETTE_COLORS } from "../utils/colorUtils";
 
 export const nonEmptyString = z.string().trim().min(1);
 // Teak ids are letters, digits, `_` and `-`.

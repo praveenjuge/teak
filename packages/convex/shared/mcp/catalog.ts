@@ -5,24 +5,21 @@
  * Core Worker answers `tools/list` from it at the edge.
  */
 import { z } from "zod";
-import { MAX_FOLDER_CARD_IDS } from "../shared/folders";
+import { MAX_FOLDER_CARD_IDS } from "../folders";
 import {
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
-} from "../shared/highlights/constants";
-import { MAX_PINNED_CARDS } from "../shared/pins";
+} from "../highlights/constants";
+import { MAX_PINNED_CARDS } from "../pins";
 import {
   CARD_CONTENT_KINDS,
   PUBLIC_API_MAX_BULK_ITEMS,
   type PublicApiOperationCall,
   type PublicApiQueryValue,
-} from "../shared/publicApiContract";
-import {
-  THUMBNAIL_MAX_BYTES,
-  THUMBNAIL_MIME_TYPES,
-} from "../shared/thumbnails";
-import { formatBytes } from "../shared/utils/formatBytes";
+} from "../publicApiContract";
+import { THUMBNAIL_MAX_BYTES, THUMBNAIL_MIME_TYPES } from "../thumbnails";
+import { formatBytes } from "../utils/formatBytes";
 import { TEAK_APP_TOOL_META } from "./appResource";
 import {
   bodyOf,

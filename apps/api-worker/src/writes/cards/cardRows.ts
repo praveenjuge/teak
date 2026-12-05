@@ -139,7 +139,7 @@ const embeddingRow = (ctx: WriteContext, cardId: string) =>
 
 /**
  * `markCardForEmbedding`: the card is due to be embedded once edits settle.
- * The ledger row is the record: phase 13's embedding job claims due rows,
+ * The ledger row is the record: the vault's embedding job (src/background/embeddings.ts) claims due rows,
  * where Convex schedules `embedDue` beside it.
  */
 export const markCardForEmbedding = (
@@ -165,7 +165,7 @@ export const markCardForEmbedding = (
 
 /**
  * `tombstoneCardEmbedding`: a deleted card's vector is due to be deleted
- * (phase 13 deletes it; Convex schedules `deleteVectors`). A card never
+ * (the embedding job deletes it; Convex schedules `deleteVectors`). A card never
  * embedded just loses its row.
  */
 export const tombstoneCardEmbedding = (ctx: WriteContext, cardId: string) => {

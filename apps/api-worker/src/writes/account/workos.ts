@@ -33,7 +33,7 @@ import {
 // the signed-in owner, each charged to their `workosSessionRequests` or
 // `workosDisconnects` limit in the vault. A disconnect records the consent's
 // revocation in D1 `workos_consents`; the edge's purge of the user's MCP
-// identity waits in the outbox for phase 13.
+// identity goes through the outbox.
 
 type AgentKind = "browser" | "extension" | "unknown";
 type AgentBrowser = "edge" | "firefox" | "chrome" | "safari";

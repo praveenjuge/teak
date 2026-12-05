@@ -16,6 +16,7 @@ import {
   runReported,
   stepAttempts,
   type WorkflowRun,
+  workflowOrigin,
 } from "../runtime";
 import {
   emitCardProcessingCompleted,
@@ -118,9 +119,9 @@ export const runCardProcessing = (
   const { env, params, step } = run;
   const job: CardJob = {
     cardId: params.cardId as Id<"cards">,
-    convexSiteUrl: params.convexSiteUrl,
-    deps: createCardProcessingDeps(env, params.convexSiteUrl, overrides),
+    deps: createCardProcessingDeps(env, workflowOrigin(params), overrides),
     env,
+    origin: workflowOrigin(params),
     ...(params.refresh === true ? { refresh: true } : {}),
     rev: params.rev,
   };

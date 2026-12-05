@@ -1,5 +1,4 @@
 import { clientFor, createAccount, gotoApp } from "../helpers/app";
-import { awaitsTeakApi } from "../helpers/env";
 import {
   clickRetryingReplacedNode,
   describe,
@@ -122,11 +121,6 @@ describe("quote, favorites, and type filters", { serial: true }, () => {
     browser,
     screen,
   }) => {
-    if (
-      awaitsTeakApi("card processing, which types a quote or a palette,", 13)
-    ) {
-      return;
-    }
     const { api } = filtersContext();
     const marker = markerFor("type");
     const quote = await api.cards.create({

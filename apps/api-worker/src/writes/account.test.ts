@@ -273,6 +273,14 @@ describe("Account deletion", () => {
         key: `users/${TEAK_USER}/exports/x.zip`,
       }),
     ]);
+    // A card embedded earlier, whose vector the deletion must find.
+    await world.put("cardEmbeddings", [
+      doc("cardEmbeddings", {
+        cardId: "k_embedded",
+        shard: 0,
+        userId: TEAK_USER,
+      }),
+    ]);
     await writeApp(world, "accountDeletion:deleteMyAccount");
     const calls = fakeWorkos(() => new Response(null, { status: 202 }));
 
@@ -302,6 +310,9 @@ describe("Account deletion", () => {
         "purgeUserVectors",
       ])
     );
+    expect(
+      outbox().find((row) => row.kind === "purgeUserVectors")?.params
+    ).toEqual({ ids: ["k_embedded"], shard: 0 });
   });
 
   test("a failed stage is recorded and retried later, where it stopped", async () => {

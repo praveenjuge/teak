@@ -529,9 +529,9 @@ export const testJob = (
   rev = 1
 ): CardJob => ({
   cardId: CARD_ID as CardJob["cardId"],
-  convexSiteUrl: TEST_CONVEX_SITE_URL,
   deps,
   env,
+  origin: { convexSiteUrl: TEST_CONVEX_SITE_URL },
   rev,
 });
 

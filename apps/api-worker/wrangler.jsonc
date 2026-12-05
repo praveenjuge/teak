@@ -28,6 +28,16 @@
       "migrations_dir": "migrations/global"
     }
   ],
+  // The public API's shared limit on credentials that don't check out
+  // (`invalidApiAuth`, src/auth/rateLimits.ts): coarse, per location. Each
+  // caller's own limit is an exact bucket in their vault.
+  "ratelimits": [
+    {
+      "name": "INVALID_AUTH_LIMITER",
+      "namespace_id": "6943",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
   "durable_objects": {
     "bindings": [{ "name": "USER_VAULT", "class_name": "UserVault" }]
   },
@@ -36,12 +46,35 @@
   "exports": {
     "UserVault": { "type": "durable-object", "storage": "sqlite" }
   },
-  // The Core Worker, called in place of signed HTTP.
-  "services": [{ "binding": "CORE", "service": "core-worker" }],
-  // Keeps each shadowed account's copy recent enough to compare reads
-  // against (src/shadow/freshness.ts); does nothing while no account is
-  // shadowed.
+  // The Core Worker, called in place of signed HTTP: its ops (CORE), and
+  // its TeakApiBackground entrypoint, which starts the Workflows a vault's
+  // outbox hands over (src/background/core.ts).
+  "services": [
+    { "binding": "CORE", "service": "core-worker" },
+    {
+      "binding": "CORE_BACKGROUND",
+      "service": "core-worker",
+      "entrypoint": "TeakApiBackground"
+    }
+  ],
+  // Every 15 minutes: keeps each shadowed account's copy recent enough to
+  // compare reads against (src/shadow/freshness.ts), and runs the background
+  // crons on their own schedules (src/background/sweeps.ts). Both do nothing
+  // while no account is shadowed and teak-api takes no writes.
   "triggers": { "crons": ["*/15 * * * *"] },
+  // Cross-user sweeps fan out one message per account; the consumer runs
+  // its tasks in the account's vault and counts it in D1 `sweep_runs`.
+  "queues": {
+    "producers": [{ "binding": "SWEEPS", "queue": "teak-api-sweeps" }],
+    "consumers": [
+      {
+        "queue": "teak-api-sweeps",
+        "max_batch_size": 10,
+        "max_batch_timeout": 30,
+        "max_retries": 3
+      }
+    ]
+  },
   // A copy of a large account runs inside one cron invocation (and one
   // `/internal` request): give it the Core Worker's CPU limit.
   "limits": { "cpu_ms": 300000 },

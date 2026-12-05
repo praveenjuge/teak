@@ -4,6 +4,7 @@ import {
   currentRelevanceScores,
   RELEVANCE_CANDIDATE_LIMIT,
   type RelevanceScore,
+  relevanceSearchKey,
 } from "@teak/convex/shared/search/relevance";
 import {
   SEMANTIC_TOP_K,
@@ -64,11 +65,33 @@ export const isSimilarAnchorAvailable = (
 const isCoreConfigured = (env: ReadEnv) =>
   Boolean(env.CORE && env.FILES_BASE && env.FILES_SIGNING_SECRET);
 
+/**
+ * What an app action adds to a search (`requestSemanticResults`,
+ * `requestRelevanceScores`): it spends the caller's `semanticSearch` token
+ * and stores what the Core Worker found, as Convex's actions do. Reads leave
+ * both alone.
+ */
+export interface SearchCacheWriter {
+  /** Spends a `semanticSearch` token; false when none is left. */
+  spend: () => Promise<boolean>;
+  storeRanking: (
+    key: string,
+    matches: { id: string; score: number }[],
+    pending: boolean
+  ) => Promise<SemanticRanking>;
+  /** False when the account is being deleted. */
+  storeScores: (
+    key: string,
+    scores: { cardId: string; cardUpdatedAt: number; score: number }[]
+  ) => Promise<boolean>;
+}
+
 /** Runs one op on the Core Worker; a decline or failure throws. */
 const callCore = async <T>(
   env: ReadEnv,
   op: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  timeoutMs = API_SEARCH_TIMEOUT_MS
 ): Promise<T> => {
   const { CORE, FILES_BASE, FILES_SIGNING_SECRET } = env;
   if (!(CORE && FILES_BASE && FILES_SIGNING_SECRET)) {
@@ -85,7 +108,7 @@ const callCore = async <T>(
     headers: signed.headers,
     method: signed.method,
     redirect: "manual",
-    signal: AbortSignal.timeout(API_SEARCH_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const envelope = (await response
     .json()
@@ -116,14 +139,16 @@ const cachedRanking = (ctx: Pick<ReadContext, "vault">, key: string) =>
 const askVectorService = async (
   env: ReadEnv,
   request: SemanticRequest,
-  vectors: { namespace: string; shard: number }
+  vectors: { namespace: string; shard: number },
+  timeoutMs: number
 ): Promise<{ found: boolean; matches: { id: string; score: number }[] }> => {
   if (request.kind === "like") {
-    return await callCore(env, "vector-similar", {
-      ...vectors,
-      id: request.cardId,
-      topK: SEMANTIC_TOP_K,
-    });
+    return await callCore(
+      env,
+      "vector-similar",
+      { ...vectors, id: request.cardId, topK: SEMANTIC_TOP_K },
+      timeoutMs
+    );
   }
   const result = await callCore<{ matches: { id: string; score: number }[] }>(
     env,
@@ -133,7 +158,8 @@ const askVectorService = async (
       text: request.text,
       topK: SEMANTIC_TOP_K,
       ...(request.kind === "mood" ? { type: "image" } : {}),
-    }
+    },
+    timeoutMs
   );
   return { found: true, matches: result.matches };
 };
@@ -141,7 +167,11 @@ const askVectorService = async (
 /** `fetchSemanticRanking`: the meaning ranking for a search, and how it went. */
 export const fetchSemanticRanking = async (
   ctx: Pick<ReadContext, "env" | "now" | "teakUserId" | "vault">,
-  request: SemanticRequest | null
+  request: SemanticRequest | null,
+  {
+    cache,
+    timeoutMs = API_SEARCH_TIMEOUT_MS,
+  }: { cache?: SearchCacheWriter; timeoutMs?: number } = {}
 ): Promise<{
   outcome: SemanticOutcome;
   ranking: SemanticRanking | null;
@@ -172,11 +202,28 @@ export const fetchSemanticRanking = async (
       ? { outcome: "pending", ranking: null }
       : { outcome: "ok", ranking: cached.ranking };
   }
+  if (cache && !(await cache.spend())) {
+    console.warn("[search/semantic] rate_limited", { userId });
+    return { outcome: "rate_limited", ranking: null };
+  }
   try {
-    const { found, matches } = await askVectorService(ctx.env, request, {
-      namespace,
-      shard: CURRENT_VECTOR_SHARD,
-    });
+    const { found, matches } = await askVectorService(
+      ctx.env,
+      request,
+      { namespace, shard: CURRENT_VECTOR_SHARD },
+      timeoutMs
+    );
+    if (cache) {
+      // No matches means the user has no vectors yet; caching that would
+      // hide their first embedded cards until the entry expires.
+      if (found && matches.length === 0) {
+        return { outcome: "ok", ranking: [], spentToken: true };
+      }
+      const ranking = await cache.storeRanking(key, matches, !found);
+      return found
+        ? { outcome: "ok", ranking, spentToken: true }
+        : { outcome: "pending", ranking: null, spentToken: true };
+    }
     if (!found) {
       return { outcome: "pending", ranking: null, spentToken: true };
     }
@@ -200,9 +247,21 @@ export const fetchSemanticRanking = async (
  */
 export const ensureRelevanceScores = async (
   ctx: Pick<ReadContext, "env" | "shadow" | "teakUserId" | "vault">,
-  { candidates, text }: { candidates: readonly CardDoc[]; text: string }
+  {
+    cache,
+    candidates,
+    spentToken = false,
+    text,
+    timeoutMs = API_SEARCH_TIMEOUT_MS,
+  }: {
+    cache?: SearchCacheWriter;
+    candidates: readonly CardDoc[];
+    spentToken?: boolean;
+    text: string;
+    timeoutMs?: number;
+  }
 ): Promise<{
-  outcome: "ok" | "skipped" | "unavailable";
+  outcome: "ok" | "skipped" | "unavailable" | "rate_limited";
   scores: RelevanceScore[] | null;
 }> => {
   const { env } = ctx;
@@ -223,19 +282,28 @@ export const ensureRelevanceScores = async (
   if (missing.length === 0) {
     return { outcome: "ok", scores: cached };
   }
+  if (cache && !spentToken && !(await cache.spend())) {
+    console.warn("[search/relevance] rate_limited", { userId });
+    return { outcome: "rate_limited", scores: cached };
+  }
   let scored: { id: string; score: number }[] | null = null;
   try {
-    const data = await callCore<unknown>(env, "score-relevance", {
-      // A shadow read's usage was Convex's to count.
-      ...(env.CONVEX_SITE_URL && !ctx.shadow
-        ? { aiUsage: { convexSiteUrl: env.CONVEX_SITE_URL, userId } }
-        : {}),
-      query: text,
-      cards: missing.map((card) => ({
-        id: card._id,
-        text: buildRelevanceCardText(card),
-      })),
-    });
+    const data = await callCore<unknown>(
+      env,
+      "score-relevance",
+      {
+        // A shadow read's usage was Convex's to count.
+        ...(ctx.shadow
+          ? {}
+          : { aiUsage: { convexSiteUrl: "teak-api", userId } }),
+        query: text,
+        cards: missing.map((card) => ({
+          id: card._id,
+          text: buildRelevanceCardText(card),
+        })),
+      },
+      timeoutMs
+    );
     scored =
       readRelevanceResult(
         data,
@@ -255,6 +323,12 @@ export const ensureRelevanceScores = async (
     score,
     cardUpdatedAt: updatedAt.get(id as CardDoc["_id"]) ?? 0,
   }));
+  if (
+    cache &&
+    !(await cache.storeScores(await relevanceSearchKey(text), fresh))
+  ) {
+    return { outcome: "unavailable", scores: cached };
+  }
   const freshIds = new Set<string>(fresh.map((entry) => entry.cardId));
   return {
     outcome: "ok",

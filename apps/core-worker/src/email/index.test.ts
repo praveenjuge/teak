@@ -9,7 +9,6 @@ import {
   type RecordedRequest,
   TEST_ENV,
 } from "../test/emailSupport";
-import { CONVEX_TIMEOUT_MS } from "./convex";
 import {
   handleEmail,
   REJECT_CANT_SAVE,
@@ -17,6 +16,7 @@ import {
   REJECT_UNKNOWN_ADDRESS,
   UPLOAD_TIMEOUT_MS,
 } from "./index";
+import { CONVEX_TIMEOUT_MS } from "./target";
 
 const INGEST_URL = "https://test-deployment.convex.site/inbound/email";
 const FINALIZE_URL =

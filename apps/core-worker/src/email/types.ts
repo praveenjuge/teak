@@ -1,7 +1,24 @@
+/** An inbound route's answer, as teak-api gives it: its status and JSON body. */
+export interface InboundAnswer {
+  body: unknown;
+  headers?: Record<string, string>;
+  status: number;
+}
+
+/** teak-api's `InboundEmail` entrypoint (apps/api-worker/src/index.ts). */
+export interface TeakApiInbound {
+  attachment: (request: unknown) => Promise<InboundAnswer>;
+  ingest: (payload: unknown) => Promise<InboundAnswer>;
+}
+
 export interface InboundEmailEnv {
   EMAIL_INBOUND_SIGNING_SECRET?: string;
+  /** `teak-api` sends Save by email there, with `TEAK_API_INBOUND` bound. */
+  INBOUND_BACKEND?: string;
   INBOUND_EMAIL_DOMAIN?: string;
   MAX_BODY_BYTES?: string;
+  /** teak-api's `InboundEmail` entrypoint; only the local stack binds it. */
+  TEAK_API_INBOUND?: TeakApiInbound;
 }
 
 export interface EmailEnv extends InboundEmailEnv {

@@ -185,7 +185,7 @@ interface UsageSnapshot {
 }
 
 /** `getCardUsageSnapshot`: the usage row, its shards summed once sharded. */
-const cardUsageSnapshot = (
+export const cardUsageSnapshot = (
   ctx: Pick<ReadContext, "vault">
 ): UsageSnapshot | null => {
   const rows = documentsFrom<UsageDoc>(

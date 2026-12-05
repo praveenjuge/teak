@@ -1,6 +1,7 @@
 import { describe, expect, mock, spyOn, test } from "bun:test";
-import { TEAK_V1_TOOLS } from "../../mcp/catalog";
-import { callTeakV1Tool, type PublicApiToolExecutor } from "../../mcp/tools";
+import { callTeakV1Tool } from "../../mcp/tools";
+import { TEAK_V1_TOOLS } from "../../shared/mcp/catalog";
+import type { PublicApiToolExecutor } from "../../shared/mcp/tools";
 import * as posthog from "../../telemetry/posthog";
 
 import {

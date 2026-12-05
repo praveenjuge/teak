@@ -179,9 +179,11 @@ test("dev:local sends nothing to PostHog", () => {
 const readWorkerConfig = (path: string) =>
   unstable_readConfig({ config: resolve(import.meta.dir, path) });
 
-// Production alone binds teak-api, for shadow reads while Teak moves off
-// Convex (src/edge/shadowReads.ts); no other deployment runs teak-api.
-const PRODUCTION_ONLY_SERVICES = new Set(["TEAK_API"]);
+// Production alone binds teak-api, for shadow reads (src/edge/shadowReads.ts)
+// and the workflow gateway runs started for its accounts call back
+// (src/convexRpc.ts) while Teak moves off Convex; no other deployment runs
+// teak-api.
+const PRODUCTION_ONLY_SERVICES = new Set(["TEAK_API", "TEAK_API_GATEWAY"]);
 
 // What a self-hosted deployment may change: its name, where it answers,
 // resource IDs Wrangler provisions, container app names and per-deployment

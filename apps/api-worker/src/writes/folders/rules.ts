@@ -197,9 +197,14 @@ export const planFolderRuleChange = (
 
 /**
  * `ruleTextFor`: the text a rule's words are checked against, built as the
- * card's search document is, from the card and its stored text rows.
+ * card's search document is, from the card and its stored text rows, or
+ * from a transcript the caller is writing now.
  */
-const ruleTextFor = (ctx: WriteContext, card: CardDoc): string => {
+export const ruleTextFor = (
+  ctx: WriteContext,
+  card: CardDoc,
+  transcript?: string
+): string => {
   const rows = ctx.docs.decode<Doc<"cardTextContents">>(
     cardTextContents,
     ctx.docs
@@ -218,9 +223,10 @@ const ruleTextFor = (ctx: WriteContext, card: CardDoc): string => {
   return buildCardSearchText(
     card,
     extracted.length > 0 ? extracted.join("\n") : undefined,
-    card.aiTranscriptCharCount !== undefined && parts.length > 0
-      ? parts.map((row) => row.text).join("")
-      : undefined
+    transcript ??
+      (card.aiTranscriptCharCount !== undefined && parts.length > 0
+        ? parts.map((row) => row.text).join("")
+        : undefined)
   );
 };
 

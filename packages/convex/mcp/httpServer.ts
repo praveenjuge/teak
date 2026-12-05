@@ -13,17 +13,21 @@ import {
 } from "../publicApi/http/router";
 import { json } from "../publicApi/http/shared";
 import { TEAK_FILES_ORIGINS } from "../shared/filesOrigins";
-import { withBackendTelemetryScope } from "../telemetry/posthog";
-import { TEAK_APP_HTML } from "./appHtml.generated";
-import { buildAppResourceContents, TEAK_APP_RESOURCE_URI } from "./appResource";
+import { TEAK_APP_HTML } from "../shared/mcp/appHtml.generated";
+import {
+  buildAppResourceContents,
+  TEAK_APP_RESOURCE_URI,
+} from "../shared/mcp/appResource";
 import {
   answerProtocolMessage,
   jsonRpcError,
   jsonRpcResponse,
   MAX_MCP_JSON_RPC_BATCH,
   MCP_CORS_HEADERS,
-} from "./protocol";
-import { callTeakV1Tool, isTeakV1Tool } from "./tools";
+} from "../shared/mcp/protocol";
+import { isTeakV1Tool } from "../shared/mcp/tools";
+import { withBackendTelemetryScope } from "../telemetry/posthog";
+import { callTeakV1Tool } from "./tools";
 
 type JsonObject = Record<string, unknown>;
 

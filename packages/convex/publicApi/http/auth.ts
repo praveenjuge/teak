@@ -18,7 +18,7 @@ import {
   verifyWorkosConnectTokenSignature,
   type WorkosConnectPrincipal,
   type WorkosResource,
-} from "../../workos/tokens";
+} from "../../shared/workosConnectTokens";
 import {
   type ConsentAuthorization,
   isConsentSeenRecently,

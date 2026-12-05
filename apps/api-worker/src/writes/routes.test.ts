@@ -56,6 +56,8 @@ const env = (extra: Partial<Env> = {}) =>
             serveRead(world.stores, world.env, call),
           serveWrite: (call: WriteCall) =>
             serveWrite(world.writeStores, world.env, call),
+          // The caller's own `/v1` limit, never spent in these tests.
+          chargeApiRequest: () => Promise.resolve({ ok: true }),
         };
       },
     },
@@ -114,16 +116,21 @@ describe("POST /app/<mutation>", () => {
     ]);
   });
 
-  test("serves no write where writes are off, nor one not ported", async () => {
+  test("serves no write where writes are off", async () => {
     const off = await appWrite(
       "/app/cards/createCard",
       { content: "x" },
       { TEAK_API_SERVES_WRITES: undefined }
     );
     expect(off.status).toBe(501);
-    const notPorted = await appWrite("/app/dataExport/startExport", {});
-    expect(notPorted.status).toBe(501);
+    const exportOff = await appWrite(
+      "/app/dataExport/startExport",
+      {},
+      { TEAK_API_SERVES_WRITES: undefined }
+    );
+    expect(exportOff.status).toBe(501);
     expect(documents(world, vault.cards)).toEqual([]);
+    expect(documents(world, vault.exportJobs)).toEqual([]);
   });
 
   test("never writes for a shadow call", async () => {

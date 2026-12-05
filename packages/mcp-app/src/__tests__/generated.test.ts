@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { TEAK_APP_HTML } from "../../../convex/mcp/appHtml.generated";
+import { TEAK_APP_HTML } from "../../../convex/shared/mcp/appHtml.generated";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 

@@ -7,6 +7,7 @@ import {
   parseConvexSiteUrls,
   signWorkflowRpcRequest,
   WORKFLOW_RPC_MAX_BATCH_OPS,
+  type WorkflowOriginParams,
   type WorkflowRpcGuard,
   type WorkflowRpcKind,
   type WorkflowRpcResponse,
@@ -143,16 +144,24 @@ export interface ConvexRpc {
   ) => Promise<FunctionReturnType<Ref>>;
 }
 
-export const createConvexRpc = (
-  env: ConvexRpcEnv,
-  convexSiteUrl: string,
-  fetcher: typeof fetch = fetch
-): ConvexRpc => {
-  const post = async (
-    label: string,
-    payload: Record<string, unknown>,
-    timeoutMs: number
-  ): Promise<unknown> => {
+/**
+ * Carries one gateway call to its backend and answers its envelope; throws
+ * when the backend can't be reached or refuses the caller.
+ */
+type GatewaySend = (
+  label: string,
+  payload: Record<string, unknown>,
+  timeoutMs: number
+) => Promise<WorkflowRpcResponse>;
+
+/** Signed HTTP to a Convex deployment's workflow gateway. */
+const convexSend =
+  (
+    env: ConvexRpcEnv,
+    convexSiteUrl: string,
+    fetcher: typeof fetch
+  ): GatewaySend =>
+  async (label, payload, timeoutMs) => {
     const origin = allowedConvexSiteUrl(env, convexSiteUrl);
     const secret = origin ? await workflowRpcSecret(env, origin) : null;
     if (!(origin && secret)) {
@@ -192,6 +201,68 @@ export const createConvexRpc = (
         `${CONVEX_RPC_UNAVAILABLE}:${label}:${String(response.status)}`
       );
     }
+    return envelope;
+  };
+
+/**
+ * teak-api's workflow gateway (its `WorkflowGateway` entrypoint), which runs
+ * each call in the vault of the account the run belongs to.
+ */
+export interface TeakApiGateway {
+  call: (vault: string, payload: unknown) => Promise<WorkflowRpcResponse>;
+}
+
+export interface TeakApiGatewayEnv {
+  TEAK_API_GATEWAY?: TeakApiGateway;
+}
+
+/** A service-binding call to teak-api's gateway, for one account's vault. */
+const teakApiSend =
+  (env: TeakApiGatewayEnv, vault: string): GatewaySend =>
+  async (label, payload, timeoutMs) => {
+    const gateway = env.TEAK_API_GATEWAY;
+    if (!gateway) {
+      throw new NonRetryableError("teak_api_gateway_not_configured");
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        gateway.call(vault, payload),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timed out")), timeoutMs);
+        }),
+      ]);
+    } catch (error) {
+      throw new Error(
+        `${CONVEX_RPC_UNAVAILABLE}:${label}:${errorMessage(error)}`
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+/** The gateway a run's origin names: a Convex deployment or a vault. */
+export const createWorkflowRpc = (
+  env: ConvexRpcEnv & TeakApiGatewayEnv,
+  origin: WorkflowOriginParams
+): ConvexRpc =>
+  origin.vault === undefined
+    ? createConvexRpc(env, origin.convexSiteUrl)
+    : createGatewayRpc(teakApiSend(env, origin.vault));
+
+export const createConvexRpc = (
+  env: ConvexRpcEnv,
+  convexSiteUrl: string,
+  fetcher: typeof fetch = fetch
+): ConvexRpc => createGatewayRpc(convexSend(env, convexSiteUrl, fetcher));
+
+const createGatewayRpc = (send: GatewaySend): ConvexRpc => {
+  const post = async (
+    label: string,
+    payload: Record<string, unknown>,
+    timeoutMs: number
+  ): Promise<unknown> => {
+    const envelope = await send(label, payload, timeoutMs);
     if (envelope.ok) {
       return envelope.value;
     }

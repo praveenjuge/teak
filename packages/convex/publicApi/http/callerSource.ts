@@ -1,7 +1,7 @@
 import { env } from "../../_generated/server";
 import type { ApiCardSource } from "../../card/createCard";
 import type { OAuthSurface } from "../../shared/oauthSurfaces";
-import type { WorkosResource } from "../../workos/tokens";
+import type { WorkosResource } from "../../shared/workosConnectTokens";
 
 const SOURCE_BY_SURFACE: Record<OAuthSurface, ApiCardSource> = {
   chrome: "extension",

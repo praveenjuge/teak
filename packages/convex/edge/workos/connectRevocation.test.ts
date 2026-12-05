@@ -2,7 +2,7 @@ import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { setOwnerVerified } from "../../__tests__/helpers/workosOwner.test-utils";
 import { internal } from "../../_generated/api";
-import { verifyWorkosConnectTokenSignature } from "../../workos/tokens";
+import { verifyWorkosConnectTokenSignature } from "../../shared/workosConnectTokens";
 import { newBackend } from "../helpers.testUtils";
 
 const issuer = "https://logout-tests.authkit.app";

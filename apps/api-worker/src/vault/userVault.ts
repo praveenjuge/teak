@@ -1,15 +1,23 @@
 import { DurableObject } from "cloudflare:workers";
+import type { WorkflowRpcResponse } from "@teak/files-protocol";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import migrations from "../../migrations/vault/migrations.js";
 import type { NewAccount } from "../auth/bootstrap";
+import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
+import { backgroundContext, servesBackgroundWork } from "../background/context";
+import { serveGateway } from "../background/gateway";
+import { GATEWAY_FUNCTIONS } from "../background/registry";
+import { runVaultSweeps } from "../background/vaultSweeps";
 import type { PolarAccountEvent } from "../billing/polar";
 import type { Row } from "../copy/codec";
 import { type DigestResult, vaultStore, type WriteResult } from "../copy/store";
 import { codecFor, copySpec } from "../copy/tables";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
+import type { InboundAnswer } from "../inbound/ingest";
+import { type InboundCall, serveInboundInVault } from "../inbound/serve";
 import type { ReadResponse } from "../reads/appApi";
 import type { VaultDb } from "../reads/context";
 import { type ReadCall, serveRead } from "../reads/serve";
@@ -19,8 +27,10 @@ import {
 } from "../writes/account/deletion";
 import { setUpNewAccount } from "../writes/account/signup";
 import { queueBackendEvent } from "../writes/outbox";
+import { spendLimit } from "../writes/rateLimits";
 import { runWrite, type WriteStores } from "../writes/run";
 import { serveWrite, type WriteCall } from "../writes/serve";
+import { VaultDocs } from "../writes/store";
 import { nextTaskAt, runDueTasks } from "../writes/tasks";
 import * as schema from "./schema";
 
@@ -118,7 +128,7 @@ export class UserVault extends DurableObject<Env> {
   /**
    * Starts a new account's vault (`startVaultSetup`, `queueUserCreated`):
    * its setup row, its `user_signed_up` event and its onboarding cards,
-   * which the Core Worker stores files for (phase 13).
+   * which the Core Worker stores files for (src/background/onboarding.ts).
    */
   async setUpNewAccount(account: NewAccount): Promise<void> {
     this.rememberOwner(account.teakUserId);
@@ -134,17 +144,110 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
-  /** Runs the vault tasks that are due (src/writes/tasks.ts). */
+  /**
+   * Save by email for the account whose vault this is (src/inbound): an
+   * email from its sender, or an attachment of one the Core Worker stored.
+   * Answers as Convex's inbound routes do.
+   */
+  async serveInbound(call: InboundCall): Promise<InboundAnswer> {
+    this.rememberOwner(call.teakUserId);
+    const answer = await serveInboundInVault(
+      backgroundContext(this.writeStores(), this.env, call.teakUserId),
+      call
+    );
+    await this.armAlarm();
+    return answer;
+  }
+
+  /**
+   * A Workflow's call through teak-api's gateway (src/background/gateway.ts),
+   * for the run of an account whose vault this is. Refused where teak-api
+   * takes no writes: no run is ever started for a vault there.
+   */
+  async serveGateway(
+    teakUserId: string,
+    payload: unknown
+  ): Promise<WorkflowRpcResponse> {
+    if (!servesBackgroundWork(this.env)) {
+      return {
+        error: { code: "gateway_closed", message: "teak-api takes no writes" },
+        ok: false,
+      };
+    }
+    this.rememberOwner(teakUserId);
+    const bg = backgroundContext(this.writeStores(), this.env, teakUserId);
+    const answer = await serveGateway(
+      GATEWAY_FUNCTIONS,
+      { background: bg, write: bg.write },
+      payload
+    );
+    await this.armAlarm();
+    return answer;
+  }
+
+  /**
+   * Charges one public API request to its caller's own limit
+   * (`publicApiRequests`, src/auth/rateLimits.ts): a write of its own.
+   */
+  async chargeApiRequest(
+    teakUserId: string,
+    key: string
+  ): Promise<{ ok: boolean; retryAt?: number }> {
+    this.rememberOwner(teakUserId);
+    return await runWrite(
+      this.writeStores(),
+      {
+        env: this.env,
+        global: this.writeStores().global,
+        now: Date.now(),
+        teakUserId,
+      },
+      (ctx) => {
+        const result = spendLimit(ctx, "publicApiRequests", { key });
+        return result.ok
+          ? { ok: true }
+          : { ok: false, retryAt: ctx.now + result.retryAfter };
+      }
+    );
+  }
+
+  /**
+   * Runs the per-account tasks a cron's sweep names (src/background/
+   * vaultSweeps.ts), then re-arms the alarm, which also restarts an outbox
+   * whose alarm was lost.
+   */
+  async runSweeps(
+    teakUserId: string,
+    tasks: string[]
+  ): Promise<{ failed: string[] }> {
+    if (!servesBackgroundWork(this.env)) {
+      return { failed: [] };
+    }
+    this.rememberOwner(teakUserId);
+    const result = await runVaultSweeps(
+      backgroundContext(this.writeStores(), this.env, teakUserId),
+      tasks
+    );
+    await this.armAlarm();
+    return result;
+  }
+
+  /**
+   * Runs the vault tasks that are due (src/writes/tasks.ts), then the
+   * background jobs (src/background/alarm.ts): the outbox flush, and the
+   * rest.
+   */
   async alarm(): Promise<void> {
-    const owner = this.ctx.storage.sql
-      .exec<{ value: string }>(
-        "SELECT value FROM vault_meta WHERE key = 'teak_user_id'"
-      )
-      .toArray()[0]?.value;
+    const owner = this.owner();
     if (!owner) {
       return;
     }
     await runDueTasks(this.writeStores(), this.env, owner);
+    if (servesBackgroundWork(this.env)) {
+      await runAlarmJobs(
+        backgroundContext(this.writeStores(), this.env, owner)
+      );
+    }
     let deletionAt: number | null = null;
     if (vaultIsDeleting(this.writeStores())) {
       deletionAt = await continueAccountDeletion({
@@ -166,6 +269,15 @@ export class UserVault extends DurableObject<Env> {
     };
   }
 
+  /** The vault's owner, once a call named it. */
+  private owner(): string | undefined {
+    return this.ctx.storage.sql
+      .exec<{ value: string }>(
+        "SELECT value FROM vault_meta WHERE key = 'teak_user_id'"
+      )
+      .toArray()[0]?.value;
+  }
+
   /** The vault's owner, which its alarm runs tasks as. */
   private rememberOwner(teakUserId: string): void {
     this.db
@@ -185,13 +297,23 @@ export class UserVault extends DurableObject<Env> {
       deletionAt !== null && vaultIsDeleting(stores)
         ? (deletionAt ?? Date.now())
         : null;
-    const due = [nextTaskAt(stores), deleting].filter(
+    const jobs =
+      servesBackgroundWork(this.env) && this.owner()
+        ? nextAlarmJobAt({
+            docs: new VaultDocs(stores.vault),
+            env: this.env,
+            now: Date.now(),
+            vault: stores.vault,
+          })
+        : null;
+    const due = [nextTaskAt(stores), deleting, jobs].filter(
       (at): at is number => at !== null
     );
     if (!due.length) {
       return;
     }
-    const next = Math.min(...due);
+    // At least a second out, so a job that can't progress never spins.
+    const next = Math.max(Math.min(...due), Date.now() + 1000);
     const current = await this.ctx.storage.getAlarm();
     if (current === null || current > next) {
       await this.ctx.storage.setAlarm(next);

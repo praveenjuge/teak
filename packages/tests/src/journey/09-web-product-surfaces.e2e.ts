@@ -1,6 +1,5 @@
 import { apiFetch } from "../helpers/api";
 import { clientFor, createAccount, gotoApp, reloadApp } from "../helpers/app";
-import { awaitsTeakApi } from "../helpers/env";
 import {
   describe,
   expect,
@@ -192,9 +191,6 @@ https://example.com/editor
       url: "https://example.com",
     });
     await searchForVisibleCard(surface, marker, /^example\.com$/);
-    if (awaitsTeakApi("link metadata, which card processing writes,", 13)) {
-      return;
-    }
     await expect
       .poll(
         async () => {

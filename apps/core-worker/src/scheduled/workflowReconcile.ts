@@ -25,12 +25,12 @@ export interface ReconcileSummary {
   running: number;
 }
 
-type Ending =
+export type Ending =
   | { error: string; status: "errored" }
   | { status: "complete" }
   | { status: "running" };
 
-const endingOf = async (
+export const endingOf = async (
   binding: Workflow,
   instanceId: string
 ): Promise<Ending> => {

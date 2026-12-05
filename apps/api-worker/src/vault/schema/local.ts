@@ -14,8 +14,8 @@ import { convexSystemFields, flag, json, whole } from "../../schema/columns";
  * vault (a card-processing run, stored objects to delete, an analytics
  * event), recorded in the same transaction as the write, as Convex's
  * `workflowDispatches` records it (`workflowDispatch/outbox.ts`). Rows keep
- * Convex's shape so the dispatcher ports unchanged; nothing sends them until
- * phase 13 flushes the outbox on the vault's alarm. Convex's own outbox is
+ * Convex's shape so the dispatcher ports unchanged; the vault's alarm
+ * flushes them (src/background/dispatch.ts). Convex's own outbox is
  * never copied (`NOT_COPIED` in `packages/convex/accountCopy.ts`).
  */
 export const workflowDispatches = sqliteTable(

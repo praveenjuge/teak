@@ -1,6 +1,6 @@
 import { api } from "@teak/convex";
 import { appPath, gotoApp, reloadApp } from "../helpers/app";
-import { awaitsTeakApi, E2E_PASSWORD } from "../helpers/env";
+import { E2E_PASSWORD } from "../helpers/env";
 import { type Browser, describe } from "../helpers/test";
 import type { EditorLibrary } from "./editor-library";
 import { expect, test } from "./fixtures";
@@ -127,7 +127,6 @@ describe("Installed web app", () => {
   });
 
   test("a share fills the composer and uploads its files", {
-    skip: awaitsTeakApi("uploads, which a share sends its files through,", 13),
     timeout: 180_000,
   }, async ({ browser, library }) => {
     await gotoApp(browser, "/");
@@ -143,7 +142,6 @@ describe("Installed web app", () => {
   });
 
   test("a share while signed out continues after sign-in", {
-    skip: awaitsTeakApi("uploads, which a share sends its files through,", 13),
     timeout: 180_000,
   }, async ({ browser, library, screen, webAccount }) => {
     await gotoApp(browser, "/settings");

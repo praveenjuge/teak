@@ -6,7 +6,11 @@ import {
 } from "@teak/files-protocol";
 import { workflowRpcSecret } from "../convexRpc";
 import { fakeConvexEnv, TEST_CONVEX_SITE_URL } from "../test/fakeConvex";
-import { type ObjectDeletionMessage, runDispatch } from "./dispatch";
+import {
+  dispatchItems,
+  type ObjectDeletionMessage,
+  runDispatch,
+} from "./dispatch";
 
 const fileKey = "users/u1/cards/c1/file/a.png";
 
@@ -79,6 +83,31 @@ const fakeQueue = (fail = false) => {
   };
   return { queue: queue as unknown as Queue<ObjectDeletionMessage>, sent };
 };
+
+describe("dispatchItems for a teak-api vault", () => {
+  test("starts runs that call back the vault, not a Convex deployment", async () => {
+    const cards = fakeWorkflow();
+    const result = await dispatchItems(
+      { ...fakeConvexEnv, CARD_PROCESSING: cards.binding },
+      [
+        {
+          id: "card-abc-2",
+          params: { cardId: "abc", rev: 2 },
+          type: "workflow",
+          workflow: "card-processing",
+        },
+      ],
+      { vault: "teak_user_1" }
+    );
+    expect(result.results).toEqual([{ index: 0, ok: true }]);
+    expect(cards.created).toEqual([
+      {
+        id: "card-abc-2",
+        params: { cardId: "abc", rev: 2, vault: "teak_user_1" },
+      },
+    ]);
+  });
+});
 
 describe("runDispatch", () => {
   test("starts workflows with the dispatching deployment in their params", async () => {

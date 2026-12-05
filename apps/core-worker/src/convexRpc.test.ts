@@ -6,6 +6,8 @@ import {
   batchOp,
   ConvexRpcError,
   createConvexRpc,
+  createWorkflowRpc,
+  type TeakApiGateway,
   workflowRpcSecret,
 } from "./convexRpc";
 import {
@@ -291,5 +293,63 @@ describe("allowedConvexSiteUrl", () => {
     [42, null],
   ])("%p → %p", (value, expected) => {
     expect(allowedConvexSiteUrl(fakeConvexEnv, value)).toBe(expected);
+  });
+});
+
+describe("createWorkflowRpc for a teak-api vault", () => {
+  const gatewayAnswering = (answer: unknown) => {
+    const calls: { payload: unknown; vault: string }[] = [];
+    const gateway: TeakApiGateway = {
+      call: (vault, payload) => {
+        calls.push({ payload, vault });
+        return Promise.resolve(answer as never);
+      },
+    };
+    return { calls, gateway };
+  };
+
+  test("sends the gateway the request it would sign for Convex", async () => {
+    const { calls, gateway } = gatewayAnswering({ ok: true, value: null });
+    const rpc = createWorkflowRpc(
+      { TEAK_API_GATEWAY: gateway },
+      { vault: "teak_user_1" }
+    );
+    await rpc.mutation(
+      complete,
+      { instanceId: "card-a-1", status: "complete" },
+      { guard: { cardId: "a", rev: 1 } }
+    );
+    expect(calls).toEqual([
+      {
+        payload: {
+          args: { instanceId: "card-a-1", status: "complete" },
+          guard: { cardId: "a", rev: 1 },
+          kind: "mutation",
+          name: "workflowDispatch:complete",
+        },
+        vault: "teak_user_1",
+      },
+    ]);
+  });
+
+  test("stops a run the vault's guard refused", async () => {
+    const { gateway } = gatewayAnswering({
+      error: { code: "stale_processing_revision", message: "stale" },
+      ok: false,
+    });
+    const rpc = createWorkflowRpc(
+      { TEAK_API_GATEWAY: gateway },
+      { vault: "teak_user_1" }
+    );
+    await expect(
+      rpc.mutation(complete, { instanceId: "card-a-1", status: "complete" })
+    ).rejects.toThrow("stale_processing_revision");
+  });
+
+  test("refuses to run without the gateway binding", async () => {
+    const rpc = createWorkflowRpc({}, { vault: "teak_user_1" });
+    await expect(
+      rpc.mutation(complete, { instanceId: "card-a-1", status: "complete" })
+    ).rejects.toThrow("teak_api_gateway_not_configured");
   });
 });

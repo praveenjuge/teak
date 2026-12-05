@@ -91,7 +91,7 @@ const assertFolderLimit = (ctx: WriteContext) => {
 };
 
 /** `insertFolder`: the folder and its base card count. */
-const insertFolder = (
+export const insertFolder = (
   ctx: WriteContext,
   name: string,
   color: FolderColor | undefined,

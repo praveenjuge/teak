@@ -1,6 +1,5 @@
 import { api } from "@teak/convex";
 import type { Id } from "@teak/convex/_generated/dataModel";
-import { awaitsTeakApi } from "../helpers/env";
 import { describe } from "../helpers/test";
 import { COMPOSER_EDITOR, pasteMarkdown } from "./editor-library";
 import { expect, test } from "./fixtures";
@@ -12,9 +11,11 @@ interface SavedCard {
 }
 
 describe("Pasting a list of links", () => {
-  test("saves 12 pasted links as 12 link cards", {
-    skip: awaitsTeakApi("pasting links", 13),
-  }, async ({ browser, screen, library }) => {
+  test("saves 12 pasted links as 12 link cards", async ({
+    browser,
+    screen,
+    library,
+  }) => {
     const run = `run=${Date.now()}`;
     const urls = Array.from(
       { length: 12 },
@@ -51,9 +52,11 @@ describe("Pasting a list of links", () => {
     ).toHaveCount(12, { timeout: 60_000 });
   });
 
-  test("moves a pasted link already in Teak to the top instead of saving it twice", {
-    skip: awaitsTeakApi("pasting links", 13),
-  }, async ({ browser, screen, library }) => {
+  test("moves a pasted link already in Teak to the top instead of saving it twice", async ({
+    browser,
+    screen,
+    library,
+  }) => {
     const run = `run=${Date.now()}`;
     const known = `https://example.com/known?${run}`;
     const existing = await library.client.mutation(api.cards.createCard, {

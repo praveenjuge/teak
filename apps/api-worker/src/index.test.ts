@@ -91,6 +91,9 @@ test("the cron refreshes shadowed accounts' copies", async () => {
       waitUntil: (promise: Promise<unknown>) => pending.push(promise),
     } as never
   );
-  expect(pending).toHaveLength(1);
+  // The shadow copies' refresh, and the background crons (which do nothing
+  // where teak-api takes no writes).
+  expect(pending).toHaveLength(2);
   expect(await pending[0]).toEqual([]);
+  expect(await pending[1]).toBeUndefined();
 });

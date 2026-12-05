@@ -12,6 +12,8 @@ import { handlePolarWebhook } from "./billing/polar";
 import type { Env } from "./env";
 import { checkHealth } from "./health";
 import { internalRoutes, type RunCopy } from "./internal";
+import { discoveryRoutes } from "./mcp/discovery";
+import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
 import { vaultFor } from "./vault/userVault";
 
@@ -147,10 +149,13 @@ export const createApp = ({
 }: AppOptions = {}) => {
   const app = new OpenAPIHono<AppEnv>();
 
-  // Every answer is about one caller or one moment; no cache keeps any.
+  // Every answer is about one caller or one moment; no cache keeps any,
+  // but OAuth discovery's documents, which say how long caches may.
   app.use("*", async (c, next) => {
     await next();
-    c.header("Cache-Control", "private, no-store");
+    if (!c.req.path.startsWith("/.well-known/")) {
+      c.header("Cache-Control", "private, no-store");
+    }
   });
 
   app.openapi(healthzRoute, async (c) => {
@@ -196,6 +201,11 @@ export const createApp = ({
     openapi: "3.1.0",
     info: { title: "teak-api", version: "0" },
   });
+
+  // OAuth discovery, `GET /v1` and the MCP server (src/mcp), before
+  // `/v1/*`, which would otherwise take `GET /v1`.
+  app.route("/", discoveryRoutes());
+  app.route("/", mcpRoutes());
 
   // Registered last: `/v1/*` would otherwise catch the routes above.
   app.route("/", readRoutes());

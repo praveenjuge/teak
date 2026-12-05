@@ -1,4 +1,6 @@
 import { asc, eq, lte, min } from "drizzle-orm";
+import { LINK_TASKS } from "../background/links/pasteLinks";
+import { UPLOAD_TASKS } from "../background/uploads/registry";
 import type { ReadEnv } from "../reads/context";
 import { vaultTasks } from "../vault/schema";
 import { ACCOUNT_TASKS } from "./account/tasks";
@@ -16,6 +18,8 @@ export const VAULT_TASKS: VaultTasks = {
   ...FOLDER_TASKS,
   ...TAG_TASKS,
   ...ACCOUNT_TASKS,
+  ...LINK_TASKS,
+  ...UPLOAD_TASKS,
 };
 
 /** How many due tasks one alarm runs before it re-arms. */

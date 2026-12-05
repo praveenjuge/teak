@@ -5,8 +5,8 @@ import type {
 } from "@teak/files-protocol";
 import { getFunctionName } from "convex/server";
 import { internal } from "../../_generated/api";
-import { ONBOARDING_CARDS } from "../../card/defaultCards";
 import { addOnboardingCards } from "../../card/onboardingFiles";
+import { ONBOARDING_CARDS } from "../../shared/onboarding/cards";
 import { buildR2UserPrefix } from "../../storage/r2";
 
 const USER_ID = "teak_new";

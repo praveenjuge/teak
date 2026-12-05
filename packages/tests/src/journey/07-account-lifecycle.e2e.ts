@@ -9,7 +9,7 @@ import {
   signIn,
 } from "../helpers/app";
 import { resetPasswordThroughEmail } from "../helpers/emulator";
-import { awaitsTeakApi, E2E_PASSWORD, env } from "../helpers/env";
+import { E2E_PASSWORD, env } from "../helpers/env";
 import { recordToasts } from "../helpers/page-hooks";
 import { describe, expect, test } from "../helpers/test";
 
@@ -81,9 +81,6 @@ describe("account lifecycle", { serial: true, timeout: 180_000 }, () => {
   test("deleted account credentials are inert", async () => {
     expect(apiKey).toMatch(/^teakapi_/);
     expect((await apiFetch("/v1/tags", apiKey)).status).toBe(401);
-    if (awaitsTeakApi("the MCP server", 13)) {
-      return;
-    }
     expect(
       (
         await fetch(env.mcpUrl, {

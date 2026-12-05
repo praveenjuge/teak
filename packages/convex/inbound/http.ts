@@ -1,9 +1,7 @@
 import {
   buildInboundEmailSigningPayload,
-  cutUtf16,
   hexDigestsMatch,
   hmacSha256Hex,
-  INBOUND_EMAIL_FIELD_MAX_CHARS,
   INBOUND_EMAIL_HEADERS,
   INBOUND_EMAIL_MAX_REQUEST_BYTES,
   INBOUND_EMAIL_PATHS,
@@ -23,9 +21,15 @@ import { finalizeForUser } from "../card/uploadCardAction";
 import { requireTeakUserId } from "../securitySessions";
 import { readResponseTextWithinLimit } from "../shared/boundedResponse";
 import { CARD_ERROR_CODES } from "../shared/constants";
-import { inferFileFormat, MAX_FILE_NAME_LENGTH } from "../shared/fileFormats";
+import { planEmailCards } from "../shared/emailContent";
+import { inferFileFormat } from "../shared/fileFormats";
+import {
+  type InboundEmail,
+  inboundMessageKey,
+  isRecord,
+  parseInboundEmail,
+} from "../shared/inboundEmail";
 import { ATTACHMENT_CLAIM_TTL_MS } from "./attachmentClaims";
-import { planEmailCards } from "./emailContent";
 
 // Save by email's routes for the Core Worker (apps/core-worker/src/email).
 // Each POST is signed with EMAIL_INBOUND_SIGNING_SECRET over the path, a timestamp
@@ -36,7 +40,6 @@ import { planEmailCards } from "./emailContent";
 
 const MAX_ATTACHMENT_REQUEST_BYTES = 8 * 1024;
 const SIGNATURE_WINDOW_SECONDS = 300;
-const SUBJECT_FIELD = "subject";
 
 const json = (status: number, body: unknown, headers: HeadersInit = {}) =>
   Response.json(body, { headers, status });
@@ -89,99 +92,6 @@ const readSigned = async (
   }
   return { body };
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-// Up to two suffixes, so a compound format like `.tokens.json` survives.
-const FILE_EXTENSION_REGEX = /(?:\.[^.\s]{1,16}){1,2}$/u;
-
-const cutFileName = (fileName: string): string => {
-  const name = fileName.trim();
-  if (name.length <= MAX_FILE_NAME_LENGTH) {
-    return name;
-  }
-  const extension = FILE_EXTENSION_REGEX.exec(name)?.[0] ?? "";
-  const stem = name.slice(0, name.length - extension.length);
-  return cutUtf16(stem, MAX_FILE_NAME_LENGTH - extension.length) + extension;
-};
-
-const optionalText = (value: unknown, max: number): string | null =>
-  typeof value === "string" && value.length > 0 ? cutUtf16(value, max) : null;
-
-interface InboundEmail {
-  attachments: {
-    fileName: string;
-    index: number;
-    mimeType: string;
-    size: number;
-  }[];
-  date: string | null;
-  from: string;
-  html: string | null;
-  messageId: string | null;
-  subjectLine: string;
-  text: string | null;
-}
-
-export const parseInboundEmail = (value: unknown): InboundEmail | null => {
-  if (!(isRecord(value) && value.v === 1 && typeof value.from === "string")) {
-    return null;
-  }
-  const from = value.from.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+$/.test(from) || from.length > 320) {
-    return null;
-  }
-  const attachments = Array.isArray(value.attachments)
-    ? value.attachments.flatMap((item) =>
-        isRecord(item) &&
-        Number.isSafeInteger(item.index) &&
-        typeof item.fileName === "string" &&
-        typeof item.mimeType === "string" &&
-        Number.isSafeInteger(item.size) &&
-        (item.size as number) >= 0
-          ? [
-              {
-                fileName: cutFileName(item.fileName),
-                index: item.index as number,
-                mimeType: cutUtf16(item.mimeType, 255),
-                size: item.size as number,
-              },
-            ]
-          : []
-      )
-    : [];
-  return {
-    attachments,
-    date: optionalText(value.date, INBOUND_EMAIL_FIELD_MAX_CHARS),
-    from,
-    html: optionalText(value.html, INBOUND_EMAIL_MAX_REQUEST_BYTES),
-    messageId: optionalText(value.messageId, INBOUND_EMAIL_FIELD_MAX_CHARS),
-    // Read by name: `.subject` is reserved for auth identities by lint.
-    subjectLine:
-      optionalText(value[SUBJECT_FIELD], INBOUND_EMAIL_FIELD_MAX_CHARS) ?? "",
-    text: optionalText(value.text, INBOUND_EMAIL_MAX_REQUEST_BYTES),
-  };
-};
-
-/**
- * One key per delivered email, so a redelivery is recognized: its Message-ID,
- * or, without one, its sender, Date, subject and body. A later resend of the
- * same thing has a new Date and is saved again.
- */
-export const inboundMessageKey = async (userId: string, email: InboundEmail) =>
-  await sha256Hex(
-    email.messageId
-      ? `${userId}\nmessage-id\n${email.messageId}`
-      : [
-          userId,
-          "fallback",
-          email.from,
-          email.date ?? "",
-          email.subjectLine,
-          await sha256Hex(`${email.text ?? ""}\n${email.html ?? ""}`),
-        ].join("\n")
-  );
 
 const errorData = (error: unknown) =>
   error instanceof ConvexError

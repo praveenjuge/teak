@@ -2,18 +2,18 @@ import {
   INBOUND_EMAIL_PATHS,
   type InboundEmailPayload,
 } from "@teak/files-protocol";
-import { signedHeaders } from "./payload";
+import { type InboundTarget, postInbound } from "./target";
 import type { Deps } from "./types";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-// Signed requests to Convex. A message is retried a few times here; when
-// Convex still can't take it, the handler throws so the sending server tries
-// again later (Email Routing tells it to). Convex keeps a receipt per message,
-// so a retry never saves it twice.
+// Requests to the backend (src/email/target.ts: Convex, or teak-api). A
+// message is retried a few times here; when the backend still can't take it,
+// the handler throws so the sending server tries again later (Email Routing
+// tells it to). The backend keeps a receipt per message, so a retry never
+// saves it twice.
 
 export const INGEST_RETRY_DELAYS_MS = [1000, 3000];
-export const CONVEX_TIMEOUT_MS = 30_000;
 export const FINALIZE_RETRY_DELAYS_MS = [1000];
 
 export interface PlannedUpload {
@@ -31,28 +31,10 @@ export type IngestResult =
     }
   | { kind: "unknown_sender" };
 
-export interface ConvexTarget {
-  secret: string;
-  siteUrl: string;
-}
-
 export class DeliveryError extends Error {}
 
 export const isTransientStatus = (status: number): boolean =>
   status >= 500 || status === 408 || status === 429;
-
-const post = async (
-  deps: Deps,
-  target: ConvexTarget,
-  path: string,
-  body: string
-): Promise<Response> =>
-  deps.fetch(new URL(path, target.siteUrl).toString(), {
-    body,
-    headers: await signedHeaders(target.secret, path, body, deps.now()),
-    method: "POST",
-    signal: deps.timeout(CONVEX_TIMEOUT_MS),
-  });
 
 const readJson = async (response: Response): Promise<unknown> =>
   await response.json().catch(() => null);
@@ -107,7 +89,7 @@ const acceptedResult = (body: unknown): IngestResult => {
 
 export const ingestEmail = async (
   deps: Deps,
-  target: ConvexTarget,
+  target: InboundTarget,
   payload: InboundEmailPayload
 ): Promise<IngestResult> => {
   const body = JSON.stringify(payload);
@@ -118,7 +100,12 @@ export const ingestEmail = async (
     }
     let response: Response;
     try {
-      response = await post(deps, target, INBOUND_EMAIL_PATHS.email, body);
+      response = await postInbound(
+        deps,
+        target,
+        INBOUND_EMAIL_PATHS.email,
+        body
+      );
     } catch {
       lastProblem = "convex_unreachable";
       continue;
@@ -159,7 +146,7 @@ export const ingestEmail = async (
 
 export const finalizeAttachment = async (
   deps: Deps,
-  target: ConvexTarget,
+  target: InboundTarget,
   request: { fileKey: string; index: number; receiptKey: string; size: number }
 ): Promise<string> => {
   const body = JSON.stringify({ v: 1, ...request });
@@ -170,7 +157,7 @@ export const finalizeAttachment = async (
     }
     let response: Response;
     try {
-      response = await post(
+      response = await postInbound(
         deps,
         target,
         INBOUND_EMAIL_PATHS.attachments,
