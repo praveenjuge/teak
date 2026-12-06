@@ -1,16 +1,11 @@
 # scripts
 
-Repository scripts, grouped by what they're for. Each test sits beside the
-script it covers. The folder is the `@teak/scripts` workspace, so Turbo runs
-its `typecheck`, `lint` and `test` tasks with the rest (`bun run verify`,
-`bun run test`). Its tests also run the TypeScript checks in `apps/apple/tests`
-and `apps/android/tests`, which have no workspace of their own. Because the
-repository checks in `repo/` read the whole tree, the `test` task's inputs
-(`turbo.json`) are every file in the repository outside build output, so any
-change reruns them.
-
-Other workspaces import these modules as `@teak/scripts/<path>` (for example
-`@teak/scripts/dev/worktree-env`), so Turbo sees the dependency.
+Repository scripts, each test beside the script it covers. It is the
+`@teak/scripts` workspace, so Turbo runs its `typecheck`, `lint` and `test`
+with the rest; its tests also cover `apps/apple/tests` and
+`apps/android/tests`. The checks in `repo/` read the whole tree, so the `test`
+task's inputs (`turbo.json`) are every file outside build output. Other
+workspaces import these modules as `@teak/scripts/<path>`.
 
 | Folder | What's there |
 | --- | --- |
@@ -27,8 +22,7 @@ Other workspaces import these modules as `@teak/scripts/<path>` (for example
 | `clef-eval/` | Measures the Core Worker's AI decisions (link category, card type, visual styles) on labelled fixtures |
 | `fixtures/` | Test fixtures |
 
-Scripts in `release/` must run on the pinned Node without Bun: no
-dependencies, only erasable TypeScript (`erasableSyntaxOnly` in
-`tsconfig.json`), and `.ts` extensions on imports. Their shared argument and
-JSON helpers, and `pollUntil` for every bounded release wait, are in
+Scripts in `release/` run on the pinned Node without Bun: no dependencies,
+erasable TypeScript only (`erasableSyntaxOnly`), `.ts` extensions on imports.
+Shared helpers and `pollUntil` for bounded waits are in
 `release/release-cli.ts`.

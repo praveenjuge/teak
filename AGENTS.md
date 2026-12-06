@@ -4,7 +4,7 @@ Teak is a personal knowledge hub for collecting, remembering, and rediscovering 
 
 ## Start here
 
-The public docs in `apps/docs/content/docs` are the only source for how Teak is built, run, tested and contributed to. Read the page for your task from this checkout, not teakvault.com. Sections marked `<Visibility for="agents">` are for you.
+The public docs in `apps/docs/content/docs` are the only source for how Teak is built, run, tested and contributed to. Read them from this checkout, not teakvault.com. Sections marked `<Visibility for="agents">` are for you.
 
 | Before you | Read |
 | --- | --- |
@@ -18,31 +18,29 @@ The public docs in `apps/docs/content/docs` are the only source for how Teak is 
 
 - Before your first change in a session, read "Rules every change keeps" in `architecture.mdx`.
 - Use Bun; `package.json` has the pinned version and commands.
-- Read the nearest nested `AGENTS.md` before changing a workspace: the web app's points at TanStack Start's bundled docs, and the Convex one carries tool-written rules (in `packages/convex`, read `_generated/ai/guidelines.md` first).
-- Run the app with `bun run dev --detach`; `bun run dev --status` prints the URLs and sign-in, and `bun run dev --stop` stops it. Never bind production credentials locally.
+- Read the nearest nested `AGENTS.md` before changing a workspace (in `packages/convex`, read `_generated/ai/guidelines.md` first).
+- Run the app with `bun run dev --detach`; `bun run dev --status` prints the URLs and sign-in, `bun run dev --stop` stops it. Never bind production credentials locally.
 - New English text goes into all seven other catalogs in the same PR.
 
 ## Teak's own deployments
 
-`.agents` holds what isn't for the public site: Teak's own deployments, credentials, runbooks and records; `.agents/README.md` lists every file and when to read it. Read `.agents/guides/analytics.md` before adding an event or touching telemetry, and `.agents/guides/environment.md` before touching a credential on Teak's own deployments.
+`.agents` holds what isn't for the public site: deployments, credentials, runbooks and records; `.agents/README.md` lists every file. Read `.agents/guides/analytics.md` before adding an event or touching telemetry, and `.agents/guides/environment.md` before touching a credential.
 
 ## Verification
 
 Every change ends with proof:
 
-- **Prove it works.** Before calling a task done, follow `.agents/skills/principle-prove-it-works/SKILL.md`: check the real artifact (run the feature, read the stored value, inspect the diff). A passing build, typecheck or test run alone is not proof.
-- **Verify in the running app.** For any change a user can observe (web, API, CLI, MCP, or the backend behind them), follow `.agents/skills/verify-teak/SKILL.md` and drive every touched feature through its `features/` recipes. Put the evidence in the PR's Proof section, and list in Verification the features you drove and anything you couldn't reach.
-- **Map what you build.** A new or changed user-facing feature updates its file in `.agents/skills/verify-teak/features/` in the same PR and drives the new recipe once (`scripts/repo/verify-feature-map.test.ts` checks the map's shape).
-- `create-verification-skill` and `maintain-verification-skill` (vendored from pstack) built and audit that map; run the second when recipes drift from the app. They are written for Cursor: in Teak a verification skill lives in `.agents/skills/verify-<app>/`, never `.cursor/skills/`.
-
-- Add or update deterministic tests of user-observable behavior. Run the narrowest checks first, then the repository checks the change warrants.
-- End-to-end tests (web, API, CLI, MCP) belong in `packages/tests` and run against a local stack with the WorkOS emulator (`testing.mdx`, "End-to-end suite").
+- **Prove it works** (`.agents/skills/principle-prove-it-works/SKILL.md`): check the real artifact (run the feature, read the stored value, inspect the diff). A passing build or test run alone is not proof.
+- **Verify in the running app.** For any change a user can observe (web, API, CLI, MCP, or the backend behind them), follow `.agents/skills/verify-teak/SKILL.md` and drive every touched feature through its `features/` recipes. Put the evidence in the PR's Proof section, and list in Verification what you drove and couldn't reach.
+- **Map what you build.** A new or changed user-facing feature updates its file in `.agents/skills/verify-teak/features/` in the same PR and drives the new recipe once.
+- Run `maintain-verification-skill` when recipes drift from the app. Teak's verification skills live in `.agents/skills/verify-<app>/`, never `.cursor/skills/`.
+- Add or update deterministic tests of user-observable behavior. Run the narrowest checks first, then what the change warrants.
+- End-to-end tests (web, API, CLI, MCP) live in `packages/tests` and run against a local stack with the WorkOS emulator (`testing.mdx`, "End-to-end suite"). Run them with `bunx e2e run`; the `e2e` MCP server in `.mcp.json` drives a real browser against the local app. Never run `e2e feedback`.
 - Never bypass git hooks with `--no-verify`. Fix the failing check.
-- The `e2e` MCP server in `.mcp.json` drives a real browser against the local app; run the `packages/tests` specs with `bunx e2e run` (the `e2e` skill covers both; never run its `e2e feedback`, see `testing.mdx`).
 
 ## Release pointers
 
-To release everything, load the `teak-release` skill. Before any release, do the shared preparation in `.agents/runbooks/releases.md` (one next-patch version change across every manifest, confirmed by the lockstep validator), then follow the product runbook exactly:
+To release everything, load the `teak-release` skill. Before any release, do the shared preparation in `.agents/runbooks/releases.md`, then follow the product runbook exactly:
 
 - Apple (iPhone, iPad, Mac): `apps/apple/release.md`
 - Android: `apps/android/release.md`
@@ -50,7 +48,7 @@ To release everything, load the `teak-release` skill. Before any release, do the
 - CLI and SDK: "CLI" and "Public SDK publication" in `.agents/runbooks/releases.md`
 - Store screenshots (iPhone, iPad, Mac, Play): `scripts/store-assets/README.md`
 
-All package versions move in lockstep, to the next patch unless the runbook says otherwise. Use `gh` for GitHub releases, pull requests, issues and workflows.
+All package versions move in lockstep, to the next patch unless the runbook says otherwise.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

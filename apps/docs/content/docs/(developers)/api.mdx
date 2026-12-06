@@ -7,21 +7,9 @@ related:
   - /docs/sdk
 ---
 
-Teak's REST API saves, searches, and syncs cards. This guide covers how each operation behaves; the [API Reference](/reference) has every field, schema, and code sample.
+Teak's REST API saves, searches, and syncs cards. This guide covers how operations behave; the [API Reference](/reference) has every field, schema, and code sample, and the [Quickstart](/docs/api-quickstart) saves a first card.
 
 ![A POST /v1/cards request beside its JSON response, and the card it made in Teak](../images/api.webp)
-
-<CardGroup cols={3}>
-  <Card title="Quickstart" href="/docs/api-quickstart" icon="rocket">
-    Check your key and save a first card with a live request form.
-  </Card>
-  <Card title="API Reference" href="/reference" icon="code">
-    Explore the complete OpenAPI contract with samples in curl, JavaScript, TypeScript, Python, Go, and more.
-  </Card>
-  <Card title="MCP" href="/docs/mcp" icon="bot">
-    Connect an AI client to Teak through its remote MCP server.
-  </Card>
-</CardGroup>
 
 ## Base URL
 
@@ -29,71 +17,45 @@ Production: `{{api-url}}`. The OpenAPI document is at `https://teakvault.com/api
 
 ## Authentication
 
-Every API request uses a bearer token in the `Authorization` header.
+Every request sends a bearer token in the `Authorization` header.
 
-:::warning[Keep secrets out of logs]
-Never commit `teakapi_` keys or paste them into public issue trackers. Rotate a key immediately if it leaks.
-:::
-
-Create a long-lived `teakapi_` key in **Settings → Integrations → API keys**. Each account can have up to 10 active keys, and keys can be created at most five times a minute. **Revoke all keys** clears every key, including any that no longer appear in the list.
+Create a long-lived `teakapi_` key in **Settings → Integrations → API keys**. An account can have up to 10 active keys and create at most five a minute. **Revoke all keys** clears every key. Never commit a key, and rotate it if it leaks.
 
 ```bash
 Authorization: Bearer teakapi_...
 ```
 
-Apps that use browser sign-in send a short-lived OAuth access token instead. The [SDK](/docs/sdk#sign-in-with-workos-connect) implements these steps:
+Apps with browser sign-in send a short-lived OAuth access token instead, as the [SDK](/docs/sdk#sign-in-with-workos-connect) does:
 
-- Discover the authorization server from `/.well-known/oauth-protected-resource/mcp`, then its `/.well-known/oauth-authorization-server` document. `/.well-known/teak-oauth-clients.json` has Teak's first-party client IDs, the issuer, the authorize and token endpoints, and the MCP resource in one document. These documents change only when the deployment does and may be cached for five minutes. Discovery never sends an access token.
+- Discover the authorization server from `/.well-known/oauth-protected-resource/mcp`, then its `/.well-known/oauth-authorization-server` document. `/.well-known/teak-oauth-clients.json` has Teak's first-party client IDs, issuer, endpoints and MCP resource in one document. These may be cached for five minutes; discovery never sends an access token.
 - Request `https://teakvault.com/api` as the OAuth resource. REST requests need a Connect access token with exactly that audience; AuthKit session tokens and tokens issued for `{{mcp-url}}` are rejected.
-- On a development or self-hosted deployment, the API resource is `/api` on the origin of the MCP resource that its `/.well-known/oauth-protected-resource/mcp` lists, such as `https://<deployment>.convex.site/api`.
+- On a development or self-hosted deployment, the API resource is `/api` on the origin of the MCP resource its `/.well-known/oauth-protected-resource/mcp` lists, such as `https://<deployment>.convex.site/api`.
 
 ### Disconnect an OAuth connection
 
-`POST /v1/oauth/disconnect`, with your Connect access token as the bearer credential and no body, disconnects this app across all its installations and resources and returns `204`. Other apps stay connected, and repeating a completed request succeeds. Keep saved credentials until you get the `204`; reconnecting can take about 15 minutes while issued access tokens expire.
+`POST /v1/oauth/disconnect`, with your Connect access token and no body, disconnects this app across all its installations and returns `204` (repeating it succeeds; other apps stay connected). Keep saved credentials until the `204`; reconnecting can take about 15 minutes.
 
-A new disconnect needs a current access token. An expired but correctly signed token can only retry a completed disconnect or resume its cleanup. On `401`, refresh with the same issuer, client and resource, save the rotated credentials, and retry once. A temporary failure returns `503`; keep the credentials and retry. API keys, refresh tokens, AuthKit sessions and MCP-audience tokens can't use this endpoint.
+A new disconnect needs a current access token; an expired one can only retry a completed one. On `401`, refresh with the same issuer, client and resource, save the rotated credentials, and retry once. On `503`, keep the credentials and retry. API keys, refresh tokens, AuthKit sessions and MCP-audience tokens can't use this endpoint.
 
 ## Read your identity
 
-`GET /v1/me` returns the account a key or OAuth access token belongs to. Invalid, expired or revoked credentials, or a deleted account's, return `401`. Responses are not cached.
+`GET /v1/me` returns the account a key or OAuth token belongs to. Invalid, expired or revoked credentials, or a deleted account's, return `401`. Responses are not cached.
 
-<ResponseField name="data" type="object" required>
-  The authenticated account.
+`data` holds:
 
-  <Expandable title="properties">
-    <ResponseField name="id" type="string" required>
-      Your stable Teak owner ID.
-    </ResponseField>
-    <ResponseField name="email" type="string" required>
-      The account's email address.
-    </ResponseField>
-    <ResponseField name="name" type="string">
-      The account's display name, when set.
-    </ResponseField>
-    <ResponseField name="cardCount" type="number" required>
-      Cards outside Trash.
-    </ResponseField>
-    <ResponseField name="cardLimit" type="number | null" required>
-      The Free plan's card limit, or `null` on Pro.
-    </ResponseField>
-    <ResponseField name="plan" type="string" required>
-      `free` or `pro`.
-    </ResponseField>
-    <ResponseField name="locale" type="string" required>
-      The language you chose in Teak's Settings, as a code such as `en`,
-      `de` or `pt-BR`; `en` until you choose one. Teak may add languages, so
-      treat a code you don't know as English. The API can't change it.
-    </ResponseField>
-    <ResponseField name="settingsUrl" type="string" required>
-      Teak's web Settings, where you manage your plan, API keys, and imports.
-    </ResponseField>
-  </Expandable>
-</ResponseField>
+| Field | Value |
+| --- | --- |
+| `id` | Your stable Teak owner ID |
+| `email`, `name` | The account's email, and display name when set |
+| `cardCount` | Cards outside Trash |
+| `cardLimit` | The Free plan's card limit, or `null` on Pro |
+| `plan` | `free` or `pro` |
+| `locale` | The language chosen in Settings, such as `de` or `pt-BR` (`en` until chosen; treat unknown codes as English). Read-only |
+| `settingsUrl` | Teak's web Settings, for plan, API keys and imports |
 
 ## Create your first card
 
-<CodeGroup>
-```bash curl
+```bash
 curl {{api-url}}/cards \
   --request POST \
   --header "Authorization: Bearer $TEAK_API_KEY" \
@@ -106,37 +68,11 @@ curl {{api-url}}/cards \
   }'
 ```
 
-```js JavaScript
-const response = await fetch("{{api-url}}/cards", {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${process.env.TEAK_API_KEY}`,
-    "Content-Type": "application/json",
-    "Idempotency-Key": "first-card",
-  },
-  body: JSON.stringify({
-    content: "# Project notes\n\nKeep the original spacing.",
-    cardType: "text",
-    tags: ["project"],
-  }),
-});
-```
-</CodeGroup>
-
 ## Create behavior
 
-`cardType` is optional: without it, Teak detects links, quotes, and palettes. Set it to `text` to keep raw Markdown exactly, even when the content looks like a URL, quote, or color. An explicit `cardType` must fit the card. `image`, `video`, `audio`, and `document` need an uploaded file (see [Upload files](#upload-files)), and `palette` needs at least one color Teak can read, such as `#ff5500`. Each tag can be up to 64 characters. A rejected request returns `400 INVALID_INPUT` with an `error` message that names the problem.
+Without `cardType`, `POST /v1/cards` detects links, quotes, and palettes; `text` keeps raw Markdown exactly. `image`, `video`, `audio`, and `document` need an [uploaded file](#upload-files), and `palette` needs a readable color such as `#ff5500`. Tags can be up to 64 characters. A rejected request returns `400 INVALID_INPUT` naming the problem.
 
-`sourceUrl` and `sourceTitle` record the page a card came from, such as the page a quote was selected on. Unlike `url`, `sourceUrl` never turns text into a link, and the duplicate check (`GET /v1/cards/duplicate`) ignores it. It must be an `http` or `https` URL of at most 2,048 characters; `sourceTitle` is trimmed and cut to 300 characters, and needs a `sourceUrl`. Both are set only when the card is created, come back on the card, and are included in exports. `site:` matches the page's site when the card has no `url` of its own. They are separate from `source`, a free label for what saved the card.
-
-```json
-{
-  "content": "Simplicity is a great virtue, but it requires hard work to achieve it.",
-  "cardType": "text",
-  "sourceUrl": "https://example.com/essays/simplicity",
-  "sourceTitle": "On simplicity"
-}
-```
+`sourceUrl` and `sourceTitle` record the page a card came from, such as where a quote was selected. `sourceUrl` never makes the card a link and the duplicate check ignores it; it must be `http` or `https`, at most 2,048 characters. `sourceTitle` is trimmed to 300 characters and needs a `sourceUrl`. Both are set only on create; `site:` matches the page's site when the card has no `url`. `source` is a separate free label for what saved the card.
 
 <AutoTypeTable path="types/create-card.ts" name="CreateCardBody" />
 
@@ -144,364 +80,170 @@ A create response includes the new `cardId` and its Teak app URL (`appUrl`).
 
 ### Saving a link again
 
-Saving a link you already have makes no second card. When the save is just a link (`url`, or `content` that is only the link) and a card outside Trash has the same link, ignoring the differences the [duplicate check](#check-for-a-saved-url) ignores, that card moves to the top of `sort=newest` and comes back from Archive. The response is still `200` with `status: "created"`, plus `resaved: true` and, when the card was archived, `wasArchived: true`. `cardId` and `card` are the existing card, whose `savedAt` is now the time of the save.
+When a save is just a link (`url`, or `content` that is only the link) and a card outside Trash has the same link (as the [duplicate check](#check-for-a-saved-url) matches it), that card moves to the top of `sort=newest` and out of Archive instead. The response is `200` with `status: "created"`, `resaved: true` and, if it was archived, `wasArchived: true`; `cardId` and `card` are the existing card, with `savedAt` now.
 
-```json
-{
-  "status": "created",
-  "resaved": true,
-  "wasArchived": true,
-  "cardId": "k57...",
-  "appUrl": "https://app.teakvault.com/?card=k57...",
-  "card": { "id": "k57...", "createdAt": 1735689600000, "savedAt": 1761300000000 }
-}
-```
-
-- Tags, notes and content sent with a re-save are not applied. Check `resaved` and `PATCH` the card to add them.
-- A re-save counts toward the limit of 30 new cards a minute, but not toward the free plan's card limit, so it works at 200 of 200 cards.
+- Tags, notes and content sent with a re-save aren't applied; check `resaved` and `PATCH` the card.
+- A re-save counts toward the 30 new cards a minute, not the free plan's card limit, so it works at 200 of 200.
 - A link with other words in `content`, a `text` card, a quote and an upload always make a new card, as does a link whose only match is in Trash.
-- The card is not processed again.
-- Retrying with the same `Idempotency-Key` returns the first response.
+- The card isn't processed again, and the same `Idempotency-Key` returns the first response.
 
-Every card has `savedAt`, when it was last saved. It starts equal to `createdAt` (the first save) and moves forward with each re-save. `sort=newest` and `sort=oldest` order by `savedAt`, and `/v1/cards/changes` reports a re-save through `updatedAt`. In `POST /v1/cards/bulk`, a `create` item whose link is already saved succeeds with `resaved: true` and the existing card's `cardId`; the same link twice in one request makes one card.
+`savedAt` starts equal to `createdAt` and moves forward with each re-save; `sort=newest` and `sort=oldest` order by it, and `/v1/cards/changes` reports a re-save through `updatedAt`. In bulk `create`, the same link twice makes one card.
 
 ## Edit a card
 
-Send changed fields to `PATCH /v1/cards/:cardId`: `content`, `notes`, `tags`, `url`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`, `isArchived` or `folderIds`. The response is the updated card, including its `processingStatus`. Every field is checked before anything is saved, so an invalid field leaves the card unchanged, and the error names the field.
+`PATCH /v1/cards/:cardId` takes `content`, `notes`, `tags`, `url`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`, `isArchived` or `folderIds`, and returns the updated card with its `processingStatus`. Every field is checked first, so an invalid one leaves the card unchanged and the error names it.
 
-- `metadataTitle` works for every card type. It's trimmed and cut to 512 characters; `null` or a blank title clears it. Processing never overwrites a title you edited or cleared.
-- Changing `content` or `url` processes the card again, at most once a minute per card (changing both counts once). Changes within the minute save right away, and one more run follows when the minute is up.
+- `metadataTitle` works for every card type, trimmed to 512 characters; `null` or blank clears it. Processing never overwrites a title you edited.
+- Changing `content` or `url` processes the card again, at most once a minute per card; edits within the minute save at once, and one more run follows.
+- A link with [highlights](#highlights) can't change its `url` (`409 CONFLICT`) until they're removed.
+- `tags` replaces your own tags (up to 64 characters each). `removeAiTags` drops tags Teak added, matched ignoring case, such as `{ "removeAiTags": ["inspiration"] }`.
 
-A link with [highlights](#highlights) keeps the URL its saved copy came from: changing its `url` returns
-`409 CONFLICT` until the highlights are removed.
-
-`tags` replaces your own tags; each can be up to 64 characters. To drop tags Teak added, send them in `removeAiTags`, for example `{ "removeAiTags": ["inspiration"] }`. They match ignoring case, and tags Teak didn't add are ignored.
-
-A palette card's colors change with `addColors` and `removeColors`, each a list of 1 to 12 hex codes
-(`#FF5500`, `f50`, with or without `#`), for example `{ "addColors": ["#2A9D8F"] }`. Colors are saved
-as `#RRGGBB`; an eight-digit `#RRGGBBAA` in `addColors` keeps its alpha, as palettes saved from text
-can, and counts as its RGB color. Color search finds the card by them right away. In `removeColors`,
-name a color by its RGB. A card's `colors` list each color's
-`hex`, with a `name` only when the color has a common one (`#FF0000` is `red`; `#2A9D8F` has none). A color
-the palette already has is skipped, removing one takes every copy, and colors it doesn't have are
-ignored. Removes apply first, so one request can swap a color. A palette holds up to 12 colors and
-keeps at least one; past either limit, or for a card that isn't a palette, the request fails with
-`400` and changes nothing. Changing colors doesn't process the card again.
+A palette's colors change with `addColors` and `removeColors`, each 1 to 12 hex codes (`#FF5500` or `f50`). Colors are saved as `#RRGGBB`; an eight-digit `#RRGGBBAA` keeps its alpha but counts as its RGB color in `removeColors`. Removes apply first, so one request can swap a color; a duplicate add is skipped and unknown colors are ignored. Past 1 to 12 colors, or on a card that isn't a palette, the request fails with `400`. Each of a card's `colors` has a `hex`, and a `name` when it has a common one.
 
 ## Upload files
-
-File cards use a direct upload flow, so large bytes never pass through the REST API.
 
 <Steps>
   <Step title="Create an upload">
     Send the file name, media type, and size to `POST /v1/uploads`.
   </Step>
   <Step title="Upload the bytes">
-    `PUT` the file to the returned presigned URL and retain its `ETag` response header.
+    `PUT` the file to the returned presigned URL and keep its `ETag` response header.
   </Step>
   <Step title="Create the card">
-    Send the returned `fileKey`, retained `fileEtag`, and file metadata to `POST /v1/cards`.
+    Send the returned `fileKey`, the `fileEtag`, and file metadata to `POST /v1/cards`.
   </Step>
 </Steps>
 
-Files can be up to 100 MB. Uploaded `.md` and `.markdown` files become editable text cards and must be valid UTF-8 of at most 512 KiB; `.mdx` stays a document. Supported uploads include common image, audio, video, source, design-token, document, archive, and Figma formats.
+Files can be up to 100 MB, in common media, document, code, archive and design formats. `.md` and `.markdown` files become editable text cards and must be valid UTF-8 of at most 512 KiB; `.mdx` stays a document.
 
 ## Reliable requests
 
-<ParamField header="Idempotency-Key" type="string">
-  Safely retries card creation and bulk operations without duplicating work.
-  Sending the same key while its first request is still running returns
-  `409 IN_PROGRESS` with `Retry-After`; send it again then for the first
-  response. The same key with a different request body is `409 CONFLICT`.
-</ParamField>
-
-<ResponseField name="X-Request-Id" type="string" pre={["response header"]}>
-  Returned for support and log correlation.
-</ResponseField>
-
-<ResponseField name="Retry-After" type="string" pre={["response header"]}>
-  Seconds to wait before retrying. Sent with `429` responses, along with
-  `RateLimit-Remaining` and `RateLimit-Reset` (also in seconds), and
-  `RateLimit-Limit` when the limit is known. `503 SERVICE_UNAVAILABLE` responses
-  mean the service was briefly busy; they also carry `Retry-After`.
-</ResponseField>
-
+- **`Idempotency-Key`** request header: makes card creation and bulk operations safe to retry. The same key while its first request is still running returns `409 IN_PROGRESS` with `Retry-After` (retry for the first response); the same key with a different body is `409 CONFLICT`.
+- **`X-Request-Id`** response header: quote it to support.
+- **`Retry-After`** response header: seconds to wait, sent with `429` (with `RateLimit-Remaining`, `RateLimit-Reset` and `RateLimit-Limit` when known) and with `503 SERVICE_UNAVAILABLE`, which means the service was briefly busy.
 
 ### Sync changes
 
-`GET /v1/cards/changes?since=<timestamp>` returns cards updated at or after
-`since` in `items`, and the IDs of cards moved to Trash or permanently deleted
-in `deletedIds`, up to `limit` at a time (the same rule as [`limit`](#search-and-favorites) on
-`/v1/cards`). Page with `pageInfo.nextCursor` until `hasMore` is `false`,
-then use the time you started as the next `since`. Permanent deletions are kept
-for 90 days: if your last sync is older than that, start again from `since=0`
-and replace your local copy.
+`GET /v1/cards/changes?since=<timestamp>` returns cards updated since then in `items`, and trashed or deleted IDs in `deletedIds`. Page with `pageInfo.nextCursor` until `hasMore` is `false`, then use the time you started as the next `since`. Deletions are kept 90 days; after a longer gap, sync from `since=0` and replace your copy.
 
 ## Endpoint overview
 
 | Route | Purpose |
 | --- | --- |
-| `/v1/me` | Read your authenticated Teak identity |
+| `/v1/me` | Your identity |
 | `/v1/cards` | Create or list cards |
-| `/v1/uploads` | Start a direct file upload |
-| `/v1/page-snapshots/upload` | Start uploading the page a link was saved from, for its saved copy, with POST |
-| `/v1/cards/bulk` | Create, update, favorite, archive, tag, delete, or restore up to 100 cards |
-| `/v1/cards/changes` | Read incremental card changes |
+| `/v1/uploads` | Start a file upload |
+| `/v1/page-snapshots/upload` | Start uploading a link's page, for its saved copy (POST) |
+| `/v1/cards/bulk` | Act on up to 100 cards |
+| `/v1/cards/changes` | Incremental card changes |
 | `/v1/tags` | List tags |
-| `/v1/tags/rename` | Rename a tag on every card with POST |
-| `/v1/tags/merge` | Merge one tag into another on every card with POST |
-| `/v1/tags/delete` | Remove a tag from every card with POST |
-| `/v1/tags/operations/:operationId` | Read a tag change's progress |
-| `/v1/folders` | List folders or create one |
-| `/v1/folders/:folderId` | Read, rename, recolor, or delete one folder |
-| `/v1/folders/:folderId/cards` | Add cards to a folder with POST, or remove them with DELETE |
-| `/v1/folders/:folderId/rule-runs/:runId` | Follow a folder rule run with GET, or undo it with POST to `/undo` |
-| `/v1/cards/:cardId` | Read, update, or delete one card |
-| `/v1/cards/:cardId/restore` | Restore one card from Trash with POST |
-| `/v1/cards/:cardId/content` | Read one card's full text: a link's article as Markdown, its document's text or its transcript; `?kind=` picks one |
-| `/v1/cards/:cardId/refresh` | Refresh one card's summary, tags, and link preview with POST |
-| `/v1/cards/:cardId/thumbnail/upload` | Start uploading a new image for a link card with POST |
-| `/v1/cards/:cardId/thumbnail` | Use an uploaded image as a link card's image with PUT, or reset it with DELETE |
-| `/v1/cards/:cardId/favorite` | Favorite or unfavorite one card with PATCH |
-| `/v1/cards/:cardId/pin` | Pin one card to the top of the library, or unpin it, with PATCH |
-| `/v1/cards/pinned/order` | Set the pinned cards' order with PUT |
-| `/v1/cards/:cardId/done` | Mark a link done with POST, or not done with DELETE |
-| `/v1/cards/:cardId/save-pdf` | Save an arXiv link's PDF as a document card with POST |
-| `/v1/cards/:cardId/highlights` | List a link's highlights, or highlight a passage by its text with POST |
-| `/v1/highlights/:highlightId` | Change a highlight's note with PATCH, or remove it with DELETE |
-| `/v1/cards/duplicate` | Check whether a URL is already saved |
-| `/v1/exports` | Start a ZIP export of your cards with POST |
-| `/v1/exports/latest` | Read the latest export and its download link |
-| `/v1/oauth/disconnect` | Disconnect an OAuth app with POST |
+| `/v1/tags/rename`, `/merge`, `/delete` | Change a tag on every card (POST) |
+| `/v1/tags/operations/:operationId` | A tag change's progress |
+| `/v1/folders` | List or create folders |
+| `/v1/folders/:folderId` | Read, update, or delete a folder |
+| `/v1/folders/:folderId/cards` | Add cards (POST) or remove them (DELETE) |
+| `/v1/folders/:folderId/rule-runs/:runId` | Follow a rule run (GET), or undo it (POST `/undo`) |
+| `/v1/cards/:cardId` | Read, update, or delete a card |
+| `/v1/cards/:cardId/restore` | Restore from Trash (POST) |
+| `/v1/cards/:cardId/content` | A card's full text; `?kind=` picks one |
+| `/v1/cards/:cardId/refresh` | Process a card again (POST) |
+| `/v1/cards/:cardId/thumbnail/upload` | Start uploading a link's image (POST) |
+| `/v1/cards/:cardId/thumbnail` | Set a link's image (PUT) or reset it (DELETE) |
+| `/v1/cards/:cardId/favorite` | Favorite or unfavorite (PATCH) |
+| `/v1/cards/:cardId/pin` | Pin or unpin (PATCH) |
+| `/v1/cards/pinned/order` | Order pinned cards (PUT) |
+| `/v1/cards/:cardId/done` | Mark a link done (POST) or not (DELETE) |
+| `/v1/cards/:cardId/save-pdf` | Save an arXiv paper's PDF (POST) |
+| `/v1/cards/:cardId/highlights` | List or add a link's highlights |
+| `/v1/highlights/:highlightId` | Change (PATCH) or remove (DELETE) a highlight |
+| `/v1/cards/duplicate` | Check whether a URL is saved |
+| `/v1/exports` | Start a ZIP export (POST) |
+| `/v1/exports/latest` | The latest export and its download link |
+| `/v1/oauth/disconnect` | Disconnect an OAuth app (POST) |
 
-Every card, tag, folder, and account endpoint is also a tool in the [MCP server](/docs/mcp), a method in the [SDK](/docs/sdk), and a command in the [CLI](/docs/cli), with the same filters and error codes. Two exceptions: MCP has no export (agents read cards a page at a time instead), and page snapshots are SDK-only, since only a browser extension has the page a browser shows.
+Each is also an [MCP](/docs/mcp) tool, [SDK](/docs/sdk) method and [CLI](/docs/cli) command with the same filters and errors, except that MCP has no export and page snapshots are SDK-only.
 
 ## Pinned cards
 
-Up to 12 cards can be pinned to the top of the library. Every card has `isPinned`.
+Up to 12 cards can be pinned to the top of the library; every card has `isPinned`.
 
-- `PATCH /v1/cards/:cardId/pin` with `{ "isPinned": true }` pins a card, or
-  `false` unpins it, and returns the card. A new pin goes first. Pinning a
-  13th card fails with `400 PIN_LIMIT_REACHED`, and an archived card can't be
-  pinned (`409 CONFLICT`). Pinning a pinned card, or unpinning one that isn't,
-  changes nothing.
-- `GET /v1/cards?pinned=true` (or `q=is:pinned`) lists the pinned cards. With
-  no search it returns them first to last, as one page.
-- `PUT /v1/cards/pinned/order` with `{ "cardIds": [...] }` sets the order. List
-  every pinned card's id exactly once, first to last; any other list fails with
-  `400 INVALID_INPUT` and changes nothing. It returns `{ items }`, the pinned
-  cards in their new order.
+- `PATCH /v1/cards/:cardId/pin` with `{ "isPinned": true }` pins a card (first in line), or `false` unpins it, and returns the card. A 13th pin fails with `400 PIN_LIMIT_REACHED`, and an archived card can't be pinned (`409 CONFLICT`). Repeating a pin or unpin changes nothing.
+- `GET /v1/cards?pinned=true` (or `q=is:pinned`) lists them; with no search, first to last, as one page.
+- `PUT /v1/cards/pinned/order` with `{ "cardIds": [...] }` sets the order. List every pinned card's id exactly once; any other list fails with `400 INVALID_INPUT`. It returns `{ items }` in the new order.
 
-Archiving a card or moving it to Trash unpins it; restoring it doesn't pin it again.
+Archiving or trashing a card unpins it; restoring it doesn't pin it again.
 
 ## Search and favorites
 
-Search and favorites are filtered card listings. `GET /v1/cards` supports
-these query parameters:
+Search and favorites are filtered listings. `GET /v1/cards` takes:
 
-<ParamField query="q" type="string">
-  Search text, with optional [qualifiers](#search-qualifiers) such as `tag:design`, `site:github.com` or `is:fav`, and the operators `-`, `OR` and parentheses.
-</ParamField>
+| Parameter | Meaning |
+| --- | --- |
+| `q` | Search text, with [qualifiers](#search-qualifiers) such as `tag:design` or `is:fav`, and the operators `-`, `OR` and parentheses |
+| `similarTo` | A card ID: only the cards closest to it in meaning, never the card itself, like `like:<id>` in `q` (at most 100; other parameters narrow and sort them). The response's `similarity` is `pending` while Teak is still reading a just-saved card, and `unavailable` for a card in Trash or not found, both with no items |
+| `mode` | `hybrid` (default) matches words and meaning; `keyword` words only; `semantic` meaning only. With no match, `hybrid` and `semantic` return the closest cards by meaning |
+| `type` | Card type; repeat for any of several |
+| `tag` | A tag |
+| `sort` | `newest` (default) or `oldest`, by `savedAt`; `shuffle`, ordered by `shuffleSeed`; or `relevance` with `q` ([Best match](#best-match)), which is `newest` without `q` |
+| `shuffleSeed` | Required with `sort=shuffle`: a whole number from `0` to `2147483647`. The same seed gives the same order on every page. A `cursor` only continues its own seed |
+| `createdAfter`, `createdBefore` | Cards saved at or after, or at or before, this time (Unix ms), by `savedAt`: creation, or the latest [save again](#saving-a-link-again) |
+| `limit` | Page size, 1 to 100, default 50 |
+| `cursor` | `pageInfo.nextCursor` from the previous page |
+| `favorited`, `pinned`, `trashed` | `true` lists favorites, pinned cards (with no search, first to last, as one page), or Trash |
+| `archived` | `exclude` (default), `only`, or `include`. Trash lists every trashed card, archived or not |
+| `folder` | A folder ID: that folder's cards, or a smart folder's matches (together with `q`). An unknown folder is `404` ([Folders](#folders)) |
+| `style`, `hue`, `hex` | Visual style (`minimal`), color family (`blue`) or exact color (`%23112233`); each repeatable ([Visual filters](#visual-filters)) |
+| `include` | Extra field sets: `content`, `metadata`, `processing` |
 
-<ParamField query="similarTo" type="string">
-  A card ID. Lists only the cards closest to it in meaning, of any type and never the card itself; the same as `like:<id>` in `q`. The other parameters narrow the list and `sort` orders it (at most 100 cards). A malformed ID returns `400 INVALID_INPUT`. The response's `similarity` is `pending` while Teak is still reading a card saved moments ago, and `unavailable` for a card in Trash or not found, both with no items.
-</ParamField>
+An invalid `mode`, `limit` or `shuffleSeed`, or a `cursor` from another seed or listing, returns `400 INVALID_INPUT`.
 
-<ParamField query="mode" type="string">
-  How `q` finds cards: `hybrid` (the default) matches words and meaning, so `cozy reading nook` also finds a photo of an armchair by a window; `keyword` matches words only; `semantic` matches meaning only. When no card matches the words and nothing is a close match by meaning, `hybrid` and `semantic` return the closest cards by meaning instead of nothing. Filters, qualifiers and `sort` apply in every mode. Any other value returns `400 INVALID_INPUT`.
-</ParamField>
+For example, `GET /v1/cards?q=site:github.com%20tag:design&include=content,metadata` or `GET /v1/cards?type=image&type=link`.
 
-<ParamField query="type" type="string">
-  Card type filter. Repeat for an OR filter.
-</ParamField>
+`GET /v1/tags` lists the lowercase tags on cards outside Trash, Teak's included, with how many cards have each. A library with more than 500 tags is listed from a summary that catches up within about 15 seconds and holds the 3,000 most-used; `isComplete` is `false` when some were left out.
 
-<ParamField query="tag" type="string">
-  Filter cards by tag.
-</ParamField>
+Lists are paginated (`items` plus `pageInfo`). For the next page, keep the filters and pass `pageInfo.nextCursor` as `cursor`; changes while you page cause no repeats or gaps. A search (`q`) pages through its 400 best matches by date, then ends; add a type or date filter to see more.
 
-<ParamField query="sort" type="string">
-  Order by the date each card was last saved (`savedAt`; saving a link again moves its card to the top): `newest` (default) or `oldest`. Or `shuffle`, a random order picked by `shuffleSeed`. Or `relevance` (Best match) with `q`: the search's top 64 results by how well they match its words, then the rest in search order; without `q` it is `newest`. See [Best match](#best-match).
-</ParamField>
+A search's `searchMode` is the mode that ran: `keyword` with `mode=keyword`, when `q` has only qualifiers, or when meaning search was slow, unavailable or over 60 new searches a minute.
 
-<ParamField query="shuffleSeed" type="number">
-  Required with `sort=shuffle`: a whole number from `0` to `2147483647`. The same seed gives the same order on every page and every call; pick another for a new order. A `cursor` only continues the seed that issued it, and returns `400 INVALID_INPUT` with any other.
-</ParamField>
+`include=metadata` adds palette `colors`, `linkPreviewMedia` (temporary URLs), the link's site name, author, publisher and publish date, `audioWaveform`, `videoScrub`, and `linkPrice` (`{ "amount": 24.99, "currency": "USD" }`, `currency` ISO 4217 or `null`). `include=processing` adds `aiTranscript`, `metadataStatus` and `processingStatus`. A single card includes all of these without `include`.
 
-<ParamField query="createdAfter" type="number">
-  Only cards saved at or after this time (Unix ms). A card's saved time is when it was created, or when the same link was last [saved again](#create-behavior); it is the card's `savedAt`.
-</ParamField>
-
-<ParamField query="createdBefore" type="number">
-  Only cards saved at or before this time (Unix ms), by the same `savedAt` as `createdAfter`.
-</ParamField>
-
-<ParamField query="limit" type="number">
-  Page size: a whole number from 1 to 100, default 50. A larger whole number returns 100; anything else is `400 INVALID_INPUT`.
-</ParamField>
-
-<ParamField query="cursor" type="string">
-  Pagination cursor from a previous `pageInfo.nextCursor`.
-</ParamField>
-
-<ParamField query="favorited" type="boolean">
-  Set to `true` to list favorites.
-</ParamField>
-
-<ParamField query="pinned" type="boolean">
-  Set to `true` to list the cards pinned to the top of the library. Without a
-  search, they come back first to last, as one page.
-</ParamField>
-
-<ParamField query="trashed" type="boolean">
-  Set to `true` to list cards in Trash.
-</ParamField>
-
-<ParamField query="archived" type="string">
-  Archived cards to list: `exclude` (the default) leaves them out, `only` lists just archived cards, and `include` lists them with the rest. Trash lists every trashed card, archived or not.
-</ParamField>
-
-<ParamField query="folder" type="string">
-  A folder ID. Lists only that folder's cards, or for a smart folder the cards its search matches (together with `q`); an unknown folder returns `404`. See [Folders](#folders).
-</ParamField>
-
-<ParamField query="style" type="string">
-  Visual style, such as `minimal` or `vintage`. Repeatable. See [Visual filters](#visual-filters).
-</ParamField>
-
-<ParamField query="hue" type="string">
-  Color family, such as `blue` or `neutral`. Repeatable. Matches image, palette, and video cards; see [Visual filters](#visual-filters).
-</ParamField>
-
-<ParamField query="hex" type="string">
-  Exact color, such as `%23112233`. Repeatable.
-</ParamField>
-
-<ParamField query="include" type="string">
-  Extra field sets: `content`, `metadata`, `processing`.
-</ParamField>
-
-- Search: `GET /v1/cards?q=design&include=content,metadata`
-- Qualifiers: `GET /v1/cards?q=site:github.com%20tag:design%20%22design%20system%22`
-- Prices: `GET /v1/cards?q=price:%3E20%20price:%3C100&include=metadata`
-- Tags: `GET /v1/tags` lists the lowercase tags on cards outside Trash,
-  including tags Teak added, with how many cards have each. A new tag appears
-  a moment after the card is saved. Any listed name
-  works as `tag`. A library with more than 500 tags is listed from a summary
-  that catches up within about 15 seconds of a change and holds the 3,000
-  most-used tags; `isComplete` is `false` when some tags were left out.
-- Favorites: `GET /v1/cards?favorited=true&include=content,metadata`
-- Pinned cards, in their order: `GET /v1/cards?pinned=true`
-- Multiple card types: `GET /v1/cards?type=image&type=link&include=content,metadata`
-
-`include=content,metadata` returns full cards. Lists are paginated (`items` plus `pageInfo`); an invalid `type` returns `400`. For the next page, keep the same filters and pass `pageInfo.nextCursor` as `cursor`.
-Each page continues after the last card of the previous one, so cards saved or
-deleted while you page don't cause repeats or gaps. A cursor that wasn't
-returned by the same listing returns `400 INVALID_INPUT`. Search (`q`) pages
-through its 400 best matches, sorted by date, and then ends; for a search that
-matches more, add a type or date filter to see the rest.
-
-A response to a search also has `searchMode`: the mode that ran. It is
-`keyword` when meaning search was not used: with `mode=keyword`, when `q` has
-only qualifiers, or when meaning search was slow, unavailable or over its limit
-of 60 new searches a minute. Those searches still return every keyword match.
+- `audioWaveform`: `grid` has 45 bar heights and `detail` 200, each 0 to 100.
+- `videoScrub`: `url` is one JPEG of `frames` frames side by side, each `frameWidth` by `frameHeight`; frame `n` is at `n * frameWidth` pixels.
+- Image cards carry `thumbnailUrl`, `compactUrl`, `placeholderUrl`, `detailUrl` and `fileUrl`, all temporary signed URLs to use as returned.
 
 ### Best match
 
-`sort=relevance` with `q` orders a search's top 64 results by how well they
-match its words, then lists the rest in search order. The response has
-`relevanceRanked`: `false` when the results could not be scored in time, the
-account is over its limit of 60 new searches a minute (one search counts once,
-whatever it uses), or AI is turned off for the account; the results then keep
-the search order. The first page decides, and every later page of the same
-listing keeps its order, so paging never repeats or skips a card. A cursor from
-a `sort=relevance` listing only continues that listing. Scores are kept for a
-day; a scored listing's cursor used after that returns `400 INVALID_INPUT`, so
-start the search again.
+`sort=relevance` with `q` orders a search's top 64 results by how well they match its words, then the rest in search order. `relevanceRanked` is `false` when they couldn't be scored in time, the account is over 60 new searches a minute, or AI is off; the search order stays. The first page fixes the order for later pages. Scores are kept for a day; a scored cursor used after that is `400 INVALID_INPUT`.
 
 ### Search qualifiers
 
-`q` reads the same qualifiers and operators as [search in the app](/docs/features#smart-search), including `like:<card id>` and `mood:"…"`. Keys ignore case, and a value with spaces goes in quotes (`folder:"Reading list"`). How each one matches:
+`q` reads the same qualifiers and operators as [search in the app](/docs/features#smart-search). Keys ignore case, and a value with spaces goes in quotes (`folder:"Reading list"`). How some map to the API:
 
 | Qualifier | Matches |
 | --- | --- |
-| `tag:design`, `#design` | Cards with that tag (user or AI), ignoring case |
-| `type:link` | Cards of that type; plurals such as `type:links` work too |
-| `is:fav` | Favorites only, like `favorited=true` |
-| `is:pinned` | Cards pinned to the top only, like `pinned=true` |
-| `is:archived` | Archived cards only, like `archived=only`; with `trashed=true`, the trashed cards that were archived |
-| `is:done` | Links marked done (`completedAt` set). The search narrows to links |
-| `is:todo` | Links not marked done whose `linkCategory` is `article`, `book`, `movie`, `tv`, `news`, `podcast`, `music`, `product`, `recipe`, `course`, `event`, `app` or `game`. The search narrows to links; `is:done is:todo` returns no cards |
-| `site:github.com` | Links from that host. `www.`, capitals, a port, and a path are ignored, and Unicode hosts match their punycode form; subdomains are separate sites |
-| `folder:Inbox` | Cards in the folder with that name, ignoring case. An unknown name, or a smart folder's, matches no cards |
-| `price:<100` | Links whose `linkPrice.amount` is under 100. Also `>`, `<=`, `>=` and `=`, with a plain number such as `9.99`. The amount is compared in any currency, links without a price never match, and the search narrows to links |
-| `text:4411`, `text:"total due"` | Images, videos, links and scanned PDFs whose own words (read by Teak from the image, the link's preview image and screenshot, or a scan's first 3 pages, and not returned in the card) contain that text, ignoring case and line breaks. Notes that only mention it don't match; plain words beside it must match the same card |
-| `"design system"` | Cards whose text contains that phrase |
+| `tag:design`, `#design` | That tag (user or AI), any case. `#fff` is a color; use `tag:fff` for that tag |
+| `is:fav`, `is:pinned` | Like `favorited=true`, `pinned=true` |
+| `is:archived` | Like `archived=only`; with `trashed=true`, the trashed cards that were archived |
+| `is:done` | Links with `completedAt` set |
+| `is:todo` | Links not done whose `linkCategory` is `article`, `book`, `movie`, `tv`, `news`, `podcast`, `music`, `product`, `recipe`, `course`, `event`, `app` or `game` |
+| `site:github.com` | Links from that host, ignoring `www.`, case, port and path; Unicode hosts match their punycode form; subdomains are separate |
+| `text:4411`, `text:"total due"` | Images, videos, links and scanned PDFs whose own words (read from the image, the link's preview and screenshot, or a scan's first 3 pages) contain it |
 
-Qualifiers combine with each other and with the other parameters: tags,
-folders, `text:` values and price bounds must all match (`price:>20 price:<100` is a range),
-and several types or sites match any of them. `type:` narrows `type`, so
-`?type=link&q=type:image` returns no cards, and so do
-`?archived=exclude&q=is:archived` and `?type=image&q=price:<100`. `#` followed by a hex color (`#fff`) is a
-color, not a tag; use `tag:fff` for that tag. Text a qualifier can't use, such
-as `type:banana`, `foo:bar` or `price:cheap`, is searched as words.
+`is:done`, `is:todo` and `price:` narrow the search to links. A qualifier contradicting a parameter returns no cards (`?type=link&q=type:image`). Text a qualifier can't use, such as `type:banana`, is searched as words.
 
-Operators: a `-` before a word, phrase or qualifier leaves those cards out (`design -figma`, `-tag:old`), uppercase `OR` matches either side, and parentheses group (`(site:github.com OR site:gitlab.com) -is:archived`). A `-` binds tightest, then a space (all must match), then `OR`. A lowercase `or`, a `-` inside a word (`to-do`), and `-like:` or `-mood:` are searched as words. Excluded words never count toward meaning search: cards matched by meaning are filtered by every exclusion and `OR` group too. Unbalanced parentheses close at the end, groups nest at most 4 deep, and past 64 words and filters the rest is searched as words. A search of only exclusions reads your cards newest first and pages with `nextCursor`. [Hidden cards](#hidden-cards) stay out unless a side of the search asks for their tag.
-
-`include=metadata` adds palette `colors` (`hex` and optional `name`), resolved
-`linkPreviewMedia`, and the link's site name, author, publisher, and publish
-date when present. `linkPrice` is a product link's price, `{ "amount": 24.99,
-"currency": "USD" }`, read from the page: `currency` is an ISO 4217 code, or
-`null` when the page didn't say which, and `linkPrice` is `null` for cards
-without a price. It also adds `audioWaveform` and `videoScrub`, described
-below. `include=processing` adds `aiTranscript`, `metadataStatus`,
-and `processingStatus`; the single-card response includes all of these fields
-without an `include` parameter. Link
-preview media contains temporary resolved URLs, never storage keys.
-
-Audio cards include `audioWaveform`: `grid` has 45 bar heights for a card and
-`detail` has 200 for a player, each from 0 to 100. Video cards include
-`videoScrub`, a hover preview strip: `url` is one JPEG of `frames` evenly
-spaced frames side by side, `frames * frameWidth` wide and `frameHeight` tall.
-Show frame `n` by offsetting the image `n * frameWidth` pixels. Both fields are
-`null` for other cards, or when Teak has none for the card.
-
-Image cards carry several URLs: `thumbnailUrl` for the grid, `compactUrl` for compact lists, `placeholderUrl` for a tiny loading placeholder, `detailUrl` for the full card, and `fileUrl` for the original file. They are temporary signed URLs: use them as returned instead of storing or changing them.
+Operators: `-` binds tightest, then a space, then `OR`. A lowercase `or`, a `-` inside a word, and `-like:` or `-mood:` are searched as words. Exclusions and `OR` groups filter meaning matches too. Unbalanced parentheses close at the end, groups nest at most 4 deep, and past 64 words and filters the rest is searched as words. [Hidden cards](#hidden-cards) stay out unless a side of the search asks for their tag.
 
 ### Visual filters
 
-Repeat `style`, `hue`, or `hex`
-parameters to match any value within each filter, combining different filters. Each dimension accepts up to 24 values; excess values return `400 INVALID_INPUT`.
-Broad searches that exceed the read limit return `400 INVALID_INPUT`; add a type or date filter to narrow them.
-Hex colors accept three, four, six, or eight digits with an optional `#` (URL-encode it as `%23`).
-For example: `GET /v1/cards?type=image&hue=blue&hex=%23112233`.
-`style` matches image and video cards (a video by its thumbnail). Styles: `abstract`, `cinematic`, `dark`, `illustrative`, `minimal`, `monochrome`, `moody`, `pastel`, `photographic`, `retro`, `surreal`, `vintage`, `vibrant`, `typographic`, `3d`, `flat`, `geometric`, `hand-drawn`, and `futuristic`. `hue` and `hex` match image, palette, and video cards; a video's colors, including a GIF's, come from frames across it.
+Repeat `style`, `hue`, or `hex` to match any value within a filter; different filters combine. Each takes up to 24 values, and a broad search past the read limit returns `400 INVALID_INPUT` (add a type or date filter). Hex colors take three, four, six, or eight digits, with `#` encoded as `%23`.
+
+`style` matches image and video cards (a video by its thumbnail): `abstract`, `cinematic`, `dark`, `illustrative`, `minimal`, `monochrome`, `moody`, `pastel`, `photographic`, `retro`, `surreal`, `vintage`, `vibrant`, `typographic`, `3d`, `flat`, `geometric`, `hand-drawn`, and `futuristic`. `hue` and `hex` match image, palette, and video cards; a video's colors, a GIF's included, come from frames across it.
 
 ## Errors
 
-Errors keep a stable `{ code, error }` shape:
+Errors have a stable `{ code, error }` shape: `code` is machine-readable, `error` is a message, and `RATE_LIMITED` errors add `retryAt` (Unix ms).
 
-<ResponseField name="code" type="string" required>
-  A stable, machine-readable error code such as `INVALID_INPUT` or `RATE_LIMITED`.
-</ResponseField>
-
-<ResponseField name="error" type="string" required>
-  A human-readable message.
-</ResponseField>
-
-<ResponseField name="retryAt" type="number">
-  For `RATE_LIMITED` errors, when to retry, as a Unix timestamp in milliseconds.
-</ResponseField>
-
-Most errors are `400`. A missing card is `404 NOT_FOUND`, a conflict such as a
-permanent delete of a card outside Trash is `409`, rate limits are
-`429 RATE_LIMITED`, and a briefly busy service is `503 SERVICE_UNAVAILABLE`. Saving a card past the free plan's 200 cards returns
-`400 CARD_LIMIT_REACHED`. A card's `content` can be up to 512 KiB of UTF-8 and
-its `notes` up to 256 KiB, on every card type. Past that, create and `PATCH`
-return `400 CONTENT_TOO_LARGE`; a bulk request still answers `200`, with
-`CONTENT_TOO_LARGE` as the `code` of each item that failed. A path under `/v1/` that doesn't exist is
-`404 NOT_FOUND`, and a method a path doesn't take is `405 METHOD_NOT_ALLOWED`
-with an `Allow` header, both in this shape. An expired OAuth access token
-always returns `401`, never `429`, so your client knows to refresh it.
+Most errors are `400`; a missing card is `404 NOT_FOUND` and a conflict `409`. Saving past the free plan's 200 cards returns `400 CARD_LIMIT_REACHED`. A card's `content` can be up to 512 KiB of UTF-8 and its `notes` up to 256 KiB; past that, create and `PATCH` return `400 CONTENT_TOO_LARGE`, and bulk answers `200` with that `code` on each failed item. An unknown path under `/v1/` is `404 NOT_FOUND`, and a method a path doesn't take is `405 METHOD_NOT_ALLOWED` with an `Allow` header. An expired OAuth token always returns `401`, never `429`, so your client knows to refresh.
 
 ```json
 {
@@ -510,23 +252,17 @@ always returns `401`, never `429`, so your client knows to refresh it.
 }
 ```
 
-Every response carries an `X-Request-Id` header. Include it when contacting [Support](/docs/support).
+Across card endpoints, another account's card (or highlight, or upload) is `404 NOT_FOUND` and a card in Trash is usually `409 CONFLICT`; the sections below list only their other codes. Include a response's `X-Request-Id` when contacting [Support](/docs/support).
 
 ## Check for a saved URL
 
-`GET /v1/cards/duplicate?url=<encoded-url>` accepts the same bearer credentials as other card endpoints. It looks for a card outside Trash saved from the same link and returns `{ "cardId": "..." }`, or `{ "cardId": null }` when no match exists. Two addresses are the same link when they differ only by `http` or `https`, a leading `www.`, a trailing slash, a `#fragment`, or `utm_*`, `fbclid` and `gclid` parameters. Other parameters, their order and the path's case still count, and so do `#/` and `#!` routes. Archived cards match, and when several cards do, the newest is returned. Percent-encode a `#` in the URL (`%23`), or your client drops the fragment before sending. The URL must use HTTP or HTTPS and be at most 8,192 characters. Invalid input returns 400; invalid or revoked credentials return 401.
+`GET /v1/cards/duplicate?url=<encoded-url>` returns `{ "cardId": "..." }` for the newest card outside Trash saved from the same link (archived included), or `{ "cardId": null }`. Links match as in [the app](/docs/features#saving-something-again); other parameters, their order, the path's case, and `#/` and `#!` routes count. Encode `#` as `%23`. The URL must be HTTP or HTTPS, at most 8,192 characters.
 
 ## Links between cards
 
-A text card's `content` can link other cards with `[[Title|teak:<cardId>]]`,
-for example `See [[Garden plan|teak:k17a8m9x2p3q4r5s6t7u8v9w0y1z2a3b]]`. Write
-the token yourself to link cards: the title is only a fallback, at most 200
-characters with no `|`, `]` or line break, and Teak always shows the linked
-card's current title. Tokens inside code aren't links, and links to cards that
-aren't yours are never followed. `content` returns tokens exactly as written.
+A text card's `content` links other cards with `[[Title|teak:<cardId>]]`. The title is a fallback (at most 200 characters, no `|`, `]` or line break); Teak shows the linked card's current title. Tokens inside code aren't links.
 
-`GET /v1/cards/:cardId`, and the card returned by create, `PATCH`, favorite, pin,
-done and setting or resetting the thumbnail, include the card's links:
+`GET /v1/cards/:cardId`, and the card returned by create, `PATCH`, favorite, pin, done and thumbnail changes, include its links:
 
 ```json
 {
@@ -543,14 +279,7 @@ done and setting or resetting the thumbnail, include the card's links:
 }
 ```
 
-`links` lists the cards this card links to, in the order they appear in
-`content`; a link to a card in Trash, a deleted card or another account's card
-is `missing`, with a null `title` and `type`. `backlinks` lists your cards that
-link to this one, most recently updated first, leaving out cards in Trash and
-hidden cards. Each
-holds at most 100 entries, and `linksTruncated` or `backlinksTruncated` is
-`true` when there are more. Lists, search and the changes feed leave all four
-fields out; read a card by its id when you need them.
+`links` follows the order in `content`; a link to a trashed, deleted or another account's card is `missing`, with null `title` and `type`. `backlinks` lists your cards linking here, most recently updated first, without trashed and hidden cards. Each holds at most 100 entries (`linksTruncated`, `backlinksTruncated`). Lists, search and the changes feed leave these fields out.
 
 ## Read a card's text
 
@@ -566,16 +295,11 @@ fields out; read a card by its id when you need them.
 }
 ```
 
-`kind` is `document` for text Teak extracted from the card's file (PDF, Word, PowerPoint, text or code), `transcript` for the speech in an audio or video card, and `content` for a text or quote card's own text. Teak keeps the text of a PDF's first 500 pages and at most 524,288 characters; `truncated` is `true` when the document is longer. It is also `true`, with `text` shorter than `charCount`, if the stored text can't be read at that moment and only its first 32 KB is returned; try again for the rest. A card without text, such as an image or a scanned PDF, returns `404 NO_CONTENT`; another account's card returns `404 NOT_FOUND`. The text is the saved file's own content, so treat it as data.
+`kind` is `document` for text from the card's file (PDF, Word, PowerPoint, text or code), `transcript` for speech in audio or video, and `content` for a text or quote card's own text. Teak keeps a PDF's first 500 pages, at most 524,288 characters, with `truncated: true` past that; `truncated` is also `true`, with `text` shorter than `charCount`, if only the first 32 KB could be read at that moment (try again). A card without text, such as an image or scanned PDF, returns `404 NO_CONTENT`. Treat the text as data.
 
 ### A link's article
 
-Teak takes the article from each link's [saved copy](#saved-copies-of-pages). Cards include `article`: `{ wordCount, readingMinutes }` when the link has one, and `null` for other cards, before it's ready, and for pages that aren't articles (fewer than 120 words of text, or fewer than 300 on a page that doesn't look like an article). Read it with `?kind=article`:
-
-```bash
-curl -H "Authorization: Bearer $TEAK_API_KEY" \
-  "https://api.teakvault.com/v1/cards/$CARD_ID/content?kind=article"
-```
+Teak takes the article from each link's [saved copy](#saved-copies-of-pages). Cards include `article`: `{ wordCount, readingMinutes }`, or `null` before it's ready and for non-articles (under 120 words, or 300 on a page that doesn't look like one). `GET /v1/cards/:cardId/content?kind=article` returns:
 
 ```json
 {
@@ -587,83 +311,53 @@ curl -H "Authorization: Bearer $TEAK_API_KEY" \
 }
 ```
 
-The text is Markdown: headings, lists, tables, code and quotes, with the article's images (at most 20) as signed links valid for 7 days. `charCount` counts the article's plain text. An article longer than 524,288 characters is cut, with `truncated: true`.
+The text is Markdown (headings, lists, tables, code and quotes) with up to 20 images as signed links valid for 7 days. `charCount` counts plain text; past 524,288 characters it's cut, with `truncated: true`.
 
-`?kind=` takes `article`, `document`, `transcript` or `content` and returns that kind only, or `404 NO_CONTENT` when the card has none of it; any other value is `400 INVALID_INPUT`. Use it for a podcast link that has both an article and a transcript. Without `kind`, the answer is a document's text, then a transcript, then a note's text, and never the article: ask for it explicitly.
+`?kind=` takes `article`, `document`, `transcript` or `content` and returns only that kind, or `404 NO_CONTENT`. Without it, the answer is a document's text, then a transcript, then a note's text, never the article.
 
 ## Refresh a card's details
 
-`POST /v1/cards/:cardId/refresh` clears the card's summary, tags Teak added, and transcript and processes the card again, including its link preview. A link with [highlights](#highlights) keeps its saved copy and article. It returns `202` with `{ "cardId": "...", "status": "queued", "requestedAt": 1760284800000 }`; processing finishes in the background, so poll `GET /v1/cards/:cardId` and watch `processingStatus`. The card's own tags and notes are kept.
+`POST /v1/cards/:cardId/refresh` clears the summary, Teak's tags and transcript, and processes the card again, link preview included; your tags and notes stay, and a link with [highlights](#highlights) keeps its saved copy. It returns `202` with `{ "cardId": "...", "status": "queued", "requestedAt": 1760284800000 }`; watch `processingStatus` on `GET /v1/cards/:cardId`.
 
-You can refresh a card once a minute and up to six cards a minute. Past that, the API answers `429 RATE_LIMITED` with `retryAt` and a `Retry-After` header. A card in Trash returns `409 CONFLICT`; restore it first.
+You can refresh a card once a minute and six cards a minute.
 
 ## Mark a link done
 
-`POST /v1/cards/:cardId/done` marks a link card done and returns the card with `completedAt` set. Marking it again keeps the first `completedAt`. `DELETE /v1/cards/:cardId/done` clears it and returns the card; a card that isn't done is returned unchanged. Both are safe to retry. Teak's apps word it by the card's `linkCategory`: read for books, articles, news and research; watched for films and TV; listened for podcasts and music; bought for products; cooked for recipes; played for games; and done for everything else. Find what's left with `q=is:todo` and what's finished with `q=is:done`.
-
-| Status | Code | When |
-| --- | --- | --- |
-| `400` | `TYPE_MISMATCH` | The card isn't a link |
-| `404` | `NOT_FOUND` | Another account's card |
-| `409` | `CONFLICT` | The card is in Trash |
+`POST /v1/cards/:cardId/done` marks a link done and returns it with `completedAt` (marking again keeps the first); `DELETE` clears it. Teak's apps word it by `linkCategory`. A card that isn't a link is `400 TYPE_MISMATCH`.
 
 ## Save a paper's PDF
 
-`POST /v1/cards/:cardId/save-pdf` saves an arXiv link's paper as its own document card and returns `201` with `{ "cardId": "...", "created": true }`. The document is processed like an uploaded PDF, so its text becomes searchable. Saving the same link again returns `200` with the same `cardId` and `created: false`, so it is safe to retry. If that document is deleted for good, the next save makes a new one. The new card counts toward the free plan's card limit and the limit of 30 new cards a minute.
+`POST /v1/cards/:cardId/save-pdf` saves an arXiv link's paper as its own document card and returns `201` with `{ "cardId": "...", "created": true }`; again, `200` with the same `cardId` and `created: false` (unless that document was deleted for good). It counts toward the card limit and 30 new cards a minute.
 
-| Status | Code | When |
-| --- | --- | --- |
-| `400` | `INVALID_INPUT` | The card isn't an arXiv link with a PDF, such as a withdrawn paper |
-| `400` | `CARD_LIMIT_REACHED` | The free plan's 200 cards |
-| `404` | `NOT_FOUND` | Another account's card |
-| `409` | `CONFLICT` | The card is in Trash |
-| `409` | `IN_PROGRESS` | A save of this PDF is still running; try again in a moment |
-| `413` | `FILE_TOO_LARGE` | The PDF is over 100 MB |
-| `415` | `UNSUPPORTED_TYPE` | arXiv didn't answer with a PDF |
-| `429` | `RATE_LIMITED` | 10 PDF saves and 30 new cards a minute; `retryAt` and `Retry-After` say when to try again |
-| `503` | `SERVICE_UNAVAILABLE` | Teak couldn't get the PDF: arXiv or Teak's file service didn't answer. Try again later |
+Errors: `400 INVALID_INPUT` (not an arXiv link with a PDF), `400 CARD_LIMIT_REACHED`, `409 IN_PROGRESS` (a save of this PDF is still running), `413 FILE_TOO_LARGE` (over 100 MB), `415 UNSUPPORTED_TYPE` (arXiv didn't answer with a PDF), `429 RATE_LIMITED` (10 PDF saves and 30 new cards a minute) and `503 SERVICE_UNAVAILABLE` (arXiv or Teak's file service didn't answer).
 
 ## Replace a link's image
 
-A link card's image can be one you choose instead of the one Teak found. It takes three calls:
-
-1. `POST /v1/cards/:cardId/thumbnail/upload` with `{ "mimeType": "image/png", "fileSize": 48213 }` returns `{ uploadUrl, fileKey, method: "PUT", maxFileSize, expiresIn }`. This works for an account at the free plan's 200 cards, because no card is created.
+1. `POST /v1/cards/:cardId/thumbnail/upload` with `{ "mimeType": "image/png", "fileSize": 48213 }` returns `{ uploadUrl, fileKey, method: "PUT", maxFileSize, expiresIn }`. It works at the free plan's 200 cards, since no card is created.
 2. `PUT` the bytes to `uploadUrl` with the same `Content-Type` within `expiresIn` seconds.
 3. `PUT /v1/cards/:cardId/thumbnail` with `{ "fileKey": "..." }` checks the image and returns the card, with `linkPreviewImageUrl` showing it and `thumbnailOverridden: true`.
 
-Accepted images are JPEG, PNG, WebP, GIF (the grid shows its first frame), and AVIF, under 20 MB and at most 10,000 pixels on a side. SVG and HEIC are refused. The image stays through a refresh of the card's details. `DELETE /v1/cards/:cardId/thumbnail` goes back to the image Teak found (or its screenshot of the page), deletes the uploaded one, and returns the card; a card already on its own image is returned unchanged.
+JPEG, PNG, WebP, GIF (first frame in the grid) and AVIF work, under 20 MB and at most 10,000 pixels a side; SVG and HEIC are refused. The image survives a refresh. `DELETE /v1/cards/:cardId/thumbnail` goes back to Teak's image and deletes the upload.
 
-| Status | Code | When |
-| --- | --- | --- |
-| `400` | `TYPE_MISMATCH` | The card isn't a link |
-| `400` | `UNSUPPORTED_TYPE` | The image isn't one of the accepted types |
-| `400` | `INVALID_INPUT` | The image couldn't be read, or is too many pixels |
-| `404` | `NOT_FOUND` | Another account's card, or a `fileKey` that isn't this card's upload |
-| `409` | `CONFLICT` | The card is in Trash |
-| `413` | `FILE_TOO_LARGE` | The image is 20 MB or more |
-| `429` | `RATE_LIMITED` | More than 20 image changes in a minute; see `retryAt` |
+Errors: `400 TYPE_MISMATCH` (not a link), `400 UNSUPPORTED_TYPE`, `400 INVALID_INPUT` (unreadable or too many pixels), `404 NOT_FOUND` (also a `fileKey` that isn't this card's upload), `413 FILE_TOO_LARGE` (20 MB or more) and `429 RATE_LIMITED` (over 20 image changes a minute).
 
 ## Saved copies of pages
 
-Teak keeps a private copy of each link's page, so the page outlives the site. Every link card gets one automatically after it is saved: one HTML file with the page's text, styles, fonts and images, up to 20 MB, without scripts, video or audio. A page too large to keep whole is kept as text only. Cards include `archive`: `{ kind, bytes, capturedAt }`, where `kind` is `full` or `text_only`, or `null` until the copy is saved and for other cards. The copy itself stays in Teak; the API never returns it. When you open a link in Teak and its page is gone, Teak shows its copy instead.
+Teak keeps a [private copy](/docs/features#saved-copies-of-pages) of each link's page. Cards include `archive`: `{ kind, bytes, capturedAt }`, where `kind` is `full` or `text_only`, or `null` until it's saved and for other cards. The API never returns the copy itself.
 
-A browser extension can send the page as the person sees it, including pages behind a sign-in or built by scripts, and that becomes the copy:
+An extension can send the page as the person sees it:
 
-1. `POST /v1/page-snapshots/upload` with `{ "bytes": 48213 }`, the size of the page's HTML after gzip, returns `{ uploadUrl, fileKey, method: "PUT", maxFileSize, expiresIn }`.
+1. `POST /v1/page-snapshots/upload` with `{ "bytes": 48213 }`, the gzipped HTML's size, returns `{ uploadUrl, fileKey, method: "PUT", maxFileSize, expiresIn }`.
 2. `PUT` the gzipped HTML to `uploadUrl` with `Content-Type: application/gzip` and exactly `bytes` bytes, within `expiresIn` seconds.
 3. Pass `fileKey` as `pageSnapshotKey` in `POST /v1/cards` (or a bulk `create` item) with the link's `url`.
 
-A `pageSnapshotKey` that isn't one of your snapshot uploads is ignored, and the card is still saved. Saving a link you already have with a new snapshot replaces its copy, unless the link has [highlights](#highlights).
+A `pageSnapshotKey` that isn't yours is ignored. Saving a link again with a new snapshot replaces its copy, unless it has [highlights](#highlights).
 
-| Status | Code | When |
-| --- | --- | --- |
-| `400` | `INVALID_INPUT` | `bytes` is missing or not a whole number |
-| `413` | `PAGE_SNAPSHOT_TOO_LARGE` | The gzipped page is over 20 MiB |
-| `429` | `RATE_LIMITED` | More than 60 snapshots in a minute; see `retryAt` |
+Errors: `400 INVALID_INPUT` (`bytes` missing or not a whole number), `413 PAGE_SNAPSHOT_TOO_LARGE` (over 20 MiB gzipped) and `429 RATE_LIMITED` (over 60 snapshots a minute).
 
 ## Highlights
 
-People highlight passages while reading a link's article in Teak, each with an optional note. Cards include `highlightCount` (0 for cards without highlights). A highlight is:
+Highlights mark passages of a link's article. Cards include `highlightCount`. A highlight is:
 
 ```json
 {
@@ -678,121 +372,84 @@ People highlight passages while reading a link's article in Teak, each with an o
 }
 ```
 
-`anchored` is `false` while Teak hasn't found the quote in the link's saved article: an imported highlight waiting for the article, or one the article doesn't have. `source` is `reader`, `api` or `import`; accept values you don't know.
+`anchored` is `false` while the quote isn't found in the saved article. `source` is `reader`, `api` or `import`; accept unknown values.
 
-- `GET /v1/cards/:cardId/highlights` returns `{ items }` in the order they appear in the article, with ones not found last.
-- `POST /v1/cards/:cardId/highlights` with `{ "quote": "...", "note": "..." }` finds the quote in the article (whitespace, curly quotes, dash styles and case needn't match) and highlights the first match; send `prefix` or `suffix`, the text just before or after it, to pick a later one. It returns `201` with the highlight. A passage that is highlighted already returns it with `200`, taking the `note` you send only when it has none, and one that overlaps a highlight merges with it (keeping the older note) and returns the merged highlight with `200`. Quotes are up to 5,000 characters, notes up to 2,000, and a card holds up to 200 highlights.
-- `PATCH /v1/highlights/:highlightId` with `{ "note": "..." }` changes the note; `{ "note": null }` clears it.
+- `GET /v1/cards/:cardId/highlights` returns `{ items }` in article order, unfound ones last.
+- `POST /v1/cards/:cardId/highlights` with `{ "quote": "...", "note": "..." }` highlights the first match (ignoring whitespace, quote style, dashes and case) and returns `201`; `prefix` or `suffix` picks a later one. An already highlighted or overlapping passage returns `200`, merging and keeping the older note. Quotes are up to 5,000 characters, notes 2,000, and a card holds 200 highlights.
+- `PATCH /v1/highlights/:highlightId` with `{ "note": "..." }` changes the note; `null` clears it.
 - `DELETE /v1/highlights/:highlightId` removes it and returns `204`.
 
-A link with highlights keeps its saved copy and article: refreshing it, or saving it again with a new page snapshot, doesn't replace them, and its `url` can't change until the highlights are removed. Highlight writes count toward a limit of 120 a minute.
+A link with highlights keeps its saved copy, and its `url` can't change. Highlight writes are limited to 120 a minute.
 
-| Status | Code | When |
-| --- | --- | --- |
-| `400` | `INVALID_INPUT` | No quote, or a quote or note too long |
-| `404` | `NOT_FOUND` | Another account's card or highlight |
-| `409` | `NO_ARTICLE` | The card isn't a link with a saved article, or is in Trash |
-| `409` | `HIGHLIGHT_LIMIT` | The card has 200 highlights |
-| `409` | `CONFLICT` | The card's saved article changed while the quote was being found; try again |
-| `422` | `QUOTE_NOT_FOUND` | The article doesn't have the quote |
-| `429` | `RATE_LIMITED` | More than 120 highlight changes in a minute; see `retryAt` |
+Errors: `400 INVALID_INPUT` (no quote, or a quote or note too long), `409 NO_ARTICLE` (not a link with a saved article, or in Trash), `409 HIGHLIGHT_LIMIT` (200 highlights), `409 CONFLICT` (the saved article changed meanwhile; try again), `422 QUOTE_NOT_FOUND` and `429 RATE_LIMITED`.
 
 ## Archive cards
 
-Archiving hides a card from listings and search without deleting it; it still counts toward your card limit. Send `PATCH /v1/cards/:cardId` with `{ "isArchived": true }` to archive a card and `{ "isArchived": false }` to return it. Cards include `isArchived` and `archivedAt`. List archived cards with `GET /v1/cards?archived=only`. `GET /v1/tags` counts only cards outside Trash and Archive.
+`PATCH /v1/cards/:cardId` with `{ "isArchived": true }` archives a card, `false` returns it. Cards include `isArchived` and `archivedAt`; `GET /v1/cards?archived=only` lists them, and `GET /v1/tags` leaves them out of its counts.
 
 ## Hidden cards
 
-A card whose tags include `secret` or `hidden` (any case) is hidden: `GET /v1/cards` leaves it out of every list and search, including Favorites, Archive, Trash, folders, and Shuffle, unless the search names one of those tags, as `q=%23secret`, `q=tag:hidden`, or `tag=secret`. The word `secret` alone doesn't show it. Cards include `isHidden`, which is read-only: change the tags to change it. `GET /v1/cards/:cardId`, `GET /v1/cards/changes`, and exports still return hidden cards. Tags Teak adds (`aiTags`) never hide a card.
+A card tagged `secret` or `hidden` (any case) is left out of every list and search unless the search names one of those tags (`q=%23secret`, `q=tag:hidden`, `tag=secret`). `isHidden` is read-only; change the tags to change it. `GET /v1/cards/:cardId`, `GET /v1/cards/changes` and exports still return hidden cards. Teak's own tags (`aiTags`) never hide a card.
 
 ## Folders
 
-Folders group cards by hand, and a card can be in up to 50 folders. `GET /v1/folders` lists your folders by name, each with `id`, `name`, `color` (one of `gray`, `red`, `orange`, `amber`, `green`, `teal`, `blue`, `violet`, `pink`, or `null`), `kind` (`manual` or `smart`), `query`, and `cardCount`, which counts cards that are not archived or in Trash. A smart folder saves a search: its `query` is that search and its `cardCount` is `null`; a manual folder's `query` is `null`.
+`GET /v1/folders` lists your folders by name, each with `id`, `name`, `color` (`gray`, `red`, `orange`, `amber`, `green`, `teal`, `blue`, `violet`, `pink`, or `null`), `kind` (`manual` or `smart`), `query` (a smart folder's search, else `null`), and `cardCount` (cards not archived or in Trash; `null` for smart folders). A card can be in up to 50 folders.
 
-- `POST /v1/folders` with `{ "name": "Reading", "color": "blue" }` creates a folder and returns `201`. Names are 1 to 300 characters and unique ignoring case; a taken name returns `409 CONFLICT`, and an account can have up to 500 folders (`409 LIMIT_REACHED`); a folder you deleted stops counting right away.
-- `POST /v1/folders` with `{ "name": "Design links", "kind": "smart", "query": "tag:design type:link" }` creates a smart folder. The query uses the [search qualifiers](#search-qualifiers), is at most 500 characters, and is stored written the canonical way (`#design` becomes `tag:design`). A `folder:` in it must name one of your manual folders, or the request returns `400`.
-- `GET /v1/folders/:folderId` returns one folder with the same fields; another account's folder, or one that doesn't exist, returns `404`.
-- `PATCH /v1/folders/:folderId` renames or recolors a folder; `"color": null` clears the color. `{ "query": "..." }` changes a smart folder's search, and the rule fields below change a manual folder's rules.
-- `DELETE /v1/folders/:folderId` deletes a folder and returns `204`. Its cards are kept and leave the folder shortly after.
-- `POST /v1/folders/:folderId/cards` with `{ "cardIds": [...] }` adds up to 100 cards, and `DELETE` with the same body removes them. The response lists `updatedIds`, `failedIds`, and `folderLimitIds` (cards already in 50 folders). A card in Trash is not found here, so it lands in `failedIds`. Adding a card that is already in the folder succeeds without change. A smart folder holds no cards of its own, so adding to one, or naming one in a card's `folderIds`, returns `409 SMART_FOLDER`.
+- `POST /v1/folders` with `{ "name": "Reading", "color": "blue" }` returns `201`. Names are 1 to 300 characters and unique ignoring case (`409 CONFLICT`), and an account can have 500 folders (`409 LIMIT_REACHED`).
+- `POST /v1/folders` with `{ "name": "Design links", "kind": "smart", "query": "tag:design type:link" }` creates a smart folder. The query is up to 500 characters, stored the canonical way (`#design` becomes `tag:design`); a `folder:` in it must name a manual folder.
+- `GET /v1/folders/:folderId` returns one folder, or `404`.
+- `PATCH /v1/folders/:folderId` renames or recolors (`"color": null` clears), changes a smart folder's `query`, or a manual folder's rules.
+- `DELETE /v1/folders/:folderId` returns `204` and keeps its cards.
+- `POST /v1/folders/:folderId/cards` with `{ "cardIds": [...] }` adds up to 100 cards, and `DELETE` with the same body removes them, returning `updatedIds`, `failedIds` (including cards in Trash) and `folderLimitIds` (cards already in 50 folders). Adding to a smart folder, or naming one in `folderIds`, returns `409 SMART_FOLDER`.
+
+Cards include `folderIds`; `PATCH` with `{ "folderIds": [...] }` replaces them (`[]` clears). `GET /v1/cards?folder=<folderId>` lists a folder's cards, or runs a smart folder's search (and `q` must match too).
 
 ### Folder rules
 
-A manual folder can have rules, which `POST /v1/folders` and `PATCH /v1/folders/:folderId` accept and every folder returns as `rules` (`null` for a smart folder):
+A manual folder's `rules` (`null` for a smart folder) are set with `POST /v1/folders` or `PATCH /v1/folders/:folderId`:
 
-- `autoTags`: up to 10 tags that every card joining the folder gets, however it joins: added by hand, in bulk, through this API, from an import, or filed by a rule. They are ordinary tags and stay when the card leaves the folder. `[]` clears them.
-- `autoFileQuery`: a search, with the [search qualifiers](#search-qualifiers) except `like:` and `mood:`, that files matching cards into the folder. A new card is checked once Teak has written its AI tags, so the search can use them; a card is checked again when its content or URL changes or its details are refreshed. `null` clears it.
-- `autoFileEnabled`: `false` pauses the search without clearing it, and `true` resumes it.
+- `autoTags`: up to 10 tags every card joining the folder gets, however it joins. They stay when the card leaves. `[]` clears them.
+- `autoFileQuery`: a search, without `like:` or `mood:`, that files matching cards into the folder. A card is checked once Teak has written its AI tags, and again when its content or URL changes or it's refreshed. `null` clears it.
+- `autoFileEnabled`: `false` pauses the search, `true` resumes it.
 
-Rules work in one pass: tags a rule adds never file the card into another folder. A card or tag you take out by hand is never put back by a rule. Up to 50 folders per account can have rules; one more returns `409 RULE_LIMIT`. Rules are returned as `{ "autoTags": [...], "autoFile": { "query": "...", "enabled": true } | null }`.
+Rules are returned as `{ "autoTags": [...], "autoFile": { "query": "...", "enabled": true } | null }`. They work in one pass and never put back a card or tag you took out. Up to 50 folders can have rules (`409 RULE_LIMIT`).
 
-Saving new tags, or a new or resumed search, runs the rules over the cards already in your library: it tags the folder's cards, then files the active and archived cards that match (never those in Trash). The folder's `ruleRunId` names that run. `GET /v1/folders/:folderId/rule-runs/:runId` returns `{ id, folderId, status, filedCount, taggedCount, canUndo, createdAt, completedAt }`, where `status` is `running`, `done`, `undoing`, `undone`, or `superseded` (saving the rules again ended it). `POST /v1/folders/:folderId/rule-runs/:runId/undo` takes the folder off the cards the run filed and the tags off the cards it tagged, where they are still there; the rules stay, and won't redo it. A run can be undone for 24 hours, after which undo returns `409 CONFLICT`.
-
-Cards include `folderIds`. `PATCH /v1/cards/:cardId` with `{ "folderIds": [...] }` replaces a card's folders, and an empty list takes it out of every folder. List a folder's cards with `GET /v1/cards?folder=<folderId>`; like the library, the listing leaves out archived cards and cards in Trash unless you ask for them. For a smart folder, the listing runs its search, and `q` narrows it: both must match, so `?folder=<id>&q=type:image` on a `type:link` smart folder lists nothing.
+Saving new tags, or a new or resumed search, runs the rules over your library (archived cards included); the folder's `ruleRunId` names that run. `GET /v1/folders/:folderId/rule-runs/:runId` returns `{ id, folderId, status, filedCount, taggedCount, canUndo, createdAt, completedAt }`, with `status` `running`, `done`, `undoing`, `undone`, or `superseded`. `POST /v1/folders/:folderId/rule-runs/:runId/undo` takes off what the run added, where it's still there, and keeps the rules; after 24 hours it returns `409 CONFLICT`.
 
 ## Rename, merge, and delete tags
 
-These change a tag on every card at once, in your own tags and in tags Teak
-added, including cards in Trash and Archive. Tags match ignoring case. Each
-returns `202` right away with an `operationId`; the change finishes in the
-background.
+These change a tag on every card (yours and Teak's, Trash and Archive included), ignoring case, and return `202` with an `operationId`.
 
-- `POST /v1/tags/rename` with `{ "from": "Design", "to": "design-systems" }`
-  renames a tag, written exactly as you send it. A rename to a different
-  casing of the same tag recases it. Renaming onto a tag that already exists
-  returns `409 TAG_EXISTS`: merge into it instead.
-- `POST /v1/tags/merge` with `{ "from": "ux", "into": "research" }` replaces
-  one tag with another. A card that has both keeps one, in the casing it
-  already uses.
-- `POST /v1/tags/delete` with `{ "tag": "old" }` removes a tag. The cards are
-  kept.
+- `POST /v1/tags/rename` with `{ "from": "Design", "to": "design-systems" }` renames a tag as written; a different casing recases it. Renaming onto an existing tag returns `409 TAG_EXISTS`: merge instead.
+- `POST /v1/tags/merge` with `{ "from": "ux", "into": "research" }` replaces one tag with another; a card with both keeps one, in its casing.
+- `POST /v1/tags/delete` with `{ "tag": "old" }` removes a tag and keeps the cards.
 
-Folder rules and smart folders follow: a rename or merge rewrites the tag in
-`autoTags`, smart folder searches and auto-file searches, and a delete removes
-it from `autoTags`.
+Renames and merges rewrite the tag in `autoTags` and folder searches; a delete removes it from `autoTags`. A new name is 1 to 64 characters. A tag no card has is `404 NOT_FOUND`, and one change runs at a time (`409 TAG_OPERATION_RUNNING`).
 
-A new name (`to`, `into`) is 1 to 64 characters; the tag you change (`from`, `tag`) can be up to 256. A tag no card has returns `404 NOT_FOUND`. One change runs at a time per account: starting another while one runs returns `409 TAG_OPERATION_RUNNING`.
-
-Poll `GET /v1/tags/operations/:operationId` for `status` (`running`,
-`completed`, or `failed`), `total` (cards that had the tag when the change
-started), `processed`, and `changed`. Edits made to a card while the change
-runs are kept; only the tag changes. `GET /v1/tags` shows the new names once
-the change finishes.
+Poll `GET /v1/tags/operations/:operationId` for `status` (`running`, `completed`, or `failed`), `total`, `processed`, and `changed`.
 
 ## Bulk actions
 
 `POST /v1/cards/bulk` takes an `operation` and up to 100 `items`:
 
-- `create`: items take `content`, `url`, `notes`, `tags`, `cardType`, `pageSnapshotKey`, `sourceUrl` and `sourceTitle`.
+- `create`: `content`, `url`, `notes`, `tags`, `cardType`, `pageSnapshotKey`, `sourceUrl` and `sourceTitle`.
 - `update`: `cardId` plus at least one of `content`, `url`, `notes` or `tags`.
 - `favorite`: `{ cardId, isFavorited }`.
 - `delete` (to Trash), `archive`, `unarchive`, and `restore`: `{ cardId }`. Bulk doesn't take `permanent`.
-- `addTags` and `removeTags`: `{ cardId, tags }`, up to 20 tags, matched ignoring case. `removeTags` also clears tags Teak added.
+- `addTags` and `removeTags`: `{ cardId, tags }`, up to 20 tags, any case. `removeTags` also clears Teak's tags.
 
-An item with any other field fails with `INVALID_INPUT`. Each item succeeds or fails on its own, and a failed item changes nothing; its result has a `code` and an `error`. Repeating an operation on a card already in that state succeeds without changing it, so retries are safe. The response lists each item's result and a `failedIds` array of the cards to retry.
+An item with any other field fails with `INVALID_INPUT`. Each item succeeds or fails on its own, with a `code` and `error`; the response lists each result and `failedIds` to retry.
 
 ## Delete and restore cards
 
-`DELETE /v1/cards/:cardId` moves a card to Trash, and `POST /v1/cards/:cardId/restore` brings it back. Both return `204` with no body. List Trash with `GET /v1/cards?trashed=true`; Teak empties it after 30 days.
+`DELETE /v1/cards/:cardId` moves a card to Trash, and `POST /v1/cards/:cardId/restore` brings it back; both return `204`. Trash empties after 30 days.
 
 :::danger[Permanent deletes can't be undone]
-`DELETE /v1/cards/:cardId?permanent=true` removes a card that is already in Trash, and its files, immediately. There is nothing to restore afterward.
+`DELETE /v1/cards/:cardId?permanent=true` removes a card that is already in Trash, and its files, immediately. Outside Trash it returns `409 NOT_IN_TRASH`.
 :::
-
-A permanent delete of a card outside Trash returns `409 NOT_IN_TRASH`: move it to Trash first.
 
 ## Export your cards
 
-`POST /v1/exports` starts a ZIP export of your cards and their original files,
-the same export as **Settings → Import & export** on the web. It returns `202`
-with the new `job`. One export can run at a time (`409` while one is running),
-and you can start one every 7 days (`429` with `retryAt` and `Retry-After`
-until then).
+`POST /v1/exports` starts a ZIP [export](/docs/export#what-the-archive-includes) and returns `202` with the `job`. One runs at a time (`409`), once every 7 days (`429`).
 
-Poll `GET /v1/exports/latest` for `job.status` (`pending`, `running`, `ready`,
-`failed`, `canceled`, or `expired`) and progress. Once it's `ready`,
-`job.downloadUrl` is a short-lived link to the ZIP. Ready exports are kept for
-7 days. `canStartNew` and `nextAvailableAt` say when you can start the next
-one.
-
-[Export](/docs/export#what-the-archive-includes) describes what the ZIP holds.
+Poll `GET /v1/exports/latest` for `job.status` (`pending`, `running`, `ready`, `failed`, `canceled`, or `expired`). Once `ready`, `job.downloadUrl` is a short-lived link to the ZIP, kept 7 days; `canStartNew` and `nextAvailableAt` say when the next can start.

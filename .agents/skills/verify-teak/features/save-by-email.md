@@ -4,37 +4,31 @@ A user turns on Save by email in Settings and sends or forwards anything to `sav
 
 ## Sub-features
 
-- `email-settings` toggles the feature and shows the address with Copy, the accepted sender and the last email's time.
-- `email-note` saves a forwarded newsletter as a clean note: no tracking images, redirect links unwrapped, "Fwd:" and the forwarding header dropped.
-- `email-link` saves a one-link email as a link card, its sentence as the note.
-- `email-attachments` saves each attachment as a card, in the formats uploads accept.
-- `email-refused` refuses mail while off, from another address, or failing DMARC, and saves a redelivered email once.
+- `email-settings`: switch, address, sender, last email.
+- `email-note`: a clean note from a newsletter.
+- `email-link`: a one-link email as a link card.
+- `email-attachments`: each attachment a card.
+- `email-refused`: refusals and once-only redelivery.
 
 ## How to get to it (user POV)
 
-- Settings → Integrations (`/settings/integrations`) → region "Save by email" → switch "Save by email" / "Copy address". Account's Integrations summary reads "Save by email on" or "Save by email off".
-- Library: search `#email`.
+- Settings → Integrations (`/settings/integrations`) → "Save by email"; search `#email`.
 
 ## Driving it with e2e MCP
 
-Preconditions:
+Preconditions: the `email-in` and `email-attachments` packs are Convex-only ([README](./README.md), "Seeding a pack"): locally, mail what a step needs through the Core Worker's email handler (`POST <coreWorker origin>/cdn-cgi/local/email`), as `packages/tests/src/journey/16-email-in.e2e.ts` does, or report it unreachable. On dev, Email Routing on `in-dev.teakvault.com` delivers to `core-worker-dev` (`apps/core-worker/README.md`).
 
-- The `email-in` and `email-attachments` packs are only in Convex's seed, which no local stack runs ([README](./README.md), "Seeding a pack"): on the local stack turn Save by email on in Settings and mail the messages a step needs through the Core Worker's email handler (`POST <coreWorker origin>/cdn-cgi/local/email`), or report the step unreachable.
-- On dev, Email Routing on `in-dev.teakvault.com` delivers to `core-worker-dev` ("Save by email" in `apps/core-worker/README.md`). Locally, `packages/tests/src/journey/16-email-in.e2e.ts` delivers `.eml` messages through the Core Worker's email handler.
-
-Steps:
-
-- **Settings.** `/settings`: the Integrations summary reads "Save by email on · …". `/settings/integrations`: region "Save by email" has the switch "Save by email" checked, `save@in.teakvault.com` (or the dev domain), then "Send from <sign-in email>…  Last email received …". `click` "Copy address": toast "Address copied". `click` the switch: unchecked, the address is gone, and Account's summary reads "Save by email off". Turn it back on.
-- **Note.** `press` "/" and `type` "#scenario-email-in". The note "The Weekly Leaf — issue 12" has "Read: Why maples blush" linking to `https://example.com/maples`, no tracking images, and no "utm_" in any link.
-- **Link.** The link card for `example.com/essays/slow-reading` has the note "Worth a read:".
-- **Attachments.** `type` "#scenario-email-attachments" with `replace: true`: the body note and document cards "Itinerary.pdf", "Receipt.pdf", two "Scan.pdf", "請求書.pdf", "Notes from the workshop.docx" and "A 24 MB annual report.pdf".
-- **End to end (local stack).** `bun run --cwd packages/tests e2e src/journey/16-email-in.e2e.ts`: mail while off and mail failing DMARC are refused; after "Turn on", the note and its PDF appear as two cards tagged `email`; a redelivery adds nothing.
-- **Dev (after deploy).** From the sign-in mailbox, forward a newsletter and an email with a PDF to `save@in-dev.teakvault.com`: both cards appear within a minute. Another mailbox bounces with "This address can't save to Teak".
+- **Settings.** Account's summary reads "Save by email on · …". On Integrations: switch checked, the address, "Send from <sign-in email>…  Last email received …". "Copy address" → "Address copied". Off: the address goes and Account reads "Save by email off". Turn it back on.
+- **Note.** `#scenario-email-in`: "The Weekly Leaf — issue 12" links "Read: Why maples blush" to `https://example.com/maples`, no tracking images or "utm_".
+- **Link.** `example.com/essays/slow-reading` has the note "Worth a read:".
+- **Attachments.** `#scenario-email-attachments`: the note plus "Itinerary.pdf", "Receipt.pdf", two "Scan.pdf", "請求書.pdf", "Notes from the workshop.docx", "A 24 MB annual report.pdf".
+- **End to end.** `bun run --cwd packages/tests e2e src/journey/16-email-in.e2e.ts`: off and failing-DMARC mail refused; after "Turn on", a note and its PDF tagged `email`; a redelivery adds nothing.
+- **Dev.** Forward a newsletter and a PDF email to `save@in-dev.teakvault.com` from the sign-in mailbox: cards within a minute. Another mailbox bounces "This address can't save to Teak".
 
 ## Gotchas
 
-- Only the sign-in email is accepted (case-insensitive); a forwarding work address or "send as" alias is refused.
-- The 200-card and 60-an-hour limits drop mail silently by design: no card, no bounce.
-- Email Routing takes messages up to 25 MiB including encoding, about 18 MB of attachments.
-- Settings needs a signed-in account. Its address is the deployment's (`in-dev.teakvault.com` on dev), read like the Worker's via `inboundEmailDomain` in `packages/files-protocol/src/inboundEmail.ts` (trimmed, lowercase, `in.teakvault.com` when unset).
-- An unnamed attachment is kept when the file registry knows its type, named `attachment-<n>.<extension>` (`extensionForMimeType`, `packages/convex/shared/fileFormats.ts`): an unnamed `audio/x-wav` part becomes `attachment-1.wav`. `bun test apps/core-worker/src/email/attachments.test.ts` covers it.
+- Only the sign-in email is accepted (case-insensitive), not aliases or forwarders.
+- Over the limits, mail is dropped silently.
+- Email Routing takes up to 25 MiB, about 18 MB of attachments.
+- The address comes from `inboundEmailDomain` in `packages/files-protocol/src/inboundEmail.ts` (`in.teakvault.com` when unset).
+- An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/convex/shared/fileFormats.ts`); `bun test apps/core-worker/src/email/attachments.test.ts`.

@@ -1,8 +1,8 @@
 # Getting-started files
 
-New accounts get one card of each type (`ONBOARDING_CARDS` in `packages/convex/card/defaultCards.ts`). `packages/convex/card/onboardingFiles.ts` asks this Worker to store every file below in the new account at once (the `store-onboarding-files` op, `apps/core-worker/src/storage/onboardingFiles.ts`), then inserts all eight cards in one mutation, already processed. The grid fills once and nothing moves or reflows afterwards, and sign-up runs no AI or rendering work.
+New accounts get one card of each type (`ONBOARDING_CARDS` in `packages/convex/shared/onboarding/cards.ts`). teak-api (`apps/api-worker/src/background/onboarding.ts`) asks this Worker to store every file below in the new account at once (the `store-onboarding-files` op, `apps/core-worker/src/storage/onboardingFiles.ts`), then writes all the cards already processed, so sign-up runs no AI or rendering work and the grid never reflows.
 
-The files ship with the Worker as [static assets](https://developers.cloudflare.com/workers/static-assets/) (`assets` in `apps/core-worker/wrangler.jsonc`), read through `env.ASSETS`. They do not count toward the Worker's script size, and the Worker runs first for every request, so none of them is served at a public path. `.assetsignore` keeps this README and the cheat sheet's HTML source out of the upload. A file a card names must exist here; `packages/convex/__tests__/card/defaultCards.test.ts` checks.
+The files ship as Worker [static assets](https://developers.cloudflare.com/workers/static-assets/) (`assets` in `apps/core-worker/wrangler.jsonc`, read through `env.ASSETS`), never served at a public path. `.assetsignore` keeps this README and the cheat sheet's HTML out of the upload. Every file a card names must exist here (`packages/convex/__tests__/card/defaultCards.test.ts`).
 
 ## Originals
 
@@ -17,7 +17,7 @@ The voice memo's transcript must keep the word "serif", which its card's note as
 
 ## Processed output
 
-The cards carry what Teak's own pipeline made of the originals: dimensions, duration, waveform and transcript (`packages/convex/card/onboarding/processed.ts`), colors, AI summaries and tags, and these derivatives:
+The cards carry what Teak's pipeline made of the originals (`packages/convex/shared/onboarding/processed.ts`: dimensions, duration, waveform, transcript, colors, AI summaries and tags) and these derivatives:
 
 | File | Card field |
 | --- | --- |
@@ -27,6 +27,6 @@ The cards carry what Teak's own pipeline made of the originals: dimensions, dura
 | `apps-image.webp` | The link's `linkPreview.imageStorageKey` (teakvault.com's Open Graph image) |
 | `apps-screenshot.jpg` | The link's `linkPreview.screenshotStorageKey` (teakvault.com/apps at 2×) |
 
-To capture them again after changing an original: sign up a fresh account on the dev deployment, wait until its cards finish processing, read them with `bunx convex data cards --format jsonArray`, and download each derivative through a signed Core Worker URL. Copy the facts into `ONBOARDING_CARDS` and `processed.ts`; summaries and tags may be tightened by hand.
+To recapture after changing an original: save the original as a card on a local stack, wait for processing, read the card through the API, and download each derivative. Copy the facts into `ONBOARDING_CARDS` and `processed.ts`; summaries and tags may be tightened by hand.
 
-Keep the set small: every new account stores its own copy in R2 (about 3.6 MB today), and each file must stay under the 25 MiB static asset limit.
+Keep the set small: every new account stores its own copy in R2 (about 3.6 MB), and each file must stay under the 25 MiB static asset limit.
