@@ -102,7 +102,7 @@ Teak has eight card types: text, link, image, video, audio, document, palette an
 - The web app reads and writes through `lib/queryHooks.tsx` (`useQuery`, `usePaginatedQuery`, `useMutation`, `useAction`) over TanStack Query. Mutations go out in call order; one over 30 s fails before the next goes. An action that changes nothing on screen (a signed link, a search ranking) uses `useReadAction`, and bookkeeping no screen shows (an upload's parts) uses `useBookkeepingMutation`, so neither refetches every query.
 - Nothing is pushed to the apps. A query whose answer changes in the background says so (a card's `processingStatus`, a job's `status`, or `isRefreshing: true`; `holdsWorkInProgress` in `lib/workInProgress.ts`), and the app rereads it every few seconds until it settles, then rereads every query on screen.
 - Import app API references from `@teak/shared/appApi`, data types (`Doc`, `Id`) from `@teak/shared/model`, and constants from `@teak/shared/constants`.
-- The web app owns its UI in `apps/web/src`; the extension keeps its own copies of the button, wordmark and theme tokens. Pure helpers several surfaces share go in `packages/shared`.
+- The web app owns its UI in `apps/web/src`; the extension keeps its own copies of the button and wordmark, and its theme tokens are generated from the web app's (`apps/extension/theme.css`). Pure helpers several surfaces share go in `packages/shared`.
 - The Apple and Android apps port the same pure logic (Apple's `TeakCore`, Android's `core:model`: filters, card edits, Markdown blocks, save links, date search, grid rules). Shared test cases live as JSON in `packages/shared/__tests__/fixtures`, read by TypeScript, Swift Testing and JUnit; add cases there. A behavior change on one app is ported to the other.
 - Card processing keeps its workflow retries, the processing-revision guard on every write, and a consistent `processingStatus`.
 - Workflow step names are durable history: never rename a step, and add new ones after the existing ones.
@@ -164,7 +164,7 @@ Import with `@/` across feature folders. Tests go in `__tests__` beside the code
 - The `ray` CLI ships inside `@raycast/api`. `build`, `lint`, `typecheck` and `test` run headless; `dev` needs the Raycast app installed, running and signed in.
 - `package-lock.json` is committed for the store's `npm ci`; regenerate it from `apps/raycast` with `npm install --package-lock-only --ignore-scripts --workspaces=false`.
 - `src/lib/api.ts` sends every request through `teak-sdk`. Raycast pins the published `teak-sdk` but Bun resolves the workspace copy, so use only what the pinned version publishes; to prove it, copy `apps/raycast` out of the monorepo and run `npm ci`, `npx tsc --noEmit`, `bun test src/__tests__ --isolate` and `npx ray build`.
-- `scripts/repo/raycast-parity.test.ts` checks Raycast's copies of Teak's tables. `src/lib/teakCardLinks.ts` is generated from `packages/shared/cardLinks.ts`: `bun --no-env-file run scripts/repo/raycast-card-links.ts --write`.
+- Raycast can't import the workspace when it ships, so `src/lib/teakTables.ts` (done verbs, hidden tags, hue and style filters) and `src/lib/teakCardLinks.ts` (from `packages/shared/cardLinks.ts`) are generated and committed. Run `bun run generate` after changing their sources; `bun run build:raycast` runs it first.
 
 ### CLI (`apps/cli`) and SDK (`packages/sdk`)
 

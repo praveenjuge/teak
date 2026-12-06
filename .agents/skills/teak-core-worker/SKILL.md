@@ -13,7 +13,7 @@ Read the sections of `apps/core-worker/README.md` the task touches, "Rules every
 - Every card-processing write carries the run's processing revision (`guardOf(job)`); a stale write ends the run as skipped. Every run reports its end through the gateway.
 - A `NonRetryableError` reaches the workflow as a plain `Error` whose message starts with `NonRetryableError: `; match step errors with that prefix in mind.
 - `apps/core-worker/development/wrangler.jsonc` binds only development resources, never production buckets, indexes, routes or secrets.
-- Anything added to `wrangler.jsonc` also goes in `apps/core-worker/self-host/wrangler.jsonc` in the same change, without account, route, resource ID or Teak values (`src/deployment.test.ts` enforces it).
+- After changing `wrangler.jsonc`, run `bun run generate` and commit the regenerated `apps/core-worker/self-host/wrangler.jsonc` with it; never edit that file by hand (`scripts/repo/generated-copies.test.ts` checks).
 - After a Wrangler config change run `bun run cf-typegen`; never hand-edit `worker-configuration.d.ts`.
 - After a D1 or vault schema change run `bun run db:generate` and commit `migrations/`; never edit a shipped migration.
 

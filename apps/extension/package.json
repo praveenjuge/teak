@@ -6,8 +6,9 @@
   "author": "Praveen Juge (hello@praveenjuge.com)",
   "type": "module",
   "scripts": {
+    "prebuild": "bun --no-env-file run ../../scripts/repo/generated-copies.ts extension",
     "build": "wxt build",
-    "build:firefox": "wxt build -b firefox",
+    "build:firefox": "bun run prebuild && wxt build -b firefox",
     "dev": "wxt --port ${EXTENSION_PORT:-3003}",
     "dev:firefox": "wxt -b firefox",
     "postinstall": "wxt prepare",

@@ -1,10 +1,7 @@
-#!/usr/bin/env bun
 // Builds the browser extension's manifest strings
 // (apps/extension/public/_locales/<locale>/messages.json) from the
 // `extension.manifest` messages in packages/i18n, as apps/apple/scripts/i18n.ts
-// does for the Safari extension. extension-locales.test.ts checks the
-// committed files match. Regenerate with:
-//   bun --no-env-file run scripts/repo/extension-locales.ts --write
+// does for the Safari extension. scripts/repo/generated-copies.ts writes them.
 import { join } from "node:path";
 import { flattenCatalog } from "../../packages/i18n/src/catalog";
 import {
@@ -78,14 +75,3 @@ export const renderExtensionLocales = async (): Promise<
   }
   return files;
 };
-
-if (import.meta.main) {
-  for (const [path, contents] of await renderExtensionLocales()) {
-    if (process.argv.includes("--write")) {
-      await Bun.write(join(ROOT, path), contents);
-      console.log(`Wrote ${path}`);
-    } else {
-      console.log(`${path}: ${contents.length} bytes`);
-    }
-  }
-}

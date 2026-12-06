@@ -119,7 +119,7 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
 
 ### Core Worker
 
-The Core Worker is the backend and handles every file byte, AI call and background job ([Architecture](/docs/architecture#files-ai-and-search)), binding D1, Durable Objects, R2, Cloudflare Images, Workers AI, Browser Run and two Containers. Deploy `apps/core-worker/self-host/wrangler.jsonc`, which you never edit; `apps/core-worker/wrangler.jsonc` is Teak's own Worker.
+The Core Worker is the backend and handles every file byte, AI call and background job ([Architecture](/docs/architecture#files-ai-and-search)), binding D1, Durable Objects, R2, Cloudflare Images, Workers AI, Browser Run and two Containers. Deploy `apps/core-worker/self-host/wrangler.jsonc`, which you never edit: it's generated from Teak's own `apps/core-worker/wrangler.jsonc`, without anything that names Teak's deployment.
 
 `bun run deploy:self-host`, from `apps/core-worker`, reads `self-host/.env` and deploys a git-ignored copy of that config (`self-host/wrangler.deploy.jsonc`). Arguments after `--` go to Wrangler: `bun run deploy:self-host -- --dry-run` checks your values and the bundle.
 

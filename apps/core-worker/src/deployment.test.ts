@@ -178,10 +178,8 @@ test("dev:local sends nothing to PostHog", () => {
 const readWorkerConfig = (path: string) =>
   unstable_readConfig({ config: resolve(import.meta.dir, path) });
 
-// What a self-hosted deployment may change: its name, where it answers,
-// resource IDs Wrangler provisions, container app names, per-deployment vars
-// and its required secrets. Everything else must match production, so a
-// binding, queue, cron or limit added to one config is added to both.
+// A config without what names its deployment: its name, where it answers,
+// resource IDs, container app names, vars and required secrets.
 const deploymentNeutral = (path: string) => {
   const {
     services,
@@ -226,12 +224,6 @@ const deploymentNeutral = (path: string) => {
     ),
   };
 };
-
-test("the self-host config matches production apart from deployment values", () => {
-  expect(deploymentNeutral("../self-host/wrangler.jsonc")).toEqual(
-    deploymentNeutral("../wrangler.jsonc")
-  );
-});
 
 // Development is a hand copy of production with renamed resources. What it
 // may change: names and IDs (each resource keeps its binding), where it

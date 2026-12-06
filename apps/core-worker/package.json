@@ -10,7 +10,7 @@
     "deploy": "wrangler d1 migrations apply teak-global --remote && wrangler deploy",
     "deploy:development": "wrangler deploy --config development/wrangler.jsonc",
     "deploy:dry-run": "wrangler deploy --dry-run",
-    "deploy:self-host": "bun --no-env-file run ../../scripts/cloudflare/self-host-deploy.ts",
+    "deploy:self-host": "bun --no-env-file run ../../scripts/repo/generated-copies.ts self-host && bun --no-env-file run ../../scripts/cloudflare/self-host-deploy.ts",
     "dev:local": "wrangler dev --var POSTHOG_PROJECT_TOKEN:",
     "fetcher:live-check": "bun fetcher/scripts/live-check.ts",
     "test": "bun test src container/src fetcher/src",

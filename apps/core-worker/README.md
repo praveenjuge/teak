@@ -14,9 +14,11 @@ Self-hosting it: `apps/docs/content/docs/(open-source)/self-hosting.mdx`,
 | `core-worker-dev` (development) | `development/wrangler.jsonc` | workers.dev only, files only (no D1, vaults, API or Save by email); container apps `teak-files-dev-*`. See "Development Worker and storage isolation". |
 | self-hosted | `self-host/wrangler.jsonc` | `bun run deploy:self-host` deploys an ignored copy, `self-host/wrangler.deploy.jsonc`, because Wrangler writes resource IDs back into the config it deployed. |
 
-`src/deployment.test.ts` keeps the self-host config equal to `wrangler.jsonc`
-apart from account, routes and resource IDs: a binding, queue, cron or limit
-added to production goes there in the same change.
+`self-host/wrangler.jsonc` is generated from `wrangler.jsonc` by
+`scripts/cloudflare/self-host-wrangler.ts`, without account, routes, resource
+IDs or Teak's vars: after changing `wrangler.jsonc`, run `bun run generate`
+from the repository root and commit both (`scripts/repo/generated-copies.test.ts`
+checks).
 
 **Backend.** The edge proxy and Save by email call the backend in process
 (`backendEdge` and `backendInbound` in `src/backend/index.ts`). Workflow
