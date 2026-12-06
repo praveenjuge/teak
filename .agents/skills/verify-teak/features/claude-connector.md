@@ -20,7 +20,7 @@ Claude connects to Teak's MCP server through the connector directory or a custom
 
 Mint a key (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`); `SITE`, `H` and `E` as in [api-cli-mcp](./api-cli-mcp.md).
 
-- **Resource.** `curl -sS "${H[@]}" $SITE/mcp -d '{"jsonrpc":"2.0","id":1,"method":"resources/list"}'` lists it. `… -d '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://teak/cards.html"}}' > $E/resources-read.json`: check `.result.contents[0]._meta.ui`. The expected domain hashes `<WORKOS_RESOURCE_ORIGIN>/mcp` (`https://teakvault.com/mcp` when unset, as locally): `node -e 'console.log(require("crypto").createHash("sha256").update("https://teakvault.com/mcp").digest("hex").slice(0,32))'`. `text` equals `TEAK_APP_HTML` in `packages/convex/shared/mcp/appHtml.generated.ts`.
+- **Resource.** `curl -sS "${H[@]}" $SITE/mcp -d '{"jsonrpc":"2.0","id":1,"method":"resources/list"}'` lists it. `… -d '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://teak/cards.html"}}' > $E/resources-read.json`: check `.result.contents[0]._meta.ui`. The expected domain hashes `<WORKOS_RESOURCE_ORIGIN>/mcp` (`https://teakvault.com/mcp` when unset, as locally): `node -e 'console.log(require("crypto").createHash("sha256").update("https://teakvault.com/mcp").digest("hex").slice(0,32))'`. `text` equals `TEAK_APP_HTML` in `packages/shared/mcp/appHtml.generated.ts`.
 - **Tools.** `… -d '{"jsonrpc":"2.0","id":3,"method":"tools/list"}' | jq '[.result.tools[] | select(._meta) | .name]'`: the five.
 - **Views.** `bun .agents/skills/verify-teak/scripts/mcp-app-host.ts $E verify-<run-id>` runs search ("design"), favorites, recent, get and create (`https://example.com/<marker>`) in light, dark and Japanese under the CSP, saves `mcp-app-<view>-<theme>-<locale>.png` and `mcp-app-report.json`, and exits 1 on any problem or broken image. `ja-JP` shots are all Japanese.
 - **Plugin.** `CFG=$(mktemp -d)`; `claude plugin validate ./plugins/teak && claude plugin validate .`; `CLAUDE_CONFIG_DIR=$CFG claude plugin marketplace add ./`; `CLAUDE_CONFIG_DIR=$CFG claude plugin install teak@teak`; `CLAUDE_CONFIG_DIR=$CFG claude plugin list` (teak 1.0.x, enabled). Write an MCP config (scratch folder, mode 600) with server `teak` at `$SITE/mcp` and `Authorization: Bearer <key>`, then `CLAUDE_CONFIG_DIR=$CFG claude -p "/teak:search design" --strict-mcp-config --mcp-config <file> --allowedTools mcp__teak__teak_v1_search_cards --output-format stream-json --verbose --max-turns 6`: a `teak_v1_search_cards` call with `q: "design"` and real titles. Delete the config.
@@ -28,7 +28,7 @@ Mint a key (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`); `SITE`, `
 
 ## Gotchas
 
-- After changing `packages/mcp-app`, `bun run build` there regenerates `packages/convex/shared/mcp/appHtml.generated.ts` (its test fails if stale); teak-api reloads it on save.
+- After changing `packages/mcp-app`, `bun run build` there regenerates `packages/shared/mcp/appHtml.generated.ts` (its test fails if stale); teak-api reloads it on save.
 - Locally `appUrl` points at `TEAK_DEV_APP_URL`, which `bun run dev` sets on teak-api.
 - Link screenshots saved before 31 Oct 2026 can be unstyled: old data, not the view.
 - The plugin's own server (`https://teakvault.com/mcp`) needs OAuth, which a cloud session can't complete; use the API-key config. The consent flow is checked by hand before directory submission (`.agents/runbooks/claude-directory.md`).

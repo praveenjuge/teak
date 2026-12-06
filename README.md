@@ -44,7 +44,7 @@ teak/
 │   ├── api-worker/    # teak-api: the backend, public API and MCP server
 │   └── core-worker/   # Cloudflare Worker for files, card processing, Save by email and the API edge proxy
 ├── packages/
-│   ├── convex/        # Convex backend (self-hosting and old app builds) and shared contracts
+│   ├── shared/        # Plain TypeScript every surface shares, and the app API contract
 │   ├── files-protocol/ # File URL and upload contract for the Core Worker
 │   ├── sdk/           # teak-sdk, the public TypeScript client
 │   ├── i18n/          # Message catalogs for the web app and extension

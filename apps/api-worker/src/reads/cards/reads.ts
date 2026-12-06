@@ -1,11 +1,11 @@
-import { cardTypes } from "@teak/convex/shared/constants";
-import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
-import { clampSearchLimit } from "@teak/convex/shared/search/constants";
-import { isCardHidden } from "@teak/convex/shared/tags";
+import { cardTypes } from "@teak/shared/constants";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import { clampSearchLimit } from "@teak/shared/search/constants";
+import { isCardHidden } from "@teak/shared/tags";
 import { and, asc, eq, gte, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 import { cards, folderCards, folders } from "../../vault/schema";
-import { type AppReads, appRead, convexId } from "../appApi";
+import { type AppReads, appRead, documentId } from "../appApi";
 import type { ReadContext } from "../context";
 import { documentFrom, documentsFrom } from "../documents";
 import { type CardDoc, finishCardDetail, finishCards } from "./finish";
@@ -20,9 +20,7 @@ import {
 } from "./list";
 
 // The card reads the apps make outside search: the latest cards, one card,
-// pinned cards, and whether an empty view hides cards. Each answers what
-// its Convex function (`card/getCards.ts`, `card/getCard.ts`,
-// `card/pins.ts`) answers.
+// pinned cards, and whether an empty view hides cards.
 
 /** One of the caller's cards, by ID, or null. */
 export const readOwnCard = (
@@ -79,7 +77,7 @@ export const CARD_READS: AppReads = {
     }
   ),
 
-  "cards:getCard": appRead(z.strictObject({ id: convexId() }), (ctx, args) =>
+  "cards:getCard": appRead(z.strictObject({ id: documentId() }), (ctx, args) =>
     cardDetail(ctx, args.id)
   ),
 
@@ -114,7 +112,7 @@ export const CARD_READS: AppReads = {
   "cards:viewHasHiddenCards": appRead(
     z.strictObject({
       view: z.enum(["all", "favorites", "archive", "trash"]).optional(),
-      folderId: convexId().optional(),
+      folderId: documentId().optional(),
     }),
     (ctx, args) => {
       if (!ctx.teakUserId) {

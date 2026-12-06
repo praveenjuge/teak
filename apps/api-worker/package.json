@@ -14,10 +14,9 @@
   "dependencies": {
     "@hono/zod-openapi": "1.6.3",
     "@polar-sh/sdk": "catalog:",
-    "@teak/convex": "workspace:*",
     "@teak/files-protocol": "workspace:*",
     "@teak/i18n": "workspace:*",
-    "convex": "catalog:",
+    "@teak/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
     "fflate": "catalog:",
     "hono": "^4.13.7",

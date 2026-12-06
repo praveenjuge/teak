@@ -1,6 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
-import { TAGS_PATH } from "@teak/convex/shared/webRoutes";
 import { useTranslations } from "@teak/i18n/react";
+import { TAGS_PATH } from "@teak/shared/webRoutes";
 import { NewMenuPlaceholder } from "@/components/forms";
 import { AppSidebar, SidebarFoldersSkeleton } from "@/components/sidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";

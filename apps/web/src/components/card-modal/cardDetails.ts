@@ -1,5 +1,5 @@
-import { formatBytes } from "@teak/convex/shared/utils/formatBytes";
 import type { TeakTranslator } from "@teak/i18n";
+import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { US_ENGLISH_LOCALE } from "../../lib/englishTranslators";
 import {
   type ExifTranslator,

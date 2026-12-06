@@ -17,16 +17,12 @@ import {
   parseFilesKeyPrefix,
   readFilesOpOutcome,
   SIGNED_REQUEST_HEADERS,
-  signDispatchProof,
   signFilesOpRequest,
   signMultipartPartUrl,
   signUploadUrl,
-  signWorkflowRpcRequest,
-  verifyDispatchProof,
   verifyFilesOpRequest,
   verifyMultipartPartUrl,
   verifyUploadUrl,
-  verifyWorkflowRpcRequest,
 } from "./index";
 
 const SECRET = "test-secret";
@@ -67,7 +63,7 @@ describe("op requests", () => {
       NOW
     );
 
-  test("the Worker accepts what Convex signs", async () => {
+  test("the Worker accepts what teak-api signs", async () => {
     const signed = await sign();
     expect(signed.url).toBe(`${BASE}/__ops/v1`);
     expect(
@@ -212,7 +208,7 @@ describe("multipart part URLs", () => {
       NOW
     );
 
-  test("the Worker accepts what Convex signs", async () => {
+  test("the Worker accepts what teak-api signs", async () => {
     const url = await part({ partNumber: 3 });
     expect(await verifyMultipartPartUrl(SECRET, new URL(url), NOW)).toEqual({
       key: KEY,
@@ -223,7 +219,7 @@ describe("multipart part URLs", () => {
     });
   });
 
-  test("Convex and the Worker share the part and lifetime limits", async () => {
+  test("teak-api and the Worker share the part and lifetime limits", async () => {
     await expect(
       part({ partNumber: FILES_MULTIPART_MAX_PARTS + 1 })
     ).rejects.toThrow("invalid_multipart_capability");
@@ -246,56 +242,6 @@ describe("multipart part URLs", () => {
       ok: false,
       status: 403,
     });
-  });
-});
-
-describe("workflow RPC and dispatch proofs", () => {
-  const SITE = "https://prod.convex.site";
-
-  test("Convex accepts what the Worker signs, for its own deployment only", async () => {
-    const body = JSON.stringify({ args: {}, kind: "query", name: "a:b" });
-    const { headers, url } = await signWorkflowRpcRequest(
-      { body, convexSiteUrl: SITE, secret: SECRET },
-      NOW
-    );
-    expect(url).toBe(`${SITE}/__workflow/v1`);
-    expect(
-      await verifyWorkflowRpcRequest(
-        SECRET,
-        SITE,
-        new Headers(headers),
-        body,
-        NOW
-      )
-    ).toBe(true);
-    expect(
-      await verifyWorkflowRpcRequest(
-        SECRET,
-        "https://dev.convex.site",
-        new Headers(headers),
-        body,
-        NOW
-      )
-    ).toBe(false);
-  });
-
-  test("a dispatch proof covers its exact items", async () => {
-    const items = [{ keys: [KEY], type: "delete-objects" }];
-    const proof = await signDispatchProof(
-      { convexSiteUrl: SITE, items, secret: SECRET },
-      NOW
-    );
-    expect(
-      await verifyDispatchProof(SECRET, SITE, { ...proof, items }, NOW)
-    ).toBe(true);
-    expect(
-      await verifyDispatchProof(
-        SECRET,
-        SITE,
-        { ...proof, items: [...items, ...items] },
-        NOW
-      )
-    ).toBe(false);
   });
 });
 

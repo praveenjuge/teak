@@ -24,9 +24,8 @@ const surfaceEnv = async (): Promise<Record<string, string>> => {
           TEAK_DEV_API_URL: api,
           // The CLI.
           TEAK_API_URL: api,
-          // The extension, which still checks for a site URL.
+          // The extension.
           VITE_PUBLIC_API_URL: api,
-          VITE_PUBLIC_CONVEX_SITE_URL: api,
         }
       : {}),
   };

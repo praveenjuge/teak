@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { TAG_OPERATION_STALL_MS } from "@teak/convex/shared/tags";
+import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import { callApp, callV1 } from "../test/readCalls";
 import {
   doc,
@@ -28,7 +28,7 @@ beforeEach(async () => {
   await world.put("users", [userDoc()]);
 });
 
-/** A card stored as Convex's `insertCard` stores one, with its tag rows. */
+/** A card stored as `insertCard` stores one, with its tag rows. */
 const insert = (fields: Partial<NewCard>) =>
   runWrite(
     world.writeStores,

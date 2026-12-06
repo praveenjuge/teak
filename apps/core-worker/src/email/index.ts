@@ -8,15 +8,19 @@ import {
   ingestEmail,
   isTransientStatus,
   type PlannedUpload,
-} from "./convex";
+} from "./delivery";
 import { buildPayload, maxBodyBytes } from "./payload";
-import { type InboundTarget, inboundTarget } from "./target";
-import type { Deps, EmailEnv, InboundMessage } from "./types";
+import type {
+  Deps,
+  InboundEmailEnv,
+  InboundMessage,
+  TeakApiInbound,
+} from "./types";
 
 // Save by email. Mail to save@<INBOUND_EMAIL_DOMAIN> from a Teak account's
-// sign-in address, proven by DMARC, becomes cards: the backend (teak-api, or
-// Convex where the deployment binds no teak-api) plans the body card and hands
-// back upload URLs for the attachments, which this Worker's own upload route
+// sign-in address, proven by DMARC, becomes cards: teak-api (over the
+// `TEAK_API_INBOUND` service binding) plans the body card and hands back
+// upload URLs for the attachments, which this Worker's own upload route
 // stores. Anything that can't be saved is refused while the
 // sender's server is still connected; this Worker never sends mail. Logs carry
 // outcomes and counts only, never addresses, subjects, bodies or file names.
@@ -91,15 +95,15 @@ export const isIncomplete = (counts: Record<string, number>): boolean =>
   Object.keys(counts).some((outcome) => INCOMPLETE_OUTCOME_REGEX.test(outcome));
 
 /**
- * PUTs each attachment Convex asked for (two at a time), then asks Convex to
- * turn it into a card. A part the Core Worker refuses is skipped and its
+ * PUTs each attachment teak-api asked for (two at a time), then asks teak-api
+ * to turn it into a card. A part the Core Worker refuses is skipped and its
  * pending object swept later; one that failed for a passing reason makes the
- * delivery fail once the rest are done, so the sender retries and Convex
+ * delivery fail once the rest are done, so the sender retries and teak-api
  * re-signs only what isn't saved yet.
  */
 export const uploadAttachments = async (
   deps: Deps,
-  target: InboundTarget,
+  inbound: TeakApiInbound,
   receiptKey: string,
   uploads: PlannedUpload[],
   attachments: SelectedAttachment[]
@@ -123,7 +127,7 @@ export const uploadAttachments = async (
         continue;
       }
       count(
-        await finalizeAttachment(deps, target, {
+        await finalizeAttachment(deps, inbound, {
           fileKey: upload.fileKey,
           index: upload.index,
           receiptKey,
@@ -140,7 +144,7 @@ export const uploadAttachments = async (
 
 export const handleEmail = async (
   message: InboundMessage,
-  env: EmailEnv,
+  env: InboundEmailEnv,
   deps: Deps
 ): Promise<void> => {
   const reject = (reason: string, rejection: string) => {
@@ -165,8 +169,8 @@ export const handleEmail = async (
     reject("too_big", REJECT_TOO_BIG);
     return;
   }
-  const target = inboundTarget(env);
-  if (!target) {
+  const inbound = env.TEAK_API_INBOUND;
+  if (!inbound) {
     // Thrown, so the sender retries once the Worker is configured.
     throw new Error("email_worker_not_configured");
   }
@@ -185,7 +189,7 @@ export const handleEmail = async (
   const attachments = selectAttachments(email);
   const result = await ingestEmail(
     deps,
-    target,
+    inbound,
     buildPayload(
       email,
       verdict.from,
@@ -208,7 +212,7 @@ export const handleEmail = async (
   }
   const counts = await uploadAttachments(
     deps,
-    target,
+    inbound,
     result.receiptKey,
     result.uploads,
     attachments
@@ -222,7 +226,6 @@ export const handleEmail = async (
 export const emailDeps = (fetchImpl: Deps["fetch"]): Deps => ({
   fetch: fetchImpl,
   log: (entry) => console.log(JSON.stringify(entry)),
-  now: () => Date.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   timeout: (ms) => AbortSignal.timeout(ms),
 });

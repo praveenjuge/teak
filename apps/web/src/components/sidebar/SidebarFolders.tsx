@@ -1,6 +1,6 @@
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { FOLDER_COLORS, type FolderColor } from "@teak/convex/shared/folders";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { FOLDER_COLORS, type FolderColor } from "@teak/shared/folders";
+import type { Id } from "@teak/shared/model";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {

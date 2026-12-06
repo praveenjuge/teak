@@ -1,8 +1,7 @@
-import { isLocalDevelopmentHostname } from "@teak/convex/shared/localHosts";
+import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
 import type { ReadEnv } from "./context";
 
-// The web app links in answers point at, as Convex's `getAppBaseUrl`
-// (publicApi/http/serializers.ts) picks it: the dev app on a local request
+// The web app links in answers point at: the dev app on a local request
 // or a development deployment, a self-hosted deployment's own app, else
 // Teak's.
 

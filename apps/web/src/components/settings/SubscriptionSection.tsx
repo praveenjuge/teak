@@ -1,9 +1,9 @@
+import type { TeakTranslator } from "@teak/i18n";
+import { useTranslations } from "@teak/i18n/react";
 import {
   PRO_MONTHLY_PRICE_CENTS,
   PRO_YEARLY_PRICE_CENTS,
-} from "@teak/convex/shared/constants";
-import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/constants";
 import { useState } from "react";
 import { Check } from "vadivam-react";
 import { yearlySavingsPercent } from "../../constants/billing";

@@ -1,7 +1,7 @@
-import { api } from "@teak/convex";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
-import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
-import type { FunctionArgs, FunctionReference } from "convex/server";
+import type { FunctionArgs, FunctionRef } from "@teak/shared/appApi";
+import { api } from "@teak/shared/appApi";
+import type { Doc, Id } from "@teak/shared/model";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { useMemo } from "react";
 import type { OptimisticUpdate } from "@/lib/optimisticStore";
 import { useMutation } from "@/lib/queryHooks";
@@ -20,9 +20,9 @@ import { inPinOrder, withPinnedFirst } from "../lib/pinnedCards";
  * A mutation with its optimistic update, the same function on every render:
  * `withOptimisticUpdate` makes a new one each time it's called.
  */
-const useOptimisticMutation = <Mutation extends FunctionReference<"mutation">>(
+const useOptimisticMutation = <Mutation extends FunctionRef<"mutation">>(
   mutation: Mutation,
-  update: OptimisticUpdate<Mutation["_args"]>
+  update: OptimisticUpdate<FunctionArgs<Mutation>>
 ) => {
   const run = useMutation(mutation);
   return useMemo(() => run.withOptimisticUpdate(update), [run, update]);

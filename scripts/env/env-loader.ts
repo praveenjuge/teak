@@ -1,10 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  CONVEX_DOTENV_FILE,
-  getTargetSpec,
-  type SupportedTarget,
-} from "./env-targets.ts";
+import { getTargetSpec, type SupportedTarget } from "./env-targets.ts";
 
 export interface ParsedDotenv {
   names: string[];
@@ -24,8 +20,7 @@ export const parseDotenvContent = (content: string): ParsedDotenv => {
       continue;
     }
     const raw = trimmed.slice(index + 1).trim();
-    // Unquoted values end at an inline comment, as `convex dev` writes them
-    // (`CONVEX_DEPLOYMENT=dev:name # team: …`).
+    // Unquoted values end at an inline comment (`NAME=value # note`).
     const value = (
       /^['"]/.test(raw) ? raw : raw.replace(/\s+#.*$/, "")
     ).replace(/^(['"])(.*)\1$/, "$2");
@@ -79,7 +74,3 @@ export const loadTargetEnv = (
   }
   return { target, files, values };
 };
-
-export const readConvexDotenv = (
-  root: string = join(import.meta.dir, "../..")
-): ParsedDotenv | null => readDotenvFile(join(root, CONVEX_DOTENV_FILE));

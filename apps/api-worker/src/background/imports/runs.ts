@@ -83,9 +83,8 @@ const CLEANUP_PAGE = 200;
 
 /**
  * `cleanupImportJob`: a finished job's upload is aborted, its objects are
- * queued for deletion, then its items and the job go. Convex schedules it
- * when the next import starts; here it is a call in the outbox, which
- * retries one that throws.
+ * queued for deletion, then its items and the job go. It is a call in the
+ * outbox, which retries one that throws.
  */
 export const cleanupImportJob = async (
   bg: BackgroundContext,
@@ -102,7 +101,7 @@ export const cleanupImportJob = async (
   while (
     (await bg.write((ctx) => deleteItemsPage(ctx, jobId, CLEANUP_PAGE))) > 0
   ) {
-    // Each page is a write of its own, as Convex's `deleteItemsPage`.
+    // Each page is a write of its own.
   }
   await bg.write((ctx) => deleteImportJob(ctx, jobId));
 };

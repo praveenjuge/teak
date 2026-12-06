@@ -1,4 +1,4 @@
-import { resolveTeakDevAppUrl } from "@teak/convex/devUrls";
+import { resolveTeakDevAppUrl } from "@teak/shared/devUrls";
 
 export const APP_URL = import.meta.env.DEV
   ? resolveTeakDevAppUrl(import.meta.env)

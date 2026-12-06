@@ -1,6 +1,5 @@
 export type EnvTarget =
   | "web"
-  | "convex"
   | "core-worker"
   | "api-worker"
   | "extension"
@@ -26,7 +25,6 @@ export type EnvValidation =
 
 export type EnvProvider =
   | "dotenv-local"
-  | "convex-dashboard"
   | "wrangler-secret"
   | "wrangler-var"
   | "cloudflare"
@@ -34,8 +32,7 @@ export type EnvProvider =
   | "workflow"
   | "shell"
   | "build"
-  | "sdk-implicit"
-  | "component-implicit";
+  | "sdk-implicit";
 
 export type EnvClassification =
   | "secret"

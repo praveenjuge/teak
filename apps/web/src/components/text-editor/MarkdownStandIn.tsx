@@ -1,8 +1,8 @@
+import { useTranslations } from "@teak/i18n/react";
 import {
   MARKDOWN_CONTENT_MAX_BYTES,
   markdownContentByteLength,
-} from "@teak/convex/shared/markdown";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/markdown";
 import {
   type CSSProperties,
   type KeyboardEvent,

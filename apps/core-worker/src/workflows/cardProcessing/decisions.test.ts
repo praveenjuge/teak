@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   makeCard,
   type OpAnswer,
@@ -28,7 +28,7 @@ const decide = async (
   answer: OpAnswer | OpCaller,
   options: { timeoutMs?: number; userId?: string } = {}
 ) => {
-  const convex = createCardConvex(makeCard());
+  const gateway = createCardGateway(makeCard());
   const fakes = createFakeOps(
     typeof answer === "function" ? {} : { "decide-card-type": answer }
   );
@@ -36,7 +36,7 @@ const decide = async (
   const ops = typeof answer === "function" ? answer : fakes.ops;
   const { events, telemetry } = recordingTelemetry();
   const result = await runDecision(
-    testJob(env, testDeps(env, convex.fetcher, ops)),
+    testJob(env, testDeps(env, gateway.binding, ops)),
     {
       op: "decide-card-type",
       params: { content: "hi", rulesType: "text" },
@@ -49,7 +49,7 @@ const decide = async (
       userId: "userId" in options ? options.userId : USER_ID,
     }
   );
-  return { convex, events, fakes, result };
+  return { gateway, events, fakes, result };
 };
 
 describe("decisions in card steps", () => {

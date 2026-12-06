@@ -1,15 +1,15 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { parseSearchQuery } from "@teak/convex/shared/search/qualifiers";
-import { RELEVANCE_CANDIDATE_LIMIT } from "@teak/convex/shared/search/relevance";
+import { RELEVANCE_MAX_SCORE } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
+import { parseSearchQuery } from "@teak/shared/search/qualifiers";
+import { RELEVANCE_CANDIDATE_LIMIT } from "@teak/shared/search/relevance";
 import {
   SEMANTIC_TOP_K,
   semanticRequestFor,
-} from "@teak/convex/shared/search/semantic";
-import { RELEVANCE_MAX_SCORE } from "@teak/files-protocol";
+} from "@teak/shared/search/semantic";
 import { and, asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import type { CardDoc } from "../../reads/cards/finish";
 import {
   searchCardsPaginatedArgs,
@@ -182,7 +182,7 @@ export const SEARCH_ACTIONS: AccountWrites = {
   "search/semanticActions:requestSemanticResults": accountWrite(
     z.strictObject({
       searchQuery: z.string(),
-      folderId: convexId().optional(),
+      folderId: documentId().optional(),
       folderQuery: z.string().optional(),
     }),
     async (ctx, args) => {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { freezeObject, gatedEnv } from "../../deletionGate";
 import type { FilesOp } from "../../opSpecs";
 import {
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -93,13 +93,13 @@ const setup = (
     processAudio = transcribed("Today we talk about leaves."),
   }: {
     aiPaused?: boolean;
-    handlers?: Parameters<typeof createCardConvex>[1];
+    handlers?: Parameters<typeof createCardGateway>[1];
     network?: (url: string) => Response | undefined;
     processAudio?: OpAnswer | ((params: Record<string, unknown>) => OpAnswer);
   } = {}
 ) => {
   const card = makeCard(fields);
-  const convex = createCardConvex(card, handlers);
+  const gateway = createCardGateway(card, handlers);
   const fakes = createFakeOps({ "process-audio": processAudio });
   const bucket = new FakeBucket();
   // Gated as a workflow run's env is (`workflows/entrypoints.ts`).
@@ -127,20 +127,20 @@ const setup = (
   };
   const job = testJob(
     env,
-    testDeps(env, convex.fetcher, ops, {
+    testDeps(env, gateway.binding, ops, {
       podcastFetch: { episode: site, feed: site },
     })
   );
   const run = () => transcribePodcastEpisode(job, createWorkflowTelemetry(env));
   const tracked = () =>
-    convex.callsTo(TRACK).map((call) => ({
+    gateway.callsTo(TRACK).map((call) => ({
       key: String(call.args.key),
       stored: call.args.stored,
     }));
   return {
     bucket,
     card,
-    convex,
+    gateway,
     env,
     fakes,
     job,
@@ -173,7 +173,7 @@ describe("transcribePodcastEpisode", () => {
 
     expect(await ctx.run()).toEqual({ transcribed: true });
 
-    const saved = ctx.convex.callsTo(UPDATE_AI).at(-1);
+    const saved = ctx.gateway.callsTo(UPDATE_AI).at(-1);
     expect(saved?.args).toMatchObject({
       aiLanguage: "en",
       aiSummary: "An episode about leaves",
@@ -197,7 +197,7 @@ describe("transcribePodcastEpisode", () => {
       reason: "worker_declined",
       transcribed: false,
     });
-    expect(ctx.convex.callsTo(UPDATE_AI)).toEqual([]);
+    expect(ctx.gateway.callsTo(UPDATE_AI)).toEqual([]);
     expectCleanedUp(ctx);
   });
 
@@ -208,7 +208,7 @@ describe("transcribePodcastEpisode", () => {
     );
 
     expect(await ctx.run()).toEqual({ transcribed: true });
-    const saved = ctx.convex.callsTo(UPDATE_AI).at(-1)?.args;
+    const saved = ctx.gateway.callsTo(UPDATE_AI).at(-1)?.args;
     expect(saved?.aiTranscript).toBe("Today we talk about leaves.");
     expect(saved?.aiSummary).toBeUndefined();
     expect(saved?.aiTags).toBeUndefined();
@@ -287,7 +287,7 @@ describe("transcribePodcastEpisode", () => {
     expect(ctx.bucket.multipartUploads.size).toBe(0);
     expect(ctx.bucket.multipartCompletions).toEqual([]);
     expect(ctx.fakes.calls).toEqual([]);
-    expect(ctx.convex.callsTo(UPDATE_AI)).toEqual([]);
+    expect(ctx.gateway.callsTo(UPDATE_AI)).toEqual([]);
   });
 
   test("an edit during transcription refuses the write and still deletes the audio", async () => {

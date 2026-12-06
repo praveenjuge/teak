@@ -1,11 +1,11 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
+import { useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
 import {
   highlightLength,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
-} from "@teak/convex/shared/highlights/constants";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/highlights/constants";
+import type { Id } from "@teak/shared/model";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useMutation, useQuery } from "@/lib/queryHooks";

@@ -10,7 +10,6 @@ import {
 } from "./self-host-deploy";
 
 const REQUIRED = {
-  CONVEX_SITE_URLS: "https://happy-otter-123.convex.site",
   FILES_PUBLIC_ORIGIN: "https://files.example.com",
 };
 
@@ -58,14 +57,11 @@ describe("parseEnvFile", () => {
 });
 
 describe("planSelfHostDeploy", () => {
-  test("the minimum: Convex and a custom files domain", () => {
+  test("the minimum: a custom files domain", () => {
     expect(planSelfHostDeploy(REQUIRED)).toEqual({
       domains: ["files.example.com"],
       routes: [],
-      vars: {
-        CONVEX_SITE_URLS: "https://happy-otter-123.convex.site",
-        FILES_PUBLIC_ORIGIN: "https://files.example.com",
-      },
+      vars: { FILES_PUBLIC_ORIGIN: "https://files.example.com" },
     });
   });
 
@@ -83,7 +79,7 @@ describe("planSelfHostDeploy", () => {
     });
   });
 
-  test("the API host adds the edge proxy's routes and defaults its upstream", () => {
+  test("the API host adds the edge proxy's routes", () => {
     const plan = planSelfHostDeploy({
       ...REQUIRED,
       API_PUBLIC_HOST: "Example.com",
@@ -92,7 +88,6 @@ describe("planSelfHostDeploy", () => {
     expect(plan.routes).toEqual(API_ROUTE_PATHS.map((p) => `example.com${p}`));
     expect(plan.vars).toMatchObject({
       API_PUBLIC_HOST: "example.com",
-      API_UPSTREAM_ORIGIN: "https://happy-otter-123.convex.site",
       API_WORKOS_ISSUER: "https://example.authkit.app",
     });
   });
@@ -114,14 +109,10 @@ describe("planSelfHostDeploy", () => {
   });
 
   test.each([
-    [{ FILES_PUBLIC_ORIGIN: REQUIRED.FILES_PUBLIC_ORIGIN }, "CONVEX_SITE_URLS"],
+    [{}, "FILES_PUBLIC_ORIGIN"],
     [
       { ...REQUIRED, TYPO_KEY: "x" },
       "Unknown keys in self-host/.env: TYPO_KEY",
-    ],
-    [
-      { ...REQUIRED, CONVEX_SITE_URLS: "https://a.convex.site/path" },
-      "CONVEX_SITE_URLS",
     ],
     [
       { ...REQUIRED, FILES_PUBLIC_ORIGIN: "http://files.example.com" },

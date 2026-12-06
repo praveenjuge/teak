@@ -5,7 +5,7 @@
  * never changes the React-rendered tree.
  */
 
-import { anchorQuote } from "@teak/convex/shared/highlights/anchor";
+import { anchorQuote } from "@teak/shared/highlights/anchor";
 import {
   buildReaderTextMap,
   locateRaw,

@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";

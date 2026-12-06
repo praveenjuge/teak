@@ -1,7 +1,7 @@
-import { SEARCH_PREFIX_MAX_BYTES } from "@teak/convex/shared/documentText";
-import { buildCardSearchText } from "@teak/convex/shared/search/searchText";
-import { isCardHidden } from "@teak/convex/shared/tags";
-import { cardSiteHost } from "@teak/convex/shared/utils/urlHost";
+import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
+import { buildCardSearchText } from "@teak/shared/search/searchText";
+import { isCardHidden } from "@teak/shared/tags";
+import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import type { CardDoc } from "../cards/finish";
 import type { ReadContext } from "../context";
 import {
@@ -18,10 +18,9 @@ import {
 import { scopeArchivedMatch } from "./cardFilters";
 import { invalidInput } from "./cardParams";
 
-// Keyword and image-text search for `/v1/cards` with Convex's read budgets
-// (`search/searchReads.ts`): a search reads at most 4,096 search documents
-// across its type groups, each read at most 1,024 (Convex's search result
-// cap), and a read that fills its cap without enough matches can't prove it
+// Keyword and image-text search for `/v1/cards` with read budgets: a search
+// reads at most 4,096 search documents across its type groups, each read at
+// most 1,024 (the search result cap), and a read that fills its cap without enough matches can't prove it
 // saw them all, so it answers "too broad". App search leaves the budgets
 // out; the public API's answers depend on them, so they are kept here, on
 // app search's FTS5 reads (src/reads/search/fts.ts).
@@ -127,8 +126,8 @@ const keepSearchDocuments = (
       found.set(card._id, card);
     }
   }
-  // Convex checks its 1,024-result cap before it can tell the matches ran
-  // out, so a full read short of the matches it wanted can't prove it saw
+  // The 1,024-result cap is reached before the read can tell the matches
+  // ran out, so a full read short of the matches it wanted can't prove it saw
   // them all.
   if (documents.length === sourceLimit && found.size < matchLimit) {
     throw searchTooBroad();

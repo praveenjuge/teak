@@ -1,15 +1,3 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import {
-  buildRelevanceCardText,
-  currentRelevanceScores,
-  RELEVANCE_CANDIDATE_LIMIT,
-  type RelevanceScore,
-  relevanceSearchKey,
-} from "@teak/convex/shared/search/relevance";
-import {
-  SEMANTIC_TOP_K,
-  type SemanticRequest,
-} from "@teak/convex/shared/search/semantic";
 import {
   CARD_EMBEDDING_VERSION,
   CURRENT_VECTOR_SHARD,
@@ -21,6 +9,18 @@ import {
   signFilesOpRequest,
   vectorNamespaceForUser,
 } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
+import {
+  buildRelevanceCardText,
+  currentRelevanceScores,
+  RELEVANCE_CANDIDATE_LIMIT,
+  type RelevanceScore,
+  relevanceSearchKey,
+} from "@teak/shared/search/relevance";
+import {
+  SEMANTIC_TOP_K,
+  type SemanticRequest,
+} from "@teak/shared/search/semantic";
 import { asc, eq } from "drizzle-orm";
 import { cards, semanticSearchResults } from "../../vault/schema";
 import type { CardDoc } from "../cards/finish";
@@ -28,19 +28,15 @@ import type { ReadContext, ReadEnv } from "../context";
 import { documentFrom } from "../documents";
 import { readRelevanceScores, type SemanticRanking } from "../search/caches";
 
-// Search by meaning and best-match scores, as `search/semanticActions.ts`
-// and `search/relevanceActions.ts` get them on Convex: a signed op on the
-// Core Worker (Vectorize, or Workers AI for relevance), reached over the
-// `CORE` service binding. Each answer reads the cache Convex keeps in the
-// account (`semanticSearchResults`, `searchRelevanceResults`) first. A read
-// never writes, so teak-api doesn't add to those caches, and it doesn't
-// spend Convex's `semanticSearch` rate limit either: both move with the
-// writes.
+// Search by meaning and best-match scores: a signed op on the Core Worker
+// (Vectorize, or Workers AI for relevance), reached over the `CORE` service
+// binding. Each answer reads the account's cache (`semanticSearchResults`,
+// `searchRelevanceResults`) first. A read never writes, so it doesn't add to
+// those caches or spend the `semanticSearch` rate limit; the app's search
+// actions do both (`SearchCacheWriter`).
 
 /** How long the API waits on the Core Worker (`API_SEARCH_TIMEOUT_MS`). */
 const API_SEARCH_TIMEOUT_MS = 1500;
-
-/** Deployment values only these reads take, named as Convex names them. */
 
 export type SemanticOutcome =
   | "ok"
@@ -68,8 +64,7 @@ const isCoreConfigured = (env: ReadEnv) =>
 /**
  * What an app action adds to a search (`requestSemanticResults`,
  * `requestRelevanceScores`): it spends the caller's `semanticSearch` token
- * and stores what the Core Worker found, as Convex's actions do. Reads leave
- * both alone.
+ * and stores what the Core Worker found. Reads leave both alone.
  */
 export interface SearchCacheWriter {
   /** Spends a `semanticSearch` token; false when none is left. */
@@ -292,7 +287,7 @@ export const ensureRelevanceScores = async (
       env,
       "score-relevance",
       {
-        aiUsage: { convexSiteUrl: "teak-api", userId },
+        aiUsage: { userId },
         query: text,
         cards: missing.map((card) => ({
           id: card._id,

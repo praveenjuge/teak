@@ -1,4 +1,4 @@
-import { CARD_TYPE_LABELS, type CardType } from "@teak/convex/shared/constants";
+import { CARD_TYPE_LABELS, type CardType } from "@teak/shared/constants";
 
 export interface DemoImage {
   full?: string;

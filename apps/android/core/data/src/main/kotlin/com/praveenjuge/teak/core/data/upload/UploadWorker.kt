@@ -16,8 +16,8 @@ import com.praveenjuge.teak.core.data.R
 import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.data.reportCardLimit
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.repository.CARD_SOURCE
 import com.praveenjuge.teak.core.i18n.AppLanguage
 import com.praveenjuge.teak.core.i18n.tr
@@ -34,14 +34,14 @@ class UploadWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val uploader: FileUploader,
     private val gate: UpdateGate,
-    private val convex: ConvexApi,
+    private val api: AppApi,
 ) : CoroutineWorker(context, params) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
 
     override suspend fun doWork(): Result {
         val path = inputData.getString(KEY_PATH) ?: return Result.failure()
         // Below the server's minimum version, or until the server says what it is, the staged file waits.
-        if (gate.serverHoldsWrites(convex)) return Result.retry()
+        if (gate.serverHoldsWrites(api)) return Result.retry()
         val name = inputData.getString(KEY_NAME) ?: File(path).name
         val file = StagedFile(
             path = path,

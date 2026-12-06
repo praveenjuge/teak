@@ -1,6 +1,6 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {

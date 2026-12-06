@@ -88,19 +88,9 @@ const glob = (pattern: string, exclude: RegExp = /$^/): string[] =>
 /**
  * The code each path-filtered workflow ships or runs, by entry point. A change
  * to any file those entries import must trigger the workflow, or the change
- * never ships (a locale added in packages/i18n once never reached the
- * deployed backend). Workflows that trigger on data rather than code say why.
+ * never ships. Workflows that trigger on data rather than code say why.
  */
 const CODE_ENTRIES: Record<string, (() => string[]) | string> = {
-  "backend-deploy.yml": () => [
-    // `convex deploy` bundles every module in packages/convex.
-    ...glob(
-      "packages/convex/**/*.ts",
-      /(^|\/)(node_modules|_generated|__tests__|edge)\/|\.test\.ts$|\.d\.ts$/
-    ),
-    // The deploy waits for a Core Worker that serves this protocol.
-    "scripts/setup/check-files-readiness.ts",
-  ],
   "extension-oauth-runtime.yml": () => [
     "packages/tests/e2e.hermetic.config.ts",
     ...glob("packages/tests/src/{auth-runtime,extension}/**/*.e2e.ts"),
@@ -178,10 +168,10 @@ test("an uncovered import is reported", () => {
 });
 
 test("a workspace package import resolves to its source", () => {
-  // packages/convex/settings/preferences.ts imports @teak/i18n; the closure
-  // must follow the workspace link, or the backend's i18n gap goes unseen.
+  // apps/api-worker/src/writes/settings/app.ts imports @teak/i18n; the
+  // closure must follow the workspace link, or an i18n change goes unseen.
   expect(
-    loadedFiles(["packages/convex/settings/preferences.ts"]).some((file) =>
+    loadedFiles(["apps/api-worker/src/writes/settings/app.ts"]).some((file) =>
       file.startsWith("packages/i18n/")
     )
   ).toBe(true);

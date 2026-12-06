@@ -1,13 +1,19 @@
-import { createConvexRpc } from "../convexRpc";
+import type { WorkflowRpcResponse } from "@teak/files-protocol";
+import { createWorkflowRpc, type TeakApiGateway } from "../workflowRpc";
 import type { BackgroundEnv, Steps, WorkflowRun } from "../workflows/runtime";
 import {
-  createFakeConvex,
+  createFakeGateway,
   type FakeHandler,
-  fakeConvexEnv,
-  TEST_CONVEX_SITE_URL,
-} from "./fakeConvex";
+  fakeGatewayEnv,
+  TEST_VAULT,
+} from "./fakeGateway";
 import { createFakeStep } from "./fakeStep";
 import { FakeBucket } from "./testsupport";
+
+/** Wraps the fake gateway's `call`, to fail or delay some of them. */
+export type WrapGateway = (
+  call: TeakApiGateway["call"]
+) => (vault: string, payload: unknown) => Promise<WorkflowRpcResponse>;
 
 export const createTestRun = <Params>(
   params: Params,
@@ -16,36 +22,39 @@ export const createTestRun = <Params>(
     handlers?: Record<string, FakeHandler>;
     instanceId?: string;
     step?: ReturnType<typeof createFakeStep>;
-    wrapFetch?: (fetcher: typeof fetch) => typeof fetch;
+    wrapGateway?: WrapGateway;
   } = {}
 ) => {
   const bucket = new FakeBucket();
-  const env = {
-    ...fakeConvexEnv,
-    BUCKET: bucket as unknown as R2Bucket,
-    ...options.env,
-  } as BackgroundEnv;
-  const fake = createFakeConvex({
+  const fake = createFakeGateway({
     "workflowDispatch:complete": () => null,
     ...options.handlers,
   });
+  const binding: TeakApiGateway = options.wrapGateway
+    ? { call: options.wrapGateway(fake.binding.call) }
+    : fake.binding;
+  const env = {
+    ...fakeGatewayEnv,
+    BUCKET: bucket as unknown as R2Bucket,
+    TEAK_API_GATEWAY: binding,
+    ...options.env,
+  } as BackgroundEnv;
   const steps = options.step ?? createFakeStep();
   const run: WorkflowRun<Params> = {
     env,
     instanceId: options.instanceId ?? "test-instance",
-    params: { ...params, convexSiteUrl: TEST_CONVEX_SITE_URL },
+    params: { ...params, vault: TEST_VAULT },
     step: steps.step as Steps,
   };
   return {
     bucket,
     calls: fake.calls,
     callsTo: fake.callsTo,
-    convex: createConvexRpc(
-      env,
-      TEST_CONVEX_SITE_URL,
-      options.wrapFetch ? options.wrapFetch(fake.fetcher) : fake.fetcher
-    ),
     env,
+    gateway: createWorkflowRpc(
+      { TEAK_API_GATEWAY: binding },
+      { vault: TEST_VAULT }
+    ),
     run,
     steps,
   };

@@ -1,11 +1,11 @@
-import { api } from "@teak/convex";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
-import { combineSearchQueries, filterLocalCards } from "@teak/convex/shared";
-import type { BulkCardAction } from "@teak/convex/shared/bulkCardActions";
-import { isHiddenTagList, normalizeTagList } from "@teak/convex/shared/tags";
-import { extractUrlFromContent } from "@teak/convex/shared/utils/linkDetection";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
-import type { FunctionArgs } from "convex/server";
+import { combineSearchQueries, filterLocalCards } from "@teak/shared";
+import type { FunctionArgs } from "@teak/shared/appApi";
+import { api } from "@teak/shared/appApi";
+import type { BulkCardAction } from "@teak/shared/bulkCardActions";
+import type { Doc, Id } from "@teak/shared/model";
+import { isHiddenTagList, normalizeTagList } from "@teak/shared/tags";
+import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
+import { urlKey } from "@teak/shared/utils/urlKey";
 import { findTag, tagsWithAdded, tagsWithout } from "./cardTags";
 import type { OptimisticLocalStore } from "./optimisticStore";
 import { editPaletteColors } from "./paletteColors";
@@ -386,7 +386,7 @@ export function applyBulkActionToCard(
 
 /**
  * Applies an `updateCardField` edit to every cached copy of the card. It only
- * writes to the local store, so Convex can replay it.
+ * writes to the local store, so it can be replayed.
  */
 export function applyCardFieldUpdate(
   localStore: OptimisticLocalStore,
@@ -473,8 +473,8 @@ function findSavedLink(
  * Shows a note or link being saved from the composer. A bare link already in
  * a loaded list is saved again on the server, which moves it to the top, so
  * it moves up here too instead of a second tile appearing beside it; any
- * other capture gets a placeholder tile at the top. Convex drops both once
- * the save's result arrives.
+ * other capture gets a placeholder tile at the top. Both go once the save's
+ * result arrives.
  */
 export function addCaptureToSearchQueries(
   localStore: OptimisticLocalStore,

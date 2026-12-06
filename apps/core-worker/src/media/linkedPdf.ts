@@ -1,15 +1,15 @@
 import {
-  arxivPdfUrl,
-  isArxivHost,
-  isArxivPdfUrl,
-  parseArxivId,
-} from "@teak/convex/shared/utils/arxiv";
-import {
   FILES_UPLOAD_MAX_BYTES,
   type FilesLinkedPdfParams,
   type FilesLinkedPdfResult,
   isValidObjectKey,
 } from "@teak/files-protocol";
+import {
+  arxivPdfUrl,
+  isArxivHost,
+  isArxivPdfUrl,
+  parseArxivId,
+} from "@teak/shared/utils/arxiv";
 import { InvalidOpInput } from "../opFailure";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
 import { withFixedLength } from "./containerPool";

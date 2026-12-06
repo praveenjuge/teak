@@ -421,7 +421,7 @@ test("sign out scopes persisted connections to its deployment", async () => {
   const key = Array.from(stores.keys())[0];
   const foreignKey =
     "teak.oauth.provider:" +
-    encodeURIComponent("https://other-dev.convex.site/v1") +
+    encodeURIComponent("https://other-dev.example.com/v1") +
     ":foreign";
   await raycastLocalStorageMock.setItem(
     foreignKey,

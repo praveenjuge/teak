@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { bulkItemProblem } from "@teak/convex/shared/bulkItems";
-import { FOLDER_COLORS } from "@teak/convex/shared/folders";
-import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
+import { bulkItemProblem } from "@teak/shared/bulkItems";
+import { FOLDER_COLORS } from "@teak/shared/folders";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import {
   BULK_CARD_OPERATIONS,
   PUBLIC_API_MAX_BULK_ITEMS,
-} from "@teak/convex/shared/publicApiContract";
-import { randomShuffleSeed } from "@teak/convex/shared/search/shuffle";
-import { THUMBNAIL_MAX_BYTES } from "@teak/convex/shared/thumbnails";
-import { formatBytes } from "@teak/convex/shared/utils/formatBytes";
+} from "@teak/shared/publicApiContract";
+import { randomShuffleSeed } from "@teak/shared/search/shuffle";
+import { THUMBNAIL_MAX_BYTES } from "@teak/shared/thumbnails";
+import { formatBytes } from "@teak/shared/utils/formatBytes";
 import {
   Command,
   CommanderError,

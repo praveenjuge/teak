@@ -1,5 +1,5 @@
-import { opensOnRead } from "@teak/convex/shared/article";
 import { useTranslations } from "@teak/i18n/react";
+import { opensOnRead } from "@teak/shared/article";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { articleReaderState } from "@/components/card-previews";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";

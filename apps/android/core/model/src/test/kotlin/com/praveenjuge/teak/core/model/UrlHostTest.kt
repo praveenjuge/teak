@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import org.junit.Test
 import kotlin.test.assertEquals
 
-/** Runs the rows in `urlHost.json`, which `packages/convex/__tests__/shared/utils/urlHost.test.ts` runs too. */
+/** Runs the rows in `urlHost.json`, which `packages/shared/__tests__/utils/urlHost.test.ts` runs too. */
 class UrlHostTest {
     @Serializable
     private data class NormalizeRow(val input: String, val host: String?)

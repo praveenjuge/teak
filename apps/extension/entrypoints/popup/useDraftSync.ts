@@ -1,4 +1,4 @@
-import { tagKey } from "@teak/convex/shared/tags";
+import { tagKey } from "@teak/shared/tags";
 import { useCallback, useEffect, useRef } from "react";
 import {
   type CardPatchResponse,

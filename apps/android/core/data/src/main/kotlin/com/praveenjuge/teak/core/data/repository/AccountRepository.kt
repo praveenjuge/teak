@@ -7,12 +7,12 @@ import com.praveenjuge.teak.core.data.auth.SignInException
 import com.praveenjuge.teak.core.data.auth.SignInMethod
 import com.praveenjuge.teak.core.data.auth.SignInOutcome
 import com.praveenjuge.teak.core.data.catchingFailures
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
-import com.praveenjuge.teak.core.data.convex.action
-import com.praveenjuge.teak.core.data.convex.mutation
-import com.praveenjuge.teak.core.data.convex.subscribe
-import com.praveenjuge.teak.core.data.convex.teakJson
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.action
+import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.subscribe
+import com.praveenjuge.teak.core.data.api.teakJson
 import com.praveenjuge.teak.core.data.di.ApplicationScope
 import com.praveenjuge.teak.core.data.prefs.PreferencesRepository
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
@@ -54,9 +54,9 @@ interface AccountRepository {
 }
 
 @Singleton
-class ConvexAccountRepository @Inject constructor(
+class DefaultAccountRepository @Inject constructor(
     private val sessions: SessionManager,
-    private val convex: ConvexApi,
+    private val api: AppApi,
     private val preferences: PreferencesRepository,
     private val uploads: UploadRepository,
     private val outbox: Outbox,
@@ -68,9 +68,9 @@ class ConvexAccountRepository @Inject constructor(
     private val _authMode = MutableStateFlow<AuthMode?>(null)
     override val authMode: StateFlow<AuthMode?> = _authMode.asStateFlow()
 
-    override val currentUser: Flow<Result<CurrentUser?>> = convex.subscribe(ConvexFunctions.getCurrentUser)
+    override val currentUser: Flow<Result<CurrentUser?>> = api.subscribe(AppFunctions.getCurrentUser)
 
-    override val isConnected: Flow<Boolean> = convex.isConnected.distinctUntilChanged()
+    override val isConnected: Flow<Boolean> = api.isConnected.distinctUntilChanged()
 
     override suspend fun start() {
         preferences.cachedAuthMode()?.let { cached ->
@@ -78,7 +78,7 @@ class ConvexAccountRepository @Inject constructor(
                 ?.let { _authMode.value = it }
         }
         scope.launch {
-            convex.subscribe(ConvexFunctions.getAuthMode).collect { result ->
+            api.subscribe(AppFunctions.getAuthMode).collect { result ->
                 val mode = result.getOrNull() ?: return@collect
                 val previousClient = _authMode.value?.validClientId
                 _authMode.value = mode
@@ -107,7 +107,7 @@ class ConvexAccountRepository @Inject constructor(
     }
 
     override suspend fun deleteAccount() {
-        convex.mutation(ConvexFunctions.deleteMyAccount)
+        api.mutation(AppFunctions.deleteMyAccount)
         clearLocalSession()
     }
 
@@ -121,7 +121,7 @@ class ConvexAccountRepository @Inject constructor(
         withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
             catchingFailures {
                 sessions.accessToken()
-                convex.action(ConvexFunctions.revokeAuthkitSession, mapOf("sessionId" to session.sessionId))
+                api.action(AppFunctions.revokeAuthkitSession, mapOf("sessionId" to session.sessionId))
             }
         }
     }

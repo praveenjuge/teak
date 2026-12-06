@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   explainInvalidFolderName,
   FOLDER_ERROR_MESSAGES,
@@ -7,11 +6,12 @@ import {
   folderNameKey,
   MAX_FOLDERS_PER_USER,
   normalizeFolderName,
-} from "@teak/convex/shared/folders";
+} from "@teak/shared/folders";
+import type { Doc } from "@teak/shared/model";
 import {
   parseSearchQuery,
   renameFolderInSearchQuery,
-} from "@teak/convex/shared/search/qualifiers";
+} from "@teak/shared/search/qualifiers";
 import { asc, eq } from "drizzle-orm";
 import {
   type FolderSummary,
@@ -41,9 +41,8 @@ import {
 
 // Making, editing, deleting and restoring a folder (`folder/folders.ts`).
 // A delete hides the folder at once and detaches its cards once Undo's
-// window has passed: Convex schedules `deleteFolderBatch` for then, and
-// here it is a vault task (`folders.deleteFolderBatch`), whose later batches
-// are follow-ups of the same write.
+// window has passed, in a vault task (`folders.deleteFolderBatch`) whose
+// later batches are follow-ups of the same write.
 
 type FolderDoc = Doc<"folders">;
 

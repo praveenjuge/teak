@@ -6,18 +6,17 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { convexSystemFields, flag, json, whole } from "../../schema/columns";
+import { flag, json, systemFields, whole } from "../../schema/columns";
 
-// Cards and the rows that hang off one card. Every table keeps Convex's
-// `userId` so a copied row reads back as the document it came from, and
-// Convex's indexes without their leading `userId`: every row in a vault is
-// its owner's.
+// Cards and the rows that hang off one card. Every table keeps its
+// documents' `userId`, so a row reads back as the whole document, but its
+// indexes leave `userId` out: every row in a vault is its owner's.
 
-/** Convex `cards`. */
+/** A user's cards. */
 export const cards = sqliteTable(
   "cards",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     content: text("content").notNull(),
     type: text("type").notNull(),
@@ -138,7 +137,7 @@ export const cards = sqliteTable(
 
 /**
  * The integer row ID an FTS5 index points at (`content_rowid`), with `id`
- * still the Convex ID. A declared INTEGER PRIMARY KEY keeps its value through
+ * still the document ID. A declared INTEGER PRIMARY KEY keeps its value through
  * VACUUM, which SQLite's hidden rowid does not promise.
  */
 const ftsContentFields = () => ({
@@ -148,7 +147,7 @@ const ftsContentFields = () => ({
 });
 
 /**
- * Convex `cardSearchDocuments`: the text a card is found by. FTS5 indexes
+ * `cardSearchDocuments`: the text a card is found by. FTS5 indexes
  * `searchable_text` and `ocr_text` as `card_search_fts` (migration
  * 0002_card_search_fts), kept in step by triggers on this table.
  */
@@ -178,7 +177,7 @@ export const cardSearchDocuments = sqliteTable(
 );
 
 /**
- * Convex `cardTextContents`: a document's, article's or transcript part's
+ * `cardTextContents`: a document's, article's or transcript part's
  * text. FTS5 indexes `text` as `card_text_fts`, kept in step by triggers.
  */
 export const cardTextContents = sqliteTable(
@@ -201,11 +200,11 @@ export const cardTextContents = sqliteTable(
   ]
 );
 
-/** Convex `cardSearchTags`: one row per tag on a card, for tag filters. */
+/** `cardSearchTags`: one row per tag on a card, for tag filters. */
 export const cardSearchTags = sqliteTable(
   "card_search_tags",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     cardId: text("card_id").notNull(),
     userId: text("user_id").notNull(),
     tag: text("tag").notNull(),
@@ -264,11 +263,11 @@ export const cardSearchTags = sqliteTable(
   ]
 );
 
-/** Convex `cardSearchTagSyncStates`: a card's tag sync, step by step. */
+/** `cardSearchTagSyncStates`: a card's tag sync, step by step. */
 export const cardSearchTagSyncStates = sqliteTable(
   "card_search_tag_sync_states",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     cardId: text("card_id").notNull(),
     phase: text("phase").notNull(),
     generation: whole("generation").notNull(),
@@ -293,11 +292,11 @@ export const cardSearchTagSyncStates = sqliteTable(
   ]
 );
 
-/** Convex `cardEmbeddings`: the card's vector in Vectorize, and its upkeep. */
+/** `cardEmbeddings`: the card's vector in Vectorize, and its upkeep. */
 export const cardEmbeddings = sqliteTable(
   "card_embeddings",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     cardId: text("card_id").notNull(),
     userId: text("user_id").notNull(),
     shard: whole("shard"),
@@ -316,11 +315,11 @@ export const cardEmbeddings = sqliteTable(
   ]
 );
 
-/** Convex `cardLinks`: `[[Title|teak:<id>]]` links between text cards. */
+/** `cardLinks`: `[[Title|teak:<id>]]` links between text cards. */
 export const cardLinks = sqliteTable(
   "card_links",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     fromCardId: text("from_card_id").notNull(),
     toCardId: text("to_card_id").notNull(),
@@ -332,11 +331,11 @@ export const cardLinks = sqliteTable(
   ]
 );
 
-/** Convex `highlights`: passages highlighted in a link's article. */
+/** `highlights`: passages highlighted in a link's article. */
 export const highlights = sqliteTable(
   "highlights",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     cardId: text("card_id").notNull(),
     quote: text("quote").notNull(),
@@ -354,11 +353,11 @@ export const highlights = sqliteTable(
   (t) => [index("highlights_card_created").on(t.cardId, t.createdAt)]
 );
 
-/** Convex `linkedPdfs`: a PDF a link points at, saved as its own card. */
+/** `linkedPdfs`: a PDF a link points at, saved as its own card. */
 export const linkedPdfs = sqliteTable(
   "linked_pdfs",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     sourceCardId: text("source_card_id").notNull(),
     pdfUrl: text("pdf_url").notNull(),
@@ -376,11 +375,11 @@ export const linkedPdfs = sqliteTable(
   ]
 );
 
-/** Convex `linkChecks`: whether a link's page is still there. */
+/** `linkChecks`: whether a link's page is still there. */
 export const linkChecks = sqliteTable(
   "link_checks",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     cardId: text("card_id").notNull(),
     userId: text("user_id").notNull(),
     outcome: text("outcome"),
@@ -392,11 +391,11 @@ export const linkChecks = sqliteTable(
   (t) => [index("link_checks_card").on(t.cardId)]
 );
 
-/** Convex `cardTombstones`: cards deleted for good, for API change feeds. */
+/** `cardTombstones`: cards deleted for good, for API change feeds. */
 export const cardTombstones = sqliteTable(
   "card_tombstones",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     cardId: text("card_id").notNull(),
     deletedAt: whole("deleted_at").notNull(),

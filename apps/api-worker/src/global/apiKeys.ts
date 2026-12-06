@@ -1,15 +1,13 @@
-import { API_KEY_TOKEN_PREFIX } from "@teak/convex/shared/apiKeyFormat";
 import { sha256Hex } from "@teak/files-protocol";
+import { API_KEY_TOKEN_PREFIX } from "@teak/shared/apiKeyFormat";
 import { and, eq } from "drizzle-orm";
 import type { GlobalDb } from "../reads/context";
 import { newDocumentId } from "../writes/store";
 import { apiKeys, users } from "./schema";
 
-// Teak's API keys in D1 `api_keys`, as the @vllnt/convex-api-keys component
-// keeps them in Convex: a key is `teakapi_secret_live_<lookup>_<secret>`, and
-// only its SHA-256 is stored, found by its 8-character lookup prefix. The
-// account copy carries the component's rows with their hashes, so a key made
-// on Convex keeps working here.
+// Teak's API keys in D1 `api_keys`: a key is
+// `teakapi_secret_live_<lookup>_<secret>`, and only its SHA-256 is stored,
+// found by its 8-character lookup prefix.
 
 export type ApiKeyRow = typeof apiKeys.$inferSelect;
 export type ApiKeyStatus =

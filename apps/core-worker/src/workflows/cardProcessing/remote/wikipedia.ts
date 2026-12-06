@@ -1,4 +1,4 @@
-import { formatDate } from "@teak/convex/shared/linkCategory/providers/common";
+import { formatDate } from "@teak/shared/linkCategory/providers/common";
 import {
   buildFacts,
   factValue,

@@ -61,18 +61,13 @@ describe("env-contract", () => {
   });
 
   test("platform patterns do not swallow operator-owned prefixes", () => {
-    for (const name of [
-      "E2E_PUBLIC_ORIGIN",
-      "VITE_PUBLIC_CONVEX_URL",
-      "VITE_PUBLIC_CONVEX_URL",
-    ]) {
+    for (const name of ["E2E_PUBLIC_ORIGIN", "VITE_PUBLIC_API_URL"]) {
       expect(isPlatformVar(name)).toBe(false);
     }
   });
 
   test("multi-provider credentials document their single writer", () => {
     const credentialProviders = new Set([
-      "convex-dashboard",
       "wrangler-secret",
       "cloudflare",
       "github-secrets",

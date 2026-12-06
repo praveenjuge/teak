@@ -1,12 +1,12 @@
-import { APP_API_PATH_PREFIX } from "@teak/convex/shared/appApiContract";
-import { parseBearer } from "@teak/convex/shared/bearer";
-import { WELL_KNOWN_PATHS } from "@teak/convex/shared/publicApiContract";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
 import {
   EDGE_RATE_LIMIT_HEADER,
   TEAK_API_EDGE_ORIGIN,
   type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
+import { APP_API_PATH_PREFIX } from "@teak/shared/appApiContract";
+import { parseBearer } from "@teak/shared/bearer";
+import { WELL_KNOWN_PATHS } from "@teak/shared/publicApiContract";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
 
@@ -17,21 +17,14 @@ export interface TeakApiEdge {
   identity: (lookup: TeakApiEdgeIdentityLookup) => Promise<string | null>;
 }
 
-// The deployment picks the backend: Teak's own deployment and the local
-// stack bind teak-api (`TEAK_API_EDGE`) and every request goes there;
-// self-host binds nothing and sends it to `API_UPSTREAM_ORIGIN` (Convex).
+// Every request goes to teak-api over its `TEAK_API_EDGE` binding; a
+// deployment without it serves no API.
 export interface ApiProxyEnv {
   API_PUBLIC_HOST?: string;
-  API_UPSTREAM_ORIGIN?: string;
   TEAK_API_EDGE?: TeakApiEdge;
 }
 
-/**
- * Convex documents a 20 MB limit on HTTP action requests; refuse larger
- * bodies here first. Measured against a deployment, Convex accepts bodies up
- * to about 20,480,000 bytes and answers a bare 502 past that, so 20 MiB
- * (20,971,520) let some oversized bodies through to that 502.
- */
+/** The largest request body the proxy hands teak-api. */
 export const API_PROXY_MAX_BODY_BYTES = 20_000_000;
 
 export const API_PROXY_DOCUMENT_TTL_SECONDS = 300;
@@ -144,7 +137,7 @@ const declaredBodyTooLarge = (request: Request): boolean => {
 
 /**
  * Reads a body sent without a Content-Length (chunked), up to the limit.
- * Buffering lets the proxy answer 413 before Convex sees any of it: a stream
+ * Buffering lets the proxy answer 413 before teak-api sees any of it: a stream
  * cut off mid-proxy would surface as a failed fetch, not as this answer.
  * Returns null once the body passes the limit.
  */
@@ -193,46 +186,18 @@ const cacheableCopy = (response: Response): Response => {
   return new Response(response.body, { status: response.status, headers });
 };
 
-/**
- * Where the request goes: teak-api over its binding (the host is never
- * looked at), else the pinned upstream origin. Null for a path that would
- * leave that origin.
- */
-const upstreamTarget = (
-  env: ApiProxyEnv,
-  upstreamPath: string,
-  search: string
-): string | null => {
-  if (env.TEAK_API_EDGE) {
-    return `${TEAK_API_EDGE_ORIGIN}${upstreamPath}${search}`;
-  }
-  // Append the path to the origin rather than resolving it against the
-  // origin: resolved, a path like "//evil.example/x" (from "/api//evil...")
-  // is protocol-relative and would point the proxy at another host.
-  if (!env.API_UPSTREAM_ORIGIN) {
-    return null;
-  }
-  const pinnedOrigin = new URL(env.API_UPSTREAM_ORIGIN).origin;
-  const upstreamUrl = new URL(`${pinnedOrigin}${upstreamPath}`);
-  if (upstreamUrl.origin !== pinnedOrigin) {
-    return null;
-  }
-  upstreamUrl.search = search;
-  return upstreamUrl.toString();
-};
-
 export const handleApiProxyRequest = async (
   incoming: Request,
   env: ApiProxyEnv,
   ctx: Pick<ExecutionContext, "waitUntil">,
   options: {
     cache?: Cache | null;
-    fetcher?: typeof fetch;
     rateLimit?: (request: Request) => Promise<EdgeRateLimitOutcome>;
   } = {}
 ): Promise<Response | null> => {
   const publicHost = env.API_PUBLIC_HOST;
-  if (!(publicHost && (env.TEAK_API_EDGE || env.API_UPSTREAM_ORIGIN))) {
+  const teakApi = env.TEAK_API_EDGE;
+  if (!(publicHost && teakApi)) {
     return null;
   }
   const url = new URL(incoming.url);
@@ -253,7 +218,7 @@ export const handleApiProxyRequest = async (
   // Rate-limit first, so a refused caller never makes the Worker buffer a body.
   // The apps' routes are signed in with an AuthKit session, which these
   // limits can't tell from a made-up token; their functions keep the limits
-  // they have when the apps call Convex directly. A request without one is
+  // they have when the apps call teak-api directly. A request without one is
   // limited like any other.
   const isAppSession =
     upstreamPath.startsWith(APP_API_PATH_PREFIX) &&
@@ -287,7 +252,6 @@ export const handleApiProxyRequest = async (
     }
   }
 
-  const fetcher = options.fetcher ?? fetch;
   const cache = options.cache ?? null;
   const cacheable = cache !== null && isEdgeCacheable(request, url);
   const cacheKey = new Request(url.toString(), { method: "GET" });
@@ -300,10 +264,8 @@ export const handleApiProxyRequest = async (
     }
   }
 
-  const target = upstreamTarget(env, upstreamPath, url.search);
-  if (target === null) {
-    return errorResponse(404, "NOT_FOUND", "Not found");
-  }
+  // The host is never looked at: the binding reaches teak-api whatever it is.
+  const target = `${TEAK_API_EDGE_ORIGIN}${upstreamPath}${url.search}`;
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit = {
     method: request.method,
@@ -314,9 +276,7 @@ export const handleApiProxyRequest = async (
 
   let upstream: Response;
   try {
-    upstream = env.TEAK_API_EDGE
-      ? await env.TEAK_API_EDGE.fetch(new Request(target, init))
-      : await fetcher(target, init);
+    upstream = await teakApi.fetch(new Request(target, init));
   } catch {
     return errorResponse(
       502,

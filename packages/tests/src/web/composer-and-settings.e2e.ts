@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { expect, generateTestContent, test } from "./fixtures";

@@ -1,12 +1,19 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import {
+  buildCardObjectKey,
+  extractDocumentFileText,
+  filesCardKeyPrefix,
+  parseFilesKeyPrefix,
+  sha256Hex,
+} from "@teak/files-protocol";
 import {
   documentTextObjectKey,
   isExtractedTextTruncated,
   searchPrefix,
-} from "@teak/convex/shared/documentText";
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
-import type { FolderColor } from "@teak/convex/shared/folders";
-import { folderNameKey } from "@teak/convex/shared/folders";
+} from "@teak/shared/documentText";
+import { inferFileFormat } from "@teak/shared/fileFormats";
+import type { FolderColor } from "@teak/shared/folders";
+import { folderNameKey } from "@teak/shared/folders";
+import type { Doc } from "@teak/shared/model";
 import {
   finishOnboardingCard,
   ONBOARDING_CARDS,
@@ -15,16 +22,9 @@ import {
   ONBOARDING_TAG,
   type OnboardingStored,
   planOnboardingFiles,
-} from "@teak/convex/shared/onboarding/cards";
-import { parseSearchQuery } from "@teak/convex/shared/search/qualifiers";
-import { codePointLength } from "@teak/convex/shared/utils/codePoints";
-import {
-  buildCardObjectKey,
-  extractDocumentFileText,
-  filesCardKeyPrefix,
-  parseFilesKeyPrefix,
-  sha256Hex,
-} from "@teak/files-protocol";
+} from "@teak/shared/onboarding/cards";
+import { parseSearchQuery } from "@teak/shared/search/qualifiers";
+import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { cards, folders, vaultSetups } from "../vault/schema";
@@ -40,17 +40,14 @@ import { type DispatchRow, registerDispatchKind } from "./dispatch";
 import { saveDocumentText } from "./processing/documentText";
 import { registerOwnedObject } from "./processing/ownership";
 
-// A new account's getting-started cards: Convex's `addOnboardingCards`
-// (`card/onboardingFiles.ts`) and `insertOnboardingCards`
-// (`card/defaultCards.ts`), as the `addOnboardingCards` outbox row a new
-// vault records (src/writes/account/signup.ts). The vault registers the
-// files' keys as its own, the Core Worker copies them from its assets
-// (`store-onboarding-files`), and one write adds the folders and cards,
-// finished as if processed. A card whose files didn't store is left out (a
-// link is kept, to be processed); with no Core Worker, or when storing or
-// adding fails, the cards that need no files are added instead, as Convex's
-// backstop does. A document card's text is read afterwards
-// (`extractDocumentText`), so it is found by what it says.
+// A new account's getting-started cards, added by the `addOnboardingCards`
+// outbox row a new vault records (src/writes/account/signup.ts). The vault
+// registers the files' keys as its own, the Core Worker copies them from its
+// assets (`store-onboarding-files`), and one write adds the folders and cards,
+// finished as if processed. A card whose files didn't store is left out (a link
+// is kept, to be processed); with no Core Worker, or when storing or adding
+// fails, the cards that need no files are added instead. A document card's text
+// is read afterwards (`extractDocumentText`), so it is found by what it says.
 
 type CardDoc = Doc<"cards">;
 

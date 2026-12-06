@@ -22,8 +22,8 @@ import { markCancelRequested } from "./jobs";
 import { expireAbandonedImportUploads } from "./runs";
 
 // An import's upload on teak-api (`importUpload.ts`, `recordImportPart`):
-// resume, refusals, failed setup and completion, and cancel, each answered as
-// Convex answers it, and the outbox work around a job (the cleanup of the job
+// resume, refusals, failed setup and completion, and cancel, and the outbox
+// work around a job (the cleanup of the job
 // before it, the hourly expiry). The e2e suite runs a whole CSV import.
 
 const kit = setUpImportWorld();

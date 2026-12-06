@@ -9,10 +9,10 @@ import { runWrite, type WriteStores } from "./run";
 import { TAG_TASKS } from "./tags/tasks";
 import type { VaultTasks } from "./taskTypes";
 
-// The vault's delayed work (`ctx.later`, Convex's `runAfter` with a delay):
+// The vault's delayed work (`ctx.later`):
 // each task is a row in `vault_tasks`, and the vault's alarm runs the due
 // ones, oldest first, each in a write of its own. A task that throws is
-// logged and dropped, as Convex drops a scheduled mutation that fails.
+// logged and dropped.
 
 export const VAULT_TASKS: VaultTasks = {
   ...FOLDER_TASKS,

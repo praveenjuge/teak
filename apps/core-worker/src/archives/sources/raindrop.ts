@@ -1,5 +1,5 @@
-import { parseImportedTimestamp } from "@teak/convex/import/validate";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
+import { parseImportedTimestamp } from "@teak/shared/import/validate";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import { isEmptyRow, parseCsvRows } from "./csv";
 import { parseRaindropHighlights } from "./highlightText";

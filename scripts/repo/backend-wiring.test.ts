@@ -5,14 +5,22 @@ import {
   cronProfile,
   cronTasksOn,
   scheduleFor,
-} from "@teak/convex/cronSchedules";
-import { V1_ENDPOINTS } from "@teak/convex/publicApi/http/meta";
+} from "@teak/shared/cronSchedules";
+import {
+  PUBLIC_API_OPERATION_IDS,
+  publicApiEndpointLabel,
+} from "@teak/shared/publicApiContract";
 
 // Checks that the backend's own definitions match files in other workspaces:
 // the Core Worker's Wrangler configs and the API docs page. They live here,
 // with the other repository checks, because these tests read the whole tree.
 
 const ROOT = join(import.meta.dir, "../..");
+
+/** What `GET /v1` lists: every operation except the two outside `/v1/`. */
+const V1_ENDPOINTS = PUBLIC_API_OPERATION_IDS.filter(
+  (id) => id !== "getHealth" && id !== "getApiDiscovery"
+).map(publicApiEndpointLabel);
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 
 describe("Core Worker Cron Triggers", () => {

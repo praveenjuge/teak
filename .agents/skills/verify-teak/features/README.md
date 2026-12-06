@@ -5,7 +5,7 @@ Read this index, then follow the matching feature file. Launch, doctor, evidence
 ## Baseline preconditions
 
 - The stack is running and the doctor exits 0; never drive the E2E suite's stack while `bun run --cwd packages/tests e2e` runs.
-- The account is the one in `.agents/.state/stack.json`. Its vault holds the onboarding cards (`packages/convex/shared/onboarding/cards.ts`) and the `sample` pack (`apps/api-worker/src/devSeed/sample.ts`), with the folder "Start here", the smart folder "Moodboard" and favorites. Never assume the grid is empty or a new card comes first.
+- The account is the one in `.agents/.state/stack.json`. Its vault holds the onboarding cards (`packages/shared/onboarding/cards.ts`) and the `sample` pack (`apps/api-worker/src/devSeed/sample.ts`), with the folder "Start here", the smart folder "Moodboard" and favorites. Never assume the grid is empty or a new card comes first.
 - The run has a marker, `verify-<run-id>`, and an evidence folder, `.agents/.state/verify/<run-id>/`.
 
 ## Driving conventions
@@ -14,7 +14,7 @@ Read this index, then follow the matching feature file. Launch, doctor, evidence
 - Hover-only card buttons ("Favorite", "More actions", "Select", "Open link") need a `hover`, or `right_click` for the same menu.
 - Markers must not be color, style, time or command words ("orange", "minimal", "today", "fav").
 - API, CLI and MCP steps run from the repo root with the `scripts/api-key.ts` key ([api-cli-mcp](./api-cli-mcp.md)).
-- Seeding a pack: teak-api seeds an account that has signed in once: `curl -sS -X POST "$(jq -r .urls.apiOrigin .agents/.state/stack.json)/internal/dev/seed" -H 'Authorization: Bearer teak-api-local-admin-token-0001' -H 'content-type: application/json' -d '{"workosUserId":"<id>","pack":"<pack>"}'`. The dev account's `<id>` is `jq -r .userId .agents/.state/local-dev-account.json`; an E2E account's is its emulator user's `id`. teak-api has four packs: `sample`, `ordering` (add `"page"` 0–4), `reader-mix` and `dead-links` (add `"origin"`). Other packs exist only in Convex's seed (`packages/convex/devSeed.ts`), which no local stack runs: make the cards by hand or report the step unreachable.
+- Seeding a pack: teak-api seeds an account that has signed in once: `curl -sS -X POST "$(jq -r .urls.apiOrigin .agents/.state/stack.json)/internal/dev/seed" -H 'Authorization: Bearer teak-api-local-admin-token-0001' -H 'content-type: application/json' -d '{"workosUserId":"<id>","pack":"<pack>"}'`. The dev account's `<id>` is `jq -r .userId .agents/.state/local-dev-account.json`; an E2E account's is its emulator user's `id`. teak-api has four packs: `sample`, `ordering` (add `"page"` 0–4), `reader-mix` and `dead-links` (add `"origin"`). No seed makes the other packs recipes name: make the cards by hand or report the step unreachable.
 - Undo every change you make to a seeded card.
 
 ## Feature entry contract

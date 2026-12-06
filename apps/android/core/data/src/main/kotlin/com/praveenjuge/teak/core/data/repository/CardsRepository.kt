@@ -1,13 +1,13 @@
 package com.praveenjuge.teak.core.data.repository
 
-import com.praveenjuge.teak.core.data.convex.ConvexApi
+import com.praveenjuge.teak.core.data.api.AppApi
 import com.praveenjuge.teak.core.data.reportCardLimit
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
-import com.praveenjuge.teak.core.data.convex.TeakException
-import com.praveenjuge.teak.core.data.convex.action
-import com.praveenjuge.teak.core.data.convex.isOffline
-import com.praveenjuge.teak.core.data.convex.mutation
-import com.praveenjuge.teak.core.data.convex.subscribe
+import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.TeakException
+import com.praveenjuge.teak.core.data.api.action
+import com.praveenjuge.teak.core.data.api.isOffline
+import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
 import com.praveenjuge.teak.core.data.offline.Outbox
 import com.praveenjuge.teak.core.data.offline.OutboxItem
@@ -124,8 +124,8 @@ interface CardsRepository {
 }
 
 @Singleton
-class ConvexCardsRepository @Inject constructor(
-    private val convex: ConvexApi,
+class DefaultCardsRepository @Inject constructor(
+    private val api: AppApi,
     private val outbox: Outbox,
     private val copies: OfflineCopies,
 ) : CardsRepository {
@@ -136,7 +136,7 @@ class ConvexCardsRepository @Inject constructor(
             query.folderId?.let { put("folderId", it) }
             query.range?.let { put("createdAtRange", mapOf("start" to it.start, "end" to it.endExclusive)) }
         }
-        return combine(convex.subscribe(ConvexFunctions.searchCardSummaries, args), outbox.pendingEdits) { result, pending ->
+        return combine(api.subscribe(AppFunctions.searchCardSummaries, args), outbox.pendingEdits) { result, pending ->
             result.map { page -> page.withPending(pending, query.filters) }
         }
     }
@@ -145,10 +145,10 @@ class ConvexCardsRepository @Inject constructor(
         val shown = flow {
             copies.card(id)?.let { emit(Result.success(it)) }
             emitAll(
-                convex.subscribe(ConvexFunctions.getCard, mapOf("id" to id))
+                api.subscribe(AppFunctions.getCard, mapOf("id" to id))
                     // Until the client signs in, the server answers null for every card. That isn't "gone", so it
                     // mustn't replace what's shown; the server answers again once the client is signed in.
-                    .filterNot { result -> result.isSuccess && result.getOrNull() == null && !convex.authenticatedNow }
+                    .filterNot { result -> result.isSuccess && result.getOrNull() == null && !api.authenticatedNow }
                     // Refreshing the kept copy is best-effort: a full disk mustn't stop the card's updates.
                     .onEach { result ->
                         if (result.isFailure) return@onEach
@@ -158,7 +158,7 @@ class ConvexCardsRepository @Inject constructor(
                                 card != null -> copies.update(card)
                                 // "No such card" from a signed-in client means it was deleted for good, so is its
                                 // copy. A client that isn't signed in yet gets null for every card.
-                                convex.authenticatedNow -> copies.remove(id)
+                                api.authenticatedNow -> copies.remove(id)
                             }
                         } catch (_: IOException) {
                         }
@@ -182,20 +182,20 @@ class ConvexCardsRepository @Inject constructor(
     override suspend fun restore(id: String) = apply(id, listOf(CardFieldChange.Restore))
 
     override suspend fun deleteForever(id: String) {
-        convex.mutation(ConvexFunctions.permanentDeleteCard, mapOf("id" to id))
+        api.mutation(AppFunctions.permanentDeleteCard, mapOf("id" to id))
         copies.remove(id)
     }
 
     override suspend fun emptyTrash(): TrashCount {
-        val count = convex.mutation(ConvexFunctions.emptyTrash)
+        val count = api.mutation(AppFunctions.emptyTrash)
         // Kept cards in Trash are being deleted for good, so their copies go too. A saved copy can be out of date (a
         // card restored on another device), so the server says which ones are still in Trash.
         for (id in copies.kept.value) {
             if (copies.card(id)?.deleted != true) continue
             val result = withTimeoutOrNull(SERVER_CHECK_TIMEOUT_MS) {
-                convex.subscribe(ConvexFunctions.getCard, mapOf("id" to id)).first()
+                api.subscribe(AppFunctions.getCard, mapOf("id" to id)).first()
             } ?: continue
-            if (result.isFailure || !convex.authenticatedNow) continue
+            if (result.isFailure || !api.authenticatedNow) continue
             val card = result.getOrNull()
             // Trash is already empty on the server, so a disk error here mustn't report it as failed.
             try {
@@ -206,7 +206,7 @@ class ConvexCardsRepository @Inject constructor(
         return count
     }
 
-    override fun trashCount(): Flow<Result<TrashCount>> = convex.subscribe(ConvexFunctions.trashCount)
+    override fun trashCount(): Flow<Result<TrashCount>> = api.subscribe(AppFunctions.trashCount)
 
     override suspend fun bulk(action: BulkAction, ids: List<String>, tags: List<String>, folderId: String?): BulkResult = edits.withLock {
         val change = action.perCardChange()
@@ -224,7 +224,7 @@ class ConvexCardsRepository @Inject constructor(
                 folderId?.let { put("folderId", it) }
             }
             val result = try {
-                convex.mutation(ConvexFunctions.bulkUpdateCards, args)
+                api.mutation(AppFunctions.bulkUpdateCards, args)
             } catch (e: TeakException) {
                 if (change == null || !e.isOffline) throw e
                 return@withLock queueBulk(change, batches.drop(index).flatten(), updated, failed)
@@ -242,7 +242,7 @@ class ConvexCardsRepository @Inject constructor(
     }
 
     override suspend fun refresh(id: String): RefreshOutcome {
-        val result = convex.mutation(ConvexFunctions.reprocessCard, mapOf("cardId" to id))
+        val result = api.mutation(AppFunctions.reprocessCard, mapOf("cardId" to id))
         val status = (result["status"] as? JsonPrimitive)?.contentOrNull
         if (status == "queued") return RefreshOutcome.Queued
         val message = (result["message"] as? JsonPrimitive)?.contentOrNull
@@ -253,7 +253,7 @@ class ConvexCardsRepository @Inject constructor(
         if (mustQueue()) return@withLock queue(id, changes)
         for ((index, change) in changes.withIndex()) {
             try {
-                convex.mutation(ConvexFunctions.updateCardField, change.args(id))
+                api.mutation(AppFunctions.updateCardField, change.args(id))
             } catch (e: TeakException) {
                 if (!e.isOffline) throw e
                 return@withLock queue(id, changes.drop(index))
@@ -269,9 +269,9 @@ class ConvexCardsRepository @Inject constructor(
      * connection drops mid-call fails as offline instead of waiting: the server may already have saved it.
      */
     override suspend fun createFromText(text: String, source: String): String? {
-        if (convex.connectedNow) {
+        if (api.connectedNow) {
             return try {
-                convex.mutation(ConvexFunctions.createCard, textCardArgs(text, source))
+                api.mutation(AppFunctions.createCard, textCardArgs(text, source))
             } catch (e: TeakException) {
                 if (e.code == TeakException.CARD_LIMIT_REACHED) reportCardLimit()
                 throw e
@@ -285,7 +285,7 @@ class ConvexCardsRepository @Inject constructor(
      * An edit waits while the device is offline, as it's sent the moment it's back, and behind an edit that's still
      * waiting, so the server gets them in the order they were made.
      */
-    private suspend fun mustQueue(): Boolean = !convex.connectedNow || outbox.hasPending()
+    private suspend fun mustQueue(): Boolean = !api.connectedNow || outbox.hasPending()
 
     /** Edits go one at a time, so two made together reach the server, or the outbox, in the order they were made. */
     private val edits = Mutex()
@@ -301,20 +301,20 @@ class ConvexCardsRepository @Inject constructor(
     override val offlineChanges: Flow<Long> = copies.changes
 
     override fun linkTargets(ids: List<String>): Flow<Result<List<CardLinkTarget>>> =
-        convex.subscribe(ConvexFunctions.getCardLinkTargets, mapOf("cardIds" to ids))
+        api.subscribe(AppFunctions.getCardLinkTargets, mapOf("cardIds" to ids))
 
     override fun backlinks(id: String): Flow<Result<CardBacklinks>> =
-        convex.subscribe(ConvexFunctions.getCardBacklinks, mapOf("cardId" to id))
+        api.subscribe(AppFunctions.getCardBacklinks, mapOf("cardId" to id))
 
     override fun linkSuggestions(query: String, excludeCardId: String): Flow<Result<List<LinkedCard>>> =
-        convex.subscribe(ConvexFunctions.searchCardLinkSuggestions, mapOf("query" to query, "excludeCardId" to excludeCardId))
+        api.subscribe(AppFunctions.searchCardLinkSuggestions, mapOf("query" to query, "excludeCardId" to excludeCardId))
 
     override fun similarAnchor(id: String): Flow<Result<SimilarAnchor>> =
-        convex.subscribe(ConvexFunctions.similarAnchorSummary, mapOf("cardId" to id))
+        api.subscribe(AppFunctions.similarAnchorSummary, mapOf("cardId" to id))
 
     override fun viewHasHiddenCards(view: LibraryView, folderId: String?): Flow<Result<Boolean>> =
-        convex.subscribe(
-            ConvexFunctions.viewHasHiddenCards,
+        api.subscribe(
+            AppFunctions.viewHasHiddenCards,
             if (folderId != null) mapOf("folderId" to folderId) else mapOf("view" to view.wireName),
         )
 
@@ -323,7 +323,7 @@ class ConvexCardsRepository @Inject constructor(
             put("searchQuery", search)
             folderId?.let { put("folderId", it) }
         }
-        val result = convex.action(ConvexFunctions.requestSemanticResults, args)
+        val result = api.action(AppFunctions.requestSemanticResults, args)
         return (result["outcome"] as? JsonPrimitive)?.contentOrNull ?: "unavailable"
     }
 

@@ -206,18 +206,19 @@ const development = () =>
   terminal(
     "teak — zsh",
     `«r:~/teak» bun run dev --detach
-Starting the web stack in the background…
-Teak dev stack for this checkout (main), on the shared dev deployment:
+Starting the local stack in the background…
+Teak dev stack for this checkout (main): the web app on a local teak-api, Core Worker
+and WorkOS emulator.
   Running at «f:http://localhost:3000». Stop it with «p:bun run dev --stop».
-  Sign in as «p:dev+you@example.org» (WorkOS staging); its vault is seeded with sample cards.
-  Ports: web 3000, docs 3001, extension 3003.
+  Sign in as «p:dev+you@example.org» (WorkOS emulator); its vault is seeded with sample cards.
+  Ports: web 3000, teak-api 4104, Core Worker 4102, docs 3001, extension 3003.
 
 «r:~/teak» bun run doctor
   «g:✓» node-version: Node matches the pinned version
   «g:✓» deps-lock: node_modules was installed from this bun.lock
-  «g:✓» convex-isolation: the shared dev deployment
-  «g:✓» convex-generated: Convex generated bindings are present
-  «g:✓» target-readiness: web Convex and WorkOS configuration is valid
+  «g:✓» env-audit: environment contract audit passed
+  «g:✓» dotenv-hygiene: local dotenv state is clean
+  «g:✓» target-readiness: apps/web/.env.local is valid (bun run dev overrides its URLs)
   «m:~» ports: this checkout's stack is running at http://localhost:3000
 
 «r:~/teak» ▌`
@@ -433,7 +434,7 @@ const connector = (label: string) =>
 const architecture = () => `
   <div class="diagram">
     <h2>How Teak fits together</h2>
-    <p>Every app talks to one Convex backend; one Cloudflare Worker handles files, background work and email.</p>
+    <p>Every app talks to teak-api; the Core Worker handles files, background work and email.</p>
     <div class="body">
     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px">
       ${[
@@ -450,12 +451,12 @@ const architecture = () => `
         )
         .join("")}
     </div>
-    ${connector("Convex queries and mutations · REST API and MCP")}
+    ${connector("App API · REST API and MCP")}
     <div style="display:grid;grid-template-columns:280px 1fr 280px;gap:20px;align-items:stretch">
       ${node("key", "WorkOS AuthKit", "Sign-in for every surface, in every environment")}
       <div class="node accent" style="padding:24px 26px">
         <div class="ic">${icon("database", 24)}</div>
-        <div><strong>Convex</strong><span>Schema, queries, mutations and actions, the REST API and MCP server, the workflow dispatch outbox and keyword search</span></div>
+        <div><strong>teak-api</strong><span>Hono, Drizzle and a SQLite Durable Object per account with D1 for shared tables: the app API, the REST API and MCP server, the workflow dispatch outbox and keyword search</span></div>
       </div>
       ${node("mail", "Email Routing", "Save by email: mail to save@ reaches the Core Worker")}
     </div>
@@ -481,11 +482,10 @@ const architecture = () => `
   </div>`;
 
 const STEPS = [
-  ["Internal function", "packages/convex/publicApi*.ts"],
-  ["HTTP handler", "publicApi/http/*.ts"],
-  ["Route and OPTIONS", "http.ts"],
-  ["OpenAPI operation", "shared/publicApiOpenApi/"],
-  ["MCP tool", "mcp/tools.ts"],
+  ["Operation", "packages/shared/publicApiContract.ts"],
+  ["teak-api handler", "apps/api-worker/src/reads/v1 · writes/v1"],
+  ["OpenAPI operation", "packages/shared/publicApiOpenApi/"],
+  ["MCP tool", "packages/shared/mcp/catalog.ts"],
   ["SDK method", "packages/sdk/src/index.ts"],
   ["CLI command", "apps/cli/src/index.ts"],
   ["Parity row", "scripts/repo/public-parity.ts"],
@@ -495,15 +495,15 @@ const addingAFeature = () => `
   <div class="diagram">
     <h2>One feature, every surface</h2>
     <p>A public API feature ships on MCP, the SDK and the CLI in the same pull request, in this order.</p>
-    <div class="body"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:30px 34px">
+    <div class="body"><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 34px">
       ${STEPS.map(
         (
           [title, file],
           i
-        ) => `<div class="node${i === 7 ? " accent" : ""}" style="flex-direction:column;gap:12px;position:relative;min-height:176px">
-          <div class="ic" style="${i === 7 ? "" : "background:oklch(0.58 0.22 27 / 0.1);color:var(--primary)"};font-weight:700;font-size:21px">${i + 1}</div>
-          <div><strong>${title}</strong><code>${file}</code></div>
-          ${i % 4 === 3 ? "" : `<div style="position:absolute;right:-34px;top:50%;transform:translateY(-50%);width:34px">${arrow("right", 24)}</div>`}
+        ) => `<div class="node${i === STEPS.length - 1 ? " accent" : ""}" style="flex-direction:column;gap:12px;position:relative;min-height:176px">
+          <div class="ic" style="${i === STEPS.length - 1 ? "" : "background:oklch(0.58 0.22 27 / 0.1);color:var(--primary)"};font-weight:700;font-size:21px">${i + 1}</div>
+          <div style="min-width:0"><strong>${title}</strong><code>${file.replaceAll("/", "/<wbr>")}</code></div>
+          ${i % 4 === 3 || i === STEPS.length - 1 ? "" : `<div style="position:absolute;right:-34px;top:50%;transform:translateY(-50%);width:34px">${arrow("right", 24)}</div>`}
         </div>`
       ).join("")}
     </div>
@@ -520,7 +520,7 @@ const selfHosting = () => `
     <div class="body">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px">
       ${node("globe", "Web app", "<code>apps/web</code> on Cloudflare Workers<br><i class='tag req'>Required</i>")}
-      ${node("database", "Convex deployment", "Data, functions, REST API and MCP<br><i class='tag req'>Required</i>", "accent")}
+      ${node("database", "teak-api", "Data, the app API, REST API and MCP<br><i class='tag req'>Required</i>", "accent")}
       ${node("key", "WorkOS AuthKit", "Email and password, plus Google or Apple<br><i class='tag req'>Required</i>")}
     </div>
     ${connector("Workflow dispatch · signed URLs for files")}
@@ -554,14 +554,9 @@ const LAYERS = [
     "apps/core-worker/src",
   ],
   [
-    "Convex on the real database",
-    "convex-test on Vitest",
-    "packages/convex/edge",
-  ],
-  [
-    "Convex function logic",
-    "bun test + test helpers",
-    "packages/convex/__tests__",
+    "teak-api reads, writes and the workflow gateway",
+    "bun test on a bun:sqlite vault and D1",
+    "apps/api-worker/src",
   ],
   ["Pure functions", "bun test", "beside the code"],
 ];

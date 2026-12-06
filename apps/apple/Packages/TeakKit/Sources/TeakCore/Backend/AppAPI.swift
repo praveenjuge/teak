@@ -1,12 +1,12 @@
 import Foundation
 
-public protocol ConvexCaller: Sendable {
-    func query<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs) async throws -> T
-    func mutation<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs) async throws -> T
-    func action<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs) async throws -> T
+public protocol AppCaller: Sendable {
+    func query<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T
+    func mutation<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T
+    func action<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T
 }
 
-public struct ConvexVoid: Decodable, Sendable {
+public struct AppVoid: Decodable, Sendable {
     public init() {}
     public init(from decoder: any Decoder) throws {}
 }
@@ -32,7 +32,7 @@ public struct URLSessionTransport: HTTPTransport {
 /// The backend over the app API: `POST /app/<module>/<name>` runs one of the functions the apps call, with its
 /// arguments as the JSON body, signed in with the session's access token. It answers with the function's own
 /// result, and a failure as `{ code, error, data }`, where `data` is a function error's own fields.
-public struct AppAPI: ConvexCaller {
+public struct AppAPI: AppCaller {
     /// The session's access token, a fresh one when `forceRefresh`; nil when signed out.
     public typealias TokenProvider = @Sendable (_ forceRefresh: Bool) async throws -> String?
 
@@ -49,15 +49,15 @@ public struct AppAPI: ConvexCaller {
         self.token = token
     }
 
-    public func query<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs = [:]) async throws -> T {
+    public func query<T: Decodable & Sendable>(_ name: String, _ args: AppArgs = [:]) async throws -> T {
         try await call(name, args)
     }
 
-    public func mutation<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs = [:]) async throws -> T {
+    public func mutation<T: Decodable & Sendable>(_ name: String, _ args: AppArgs = [:]) async throws -> T {
         try await call(name, args)
     }
 
-    public func action<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs = [:]) async throws -> T {
+    public func action<T: Decodable & Sendable>(_ name: String, _ args: AppArgs = [:]) async throws -> T {
         try await call(name, args)
     }
 
@@ -66,13 +66,13 @@ public struct AppAPI: ConvexCaller {
         baseURL.appending(path: "app/" + name.replacingOccurrences(of: ":", with: "/"))
     }
 
-    private func call<T: Decodable>(_ name: String, _ args: ConvexArgs) async throws -> T {
+    private func call<T: Decodable>(_ name: String, _ args: AppArgs) async throws -> T {
         try JSONDecoder().decode(T.self, from: try await raw(name, args))
     }
 
     /// The function's result as the JSON it came in, for a caller that compares answers before decoding them.
-    public func raw(_ name: String, _ args: ConvexArgs = [:]) async throws -> Data {
-        let body = try ConvexValue.object(args).jsonData()
+    public func raw(_ name: String, _ args: AppArgs = [:]) async throws -> Data {
+        let body = try JSONValue.object(args).jsonData()
         let sent = try await token(false)
         var (data, response) = try await send(name, body, token: sent)
         // An access token can expire between asking for it and using it.

@@ -1,22 +1,19 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { BulkCardAction } from "@teak/convex/shared/bulkCardActions";
-import { bulkItemProblem } from "@teak/convex/shared/bulkItems";
+import type { BulkCardAction } from "@teak/shared/bulkCardActions";
+import { bulkItemProblem } from "@teak/shared/bulkItems";
 import {
   explainInvalidCardSource,
   normalizeCardSource,
-} from "@teak/convex/shared/cardSource";
+} from "@teak/shared/cardSource";
 import {
   CARD_ERROR_CODES,
   type CardType,
   cardTypes,
-} from "@teak/convex/shared/constants";
-import type { BulkCardOperation } from "@teak/convex/shared/publicApiContract";
-import {
-  isSafeExternalUrl,
-  UnsafeUrlError,
-} from "@teak/convex/shared/utils/safeUrl";
+} from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
+import type { BulkCardOperation } from "@teak/shared/publicApiContract";
+import { isSafeExternalUrl, UnsafeUrlError } from "@teak/shared/utils/safeUrl";
 import type { ApiCardSource } from "../../auth/v1Caller";
-import { convexId, ReadError } from "../../reads/appApi";
+import { documentId, ReadError } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { applyCardAction, normalizeBulkTags } from "../cards/bulk";
 import { createCardForUser } from "../cards/createCard";
@@ -36,7 +33,7 @@ import {
 
 type CardDoc = Doc<"cards">;
 
-const isCardId = (value: string) => convexId().safeParse(value).success;
+const isCardId = (value: string) => documentId().safeParse(value).success;
 
 const bulkItemTags = (payload: Record<string, unknown>) =>
   Array.isArray(payload.tags)

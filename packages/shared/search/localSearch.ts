@@ -1,0 +1,378 @@
+import type { CardType } from "../constants";
+import { normalizeHueFilters, normalizeVisualStyleFilters } from "../constants";
+import type { Doc } from "../model";
+import { isCardHidden, isHiddenTagList, tagKey } from "../tags";
+import type { WithTranscript } from "../types";
+import { normalizeHexFilters } from "../utils/colorUtils";
+import type { CreatedAtRange } from "../utils/timeSearch";
+import { cardSiteHost } from "../utils/urlHost";
+import { SEARCH_LOCAL_SEARCH_CACHE_LIMIT } from "./constants";
+import {
+  expressionFolderNames,
+  expressionHasWords,
+  expressionReadsImageText,
+  expressionRevealTags,
+  expressionWantsArchived,
+  matchesExpression,
+} from "./expression";
+import {
+  matchesDoneState,
+  matchesImageText,
+  matchesPriceBounds,
+  matchesSearchPhrases,
+  parseSearchQuery,
+} from "./qualifiers";
+import { buildCardSearchText } from "./searchText";
+import {
+  type CardListSort,
+  compareCardsBySavedAt,
+  keepsServerOrder,
+  savedAtOf,
+} from "./sort";
+import { tokenizeSearchInput } from "./tokenization";
+import { matchesVisualFilters } from "./visualFilters";
+
+export interface LocalSearchFilters {
+  createdAtRange?: CreatedAtRange;
+  favoritesOnly?: boolean;
+  hexFilters?: string[];
+  hueFilters?: string[];
+  searchTerms?: string;
+  showArchivedOnly?: boolean;
+  showTrashOnly?: boolean;
+  sort?: CardListSort;
+  styleFilters?: string[];
+  tag?: string;
+  /**
+   * The server already matched these cards to these words. A card with
+   * text the client doesn't have (text inside its file, or a transcript or
+   * image text a list leaves out) and a card the server marks
+   * `matchedByMeaning`, which matched the search's meaning rather than its
+   * words, don't have their words and phrases checked again, and a card
+   * whose image text was left out keeps its `text:` match; every other card,
+   * and every other filter, still is.
+   */
+  textMatchedByServer?: boolean;
+  types?: CardType[];
+}
+
+type ListedCard = WithTranscript<Doc<"cards">> & {
+  hasOcrText?: true;
+  matchedByMeaning?: true;
+};
+
+const lacksOcrText = (card: ListedCard) =>
+  card.hasOcrText === true && card.aiOcrText === undefined;
+
+const lacksMatchedText = (card: ListedCard) =>
+  card.hasExtractedText === true ||
+  card.matchedByMeaning === true ||
+  (card.aiTranscriptCharCount !== undefined &&
+    card.aiTranscript === undefined) ||
+  lacksOcrText(card);
+
+export const tokenizeSearchQuery = (query: string) =>
+  tokenizeSearchInput(query).map((term) => term.toLowerCase());
+
+// Cards from a query result are never mutated (an edit arrives as a new
+// object), so each card's text is built once rather than on every keystroke.
+const fieldTextCache = new WeakMap<WithTranscript<Doc<"cards">>, string>();
+const searchableTextCache = new WeakMap<WithTranscript<Doc<"cards">>, string>();
+
+/** The server's search text for a card: each field on its own line. */
+const cardFieldText = (card: WithTranscript<Doc<"cards">>) => {
+  let text = fieldTextCache.get(card);
+  if (text === undefined) {
+    text = buildCardSearchText(card, undefined, card.aiTranscript);
+    fieldTextCache.set(card, text);
+  }
+  return text;
+};
+
+export const buildSearchableText = (card: WithTranscript<Doc<"cards">>) => {
+  let text = searchableTextCache.get(card);
+  if (text === undefined) {
+    text = cardFieldText(card).toLowerCase();
+    searchableTextCache.set(card, text);
+  }
+  return text;
+};
+
+const tagKeysCache = new WeakMap<Doc<"cards">, Set<string>>();
+
+const buildTagKeys = (card: Doc<"cards">) => {
+  let keys = tagKeysCache.get(card);
+  if (keys === undefined) {
+    keys = new Set([...(card.tags ?? []), ...(card.aiTags ?? [])].map(tagKey));
+    tagKeysCache.set(card, keys);
+  }
+  return keys;
+};
+
+export const filterLocalCards = (
+  cards: Doc<"cards">[],
+  {
+    searchTerms = "",
+    types,
+    styleFilters,
+    hueFilters,
+    hexFilters,
+    favoritesOnly = false,
+    showTrashOnly = false,
+    showArchivedOnly = false,
+    createdAtRange,
+    sort = "newest",
+    tag,
+    textMatchedByServer = false,
+  }: LocalSearchFilters
+) => {
+  const parsed = parseSearchQuery(searchTerms);
+  const terms = tokenizeSearchQuery(parsed.terms.join(" "));
+  const tagKeys = [tagKey(tag ?? ""), ...parsed.tags].filter(Boolean);
+  const revealsHidden = isHiddenTagList(tagKeys);
+  const { expression } = parsed;
+  const revealTags = revealsHidden ? [] : expressionRevealTags(expression);
+  const archivedOnly = showArchivedOnly || parsed.archived;
+  const includesArchived = !archivedOnly && expressionWantsArchived(expression);
+  // The client can't tell which folder a name means, so a card the server
+  // matched keeps the server's answer, and a cached card never matches.
+  const expressionUsesFolders = expressionFolderNames(expression).length > 0;
+  const expressionReadsWords = expressionHasWords(expression);
+  const expressionReadsOcr = expressionReadsImageText(expression);
+  const normalizedStyles = normalizeVisualStyleFilters(styleFilters);
+  const normalizedHues = normalizeHueFilters(hueFilters);
+  const normalizedHexes = normalizeHexFilters(hexFilters).normalized;
+
+  return cards
+    .filter((card) => {
+      const cardTags = buildTagKeys(card);
+      if (
+        isCardHidden(card) &&
+        !(
+          revealsHidden ||
+          revealTags.some((revealTag) => cardTags.has(tagKey(revealTag)))
+        )
+      ) {
+        return false;
+      }
+      if (showTrashOnly) {
+        if (card.isDeleted !== true) {
+          return false;
+        }
+        if (parsed.archived && card.isArchived !== true) {
+          return false;
+        }
+      } else if (
+        card.isDeleted ||
+        !(includesArchived || (card.isArchived === true) === archivedOnly)
+      ) {
+        return false;
+      }
+
+      if (types && types.length > 0 && !types.includes(card.type)) {
+        return false;
+      }
+      if (parsed.types.length > 0 && !parsed.types.includes(card.type)) {
+        return false;
+      }
+      if (
+        !(
+          (textMatchedByServer && lacksOcrText(card)) ||
+          matchesImageText(card.aiOcrText, parsed.ocrTexts)
+        )
+      ) {
+        return false;
+      }
+      if (!matchesDoneState(card, parsed)) {
+        return false;
+      }
+      if (
+        parsed.prices.length > 0 &&
+        !(
+          card.type === "link" &&
+          matchesPriceBounds(
+            card.metadata?.linkCategory?.price?.amount,
+            parsed.prices
+          )
+        )
+      ) {
+        return false;
+      }
+
+      if (!tagKeys.every((key) => cardTags.has(key))) {
+        return false;
+      }
+
+      const host = cardSiteHost(card);
+      if (parsed.sites.length > 0 && !(host && parsed.sites.includes(host))) {
+        return false;
+      }
+
+      if (
+        !matchesVisualFilters(card, {
+          styleFilters: normalizedStyles,
+          hueFilters: normalizedHues,
+          hexFilters: normalizedHexes,
+        })
+      ) {
+        return false;
+      }
+
+      if ((favoritesOnly || parsed.favorite) && card.isFavorited !== true) {
+        return false;
+      }
+      if (parsed.pinned && card.pinPosition === undefined) {
+        return false;
+      }
+
+      // Date words bound when the card was last saved.
+      if (
+        createdAtRange &&
+        (savedAtOf(card) < createdAtRange.start ||
+          savedAtOf(card) >= createdAtRange.end)
+      ) {
+        return false;
+      }
+
+      if (
+        (textMatchedByServer && lacksMatchedText(card)) ||
+        (terms.length === 0 && parsed.phrases.length === 0 && !expression)
+      ) {
+        return true;
+      }
+      // Words or image text in an expression can't be checked against text
+      // the cache doesn't hold, so such a card waits for the server's answer.
+      if (
+        (expressionReadsWords && lacksMatchedText(card)) ||
+        (expressionReadsOcr && lacksOcrText(card))
+      ) {
+        return false;
+      }
+
+      const searchableText = buildSearchableText(card);
+      // A phrase never spans two fields, as on the server.
+      const fieldText = cardFieldText(card);
+      return (
+        terms.every((term) => searchableText.includes(term)) &&
+        (parsed.phrases.length === 0 ||
+          matchesSearchPhrases(fieldText, parsed.phrases)) &&
+        (!expression ||
+          (expressionUsesFolders
+            ? textMatchedByServer
+            : matchesExpression(
+                expression,
+                card,
+                fieldText,
+                {
+                  folder: () => false,
+                  hasTag: (tag) => cardTags.has(tagKey(tag)),
+                  host,
+                },
+                isCardHidden(card) && !revealsHidden
+              )))
+      );
+    })
+    .sort((a, b) =>
+      keepsServerOrder(sort) ? 0 : compareCardsBySavedAt(a, b, sort)
+    );
+};
+
+export function mergeCardsIntoLocalSearchCache(
+  previousCards: Doc<"cards">[],
+  incomingCards: Doc<"cards">[],
+  cacheLimit = SEARCH_LOCAL_SEARCH_CACHE_LIMIT
+) {
+  if (incomingCards.length === 0) {
+    return previousCards;
+  }
+
+  const cacheById = new Map(previousCards.map((card) => [card._id, card]));
+  let changed = false;
+
+  for (const card of incomingCards) {
+    const existing = cacheById.get(card._id);
+    if (!existing || existing.updatedAt !== card.updatedAt) {
+      cacheById.set(card._id, card);
+      changed = true;
+    }
+  }
+
+  if (!changed) {
+    return previousCards;
+  }
+
+  const merged = Array.from(cacheById.values());
+  if (merged.length <= cacheLimit) {
+    return merged;
+  }
+
+  return merged
+    .sort((a, b) => savedAtOf(b) - savedAtOf(a))
+    .slice(0, cacheLimit);
+}
+
+export function pruneCardsMissingFromRemote(
+  cachedCards: Doc<"cards">[],
+  previousRemoteIds: ReadonlySet<string>,
+  nextRemoteCards: Doc<"cards">[]
+) {
+  if (previousRemoteIds.size === 0 || cachedCards.length === 0) {
+    return cachedCards;
+  }
+
+  const nextRemoteIds = new Set<string>(
+    nextRemoteCards.map((card) => card._id)
+  );
+  const pruned = cachedCards.filter(
+    (card) => !previousRemoteIds.has(card._id) || nextRemoteIds.has(card._id)
+  );
+
+  return pruned.length === cachedCards.length ? cachedCards : pruned;
+}
+
+export function mergeLocalAndRemoteSearchResults(
+  remoteCards: Doc<"cards">[],
+  localSearchResults: Doc<"cards">[],
+  hasActiveSearch: boolean,
+  sort?: CardListSort
+) {
+  if (keepsServerOrder(sort)) {
+    if (!hasActiveSearch || localSearchResults.length === 0) {
+      return remoteCards;
+    }
+    const remoteIds = new Set(remoteCards.map((card) => card._id));
+    return [
+      ...remoteCards,
+      ...localSearchResults.filter((card) => !remoteIds.has(card._id)),
+    ];
+  }
+  const ordered = (cards: Doc<"cards">[]) =>
+    sort
+      ? [...cards].sort((left, right) =>
+          compareCardsBySavedAt(left, right, sort)
+        )
+      : cards;
+
+  if (!hasActiveSearch) {
+    return ordered(remoteCards);
+  }
+
+  if (remoteCards.length === 0) {
+    return ordered(localSearchResults);
+  }
+
+  if (localSearchResults.length === 0) {
+    return ordered(remoteCards);
+  }
+
+  const localIds = new Set(localSearchResults.map((card) => card._id));
+  const merged = [...localSearchResults];
+
+  for (const card of remoteCards) {
+    if (!localIds.has(card._id)) {
+      merged.push(card);
+    }
+  }
+
+  return ordered(merged);
+}

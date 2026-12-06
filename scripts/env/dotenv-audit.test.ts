@@ -8,7 +8,6 @@ import {
   hasDotenvErrors,
 } from "./dotenv-audit.ts";
 
-const POISON_DEPLOY_KEY = "-poison-deploy-key-value-9f3c";
 const POISON_PASSWORD = "poison-e2e-password-7a1e";
 
 let roots: string[] = [];
@@ -40,7 +39,7 @@ describe("dotenv-audit", () => {
   test("clean tree reports no findings", () => {
     const root = makeRoot({
       "apps/web/.env.local":
-        "VITE_PUBLIC_CONVEX_URL=http://127.0.0.1:3210\nVITE_PUBLIC_CONVEX_SITE_URL=http://127.0.0.1:3211\n",
+        "VITE_PUBLIC_API_URL=http://localhost:4104\nVITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/callback\n",
     });
     expect(auditDotenv(root)).toEqual([]);
   });
@@ -53,31 +52,6 @@ describe("dotenv-audit", () => {
       "error:deleted-alias:apps/web/.env.local:PROD_SITE_URL"
     );
     expect(hasDotenvErrors(auditDotenv(root))).toBe(true);
-  });
-
-  test("production selectors in local files are errors", () => {
-    const root = makeRoot({
-      "packages/convex/.env.local":
-        "CONVEX_DEPLOYMENT=prod:restless-giraffe-123\n",
-      "apps/web/.env.local": `CONVEX_DEPLOY_KEY=${POISON_DEPLOY_KEY}\n`,
-    });
-    const found = kinds(root);
-    expect(found).toContain(
-      "error:production-selector:packages/convex/.env.local:CONVEX_DEPLOYMENT"
-    );
-    expect(found).toContain(
-      "error:production-selector:apps/web/.env.local:CONVEX_DEPLOY_KEY"
-    );
-  });
-
-  test("legacy root dotenv production selectors are warnings", () => {
-    const root = makeRoot({
-      ".env.local": `CONVEX_DEPLOY_KEY=${POISON_DEPLOY_KEY}\n`,
-    });
-    expect(kinds(root)).toEqual([
-      "warn:production-selector:.env.local:CONVEX_DEPLOY_KEY",
-    ]);
-    expect(hasDotenvErrors(auditDotenv(root))).toBe(false);
   });
 
   test("release-only credentials in local files are wrong-scope", () => {
@@ -100,13 +74,11 @@ describe("dotenv-audit", () => {
 
   test("report never contains secret values", () => {
     const root = makeRoot({
-      ".env.local": `CONVEX_DEPLOY_KEY=${POISON_DEPLOY_KEY}\n`,
-      "apps/web/.env.local": `WORKOS_COOKIE_PASSWORD=${POISON_PASSWORD}\nCONVEX_DEPLOYMENT=prod:should-stay-hidden\n`,
+      "apps/web/.env.local": `WORKOS_COOKIE_PASSWORD=${POISON_PASSWORD}\nTEAK_TYPO_SECRET=${POISON_PASSWORD}\n`,
+      "apps/extension/.env.local": `CHROME_CLIENT_SECRET=${POISON_PASSWORD}\n`,
     });
     const serialized = JSON.stringify(buildDotenvReport(root));
-    expect(serialized).not.toContain(POISON_DEPLOY_KEY);
     expect(serialized).not.toContain(POISON_PASSWORD);
-    expect(serialized).not.toContain("prod:should-stay-hidden");
-    expect(serialized).toContain("CONVEX_DEPLOY_KEY");
+    expect(serialized).toContain("TEAK_TYPO_SECRET");
   });
 });

@@ -14,8 +14,8 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
 import { useTranslations } from "@teak/i18n/react";
+import type { Doc, Id } from "@teak/shared/model";
 import type { KeyboardEvent } from "react";
 import { useMemo, useRef, useState } from "react";
 import { Pin } from "vadivam-react";

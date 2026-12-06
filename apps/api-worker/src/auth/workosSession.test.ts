@@ -21,7 +21,7 @@ describe("verifyWorkosSession", () => {
     });
   });
 
-  test("passes on every claim of the token, as Convex's identity carries them", async () => {
+  test("passes on every claim of the token", async () => {
     const verified = await verifyWorkosSessionClaims(
       await authKit.sign({ email: "reader@example.com", name: "Reader" }),
       { clientId: CLIENT_ID, keySet: authKit.keySet }

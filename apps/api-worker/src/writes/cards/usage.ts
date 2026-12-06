@@ -1,18 +1,17 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   CARD_ERROR_CODES,
   CARD_ERROR_MESSAGES,
   FREE_TIER_LIMIT,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
 import { asc, eq, isNull } from "drizzle-orm";
 import { cards, userCardUsage, userCardUsageShards } from "../../vault/schema";
 import { refuse, type WriteContext } from "../context";
 
 // The free plan's card count (`card/cardUsage.ts`): a usage row and, once
 // sharded, 16 base shards that fill up to the limit and 8 overflow shards
-// for Pro. Convex shards the count so parallel saves rarely touch the same
-// row; a vault has no such contention, but keeps the rows exactly as Convex
-// does, so the copy, the reads and a move back all agree on them.
+// for Pro. A vault has no write contention to shard for, but the rows keep
+// this stored shape, so the reads and the writes agree on them.
 
 type UsageDoc = Doc<"userCardUsage">;
 type ShardDoc = Doc<"userCardUsageShards">;

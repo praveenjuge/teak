@@ -2,10 +2,10 @@ package com.praveenjuge.teak.core.data.repository
 
 import android.content.Context
 import com.praveenjuge.teak.core.data.catchingFailures
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
-import com.praveenjuge.teak.core.data.convex.mutation
-import com.praveenjuge.teak.core.data.convex.subscribe
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.i18n.AppLanguage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,9 +30,9 @@ interface LanguageRepository {
 }
 
 @Singleton
-class ConvexLanguageRepository @Inject constructor(
+class DefaultLanguageRepository @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val convex: ConvexApi,
+    private val api: AppApi,
 ) : LanguageRepository {
     private val _current = MutableStateFlow(AppLanguage.current(context))
     override val current: StateFlow<String> = _current.asStateFlow()
@@ -54,7 +54,7 @@ class ConvexLanguageRepository @Inject constructor(
 
     override suspend fun follow() {
         AppLanguage.systemChoice(context)?.let { _current.value = it }
-        convex.subscribe(ConvexFunctions.getPreferences).collect { result ->
+        api.subscribe(AppFunctions.getPreferences).collect { result ->
             val code = result.getOrNull()?.locale?.takeIf { it in AppLanguage.codes } ?: return@collect
             // A language picked in the system's list wins until the account has it; each update retries.
             AppLanguage.systemChoice(context)?.let { picked ->
@@ -71,7 +71,7 @@ class ConvexLanguageRepository @Inject constructor(
     }
 
     private suspend fun save(code: String) {
-        convex.mutation(ConvexFunctions.setLocale, mapOf("locale" to code))
+        api.mutation(AppFunctions.setLocale, mapOf("locale" to code))
         lastSeen = code
     }
 

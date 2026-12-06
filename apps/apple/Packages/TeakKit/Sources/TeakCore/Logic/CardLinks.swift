@@ -1,7 +1,7 @@
 import Foundation
 
 /// `[[Title|teak:<cardId>]]` links between cards, written in a text card's
-/// Markdown. A port of `packages/convex/shared/cardLinks.ts`: lengths and
+/// Markdown. A port of `packages/shared/cardLinks.ts`: lengths and
 /// indexes are UTF-16 units, as in JavaScript, so both sides cut titles and
 /// find tokens at the same places.
 public enum CardLinks {

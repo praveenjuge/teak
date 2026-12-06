@@ -89,8 +89,8 @@ describe("runCommand", () => {
     }
   });
 
-  // The Convex CLI exits while its local backend may still hold port 3210;
-  // the next command must not find that backend running.
+  // A CLI may exit while a server it started still holds a port; the next
+  // command must not find that server running.
   test("a normal exit stops descendants the command left running", async () => {
     const result = await runCommand([
       "sh",

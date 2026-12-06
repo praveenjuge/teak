@@ -15,7 +15,7 @@ Typing `[[` in a note links another card, stored as `[[Title|teak:<cardId>]]` an
 
 ## Driving it with e2e MCP
 
-Preconditions: the `card-links` and `backlinks` packs are Convex-only ([README](./README.md), "Seeding a pack"); locally make the cards by hand or report the step unreachable. Pills and "Linked from" update within a second of a save.
+Preconditions: no seed makes the `card-links` and `backlinks` packs ([README](./README.md), "Seeding a pack"); locally make the cards by hand or report the step unreachable. Pills and "Linked from" update within a second of a save.
 
 Steps:
 

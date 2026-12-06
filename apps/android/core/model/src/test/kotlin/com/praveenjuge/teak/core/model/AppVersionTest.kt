@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Runs the rows in `appVersions.json`, which `packages/convex/__tests__/shared/appVersions.test.ts` runs too. */
+/** Runs the rows in `appVersions.json`, which `packages/shared/__tests__/appVersions.test.ts` runs too. */
 class AppVersionTest {
     @Serializable
     private data class Row(val current: String, val minimum: String, val below: Boolean)

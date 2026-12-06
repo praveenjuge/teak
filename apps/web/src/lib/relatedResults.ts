@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { filterLocalCards } from "@teak/convex/shared";
+import { filterLocalCards } from "@teak/shared";
+import type { Doc } from "@teak/shared/model";
 
 type FilterOptions = NonNullable<Parameters<typeof filterLocalCards>[1]>;
 type ListedCard = Doc<"cards"> & { matchedByMeaning?: true };

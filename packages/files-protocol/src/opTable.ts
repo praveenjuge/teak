@@ -33,7 +33,6 @@ import type {
   FilesFinalizeImageParams,
   FilesFinalizeImageResult,
 } from "./ops";
-import type { DispatchParams, DispatchResult } from "./workflows";
 
 /** One object, by its key. */
 export interface FilesObjectKeyParams {
@@ -185,12 +184,12 @@ export type FilesExtractImportFilesResult = Array<{
 }>;
 
 /**
- * The user and deployment an op's Workers AI calls are counted against.
- * Any op may carry it beside its own params; the Worker takes it off
- * before the op reads them.
+ * The user an op's Workers AI calls are counted against. Any op may carry
+ * it beside its own params; the Worker takes it off before the op reads
+ * them.
  */
 export interface FilesAiUsageAttribution {
-  aiUsage?: { convexSiteUrl: string; userId: string };
+  aiUsage?: { userId: string };
 }
 
 export interface FilesOpTypes<Params, Result> {
@@ -199,7 +198,7 @@ export interface FilesOpTypes<Params, Result> {
 }
 
 interface NetworkOpSpec<Params, Result> extends FilesOpTypes<Params, Result> {
-  /** How long Convex waits for the answer; `DEFAULT_OP_TIMEOUT_MS` without. */
+  /** How long teak-api waits for the answer; `DEFAULT_OP_TIMEOUT_MS` without. */
   readonly timeoutMs?: number;
 }
 
@@ -211,8 +210,8 @@ const networkOp = <Params, Result>(
 export const DEFAULT_OP_TIMEOUT_MS = 120_000;
 
 /**
- * Every op Convex sends to the Worker over HTTPS, at `FILES_OP_PATH`,
- * declared once: its params, its result and how long Convex waits for it.
+ * Every op teak-api sends to the Worker over HTTPS, at `FILES_OP_PATH`,
+ * declared once: its params, its result and how long teak-api waits for it.
  * The Worker adds the ops only it runs (`apps/core-worker/src/opSpecs.ts`)
  * and registers one handler per op (`apps/core-worker/src/ops.ts`).
  */
@@ -233,7 +232,6 @@ export const FILES_NETWORK_OP_SPECS = {
   >(),
   "delete-object": networkOp<FilesObjectKeyParams, { deleted: true }>(),
   "delete-objects": networkOp<{ keys: string[] }, { deleted: number }>(),
-  dispatch: networkOp<DispatchParams, DispatchResult>(60_000),
   "embed-upsert": networkOp<FilesEmbedUpsertParams, FilesEmbedUpsertResult>(
     60_000
   ),
@@ -298,7 +296,7 @@ export const FILES_NETWORK_OPS = Object.keys(
 export const isFilesNetworkOp = (value: unknown): value is FilesNetworkOp =>
   (FILES_NETWORK_OPS as readonly unknown[]).includes(value);
 
-/** How long Convex waits for a network op's answer. */
+/** How long teak-api waits for a network op's answer. */
 export const filesOpTimeoutMs = (op: FilesNetworkOp): number => {
   const spec: { timeoutMs?: number } = FILES_NETWORK_OP_SPECS[op];
   return spec.timeoutMs ?? DEFAULT_OP_TIMEOUT_MS;

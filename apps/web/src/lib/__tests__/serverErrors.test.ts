@@ -1,19 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { UNSUPPORTED_LOCALE_ERROR } from "@teak/convex/settings/preferences";
-import * as constants from "@teak/convex/shared/constants";
-import * as folders from "@teak/convex/shared/folders";
-import * as pins from "@teak/convex/shared/pins";
-import * as tags from "@teak/convex/shared/tags";
-import * as thumbnails from "@teak/convex/shared/thumbnails";
 import {
   createTeakTranslator,
   englishMessages,
   withEnglishFallback,
 } from "@teak/i18n";
 import german from "@teak/i18n/messages/de.json";
-import { ConvexError } from "convex/values";
+import { AppError } from "@teak/shared/appError";
+import * as constants from "@teak/shared/constants";
+import * as folders from "@teak/shared/folders";
+import * as pins from "@teak/shared/pins";
+import * as tags from "@teak/shared/tags";
+import * as thumbnails from "@teak/shared/thumbnails";
 import {
-  convexErrorData,
+  appErrorData,
   serverErrorMessage,
   translateServerMessage,
 } from "../serverErrors";
@@ -44,10 +43,11 @@ describe("serverErrorMessage", () => {
     expect(serverMessageTables.length).toBeGreaterThanOrEqual(5);
     for (const message of [
       ...serverMessageTables.flatMap((table) => Object.values(table)),
-      UNSUPPORTED_LOCALE_ERROR.message,
+      // teak-api's refusal of a language Settings doesn't offer.
+      "That language isn't available.",
       tagExistsMessage(" Web design "),
     ]) {
-      const error = new ConvexError({ code: "X", message });
+      const error = new AppError({ code: "X", message });
       expect(serverErrorMessage(english, error, "fallback")).toBe(message);
       expect(translateServerMessage(english, message)).toBe(message);
     }
@@ -61,7 +61,7 @@ describe("serverErrorMessage", () => {
       }),
       "errors"
     );
-    const error = new ConvexError({
+    const error = new AppError({
       code: "TAG_EXISTS",
       message: tagExistsMessage("Web design"),
     });
@@ -78,7 +78,7 @@ describe("serverErrorMessage", () => {
       }),
       "errors"
     );
-    const error = new ConvexError({
+    const error = new AppError({
       code: "DUPLICATE_NAME",
       message: FOLDER_ERROR_MESSAGES.DUPLICATE_NAME,
     });
@@ -88,7 +88,7 @@ describe("serverErrorMessage", () => {
   });
 
   test("a card code without a known message still translates", () => {
-    const error = new ConvexError({ code: "RATE_LIMITED" });
+    const error = new AppError({ code: "RATE_LIMITED" });
     expect(serverErrorMessage(english, error, "fallback")).toBe(
       CARD_ERROR_MESSAGES.RATE_LIMITED
     );
@@ -98,7 +98,7 @@ describe("serverErrorMessage", () => {
     expect(
       serverErrorMessage(
         english,
-        new ConvexError({ code: "NEW", message: "Something new" }),
+        new AppError({ code: "NEW", message: "Something new" }),
         "fallback"
       )
     ).toBe("Something new");
@@ -108,17 +108,15 @@ describe("serverErrorMessage", () => {
   });
 });
 
-describe("convexErrorData", () => {
-  test("reads a ConvexError's code and message, and nothing else", () => {
+describe("appErrorData", () => {
+  test("reads a AppError's code and message, and nothing else", () => {
     expect(
-      convexErrorData(new ConvexError({ code: "CONFLICT", message: "Taken" }))
+      appErrorData(new AppError({ code: "CONFLICT", message: "Taken" }))
     ).toEqual({ code: "CONFLICT", message: "Taken" });
-    expect(
-      convexErrorData(new ConvexError({ code: 7, message: null }))
-    ).toEqual({});
-    expect(convexErrorData(new Error("network"))).toEqual({});
-    expect(convexErrorData("boom")).toEqual({});
-    expect(convexErrorData(undefined)).toEqual({});
+    expect(appErrorData(new AppError({ code: 7, message: null }))).toEqual({});
+    expect(appErrorData(new Error("network"))).toEqual({});
+    expect(appErrorData("boom")).toEqual({});
+    expect(appErrorData(undefined)).toEqual({});
   });
 });
 
@@ -130,7 +128,7 @@ describe("folder dialog errors", () => {
   test.each(Object.entries(FOLDER_ERROR_MESSAGES))(
     "%s reads in the viewer's language",
     (code, message) => {
-      const kept = convexErrorData(new ConvexError({ code, message })).message;
+      const kept = appErrorData(new AppError({ code, message })).message;
       expect(kept).toBe(message);
       const shown = translateServerMessage(de, kept ?? "");
       expect(shown).not.toBe(message);

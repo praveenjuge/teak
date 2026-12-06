@@ -1,25 +1,19 @@
 import {
-  buildInboundEmailSigningPayload,
   cutUtf16,
-  hmacSha256Hex,
   INBOUND_EMAIL_FIELD_MAX_CHARS,
-  INBOUND_EMAIL_HEADERS,
   INBOUND_EMAIL_MAX_BODY_BYTES,
   type InboundEmailPayload,
-  sha256Hex,
 } from "@teak/files-protocol";
 import type { Email } from "postal-mime";
 import type { SelectedAttachment } from "./attachments";
 
-// The request Convex receives for a message, and its signature. Convex checks
-// the signature over the exact body and a timestamp within five minutes, so a
-// captured request can't be replayed later or sent to another route.
+// The request teak-api receives for a message.
 
 export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 /**
  * MAX_BODY_BYTES, or the default when unset or not a positive integer, and
- * never more than both bodies can carry within Convex's request limit.
+ * never more than both bodies can carry within teak-api's request limit.
  */
 export const maxBodyBytes = (configured: string | undefined): number => {
   const value = Number(configured);
@@ -80,21 +74,3 @@ export const buildPayload = (
       : null,
   v: 1,
 });
-
-export const signedHeaders = async (
-  secret: string,
-  path: string,
-  body: string,
-  nowMs: number
-): Promise<Record<string, string>> => {
-  const timestamp = String(Math.floor(nowMs / 1000));
-  const signature = await hmacSha256Hex(
-    secret,
-    buildInboundEmailSigningPayload(path, timestamp, await sha256Hex(body))
-  );
-  return {
-    "content-type": "application/json",
-    [INBOUND_EMAIL_HEADERS.signature]: signature,
-    [INBOUND_EMAIL_HEADERS.timestamp]: timestamp,
-  };
-};

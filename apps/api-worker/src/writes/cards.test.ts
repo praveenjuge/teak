@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, setSystemTime, test } from "bun:test";
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import {
   doc,
   type Scenario,
@@ -12,9 +12,8 @@ import * as vault from "../vault/schema";
 import { VaultDocs } from "./store";
 
 // The app API's card mutations in a test vault, and what each keeps in step
-// with the card in the same transaction, as Convex's `onCardChanged` and its
-// scheduled follow-ups leave it: search rows and their FTS5 index, tag rows,
-// tag counts and the summary, folder rows and counts, card links, the
+// with the card in the same transaction: search rows and their FTS5 index, tag
+// rows, tag counts and the summary, folder rows and counts, card links, the
 // embedding ledger, the free plan's count and the outbox.
 
 let world: Scenario;

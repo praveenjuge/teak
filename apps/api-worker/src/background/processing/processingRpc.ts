@@ -1,12 +1,12 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import { CARD_RUN_STAGES, parseFilesKeyPrefix } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import {
   mergeProcessingStages,
   type ProcessingStatus,
   stageInProgress,
-} from "@teak/convex/shared/processingStatus";
-import { CARD_RUN_STAGES, parseFilesKeyPrefix } from "@teak/files-protocol";
+} from "@teak/shared/processingStatus";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
@@ -27,7 +27,7 @@ export const keyPrefixOf = (ctx: WriteContext) =>
 
 export const PROCESSING_RPC_GATEWAY: GatewayFunctions = {
   "card/processingRpc:getCardForProcessing": gateway.query(
-    z.strictObject({ cardId: convexId() }),
+    z.strictObject({ cardId: documentId() }),
     (ctx, { cardId }) => {
       const card = cardOf(ctx, cardId);
       return card ? { card, keyPrefix: keyPrefixOf(ctx) } : null;
@@ -36,7 +36,7 @@ export const PROCESSING_RPC_GATEWAY: GatewayFunctions = {
 
   "card/processingRpc:markStagesInProgress": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       stages: z.array(z.enum(CARD_RUN_STAGES)),
     }),
     (ctx, { cardId, stages }) => {
@@ -58,7 +58,7 @@ export const PROCESSING_RPC_GATEWAY: GatewayFunctions = {
 
   "ai/mutations:updateCardProcessing": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       processingStatus: processingStatusObject,
       type: cardType.optional(),
       metadataStatus: z.enum(["pending", "completed", "failed"]).optional(),

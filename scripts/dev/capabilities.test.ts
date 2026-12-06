@@ -6,7 +6,6 @@ import {
   checkRuntimeVersion,
   isInstallStale,
   markInstallFresh,
-  readConvexSelection,
   requiredNodeVersion,
 } from "./capabilities.ts";
 
@@ -32,24 +31,6 @@ describe("pinned versions", () => {
     expect(() => requiredNodeVersion({ node: ">=22" }, "bun@1.4.0")).toThrow(
       "engines.node"
     );
-  });
-});
-
-describe("readConvexSelection", () => {
-  test("prefers the environment over dotenv", () => {
-    const dir = mkdtempSync(join(tmpdir(), "teak-setup-"));
-    const dotenv = join(dir, ".env.local");
-    writeFileSync(dotenv, "CONVEX_DEPLOYMENT=dev:from-file\n");
-    expect(
-      readConvexSelection({ CONVEX_DEPLOYMENT: "dev:from-env" }, dotenv)
-    ).toEqual({ deployment: "dev:from-env", source: "env" });
-    expect(readConvexSelection({}, dotenv)).toEqual({
-      deployment: "dev:from-file",
-      source: "dotenv",
-    });
-    expect(readConvexSelection({}, join(dir, "absent"))).toEqual({
-      source: "none",
-    });
   });
 });
 

@@ -1,15 +1,15 @@
-import type { CardType } from "@teak/convex/shared/constants";
+import type { CardType } from "@teak/shared/constants";
 import {
   explainInvalidSmartFolderQuery,
   FOLDER_ERROR_MESSAGES,
   folderNameKey,
-} from "@teak/convex/shared/folders";
-import { resolveQuickSearchCommand } from "@teak/convex/shared/search/constants";
+} from "@teak/shared/folders";
+import { resolveQuickSearchCommand } from "@teak/shared/search/constants";
 import {
   expressionFolderNames,
   expressionRevealTags,
   matchesExpression,
-} from "@teak/convex/shared/search/expression";
+} from "@teak/shared/search/expression";
 import {
   matchesDoneState,
   matchesImageText,
@@ -18,16 +18,12 @@ import {
   type ParsedSearchQuery,
   parseSearchQuery,
   searchExpressionQualifiers,
-} from "@teak/convex/shared/search/qualifiers";
-import { buildCardSearchText } from "@teak/convex/shared/search/searchText";
-import { tokenizeSearchInput } from "@teak/convex/shared/search/tokenization";
-import {
-  isCardHidden,
-  isHiddenTagList,
-  tagKey,
-} from "@teak/convex/shared/tags";
-import { cardUrlHost } from "@teak/convex/shared/utils/urlHost";
-import { getDocumentSize, type Value } from "convex/values";
+} from "@teak/shared/search/qualifiers";
+import { buildCardSearchText } from "@teak/shared/search/searchText";
+import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
+import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { cardUrlHost } from "@teak/shared/utils/urlHost";
+import { documentSize, type Value } from "@teak/shared/wireValue";
 import { asc, desc, eq, isNull } from "drizzle-orm";
 import { cards, folders } from "../../vault/schema";
 import { ReadError } from "../appApi";
@@ -307,8 +303,8 @@ export const buildRuleMatcher = (
 
 /**
  * The newest cards not in Trash, as the preview's page reads them: up to
- * `PREVIEW_LIMIT`, and no more once `PREVIEW_BYTES` are read. Convex counts
- * each document's size as it reads it and ends the page after the one that
+ * `PREVIEW_LIMIT`, and no more once `PREVIEW_BYTES` are read. Each
+ * document's size counts as it is read, and the page ends after the one that
  * reaches the budget, so a library of large cards previews fewer of them.
  * `capped` says the page stopped before the end of the cards.
  */
@@ -317,8 +313,7 @@ const newestCards = (
 ): { capped: boolean; page: CardDoc[] } => {
   const page: CardDoc[] = [];
   let bytes = 0;
-  // A batch at a time, so the budget ends the read, as `maximumBytesRead`
-  // ends Convex's.
+  // A batch at a time, so the budget ends the read.
   while (page.length < PREVIEW_LIMIT) {
     const want = Math.min(PREVIEW_READ_BATCH, PREVIEW_LIMIT - page.length);
     const batch = documentsFrom<CardDoc>(
@@ -334,7 +329,7 @@ const newestCards = (
     );
     for (const card of batch) {
       page.push(card);
-      bytes += getDocumentSize(card as unknown as Record<string, Value>);
+      bytes += documentSize(card as unknown as Record<string, Value>);
       if (bytes >= PREVIEW_BYTES) {
         return { capped: true, page };
       }
@@ -343,7 +338,7 @@ const newestCards = (
       return { capped: false, page };
     }
   }
-  // A full page may have more after it, as Convex's paginate answers.
+  // A full page may have more after it.
   return { capped: true, page };
 };
 

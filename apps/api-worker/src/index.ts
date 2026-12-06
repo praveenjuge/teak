@@ -44,8 +44,7 @@ export class WorkflowGateway extends WorkerEntrypoint<Env> {
 /**
  * Save by email (src/inbound), for the Core Worker's email handler over the
  * `TEAK_API_INBOUND` service binding: never on the internet. It hands over
- * what it posts to Convex's `/inbound/email` and `/inbound/email/attachments`
- * and gets their answers back.
+ * an email or a stored attachment and gets an HTTP status and body back.
  */
 export class InboundEmail extends WorkerEntrypoint<Env> {
   async ingest(payload: unknown): Promise<InboundAnswer> {

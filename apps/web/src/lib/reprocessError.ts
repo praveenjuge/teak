@@ -1,6 +1,6 @@
 import type { TeakTranslator } from "@teak/i18n";
 import {
-  convexErrorData,
+  appErrorData,
   type ErrorsTranslator,
   translateServerMessage,
 } from "./serverErrors";
@@ -14,7 +14,7 @@ export function getReprocessErrorMessage(
   t: ReprocessTranslator,
   errors: ErrorsTranslator
 ): string {
-  const { code, message } = convexErrorData(error);
+  const { code, message } = appErrorData(error);
   return code && USER_FACING_CODES.has(code) && message?.trim()
     ? translateServerMessage(errors, message)
     : t("failed");

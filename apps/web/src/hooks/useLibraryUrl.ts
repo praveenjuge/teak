@@ -1,5 +1,5 @@
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { CARD_PARAM } from "@teak/convex/shared/webRoutes";
+import { CARD_PARAM } from "@teak/shared/webRoutes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { appSearchParams } from "@/lib/appSearch";
 import { folderPath } from "@/lib/folders";

@@ -1,10 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { api } from "@teak/convex";
-import { CHECKOUT_DONE_PARAM } from "@teak/convex/shared/polarPlans";
-import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
 import { useTranslations } from "@teak/i18n/react";
-import { getFunctionName } from "convex/server";
+import { api } from "@teak/shared/appApi";
+import { CHECKOUT_DONE_PARAM } from "@teak/shared/polarPlans";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { appQueryKey } from "@/lib/appQueryClient";
@@ -14,10 +13,7 @@ const POLL_MS = 2000;
 /** How long Plan waits for Pro before it stops reading. */
 const GIVE_UP_MS = 120_000;
 
-const CURRENT_USER_KEY = appQueryKey(
-  getFunctionName(api.auth.getCurrentUser),
-  {}
-);
+const CURRENT_USER_KEY = appQueryKey(api.auth.getCurrentUser, {});
 
 /**
  * Polar sends people back to Settings › Plan with `?checkout=success`, often

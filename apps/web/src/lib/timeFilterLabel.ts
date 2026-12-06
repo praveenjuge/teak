@@ -1,5 +1,5 @@
-import type { TimeFilter } from "@teak/convex/shared/utils/timeSearch";
 import type { TeakTranslator } from "@teak/i18n";
+import type { TimeFilter } from "@teak/shared/utils/timeSearch";
 
 const RELATIVE_KEYS = {
   Today: "today",

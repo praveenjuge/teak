@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import {
-  configureAnalytics,
-  resetAnalytics,
-} from "@teak/convex/shared/analytics";
+import { configureAnalytics, resetAnalytics } from "@teak/shared/analytics";
 import type { Root } from "react-dom/client";
 
 if (!GlobalRegistrator.isRegistered) {

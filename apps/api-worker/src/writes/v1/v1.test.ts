@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import {
   doc,
   type Scenario,
@@ -12,8 +12,8 @@ import * as vault from "../../vault/schema";
 import { serveWrite } from "../serve";
 import { respondIdempotently } from "./idempotency";
 
-// The `/v1` card writes in a test vault, answered as Convex's public API
-// answers them: statuses, error codes, bodies, idempotent replays.
+// The `/v1` card writes in a test vault: statuses, error codes, bodies,
+// idempotent replays.
 
 let world: Scenario;
 
@@ -29,7 +29,7 @@ const createNote = async (content: string) => {
 };
 
 describe("POST /v1/cards", () => {
-  test("refuses what Convex refuses, with its codes", async () => {
+  test("refuses invalid input with its error codes", async () => {
     const oversized = await writeV1(world, "createCard", {
       body: { cardType: "text", content: `${"a".repeat(512 * 1024)}b` },
     });
@@ -43,7 +43,7 @@ describe("POST /v1/cards", () => {
       error: "Unknown field `colour`",
     });
     // An uploaded file needs the Core Worker (src/background/uploads tests
-    // save one); without it the save fails as Convex's does.
+    // save one); without it the save fails.
     const upload = await writeV1(world, "createCard", {
       body: { fileKey: "k", fileName: "a.png", mimeType: "image/png" },
     });
@@ -74,7 +74,7 @@ describe("POST /v1/cards", () => {
     expect(reused.body.code).toBe("CONFLICT");
   });
 
-  test("answers a body that isn't JSON as Convex does", async () => {
+  test("answers a body that isn't JSON with a 400", async () => {
     const answer = await serveWrite(world.writeStores, world.env, {
       kind: "v1",
       body: "{not json",

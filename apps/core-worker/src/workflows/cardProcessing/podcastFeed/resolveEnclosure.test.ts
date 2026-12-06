@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { buildRawSelectorMap } from "@teak/convex/shared/linkCategory/enrichment";
+import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import { jsonResponse, socialFetch } from "../../../test/socialFetch";
 import { parseFeed } from "./feed";
 import {

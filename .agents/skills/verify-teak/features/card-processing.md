@@ -10,7 +10,7 @@ After a save, Teak settles the card's type in the background, adds AI tags and a
 - `processing-run` (**Run**): one Workflow instance per revision, `card-<cardId>-<rev>`.
 - `link-fetch-gave-up`: after "fetch link metadata" uses its 5 tries (renderer down, 5xx, 429, timeout), "save failed link preview" stores a failed preview, "categorize" and "generate metadata" still run, the run ends `complete`; a refresh keeps the stored preview ("keep link preview after refresh").
 - `processing-files` (**Files**, **Deleted files**): objects under the account's key prefix; a preview image refused with 429 or 5xx retries in "store link preview image" for ~7½ minutes (into `linkPreview.imageStorageKey`), a 404 or non-image doesn't.
-- `link-low-detail-screenshot` (**Low-detail screenshots**): under 32 KB for 1280×720 (`linkPreview.screenshotBytes`, `isLowDetailScreenshot` in `shared/screenshotDetail.ts`) the tile uses the text layout or the page's image; no size: kept.
+- `link-low-detail-screenshot` (**Low-detail screenshots**): under 32 KB for 1280×720 (`linkPreview.screenshotBytes`, `isLowDetailScreenshot` in `packages/shared/screenshotDetail.ts`) the tile uses the text layout or the page's image; no size: kept.
 - `processing-logs` (**Logs**, **Traces on the dev deployment**), `processing-crons` (**Crons**).
 
 ## How to get to it (user POV)
@@ -30,19 +30,18 @@ Preconditions: a local stack (dev, or E2E via `bun run dev --stop` then `bun run
 - **Logs.** `curl -X POST $X/local/observability/query -H 'content-type: application/json' -d '{"sql":"SELECT level, message FROM logs WHERE level IN (?, ?) ORDER BY ts_ms DESC LIMIT 20","params":["error","warn"]}'`; root spans: `SELECT service, name, outcome, duration_ms FROM spans WHERE parent_id IS NULL ORDER BY start_ms DESC`.
 - **Files.** `curl "$X/r2/buckets/teak-local-files/objects"`: keys `users/<user key>/cards/…`.
 - **Deleted files.** A URL signed with `buildFileSigningPayload` and `E2E_FILES_SIGNING_SECRET` (`scripts/dev/local-stack/coreWorker.ts`) answers 200 twice with one `ETag`; after deleting the card, or `bunx wrangler r2 object delete teak-local-files/<key> --local --persist-to .agents/.state/core-worker/<dev|e2e>/state --config .agents/.state/core-worker/<dev|e2e>/wrangler.json` in `apps/core-worker`: 404. A replaced object answers its new `ETag`.
-- **Traces on the dev deployment.** Dashboard → `core-worker-dev` → Observability → Traces, search the card id: `RPC invocation` (`CardProcessingWorkflow`) with a `do` span per step; dispatch (`POST /__ops/v1`), uploads (`PUT /__upload/v1/…`) and `/__image-source` are separate. Wrangler OAuth gets 403 from telemetry; use `bunx wrangler workflows instances describe teak-card-processing-dev card-<cardId>-1 --config development/wrangler.jsonc`.
-- **Crons.** `curl "$X/local/workers"` lists crons; `curl -X POST "$X/local/scheduled?worker=teak-core-local" -H 'content-type: application/json' -d '{"cron":"45 * * * *"}'`: `"outcome":"ok"`. `0 3 * * *` (old pasted link jobs) and `15 * * * *` (expired folder rule runs) act on Convex, not reachable locally. teak-api's sweeps: [teak-api](./teak-api.md) **Crons**.
+- **Crons.** `curl "$X/local/workers"` lists crons; `curl -X POST "$X/local/scheduled?worker=teak-core-local" -H 'content-type: application/json' -d '{"cron":"0 4 * * 1"}'`: `"outcome":"ok"` (the weekly pending-upload sweep, the Core Worker's only cron). Cleanups, the AI backfill and the orphan sweep are teak-api sweeps: [teak-api](./teak-api.md) **Crons**.
 - **Regression proof.** `bun test apps/core-worker/src/workflows/cardProcessing/engine.test.ts`.
 - **Low-detail screenshots.** `https://blank.org/?teak-verify=<run-id>` and `http://info.cern.ch/?teak-verify=<run-id>` (~6 KB, ~28 KB): text layout; seeded links (50–360 KB) keep screenshots. Sizes from `searchCardsPaginated` (`injectFaults(page, { observe })`, `metadata.linkPreview.screenshotBytes`).
 
 ## Gotchas
 
-- `ai-language` needs real Workers AI (`bunx wrangler login`); `scripts/seed/ai-language-check.ts` seeds through Convex, so save ja, es, de, ko, zh and fr notes by hand (90% is the bar), plus a Japanese-signage photo, a textless photo, a German PDF and a Spanish voice note.
+- `ai-language` needs real Workers AI (`bunx wrangler login`); save ja, es, de, ko, zh and fr notes by hand (90% is the bar), plus a Japanese-signage photo, a textless photo, a German PDF and a Spanish voice note.
 - Old links keep URL-written summaries; prove `ai-unreachable-link` on a new link.
 - Empty text or quote cards skip the AI.
 - Fake AI (`apps/core-worker/e2e/fakeAi.ts`): tags are the first words, summaries start "Saved note about"; text cards log `malformed_clef_response` (`decide-card-type`).
 - At capacity Workers AI answers `AI_CAPACITY` (429) and the step retries, unreported to PostHog: `bun test apps/core-worker/src/opContract.test.ts`.
-- Another form of a link's own URL stays a link, even `.pdf` (`shared/utils/bareLink.ts`): try `https://www.example.com/report.pdf?utm_source=x`.
+- Another form of a link's own URL stays a link, even `.pdf` (`packages/shared/utils/bareLink.ts`): try `https://www.example.com/report.pdf?utm_source=x`.
 - The E2E stack lacks Browser Run, Vectorize and Containers; the dev stack has the first two after `bunx wrangler login`, Containers only on x86-64 Docker or `TEAK_DEV_CONTAINERS=1`.
 - "Refresh details" skips `LINK_PAGE_CACHE`: `bun test apps/core-worker/src/workflows/cardProcessing/linkMetadata.test.ts`.
 - An edit starts `card-<cardId>-2`; the old run is `terminated` or ends `{"mode":"skipped","reason":"superseded"}`. `errored` is a real failure (`result.error`).

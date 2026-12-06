@@ -1,6 +1,6 @@
-import { type CardType, cardTypes } from "@teak/convex/shared/constants";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
+import { type CardType, cardTypes } from "@teak/shared/constants";
 import { Dices, FolderSearch, Layers, SlidersHorizontal } from "vadivam-react";
 import { Button } from "@/components/ui/button";
 import {

@@ -1,23 +1,20 @@
-import {
-  cardDisplayTitle,
-  cardPreviewText,
-} from "@teak/convex/shared/cardTitle";
-import { cardTypes, TRASH_COUNT_LIMIT } from "@teak/convex/shared/constants";
+import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
+import { cardTypes, TRASH_COUNT_LIMIT } from "@teak/shared/constants";
 import {
   clampSearchLimit,
   resolveQuickSearchCommand,
-} from "@teak/convex/shared/search/constants";
+} from "@teak/shared/search/constants";
 import {
   compareCardsBySavedAt,
   normalizeCardListSort,
-} from "@teak/convex/shared/search/sort";
-import { cardUrlHost, hostForDisplay } from "@teak/convex/shared/utils/urlHost";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
-import { getDocumentSize, type Value } from "convex/values";
+} from "@teak/shared/search/sort";
+import { cardUrlHost, hostForDisplay } from "@teak/shared/utils/urlHost";
+import { urlKey } from "@teak/shared/utils/urlKey";
+import { documentSize, type Value } from "@teak/shared/wireValue";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { cards } from "../../vault/schema";
-import { type AppReads, appRead, convexId, ReadError } from "../appApi";
+import { type AppReads, appRead, documentId, ReadError } from "../appApi";
 import { resolveDownloadUrl } from "../cards/fileUrls";
 import {
   attachCardSummaryUrls,
@@ -54,11 +51,9 @@ import { type KeyedRange, pageKeyed, type RowPage } from "./paging";
 import { quickCommandList } from "./planner";
 import { similarAnchorSummary } from "./similar";
 
-// Search and the card reads around it, each answering what its Convex
-// function answers: `search/searchCards.ts`, `search/mobileCardSummaries.ts`,
-// `search/similarSearch.ts`, `card/cardLinks.ts`, `card/topSites.ts`,
-// `card/emptyTrash.ts` (trashCount), `card/findDuplicateCard.ts` and
-// `card/getFileUrl.ts`.
+// Search and the card reads around it: search, mobile summaries, similar
+// cards, card links, top sites, the Trash count, duplicate checks and file
+// links.
 
 const savedAtOfRange = (range?: CreatedAtRange) =>
   range ? { gte: range.start, lt: range.end } : undefined;
@@ -277,7 +272,7 @@ const TRASHED_CARDS: KeyedRange<CardDoc> = {
 };
 
 /**
- * `countTrashedCards`: Convex's one page of trashed cards, oldest saved
+ * `countTrashedCards`: one page of trashed cards, oldest saved
  * first. It stops at `TRASH_COUNT_LIMIT` cards or once it has read 8 MiB of
  * them, and a page that stops says there may be more without looking.
  */
@@ -292,7 +287,7 @@ export const countTrashedCards = (ctx: Pick<ReadContext, "vault">) => {
     });
     for (const card of batch.rows) {
       count += 1;
-      bytes += getDocumentSize(card as unknown as Record<string, Value>);
+      bytes += documentSize(card as unknown as Record<string, Value>);
       if (count >= TRASH_COUNT_LIMIT || bytes >= TRASH_COUNT_BYTES) {
         return { count, more: true };
       }
@@ -342,14 +337,14 @@ const UNAUTHENTICATED_ERROR = {
 };
 
 const getFileDownloadUrl = appRead(
-  z.strictObject({ cardId: convexId() }),
+  z.strictObject({ cardId: documentId() }),
   async (ctx: ReadContext, args) => {
     if (!ctx.teakUserId) {
       throw new ReadError(UNAUTHENTICATED_ERROR);
     }
     const card = loadCard(ctx, args.cardId);
     if (!card || card.userId !== ctx.teakUserId) {
-      // A plain error on Convex, which the app API answers as a 500.
+      // A plain error, which the app API answers as a 500.
       throw new Error("Card not found");
     }
     const fileName = card.fileMetadata?.fileName;

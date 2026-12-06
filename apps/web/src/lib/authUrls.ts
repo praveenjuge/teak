@@ -1,4 +1,4 @@
-import { SIGN_IN_PATH, SIGN_UP_PATH } from "@teak/convex/shared/webRoutes";
+import { SIGN_IN_PATH, SIGN_UP_PATH } from "@teak/shared/webRoutes";
 
 export const SIGN_IN_ROUTES: ReadonlySet<string> = new Set([
   SIGN_IN_PATH,

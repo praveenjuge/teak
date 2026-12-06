@@ -53,7 +53,7 @@ Each platform still has its own runbook, because the App Store, Google Play, the
 
 The rule I care most about is parity. Anything you can do through Teak's public API, you can also do through MCP, the TypeScript SDK and the CLI, and they all ship in the same pull request.
 
-![A public API feature moves from the internal function to the HTTP handler, route, OpenAPI, MCP tool, SDK method, CLI command and the parity row](../docs/images/adding-a-feature.webp)
+![A public API feature moves from the operation to its teak-api handler, OpenAPI, MCP tool, SDK method, CLI command and the parity row](../docs/images/adding-a-feature.webp)
 
 A rule like that only holds if something checks it. A script lists every public API operation next to its MCP tool, SDK method and CLI command, or records why one is deliberately missing. Its test calls each one. Forget the CLI command for a new endpoint and the build fails before anyone has to notice.
 

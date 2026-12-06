@@ -1,11 +1,11 @@
-import { api } from "@teak/convex";
-import { captureEvent } from "@teak/convex/shared/analytics";
+import { useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
+import { api } from "@teak/shared/appApi";
 import {
   LINK_PASTE_ACTIVE_CODE,
   LINK_PASTE_LIMIT,
   LINK_PASTE_MAX_INPUT,
-} from "@teak/convex/shared/constants";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/constants";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Maximize2 } from "vadivam-react";

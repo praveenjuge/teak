@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Id } from "@teak/convex/_generated/dataModel";
+import type { Id } from "@teak/shared/model";
 import {
   normalizeCreateToolInput,
   normalizeSearchToolInput,

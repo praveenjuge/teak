@@ -39,20 +39,19 @@ settings:
     ENABLE_HARDENED_RUNTIME: YES
     DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
     TEAK_POSTHOG_TOKEN: ""
-    TEAK_WORKOS_URL: https://api.workos.com
-    # The app API's base. Empty, the app calls the deployment's .convex.site
-    # origin (the development deployment has no edge proxy).
-    TEAK_APP_API_URL: ""
   configs:
     Debug:
-      TEAK_CONVEX_URL: https://reminiscent-kangaroo-59.convex.cloud
+      # The main checkout's local stack (`bun run dev`, ports in
+      # scripts/deployments.json): its edge proxy and WorkOS emulator.
+      TEAK_APP_API_URL: http://localhost:4102/api
+      TEAK_WORKOS_URL: http://localhost:4100
       TEAK_WEB_URL: http://localhost:3000
       TEAK_ENVIRONMENT: development
       TEAK_DISPLAY_NAME: Teak Dev
     Release:
-      TEAK_CONVEX_URL: https://uncommon-ladybug-882.convex.cloud
       # Teak's edge proxy, which routes each account to its backend.
       TEAK_APP_API_URL: https://teakvault.com/api
+      TEAK_WORKOS_URL: https://api.workos.com
       TEAK_WEB_URL: https://app.teakvault.com
       TEAK_ENVIRONMENT: production
       TEAK_DISPLAY_NAME: Teak

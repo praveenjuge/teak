@@ -24,7 +24,7 @@ final class ShareModel {
     var folderIds: [String] = []
     private var savedFolderIds: [String] = []
     private let providers: [NSItemProvider]
-    private var convex: AppAPI?
+    private var api: AppAPI?
 
     init(providers: [NSItemProvider]) {
         self.providers = providers
@@ -45,10 +45,10 @@ final class ShareModel {
     }
 
     func loadFolders() async {
-        guard folders == nil, let convex else { return }
+        guard folders == nil, let api else { return }
         foldersError = nil
         do {
-            folders = try await convex.query(ConvexFunctions.listFolders)
+            folders = try await api.query(AppFunctions.listFolders)
         } catch {
             foldersError = tr("native.folders.loadFailed")
         }
@@ -56,7 +56,7 @@ final class ShareModel {
 
     func saveFolders() async -> Bool {
         let cardIds = savedCardIds
-        guard let convex else { return true }
+        guard let api else { return true }
         guard !TeakServices.requiresUpdate() else {
             detailsError = tr("native.app.updateRequired.message")
             return false
@@ -71,14 +71,14 @@ final class ShareModel {
             case .none:
                 break
             case let .update(add, remove):
-                let cards = ConvexValue.array(cardIds.map(ConvexValue.string))
+                let cards = JSONValue.array(cardIds.map(JSONValue.string))
                 for folderId in add {
-                    let result = try await convex.mutation(ConvexFunctions.addCardsToFolder,
+                    let result = try await api.mutation(AppFunctions.addCardsToFolder,
                                                            ["folderId": .string(folderId), "cardIds": cards])
                     if result.failedIds.isEmpty { savedFolderIds.append(folderId) } else { saved = false }
                 }
                 for folderId in remove {
-                    let result = try await convex.mutation(ConvexFunctions.removeCardsFromFolder,
+                    let result = try await api.mutation(AppFunctions.removeCardsFromFolder,
                                                            ["folderId": .string(folderId), "cardIds": cards])
                     if result.failedIds.isEmpty { savedFolderIds.removeAll { $0 == folderId } } else { saved = false }
                 }
@@ -92,7 +92,7 @@ final class ShareModel {
 
     func saveDetails(tags: String, note: String) async -> Bool {
         guard await saveFolders() else { return false }
-        guard let id = savedCardId, let convex else { return true }
+        guard let id = savedCardId, let api else { return true }
         let tagList = CardEdit.adding(tags, to: [])
         let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if tagList.contains(where: { $0.utf16.count > TagOperations.maxNameLength }) {
@@ -103,10 +103,10 @@ final class ShareModel {
         defer { isSavingDetails = false }
         do {
             if !tagList.isEmpty {
-                let _: ConvexVoid = try await convex.mutation(ConvexFunctions.updateCardField, CardFieldChange.tags(tagList).args(cardId: id))
+                let _: AppVoid = try await api.mutation(AppFunctions.updateCardField, CardFieldChange.tags(tagList).args(cardId: id))
             }
             if !note.isEmpty {
-                let _: ConvexVoid = try await convex.mutation(ConvexFunctions.updateCardField, CardFieldChange.notes(note).args(cardId: id))
+                let _: AppVoid = try await api.mutation(AppFunctions.updateCardField, CardFieldChange.notes(note).args(cardId: id))
             }
             detailsError = nil
             return true
@@ -134,15 +134,15 @@ final class ShareModel {
         }
         let session = TeakServices.session()
         let user = try? await session.restore()
-        let convex = TeakServices.http(session: session)
-        self.convex = convex
+        let api = TeakServices.http(session: session)
+        self.api = api
         // Refreshes the cached minimum the imports below and the detail saves check.
-        if user != nil { try? await TeakServices.requireCurrentVersion(using: convex) }
-        let pipeline = UploadPipeline(convex: convex, source: CardSource.shareIntent)
+        if user != nil { try? await TeakServices.requireCurrentVersion(using: api) }
+        let pipeline = UploadPipeline(api: api, source: CardSource.shareIntent)
         let importer = ShareImporter(
             createText: { text in
                 try TeakServices.requireCurrentVersion()
-                return try await convex.mutation(ConvexFunctions.createCard, LinkDetection.resolve(text).createArgs(source: CardSource.shareIntent))
+                return try await api.mutation(AppFunctions.createCard, LinkDetection.resolve(text).createArgs(source: CardSource.shareIntent))
             },
             upload: { item in
                 try TeakServices.requireCurrentVersion()

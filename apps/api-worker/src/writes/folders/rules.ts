@@ -1,21 +1,21 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   FOLDER_ERROR_MESSAGES,
   FOLDER_RULE_RUN_UNDO_MS,
   MAX_FOLDER_AUTO_TAGS,
   MAX_FOLDER_RULES,
   MAX_FOLDERS_PER_CARD,
-} from "@teak/convex/shared/folders";
-import { parseSearchQuery } from "@teak/convex/shared/search/qualifiers";
-import { buildCardSearchText } from "@teak/convex/shared/search/searchText";
+} from "@teak/shared/folders";
+import type { Doc } from "@teak/shared/model";
+import { parseSearchQuery } from "@teak/shared/search/qualifiers";
+import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {
   explainInvalidTagName,
   normalizeTagList,
   tagKey,
-} from "@teak/convex/shared/tags";
+} from "@teak/shared/tags";
 import { and, asc, eq, gt, type SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import {
   type FolderRuleRunSummary,
   requireRuleRun,
@@ -43,10 +43,8 @@ import { refuse, type WriteContext } from "../context";
 
 // A manual folder's rules (`folder/rules.ts`): checking a rule change, the
 // run that applies new rules to the library, its undo, and the rule rows a
-// folder leaves when it is deleted. Convex runs each batch of a run as its
-// own scheduled mutation; here each batch is a follow-up (`ctx.schedule`),
-// so a run ends inside the write that started it, with the same batches
-// and the same row writes per batch.
+// folder leaves when it is deleted. Each batch of a run is a follow-up
+// (`ctx.schedule`), so a run ends inside the write that started it.
 
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
@@ -233,8 +231,8 @@ export const ruleTextFor = (
 /**
  * One batch of rows after `cursor`, as `paginate` reads a page. Pages go by
  * ID: what a run does to each card doesn't depend on the order it visits
- * them, and an ID cursor is one index seek where Convex's index order would
- * sort the table again for every batch. The cursor lives only while the
+ * them, and an ID cursor is one index seek, where another order would sort
+ * the table again for every batch. The cursor lives only while the
  * run's batches run, inside one write.
  */
 const readBatch = <D extends { _id: string }>(
@@ -509,7 +507,7 @@ export const undoFolderRuleRun = (
   folderId: string,
   runId: string
 ): FolderRuleRunSummary => {
-  const run = convexId().safeParse(runId).success
+  const run = documentId().safeParse(runId).success
     ? ctx.docs.get<RunDoc>(folderRuleRuns, runId)
     : null;
   if (!run || run.userId !== ctx.teakUserId || run.folderId !== folderId) {

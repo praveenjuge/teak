@@ -2,7 +2,7 @@ package com.praveenjuge.teak.core.model
 
 /**
  * The app's version against the oldest one the backend still serves, as
- * `isAppVersionBelow` (packages/convex/shared/appVersions.ts) reads them.
+ * `isAppVersionBelow` (packages/shared/appVersions.ts) reads them.
  */
 object AppVersion {
     private val VERSION = Regex("^[0-9]{1,6}(\\.[0-9]{1,6}){0,3}$")

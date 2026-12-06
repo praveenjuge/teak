@@ -5,8 +5,8 @@ import type * as globalSchema from "../global/schema";
 import type * as vaultSchema from "../vault/schema";
 
 // What every read runs with: the caller's vault (its SQLite, through
-// Drizzle), D1 `teak-global`, the values Convex's functions read from their
-// environment, and who is calling. Reads run inside the caller's UserVault,
+// Drizzle), D1 `teak-global`, the deployment values reads depend on, and
+// who is calling. Reads run inside the caller's UserVault,
 // so vault queries are synchronous SQLite calls in place.
 
 /** The caller's vault: the UserVault's SQLite (bun:sqlite in tests). */
@@ -16,9 +16,7 @@ export type VaultDb = BaseSQLiteDatabase<"sync", unknown, typeof vaultSchema>;
 export type GlobalDb = DrizzleD1Database<typeof globalSchema>;
 
 /**
- * The deployment values Convex's read code reads from its environment,
- * named as Convex names them, so teak-api answers as Convex does when it
- * holds the same values (.agents/guides/environment.md).
+ * The deployment values reads depend on (.agents/guides/environment.md).
  */
 export interface ReadEnv {
   /** `"true"` while AI work is paused (the Core Worker's switch). */
@@ -43,7 +41,7 @@ export interface ReadEnv {
   /** The web app's origin. */
   SITE_URL?: string;
   TEAK_DEV_APP_URL?: string;
-  /** `"true"` on Convex's development deployment and local backends. */
+  /** `"true"` on the development deployment and local backends. */
   TEAK_DEV_DEPLOYMENT?: string;
   WORKOS_CLIENT_ID: string;
   WORKOS_CONNECT_CHROME_CLIENT_ID?: string;
@@ -67,7 +65,7 @@ export type ResolvedOwner =
 
 /** A verified AuthKit session and the Teak owner it resolves to. */
 export interface SessionCaller {
-  /** The token's claims, as Convex's `ctx.auth.getUserIdentity()` passes them. */
+  /** The token's verified claims. */
   claims: JWTPayload;
   emailVerified: boolean;
   owner: ResolvedOwner;
@@ -85,8 +83,8 @@ export interface ReadContext {
   /** The app API's caller; null for `/v1` and signed-out calls. */
   session: SessionCaller | null;
   /**
-   * The Teak user the read is for: a session's owner when it resolves (as
-   * Convex's `getSessionUser`), or the `/v1` caller. Null reads as no one.
+   * The Teak user the read is for: a session's owner when it resolves
+   * (`sessionTeakUserId`), or the `/v1` caller. Null reads as no one.
    */
   teakUserId: string | null;
   vault: VaultDb;

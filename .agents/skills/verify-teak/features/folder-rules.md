@@ -17,7 +17,7 @@ A manual folder can have rules: tags every card in it gets, and a search whose m
 
 ## Driving it with e2e MCP
 
-Preconditions: a local stack with the fake AI (no `bunx wrangler login`), which tags new text cards. **Auto-file** and **Guards** use Convex's `folder-rules` pack, which no local stack seeds ([README](./README.md), "Seeding a pack"): make the folder by hand with the rules the step reads, or report it unreachable.
+Preconditions: a local stack with the fake AI (no `bunx wrangler login`), which tags new text cards. **Auto-file** and **Guards** use the `folder-rules` pack, which no seed makes ([README](./README.md), "Seeding a pack"): make the folder by hand with the rules the step reads, or report it unreachable.
 
 - **Edit.** "Edit folder" on "Start here": Name, Color, "Add a rule", no rule fields. "Add a rule" shows "Add these tags" (focused) and "Auto-file cards that match". Cancel.
 - **Tags and undo.** "Add a rule", `type` `verify-<run-id>` into "Add these tags", "Save" without Enter: toast "Updated 8 cards in Start here" with "Undo"; a card has the tag. Reopen: the tag is a chip, "Last run updated 8 cards." and "Undo last run". Tap it: "Undid the rules run for Start here" (no Undo button); after reload the tag is gone.

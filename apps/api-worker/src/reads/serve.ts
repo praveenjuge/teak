@@ -1,5 +1,5 @@
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { appAnswer, type ReadResponse, runAppRead } from "./appApi";
 import type {
   GlobalDb,

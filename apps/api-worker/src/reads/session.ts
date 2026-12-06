@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import { eq } from "drizzle-orm";
 import { users } from "../global/schema";
 import type { GlobalDb, ResolvedOwner, SessionCaller } from "./context";
@@ -56,9 +56,8 @@ export const resolveSessionOwner = async (
 };
 
 /**
- * The Teak user a session's reads are for, as Convex's `getSessionUser`
- * gives it: the owner, when the token's address is verified and the owner
- * resolves.
+ * The Teak user a session's reads are for: the owner, when the token's
+ * address is verified and the owner resolves.
  */
 export const sessionTeakUserId = (session: SessionCaller | null) =>
   session?.emailVerified === true && session.owner.status === "ok"

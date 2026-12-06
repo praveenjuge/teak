@@ -1,9 +1,9 @@
 import Foundation
 
 public enum CardSource {
-    public static let apple: ConvexValue = "apple"
+    public static let apple: JSONValue = "apple"
     /// A save from the Share extension.
-    public static let shareIntent: ConvexValue = "share_intent"
+    public static let shareIntent: JSONValue = "share_intent"
 }
 
 public struct TextCardInput: Hashable, Sendable {
@@ -11,10 +11,10 @@ public struct TextCardInput: Hashable, Sendable {
     public let type: CardType
     public let url: String?
 
-    public var createArgs: ConvexArgs { createArgs(source: CardSource.apple) }
+    public var createArgs: AppArgs { createArgs(source: CardSource.apple) }
 
-    public func createArgs(source: ConvexValue) -> ConvexArgs {
-        var args: ConvexArgs = ["content": .string(content), "source": source]
+    public func createArgs(source: JSONValue) -> AppArgs {
+        var args: AppArgs = ["content": .string(content), "source": source]
         if type == .link, let url {
             args["type"] = "link"
             args["url"] = .string(url)
@@ -23,7 +23,7 @@ public struct TextCardInput: Hashable, Sendable {
     }
 }
 
-/// Port of `resolveTextCardInput` (`packages/convex/shared/utils/linkDetection.ts`).
+/// Port of `resolveTextCardInput` (`packages/shared/utils/linkDetection.ts`).
 public enum LinkDetection {
     private static let entities = ["amp": "&", "lt": "<", "gt": ">"]
 
@@ -99,7 +99,7 @@ public enum SaveLink {
 }
 
 /// Card URLs are user-controlled. Only absolute http(s) URLs are opened.
-/// Port of `sanitizeExternalUrl` (`packages/convex/shared/utils/safeUrl.ts`).
+/// Port of `sanitizeExternalUrl` (`packages/shared/utils/safeUrl.ts`).
 public enum SafeURL {
     public static func sanitize(_ value: String?) -> URL? {
         guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty,

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_TEAK_DEV_CONVEX_URL } from "@teak/convex/devUrls";
 import {
   appendMediaRetryParam,
   canRetryMedia,
@@ -7,10 +6,10 @@ import {
 } from "../mediaRecovery";
 
 const withEnv = (
-  values: { VITE_PUBLIC_CONVEX_URL?: string; VITE_PUBLIC_FILES_BASE?: string },
+  values: { VITE_PUBLIC_FILES_BASE?: string },
   run: () => void
 ) => {
-  const names = ["VITE_PUBLIC_CONVEX_URL", "VITE_PUBLIC_FILES_BASE"] as const;
+  const names = ["VITE_PUBLIC_FILES_BASE"] as const;
   const previous = names.map((name) => process.env[name]);
   for (const name of names) {
     const value = values[name];
@@ -70,13 +69,6 @@ describe("media recovery", () => {
       "https://files.teakvault.com/__images/v1/grid/user/card/file.jpg?exp=1&sig=x",
     ],
     [
-      "the development Core Worker, for the development deployment",
-      {
-        VITE_PUBLIC_CONVEX_URL: DEFAULT_TEAK_DEV_CONVEX_URL,
-      },
-      "https://core-worker-dev.praveenjuge.workers.dev/__images/v1/grid/user/card/file.jpg?exp=1&sig=x",
-    ],
-    [
       "a self-hosted files host",
       { VITE_PUBLIC_FILES_BASE: "https://files.example.com" },
       "https://files.example.com/__images/v1/grid/user/card/file.jpg?exp=1&sig=x",
@@ -84,7 +76,6 @@ describe("media recovery", () => {
     [
       "the local stack's Core Worker",
       {
-        VITE_PUBLIC_CONVEX_URL: "http://127.0.0.1:3210",
         VITE_PUBLIC_FILES_BASE: "http://127.0.0.1:8789",
       },
       "http://127.0.0.1:8789/__images/v1/grid/user/card/file.jpg?exp=1&sig=x",
@@ -96,17 +87,14 @@ describe("media recovery", () => {
     });
   });
 
-  test("the development Core Worker isn't a files host for other deployments", () => {
-    withEnv(
-      { VITE_PUBLIC_CONVEX_URL: "https://other-deployment-1.convex.cloud" },
-      () => {
-        expect(
-          canRetryMedia(
-            "https://core-worker-dev.praveenjuge.workers.dev/__images/v1/grid/key?sig=x"
-          )
-        ).toBe(false);
-      }
-    );
+  test("the development Core Worker isn't a files host unless configured", () => {
+    withEnv({}, () => {
+      expect(
+        canRetryMedia(
+          "https://core-worker-dev.praveenjuge.workers.dev/__images/v1/grid/key?sig=x"
+        )
+      ).toBe(false);
+    });
   });
 
   test.each([

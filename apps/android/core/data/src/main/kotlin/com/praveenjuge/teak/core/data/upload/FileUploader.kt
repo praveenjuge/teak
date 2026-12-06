@@ -1,11 +1,11 @@
 package com.praveenjuge.teak.core.data.upload
 
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
-import com.praveenjuge.teak.core.data.convex.action
-import com.praveenjuge.teak.core.data.convex.mutation
-import com.praveenjuge.teak.core.data.convex.TeakException
-import com.praveenjuge.teak.core.data.convex.string
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.action
+import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.TeakException
+import com.praveenjuge.teak.core.data.api.string
 import com.praveenjuge.teak.core.data.repository.CARD_SOURCE
 import com.praveenjuge.teak.core.model.MAX_FILE_SIZE
 import com.praveenjuge.teak.core.model.UiText
@@ -39,7 +39,7 @@ data class StagedFile(
 
 @Singleton
 class FileUploader @Inject constructor(
-    private val convex: ConvexApi,
+    private val api: AppApi,
     private val httpClient: OkHttpClient,
 ) {
     /** Returns the new card's ID. Throws [TeakException] with the server's code on failure. */
@@ -48,8 +48,8 @@ class FileUploader @Inject constructor(
             throw TeakException(TeakException.FILE_TOO_LARGE, "File is too large. Maximum file size is 100MB.")
         }
         val metadata = file.metadata.takeIf { it.isNotEmpty() }
-        val prepared = convex.mutation(
-            ConvexFunctions.uploadAndCreateCard,
+        val prepared = api.mutation(
+            AppFunctions.uploadAndCreateCard,
             buildMap {
                 put("fileName", file.fileName)
                 put("fileType", file.mimeType)
@@ -64,8 +64,8 @@ class FileUploader @Inject constructor(
 
         val etag = put(uploadUrl, File(file.path), file.mimeType) { sent -> onProgress(0.05f + 0.9f * sent) }
 
-        val finalized = convex.action(
-            ConvexFunctions.finalizeUploadedCard,
+        val finalized = api.action(
+            AppFunctions.finalizeUploadedCard,
             buildMap {
                 put("fileKey", uploadKey)
                 put("fileName", file.fileName)

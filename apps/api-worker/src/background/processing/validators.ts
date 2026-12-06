@@ -1,8 +1,8 @@
-import { cardTypes } from "@teak/convex/shared/constants";
 import {
   CARD_PROCESSING_STAGES,
   PROCESSING_STAGE_STATUSES,
 } from "@teak/files-protocol";
+import { cardTypes } from "@teak/shared/constants";
 import { z } from "zod";
 
 // The card validators card processing's functions take

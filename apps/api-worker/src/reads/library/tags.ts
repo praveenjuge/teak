@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 import {
   cardSearchTags,
@@ -152,8 +152,8 @@ const byCountThenName = (left: TagCountItem, right: TagCountItem) =>
     : right.count - left.count;
 
 /**
- * `countTagsLive`: each tag's active cards, within the same row and tag
- * budgets, so it stops where Convex's count stops.
+ * `countTagsLive`: each tag's active cards, within the row and tag
+ * budgets.
  */
 const countTagsLive = (ctx: VaultReader) => {
   const counts: TagCountItem[] = [];
@@ -218,8 +218,8 @@ const byKey = (items: readonly TagCountItem[]): TagCountItem[] =>
 
 /**
  * `listTagsForUser`: a settled summary, else a live count, else the summary
- * as it stands. `requestSummary` means Convex would ask for a first summary
- * here, a write teak-api leaves to the writes port.
+ * as it stands. `requestSummary` means a first summary should be built, a
+ * write reads leave to the writes.
  */
 export const listTags = (ctx: VaultReader) => {
   const summary = readTagSummary(ctx);

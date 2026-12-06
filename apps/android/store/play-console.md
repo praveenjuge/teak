@@ -60,7 +60,7 @@ No.
 - **Collects or shares any of the required data types:** yes.
 - **All collected data is encrypted in transit:** yes (HTTPS and WSS only).
 - **Users can request that data be deleted:** yes, in the app and on the web.
-- **Shared with third parties:** none. Convex, WorkOS, Cloudflare and PostHog are service providers acting for Teak, which Play doesn't count as sharing.
+- **Shared with third parties:** none. WorkOS, Cloudflare and PostHog are service providers acting for Teak, which Play doesn't count as sharing.
 
 ### Data types collected
 

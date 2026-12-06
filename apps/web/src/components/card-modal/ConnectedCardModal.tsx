@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
-import { captureEvent } from "@teak/convex/shared/analytics";
+import { captureEvent } from "@teak/shared/analytics";
+import { api } from "@teak/shared/appApi";
 import { useCallback, useEffect, useRef } from "react";
 import { useAppAuth } from "@/components/providers/AppDataProvider";
 import { useCopyCard } from "@/hooks/useCardClipboard";

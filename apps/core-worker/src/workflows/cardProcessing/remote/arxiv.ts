@@ -1,5 +1,5 @@
-import { formatDate } from "@teak/convex/shared/linkCategory/providers/common";
-import { arxivPdfUrl, parseArxivId } from "@teak/convex/shared/utils/arxiv";
+import { formatDate } from "@teak/shared/linkCategory/providers/common";
+import { arxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import { Parser } from "htmlparser2";
 import {
   buildFacts,

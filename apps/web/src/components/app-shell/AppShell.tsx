@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { TAGS_PATH } from "@teak/convex/shared/webRoutes";
+import { TAGS_PATH } from "@teak/shared/webRoutes";
 import { type ReactNode, useCallback, useEffect } from "react";
 import { preloadCardModal } from "@/components/card-modal/LazyCardModal";
 import { AddCardActions, AddCardProvider } from "@/components/forms";

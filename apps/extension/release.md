@@ -36,8 +36,6 @@ Each store's first upload is manual; automation (`web-ext sign --channel=listed 
 1. Build from the tag as the workflow does, or download both Firefox zips from the Release:
 
    ```bash
-   VITE_PUBLIC_CONVEX_URL=https://uncommon-ladybug-882.convex.cloud \
-   VITE_PUBLIC_CONVEX_SITE_URL=https://uncommon-ladybug-882.convex.site \
    VITE_PUBLIC_API_URL=https://teakvault.com/api \
    bun run --cwd apps/extension zip:firefox
    ```
@@ -50,11 +48,11 @@ Each store's first upload is manual; automation (`web-ext sign --channel=listed 
 
 ### Reviewer notes
 
-> Teak is a monorepo. The sources zip holds the root manifests, `bun.lock`, the extension (`apps/extension`) and the workspace packages it imports (`packages/convex`, `packages/files-protocol`, `packages/sdk`).
+> Teak is a monorepo. The sources zip holds the root manifests, `bun.lock`, the extension (`apps/extension`) and the workspace packages it imports (`packages/shared`, `packages/files-protocol`, `packages/i18n`, `packages/sdk`).
 >
 > To build: install the Bun and Node versions pinned in the root `package.json` (`packageManager` and `engines.node`), then from the zip's root run
 > `bun install --frozen-lockfile`, then
-> `VITE_PUBLIC_CONVEX_URL=https://uncommon-ladybug-882.convex.cloud VITE_PUBLIC_CONVEX_SITE_URL=https://uncommon-ladybug-882.convex.site VITE_PUBLIC_API_URL=https://teakvault.com/api bun run --cwd apps/extension build:firefox`.
+> `VITE_PUBLIC_API_URL=https://teakvault.com/api bun run --cwd apps/extension build:firefox`.
 > The output in `apps/extension/.output/firefox-mv3` matches the uploaded package file for file.
 >
 > The same steps are public at https://teakvault.com/docs/extension#build-from-source.

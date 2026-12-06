@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildRawSelectorMap } from "@teak/convex/shared/linkCategory/enrichment";
+import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import { richSiteJson } from "../../../test/richSites";
 import { readAppleMusicDetails } from "./appleMusic";
 

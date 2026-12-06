@@ -1,4 +1,4 @@
-import { resolveTeakDevAppUrl } from "@teak/convex/devUrls";
+import { resolveTeakDevAppUrl } from "@teak/shared/devUrls";
 import {
   createOAuthSession,
   createTeakClient,

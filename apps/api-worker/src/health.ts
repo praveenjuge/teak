@@ -2,7 +2,7 @@ import globalJournal from "../migrations/global/meta/_journal.json";
 import type { Env } from "./env";
 import { VAULT_MIGRATIONS, vaultFor } from "./vault/userVault";
 
-// A name no Teak user ID can take (Convex IDs are lowercase alphanumerics), so
+// A name no Teak user ID can take (IDs are lowercase alphanumerics), so
 // the probe never wakes a real user's vault.
 const PROBE_VAULT = "__healthz__";
 

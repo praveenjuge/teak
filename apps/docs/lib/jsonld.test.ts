@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ORGANIZATION_ID, SITE_URL } from "@teak/convex/shared/organization";
+import { ORGANIZATION_ID, SITE_URL } from "@teak/shared/organization";
 import { AUDIENCE_PAGES, buildAudiencePageSchemas } from "./audience-pages";
 import {
   buildPageSchemas,

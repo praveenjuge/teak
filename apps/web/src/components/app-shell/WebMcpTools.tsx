@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { useEffect } from "react";
 import { useBulkUpdateCards, useSetCardPinned } from "@/hooks/useCardMutations";
 import { callAppFunction } from "@/lib/appApi";

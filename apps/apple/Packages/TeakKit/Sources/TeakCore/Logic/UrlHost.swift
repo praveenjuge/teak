@@ -1,6 +1,6 @@
 import Foundation
 
-/// A port of `normalizeUrlHost` and `hostForDisplay` (`packages/convex/shared/utils/urlHost.ts`):
+/// A port of `normalizeUrlHost` and `hostForDisplay` (`packages/shared/utils/urlHost.ts`):
 /// the lowercase host without `www.`, a port or a path, with Unicode names in
 /// punycode as the backend stores them, and back to Unicode for people to read.
 /// `urlHost.json` holds the rows the backend, Apple and Android all run.

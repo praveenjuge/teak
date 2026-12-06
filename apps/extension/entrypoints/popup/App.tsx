@@ -1,6 +1,6 @@
-import { MAX_FILE_SIZE } from "@teak/convex/shared/fileFormats";
-import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
 import { useTranslations } from "@teak/i18n/react";
+import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import {
   type ChangeEvent,
   type ReactNode,

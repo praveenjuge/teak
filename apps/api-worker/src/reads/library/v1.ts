@@ -87,8 +87,8 @@ const param = (
 ) => call.params[name] ?? "";
 
 export const LIBRARY_V1_READS: V1Reads = {
-  // Convex asks for a first tag summary when it has to answer from a
-  // partial live count; that write waits for the writes port.
+  // A read answering from a partial live count can't build the first tag
+  // summary itself; that is a write.
   listTags: (ctx) => {
     const { requestSummary: _requestSummary, ...listing } = listTags(ctx);
     return v1Json(200, listing);

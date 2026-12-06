@@ -12,7 +12,7 @@ import {
   MAX_FOLDER_RULES,
   MAX_FOLDERS_PER_CARD,
   MAX_FOLDERS_PER_USER,
-} from "@teak/convex/shared/folders";
+} from "@teak/shared/folders";
 import { callApp } from "../test/readCalls";
 import {
   doc,
@@ -26,7 +26,7 @@ import * as vault from "../vault/schema";
 import { FOLDER_DELETE_UNDO_MS } from "./folders/folders";
 import { FOLDER_RULE_BATCH_SIZE } from "./folders/rules";
 
-// The folder writes in a test vault, as Convex leaves them: the folder rows,
+// The folder writes in a test vault: the folder rows,
 // card rows, folder rows and counts a change keeps in step, a rule run from
 // start to done and its undo, and a delete that can be undone until its
 // delayed batch detaches the cards.

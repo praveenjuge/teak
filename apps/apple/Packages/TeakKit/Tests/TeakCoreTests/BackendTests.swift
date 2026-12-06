@@ -10,7 +10,7 @@ func signedInBackend(_ transport: ScriptedTransport, pollInterval: Duration = .s
                               lock: FileCredentialLock(directory: Fixture.tempDirectory(), environment: "test"),
                               transport: ScriptedTransport { _, _ in (400, ["error": "invalid_grant"]) })
     _ = try await session.restore()
-    return TeakBackend(appAPIURL: URL(string: "https://x.convex.site")!, session: session, transport: transport,
+    return TeakBackend(appAPIURL: URL(string: "https://api.example.test")!, session: session, transport: transport,
                        pollInterval: pollInterval)
 }
 
@@ -78,9 +78,9 @@ private struct Summaries: Decodable, Equatable {
         }
         let backend = try await signedInBackend(transport)
 
-        let first = Task { let _: ConvexVoid = try await backend.mutation("folders:updateFolder", ["name": "first"]) }
+        let first = Task { let _: AppVoid = try await backend.mutation("folders:updateFolder", ["name": "first"]) }
         await eventually { transport.count == 1 }
-        let second = Task { let _: ConvexVoid = try await backend.mutation("folders:updateFolder", ["name": "second"]) }
+        let second = Task { let _: AppVoid = try await backend.mutation("folders:updateFolder", ["name": "second"]) }
         try await Task.sleep(for: .milliseconds(50))
         #expect(transport.count == 1, "the second waits for the first's answer")
 
@@ -99,7 +99,7 @@ private struct Summaries: Decodable, Equatable {
         var view = backend.subscribe("cards:trashCount", [:], as: Count.self).makeAsyncIterator()
 
         #expect(try await view.next() == Count(count: 0))
-        let _: ConvexVoid = try await backend.mutation("cards:emptyTrash", [:])
+        let _: AppVoid = try await backend.mutation("cards:emptyTrash", [:])
         #expect(try await view.next() == Count(count: 1))
     }
 
@@ -118,7 +118,7 @@ private struct Summaries: Decodable, Equatable {
             if request.value(forHTTPHeaderField: "Authorization") != nil { return (401, ["code": "UNAUTHENTICATED"]) }
             return appFunction(request) == "auth:getAuthMode" ? (200, ["count": 1]) : (401, ["code": "UNAUTHENTICATED"])
         }
-        let backend = TeakBackend(appAPIURL: URL(string: "https://x.convex.site")!, session: session, transport: transport)
+        let backend = TeakBackend(appAPIURL: URL(string: "https://api.example.test")!, session: session, transport: transport)
         var authMode = backend.subscribe("auth:getAuthMode", [:], as: Count.self).makeAsyncIterator()
         #expect(try await authMode.next() == Count(count: 1))
         var trash = backend.subscribe("cards:trashCount", [:], as: Count.self).makeAsyncIterator()

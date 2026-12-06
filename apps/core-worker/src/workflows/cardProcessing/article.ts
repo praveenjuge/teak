@@ -1,4 +1,5 @@
-import { internal } from "@teak/convex/_generated/api";
+import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
+import { rpc } from "@teak/shared/appApi";
 import {
   ARTICLE_SUMMARY_INPUT_CHARS,
   ARTICLE_SUMMARY_MIN_WORDS,
@@ -9,13 +10,8 @@ import {
   articlePlainText,
   articleSkipReason,
   articleTextObjectKey,
-} from "@teak/convex/shared/article";
-import { searchPrefix } from "@teak/convex/shared/documentText";
-import {
-  filesCardKeyPrefix,
-  sha256Hex,
-  workflowOriginLabel,
-} from "@teak/files-protocol";
+} from "@teak/shared/article";
+import { searchPrefix } from "@teak/shared/documentText";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { exponentialStep, type StepConfig } from "../runtime";
 import type { WorkflowTelemetry } from "../telemetry";
@@ -51,8 +47,8 @@ const markStage = (
   status: "completed" | "failed" | "in_progress",
   reason?: ArticleFailureReason
 ) =>
-  job.deps.convex.mutation(
-    internal.card.articleText.markArticleStage,
+  job.deps.gateway.mutation(
+    rpc.card.articleText.markArticleStage,
     { cardId: job.cardId, status, ...(reason ? { reason } : {}) },
     guardOf(job)
   );
@@ -108,8 +104,8 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
     return { reason: "archive_missing", status: "failed" };
   }
   if (result.kind === "none") {
-    await job.deps.convex.mutation(
-      internal.card.articleText.recordNoArticle,
+    await job.deps.gateway.mutation(
+      rpc.card.articleText.recordNoArticle,
       { cardId: job.cardId, wordCount: result.wordCount },
       guardOf(job)
     );
@@ -163,8 +159,8 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
     });
   }
   const plainText = articlePlainText(result.markdown);
-  await job.deps.convex.mutation(
-    internal.card.articleText.saveArticleText,
+  await job.deps.gateway.mutation(
+    rpc.card.articleText.saveArticleText,
     {
       article: {
         imageKeys: images.map((image) => image.key),
@@ -209,7 +205,6 @@ export const summarizeArticle = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      convexSiteUrl: workflowOriginLabel(job.origin),
       userId: card.userId,
     },
     async (): Promise<SummaryOutcome> => {
@@ -240,8 +235,8 @@ export const summarizeArticle = async (
       if (!generated.aiSummary.trim()) {
         return { reason: "empty", status: "skipped" };
       }
-      await job.deps.convex.mutation(
-        internal.card.articleText.saveArticleSummary,
+      await job.deps.gateway.mutation(
+        rpc.card.articleText.saveArticleSummary,
         { aiSummary: generated.aiSummary, cardId: job.cardId },
         guardOf(job)
       );

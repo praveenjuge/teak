@@ -1,4 +1,4 @@
-import { MAX_TAG_NAME_LENGTH, tagKey } from "@teak/convex/shared/tags";
+import { MAX_TAG_NAME_LENGTH, tagKey } from "@teak/shared/tags";
 import type { PatchCardPayload } from "../types/messages";
 
 export const MAX_PATCH_TAGS = 100;

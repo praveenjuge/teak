@@ -80,7 +80,7 @@ test("authorize URL requests a refresh-capable API grant with S256 PKCE", () => 
 
 test("authorize URL requests the API sibling of a deployment's own resource", () => {
   const url = createConnectAuthorizeUrl(
-    { ...auth, resource: "https://reminiscent-kangaroo-59.convex.site/mcp" },
+    { ...auth, resource: "https://teak.example.com/mcp" },
     {
       clientId: "client_CLI",
       codeChallenge: "challenge",
@@ -88,9 +88,7 @@ test("authorize URL requests the API sibling of a deployment's own resource", ()
       state: "state",
     }
   );
-  expect(url.searchParams.get("resource")).toBe(
-    "https://reminiscent-kangaroo-59.convex.site/api"
-  );
+  expect(url.searchParams.get("resource")).toBe("https://teak.example.com/api");
 });
 
 describe("token requests", () => {

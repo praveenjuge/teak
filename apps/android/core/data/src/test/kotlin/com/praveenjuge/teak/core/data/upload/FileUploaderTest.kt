@@ -1,7 +1,7 @@
 package com.praveenjuge.teak.core.data.upload
 
-import com.praveenjuge.teak.core.data.FakeConvexApi
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.FakeAppApi
+import com.praveenjuge.teak.core.data.api.TeakException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -18,8 +18,8 @@ import kotlin.test.assertFailsWith
 class FileUploaderTest {
     @get:Rule val folder = TemporaryFolder()
     private val server = MockWebServer().apply { start() }
-    private val convex = FakeConvexApi()
-    private val uploader = FileUploader(convex, OkHttpClient())
+    private val api = FakeAppApi()
+    private val uploader = FileUploader(api, OkHttpClient())
 
     @After fun tearDown() = server.shutdown()
 
@@ -29,14 +29,14 @@ class FileUploaderTest {
     }
 
     private fun prepareSucceeds() {
-        convex.responses["cards:uploadAndCreateCard"] = {
+        api.responses["cards:uploadAndCreateCard"] = {
             buildJsonObject {
                 put("success", true)
                 put("uploadKey", "users/u1/photo.jpg")
                 put("uploadUrl", server.url("/__upload/v1/key").toString())
             }
         }
-        convex.responses["cards:finalizeUploadedCard"] = {
+        api.responses["cards:finalizeUploadedCard"] = {
             buildJsonObject {
                 put("success", true)
                 put("cardId", "card_1")
@@ -55,10 +55,10 @@ class FileUploaderTest {
         assertEquals("PUT", put.method)
         assertEquals("image/jpeg", put.getHeader("Content-Type"))
         assertEquals("hello", put.body.readUtf8())
-        val prepare = convex.calls.first { it.name == "cards:uploadAndCreateCard" }.args
+        val prepare = api.calls.first { it.name == "cards:uploadAndCreateCard" }.args
         assertEquals(5L, prepare["fileSize"])
         assertEquals(null, prepare["source"], "uploadAndCreateCard rejects unknown args")
-        val finalize = convex.calls.first { it.name == "cards:finalizeUploadedCard" }.args
+        val finalize = api.calls.first { it.name == "cards:finalizeUploadedCard" }.args
         assertEquals("users/u1/photo.jpg", finalize["fileKey"])
         assertEquals("\"abc123\"", finalize["fileEtag"])
         assertEquals("android", finalize["source"])
@@ -80,12 +80,12 @@ class FileUploaderTest {
         server.enqueue(MockResponse().setResponseCode(403))
         assertFailsWith<TeakException> { uploader.upload(staged()) }
         assertEquals(1, server.requestCount)
-        assertEquals(null, convex.calls.firstOrNull { it.name == "cards:finalizeUploadedCard" })
+        assertEquals(null, api.calls.firstOrNull { it.name == "cards:finalizeUploadedCard" })
     }
 
     @Test
     fun `passes on the server's card limit error`() = runTest {
-        convex.responses["cards:uploadAndCreateCard"] = {
+        api.responses["cards:uploadAndCreateCard"] = {
             buildJsonObject {
                 put("success", false)
                 put("errorCode", "CARD_LIMIT_REACHED")
@@ -103,7 +103,7 @@ class FileUploaderTest {
         val file = staged().copy(size = 100L * 1024 * 1024 + 1)
         val error = assertFailsWith<TeakException> { uploader.upload(file) }
         assertEquals(TeakException.FILE_TOO_LARGE, error.code)
-        assertEquals(emptyList(), convex.calls)
+        assertEquals(emptyList(), api.calls)
     }
 
 }

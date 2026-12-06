@@ -1,19 +1,22 @@
+/// <reference path="../../../apps/api-worker/worker-configuration.d.ts" />
 /**
  * The SDK's response types against what the API's serializers return
- * (packages/convex/publicApi/http/serializers.ts). The checks are types:
+ * (teak-api's `reads/v1/cardSerialize.ts` and `reads/library/v1.ts`). The checks are types:
  * `bun run typecheck` fails when the API sends a field the SDK doesn't
  * declare, the SDK declares one the API never sends, or a field's type
  * disagrees. The test below only makes the file part of the test run.
  */
 import { expect, test } from "bun:test";
 import type {
-  serializeCard,
   serializeFolder,
   serializeFolderRuleRun,
   serializeHighlight,
-  serializeListCard,
   serializeTagOperation,
-} from "@teak/convex/publicApi/http/serializers";
+} from "../../../apps/api-worker/src/reads/library/v1";
+import type {
+  serializeCard,
+  serializeListCard,
+} from "../../../apps/api-worker/src/reads/v1/cardSerialize";
 import type {
   Card,
   CardListItem,

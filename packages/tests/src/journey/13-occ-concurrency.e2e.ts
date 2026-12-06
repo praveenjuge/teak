@@ -1,4 +1,4 @@
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { apiFetch } from "../helpers/api";
 import { createAccount, deleteAccountViaUi } from "../helpers/app";
 import { expect, test } from "../helpers/test";

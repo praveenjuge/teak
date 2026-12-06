@@ -1,10 +1,10 @@
+import { useTranslations } from "@teak/i18n/react";
 import {
   formatSearchQualifier,
   parseSearchQuery,
   type SearchQualifier,
   searchExpressionParts,
-} from "@teak/convex/shared";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared";
 import type { ReactNode } from "react";
 import {
   Archive,

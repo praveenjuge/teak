@@ -1,5 +1,5 @@
-import type { Id } from "@teak/convex/_generated/dataModel";
 import { useTranslations } from "@teak/i18n/react";
+import type { Id } from "@teak/shared/model";
 import { ExportPanel, type ExportState } from "./ExportPanel";
 import { ImportPanel } from "./ImportPanel";
 import { SettingsPageIntro, SettingsStack } from "./SettingsSection";

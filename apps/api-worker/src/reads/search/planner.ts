@@ -1,14 +1,14 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { CardType } from "@teak/convex/shared/constants";
-import { SEARCH_PREFIX_MAX_BYTES } from "@teak/convex/shared/documentText";
-import type { SearchQuickCommand } from "@teak/convex/shared/search/constants";
+import type { CardType } from "@teak/shared/constants";
+import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
+import type { Doc } from "@teak/shared/model";
+import type { SearchQuickCommand } from "@teak/shared/search/constants";
 import {
   expressionFolderNames,
   expressionHasWords,
   expressionRevealTags,
   expressionWantsArchived,
   matchesExpression,
-} from "@teak/convex/shared/search/expression";
+} from "@teak/shared/search/expression";
 import {
   combineSearchQueries,
   matchesDoneState,
@@ -18,15 +18,11 @@ import {
   type ParsedSearchQuery,
   type PriceBound,
   type SearchExpression,
-} from "@teak/convex/shared/search/qualifiers";
-import { buildCardSearchText } from "@teak/convex/shared/search/searchText";
-import { tokenizeSearchInput } from "@teak/convex/shared/search/tokenization";
-import {
-  isCardHidden,
-  isHiddenTagList,
-  tagKey,
-} from "@teak/convex/shared/tags";
-import { cardUrlHost } from "@teak/convex/shared/utils/urlHost";
+} from "@teak/shared/search/qualifiers";
+import { buildCardSearchText } from "@teak/shared/search/searchText";
+import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
+import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
+import { cardUrlHost } from "@teak/shared/utils/urlHost";
 import { asc, eq } from "drizzle-orm";
 import { cardSearchDocuments, folders } from "../../vault/schema";
 import type { CardDoc } from "../cards/finish";
@@ -36,7 +32,7 @@ import { documentFrom, documentsFrom } from "../documents";
 import type { ArchivedFilter } from "./common";
 
 // What a search asks of each card once its query is parsed and the folders
-// and tags it names are found (`search/searchPlanner.ts` on Convex).
+// and tags it names are found.
 
 type FolderDoc = Doc<"folders">;
 type SearchDocument = Doc<"cardSearchDocuments">;

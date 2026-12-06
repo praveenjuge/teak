@@ -10,9 +10,9 @@ import {
   seededCardByUrl,
 } from "./cards";
 
-// `ordering` (Convex's `devSeed/volumeScenarios.ts`, `cardsPack`): 1,000
-// cards saved over ten years but inserted in shuffled order, 200 a page. A
-// page whose first link is already saved counts as seeded.
+// `ordering`: 1,000 cards saved over ten years but inserted in shuffled
+// order, 200 a page. A page whose first link is already saved counts as
+// seeded.
 
 export const ORDERING_SCENARIO_SIZE = 1000;
 export const ORDERING_SCENARIO_PAGE_SIZE = 200;

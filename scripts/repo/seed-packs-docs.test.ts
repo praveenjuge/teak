@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SCENARIOS } from "../../packages/convex/devSeed/scenarios";
+import { DEV_SEED_PACKS } from "../../apps/api-worker/src/devSeed/packs";
 
 const GUIDE = join(
   import.meta.dir,
@@ -52,10 +52,10 @@ export const documentedPacks = (markdown: string): string[] => {
 };
 
 describe("the seed pack list in adding-a-feature.mdx", () => {
-  test("names every pack devSeed:seedScenario has, once each", () => {
+  test("names every pack teak-api seeds, once each", () => {
     const documented = documentedPacks(readFileSync(GUIDE, "utf8"));
     expect([...documented].sort()).toEqual(
-      SCENARIOS.map((pack) => pack.name).sort()
+      DEV_SEED_PACKS.map((pack) => pack.name).sort()
     );
   });
 

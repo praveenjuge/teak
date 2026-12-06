@@ -1,4 +1,3 @@
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
 import {
   type CardListSort,
   combineSearchQueries,
@@ -12,12 +11,13 @@ import {
   SEARCH_LOCAL_SEARCH_CACHE_LIMIT,
   shuffleBySeed,
   type TimeFilter,
-} from "@teak/convex/shared";
+} from "@teak/shared";
 import type {
   CardType,
   ColorHueBucket,
   VisualStyle,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
+import type { Doc, Id } from "@teak/shared/model";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";

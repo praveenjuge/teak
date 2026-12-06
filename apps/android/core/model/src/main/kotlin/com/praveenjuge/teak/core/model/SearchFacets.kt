@@ -49,7 +49,7 @@ data class SearchFacets(
             return "#${rgb.uppercase()}"
         }
 
-        /** Port of `classifySearchToken` (`packages/convex/shared/search/tokenization.ts`). */
+        /** Port of `classifySearchToken` (`packages/shared/search/tokenization.ts`). */
         fun classify(raw: String): Token? {
             val token = normalizeToken(raw).ifEmpty { return null }
             style(token)?.let { return Token(Kind.Style, it) }

@@ -1,3 +1,4 @@
+import { WORKFLOW_INSTANCE_MISSING } from "@teak/files-protocol";
 import { errorMessage } from "../errors";
 
 type InstanceState = InstanceStatus["status"];
@@ -34,4 +35,27 @@ export const readInstanceStatus = async (
     throw error;
   }
   return await instance.status();
+};
+
+/** How a run ended, or that it still runs. */
+export type Ending =
+  | { error: string; status: "errored" }
+  | { status: "complete" }
+  | { status: "running" };
+
+export const endingOf = async (
+  binding: Workflow,
+  instanceId: string
+): Promise<Ending> => {
+  const instance = await readInstanceStatus(binding, instanceId);
+  if (!instance) {
+    return { error: WORKFLOW_INSTANCE_MISSING, status: "errored" };
+  }
+  const { error, status } = instance;
+  if (!isFinishedState(status)) {
+    return { status: "running" };
+  }
+  return status === "complete"
+    ? { status: "complete" }
+    : { error: (error?.message || status).slice(0, 300), status: "errored" };
 };

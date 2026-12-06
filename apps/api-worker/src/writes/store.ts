@@ -1,22 +1,22 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import {
-  type ConvexDocument,
   decodeRow,
   encodeDocument,
   type Row,
   type SqlValue,
+  type StoredDocument,
   type TableCodec,
   tableCodec,
 } from "../copy/codec";
 import type { VaultDb } from "../reads/context";
 
-// Convex's `ctx.db` writes, on a vault's SQLite: insert, patch, replace and
-// delete whole documents. Rows are encoded with the account copy's codec
-// (src/copy/codec.ts), so a written row reads back exactly as a copied one
-// does, and a patch writes only the columns it changes (the FTS5 triggers
-// re-index a search row only when its text changes). Every call is
-// synchronous: writes run inside the vault's transaction.
+// Document writes on a vault's SQLite: insert, patch, replace and delete whole
+// documents. Rows are encoded with the table codec (src/copy/codec.ts), so a
+// written row reads back as the document it was, and a patch writes only the
+// columns it changes (the FTS5 triggers re-index a search row only when its
+// text changes). Every call is synchronous: writes run inside the vault's
+// transaction.
 
 const CODECS = new Map<SQLiteTable, TableCodec>();
 
@@ -29,12 +29,12 @@ const codecOf = (table: SQLiteTable): TableCodec => {
   return codec;
 };
 
-// Convex's ID alphabet: lowercase base32 without i, l, o and u.
+// The ID alphabet: lowercase base32 without i, l, o and u.
 const ID_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 const ID_LENGTH = 32;
 
 /**
- * A new document ID, shaped as Convex's are (32 characters of its base32), so
+ * A new document ID, shaped as stored IDs are (32 characters of base32), so
  * every client and stored reference keeps treating IDs as opaque text.
  */
 export const newDocumentId = (): string => {
@@ -49,7 +49,7 @@ export const newDocumentId = (): string => {
 
 // The clock stands still while a Worker computes, so every insert of one
 // write sees the same `Date.now()`. Creation times still have to order
-// inserts, as Convex's do: each one is a little past the last.
+// inserts: each one is a little past the last.
 const CREATION_STEP = 1 / 1024;
 let lastCreationTime = 0;
 
@@ -61,12 +61,12 @@ const nextCreationTime = (now: number) => {
 /** A document's fields, with `undefined` for a field the write removes. */
 export type Fields = Record<string, unknown>;
 
-const withoutUndefined = (document: Fields): ConvexDocument =>
+const withoutUndefined = (document: Fields): StoredDocument =>
   Object.fromEntries(
     Object.entries(document).filter(([, value]) => value !== undefined)
   );
 
-const encode = (codec: TableCodec, document: ConvexDocument): Row => {
+const encode = (codec: TableCodec, document: StoredDocument): Row => {
   const encoded = encodeDocument(codec, document);
   if ("error" in encoded) {
     throw new Error(`${codec.name}: ${encoded.error}`);
@@ -86,7 +86,7 @@ const valueList = (values: SqlValue[]) =>
     sql`, `
   );
 
-/** Convex documents in one vault, read and written as `ctx.db` does. */
+/** The documents in one vault, read and written whole. */
 export class VaultDocs {
   readonly db: VaultDb;
   private readonly now: () => number;
@@ -97,7 +97,7 @@ export class VaultDocs {
   }
 
   /** Whole rows of `table`, as `.values()` gives them, as documents. */
-  decode<D = ConvexDocument>(table: SQLiteTable, rows: unknown[][]): D[] {
+  decode<D = StoredDocument>(table: SQLiteTable, rows: unknown[][]): D[] {
     const codec = codecOf(table);
     return rows.map((values) => {
       const row: Row = {};
@@ -127,7 +127,7 @@ export class VaultDocs {
   }
 
   /** `ctx.db.get`: the document with this ID, or null. */
-  get<D = ConvexDocument>(table: SQLiteTable, id: string): D | null {
+  get<D = StoredDocument>(table: SQLiteTable, id: string): D | null {
     const rows = this.select(table)
       .where(sql`${sql.identifier("id")} = ${id}`)
       .limit(1)
@@ -154,7 +154,7 @@ export class VaultDocs {
   /**
    * `ctx.db.patch`: merges `fields` into the document (`undefined` removes
    * a field) and writes the columns that changed. Throws for a missing
-   * document, as Convex does.
+   * document.
    */
   patch(table: SQLiteTable, id: string, fields: Fields): void {
     const current = this.get(table, id);
@@ -188,7 +188,7 @@ export class VaultDocs {
   private write(
     table: SQLiteTable,
     id: string,
-    current: ConvexDocument,
+    current: StoredDocument,
     next: Fields
   ): void {
     const codec = codecOf(table);

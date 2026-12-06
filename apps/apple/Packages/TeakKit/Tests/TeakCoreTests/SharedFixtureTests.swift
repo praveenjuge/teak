@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-// Rows from packages/convex/__tests__/shared/fixtures, which the TypeScript
+// Rows from packages/shared/__tests__/fixtures, which the TypeScript
 // tests and Android's core:model tests run too.
 
 struct LinkDetectionRows: Decodable, Sendable {

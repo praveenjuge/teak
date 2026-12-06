@@ -1,13 +1,3 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { parsePublicApiBody } from "@teak/convex/shared/publicApiBodies";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
-import {
-  THUMBNAIL_ERROR_MESSAGES,
-  THUMBNAIL_MAX_BYTES,
-  THUMBNAIL_UNDO_WINDOW_MS,
-  toThumbnailMimeType,
-} from "@teak/convex/shared/thumbnails";
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
@@ -15,16 +5,26 @@ import {
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
-import type { Value } from "convex/values";
+import type { Doc } from "@teak/shared/model";
+import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import {
+  THUMBNAIL_ERROR_MESSAGES,
+  THUMBNAIL_MAX_BYTES,
+  THUMBNAIL_UNDO_WINDOW_MS,
+  toThumbnailMimeType,
+} from "@teak/shared/thumbnails";
+import type { Value } from "@teak/shared/wireValue";
 import { z } from "zod";
-import { convexId, ReadError } from "../../reads/appApi";
+import { documentId, ReadError } from "../../reads/appApi";
 import { V1Error } from "../../reads/v1/envelope";
 import { cards } from "../../vault/schema";
 import { type AccountWrites, accountWrite } from "../../writes/account/context";
 import { type AppWrites, appWrite } from "../../writes/appWrite";
 import { patchCard } from "../../writes/cards/cardWrites";
 import {
-  convexError,
+  appError,
   errorCode,
   refuse,
   type WriteContext,
@@ -43,9 +43,8 @@ import { ownerBackground, v1Background } from "./owner";
 // (`POST|PUT|DELETE /v1/cards/{cardId}/thumbnail[/upload]`). The replaced
 // image stays two minutes for Undo; a vault task then deletes it.
 //
-// Convex keeps the scheduled deletion's ID on the card to cancel it on
-// Undo; a vault task can't be canceled, so none is kept, and the task finds
-// the image back in use and leaves it.
+// A vault task can't be canceled, so Undo doesn't cancel the deletion: the
+// task finds the image back in use and leaves it.
 
 type CardDoc = Doc<"cards">;
 type ThumbnailOverride = NonNullable<CardDoc["thumbnailOverride"]>;
@@ -129,7 +128,7 @@ const checkUploadRequest = (mimeType: string, fileSize: number): string => {
 };
 
 const rateLimited = (ctx: WriteContext, retryAfter?: number) =>
-  convexError({
+  appError({
     code: "RATE_LIMITED",
     message: THUMBNAIL_ERROR_MESSAGES.rateLimited,
     limit: RATE_LIMIT_CONFIG.thumbnailReplace.capacity,
@@ -374,18 +373,18 @@ export const THUMBNAIL_TASKS: VaultTasks = {
 };
 
 const uploadArgs = z.strictObject({
-  cardId: convexId(),
+  cardId: documentId(),
   fileSize: z.number(),
   mimeType: z.string(),
 });
 
 export const THUMBNAIL_APP_WRITES: AppWrites = {
   "card/thumbnailOverride:resetLinkThumbnail": appWrite(
-    z.strictObject({ cardId: convexId() }),
+    z.strictObject({ cardId: documentId() }),
     (ctx, { cardId }) => resetThumbnail(ctx, cardId)
   ),
   "card/thumbnailOverride:undoThumbnailChange": appWrite(
-    z.strictObject({ cardId: convexId(), changeId: z.string() }),
+    z.strictObject({ cardId: documentId(), changeId: z.string() }),
     undoThumbnailChange
   ),
 };
@@ -396,7 +395,7 @@ export const THUMBNAIL_ACCOUNT_WRITES: AccountWrites = {
     (ctx, args) => createThumbnailUploadUrl(ownerBackground(ctx), args)
   ),
   "card/thumbnailOverride:setLinkThumbnail": accountWrite(
-    z.strictObject({ cardId: convexId(), fileKey: z.string() }),
+    z.strictObject({ cardId: documentId(), fileKey: z.string() }),
     (ctx, args) => setThumbnail(ownerBackground(ctx), args)
   ),
 };

@@ -7,50 +7,48 @@ related:
   - /docs/testing
 ---
 
-Read this before adding a field, table, index, API operation or background step. [Architecture](/docs/architecture#working-in-each-workspace) and the generated Convex guidelines (`packages/convex/_generated/ai/guidelines.md`) apply too.
+Read this before adding a field, table, index, API operation or background step. [Architecture](/docs/architecture#working-in-each-workspace) applies too.
 
-![A public API feature moves from the internal function to the HTTP handler, route, OpenAPI, MCP tool, SDK method, CLI command and the parity row](../images/adding-a-feature.webp)
+![A public API feature moves from the operation to its teak-api handler, OpenAPI, MCP tool, SDK method, CLI command and the parity row](../images/adding-a-feature.webp)
 
 ## One feature, every surface
 
 A public API feature ships on MCP, the SDK and the CLI in the same pull request, in this order:
 
-1. Internal function in `packages/convex/publicApi*.ts`.
-2. The operation in `PUBLIC_API_OPERATIONS` (`packages/convex/shared/publicApiContract.ts`): its `operationId`, method, path and whether it reads a JSON body. Routes and OpenAPI paths come from it.
-3. Its handler in `publicApi/http/*.ts`, added to `HANDLERS` in `publicApi/http/router.ts`.
-4. Its OpenAPI description in `shared/publicApiOpenApi/`, keyed by `operationId`. TypeScript fails until every operation has a handler and a description.
-5. The tool in `shared/mcp/catalog.ts`: its Zod arguments, the operation it calls and its summary.
-6. The method in `packages/sdk/src/index.ts`, which calls the operation by `operationId`.
-7. The command in `apps/cli/src/index.ts` and `library.ts`.
-8. An entry in `scripts/repo/public-parity.ts`, only for the Raycast AI tool that uses the operation or the reason a surface leaves it out. The other columns come from `packages/sdk/src/operations.ts` and `apps/cli/src/operations.ts`.
+1. The operation in `PUBLIC_API_OPERATIONS` (`packages/shared/publicApiContract.ts`): its `operationId`, method, path and whether it reads a JSON body. Routes and OpenAPI paths come from it.
+2. Its handler in teak-api: a read in `V1_READS` (`apps/api-worker/src/reads/v1/reads.ts`), a write in `apps/api-worker/src/writes/v1` (`servesV1Write` in `serve.ts`). An operation with neither answers `501`.
+3. Its OpenAPI description in `packages/shared/publicApiOpenApi/`, keyed by `operationId`. TypeScript fails until every operation has one.
+4. The tool in `packages/shared/mcp/catalog.ts`: its Zod arguments, the operation it calls and its summary.
+5. The method in `packages/sdk/src/index.ts`, which calls the operation by `operationId`.
+6. The command in `apps/cli/src/index.ts` and `library.ts`.
+7. An entry in `scripts/repo/public-parity.ts`, only for the Raycast AI tool that uses the operation or the reason a surface leaves it out. The other columns come from `packages/sdk/src/operations.ts` and `apps/cli/src/operations.ts`.
 
 Shared enum values, limits and error codes live in `publicApiContract.ts` too (a new error code goes in `PUBLIC_API_ERROR_CODES`). `scripts/repo/public-parity.test.ts` checks every surface, so a missed step fails the root `bun run test`. Update the [docs](#docs) with it.
 
-## Convex data
+## Data
 
-- Every card write goes through `insertCard` or `patchCard` (`card/cardWrites.ts`). They set the derived fields (`urlHost`, `urlKey`, `isHidden`, `aiPending`, in `card/derivedFields.ts`), `savedAt` and `shuffleKey`, and run the change hook (`card/onCardChanged.ts`) that keeps search, tag, folder, link and embedding rows in step; a new field the hook reads goes in its `CARD_CHANGE_FIELDS`. `insertCard` counts a new card toward the free plan; Trash moves and hard deletes keep the count in `card/updateCard.ts` and `card/deleteCard.ts`.
-- A new boolean flag is `v.optional(v.literal(true))`, never `true | false`, so `false` and missing can't disagree in an index.
+- Every card write goes through `insertCard` or `patchCard` (`apps/api-worker/src/writes/cards/cardWrites.ts`). They set the derived fields (`urlHost`, `urlKey`, `isHidden`, `aiPending`, in `src/writes/cards/derived.ts`), `savedAt` and `shuffleKey`, and run the change hook (`src/writes/cards/onCardChanged.ts`) that keeps search, tag, folder, link and embedding rows in step; a new field the hook reads goes in its `CARD_CHANGE_FIELDS`.
+- A new table or column goes in the Drizzle schema (`src/vault/schema` for a user's data, `src/global/schema.ts` for cross-user tables) with a migration from `bun run db:generate` ([teak-api](/docs/architecture#teak-api-appsapi-worker)). A field the apps read also goes in `packages/shared/model.ts`, and a change to what an app API function takes or answers in `packages/shared/appFunctions.ts`.
+- A new boolean flag is optional and only ever `true`, never `true | false`, so `false` and missing can't disagree.
 - Stay backward compatible: new arguments are optional, and every client tolerates unknown enum values; native apps update on their own schedule.
-- Account deletion removes every new user table, per-card row and R2 key: list each table with a user key in `accountDeletion/tables.ts` as swept by `ancillaryPage`, deleted by another step, or kept with the reason (`__tests__/accountDeletion/tables.test.ts` checks), and per-card rows in `deleteAccountDataHandler` (`accountDeletion/cards.ts`). Card hard delete (`deleteCardForever` in `card/deleteCard.ts`) and `cardStorageObjectKeys` (`storage/cardObjectKeys.ts`) remove it too. Seed it in the "complete stages" test in `edge/accountDeletion/workflowRun.test.ts`.
-- Every account runs on teak-api and self-hosted deployments on Convex, so a new table or field lands in both: list the table in `packages/convex/accountCopy.ts` (`__tests__/accountCopy.test.ts` checks) and give it, or the field, a column in `apps/api-worker` with a migration (`src/copy/tables.test.ts` checks). A change to what a read answers (an app API query or a `/v1` GET) changes its port in `apps/api-worker/src/reads` in the same PR.
-- Card processing runs in the Core Worker (`apps/core-worker/src/workflows/cardProcessing/run.ts`). Add new steps after the existing ones and never rename one ([Rules every change keeps](/docs/architecture#rules-every-change-keeps)). Every write a step makes passes the run's `guard: { cardId, rev }`, and every function it calls is listed in `packages/convex/workflows/rpcAllowlist.ts` (`__tests__/workflows/rpcAllowlist.test.ts` checks). A step reads the card and marks its stage in one call (`loadAndMark`) and batches writes that go together in one `convex.batch`; `run.test.ts` keeps a budget of calls per card type.
-- Analytics events go in `shared/analytics.ts`, with low-cardinality properties and never card content, URLs, file names, prompts or outputs.
+- Account deletion removes every new table, per-card row and R2 key: account deletion (`src/writes/account/deletion.ts`) empties the vault tables it lists and the user's D1 rows, so add a new table there, and card hard delete (`deleteCardForever` in `src/writes/cards/deleteCard.ts`) and `cardStorageObjectKeys` remove a card's rows and objects.
+- Card processing runs in the Core Worker (`apps/core-worker/src/workflows/cardProcessing/run.ts`). Add new steps after the existing ones and never rename one ([Rules every change keeps](/docs/architecture#rules-every-change-keeps)). Every write a step makes passes the run's `guard: { cardId, rev }`, and every function it calls is listed in `packages/shared/workflows/rpcAllowlist.ts`, answered by teak-api's gateway (`GATEWAY_FUNCTIONS` in `apps/api-worker/src/background/registry.ts`) and typed in `packages/shared/rpcFunctions.ts`. A step reads the card and marks its stage in one call (`loadAndMark`) and batches writes that go together in one batch call; `run.test.ts` keeps a budget of calls per card type.
+- Analytics events go in `packages/shared/analytics.ts`, with low-cardinality properties and never card content, URLs, file names, prompts or outputs.
 - Values that are the same in every deployment are typed code with an optional environment override, not new configuration (see `scripts/release/build-metadata.ts`).
 
 ## Indexes and reads
 
-- Add a new index beside the old one, move every reader, and drop the old one in a later pull request after a day in production.
-- When a scan budget bounds a read, count every row it touches: a `.filter()` on the query hides rows from the budget, so check the field in the loop after charging it.
-- Paginated public reads pass `maximumRowsRead` so a sparse filter can't read without limit.
+- Add a new index in the same migration as the reads that need it; a vault migrates when it next wakes.
+- When a scan budget bounds a read, count every row it touches.
 
 ## Backfills
 
-A backfill is a self-scheduling, paged internal mutation in `packages/convex/migration/` built on `runBackfillPage` (`migration/runner.ts`), whose `dryRun` defaults to `true`: the backfill names its table and what it does with one page, and the runner pages and logs the counts. Every migration or backfill needs the owner's explicit approval, and production runs are the owner's. Run the dry run, read its counts, then run the pages. After the production run, delete the backfill and its tests in the next pull request.
+teak-api has no backfill runner. Change data with SQL in a vault migration when it can, which each vault runs when it next wakes; otherwise as a per-account sweep (`apps/api-worker/src/background/vaultSweeps.ts`) that does one page at a time. Every migration or backfill needs the owner's explicit approval, and production runs are the owner's. Delete a one-off sweep and its tests once it has run.
 
 ## Deploys
 
 - Core Worker changes deploy before the changes that use them.
-- `Backend Deploy` deploys Convex when `main` changes a backend path, after a compatible Core Worker. Workers Builds deploys the web app (`teak-app`), the docs site (`teak-site`) and teak-api (`apps/api-worker`, D1 migrations first) from `main`.
+- Workers Builds deploys the Core Worker, the web app (`teak-app`), the docs site (`teak-site`) and teak-api (`apps/api-worker`, D1 migrations first) from `main`.
 
 ## Plans and limits
 
@@ -68,8 +66,8 @@ A feature people can use updates its docs page and, once it ships, its month's [
 
 | When you change | Update |
 | --- | --- |
-| The public API (`packages/convex/http.ts`, `shared/publicApiContract.ts`, `publicApi/http/*.ts`, `shared/publicApiOpenApi/*.ts`) | `content/docs/(developers)/api.mdx` |
-| MCP (`packages/convex/mcp`) | `content/docs/(developers)/mcp.mdx` |
+| The public API (`packages/shared/publicApiContract.ts`, `packages/shared/publicApiOpenApi/*.ts`, `apps/api-worker/src/reads/v1`, `apps/api-worker/src/writes/v1`) | `content/docs/(developers)/api.mdx` |
+| MCP (`packages/shared/mcp`, `apps/api-worker/src/mcp`) | `content/docs/(developers)/mcp.mdx` |
 | The SDK (`packages/sdk/src`) | `content/docs/(developers)/sdk.mdx` |
 | The Apple app | `content/docs/(apps)/mac.mdx` and `content/docs/(apps)/mobile.mdx` |
 | The Android app (`apps/android`) | `content/docs/(apps)/android.mdx` |
@@ -91,15 +89,11 @@ Describe the product as it is now; history belongs in the changelog or the pull 
 
 **Awkward data**
 
-On `bun run dev` or the end-to-end stack, seed teak-api with `POST /internal/dev/seed` (packs `sample`, `ordering`, `reader-mix` and `dead-links`, one entry each in `DEV_SEED_PACKS` in `apps/api-worker/src/devSeed/packs.ts`), or call `seedDevPack` from `scripts/lib/teak-api-local.ts`.
+On `bun run dev` or the end-to-end stack, seed an account through teak-api's `POST /internal/dev/seed`, or call `seedDevPack` from `scripts/lib/teak-api-local.ts`. Every pack is one entry in `DEV_SEED_PACKS` (`apps/api-worker/src/devSeed/packs.ts`), and `scripts/repo/seed-packs-docs.test.ts` checks this list names each one:
 
-On a Convex deployment, `devSeed:seedScenario` adds a pack of awkward cards to a dev account. Every pack is one entry in `packages/convex/devSeed/scenarios.ts` (`cardsPack`, `folderPack`, `fillPack` or its own `seed`), and `scripts/repo/seed-packs-docs.test.ts` checks this list names each one:
+Packs: `sample` (the dev account's sample cards, seeded only while every card is a getting-started card), `ordering` (1,000 cards saved over ten years, inserted in shuffled order; pass `"page"` 0 to 4), `reader-mix` (links for the Read tab in every state) and `dead-links` (links with saved copies whose pages are gone or not; pass `origin` for your own status server). A pack run twice adds nothing.
 
-```bash
-bunx convex run devSeed:seedScenario '{"workosUserId":"<user>","scenario":"archive-mix"}'
-```
-
-Packs: `card-details`, `ordering`, `archive-mix`, `tags-2000`, `tags-case`, `folders-one`, `folders-500`, `card-in-50-folders`, `folders-ugly`, `search-qualifiers`, `search-qualifiers-1000`, `smart-folders`, `folder-rules` (one folder per rule shape), `export-ugly`, `keyboard-mixed`, `shuffle-partial`, `palette-mixed`, `focus-notes`, `checklists`, `note-tables` (GFM tables, including ones that stay literal), `search-operators` (for `-`, `OR` and parentheses), `hidden-mix`, `hidden-mix-1000`, `revisit-sizes`, `save-details`, `omnibox-titles`, `ocr-images`, `ocr-documents`, `ocr-links`, `url-variants` (25 link variants for the duplicate check), `resave` (300 links to save again), `resave-at-limit` (a free account at 200 cards), `paste-links` (a free account at 195 cards), `done-states`, `done-states-images` (1,000 images and a marker link per page, for an empty `is:todo`), `rich-sites` (links with site facts, including an arXiv paper), `ai-languages` (notes and links in several languages, processed for real; `scripts/seed/ai-language-check.ts` scores them), `page-archive-mix` (saved copies in every state), `reader-mix` (links for the Read tab in every state), `reader-search-1000` (1,000 articles only their body text finds), `highlights-mix` (seed `reader-mix` first), `card-limit-199` (a free account one card under the limit), `pinned` (eleven pinned notes), `card-links` and `backlinks` (`[[…]]` links, including missing targets), `email-in` and `email-attachments` (cards as Save by email makes them; `email-in` also turns it on), `ordering-saved` (cards saved again, for Newest first and time words), `video-captions` and `podcast-transcripts` (links with transcripts from captions or audio), `dead-links` (links whose pages are gone or not; pass `origin` for your own status server) and `locale-switch` (no cards: sets the account's language to German). Large packs seed in pages: pass `"page": 0`, then 1, 2… until it reports `already_seeded`. A pack run twice adds nothing. `folders-500` fills the 500-folder cap, so run folder packs after it on another account. Add a pack when a feature needs data none of these cover.
+Add a pack when a feature needs data none of these cover.
 
 A user-facing feature also adds or updates its recipe in `.agents/skills/verify-teak/features/` and is driven once in the running app.
 

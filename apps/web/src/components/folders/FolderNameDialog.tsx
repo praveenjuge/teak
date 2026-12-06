@@ -1,13 +1,13 @@
-import { parseSearchQuery } from "@teak/convex/shared";
+import type { TeakTranslator } from "@teak/i18n";
+import { useTranslations } from "@teak/i18n/react";
+import { parseSearchQuery } from "@teak/shared";
 import {
   explainInvalidSmartFolderQuery,
   FOLDER_COLORS,
   FOLDER_ERROR_MESSAGES,
   type FolderColor,
   MAX_SMART_FOLDER_QUERY_LENGTH,
-} from "@teak/convex/shared/folders";
-import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/folders";
 import { useEffect, useId, useState } from "react";
 import { Check } from "vadivam-react";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ import {
   suggestSmartFolderName,
 } from "../../lib/folders";
 import { isImeComposing } from "../../lib/keyboardShortcuts";
-import { convexErrorData } from "../../lib/serverErrors";
+import { appErrorData } from "../../lib/serverErrors";
 import { cn } from "../../lib/utils";
 import { FolderRulesFields, useFolderRulesForm } from "./FolderRulesFields";
 
@@ -153,7 +153,7 @@ export function FolderNameDialog({
       }
     } catch (caught) {
       setServerError(
-        convexErrorData(caught).message ??
+        appErrorData(caught).message ??
           (isRename ? t("saveFailed") : t("createFailed"))
       );
     }

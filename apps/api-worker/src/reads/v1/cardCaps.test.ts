@@ -7,12 +7,11 @@ import {
 } from "../../test/vaultScenario";
 import { serveRead } from "../serve";
 
-// The limits a large account reaches on `/v1/cards`, answered as Convex
-// answers them: a listing reads at most 100 rows a scan, so filters the
-// index doesn't cover can come back empty with a cursor; a keyword search
-// whose read fills Convex's 1,024-result cap without enough matches, and a
-// tag past 4,096 rows, are "too broad"; and a shuffle cursor only Convex
-// writes is refused.
+// The limits a large account reaches on `/v1/cards`: a listing reads at
+// most 100 rows a scan, so filters the index doesn't cover can come back
+// empty with a cursor; a keyword search whose read fills the 1,024-result
+// cap without enough matches, and a tag past 4,096 rows, are "too broad";
+// and a shuffle cursor teak-api didn't write is refused.
 
 let world: Scenario;
 let saved = 1_000_000;
@@ -148,7 +147,7 @@ describe("a listing reads at most 100 rows a scan", () => {
   });
 });
 
-describe("searches past Convex's read budgets are too broad", () => {
+describe("searches past the read budgets are too broad", () => {
   test("a keyword read that fills 1,024 results without enough matches", async () => {
     expect(
       await listCards(`q=tomato&mode=keyword&createdAfter=${LATE}`)
@@ -176,10 +175,10 @@ describe("shuffle cursors", () => {
       btoa(JSON.stringify({ mode: "shuffle", seed: 5, position }))
     );
 
-  test("refuses a walk cursor only Convex writes", async () => {
+  test("refuses a walk cursor teak-api didn't write", async () => {
     for (const position of [
       { segment: 1, page: null },
-      { segment: 0, page: "a-convex-paginate-cursor" },
+      { segment: 0, page: "a-foreign-page-cursor" },
     ]) {
       expect(
         await listCards(
@@ -209,9 +208,9 @@ describe("shuffle cursors", () => {
 });
 
 describe("a listing's words read file text", () => {
-  // Convex runs each scan window as its own query, so each window has its
-  // own 2 MiB budget for the text a query's words read.
-  test("with a fresh budget for each scan window, as Convex's", async () => {
+  // Each scan window has its own 2 MiB budget for the text a query's words
+  // read.
+  test("with a fresh budget for each scan window", async () => {
     const own = await scenario();
     const big = (content: string) =>
       card({ type: "text", content, aiTranscriptCharCount: 1_200_000 });

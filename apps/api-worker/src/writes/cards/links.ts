@@ -1,24 +1,24 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   MAX_CARD_LINKS,
   mayHaveCardLinks,
   parseCardLinkIds,
-} from "@teak/convex/shared/cardLinks";
+} from "@teak/shared/cardLinks";
+import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cardLinks, cards } from "../../vault/schema";
 import type { WriteContext } from "../context";
 
-// A text card's `[[Title|teak:<id>]]` links as rows (`card/cardLinks.ts`):
-// one per card it links to, so the target can list its backlinks. Convex
-// rebuilds them in a scheduled mutation; here they are a follow-up of the
-// write that changed the card, and land in the same transaction.
+// A text card's `[[Title|teak:<id>]]` links as rows (`card/cardLinks.ts`): one
+// per card it links to, so the target can list its backlinks. They are rebuilt
+// in a follow-up of the write that changed the card, and land in the same
+// transaction.
 
 type CardDoc = Doc<"cards">;
 type LinkDoc = Doc<"cardLinks">;
 
 const DELETE_PAGE_SIZE = 500;
-const isCardId = (value: string) => convexId().safeParse(value).success;
+const isCardId = (value: string) => documentId().safeParse(value).success;
 
 const outgoing = (ctx: WriteContext, cardId: string, limit: number) =>
   ctx.docs.decode<LinkDoc>(

@@ -1,12 +1,12 @@
-import { readResponseTextWithinLimit } from "@teak/convex/shared/boundedResponse";
+import type { AnalyticsEventItem } from "@teak/files-protocol";
+import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
 import {
   type AuthFailure,
   parseWorkosAuthFailure,
   WORKOS_EVENTS_MAX_PAGES,
   WORKOS_EVENTS_PAGE_LIMIT,
   WORKOS_FAILED_EVENTS,
-} from "@teak/convex/shared/workosAuthFailures";
-import type { AnalyticsEventItem } from "@teak/files-protocol";
+} from "@teak/shared/workosAuthFailures";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
@@ -16,10 +16,10 @@ import { BACKUP_TASK } from "../vault/backup";
 import { vaultFor } from "../vault/userVault";
 import { workosRequest } from "../workos/api";
 
-// teak-api's crons: Convex's two (the dispatch watchdog, WorkOS's failed
-// sign-ins) and the Core Worker's that call Convex today
-// (`packages/convex/cronSchedules.ts`), run from teak-api's one Cron Trigger,
-// every 15 minutes, by the schedule below. Work that spans accounts fans out:
+// teak-api's crons (the dispatch watchdog, WorkOS's failed sign-ins and
+// the per-account sweeps; `CRONS` in @teak/shared/cronSchedules), run from
+// teak-api's one Cron Trigger every 15 minutes, by the schedule below. Work
+// that spans accounts fans out:
 // each tick that has per-account tasks records a run in D1 `sweep_runs`,
 // queues one `SWEEPS` message per account naming the tasks, and the queue's
 // consumer runs them in that account's vault (src/background/vaultSweeps.ts)
@@ -57,7 +57,7 @@ const MONDAY_04: Schedule = {
 
 /**
  * Each per-account task and when it runs, on the quarter-hour nearest its
- * Convex or Core Worker schedule (`CRONS`).
+ * schedule in `CRONS`.
  */
 export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   aiMetadataBackfill: EVERY_6H,

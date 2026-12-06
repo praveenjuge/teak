@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
+import { api } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
 import type { Screen } from "e2e";
 import { gotoApp } from "../helpers/app";
 import { type Browser, describe } from "../helpers/test";

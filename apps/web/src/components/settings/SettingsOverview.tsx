@@ -1,9 +1,9 @@
 import { useHydrated } from "@tanstack/react-router";
-import { captureEvent } from "@teak/convex/shared/analytics";
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
-import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
 import { LOCALE_NAMES } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import type { ReactNode } from "react";
 import { LogOut } from "vadivam-react";
 import { AppLink } from "@/components/AppLink";

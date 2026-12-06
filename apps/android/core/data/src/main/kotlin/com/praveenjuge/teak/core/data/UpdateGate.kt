@@ -1,8 +1,8 @@
 package com.praveenjuge.teak.core.data
 
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
-import com.praveenjuge.teak.core.data.convex.subscribe
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.data.repository.AccountRepository
 import com.praveenjuge.teak.core.model.AuthMode
 import kotlinx.coroutines.flow.StateFlow
@@ -30,8 +30,8 @@ class UpdateGate(private val authMode: StateFlow<AuthMode?>, private val version
      * or the app wasn't running. True when writes must wait, below the minimum or when the server doesn't
      * answer within [timeoutMs].
      */
-    suspend fun serverHoldsWrites(convex: ConvexApi, timeoutMs: Long = SERVER_CHECK_MS): Boolean {
-        val current = withTimeoutOrNull(timeoutMs) { convex.subscribe(ConvexFunctions.getAuthMode).first() }?.getOrNull()
+    suspend fun serverHoldsWrites(api: AppApi, timeoutMs: Long = SERVER_CHECK_MS): Boolean {
+        val current = withTimeoutOrNull(timeoutMs) { api.subscribe(AppFunctions.getAuthMode).first() }?.getOrNull()
         return current == null || holdsWrites(current)
     }
 

@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { CardType } from "@teak/convex/shared/constants";
-import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
+import type { CardType } from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { and, eq } from "drizzle-orm";
 import { ReadError } from "../../reads/appApi";
 import { cards, importJobItems, importJobs } from "../../vault/schema";
@@ -197,8 +197,8 @@ const restoreImportedPin = (
 
 /**
  * `createImportedCard`: a card for one staged item, unless its link is
- * already saved. A card that fails leaves nothing behind (its savepoint,
- * where Convex deletes it by hand), and the folders it would have made are
+ * already saved. A card that fails leaves nothing behind (its savepoint),
+ * and the folders it would have made are
  * forgotten by the batch's cache too.
  */
 const createImportedCard = (

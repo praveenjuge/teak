@@ -35,7 +35,7 @@ enum PostHogReporting {
         PostHogSDK.shared.reset()
     }
 
-    /// Sends an event from `ClientEventCatalog` (`packages/convex/shared/analytics.ts`), by the same name and properties.
+    /// Sends an event from `ClientEventCatalog` (`packages/shared/analytics.ts`), by the same name and properties.
     static func capture(event: String, _ properties: [String: Any] = [:]) {
         guard started else { return }
         PostHogSDK.shared.capture(event, properties: properties)

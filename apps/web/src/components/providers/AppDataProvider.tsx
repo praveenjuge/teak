@@ -39,7 +39,7 @@ const AppAuthContext = createContext<AppAuth>({
   isLoading: true,
 });
 
-/** Whether the app API is signed in, as `useConvexAuth` said for Convex. */
+/** Whether the app API is signed in. */
 export const useAppAuth = () => useContext(AppAuthContext);
 
 /** Sets the sign-in state directly, for tests of what reads it. */

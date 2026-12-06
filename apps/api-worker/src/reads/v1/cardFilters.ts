@@ -1,19 +1,19 @@
-import type { CardType } from "@teak/convex/shared/constants";
-import type { SearchMode } from "@teak/convex/shared/publicApiContract";
-import { clampPublicApiLimit } from "@teak/convex/shared/publicApiLimits";
+import type { CardType } from "@teak/shared/constants";
+import type { SearchMode } from "@teak/shared/publicApiContract";
+import { clampPublicApiLimit } from "@teak/shared/publicApiLimits";
 import {
   expressionFolderNames,
   expressionRevealTags,
-} from "@teak/convex/shared/search/expression";
+} from "@teak/shared/search/expression";
 import {
   type PriceBound,
   parseSearchQuery,
   type SearchExpression,
   type SearchSimilarity,
-} from "@teak/convex/shared/search/qualifiers";
-import { savedAtOf } from "@teak/convex/shared/search/sort";
-import { matchesVisualFilters } from "@teak/convex/shared/search/visualFilters";
-import { isHiddenTagList, tagKey } from "@teak/convex/shared/tags";
+} from "@teak/shared/search/qualifiers";
+import { savedAtOf } from "@teak/shared/search/sort";
+import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
+import { isHiddenTagList, tagKey } from "@teak/shared/tags";
 import type { CardDoc } from "../cards/finish";
 import { scopeArchived } from "../cards/list";
 import type { ReadContext } from "../context";
@@ -29,8 +29,7 @@ import {
 import type { MatchAnchor } from "./cardCursors";
 import { invalidInput } from "./cardParams";
 
-// Which cards a `/v1/cards` listing keeps, as `publicApi/search.ts` decides
-// on Convex: the search's qualifiers, checked as app search checks them
+// Which cards a `/v1/cards` listing keeps: the search's qualifiers, checked as app search checks them
 // (`matchesCardSearch`, from src/reads/search), and the filters only the API
 // takes; and the order lists and searches return cards in.
 

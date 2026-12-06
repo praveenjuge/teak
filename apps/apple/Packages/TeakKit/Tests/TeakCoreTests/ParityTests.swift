@@ -3,7 +3,7 @@ import Testing
 @testable import TeakCore
 
 // Rows for card links and search come from the fixtures in
-// packages/convex/__tests__/shared/fixtures, which the TypeScript and Android
+// packages/shared/__tests__/fixtures, which the TypeScript and Android
 // tests read too. The other tables mirror the TypeScript tests there (and
 // apps/web/src/lib/__tests__/ for EXIF and publish dates).
 

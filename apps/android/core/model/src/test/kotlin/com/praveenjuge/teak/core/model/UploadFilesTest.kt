@@ -7,7 +7,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Runs the rows in `fileNames.json`, which `packages/convex/__tests__/shared/fileFormats.test.ts` runs too. */
+/** Runs the rows in `fileNames.json`, which `packages/shared/__tests__/fileFormats.test.ts` runs too. */
 class UploadFilesTest {
     @Serializable
     private data class Rows(val valid: List<String>, val invalid: List<String>)

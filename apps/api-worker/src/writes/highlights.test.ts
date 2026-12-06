@@ -7,8 +7,8 @@ import {
   test,
 } from "bun:test";
 import { createHash } from "node:crypto";
-import { anchorContext } from "@teak/convex/shared/highlights/anchor";
-import { markdownToReaderText } from "@teak/convex/shared/highlights/readerText";
+import { anchorContext } from "@teak/shared/highlights/anchor";
+import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import {
   doc,
   OTHER_USER,

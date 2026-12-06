@@ -1,13 +1,13 @@
 import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { convexSystemFields, flag, json, whole } from "../../schema/columns";
+import { flag, json, systemFields, whole } from "../../schema/columns";
 
 // Folders, tags, counts, settings and search caches: the rest of a library.
 
-/** Convex `folders`. */
+/** Folders. */
 export const folders = sqliteTable(
   "folders",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     name: text("name").notNull(),
     nameKey: text("name_key").notNull(),
@@ -30,11 +30,11 @@ export const folders = sqliteTable(
   ]
 );
 
-/** Convex `folderCards`: a card in a manual folder. */
+/** `folderCards`: a card in a manual folder. */
 export const folderCards = sqliteTable(
   "folder_cards",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     folderId: text("folder_id").notNull(),
     cardId: text("card_id").notNull(),
     userId: text("user_id").notNull(),
@@ -61,11 +61,11 @@ export const folderCards = sqliteTable(
   ]
 );
 
-/** Convex `folderCardCounts`: a folder's card count, in shards. */
+/** `folderCardCounts`: a folder's card count, in shards. */
 export const folderCardCounts = sqliteTable(
   "folder_card_counts",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     folderId: text("folder_id").notNull(),
     userId: text("user_id").notNull(),
     shard: whole("shard").notNull(),
@@ -74,11 +74,11 @@ export const folderCardCounts = sqliteTable(
   (t) => [index("folder_card_counts_folder_shard").on(t.folderId, t.shard)]
 );
 
-/** Convex `folderRuleApplications`: what a folder's rules did to a card. */
+/** `folderRuleApplications`: what a folder's rules did to a card. */
 export const folderRuleApplications = sqliteTable(
   "folder_rule_applications",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     cardId: text("card_id").notNull(),
     folderId: text("folder_id").notNull(),
@@ -91,11 +91,11 @@ export const folderRuleApplications = sqliteTable(
   ]
 );
 
-/** Convex `folderRuleRuns`: a pass of a folder's rules over the library. */
+/** `folderRuleRuns`: a pass of a folder's rules over the library. */
 export const folderRuleRuns = sqliteTable(
   "folder_rule_runs",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     folderId: text("folder_id").notNull(),
     status: text("status").notNull(),
@@ -115,11 +115,11 @@ export const folderRuleRuns = sqliteTable(
   ]
 );
 
-/** Convex `folderRuleRunChanges`: what one rule run changed, for undo. */
+/** `folderRuleRunChanges`: what one rule run changed, for undo. */
 export const folderRuleRunChanges = sqliteTable(
   "folder_rule_run_changes",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     runId: text("run_id").notNull(),
     userId: text("user_id").notNull(),
     cardId: text("card_id").notNull(),
@@ -132,9 +132,9 @@ export const folderRuleRunChanges = sqliteTable(
   ]
 );
 
-/** Convex `userTagSummaries`: the tag list, as last computed. */
+/** `userTagSummaries`: the tag list, as last computed. */
 export const userTagSummaries = sqliteTable("user_tag_summaries", {
-  ...convexSystemFields(),
+  ...systemFields(),
   userId: text("user_id").notNull(),
   items: json("items").notNull(),
   isComplete: flag("is_complete").notNull(),
@@ -142,11 +142,11 @@ export const userTagSummaries = sqliteTable("user_tag_summaries", {
   refreshingSince: whole("refreshing_since"),
 });
 
-/** Convex `userTagCounts`: how many cards carry each tag. */
+/** `userTagCounts`: how many cards carry each tag. */
 export const userTagCounts = sqliteTable(
   "user_tag_counts",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     tag: text("tag").notNull(),
     count: whole("count").notNull(),
@@ -156,9 +156,9 @@ export const userTagCounts = sqliteTable(
   (t) => [index("user_tag_counts_tag").on(t.tag)]
 );
 
-/** Convex `tagCountDeltas`: tag count changes not yet folded in. */
+/** `tagCountDeltas`: tag count changes not yet folded in. */
 export const tagCountDeltas = sqliteTable("tag_count_deltas", {
-  ...convexSystemFields(),
+  ...systemFields(),
   userId: text("user_id").notNull(),
   tag: text("tag").notNull(),
   delta: whole("delta").notNull(),
@@ -166,18 +166,18 @@ export const tagCountDeltas = sqliteTable("tag_count_deltas", {
   labelAt: whole("label_at"),
 });
 
-/** Convex `tagSummaryRefreshes`: when the tag summary is next rebuilt. */
+/** `tagSummaryRefreshes`: when the tag summary is next rebuilt. */
 export const tagSummaryRefreshes = sqliteTable("tag_summary_refreshes", {
-  ...convexSystemFields(),
+  ...systemFields(),
   userId: text("user_id").notNull(),
   dueAt: whole("due_at").notNull(),
 });
 
-/** Convex `tagOperations`: a rename, merge or delete across the library. */
+/** `tagOperations`: a rename, merge or delete across the library. */
 export const tagOperations = sqliteTable(
   "tag_operations",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     kind: text("kind").notNull(),
     from: text("from_tag").notNull(),
@@ -201,9 +201,9 @@ export const tagOperations = sqliteTable(
   ]
 );
 
-/** Convex `userCardUsage`: the active card count the free plan limits. */
+/** `userCardUsage`: the active card count the free plan limits. */
 export const userCardUsage = sqliteTable("user_card_usage", {
-  ...convexSystemFields(),
+  ...systemFields(),
   userId: text("user_id").notNull(),
   activeCardCount: whole("active_card_count").notNull(),
   isCountExact: flag("is_count_exact"),
@@ -213,11 +213,11 @@ export const userCardUsage = sqliteTable("user_card_usage", {
   updatedAt: whole("updated_at").notNull(),
 });
 
-/** Convex `userCardUsageShards`: the same count, in shards. */
+/** `userCardUsageShards`: the same count, in shards. */
 export const userCardUsageShards = sqliteTable(
   "user_card_usage_shards",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     shard: whole("shard").notNull(),
     activeCardCount: whole("active_card_count").notNull(),
@@ -226,26 +226,26 @@ export const userCardUsageShards = sqliteTable(
   (t) => [index("user_card_usage_shards_shard").on(t.shard)]
 );
 
-/** Convex `userPreferences`: display language. */
+/** `userPreferences`: display language. */
 export const userPreferences = sqliteTable("user_preferences", {
-  ...convexSystemFields(),
+  ...systemFields(),
   userId: text("user_id").notNull(),
   locale: text("locale").notNull(),
   updatedAt: whole("updated_at").notNull(),
 });
 
-/** Convex `vaultSetups`: when the sample cards were first added. */
+/** `vaultSetups`: when the sample cards were first added. */
 export const vaultSetups = sqliteTable("vault_setups", {
-  ...convexSystemFields(),
+  ...systemFields(),
   userId: text("user_id").notNull(),
   startedAt: whole("started_at").notNull(),
 });
 
-/** Convex `semanticSearchResults`: a search-by-meaning ranking, cached. */
+/** `semanticSearchResults`: a search-by-meaning ranking, cached. */
 export const semanticSearchResults = sqliteTable(
   "semantic_search_results",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     key: text("key").notNull(),
     status: text("status"),
@@ -259,11 +259,11 @@ export const semanticSearchResults = sqliteTable(
   ]
 );
 
-/** Convex `searchRelevanceResults`: a relevance ranking, cached. */
+/** `searchRelevanceResults`: a relevance ranking, cached. */
 export const searchRelevanceResults = sqliteTable(
   "search_relevance_results",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     key: text("key").notNull(),
     scores: json("scores").notNull(),

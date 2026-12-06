@@ -1,8 +1,8 @@
 import {
   billingReturnUrls,
   isApprovedPolarProductId,
-} from "@teak/convex/shared/polarPlans";
-import { normalizeErrorClass } from "@teak/convex/shared/telemetry";
+} from "@teak/shared/polarPlans";
+import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requirePolarApi } from "../../billing/polar";
@@ -13,7 +13,7 @@ import {
   sessionProfile,
 } from "../../reads/account/profile";
 import { appBaseUrl } from "../../reads/appUrl";
-import { convexError, refuse } from "../context";
+import { appError, refuse } from "../context";
 import { queueBackendEvent } from "../outbox";
 import {
   type AccountContext,
@@ -23,8 +23,8 @@ import {
 
 // Plan checkout and the billing portal (`billing.ts`): Polar links for the
 // signed-in owner. A new Polar customer is mapped to the owner in D1
-// `billing_customers`, as the Polar component maps it. The analytics events
-// Convex sends straight to PostHog wait in the owner's vault outbox.
+// `billing_customers`. Its analytics events wait in the owner's vault
+// outbox.
 
 // Polar's sandbox refuses mail domains that can't receive mail, so a dev
 // deployment's seeded accounts on reserved domains get an alias on Teak's own
@@ -63,7 +63,7 @@ const assertBillingEnabled = (ctx: AccountContext) => {
 const billingUser = async (ctx: AccountContext) => {
   const profile = await sessionProfile(ctx);
   if (!profile) {
-    throw convexError("User not found");
+    throw appError("User not found");
   }
   return { teakUserId: profile._id, email: profile.email };
 };
@@ -126,7 +126,7 @@ export const BILLING_WRITES: AccountWrites = {
         const user = await billingUser(ctx);
         teakUserId = user.teakUserId;
         if (!isApprovedPolarProductId(productId)) {
-          throw convexError("Invalid product");
+          throw appError("Invalid product");
         }
         const customerId = await ensurePolarCustomer(ctx, user);
         const checkout = await requirePolarApi(ctx.env).checkouts.create({
@@ -160,7 +160,7 @@ export const BILLING_WRITES: AccountWrites = {
           user.teakUserId
         );
         if (!subscription?.customerId) {
-          throw convexError("No active subscription found");
+          throw appError("No active subscription found");
         }
         const session = await requirePolarApi(ctx.env).customerSessions.create({
           customerId: subscription.customerId,

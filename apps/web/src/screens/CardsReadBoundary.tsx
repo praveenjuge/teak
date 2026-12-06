@@ -1,5 +1,5 @@
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { useTranslations } from "@teak/i18n/react";
+import { captureClientException } from "@teak/shared/clientTelemetry";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { failedFunctionOf } from "@/lib/appApi";

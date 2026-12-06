@@ -1,14 +1,14 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import {
-  articleObjectDigest,
-  replaceArticleImageTokens,
-} from "@teak/convex/shared/article";
-import { codePointLength } from "@teak/convex/shared/utils/codePoints";
 import {
   FILES_EXTRACTED_TEXT_MAX_CHARACTERS,
   sha256Hex,
 } from "@teak/files-protocol";
 import { readBodyWithLimit } from "@teak/files-protocol/ssrf";
+import {
+  articleObjectDigest,
+  replaceArticleImageTokens,
+} from "@teak/shared/article";
+import type { Doc } from "@teak/shared/model";
+import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
 import { cardTextContents } from "../../vault/schema";
 import { tryResolveObjectUrl } from "../cards/fileUrls";
@@ -17,8 +17,8 @@ import type { ReadContext, ReadEnv } from "../context";
 import { documentsFrom } from "../documents";
 import { V1Error } from "./envelope";
 
-// `GET /v1/cards/{cardId}/content`: a card's stored text, as
-// `card/documentText.ts` reads it on Convex. Without `kind` it is a link's
+// `GET /v1/cards/{cardId}/content`: a card's stored text. Without `kind` it
+// is a link's
 // article, then a document's text, then a transcript, then a note's own
 // content; the full text of a document or article is read from storage.
 

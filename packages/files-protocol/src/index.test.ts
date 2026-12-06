@@ -51,7 +51,7 @@ describe("files protocol", () => {
     ).toBe("upload\n1\nPUT\nusers/u/cards/screenshot/s.jpg\nimage/jpeg\n\n123");
   });
 
-  test("accepts only the operations Convex may send", () => {
+  test("accepts only the operations teak-api may send", () => {
     expect(isFilesNetworkOp("store-linked-pdf")).toBe(true);
     expect(isFilesNetworkOp("analyze-image")).toBe(false);
     expect(isFilesNetworkOp("process_image")).toBe(false);
@@ -271,7 +271,7 @@ describe("file storage contract", () => {
   });
 
   test("a pending upload's key names no card", () => {
-    // Convex writes uploads that have no card yet under `upload-pending-v2`.
+    // teak-api writes uploads that have no card yet under `upload-pending-v2`.
     expect(
       parseCardObjectKey(
         "users/1l7d0vx/cards/upload-pending-v2/page-snapshot/s1"

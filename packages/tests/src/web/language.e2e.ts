@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import deCatalog from "../../../i18n/messages/de.json";
 import en from "../../../i18n/messages/en.json";
 import { gotoApp, reloadApp } from "../helpers/app";

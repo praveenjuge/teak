@@ -1,11 +1,11 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import { FILES_WAVEFORM_BARS } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import {
   mergeProcessingStages,
   stageFailed,
-} from "@teak/convex/shared/processingStatus";
-import { FILES_WAVEFORM_BARS } from "@teak/files-protocol";
+} from "@teak/shared/processingStatus";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
@@ -129,7 +129,7 @@ const updateCardThumbnail = (
 export const RENDERABLES_GATEWAY: GatewayFunctions = {
   "workflows/steps/renderables/mutations:markCardRenderablesFailed":
     gateway.mutation(
-      z.strictObject({ cardId: convexId(), error: z.string() }),
+      z.strictObject({ cardId: documentId(), error: z.string() }),
       (ctx, { cardId, error }) => {
         const card = cardOf(ctx, cardId);
         if (!card) {
@@ -159,7 +159,7 @@ export const RENDERABLES_GATEWAY: GatewayFunctions = {
   "workflows/steps/renderables/mutations:updateCardFileMetadata":
     gateway.mutation(
       z.strictObject({
-        cardId: convexId(),
+        cardId: documentId(),
         width: z.number(),
         height: z.number(),
         exif: imageExif.optional(),
@@ -186,7 +186,7 @@ export const RENDERABLES_GATEWAY: GatewayFunctions = {
   "workflows/steps/renderables/mutations:updateCardMediaFacts":
     gateway.mutation(
       z.strictObject({
-        cardId: convexId(),
+        cardId: documentId(),
         duration: z.number().optional(),
         width: z.number().optional(),
         height: z.number().optional(),
@@ -203,7 +203,7 @@ export const RENDERABLES_GATEWAY: GatewayFunctions = {
 
   "workflows/steps/renderables/mutations:updateCardFilePreview":
     gateway.mutation(
-      z.strictObject({ cardId: convexId(), preview: filePreviewFacts }),
+      z.strictObject({ cardId: documentId(), preview: filePreviewFacts }),
       (ctx, { cardId, preview }) => {
         const card = cardOf(ctx, cardId);
         if (!card) {
@@ -223,7 +223,7 @@ export const RENDERABLES_GATEWAY: GatewayFunctions = {
 
   "workflows/steps/renderables/mutations:updateCardThumbnail": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       thumbnailKey: z.string(),
       originalWidth: z.number().optional(),
       originalHeight: z.number().optional(),

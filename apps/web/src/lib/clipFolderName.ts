@@ -1,7 +1,7 @@
 import {
   codePointLength,
   truncateCodePoints,
-} from "@teak/convex/shared/utils/codePoints";
+} from "@teak/shared/utils/codePoints";
 
 const MAX_SHOWN_FOLDER_NAME = 40;
 

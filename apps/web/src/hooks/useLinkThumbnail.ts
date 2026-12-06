@@ -1,8 +1,8 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { captureEvent } from "@teak/convex/shared/analytics";
-import { toThumbnailMimeType } from "@teak/convex/shared/thumbnails";
 import { useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
+import { api } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
+import { toThumbnailMimeType } from "@teak/shared/thumbnails";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAction, useMutation } from "@/lib/queryHooks";

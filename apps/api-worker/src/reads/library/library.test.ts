@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { getDocumentSize, type Value } from "convex/values";
+import { documentSize, type Value } from "@teak/shared/wireValue";
 import { callApp, callV1 } from "../../test/readCalls";
 import {
   doc,
@@ -11,8 +11,8 @@ import {
 } from "../../test/vaultScenario";
 import { listTags } from "./tags";
 
-// The library's reads against a seeded vault: what each answers, and the
-// signed-out and not-found answers Convex gives.
+// The library's reads against a seeded vault: what each answers, and its
+// signed-out and not-found answers.
 
 let world: Scenario;
 const HOUR = 60 * 60 * 1000;
@@ -195,13 +195,13 @@ describe("folders:previewFolderRule", () => {
     });
   });
 
-  test("stops reading at Convex's 4 MiB page budget, then at 500 cards", async () => {
+  test("stops reading at a 4 MiB page budget, then at 500 cards", async () => {
     const large = await scenario();
     const big = Array.from({ length: 300 }, (_, index) =>
       card({ content: `citrus ${"x".repeat(20_000)}`, savedAt: index })
     );
     await large.put("cards", big);
-    const size = getDocumentSize(big[0] as Record<string, Value>);
+    const size = documentSize(big[0] as Record<string, Value>);
     expect(
       (await callApp(large, "folders:previewFolderRule", { query: "citrus" }))
         .body

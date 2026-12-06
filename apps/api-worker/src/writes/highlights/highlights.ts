@@ -1,9 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   type HighlightSpan,
   spansOverlap,
   unionSpans,
-} from "@teak/convex/shared/highlights/anchor";
+} from "@teak/shared/highlights/anchor";
 import {
   cleanHighlightNote,
   HIGHLIGHT_CONTEXT_CHARS,
@@ -12,8 +11,9 @@ import {
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
-} from "@teak/convex/shared/highlights/constants";
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
+} from "@teak/shared/highlights/constants";
+import type { Doc } from "@teak/shared/model";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { asc, eq } from "drizzle-orm";
 import { cards, highlights } from "../../vault/schema";
 import { patchCard } from "../cards/cardWrites";
@@ -155,8 +155,8 @@ export const ownedCard = (ctx: WriteContext, cardId: string): CardDoc => {
 };
 
 /**
- * `ownedHighlight`: the caller's highlight, or NOT_FOUND. Convex refuses an
- * ID that isn't a highlight's the same way (`highlightIdOf`).
+ * `ownedHighlight`: the caller's highlight, or NOT_FOUND, also for an ID
+ * that isn't a highlight's.
  */
 const ownedHighlight = (
   ctx: WriteContext,

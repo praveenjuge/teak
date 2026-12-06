@@ -2,7 +2,7 @@ import {
   FREE_TIER_LIMIT,
   PRO_MONTHLY_PRICE_CENTS,
   PRO_YEARLY_PRICE_CENTS,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
 
 export const FREE_CARD_LIMIT = FREE_TIER_LIMIT;
 export const PRO_MONTHLY_PRICE = PRO_MONTHLY_PRICE_CENTS / 100;

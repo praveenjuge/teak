@@ -1,6 +1,6 @@
 import { useLocation } from "@tanstack/react-router";
-import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
 import { useTranslations } from "@teak/i18n/react";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { ChevronRight } from "vadivam-react";
 import { AppLink } from "@/components/AppLink";
 import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";

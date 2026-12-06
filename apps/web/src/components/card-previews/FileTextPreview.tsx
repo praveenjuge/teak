@@ -1,5 +1,5 @@
-import type { FileFormat } from "@teak/convex/shared/fileFormats";
 import { useTranslations } from "@teak/i18n/react";
+import type { FileFormat } from "@teak/shared/fileFormats";
 import { common, createLowlight } from "lowlight";
 import { type ReactNode, useEffect, useState } from "react";
 import "./sourceCodePreview.css";

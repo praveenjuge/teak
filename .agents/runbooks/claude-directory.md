@@ -36,7 +36,7 @@ Escalations: `mcp-review@anthropic.com` (connector), `directory@anthropic.com`
   ```
 
 - Every tool has a `title` and `readOnlyHint`/`destructiveHint`
-  (`packages/convex/shared/mcp/catalog.ts`); deletes need `confirm: true`;
+  (`packages/shared/mcp/catalog.ts`); deletes need `confirm: true`;
   names are under 64 characters; reads and writes are separate tools.
 - The card view (`ui://teak/cards.html`, `packages/mcp-app`) makes no network
   requests, and its CSP allows images from `files.teakvault.com` only.

@@ -6,17 +6,16 @@ import {
   useQuery as useTanStackQuery,
 } from "@tanstack/react-query";
 import { useHydrated } from "@tanstack/react-router";
-import {
-  type BetterOmit,
-  type FunctionArgs,
-  type FunctionReference,
-  type FunctionReturnType,
-  getFunctionName,
-  type OptionalRestArgs,
-  type PaginationOptions,
-  type PaginationResult,
-} from "convex/server";
-import { convexToJson, jsonToConvex, type Value } from "convex/values";
+import type {
+  BetterOmit,
+  FunctionArgs,
+  FunctionRef,
+  FunctionResult,
+  OptionalRestArgs,
+  PaginationOptions,
+  PaginationResult,
+} from "@teak/shared/appApi";
+import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
 import {
   createContext,
   type ReactNode,
@@ -51,13 +50,13 @@ import {
 } from "./optimisticStore";
 import { holdsWorkInProgress } from "./workInProgress";
 
-/** A query's arguments, or "skip" to not run it, as Convex's hooks take. */
-type OptionalRestArgsOrSkip<Query extends FunctionReference<"query">> =
-  Query["_args"] extends Record<string, never>
-    ? [args?: Query["_args"] | "skip"]
-    : [args: Query["_args"] | "skip"];
+/** A query's arguments, or "skip" to not run it. */
+type OptionalRestArgsOrSkip<Query extends FunctionRef<"query">> =
+  keyof FunctionArgs<Query> extends never
+    ? [args?: FunctionArgs<Query> | "skip"]
+    : [args: FunctionArgs<Query> | "skip"];
 
-/** A paginated query's loaded items and how far it got, as Convex's. */
+/** A paginated query's loaded items and how far it got. */
 export type UsePaginatedQueryResult<Item> = {
   loadMore: (numItems: number) => void;
   results: Item[];
@@ -69,22 +68,21 @@ export type UsePaginatedQueryResult<Item> = {
 );
 
 /** A mutation to call, which can carry an optimistic update. */
-export type AppMutation<Mutation extends FunctionReference<"mutation">> = ((
+export type AppMutation<Mutation extends FunctionRef<"mutation">> = ((
   ...args: OptionalRestArgs<Mutation>
-) => Promise<FunctionReturnType<Mutation>>) & {
+) => Promise<FunctionResult<Mutation>>) & {
   withOptimisticUpdate: (
     update: OptimisticUpdate<FunctionArgs<Mutation>>
   ) => AppMutation<Mutation>;
 };
 
 /** An action to call. */
-export type AppAction<Action extends FunctionReference<"action">> = (
+export type AppAction<Action extends FunctionRef<"action">> = (
   ...args: OptionalRestArgs<Action>
-) => Promise<FunctionReturnType<Action>>;
+) => Promise<FunctionResult<Action>>;
 
 // Every screen reads and writes the backend through these hooks, over the app
-// API (`lib/appApi.ts`) and one TanStack Query cache. They keep the Convex
-// hooks' signatures, so a screen reads a query the same way it always has.
+// API (`lib/appApi.ts`) and one TanStack Query cache.
 //
 // Nothing is pushed: a query reads again when its screen mounts, when the
 // window regains focus, after every write, every few seconds while it shows
@@ -122,7 +120,7 @@ class QuerySeeds {
     this.#values = new Map(
       seeds.map(({ args, name, value }) => [
         querySeedKey(name, args),
-        jsonToConvex(value),
+        fromWireJson(value),
       ])
     );
   }
@@ -130,7 +128,7 @@ class QuerySeeds {
   read(name: string, args: Record<string, unknown>) {
     return this.#values.size === 0
       ? undefined
-      : this.#values.get(querySeedKey(name, convexToJson(args as Value)));
+      : this.#values.get(querySeedKey(name, toWireJson(args as Value)));
   }
 }
 
@@ -163,12 +161,12 @@ const useSeed = (name: string, args: Record<string, unknown> | null) => {
 };
 
 function useAppQuery(
-  query: FunctionReference<"query">,
+  query: FunctionRef<"query">,
   arg: Record<string, unknown> | "skip" | undefined,
   throwOnError: boolean
 ) {
   const client = useQueryClient();
-  const name = getFunctionName(query);
+  const name = query;
   const skip = arg === "skip";
   const args = skip ? {} : (arg ?? {});
   const seed = useSeed(name, skip ? null : args);
@@ -193,32 +191,32 @@ function useAppQuery(
   return { data: hydrated && data !== undefined ? data : seed, error };
 }
 
-export function useQuery<Query extends FunctionReference<"query">>(
+export function useQuery<Query extends FunctionRef<"query">>(
   query: Query,
   ...rest: OptionalRestArgsOrSkip<Query>
-): FunctionReturnType<Query> | undefined {
+): FunctionResult<Query> | undefined {
   return useAppQuery(
     query,
     rest[0] as Record<string, unknown> | "skip" | undefined,
     true
-  ).data as FunctionReturnType<Query> | undefined;
+  ).data as FunctionResult<Query> | undefined;
 }
 
 /**
  * Like `useQuery`, but a query that fails returns its error instead of
  * throwing it, for a screen that shows the failure in place.
  */
-export function useQueryResult<Query extends FunctionReference<"query">>(
+export function useQueryResult<Query extends FunctionRef<"query">>(
   query: Query,
   ...rest: OptionalRestArgsOrSkip<Query>
-): FunctionReturnType<Query> | Error | undefined {
+): FunctionResult<Query> | Error | undefined {
   const { data, error } = useAppQuery(
     query,
     rest[0] as Record<string, unknown> | "skip" | undefined,
     false
   );
   return (data === undefined && error ? error : data) as
-    | FunctionReturnType<Query>
+    | FunctionResult<Query>
     | Error
     | undefined;
 }
@@ -227,21 +225,24 @@ export function useQueryResult<Query extends FunctionReference<"query">>(
  * A paginated query whose last page may carry a `null` cursor, as Teak's card
  * searches return.
  */
-type PageQuery = FunctionReference<
-  "query",
-  "public",
-  { paginationOpts: PaginationOptions },
-  BetterOmit<PaginationResult<unknown>, "continueCursor"> & {
-    continueCursor: string | null;
+type PageQuery = {
+  [Name in FunctionRef<"query">]: FunctionArgs<Name> extends {
+    paginationOpts: PaginationOptions;
   }
->;
+    ? FunctionResult<Name> extends { page: unknown[]; isDone: boolean }
+      ? Name
+      : never
+    : never;
+}[FunctionRef<"query">];
 type PageQueryArgs<Query extends PageQuery> = BetterOmit<
   FunctionArgs<Query>,
   "paginationOpts"
 >;
 type PageQueryItem<Query extends PageQuery> =
-  FunctionReturnType<Query>["page"][number];
-type Page = FunctionReturnType<PageQuery>;
+  FunctionResult<Query>["page"][number];
+type Page = BetterOmit<PaginationResult<unknown>, "continueCursor"> & {
+  continueCursor: string | null;
+};
 
 const noLoadMore = () => undefined;
 // One object, so its `results` keep their identity across renders: a screen
@@ -286,7 +287,7 @@ export function usePaginatedQuery<Query extends PageQuery>(
   options: { customPagination?: boolean; initialNumItems: number }
 ): UsePaginatedQueryResult<PageQueryItem<Query>> {
   const client = useQueryClient();
-  const name = getFunctionName(query);
+  const name = query;
   const skip = args === "skip";
   const baseArgs = skip ? {} : (args as Record<string, unknown>);
   const firstPage = useSeed(
@@ -353,8 +354,7 @@ export function usePaginatedQuery<Query extends PageQuery>(
  * on screen again once the server has it. A failed write puts back what the
  * update changed.
  */
-// The last mutation sent, so the next waits for it: as with Convex, a
-// client's mutations run in the order they were called, and a slow earlier
+// The last mutation sent, so the next waits for it: a client's mutations run in the order they were called, and a slow earlier
 // one (a full tag list, say) never lands after a later one.
 let lastMutation: Promise<unknown> = Promise.resolve();
 
@@ -427,7 +427,7 @@ async function runWrite<Args extends Record<string, Value>>(
   }
 }
 
-type AnyMutation = FunctionReference<"mutation">;
+type AnyMutation = FunctionRef<"mutation">;
 
 const mutationOf = <Mutation extends AnyMutation>(
   client: QueryClient,
@@ -445,12 +445,12 @@ const mutationOf = <Mutation extends AnyMutation>(
   }) as unknown as AppMutation<Mutation>;
 };
 
-/** A mutation, called like Convex's: `useMutation(api.cards.createCard)(args)`. */
+/** A mutation: `useMutation(api.cards.createCard)(args)`. */
 export function useMutation<Mutation extends AnyMutation>(
   mutation: Mutation
 ): AppMutation<Mutation> {
   const client = useQueryClient();
-  const name = getFunctionName(mutation);
+  const name = mutation;
   return useMemo(() => mutationOf<Mutation>(client, name), [client, name]);
 }
 
@@ -461,25 +461,23 @@ export function useMutation<Mutation extends AnyMutation>(
  */
 export function useBookkeepingMutation<Mutation extends AnyMutation>(
   mutation: Mutation
-): (
-  ...args: OptionalRestArgs<Mutation>
-) => Promise<FunctionReturnType<Mutation>> {
-  const name = getFunctionName(mutation);
+): (...args: OptionalRestArgs<Mutation>) => Promise<FunctionResult<Mutation>> {
+  const name = mutation;
   return useMemo(
     () =>
       ((args?: FunctionArgs<Mutation>) => sendInOrder(name, args ?? {})) as (
         ...args: OptionalRestArgs<Mutation>
-      ) => Promise<FunctionReturnType<Mutation>>,
+      ) => Promise<FunctionResult<Mutation>>,
     [name]
   );
 }
 
-/** An action, called like Convex's. Queries on screen read again after it. */
-export function useAction<Action extends FunctionReference<"action">>(
+/** An action. Queries on screen read again after it. */
+export function useAction<Action extends FunctionRef<"action">>(
   action: Action
 ): AppAction<Action> {
   const client = useQueryClient();
-  const name = getFunctionName(action);
+  const name = action;
   return useMemo(
     () =>
       ((args?: FunctionArgs<Action>) =>
@@ -496,13 +494,13 @@ export function useAction<Action extends FunctionReference<"action">>(
  * ranking): it isn't a write, so it neither holds back reads nor sets every
  * query on screen reading again, and only `refreshes` reads again after it.
  */
-export function useReadAction<Action extends FunctionReference<"action">>(
+export function useReadAction<Action extends FunctionRef<"action">>(
   action: Action,
-  { refreshes = [] }: { refreshes?: readonly FunctionReference<"query">[] } = {}
+  { refreshes = [] }: { refreshes?: readonly FunctionRef<"query">[] } = {}
 ): AppAction<Action> {
   const client = useQueryClient();
-  const name = getFunctionName(action);
-  const refreshed = refreshes.map((query) => getFunctionName(query)).join(",");
+  const name = action;
+  const refreshed = refreshes.map((query) => query).join(",");
   return useMemo(() => {
     const names = new Set(refreshed ? refreshed.split(",") : []);
     return (async (args?: FunctionArgs<Action>) => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
-import { ConvexError } from "convex/values";
+import { AppError } from "@teak/shared/appError";
+import type { Doc, Id } from "@teak/shared/model";
 import {
   inPinOrder,
   isPinLimitError,
@@ -106,10 +106,10 @@ describe("restoredPinOrder", () => {
 
 describe("isPinLimitError", () => {
   test("knows the cap's error by its code", () => {
-    expect(
-      isPinLimitError(new ConvexError({ code: "PIN_LIMIT_REACHED" }))
-    ).toBe(true);
-    expect(isPinLimitError(new ConvexError({ code: "CONFLICT" }))).toBe(false);
+    expect(isPinLimitError(new AppError({ code: "PIN_LIMIT_REACHED" }))).toBe(
+      true
+    );
+    expect(isPinLimitError(new AppError({ code: "CONFLICT" }))).toBe(false);
     expect(isPinLimitError(new Error("PIN_LIMIT_REACHED"))).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { apiFetch } from "../helpers/api";
 import { clientFor, createApiAccount, gotoApp } from "../helpers/app";
 import { retry } from "../helpers/test";

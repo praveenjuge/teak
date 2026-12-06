@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
 import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
 import { useCallback, useMemo } from "react";
 import type { RemovableSearchChip } from "@/components/search/NoSearchResults";
 import { describeKeywordChip } from "@/components/search/searchSuggestions";

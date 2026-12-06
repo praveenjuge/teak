@@ -1,13 +1,13 @@
 import {
   SIGNUP_PLATFORMS,
   signupMethodFromWorkos,
-} from "@teak/convex/shared/analytics";
+} from "@teak/shared/analytics";
 import {
   isStorableEmail,
   normalizeIdentityEmail,
   WORKOS_USER_ID,
   workosDisplayName,
-} from "@teak/convex/shared/workosIds";
+} from "@teak/shared/workosIds";
 import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { JWTPayload } from "jose";

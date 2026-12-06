@@ -1,10 +1,10 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { WORKOS_USER_ID } from "@teak/convex/shared/workosIds";
 import {
   edgeIdentityKeyForToken,
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
+import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requirePolarApi } from "../../billing/polar";
@@ -33,7 +33,7 @@ import {
 } from "../../vault/schema";
 import { workosRequest, workosUserPath } from "../../workos/api";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
-import { convexError, refuse, type WriteContext } from "../context";
+import { appError, refuse, type WriteContext } from "../context";
 import { insertDispatch, queueObjectDeletion } from "../outbox";
 import { runWrite, type WriteStores } from "../run";
 import { newDocumentId } from "../store";
@@ -44,18 +44,13 @@ import {
   accountWrite,
 } from "./context";
 
-// Account deletion (`accountDeletion.ts`, `accountDeletion/*`,
-// `accountDeletionJobs.ts`, `accountDeletionActions.ts`). Convex records the
-// deletion in `accountDeletionStates`, marks the owner so sign-in stops, and
-// starts the Core Worker's `account-deletion` Workflow, which calls back for
-// each stage. On teak-api the deletion lives with the account: the owner's
-// vault runs the same stages on its alarm, one after another, with the
-// state's `stage`, `failureCode` and `nextAttemptAt` in D1
-// `account_deletion_states` as Convex keeps them, and backs off after a
-// failure as Convex's retries do. Nothing crosses users, so it needs no
-// queue. What leaves teak-api (the stored objects, the account's vectors,
-// its PostHog person) is queued in the vault's outbox, which sends it;
-// WorkOS and Polar are called directly, as Convex's stages call them.
+// Account deletion. The deletion lives with the account: it marks the owner so
+// sign-in stops, and the owner's vault runs the stages on its alarm, one after
+// another, with the state's `stage`, `failureCode` and `nextAttemptAt` in D1
+// `account_deletion_states`, backing off after a failure. Nothing crosses
+// users, so it needs no queue. What leaves teak-api (the stored objects, the
+// account's vectors, its PostHog person) is queued in the vault's outbox, which
+// sends it; WorkOS and Polar are called directly.
 
 type StateRow = typeof accountDeletionStates.$inferSelect;
 type UserRow = typeof users.$inferSelect;
@@ -124,7 +119,7 @@ const initiate = async (ctx: AccountContext, owner: UserRow) => {
   const existing = await readState(ctx.global, owner.teakUserId);
   if (existing) {
     if (existing.workosUserId !== owner.workosUserId) {
-      throw convexError("Account binding unavailable");
+      throw appError("Account binding unavailable");
     }
     return null;
   }
@@ -183,7 +178,7 @@ export const DELETION_WRITES: AccountWrites = {
       const rows = await ownerRows(ctx.global, "teakUserId", teakUserId);
       const [owner] = rows;
       if (rows.length !== 1 || !owner || owner.deletedAt !== null) {
-        throw convexError("Account binding unavailable");
+        throw appError("Account binding unavailable");
       }
       return await initiate(ctx, owner);
     }
@@ -333,7 +328,7 @@ const deleteStoredRows = (ctx: WriteContext): boolean => {
   return false;
 };
 
-/** Every table the account copy fills in the vault, and its rate limits. */
+/** Every vault table that holds the account's documents, and its rate limits. */
 const VAULT_DATA_TABLES = [
   ...COPY_SPECS.filter((spec) => spec.home === "vault").map(
     (spec) => spec.table
@@ -496,8 +491,8 @@ const finalize = async (deps: DeletionDeps, state: StateRow) => {
 
 /**
  * Runs the account's deletion from where its state stands, stage by stage,
- * until it is done (null) or a stage fails: then the failure is recorded as
- * Convex records it, and the answer is when to try again.
+ * until it is done (null) or a stage fails: then the failure is recorded,
+ * and the answer is when to try again.
  */
 export const continueAccountDeletion = async (
   deps: DeletionDeps

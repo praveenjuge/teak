@@ -1,5 +1,5 @@
-import type { LinkCategory } from "@teak/convex/shared/linkCategories";
 import type { FilesScrapeSelectorResult } from "@teak/files-protocol";
+import type { LinkCategory } from "@teak/shared/linkCategories";
 
 export interface ScrapeResponse {
   errors?: Array<{ code?: number; message?: string }>;

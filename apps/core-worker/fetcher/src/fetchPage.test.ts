@@ -59,9 +59,9 @@ const PAGES: Record<string, string> = {
   </body></html>`,
 };
 
-describe("page parsing parity with Convex", () => {
+describe("page parsing parity with the shared parser", () => {
   test.each(Object.entries(PAGES))(
-    "%s: the same selector results and preview as Convex's parser",
+    "%s: the same selector results and preview as the shared parser",
     async (_name, page) => {
       const { fetchPage } = setup(
         () => new Response(page, { headers: html() })
@@ -69,13 +69,13 @@ describe("page parsing parity with Convex", () => {
       const response = await fetchPage({ selectors: SELECTORS, url: PAGE });
       expect(response.status).toBe(200);
       const body = (await response.json()) as FetcherPageResponse;
-      const convexSelectors = buildSelectorResultsFromHtml(
+      const sharedSelectors = buildSelectorResultsFromHtml(
         new TextDecoder().decode(new TextEncoder().encode(page)),
         SCRAPE_ELEMENTS
       );
-      expect(body.selectors).toEqual(convexSelectors);
+      expect(body.selectors).toEqual(sharedSelectors);
       expect(parseLinkPreview(PAGE, body.selectors)).toEqual(
-        parseLinkPreview(PAGE, convexSelectors)
+        parseLinkPreview(PAGE, sharedSelectors)
       );
       expect(body.html).toBe(page);
       expect(body.charset).toBe("utf-8");

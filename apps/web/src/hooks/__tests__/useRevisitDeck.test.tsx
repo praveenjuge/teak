@@ -55,7 +55,7 @@ mock.module("@/lib/appApi", () => ({
   callAppFunction: client.query,
 }));
 const { configureAnalytics, resetAnalytics } = await import(
-  "@teak/convex/shared/analytics"
+  "@teak/shared/analytics"
 );
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");

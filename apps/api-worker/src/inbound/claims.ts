@@ -1,9 +1,9 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   type EmailAttachmentSkipReason,
   type EmailReceivedOutcome,
   resolveSizeBucket,
-} from "@teak/convex/shared/analytics";
+} from "@teak/shared/analytics";
+import type { Doc } from "@teak/shared/model";
 import { inboundEmailReceipts } from "../vault/schema";
 import { refuse, type WriteContext } from "../writes/context";
 import { queueBackendEvent, queueObjectDeletion } from "../writes/outbox";

@@ -1,6 +1,6 @@
-import { api } from "@teak/convex";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import {

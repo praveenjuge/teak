@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { useQuery } from "@/lib/queryHooks";
 
 /**

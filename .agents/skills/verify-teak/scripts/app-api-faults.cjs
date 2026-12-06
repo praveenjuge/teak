@@ -12,9 +12,8 @@
 //   });
 //
 // A failure answers 500 `{"code":"INTERNAL","error":"Server Error"}`, which
-// the web app throws as a plain Error, as a Convex "Server Error" was; a
-// failed write never reaches teak-api. Values are the app API's JSON (Convex's
-// encoding). Only the browser's requests pass here: a page load's server
+// the web app throws as a plain Error; a failed write never reaches
+// teak-api. Values are the app API's JSON (packages/shared/wireValue.ts). Only the browser's requests pass here: a page load's server
 // render seeds its reads from the Worker, and the browser reads them again
 // once the page mounts. Call it before the page's first navigation.
 const CORS = { "Access-Control-Allow-Origin": "*" };

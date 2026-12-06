@@ -1,19 +1,16 @@
-import type { parseSearchQuery } from "@teak/convex/shared/search/qualifiers";
+import type { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import {
   currentRelevanceScores,
   orderByRelevance,
-} from "@teak/convex/shared/search/relevance";
-import { buildCardSearchText } from "@teak/convex/shared/search/searchText";
-import {
-  fuseRankings,
-  semanticQueryText,
-} from "@teak/convex/shared/search/semantic";
-import { shuffleBySeed } from "@teak/convex/shared/search/shuffle";
+} from "@teak/shared/search/relevance";
+import { buildCardSearchText } from "@teak/shared/search/searchText";
+import { fuseRankings, semanticQueryText } from "@teak/shared/search/semantic";
+import { shuffleBySeed } from "@teak/shared/search/shuffle";
 import {
   type CardListSort,
   compareCardsBySavedAt,
-} from "@teak/convex/shared/search/sort";
-import { matchesVisualFilters } from "@teak/convex/shared/search/visualFilters";
+} from "@teak/shared/search/sort";
+import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import type { z } from "zod";
 import type { CardDoc, CardWithUrls } from "../cards/finish";
 import type { ReadContext } from "../context";
@@ -164,7 +161,7 @@ export const searchPage = async (
       if (!isSearchTooBroad(error)) {
         throw error;
       }
-      // As Convex: read the index's full 1,024 without filters, then filter.
+      // Read the index's full 1,024 without filters, then filter.
       candidates = searchCandidatesByDocument(ctx, {
         ...searchArgs,
         limit: SEARCH_INDEX_RESULT_LIMIT,
@@ -265,7 +262,7 @@ export const searchPage = async (
     if (!isSearchTooBroad(error)) {
       throw error;
     }
-    // A retry that is too broad again fails the search, as on Convex.
+    // A retry that is too broad again fails the search.
     searchResults = readKeywordMatches({ limit: SEARCH_INDEX_RESULT_LIMIT });
   }
   const uniqueResults = searchResults

@@ -1,10 +1,6 @@
-import type { api } from "@teak/convex";
-import type { CardType } from "@teak/convex/shared/constants";
-import {
-  type FileFormat,
-  inferFileFormat,
-} from "@teak/convex/shared/fileFormats";
-import type { FunctionReturnType } from "convex/server";
+import type { api, FunctionResult } from "@teak/shared/appApi";
+import type { CardType } from "@teak/shared/constants";
+import { type FileFormat, inferFileFormat } from "@teak/shared/fileFormats";
 import {
   File,
   FileText,
@@ -23,7 +19,7 @@ import { markdownToPlainText } from "./markdownToPlainText";
  * A card as the server sends it to the app: the stored card with its files'
  * signed addresses.
  */
-export type ClientCard = FunctionReturnType<typeof api.cards.getCards>[number];
+export type ClientCard = FunctionResult<typeof api.cards.getCards>[number];
 
 /** The room around the card in the dialog's stage, before it is shown. */
 type StagePadding =

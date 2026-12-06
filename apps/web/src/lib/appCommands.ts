@@ -1,5 +1,5 @@
-import { SETTINGS_PATHS, TAGS_PATH } from "@teak/convex/shared/webRoutes";
 import type { englishMessages } from "@teak/i18n";
+import { SETTINGS_PATHS, TAGS_PATH } from "@teak/shared/webRoutes";
 import {
   Archive,
   Download,

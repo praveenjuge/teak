@@ -1,6 +1,6 @@
 ---
 title: Self-Hosting
-description: Run your own Teak on Convex, WorkOS and Cloudflare.
+description: Run your own Teak on Cloudflare and WorkOS.
 sidebar:
   badge: "Beta"
 icon: server
@@ -9,27 +9,36 @@ related:
   - /docs/architecture
 ---
 
-![A self-hosted Teak: the web app, a Convex deployment, WorkOS AuthKit, the Core Worker with R2 and Workers AI, and optional Polar and save by email](../images/self-hosting.webp)
+![A self-hosted Teak: the web app, teak-api, WorkOS AuthKit, the Core Worker with R2 and Workers AI, and optional Polar and save by email](../images/self-hosting.webp)
 
 ## What you'll need
 
 - Git, Bun, and Node.js at the versions pinned in `package.json`
-- A [Convex](https://convex.dev/) account
 - A [WorkOS](https://workos.com/) account, for sign-in
 - A Cloudflare account on Workers Paid
 - Optionally, [Polar](https://polar.sh/) to sell plans; otherwise turn billing off ([Billing](#billing-optional))
 
 :::warning[Beta]
-You own uptime, secrets and billing. Start with a local Convex deployment.
+You own uptime, secrets and billing. The repository has a self-host deploy for the Core Worker, but not yet for teak-api: you deploy teak-api from your own copy of its Wrangler config ([teak-api](#teak-api)).
 :::
+
+A self-hosted Teak is three Cloudflare Workers and a WorkOS environment ([Architecture](/docs/architecture)):
+
+- **teak-api** (`apps/api-worker`): the backend. Each account's data lives in its own SQLite Durable Object, and cross-user tables in a D1 database.
+- **The Core Worker** (`apps/core-worker`): files in R2, card processing, imports, exports, Save by email and the API edge proxy.
+- **The web app** (`apps/web`).
+
+## Try it locally
+
+`bun run dev` runs the whole stack on your machine: teak-api and the Core Worker in workerd, a WorkOS emulator and the web app, with a seeded account. It needs no accounts or credentials ([Development](/docs/development)).
 
 ## Set up WorkOS
 
-Use one WorkOS environment per deployment (staging locally, a separate one for production). `<origin>` is the web app's origin (`http://localhost:3000` locally).
+Use one WorkOS environment per deployment (staging for testing, a separate one for production). `<origin>` is the web app's origin.
 
 1. In AuthKit, enable email and password sign-in.
 2. Under Redirects, add `<origin>/callback` as a redirect URI, and set the sign-in endpoint (initiate login URL) and the sign-out redirect to `<origin>/sign-in`. Add `<origin>` as an allowed CORS origin.
-3. Add a JWT template so session tokens carry the claims Teak reads (the backend requires `email_verified: true`):
+3. Add a JWT template so session tokens carry the claims Teak reads (teak-api requires `email_verified: true`):
 
    ```json
    {"email": {{ user.email }}, "email_verified": {{ user.email_verified }}, "name": {{ user.name }}, "first_name": {{ user.first_name }}, "last_name": {{ user.last_name }}}
@@ -37,9 +46,7 @@ Use one WorkOS environment per deployment (staging locally, a separate one for p
 
 4. From API Keys, copy the client ID and API key into `WORKOS_CLIENT_ID` and `WORKOS_API_KEY`.
 
-A Teak account is created at first sign-in from the session's claims; no WorkOS webhook is needed.
-
-`convex.json` declares AuthKit redirect URIs and CORS origins under `authKit.dev` and `authKit.prod`, which Convex applies to WorkOS; edit `authKit.prod` to your domain before deploying. The native apps use the same `WORKOS_CLIENT_ID` with `teak://auth/callback`, already listed.
+A Teak account is created at first sign-in from the session's claims; no WorkOS webhook is needed. The native apps sign in with the same client ID and redirect to `teak://auth/callback`; add it as a redirect URI if you point them at your deployment.
 
 ### Use the WorkOS CLI
 
@@ -55,84 +62,22 @@ These clients sign in through WorkOS Connect:
 
 1. Turn on Client ID Metadata Document (CIMD) support, and dynamic client registration for MCP clients without CIMD.
 2. Add the resource indicators `<origin>/api` and `<origin>/mcp`, the only token audiences Teak accepts, where `<origin>` is `WORKOS_RESOURCE_ORIGIN`: an HTTPS origin with no path (default `https://teakvault.com`), normally your `PUBLIC_ORIGIN`.
-3. Create one public OAuth application per first-party surface, and set its client ID on the Convex deployment:
+3. Create one public OAuth application per first-party surface, and set its client ID on teak-api:
 
-   | Surface | Convex variable | Redirect URIs |
+   | Surface | teak-api variable | Redirect URIs |
    | --- | --- | --- |
    | CLI | `WORKOS_CONNECT_CLI_CLIENT_ID` | `http://127.0.0.1:14210/oauth/callback`, `http://127.0.0.1:24210/oauth/callback` |
    | Raycast | `WORKOS_CONNECT_RAYCAST_CLIENT_ID` | `https://raycast.com/redirect?packageName=Extension` |
    | Chrome extension | `WORKOS_CONNECT_CHROME_CLIENT_ID` | `https://<extension-id>.chromiumapp.org/oauth/callback` |
    | Firefox extension | `WORKOS_CONNECT_FIREFOX_CLIENT_ID` | `https://<hash>.extensions.allizom.org/oauth/callback`, from `browser.identity.getRedirectURL()` for the add-on ID |
 
-4. Set `WORKOS_AUTHKIT_DOMAIN` to the environment's AuthKit domain, an HTTPS origin such as `https://your-domain.authkit.app` with no path or port.
+4. Set `WORKOS_AUTHKIT_DOMAIN` on teak-api, and `API_WORKOS_ISSUER` on the Core Worker, to the environment's AuthKit domain, an HTTPS origin such as `https://your-domain.authkit.app` with no path or port. Without it, teak-api refuses every Connect token.
 
-Set `WORKOS_AUTHKIT_DOMAIN` and all four client IDs even if you use one: if any is missing, none of these clients can sign in.
-
-## Quickstart (local)
-
-`bun run setup`, `bun run dev` and `bun run doctor` are for Teak's own development; run Convex and the web app directly.
-
-<Steps>
-  <Step title="Clone and install">
-    ```bash
-    git clone https://github.com/praveenjuge/teak.git
-    cd teak
-    bun install
-    ```
-  </Step>
-  <Step title="Create your Convex deployment">
-    From `packages/convex`:
-
-    ```bash
-    cd packages/convex
-    bunx convex login
-    bunx convex dev
-    ```
-
-    Create a new project. `convex dev` pushes and watches the backend, records the deployment in `packages/convex/.env.local`, and prints its `CONVEX_URL` and `CONVEX_SITE_URL`.
-  </Step>
-  <Step title="Configure the backend">
-    From `packages/convex`:
-
-    ```bash
-    bunx convex env set SITE_URL http://localhost:3000
-
-    # Sign-in
-    bunx convex env set WORKOS_CLIENT_ID client_...
-    bunx convex env set WORKOS_API_KEY
-
-    # Optional: files and AI card processing, through your Core Worker
-    bunx convex env set FILES_BASE https://files.yourdomain.com
-    bunx convex env set FILES_SIGNING_SECRET
-    bunx convex env set WORKFLOW_RPC_SECRET
-    ```
-
-    Without a value, `convex env set` prompts for it, keeping secrets out of shell history. [Detailed Environment Reference](#detailed-environment-reference) lists every variable.
-  </Step>
-  <Step title="Start the web app">
-    Write `apps/web/.env.local` with the [web values](#web-appswebenvlocal), then:
-
-    ```bash
-    bun run --cwd apps/web dev
-    ```
-  </Step>
-</Steps>
+Set all four client IDs even if you use one: if any is missing, none of these clients can sign in.
 
 ## Production basics
 
 <Steps>
-  <Step title="Pause sign-ups">
-    Sign up your own account first, then pause sign-ups from `packages/convex`:
-
-    ```bash
-    bunx convex env set --prod SIGNUPS_PAUSED true
-    ```
-
-    New people see a "sign-ups are paused" screen and get no Teak account; existing accounts sign in as usual. `bunx convex env remove --prod SIGNUPS_PAUSED` reopens sign-ups.
-  </Step>
-  <Step title="Connect the production WorkOS environment">
-    Set up production WorkOS as in [Set up WorkOS](#set-up-workos), put its `WORKOS_*` values on the production Convex deployment, and set `SITE_URL` to your web app's origin, such as `https://app.yourdomain.com`.
-  </Step>
   <Step title="Deploy the Core Worker">
     Create its queues and vector index, write your values to `apps/core-worker/self-host/.env` and its secrets to `self-host/.env.secrets`, then deploy from `apps/core-worker` ([Core Worker](#core-worker)):
 
@@ -140,7 +85,21 @@ Set `WORKOS_AUTHKIT_DOMAIN` and all four client IDs even if you use one: if any 
     bun run deploy:self-host -- --with-secrets
     ```
 
-    Later deploys are `bun run deploy:self-host`. On the Convex deployment, set `FILES_BASE` to the Worker's origin, the same `FILES_SIGNING_SECRET`, and the derived `WORKFLOW_RPC_SECRET`.
+    Later deploys are `bun run deploy:self-host`.
+  </Step>
+  <Step title="Deploy teak-api">
+    Create its resources, adapt its Wrangler config and deploy from `apps/api-worker` ([teak-api](#teak-api)):
+
+    ```bash
+    bun run deploy
+    ```
+
+    It applies the D1 migrations to `teak-global` first, then deploys. Each account's vault migrates itself when it next wakes.
+  </Step>
+  <Step title="Pause sign-ups">
+    Sign up your own account first, then pause sign-ups from `apps/api-worker` with `SIGNUPS_PAUSED=true` (a `vars` entry in your config, or `bunx wrangler secret put SIGNUPS_PAUSED`).
+
+    New people see a "sign-ups are paused" screen and get no Teak account; existing accounts sign in as usual. Remove it to reopen sign-ups.
   </Step>
   <Step title="Build and deploy the web app">
     The web app is the Cloudflare Worker `teak-app` (`apps/web/wrangler.jsonc`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/callback`), exported or in `apps/web/.env.production.local`, which wins over `.env.local`:
@@ -158,42 +117,46 @@ Set `WORKOS_AUTHKIT_DOMAIN` and all four client IDs even if you use one: if any 
     bunx wrangler secret put VITE_PUBLIC_WORKOS_REDIRECT_URI
     ```
 
-    The config places the Worker in AWS `us-east-1`, near Convex. If your deployment's URL names another region (`<name>.eu-west-1.convex.cloud`), change `placement.region` in `apps/web/wrangler.jsonc` to match (`aws:eu-west-1`).
-
     Attach your domain in the Cloudflare dashboard: the `teak-app` Worker's **Settings → Domains & Routes → Add → Custom Domain**, with `app.yourdomain.com` (its zone must be on Cloudflare).
   </Step>
   <Step title="Turn billing off, or add it">
-    Set `BILLING_DISABLED=true` on the Convex deployment to give every account Pro, or set the `POLAR_*` values to sell plans. See [Billing](#billing-optional).
+    Set `BILLING_DISABLED=true` on teak-api to give every account Pro, or set the `POLAR_*` values to sell plans. See [Billing](#billing-optional).
   </Step>
 </Steps>
 
 ## Detailed Environment Reference
 
-### Backend (Convex deployment)
+### teak-api
 
-Set these on the Convex deployment with `bunx convex env set` from `packages/convex`, or in the Convex dashboard:
+`apps/api-worker/wrangler.jsonc` is Teak's own config: it names Teak's Cloudflare account, D1 database ID and WorkOS client. Deploy from a copy with yours:
+
+- `account_id`: your Cloudflare account.
+- The D1 database `teak-global`: create it with `bunx wrangler d1 create teak-global` and put its ID in `database_id`.
+- The R2 bucket for nightly vault backups: `bunx wrangler r2 bucket create teak-vault-backups`.
+- The queue for per-account sweeps: `bunx wrangler queues create teak-api-sweeps`.
+- `services`: `CORE` and `CORE_BACKGROUND` (the `TeakApiBackground` entrypoint) must name your Core Worker. Without `CORE_BACKGROUND`, background work stays queued.
+
+Then set these as `vars` or with `bunx wrangler secret put <NAME>` from `apps/api-worker`:
 
 ```bash
-SITE_URL=http://localhost:3000
-PUBLIC_ORIGIN=https://yourdomain.com
 WORKOS_CLIENT_ID=client_...
-WORKOS_API_KEY=sk_test_...
+WORKOS_API_KEY=sk_...                        # Secret. Signed-in devices, connected apps, account deletion
 WORKOS_AUTHKIT_DOMAIN=https://your-domain.authkit.app   # Connect sign-in
 WORKOS_RESOURCE_ORIGIN=https://yourdomain.com # Optional: token audience origin
 WORKOS_CONNECT_CLI_CLIENT_ID=client_...      # Plus the RAYCAST, CHROME, and FIREFOX client IDs
-FILES_BASE=https://files.yourdomain.com
-FILES_SIGNING_SECRET=shared-secret
-WORKFLOW_RPC_SECRET=derived-secret           # Derived from the Core Worker's WORKFLOW_RPC_ROOT_SECRET
-EMAIL_INBOUND_SIGNING_SECRET=secret          # Optional: Save by email
+SITE_URL=https://app.yourdomain.com          # The web app's origin, for links in answers
+PUBLIC_ORIGIN=https://yourdomain.com         # Optional: the origin /api and /mcp are served from
+FILES_BASE=https://files.yourdomain.com      # The Core Worker's origin
+FILES_SIGNING_SECRET=shared-secret           # Secret. Must match the Core Worker's
 INBOUND_EMAIL_DOMAIN=in.yourdomain.com       # Optional: Save by email (default in.teakvault.com)
 BILLING_DISABLED=true                        # Optional: every account gets Pro
-POLAR_ACCESS_TOKEN=token
-POLAR_ORGANIZATION_TOKEN=token
+SIGNUPS_PAUSED=true                          # Optional: no new accounts
+POLAR_ACCESS_TOKEN=token                     # Secret
 POLAR_SERVER=sandbox
-POLAR_WEBHOOK_SECRET=secret
+POLAR_WEBHOOK_SECRET=secret                  # Secret
 ```
 
-`SITE_URL` (your web app's origin, used in `appUrl` and `settingsUrl`), `WORKOS_CLIENT_ID` and `WORKOS_API_KEY` are required. Leave `R2_KEY_PREFIX` unset.
+Leave `R2_KEY_PREFIX` unset.
 
 ### Core Worker
 
@@ -232,89 +195,54 @@ After the first deploy, add the bucket notification that lets abandoned uploads 
 bunx wrangler r2 bucket notification create teak-files --event-type object-create --queue teak-r2-events --prefix users/
 ```
 
-#### Vars
+#### Vars and secrets
 
-Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in; the deploy refuses unknown keys:
+Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in; each key is explained there, and the deploy refuses unknown keys. Set `FILES_PUBLIC_ORIGIN` to the Worker's public origin, the same as teak-api's `FILES_BASE`: a custom domain such as `https://files.yourdomain.com` (attached on deploy; its zone must be on Cloudflare), or `https://teak-core-worker.<subdomain>.workers.dev`.
 
-| Key | Value |
-| --- | --- |
-| `CONVEX_SITE_URLS` | Required. Your deployment's `CONVEX_SITE_URL`. The Worker serves only the deployments listed here |
-| `FILES_PUBLIC_ORIGIN` | Required. The Worker's public origin, the same as `FILES_BASE`: a custom domain such as `https://files.yourdomain.com` (attached on deploy; its zone must be on Cloudflare), or `https://teak-core-worker.<subdomain>.workers.dev` |
-| `API_PUBLIC_HOST` | Optional. Your public host, such as `yourdomain.com`, for the [API and MCP edge proxy](#public-api-and-mcp). The deploy adds its routes |
-| `API_WORKOS_ISSUER` | Your `WORKOS_AUTHKIT_DOMAIN`. Required with `API_PUBLIC_HOST` |
-| `API_UPSTREAM_ORIGIN` | Optional with `API_PUBLIC_HOST`; defaults to the first `CONVEX_SITE_URLS` entry |
-| `INBOUND_EMAIL_DOMAIN` | Optional. The [Save by email](#save-by-email-optional) subdomain |
-| `POSTHOG_PROJECT_TOKEN` | Optional. Your own PostHog project token; unset sends nothing |
-| `AI_GATEWAY_ID` | Optional. The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) for Workers AI calls; unset uses `default`, created on first call. Any other gateway must exist before you deploy |
+`self-host/wrangler.jsonc` reaches teak-api through service bindings to a Worker named `teak-api`. Deploy teak-api under that name first, or change `services` to match.
 
-`triggers.crons` must equal the Cloudflare schedules in `packages/convex/cronSchedules.ts` (tested).
+`triggers.crons` must equal the Cloudflare schedules in `packages/shared/cronSchedules.ts` (tested).
 
-#### Secrets
+Put the secrets `self-host/wrangler.jsonc` lists under `secrets.required` in `self-host/.env.secrets`, and run the first deploy with `bun run deploy:self-host -- --with-secrets`. `FILES_SIGNING_SECRET` must match teak-api's. Generate each with `openssl rand -hex 32` and delete the file after the deploy. To change one, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker`.
 
-Put the secrets in `self-host/.env.secrets` and run the first deploy with `bun run deploy:self-host -- --with-secrets`, which needs all three:
-
-```bash
-FILES_SIGNING_SECRET=shared-secret           # Required. Must match the Convex value
-WORKFLOW_RPC_ROOT_SECRET=root-secret         # Required. Worker only; never copy it to Convex
-EMAIL_INBOUND_SIGNING_SECRET=secret          # Required. Must match the Convex value if you use Save by email
-```
-
-Generate each with `openssl rand -hex 32` and delete the file after the deploy. To change one, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker`. The same sets the kill switches: `AI_PAUSED=true` pauses every AI step (also `bunx convex env set --prod AI_PAUSED true`, so search skips relevance), and `LINK_FETCH_PAUSED=true` stops link fetches. Delete the secret to resume, and for AI also run `bunx convex env remove --prod AI_PAUSED`.
-
-Each Convex deployment needs its own `WORKFLOW_RPC_SECRET`, derived from the root secret and its origin; until it's set, background work stays queued:
-
-```bash
-WORKFLOW_RPC_ROOT_SECRET=… bun scripts/cloudflare/workflow-rpc-secret.ts https://<deployment>.convex.site
-bunx convex env set WORKFLOW_RPC_SECRET <output>   # from packages/convex
-```
+The same sets the kill switches: `AI_PAUSED=true` pauses every AI step (set it on teak-api too, so search skips relevance), and `LINK_FETCH_PAUSED=true` stops link fetches. Delete the secret to resume.
 
 ### Save by email (optional)
 
 Save by email needs Cloudflare Email Routing on a subdomain such as `in.yourdomain.com`.
 
-1. On the Convex deployment, set `EMAIL_INBOUND_SIGNING_SECRET` to the Worker's [secret](#secrets) of the same name, and `INBOUND_EMAIL_DOMAIN` to your subdomain.
-2. Set the same `INBOUND_EMAIL_DOMAIN` in `apps/core-worker/self-host/.env` and run `bun run deploy:self-host`. Mail goes to the first deployment in `CONVEX_SITE_URLS`.
-3. In Email Routing, add the subdomain under **Settings → Subdomains**, add a rule for `save@<subdomain>` with **Send to a Worker** and your Core Worker (catch-all works only on the apex), and turn on **Subaddressing** so `save+anything@` reaches it.
+1. Set `INBOUND_EMAIL_DOMAIN` to your subdomain on teak-api and in `apps/core-worker/self-host/.env`, and run `bun run deploy:self-host`.
+2. In Email Routing, add the subdomain under **Settings → Subdomains**, add a rule for `save@<subdomain>` with **Send to a Worker** and your Core Worker (catch-all works only on the apex), and turn on **Subaddressing** so `save+anything@` reaches it.
 
 ### Web (`apps/web/.env.local`)
 
 ```bash
-VITE_PUBLIC_CONVEX_URL=https://deployment.convex.cloud
-VITE_PUBLIC_CONVEX_SITE_URL=https://deployment.convex.site
-WORKOS_CLIENT_ID=client_...                  # Same as the Convex deployment
+VITE_PUBLIC_API_URL=https://yourdomain.com/api # The app API: teak-api, or the edge proxy in front of it
+WORKOS_CLIENT_ID=client_...                  # Same as teak-api
 WORKOS_COOKIE_PASSWORD=...                   # At least 32 random characters: openssl rand -base64 32
 VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/callback
 VITE_PUBLIC_FILES_BASE=https://files.yourdomain.com # Same as FILES_BASE, for the Content-Security-Policy
 ```
 
-The web app calls the app API at `VITE_PUBLIC_CONVEX_SITE_URL`. With an [edge proxy](#public-api-and-mcp), add `VITE_PUBLIC_API_URL=https://yourdomain.com/api` to go through it (`apps/web/wrangler.jsonc` sets `global_fetch_strictly_public` so server-side loads can reach it on the same zone).
-
-Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
+`apps/web/wrangler.jsonc` sets `global_fetch_strictly_public` so server-side loads can reach an edge proxy on the same zone. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
 
 ### Browser Extension (`apps/extension`)
 
 ```bash
-VITE_PUBLIC_CONVEX_URL=https://deployment.convex.cloud
-VITE_PUBLIC_CONVEX_SITE_URL=https://deployment.convex.site
+VITE_PUBLIC_API_URL=https://yourdomain.com/api
 ```
-
-It calls the API at `VITE_PUBLIC_CONVEX_SITE_URL`, or through an edge proxy with `VITE_PUBLIC_API_URL=https://yourdomain.com/api`.
 
 ### Public API and MCP
 
-Set `PUBLIC_ORIGIN` on the Convex deployment to your public origin (`https://yourdomain.com`) to serve `/api` and `/mcp` yourself; unset, Teak's production URLs are advertised.
+Set `PUBLIC_ORIGIN` on teak-api to your public origin (`https://yourdomain.com`) to serve `/api` and `/mcp` yourself; unset, Teak's production URLs are advertised.
 
-Convex serves the REST API at `/api/v1`, MCP at `/mcp`, `/healthz`, `/openapi.json` and the OAuth protected-resource metadata (with your `WORKOS_AUTHKIT_DOMAIN` as issuer). For the Core Worker's rate-limiting edge proxy ([Architecture](/docs/architecture#public-api-and-mcp)), set `API_PUBLIC_HOST` and `API_WORKOS_ISSUER` in `self-host/.env`; the deploy adds routes for `/api*`, `/mcp*`, `/.well-known/oauth-protected-resource*` and `/.well-known/teak-oauth-clients.json*`. Or route `/api` (to `/v1`) and `/mcp` to the `.convex.site` domain with your own reverse proxy.
+teak-api serves the REST API at `/v1`, MCP at `/mcp`, `/healthz`, `/v1/openapi.json` and the OAuth protected-resource metadata (with your `WORKOS_AUTHKIT_DOMAIN` as issuer). For the Core Worker's rate-limiting edge proxy ([Architecture](/docs/architecture#public-api-and-mcp)), set `API_PUBLIC_HOST` and `API_WORKOS_ISSUER` in `self-host/.env`; the deploy adds routes for `/api*`, `/mcp*`, `/.well-known/oauth-protected-resource*` and `/.well-known/teak-oauth-clients.json*`.
 
 ### Billing (optional)
 
-Teak's free plan stops at 200 cards, and Pro is sold through [Polar](https://polar.sh/). To sell nothing, turn billing off from `packages/convex`:
+Teak's free plan stops at 200 cards, and Pro is sold through [Polar](https://polar.sh/). To sell nothing, set `BILLING_DISABLED=true` on teak-api.
 
-```bash
-bunx convex env set --prod BILLING_DISABLED true
-```
-
-Every account then has Pro with no card limit (`GET /v1/me` reports `plan: "pro"`), Settings hides **Plan**, and no Polar keys are needed. To sell plans, leave it unset and set the `POLAR_*` variables.
+Every account then has Pro with no card limit (`GET /v1/me` reports `plan: "pro"`), Settings hides **Plan**, and no Polar keys are needed. To sell plans, leave it unset and set the `POLAR_*` variables; Polar's webhooks go to teak-api's `POST /polar/events`.
 
 ### Telemetry (optional)
 
@@ -322,7 +250,7 @@ A self-hosted Teak sends no analytics or error reports until you give it your ow
 
 | Part | Set | Where |
 | --- | --- | --- |
-| Convex backend | `POSTHOG_PROJECT_TOKEN`, `POSTHOG_PROJECT_ID` (the project's numeric ID, from its settings), and `POSTHOG_PERSON_DELETION_API_KEY` (a personal API key with `person:write` on that project) so deleting an account also deletes its analytics. Without the deletion key, account deletions stop at their last stage and retry until it's set | Convex env |
+| teak-api | `POSTHOG_PROJECT_TOKEN`, `POSTHOG_PROJECT_ID` (the project's numeric ID, from its settings), and `POSTHOG_PERSON_DELETION_API_KEY` (a personal API key with `person:write` on that project) so deleting an account also deletes its analytics. Without the deletion key, an account's analytics deletion fails and retries until it's set | teak-api vars and secrets |
 | Core Worker | `POSTHOG_PROJECT_TOKEN` | `self-host/.env` |
 | Web app | `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` and `TEAK_ANALYTICS_ENABLED=true` | Both in the build environment |
 

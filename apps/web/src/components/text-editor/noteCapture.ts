@@ -1,10 +1,10 @@
-import { extractUrlFromContent } from "@teak/convex/shared/utils/linkDetection";
+import type { TeakTranslator } from "@teak/i18n";
+import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import {
   isSafeExternalUrl,
   sanitizeExternalUrl,
-} from "@teak/convex/shared/utils/safeUrl";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
-import type { TeakTranslator } from "@teak/i18n";
+} from "@teak/shared/utils/safeUrl";
+import { urlKey } from "@teak/shared/utils/urlKey";
 import { Marked, type Token, type Tokens } from "marked";
 import { englishTranslator } from "@/lib/englishTranslators";
 

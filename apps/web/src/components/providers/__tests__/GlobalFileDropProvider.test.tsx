@@ -40,7 +40,7 @@ mock.module("sonner", () => ({
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
-const { MAX_FILES_PER_UPLOAD } = await import("@teak/convex/shared");
+const { MAX_FILES_PER_UPLOAD } = await import("@teak/shared");
 const { GlobalFileDropProvider, useGlobalFileDrop } = await import(
   "../GlobalFileDropProvider"
 );

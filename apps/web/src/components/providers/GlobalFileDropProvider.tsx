@@ -1,11 +1,11 @@
+import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import {
   CARD_ERROR_CODES,
   MAX_FILES_PER_UPLOAD,
   type UploadMultipleFilesResultItem,
-} from "@teak/convex/shared";
-import { captureEvent } from "@teak/convex/shared/analytics";
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+} from "@teak/shared";
+import { captureEvent } from "@teak/shared/analytics";
+import { inferFileFormat } from "@teak/shared/fileFormats";
 import {
   createContext,
   type ReactNode,

@@ -164,7 +164,7 @@ class TeakApplication : Application(), Configuration.Provider, SingletonImageLoa
     private var signedInAs: String? = null
 
     /**
-     * Identifies analytics with the Teak user id Convex resolves for the session, as the web app
+     * Identifies analytics with the Teak user id the backend resolves for the session, as the web app
      * does. The session's `teakUserId` is WorkOS's `external_id`, which accounts created since the
      * move to WorkOS don't have.
      */

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -9,7 +9,7 @@ import {
   testJob,
   USER_ID,
 } from "../../test/cardProcessingKit";
-import { TEST_CONVEX_SITE_URL } from "../../test/fakeConvex";
+import { TEST_VAULT } from "../../test/fakeGateway";
 import { callFilesOp } from "../filesOps";
 import { classifyCard } from "./classification";
 import type { CardJob } from "./context";
@@ -26,22 +26,22 @@ const classify = async (fields: Record<string, unknown> | null) => {
   const card = fields
     ? ({ _id: "c1", userId: USER_ID, ...fields } as unknown as FakeCard)
     : null;
-  const convex = createCardConvex(card);
+  const gateway = createCardGateway(card);
   const env = testEnv();
   const job: CardJob = {
     cardId: (card?._id ?? "c1") as CardJob["cardId"],
     deps: testDeps(
       env,
-      convex.fetcher,
+      gateway.binding,
       createFakeOps({ "decide-card-type": { data: NO_DECISION } }).ops
     ),
     env,
-    origin: { convexSiteUrl: TEST_CONVEX_SITE_URL },
+    origin: { vault: TEST_VAULT },
     rev: 0,
   };
   const result = await classifyCard(job);
-  const recorded = convex.callsTo(RECORD).map((call) => call.args);
-  const writes = convex.calls
+  const recorded = gateway.callsTo(RECORD).map((call) => call.args);
+  const writes = gateway.calls
     .filter((call) => call.kind === "mutation")
     .map((call) => call.args);
   return { recorded, result, writes };
@@ -149,7 +149,7 @@ describe("classification step", () => {
   ])(
     "a link saved as %p, a form of its PDF URL, stays a link",
     async (content) => {
-      // Convex saved it as a bare link (isBareLinkContent), so classification
+      // teak-api saved it as a bare link (isBareLinkContent), so classification
       // must not turn it into a document.
       expect(
         await typeOf({
@@ -223,7 +223,7 @@ describe("card type review by Clef", () => {
     } = {}
   ) => {
     const card = makeCard({ ...fields, type: fields.type ?? "text" });
-    const convex = createCardConvex(card);
+    const gateway = createCardGateway(card);
     const aiCalls: Record<string, unknown>[] = [];
     const points: AnalyticsEngineDataPoint[] = [];
     const env = testEnv({
@@ -264,13 +264,13 @@ describe("card type review by Clef", () => {
     });
     const job = testJob(
       env,
-      testDeps(env, convex.fetcher, (spec) => callFilesOp(env, spec))
+      testDeps(env, gateway.binding, (spec) => callFilesOp(env, spec))
     );
     const result = await classifyCard(job);
     if (result.mode !== "completed") {
       throw new Error("expected a completed classification");
     }
-    const recorded = convex.callsTo(RECORD).map((call) => call.args);
+    const recorded = gateway.callsTo(RECORD).map((call) => call.args);
     return { aiCalls, points, recorded, result };
   };
 

@@ -1,11 +1,11 @@
-import { anchorContext } from "@teak/convex/shared/highlights/anchor";
+import { useTranslations } from "@teak/i18n/react";
+import { anchorContext } from "@teak/shared/highlights/anchor";
 import {
   HIGHLIGHT_NOTE_COUNTER_FROM,
   highlightLength,
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
-} from "@teak/convex/shared/highlights/constants";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/highlights/constants";
 import {
   type KeyboardEvent,
   type RefObject,

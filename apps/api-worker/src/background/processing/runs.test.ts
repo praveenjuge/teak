@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
-import { convexToJson, type Value } from "convex/values";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import {
   doc,
   OTHER_USER,
@@ -67,7 +67,7 @@ const mutate = async (
     GATEWAY_FUNCTIONS,
     { background: context, write: context.write },
     {
-      args: convexToJson(args as Value),
+      args: toWireJson(args as Value),
       kind: "mutation",
       name,
       ...(guard && { guard }),

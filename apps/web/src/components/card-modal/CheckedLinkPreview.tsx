@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import type { ComponentProps } from "react";
 import { LinkPreview } from "@/components/card-previews";
 import { useQuery } from "@/lib/queryHooks";

@@ -8,17 +8,11 @@ import {
   isWorkflowName,
   MAX_DISPATCH_DELETE_KEYS,
   MAX_DISPATCH_ITEMS,
-  verifyDispatchProof,
   WORKFLOW_BINDINGS,
   type WorkflowBindingName,
   type WorkflowName,
   type WorkflowOriginParams,
 } from "@teak/files-protocol";
-import {
-  allowedConvexSiteUrl,
-  type ConvexRpcEnv,
-  workflowRpcSecret,
-} from "../convexRpc";
 import { InvalidOpInput } from "../opFailure";
 import { sendInBatches } from "../queues/sendBatch";
 import { sendBackendEvents, type TelemetryEnvVars } from "../telemetry";
@@ -29,8 +23,7 @@ export interface ObjectDeletionMessage {
 }
 
 export interface WorkflowBindingsEnv
-  extends ConvexRpcEnv,
-    TelemetryEnvVars,
+  extends TelemetryEnvVars,
     Partial<Record<WorkflowBindingName, Workflow>> {
   OBJECT_DELETIONS?: Queue<ObjectDeletionMessage>;
 }
@@ -152,28 +145,6 @@ export const parseDispatchItems = (params: Record<string, unknown>) => {
   return items.map(parseItem);
 };
 
-const hasValidDispatchProof = async (
-  env: WorkflowBindingsEnv,
-  convexSiteUrl: string,
-  params: Record<string, unknown>,
-  now: number
-): Promise<boolean> => {
-  const secret = await workflowRpcSecret(env, convexSiteUrl);
-  return (
-    secret !== null &&
-    (await verifyDispatchProof(
-      secret,
-      convexSiteUrl,
-      {
-        expiresAt: params.expiresAt,
-        items: params.items,
-        signature: params.signature,
-      },
-      Math.floor(now / 1000)
-    ))
-  );
-};
-
 const terminateInstances = async (binding: Workflow, ids: string[]) => {
   await Promise.allSettled(
     ids.map(async (id) => {
@@ -186,30 +157,9 @@ const terminateInstances = async (binding: Workflow, ids: string[]) => {
   );
 };
 
-export const runDispatch = async (
-  env: WorkflowBindingsEnv,
-  params: Record<string, unknown>,
-  now = Date.now(),
-  ctx?: Pick<ExecutionContext, "waitUntil">
-): Promise<DispatchResult> => {
-  const convexSiteUrl = allowedConvexSiteUrl(env, params.convexSiteUrl);
-  if (!convexSiteUrl) {
-    throw new InvalidOpInput("invalid_convex_site_url");
-  }
-  if (!(await hasValidDispatchProof(env, convexSiteUrl, params, now))) {
-    throw new InvalidOpInput("invalid_dispatch_proof");
-  }
-  return await dispatchItems(
-    env,
-    parseDispatchItems(params),
-    { convexSiteUrl },
-    ctx
-  );
-};
-
 /**
- * Starts the runs, queues the deletions and sends the events a backend
- * handed over; each run's params gain the origin it calls back.
+ * Starts the runs, queues the deletions and sends the events a vault
+ * handed over; each run's params gain the vault it calls back.
  */
 export const dispatchItems = async (
   env: WorkflowBindingsEnv,
@@ -223,8 +173,8 @@ export const dispatchItems = async (
     ...(item ? {} : { error: "invalid_item" }),
   }));
 
-  // Convex keeps no row for an event it hands over, so each one counts as
-  // delivered; the send is best effort and runs after the response.
+  // Each event counts as delivered once handed over; the send is best
+  // effort and runs after the response.
   const events = items.flatMap((item, index) => {
     if (item?.type !== "analytics-event") {
       return [];

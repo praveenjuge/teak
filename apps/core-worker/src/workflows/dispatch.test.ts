@@ -1,42 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import {
-  buildWorkflowDispatchSigningPayload,
-  hmacSha256Hex,
-  sha256Hex,
-} from "@teak/files-protocol";
-import { workflowRpcSecret } from "../convexRpc";
-import { fakeConvexEnv, TEST_CONVEX_SITE_URL } from "../test/fakeConvex";
-import {
-  dispatchItems,
-  type ObjectDeletionMessage,
-  runDispatch,
-} from "./dispatch";
+import { dispatchItems, parseDispatchItems } from "./dispatch";
 
-const fileKey = "users/u1/cards/c1/file/a.png";
-
-const signed = async (
-  items: unknown[],
-  options: { convexSiteUrl?: string; secretFor?: string } = {}
-) => {
-  const convexSiteUrl = options.convexSiteUrl ?? TEST_CONVEX_SITE_URL;
-  const secret = await workflowRpcSecret(
-    {
-      ...fakeConvexEnv,
-      CONVEX_SITE_URLS: `${TEST_CONVEX_SITE_URL},https://dev.convex.site`,
-    },
-    options.secretFor ?? convexSiteUrl
-  );
-  const expiresAt = String(Math.floor(Date.now() / 1000) + 60);
-  const signature = await hmacSha256Hex(
-    secret ?? "",
-    buildWorkflowDispatchSigningPayload({
-      convexSiteUrl,
-      expiresAt,
-      itemsSha256: await sha256Hex(JSON.stringify(items)),
-    })
-  );
-  return { convexSiteUrl, expiresAt, items, signature };
-};
+const VAULT = { vault: "teak_user_1" };
 
 const fakeWorkflow = (
   options: {
@@ -70,25 +35,11 @@ const fakeWorkflow = (
   return { binding: binding as unknown as Workflow, created, terminated };
 };
 
-const fakeQueue = (fail = false) => {
-  const sent: ObjectDeletionMessage[] = [];
-  const queue = {
-    sendBatch: (messages: Array<{ body: ObjectDeletionMessage }>) => {
-      if (fail) {
-        return Promise.reject(new Error("queue_down"));
-      }
-      sent.push(...messages.map((message) => message.body));
-      return Promise.resolve();
-    },
-  };
-  return { queue: queue as unknown as Queue<ObjectDeletionMessage>, sent };
-};
-
 describe("dispatchItems for a teak-api vault", () => {
-  test("starts runs that call back the vault, not a Convex deployment", async () => {
+  test("starts runs that call back the vault", async () => {
     const cards = fakeWorkflow();
     const result = await dispatchItems(
-      { ...fakeConvexEnv, CARD_PROCESSING: cards.binding },
+      { CARD_PROCESSING: cards.binding },
       [
         {
           id: "card-abc-2",
@@ -97,7 +48,7 @@ describe("dispatchItems for a teak-api vault", () => {
           workflow: "card-processing",
         },
       ],
-      { vault: "teak_user_1" }
+      VAULT
     );
     expect(result.results).toEqual([{ index: 0, ok: true }]);
     expect(cards.created).toEqual([
@@ -109,53 +60,7 @@ describe("dispatchItems for a teak-api vault", () => {
   });
 });
 
-describe("runDispatch", () => {
-  test("refuses a deployment this Worker doesn't serve", async () => {
-    await expect(
-      runDispatch(
-        fakeConvexEnv,
-        await signed([{ keys: [fileKey], type: "delete-objects" }], {
-          convexSiteUrl: "https://elsewhere.convex.site",
-        })
-      )
-    ).rejects.toThrow("invalid_convex_site_url");
-  });
-
-  test("refuses work for one deployment signed by another", async () => {
-    const queue = fakeQueue();
-    const env = {
-      ...fakeConvexEnv,
-      CONVEX_SITE_URLS: `${TEST_CONVEX_SITE_URL},https://dev.convex.site`,
-      OBJECT_DELETIONS: queue.queue,
-    };
-    await expect(
-      runDispatch(
-        env,
-        await signed([{ keys: [fileKey], type: "delete-objects" }], {
-          secretFor: "https://dev.convex.site",
-        })
-      )
-    ).rejects.toThrow("invalid_dispatch_proof");
-    const unsigned = await signed([
-      { keys: [fileKey], type: "delete-objects" },
-    ]);
-    await expect(
-      runDispatch(env, { ...unsigned, signature: undefined })
-    ).rejects.toThrow("invalid_dispatch_proof");
-    await expect(
-      runDispatch(env, {
-        ...unsigned,
-        items: [{ keys: [`dev/${fileKey}`], type: "delete-objects" }],
-      })
-    ).rejects.toThrow("invalid_dispatch_proof");
-    await expect(
-      runDispatch(env, unsigned, Date.now() + 10 * 60 * 1000)
-    ).rejects.toThrow("invalid_dispatch_proof");
-    expect(queue.sent).toEqual([]);
-  });
-});
-
-describe("runDispatch analytics events", () => {
+describe("dispatchItems analytics events", () => {
   const originalFetch = globalThis.fetch;
   afterEach(() => {
     globalThis.fetch = originalFetch;
@@ -186,10 +91,10 @@ describe("runDispatch analytics events", () => {
   test("sends a dispatch's events to PostHog under their own ids", async () => {
     const requests = posthog();
     const pending: Promise<unknown>[] = [];
-    await runDispatch(
-      { ...fakeConvexEnv, POSTHOG_PROJECT_TOKEN: "phc_test" },
-      await signed([signedUp]),
-      Date.now(),
+    await dispatchItems(
+      { POSTHOG_PROJECT_TOKEN: "phc_test" },
+      parseDispatchItems({ items: [signedUp] }),
+      VAULT,
       { waitUntil: (promise) => pending.push(promise) }
     );
     await Promise.all(pending);
@@ -203,12 +108,15 @@ describe("runDispatch analytics events", () => {
 
   test("refuses malformed events and sends none of them", async () => {
     const requests = posthog();
-    const result = await runDispatch(
-      { ...fakeConvexEnv, POSTHOG_PROJECT_TOKEN: "phc_test" },
-      await signed([
-        { ...signedUp, uuid: "not-a-uuid" },
-        { ...signedUp, event: "$exception" },
-      ])
+    const result = await dispatchItems(
+      { POSTHOG_PROJECT_TOKEN: "phc_test" },
+      parseDispatchItems({
+        items: [
+          { ...signedUp, uuid: "not-a-uuid" },
+          { ...signedUp, event: "$exception" },
+        ],
+      }),
+      VAULT
     );
     expect(result.results.map((entry) => entry.error)).toEqual(
       Array.from({ length: 2 }, () => "invalid_item")

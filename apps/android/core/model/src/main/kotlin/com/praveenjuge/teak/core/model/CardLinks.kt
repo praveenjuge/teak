@@ -3,7 +3,7 @@ package com.praveenjuge.teak.core.model
 import java.text.BreakIterator
 
 /**
- * `[[Title|teak:<cardId>]]` links between cards. A port of `packages/convex/shared/cardLinks.ts`;
+ * `[[Title|teak:<cardId>]]` links between cards. A port of `packages/shared/cardLinks.ts`;
  * keep them in step. The id is the link; the stored title is only a fallback.
  */
 object CardLinks {

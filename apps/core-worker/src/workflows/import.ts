@@ -1,10 +1,17 @@
-import { internal } from "@teak/convex/_generated/api";
-import type { Id } from "@teak/convex/_generated/dataModel";
+import type {
+  FilesImportIndexResult,
+  FilesImportMarkdownResult,
+  ImportParams,
+} from "@teak/files-protocol";
+import { sha256Hex } from "@teak/files-protocol";
+import type { FunctionResult } from "@teak/shared/appApi";
+import { rpc } from "@teak/shared/appApi";
+import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import {
   IMPORT_CARD_BATCH,
   IMPORT_INDEX_BATCH,
   type ImportMode,
-} from "@teak/convex/import/constants";
+} from "@teak/shared/import/constants";
 import {
   type ImportIndexItem,
   importFileKey,
@@ -13,34 +20,27 @@ import {
   importStagedPartKeys,
   importStoredContentType,
   normalizeIndexItem,
-} from "@teak/convex/import/indexItems";
-import { assertImportCardCount } from "@teak/convex/import/validate";
-import { CARD_ERROR_MESSAGES } from "@teak/convex/shared/constants";
-import { isMarkdownFileName } from "@teak/convex/shared/markdown";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
-import type {
-  FilesImportIndexResult,
-  FilesImportMarkdownResult,
-  ImportParams,
-} from "@teak/files-protocol";
-import { sha256Hex } from "@teak/files-protocol";
-import type { FunctionReturnType } from "convex/server";
+} from "@teak/shared/import/indexItems";
+import { assertImportCardCount } from "@teak/shared/import/validate";
+import { isMarkdownFileName } from "@teak/shared/markdown";
+import type { Id } from "@teak/shared/model";
+import { urlKey } from "@teak/shared/utils/urlKey";
 import { importIndexFailureClass } from "../archives/importSource";
-import { isConvexRpcUnavailable } from "../convexRpc";
 import { errorMessage } from "../errors";
 import { InvalidOpInput } from "../opFailure";
 import { queueObjectDeletions } from "../queues/objectDeletions";
 import { reportBackgroundError } from "../telemetry";
+import { isWorkflowRpcUnavailable } from "../workflowRpc";
 import {
   type OpDeps,
   resolveOpDeps,
-  settleConvexErrors,
+  settleGatewayErrors,
   withinBudget,
 } from "./deps";
 import { isRetryableFilesError } from "./filesOps";
 import {
-  CONVEX_STEP,
   exponentialStep,
+  GATEWAY_STEP,
   runReported,
   type StepContext,
   stepAttempts,
@@ -52,7 +52,7 @@ import {
 export type ImportOutcome = "canceled" | "completed" | "failed";
 
 type WorkflowJob = NonNullable<
-  FunctionReturnType<typeof internal.dataImport.getWorkflowJob>
+  FunctionResult<typeof rpc.dataImport.getWorkflowJob>
 >;
 type StagedState = NonNullable<WorkflowJob["stagedItems"]>;
 
@@ -138,13 +138,12 @@ export const runImport = (
   run: WorkflowRun<ImportParams>,
   deps: OpDeps = {}
 ): Promise<{ status: ImportOutcome }> => {
-  const { convex, ops } = resolveOpDeps(run, deps);
+  const { gateway, ops } = resolveOpDeps(run, deps);
   const { env, step } = run;
   const jobId = run.params.jobId as Id<"importJobs">;
   const bucket = () => env.BUCKET;
 
-  const loadJob = () =>
-    convex.query(internal.dataImport.getWorkflowJob, { jobId });
+  const loadJob = () => gateway.query(rpc.dataImport.getWorkflowJob, { jobId });
 
   // A Files op that says a retry can clear it (an R2 hiccup) retries the
   // step; on its last attempt it fails the page or batch, as any other error.
@@ -156,12 +155,12 @@ export const runImport = (
       return run();
     };
   const shouldRetry = (error: unknown) =>
-    isConvexRpcUnavailable(error) ||
+    isWorkflowRpcUnavailable(error) ||
     (isRetryableFilesError(error) && !lastAttempt);
 
   const ensureOwned = async (userId: string, key: string) => {
     if (
-      !(await convex.mutation(internal.storage.ownership.registerObject, {
+      !(await gateway.mutation(rpc.storage.ownership.registerObject, {
         key,
         userId,
       }))
@@ -184,7 +183,7 @@ export const runImport = (
     if (head.data.size !== job.fileSize) {
       throw new Error("source_changed");
     }
-    return await convex.mutation(internal.import.sourceVersion.bind, {
+    return await gateway.mutation(rpc.import.sourceVersion.bind, {
       jobId,
       sourceEtag: head.data.etag,
     });
@@ -320,7 +319,7 @@ export const runImport = (
   };
 
   /**
-   * Indexes source page `page` into staged R2 parts. Convex records the
+   * Indexes source page `page` into staged R2 parts. teak-api records the
    * page's counts and its failed items, and the number of parts, before the
    * parts are written; a retry after that writes the same parts again.
    */
@@ -381,7 +380,7 @@ export const runImport = (
           INSERT_BATCH_BYTES,
           IMPORT_INDEX_BATCH
         )) {
-          await convex.mutation(internal.import.staging.recordFailures, {
+          await gateway.mutation(rpc.import.staging.recordFailures, {
             items: chunk.map((item) => ({
               ...withoutStatus(item),
               failureCode: item.failureCode ?? "INVALID_ITEM",
@@ -390,7 +389,7 @@ export const runImport = (
             jobId,
           });
         }
-        await convex.mutation(internal.import.staging.recordPage, {
+        await gateway.mutation(rpc.import.staging.recordPage, {
           cursor,
           failed: failed.length,
           jobId,
@@ -644,7 +643,7 @@ export const runImport = (
         };
       });
       const ended = batchOutcome(
-        await convex.mutation(internal.import.staging.createBatch, {
+        await gateway.mutation(rpc.import.staging.createBatch, {
           from: {
             offset: job.stagedItems.offset,
             part: job.stagedItems.part,
@@ -716,7 +715,7 @@ export const runImport = (
           fileName?: string;
           sourceIndex: number;
         }>;
-      } = await convex.query(internal.dataImport.getFailureReportRows, {
+      } = await gateway.query(rpc.dataImport.getFailureReportRows, {
         cursor: reportCursor,
         jobId,
         limit: REPORT_PAGE_SIZE,
@@ -756,9 +755,9 @@ export const runImport = (
       });
       finalFailureClass = failureClass ?? "import_finalization_failed";
     }
-    await step.do("finish job", CONVEX_STEP, () =>
-      settleConvexErrors(async () => {
-        await convex.mutation(internal.dataImport.finishJob, {
+    await step.do("finish job", GATEWAY_STEP, () =>
+      settleGatewayErrors(async () => {
+        await gateway.mutation(rpc.dataImport.finishJob, {
           jobId,
           status,
           ...(reportKey ? { reportKey } : {}),
@@ -772,9 +771,9 @@ export const runImport = (
   };
 
   const setPhase = (status: "importing" | "parsing", phase: string) =>
-    step.do(`set ${status} phase`, CONVEX_STEP, () =>
-      settleConvexErrors(() =>
-        convex.mutation(internal.dataImport.setPhase, { jobId, phase, status })
+    step.do(`set ${status} phase`, GATEWAY_STEP, () =>
+      settleGatewayErrors(() =>
+        gateway.mutation(rpc.dataImport.setPhase, { jobId, phase, status })
       )
     );
 
@@ -822,7 +821,7 @@ export const runImport = (
   };
 
   const body = async (): Promise<{ status: ImportOutcome }> => {
-    const job = await step.do("load job", CONVEX_STEP, loadJob);
+    const job = await step.do("load job", GATEWAY_STEP, loadJob);
     if (!job) {
       return stopRun("import_job_missing");
     }
@@ -888,6 +887,6 @@ export const runImport = (
         throw error;
       }
     },
-    convex
+    gateway
   );
 };

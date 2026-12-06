@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { TRASH_RETENTION_MS } from "@teak/convex/shared/constants";
+import { TRASH_RETENTION_MS } from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
 import { asc, eq, lt } from "drizzle-orm";
 import { countTrashedCards } from "../../reads/search/reads";
 import {
@@ -8,7 +8,7 @@ import {
   folderRuleApplications,
   folderRuleRunChanges,
 } from "../../vault/schema";
-import { convexError, refuse, type WriteContext } from "../context";
+import { appError, refuse, type WriteContext } from "../context";
 import { queueObjectDeletion } from "../outbox";
 import { spendLimit } from "../rateLimits";
 import { onCardChanged } from "./onCardChanged";
@@ -180,14 +180,13 @@ export const permanentDeleteCard = (
 };
 
 /**
- * `emptyTrash`: deletes every card in Trash for good. Convex lists Trash a
- * page at a time and deletes each card in a mutation of its own; here the
- * pages are follow-ups of this write. A card trashed after it started stays.
+ * `emptyTrash`: deletes every card in Trash for good, a page at a time, the
+ * pages as follow-ups of this write. A card trashed after it started stays.
  */
 export const emptyTrash = (ctx: WriteContext) => {
   const limited = spendLimit(ctx, "emptyTrash", { key: ctx.teakUserId });
   if (!limited.ok) {
-    throw convexError({
+    throw appError({
       code: "RATE_LIMITED",
       message: EMPTY_TRASH_RATE_LIMITED_MESSAGE,
       retryAt: ctx.now + limited.retryAfter,

@@ -1,5 +1,5 @@
-import { API_KEY_NAME_MAX_LENGTH } from "@teak/convex/shared/apiKeyName";
 import { edgeIdentityKeyForToken } from "@teak/files-protocol";
+import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
 import { z } from "zod";
 import {
   API_KEY_ACCESS,
@@ -21,9 +21,8 @@ import {
 
 // Settings' API keys (`apiKeys.ts`): mint, list, revoke, revoke all and
 // regenerate, on D1 `api_keys` (src/global/apiKeys.ts). Minting spends the
-// owner's `apiKeyCreation` limit in their vault, as Convex's rate limiter
-// does. Convex also keeps a validation cache (`apiKeyAuthCache`); teak-api
-// reads each key's hash in one indexed D1 read, so it has none, and only the
+// owner's `apiKeyCreation` limit in their vault. There is no validation
+// cache: teak-api reads each key's hash in one indexed D1 read, and only the
 // edge's own identity cache has to forget a revoked key: that purge waits in
 // the vault's outbox.
 
@@ -39,10 +38,9 @@ export const cleanApiKeyName = (name: string | undefined): string =>
 const KEY_MINTING_LIMITED = "Too many API keys created. Try again in a minute.";
 
 /**
- * Mints a key once the owner's `apiKeyCreation` limit has a token. Convex
- * spends the token and then refuses a full account, and its refusal undoes
- * the spend; here the vault write commits on its own, so the token is
- * checked first and spent only with the key.
+ * Mints a key once the owner's `apiKeyCreation` limit has a token. The vault
+ * write commits on its own, so the token is checked first and spent only
+ * with the key, and a full account doesn't spend it.
  */
 const mintKey = async (
   ctx: AccountContext,
@@ -127,8 +125,7 @@ export const API_KEY_WRITES: AccountWrites = {
       return null;
     }
   ),
-  // Convex revokes a page of 100 and schedules the next; this revokes every
-  // page now and answers as Convex's first page does.
+  // Revokes every page now, and answers as if for the first page of 100.
   "apiKeys:revokeAllUserApiKeys": accountWrite(
     z.strictObject({}),
     async (ctx) => {

@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import type { Locator } from "../helpers/test";
 import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";

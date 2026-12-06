@@ -4,7 +4,7 @@ import {
   filesErrorEnvelope,
   filesSuccessEnvelope,
 } from "@teak/files-protocol";
-import { convexToJson, type Value } from "convex/values";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import type { ReadEnv } from "../../reads/context";
 import {
@@ -28,8 +28,8 @@ import {
 
 // `card/linkCheck.ts` on teak-api: opening a link card answers where to go,
 // with a fresh answer reused, one check per card at a time, the Core
-// Worker's `check-link` asked otherwise, and what it found recorded, as
-// Convex answers `checkCardLinkForOpen`.
+// Worker's `check-link` asked otherwise, and what it found recorded
+// (`checkCardLinkForOpen`).
 
 let world: Scenario;
 let clock: number;
@@ -114,7 +114,7 @@ const open = async (
         accountContext(env, signedIn),
         parsed.args
       );
-      response = appAnswer(200, convexToJson((result ?? null) as Value));
+      response = appAnswer(200, toWireJson((result ?? null) as Value));
     } catch (error) {
       response = appFailure(error, "write");
     }

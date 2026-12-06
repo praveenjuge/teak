@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { parseSearchQuery } from "@teak/convex/shared";
+import { parseSearchQuery } from "@teak/shared";
 import type { CardsSearchState } from "../cardsSearchState";
 import {
   applyBackspaceToCardsSearchState,

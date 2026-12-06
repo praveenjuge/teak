@@ -1,11 +1,11 @@
-import type { TimeFilter } from "@teak/convex/shared";
+import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
+import type { TimeFilter } from "@teak/shared";
 import type {
   CardType,
   ColorHueBucket,
   VisualStyle,
-} from "@teak/convex/shared/constants";
-import type { SearchSuggestionGroup } from "@teak/convex/shared/search/suggestionHints";
-import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
+} from "@teak/shared/constants";
+import type { SearchSuggestionGroup } from "@teak/shared/search/suggestionHints";
 import {
   type FormEvent,
   type KeyboardEvent,

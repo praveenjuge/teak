@@ -1,26 +1,23 @@
-import { captureEvent, resolveSizeBucket } from "@teak/convex/shared/analytics";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
-import type { CardErrorCode, CardType } from "@teak/convex/shared/constants";
+import type { TeakTranslator } from "@teak/i18n";
+import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
+import { AppError } from "@teak/shared/appError";
+import { captureClientException } from "@teak/shared/clientTelemetry";
+import type { CardErrorCode, CardType } from "@teak/shared/constants";
 import {
   CARD_ERROR_CODES,
   MAX_FILE_SIZE,
   MAX_FILES_PER_UPLOAD,
   MULTIPART_UPLOAD_THRESHOLD,
-} from "@teak/convex/shared/constants";
-import {
-  inferFileFormat,
-  isGenericMimeType,
-} from "@teak/convex/shared/fileFormats";
-import { normalizeErrorClass } from "@teak/convex/shared/telemetry";
+} from "@teak/shared/constants";
+import { inferFileFormat, isGenericMimeType } from "@teak/shared/fileFormats";
+import { normalizeErrorClass } from "@teak/shared/telemetry";
 import type {
   UploadFileResult,
   UploadMultipleFilesResultItem,
-} from "@teak/convex/shared/types";
-import type { TeakTranslator } from "@teak/i18n";
-import { ConvexError } from "convex/values";
+} from "@teak/shared/types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  convexErrorData,
+  appErrorData,
   type ErrorsTranslator,
   translateErrorKey,
   translateServerMessage,
@@ -116,14 +113,14 @@ export interface FileUploadTranslators {
 const shouldCaptureUploadError = (errorCode?: CardErrorCode) =>
   errorCode !== CARD_ERROR_CODES.FILE_TOO_LARGE;
 
-// A ConvexError's own message is its serialized data, not fit for a toast.
+// A AppError's own message is its serialized data, not fit for a toast.
 const toFileUploadError = (
   error: unknown,
   t: UploadTranslator,
   errors: ErrorsTranslator
 ): FileUploadError => {
-  if (error instanceof ConvexError) {
-    const { code, message } = convexErrorData(error);
+  if (error instanceof AppError) {
+    const { code, message } = appErrorData(error);
     return {
       code: code as CardErrorCode | undefined,
       message: message ? translateServerMessage(errors, message) : t("failed"),

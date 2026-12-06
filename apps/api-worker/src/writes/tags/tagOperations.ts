@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { renameTagInSearchQuery } from "@teak/convex/shared/search/qualifiers";
+import type { Doc } from "@teak/shared/model";
+import { renameTagInSearchQuery } from "@teak/shared/search/qualifiers";
 import {
   explainInvalidTagName,
   explainInvalidTagSource,
@@ -11,7 +11,7 @@ import {
   type TagRewrite,
   tagExistsMessage,
   tagKey,
-} from "@teak/convex/shared/tags";
+} from "@teak/shared/tags";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { readLiveFolders } from "../../reads/library/folders";
 import {
@@ -34,10 +34,9 @@ import { markTagSummaryDirty } from "./tagSummary";
 // Renaming, merging and deleting a tag across the library
 // (`tag/tagOperations.ts`), and asking for a first tag summary
 // (`tag/tagSummary.ts`). An operation pages through the tag's rows 25 cards
-// at a time; on Convex each batch is a scheduled mutation, here the next
-// batch is one of the write's follow-ups (`ctx.schedule`), so a pass runs
-// whole inside the write. The next pass, 2 s later, is a vault task
-// (`ctx.later`), as Convex's delayed batch is.
+// at a time; the next batch is one of the write's follow-ups
+// (`ctx.schedule`), so a pass runs whole inside the write. The next pass, 2 s
+// later, is a vault task (`ctx.later`).
 
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
@@ -238,10 +237,10 @@ export const startTagOperation = (
   return operation;
 };
 
-// A page of the tag's rows in the order of Convex's
-// `by_user_tag_deleted_saved` index (undefined `isDeleted` first, then
-// `cardSavedAt`, then creation). The cursor is the last row's place in that
-// order, so rows that leave the tag as their cards change don't shift it.
+// A page of the tag's rows in `by_user_tag_deleted_saved` order (undefined
+// `isDeleted` first, then `cardSavedAt`, then creation). The cursor is the last
+// row's place in that order, so rows that leave the tag as their cards change
+// don't shift it.
 const rowOrder = sql`(ifnull(${cardSearchTags.isDeleted}, -1), ${cardSearchTags.cardSavedAt}, ${cardSearchTags.creationTime})`;
 
 type Position = [number, number, number];
@@ -407,8 +406,8 @@ export const runTagOperationBatch = (
 
 /**
  * `requestTagSummary`: asks for a person's first tag summary; one that
- * exists keeps itself fresh. Convex rebuilds it at once (a refresh due now);
- * the vault rebuilds it before this write commits.
+ * exists keeps itself fresh. The vault rebuilds it before this write
+ * commits.
  */
 export const requestTagSummary = (ctx: WriteContext): null => {
   const existing = ctx.vault

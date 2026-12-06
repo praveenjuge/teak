@@ -1,9 +1,9 @@
-import { isSafeArchivePath } from "@teak/convex/import/validate";
 import {
   isValidObjectKey,
   MAX_IMPORT_ARCHIVE_BYTES,
   MAX_IMPORT_FILE_BYTES,
 } from "@teak/files-protocol";
+import { isSafeArchivePath } from "@teak/shared/import/validate";
 import { Inflate } from "fflate";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 

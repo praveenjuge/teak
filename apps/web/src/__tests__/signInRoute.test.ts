@@ -12,7 +12,7 @@ import { sessionEncryption } from "@workos/authkit-session";
 
 const originalFetch = globalThis.fetch;
 const keys = [
-  "VITE_PUBLIC_CONVEX_URL",
+  "VITE_PUBLIC_API_URL",
   "WORKOS_CLIENT_ID",
   "WORKOS_API_KEY",
   "WORKOS_COOKIE_PASSWORD",
@@ -29,7 +29,7 @@ Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = cookiePassword;
 process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI = "http://localhost:3142/callback";
 process.env.NODE_ENV = "development";
-process.env.VITE_PUBLIC_CONVEX_URL = "https://sign-up-tests.convex.cloud";
+process.env.VITE_PUBLIC_API_URL = "https://sign-up-tests.example/api";
 
 // AuthKit's server functions read the session and hand the PKCE cookie to
 // the response through Start's request context, which only a running app
@@ -148,12 +148,12 @@ describe("WorkOS Initiate login URI", () => {
 });
 
 let authModeReads = 0;
-// The app API on the deployment's `.convex.site` twin, read signed out.
+// The app API, read signed out.
 const authMode = (signupsDisabled: boolean) =>
   ((input: RequestInfo | URL, init?: RequestInit) => {
     if (
       String(input) !==
-        "https://sign-up-tests.convex.site/app/auth/getAuthMode" ||
+        "https://sign-up-tests.example/api/app/auth/getAuthMode" ||
       new Headers(init?.headers).has("Authorization")
     ) {
       return offline(input);

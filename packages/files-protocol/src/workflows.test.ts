@@ -1,15 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
-  accountDeletionInstanceId,
-  buildWorkflowDispatchSigningPayload,
-  buildWorkflowRpcSecretPayload,
-  buildWorkflowRpcSigningPayload,
   cardProcessingInstanceId,
   exportInstanceId,
   importInstanceId,
   isWorkflowInstanceId,
-  normalizeConvexSiteUrl,
-  parseConvexSiteUrls,
   parseWorkflowRpcBatchRequest,
   parseWorkflowRpcRequest,
   WORKFLOW_RPC_MAX_BATCH_OPS,
@@ -122,37 +116,12 @@ describe("parseWorkflowRpcBatchRequest", () => {
   });
 });
 
-describe("Convex site URLs", () => {
-  test.each([
-    ["https://a.convex.site", "https://a.convex.site"],
-    ["https://a.convex.site/", "https://a.convex.site"],
-    ["http://127.0.0.1:3211", "http://127.0.0.1:3211"],
-    ["https://a.convex.site/path", null],
-    ["https://user:pass@a.convex.site", null],
-    ["https://a.convex.site?x=1", null],
-    ["ftp://a.convex.site", null],
-    ["not a url", null],
-  ])("normalizes %p to %p", (value, expected) => {
-    expect(normalizeConvexSiteUrl(value)).toBe(expected);
-  });
-
-  test("lists each valid origin once, in order", () => {
-    expect(
-      parseConvexSiteUrls(
-        " https://a.convex.site , https://b.convex.site/,bogus,https://a.convex.site"
-      )
-    ).toEqual(["https://a.convex.site", "https://b.convex.site"]);
-    expect(parseConvexSiteUrls(undefined)).toEqual([]);
-  });
-});
-
 describe("instance IDs", () => {
   test("every derived ID is one Cloudflare accepts", () => {
     for (const id of [
       cardProcessingInstanceId(CARD_ID, 12),
       exportInstanceId(CARD_ID),
       importInstanceId(CARD_ID),
-      accountDeletionInstanceId(CARD_ID, 3, 2),
     ]) {
       expect(isWorkflowInstanceId(id)).toBe(true);
     }
@@ -164,29 +133,5 @@ describe("instance IDs", () => {
     ["more than 100 characters", "a".repeat(101)],
   ])("rejects an ID with %s", (_label, id) => {
     expect(isWorkflowInstanceId(id)).toBe(false);
-  });
-});
-
-describe("workflow signing payloads", () => {
-  test("name the deployment and start with their own label", () => {
-    const origin = "https://prod.convex.site";
-    expect(buildWorkflowRpcSecretPayload(origin)).toBe(
-      "workflow-rpc-secret\n1\nhttps://prod.convex.site"
-    );
-    expect(
-      buildWorkflowRpcSigningPayload({
-        bodySha256: "abc",
-        convexSiteUrl: origin,
-        expiresAt: "123",
-        requestId: "req-1",
-      })
-    ).toBe("workflow-rpc\n2\nhttps://prod.convex.site\nreq-1\n123\nabc");
-    expect(
-      buildWorkflowDispatchSigningPayload({
-        convexSiteUrl: origin,
-        expiresAt: "123",
-        itemsSha256: "abc",
-      })
-    ).toBe("workflow-dispatch\n1\nhttps://prod.convex.site\n123\nabc");
   });
 });

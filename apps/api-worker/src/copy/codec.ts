@@ -2,17 +2,16 @@ import { createHash } from "node:crypto";
 import { getTableColumns } from "drizzle-orm";
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
 
-// A Convex document and the row that stores it, both ways, read from the
-// Drizzle schema alone (src/schema/columns.ts has the conventions).
+// A document and the row that stores it, both ways, read from the Drizzle
+// schema alone (src/schema/columns.ts has the conventions).
 //
-// Documents are in Convex's JSON form (`convexToJson`), as the workflow RPC
-// gateway sends them, so a float Convex can't write as a JSON number (NaN,
-// ±Infinity, -0) arrives as `{ "$float": ... }`: inside a JSON column it is
-// kept as it came, and in a number column it can't be stored, so the copy
-// reports it.
+// Documents are in the app's wire format (`toWireJson`), as the workflow RPC
+// gateway sends them, so a float JSON has no number for (NaN, ±Infinity, -0)
+// arrives as `{ "$float": ... }`: inside a JSON column it is kept as it came,
+// and a number column can't store it, so encoding reports it.
 
-/** A document in Convex's JSON form. */
-export type ConvexDocument = Record<string, unknown>;
+/** A document in the app's wire format. */
+export type StoredDocument = Record<string, unknown>;
 
 /** A value SQLite stores for one column. */
 export type SqlValue = number | string | null;
@@ -51,8 +50,8 @@ const KINDS: Record<string, Kind> = {
 
 /**
  * How to turn documents into rows of `table`. A table with `creationTime`
- * holds Convex documents (`id` is `_id`); one without holds a component's
- * rows, which come without system fields, so `id` is their own `id`.
+ * holds documents with system fields (`id` is `_id`); one without (billing)
+ * holds rows with none, so `id` is their own `id`.
  */
 export const tableCodec = (
   table: SQLiteTable,
@@ -110,7 +109,7 @@ const sha256 = (text: string) =>
   createHash("sha256").update(text, "utf8").digest("hex");
 
 /** One document's hash: SHA-256 of its canonical JSON. */
-export const documentHash = (document: ConvexDocument) =>
+export const documentHash = (document: StoredDocument) =>
   sha256(canonicalJson(document));
 
 export interface Digest {
@@ -164,7 +163,7 @@ export type Encoded = { row: Row } | { error: string };
  */
 export const encodeDocument = (
   codec: TableCodec,
-  document: ConvexDocument
+  document: StoredDocument
 ): Encoded => {
   const known = new Set(codec.columns.map((column) => column.field));
   const unknown = Object.keys(document).filter((field) => !known.has(field));
@@ -204,8 +203,8 @@ const decodeValue = (column: Column, value: SqlValue): unknown => {
 };
 
 /** The document a stored row holds: `encodeDocument` undone. */
-export const decodeRow = (codec: TableCodec, row: Row): ConvexDocument => {
-  const document: ConvexDocument = {};
+export const decodeRow = (codec: TableCodec, row: Row): StoredDocument => {
+  const document: StoredDocument = {};
   for (const column of codec.columns) {
     const value = row[column.column];
     if (value === null || value === undefined) {
@@ -220,7 +219,7 @@ export const decodeRow = (codec: TableCodec, row: Row): ConvexDocument => {
 };
 
 /** A document's ID, which every copied table's rows have. */
-export const documentId = (codec: TableCodec, document: ConvexDocument) => {
+export const documentId = (codec: TableCodec, document: StoredDocument) => {
   const field = codec.columns.find((column) => column.column === codec.key);
   const id = field ? document[field.field] : undefined;
   return typeof id === "string" ? id : null;

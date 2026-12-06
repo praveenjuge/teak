@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { normalizeReaderText } from "@teak/convex/shared/highlights/anchor";
-import { markdownToReaderText } from "@teak/convex/shared/highlights/readerText";
+import { normalizeReaderText } from "@teak/shared/highlights/anchor";
+import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import type { Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 

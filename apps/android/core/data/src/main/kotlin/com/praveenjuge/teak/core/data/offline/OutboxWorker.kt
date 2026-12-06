@@ -6,7 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.praveenjuge.teak.core.data.auth.SessionManager
 import com.praveenjuge.teak.core.data.auth.SessionState
-import com.praveenjuge.teak.core.data.convex.ConvexApi
+import com.praveenjuge.teak.core.data.api.AppApi
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.Flow
@@ -22,13 +22,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 class OutboxWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val convex: ConvexApi,
+    private val api: AppApi,
     private val sessions: SessionManager,
     private val sender: OutboxSender,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         // A run WorkManager starts with the app closed comes before the session is restored.
-        val owner = withTimeoutOrNull(READY_TIMEOUT_MS) { signedInOnline(sessions.state, convex.isConnected) }
+        val owner = withTimeoutOrNull(READY_TIMEOUT_MS) { signedInOnline(sessions.state, api.isConnected) }
             ?: return Result.retry()
         return when (sender.sendAll(owner)) {
             OutboxSender.Outcome.Done -> Result.success()

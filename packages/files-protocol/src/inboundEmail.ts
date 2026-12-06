@@ -1,14 +1,14 @@
 /**
- * The Save by email address, which Convex shows and the Core Worker
+ * The Save by email address, which teak-api shows and the Core Worker
  * accepts mail for: `save@<domain>`, and `save+anything@<domain>`. Both
  * sides read the domain from their own INBOUND_EMAIL_DOMAIN through
  * `inboundEmailDomain`, so they normalise it the same way.
  */
 
 /**
- * The domain a deployment without INBOUND_EMAIL_DOMAIN uses: Teak's own,
- * which Teak's Convex deployments rely on. A self-hosted deployment that
- * turns Save by email on sets its own on both sides (self-hosting.mdx).
+ * The domain a deployment without INBOUND_EMAIL_DOMAIN uses: Teak's own.
+ * A self-hosted deployment that turns Save by email on sets its own on both
+ * sides (self-hosting.mdx).
  */
 export const DEFAULT_INBOUND_EMAIL_DOMAIN = "in.teakvault.com";
 
@@ -28,25 +28,10 @@ export const isSaveAddress = (to: string, domain: string): boolean => {
   return match?.[1]?.toLowerCase() === domain.trim().toLowerCase();
 };
 
-/**
- * Convex's routes for the Core Worker's email handler. Each POST is signed
- * over its path, a timestamp and the body's SHA-256
- * (`buildInboundEmailSigningPayload`).
- */
-export const INBOUND_EMAIL_PATHS = {
-  attachments: "/inbound/email/attachments",
-  email: "/inbound/email",
-} as const;
-
-export const INBOUND_EMAIL_HEADERS = {
-  signature: "x-teak-signature",
-  timestamp: "x-teak-timestamp",
-} as const;
-
 /** Header fields (subject, date, Message-ID) are cut to RFC 5322's line limit. */
 export const INBOUND_EMAIL_FIELD_MAX_CHARS = 998;
 
-/** The most bytes Convex reads of one email request; it answers 413 above. */
+/** The most bytes teak-api reads of one email request; it answers 413 above. */
 export const INBOUND_EMAIL_MAX_REQUEST_BYTES = 3 * 1024 * 1024;
 
 /**
@@ -59,7 +44,7 @@ const INBOUND_EMAIL_ENVELOPE_BYTES = 256 * 1024;
 export const INBOUND_EMAIL_MAX_BODY_BYTES =
   (INBOUND_EMAIL_MAX_REQUEST_BYTES - INBOUND_EMAIL_ENVELOPE_BYTES) / 2;
 
-/** The JSON body of a POST to `INBOUND_EMAIL_PATHS.email`. */
+/** A message the Core Worker hands teak-api's `InboundEmail.ingest`. */
 export interface InboundEmailPayload {
   attachments: Array<{
     fileName: string;

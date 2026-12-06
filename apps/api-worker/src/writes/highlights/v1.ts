@@ -1,11 +1,11 @@
-import { anchorQuote } from "@teak/convex/shared/highlights/anchor";
+import { anchorQuote } from "@teak/shared/highlights/anchor";
 import {
   highlightLength,
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
-} from "@teak/convex/shared/highlights/constants";
-import { markdownToReaderText } from "@teak/convex/shared/highlights/readerText";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+} from "@teak/shared/highlights/constants";
+import { markdownToReaderText } from "@teak/shared/highlights/readerText";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { readOwnCard } from "../../reads/cards/reads";
 import { serializeHighlight } from "../../reads/library/v1";
 import { readStoredText } from "../../reads/v1/cardContent";

@@ -69,11 +69,11 @@ struct SafariRequests {
         }
         do {
             guard try await session.restore() != nil else { return ["status": "unauthenticated"] }
-            let convex = TeakServices.http(session: session)
-            try await TeakServices.requireCurrentVersion(using: convex)
+            let api = TeakServices.http(session: session)
+            try await TeakServices.requireCurrentVersion(using: api)
             // No duplicate check first: a page already in Teak moves to the top. `createCard`
             // returns only the id, so the popup says "Saved" either way.
-            let id = try await convex.mutation(ConvexFunctions.createCard,
+            let id = try await api.mutation(AppFunctions.createCard,
                                                        ["content": .string(url), "type": "link", "url": .string(url),
                                                         "source": CardSource.apple])
             return ["status": "saved", "cardId": id]
@@ -92,8 +92,8 @@ struct SafariRequests {
                 await session.clear()
                 return ["status": "signed-out"]
             }
-            let _: ConvexVoid = try await TeakServices.http(session: session)
-                .action(ConvexFunctions.revokeAuthkitSession, ["sessionId": .string(sessionId)])
+            let _: AppVoid = try await TeakServices.http(session: session)
+                .action(AppFunctions.revokeAuthkitSession, ["sessionId": .string(sessionId)])
             await session.clear()
             return ["status": "signed-out"]
         } catch {

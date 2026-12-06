@@ -1,12 +1,4 @@
 import {
-  VISUAL_STYLE_TAXONOMY,
-  type VisualStyle,
-} from "@teak/convex/shared/constants";
-import {
-  LINK_CATEGORIES,
-  type LinkCategory,
-} from "@teak/convex/shared/linkCategories";
-import {
   CARD_TYPE_DECISION_TYPES,
   type CardTypeDecisionType,
   CLEF_MODEL_IDS,
@@ -24,6 +16,14 @@ import {
   RELEVANCE_LEVELS,
   RELEVANCE_MAX_SCORE,
 } from "@teak/files-protocol";
+import {
+  VISUAL_STYLE_TAXONOMY,
+  type VisualStyle,
+} from "@teak/shared/constants";
+import {
+  LINK_CATEGORIES,
+  type LinkCategory,
+} from "@teak/shared/linkCategories";
 import { loadImageForAi } from "../images/imageMetadata";
 import type { Env } from "../index";
 import { InvalidOpInput, OpFailure } from "../opFailure";

@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createConvexRpc } from "../convexRpc";
 import {
   CARD_ID,
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -11,26 +10,12 @@ import {
   testEnv,
   textMetadataAnswer,
 } from "../test/cardProcessingKit";
-import { createFakeConvex, TEST_CONVEX_SITE_URL } from "../test/fakeConvex";
+import { TEST_VAULT } from "../test/fakeGateway";
 import { opError } from "../test/opsHarness";
 import type { FakeBucket } from "../test/testsupport";
+import { createWorkflowRpc } from "../workflowRpc";
 import type { CardProcessingDeps } from "../workflows/cardProcessing/context";
-import {
-  type AiBackfillMessage,
-  enqueueAiBackfill,
-  handleAiBackfillBatch,
-} from "./aiBackfill";
-
-const fakeQueue = () => {
-  const sent: unknown[] = [];
-  const queue = {
-    sendBatch: (messages: Array<{ body: unknown }>) => {
-      sent.push(...messages.map((message) => message.body));
-      return Promise.resolve();
-    },
-  } as unknown as Queue<unknown>;
-  return { queue, sent };
-};
+import { type AiBackfillMessage, handleAiBackfillBatch } from "./aiBackfill";
 
 interface Outcome {
   acked: boolean;
@@ -59,7 +44,7 @@ const batchOf = (bodies: unknown[], attempts = 1) => {
 
 const message = (rev = 1): AiBackfillMessage => ({
   cardId: CARD_ID,
-  convexSiteUrl: TEST_CONVEX_SITE_URL,
+  vault: TEST_VAULT,
   rev,
 });
 
@@ -70,99 +55,36 @@ const consume = async (
   attempts = 1,
   extra: { bucket?: FakeBucket; deps?: Partial<CardProcessingDeps> } = {}
 ) => {
-  const convex = createCardConvex(card);
+  const gateway = createCardGateway(card);
   const fakes = createFakeOps(answers);
   const env = testEnv(
     extra.bucket ? { BUCKET: extra.bucket as unknown as R2Bucket } : {}
   );
   const { batch, outcomes } = batchOf(bodies, attempts);
   await handleAiBackfillBatch(batch, env, {
-    convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
+    gateway: createWorkflowRpc(
+      { TEAK_API_GATEWAY: gateway.binding },
+      { vault: TEST_VAULT }
+    ),
     filesOp: fakes.ops,
     ...noNetwork,
     ...extra.deps,
   });
-  return { convex, fakes, outcomes };
+  return { gateway, fakes, outcomes };
 };
-
-describe("enqueueAiBackfill", () => {
-  test("claims a batch and queues each card with its revision", async () => {
-    const convex = createFakeConvex({
-      "ai/backfill:claimAiBackfillCards": () => ({
-        cards: [
-          { cardId: "c1", rev: 3 },
-          { cardId: "c2", rev: 0 },
-        ],
-        exhausted: 1,
-      }),
-    });
-    const { queue, sent } = fakeQueue();
-    const env = testEnv({ AI_BACKFILL: queue });
-
-    const queued = await enqueueAiBackfill(
-      env,
-      { convexSiteUrl: TEST_CONVEX_SITE_URL },
-      {
-        convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
-      }
-    );
-
-    expect(queued).toBe(2);
-    expect(sent).toEqual([
-      { cardId: "c1", convexSiteUrl: TEST_CONVEX_SITE_URL, rev: 3 },
-      { cardId: "c2", convexSiteUrl: TEST_CONVEX_SITE_URL, rev: 0 },
-    ]);
-  });
-
-  test("gives the attempts back when the queue refuses the batch", async () => {
-    const attempts: Record<string, number> = { c1: 0, c2: 2 };
-    const convex = createFakeConvex({
-      "ai/backfill:claimAiBackfillCards": () => {
-        for (const cardId of Object.keys(attempts)) {
-          attempts[cardId] = (attempts[cardId] ?? 0) + 1;
-        }
-        return {
-          cards: Object.keys(attempts).map((cardId) => ({ cardId, rev: 1 })),
-          exhausted: 0,
-        };
-      },
-      "ai/backfill:releaseAiBackfillCards": (args) => {
-        for (const cardId of args.cardIds as string[]) {
-          attempts[cardId] = (attempts[cardId] ?? 0) - 1;
-        }
-        return null;
-      },
-    });
-    const queue = {
-      sendBatch: () => Promise.reject(new Error("queue_unavailable")),
-    } as unknown as Queue<unknown>;
-    const env = testEnv({ AI_BACKFILL: queue });
-
-    await expect(
-      enqueueAiBackfill(
-        env,
-        { convexSiteUrl: TEST_CONVEX_SITE_URL },
-        {
-          convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
-        }
-      )
-    ).rejects.toThrow("queue_unavailable");
-    expect(attempts).toEqual({ c1: 0, c2: 2 });
-  });
-});
 
 describe("handleAiBackfillBatch", () => {
   test("generates the card's metadata, guarded by the claimed revision", async () => {
     const card = makeCard({ content: "Backfilled note", type: "text" });
-    const { convex, outcomes } = await consume(card, {
+    const { gateway, outcomes } = await consume(card, {
       "generate-text-metadata": textMetadataAnswer(["note"]),
     });
 
     expect(outcomes).toEqual([{ acked: true }]);
     expect(card.aiTags).toEqual(["note"]);
-    const save = convex.callsTo("workflows/aiMetadata/mutations:updateCardAI");
+    const save = gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI");
     expect(save[0]?.guard).toEqual({ cardId: CARD_ID, rev: 1 });
-    expect(convex.callsTo("card/processingRpc:markStagesInProgress")).toEqual(
+    expect(gateway.callsTo("card/processingRpc:markStagesInProgress")).toEqual(
       []
     );
   });
@@ -186,7 +108,7 @@ describe("handleAiBackfillBatch", () => {
 
   test("a card edited since its claim is dropped without a write", async () => {
     const card = makeCard({ content: "Edited", processingRev: 2 });
-    const { convex, outcomes } = await consume(
+    const { gateway, outcomes } = await consume(
       card,
       { "generate-text-metadata": textMetadataAnswer() },
       [message(1)]
@@ -194,7 +116,7 @@ describe("handleAiBackfillBatch", () => {
     expect(outcomes).toEqual([{ acked: true }]);
     expect(card.aiTags).toBeUndefined();
     expect(
-      convex.callsTo("workflows/aiMetadata/mutations:updateCardAI")
+      gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI")
     ).toHaveLength(1);
   });
 
@@ -212,15 +134,13 @@ describe("handleAiBackfillBatch", () => {
   });
 
   test.each([
-    [
-      "an unknown deployment",
-      { ...message(), convexSiteUrl: "https://evil.convex.site" },
-    ],
-    ["no revision", { cardId: CARD_ID, convexSiteUrl: TEST_CONVEX_SITE_URL }],
+    ["no vault", { cardId: CARD_ID, rev: 1 }],
+    ["an invalid vault", { ...message(), vault: "../other" }],
+    ["no revision", { cardId: CARD_ID, vault: TEST_VAULT }],
   ])("drops a message with %s", async (_name, body) => {
     const card = makeCard({ content: "x" });
-    const { convex, outcomes } = await consume(card, {}, [body]);
+    const { gateway, outcomes } = await consume(card, {}, [body]);
     expect(outcomes).toEqual([{ acked: true }]);
-    expect(convex.calls).toEqual([]);
+    expect(gateway.calls).toEqual([]);
   });
 });

@@ -42,7 +42,7 @@ export const runOp = async (
   return { body: envelope as OpTestResult["body"], status };
 };
 
-/** A request to the network op route, signed the way Convex signs it. */
+/** A request to the network op route, signed the way teak-api signs it. */
 export const signedOpRequest = async (
   op: FilesNetworkOp | (string & {}),
   params: Record<string, unknown>,

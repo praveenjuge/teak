@@ -139,7 +139,7 @@ struct CardContextMenu: View {
     }
 
     private func loadCard() async throws -> Card? {
-        try await app.backend.query(ConvexFunctions.getCard, ["id": .string(card.id)])
+        try await app.backend.query(AppFunctions.getCard, ["id": .string(card.id)])
     }
 }
 

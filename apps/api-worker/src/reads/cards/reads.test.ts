@@ -11,8 +11,8 @@ import {
 import type { SessionCaller } from "../context";
 import { serveRead } from "../serve";
 
-// The card reads outside search, through the app API envelope, on a vault
-// seeded with Convex documents.
+// The card reads outside search, through the app API envelope, on a seeded
+// vault.
 
 const authKit = await fakeAuthKit();
 let world: Scenario;

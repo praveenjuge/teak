@@ -210,7 +210,7 @@ describe("raycast request handling", () => {
     }
   });
 
-  test("uses the Convex site URL for development requests", async () => {
+  test("uses the local teak-api for development requests", async () => {
     mockRaycastApi(true);
     const { searchCards: searchCardsInDev } = await import(
       `../lib/api?dev-fallback=${crypto.randomUUID()}`
@@ -235,7 +235,7 @@ describe("raycast request handling", () => {
     }
 
     expect([...new Set(capturedUrls)]).toEqual([
-      "https://reminiscent-kangaroo-59.convex.site/v1/cards?include=content%2Cmetadata%2Cprocessing&limit=1",
+      "http://127.0.0.1:4104/v1/cards?include=content%2Cmetadata%2Cprocessing&limit=1",
     ]);
   });
 
@@ -266,7 +266,7 @@ describe("raycast request handling", () => {
           new Response(
             JSON.stringify({
               code: "CONFIG_ERROR",
-              error: "Missing or invalid Convex API configuration",
+              error: "Missing or invalid API configuration",
             }),
             {
               headers: { "Content-Type": "application/json" },

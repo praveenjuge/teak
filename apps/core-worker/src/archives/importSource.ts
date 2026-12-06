@@ -1,13 +1,4 @@
 import {
-  IMPORT_FAILURE,
-  isImportMode,
-} from "@teak/convex/shared/importSources";
-import {
-  decodeMarkdownUtf8,
-  MARKDOWN_CONTENT_MAX_BYTES,
-  MarkdownContentError,
-} from "@teak/convex/shared/markdown";
-import {
   FILES_IMPORT_PAGE_BYTES,
   FILES_IMPORT_PAGE_ITEMS,
   type FilesImportIndexParams,
@@ -18,6 +9,12 @@ import {
   MAX_IMPORT_CARDS,
   MAX_IMPORT_FILE_BYTES,
 } from "@teak/files-protocol";
+import { IMPORT_FAILURE, isImportMode } from "@teak/shared/importSources";
+import {
+  decodeMarkdownUtf8,
+  MARKDOWN_CONTENT_MAX_BYTES,
+  MarkdownContentError,
+} from "@teak/shared/markdown";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import { readImportJson } from "./importJson";
 import { indexOmnivoreZip, isZipSource } from "./importOmnivore";

@@ -1,7 +1,7 @@
 import { libraryQuery } from "./libraryUrl";
 
 // Teak's URLs carry plain strings (`?q=1.0` stays "1.0"), shared with other
-// apps through @teak/convex/shared/webRoutes, so search params are kept as
+// apps through @teak/shared/webRoutes, so search params are kept as
 // written instead of being parsed as JSON.
 export const parseSearch = (search: string): Record<string, string> =>
   Object.fromEntries(new URLSearchParams(search));

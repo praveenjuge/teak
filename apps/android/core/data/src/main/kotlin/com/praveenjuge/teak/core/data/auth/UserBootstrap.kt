@@ -1,8 +1,8 @@
 package com.praveenjuge.teak.core.data.auth
 
 import com.praveenjuge.teak.core.data.TeakConfig
-import com.praveenjuge.teak.core.data.convex.AppApi
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
+import com.praveenjuge.teak.core.data.api.HttpAppApi
+import com.praveenjuge.teak.core.data.api.AppFunctions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -28,7 +28,7 @@ interface UserBootstrap {
 }
 
 @Singleton
-class ConvexUserBootstrap @Inject constructor(
+class DefaultUserBootstrap @Inject constructor(
     private val httpClient: OkHttpClient,
     private val config: TeakConfig,
 ) : UserBootstrap {
@@ -39,8 +39,8 @@ class ConvexUserBootstrap @Inject constructor(
         }
         // A backend deployed before `ensureUserWithSignup` doesn't have it, so the sign-in carries on through
         // `ensureUser`, as on the web.
-        val result = call(accessToken, ConvexFunctions.ensureUserWithSignup.name, signup)
-            ?: call(accessToken, ConvexFunctions.ensureUser.name, JsonObject(emptyMap()))
+        val result = call(accessToken, AppFunctions.ensureUserWithSignup.name, signup)
+            ?: call(accessToken, AppFunctions.ensureUser.name, JsonObject(emptyMap()))
             ?: throw SignInException.vaultUnavailable()
         when (result["status"]?.jsonPrimitive?.content) {
             "ok" -> return
@@ -61,7 +61,7 @@ class ConvexUserBootstrap @Inject constructor(
             httpClient.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
-                    if (AppApi.failure(response.code, text).code == AppApi.MISSING_FUNCTION) return@use null
+                    if (HttpAppApi.failure(response.code, text).code == HttpAppApi.MISSING_FUNCTION) return@use null
                     throw SignInException.vaultUnavailable()
                 }
                 Json.parseToJsonElement(text).jsonObject

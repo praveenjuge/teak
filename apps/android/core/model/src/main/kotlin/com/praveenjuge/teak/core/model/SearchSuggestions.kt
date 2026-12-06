@@ -1,6 +1,6 @@
 package com.praveenjuge.teak.core.model
 
-/** A hint from `packages/convex/shared/search/suggestionHints.ts`, generated into `SharedConstants.kt`. */
+/** A hint from `packages/shared/search/suggestionHints.ts`, generated into `SharedConstants.kt`. */
 data class SearchHint(val id: String, val group: String, val key: String, val insert: String, val messageKey: String)
 
 /** An `is:` value, with the words people type for it. */

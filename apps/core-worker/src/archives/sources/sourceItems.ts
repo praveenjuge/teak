@@ -1,20 +1,20 @@
-import {
-  type ImportHighlightInput,
-  parseImportedTimestamp,
-} from "@teak/convex/import/validate";
+import { MAX_IMPORT_CARDS } from "@teak/files-protocol";
 import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_CARD,
-} from "@teak/convex/shared/folders";
+} from "@teak/shared/folders";
 import {
   highlightLength,
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
-} from "@teak/convex/shared/highlights/constants";
-import { MAX_TAG_NAME_LENGTH } from "@teak/convex/shared/tags";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
-import { MAX_IMPORT_CARDS } from "@teak/files-protocol";
+} from "@teak/shared/highlights/constants";
+import {
+  type ImportHighlightInput,
+  parseImportedTimestamp,
+} from "@teak/shared/import/validate";
+import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import type { ParsedBookmarkItem } from "./bookmarks";
 
 export interface SourceLink {

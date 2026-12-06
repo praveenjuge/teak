@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import { api } from "@teak/shared/appApi";
+import type { Doc } from "@teak/shared/model";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 

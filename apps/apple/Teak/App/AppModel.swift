@@ -27,7 +27,7 @@ final class AppModel {
     private(set) var user: SessionUser?
     private(set) var sessionLoaded = false
     private(set) var isOnline = true
-    private(set) var isConvexAuthenticated = false
+    private(set) var isBackendAuthenticated = false
     private(set) var configurationError: String?
     private(set) var keychainUnavailable = false
     /// The keychain failed for a reason other than the device being locked, which waiting won't fix.
@@ -74,7 +74,7 @@ final class AppModel {
         tasks.append(Task { await self.watchAuthMode() })
         tasks.append(Task {
             for await authed in self.backend.authStates() {
-                self.isConvexAuthenticated = authed
+                self.isBackendAuthenticated = authed
                 if authed {
                     self.refreshSpotlight()
                     self.favoritesWidget.start()
@@ -99,7 +99,7 @@ final class AppModel {
                 keychainUnavailable = false
                 keychainFailed = false
                 sessionLoaded = true
-                if user != nil { authenticateConvex() }
+                if user != nil { authenticateBackend() }
             } catch {
                 // Locked before the first unlock: read again on foreground. Anything else shows an error to retry.
                 let locked = (error as? KeychainError)?.status == errSecInteractionNotAllowed
@@ -123,12 +123,12 @@ final class AppModel {
     #endif
 
     func becameActive() {
-        // `restoreSession` also connects Convex once the session reads.
+        // `restoreSession` also signs the backend in once the session reads.
         if keychainUnavailable || keychainFailed { restoreSession() }
         Task { await session.reloadIfChanged() }
         // Nothing is pushed: what's on screen reads again as the app comes back.
         backend.refresh()
-        if isConvexAuthenticated { refreshSpotlight() }
+        if isBackendAuthenticated { refreshSpotlight() }
     }
 
     private func refreshSpotlight() {
@@ -159,13 +159,13 @@ final class AppModel {
         }
     }
 
-    /// Identifies analytics with the Teak user id Convex resolves for this
+    /// Identifies analytics with the Teak user id the backend resolves for this
     /// session, as the web app does. The session's `teakUserId` is WorkOS's
     /// `external_id`, which accounts created since the move to WorkOS don't have.
     private func identifyAnalyticsUser() async {
         while !Task.isCancelled {
             do {
-                for try await current in backend.subscribe(ConvexFunctions.getCurrentUser) {
+                for try await current in backend.subscribe(AppFunctions.getCurrentUser) {
                     guard let current else { continue }
                     PostHogReporting.identify(teakUserId: current.id, email: current.email)
                     return
@@ -182,7 +182,7 @@ final class AppModel {
     private func watchAuthMode() async {
         while !Task.isCancelled {
             do {
-                for try await mode in backend.subscribe(ConvexFunctions.getAuthMode) {
+                for try await mode in backend.subscribe(AppFunctions.getAuthMode) {
                     try await accept(JSONEncoder().encode(mode))
                 }
             } catch {
@@ -224,7 +224,7 @@ final class AppModel {
         isOnline = pathMonitor.currentPath.status == .satisfied
     }
 
-    private func authenticateConvex() {
+    private func authenticateBackend() {
         authenticateTask?.cancel()
         authenticateTask = Task {
             var delay: Duration = .seconds(1)
@@ -261,7 +261,7 @@ final class AppModel {
         guard case let .code(code) = try request.callback(from: callback),
               try await session.exchangeCode(code, request: request, attempt: attempt) == .signedIn
         else { return }
-        authenticateConvex()
+        authenticateBackend()
     }
 
     /// Signs out on this device, offline too. Ending the session on the
@@ -270,9 +270,9 @@ final class AppModel {
     func signOut() async throws {
         let token = await firstOrNil(within: .seconds(4)) { [session] in try? await session.accessToken() }
         guard let sessionId = await session.clear(), let token else { return }
-        let convex = AppAPI(baseURL: config.appAPIURL, timeout: 10) { _ in token }
+        let api = AppAPI(baseURL: config.appAPIURL, timeout: 10) { _ in token }
         Task.detached {
-            let _: ConvexVoid? = try? await convex.action(ConvexFunctions.revokeAuthkitSession,
+            let _: AppVoid? = try? await api.action(AppFunctions.revokeAuthkitSession,
                                                           ["sessionId": .string(sessionId)])
         }
     }
@@ -292,7 +292,7 @@ final class AppModel {
     }
 
     func deleteAccount() async throws {
-        let _: ConvexVoid = try await backend.mutation(ConvexFunctions.deleteMyAccount)
+        let _: AppVoid = try await backend.mutation(AppFunctions.deleteMyAccount)
         await session.clear()
     }
 }

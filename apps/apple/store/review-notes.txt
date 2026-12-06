@@ -34,7 +34,7 @@ PERMISSIONS (requested only when the feature is used)
 • Photo Library: choosing photos and videos to add.
 
 THIRD-PARTY SERVICES
-• Convex: stores and syncs the user's library.
+• Cloudflare: stores and syncs the user's library.
 • WorkOS: sign-in.
 • PostHog: app usage events and crash reports from the app (not the extensions), linked to the account ID and email.
 

@@ -1,16 +1,16 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { SEARCH_PREFIX_MAX_BYTES } from "@teak/convex/shared/documentText";
+import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
+import type { Doc } from "@teak/shared/model";
 import {
   codePointLength,
   truncateCodePoints,
-} from "@teak/convex/shared/utils/codePoints";
+} from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
 import { cardTextContents } from "../../vault/schema";
 import type { WriteContext } from "../../writes/context";
 
 // A card's stored text rows (`card/textContents.ts`): a document's or an
 // article's searchable text, and a transcript split into parts. Rows read in
-// `by_cardId` order, as Convex reads them.
+// `by_cardId` order.
 
 type CardDoc = Doc<"cards">;
 export type TextRow = Doc<"cardTextContents">;

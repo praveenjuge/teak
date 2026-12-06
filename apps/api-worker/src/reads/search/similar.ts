@@ -1,10 +1,10 @@
-import type { SearchSimilarity } from "@teak/convex/shared/search/qualifiers";
-import { buildCardSearchText } from "@teak/convex/shared/search/searchText";
+import type { SearchSimilarity } from "@teak/shared/search/qualifiers";
+import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {
   SEMANTIC_MIN_SCORE,
   SIMILAR_CARDS_LIMIT,
-} from "@teak/convex/shared/search/semantic";
-import { tokenizeSearchInput } from "@teak/convex/shared/search/tokenization";
+} from "@teak/shared/search/semantic";
+import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { cardEmbeddings } from "../../vault/schema";
@@ -16,7 +16,7 @@ import { loadCard, loadCardMap } from "./common";
 import { movedTranscriptSearchText } from "./documentSearch";
 
 // Cards like another card, or matching a mood, from a cached meaning
-// ranking (`search/similarSearch.ts` on Convex).
+// ranking.
 
 /** `loadSimilarCards`: ranked cards that pass `keep`, up to 100. */
 export const loadSimilarCards = (

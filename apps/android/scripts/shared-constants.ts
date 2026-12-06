@@ -1,10 +1,10 @@
 /**
  * Regenerate after changing a value in scripts/repo/native-constants.ts or the
- * `packages/convex/shared` code it reads:
+ * `packages/shared` code it reads:
  *   bun --no-env-file run apps/android/scripts/shared-constants.ts --write
  */
 import { resolve } from "node:path";
-import type { SearchSuggestionHint } from "../../../packages/convex/shared/search/suggestionHints";
+import type { SearchSuggestionHint } from "../../../packages/shared/search/suggestionHints";
 import {
   buildNativeConstants,
   type NativeConstants,
@@ -152,7 +152,7 @@ const declarations = (constants: NativeConstants) =>
       : [declaration(key, value)]
   );
 
-const FILE_FORMAT_SPEC = `/** One entry of the backend's file format registry (\`FILE_FORMATS\` in packages/convex/shared/fileFormats.ts). */
+const FILE_FORMAT_SPEC = `/** One entry of the backend's file format registry (\`FILE_FORMATS\` in packages/shared/fileFormats.ts). */
 data class FileFormatSpec(
     val id: String,
     val cardType: String,

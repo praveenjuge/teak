@@ -1,10 +1,4 @@
-import {
-  appApiBase,
-  configuredOrigin,
-  filesOrigins,
-  type PublicEnvironment,
-  readConvexUrl,
-} from "./public-env";
+import { appApiBase, filesOrigins, type PublicEnvironment } from "./public-env";
 
 const TEAK_R2_STORAGE_ORIGIN =
   "https://teak-files-prod.dd19e45b8f2f3cc0393cc2deb51fa27d.r2.cloudflarestorage.com";
@@ -24,17 +18,10 @@ export const buildContentSecurityPolicy = (
   environment: PublicEnvironment | undefined = process.env.NODE_ENV,
   nonce?: string
 ) => {
-  // The browser reaches the backend only through the app API (no socket),
-  // at the edge proxy where one is configured; the deployment's own origin
-  // stays for its stored files.
-  const convexOrigin = configuredOrigin(readConvexUrl(), environment);
+  // The browser reaches the backend only through the app API.
   const filesHosts = filesOrigins(environment);
   const apiBase = appApiBase(environment);
-  const apiOrigin = apiBase ? new URL(apiBase).origin : null;
-  const convexOrigins = [
-    ...(convexOrigin ? [convexOrigin] : []),
-    ...(apiOrigin ? [apiOrigin] : []),
-  ];
+  const apiOrigins = apiBase ? [new URL(apiBase).origin] : [];
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -60,9 +47,7 @@ export const buildContentSecurityPolicy = (
     ].join(" "),
     [
       "connect-src 'self'",
-      ...convexOrigins,
-      "https://*.convex.cloud",
-      "https://*.convex.site",
+      ...apiOrigins,
       "https://polar.sh",
       "https://*.polar.sh",
       TEAK_R2_STORAGE_ORIGIN,

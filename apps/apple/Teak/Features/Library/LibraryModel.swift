@@ -134,7 +134,7 @@ final class LibraryModel {
         semanticTask = Task { [backend] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
-            let result = try? await backend.action(ConvexFunctions.requestSemanticResults, args)
+            let result = try? await backend.action(AppFunctions.requestSemanticResults, args)
             guard !Task.isCancelled else { return }
             semanticOutcome = result?.outcome
             isSemanticPending = false
@@ -160,7 +160,7 @@ final class LibraryModel {
         hiddenTask?.cancel()
         let query = query
         guard !query.hasSearch else { return hasHiddenCards = false }
-        var args: ConvexArgs = [:]
+        var args: AppArgs = [:]
         if let folder = query.filters.folder {
             args["folderId"] = .string(folder.id)
         } else if query.filters.types.isEmpty, query.filters.hue == nil {
@@ -170,7 +170,7 @@ final class LibraryModel {
             return hasHiddenCards = false
         }
         hiddenTask = Task { [backend] in
-            let hidden = (try? await backend.query(ConvexFunctions.viewHasHiddenCards, args)) ?? false
+            let hidden = (try? await backend.query(AppFunctions.viewHasHiddenCards, args)) ?? false
             guard !Task.isCancelled else { return }
             hasHiddenCards = hidden
         }
@@ -268,7 +268,7 @@ final class LibraryModel {
     func setFavorite(_ card: CardSummary, _ favorite: Bool) async -> Bool {
         favoriteOverrides[card.id] = favorite
         do {
-            let _: ConvexVoid = try await backend.mutation(ConvexFunctions.updateCardField, [
+            let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, [
                 "cardId": .string(card.id), "field": "isFavorited", "value": .bool(favorite),
             ])
             return true
@@ -316,7 +316,7 @@ final class LibraryModel {
     }
 
     private func write(_ change: CardFieldChange, _ id: String) async throws {
-        let _: ConvexVoid = try await backend.mutation(ConvexFunctions.updateCardField, change.args(cardId: id))
+        let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, change.args(cardId: id))
     }
 
     /// Follows `cards:trashCount` while this view is Trash; the view runs it in a task keyed by `isTrash`.
@@ -324,7 +324,7 @@ final class LibraryModel {
         trashCount = nil
         guard isTrash else { return }
         do {
-            for try await value in backend.subscribe(ConvexFunctions.trashCount) { trashCount = value }
+            for try await value in backend.subscribe(AppFunctions.trashCount) { trashCount = value }
         } catch {}
     }
 
@@ -338,7 +338,7 @@ final class LibraryModel {
         defer { isEmptyingTrash = false }
         let shown = cards.map(\.id)
         do {
-            let result = try await backend.mutation(ConvexFunctions.emptyTrash)
+            let result = try await backend.mutation(AppFunctions.emptyTrash)
             hiddenIds.formUnion(shown)
             show(EmptyTrash.done(result))
         } catch {
@@ -348,7 +348,7 @@ final class LibraryModel {
 
     func deleteForever(_ id: String) async -> Bool {
         await hide(id, success: tr("native.library.toast.deletedForever")) {
-            let _: ConvexVoid = try await self.backend.mutation(ConvexFunctions.permanentDeleteCard, ["id": .string(id)])
+            let _: AppVoid = try await self.backend.mutation(AppFunctions.permanentDeleteCard, ["id": .string(id)])
         }
     }
 
@@ -381,13 +381,13 @@ final class LibraryModel {
     }
 
     func updateArchive(_ id: String, _ archived: Bool) async throws {
-        let _: ConvexVoid = try await backend.mutation(ConvexFunctions.updateCardField,
+        let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField,
                                                        ["cardId": .string(id), "field": archived ? "archive" : "unarchive"])
     }
 
     func refreshDetails(_ id: String) async {
         do {
-            let result = try await backend.mutation(ConvexFunctions.reprocessCard, ["cardId": .string(id)])
+            let result = try await backend.mutation(AppFunctions.reprocessCard, ["cardId": .string(id)])
             if result.isQueued {
                 show(tr("native.card.notice.refreshing"))
             } else {
@@ -483,11 +483,11 @@ final class LibraryModel {
         var updated: [String] = []
         var failed: [String] = []
         for chunk in BulkCardAction.chunks(ids) {
-            var args: ConvexArgs = ["cardIds": .array(chunk.map(ConvexValue.string)), "action": .string(action.rawValue)]
-            if !tags.isEmpty { args["tags"] = .array(tags.map(ConvexValue.string)) }
+            var args: AppArgs = ["cardIds": .array(chunk.map(JSONValue.string)), "action": .string(action.rawValue)]
+            if !tags.isEmpty { args["tags"] = .array(tags.map(JSONValue.string)) }
             if let folder { args["folderId"] = .string(folder.id) }
             do {
-                let result = try await backend.mutation(ConvexFunctions.bulkUpdateCards, args)
+                let result = try await backend.mutation(AppFunctions.bulkUpdateCards, args)
                 updated += result.updatedIds
                 failed += result.failedIds
             } catch {
@@ -510,7 +510,7 @@ final class LibraryModel {
         for card in chosen {
             hiddenIds.insert(card.id)
             do {
-                let _: ConvexVoid = try await backend.mutation(ConvexFunctions.permanentDeleteCard, ["id": .string(card.id)])
+                let _: AppVoid = try await backend.mutation(AppFunctions.permanentDeleteCard, ["id": .string(card.id)])
             } catch {
                 failed += 1
                 hiddenIds.remove(card.id)

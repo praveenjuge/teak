@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { MAX_FILE_SIZE } from "@teak/convex/shared/fileFormats";
-import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/convex/shared/markdown";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
+import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
 import { accountStorageObjects } from "../../global/schema";
 import { backgroundFor, fakeCore } from "../../test/fakeCore";
 import {
@@ -18,7 +18,7 @@ import { cleanupExpiredUploadSessions, MULTIPART_PART_SIZE } from "./multipart";
 // Files into cards on teak-api: a direct upload (`cards:uploadAndCreateCard`
 // then `cards:finalizeUploadedCard`), one in parts (`fileUploads:*`), the
 // same through `/v1` (`POST /v1/uploads`, a file card from `POST /v1/cards`)
-// and the extension's page snapshots, each answered as Convex answers it.
+// and the extension's page snapshots.
 
 let world: Scenario;
 const core = fakeCore(() => world);
@@ -79,7 +79,7 @@ describe("a direct upload", () => {
     expect(await owned()).toEqual([answer.body.uploadKey]);
   });
 
-  test("uploadAndCreateCard answers refusals as Convex does", async () => {
+  test("uploadAndCreateCard answers each refusal with its code", async () => {
     const mismatch = await writeApp(world, "cards:uploadAndCreateCard", {
       fileName: "paper.pdf",
       fileType: "application/pdf",

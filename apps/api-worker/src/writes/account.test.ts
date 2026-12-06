@@ -19,8 +19,8 @@ import * as vault from "../vault/schema";
 import { continueAccountDeletion, vaultIsDeleting } from "./account/deletion";
 
 // The account writes (src/writes/account): API keys, Settings' switches,
-// signed-in devices and account deletion, each against the vault and D1 as
-// Convex's mutations and actions leave them.
+// signed-in devices and account deletion, each checked against what it
+// leaves in the vault and D1.
 
 let world: Scenario;
 const realFetch = globalThis.fetch;

@@ -1,8 +1,8 @@
 import type {
   ClientEventCatalog,
   ClientEventName,
-} from "@teak/convex/shared/analytics";
-import { createPostHogBatch } from "@teak/convex/shared/posthog";
+} from "@teak/shared/analytics";
+import { createPostHogBatch } from "@teak/shared/posthog";
 import { getCaptureOwner } from "./captureOwner";
 import { getPostHogProjectToken } from "./env";
 

@@ -1,5 +1,5 @@
-import { doneActionLabel } from "@teak/convex/shared/linkCategories";
 import { useTranslations } from "@teak/i18n/react";
+import { doneActionLabel } from "@teak/shared/linkCategories";
 import type { ReactElement, ReactNode } from "react";
 import { Fragment } from "react";
 import {

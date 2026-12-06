@@ -159,7 +159,6 @@ test("the development worker resolves to its own bucket, gates and telemetry", (
   expect(config.images?.binding).toBe("IMAGES");
   expect(config.vars.POSTHOG_PROJECT_TOKEN).toBeUndefined();
   expect(config.vars.API_PUBLIC_HOST).toBeUndefined();
-  expect(config.vars.API_UPSTREAM_ORIGIN).toBeUndefined();
   expect(config.vars.API_WORKOS_ISSUER).toBeUndefined();
   expect(config.kv_namespaces).toEqual([]);
   expect(config.ratelimits).toEqual([]);
@@ -178,20 +177,6 @@ test("dev:local sends nothing to PostHog", () => {
 
 const readWorkerConfig = (path: string) =>
   unstable_readConfig({ config: resolve(import.meta.dir, path) });
-
-// Production alone binds teak-api: for the workflow gateway runs call back
-// (src/convexRpc.ts), the edge proxy (src/edge/apiProxy.ts) and Save by
-// email (src/email/target.ts). No other deployment runs teak-api, so self-host
-// and development stay on Convex.
-const PRODUCTION_ONLY_SERVICES = new Set([
-  "TEAK_API_EDGE",
-  "TEAK_API_GATEWAY",
-  "TEAK_API_INBOUND",
-]);
-
-// Secrets only a deployment without teak-api needs: Save by email signs for
-// Convex there, and production sends mail over TEAK_API_INBOUND instead.
-const CONVEX_ONLY_SECRETS = ["EMAIL_INBOUND_SIGNING_SECRET"];
 
 // What a self-hosted deployment may change: its name, where it answers,
 // resource IDs Wrangler provisions, container app names and per-deployment
@@ -216,25 +201,13 @@ const deploymentNeutral = (path: string) => {
     ...rest
   } = readWorkerConfig(path) as ReturnType<typeof readWorkerConfig> &
     Record<string, unknown>;
-  const production = path === "../wrangler.jsonc";
   return {
     ...rest,
-    // Added on production's side only: production listing one again, or
-    // another config dropping one, differs and fails.
     secrets: secrets && {
       ...secrets,
-      required: [
-        ...(secrets.required ?? []),
-        ...(production ? CONVEX_ONLY_SECRETS : []),
-      ].sort(),
+      required: [...(secrets.required ?? [])].sort(),
     },
-    // Left out of production's side only: another config that gains one
-    // differs from production and fails.
-    services: production
-      ? services?.filter(
-          (service) => !PRODUCTION_ONLY_SERVICES.has(service.binding)
-        )
-      : services,
+    services,
     assets: assets && {
       ...assets,
       directory:
@@ -258,9 +231,10 @@ test("the self-host config matches production apart from deployment values", () 
 // may change: names and IDs (each resource keeps its binding), where it
 // answers, migration tag prefixes, its schedules (`devSchedule` in
 // cronSchedules.ts), its container pool sizes and vars. It deliberately has no KV, rate limits or routes, so the
-// edge proxy and its caches never run there. Anything else added to
-// production must be added to development too.
-const DEVELOPMENT_DROPS = ["kv_namespaces", "ratelimits"] as const;
+// edge proxy and its caches never run there, and no service bindings: no
+// teak-api deployment serves development. Anything else added to production
+// must be added to development too.
+const DEVELOPMENT_DROPS = ["kv_namespaces", "ratelimits", "services"] as const;
 
 const developmentNeutral = (path: string) => {
   const {
@@ -270,6 +244,7 @@ const developmentNeutral = (path: string) => {
     migrations,
     queues,
     ratelimits: _ratelimits,
+    services: _services,
     triggers: _triggers,
     vectorize,
     workflows,
@@ -319,7 +294,7 @@ test("the self-host config names nothing of Teak's own deployment", async () => 
   const source = await Bun.file(
     resolve(import.meta.dir, "../self-host/wrangler.jsonc")
   ).text();
-  expect(source).not.toMatch(/teakvault|convex\.site|authkit\.app|phc_/);
+  expect(source).not.toMatch(/teakvault|authkit\.app|phc_/);
   const config = readWorkerConfig("../self-host/wrangler.jsonc");
   expect(config.account_id).toBeUndefined();
   expect(config.routes).toEqual([]);

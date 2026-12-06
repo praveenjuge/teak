@@ -1,8 +1,5 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import {
-  MAX_FOLDER_RULES,
-  MAX_FOLDERS_PER_CARD,
-} from "@teak/convex/shared/folders";
+import { MAX_FOLDER_RULES, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
 import { buildRuleMatcher } from "../../reads/library/rulePreview";
 import { cards, folders } from "../../vault/schema";

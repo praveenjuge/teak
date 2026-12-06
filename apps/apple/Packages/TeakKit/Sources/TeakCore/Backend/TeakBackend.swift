@@ -1,6 +1,6 @@
 import Foundation
 
-public enum ConvexAuthOutcome: Sendable {
+public enum AuthOutcome: Sendable {
     case authenticated
     case noSession
 }
@@ -9,7 +9,7 @@ public enum ConvexAuthOutcome: Sendable {
 /// starts, again whenever the app comes back (`refresh`) and after every call, every few seconds for a while
 /// after a write, and every few seconds while what it shows is still being worked on (a card being processed,
 /// a job running, a summary being rebuilt). Writes go out one at a time, in the order they were made.
-public final class TeakBackend: ConvexCaller, @unchecked Sendable {
+public final class TeakBackend: AppCaller, @unchecked Sendable {
     /// How often a live view reads while there's work to watch.
     public static let pollInterval: Duration = .milliseconds(2500)
     /// How long after a write every live view keeps reading.
@@ -40,7 +40,7 @@ public final class TeakBackend: ConvexCaller, @unchecked Sendable {
 
     /// Whether the stored session can sign calls in.
     @discardableResult
-    public func authenticate() async throws -> ConvexAuthOutcome {
+    public func authenticate() async throws -> AuthOutcome {
         do {
             guard try await session.accessToken() != nil else {
                 await auth.set(false)
@@ -91,7 +91,7 @@ public final class TeakBackend: ConvexCaller, @unchecked Sendable {
 
     /// A live view: the current result, then each change. A first read that fails, or a signed-out read, ends
     /// it with that error; a later failure (a dropped connection) keeps what it showed and reads again.
-    public func subscribe<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs = [:],
+    public func subscribe<T: Decodable & Sendable>(_ name: String, _ args: AppArgs = [:],
                                                    as type: T.Type = T.self) -> AsyncThrowingStream<T, any Error> {
         AsyncThrowingStream { continuation in
             let task = Task { [api, signal, writes, pollInterval] in
@@ -121,19 +121,19 @@ public final class TeakBackend: ConvexCaller, @unchecked Sendable {
         }
     }
 
-    public func subscribe<T: Decodable & Sendable>(_ function: ConvexFunction<T>, _ args: ConvexArgs = [:]) -> AsyncThrowingStream<T, any Error> {
+    public func subscribe<T: Decodable & Sendable>(_ function: AppFunction<T>, _ args: AppArgs = [:]) -> AsyncThrowingStream<T, any Error> {
         subscribe(function.name, args, as: T.self)
     }
 
-    public func query<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs) async throws -> T {
+    public func query<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T {
         try await api.query(name, args)
     }
 
-    public func mutation<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs) async throws -> T {
+    public func mutation<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T {
         try await call(name, args)
     }
 
-    public func action<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs) async throws -> T {
+    public func action<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T {
         if Self.readOnlyCalls.contains(name) {
             defer { refresh() }
             return try await api.action(name, args)
@@ -142,7 +142,7 @@ public final class TeakBackend: ConvexCaller, @unchecked Sendable {
     }
 
     /// A write: after the ones before it, then every live view reads again.
-    private func call<T: Decodable & Sendable>(_ name: String, _ args: ConvexArgs) async throws -> T {
+    private func call<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T {
         defer { refresh() }
         return try await writes.run { [api] in try await api.mutation(name, args) }
     }

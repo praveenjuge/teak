@@ -1,10 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import {
-  captureEvent,
-  type UpgradePlacement,
-} from "@teak/convex/shared/analytics";
-import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
 import { useTranslations } from "@teak/i18n/react";
+import { captureEvent, type UpgradePlacement } from "@teak/shared/analytics";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useCallback } from "react";
 import { type ExternalToast, toast } from "sonner";
 import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "@/constants/toast";

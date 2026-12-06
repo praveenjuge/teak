@@ -13,9 +13,9 @@ describe("raycast local constants", () => {
     expect(TEAK_HOME_URL).toBe("http://localhost:3000");
   });
 
-  test("uses the canonical Convex API URL in development", async () => {
+  test("uses the main checkout's local teak-api in development", async () => {
     const { getApiBaseUrl } = await loadLocalConstants();
-    expect(getApiBaseUrl()).toBe("https://reminiscent-kangaroo-59.convex.site");
+    expect(getApiBaseUrl()).toBe("http://127.0.0.1:4104");
   });
 
   test("builds local card URLs from the local app origin", async () => {

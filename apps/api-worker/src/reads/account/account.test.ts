@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { POLAR_PLAN_IDS } from "@teak/convex/shared/polarPlans";
+import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { billingProducts } from "../../global/schema";
 import { USER_ID } from "../../test/authKit";
 import { callApp, callV1, session } from "../../test/readCalls";
@@ -133,7 +133,7 @@ describe("plan", () => {
     });
   });
 
-  test("a subscription whose product teak-api doesn't hold reads as free, as a failed lookup does on Convex", async () => {
+  test("a subscription whose product teak-api doesn't hold reads as free", async () => {
     const local = await subscribed();
     expect(
       (await callApp(local, "auth:getCardCreationStatus")).body.hasPremium

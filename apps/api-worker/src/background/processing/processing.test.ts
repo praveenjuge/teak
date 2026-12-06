@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { articleTextObjectKey } from "@teak/convex/shared/article";
-import { documentTextObjectKey } from "@teak/convex/shared/documentText";
+import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
+import { articleTextObjectKey } from "@teak/shared/article";
+import { documentTextObjectKey } from "@teak/shared/documentText";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import {
   requiresWorkflowRpcGuard,
   WORKFLOW_RPC_FUNCTIONS,
-} from "@teak/convex/workflows/rpcAllowlist";
-import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
-import { convexToJson, type Value } from "convex/values";
+} from "@teak/shared/workflows/rpcAllowlist";
 import { eq } from "drizzle-orm";
 import * as globalSchema from "../../global/schema";
 import {
@@ -26,7 +26,7 @@ import { GATEWAY_FUNCTIONS } from "../registry";
 import { PROCESSING_GATEWAY } from "./gateway";
 
 // Card processing's gateway functions in a test vault, called as a Core
-// Worker run calls them: by Convex name, with Convex JSON arguments and the
+// Worker run calls them: by RPC name, with wire JSON arguments and the
 // run's guard, alone or in a batch.
 
 let world: Scenario;
@@ -69,7 +69,7 @@ const call = (
   guard?: Guard
 ) =>
   rpc({
-    args: convexToJson(args as Value),
+    args: toWireJson(args as Value),
     kind,
     name,
     ...(guard && { guard }),
@@ -124,7 +124,7 @@ const fakeCore = (): CoreBackground => ({
 });
 
 describe("the gateway's card-processing functions", () => {
-  test("serves every one Convex's gateway serves, guarded as Convex guards them", () => {
+  test("serves every card-processing RPC function, each guarded where it must be", () => {
     const processing =
       /^(card\/processingRpc|card\/articleText|card\/documentText|linkMetadata|ai\/mutations|ai\/backfill|storage\/ownership|workflows\/aiMetadata\/[^:]+|workflows\/steps\/[^:]+):/u;
     const names = [...WORKFLOW_RPC_FUNCTIONS].filter((name) =>

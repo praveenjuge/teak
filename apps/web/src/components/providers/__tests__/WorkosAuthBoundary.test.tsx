@@ -120,7 +120,6 @@ test("opens the vault for a linked owner without running ensureUser", async () =
 });
 
 test("shows the app frame, not the vault, until the backend accepts the session", async () => {
-  // Convex answers no query before it accepts the session (expectAuth).
   transport = await createAppTransport();
   await mount(useSignedIn, { backendAnswers: false });
   expect(text()).toBe("App frame");
@@ -241,7 +240,7 @@ test("bootstraps a new owner once, then opens the vault", async () => {
     if (call.path !== "workosBootstrap:ensureUserWithSignup") {
       return Promise.resolve(null);
     }
-    // Convex resolves a mutation only after queries reflect its writes.
+    // A mutation resolves only after queries reflect its writes.
     transport.reply("auth:getAuthUser", profile);
     return Promise.resolve({ status: "ok", teakUserId: profile._id });
   });
@@ -397,7 +396,7 @@ test("sends a vault whose owner changed to sign-in", async () => {
   expect(text()).not.toContain("Vault open");
 });
 
-test("sends a session Convex rejects to sign-in with its current page", async () => {
+test("sends a session the backend rejects to sign-in with its current page", async () => {
   transport = await createAppTransport();
   await mount(() => ({ ...useSignedIn(), isAuthenticated: false }));
 

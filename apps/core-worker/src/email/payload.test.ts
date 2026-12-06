@@ -38,7 +38,7 @@ describe("maxBodyBytes", () => {
     expect(maxBodyBytes(configured)).toBe(bytes);
   });
 
-  test("a setting too large for Convex's request limit still sends a request it accepts", () => {
+  test("a setting too large for teak-api's request limit still sends a request it accepts", () => {
     const attachments = Array.from({ length: 50 }, (_, index) => ({
       content: new Uint8Array([1]),
       fileName: `${"n".repeat(200)}.pdf`,

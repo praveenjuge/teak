@@ -33,10 +33,10 @@ export const DEV_TARGETS: Record<string, string[]> = {
   raycast: ["./apps/raycast"],
 };
 
-export const CORE_TARGETS = new Set(["core", "core:local"]);
+export const CORE_TARGETS = new Set(["core:local"]);
 
 export const TARGET_ALIASES: Record<string, string> = {
-  "core-worker": "core",
+  "core-worker": "core:local",
 };
 
 const resolveTarget = (target: string): string =>
@@ -45,8 +45,6 @@ const resolveTarget = (target: string): string =>
 /** Flags `bun run dev` had before it always ran the local stack. */
 const RETIRED_FLAGS: Record<string, string> = {
   "--local": "`bun run dev` always runs the local stack now; drop --local.",
-  "--push":
-    "`bun run dev` no longer uses the shared Convex dev deployment, so there is nothing to push to; drop --push.",
   "--teak-api":
     "`bun run dev` always runs teak-api as the backend now; drop --teak-api.",
 };
@@ -62,7 +60,6 @@ export const describeTargets = (): string =>
     "  extension — Chrome extension, against the local stack",
     "  cli — CLI, against the local stack",
     "  raycast — Raycast extension, against the local stack",
-    "  core — core-worker (development config, remote dev bindings)",
     "  core:local — core-worker (isolated Miniflare)",
     "  --all — the local stack and every surface",
   ].join("\n");
@@ -163,9 +160,6 @@ export const buildDevCommand = (
   const ui = opts?.headless
     ? ["--ui=stream", "--log-order=stream"]
     : ["--ui=tui"];
-  if (target === "core") {
-    return ["bun", "run", "--filter", "@teak/core-worker", "dev"];
-  }
   if (target === "core:local") {
     return ["bun", "run", "--filter", "@teak/core-worker", "dev:local"];
   }

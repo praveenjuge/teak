@@ -9,7 +9,7 @@ import { runAppRead } from "../appApi";
 import type { ReadContext } from "../context";
 import { SEARCH_READS } from "./reads";
 
-// What only large accounts reach, as Convex answers it: a search whose
+// What only large accounts reach: a search whose
 // 1,024 index results leave too few cards past its filters ("too broad"),
 // the paginated search's retry without filters, Trash counts cut at 8 MiB,
 // and shuffle cursors that belong to one seed.
@@ -30,7 +30,7 @@ const appleCards = Array.from({ length: MATCHES }, (_, index) =>
     updatedAt: FIRST_SAVED + index,
   })
 );
-// The newest few, which rank first among equal matches, as on Convex.
+// The newest few, which rank first among equal matches.
 const recent = appleCards.slice(-IN_RANGE);
 const recentRange = {
   start: FIRST_SAVED + MATCHES - IN_RANGE,

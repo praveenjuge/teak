@@ -1,4 +1,4 @@
-import { api } from "@teak/convex/_generated/api";
+import { api } from "@teak/shared/appApi";
 import { type AppApiClient, appApiClient } from "./app-api.ts";
 
 /**

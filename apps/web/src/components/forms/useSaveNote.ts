@@ -1,5 +1,5 @@
-import { captureEvent } from "@teak/convex/shared/analytics";
 import { useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";

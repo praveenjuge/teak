@@ -1,5 +1,5 @@
-import type { CardType } from "@teak/convex/shared/constants";
-import { isCardHidden } from "@teak/convex/shared/tags";
+import type { CardType } from "@teak/shared/constants";
+import { isCardHidden } from "@teak/shared/tags";
 import {
   and,
   asc,
@@ -18,11 +18,8 @@ import type { ReadContext } from "../context";
 import { documentsFrom } from "../documents";
 import type { CardDoc } from "./finish";
 
-// Card lists, as `card/listQuery.ts` reads them on Convex. Convex picks an
-// index per filter combination and merges index ranges in date order to
-// stay inside its read limits; SQLite reads the same rows with one query,
-// in the same order: newest (or oldest) saved first, then by creation time
-// and ID, as Convex's indexes break ties.
+// Card lists, read with one SQLite query: newest (or oldest) saved first,
+// then by creation time and ID to break ties.
 
 export type CardListScope =
   | "library"

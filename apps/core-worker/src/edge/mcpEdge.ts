@@ -1,10 +1,10 @@
-import { readResponseTextWithinLimit } from "@teak/convex/shared/boundedResponse";
+import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
 import {
   answerProtocolMessage,
   MAX_MCP_JSON_RPC_BATCH,
   MCP_CORS_HEADERS,
-} from "@teak/convex/shared/mcp/protocol";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
+} from "@teak/shared/mcp/protocol";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import type { EdgeIdentity } from "./edgeIdentity";
 
 export const MCP_EDGE_MAX_BODY_BYTES = 64 * 1024;
@@ -74,7 +74,7 @@ export const answerMcpAtEdge = async (
   } catch {
     return null;
   }
-  // Convex answers an empty or oversized batch with its error.
+  // teak-api answers an empty or oversized batch with its error.
   if (
     Array.isArray(body) &&
     (body.length === 0 || body.length > MAX_MCP_JSON_RPC_BATCH)
@@ -84,13 +84,13 @@ export const answerMcpAtEdge = async (
   const messages = Array.isArray(body) ? body : [body];
   const replies: JsonObject[] = [];
   for (const message of messages) {
-    // A session starts with Convex checking its key, so a key revoked in the
+    // A session starts with teak-api checking its key, so a key revoked in the
     // last few minutes (still cached here as its owner) fails at initialize.
     if ((message as { method?: unknown } | null)?.method === "initialize") {
       return null;
     }
     const answer = answerProtocolMessage(message);
-    if (answer.kind === "needsConvex") {
+    if (answer.kind === "needsBackend") {
       return null;
     }
     if (answer.kind === "reply") {

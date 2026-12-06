@@ -17,7 +17,7 @@ public struct SearchSuggestion: Hashable, Sendable, Identifiable {
 
 /// A port of the web's `buildSearchSuggestions`
 /// (`apps/web/src/components/search/searchSuggestions.ts`), from the hint lists
-/// in `packages/convex/shared/search/suggestionHints.ts`. The web also suggests
+/// in `packages/shared/search/suggestionHints.ts`. The web also suggests
 /// the person's tags, sites and folders; the apps offer the hints, card types
 /// and `is:` values. Android's `SearchSuggestions` is the same port.
 public enum SearchSuggestions {

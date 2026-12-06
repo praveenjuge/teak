@@ -1,4 +1,4 @@
-import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/convex/shared/pageArchive";
+import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/shared/pageArchive";
 import type { TeakClient } from "teak-sdk";
 
 export interface PageSnapshot {

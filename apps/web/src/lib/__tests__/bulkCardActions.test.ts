@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import {
   bulkActionCopy,
   collectCardLinks,

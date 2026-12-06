@@ -28,7 +28,7 @@ let container: HTMLDivElement | undefined;
 
 beforeAll(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  import.meta.env.VITE_PUBLIC_CONVEX_SITE_URL = "https://backend.example";
+  import.meta.env.VITE_PUBLIC_API_URL = "https://backend.example";
 });
 afterEach(async () => {
   await act(() => root?.unmount());

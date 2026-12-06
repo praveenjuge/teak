@@ -14,12 +14,12 @@ import {
   isGenericMimeType,
   MAX_FILE_SIZE,
   mimeTypeForFileName,
-} from "@teak/convex/shared/fileFormats";
+} from "@teak/shared/fileFormats";
 import {
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
-} from "@teak/convex/shared/markdown";
+} from "@teak/shared/markdown";
 import { InvalidArgumentError } from "commander";
 import { type CardType, parseTags, TeakApiError } from "teak-sdk";
 import { plainOutput } from "./mode";

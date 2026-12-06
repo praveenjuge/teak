@@ -8,7 +8,7 @@ describe("supersededReason", () => {
       "NonRetryableError: stale_processing_revision:linkMetadata:update#1",
       "stale_processing_revision",
     ],
-    ["convex_rpc_unavailable:x:503", null],
+    ["workflow_rpc_unavailable:x:503", null],
     ["the card_missing flag was set", null],
   ])("reads %p as %p", (message, reason) => {
     expect(supersededReason(new Error(message))).toBe(reason);

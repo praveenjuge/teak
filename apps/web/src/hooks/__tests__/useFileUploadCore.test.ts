@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { configureClientTelemetry } from "@teak/convex/shared/clientTelemetry";
+import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
 import {
   CARD_ERROR_CODES,
   CARD_ERROR_MESSAGES,
   MAX_FILE_SIZE,
   MAX_FILES_PER_UPLOAD,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
 import {
   type FileUploadDependencies,
   useFileUploadCore,

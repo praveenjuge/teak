@@ -1,6 +1,5 @@
-import type { api } from "@teak/convex";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { FunctionReturnType } from "convex/server";
+import type { api, FunctionResult } from "@teak/shared/appApi";
 import { type ReactNode, useRef, useState } from "react";
 import { Copy, Mail } from "vadivam-react";
 import { isRateLimitError } from "../../lib/cardErrors";
@@ -12,7 +11,7 @@ import { SettingsSection, SettingsTile } from "./SettingsSection";
 import { SettingsSwitch } from "./SettingsSwitch";
 
 export type InboundEmailState = NonNullable<
-  FunctionReturnType<typeof api.inbound.settings.getMine>
+  FunctionResult<typeof api.inbound.settings.getMine>
 >;
 
 export interface InboundEmailPanelProps {

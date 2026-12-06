@@ -1,4 +1,4 @@
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 
 // Every place on the web that opens a link card's page goes through here. A
 // link with an archived copy opens `/open/<cardId>`, which checks the page

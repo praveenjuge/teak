@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
 import { waitForTeakAccount } from "@teak/scripts/lib/teak-account";
+import { api } from "@teak/shared/appApi";
 import { createTeakClient } from "teak-sdk";
 import type { BackendClient } from "./backend";
 import {

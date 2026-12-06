@@ -9,7 +9,7 @@ import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Runs the rows in `searchQualifiers.json`, as `packages/convex/__tests__/shared/search/qualifiers.test.ts` does, and mirrors `semantic.test.ts`. */
+/** Runs the rows in `searchQualifiers.json`, as `packages/shared/__tests__/search/qualifiers.test.ts` does, and mirrors `semantic.test.ts`. */
 class SearchQueryTest {
     private fun parse(input: String) = SearchQuery.parse(input)
 

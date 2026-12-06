@@ -5,7 +5,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Runs the rows in `searchTokens.json`, which `packages/convex/__tests__/shared/search/tokenization.test.ts` runs too. */
+/** Runs the rows in `searchTokens.json`, which `packages/shared/__tests__/search/tokenization.test.ts` runs too. */
 class SearchFacetsTest {
     @Serializable
     private data class Row(val token: String, val kind: String, val value: String)

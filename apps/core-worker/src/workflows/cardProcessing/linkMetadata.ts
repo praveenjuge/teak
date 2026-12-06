@@ -1,4 +1,3 @@
-import { internal } from "@teak/convex/_generated/api";
 import {
   type FilesLinkPageResult,
   type FilesRemoteAssetKind,
@@ -6,7 +5,7 @@ import {
   isRemoteAssetPageUrl,
 } from "@teak/files-protocol";
 import { assertUrlIsSafe, SsrfError } from "@teak/files-protocol/ssrf";
-import { batchOp, isConvexRpcUnavailable } from "../../convexRpc";
+import { rpc } from "@teak/shared/appApi";
 import { errorMessage } from "../../errors";
 import {
   buildErrorPreview,
@@ -20,6 +19,7 @@ import type {
   ScrapeResponse,
 } from "../../linkPreview/types";
 import { normalizeUrl } from "../../linkPreview/url";
+import { batchOp, isWorkflowRpcUnavailable } from "../../workflowRpc";
 import { decodeStepError, encodeStepError } from "../errors";
 import {
   type CardJob,
@@ -81,8 +81,8 @@ export const saveFailedLinkPreview = async (
   job: CardJob,
   failure: LinkMetadataRetryableError
 ): Promise<void> => {
-  await job.deps.convex.mutation(
-    internal.linkMetadata.updateCardMetadata,
+  await job.deps.gateway.mutation(
+    rpc.linkMetadata.updateCardMetadata,
     {
       cardId: job.cardId,
       linkPreview: buildErrorPreview(failure.normalizedUrl ?? "", {
@@ -269,8 +269,8 @@ export const retryLinkPreviewImage = async (
   if (!stored) {
     return { status: "skipped" };
   }
-  await job.deps.convex.mutation(
-    internal.linkMetadata.updateCardPreviewImage,
+  await job.deps.gateway.mutation(
+    rpc.linkMetadata.updateCardPreviewImage,
     { cardId: job.cardId, imageUrl: preview.imageUrl, ...stored },
     guardOf(job)
   );
@@ -429,11 +429,11 @@ const isLinkFetchPaused = (env: { LINK_FETCH_PAUSED?: string }): boolean =>
 
 /** What the link fetch reads before it starts, in one call and snapshot. */
 export const readLinkFetch = async (job: CardJob) => {
-  const [loaded, card] = await job.deps.convex.batch([
-    batchOp.query(internal.card.processingRpc.getCardForProcessing, {
+  const [loaded, card] = await job.deps.gateway.batch([
+    batchOp.query(rpc.card.processingRpc.getCardForProcessing, {
       cardId: job.cardId,
     }),
-    batchOp.query(internal.linkMetadata.getCardForLinkFetch, {
+    batchOp.query(rpc.linkMetadata.getCardForLinkFetch, {
       cardId: job.cardId,
     }),
   ]);
@@ -487,7 +487,7 @@ const fetchAndSave = async (
   reads: LinkFetchReads | undefined,
   hold: HeldWrite[] | null
 ): Promise<LinkMetadataResult> => {
-  const { convex } = job.deps;
+  const { gateway } = job.deps;
   const { card, paused, ...read } = reads ?? (await readLinkFetch(job));
   let loaded: LoadedCard | null = read.loaded;
   const owner = async (): Promise<LoadedCard> => {
@@ -497,8 +497,7 @@ const fetchAndSave = async (
     }
     return loaded;
   };
-  // A Convex deployed before the reader returned its key prefix sends none;
-  // the full card read gives it.
+  // Without the card's key prefix in the reads, the full card read gives it.
   const rawOwner = async () =>
     card?.keyPrefix === undefined
       ? await owner().then((found) => ({
@@ -531,8 +530,8 @@ const fetchAndSave = async (
       hold.push(write);
       return;
     }
-    await convex.mutation(
-      internal.linkMetadata.updateCardMetadata,
+    await gateway.mutation(
+      rpc.linkMetadata.updateCardMetadata,
       write.args,
       guardOf(job)
     );
@@ -754,9 +753,9 @@ const fetchAndSave = async (
     return { status: "success" };
   } catch (error) {
     const { message, name } = errorFields(error);
-    // A Convex call that didn't reach Convex says nothing about the link.
+    // A gateway call that didn't reach teak-api says nothing about the link.
     if (
-      isConvexRpcUnavailable(error) ||
+      isWorkflowRpcUnavailable(error) ||
       message?.startsWith(LINK_METADATA_RETRYABLE_PREFIX) ||
       name === "NonRetryableError"
     ) {

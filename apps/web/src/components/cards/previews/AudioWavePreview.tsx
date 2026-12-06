@@ -1,7 +1,4 @@
-import {
-  AUDIO_WAVE_BARS,
-  getAudioWaveHeight,
-} from "@teak/convex/shared/audioWave";
+import { AUDIO_WAVE_BARS, getAudioWaveHeight } from "@teak/shared/audioWave";
 import { Play } from "vadivam-react";
 import { cn } from "../../../lib/utils";
 import { CARD_TILE } from "../cardDisplay";
@@ -85,7 +82,7 @@ export function AudioWavePreview({
 export {
   AUDIO_WAVE_BARS,
   getAudioWaveHeight,
-} from "@teak/convex/shared/audioWave";
+} from "@teak/shared/audioWave";
 export {
   AUDIO_WAVE_BAR_WIDTH_PX,
   AUDIO_WAVE_DETAIL_BARS,

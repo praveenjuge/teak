@@ -2,7 +2,7 @@
 
 The Cloudflare Worker for file delivery, uploads, card processing, imports,
 exports, Save by email, background work and the API/MCP edge proxy. How it
-fits with teak-api, Convex and the apps: `apps/docs/content/docs/(open-source)/architecture.mdx`.
+fits with teak-api and the apps: `apps/docs/content/docs/(open-source)/architecture.mdx`.
 Self-hosting it: `apps/docs/content/docs/(open-source)/self-hosting.mdx`,
 "Core Worker". This file covers operating Teak's own Workers.
 
@@ -16,12 +16,12 @@ Self-hosting it: `apps/docs/content/docs/(open-source)/self-hosting.mdx`,
 apart from account, routes and resource IDs: a binding, queue, cron or limit
 added to production goes there in the same change.
 
-**Backends.** Production talks to teak-api over service bindings
+**Backend.** The Worker talks to teak-api over service bindings
 (`TEAK_API_EDGE`, `TEAK_API_GATEWAY`, `TEAK_API_INBOUND`); teak-api calls in
 over `CORE` (signed ops) and `CORE_BACKGROUND` (`src/teakApiBackground.ts`).
-Development and self-hosted Workers bind none of these and talk to Convex
-(`API_UPSTREAM_ORIGIN`, `CONVEX_SITE_URLS`); production still lists its
-Convex deployment in `CONVEX_SITE_URLS` for crons.
+Production and self-host bind a Worker named `teak-api`. No teak-api
+deployment serves development, so `core-worker-dev` binds none: it runs no
+Workflows and serves no API or Save by email.
 
 **Gotchas.**
 
@@ -39,7 +39,7 @@ Convex deployment in `CONVEX_SITE_URLS` for crons.
 ## Source layout
 
 `src/index.ts` is the entry; the root of `src/` holds only shared plumbing
-(`ops.ts`, `lib.ts`, `telemetry.ts`, `convexRpc.ts`, `opFailure.ts`,
+(`ops.ts`, `lib.ts`, `telemetry.ts`, `workflowRpc.ts`, `opFailure.ts`,
 `deletionGate.ts`, `teakApiBackground.ts`). Everything else sits in its
 area's folder (`edge/`, `ai/`, `images/`, `media/`, `archives/`, `storage/`,
 `scheduled/`, `workflows/`, `queues/`, `email/`), with tests beside each
@@ -50,9 +50,9 @@ module and shared doubles in `test/` and `fixtures/`.
 `src/edge/apiProxy.ts` is the only way `teakvault.com/api`, `/mcp` and the
 OAuth discovery documents reach the backend (architecture.mdx, "Public API
 and MCP"). Zone routes in `wrangler.jsonc` catch them ahead of `teak-site`;
-without them these paths 404. With `TEAK_API_EDGE` bound requests go to
-teak-api, otherwise to `API_UPSTREAM_ORIGIN` (`/api` → `/v1`). No
-`API_PUBLIC_HOST` means no proxying (development sets none).
+without them these paths 404. Requests go to teak-api over `TEAK_API_EDGE`
+(`/api` → `/v1`). No `API_PUBLIC_HOST` or no `TEAK_API_EDGE` means no
+proxying (development sets neither).
 
 Bodies over `API_PROXY_MAX_BODY_BYTES` (20,000,000) get 413.
 `src/edge/apiProxy.test.ts` checks every proxied path's upstream URL.
@@ -68,24 +68,22 @@ drift, `--apply` applies; it only touches rules whose `ref` starts with
 **Edge identity** (`src/edge/edgeIdentity.ts`) picks a rate-limit bucket
 (`user:`, `workos:` or `ip:`) for limiting only; the backend still
 authenticates. Key owners come from teak-api's `EdgeRouter.identity` over
-`TEAK_API_EDGE` (a read-only D1 lookup), or on self-host from
-`POST /edge/v1/identity` on `API_UPSTREAM_ORIGIN`, signed with
-`FILES_SIGNING_SECRET`; answers are cached in the `EDGE_IDENTITY` KV
+`TEAK_API_EDGE` (a read-only D1 lookup); answers are cached in the `EDGE_IDENTITY` KV
 namespace (five minutes, a minute for an unknown credential). Revoking a key, deleting an
 account or disconnecting an OAuth app calls the `purge-edge-identity` op.
 
 **Edge rate limits** (`src/edge/edgeRateLimit.ts`): `API_REQUEST_LIMITER`
 (120/min) and `UNKNOWN_CREDENTIAL_LIMITER` (60/min), matching the backend's
-`publicApiRequests` and `invalidApiAuth` (a test checks). A charged request is forwarded with `x-teak-edge-rate-limit`
-so the backend (`packages/convex/edgeIdentity.ts`,
-`apps/api-worker/src/auth/rateLimits.ts`) skips its own charge; a client's
+`publicApiRequests` and `invalidApiAuth` (a test checks). A charged request is forwarded with `x-teak-edge-rate-limit`,
+signed with `FILES_SIGNING_SECRET`, so teak-api
+(`apps/api-worker/src/auth/rateLimits.ts`) skips its own charge; a client's
 own copy of that header is always dropped. Card creation, reprocess and API
 key creation limits stay in the backend.
 
 **MCP at the edge** (`src/edge/mcpEdge.ts`): for a request charged to a
 `user:` identity, the Worker answers notifications, `tools/list`,
 `resources/list`, `resources/templates/list` and `ping` itself from
-`packages/convex/shared/mcp/protocol.ts`, which both backends use.
+`packages/shared/mcp/protocol.ts`, which teak-api uses too.
 `initialize`, `resources/read`, tool calls and every request without a known
 user are forwarded.
 
@@ -94,7 +92,7 @@ user are forwarded.
 Signed `POST /__ops/v1` (≤1 MiB, `FILES_OP_MAX_BODY_BYTES`); `HEAD` and `GET`
 never run an op. `@teak/files-protocol` holds the boundary for both sides:
 
-- `FILES_NETWORK_OP_SPECS` are the ops a backend may call; the Worker's own
+- `FILES_NETWORK_OP_SPECS` are the ops teak-api may call; the Worker's own
   ops (`src/opSpecs.ts`) run only in process via `callFilesOp`.
 - `readFilesOpOutcome` (`src/outcome.ts`) reads answers. Tell AI failures by
   code (`AI_CAPACITY`, `AI_INVALID_OUTPUT`), never by provider text.
@@ -115,7 +113,7 @@ never run an op. `@teak/files-protocol` holds the boundary for both sides:
 | `embed-upsert`, `vector-delete`, `vector-query`, `vector-similar` | See "Card embeddings" |
 | `capture-screenshot`, `render-pdf-thumbnail`, `extract-video-frame`, `probe-media`, `process-audio` | See "Rendering and media" |
 | `store-remote-asset`, `fetch-link-page` | See "Link fetcher Container" |
-| `capabilities` | What the Worker supports (read by the readiness check) |
+| `capabilities` | What the Worker supports and which bindings it has |
 
 ## Rendering and media
 
@@ -151,9 +149,8 @@ R2 access.
 - **Limits.** One job per instance (else 503 `busy`). `max_instances` (4
   production, 2 development) must equal `MEDIA_RENDERER_INSTANCES`.
 - **Deploying.** `wrangler deploy` builds `container/Dockerfile`, so it needs
-  Docker. The image rolls out after the Worker;
-  `check-files-readiness.ts --wait` holds the backend deploy until a renderer
-  answers `/health` with the current protocol.
+  Docker. The image rolls out after the Worker, so media ops answer
+  `RENDERER_UNAVAILABLE` (and retry) until a renderer is up.
 - **Testing.** The CI `renderer` job runs the image with
   `--cpus 0.25 --memory 1g` against `container/test`
   (`container/test/fixtures/generate.sh`). Locally:
@@ -219,25 +216,25 @@ no vector in the namespace, so no user can search with another's card.
 
 ## Background work
 
-Workflows (`src/workflows/entrypoints.ts`) start from the backend's outbox:
-teak-api calls `TeakApiBackground.dispatch`; Convex
-(`packages/convex/workflowDispatch.ts`) calls the `dispatch` op. Resends are
-safe (an existing instance ID counts as started). Deletions go on
-`OBJECT_DELETIONS`; backend analytics events ride along as `analytics-event`
-items.
+Workflows (`src/workflows/entrypoints.ts`: card processing, export and
+import) start from each vault's outbox: teak-api calls
+`TeakApiBackground.dispatch`. Resends are safe (an existing instance ID
+counts as started). Deletions go on `OBJECT_DELETIONS`; backend analytics
+events ride along as `analytics-event` items. teak-api also asks
+`TeakApiBackground.endings` how its silent runs ended, and runs account
+deletion and every cleanup itself.
 
-Steps call the backend through `src/convexRpc.ts`: runs with `vault` use
-teak-api's `WorkflowGateway` (`TEAK_API_GATEWAY`); runs with `convexSiteUrl`
-use Convex's signed `POST <convex.site>/__workflow/v1`
-(`packages/convex/workflowGateway.ts`, allow-list
-`packages/convex/workflows/rpcAllowlist.ts`).
+A run's params carry `vault`, the account's Teak user ID. Its steps call
+teak-api through `src/workflowRpc.ts`, over `TEAK_API_GATEWAY` to its
+`WorkflowGateway` (`apps/api-worker/src/background/gateway.ts`, allow-list
+`packages/shared/workflows/rpcAllowlist.ts`). A run without a vault ends at
+its first call.
 
 - Every card-processing write carries the run's processing revision; a write
   for an older revision ends the run as skipped.
-- `ConvexRpc.batch` runs up to 16 ops in one transaction; a guarded batch may
-  only write the guard's card (403 `guard_mismatch`).
-- Raw provider data goes to R2 (`rawMetadata.ts`; rules in
-  `.agents/runbooks/convex-costs.md`, "Raw provider metadata").
+- `WorkflowRpc.batch` runs up to 16 ops (`WORKFLOW_RPC_MAX_BATCH_OPS`) in
+  one vault transaction, checking the guard once before the first.
+- Raw provider data goes to R2 (`src/workflows/cardProcessing/rawMetadata.ts`).
 - A `NonRetryableError` reaches the workflow as a plain `Error` whose message
   starts with `NonRetryableError: `.
 - Test engine-dependent behavior in
@@ -249,36 +246,19 @@ use Convex's signed `POST <convex.site>/__workflow/v1`
 **Kill switches** (secrets, no deploy needed):
 
 - `AI_PAUSED=true` (`bunx wrangler secret put AI_PAUSED`) pauses every AI step
-  (`src/ai/aiGate.ts`). On a Convex backend also run
-  `bunx convex env set --prod AI_PAUSED true` so search skips relevance. To
-  resume, delete the secret and run `bunx convex env remove --prod AI_PAUSED`.
+  (`src/ai/aiGate.ts`). Set it on teak-api too, so search skips relevance.
+  Delete the secret to resume.
 - `LINK_FETCH_PAUSED=true` stops link page fetches.
 
-**Workflow RPC secret.** Each Convex deployment holds its own
-`WORKFLOW_RPC_SECRET` ("Secrets and local vars"), so development can't call
-production's gateway. A run's deployment must be in `CONVEX_SITE_URLS`.
+### Cron Trigger
 
-### Cron Triggers
-
-`src/scheduled/cron.ts` runs each task for every deployment in
-`CONVEX_SITE_URLS`; teak-api runs its own crons. Schedules live in
-`packages/convex/cronSchedules.ts` (`runsOn: "cloudflare"`) and must equal
-`triggers.crons` in each config (a test checks). Development sets
-`CRON_PROFILE=development` and uses each task's `devSchedule`.
-
-| Cron (UTC) | Task |
-| --- | --- |
-| `0 2 * * *` | Card cleanup |
-| `0 3 * * *` | Export cleanup, `cleanup-inbound-email-receipts`, `cleanup-finished-link-pastes` |
-| `0 4 * * 1` | Orphan sweep, `sweep-stale-pending-uploads` |
-| `0 */6 * * *` | `ai-metadata-backfill` into `AI_BACKFILL` |
-| `15 * * * *` | `cleanup-expired-folder-rule-runs` |
-| `45 * * * *` | `reconcile-workflows` and the hourly cleanups (`src/scheduled/hourlyCleanup.ts`) |
-
-`reconcile-workflows` (`src/scheduled/workflowReconcile.ts`) reports silent
-runs that completed or errored, and resends rows whose instance is missing.
-Every task is safe to repeat. `check-files-readiness.ts` holds the backend
-deploy until `capabilities` lists every `runsOn: "cloudflare"` task.
+`src/scheduled/cron.ts` runs one task, the weekly
+`sweep-stale-pending-uploads` (`0 4 * * 1` UTC). Its schedule lives in
+`packages/shared/cronSchedules.ts` (`runsOn: "cloudflare"`) and must equal
+`triggers.crons` in each config. Every other background job (cleanups, the
+orphan sweep, the AI backfill, reconciling runs) runs per account in
+teak-api (`apps/api-worker/src/background/sweeps.ts`). The task is safe to
+repeat.
 
 ### R2 events and pending uploads
 
@@ -328,10 +308,9 @@ mail is accepted: architecture.mdx, "Save by email"; setup: self-hosting.mdx,
 2. The **topmost** authentication header must be Cloudflare's
    (`mx.cloudflare.net`) with `dmarc=pass` for the From domain
    (`src/email/auth.ts`).
-3. `src/email/target.ts` hands it to teak-api's `InboundEmail` when
-   `TEAK_API_INBOUND` is bound, else POSTs `/inbound/email` on the first
-   `CONVEX_SITE_URLS` deployment, signed with `EMAIL_INBOUND_SIGNING_SECRET`
-   (`packages/files-protocol/src/inboundEmail.ts`). `404 unknown_sender` is
+3. `src/email/delivery.ts` hands it to teak-api's `InboundEmail` over
+   `TEAK_API_INBOUND` (payloads in
+   `packages/files-protocol/src/inboundEmail.ts`). `404 unknown_sender` is
    refused; `5xx` is tried three times, then the handler throws so the sender
    retries. A per-message receipt makes retries safe.
 4. Attachments (`src/email/attachments.ts`) are PUT to this
@@ -342,12 +321,9 @@ mail is accepted: architecture.mdx, "Save by email"; setup: self-hosting.mdx,
 | --- | --- | --- | --- |
 | `INBOUND_EMAIL_DOMAIN` | var | `in.teakvault.com` | `in-dev.teakvault.com` |
 | `MAX_BODY_BYTES` | var | `1048576` | `1048576` |
-| `EMAIL_INBOUND_SIGNING_SECRET` | secret | not set | its own value |
 
-Production hands mail to teak-api over `TEAK_API_INBOUND` and needs no
-secret. Without that binding (development, self-host) the handler posts to
-the first deployment in `CONVEX_SITE_URLS`, signed with
-`EMAIL_INBOUND_SIGNING_SECRET`, set on both the deployment and the Worker.
+Development binds no `TEAK_API_INBOUND`, so mail to `in-dev.teakvault.com`
+reaches no backend.
 
 **Rollback:** disable the subdomain's `save@` rule (or Email Routing on the
 subdomain). The backend can stay deployed.
@@ -381,53 +357,37 @@ bunx wrangler deploy --dry-run --outdir /tmp/out   # bundle size check; builds t
 bun run deploy      # wrangler deploy (creates the files.teakvault.com custom domain)
 
 # Local development
-bun run dev              # wrangler dev --remote with the development config (runs on Cloudflare);
-                         # needs development/.dev.vars: bun run sync:cloudflare-dev --isolated
 bun run dev:local        # wrangler dev (isolated Miniflare, low-fidelity Images)
 # Or from repo root:
-bun run dev core         # same as bun run dev here
 bun run dev core:local   # same as dev:local
 
-# Config parity (read-only, never prints secrets)
-bun run check:cloudflare     # Convex prod/dev parity and dev storage state
-bun run sync:cloudflare-dev  # writes the dev signing secret to ignored .dev.vars
+# Config check (read-only, never prints secrets)
+bun run check:cloudflare     # production bucket and bindings
 
 # Development Worker
-bun run deploy:development               # workers.dev only, no route; builds the containers, so needs Docker
-bun run sync:cloudflare-dev --isolated   # from repo root; writes development/.dev.vars
+bun run deploy:development   # workers.dev only, no route; builds the containers, so needs Docker
 ```
 
-- The repo-root local stack is in `development.mdx`.
-- Queue consumers don't run under `wrangler dev --remote`: test deletions,
-  upload cleanup and the AI backfill on the deployed `core-worker-dev`.
+- The repo-root local stack, which runs teak-api and this Worker together,
+  is in `development.mdx`.
 - `wrangler dev` needs a running Docker daemon for the renderer. Without it,
   set `"dev": { "enable_containers": false }` in your local copy of the
   config; media jobs then answer `RENDERER_UNAVAILABLE`.
 - Workers Builds deploys both Workers from `main`; run `deploy:development`
   by hand only to bootstrap or test a branch.
 
-**Deploy order.** Deploy Worker ops before their backend callers. Backend
-Deploy runs `bun run scripts/setup/check-files-readiness.ts --prod --wait`,
-which waits up to ten minutes for `capabilities` to list them.
+**Deploy order.** Deploy Worker ops before the teak-api code that calls
+them.
 
 ## Secrets and local vars
 
-`FILES_SIGNING_SECRET` and `WORKFLOW_RPC_ROOT_SECRET` are under
-`secrets.required` in every config, and `EMAIL_INBOUND_SIGNING_SECRET` in the
-development and self-host ones: a deploy fails while one is missing, and
-`wrangler dev` loads only those from `.dev.vars`.
+`FILES_SIGNING_SECRET` is under `secrets.required` in every config: a deploy
+fails while it is missing, and `wrangler dev` loads only it from
+`.dev.vars`.
 
-- `EMAIL_INBOUND_SIGNING_SECRET`: one value per environment, set on the
-  Convex deployment and the Worker (`bunx wrangler secret put
-  EMAIL_INBOUND_SIGNING_SECRET`). Production doesn't hold it.
-- `FILES_SIGNING_SECRET`: must match its Convex deployment
-  (`bunx wrangler secret put FILES_SIGNING_SECRET`).
-- `WORKFLOW_RPC_ROOT_SECRET`: Worker-only; never copy it to Convex. Set it
-  with `bunx wrangler secret put WORKFLOW_RPC_ROOT_SECRET`, then for each
-  deployment in `CONVEX_SITE_URLS` run
-  `WORKFLOW_RPC_ROOT_SECRET=… bun scripts/cloudflare/workflow-rpc-secret.ts https://<deployment>.convex.site`
-  and `bunx convex env set WORKFLOW_RPC_SECRET <output>` there. Until then its
-  background work stays queued.
+- `FILES_SIGNING_SECRET`: must match teak-api's
+  (`bunx wrangler secret put FILES_SIGNING_SECRET`). It signs file links, ops
+  and the edge rate-limit attestation.
 - `AI_PAUSED`, `LINK_FETCH_PAUSED`: optional kill switches ("Background
   work"); delete to resume.
 - `POSTHOG_PROJECT_TOKEN`: a plain var in production's `wrangler.jsonc`;
@@ -438,41 +398,24 @@ the development Worker.
 
 Local files (ignored, never commit):
 
-- `apps/core-worker/.dev.vars`: per-developer `wrangler dev` overrides. Dev
-  routing (`R2_KEY_PREFIX`, `FILES_BASE`) lives in Convex env, not here.
+- `apps/core-worker/.dev.vars`: per-developer `wrangler dev` overrides.
 - `apps/core-worker/development/.dev.vars`: the development Worker's key.
-  `sync:cloudflare-dev --isolated` and `bun run dev` refuse to run unless
-  Convex dev uses the isolated Worker, bucket and its own signing key.
 
 ## Development Worker and storage isolation
 
-Convex dev (`reminiscent-kangaroo-59`) uses the development Worker:
-`FILES_BASE=https://core-worker-dev.praveenjuge.workers.dev`,
-`R2_KEY_PREFIX=dev/`, bucket `teak-files-development-20261006`, vector index
-`teak-dev-cards-0`, and its own `FILES_SIGNING_SECRET` and
-`WORKFLOW_RPC_SECRET`.
+`core-worker-dev` answers at `https://core-worker-dev.praveenjuge.workers.dev`
+with bucket `teak-files-development-20261006` (keys under `dev/`), vector
+index `teak-dev-cards-0` and its own `FILES_SIGNING_SECRET`.
 
-- Production's `CONVEX_SITE_URLS` lists only production: two Workers serving
-  one deployment would both run its crons and reconcile each other's runs as
-  missing.
-- The development config binds only development resources, no route and no
-  secret (`src/deployment.test.ts`,
-  `scripts/dev/core-worker-dev-boundary.test.ts`). Isolated dev must never
-  reuse a production credential; `bun run check:cloudflare` checks the key
-  differs and blocks mixing with the older shared routing
-  (`https://files.teakvault.com` with the production key).
-- `FILES_BASE=https://core-worker-dev.praveenjuge.workers.dev FILES_SIGNING_SECRET=… bun scripts/setup/check-files-readiness.ts`
-  proves the key and every binding.
+- The development config binds only development resources, no route, no
+  teak-api and no production secret (`src/deployment.test.ts`). It must never
+  reuse a production credential.
 - Dev builds allow this origin in the web CSP and media recovery; production
-  builds never do. If it changes, update `DEVELOPMENT_FILES_ORIGIN` and its
-  client copies together (a drift test checks).
-
-**Rollback:** restore the three old dev Convex values and add the dev origin
-back to production's `CONVEX_SITE_URLS`; files saved since the switch would
-then be missing.
+  builds never do. If it changes, update `TEAK_FILES_ORIGINS.development` in
+  `packages/shared/filesOrigins.ts`.
 
 ## Rollback
 
-Workers Builds deploys both Workers from `main`. A Convex backend needs
-`FILES_BASE` and `FILES_SIGNING_SECRET` for ops. Section rollbacks: "Imports"
-(staging), "Save by email", "Development Worker and storage isolation".
+Workers Builds deploys both Workers from `main`. teak-api needs `FILES_BASE`
+and `FILES_SIGNING_SECRET` for ops. Section rollbacks: "Imports" (staging),
+"Save by email".

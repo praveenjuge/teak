@@ -15,6 +15,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { parseArgs } from "node:util";
+import { VISUAL_STYLE_TAXONOMY } from "@teak/shared/constants";
+import { CLEF_REVIEWED_REASONS } from "@teak/shared/linkCategory/rules";
+import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
+import { resolveLinkCategory } from "@teak/shared/utils/linkCategoryResolver";
+import { resolveCreatedCardType } from "../../apps/api-worker/src/writes/cards/createCard";
 import {
   buildCardTypeRequest,
   buildLinkCategoryRequest,
@@ -27,18 +32,13 @@ import {
 } from "../../apps/core-worker/src/ai/decisions";
 import type { FilesOpsEnv } from "../../apps/core-worker/src/ops";
 import { textCardRulesType } from "../../apps/core-worker/src/workflows/cardProcessing/classificationRules";
-import { resolveCreatedCardType } from "../../packages/convex/card/createCard";
-import { VISUAL_STYLE_TAXONOMY } from "../../packages/convex/shared/constants";
-import { CLEF_REVIEWED_REASONS } from "../../packages/convex/shared/linkCategory/rules";
-import { normalizeQuoteContent } from "../../packages/convex/shared/quoteFormatting";
-import { resolveLinkCategory } from "../../packages/convex/shared/utils/linkCategoryResolver";
 import {
   CLEF_INPUT_USD_PER_MILLION,
   CLEF_MODEL_IDS,
   type ClefModel,
   DECISION_THRESHOLDS,
 } from "../../packages/files-protocol/src/index";
-import { CLOUDFLARE_ACCOUNT_ID } from "../dev/core-worker-dev-boundary";
+import { CLOUDFLARE_ACCOUNT_ID } from "../cloudflare/cloudflare-client";
 import {
   type ChoiceOutcome,
   choiceRows,

@@ -1,7 +1,7 @@
 import {
   extensionForMimeType,
   normalizeMimeType,
-} from "@teak/convex/shared/fileFormats";
+} from "@teak/shared/fileFormats";
 import type { Attachment, Email } from "postal-mime";
 
 export const MAX_ATTACHMENTS = 50;

@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
-  GUARDED_WORKFLOW_RPC_FUNCTIONS,
-  WORKFLOW_RPC_FUNCTIONS,
-} from "@teak/convex/workflows/rpcAllowlist";
-import {
   type DispatchItem,
   filesSuccessEnvelope,
   WORKFLOW_INSTANCE_MISSING,
 } from "@teak/files-protocol";
+import {
+  GUARDED_WORKFLOW_RPC_FUNCTIONS,
+  WORKFLOW_RPC_FUNCTIONS,
+} from "@teak/shared/workflows/rpcAllowlist";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../env";
@@ -139,7 +139,7 @@ describe("workflow gateway", () => {
     });
   });
 
-  test("serves only functions Convex's gateway allows, guarded as Convex guards", () => {
+  test("serves only allowed workflow RPC functions, each guarded where it must be", () => {
     for (const name of Object.keys(GATEWAY_FUNCTIONS)) {
       expect(WORKFLOW_RPC_FUNCTIONS.has(name)).toBe(true);
     }

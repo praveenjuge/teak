@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { extensionLocaleDir, SUPPORTED_LOCALES } from "@teak/i18n";
 import config from "../../wxt.config";
 
-const NAME = "VITE_PUBLIC_CONVEX_SITE_URL";
+const NAME = "VITE_PUBLIC_API_URL";
 const original = { [NAME]: process.env[NAME], CI: process.env.CI };
 
 afterEach(() => {
@@ -26,19 +26,19 @@ const runBuildBeforeHook = () => {
 };
 
 describe("wxt build", () => {
-  test("fails in CI with setup instructions when the Convex site URL is missing", () => {
+  test("fails in CI with setup instructions when the API URL is missing", () => {
     process.env.CI = "true";
     delete process.env[NAME];
     expect(runBuildBeforeHook).toThrow("bun run setup --target extension");
   });
 
-  test("fails in CI when the Convex site URL is blank", () => {
+  test("fails in CI when the API URL is blank", () => {
     process.env.CI = "true";
     process.env[NAME] = "  ";
     expect(runBuildBeforeHook).toThrow(NAME);
   });
 
-  test("warns instead of failing a local build without the Convex site URL", () => {
+  test("warns instead of failing a local build without the API URL", () => {
     delete process.env.CI;
     delete process.env[NAME];
     const warn = spyOn(console, "warn").mockImplementation(() => undefined);
@@ -52,8 +52,8 @@ describe("wxt build", () => {
     }
   });
 
-  test("builds when the Convex site URL is set", () => {
-    process.env[NAME] = "https://example.convex.site";
+  test("builds when the API URL is set", () => {
+    process.env[NAME] = "https://teakvault.com/api";
     expect(runBuildBeforeHook).not.toThrow();
   });
 });

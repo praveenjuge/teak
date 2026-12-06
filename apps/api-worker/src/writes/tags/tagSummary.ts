@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
 import {
   tagCountDeltas,
@@ -9,9 +9,8 @@ import {
 import type { WriteContext } from "../context";
 
 // Tag counts and the tag summary (`tag/tagSummary.ts`). Card writes record
-// count changes as `tagCountDeltas` rows, as on Convex; where Convex marks
-// the summary dirty and rebuilds it 15 s later, a vault rebuilds it before
-// the write commits (`refreshTagSummary`), folding the deltas into
+// count changes as `tagCountDeltas` rows, and the vault rebuilds the summary
+// before the write commits (`refreshTagSummary`), folding the deltas into
 // `userTagCounts` first. So Tags never lags a write.
 
 type TagCountDoc = Doc<"userTagCounts">;

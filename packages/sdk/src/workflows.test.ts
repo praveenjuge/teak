@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TAG_OPERATION_STALL_MS } from "@teak/convex/shared/tags";
+import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import {
   createTeakClient,
   type TagOperation,

@@ -1,9 +1,9 @@
-import { api } from "@teak/convex";
-import { captureEvent } from "@teak/convex/shared/analytics";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
-import { urlHostForDisplay } from "@teak/convex/shared/utils/urlHost";
 import { useTranslations } from "@teak/i18n/react";
-import type { FunctionReturnType } from "convex/server";
+import { captureEvent } from "@teak/shared/analytics";
+import type { FunctionResult } from "@teak/shared/appApi";
+import { api } from "@teak/shared/appApi";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "@/components/AppLink";
 import { SiteFavicon } from "@/components/media";
@@ -24,7 +24,7 @@ export const OPEN_LINK_SLOW_MS = 1500;
 /** After this, the original opens whatever the check says. */
 export const OPEN_LINK_LIMIT_MS = 4000;
 
-type LinkOpenTarget = FunctionReturnType<
+type LinkOpenTarget = FunctionResult<
   typeof api.card.linkCheck.checkCardLinkForOpen
 >;
 

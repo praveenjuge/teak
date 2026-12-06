@@ -1,15 +1,15 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   CARD_ERROR_CODES,
   LINK_PASTE_ACTIVE_CODE,
   LINK_PASTE_LIMIT,
   LINK_PASTE_MAX_INPUT,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
 import {
   sanitizeExternalUrl,
   UnsafeUrlError,
-} from "@teak/convex/shared/utils/safeUrl";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
+} from "@teak/shared/utils/safeUrl";
+import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import { ReadError } from "../../reads/appApi";
@@ -20,10 +20,9 @@ import { errorCode, refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
 import type { VaultTasks } from "../../writes/taskTypes";
 
-// Pasted links, saved one by one (`card/pasteLinks.ts`): the paste starts a
-// job that saves ten links per write, then continues as a vault task (each a
-// write of its own, as Convex runs each batch as its own scheduled
-// mutation), waiting out the card rate limit and retrying a link that failed
+// Pasted links, saved one by one (`card/pasteLinks.ts`): the paste starts a job
+// that saves ten links per write, then continues as a vault task (each a write
+// of its own), waiting out the card rate limit and retrying a link that failed
 // for no stated reason. The job's progress is what `getLinkPaste` reads.
 
 type LinkPasteDoc = Doc<"linkPasteJobs">;
@@ -253,7 +252,7 @@ export const startLinkPaste = (
 /**
  * `sweepFinishedLinkPastes`, for one vault: deletes up to a page of each
  * finished status a week after it finished. `more` says a page filled, so
- * the sweep should run again (Convex reschedules itself).
+ * the sweep should run again.
  */
 export const sweepFinishedLinkPastes = (
   ctx: WriteContext
@@ -268,7 +267,7 @@ export const sweepFinishedLinkPastes = (
       .where(
         and(
           eq(linkPasteJobs.status, status),
-          // Convex's index range puts a missing `finishedAt` below any time.
+          // A missing `finishedAt` counts as older than any time.
           or(
             isNull(linkPasteJobs.finishedAt),
             lt(linkPasteJobs.finishedAt, cutoff)
