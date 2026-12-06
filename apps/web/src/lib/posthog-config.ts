@@ -212,11 +212,14 @@ export const filterPostHogEvent = (
 /**
  * PostHog's feedback tab hangs from the middle of the right edge, right under
  * an open card's Next button. This hangs it near the bottom instead, clear of
- * that button and of a phone's action bar. Only the right-edge tab has
- * `right` in its inline style, so the other tab positions are left alone.
+ * that button. Only the right-edge tab has `right` in its inline style, so
+ * the other tab positions are left alone. Below the phone breakpoint
+ * (`MOBILE_BREAKPOINT` in `hooks/useIsMobile.ts`) cards and an open card's
+ * reader fill the width, so the tab would cover their text wherever it
+ * hangs: it's hidden there, and feedback goes through Settings' footer.
  */
 export const FEEDBACK_TAB_CSS =
-  '.ph-survey-widget-tab[style*="right"]{top:calc(100% - 11rem)!important}';
+  '.ph-survey-widget-tab[style*="right"]{top:calc(100% - 11rem)!important}@media (max-width:767px){.ph-survey-widget-tab{display:none!important}}';
 
 /** The SDK passes each stylesheet it injects, the survey widget's included, through here. */
 export const lowerFeedbackTab = (style: HTMLStyleElement): HTMLStyleElement => {

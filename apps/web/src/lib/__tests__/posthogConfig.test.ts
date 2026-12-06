@@ -155,6 +155,33 @@ describe("web PostHog configuration", () => {
     );
   });
 
+  test("hides the feedback tab on phone widths, where it would cover card text", () => {
+    const style = document.createElement("style");
+    buildPostHogOptions().prepare_external_dependency_stylesheet?.(style);
+    document.head.append(style);
+    // happy-dom keeps an element's computed style across viewport changes,
+    // so each width gets a fresh tab, as the SDK renders it.
+    const tabAt = (width: number) => {
+      globalThis.happyDOM.setViewport({ width, height: 844 });
+      const tab = document.createElement("div");
+      tab.className = "ph-survey-widget-tab";
+      tab.setAttribute("style", "position:fixed;right:0;top:50%");
+      document.body.append(tab);
+      const { display } = getComputedStyle(tab);
+      tab.remove();
+      return display;
+    };
+    try {
+      expect(tabAt(390)).toBe("none");
+      expect(tabAt(767)).toBe("none");
+      expect(tabAt(768)).not.toBe("none");
+      expect(tabAt(1440)).not.toBe("none");
+    } finally {
+      style.remove();
+      globalThis.happyDOM.setViewport({ width: 1024, height: 768 });
+    }
+  });
+
   test("asks the SDK to mask the search and shared text in page URLs and replays", () => {
     expect(buildPostHogOptions()).toMatchObject({
       custom_personal_data_properties: ["q", ...SHARE_TEXT_FIELDS],
