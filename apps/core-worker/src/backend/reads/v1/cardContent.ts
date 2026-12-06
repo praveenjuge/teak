@@ -10,6 +10,8 @@ import {
 import type { Doc } from "@teak/shared/model";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
+import { objectIsFrozen } from "../../../deletionGate";
+import { assertKeyInNamespace } from "../../background/core";
 import { cardTextContents } from "../../vault/schema";
 import { tryResolveObjectUrl } from "../cards/fileUrls";
 import { type CardDoc, readCardTranscript } from "../cards/finish";
@@ -124,9 +126,6 @@ const cardTextSource = (
   return null;
 };
 
-const isLocalHost = (hostname: string) =>
-  hostname === "localhost" || hostname === "127.0.0.1";
-
 const digestOfStoredTextKey = (key: string): string | null =>
   /\/document-text\/([a-f0-9]{64})\.txt$/.exec(key)?.[1] ??
   articleObjectDigest(key);
@@ -140,33 +139,25 @@ export const readStoredText = async (
   if (!digest) {
     throw new Error("document_text_invalid_key");
   }
-  const signed = await tryResolveObjectUrl(env, key);
-  if (!signed) {
-    throw new Error("invalid_storage_key_namespace");
+  assertKeyInNamespace(env, key);
+  const bucket = env.BUCKET;
+  if (!bucket) {
+    throw new Error("files_worker_not_configured");
   }
-  const signedUrl = new URL(signed);
-  const base = new URL(env.FILES_BASE ?? "");
   if (
-    !(
-      base.protocol === "https:" ||
-      (base.protocol === "http:" && isLocalHost(base.hostname))
-    ) ||
-    base.username ||
-    base.password ||
-    signedUrl.origin !== base.origin ||
-    signedUrl.pathname !== `/${key}`
+    env.OBJECT_GATES &&
+    (await objectIsFrozen(
+      { BUCKET: bucket, OBJECT_GATES: env.OBJECT_GATES },
+      key
+    ))
   ) {
-    throw new Error("document_text_invalid_read_origin");
+    throw new Error("document_text_read_failed:404");
   }
-  // The files origin is the Core Worker's: reach it over its binding.
-  const fetcher = env.CORE ?? globalThis;
-  const response = await fetcher.fetch(signedUrl.toString(), {
-    redirect: "manual",
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) {
-    throw new Error(`document_text_read_failed:${response.status}`);
+  const object = await bucket.get(key);
+  if (!object) {
+    throw new Error("document_text_read_failed:404");
   }
+  const response = new Response(object.body);
   const text = new TextDecoder("utf-8", {
     fatal: true,
     ignoreBOM: false,

@@ -158,7 +158,7 @@ describe("a direct upload", () => {
       errorCode: "INVALID_STORAGE_KEY",
       error: "Uploaded file key does not belong to the current user",
     });
-    core.answers["finalize-upload"] = { fail: "NOT_FOUND", status: 404 };
+    core.answers["finalize-upload"] = { fail: "NOT_FOUND" };
     const missing = await writeApp(world, "cards:finalizeUploadedCard", {
       fileKey: `${PENDING}file/gone.pdf`,
       fileName: "gone.pdf",

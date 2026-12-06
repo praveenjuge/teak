@@ -54,7 +54,7 @@ describe("archive-page", () => {
     }
     const fetcher =
       options.fetcher ?? fetcherAnswering("<p>From the server</p>");
-    const { body, status } = await runOp(
+    const { body, outcome } = await runOp(
       {
         BUCKET: bucket as unknown as R2Bucket,
         LINK_FETCHER: fetcher.namespace,
@@ -72,7 +72,7 @@ describe("archive-page", () => {
     return {
       body,
       fetcher,
-      status,
+      outcome,
       written: written
         ? {
             contentType: written.httpMetadata?.contentType,
@@ -122,7 +122,7 @@ describe("archive-page", () => {
       { snapshotKey: foreign },
       { seed: { [foreign]: await gzip("<p>Someone else's page</p>") } }
     );
-    expect(result.status).toBe(400);
+    expect(result.outcome).toBe("INVALID_INPUT");
     expect(result.body.error).toMatchObject({
       code: "INVALID_INPUT",
       message: "invalid_storage_key",
@@ -134,7 +134,7 @@ describe("archive-page", () => {
     const result = await runArchiveOp({
       snapshotKey: "users/u1/cards/c1/file/report.pdf",
     });
-    expect(result.status).toBe(400);
+    expect(result.outcome).toBe("INVALID_INPUT");
     expect(result.written).toBeNull();
   });
 
@@ -161,6 +161,6 @@ describe("archive-page", () => {
     const result = await runArchiveOp({
       destinationKey: "users/u1/cards/c1/screenshot/r1",
     });
-    expect(result.status).toBe(400);
+    expect(result.outcome).toBe("INVALID_INPUT");
   });
 });

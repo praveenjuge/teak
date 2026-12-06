@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { FilesOpError } from "@teak/files-protocol";
 import { createApp } from "./app";
 import type { Env } from "./env";
 import { GLOBAL_MIGRATIONS } from "./health";
@@ -8,7 +9,7 @@ import { VAULT_MIGRATIONS } from "./vault/userVault";
 const authKit = await fakeAuthKit();
 
 interface Stubs {
-  core?: () => Promise<Response>;
+  core?: () => Promise<unknown>;
   d1Migrations?: () => Promise<number>;
   vaultMigrations?: () => Promise<number>;
 }
@@ -17,7 +18,7 @@ const vaultNames: string[] = [];
 
 // Each binding answers the way the real one does for the call the backend makes.
 const stubEnv = ({
-  core = async () => Response.json({ ok: true }),
+  core = async () => ({ operations: [] }),
   d1Migrations = async () => GLOBAL_MIGRATIONS,
   vaultMigrations = async () => VAULT_MIGRATIONS,
 }: Stubs = {}): Env => {
@@ -34,7 +35,7 @@ const stubEnv = ({
         return { appliedMigrations: vaultMigrations };
       },
     },
-    CORE: { fetch: core },
+    CORE: { run: core },
   };
   return env as unknown as Env;
 };
@@ -105,9 +106,14 @@ describe("GET /v1/healthz", () => {
         { ok: false, error: `applied 0 of ${VAULT_MIGRATIONS} migrations` },
       ],
       [
-        { core: async () => new Response(null, { status: 503 }) },
+        {
+          core: () =>
+            Promise.reject(
+              new FilesOpError({ code: "INTERNAL", retryable: true })
+            ),
+        },
         "core",
-        { ok: false, error: "answered 503" },
+        { ok: false, error: "unreachable" },
       ],
       [
         { core: () => Promise.reject(new Error("connection refused")) },

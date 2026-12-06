@@ -618,7 +618,7 @@ describe("generating metadata", () => {
       const { generate, saved } = setup(pdfCard, {
         inspect: { data: { facts: { pageCount: 2 }, text: "" } },
         "ocr-pdf-pages": {
-          throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:r1"),
+          throws: new Error("RENDERER_UNAVAILABLE: renderer_busy"),
         },
       });
       expect(

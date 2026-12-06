@@ -139,12 +139,6 @@ export interface FilesFinalizeImageParams {
   sourceKey: string;
 }
 
-export interface FilesOpRequest<T = unknown> {
-  op: string;
-  params: T;
-  version: typeof FILES_PROTOCOL_VERSION;
-}
-
 export const buildMultipartPartSigningPayload = ({
   expiresAt,
   key,

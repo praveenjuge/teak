@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { ObjectWriteBlockedError } from "../storage/writeBlocked";
 import {
   fakeDeps,
   fakeTeakApi,
   fixture,
-  json,
   messageOf,
   testEnv,
 } from "../test/emailSupport";
@@ -14,16 +14,19 @@ import {
   REJECT_UNKNOWN_ADDRESS,
 } from "./index";
 
-const noNetwork = () => fakeDeps(() => json(500, {}));
+const noNetwork = () =>
+  fakeDeps(() => {
+    throw new Error("no_bucket");
+  });
 
-const withUpload = (uploadUrl: string) =>
+const withUpload = () =>
   fakeTeakApi({
     ingest: () => ({
       status: 200,
       body: {
         receiptKey: "receipt_1",
         status: "saved",
-        uploads: [{ fileKey: "k", index: 0, uploadUrl }],
+        uploads: [{ fileKey: "users/u/cards/c/file/a.pdf", index: 0 }],
       },
     }),
   });
@@ -142,23 +145,46 @@ describe("handleEmail: the message the backend gets", () => {
 });
 
 describe("handleEmail: attachments", () => {
-  test("plain http is followed only to this machine (the local stack)", async () => {
+  test("stores each attachment at the key the backend planned, then finalizes it", async () => {
     const { message } = messageOf(fixture("attachments.eml"));
-    const teakApi = withUpload("http://127.0.0.1:4102/up");
-    const net = fakeDeps(() => new Response(null, { status: 200 }));
+    const teakApi = withUpload();
+    const net = fakeDeps();
     await handleEmail(message, testEnv(teakApi.inbound), net.deps);
-    expect(net.requests.map((request) => request.method)).toEqual(["PUT"]);
+    expect(net.puts.map((put) => put.key)).toEqual([
+      "users/u/cards/c/file/a.pdf",
+    ]);
+    expect(net.puts[0]?.body.byteLength).toBeGreaterThan(0);
     expect(teakApi.finalized).toMatchObject([
-      { fileKey: "k", index: 0, receiptKey: "receipt_1", v: 1 },
+      {
+        fileKey: "users/u/cards/c/file/a.pdf",
+        index: 0,
+        receiptKey: "receipt_1",
+        v: 1,
+      },
     ]);
   });
 
-  test("an upload URL that isn't https is ignored", async () => {
+  test("an account being deleted refuses the write, so nothing is finalized or retried", async () => {
     const { message } = messageOf(fixture("attachments.eml"));
-    const teakApi = withUpload("http://169.254.169.254/x");
-    const net = fakeDeps(() => new Response(null, { status: 200 }));
+    const teakApi = withUpload();
+    const net = fakeDeps(() => {
+      throw new ObjectWriteBlockedError();
+    });
     await handleEmail(message, testEnv(teakApi.inbound), net.deps);
-    expect(net.requests).toEqual([]);
+    expect(net.puts).toHaveLength(1);
+    expect(teakApi.finalized).toEqual([]);
+  });
+
+  test("a failing write is retried, then makes the sender try again", async () => {
+    const { message } = messageOf(fixture("attachments.eml"));
+    const teakApi = withUpload();
+    const net = fakeDeps(() => {
+      throw new Error("r2_unavailable");
+    });
+    await expect(
+      handleEmail(message, testEnv(teakApi.inbound), net.deps)
+    ).rejects.toThrow("attachments_incomplete");
+    expect(net.puts).toHaveLength(3);
     expect(teakApi.finalized).toEqual([]);
   });
 });

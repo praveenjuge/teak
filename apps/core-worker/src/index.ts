@@ -5,6 +5,7 @@ import {
   handleSweepBatch,
   runBackgroundCrons,
 } from "./backend";
+import { putObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
 import {
   gatedEnv,
@@ -29,8 +30,12 @@ import {
   FILES_PRIVATE_CACHE_CONTROL,
   FILES_UPLOAD_PATH,
   type FilesErrorCode,
-  type FilesOpRequest,
+  type FilesNetworkOp,
+  type FilesNetworkOpParams,
+  type FilesNetworkOpResult,
+  FilesOpError,
   filesErrorEnvelope,
+  isFilesNetworkOp,
   multipartPartLimit,
   PAGE_ARCHIVE_ROLE,
   parseCardObjectKey,
@@ -52,7 +57,7 @@ import {
   handleImageSourceRequest,
 } from "./images/imageTransform";
 import { parseSingleByteRange, verifySignedFileRequest } from "./lib";
-import { type FilesOpAnswer, runFilesOp } from "./ops";
+import { runOp } from "./ops";
 import { handleQueueBatch, queueRole } from "./queues";
 import { handleScheduled } from "./scheduled/cron";
 import { handleSignedUpload } from "./storage/upload";
@@ -558,46 +563,31 @@ const handler = {
 } satisfies ExportedHandler<CoreEnv>;
 
 /**
- * A request the fetch handler can take in-process. Sent over the network, a
- * buffered body gets its Content-Length added on the way out; built here it
- * has none, and the upload route requires one.
- */
-const inProcessRequest = (
-  input: string,
-  init?: RequestInit
-): Parameters<typeof handler.fetch>[0] => {
-  const headers = new Headers(init?.headers);
-  const body = init?.body;
-  if (body instanceof Uint8Array || body instanceof ArrayBuffer) {
-    headers.set("content-length", String(body.byteLength));
-  }
-  return new Request(input, { ...init, headers }) as Parameters<
-    typeof handler.fetch
-  >[0];
-};
-
-/**
- * The backend's ops, uploads and file reads (src/backend/background/core.ts),
- * over the `CORE` self-binding: a fresh invocation, so heavy work never runs
- * on a vault Durable Object's thread. Never on the internet.
+ * The backend's file and AI ops (src/backend/background/core.ts), over the
+ * `CORE` self-binding: a fresh invocation, so heavy work never runs on a
+ * vault Durable Object's thread. Never on the internet.
  */
 export class CoreOps extends WorkerEntrypoint<Env> {
-  override async fetch(request: Request): Promise<Response> {
-    return await handler.fetch(
-      request as Parameters<typeof handler.fetch>[0],
-      this.env,
-      this.ctx
-    );
-  }
-
-  async run(body: FilesOpRequest): Promise<FilesOpAnswer> {
-    return await runFilesOp(
-      gatedEnv(this.env),
-      crypto.randomUUID(),
-      body,
-      this.env.FILES_BASE,
-      this.ctx
-    );
+  /**
+   * Runs one of the backend's ops (`FILES_NETWORK_OP_SPECS`) and answers its
+   * result; a failure throws `FilesOpError`, whose code, retryable flag and
+   * AI facts cross RPC.
+   */
+  async run<Op extends FilesNetworkOp>(
+    op: Op,
+    params: FilesNetworkOpParams<Op>
+  ): Promise<FilesNetworkOpResult<Op>> {
+    if (!isFilesNetworkOp(op)) {
+      throw new FilesOpError({
+        code: "UNSUPPORTED",
+        detail: "unsupported_operation",
+        retryable: false,
+      });
+    }
+    return (await runOp(gatedEnv(this.env), op, params as never, {
+      ctx: this.ctx,
+      origin: this.env.FILES_BASE,
+    })) as FilesNetworkOpResult<Op>;
   }
 }
 
@@ -634,13 +624,11 @@ export default {
       throw error;
     }
   },
-  // Save by email (src/email). Attachments go to this Worker's own upload
-  // route, so a PUT to its own origin runs the fetch handler in-process.
+  // Save by email (src/email). Attachments go straight to the bucket.
   async email(message, env, ctx): Promise<void> {
-    const ownFetch: Deps["fetch"] = (input, init) =>
-      env.FILES_BASE && new URL(input).origin === env.FILES_BASE
-        ? handler.fetch(inProcessRequest(input, init), env, ctx)
-        : fetch(input, init);
+    const store: Deps["putObject"] = async (key, body, contentType) => {
+      await putObject(env, { body, contentType, key });
+    };
     try {
       await handleEmail(
         message,
@@ -649,7 +637,7 @@ export default {
           MAX_BODY_BYTES: env.MAX_BODY_BYTES,
           BACKEND_INBOUND: backendInbound(env),
         },
-        emailDeps(ownFetch)
+        emailDeps(store)
       );
     } catch (error) {
       await reportUnhandledError(env, ctx, error);

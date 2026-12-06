@@ -140,8 +140,8 @@ describe("core worker handler", () => {
       }),
       env_
     );
-    expect(post.status).toBe(200);
-    expect(await post.json()).toMatchObject({
+    expect(post.outcome).toBe("ok");
+    expect(post.body).toMatchObject({
       ok: true,
       data: { uploadId: expect.any(String) },
     });
@@ -152,7 +152,7 @@ describe("core worker handler", () => {
       opCall("list-objects", { prefix: "exports/" }),
       env()
     );
-    expect(response.status).toBe(400);
+    expect(response.outcome).toBe("INVALID_INPUT");
   });
 
   test("uploads and idempotently completes a signed multipart upload", async () => {
@@ -201,8 +201,8 @@ describe("core worker handler", () => {
       opCall("complete-multipart", completionParams),
       env_
     );
-    expect(completed.status).toBe(200);
-    expect(await completed.json()).toMatchObject({
+    expect(completed.outcome).toBe("ok");
+    expect(completed.body).toMatchObject({
       data: { key, size: 5 },
       ok: true,
     });
@@ -211,8 +211,8 @@ describe("core worker handler", () => {
       opCall("complete-multipart", completionParams),
       env_
     );
-    expect(retried.status).toBe(200);
-    expect(await retried.json()).toMatchObject({
+    expect(retried.outcome).toBe("ok");
+    expect(retried.body).toMatchObject({
       data: { key, size: 5 },
       ok: true,
     });
@@ -261,7 +261,7 @@ describe("core worker handler", () => {
     expect((await put(url, 1)).status).toBe(413);
     expect((await put(url, size)).status).toBe(204);
     const frozen = await handleOp(opCall("freeze-object", { key }), env_);
-    expect(frozen.status).toBe(200);
+    expect(frozen.outcome).toBe("ok");
     expect((await put(url, size)).status).toBe(409);
   });
 

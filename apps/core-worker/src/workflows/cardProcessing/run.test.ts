@@ -696,7 +696,7 @@ describe("card processing", () => {
       "generate-text-metadata": () => {
         calls += 1;
         return calls <= 2
-          ? { throws: opError("AI_CAPACITY", { status: 429 }) }
+          ? { throws: opError("AI_CAPACITY") }
           : textMetadataAnswer(["busy"]);
       },
     });
@@ -716,7 +716,7 @@ describe("card processing", () => {
     const card = makeCard({ content: "Still busy" });
     const { fakeStep, run } = setup(card, {
       "generate-text-metadata": {
-        throws: opError("AI_CAPACITY", { status: 429 }),
+        throws: opError("AI_CAPACITY"),
       },
     });
 

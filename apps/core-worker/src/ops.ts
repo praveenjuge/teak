@@ -4,15 +4,9 @@ import {
   FILES_IMPORT_MODES,
   FILES_NETWORK_OPS,
   FILES_PDF_OCR_MAX_PAGES,
-  FILES_PROTOCOL_VERSION,
   FILES_SCREENSHOT_SIZE,
   FILES_UPLOAD_MAX_BYTES,
-  type FilesAiGenerationFacts,
-  type FilesEnvelope,
-  type FilesErrorCode,
-  type FilesOpRequest,
-  filesErrorEnvelope,
-  filesSuccessEnvelope,
+  FilesOpError,
   isFilesInspectMode,
   PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES,
   parseEdgeIdentityPurgeKeys,
@@ -93,7 +87,12 @@ import {
   type RawOpParams,
   requiredString,
 } from "./opParams";
-import { type FilesOp, type FilesOpResult, isFilesOp } from "./opSpecs";
+import {
+  type FilesOp,
+  type FilesOpParams,
+  type FilesOpResult,
+  isFilesOp,
+} from "./opSpecs";
 import {
   abortMultipart,
   cleanupStalePendingUploads,
@@ -163,33 +162,6 @@ export interface FilesOpsEnv
   OBJECT_GATES?: DurableObjectNamespace;
   POSTHOG_PROJECT_TOKEN?: string;
 }
-
-/** An op's envelope and the HTTP status it goes out with. */
-export interface FilesOpAnswer<T = unknown> {
-  envelope: FilesEnvelope<T>;
-  status: number;
-}
-
-const fail = (
-  requestId: string,
-  code: FilesErrorCode,
-  message: string,
-  status: number,
-  retryable = false,
-  aiFacts?: FilesAiGenerationFacts
-): FilesOpAnswer => ({
-  envelope: filesErrorEnvelope({
-    aiFacts,
-    code,
-    message,
-    requestId,
-    retryable,
-  }),
-  status,
-});
-
-export const answerResponse = ({ envelope, status }: FilesOpAnswer): Response =>
-  Response.json(envelope, { status, headers: { "cache-control": "no-store" } });
 
 /** What every op handler runs with besides its params. */
 interface OpContext {
@@ -531,81 +503,75 @@ const aiUsageParam = (value: unknown): AiUsageContext | null => {
     : null;
 };
 
-export const runFilesOp = async (
+export interface RunOpOptions {
+  ctx?: Pick<ExecutionContext, "waitUntil">;
+  /** The Worker's own origin (FILES_BASE), for its signed image URLs. */
+  origin: string | undefined;
+}
+
+/**
+ * Runs one op and answers its result. A failure on purpose throws
+ * `FilesOpError` with the op's code; anything unexpected is logged,
+ * reported and thrown as a retryable INTERNAL.
+ */
+export const runOp = async <Op extends FilesOp>(
   env: FilesOpsEnv,
-  requestId: string,
-  body: FilesOpRequest,
-  origin: string | undefined,
-  ctx?: Pick<ExecutionContext, "waitUntil">
-): Promise<FilesOpAnswer> => {
-  if (
-    !body ||
-    typeof body !== "object" ||
-    body.version !== FILES_PROTOCOL_VERSION ||
-    !isFilesOp(body.op)
-  ) {
-    return fail(requestId, "UNSUPPORTED", "Unsupported operation", 400);
+  op: Op,
+  params: FilesOpParams<Op>,
+  { ctx, origin }: RunOpOptions
+): Promise<FilesOpResult<Op>> => {
+  if (!isFilesOp(op)) {
+    throw new FilesOpError({
+      code: "UNSUPPORTED",
+      detail: "unsupported_operation",
+      retryable: false,
+    });
   }
-  if (
-    !body.params ||
-    typeof body.params !== "object" ||
-    Array.isArray(body.params)
-  ) {
-    return fail(
-      requestId,
-      "INVALID_INPUT",
-      "Invalid operation parameters",
-      400
-    );
+  if (!params || typeof params !== "object" || Array.isArray(params)) {
+    throw new FilesOpError({
+      code: "INVALID_INPUT",
+      detail: "invalid_params",
+      retryable: false,
+    });
   }
+  const requestId = crypto.randomUUID();
   // Who the op's AI calls count against travels beside its params; the op
   // itself never reads it.
-  const { aiUsage, ...params } = body.params as RawOpParams;
+  const { aiUsage, ...rest } = params as RawOpParams;
   try {
-    const handler = OP_HANDLERS[body.op] as OpHandler<FilesOp>;
-    const run = async () => ({
-      envelope: filesSuccessEnvelope(
-        requestId,
-        await handler(params, opContext({ ctx, env, origin, requestId }))
-      ),
-      status: 200,
-    });
+    const handler = OP_HANDLERS[op] as unknown as OpHandler<Op>;
+    const run = () => handler(rest, opContext({ ctx, env, origin, requestId }));
     const usage = aiUsageParam(aiUsage);
     return await (usage ? runWithAiUsage(usage, run) : run());
   } catch (error) {
     if (error instanceof OpFailure) {
-      const { code, retryable, status } = error.answer;
+      const { code, retryable } = error.answer;
       if (code === "RENDERER_UNAVAILABLE") {
         console.warn("[core-worker] renderer unavailable", {
           message: error.message,
-          op: body.op,
+          op,
           requestId,
         });
       }
-      return fail(
-        requestId,
+      throw new FilesOpError({
+        aiFacts: error.aiFacts,
         code,
-        error.message,
-        status,
+        detail: error.message,
         retryable,
-        error.aiFacts
-      );
+      });
     }
-    const message = error instanceof Error ? error.message : "internal_error";
     // Error objects serialize to {} in Workers logs, so log their fields.
     console.error("[core-worker] operation failed", {
-      message,
-      op: body.op,
+      message: error instanceof Error ? error.message : "internal_error",
+      op,
       requestId,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    await reportInternalOpError(
-      env,
-      ctx,
-      body.op,
-      error,
-      getFilesOpObjectKey(params)
-    );
-    return fail(requestId, "INTERNAL", "Internal operation failed", 500, true);
+    await reportInternalOpError(env, ctx, op, error, getFilesOpObjectKey(rest));
+    throw new FilesOpError({
+      code: "INTERNAL",
+      detail: "internal_operation_failed",
+      retryable: true,
+    });
   }
 };

@@ -2,7 +2,7 @@ import {
   type FilesAiGenerationFacts,
   readFilesAiGenerationFacts,
 } from "./metadata";
-import type { FilesEnvelope, FilesErrorCode } from "./ops";
+import type { FilesErrorCode } from "./ops";
 
 /** Codes every caller takes as "the op can't do this" rather than a failure. */
 export const FILES_DECLINE_CODES = [
@@ -19,35 +19,52 @@ export type FilesOpOutcome<T> =
   | { data: T; kind: "ok" }
   | { code: FilesErrorCode; kind: "declined"; message: string };
 
-const ERROR_PREFIX = "files_worker_error";
+const FILES_ERROR_CODES: ReadonlySet<string> = new Set<FilesErrorCode>([
+  "AI_CAPACITY",
+  "AI_INVALID_OUTPUT",
+  "AUTH_EXPIRED",
+  "AUTH_INVALID",
+  "CONFLICT",
+  "INTERNAL",
+  "INVALID_INPUT",
+  "NOT_FOUND",
+  "PAYLOAD_TOO_LARGE",
+  "RATE_LIMITED",
+  "RENDERER_UNAVAILABLE",
+  "UNSUPPORTED",
+]);
+
+const isFilesErrorCode = (value: unknown): value is FilesErrorCode =>
+  typeof value === "string" && FILES_ERROR_CODES.has(value);
 
 /**
- * An op that failed. A workflow step keeps only an error's name and
- * message, so the code also travels in the message
- * (`files_worker_error:<CODE>:<status>:<requestId>`), where
+ * An op that failed on purpose (or INTERNAL for anything unexpected). It
+ * crosses RPC with its fields; a workflow step keeps only an error's name
+ * and message, so the message starts with the code, where
  * `filesOpErrorCode` reads it back.
  */
 export class FilesOpError extends Error {
   readonly aiFacts?: FilesAiGenerationFacts;
   readonly code: FilesErrorCode;
+  /** What failed, without the code. */
+  readonly detail: string;
   readonly retryable: boolean;
 
   constructor({
     aiFacts,
     code,
-    requestId,
+    detail,
     retryable,
-    status,
   }: {
     aiFacts?: FilesAiGenerationFacts | null;
     code: FilesErrorCode;
-    requestId: string;
+    detail?: string;
     retryable: boolean;
-    status: number;
   }) {
-    super(`${ERROR_PREFIX}:${code}:${String(status)}:${requestId}`);
+    super(detail && detail !== code ? `${code}: ${detail}` : code);
     this.name = "FilesOpError";
     this.code = code;
+    this.detail = detail || code;
     this.retryable = retryable;
     if (aiFacts) {
       this.aiFacts = aiFacts;
@@ -55,48 +72,75 @@ export class FilesOpError extends Error {
   }
 }
 
-const ERROR_CODE = /files_worker_error:([A-Z_]+):/u;
+/**
+ * The op error an error is, also after it crossed RPC (which keeps its
+ * fields but not its class); null for any other error.
+ */
+export const asFilesOpError = (error: unknown): FilesOpError | null => {
+  if (error instanceof FilesOpError) {
+    return error;
+  }
+  if (!(error instanceof Error) || error.name !== "FilesOpError") {
+    return null;
+  }
+  const { aiFacts, code, detail, retryable } = error as Error &
+    Record<string, unknown>;
+  if (!isFilesErrorCode(code)) {
+    return null;
+  }
+  return new FilesOpError({
+    aiFacts: readFilesAiGenerationFacts(aiFacts),
+    code,
+    detail: typeof detail === "string" ? detail : undefined,
+    retryable: retryable !== false,
+  });
+};
+
+// `files_worker_error:<CODE>:` is how errors read before Dec 2026; a run
+// still holding one in its history reads the same.
+const ERROR_CODE =
+  /^(?:NonRetryableError: )?([A-Z_]+)(?::|$)|files_worker_error:([A-Z_]+):/u;
 
 /** The op error code an error carries, even after it crossed a step. */
 export const filesOpErrorCode = (error: unknown): FilesErrorCode | null => {
-  if (error instanceof FilesOpError) {
-    return error.code;
+  const failure = asFilesOpError(error);
+  if (failure) {
+    return failure.code;
   }
   const message = error instanceof Error ? error.message : String(error);
-  return (ERROR_CODE.exec(message)?.[1] as FilesErrorCode | undefined) ?? null;
+  const match = ERROR_CODE.exec(message);
+  const code = match?.[1] ?? match?.[2];
+  return isFilesErrorCode(code) ? code : null;
 };
 
 /**
- * Turns an op's answer into its outcome. A missing or unreadable envelope
- * counts as a retryable INTERNAL failure.
+ * Runs an op and turns a decline (`FILES_DECLINE_CODES` or the caller's
+ * own) into its outcome; every other failure throws.
  */
-export const readFilesOpOutcome = <T>(
-  envelope: FilesEnvelope<T> | null,
-  status: number,
+export const filesOpOutcome = async <T>(
+  run: () => Promise<T>,
   declineCodes: readonly FilesErrorCode[] = []
-): FilesOpOutcome<T> => {
-  if (envelope?.ok && status >= 200 && status < 300) {
-    return { data: envelope.data, kind: "ok" };
+): Promise<FilesOpOutcome<T>> => {
+  try {
+    return { data: await run(), kind: "ok" };
+  } catch (error) {
+    const failure = asFilesOpError(error);
+    if (!failure) {
+      throw error;
+    }
+    const { code } = failure;
+    if (
+      (FILES_DECLINE_CODES as readonly FilesErrorCode[]).includes(code) ||
+      declineCodes.includes(code)
+    ) {
+      return {
+        code,
+        kind: "declined",
+        message: failure.detail.slice(0, 200),
+      };
+    }
+    throw failure;
   }
-  const error = envelope && !envelope.ok ? envelope.error : null;
-  const code = error?.code ?? "INTERNAL";
-  if (
-    (FILES_DECLINE_CODES as readonly FilesErrorCode[]).includes(code) ||
-    declineCodes.includes(code)
-  ) {
-    return {
-      code,
-      kind: "declined",
-      message: error ? String(error.message).slice(0, 200) : code,
-    };
-  }
-  throw new FilesOpError({
-    aiFacts: error ? readFilesAiGenerationFacts(error.aiFacts) : null,
-    code,
-    requestId: error?.requestId ?? "unknown",
-    retryable: error?.retryable ?? true,
-    status,
-  });
 };
 
 /**

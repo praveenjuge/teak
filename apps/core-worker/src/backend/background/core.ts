@@ -1,27 +1,24 @@
 import {
   type DispatchItem,
   type DispatchResult,
-  FILES_PROTOCOL_VERSION,
   type FilesAiUsageAttribution,
-  type FilesEnvelope,
   type FilesErrorCode,
   type FilesNetworkOp,
   type FilesNetworkOpParams,
   type FilesNetworkOpResult,
   type FilesOpOutcome,
-  type FilesOpRequest,
   filesExportKeyRoot,
+  filesOpOutcome,
   filesOpTimeoutMs,
   filesUserKeyRoot,
   nowInSeconds,
   parseFilesKeyPrefix,
-  readFilesOpOutcome,
-  SIGNED_REQUEST_HEADERS,
   type SignedUploadUrl,
   signMultipartPartUrl,
   signUploadUrl,
 } from "@teak/files-protocol";
 import { createCoreBackground } from "../../coreBackground";
+import { type DeletionGateEnv, gatedEnv } from "../../deletionGate";
 import type { CoreEnv as WorkerEnv } from "../../index";
 import type { ReadEnv } from "../reads/context";
 
@@ -61,24 +58,23 @@ export interface CoreBackground {
   }>;
 }
 
-/** An op's answer from `CoreOps.run`, as the HTTP route sent it. */
-export interface CoreOpAnswer<T = unknown> {
-  envelope: FilesEnvelope<T>;
-  status: number;
-}
-
-/** The `CoreOps` entrypoint (src/index.ts) over the `CORE` self-binding. */
+/**
+ * The `CoreOps` entrypoint (src/index.ts) over the `CORE` self-binding: one
+ * op's result, or a thrown `FilesOpError`.
+ */
 export interface CoreOps {
-  /** The Worker's fetch handler: signed uploads, file links, `/__health`. */
-  fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-  run: (body: FilesOpRequest) => Promise<CoreOpAnswer>;
+  run: <Op extends FilesNetworkOp>(
+    op: Op,
+    params: FilesNetworkOpParams<Op> & FilesAiUsageAttribution
+  ) => Promise<FilesNetworkOpResult<Op>>;
 }
 
 export interface CoreEnv
   extends Pick<
-    ReadEnv,
-    "CORE" | "FILES_BASE" | "FILES_SIGNING_SECRET" | "R2_KEY_PREFIX"
-  > {
+      ReadEnv,
+      "CORE" | "FILES_BASE" | "FILES_SIGNING_SECRET" | "R2_KEY_PREFIX"
+    >,
+    Partial<DeletionGateEnv> {
   /** Tests only: a stand-in for the Core Worker's background functions. */
   CORE_BACKGROUND?: CoreBackground;
 }
@@ -108,15 +104,15 @@ const coreWorker = (env: CoreEnv) => {
   if (!(CORE && FILES_BASE && FILES_SIGNING_SECRET)) {
     throw new Error("files_worker_not_configured");
   }
-  return { base: FILES_BASE, fetcher: CORE, secret: FILES_SIGNING_SECRET };
+  return { base: FILES_BASE, core: CORE, secret: FILES_SIGNING_SECRET };
 };
 
 /**
  * `callCoreWorkerOp`: one op, its params and result typed by its entry in
- * `FILES_NETWORK_OP_SPECS`. Network failures and every answer that is
- * neither a result nor a decline throw, so the caller's retries apply.
+ * `FILES_NETWORK_OP_SPECS`. A timeout, a lost call and every failure that
+ * isn't a decline throw, so the caller's retries apply.
  */
-export const callCoreOp = async <Op extends FilesNetworkOp>(
+export const callCoreOp = <Op extends FilesNetworkOp>(
   env: CoreEnv,
   spec: {
     declineCodes?: readonly FilesErrorCode[];
@@ -125,33 +121,24 @@ export const callCoreOp = async <Op extends FilesNetworkOp>(
     timeoutMs?: number;
   }
 ): Promise<FilesOpOutcome<FilesNetworkOpResult<Op>>> => {
-  const { fetcher } = coreWorker(env);
+  const { core } = coreWorker(env);
   const timeoutMs = spec.timeoutMs ?? filesOpTimeoutMs(spec.op);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let answer: CoreOpAnswer;
-  try {
-    answer = await Promise.race([
-      fetcher.run({
-        op: spec.op,
-        params: { ...spec.params },
-        version: FILES_PROTOCOL_VERSION,
-      }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("timed out")), timeoutMs);
-      }),
-    ]);
-  } catch (error) {
-    throw new Error(
-      `files_worker_network_error:${error instanceof Error ? error.message : String(error)}`
-    );
-  } finally {
-    clearTimeout(timer);
-  }
-  return readFilesOpOutcome(
-    answer.envelope as FilesEnvelope<FilesNetworkOpResult<Op>>,
-    answer.status,
-    spec.declineCodes
-  );
+  return filesOpOutcome(async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        core.run(spec.op, { ...spec.params }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`core_op_timeout:${spec.op}`)),
+            timeoutMs
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }, spec.declineCodes);
 };
 
 /** `signedUploadUrl`: a URL a client PUTs one object to. */
@@ -188,8 +175,8 @@ export const signedMultipartPartUrl = async (
 };
 
 /**
- * `putObjectViaCoreWorker`: stores bytes the backend holds (an onboarding
- * file, an email attachment), through the Worker's signed upload route.
+ * Stores bytes the backend holds (an onboarding file, an email attachment)
+ * straight in the bucket, through the deletion gate.
  */
 export const putObject = async (
   env: CoreEnv,
@@ -197,37 +184,21 @@ export const putObject = async (
     body,
     contentType,
     key,
-    signal,
   }: {
     body: Blob | ArrayBuffer | Uint8Array;
     contentType: string;
     key: string;
-    signal?: AbortSignal;
   }
 ): Promise<{ etag: string; key: string; size: number }> => {
-  const { fetcher } = coreWorker(env);
-  const signed = await signedUploadUrl(env, {
-    contentType: contentType || null,
-    key,
-  });
-  const response = await fetcher.fetch(signed.url, {
-    body: body instanceof Uint8Array ? new Uint8Array(body) : body,
-    headers: {
-      "content-type": contentType,
-      [SIGNED_REQUEST_HEADERS.requestId]: crypto.randomUUID(),
-    },
-    method: "PUT",
-    signal,
-  });
-  const envelope = (await response.json().catch(() => null)) as FilesEnvelope<{
-    etag: string;
-    key: string;
-    size: number;
-  }> | null;
-  if (!(response.ok && envelope?.ok)) {
-    throw new Error(`files_worker_upload_error:${response.status}`);
+  assertKeyInNamespace(env, key);
+  if (!env.BUCKET) {
+    throw new Error("files_worker_not_configured");
   }
-  return envelope.data;
+  const { BUCKET } = gatedEnv(env as DeletionGateEnv);
+  const stored = await BUCKET.put(key, body, {
+    httpMetadata: contentType ? { contentType } : undefined,
+  });
+  return { etag: stored.httpEtag, key, size: stored.size };
 };
 
 /**

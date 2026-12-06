@@ -58,21 +58,27 @@ const checkVault = async (env: Env): Promise<Check> => {
   }
 };
 
-// The Core Worker's own liveness route, over the service binding. The host
-// is only a label: a service binding ignores it.
+// The file ops answer over the `CORE` self-binding.
 const checkCore = async (env: Env): Promise<Check> => {
   if (!env.CORE) {
     return { ok: null, reason: "not bound" };
   }
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const response = await env.CORE.fetch("https://core-worker/__health", {
-      signal: AbortSignal.timeout(CORE_TIMEOUT_MS),
-    });
-    return response.ok
-      ? { ok: true }
-      : { ok: false, error: `answered ${response.status}` };
+    await Promise.race([
+      env.CORE.run("capabilities", {}),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("timed out")),
+          CORE_TIMEOUT_MS
+        );
+      }),
+    ]);
+    return { ok: true };
   } catch (error) {
     return unreachable("core", error);
+  } finally {
+    clearTimeout(timer);
   }
 };
 

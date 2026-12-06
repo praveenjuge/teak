@@ -28,9 +28,16 @@ export interface InboundMessage {
 }
 
 export interface Deps {
-  fetch: (input: string, init?: RequestInit) => Promise<Response>;
   /** Structured log line: outcomes and counts only, never content. */
   log: (entry: Record<string, unknown>) => void;
+  /**
+   * Stores one attachment at the key the backend planned; throws
+   * `ObjectWriteBlockedError` for an account being deleted.
+   */
+  putObject: (
+    key: string,
+    body: Uint8Array,
+    contentType: string
+  ) => Promise<void>;
   sleep: (ms: number) => Promise<void>;
-  timeout: (ms: number) => AbortSignal;
 }

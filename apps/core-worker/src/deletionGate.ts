@@ -2,18 +2,14 @@ import { InvalidOpInput } from "./opFailure";
 import { withRetries } from "./retry";
 import { isMissingMultipartUpload } from "./storage/missingMultipartUpload";
 import { retryingReads } from "./storage/r2Retry";
+import { ObjectWriteBlockedError } from "./storage/writeBlocked";
 
 export interface DeletionGateEnv {
   BUCKET: R2Bucket;
   OBJECT_GATES?: DurableObjectNamespace;
 }
 
-export class ObjectWriteBlockedError extends Error {
-  constructor() {
-    super("Object writes are blocked.");
-    this.name = "ObjectWriteBlockedError";
-  }
-}
+export { ObjectWriteBlockedError } from "./storage/writeBlocked";
 
 type WireValue =
   | null

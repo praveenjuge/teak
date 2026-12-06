@@ -23,9 +23,10 @@ checks).
 **Backend.** The edge proxy and Save by email call the backend in process
 (`backendEdge` and `backendInbound` in `src/backend/index.ts`). Workflow
 steps reach an account's vault by Durable Object RPC on `USER_VAULT`
-(`src/workflowRpc.ts`). The backend runs file and AI ops over `CORE`, a
+(`src/workflowRpc.ts`). The backend runs file and AI ops over `CORE`, an RPC
 service binding to this Worker's own `CoreOps` entrypoint (`src/index.ts`),
-so heavy work runs in a fresh invocation instead of on a vault's thread; its
+so heavy work runs in a fresh invocation instead of on a vault's thread, and
+writes bytes it already holds (`putObject`) straight to R2; its
 outbox's background calls are plain function calls (`src/coreBackground.ts`).
 `core-worker-dev` binds no D1 or vaults, so it serves no API, starts no
 Workflow runs and saves no email.
@@ -97,15 +98,20 @@ user are forwarded.
 
 ## Internal ops
 
-Ops have no HTTP route. The backend runs them through `CoreOps.run` over the
-`CORE` self-binding (`callCoreOp`), so heavy work leaves the vault's thread;
-Workflows and queues run them in process via `callFilesOp`.
-`@teak/files-protocol` holds the shared types:
+Ops have no HTTP route. The backend calls the `CoreOps.run(op, params)` RPC
+method over the `CORE` self-binding (`callCoreOp`), so heavy work leaves the
+vault's thread; Workflows and queues call `runOp` (`src/ops.ts`) in process
+via `callFilesOp`. An op answers its result or throws `FilesOpError`, whose
+`code`, `retryable` and `aiFacts` cross RPC. `@teak/files-protocol` holds the
+shared types:
 
 - `FILES_NETWORK_OP_SPECS` are the ops the backend may call; `src/opSpecs.ts`
   adds the Worker's own.
-- `readFilesOpOutcome` (`src/outcome.ts`) reads answers. Tell AI failures by
-  code (`AI_CAPACITY`, `AI_INVALID_OUTPUT`), never by provider text.
+- `filesOpOutcome` turns a decline (`NOT_FOUND`, `PAYLOAD_TOO_LARGE`,
+  `UNSUPPORTED`, or the caller's own codes) into `{ kind: "declined" }`;
+  other failures throw. A step keeps only an error's message, which starts
+  with the code (`filesOpErrorCode` reads it back). Tell AI failures by code
+  (`AI_CAPACITY`, `AI_INVALID_OUTPUT`), never by provider text.
 - Bad parameters throw `InvalidOpInput` (`src/opFailure.ts`) →
   `INVALID_INPUT`; anything unexpected is a retryable `INTERNAL`.
 

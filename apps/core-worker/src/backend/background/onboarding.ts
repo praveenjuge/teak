@@ -277,7 +277,6 @@ const extractDocumentText = async (bg: BackgroundContext, cardId: string) => {
         body: new TextEncoder().encode(text),
         contentType: "text/plain; charset=utf-8",
         key,
-        signal: AbortSignal.timeout(30_000),
       });
     }
     await bg.write((ctx) =>

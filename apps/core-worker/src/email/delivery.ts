@@ -1,8 +1,6 @@
 import type { InboundEmailPayload } from "@teak/files-protocol";
 import type { BackendInbound, Deps, InboundAnswer } from "./types";
 
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
-
 // Calls to the backend's `InboundEmail` entrypoint over the `BACKEND_INBOUND`
 // service binding. A message is retried a few times here; when the backend still
 // can't take it, the handler throws so the sending server tries again later
@@ -15,7 +13,6 @@ export const FINALIZE_RETRY_DELAYS_MS = [1000];
 export interface PlannedUpload {
   fileKey: string;
   index: number;
-  uploadUrl: string;
 }
 
 export type IngestResult =
@@ -36,27 +33,13 @@ const isUpload = (value: unknown): value is PlannedUpload => {
   if (!value || typeof value !== "object") {
     return false;
   }
-  const { fileKey, index, uploadUrl } = value as Record<string, unknown>;
-  if (
-    !(
-      typeof fileKey === "string" &&
-      typeof uploadUrl === "string" &&
-      typeof index === "number" &&
-      Number.isSafeInteger(index)
-    )
-  ) {
-    return false;
-  }
-  try {
-    const url = new URL(uploadUrl);
-    // Plain http only to this machine: the local E2E stack's Core Worker.
-    return (
-      url.protocol === "https:" ||
-      (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname))
-    );
-  } catch {
-    return false;
-  }
+  const { fileKey, index } = value as Record<string, unknown>;
+  return (
+    typeof fileKey === "string" &&
+    fileKey.length > 0 &&
+    typeof index === "number" &&
+    Number.isSafeInteger(index)
+  );
 };
 
 const recordOf = (body: unknown): Record<string, unknown> =>

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { bucketServing } from "../../test/coreOps";
 import {
   doc,
   type Scenario,
@@ -274,12 +275,10 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
       kind,
       ...fields,
     });
-  /** The Core Worker, serving `body` for every stored object. */
+  /** The bucket, serving `body` for every stored object. */
   const coreServing = (body: string): ReadEnv => ({
     ...world.env,
-    CORE: {
-      fetch: () => Promise.resolve(new Response(body)),
-    } as unknown as Fetcher,
+    BUCKET: bucketServing(body).bucket,
   });
 
   beforeAll(async () => {

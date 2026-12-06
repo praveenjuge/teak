@@ -202,12 +202,12 @@ describe("rendering operations", () => {
     "%s answers RENDERER_UNAVAILABLE when its binding is missing, so the backend retries",
     async (op, params) => {
       const bucket = new FakeBucket();
-      const { body, status } = await runOp(
+      const { body, outcome } = await runOp(
         { BUCKET: bucket as never },
         op,
         params
       );
-      expect(status).toBe(503);
+      expect(outcome).toBe("RENDERER_UNAVAILABLE");
       expect(body.error?.code).toBe("RENDERER_UNAVAILABLE");
       expect(bucket.objects.has(destination)).toBe(false);
     }
@@ -230,12 +230,12 @@ describe("rendering operations", () => {
             })
           ),
       };
-      const { body, status } = await runOp(
+      const { body, outcome } = await runOp(
         { BROWSER: browserRun, BUCKET: bucket as never } as never,
         op,
         params
       );
-      expect(status).toBe(503);
+      expect(outcome).toBe("RENDERER_UNAVAILABLE");
       expect(body.error).toMatchObject({
         code: "RENDERER_UNAVAILABLE",
         message: "browser_unavailable",
@@ -245,16 +245,15 @@ describe("rendering operations", () => {
   );
 
   test.each([
-    ["is gone", null, 404, "NOT_FOUND"],
+    ["is gone", null, "NOT_FOUND"],
     [
       "is over the size a render may take",
       PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES + 1,
-      413,
       "PAYLOAD_TOO_LARGE",
     ],
   ])(
     "capture-screenshot declines a saved copy that %s, before opening a browser",
-    async (_name, size, expectedStatus, code) => {
+    async (_name, size, code) => {
       const bucket = new FakeBucket();
       const archiveKey = "users/u/cards/c/page-archive/r1-archive.html";
       if (size !== null) {
@@ -267,13 +266,12 @@ describe("rendering operations", () => {
           return Promise.resolve(new Response("unexpected", { status: 500 }));
         },
       };
-      const { body, status } = await runOp(
+      const { outcome } = await runOp(
         { BROWSER: browserRun, BUCKET: bucket as never } as never,
         "capture-screenshot",
         { archiveKey, destinationKey: destination }
       );
-      expect(status).toBe(expectedStatus);
-      expect(body.error?.code).toBe(code);
+      expect(outcome).toBe(code);
       expect(browserCalls).toBe(0);
       expect(bucket.objects.has(destination)).toBe(false);
     }
@@ -286,12 +284,12 @@ describe("rendering operations", () => {
   ])("refuses a destination in %s", async (_name, destinationKey) => {
     const bucket = new FakeBucket();
     await bucket.put(source, fixture("fixture.mp4"));
-    const { body, status } = await runOp(
+    const { body, outcome } = await runOp(
       { BUCKET: bucket as never },
       "extract-video-frame",
       { destinationKey, sourceKey: source }
     );
-    expect(status).toBe(400);
+    expect(outcome).toBe("INVALID_INPUT");
     expect(body.error?.message).toBe("invalid_storage_key");
   });
 });

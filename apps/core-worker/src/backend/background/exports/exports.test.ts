@@ -209,7 +209,7 @@ describe("the weekly expiry", () => {
     await world.put("exportJobs", [
       readyJob("exports/abc/old.zip", Date.now() - 1000),
     ]);
-    core.answers["delete-objects"] = { fail: "INTERNAL", status: 500 };
+    core.answers["delete-objects"] = { fail: "INTERNAL" };
     await expect(
       cleanupExpiredExports(backgroundFor(world, core))
     ).rejects.toThrow("export_artifact_delete_failed:1");

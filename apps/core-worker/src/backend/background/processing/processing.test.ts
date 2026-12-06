@@ -9,6 +9,7 @@ import {
 } from "@teak/shared/workflows/rpcAllowlist";
 import { eq } from "drizzle-orm";
 import * as globalSchema from "../../global/schema";
+import { bucketServing } from "../../test/coreOps";
 import {
   doc,
   type Scenario,
@@ -393,16 +394,9 @@ describe("a run's writes", () => {
     expect(
       outbox().find((row) => row.kind === "anchorPendingHighlights")
     ).toMatchObject({ params: { cardId: id }, state: "pending" });
-    const read: string[] = [];
-    const files = {
-      fetch: (url: string) => {
-        read.push(url);
-        return Promise.resolve(new Response(markdown));
-      },
-    } as unknown as Fetcher;
-    await flushOutbox(bg({ CORE: files, CORE_BACKGROUND: fakeCore() }));
-    expect(read).toHaveLength(1);
-    expect(new URL(read[0] as string).pathname).toBe(`/${textKey}`);
+    const { bucket, read } = bucketServing(markdown);
+    await flushOutbox(bg({ BUCKET: bucket, CORE_BACKGROUND: fakeCore() }));
+    expect(read).toEqual([textKey]);
     const [row] = documents(world, vault.highlights);
     expect(row).toMatchObject({
       quote: "quiet garden",

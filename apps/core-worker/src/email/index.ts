@@ -1,12 +1,12 @@
 import { inboundEmailDomain, isSaveAddress } from "@teak/files-protocol";
 import PostalMime from "postal-mime";
+import { ObjectWriteBlockedError } from "../storage/writeBlocked";
 import { type SelectedAttachment, selectAttachments } from "./attachments";
 import { verifySender } from "./auth";
 import {
   DeliveryError,
   finalizeAttachment,
   ingestEmail,
-  isTransientStatus,
   type PlannedUpload,
 } from "./delivery";
 import { buildPayload, maxBodyBytes } from "./payload";
@@ -19,9 +19,8 @@ import type {
 
 // Save by email. Mail to save@<INBOUND_EMAIL_DOMAIN> from a Teak account's
 // sign-in address, proven by DMARC, becomes cards: the backend (over the
-// `BACKEND_INBOUND` service binding) plans the body card and hands back
-// upload URLs for the attachments, which this Worker's own upload route
-// stores. Anything that can't be saved is refused while the
+// in-process `BACKEND_INBOUND`) plans the body card and hands back a key
+// for each attachment, which this handler writes to the bucket. Anything that can't be saved is refused while the
 // sender's server is still connected; this Worker never sends mail. Logs carry
 // outcomes and counts only, never addresses, subjects, bodies or file names.
 
@@ -33,7 +32,6 @@ export const REJECT_UNREADABLE = "550 5.6.0 Message could not be read";
 /** Email Routing's own limit; anything larger never reaches a Worker. */
 export const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
 export const UPLOAD_RETRY_DELAYS_MS = [500, 1500];
-export const UPLOAD_TIMEOUT_MS = 60_000;
 export const UPLOAD_CONCURRENCY = 2;
 
 const AUTO_PRECEDENCE = new Set(["bulk", "junk", "list"]);
@@ -68,20 +66,16 @@ const putWithRetries = async (
       await deps.sleep(UPLOAD_RETRY_DELAYS_MS[attempt - 1] ?? 0);
     }
     try {
-      const response = await deps.fetch(upload.uploadUrl, {
-        body: attachment.content,
-        headers: { "content-type": attachment.mimeType },
-        method: "PUT",
-        signal: deps.timeout(UPLOAD_TIMEOUT_MS),
-      });
-      await response.body?.cancel().catch(() => undefined);
-      if (response.ok) {
-        return "uploaded";
-      }
-      if (!isTransientStatus(response.status)) {
+      await deps.putObject(
+        upload.fileKey,
+        attachment.content,
+        attachment.mimeType
+      );
+      return "uploaded";
+    } catch (error) {
+      if (error instanceof ObjectWriteBlockedError) {
         return "upload_refused";
       }
-    } catch {
       // Retried below.
     }
   }
@@ -95,8 +89,8 @@ export const isIncomplete = (counts: Record<string, number>): boolean =>
   Object.keys(counts).some((outcome) => INCOMPLETE_OUTCOME_REGEX.test(outcome));
 
 /**
- * PUTs each attachment the backend asked for (two at a time), then asks the backend
- * to turn it into a card. A part the Core Worker refuses is skipped and its
+ * Stores each attachment the backend asked for (two at a time), then asks the
+ * backend to turn it into a card. A part the bucket refuses is skipped and its
  * pending object swept later; one that failed for a passing reason makes the
  * delivery fail once the rest are done, so the sender retries and the backend
  * re-signs only what isn't saved yet.
@@ -223,9 +217,8 @@ export const handleEmail = async (
   }
 };
 
-export const emailDeps = (fetchImpl: Deps["fetch"]): Deps => ({
-  fetch: fetchImpl,
+export const emailDeps = (putObject: Deps["putObject"]): Deps => ({
   log: (entry) => console.log(JSON.stringify(entry)),
+  putObject,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  timeout: (ms) => AbortSignal.timeout(ms),
 });

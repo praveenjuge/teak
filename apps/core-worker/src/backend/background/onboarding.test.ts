@@ -16,7 +16,7 @@ import { setUpNewAccount } from "../writes/account/signup";
 import { type BackgroundEnv, backgroundContext } from "./context";
 import { dispatchSpecFor } from "./dispatch";
 import "./kinds";
-import { coreOps } from "../test/coreOps";
+import { bucketServing, coreOps } from "../test/coreOps";
 
 // The `addOnboardingCards` outbox kind in a test vault: a new account's
 // getting-started cards, with the Core Worker faked behind `CORE` (its
@@ -35,14 +35,8 @@ const PDF_TEXT = "Search by color, type, tag and site.";
 /** The Core Worker: stores every file, or declines, and reads the PDF. */
 const fakeCore = ({ declines = false } = {}) => {
   const ops: { op: string; params: any }[] = [];
-  const puts: string[] = [];
-  const respond = (url: string, init: RequestInit): Response => {
-    if (init.method === "PUT") {
-      puts.push(url);
-      return Response.json(
-        filesSuccessEnvelope("test", { etag: "e", key: "k", size: 1 })
-      );
-    }
+  const storage = bucketServing();
+  const respond = (_url: string, init: RequestInit): Response => {
     const { op, params } = JSON.parse(String(init.body));
     ops.push({ op, params });
     if (op === "store-onboarding-files") {
@@ -78,7 +72,7 @@ const fakeCore = ({ declines = false } = {}) => {
     fetch: (url: string, init: RequestInit) =>
       Promise.resolve(respond(url, init)),
   });
-  return { fetcher, ops, puts };
+  return { bucket: storage.bucket, fetcher, ops, puts: storage.written };
 };
 
 const bg = (env: Partial<BackgroundEnv> = {}) =>
@@ -107,7 +101,7 @@ const cardsBy = () =>
 describe("addOnboardingCards", () => {
   test("stores the files and adds every card, finished, in Start here", async () => {
     const core = fakeCore();
-    await signUpAndRun({ CORE: core.fetcher });
+    await signUpAndRun({ BUCKET: core.bucket, CORE: core.fetcher });
 
     const stored = core.ops.find((op) => op.op === "store-onboarding-files");
     const keys = stored?.params.cards.flatMap((card: any) =>
@@ -153,7 +147,10 @@ describe("addOnboardingCards", () => {
 
   test("a second run adds nothing and deletes what it stored", async () => {
     const core = fakeCore();
-    const { context, row, spec } = await signUpAndRun({ CORE: core.fetcher });
+    const { context, row, spec } = await signUpAndRun({
+      BUCKET: core.bucket,
+      CORE: core.fetcher,
+    });
     if (spec.delivery !== "call") {
       throw new Error("not a call");
     }
@@ -164,7 +161,7 @@ describe("addOnboardingCards", () => {
 
   test("without stored files, adds the cards that need none", async () => {
     const core = fakeCore({ declines: true });
-    await signUpAndRun({ CORE: core.fetcher });
+    await signUpAndRun({ BUCKET: core.bucket, CORE: core.fetcher });
     const cards = cardsBy();
     expect([...cards.keys()].sort()).toEqual([
       "link",

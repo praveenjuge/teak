@@ -39,10 +39,10 @@ const failingOp = async (token?: string) => {
 };
 
 describe("core worker error reporting", () => {
-  test("reports unexpected op failures after the handled 500", async () => {
+  test("reports unexpected op failures before throwing INTERNAL", async () => {
     const { response, sent } = await failingOp("phc_test");
-    expect(response.status).toBe(500);
-    expect(await response.json()).toMatchObject({
+    expect(response.outcome).toBe("INTERNAL");
+    expect(response.body).toMatchObject({
       error: { code: "INTERNAL", retryable: true },
       ok: false,
     });
@@ -61,11 +61,11 @@ describe("core worker error reporting", () => {
 
   test("sends nothing without a project token", async () => {
     const { posthog, response } = await failingOp();
-    expect(response.status).toBe(500);
+    expect(response.outcome).toBe("INTERNAL");
     expect(posthog).not.toHaveBeenCalled();
   });
 
-  test("expected op rejections stay unreported client-style statuses", async () => {
+  test("expected op rejections stay unreported", async () => {
     const env_ = withObjectGates({
       BUCKET: { get: () => Promise.resolve(null) },
       FILES_SIGNING_SECRET: SECRET,
@@ -74,8 +74,8 @@ describe("core worker error reporting", () => {
       finalizeCall("users/9f8a/cards/c123/file/gone.png"),
       env_
     );
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({
+    expect(response.outcome).toBe("NOT_FOUND");
+    expect(response.body).toMatchObject({
       error: { code: "NOT_FOUND", retryable: false },
       ok: false,
     });

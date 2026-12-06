@@ -26,7 +26,7 @@ const sendOp = async (
   params: unknown,
   assets: Fetcher | undefined = assetsFromDisk()
 ) => {
-  const { body, status } = await runOp(
+  const { body, outcome } = await runOp(
     { ASSETS: assets, BUCKET: bucket as never, FILES_SIGNING_SECRET: SECRET },
     "store-onboarding-files",
     params as Record<string, unknown>
@@ -36,7 +36,7 @@ const sendOp = async (
       data?: { cards: Record<string, unknown>[] };
       error?: { code: string };
     },
-    status,
+    outcome,
   };
 };
 
@@ -60,11 +60,11 @@ describe("the store-onboarding-files op", () => {
     const bucket = new FakeBucket();
     const file = { ...AUDIO.files[0]!, ...change };
 
-    const { body, status } = await sendOp(bucket, {
+    const { body, outcome } = await sendOp(bucket, {
       cards: [{ onboarding: "audio", files: [file] }],
     });
 
-    expect(status).toBe(400);
+    expect(outcome).toBe("INVALID_INPUT");
     expect(body.error?.code).toBe("INVALID_INPUT");
     expect(bucket.puts).toEqual([]);
   });

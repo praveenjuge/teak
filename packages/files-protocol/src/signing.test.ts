@@ -1,20 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import {
+  asFilesOpError,
   checkSignedExpiry,
   FILES_MULTIPART_MAX_PARTS,
   FILES_MULTIPART_PART_PATH,
   FILES_MULTIPART_SIZED_URL_MAX_TTL_SECONDS,
   FILES_MULTIPART_URL_MAX_TTL_SECONDS,
+  type FilesErrorCode,
   FilesOpError,
-  filesErrorEnvelope,
   filesOpErrorCode,
-  filesSuccessEnvelope,
+  filesOpOutcome,
   hexDigestsMatch,
   isSameUserNamespace,
   isValidObjectKey,
   MULTIPART_PART_ROUTE,
   parseFilesKeyPrefix,
-  readFilesOpOutcome,
   signMultipartPartUrl,
   signUploadUrl,
   verifyMultipartPartUrl,
@@ -193,73 +193,72 @@ describe("multipart part URLs", () => {
 });
 
 describe("op outcomes", () => {
-  test("reads a result, a decline and a failure the same way on both sides", () => {
-    expect(
-      readFilesOpOutcome(filesSuccessEnvelope("r", { a: 1 }), 200)
-    ).toEqual({ data: { a: 1 }, kind: "ok" });
-    expect(
-      readFilesOpOutcome(
-        filesErrorEnvelope({
-          code: "NOT_FOUND",
-          message: "gone",
-          requestId: "r",
-        }),
-        404
-      )
-    ).toEqual({ code: "NOT_FOUND", kind: "declined", message: "gone" });
-    const conflict = filesErrorEnvelope({
-      code: "CONFLICT",
-      message: "changed",
-      requestId: "r",
+  const fail = (code: FilesErrorCode, detail: string) => () =>
+    Promise.reject(new FilesOpError({ code, detail, retryable: false }));
+
+  test("reads a result, a decline and a failure", async () => {
+    expect(await filesOpOutcome(() => Promise.resolve({ a: 1 }))).toEqual({
+      data: { a: 1 },
+      kind: "ok",
     });
-    expect(readFilesOpOutcome(conflict, 409, ["CONFLICT"])).toMatchObject({
+    expect(await filesOpOutcome(fail("NOT_FOUND", "gone"))).toEqual({
+      code: "NOT_FOUND",
       kind: "declined",
+      message: "gone",
     });
-    expect(() => readFilesOpOutcome(conflict, 409)).toThrow(
-      "files_worker_error:CONFLICT:409:r"
+    expect(
+      await filesOpOutcome(fail("CONFLICT", "changed"), ["CONFLICT"])
+    ).toMatchObject({ kind: "declined" });
+    await expect(filesOpOutcome(fail("CONFLICT", "changed"))).rejects.toThrow(
+      "CONFLICT: changed"
     );
   });
 
-  test("a failure carries its code, even once only its message is left", () => {
-    let failure: unknown;
-    try {
-      readFilesOpOutcome(
-        filesErrorEnvelope({
-          aiFacts: {
-            usage: { inputTokens: 3, outputTokens: 1 },
-            validationRetryCount: 0,
-          },
-          code: "AI_CAPACITY",
-          message: "busy",
-          requestId: "r",
-        }),
-        429
-      );
-    } catch (error) {
-      failure = error;
-    }
+  test("a failure that crossed RPC keeps its fields, not its class", async () => {
+    // What Workers RPC hands the caller: a new Error with the thrower's own
+    // serializable fields.
+    const crossed = Object.assign(new Error("AI_CAPACITY: busy"), {
+      aiFacts: {
+        usage: { inputTokens: 3, outputTokens: 1 },
+        validationRetryCount: 0,
+      },
+      code: "AI_CAPACITY",
+      detail: "busy",
+      retryable: true,
+    });
+    crossed.name = "FilesOpError";
+    const failure = asFilesOpError(crossed);
     expect(failure).toBeInstanceOf(FilesOpError);
-    expect(filesOpErrorCode(failure)).toBe("AI_CAPACITY");
-    expect((failure as FilesOpError).aiFacts?.usage).toEqual({
+    expect(failure).toMatchObject({ code: "AI_CAPACITY", retryable: true });
+    expect(failure?.aiFacts?.usage).toEqual({
       inputTokens: 3,
       outputTokens: 1,
     });
-    expect(
-      filesOpErrorCode(
-        new Error(`NonRetryableError: ${(failure as Error).message}`)
-      )
-    ).toBe("AI_CAPACITY");
-    expect(filesOpErrorCode(new Error("rate limit reached 429"))).toBeNull();
+    await expect(
+      filesOpOutcome(() => Promise.reject(crossed))
+    ).rejects.toBeInstanceOf(FilesOpError);
+    await expect(
+      filesOpOutcome(() => Promise.reject(new Error("socket closed")))
+    ).rejects.toThrow("socket closed");
   });
 
-  test("an unreadable answer is a retryable internal failure", () => {
-    let failure: unknown;
-    try {
-      readFilesOpOutcome(null, 502);
-    } catch (error) {
-      failure = error;
-    }
-    expect(failure).toMatchObject({ code: "INTERNAL", retryable: true });
+  test("a failure carries its code, even once only its message is left", () => {
+    const failure = new FilesOpError({
+      code: "AI_CAPACITY",
+      detail: "busy",
+      retryable: true,
+    });
+    expect(filesOpErrorCode(failure)).toBe("AI_CAPACITY");
+    expect(filesOpErrorCode(new Error(failure.message))).toBe("AI_CAPACITY");
+    expect(
+      filesOpErrorCode(new Error(`NonRetryableError: ${failure.message}`))
+    ).toBe("AI_CAPACITY");
+    // How a run that failed before Dec 2026 recorded it.
+    expect(
+      filesOpErrorCode(new Error("files_worker_error:RATE_LIMITED:429:r"))
+    ).toBe("RATE_LIMITED");
+    expect(filesOpErrorCode(new Error("rate limit reached 429"))).toBeNull();
+    expect(filesOpErrorCode(new Error("D1_ERROR: busy"))).toBeNull();
   });
 });
 

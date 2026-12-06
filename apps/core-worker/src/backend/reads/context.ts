@@ -24,7 +24,9 @@ export interface ReadEnv {
   AI_PAUSED?: string;
   /** `"true"` where a self-hosted deployment runs without Polar. */
   BILLING_DISABLED?: string;
-  /** The Core Worker's `CoreOps` entrypoint (Vectorize, signed links it serves). */
+  /** The private files bucket, for stored text the API reads back. */
+  BUCKET?: R2Bucket;
+  /** The Core Worker's `CoreOps` entrypoint (file and AI ops). */
   CORE?: CoreOps;
   /** The files Worker's origin, which signed file links point at. */
   FILES_BASE?: string;
@@ -33,6 +35,8 @@ export interface ReadEnv {
   INBOUND_EMAIL_DOMAIN?: string;
   MINIMUM_ANDROID_APP_VERSION?: string;
   MINIMUM_APPLE_APP_VERSION?: string;
+  /** The deletion gate, so a frozen object reads as gone. */
+  OBJECT_GATES?: DurableObjectNamespace;
   /** Addresses and `@domain`s analytics marks internal. */
   POSTHOG_INTERNAL_ACCOUNTS?: string;
   /** `""` in production, `dev/` in development. */

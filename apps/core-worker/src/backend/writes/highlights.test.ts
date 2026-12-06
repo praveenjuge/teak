@@ -9,6 +9,7 @@ import {
 import { createHash } from "node:crypto";
 import { anchorContext } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
+import { bucketServing } from "../test/coreOps";
 import {
   doc,
   OTHER_USER,
@@ -121,11 +122,9 @@ const events = (name: string) =>
     .filter((row) => row.kind === "analyticsEvent" && row.params.event === name)
     .map((row) => row.params.properties);
 
-/** The Core Worker, serving `body` for every stored object. */
+/** The bucket, serving `body` for every stored object. */
 const serveArticle = (body = ARTICLE) => {
-  world.env.CORE = {
-    fetch: () => Promise.resolve(new Response(body)),
-  } as unknown as Fetcher;
+  world.env.BUCKET = bucketServing(body).bucket;
 };
 
 describe("making highlights", () => {

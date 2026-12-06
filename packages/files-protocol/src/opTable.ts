@@ -198,7 +198,7 @@ export interface FilesOpTypes<Params, Result> {
 }
 
 interface NetworkOpSpec<Params, Result> extends FilesOpTypes<Params, Result> {
-  /** How long teak-api waits for the answer; `DEFAULT_OP_TIMEOUT_MS` without. */
+  /** How long the backend waits for the answer; `DEFAULT_OP_TIMEOUT_MS` without. */
   readonly timeoutMs?: number;
 }
 
@@ -210,8 +210,9 @@ const networkOp = <Params, Result>(
 export const DEFAULT_OP_TIMEOUT_MS = 120_000;
 
 /**
- * Every op the backend sends over the `CORE` self-binding (`CoreOps.run`),
- * declared once: its params, its result and how long the backend waits for it.
+ * Every op the backend runs over the `CORE` self-binding (the `CoreOps.run`
+ * RPC method), declared once: its params, its result and how long the backend
+ * waits for it.
  * The Worker adds the ops only it runs (`apps/core-worker/src/opSpecs.ts`)
  * and registers one handler per op (`apps/core-worker/src/ops.ts`).
  */
@@ -296,7 +297,7 @@ export const FILES_NETWORK_OPS = Object.keys(
 export const isFilesNetworkOp = (value: unknown): value is FilesNetworkOp =>
   (FILES_NETWORK_OPS as readonly unknown[]).includes(value);
 
-/** How long teak-api waits for a network op's answer. */
+/** How long the backend waits for a network op's answer. */
 export const filesOpTimeoutMs = (op: FilesNetworkOp): number => {
   const spec: { timeoutMs?: number } = FILES_NETWORK_OP_SPECS[op];
   return spec.timeoutMs ?? DEFAULT_OP_TIMEOUT_MS;

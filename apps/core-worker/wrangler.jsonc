@@ -96,7 +96,7 @@
     ]
   },
   // UserVault came over from the teak-api Worker on Dec 6, 2026 (a
-  // cross-Worker transfer: .agents/runbooks/merge-teak-api.md).
+  // cross-Worker transfer: .agents/records/merge-teak-api.md).
   "exports": {
     "ObjectDeletionGate": { "type": "durable-object", "storage": "sqlite" },
     "MediaRenderer": { "type": "durable-object", "storage": "sqlite" },
@@ -245,7 +245,7 @@
   },
   // The backend's ops (R2, Workers AI, Vectorize, Containers) run in a
   // fresh invocation of this Worker's `CoreOps` entrypoint, so heavy work
-  // never runs on a vault Durable Object's thread (src/coreOps.ts).
+  // never runs on a vault Durable Object's thread (`CoreOps.run` in src/index.ts).
   "services": [
     { "binding": "CORE", "service": "core-worker", "entrypoint": "CoreOps" }
   ],

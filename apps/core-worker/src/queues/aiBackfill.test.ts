@@ -95,7 +95,7 @@ describe("handleAiBackfillBatch", () => {
       card,
       {
         "generate-text-metadata": {
-          throws: opError("AI_CAPACITY", { status: 429 }),
+          throws: opError("AI_CAPACITY"),
         },
       },
       [message()],
@@ -127,7 +127,7 @@ describe("handleAiBackfillBatch", () => {
     });
     const { outcomes } = await consume(card, {
       "process-audio": {
-        throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:r"),
+        throws: new Error("RENDERER_UNAVAILABLE: renderer_busy"),
       },
     });
     expect(outcomes).toEqual([{ acked: false, retried: {} }]);

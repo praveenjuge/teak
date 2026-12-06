@@ -308,7 +308,7 @@ describe("the check-link op", () => {
   );
 
   const sendOp = async (params: unknown, env: Partial<FilesOpsEnv> = {}) => {
-    const { body, status } = await runOp(
+    const { body, outcome } = await runOp(
       {
         BUCKET: untouchableBucket as never,
         FILES_SIGNING_SECRET: SECRET,
@@ -317,18 +317,18 @@ describe("the check-link op", () => {
       "check-link",
       params as Record<string, unknown>
     );
-    return { body: body as { data?: unknown }, status };
+    return { body: body as { data?: unknown }, outcome };
   };
 
   test("checks a link at an address through the link fetcher", async () => {
     const container = createContainerNetwork(
       () => new Response(null, { status: 410 })
     );
-    const { body, status: code } = await sendOp(
+    const { body, outcome: code } = await sendOp(
       { url: `http://${PUBLIC}/gone` },
       container.env
     );
-    expect(code).toBe(200);
+    expect(code).toBe("ok");
     expect(body.data).toEqual({
       httpStatus: 410,
       outcome: "dead",
@@ -340,8 +340,8 @@ describe("the check-link op", () => {
   });
 
   test("answers unsure when the link fetcher is missing", async () => {
-    const { body, status: code } = await sendOp({ url: `https://${PUBLIC}/` });
-    expect(code).toBe(200);
+    const { body, outcome: code } = await sendOp({ url: `https://${PUBLIC}/` });
+    expect(code).toBe("ok");
     expect(body.data).toEqual({
       outcome: "unsure",
       reason: "fetcher_unavailable",
@@ -352,7 +352,7 @@ describe("the check-link op", () => {
     ["no URL", {}],
     ["a URL that is not http", { url: "ftp://example.com/file" }],
   ])("refuses %s", async (_name, params) => {
-    const { status: code } = await sendOp(params);
-    expect(code).toBe(400);
+    const { outcome: code } = await sendOp(params);
+    expect(code).toBe("INVALID_INPUT");
   });
 });

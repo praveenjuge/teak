@@ -118,20 +118,20 @@ const runOp = async (
   op: string,
   params: Record<string, unknown>
 ) => {
-  const { body, status } = await runOpInProcess(env, op, params);
+  const { body, outcome } = await runOpInProcess(env, op, params);
   return {
     body: body as {
       data?: Record<string, unknown>;
       error?: { code: string; retryable: boolean };
     },
-    status,
+    outcome,
   };
 };
 
 describe("embed-upsert", () => {
   test("embeds each card with the document prompt and upserts it with its type in the user's namespace", async () => {
     const { aiCalls, env, upserts } = fakes();
-    const { body, status } = await runOp(env, "embed-upsert", {
+    const { body, outcome } = await runOp(env, "embed-upsert", {
       items: [
         { id: "card_1", text: "Teak\nA tropical hardwood", type: "image" },
         { id: "card_2", text: `  ${"x".repeat(5000)}  ` },
@@ -140,7 +140,7 @@ describe("embed-upsert", () => {
       shard: 0,
     });
 
-    expect(status).toBe(200);
+    expect(outcome).toBe("ok");
     expect(body.data).toEqual({ mutationId: "m-upsert", upserted: 2 });
     expect(aiCalls).toEqual([
       {
@@ -181,8 +181,8 @@ describe("embed-upsert", () => {
       ids: ["card_1"],
       shard: 0,
     });
-    for (const { body, status } of [upsert, remove]) {
-      expect(status).toBe(429);
+    for (const { body, outcome } of [upsert, remove]) {
+      expect(outcome).toBe("RATE_LIMITED");
       expect(body.error).toMatchObject({
         code: "RATE_LIMITED",
         retryable: true,

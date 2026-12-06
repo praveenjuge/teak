@@ -113,7 +113,7 @@ describe("AI metadata generation", () => {
   test.each([
     {
       answer: {
-        throws: Object.assign(opError("AI_CAPACITY", { status: 429 }), {
+        throws: Object.assign(opError("AI_CAPACITY"), {
           aiFacts: { usage: { inputTokens: 24, outputTokens: 6 } },
         }),
       },
@@ -150,8 +150,8 @@ describe("AI metadata generation", () => {
   });
 
   test("tells provider capacity from validation failures by the op's code", () => {
-    const capacity = opError("AI_CAPACITY", { status: 429 });
-    const invalid = opError("AI_INVALID_OUTPUT", { status: 502 });
+    const capacity = opError("AI_CAPACITY");
+    const invalid = opError("AI_INVALID_OUTPUT");
     expect(isAiProviderCapacityError(capacity)).toBe(true);
     expect(isAiProviderCapacityError(invalid)).toBe(false);
     expect(isAiMetadataDeferredError(invalid)).toBe(true);

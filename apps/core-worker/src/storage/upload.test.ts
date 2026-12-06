@@ -210,7 +210,7 @@ describe("additive files ops", () => {
       }),
       env()
     );
-    expect(response.status).toBe(400);
+    expect(response.outcome).toBe("INVALID_INPUT");
   });
 
   test.each(["exportsx/h1/job.zip", "exports/../users/u1/a.txt"])(
@@ -220,7 +220,7 @@ describe("additive files ops", () => {
         opCall("delete-objects", { keys: [key] }),
         env()
       );
-      expect(response.status).toBe(400);
+      expect(response.outcome).toBe("INVALID_INPUT");
     }
   );
 
@@ -231,7 +231,7 @@ describe("additive files ops", () => {
       }),
       env()
     );
-    expect(response.status).toBe(400);
+    expect(response.outcome).toBe("INVALID_INPUT");
   });
 });
 

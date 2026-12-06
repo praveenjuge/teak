@@ -53,12 +53,12 @@ const videoAnswer =
 describe("extract-video-frame", () => {
   test("stores the frame and the scrub sprite, and returns the media facts", async () => {
     const { bucket, calls, env } = await setup(videoAnswer(true));
-    const { body, status } = await runOp(env, "extract-video-frame", {
+    const { body, outcome } = await runOp(env, "extract-video-frame", {
       destinationKey: FRAME,
       scrubDestinationKey: SCRUB,
       sourceKey: SOURCE,
     });
-    expect(status).toBe(200);
+    expect(outcome).toBe("ok");
     expect(body.data).toMatchObject({
       durationSeconds: 2.5,
       facts: { container: "webm", videoCodec: "vp9" },
@@ -86,12 +86,12 @@ describe("extract-video-frame", () => {
     ["the frame key", FRAME],
   ])("refuses a scrub key in %s", async (_name, scrubDestinationKey) => {
     const { calls, env } = await setup(videoAnswer(true));
-    const { body, status } = await runOp(env, "extract-video-frame", {
+    const { body, outcome } = await runOp(env, "extract-video-frame", {
       destinationKey: FRAME,
       scrubDestinationKey,
       sourceKey: SOURCE,
     });
-    expect(status).toBe(400);
+    expect(outcome).toBe("INVALID_INPUT");
     expect(body.error?.message).toBe("invalid_storage_key");
     expect(calls).toEqual([]);
   });
@@ -100,12 +100,12 @@ describe("extract-video-frame", () => {
     const { bucket, calls, env } = await setup(() =>
       rendererError(503, "busy")
     );
-    const { body, status } = await runOp(
+    const { body, outcome } = await runOp(
       { ...env, MEDIA_RENDERER_INSTANCES: "3" },
       "extract-video-frame",
       { destinationKey: FRAME, sourceKey: SOURCE }
     );
-    expect(status).toBe(503);
+    expect(outcome).toBe("RENDERER_UNAVAILABLE");
     expect(body.error).toMatchObject({
       code: "RENDERER_UNAVAILABLE",
       retryable: true,
@@ -120,10 +120,10 @@ describe("extract-animation-palette", () => {
 
   test("refuses a source outside the upload namespace", async () => {
     const { calls, env } = await setup(() => rendererResponse({}), GIF);
-    const { status } = await runOp(env, "extract-animation-palette", {
+    const { outcome } = await runOp(env, "extract-animation-palette", {
       sourceKey: "../etc/passwd",
     });
-    expect(status).toBe(400);
+    expect(outcome).toBe("INVALID_INPUT");
     expect(calls).toEqual([]);
   });
 });
@@ -189,12 +189,12 @@ describe("process-audio", () => {
   test("returns facts, both waveforms and a transcript of the converted audio", async () => {
     const { calls, env } = await setup(audioAnswer("converted"), audio);
     const { ai, runs } = fakeAi(["hello there"]);
-    const { body, status } = await runOp({ ...env, AI: ai }, "process-audio", {
+    const { body, outcome } = await runOp({ ...env, AI: ai }, "process-audio", {
       mimeType: "audio/ogg",
       sourceKey: audio,
       transcribe: true,
     });
-    expect(status).toBe(200);
+    expect(outcome).toBe("ok");
     expect(body.data).toEqual({
       facts: expect.objectContaining({
         container: "ogg",

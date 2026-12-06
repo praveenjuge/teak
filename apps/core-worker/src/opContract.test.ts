@@ -35,7 +35,7 @@ describe("a Workers AI provider at capacity", () => {
     "answers AI_CAPACITY for an image (%s), not an internal error",
     async (_name, error) => {
       let calls = 0;
-      const { body, status } = await runOp(
+      const { body, outcome } = await runOp(
         imageEnv(() => {
           calls += 1;
           throw error();
@@ -43,7 +43,7 @@ describe("a Workers AI provider at capacity", () => {
         "generate-image-metadata",
         { sourceKey: "users/u1/cards/c1/file/pic.png" }
       );
-      expect(status).toBe(429);
+      expect(outcome).toBe("AI_CAPACITY");
       expect(body.error?.code).toBe("AI_CAPACITY");
       // The first call and its two capacity retries.
       expect(calls).toBe(3);
@@ -51,20 +51,20 @@ describe("a Workers AI provider at capacity", () => {
   );
 
   test("answers AI_CAPACITY when reading an image's text", async () => {
-    const { body, status } = await runOp(
+    const { body, outcome } = await runOp(
       imageEnv(() => {
         throw new Error("3040: Capacity temporarily exceeded");
       }),
       "extract-image-text",
       { sourceKey: "users/u1/cards/c1/file/pic.png" }
     );
-    expect(status).toBe(429);
+    expect(outcome).toBe("AI_CAPACITY");
     expect(body.error?.code).toBe("AI_CAPACITY");
   });
 
   test("a decision retries the same way before it answers", async () => {
     let calls = 0;
-    const { body, status } = await runOp(
+    const { body, outcome } = await runOp(
       {
         AI: {
           run: () => {
@@ -76,14 +76,14 @@ describe("a Workers AI provider at capacity", () => {
       "decide-card-type",
       { content: "Mint, sage and cream", rulesType: "text" }
     );
-    expect(status).toBe(429);
+    expect(outcome).toBe("AI_CAPACITY");
     expect(body.error?.code).toBe("AI_CAPACITY");
     expect(calls).toBe(3);
   });
 });
 
 test("an op takes the AI usage it is attributed to beside its own params", async () => {
-  const { body, status } = await runOp(
+  const { body, outcome } = await runOp(
     {
       AI: {
         run: () => ({ response: '{"summary":"A note.","tags":["note"]}' }),
@@ -96,7 +96,7 @@ test("an op takes the AI usage it is attributed to beside its own params", async
     }
   );
   expect(body.error).toBeUndefined();
-  expect(status).toBe(200);
+  expect(outcome).toBe("ok");
 });
 
 describe("object keys", () => {
@@ -105,23 +105,23 @@ describe("object keys", () => {
   test.each(INVALID_KEYS)("delete-object refuses %p", async (key) => {
     const bucket = new FakeBucket();
     bucket.objects.set("elsewhere/a.png", { bytes: new Uint8Array([1]) });
-    const { body, status } = await runOp(
+    const { body, outcome } = await runOp(
       { BUCKET: bucket as unknown as R2Bucket },
       "delete-object",
       { key }
     );
-    expect(status).toBe(400);
+    expect(outcome).toBe("INVALID_INPUT");
     expect(body.error?.code).toBe("INVALID_INPUT");
     expect(bucket.objects.has("elsewhere/a.png")).toBe(true);
   });
 
   test.each(INVALID_KEYS)("create-multipart refuses %p", async (key) => {
-    const { body, status } = await runOp(
+    const { body, outcome } = await runOp(
       { BUCKET: new FakeBucket() as unknown as R2Bucket },
       "create-multipart",
       { key }
     );
-    expect(status).toBe(400);
+    expect(outcome).toBe("INVALID_INPUT");
     expect(body.error?.code).toBe("INVALID_INPUT");
   });
 
@@ -162,7 +162,7 @@ describe("a Worker without its public origin", () => {
           op: "analyze-image",
           params: { sourceKey: "users/u1/a.png" },
         })
-      ).rejects.toThrow("files_worker_error:INTERNAL");
+      ).rejects.toThrow("INTERNAL: internal_operation_failed");
       expect(JSON.stringify(errors.mock.calls)).toContain(
         "files_public_origin_not_configured"
       );

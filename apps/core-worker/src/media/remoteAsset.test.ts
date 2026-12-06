@@ -35,7 +35,7 @@ const storeAsset = async (
 ) => {
   const bucket = new FakeBucket();
   const pool = fetcherPool(answer);
-  const { body, status } = await runOp(
+  const { body, outcome } = await runOp(
     {
       BUCKET: bucket as never,
       LINK_FETCHER: pool.namespace,
@@ -44,7 +44,7 @@ const storeAsset = async (
     "store-remote-asset",
     params
   );
-  return { body, bucket, calls: pool.calls, status };
+  return { body, bucket, calls: pool.calls, outcome };
 };
 
 const imageResponse = () =>
@@ -77,7 +77,7 @@ describe("store-remote-asset", () => {
   });
 
   test("refuses an image the fetcher returned without dimensions", async () => {
-    const { bucket, status } = await storeAsset(
+    const { bucket, outcome } = await storeAsset(
       () =>
         new Response(JPEG_BYTES, {
           headers: {
@@ -86,7 +86,7 @@ describe("store-remote-asset", () => {
           },
         })
     );
-    expect(status).toBe(503);
+    expect(outcome).toBe("RENDERER_UNAVAILABLE");
     expect(bucket.puts).toEqual([]);
   });
 
@@ -97,7 +97,7 @@ describe("store-remote-asset", () => {
       { "content-length": String(51 * 1024 * 1024) },
     ],
   ])("refuses a response with %s and stores nothing", async (_name, extra) => {
-    const { bucket, status } = await storeAsset(
+    const { bucket, outcome } = await storeAsset(
       () =>
         new Response(new Uint8Array([0, 0, 0, 24]), {
           headers: { [FETCHER_HEADERS.contentType]: "video/mp4", ...extra },
@@ -108,7 +108,7 @@ describe("store-remote-asset", () => {
         url: "https://cdn.example/v.mp4",
       }
     );
-    expect(status).toBe(503);
+    expect(outcome).toBe("RENDERER_UNAVAILABLE");
     expect(bucket.puts).toEqual([]);
   });
 
@@ -122,8 +122,8 @@ describe("store-remote-asset", () => {
       url: "https://a/b",
     },
   ])("rejects invalid parameters %#", async (params) => {
-    const { calls, status } = await storeAsset(imageResponse, params);
-    expect(status).toBe(400);
+    const { calls, outcome } = await storeAsset(imageResponse, params);
+    expect(outcome).toBe("INVALID_INPUT");
     expect(calls).toEqual([]);
   });
 });

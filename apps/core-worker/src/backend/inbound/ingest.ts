@@ -23,7 +23,6 @@ import { finalizeForUser } from "../writes/uploads/finalize";
 import {
   planPendingUpload,
   registerPendingUpload,
-  signPendingUpload,
 } from "../writes/uploads/mint";
 import {
   ATTACHMENT_CLAIM_TTL_MS,
@@ -39,8 +38,8 @@ import {
 // `inbound/http.ts`. `findSender` matches the verified sender to the one
 // live account whose sign-in address it is, with Save by email on (D1).
 // `ingestEmail` saves one email in its sender's vault: its body card, and a
-// pending upload for each attachment the Core Worker then PUTs and
-// finalizes; a redelivered email answers its receipt again. Each answer is
+// pending upload for each attachment the Core Worker's email handler then
+// writes to the bucket and finalizes; a redelivered email answers its receipt again. Each answer is
 // an HTTP status and body for the Core Worker's email handler
 // (src/inbound/serve.ts carries it there).
 
@@ -348,20 +347,10 @@ export const ingestEmail = async (
         await registerPendingUpload(bg, upload.fileKey);
       }
     }
-    const uploads = await Promise.all(
-      ingested.uploads.map(async (upload) => {
-        const signed = await signPendingUpload(bg.env, {
-          fileSize: upload.size,
-          key: upload.fileKey,
-          mimeType: upload.mimeType,
-        });
-        return {
-          fileKey: signed.fileKey,
-          index: upload.index,
-          uploadUrl: signed.uploadUrl,
-        };
-      })
-    );
+    const uploads = ingested.uploads.map((upload) => ({
+      fileKey: upload.fileKey,
+      index: upload.index,
+    }));
     return answer(200, {
       receiptKey: ingested.receiptId
         ? receiptKeyOf(userId, ingested.receiptId)

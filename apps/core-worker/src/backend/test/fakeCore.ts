@@ -1,4 +1,8 @@
-import type { DispatchItem } from "@teak/files-protocol";
+import {
+  type DispatchItem,
+  type FilesErrorCode,
+  FilesOpError,
+} from "@teak/files-protocol";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { backgroundContext } from "../background/context";
 import type { CoreBackground } from "../background/core";
@@ -15,7 +19,7 @@ import { TEAK_USER } from "./vaultScenario";
 
 export type CoreAnswer =
   | unknown
-  | { fail: string; status?: number }
+  | { fail: string }
   | ((params: Record<string, any>) => unknown);
 
 export interface FakeCore {
@@ -26,9 +30,7 @@ export interface FakeCore {
   env: () => ReadEnv & { CORE_BACKGROUND: CoreBackground };
 }
 
-const isFailure = (
-  answer: unknown
-): answer is { fail: string; status?: number } =>
+const isFailure = (answer: unknown): answer is { fail: string } =>
   Boolean(answer && typeof answer === "object" && "fail" in answer);
 
 export const fakeCore = (world: () => Scenario): FakeCore => {
@@ -40,35 +42,25 @@ export const fakeCore = (world: () => Scenario): FakeCore => {
       ({
         ...world().env,
         CORE: {
-          run: async ({
-            op,
-            params,
-          }: {
-            op: string;
-            params: Record<string, any>;
-          }) => {
+          run: async (op: string, params: Record<string, any>) => {
             core.calls.push({ op, params });
             const set = core.answers[op];
             const answer = typeof set === "function" ? await set(params) : set;
             if (answer === undefined) {
-              return {
-                envelope: {
-                  ok: false,
-                  error: { code: "INTERNAL", message: "no fake" },
-                },
-                status: 500,
-              };
+              throw new FilesOpError({
+                code: "INTERNAL",
+                detail: "no fake",
+                retryable: true,
+              });
             }
             if (isFailure(answer)) {
-              return {
-                envelope: {
-                  ok: false,
-                  error: { code: answer.fail, message: answer.fail },
-                },
-                status: answer.status ?? 400,
-              };
+              throw new FilesOpError({
+                code: answer.fail as FilesErrorCode,
+                detail: answer.fail,
+                retryable: true,
+              });
             }
-            return { envelope: { ok: true, data: answer }, status: 200 };
+            return answer;
           },
         },
         CORE_BACKGROUND: {

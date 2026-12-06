@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { FILES_PROTOCOL_VERSION } from "@teak/files-protocol";
-import { type FilesOpsEnv, runFilesOp } from "../ops";
+import type { FilesOpsEnv } from "../ops";
+import { runOp } from "../test/opsHarness";
 import { FakeBucket } from "../test/testsupport";
 
 const TOKEN_KEY = `key:${"a".repeat(64)}`;
@@ -15,19 +15,10 @@ class RecordingKv {
 }
 
 const purge = (env: Partial<FilesOpsEnv>, keys: unknown) =>
-  runFilesOp(
-    {
-      BUCKET: new FakeBucket() as unknown as R2Bucket,
-      FILES_SIGNING_SECRET: "secret",
-      ...env,
-    } as FilesOpsEnv,
-    "request-1",
-    {
-      op: "purge-edge-identity",
-      params: { keys },
-      version: FILES_PROTOCOL_VERSION,
-    },
-    undefined
+  runOp(
+    { BUCKET: new FakeBucket() as unknown as R2Bucket, ...env },
+    "purge-edge-identity",
+    { keys }
   );
 
 describe("purge-edge-identity", () => {
@@ -38,8 +29,7 @@ describe("purge-edge-identity", () => {
       [TOKEN_KEY, WORKOS_KEY]
     );
 
-    expect(answer.status).toBe(200);
-    expect(answer.envelope).toMatchObject({ ok: true, data: { purged: 2 } });
+    expect(answer.body).toMatchObject({ ok: true, data: { purged: 2 } });
     expect(kv.deleted).toEqual([TOKEN_KEY, WORKOS_KEY]);
   });
 
@@ -53,7 +43,7 @@ describe("purge-edge-identity", () => {
       keys
     );
 
-    expect(answer.status).toBe(400);
+    expect(answer.outcome).toBe("INVALID_INPUT");
     expect(kv.deleted).toEqual([]);
   });
 });

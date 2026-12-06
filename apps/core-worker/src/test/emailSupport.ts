@@ -80,57 +80,28 @@ export const testEnv = (
   BACKEND_INBOUND: inbound,
 });
 
-export interface RecordedRequest {
-  body: unknown;
-  headers: Headers;
-  method: string;
-  signal: AbortSignal | null;
-  url: string;
+export interface RecordedPut {
+  body: Uint8Array;
+  contentType: string;
+  key: string;
 }
 
 /**
- * A server that never answers. Like `fetch`, the request ends only when its
- * signal aborts; here every deadline has already passed, so a request with
- * one fails with a TimeoutError and one without it waits forever.
+ * Deps whose bucket records each attachment and runs `store` for it, which
+ * may throw to refuse or fail the write.
  */
-export const hang = (request: RecordedRequest): Promise<Response> =>
-  new Promise((_resolve, reject) => {
-    if (request.signal) {
-      queueMicrotask(() =>
-        reject(new DOMException("The operation timed out.", "TimeoutError"))
-      );
-    }
-  });
-
-const recordedBody = (body: RequestInit["body"]): unknown => {
-  if (typeof body === "string") {
-    return JSON.parse(body);
-  }
-  return body instanceof Uint8Array ? body : null;
-};
-
 export const fakeDeps = (
-  respond: (
-    request: RecordedRequest,
-    nth: number
-  ) => Response | Promise<Response>
+  store: (put: RecordedPut, nth: number) => void | Promise<void> = () =>
+    undefined
 ) => {
-  const requests: RecordedRequest[] = [];
+  const puts: RecordedPut[] = [];
   const sleeps: number[] = [];
-  const timeouts: number[] = [];
   const logs: Record<string, unknown>[] = [];
   const deps: Deps = {
-    fetch: async (input, init) => {
-      const rawBody = init?.body;
-      const request: RecordedRequest = {
-        body: recordedBody(rawBody),
-        headers: new Headers(init?.headers),
-        method: init?.method ?? "GET",
-        signal: init?.signal ?? null,
-        url: input,
-      };
-      requests.push(request);
-      return await respond(request, requests.length - 1);
+    putObject: async (key, body, contentType) => {
+      const put = { body, contentType, key };
+      puts.push(put);
+      await store(put, puts.length - 1);
     },
     log: (entry) => {
       logs.push(entry);
@@ -139,12 +110,8 @@ export const fakeDeps = (
       sleeps.push(ms);
       return Promise.resolve();
     },
-    timeout: (ms) => {
-      timeouts.push(ms);
-      return new AbortController().signal;
-    },
   };
-  return { deps, logs, requests, sleeps, timeouts };
+  return { deps, logs, puts, sleeps };
 };
 
 export const json = (status: number, body: unknown): Response =>

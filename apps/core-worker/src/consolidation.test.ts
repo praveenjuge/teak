@@ -25,8 +25,8 @@ describe("signed file operations", () => {
       }),
       envFor(bucket)
     );
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
+    expect(response.outcome).toBe("INVALID_INPUT");
+    expect(response.body).toMatchObject({
       error: { code: "INVALID_INPUT", retryable: false },
     });
   });
@@ -51,8 +51,8 @@ describe("signed file operations", () => {
       }),
       envFor(bucket)
     );
-    expect(indexed.status).toBe(200);
-    const page = (await indexed.json()) as {
+    expect(indexed.outcome).toBe("ok");
+    const page = indexed.body as {
       data: { sourceEtag: string; items: unknown[] };
     };
     expect(page.data.items).toEqual([
@@ -75,7 +75,7 @@ describe("signed file operations", () => {
       }),
       envFor(bucket)
     );
-    expect(extracted.status).toBe(200);
+    expect(extracted.outcome).toBe("ok");
     expect(bucket.storedBytes("users/u/import-job/item/file/a.txt")).toEqual(
       strToU8("Hello")
     );
@@ -87,6 +87,6 @@ describe("signed file operations", () => {
       }),
       envFor(bucket)
     );
-    expect(changed.status).toBe(409);
+    expect(changed.outcome).toBe("CONFLICT");
   });
 });

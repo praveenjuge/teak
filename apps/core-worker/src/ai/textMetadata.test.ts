@@ -21,7 +21,7 @@ describe("signed text/link metadata", () => {
       opCall("generate-text-metadata", { prompt: "A note" }),
       { ...env(run), AI_GATEWAY_ID: "teak-files" }
     );
-    expect(response.status).toBe(200);
+    expect(response.outcome).toBe("ok");
     expect(run.mock.calls[0][2]).toEqual({
       gateway: { collectLog: false, id: "teak-files", skipCache: true },
     });
@@ -42,8 +42,8 @@ describe("signed text/link metadata", () => {
         opCall("generate-text-metadata", { prompt }),
         env(run)
       );
-      expect(response.status).toBe(500);
-      expect(await response.text()).not.toContain(prompt);
+      expect(response.outcome).toBe("INTERNAL");
+      expect(JSON.stringify(response.body)).not.toContain(prompt);
       expect(logged.length).toBeGreaterThan(0);
       expect(JSON.stringify(logged)).not.toContain(prompt);
     } finally {
@@ -64,7 +64,7 @@ describe("signed text/link metadata", () => {
       opCall("generate-text-metadata", { prompt: "Private text" }),
       env(run)
     );
-    expect((await response.json()).data).toEqual({
+    expect(response.body.data).toEqual({
       ...result,
       validationRetryCount: 1,
       usage: { inputTokens: 18, outputTokens: 7 },
@@ -79,7 +79,7 @@ describe("signed text/link metadata", () => {
       opCall("generate-text-metadata", { prompt: "Private text" }),
       env(run)
     );
-    const envelope = await response.json();
+    const envelope = response.body;
     expect(envelope.error.aiFacts).toEqual({
       validationRetryCount: 2,
       usage: { inputTokens: 24, outputTokens: 6 },

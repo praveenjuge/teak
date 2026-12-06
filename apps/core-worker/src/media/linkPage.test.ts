@@ -58,12 +58,12 @@ const fetchPage = async (
   params: Record<string, unknown> = { selectors: SELECTORS, url: URL_ }
 ) => {
   const pool = fetcherPool(answer);
-  const { body, status } = await runOp(
+  const { body, outcome } = await runOp(
     { LINK_FETCHER: pool.namespace, LINK_FETCHER_INSTANCES: "2" },
     "fetch-link-page",
     params
   );
-  return { body, calls: pool.calls, status };
+  return { body, calls: pool.calls, outcome };
 };
 
 describe("fetch-link-page op", () => {
