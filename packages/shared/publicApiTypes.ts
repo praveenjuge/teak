@@ -5758,14 +5758,48 @@ export interface operations {
         };
         content: {
           "application/json": {
-            import:
-              | ({
-                  id: string;
-                  status: string;
-                } & {
-                  [key: string]: unknown;
-                })
-              | null;
+            import: {
+              id: string;
+              /** @enum {string} */
+              mode:
+                | "bookmarks"
+                | "pocket"
+                | "raindrop"
+                | "instapaper"
+                | "readwise"
+                | "omnivore"
+                | "linkwarden"
+                | "mymind"
+                | "csv"
+                | "links"
+                | "archive";
+              /** @enum {string} */
+              status:
+                | "uploading"
+                | "queued"
+                | "parsing"
+                | "importing"
+                | "completed"
+                | "failed"
+                | "canceled";
+              phase: string;
+              fileName: string;
+              fileSize: number;
+              /** @description The file's last change (Unix ms) */
+              fileLastModified: number;
+              parsedCount: number;
+              processedCount: number;
+              createdCount: number;
+              skippedCount: number;
+              failedCount: number;
+              /** @description Why a failed import stopped */
+              failureClass?: string;
+              /** @description A report of the items that failed can be downloaded */
+              reportAvailable: boolean;
+              createdAt: number;
+              updatedAt: number;
+              completedAt?: number;
+            } | null;
           };
         };
       };

@@ -56,7 +56,34 @@ export const ImportUpload = z.object({
 
 export const Canceled = z.object({ canceled: z.boolean() });
 
-export const Import = z.looseObject({ id: z.string(), status: z.string() });
+/** An import and how far it has got. */
+export const Import = z.object({
+  id: z.string(),
+  mode: z.enum(FILES_IMPORT_MODES),
+  status: z.enum([
+    "uploading",
+    "queued",
+    "parsing",
+    "importing",
+    "completed",
+    "failed",
+    "canceled",
+  ]),
+  phase: z.string(),
+  ...fileFacts,
+  parsedCount: z.number().int(),
+  processedCount: z.number().int(),
+  createdCount: z.number().int(),
+  skippedCount: z.number().int(),
+  failedCount: z.number().int(),
+  failureClass: z.string().optional().describe("Why a failed import stopped"),
+  reportAvailable: z
+    .boolean()
+    .describe("A report of the items that failed can be downloaded"),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  completedAt: z.number().optional(),
+});
 
 export const LatestImport = z.object({ import: Import.nullable() });
 

@@ -14,6 +14,7 @@ changelog:
 - Every card now carries the `title` Teak shows for it, the start of its text (`previewText`) and its image's shape (`aspectRatio`), in lists too. A single card also has an audio or video file's length (`fileDuration`) and an image's camera details (`imageExif`). Cards also say whether their title was typed by hand (`metadataTitleEdited`), and `GET /v1/cards/:cardId?includeTrashed=true` reads a card that's in Trash.
 - A folder's rule run now says how many cards it changed, each counted once (`changedCount`), next to `filedCount` and `taggedCount`.
 - For Teak's apps, `GET /v1/tags/summary` now documents each tag's `label`, how it was last typed, and `GET /v1/tags/operations/latest` returns a full tag operation.
+- `GET /v1/imports/latest` now documents every field of an import: its source, status, counts and whether a report of failed items is ready.
 
 ## Fixes
 
