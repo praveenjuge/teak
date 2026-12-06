@@ -2,6 +2,9 @@
 
 const API = "https://api.cloudflare.com/client/v4";
 
+/** The Cloudflare account that holds Teak's Workers, R2 buckets and Workers AI. */
+export const CLOUDFLARE_ACCOUNT_ID = "dd19e45b8f2f3cc0393cc2deb51fa27d";
+
 interface CloudflareResponse<T> {
   errors?: { message: string }[];
   result: T;

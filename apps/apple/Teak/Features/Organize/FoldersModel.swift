@@ -21,7 +21,7 @@ final class FoldersModel {
         task = Task {
             while !Task.isCancelled {
                 do {
-                    for try await value in backend.subscribe(ConvexFunctions.listFolders) {
+                    for try await value in backend.subscribe(AppFunctions.listFolders) {
                         folders = value
                         isLoaded = true
                     }
@@ -35,22 +35,22 @@ final class FoldersModel {
     func folder(_ id: String) -> Folder? { folders.first { $0.id == id } }
 
     func create(name: String, smartQuery: String? = nil) async throws -> Folder {
-        var args: ConvexArgs = ["name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines))]
+        var args: AppArgs = ["name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines))]
         if let smartQuery {
             args["kind"] = "smart"
             args["query"] = .string(smartQuery)
         }
-        return try await backend.mutation(ConvexFunctions.createFolder, args)
+        return try await backend.mutation(AppFunctions.createFolder, args)
     }
 
     func rename(_ folder: Folder, to name: String) async throws {
-        let _: Folder = try await backend.mutation(ConvexFunctions.updateFolder, [
+        let _: Folder = try await backend.mutation(AppFunctions.updateFolder, [
             "folderId": .string(folder.id), "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
         ])
     }
 
     func update(_ folder: Folder, name: String, query: String) async throws -> Folder {
-        try await backend.mutation(ConvexFunctions.updateFolder, [
+        try await backend.mutation(AppFunctions.updateFolder, [
             "folderId": .string(folder.id),
             "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
             "query": .string(query.trimmingCharacters(in: .whitespacesAndNewlines)),
@@ -58,16 +58,16 @@ final class FoldersModel {
     }
 
     func delete(_ folder: Folder) async throws {
-        let _: String = try await backend.mutation(ConvexFunctions.deleteFolder, ["folderId": .string(folder.id)])
+        let _: String = try await backend.mutation(AppFunctions.deleteFolder, ["folderId": .string(folder.id)])
     }
 
     func restore(_ folder: Folder) async throws {
-        let _: Folder = try await backend.mutation(ConvexFunctions.restoreFolder, ["folderId": .string(folder.id)])
+        let _: Folder = try await backend.mutation(AppFunctions.restoreFolder, ["folderId": .string(folder.id)])
     }
 
     func setFolders(cardId: String, folderIds: [String]) async throws {
-        let _: [String] = try await backend.mutation(ConvexFunctions.setCardFolders, [
-            "cardId": .string(cardId), "folderIds": .array(folderIds.map(ConvexValue.string)),
+        let _: [String] = try await backend.mutation(AppFunctions.setCardFolders, [
+            "cardId": .string(cardId), "folderIds": .array(folderIds.map(JSONValue.string)),
         ])
     }
 }

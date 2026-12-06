@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { unzipSync } from "fflate";
-import type { FakeHandler } from "../test/fakeConvex";
+import type { FakeHandler } from "../test/fakeGateway";
 import { createTestRun } from "../test/fakeRun";
 import type { createFakeStep } from "../test/fakeStep";
 import { makePng } from "../test/testsupport";
@@ -171,7 +171,7 @@ describe("runExport", () => {
       },
     });
 
-    expect(await runExport(test.run, { convex: test.convex })).toEqual({
+    expect(await runExport(test.run, { gateway: test.gateway })).toEqual({
       status: "failed",
     });
 
@@ -214,7 +214,7 @@ describe("runExport", () => {
       test.bucket.objects.set("users/u1/cards/c5/file/photo one.png", {
         bytes: makePng(2, 2),
       });
-      await runExport(test.run, { convex: test.convex });
+      await runExport(test.run, { gateway: test.gateway });
       return {
         artifact: test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array,
         job: backend.job,
@@ -252,7 +252,7 @@ describe("runExport", () => {
 
     expect(
       await runExport(test.run, {
-        convex: test.convex,
+        gateway: test.gateway,
         ops: async (spec) => {
           const outcome = await callFilesOp(test.env, spec);
           if (spec.op === "build-export") {

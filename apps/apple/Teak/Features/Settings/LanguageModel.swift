@@ -38,7 +38,7 @@ final class LanguageModel {
     func watch(_ backend: TeakBackend) async {
         while !Task.isCancelled {
             do {
-                for try await preferences in backend.subscribe(ConvexFunctions.getPreferences) {
+                for try await preferences in backend.subscribe(AppFunctions.getPreferences) {
                     await accept(preferences?.locale, backend: backend)
                 }
             } catch {}
@@ -90,7 +90,7 @@ final class LanguageModel {
     }
 
     private func save(_ next: String, backend: TeakBackend) async throws {
-        let _: AccountPreferences = try await backend.mutation(ConvexFunctions.setLocale, ["locale": .string(next)])
+        let _: AccountPreferences = try await backend.mutation(AppFunctions.setLocale, ["locale": .string(next)])
         lastSeen = next
     }
 

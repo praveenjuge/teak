@@ -1,7 +1,8 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  // Isolated development Worker: Convex dev (reminiscent-kangaroo-59) uses it,
-  // its own bucket, vector index and signing key. Deploy with
+  // Isolated development Worker, with its own bucket, vector index and
+  // signing key. No teak-api deployment binds it, so it runs no Workflows
+  // and serves no API or Save by email. Deploy with
   // `bun run deploy:development`; never add the production custom domain.
   "name": "core-worker-dev",
   "account_id": "dd19e45b8f2f3cc0393cc2deb51fa27d",
@@ -97,16 +98,6 @@
       "name": "teak-import-dev",
       "binding": "IMPORTS",
       "class_name": "ImportWorkflow"
-    },
-    {
-      "name": "teak-account-deletion-dev",
-      "binding": "ACCOUNT_DELETION",
-      "class_name": "AccountDeletionWorkflow"
-    },
-    {
-      "name": "teak-maintenance-dev",
-      "binding": "MAINTENANCE",
-      "class_name": "MaintenanceWorkflow"
     }
   ],
   "queues": {
@@ -148,17 +139,11 @@
   "analytics_engine_datasets": [
     { "binding": "AI_USAGE", "dataset": "teak_dev_ai_usage" }
   ],
-  // The development profile's schedules (`devSchedule` in
-  // packages/convex/cronSchedules.ts): hourly tasks every six hours and the
-  // AI backfill with the daily 02:00 tasks.
+  // The development profile's schedule (`devSchedule` in
+  // packages/shared/cronSchedules.ts) for the weekly sweep of uploads left
+  // pending in R2 (src/scheduled/cron.ts).
   "triggers": {
-    "crons": [
-      "0 2 * * *",
-      "0 3 * * *",
-      "0 4 * * 1",
-      "15 */6 * * *",
-      "45 */6 * * *"
-    ]
+    "crons": ["0 4 * * 1"]
   },
   "limits": {
     "cpu_ms": 300000,
@@ -171,7 +156,6 @@
     "AI_GATEWAY_ID": "teak-files-development",
     "MEDIA_RENDERER_INSTANCES": "2",
     "LINK_FETCHER_INSTANCES": "2",
-    "CONVEX_SITE_URLS": "https://reminiscent-kangaroo-59.convex.site",
     "FILES_PUBLIC_ORIGIN": "https://core-worker-dev.praveenjuge.workers.dev",
     // Save by email: Email Routing's catch-all rule for this domain sends
     // every message here, and only save@ (and save+anything@) is accepted.
@@ -183,11 +167,7 @@
   // deploy fails while any of them is missing. The optional AI_PAUSED and
   // LINK_FETCH_PAUSED switches aren't listed.
   "secrets": {
-    "required": [
-      "EMAIL_INBOUND_SIGNING_SECRET",
-      "FILES_SIGNING_SECRET",
-      "WORKFLOW_RPC_ROOT_SECRET"
-    ]
+    "required": ["FILES_SIGNING_SECRET"]
   },
   "observability": {
     "enabled": true,

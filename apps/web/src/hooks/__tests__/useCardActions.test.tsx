@@ -60,8 +60,8 @@ mock.module("sonner", () => ({
 }));
 
 const events: { name: string; properties: unknown }[] = [];
-const realAnalytics = await import("@teak/convex/shared/analytics");
-mock.module("@teak/convex/shared/analytics", () => ({
+const realAnalytics = await import("@teak/shared/analytics");
+mock.module("@teak/shared/analytics", () => ({
   ...realAnalytics,
   captureEvent: (name: string, properties: unknown) => {
     events.push({ name, properties });

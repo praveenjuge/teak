@@ -10,7 +10,6 @@ const originalEnv = {
   DEV: process.env.DEV,
   TEAK_DEV_APP_URL: process.env.TEAK_DEV_APP_URL,
   VITE_PUBLIC_API_URL: process.env.VITE_PUBLIC_API_URL,
-  VITE_PUBLIC_CONVEX_SITE_URL: process.env.VITE_PUBLIC_CONVEX_SITE_URL,
 };
 let environment: "alpha" | "beta" = "alpha";
 let tokenEndpointOverride: string | undefined;
@@ -19,7 +18,7 @@ const accessToken = "a".repeat(32);
 const refreshToken = "r".repeat(32);
 const developmentIssuer = "http://app.teak.localhost:7500";
 const workosBinding = {
-  siteUrl: "https://test.convex.site",
+  siteUrl: "https://api.test.example",
   issuer: "https://auth.test.workos.com",
   clientId: "client_chrome",
 };
@@ -29,7 +28,7 @@ let setAccessLevel: ReturnType<typeof mock>;
 
 beforeEach(() => {
   process.env.BROWSER = "chrome";
-  process.env.VITE_PUBLIC_CONVEX_SITE_URL = "https://test.convex.site";
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example";
   process.env.TEAK_DEV_APP_URL = developmentIssuer;
   delete process.env.DEV;
   environment = "alpha";
@@ -189,16 +188,16 @@ const installCredentialDatabase = () => {
 
 describe("Chrome OAuth background credentials", () => {
   test.each([
-    "http://test.convex.site",
+    "http://api.test.example",
     "https://127.0.0.1",
     "https://localhost:3211",
     "https://10.0.0.1",
-    "https://user:password@test.convex.site",
-    "https://test.convex.site/#credentials",
+    "https://user:password@api.test.example",
+    "https://api.test.example/#credentials",
   ])(
     "rejects unsafe configured API origin before sign-in: %s",
     async (origin) => {
-      process.env.VITE_PUBLIC_CONVEX_SITE_URL = origin;
+      process.env.VITE_PUBLIC_API_URL = origin;
       const transport = mock(() => Promise.resolve(tokenResponse()));
       globalThis.fetch = withDiscovery(transport as unknown as typeof fetch);
       const auth = await load();
@@ -239,9 +238,9 @@ describe("Chrome OAuth background credentials", () => {
       const authorize = new URL(webAuth.mock.calls[0]?.[0].url);
       expect(authorize.origin).toBe(issuer);
       expect(
-        storage[development ? `${tokenKey}:https://test.convex.site` : tokenKey]
+        storage[development ? `${tokenKey}:https://api.test.example` : tokenKey]
       ).toMatchObject({
-        siteUrl: "https://test.convex.site",
+        siteUrl: "https://api.test.example",
         issuer,
         clientId,
         userId: "owner",
@@ -571,10 +570,10 @@ test("with an API URL, requests go through it and count toward the badge's budge
   expect(apiRequestsInLastMinute()).toBe(before + 1);
 });
 
-test("a development build pointed at another API URL keeps its saved sign-in", async () => {
+test("a development build finds the sign-in saved for its API URL", async () => {
   process.env.DEV = "true";
   process.env.VITE_PUBLIC_API_URL = "https://teak.example.com/api";
-  const devKey = `${tokenKey}:https://test.convex.site`;
+  const devKey = `${tokenKey}:https://teak.example.com/api`;
   storage[devKey] = {
     accessToken,
     refreshToken,
@@ -590,7 +589,6 @@ test("a development build pointed at another API URL keeps its saved sign-in", a
     )) as unknown as typeof fetch);
   const auth = await load();
 
-  // Storage is still named after the deployment's Convex site URL.
   expect(await send(auth)).toBe("sent");
   expect(storage[devKey]).toBeDefined();
 });
@@ -650,7 +648,7 @@ test("a credential from another client registration is never refreshed or sent o
     accessToken,
     refreshToken,
     expiresAt: Date.now() - 1,
-    siteUrl: "https://test.convex.site",
+    siteUrl: "https://api.test.example",
     issuer: "https://auth.beta.test.workos.com",
     clientId: "client_beta_chrome",
   };
@@ -886,7 +884,7 @@ test("sign-out while reading saved credentials prevents a nonexpired token from 
   await signOut;
   expect(network).toHaveBeenCalledTimes(1);
   expect(String(network.mock.calls[0]?.[0])).toBe(
-    "https://test.convex.site/v1/oauth/disconnect"
+    "https://api.test.example/v1/oauth/disconnect"
   );
   expect(storage[tokenKey]).toBeUndefined();
 });
@@ -925,7 +923,7 @@ test.each([204, 503, 200, 302])(
     };
     const network = mock((input, init) => {
       expect(String(input)).toBe(
-        "https://test.convex.site/v1/oauth/disconnect"
+        "https://api.test.example/v1/oauth/disconnect"
       );
       expect(new Headers(init?.headers).get("Authorization")).toBe(
         `Bearer ${accessToken}`
@@ -955,7 +953,7 @@ test.each([204, 503])(
       accessToken,
       refreshToken,
       expiresAt: 0,
-      siteUrl: "https://test.convex.site",
+      siteUrl: "https://api.test.example",
       issuer: "https://auth.test.workos.com",
       clientId: "client_chrome",
     };
@@ -1032,7 +1030,7 @@ test.each([
       accessToken,
       refreshToken,
       expiresAt: 0,
-      siteUrl: "https://test.convex.site",
+      siteUrl: "https://api.test.example",
       issuer: "https://auth.test.workos.com",
       clientId: "client_chrome",
     };

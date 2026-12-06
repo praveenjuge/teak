@@ -1,5 +1,5 @@
-import { formatSearchQualifier } from "@teak/convex/shared";
-import type { CardType } from "@teak/convex/shared/constants";
+import { formatSearchQualifier } from "@teak/shared";
+import type { CardType } from "@teak/shared/constants";
 import { useCallback } from "react";
 
 export interface UseCardModalFilterActionsOptions {

@@ -12,11 +12,10 @@ configuration") and `apps/docs/content/docs/(open-source)/self-hosting.mdx`.
 
 | Owner | Values | Examples |
 | --- | --- | --- |
-| Convex dashboard | The Convex deployment kept for old app builds | `OLD_BUILDS_MUST_UPDATE` |
 | Workers Builds (`teak-app`, `teak-site`) | Web app and docs build values | `VITE_PUBLIC_*`, `POSTHOG_CLI_*` |
 | Wrangler / Cloudflare | Worker vars, secrets, bindings (teak-api, the Core Worker, `teak-app`) | `FILES_SIGNING_SECRET`, `BUCKET` |
 | GitHub variables | Non-secret CI values | release SHAs, origins |
-| GitHub environment secrets | CI credentials | `CONVEX_DEPLOY_KEY` |
+| GitHub environment secrets | CI credentials | store and registry tokens |
 | Target dotenv file | Local-only values | `apps/web/.env.local` |
 
 One credential, one writer: a value in several providers names its sync
@@ -64,32 +63,33 @@ exists but serves nothing; delete it only with the owner's OK.
 Secrets go on each Worker (add `--config development/wrangler.jsonc` for
 development) with `bunx wrangler secret put <NAME>`:
 
-- `FILES_SIGNING_SECRET`, shared with its Convex deployment and teak-api.
-- `WORKFLOW_RPC_ROOT_SECRET`. Each Convex deployment it serves holds only its
-  own `WORKFLOW_RPC_SECRET`, derived with
-  `bun scripts/cloudflare/workflow-rpc-secret.ts`, never shared between
-  development and production (Core Worker README, "Background work").
-- `EMAIL_INBOUND_SIGNING_SECRET`, development only: one per environment, also
-  in that Convex deployment. Production sends mail to teak-api over
-  `TEAK_API_INBOUND` and no longer holds it ("Save by email" in
-  `apps/core-worker/README.md`).
+- `FILES_SIGNING_SECRET`, shared with teak-api.
+- `WORKFLOW_RPC_ROOT_SECRET` and (development only)
+  `EMAIL_INBOUND_SIGNING_SECRET` signed the Core Worker's traffic with Convex
+  deployments. No Wrangler config requires them and nothing reads them.
+  Delete them only with the owner's OK.
 
 The production Worker's `ANALYTICS_API_TOKEN`, `EMAIL_INBOUND_SIGNING_SECRET`
 and both `TEAK_API_SHADOW_*` secrets were deleted on Dec 6, 2026.
 
-### Convex, kept for old builds
+### Convex values pending removal
 
-Convex serves no accounts; it stays deployed so old builds see "Update
-Teak". `MINIMUM_APPLE_APP_VERSION` and `MINIMUM_ANDROID_APP_VERSION` live in
-Convex env (`auth:getAuthMode`) and teak-api's vars; keep them equal. Builds
-before 1.0.98 call Convex directly: with `OLD_BUILDS_MUST_UPDATE=true`, their
-signed-in calls answer `UPDATE_REQUIRED` unless the WorkOS session has called
-the app API first (`appApiSessions`). Production: 1.0.99 and `true`. To undo,
-`bunx convex env remove OLD_BUILDS_MUST_UPDATE --prod` and restore the
-earlier minimums on both sides. Leave `NEW_ACCOUNT_BACKEND=cloudflare` set.
-The production Core Worker no longer calls Convex for API, MCP, rate-limit
-identity or Save by email traffic (all go to teak-api over service bindings),
-but still runs Convex's background work for `CONVEX_SITE_URLS`.
+The production Convex deployment still runs, untouched: it serves no
+accounts and tells builds before 1.0.98 to update. Nothing in the repo
+deploys to it, reads it or watches it, and deleting it is a separate step on
+the owner's OK. Until then these stay where they are, unused by the repo and
+pending removal on the owner's OK:
+
+- `CONVEX_DEPLOY_KEY`, the GitHub environment secret the old Backend Deploy
+  workflow used, and any copy in cloud agent environments.
+- The Convex deployments' own env (`OLD_BUILDS_MUST_UPDATE`,
+  `NEW_ACCOUNT_BACKEND`, the app minimums, `WORKFLOW_RPC_SECRET`,
+  `FILES_SIGNING_SECRET`, WorkOS and Polar values). Don't change them: old
+  builds still read the minimums there.
+- The Core Worker secrets named above.
+
+The app minimums that count now are teak-api's `MINIMUM_APPLE_APP_VERSION`
+and `MINIMUM_ANDROID_APP_VERSION` vars.
 
 ## Rules set outside the repository
 
@@ -101,8 +101,6 @@ but still runs Convex's background work for `CONVEX_SITE_URLS`.
 
 ## Cloud credentials and OIDC
 
-- `CONVEX_DEPLOY_KEY` (Backend Deploy) stays: Convex has no OIDC option. It
-  is scoped to that workflow's `env` block.
 - Workers Builds deploys need no repository credential. App Store and Chrome
   Web Store use vendor JWT/OAuth flows with no OIDC option.
 
@@ -127,16 +125,15 @@ but still runs Convex's background work for `CONVEX_SITE_URLS`.
 The local stack's Core Worker runs in workerd with local R2; with the
 developer's own `wrangler login` it uses Teak's development Workers AI,
 Browser Rendering and Vectorize, otherwise fakes (`development.mdx`).
-The Convex dev deployment has its own Core Worker, `core-worker-dev`
+The development Core Worker, `core-worker-dev`
 (`apps/core-worker/development/wrangler.jsonc`,
-`https://core-worker-dev.praveenjuge.workers.dev`, trusted by dev web builds
-without `VITE_PUBLIC_FILES_BASE`), with the `teak-files-development-20261006`
-bucket, `teak-dev-cards-0` index, `dev/` prefix and its own secrets.
+`https://core-worker-dev.praveenjuge.workers.dev`), has the
+`teak-files-development-20261006` bucket, `teak-dev-cards-0` index, `dev/`
+prefix and its own secrets. It binds no teak-api, so it processes no cards
+and Email Routing on `in-dev.teakvault.com` reaches no backend; drive those
+on the local stack.
 
 - `bun run check:cloudflare` (without `--only`) blocks a dev signing key
   equal to production's, or a mix with the older shared state.
 - `bun run deploy:development` in `apps/core-worker` deploys it.
-- `bun run sync:cloudflare-dev --isolated` writes
-  `apps/core-worker/development/.dev.vars`; `bun run dev core` runs it
-  locally.
 - Never copy production credentials into development.

@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
-import type { FunctionArgs } from "convex/server";
+import type { FunctionArgs } from "@teak/shared/appApi";
+import { api } from "@teak/shared/appApi";
 import { useMemo } from "react";
 import type { OptimisticUpdate } from "@/lib/optimisticStore";
 import { useMutation } from "@/lib/queryHooks";

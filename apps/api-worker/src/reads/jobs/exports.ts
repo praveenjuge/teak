@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   buildFileSigningPayload,
   filesExportKeyRoot,
@@ -6,6 +5,7 @@ import {
   hmacSha256Hex,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import { desc, eq } from "drizzle-orm";
 import { exportJobs } from "../../vault/schema";
 import type { ReadContext } from "../context";

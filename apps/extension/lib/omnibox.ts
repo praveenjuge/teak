@@ -1,9 +1,6 @@
-import { truncateCodePoints } from "@teak/convex/shared/utils/codePoints";
-import {
-  cardSiteHost,
-  hostForDisplay,
-} from "@teak/convex/shared/utils/urlHost";
 import type { TeakTranslator } from "@teak/i18n";
+import { truncateCodePoints } from "@teak/shared/utils/codePoints";
+import { cardSiteHost, hostForDisplay } from "@teak/shared/utils/urlHost";
 import { TeakApiError, type TeakClient } from "teak-sdk";
 
 export const OMNIBOX_KEYWORD = "teak";

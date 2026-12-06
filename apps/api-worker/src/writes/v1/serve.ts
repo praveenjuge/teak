@@ -1,4 +1,4 @@
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { EXPORT_V1_WRITES } from "../../background/exports/app";
 import {
   UPLOAD_V1_FAILURE_MESSAGES,
@@ -19,13 +19,13 @@ import {
   type V1WriteCall,
 } from "./cards";
 
-// A `/v1` write answered as Convex's router answers one: a handler's own
-// refusal with its status, a ConvexError as `mapConvexErrorToResponse` maps
-// it (its own status table, RATE_LIMITED with Retry-After), and anything
-// else as the API's JSON 500 with the operation's failure message.
+// How a `/v1` write is answered: a handler's own refusal with its status,
+// an app error (`appError`) by `V1_ERROR_STATUS` (RATE_LIMITED with
+// Retry-After), and anything else as the API's JSON 500 with the
+// operation's failure message.
 
-/** `CONVEX_ERROR_STATUS`: the codes the public API answers with more than 400. */
-const CONVEX_ERROR_STATUS: Partial<Record<string, number>> = {
+/** `V1_ERROR_STATUS`: the codes the public API answers with more than 400. */
+const V1_ERROR_STATUS: Partial<Record<string, number>> = {
   CONFLICT: 409,
   FOLDER_LIMIT: 409,
   HIGHLIGHT_LIMIT: 409,
@@ -90,7 +90,7 @@ const failure = (error: unknown, fallbackMessage: string): ReadResponse => {
       });
     }
     return respond({
-      status: CONVEX_ERROR_STATUS[code] ?? 400,
+      status: V1_ERROR_STATUS[code] ?? 400,
       body: { code, error: message },
     });
   }

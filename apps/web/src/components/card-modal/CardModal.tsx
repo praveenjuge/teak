@@ -1,7 +1,7 @@
-import type { CardType } from "@teak/convex/shared/constants";
-import { doneActionLabel } from "@teak/convex/shared/linkCategories";
-import { urlHostForDisplay } from "@teak/convex/shared/utils/urlHost";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import type { CardType } from "@teak/shared/constants";
+import { doneActionLabel } from "@teak/shared/linkCategories";
+import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";

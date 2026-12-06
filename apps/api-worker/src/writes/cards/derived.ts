@@ -1,7 +1,7 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { isHiddenTagList } from "@teak/convex/shared/tags";
-import { cardSiteHost } from "@teak/convex/shared/utils/urlHost";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
+import type { Doc } from "@teak/shared/model";
+import { isHiddenTagList } from "@teak/shared/tags";
+import { cardSiteHost } from "@teak/shared/utils/urlHost";
+import { urlKey } from "@teak/shared/utils/urlKey";
 
 // `card/derivedFields.ts`: the fields every card stores only so an index can
 // find it (its site, its link's key for duplicate checks, whether a hidden

@@ -1,5 +1,5 @@
 import { QueryClient, type QueryKey } from "@tanstack/react-query";
-import { ConvexError } from "convex/values";
+import { AppError } from "@teak/shared/appError";
 import { callAppFunction } from "./appApi";
 import { refreshWhenWorkSettles } from "./workInProgress";
 
@@ -19,7 +19,7 @@ export const appPagesKey = (name: string, args: Record<string, unknown>) =>
 
 export const isPagesKey = (key: QueryKey): boolean => key[3] === PAGES;
 
-/** One page request: Convex's `paginationOpts` without its page id. */
+/** One page request: `paginationOpts` without its page id. */
 export interface PageParam {
   cursor: string | null;
   numItems: number;
@@ -79,8 +79,8 @@ export const endWrite = (write: { apply?: PendingWrite }) => {
 
 /**
  * A first answer that arrived while writes were running, with their
- * optimistic updates applied, as Convex replays them on every answer until
- * the server confirms the write: the answer may predate the writes.
+ * optimistic updates applied again, as on every answer until the server
+ * confirms the write: the answer may predate the writes.
  */
 function withWritesInFlight<Result>(key: QueryKey, result: Result): Result {
   const updates = [...writesInFlight].flatMap(({ apply }) =>
@@ -140,7 +140,7 @@ export async function readAppFunction<Result>(
 }
 
 const shouldRetry = (failures: number, error: unknown) =>
-  !(error instanceof ConvexError || error instanceof StaleReadError) &&
+  !(error instanceof AppError || error instanceof StaleReadError) &&
   failures < 2;
 
 const makeQueryClient = () =>

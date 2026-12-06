@@ -1,13 +1,13 @@
+import { TEAK_API_EDGE_ORIGIN } from "@teak/files-protocol";
 import {
   APP_API_FUNCTIONS,
   appApiFunctionFor,
-} from "@teak/convex/shared/appApiContract";
+} from "@teak/shared/appApiContract";
 import {
   matchPublicApiOperation,
   type PublicApiOperationId,
-} from "@teak/convex/shared/publicApiContract";
-import { buildPublicApiOpenApi } from "@teak/convex/shared/publicApiOpenApi/document";
-import { TEAK_API_EDGE_ORIGIN } from "@teak/files-protocol";
+} from "@teak/shared/publicApiContract";
+import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
@@ -29,8 +29,7 @@ import { gatewayHeaders, respond } from "./v1/envelope";
 
 // The app API (`POST /app/<module>/<name>`) and `/v1` routes: every query
 // and GET, and the card writes (src/writes), each answered by its port
-// inside the caller's vault, as Convex answers it. A write not ported yet
-// answers 501.
+// inside the caller's vault. A function teak-api doesn't serve answers 501.
 //
 // `/v1` takes API keys, checked against D1, and WorkOS Connect tokens
 // (src/auth/v1Caller.ts). The MCP server (src/mcp) runs its tool calls
@@ -92,8 +91,8 @@ export const readRoutes = () => {
     () => new Response(null, { status: 204, headers: gatewayHeaders() })
   );
 
-  // The public API's OpenAPI document, the one Convex serves, listing this
-  // origin as its development server. Through the edge (Teak's own API) it
+  // The public API's OpenAPI document, listing this origin as its
+  // development server. Through the edge (Teak's own API) it
   // lists the public servers alone.
   routes.get("/openapi.json", (c) => {
     const origin = new URL(c.req.url).origin;
@@ -129,7 +128,7 @@ export const readRoutes = () => {
       return appJson(501, notServedBody(fn.name));
     }
     // Signed out (no token, or one that doesn't verify), a function runs as
-    // no one, as Convex runs it for a caller it can't verify.
+    // no one.
     const session = await sessionCaller(
       c.env,
       c.get("session") as WorkosSession | undefined,

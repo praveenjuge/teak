@@ -8,7 +8,7 @@ import {
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   createMemoryBucket,
   type FakeCard,
@@ -19,7 +19,6 @@ import {
   testJob,
   USER_ID,
 } from "../../test/cardProcessingKit";
-import { TEST_CONVEX_SITE_URL } from "../../test/fakeConvex";
 import type { OpCaller } from "../deps";
 import { callFilesOp } from "../filesOps";
 import { createWorkflowTelemetry, type WorkflowTelemetry } from "../telemetry";
@@ -83,7 +82,7 @@ const setup = (
   fields: Partial<FakeCard> | null,
   answers: Partial<Record<FilesOp, OpAnswer>> = {},
   envFields: Partial<Parameters<typeof testEnv>[0]> = {},
-  handlers: Parameters<typeof createCardConvex>[1] = {},
+  handlers: Parameters<typeof createCardGateway>[1] = {},
   network?: (url: string) => Response | undefined
 ) => {
   const card = fields ? makeCard({ content: "", ...fields }) : null;
@@ -98,7 +97,7 @@ const setup = (
         },
       }
     : {};
-  const convex = createCardConvex(card, handlers);
+  const gateway = createCardGateway(card, handlers);
   const fakes = createFakeOps(answers);
   const env = testEnv({
     AI: workersAi as never,
@@ -113,7 +112,7 @@ const setup = (
     spec.op === "generate-text-metadata" || spec.op === "generate-link-metadata"
       ? callFilesOp(env, spec)
       : fakes.ops(spec);
-  const job = testJob(env, testDeps(env, convex.fetcher, ops, pinned));
+  const job = testJob(env, testDeps(env, gateway.binding, ops, pinned));
   const generateWith = (
     telemetry: WorkflowTelemetry,
     cardType: string,
@@ -122,8 +121,8 @@ const setup = (
   const generate = (cardType: string, options: MetadataOptions = DEFER) =>
     generateWith(createWorkflowTelemetry(env), cardType, options);
   const saved = () =>
-    convex.callsTo("workflows/aiMetadata/mutations:updateCardAI").at(-1)?.args;
-  return { card, convex, fakes, generate, generateWith, saved, siteRequests };
+    gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI").at(-1)?.args;
+  return { card, gateway, fakes, generate, generateWith, saved, siteRequests };
 };
 
 beforeEach(() => {
@@ -244,7 +243,7 @@ describe("generating metadata", () => {
     await generate("text");
     expect(dataPoints).toHaveLength(1);
     expect(dataPoints[0]?.indexes).toEqual([USER_ID]);
-    expect(dataPoints[0]?.blobs?.[0]).toBe(TEST_CONVEX_SITE_URL);
+    expect(dataPoints[0]?.blobs?.[0]).toBe("teak-api");
   });
 
   test("no AI output completes the stage without tags", async () => {
@@ -547,9 +546,9 @@ describe("generating metadata", () => {
       fileMetadata: { fileName: "report.pdf", mimeType: "application/pdf" },
     };
 
-    test("a PDF's text is stored in R2 and its searchable prefix in Convex", async () => {
+    test("a PDF's text is stored in R2 and its searchable prefix in teak-api", async () => {
       const memory = createMemoryBucket();
-      const { convex, generate } = setup(
+      const { gateway, generate } = setup(
         pdfCard,
         {
           inspect: {
@@ -570,10 +569,10 @@ describe("generating metadata", () => {
         "Kestrel Freight agreed to net 30 days."
       );
       expect(
-        convex.callsTo("storage/ownership:registerObject")[0]?.args
+        gateway.callsTo("storage/ownership:registerObject")[0]?.args
       ).toEqual({ key, userId: USER_ID });
       expect(
-        convex.callsTo("card/documentText:saveDocumentText")[0]?.args
+        gateway.callsTo("card/documentText:saveDocumentText")[0]?.args
       ).toMatchObject({
         charCount: 38,
         key,
@@ -586,7 +585,7 @@ describe("generating metadata", () => {
 
     test("a scan's first pages are read for search, the summary and tags, and never stored as its text", async () => {
       const memory = createMemoryBucket();
-      const { convex, fakes, generate, saved } = setup(
+      const { gateway, fakes, generate, saved } = setup(
         pdfCard,
         {
           inspect: { data: { facts: { pageCount: 12 }, text: "" } },
@@ -611,7 +610,7 @@ describe("generating metadata", () => {
       });
       expect(aiPrompts[0]).toContain("Tenant: Dana Reyes");
       expect(memory.objects.size).toBe(0);
-      expect(convex.callsTo("card/documentText:saveDocumentText")).toEqual([]);
+      expect(gateway.callsTo("card/documentText:saveDocumentText")).toEqual([]);
     });
 
     test("on the step's last attempt, a scan that can't be read now is described without it and left unread", async () => {

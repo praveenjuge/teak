@@ -2,14 +2,10 @@ import { WORKFLOW_BINDINGS, type WorkflowName } from "@teak/files-protocol";
 import { type EnvVarSpec, spec } from "./env-contract-types.ts";
 
 const WORKFLOW_NOTES: Record<WorkflowName, string> = {
-  "account-deletion":
-    "Workflow deleting an account's data, stage by stage, with durable retries.",
   "card-processing":
     "Workflow running card processing (classify, link metadata, categorize, AI metadata, renderables, screenshot).",
   export: "Workflow building a data export ZIP.",
   import: "Workflow running a data import.",
-  maintenance:
-    "Workflow for the periodic card cleanup, export cleanup and orphan sweep.",
 };
 
 export const OPS_ENTRIES: EnvVarSpec[] = [
@@ -192,7 +188,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["cloudflare"],
     required: false,
-    note: "Which Cron Trigger schedules the Worker runs: `development` on the development Worker (hourly tasks every six hours, `devSchedule` in packages/convex/cronSchedules.ts). Unset runs production's schedules.",
+    note: "Which Cron Trigger schedules the Worker runs: `development` on a development Worker (hourly tasks every six hours, `devSchedule` in packages/shared/cronSchedules.ts). Unset runs production's schedules.",
   }),
   spec("LINK_FETCHER", {
     owners: ["@teak/core-worker"],
@@ -223,17 +219,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["cloudflare"],
     required: false,
-    note: "Host whose /api, /mcp and OAuth discovery paths the Worker proxies to teak-api (or Convex on self-host), set as a Wrangler var. Unset disables the proxy.",
-  }),
-  spec("API_UPSTREAM_ORIGIN", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
-    profiles: ["production"],
-    secret: false,
-    validation: "url",
-    providers: ["cloudflare"],
-    required: false,
-    note: "Self-host only: the Convex HTTP origin (convex.site) the API proxy forwards to and asks about API keys, set as a Wrangler var. Teak's own deployment binds TEAK_API_EDGE instead and leaves it unset.",
+    note: "Host whose /api, /mcp and OAuth discovery paths the Worker proxies to teak-api, set as a Wrangler var. Unset disables the proxy.",
   }),
   spec("API_WORKOS_ISSUER", {
     owners: ["@teak/core-worker"],
@@ -298,7 +284,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     providers: ["cloudflare"],
     required: false,
     kind: "binding",
-    note: "Service binding to teak-api's InboundEmail entrypoint: Save by email hands every message to teak-api through it. Unset (self-host), mail goes to Convex.",
+    note: "Service binding to teak-api's InboundEmail entrypoint: Save by email hands every message to teak-api through it.",
   }),
   spec("TEAK_API_EDGE", {
     owners: ["@teak/core-worker"],
@@ -309,7 +295,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     providers: ["cloudflare"],
     required: false,
     kind: "binding",
-    note: "Service binding to teak-api's EdgeRouter entrypoint: the edge proxy sends every API, MCP and Polar request to teak-api through it, and asks it who owns an API key or WorkOS token for its rate limits. Unset (self-host), the proxy sends both to API_UPSTREAM_ORIGIN.",
+    note: "Service binding to teak-api's EdgeRouter entrypoint: the edge proxy sends every API, MCP and Polar request to teak-api through it, and asks it who owns an API key or WorkOS token for its rate limits. Unset, the Worker serves no API.",
   }),
   spec("CARD_VECTORS_0", {
     owners: ["@teak/core-worker"],
@@ -333,36 +319,6 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     kind: "binding",
     note: "KV namespace keeping fetch-link-page results for a day, so a link many people save is fetched and rendered once.",
   }),
-  spec("CONVEX_SITE_URLS", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
-    profiles: ["preview", "production"],
-    secret: false,
-    validation: "string",
-    providers: ["cloudflare"],
-    required: false,
-    note: "Comma-separated Convex HTTP origins (convex.site) whose background work the Worker runs and calls back through the workflow RPC gateway, set as a Wrangler var. The first is primary; cron tasks run for each.",
-  }),
-  spec("WORKFLOW_RPC_ROOT_SECRET", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
-    profiles: ["preview", "production"],
-    secret: true,
-    validation: "string",
-    providers: ["wrangler-secret"],
-    required: false,
-    note: "Worker-only root of each Convex deployment's WORKFLOW_RPC_SECRET (HMAC of the deployment's convex.site origin). Never copy it to a Convex deployment; `bun scripts/cloudflare/workflow-rpc-secret.ts <origin>` prints a deployment's derived secret.",
-  }),
-  spec("WORKFLOW_RPC_SECRET", {
-    owners: ["@teak/convex"],
-    targets: ["convex"],
-    profiles: ["local", "preview", "production"],
-    secret: true,
-    validation: "string",
-    providers: ["convex-dashboard", "wrangler-secret"],
-    required: false,
-    note: "This deployment's own secret for workflow RPCs from the Core Worker and its dispatch proofs, derived from WORKFLOW_RPC_ROOT_SECRET and the deployment's origin by `bun scripts/cloudflare/workflow-rpc-secret.ts`. Unlike FILES_SIGNING_SECRET it differs between development and production. Unset, background work stays queued.",
-  }),
   spec("TEAK_API_ADMIN_TOKEN", {
     owners: ["@teak/api-worker"],
     targets: ["api-worker"],
@@ -373,16 +329,6 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: "Bearer token for teak-api's `/internal` operator routes (vault backups and restores). Unset, they answer 404; the local stack sets a local-only value.",
   }),
-  spec("NEW_ACCOUNT_BACKEND", {
-    owners: ["@teak/convex"],
-    targets: ["convex"],
-    profiles: ["production"],
-    secret: false,
-    validation: "string",
-    providers: ["convex-dashboard"],
-    required: false,
-    note: '`cloudflare` in production: Convex makes no new accounts and answers old builds "Update Teak". Every account is born on teak-api now; change it only on the owner\'s OK.',
-  }),
   spec("FILES_PUBLIC_ORIGIN", {
     owners: ["@teak/core-worker"],
     targets: ["core-worker"],
@@ -391,17 +337,17 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "url",
     providers: ["cloudflare"],
     required: false,
-    note: "The Worker's own public origin, set as a Wrangler var. The same value as the Convex deployment's FILES_BASE: the two names are kept because both are deployed config. Ops run in-process by workflows transform large images by URL through it.",
+    note: "The Worker's own public origin, set as a Wrangler var. The same value as teak-api's FILES_BASE. Ops run in-process by workflows transform large images by URL through it.",
   }),
   spec("AI_PAUSED", {
-    owners: ["@teak/convex", "@teak/core-worker"],
-    targets: ["convex", "core-worker"],
+    owners: ["@teak/api-worker", "@teak/core-worker"],
+    targets: ["api-worker", "core-worker"],
     profiles: ["preview", "production"],
     secret: true,
     validation: "string",
-    providers: ["convex-dashboard", "wrangler-secret"],
+    providers: ["wrangler-secret"],
     required: false,
-    note: "Kill switch: `true` pauses every AI step. On the Core Worker metadata waits for the AI backfill; on Convex search relevance is skipped before it reads its cache or spends a rate-limit token. Set it on both: `bunx wrangler secret put AI_PAUSED` and `bunx convex env set --prod AI_PAUSED true`; remove both to resume (`bunx convex env remove --prod AI_PAUSED`).",
+    note: "Kill switch: `true` pauses every AI step. On the Core Worker metadata waits for the AI backfill; on teak-api search relevance is skipped. Set it on both Workers with `bunx wrangler secret put AI_PAUSED`; delete both to resume.",
   }),
   spec("LINK_FETCH_PAUSED", {
     owners: ["@teak/core-worker"],
@@ -418,7 +364,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
       binding,
       WORKFLOW_NOTES[workflow as WorkflowName],
     ]),
-    ["OBJECT_DELETIONS", "Queue of storage objects Convex asked to delete."],
+    ["OBJECT_DELETIONS", "Queue of storage objects teak-api asked to delete."],
     [
       "AI_BACKFILL",
       "Queue of cards whose AI metadata the 6-hourly backfill regenerates.",

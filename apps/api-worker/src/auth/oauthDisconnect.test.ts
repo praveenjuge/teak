@@ -22,7 +22,7 @@ import * as vault from "../vault/schema";
 import { serveWrite, type WriteCall } from "../writes/serve";
 
 // `POST /v1/oauth/disconnect` on teak-api: a Connect grant disconnects
-// itself with its own token, as Convex's `workos/connectRevocation.ts` does.
+// itself with its own token.
 
 const authKit = await fakeAuthKit();
 const issuer = fakeConnectIssuer();

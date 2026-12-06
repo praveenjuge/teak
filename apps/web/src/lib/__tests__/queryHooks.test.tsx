@@ -13,7 +13,7 @@ import type { Root } from "react-dom/client";
 
 GlobalRegistrator.register({ url: "http://localhost:3000/" });
 
-const { api } = await import("@teak/convex");
+const { api } = await import("@teak/shared/appApi");
 const { act } = await import("react");
 const { createRoot, hydrateRoot } = await import("react-dom/client");
 const { renderToString: renderHtml } = await import("react-dom/server");

@@ -1,13 +1,13 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import {
   MAX_PINNED_CARDS,
   PIN_ERROR_CODES,
   PIN_ERROR_MESSAGES,
-} from "@teak/convex/shared/pins";
-import { isCardHidden } from "@teak/convex/shared/tags";
+} from "@teak/shared/pins";
+import { isCardHidden } from "@teak/shared/tags";
 import { asc, gte } from "drizzle-orm";
 import { cards } from "../../vault/schema";
-import { convexError, refuse, type WriteContext } from "../context";
+import { appError, refuse, type WriteContext } from "../context";
 
 // `card/pins.ts`: pinning a card to the top of the library, and the order of
 // the pins. Archiving or trashing a card unpins it, so every pin is an active
@@ -52,7 +52,7 @@ export const setCardPinned = (
   }
   const pins = readPinnedCards(ctx);
   if (pins.length >= MAX_PINNED_CARDS) {
-    throw convexError({
+    throw appError({
       code: PIN_ERROR_CODES.PIN_LIMIT_REACHED,
       message: PIN_ERROR_MESSAGES.PIN_LIMIT_REACHED,
       limit: MAX_PINNED_CARDS,

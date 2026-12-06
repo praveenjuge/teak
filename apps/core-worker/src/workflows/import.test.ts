@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { importStagedPartKey } from "@teak/convex/import/indexItems";
-import { CARD_ERROR_MESSAGES } from "@teak/convex/shared/constants";
+import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
+import { importStagedPartKey } from "@teak/shared/import/indexItems";
 import { strToU8, zipSync } from "fflate";
-import type { FakeHandler } from "../test/fakeConvex";
+import type { FakeHandler } from "../test/fakeGateway";
 import { createFakeQueue } from "../test/fakeQueue";
-import { createTestRun } from "../test/fakeRun";
+import { createTestRun, type WrapGateway } from "../test/fakeRun";
 import { runImport } from "./import";
 
 const USER_PREFIX = "users/0000abcd/cards";
@@ -81,7 +81,7 @@ const importBackend = (job: Record<string, unknown> = {}) => {
 const setup = (
   backend: ReturnType<typeof importBackend>,
   source?: Uint8Array,
-  wrapFetch?: (fetcher: typeof fetch) => typeof fetch
+  wrapGateway?: WrapGateway
 ) => {
   const queue = createFakeQueue();
   const test = createTestRun(
@@ -90,7 +90,7 @@ const setup = (
       env: { OBJECT_DELETIONS: queue.queue as never },
       handlers: backend.handlers,
       instanceId: "import-job-1",
-      wrapFetch,
+      wrapGateway,
     }
   );
   if (source) {
@@ -210,19 +210,19 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
   };
 };
 
+/** Runs the call, then loses teak-api's answer to the first `name` call. */
 const loseResponseOnce =
-  (name: string) =>
-  (fetcher: typeof fetch): typeof fetch => {
+  (name: string): WrapGateway =>
+  (call) => {
     let lost = false;
-    return (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const response = await fetcher(input, init);
-      const called = (JSON.parse(String(init?.body)) as { name: string }).name;
-      if (!lost && called === name) {
+    return async (vault, payload) => {
+      const answer = await call(vault, payload);
+      if (!lost && (payload as { name?: string }).name === name) {
         lost = true;
-        return new Response("upstream lost", { status: 503 });
+        throw new Error("teak-api answer lost");
       }
-      return response;
-    }) as typeof fetch;
+      return answer;
+    };
   };
 
 const partKey = (part: number) =>
@@ -268,7 +268,7 @@ describe("runImport", () => {
       loseResponseOnce("import/staging:recordPage")
     );
 
-    expect(await runImport(test.run, { convex: test.convex })).toEqual({
+    expect(await runImport(test.run, { gateway: test.gateway })).toEqual({
       status: "completed",
     });
 
@@ -300,7 +300,7 @@ describe("runImport", () => {
     );
     stageParts(test, [Array.from({ length: 7 }, (_, index) => note(index))]);
 
-    expect(await runImport(test.run, { convex: test.convex })).toEqual({
+    expect(await runImport(test.run, { gateway: test.gateway })).toEqual({
       status: "completed",
     });
 
@@ -323,7 +323,7 @@ describe("runImport", () => {
       [note(8)],
     ]);
 
-    expect(await runImport(test.run, { convex: test.convex })).toEqual({
+    expect(await runImport(test.run, { gateway: test.gateway })).toEqual({
       status: "canceled",
     });
 
@@ -347,7 +347,7 @@ describe("runImport", () => {
     const test = setup(backend);
     stageParts(test, [[note(0), note(1)]]);
 
-    expect(await runImport(test.run, { convex: test.convex })).toEqual({
+    expect(await runImport(test.run, { gateway: test.gateway })).toEqual({
       status: "failed",
     });
 

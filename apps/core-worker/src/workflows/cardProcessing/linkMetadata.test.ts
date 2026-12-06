@@ -7,7 +7,7 @@ import { createContainerPinnedFetch } from "../../media/pinnedHop";
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardConvex,
+  createCardGateway,
   createContainerNetwork,
   createFakeOps,
   createMemoryBucket,
@@ -19,6 +19,7 @@ import {
   testJob,
   USER_ID,
 } from "../../test/cardProcessingKit";
+import type { WrapGateway } from "../../test/fakeRun";
 import type { OpCaller } from "../deps";
 import { callFilesOp } from "../filesOps";
 import type { BackgroundEnv } from "../runtime";
@@ -82,13 +83,13 @@ const setup = (
     addresses?: string[];
     bucket?: R2Bucket;
     env?: Partial<BackgroundEnv>;
-    handlers?: Parameters<typeof createCardConvex>[1];
-    wrapConvexFetch?: (fetcher: typeof fetch) => typeof fetch;
+    handlers?: Parameters<typeof createCardGateway>[1];
+    wrapGateway?: WrapGateway;
     resolveDns?: (hostname: string) => Promise<string[]>;
     route?: (url: string) => Response | undefined;
   } = {}
 ) => {
-  const convex = createCardConvex(card, options.handlers);
+  const gateway = createCardGateway(card, options.handlers);
   const fakes = createFakeOps(answers);
   const network = createContainerNetwork(options.route ?? (() => undefined));
   const memory = createMemoryBucket();
@@ -101,7 +102,9 @@ const setup = (
     env,
     testDeps(
       env,
-      options.wrapConvexFetch?.(convex.fetcher) ?? convex.fetcher,
+      options.wrapGateway
+        ? { call: options.wrapGateway(gateway.binding.call) }
+        : gateway.binding,
       fakes.ops,
       {
         pinnedFetch: createContainerPinnedFetch(env),
@@ -112,14 +115,14 @@ const setup = (
     )
   );
   const saved = () =>
-    convex.callsTo("linkMetadata:updateCardMetadata").at(-1)?.args as
+    gateway.callsTo("linkMetadata:updateCardMetadata").at(-1)?.args as
       | {
           linkPreview: Record<string, any>;
           status: string;
         }
       | undefined;
   return {
-    convex,
+    gateway,
     fakes,
     fetch: () => fetchLinkMetadata(job),
     network,
@@ -183,7 +186,7 @@ describe("link metadata", () => {
   });
 
   test("registers the preview image's owner before storing it", async () => {
-    const { convex, fakes, fetch, saved } = setup(linkCard(), {
+    const { gateway, fakes, fetch, saved } = setup(linkCard(), {
       "fetch-link-page": await page(ARTICLE),
       "store-remote-asset": {
         data: { contentType: "image/jpeg", height: 1, stored: true, width: 1 },
@@ -198,34 +201,34 @@ describe("link metadata", () => {
       pageUrl: URL_,
       url: "https://cdn.example/cover.jpg",
     });
-    expect(convex.callsTo("storage/ownership:registerObject")[0]?.args).toEqual(
-      { key, userId: USER_ID }
-    );
+    expect(
+      gateway.callsTo("storage/ownership:registerObject")[0]?.args
+    ).toEqual({ key, userId: USER_ID });
     expect(saved()?.linkPreview.imageStorageKey).toBe(key);
   });
 
-  test("a Convex outage while saving retries instead of saving a failed preview", async () => {
+  test("a teak-api outage while saving retries instead of saving a failed preview", async () => {
     let refusals = 1;
-    const { convex, fetch } = setup(
+    const { gateway, fetch } = setup(
       linkCard(),
       {
         "fetch-link-page": await page(ARTICLE),
         "store-remote-asset": { data: { reason: "too_large", stored: false } },
       },
       {
-        wrapConvexFetch: (fetcher) => async (input, init) => {
-          const { name } = JSON.parse(String(init?.body)) as { name: string };
+        wrapGateway: (call) => async (vault, payload) => {
+          const { name } = payload as { name?: string };
           if (name === "linkMetadata:updateCardMetadata" && refusals > 0) {
             refusals -= 1;
-            return new Response("Bad Gateway", { status: 502 });
+            throw new Error("teak-api unavailable");
           }
-          return await fetcher(input, init);
+          return await call(vault, payload);
         },
       }
     );
 
-    await expect(fetch()).rejects.toThrow("convex_rpc_unavailable");
-    expect(convex.callsTo("linkMetadata:updateCardMetadata")).toHaveLength(0);
+    await expect(fetch()).rejects.toThrow("workflow_rpc_unavailable");
+    expect(gateway.callsTo("linkMetadata:updateCardMetadata")).toHaveLength(0);
   });
 
   describe("raw scrape", () => {
@@ -236,8 +239,8 @@ describe("link metadata", () => {
     const scrapeOf = (html: string) =>
       buildDebugRaw(buildSelectorResultsFromHtml(html, SCRAPE_ELEMENTS));
 
-    test("archives a large scrape in R2 and sends Convex only its reference", async () => {
-      const { convex, fetch, objects, saved } = setup(linkCard(), {
+    test("archives a large scrape in R2 and sends teak-api only its reference", async () => {
+      const { gateway, fetch, objects, saved } = setup(linkCard(), {
         "fetch-link-page": await page(LONG_PAGE),
       });
 
@@ -263,7 +266,9 @@ describe("link metadata", () => {
         title: "A long read",
       });
       expect(saved()?.linkPreview).not.toHaveProperty("raw");
-      const [registration] = convex.callsTo("storage/ownership:registerObject");
+      const [registration] = gateway.callsTo(
+        "storage/ownership:registerObject"
+      );
       expect(registration).toMatchObject({
         args: { key, userId: USER_ID },
         guard: { cardId: CARD_ID, rev: 1 },
@@ -271,14 +276,14 @@ describe("link metadata", () => {
     });
 
     test("a run an edit replaced writes neither the archive nor the preview", async () => {
-      const { convex, fetch, objects } = setup(
+      const { gateway, fetch, objects } = setup(
         linkCard(URL_, { processingRev: 2 }),
         { "fetch-link-page": await page(LONG_PAGE) }
       );
 
       await expect(fetch()).rejects.toThrow("stale_processing_revision");
       expect(objects.size).toBe(0);
-      expect(convex.callsTo("linkMetadata:updateCardMetadata")).toEqual([]);
+      expect(gateway.callsTo("linkMetadata:updateCardMetadata")).toEqual([]);
     });
   });
 
@@ -369,11 +374,11 @@ describe("link metadata", () => {
       ["a 429", { reason: "http_error", status: 429 }, /"type":"rate_limit"/],
       ["a failed connection", { reason: "fetch_failed" }, /fetch_failed/],
     ])("retries %s", async (_name, data, message) => {
-      const { convex, fetch } = setup(linkCard(), {
+      const { gateway, fetch } = setup(linkCard(), {
         "fetch-link-page": { data: { fetched: false, ...data } },
       });
       await expect(fetch()).rejects.toThrow(message);
-      expect(convex.callsTo("linkMetadata:updateCardMetadata")).toEqual([]);
+      expect(gateway.callsTo("linkMetadata:updateCardMetadata")).toEqual([]);
     });
   });
 
@@ -449,8 +454,8 @@ describe("link page cache on refresh", () => {
         : fakes.ops(spec);
     const process = async (refresh: boolean) => {
       const card = linkCard();
-      const convex = createCardConvex(card);
-      const deps = testDeps(env, convex.fetcher, ops, {
+      const gateway = createCardGateway(card);
+      const deps = testDeps(env, gateway.binding, ops, {
         pinnedFetch: createContainerPinnedFetch(env),
         resolveDns: () => Promise.resolve([PUBLIC]),
       });
@@ -459,7 +464,7 @@ describe("link page cache on refresh", () => {
         ...(refresh ? { refresh: true } : {}),
       };
       expect(await fetchLinkMetadata(job)).toEqual({ status: "success" });
-      const saved = convex.callsTo("linkMetadata:updateCardMetadata").at(-1)
+      const saved = gateway.callsTo("linkMetadata:updateCardMetadata").at(-1)
         ?.args as { linkPreview: { title?: string } };
       return saved.linkPreview.title;
     };

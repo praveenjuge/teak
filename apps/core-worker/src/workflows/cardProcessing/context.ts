@@ -1,5 +1,3 @@
-import { internal } from "@teak/convex/_generated/api";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
 import {
   buildCardObjectKey,
   type CardRunStage,
@@ -9,14 +7,20 @@ import {
   type WorkflowOriginParams,
 } from "@teak/files-protocol";
 import type { DnsResolver, PinnedFetch } from "@teak/files-protocol/ssrf";
-import type { FunctionArgs } from "convex/server";
+import type { FunctionArgs } from "@teak/shared/appApi";
+import { rpc } from "@teak/shared/appApi";
+import type { Doc, Id } from "@teak/shared/model";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
-import { batchOp, type ConvexRpc, createWorkflowRpc } from "../../convexRpc";
 import { createDohResolver } from "../../dns";
 import {
   createContainerPinnedFetch,
   createContainerStreamingFetch,
 } from "../../media/pinnedHop";
+import {
+  batchOp,
+  createWorkflowRpc,
+  type WorkflowRpc,
+} from "../../workflowRpc";
 import type { OpCaller } from "../deps";
 import { supersededReason } from "../errors";
 import { callFilesOp } from "../filesOps";
@@ -26,8 +30,8 @@ import { PODCAST_LOOKUP_MAX_BYTES } from "./podcastFeed/resolveEnclosure";
 
 export interface CardProcessingDeps {
   aiGate: AiGateReader;
-  convex: ConvexRpc;
   filesOp: OpCaller;
+  gateway: WorkflowRpc;
   pinnedFetch: PinnedFetch;
   podcastFetch: { episode: PinnedFetch; feed: PinnedFetch };
   resolveDns: DnsResolver;
@@ -38,10 +42,10 @@ export const createCardProcessingDeps = (
   origin: WorkflowOriginParams,
   overrides: Partial<CardProcessingDeps> = {}
 ): CardProcessingDeps => {
-  const convex = overrides.convex ?? createWorkflowRpc(env, origin);
+  const gateway = overrides.gateway ?? createWorkflowRpc(env, origin);
   return {
     aiGate: overrides.aiGate ?? createAiGateReader(env),
-    convex,
+    gateway,
     filesOp: overrides.filesOp ?? ((spec) => callFilesOp(env, spec)),
     pinnedFetch: overrides.pinnedFetch ?? createContainerPinnedFetch(env),
     podcastFetch: overrides.podcastFetch ?? {
@@ -61,7 +65,7 @@ export interface CardJob {
   cardId: Id<"cards">;
   deps: CardProcessingDeps;
   env: BackgroundEnv;
-  /** The backend the run reads and writes (a Convex deployment or a vault). */
+  /** The vault the run reads and writes. */
   origin: WorkflowOriginParams;
   refresh?: boolean;
   rev: number;
@@ -79,7 +83,7 @@ export const guardOf = (job: CardJob) => ({
 });
 
 export const loadCard = (job: CardJob): Promise<LoadedCard | null> =>
-  job.deps.convex.query(internal.card.processingRpc.getCardForProcessing, {
+  job.deps.gateway.query(rpc.card.processingRpc.getCardForProcessing, {
     cardId: job.cardId,
   }) as Promise<LoadedCard | null>;
 
@@ -90,12 +94,12 @@ export const loadCard = (job: CardJob): Promise<LoadedCard | null> =>
  */
 export type HeldWrite =
   | {
-      args: FunctionArgs<typeof internal.linkMetadata.updateCardMetadata>;
+      args: FunctionArgs<typeof rpc.linkMetadata.updateCardMetadata>;
       kind: "link_metadata";
     }
   | {
       args: FunctionArgs<
-        typeof internal.workflows.steps.categorization.mutations.updateCategorization
+        typeof rpc.workflows.steps.categorization.mutations.updateCategorization
       >;
       kind: "categorization";
     };
@@ -109,9 +113,9 @@ export const fitsHeld = (write: HeldWrite) =>
 
 const heldOp = (write: HeldWrite) =>
   write.kind === "link_metadata"
-    ? batchOp.mutation(internal.linkMetadata.updateCardMetadata, write.args)
+    ? batchOp.mutation(rpc.linkMetadata.updateCardMetadata, write.args)
     : batchOp.mutation(
-        internal.workflows.steps.categorization.mutations.updateCategorization,
+        rpc.workflows.steps.categorization.mutations.updateCategorization,
         write.args
       );
 
@@ -126,18 +130,18 @@ export const loadAndMark = async (
   held: readonly HeldWrite[] = []
 ): Promise<LoadedCard | null> => {
   try {
-    const results = await job.deps.convex.batch(
+    const results = await job.deps.gateway.batch(
       [
         ...held.map(heldOp),
-        batchOp.query(internal.card.processingRpc.getCardForProcessing, {
+        batchOp.query(rpc.card.processingRpc.getCardForProcessing, {
           cardId: job.cardId,
         }),
         ...(stages.length > 0
           ? [
-              batchOp.mutation(
-                internal.card.processingRpc.markStagesInProgress,
-                { cardId: job.cardId, stages }
-              ),
+              batchOp.mutation(rpc.card.processingRpc.markStagesInProgress, {
+                cardId: job.cardId,
+                stages,
+              }),
             ]
           : []),
       ],
@@ -156,8 +160,8 @@ export const markInProgress = async (
   job: CardJob,
   stages: CardRunStage[]
 ): Promise<void> => {
-  await job.deps.convex.mutation(
-    internal.card.processingRpc.markStagesInProgress,
+  await job.deps.gateway.mutation(
+    rpc.card.processingRpc.markStagesInProgress,
     { cardId: job.cardId, stages },
     guardOf(job)
   );
@@ -207,15 +211,15 @@ export const ensureObjectsOwnership = async (
     const registered =
       chunk.length === 1
         ? [
-            await job.deps.convex.mutation(
-              internal.storage.ownership.registerObject,
+            await job.deps.gateway.mutation(
+              rpc.storage.ownership.registerObject,
               { key: chunk[0] as string, userId },
               guardOf(job)
             ),
           ]
-        : await job.deps.convex.batch(
+        : await job.deps.gateway.batch(
             chunk.map((key) =>
-              batchOp.mutation(internal.storage.ownership.registerObject, {
+              batchOp.mutation(rpc.storage.ownership.registerObject, {
                 key,
                 userId,
               })

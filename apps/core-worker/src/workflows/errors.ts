@@ -12,7 +12,7 @@ const messageOf = (error: unknown): string =>
   errorMessage(error).replace(ERROR_NAME_PREFIX, "");
 
 /**
- * Why Convex refused a guarded write (`convexRpc` throws the code first in
+ * Why teak-api refused a guarded write (`workflowRpc` throws the code first in
  * the message): the card is gone, or newer work replaced the run. Null for
  * any other error.
  */

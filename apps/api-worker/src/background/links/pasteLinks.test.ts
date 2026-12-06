@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
-import { convexToJson, type Value } from "convex/values";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { asc, eq, lte } from "drizzle-orm";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import {
@@ -23,8 +23,8 @@ import {
 } from "./pasteLinks";
 
 // `card/pasteLinks.ts` on teak-api: a paste saves its first ten links in
-// the write that starts it, then batch by batch as vault tasks, as Convex
-// does with scheduled mutations; its answers and the job's counts match.
+// the write that starts it, then batch by batch as vault tasks; its answers
+// and the job's counts match.
 
 let world: Scenario;
 // Real time: writes made through the routes (`writeApp`) run at it.
@@ -57,7 +57,7 @@ const callApp = async (name: AppApiFunctionName, args: unknown, now = NOW) => {
       const result = await runWrite(world.writeStores, prepare(now), (ctx) =>
         write.run(ctx, parsed.args)
       );
-      response = appAnswer(200, convexToJson((result ?? null) as Value));
+      response = appAnswer(200, toWireJson((result ?? null) as Value));
     } catch (error) {
       response = appFailure(error, "write");
     }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { FilesOp } from "../../opSpecs";
 import {
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -31,12 +31,12 @@ const setup = (
   >,
   envFields: Parameters<typeof testEnv>[0] = {}
 ) => {
-  const convex = createCardConvex(card);
+  const gateway = createCardGateway(card);
   const fakes = createFakeOps(answers);
   const env = testEnv(envFields);
-  const job = testJob(env, testDeps(env, convex.fetcher, fakes.ops));
+  const job = testJob(env, testDeps(env, gateway.binding, fakes.ops));
   const saved = () =>
-    convex.callsTo("workflows/aiMetadata/mutations:updateCardAI").at(-1);
+    gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI").at(-1);
   return { fakes, read: () => readLinkImageText(job), saved };
 };
 

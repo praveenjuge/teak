@@ -10,7 +10,7 @@ public struct IndexedCard: Hashable, Sendable {
     public let previewText: String?
     public let url: URL?
     public let thumbnailURL: URL?
-    /// Milliseconds since 1970, as Convex writes `_creationTime`.
+    /// Milliseconds since 1970, as the backend writes `_creationTime`.
     public let creationTime: Double
 
     static let previewLength = 280
@@ -31,7 +31,7 @@ public struct IndexedCard: Hashable, Sendable {
     }
 
     /// A card read whole, titled as `cardDisplayTitle` titles it
-    /// (`packages/convex/shared/cardTitle.ts`).
+    /// (`packages/shared/cardTitle.ts`).
     public init?(_ card: Card, includeArchived: Bool = false) {
         guard !card.deleted, includeArchived || !card.archived, !HiddenTags.isHiddenTagList(card.tags) else { return nil }
         let text = card.type == .audio ? card.aiTranscript : CardLinks.tokensToText(card.content)
@@ -142,9 +142,9 @@ public enum CardIndex {
     /// text as typed, newest first without it. Archived cards come only when
     /// asked for, since the backend lists either them or the rest.
     public static func searchArgs(_ text: String, archivedOnly: Bool = false, limit: Int = searchLimit,
-                                  cursor: String? = nil) -> ConvexArgs {
-        var args: ConvexArgs = [
-            "paginationOpts": ["numItems": .number(Double(limit)), "cursor": cursor.map(ConvexValue.string) ?? .null],
+                                  cursor: String? = nil) -> AppArgs {
+        var args: AppArgs = [
+            "paginationOpts": ["numItems": .number(Double(limit)), "cursor": cursor.map(JSONValue.string) ?? .null],
         ]
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { args["searchQuery"] = .string(text) }
         if archivedOnly { args["showArchivedOnly"] = true }

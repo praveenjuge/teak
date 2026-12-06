@@ -1,5 +1,11 @@
-import type { CardCreationSource } from "@teak/convex/shared/analytics";
-import type { CardType } from "@teak/convex/shared/constants";
+import {
+  buildCardObjectKey,
+  type FilesFinalizeImageResult,
+  filesCardKeyPrefix,
+  parseFilesKeyPrefix,
+} from "@teak/files-protocol";
+import type { CardCreationSource } from "@teak/shared/analytics";
+import type { CardType } from "@teak/shared/constants";
 import {
   type FileFormat,
   FileFormatValidationError,
@@ -9,21 +15,15 @@ import {
   MAX_FILE_SIZE,
   validateFileFormat,
   validateFileName,
-} from "@teak/convex/shared/fileFormats";
+} from "@teak/shared/fileFormats";
 import {
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,
-} from "@teak/convex/shared/markdown";
+} from "@teak/shared/markdown";
 import {
   buildInitialProcessingStatus,
   stageCompleted,
-} from "@teak/convex/shared/processingStatus";
-import {
-  buildCardObjectKey,
-  type FilesFinalizeImageResult,
-  filesCardKeyPrefix,
-  parseFilesKeyPrefix,
-} from "@teak/files-protocol";
+} from "@teak/shared/processingStatus";
 import { eq } from "drizzle-orm";
 import type { BackgroundContext } from "../../background/context";
 import { callCoreOp, isCoreConfigured } from "../../background/core";
@@ -344,7 +344,7 @@ const deleteObject = (bg: BackgroundContext, key: string) =>
 
 /**
  * `finalizeForUser`: moves the vault owner's upload to its card's key, checks
- * it is what it claimed, and makes the card. Refusals carry Convex's codes.
+ * it is what it claimed, and makes the card. Refusals carry the app's codes.
  */
 export const finalizeForUser = async (
   bg: BackgroundContext,

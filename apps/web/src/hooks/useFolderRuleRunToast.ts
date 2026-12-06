@@ -1,6 +1,6 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
 import { useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";

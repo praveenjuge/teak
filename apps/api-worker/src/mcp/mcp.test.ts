@@ -7,13 +7,7 @@ import {
   expect,
   test,
 } from "bun:test";
-import { oauthProtectedResourceV1 } from "@teak/convex/mcp/httpServer";
-import {
-  buildProtectedResourceMetadata,
-  healthzV1,
-  teakOAuthClients,
-} from "@teak/convex/publicApi/http/meta";
-import { TEAK_APP_RESOURCE_URI } from "@teak/convex/shared/mcp/appResource";
+import { TEAK_APP_RESOURCE_URI } from "@teak/shared/mcp/appResource";
 import { drizzle } from "drizzle-orm/d1";
 import { createApp } from "../app";
 import type { Env } from "../env";
@@ -34,13 +28,8 @@ import {
 } from "../test/vaultScenario";
 import { serveWrite, type WriteCall } from "../writes/serve";
 
-// OAuth discovery and the MCP server through the whole app. The discovery
-// documents are compared with what Convex's own handlers answer for the same
-// settings; the MCP server runs its tools against a vault, as `/v1` would.
-
-interface HttpAction {
-  _handler: (ctx: unknown, request: Request) => Promise<Response>;
-}
+// OAuth discovery and the MCP server through the whole app. The MCP server
+// runs its tools against a vault, as `/v1` would.
 
 const CONNECT_CLIENTS = {
   WORKOS_CONNECT_CLI_CLIENT_ID: "client_01TEAKAPICLICONNECT",
@@ -48,8 +37,8 @@ const CONNECT_CLIENTS = {
   WORKOS_CONNECT_CHROME_CLIENT_ID: "client_01TEAKAPICHROMECONNECT",
   WORKOS_CONNECT_FIREFOX_CLIENT_ID: "client_01TEAKAPIFIREFOXCONNECT",
 };
-// Convex reads its settings from `process.env`.
-const CONVEX_SETTINGS = {
+// Some settings are read from `process.env`.
+const PROCESS_SETTINGS = {
   WORKOS_AUTHKIT_DOMAIN: CONNECT_ISSUER,
   FILES_BASE: "https://files.example.test",
   ...CONNECT_CLIENTS,
@@ -64,7 +53,7 @@ const saved: Record<string, string | undefined> = {};
 
 beforeAll(() => {
   issuer.install();
-  for (const [name, value] of Object.entries(CONVEX_SETTINGS)) {
+  for (const [name, value] of Object.entries(PROCESS_SETTINGS)) {
     saved[name] = process.env[name];
     process.env[name] = value;
   }
@@ -101,7 +90,7 @@ const env = (extra: Partial<Env> = {}) =>
   ({
     WORKOS_CLIENT_ID: CLIENT_ID,
     GLOBAL_DB: world.d1,
-    ...CONVEX_SETTINGS,
+    ...PROCESS_SETTINGS,
     USER_VAULT: {
       getByName: () => ({
         serveRead: (call: ReadCall) => serveRead(world.stores, world.env, call),
@@ -121,36 +110,39 @@ describe("OAuth discovery", () => {
   test.each([
     "/.well-known/oauth-protected-resource",
     "/.well-known/oauth-protected-resource/mcp",
-  ])("%s is Convex's document", async (path) => {
+  ])("%s describes the MCP resource", async (path) => {
     const ours = await fetchApp(path);
-    const convex = await (
-      oauthProtectedResourceV1 as unknown as HttpAction
-    )._handler({}, new Request(`https://api.teakvault.com${path}`));
     expect(ours.status).toBe(200);
-    expect(await ours.json()).toEqual(await convex.json());
-    expect(await fetchApp(path).then((r) => r.json())).toEqual(
-      buildProtectedResourceMetadata()
-    );
+    expect(await ours.json()).toEqual({
+      resource: MCP_RESOURCE,
+      authorization_servers: [CONNECT_ISSUER],
+      bearer_methods_supported: ["header"],
+      scopes_supported: ["openid", "profile", "email", "offline_access"],
+      resource_name: "Teak",
+    });
     expect(ours.headers.get("Cache-Control")).toBe("public, max-age=300");
     expect(ours.headers.get("Access-Control-Allow-Headers")).toBe(
-      convex.headers.get("Access-Control-Allow-Headers")
+      "Content-Type, Authorization, Mcp-Session-Id, Mcp-Protocol-Version"
     );
   });
 
-  test("teak-oauth-clients.json is Convex's document", async () => {
-    const path = "/.well-known/teak-oauth-clients.json";
-    const ours = await fetchApp(path);
-    const convex = await (teakOAuthClients as unknown as HttpAction)._handler(
-      {},
-      new Request(`https://api.teakvault.com${path}`)
-    );
+  test("teak-oauth-clients.json names each app's Connect client", async () => {
+    const ours = await fetchApp("/.well-known/teak-oauth-clients.json");
     expect(ours.status).toBe(200);
-    const body = await ours.json();
-    expect(body).toEqual(await convex.json());
-    expect(body).toMatchObject({
+    expect(await ours.json()).toEqual({
+      primary: "workos",
       issuer: CONNECT_ISSUER,
+      clients: {
+        cli: CONNECT_CLIENTS.WORKOS_CONNECT_CLI_CLIENT_ID,
+        raycast: CONNECT_CLIENTS.WORKOS_CONNECT_RAYCAST_CLIENT_ID,
+        chrome: CONNECT_CLIENTS.WORKOS_CONNECT_CHROME_CLIENT_ID,
+        firefox: CONNECT_CLIENTS.WORKOS_CONNECT_FIREFOX_CLIENT_ID,
+        safari: CONNECT_CLIENTS.WORKOS_CONNECT_CLI_CLIENT_ID,
+      },
       resource: MCP_RESOURCE,
-      clients: { safari: CONNECT_CLIENTS.WORKOS_CONNECT_CLI_CLIENT_ID },
+      authorization_endpoint: `${CONNECT_ISSUER}/oauth2/authorize`,
+      token_endpoint: `${CONNECT_ISSUER}/oauth2/token`,
+      code_challenge_methods_supported: ["S256"],
     });
     expect(ours.headers.get("Cache-Control")).toBe("public, max-age=300");
   });
@@ -169,7 +161,7 @@ describe("OAuth discovery", () => {
     );
   });
 
-  test("answers 500 without a Connect issuer, as Convex's throw does", async () => {
+  test("answers 500 without a Connect issuer", async () => {
     const ours = await fetchApp(
       "/.well-known/oauth-protected-resource",
       {},
@@ -178,22 +170,19 @@ describe("OAuth discovery", () => {
     expect(ours.status).toBe(500);
   });
 
-  // The edge sends a request that names no account here (phase 15), so the
-  // public health check must answer as Convex's does.
-  test("GET /healthz is Convex's health check", async () => {
+  // The edge sends a request that names no account here.
+  test("GET /healthz answers without an account", async () => {
     const ours = await fetchApp("/healthz");
-    const convex = await (healthzV1 as unknown as HttpAction)._handler(
-      {},
-      new Request("https://api.teakvault.com/healthz")
-    );
     expect(ours.status).toBe(200);
-    expect(await ours.json()).toEqual(await convex.json());
+    expect(await ours.json()).toEqual({
+      status: "ok",
+      service: "teak-api",
+      version: "v1",
+    });
     expect(ours.headers.get("Content-Type")).toBe(
-      convex.headers.get("Content-Type")
+      "application/json; charset=utf-8"
     );
-    expect(ours.headers.get("Access-Control-Allow-Origin")).toBe(
-      convex.headers.get("Access-Control-Allow-Origin")
-    );
+    expect(ours.headers.get("Access-Control-Allow-Origin")).toBe("*");
     expect(ours.headers.get("X-Request-Id")).toBeTruthy();
   });
 });

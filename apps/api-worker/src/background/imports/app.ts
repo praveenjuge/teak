@@ -1,19 +1,19 @@
 import {
-  IMPORT_SOURCES,
-  type ImportMode,
-  importContentType,
-  importFileMatches,
-  importMaxBytes,
-} from "@teak/convex/shared/importSources";
-import {
   buildCardObjectKey,
   buildFileSigningPayload,
   FILES_IMPORT_MODES,
   hmacSha256Hex,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
+import {
+  IMPORT_SOURCES,
+  type ImportMode,
+  importContentType,
+  importFileMatches,
+  importMaxBytes,
+} from "@teak/shared/importSources";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { bucketedSignatureExpiry } from "../../reads/cards/fileUrls";
 import {
   type AccountContext,
@@ -379,7 +379,7 @@ const getImportReportUrl = async (
   return await signReportUrl(ctx, job.reportKey);
 };
 
-const jobArgs = z.strictObject({ jobId: convexId() });
+const jobArgs = z.strictObject({ jobId: documentId() });
 
 /** The import actions, which await R2 through the Core Worker. */
 export const IMPORT_ACCOUNT_WRITES: AccountWrites = {
@@ -412,7 +412,7 @@ export const IMPORT_ACCOUNT_WRITES: AccountWrites = {
 export const IMPORT_APP_WRITES: AppWrites = {
   "dataImport:recordImportPart": appWrite(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       partNumber: z.number(),
       etag: z.string(),
       size: z.number(),

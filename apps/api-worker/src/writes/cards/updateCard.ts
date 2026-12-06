@@ -1,37 +1,34 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { CardChangeSource } from "@teak/convex/shared/analytics";
-import { parseCardTitle } from "@teak/convex/shared/cardTitle";
-import {
-  CARD_ERROR_CODES,
-  CARD_ERROR_MESSAGES,
-} from "@teak/convex/shared/constants";
+import type { CardChangeSource } from "@teak/shared/analytics";
+import { parseCardTitle } from "@teak/shared/cardTitle";
+import { CARD_ERROR_CODES, CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import {
   MarkdownContentError,
   validateMarkdownContent,
-} from "@teak/convex/shared/markdown";
+} from "@teak/shared/markdown";
+import type { Doc } from "@teak/shared/model";
 import {
   buildInitialProcessingStatus,
   type ProcessingStatus,
   stagePending,
   withStageStatus,
-} from "@teak/convex/shared/processingStatus";
-import { normalizeQuoteContent } from "@teak/convex/shared/quoteFormatting";
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
+} from "@teak/shared/processingStatus";
+import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import {
   explainInvalidCardTags,
   normalizeTagList,
   tagKey,
-} from "@teak/convex/shared/tags";
+} from "@teak/shared/tags";
 import {
   buildColorFacets,
   MAX_PALETTE_COLORS,
   normalizeHexColor,
   paletteColorFromHex,
   parsePaletteHex,
-} from "@teak/convex/shared/utils/colorUtils";
-import { assertSafeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
+} from "@teak/shared/utils/colorUtils";
+import { assertSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { cards } from "../../vault/schema";
-import { convexError, refuse, type WriteContext } from "../context";
+import { appError, refuse, type WriteContext } from "../context";
 import {
   queueBackendEvent,
   queueCardProcessing,
@@ -148,7 +145,7 @@ export const assertReprocessAllowed = (
   if (result.ok) {
     return;
   }
-  throw convexError({
+  throw appError({
     code: CARD_ERROR_CODES.RATE_LIMITED,
     message: messages[name],
     limit: RATE_LIMIT_CONFIG[name].capacity,
@@ -227,7 +224,7 @@ const paletteEditHex = (card: CardDoc, value: unknown): string => {
   assertPaletteEditable(card);
   const hex = typeof value === "string" ? parsePaletteHex(value) : null;
   if (!hex) {
-    throw convexError(INVALID_PALETTE_COLOR);
+    throw appError(INVALID_PALETTE_COLOR);
   }
   return hex;
 };
@@ -439,7 +436,7 @@ const applyCardFieldEdit = (
       const color =
         typeof value === "string" ? paletteColorFromHex(value) : null;
       if (!color) {
-        throw convexError(INVALID_PALETTE_COLOR);
+        throw appError(INVALID_PALETTE_COLOR);
       }
       const hex = normalizeHexColor(color.hex);
       const colors = card.colors ?? [];

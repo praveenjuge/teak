@@ -1,5 +1,5 @@
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import type { ReadEnv, SessionCaller } from "../reads/context";

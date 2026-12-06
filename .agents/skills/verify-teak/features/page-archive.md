@@ -18,7 +18,7 @@ Every saved link gets a private copy of its page: one HTML file with text, style
 
 ## Driving it with e2e MCP and the API
 
-Preconditions: Convex's `page-archive-mix` pack isn't seeded locally ([README](./README.md), "Seeding a pack"): report **States** unreachable there. Without the link-fetch Container (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`) a live save ends "Couldn't save a copy" / "The page couldn't be reached"; extension saves and snapshot uploads still archive.
+Preconditions: no seed makes the `page-archive-mix` pack ([README](./README.md), "Seeding a pack"): make the cards by hand or report **States** unreachable. Without the link-fetch Container (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`) a live save ends "Couldn't save a copy" / "The page couldn't be reached"; extension saves and snapshot uploads still archive.
 
 - **States.** Under `#scenario-page-archives`: "A full copy, 40 KB…" → "Archived copy" and a size; "A page too large to keep whole" → "Text only"; "A copy still being saved" → "Saving a copy…"; "A page Teak can't open" → "Couldn't save a copy", info "Teak can't open this page"; "A page that no longer exists" → "The page no longer exists"; "A site that turns Teak away" → "The site turns away automated visitors. Save the page with the Teak browser extension to keep a copy."
 - **Live save.** `https://example.com`: Details goes "Saving a copy…" → "Archived copy"; `GET /v1/cards/<id>` and `bun apps/cli/src/index.ts cards get <id> --json` show `archive.kind: "full"`.

@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { TRASH_RETENTION_MS } from "@teak/convex/shared/constants";
+import { TRASH_RETENTION_MS } from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { pruneInboundReceipts } from "../inbound/ingest";
 import {
@@ -29,11 +29,11 @@ import { sweepFinishedLinkPastes } from "./links/pasteLinks";
 import { runAiBackfill } from "./processing/backfill";
 import { cleanupExpiredUploadSessions } from "./uploads/multipart";
 
-// The work Convex's crons do for every user, as each vault does it for its
-// own account: the queue's consumer runs the tasks a sweep names in the
-// account's vault (src/background/sweeps.ts). Each task pages through its
-// rows a write at a time, so one bad row never stops the rest, and reads
-// nothing outside the vault but the Core Worker.
+// The periodic work each vault does for its own account: the queue's consumer
+// runs the tasks a sweep names in the account's vault
+// (src/background/sweeps.ts). Each task pages through its rows a write at a
+// time, so one bad row never stops the rest, and reads nothing outside the
+// vault but the Core Worker.
 
 export type VaultSweep = (bg: BackgroundContext) => Promise<void>;
 
@@ -188,7 +188,7 @@ const LOST_EMBED_JOB_MS = 60 * 60 * 1000;
 /**
  * `sweepVectorLedger` (`embedding/sweep.ts`), for one vault: reports
  * stuck vector deletes, rows without cards, exhausted embeds and lost jobs.
- * Report only, as on Convex.
+ * Report only.
  */
 const sweepVectorLedger: VaultSweep = async (bg) => {
   const report = await bg.write((ctx) => {
@@ -297,7 +297,7 @@ const referencedKeys = (ctx: WriteContext, userPrefix: string) => {
 /**
  * `sweepOrphanedObjects` (the Core Worker's orphan sweep), for one account:
  * counts the objects under its R2 prefix that no row of its vault holds.
- * Report only, as on Convex.
+ * Report only.
  */
 const sweepOrphanedObjects: VaultSweep = async (bg) => {
   const userPrefix = importUserKeyPrefix(bg.env, bg.teakUserId);

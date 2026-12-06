@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
+import { api } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
 import { describe } from "../helpers/test";
 import { COMPOSER_EDITOR, pasteMarkdown } from "./editor-library";
 import { expect, test } from "./fixtures";

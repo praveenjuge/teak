@@ -1,12 +1,12 @@
 import {
-  type InboundEmail,
-  isRecord,
-  parseInboundEmail,
-} from "@teak/convex/shared/inboundEmail";
-import {
   INBOUND_EMAIL_MAX_REQUEST_BYTES,
   isVaultName,
 } from "@teak/files-protocol";
+import {
+  type InboundEmail,
+  isRecord,
+  parseInboundEmail,
+} from "@teak/shared/inboundEmail";
 import { drizzle } from "drizzle-orm/d1";
 import type { BackgroundContext } from "../background/context";
 import type { Env } from "../env";
@@ -21,16 +21,15 @@ import {
   parseReceiptKey,
 } from "./ingest";
 
-// Save by email's way into teak-api: what the Core Worker's email handler
-// (apps/core-worker/src/email) posts to Convex's `/inbound/email` and
-// `/inbound/email/attachments`, taken over the `TEAK_API_INBOUND` service
-// binding (the `InboundEmail` entrypoint, src/index.ts) instead of signed
-// HTTP, and answered with the status and body Convex's routes give, so the
-// handler reads them the same way. The email is checked here, its sender
-// found in D1, and the rest runs in the sender's vault.
+// Save by email's way into teak-api: the Core Worker's email handler
+// (apps/core-worker/src/email) hands over an email or a stored attachment
+// through the `TEAK_API_INBOUND` service binding (the `InboundEmail`
+// entrypoint, src/index.ts) and gets an HTTP status and body back. The email
+// is checked here, its sender found in D1, and the rest runs in the sender's
+// vault.
 
 const MAX_ATTACHMENT_REQUEST_BYTES = 8 * 1024;
-/** A user ID, a colon and a receipt ID: longer than Convex's 64. */
+/** A user ID, a colon and a receipt ID. */
 const MAX_RECEIPT_KEY_LENGTH = 256;
 
 export type InboundCall =

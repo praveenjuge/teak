@@ -1,8 +1,5 @@
-import {
-  hostForDisplay,
-  normalizeUrlHost,
-} from "@teak/convex/shared/utils/urlHost";
 import { useTranslations } from "@teak/i18n/react";
+import { hostForDisplay, normalizeUrlHost } from "@teak/shared/utils/urlHost";
 import type { ReactNode } from "react";
 import { markdownToPlainText } from "../../lib/markdownToPlainText";
 import { cn } from "../../lib/utils";

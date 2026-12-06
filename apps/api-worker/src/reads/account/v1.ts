@@ -1,4 +1,4 @@
-import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import type { ReadContext } from "../context";
 import {
   type ExportSummary,

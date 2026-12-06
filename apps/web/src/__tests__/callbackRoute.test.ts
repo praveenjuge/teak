@@ -10,7 +10,7 @@ import {
 
 const originalFetch = globalThis.fetch;
 const keys = [
-  "VITE_PUBLIC_CONVEX_URL",
+  "VITE_PUBLIC_API_URL",
   "WORKOS_CLIENT_ID",
   "WORKOS_API_KEY",
   "WORKOS_COOKIE_PASSWORD",
@@ -26,7 +26,7 @@ Reflect.deleteProperty(process.env, "WORKOS_API_KEY");
 process.env.WORKOS_COOKIE_PASSWORD = "test-session-password-for-fixtures-only";
 process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI = "http://localhost:3142/callback";
 process.env.NODE_ENV = "development";
-process.env.VITE_PUBLIC_CONVEX_URL = "https://callback-tests.convex.cloud";
+process.env.VITE_PUBLIC_API_URL = "https://callback-tests.example/api";
 const { getAuthkit } = await import("@workos/authkit-tanstack-react-start");
 const { configureWorkos } = await import("../server/workos");
 const { Route } = await import("../routes/callback");
@@ -162,9 +162,9 @@ describe("sign-in callback", () => {
       "http://localhost:3142/settings"
     );
     expect(setCookie(response, "wos-session")).toBeTruthy();
-    expect(reached).not.toContain(
-      "https://callback-tests.convex.cloud/api/action"
-    );
+    expect(
+      reached.some((url) => url.startsWith("https://callback-tests.example/"))
+    ).toBe(false);
   });
 
   test("tells teakvault.com this browser is signed in", async () => {

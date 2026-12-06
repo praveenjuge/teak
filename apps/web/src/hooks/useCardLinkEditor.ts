@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
-import { parseCardLinkIds } from "@teak/convex/shared/cardLinks";
+import { api } from "@teak/shared/appApi";
+import { parseCardLinkIds } from "@teak/shared/cardLinks";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { callAppFunction } from "@/lib/appApi";
 import { useQuery } from "@/lib/queryHooks";

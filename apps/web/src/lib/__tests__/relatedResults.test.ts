@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
+import type { Doc, Id } from "@teak/shared/model";
 import { relatedOnlyCardIds } from "../relatedResults";
 
 const card = (

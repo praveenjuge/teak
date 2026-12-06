@@ -6,7 +6,7 @@ import java.text.DecimalFormatSymbols
 import java.time.ZonedDateTime
 import java.util.Locale
 
-/** A port of `packages/convex/shared/search/qualifiers.ts` and `semantic.ts`; keep them in step. */
+/** A port of `packages/shared/search/qualifiers.ts` and `semantic.ts`; keep them in step. */
 enum class PriceComparison(val symbol: String) {
     Less("<"),
     Greater(">"),
@@ -81,7 +81,7 @@ object SearchQuery {
     private const val MAX_MOOD_LENGTH = 200
     private const val MAX_OCR_TEXT_LENGTH = 200
     private const val SEMANTIC_QUERY_MIN_CHARS = 2
-    private val CONVEX_ID = Regex("^[0-9a-z]{31,37}$")
+    private val CARD_ID_PATTERN = Regex("^[0-9a-z]{31,37}$")
     private val QUOTES = setOf('"', '“', '”')
     private val PRICE_BOUND = Regex("^(<=|>=|<|>|=)(\\d{1,12}(?:\\.\\d{1,6})?)$")
     private val WHITESPACE = Regex("\\s+")
@@ -280,7 +280,7 @@ object SearchQuery {
             }
             "site" -> UrlHost.normalize(value)?.let(SearchQualifier::Site)
             "folder" -> SearchQualifier.Folder(value)
-            "like" -> if (CONVEX_ID.matches(value)) SearchQualifier.Like(value) else null
+            "like" -> if (CARD_ID_PATTERN.matches(value)) SearchQualifier.Like(value) else null
             "mood" -> value.replace(WHITESPACE, " ").take(MAX_MOOD_LENGTH).trim().takeIf { it.isNotEmpty() }?.let(SearchQualifier::Mood)
             "price" -> parsePriceBound(value)?.let { SearchQualifier.Price(formatPriceBound(it)) }
             "text" -> value.replace(WHITESPACE, " ").take(MAX_OCR_TEXT_LENGTH).trim().takeIf { it.isNotEmpty() }?.let(SearchQualifier::Text)
@@ -443,7 +443,7 @@ object SearchQuery {
         if (value % 1.0 == 0.0 && kotlin.math.abs(value) < 1e15) value.toLong().toString() else value.toBigDecimal().stripTrailingZeros().toPlainString()
 }
 
-/** Whether text reads as a color, as `normalizeHexColor` decides in `packages/convex/shared/utils/colorUtils.ts`. */
+/** Whether text reads as a color, as `normalizeHexColor` decides in `packages/shared/utils/colorUtils.ts`. */
 object ColorText {
     private val HEX = Regex("^#([a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$", RegexOption.IGNORE_CASE)
     private val RGB = Regex("rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*(?:,\\s*[\\d.]+\\s*)?\\)")

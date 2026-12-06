@@ -1,8 +1,5 @@
-import { internal } from "@teak/convex/_generated/api";
-import type { Id } from "@teak/convex/_generated/dataModel";
 import { isVaultName, type WorkflowOriginParams } from "@teak/files-protocol";
-import { allowedConvexSiteUrl } from "../convexRpc";
-import { errorMessage } from "../errors";
+import type { Id } from "@teak/shared/model";
 import { reportBackgroundError } from "../telemetry";
 import { isAiProviderCapacityError } from "../workflows/cardProcessing/aiMetadata";
 import {
@@ -27,75 +24,18 @@ export type AiBackfillMessage = {
 
 export const MAX_DELIVERIES = 11;
 
-export const enqueueAiBackfill = async (
-  env: BackgroundEnv,
-  origin: WorkflowOriginParams,
-  overrides: Partial<CardProcessingDeps> = {}
-): Promise<number> => {
-  const queue = env.AI_BACKFILL;
-  if (!queue) {
-    throw new Error("ai_backfill_queue_missing");
-  }
-  const { convex } = createCardProcessingDeps(env, origin, overrides);
-  const { cards, exhausted } = await convex.mutation(
-    internal.ai.backfill.claimAiBackfillCards,
-    {}
-  );
-  if (exhausted > 0) {
-    console.warn("[aiBackfill] gave up on cards after repeated failures", {
-      exhausted,
-    });
-  }
-  if (cards.length > 0) {
-    try {
-      await queue.sendBatch(
-        cards.map(
-          ({
-            cardId,
-            rev,
-          }: {
-            cardId: string;
-            rev: number;
-          }): MessageSendRequest<AiBackfillMessage> => ({
-            body: { cardId, rev, ...origin },
-          })
-        )
-      );
-    } catch (error) {
-      await convex
-        .mutation(internal.ai.backfill.releaseAiBackfillCards, {
-          cardIds: cards.map(({ cardId }: { cardId: Id<"cards"> }) => cardId),
-        })
-        .catch((releaseError: unknown) => {
-          console.error("[aiBackfill] could not release claimed cards", {
-            error: errorMessage(releaseError),
-          });
-        });
-      throw error;
-    }
-  }
-  return cards.length;
-};
-
-const readMessage = (
-  env: BackgroundEnv,
-  body: unknown
-): AiBackfillMessage | null => {
-  const { cardId, convexSiteUrl, rev, vault } = (body ?? {}) as Record<
-    string,
-    unknown
-  >;
-  const origin: WorkflowOriginParams | null = isVaultName(vault)
-    ? { vault }
-    : ((url) => (url ? { convexSiteUrl: url } : null))(
-        allowedConvexSiteUrl(env, convexSiteUrl)
-      );
+/**
+ * A queued card (`TeakApiBackground.aiBackfill`), or null for a message
+ * without a vault, such as one queued for a backend that is gone.
+ */
+const readMessage = (body: unknown): AiBackfillMessage | null => {
+  const { cardId, rev, vault } = (body ?? {}) as Record<string, unknown>;
   return typeof cardId === "string" &&
     cardId &&
-    origin &&
+    isVaultName(vault) &&
     typeof rev === "number" &&
     Number.isSafeInteger(rev)
-    ? { cardId, rev, ...origin }
+    ? { cardId, rev, vault }
     : null;
 };
 
@@ -131,7 +71,7 @@ export const handleAiBackfillBatch = async (
   overrides: Partial<CardProcessingDeps> = {}
 ): Promise<void> => {
   for (const message of batch.messages) {
-    const body = readMessage(env, message.body);
+    const body = readMessage(message.body);
     if (!body) {
       console.error("[aiBackfill] dropped an unreadable message", {
         id: message.id,

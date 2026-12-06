@@ -9,7 +9,7 @@
     "resolveJsonModule": true,
     "allowJs": true,
     "noEmit": true,
-    // node:crypto, which nodejs_compat provides; the account copy hashes
+    // node:crypto, which nodejs_compat provides; the document codec hashes
     // with it.
     "types": ["node"]
   },

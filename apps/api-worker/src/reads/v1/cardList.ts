@@ -1,14 +1,14 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { CardType } from "@teak/convex/shared/constants";
-import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
-import { clampPublicApiLimit } from "@teak/convex/shared/publicApiLimits";
+import type { CardType } from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
+import { clampPublicApiLimit } from "@teak/shared/publicApiLimits";
 import {
   currentRelevanceScores,
   orderByRelevance,
   type RelevanceScore,
-} from "@teak/convex/shared/search/relevance";
-import { shuffleBySeed, shuffleRank } from "@teak/convex/shared/search/shuffle";
-import { savedAtOf } from "@teak/convex/shared/search/sort";
+} from "@teak/shared/search/relevance";
+import { shuffleBySeed, shuffleRank } from "@teak/shared/search/shuffle";
+import { savedAtOf } from "@teak/shared/search/sort";
 import { and, asc, eq, gte, isNull, lte, type SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { cards, folderCards } from "../../vault/schema";
@@ -52,12 +52,10 @@ import {
   searchCardsByTag,
 } from "./cardSearch";
 
-// The pages of `GET /v1/cards`, as `publicApi/cards.ts` and
-// `publicApi/search.ts` read them on Convex: a listing scanned in saved-date
-// order, pinned cards in pin order, a search's matches, best-match order and
+// The pages of `GET /v1/cards`: a listing scanned in saved-date order, pinned cards in pin order, a search's matches, best-match order and
 // a shuffle. The index ranges and their paging are app search's
-// (src/reads/search/lists.ts, paging.ts); where Convex's cursor embeds a
-// paginate cursor, teak-api's embeds its own (`pagination.ts`).
+// (src/reads/search/lists.ts, paging.ts), and a cursor embeds teak-api's
+// page cursor (`pagination.ts`).
 
 type Ctx = Pick<ReadContext, "teakUserId" | "vault">;
 
@@ -85,8 +83,8 @@ const savedBounds = (
 ];
 
 /**
- * Convex's `.paginate({ numItems: cap, maximumRowsRead: cap })` over an
- * index range with a `.filter()`: it reads at most `cap` rows of the range
+ * A page over an index range with a filter: it reads at most `cap` rows of
+ * the range
  * and keeps the ones `keep` passes, so a page of filtered-out rows comes
  * back short, or empty, with a cursor to read on from.
  */
@@ -102,7 +100,7 @@ const pageCapped = <T>(
 
 /**
  * `createBaseQuery`: the index range a listing reads (`where`), and what
- * Convex filters out of the rows it reads there (`keep`): types and
+ * is filtered out of the rows it reads there (`keep`): types and
  * favourites the index doesn't cover, and hidden cards.
  */
 const cardIndexRange = (
@@ -545,7 +543,8 @@ export const shufflePage = (
   const position =
     cursor.mode === "walk" ? cursor.position : { segment: 0, page: null };
   // teak-api's walk cursors always hold its own page cursor, in the segment
-  // they name; one at a segment's start (`page: null`) is Convex's.
+  // they name; any other (`page: null`, or a page from another segment) is
+  // refused.
   if (
     position.segment >= segments ||
     (cursor.mode === "walk" &&

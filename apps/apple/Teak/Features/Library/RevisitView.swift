@@ -19,7 +19,7 @@ final class RevisitModel {
 
     @ObservationIgnored private let backend: TeakBackend
     @ObservationIgnored private let library: LibraryModel
-    @ObservationIgnored private var args: ConvexArgs
+    @ObservationIgnored private var args: AppArgs
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var seed = ShuffleSeed.next(after: nil)
     @ObservationIgnored private var history: [(id: String, archived: Bool)] = []
@@ -58,8 +58,8 @@ final class RevisitModel {
             var done = false
             while dealt.count < Self.deckSize, !done {
                 query["paginationOpts"] = ["numItems": .number(Self.deckSize - dealt.count),
-                                           "cursor": cursor.map(ConvexValue.string) ?? .null]
-                let result = try await backend.query(ConvexFunctions.searchCardSummaries, query)
+                                           "cursor": cursor.map(JSONValue.string) ?? .null]
+                let result = try await backend.query(AppFunctions.searchCardSummaries, query)
                 dealt += result.page.page.filter { card in !dealt.contains { $0.id == card.id } }
                 cursor = result.page.continueCursor
                 done = result.page.isDone || cursor == nil

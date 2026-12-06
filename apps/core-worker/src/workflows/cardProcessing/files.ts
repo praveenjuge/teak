@@ -1,13 +1,3 @@
-import { internal } from "@teak/convex/_generated/api";
-import {
-  documentTextObjectKey,
-  isExtractedTextTruncated,
-  searchPrefix,
-} from "@teak/convex/shared/documentText";
-import type {
-  FileFormat,
-  FilePreviewFacts,
-} from "@teak/convex/shared/fileFormats";
 import {
   type ExtractedDocumentText,
   extractDocumentFileText,
@@ -19,6 +9,13 @@ import {
   normalizeImageOcrText,
   sha256Hex,
 } from "@teak/files-protocol";
+import { rpc } from "@teak/shared/appApi";
+import {
+  documentTextObjectKey,
+  isExtractedTextTruncated,
+  searchPrefix,
+} from "@teak/shared/documentText";
+import type { FileFormat, FilePreviewFacts } from "@teak/shared/fileFormats";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
@@ -70,8 +67,8 @@ export const recordMediaFacts = async (
     if (duration === null && width === null && height === null) {
       return known.duration;
     }
-    await job.deps.convex.mutation(
-      internal.workflows.steps.renderables.mutations.updateCardMediaFacts,
+    await job.deps.gateway.mutation(
+      rpc.workflows.steps.renderables.mutations.updateCardMediaFacts,
       {
         cardId: job.cardId,
         ...(recordedDuration !== undefined && { duration: recordedDuration }),
@@ -202,8 +199,8 @@ export const processAudioCard = async (
     known.duration ??
     (duration === null ? undefined : roundedSeconds(duration));
   if (recordFacts && (recordedDuration !== known.duration || result.peaks)) {
-    await job.deps.convex.mutation(
-      internal.workflows.steps.renderables.mutations.updateCardMediaFacts,
+    await job.deps.gateway.mutation(
+      rpc.workflows.steps.renderables.mutations.updateCardMediaFacts,
       {
         cardId: job.cardId,
         ...(recordedDuration !== undefined && { duration: recordedDuration }),
@@ -304,8 +301,8 @@ export const storeDocumentText = async (
       httpMetadata: { contentType: "text/plain; charset=utf-8" },
     });
   }
-  await job.deps.convex.mutation(
-    internal.card.documentText.saveDocumentText,
+  await job.deps.gateway.mutation(
+    rpc.card.documentText.saveDocumentText,
     {
       cardId: job.cardId,
       charCount,

@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
 import { useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
 import { defaultFilter } from "cmdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderSearch, Search } from "vadivam-react";

@@ -1,9 +1,9 @@
 /**
- * Clef decision models on Workers AI, shared by Convex and the Core Worker.
+ * Clef decision models on Workers AI, shared by teak-api and the Core Worker.
  *
  * Clef reads a state and up to 64 typed questions and returns a probability
  * for every allowed answer, never free text. The Core Worker owns the
- * prompts, the model calls and the thresholds; Convex sends the inputs it
+ * prompts, the model calls and the thresholds; teak-api sends the inputs it
  * already has and stores the decision, or keeps its rules' answer when the
  * decision is `null`.
  */

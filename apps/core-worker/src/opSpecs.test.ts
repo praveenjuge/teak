@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { FILES_NETWORK_OPS } from "@teak/files-protocol";
 import { isFilesOp, WORKER_OPS } from "./opSpecs";
 
-test("the Worker's own ops never shadow an op Convex may send", () => {
+test("the Worker's own ops never shadow an op teak-api may send", () => {
   const network = new Set<string>(FILES_NETWORK_OPS);
   expect(WORKER_OPS.filter((op) => network.has(op))).toEqual([]);
 });

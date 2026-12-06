@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { Marked } from "marked";
 import { reloadApp } from "../helpers/app";
 import { blockAndRecordRequests } from "../helpers/page-hooks";

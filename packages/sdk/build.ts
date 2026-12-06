@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sourceRoot = resolve(here, "src");
-const convexRoot = resolve(here, "../convex");
+const sharedRoot = resolve(here, "../shared");
 const entry = resolve(sourceRoot, "index.ts");
 const output = resolve(here, "dist");
 const typesOutput = resolve(output, "types");
@@ -15,8 +15,8 @@ const declarationPath = (sourceFile: string) => {
   if (base.startsWith(`${sourceRoot}/`)) {
     return resolve(typesOutput, relative(sourceRoot, base));
   }
-  if (base.startsWith(`${convexRoot}/`)) {
-    return resolve(typesOutput, "convex", relative(convexRoot, base));
+  if (base.startsWith(`${sharedRoot}/`)) {
+    return resolve(typesOutput, "shared", relative(sharedRoot, base));
   }
   throw new Error(`The SDK cannot ship declarations for ${sourceFile}`);
 };
@@ -27,7 +27,7 @@ const options: ts.CompilerOptions = {
   emitDeclarationOnly: true,
   noEmitOnError: true,
   rootDir: resolve(here, ".."),
-  paths: { "@teak/convex/*": [resolve(convexRoot, "*")] },
+  paths: { "@teak/shared/*": [resolve(sharedRoot, "*")] },
   outDir: resolve(output, "unmapped"),
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   module: ts.ModuleKind.ESNext,

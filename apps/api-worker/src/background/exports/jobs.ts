@@ -1,10 +1,10 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   exportInstanceId,
   filesExportKeyRoot,
   parseFilesKeyPrefix,
   sha256Hex,
 } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import { and, asc, eq, lte } from "drizzle-orm";
 import type { ReadEnv } from "../../reads/context";
 import {

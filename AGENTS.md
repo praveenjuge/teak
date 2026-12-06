@@ -18,7 +18,7 @@ The public docs in `apps/docs/content/docs` are the only source for how Teak is 
 
 - Before your first change in a session, read "Rules every change keeps" in `architecture.mdx`.
 - Use Bun; `package.json` has the pinned version and commands.
-- Read the nearest nested `AGENTS.md` before changing a workspace (in `packages/convex`, read `_generated/ai/guidelines.md` first).
+- Read the nearest nested `AGENTS.md` before changing a workspace. Plain TypeScript several surfaces share, and the app API and workflow RPC contract, live in `packages/shared` (`@teak/shared`).
 - Run the app with `bun run dev --detach`; `bun run dev --status` prints the URLs and sign-in, `bun run dev --stop` stops it. Never bind production credentials locally.
 - New English text goes into all seven other catalogs in the same PR.
 

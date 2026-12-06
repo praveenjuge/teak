@@ -1,5 +1,5 @@
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { cardLinkTokensToText } from "@teak/convex/shared/cardLinks";
+import { cardLinkTokensToText } from "@teak/shared/cardLinks";
+import type { Id } from "@teak/shared/model";
 import { hasEditableText } from "./cardTypes";
 
 /**

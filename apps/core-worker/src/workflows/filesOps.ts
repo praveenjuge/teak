@@ -23,7 +23,7 @@ export type OpCaller = <Op extends FilesOp>(
 
 /**
  * Runs an op in process, as the network route would, and reads its answer
- * the way Convex does (`readFilesOpOutcome`). Its writes go through the
+ * the way teak-api does (`readFilesOpOutcome`). Its writes go through the
  * deletion gate: the Worker's entry points gate the env once, and `gatedEnv`
  * returns that env unchanged, so this covers only a caller that built its
  * own env (tests that drive a workflow's functions). The Worker's own origin is FILES_PUBLIC_ORIGIN; without it an op

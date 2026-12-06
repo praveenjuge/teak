@@ -21,7 +21,7 @@ In a link's **Read** tab on the web, selecting text shows **Highlight** (a botto
 
 ## Driving it with e2e MCP and the API
 
-Preconditions: seed `reader-mix` ([README](./README.md), "Seeding a pack") and wait for `article.wordCount` in `GET /v1/cards?q=%23scenario-reader&include=metadata`. The `highlights-mix` pack is Convex-only: make highlights by hand or report the step unreachable. Import fixtures: `packages/tests/src/web/import-fixtures/instapaper-highlights.csv` (49 selections) and `omnivore-highlights.zip`.
+Preconditions: seed `reader-mix` ([README](./README.md), "Seeding a pack") and wait for `article.wordCount` in `GET /v1/cards?q=%23scenario-reader&include=metadata`. No seed makes the `highlights-mix` pack: make highlights by hand or report the step unreachable. Import fixtures: `packages/tests/src/web/import-fixtures/instapaper-highlights.csv` (49 selections) and `omnivore-highlights.zip`.
 
 Steps:
 

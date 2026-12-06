@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Runs the rows in `cardLinks.json`, which `packages/convex/__tests__/shared/cardLinks.test.ts` runs too. */
+/** Runs the rows in `cardLinks.json`, which `packages/shared/__tests__/cardLinks.test.ts` runs too. */
 class CardLinksTest {
     @Serializable
     private data class ParseRow(val name: String, val markdown: String, val ids: List<String>)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { validateImportCard } from "@teak/convex/import/validate";
+import { validateImportCard } from "@teak/shared/import/validate";
 import {
   parseOmnivoreHighlights,
   parseRaindropHighlights,

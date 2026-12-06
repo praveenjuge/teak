@@ -1,15 +1,15 @@
 import { useRouter } from "@tanstack/react-router";
-import { api } from "@teak/convex";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
+import type { Messages } from "@teak/i18n";
+import { useTranslations } from "@teak/i18n/react";
 import {
   parseSearchQuery,
   SEARCH_DEFAULT_CARD_LIMIT,
   searchExpressionQualifiers,
   searchOperatorsUsed,
-} from "@teak/convex/shared";
-import { captureEvent } from "@teak/convex/shared/analytics";
-import type { Messages } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared";
+import { captureEvent } from "@teak/shared/analytics";
+import { api } from "@teak/shared/appApi";
+import type { Doc, Id } from "@teak/shared/model";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -930,7 +930,7 @@ export function CardsScreen({
         />
       )}
 
-      {/* No auth gate: the server never knows Convex's auth state, and the
+      {/* No auth gate: the server never knows the client's auth state, and the
           queries already render loading until they have cards. */}
       {!showVaultSetup && displayCards.length === 0 && renderEmptyState()}
 

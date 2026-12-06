@@ -8,7 +8,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const captured: unknown[] = [];
-mock.module("@teak/convex/shared/clientTelemetry", () => ({
+mock.module("@teak/shared/clientTelemetry", () => ({
   captureClientException: (error: unknown) => captured.push(error),
 }));
 
@@ -30,7 +30,7 @@ afterAll(async () => {
 
 test("Try again runs the failed page load again and shows the page", async () => {
   let loads = 0;
-  const failure = new Error("Convex is unreachable");
+  const failure = new Error("The backend is unreachable");
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: ["/"] }),
     routeTree: createRootRoute({

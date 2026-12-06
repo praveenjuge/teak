@@ -6,9 +6,9 @@ import android.graphics.BitmapFactory
 import androidx.core.graphics.scale
 import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.catchingFailures
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
-import com.praveenjuge.teak.core.data.convex.subscribe
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.data.di.ApplicationScope
 import com.praveenjuge.teak.core.data.repository.AccountRepository
 import com.praveenjuge.teak.core.model.CardSummary
@@ -38,7 +38,7 @@ import javax.inject.Singleton
 class FavoritesWidgetWriter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val account: AccountRepository,
-    private val convex: ConvexApi,
+    private val api: AppApi,
     private val httpClient: OkHttpClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -63,10 +63,10 @@ class FavoritesWidgetWriter @Inject constructor(
     private suspend fun follow() {
         while (true) {
             catchingFailures {
-                convex.subscribe(ConvexFunctions.searchCardSummaries, FavoritesSnapshot.searchArgs).collect { result ->
+                api.subscribe(AppFunctions.searchCardSummaries, FavoritesSnapshot.searchArgs).collect { result ->
                     // A page that comes back after signing out isn't the account's.
                     val page = result.getOrNull()?.page ?: return@collect
-                    if (!convex.authenticatedNow) return@collect
+                    if (!api.authenticatedNow) return@collect
                     if (save(page)) FavoritesWidget.redraw(context)
                 }
             }

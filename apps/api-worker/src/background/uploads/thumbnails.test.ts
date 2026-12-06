@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/convex/shared/thumbnails";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
+import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/shared/thumbnails";
 import { fakeCore } from "../../test/fakeCore";
 import {
   doc,
@@ -14,7 +14,7 @@ import * as vault from "../../vault/schema";
 
 // A link card's own image (`card/thumbnailOverride.ts`) and Save PDF
 // (`card/saveLinkedPdf.ts`, `card/linkedPdfs.ts`) on teak-api, through the
-// app API and `/v1`, each answered as Convex answers it.
+// app API and `/v1`.
 
 let world: Scenario;
 const core = fakeCore(() => world);

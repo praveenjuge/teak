@@ -1,5 +1,5 @@
-import { isCardType } from "@teak/convex/shared/constants";
 import type { TeakTranslator } from "@teak/i18n";
+import { isCardType } from "@teak/shared/constants";
 
 export type CardTypesTranslator = TeakTranslator<"cards.types">;
 

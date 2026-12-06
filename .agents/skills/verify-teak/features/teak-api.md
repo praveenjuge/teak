@@ -15,7 +15,7 @@ teak-api (`apps/api-worker`) is Teak's backend for every account and the local s
 - `teak-api-background`: Core Worker Workflows process saves through teak-api's gateway, then embed.
 - `teak-api-new-accounts`: D1 row, onboarding cards, working search.
 - `teak-api-mcp`: `/mcp`, OAuth discovery, `POST /v1/oauth/disconnect`.
-- `teak-api-edge-identity`: the edge proxy learns a key's or WorkOS token's owner from teak-api's `EdgeRouter.identity` (read-only, D1), charges that owner's limit (120 a minute, then 429 `RATE_LIMITED`), and caches `key:<sha256>` in `EDGE_IDENTITY` KV for five minutes. It makes no `/edge/v1/identity` call (Convex's, kept for self-host).
+- `teak-api-edge-identity`: the edge proxy learns a key's or WorkOS token's owner from teak-api's `EdgeRouter.identity` (read-only, D1), charges that owner's limit (120 a minute, then 429 `RATE_LIMITED`), and caches `key:<sha256>` in `EDGE_IDENTITY` KV for five minutes.
 - `teak-api-crons`: 15-minute sweeps via `teak-api-sweeps` into D1 `sweep_runs`.
 - `teak-api-backups`: nightly backups to R2 `teak-vault-backups`, with operator restore routes.
 - `teak-api-polar`: Polar webhooks at `POST /polar/events`; forged 403, no `POLAR_WEBHOOK_SECRET` 404.

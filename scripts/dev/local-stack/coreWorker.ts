@@ -7,12 +7,7 @@ import {
   localWranglerEnv,
   WRANGLER_REGISTRY,
 } from "../teak-api.ts";
-import {
-  coreWorkerOrigin,
-  E2E_EMAIL_INBOUND_SIGNING_SECRET,
-  type StackPorts,
-  stackUrls,
-} from "./config.ts";
+import { coreWorkerOrigin, type StackPorts, stackUrls } from "./config.ts";
 
 // The Core Worker on the local stack: `wrangler dev`, with Workflows, Queues,
 // R2, KV, Durable Objects and Analytics Engine emulated by Miniflare, and
@@ -39,13 +34,6 @@ const STATE_ROOT = join(ROOT, ".agents/.state/core-worker");
 
 export const E2E_FILES_SIGNING_SECRET =
   "teak-e2e-files-signing-secret-local-only-0001";
-
-/**
- * Turns on the Workflows the ops report lists (src/ops.ts); nothing signs
- * with it locally.
- */
-const LOCAL_WORKFLOW_RPC_ROOT_SECRET =
-  "teak-e2e-workflow-rpc-root-secret-local-only-0001";
 
 /** The local files origin and signing secret teak-api signs file links with. */
 export const localFiles = (ports: StackPorts) => ({
@@ -258,11 +246,8 @@ export const coreWorkerConfigs = (
     vars: {
       FILES_PUBLIC_ORIGIN: coreWorkerOrigin(ports),
       FILES_SIGNING_SECRET: E2E_FILES_SIGNING_SECRET,
-      WORKFLOW_RPC_ROOT_SECRET: LOCAL_WORKFLOW_RPC_ROOT_SECRET,
-      EMAIL_INBOUND_SIGNING_SECRET: E2E_EMAIL_INBOUND_SIGNING_SECRET,
       INBOUND_EMAIL_DOMAIN: "in.teakvault.com",
       API_PUBLIC_HOST: new URL(urls.appOrigin).hostname,
-      API_UPSTREAM_ORIGIN: urls.apiOrigin,
       MEDIA_RENDERER_INSTANCES: "1",
       LINK_FETCHER_INSTANCES: "1",
       ...(options.remote ? { AI_GATEWAY_ID: DEV_AI_GATEWAY } : {}),

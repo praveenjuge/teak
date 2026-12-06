@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/convex/shared/search/constants";
+import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
 import { doc, scenario, TEAK_USER } from "../../test/vaultScenario";
 import type { ReadContext } from "../context";
 import { findVisualMatches, normalizeVisualFilterArgs } from "./filters";
 
-// The visual-filter scan (`card/visualFilters.ts` on Convex): each type that
+// The visual-filter scan: each type that
 // can match is read in date order, at most 1,000 rows of it, hidden cards
 // are dropped after they count, and the matches merge by saved date.
 

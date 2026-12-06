@@ -4,7 +4,7 @@ import com.praveenjuge.teak.core.data.auth.AuthSession
 import com.praveenjuge.teak.core.data.auth.PendingSignIn
 import com.praveenjuge.teak.core.data.auth.SessionStore
 import com.praveenjuge.teak.core.data.auth.SessionUser
-import com.praveenjuge.teak.core.data.convex.ConvexApi
+import com.praveenjuge.teak.core.data.api.AppApi
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
 import com.praveenjuge.teak.core.data.offline.Outbox
 import com.praveenjuge.teak.core.data.offline.OutboxItem
@@ -19,7 +19,7 @@ import kotlinx.serialization.json.JsonNull
 import java.io.File
 import java.util.Base64
 
-class FakeConvexApi : ConvexApi {
+class FakeAppApi : AppApi {
     data class Call(val name: String, val args: Map<String, Any?>)
 
     val calls = mutableListOf<Call>()
@@ -36,7 +36,7 @@ class FakeConvexApi : ConvexApi {
 
     override fun subscribe(name: String, args: Map<String, Any?>): Flow<Result<JsonElement>> {
         calls += Call(name, args)
-        if (readsOffline) return flowOf(Result.failure(com.praveenjuge.teak.core.data.convex.offlineException()))
+        if (readsOffline) return flowOf(Result.failure(com.praveenjuge.teak.core.data.api.offlineException()))
         return flowOf(Result.success(responses[name]?.invoke(args) ?: JsonNull))
     }
 
@@ -53,7 +53,7 @@ class FakeConvexApi : ConvexApi {
     override val authenticatedNow: Boolean get() = authenticated
 
     private fun call(name: String, args: Map<String, Any?>): JsonElement {
-        if (offline || dropsMidCall) throw com.praveenjuge.teak.core.data.convex.offlineException()
+        if (offline || dropsMidCall) throw com.praveenjuge.teak.core.data.api.offlineException()
         calls += Call(name, args)
         return responses[name]?.invoke(args) ?: JsonNull
     }

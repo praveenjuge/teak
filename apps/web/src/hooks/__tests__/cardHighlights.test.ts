@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ConvexError } from "convex/values";
+import { AppError } from "@teak/shared/appError";
 import {
   type CardHighlight,
   createPendingHighlightIds,
@@ -112,7 +112,7 @@ describe("highlightProblem", () => {
     ],
     [{ code: "INVALID_INPUT", message: "Highlight some text" }, "failed"],
   ])("%j is %s", (data, problem) => {
-    expect(highlightProblem(new ConvexError(data))).toBe(problem as never);
+    expect(highlightProblem(new AppError(data))).toBe(problem as never);
   });
 
   test("anything else failed", () => {
@@ -185,7 +185,7 @@ describe("createPendingHighlightIds", () => {
 
 describe("optimisticHighlightId", () => {
   test("names a new highlight by its passage, so a replayed update keeps the id", () => {
-    // Convex runs a pending optimistic update again whenever results arrive.
+    // A pending optimistic update runs again whenever results arrive.
     const span = { start: 2, end: 5 };
     expect(optimisticHighlightId(span)).toBe(optimisticHighlightId(span));
     expect(optimisticHighlightId({ start: 2, end: 6 })).not.toBe(

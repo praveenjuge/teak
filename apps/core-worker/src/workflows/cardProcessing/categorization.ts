@@ -1,8 +1,8 @@
-import { internal } from "@teak/convex/_generated/api";
 import {
   LINK_CATEGORY_DEFAULT_CONFIDENCE,
   type LinkCategoryMetadata,
-} from "@teak/convex/shared";
+} from "@teak/shared";
+import { rpc } from "@teak/shared/appApi";
 import {
   applyLinkCategoryDecision,
   type CategorizationContextCard,
@@ -16,7 +16,7 @@ import {
   readLinkCategoryReply,
   remoteLookupInput,
   type StructuredDataResult,
-} from "@teak/convex/shared/linkCategory/rules";
+} from "@teak/shared/linkCategory/rules";
 import {
   type CardJob,
   fitsHeld,
@@ -98,8 +98,8 @@ const MAX_ARXIV_WAIT_MS = 10_000;
  * whole deployment); false when the queue is full.
  */
 const takeArxivSlot = async (job: CardJob): Promise<boolean> => {
-  const slot = await job.deps.convex.mutation(
-    internal.workflows.steps.categorization.mutations.takeArxivSlot,
+  const slot = await job.deps.gateway.mutation(
+    rpc.workflows.steps.categorization.mutations.takeArxivSlot,
     {}
   );
   if (!slot || slot.retryAfter > MAX_ARXIV_WAIT_MS) {
@@ -219,8 +219,8 @@ export const categorizeLink = async (
     };
     const held = options.hold === true && fitsHeld(write);
     if (!held) {
-      await job.deps.convex.mutation(
-        internal.workflows.steps.categorization.mutations.updateCategorization,
+      await job.deps.gateway.mutation(
+        rpc.workflows.steps.categorization.mutations.updateCategorization,
         write.args,
         guardOf(job)
       );

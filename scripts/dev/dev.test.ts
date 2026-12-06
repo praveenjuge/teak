@@ -17,13 +17,12 @@ describe("parseDevArgs", () => {
     expect(() => parseDevArgs(["--detach", "--wait"])).toThrow("--status");
   });
 
-  test("explains the flags the shared deployment and Convex needed", () => {
+  test("explains the flags the local stack replaced", () => {
     expect(() => parseDevArgs(["--local"])).toThrow("drop --local");
-    expect(() => parseDevArgs(["--push"])).toThrow("drop --push");
     expect(() => parseDevArgs(["--detach", "--teak-api"])).toThrow(
       "drop --teak-api"
     );
-    expect(() => parseDevArgs(["convex"])).toThrow("Unknown dev target");
+    expect(() => parseDevArgs(["core"])).toThrow("Unknown dev target");
   });
 
   test("parses --detach, --status and --stop for the web stack", () => {

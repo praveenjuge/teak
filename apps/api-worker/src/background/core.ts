@@ -23,9 +23,8 @@ import {
 import type { ReadEnv } from "../reads/context";
 
 // teak-api's two ways into the Core Worker. Ops (R2, Workers AI, Vectorize,
-// Containers) go over the `CORE` service binding as the same signed requests
-// Convex sends over the internet (`storage/coreWorkerClient.ts`), so the
-// Worker checks them the same way. Starting Workflows, looking up how runs
+// Containers) go over the `CORE` service binding as signed requests, which
+// the Worker checks. Starting Workflows, looking up how runs
 // ended and queueing the AI backfill go to its `TeakApiBackground`
 // entrypoint over `CORE_BACKGROUND`, which needs no signature.
 

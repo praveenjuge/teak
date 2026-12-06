@@ -8,11 +8,9 @@ export { ObjectDeletionGate } from "./deletionGate";
 export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
 export { TeakApiBackground } from "./teakApiBackground";
 export {
-  AccountDeletionWorkflow,
   CardProcessingWorkflow,
   ExportWorkflow,
   ImportWorkflow,
-  MaintenanceWorkflow,
 } from "./workflows/entrypoints";
 
 import {
@@ -32,7 +30,6 @@ import {
   verifyMultipartPartUrl,
 } from "@teak/files-protocol";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./archive/inline";
-import { convexSiteUrls } from "./convexRpc";
 import { handleApiProxyRequest } from "./edge/apiProxy";
 import {
   applyEdgeRateLimit,
@@ -611,8 +608,6 @@ export default {
       await handleEmail(
         message,
         {
-          CONVEX_SITE_URL: convexSiteUrls(env)[0],
-          EMAIL_INBOUND_SIGNING_SECRET: env.EMAIL_INBOUND_SIGNING_SECRET,
           INBOUND_EMAIL_DOMAIN: env.INBOUND_EMAIL_DOMAIN,
           MAX_BODY_BYTES: env.MAX_BODY_BYTES,
           TEAK_API_INBOUND: env.TEAK_API_INBOUND,

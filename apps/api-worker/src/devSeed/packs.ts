@@ -1,7 +1,7 @@
 import {
   isWorkosProductionApi,
   parseWorkosApiBase,
-} from "@teak/convex/shared/workosApi";
+} from "@teak/shared/workosApi";
 import type { BackgroundContext } from "../background/context";
 import type { SeedOptions, SeedPack, SeedResult } from "./cards";
 import { deadLinksPack } from "./deadLinks";
@@ -9,9 +9,8 @@ import { orderingPack } from "./ordering";
 import { readerMixPack } from "./readerMix";
 import { samplePack } from "./sample";
 
-// The dev seed packs teak-api seeds (Convex's `devSeed:seed` and
-// `devSeed:seedScenario`), for local stacks only: a new pack is one entry
-// here, its cards in the module beside it.
+// The dev seed packs teak-api seeds, for local stacks only: a new pack is
+// one entry here, its cards in the module beside it.
 
 export const DEV_SEED_PACKS: readonly SeedPack[] = [
   samplePack,
@@ -34,8 +33,7 @@ export const unknownPackMessage = () =>
 /**
  * Seeding runs only on a Worker that is clearly local: one signing in
  * against a WorkOS emulator (`WORKOS_API_BASE_URL`, which the deployed
- * Worker never sets), as Convex's seeds refuse a deployment on production
- * WorkOS.
+ * Worker never sets), so nothing is seeded against production WorkOS.
  */
 export const isLocalDevWorker = (env: {
   WORKOS_API_BASE_URL?: string;

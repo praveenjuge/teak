@@ -13,10 +13,8 @@ import type { WebConnectOptions } from "@e2e-dev/web";
  * DevTools port (`DevToolsActivePort` in its `/tmp/teak-cloud-chromium-`
  * profile, `development.mdx`, "Cloud sessions in detail"). It runs the image's Chromium, which is always there:
  * MCP servers start before the SessionStart hook, so e2e's own browsers may
- * not be linked in yet. Until October 2026 this was also the only browser
- * whose Convex socket got through the session's HTTPS proxy; that no longer
- * holds, and any Chromium now loads the app. The E2E stack is all on
- * localhost and never needs this.
+ * not be linked in yet. The E2E stack is all on localhost and never needs
+ * this.
  */
 
 let running: Promise<string> | undefined;

@@ -1,7 +1,4 @@
-import {
-  SETTINGS_PATHS,
-  type SettingsSectionId,
-} from "@teak/convex/shared/webRoutes";
+import { SETTINGS_PATHS, type SettingsSectionId } from "@teak/shared/webRoutes";
 import {
   ArrowDownUp,
   Palette,
@@ -13,7 +10,7 @@ import {
 } from "vadivam-react";
 import { trimTrailingSlashes } from "./routePath";
 
-export type { SettingsSectionId } from "@teak/convex/shared/webRoutes";
+export type { SettingsSectionId } from "@teak/shared/webRoutes";
 
 export interface SettingsSection {
   href: string;

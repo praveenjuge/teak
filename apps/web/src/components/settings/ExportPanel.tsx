@@ -1,8 +1,7 @@
-import type { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { formatBytes } from "@teak/convex/shared/utils/formatBytes";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { FunctionReturnType } from "convex/server";
+import type { api, FunctionResult } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
+import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Archive, CircleCheck } from "vadivam-react";
@@ -13,7 +12,7 @@ import { formatCountdown } from "./importExportFormat";
 import { SettingsRow, SettingsSection, SettingsTile } from "./SettingsSection";
 
 export type ExportState = NonNullable<
-  FunctionReturnType<typeof api.dataExport.getLatestExport>
+  FunctionResult<typeof api.dataExport.getLatestExport>
 >;
 
 type ExportJobStatus = NonNullable<ExportState["job"]>["status"];

@@ -61,7 +61,7 @@ final class CaptureModel {
         defer { isSavingText = false }
         do {
             let input = LinkDetection.resolve(raw)
-            let id = try await backend.mutation(ConvexFunctions.createCard, input.createArgs)
+            let id = try await backend.mutation(AppFunctions.createCard, input.createArgs)
             saved(input.type == .link ? tr("native.capture.linkSaved") : tr("native.capture.noteSaved"))
             return .success(id)
         } catch let error as TeakError where error.isCardLimit {
@@ -107,7 +107,7 @@ final class CaptureModel {
                             message: tr("native.capture.tooManyFilesMessage",
                                         TeakLimits.maxFilesPerUpload.formatted(.number.locale(AppLanguage.locale))))
         }
-        let pipeline = UploadPipeline(convex: backend)
+        let pipeline = UploadPipeline(api: backend)
         upload = (0, files.count)
         defer { if queuedIn == epoch { upload = nil } }
         var saved = 0

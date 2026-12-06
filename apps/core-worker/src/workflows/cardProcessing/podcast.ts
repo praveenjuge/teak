@@ -1,6 +1,5 @@
-import { internal } from "@teak/convex/_generated/api";
-import { buildRawSelectorMap } from "@teak/convex/shared/linkCategory/enrichment";
-import { workflowOriginLabel } from "@teak/files-protocol";
+import { rpc } from "@teak/shared/appApi";
+import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import type { WorkflowTelemetry } from "../telemetry";
@@ -110,7 +109,7 @@ const loadEligibleCard = async (
   ) {
     return miss("not_podcast");
   }
-  // Convex keeps a transcript in its text rows, with only its length on the card.
+  // teak-api keeps a transcript in its text rows, with only its length on the card.
   if (options.keepTranscript && card.aiTranscriptCharCount) {
     return miss("already_transcribed");
   }
@@ -142,8 +141,8 @@ export const findPodcastEpisode = async (
   if (!enclosure) {
     return miss("no_enclosure");
   }
-  const allowed = await job.deps.convex.mutation(
-    internal.workflows.steps.podcast.mutations.takePodcastTranscriptSlot,
+  const allowed = await job.deps.gateway.mutation(
+    rpc.workflows.steps.podcast.mutations.takePodcastTranscriptSlot,
     { userId: loaded.card.userId }
   );
   if (!allowed) {
@@ -178,8 +177,8 @@ export const transcribeFoundEpisode = async (
   // Registered and on the card before anything is written, so account and
   // card deletion find it while it exists.
   await ensureObjectOwnership(job, card.userId, key);
-  await job.deps.convex.mutation(
-    internal.workflows.steps.podcast.mutations.trackPodcastAudio,
+  await job.deps.gateway.mutation(
+    rpc.workflows.steps.podcast.mutations.trackPodcastAudio,
     { cardId: job.cardId, key, stored: true },
     guardOf(job)
   );
@@ -201,7 +200,6 @@ export const transcribeFoundEpisode = async (
     return await runWithAiUsage(
       {
         cardId: job.cardId,
-        convexSiteUrl: workflowOriginLabel(job.origin),
         userId: card.userId,
       },
       async () => {
@@ -267,11 +265,12 @@ export const transcribeFoundEpisode = async (
     // Not guarded: forgetting a deleted object is right whichever run owns
     // the card now, and an edit mid-transcription must not leave it listed.
     if (deleted) {
-      await job.deps.convex
-        .mutation(
-          internal.workflows.steps.podcast.mutations.trackPodcastAudio,
-          { cardId: job.cardId, key, stored: false }
-        )
+      await job.deps.gateway
+        .mutation(rpc.workflows.steps.podcast.mutations.trackPodcastAudio, {
+          cardId: job.cardId,
+          key,
+          stored: false,
+        })
         .catch(() => undefined);
     }
   }

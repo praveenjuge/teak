@@ -1,11 +1,11 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { buildRawSelectorMap } from "@teak/convex/shared/linkCategory/enrichment";
+import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import {
   type CategorizationContextCard,
   classifyLinkCategory,
   enrichLinkCategory,
   remoteLookupInput,
-} from "@teak/convex/shared/linkCategory/rules";
+} from "@teak/shared/linkCategory/rules";
 import { socialFetch } from "../../../test/socialFetch";
 import {
   fetchRemoteDetails,
@@ -110,7 +110,7 @@ describe("fetchRemoteDetails", () => {
           {
             ...deps,
             takeArxivSlot: () =>
-              Promise.reject(new Error("convex_rpc_unavailable")),
+              Promise.reject(new Error("workflow_rpc_unavailable")),
           }
         )
       ).toBeNull();

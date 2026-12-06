@@ -1,23 +1,23 @@
-import { TEAK_FILES_ORIGINS } from "@teak/convex/shared/filesOrigins";
-import { TEAK_APP_HTML } from "@teak/convex/shared/mcp/appHtml.generated";
+import { TEAK_FILES_ORIGINS } from "@teak/shared/filesOrigins";
+import { TEAK_APP_HTML } from "@teak/shared/mcp/appHtml.generated";
 import {
   buildAppResourceContents,
   TEAK_APP_RESOURCE_URI,
-} from "@teak/convex/shared/mcp/appResource";
+} from "@teak/shared/mcp/appResource";
 import {
   answerProtocolMessage,
   jsonRpcError,
   jsonRpcResponse,
   MAX_MCP_JSON_RPC_BATCH,
-} from "@teak/convex/shared/mcp/protocol";
-import { isTeakV1Tool, runTeakV1Tool } from "@teak/convex/shared/mcp/tools";
+} from "@teak/shared/mcp/protocol";
+import { isTeakV1Tool, runTeakV1Tool } from "@teak/shared/mcp/tools";
 import {
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationCall,
   type PublicApiOperationId,
   type PublicApiOperationSpec,
   publicApiPath,
-} from "@teak/convex/shared/publicApiContract";
+} from "@teak/shared/publicApiContract";
 import { Hono } from "hono";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
@@ -30,21 +30,19 @@ import {
   withMcpCors,
 } from "./discovery";
 
-// Teak's MCP server on teak-api: `mcp/httpServer.ts`, as Convex serves it at
-// `/mcp`, Streamable HTTP without sessions or streams. The bearer (an API
+// Teak's MCP server on teak-api at `/mcp`: Streamable HTTP without sessions or streams. The bearer (an API
 // key or a Connect token for the MCP resource) is checked once, through the
 // same `authorizeV1` as `/v1`; a lone message's tool call runs as that
 // caller, and each tool call in a batch checks the credential again, so a
 // key revoked part-way stops the calls after it. A tool call runs the public
 // API operation its catalog entry names (`shared/mcp/tools.ts`) through
 // `serveV1Operation`, the `/v1` routes' own reads and writes, so its answer
-// is the API's. Protocol messages answer from `shared/mcp/protocol.ts`, as
-// on Convex and at the edge. Convex's `mcp_tool_called` events aren't sent
-// here yet.
+// is the API's. Protocol messages answer from `shared/mcp/protocol.ts`.
+// The `mcp_tool_called` analytics event isn't sent here yet.
 
 type JsonObject = Record<string, unknown>;
 
-/** Operations Convex's router answers on their own routes, never for a tool. */
+/** Operations answered on their own routes, never as a tool. */
 const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
   "disconnectOAuthConsent",
   "getApiDiscovery",

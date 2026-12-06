@@ -38,7 +38,7 @@ function fixture(
 }
 
 describe("OAuth discovery", () => {
-  test.each(["https://dev.convex.site", "https://teakvault.com"])(
+  test.each(["https://teak.example.com", "https://teakvault.com"])(
     "keeps WorkOS resources canonical while discovering from %s",
     async (site: string) => {
       const f = fixture("https://auth.example", site);

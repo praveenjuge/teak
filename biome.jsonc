@@ -7,31 +7,6 @@
   ],
   "plugins": [
     {
-      "path": "./scripts/lint/no-raw-identity.grit",
-      "includes": [
-        "**/packages/convex/**/*.ts",
-        "!**/packages/convex/_generated/**",
-        "!**/packages/convex/__tests__/**",
-        "!**/packages/convex/**/*.test.ts",
-        "!**/packages/convex/securitySessions.ts"
-      ]
-    },
-    {
-      "path": "./scripts/lint/identity-boundary-callers.grit",
-      "includes": [
-        "**/packages/convex/**/*.ts",
-        "**/apps/**/*.ts",
-        "!**/packages/convex/_generated/**",
-        "!**/packages/convex/__tests__/**",
-        "!**/*.test.ts",
-        // The adapters that verify their caller, the only ones allowed to call
-        // the WorkOS identity boundaries (the rule's message points here).
-        "!**/packages/convex/securitySessions.ts",
-        "!**/packages/convex/workosBootstrap.ts",
-        "!**/packages/convex/publicApi/http/auth.ts"
-      ]
-    },
-    {
       "path": "./scripts/lint/no-remove-child.grit",
       "includes": ["**/apps/web/src/**"]
     },
@@ -191,29 +166,6 @@
       "assist": { "enabled": false }
     },
     {
-      "includes": [
-        "packages/convex/index.client.ts",
-        "packages/convex/shared/index.ts"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["**/_generated/server", "**/client/**"],
-                    "message": "Client barrels must not export Convex function implementations or React hooks."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["apps/raycast/raycast-env.d.ts"],
       "linter": {
         "rules": {
@@ -243,6 +195,24 @@
       }
     },
     {
+      // Types frozen from Convex's inferred types when Teak left Convex: `{}`
+      // for no arguments and `any` for untyped values are what callers were
+      // checked against. Tighten them by hand, one function at a time.
+      "includes": [
+        "packages/shared/appFunctions.ts",
+        "packages/shared/appTypes.ts",
+        "packages/shared/model.ts",
+        "packages/shared/rpcFunctions.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": { "noBannedTypes": "off" },
+          "style": { "useConsistentTypeDefinitions": "off" },
+          "suspicious": { "noExplicitAny": "off" }
+        }
+      }
+    },
+    {
       "includes": [
         "**/*.ts",
         "**/*.tsx",
@@ -268,12 +238,9 @@
     {
       "includes": [
         "packages/files-protocol/src/ssrf.ts",
-        "packages/convex/shared/utils/colorUtils.ts",
-        "packages/convex/apiKeys.ts",
-        "packages/convex/storage/r2.ts",
-        "packages/convex/shared/search/shuffle.ts",
-        "packages/convex/__tests__/helpers/r2Mock.test-utils.ts",
-        "packages/convex/shared/audioWave.ts"
+        "packages/shared/utils/colorUtils.ts",
+        "packages/shared/search/shuffle.ts",
+        "packages/shared/audioWave.ts"
       ],
       "linter": {
         "rules": {
@@ -285,14 +252,14 @@
     },
     {
       "includes": [
-        "packages/convex/export/bookmarks.ts",
-        "packages/convex/export/constants.ts",
-        "packages/convex/export/csv.ts",
-        "packages/convex/export/serialize.ts",
+        "packages/shared/export/bookmarks.ts",
+        "packages/shared/export/constants.ts",
+        "packages/shared/export/csv.ts",
+        "packages/shared/export/serialize.ts",
         "packages/files-protocol/src/ssrf.ts",
-        "packages/convex/shared/documentText.ts",
-        "packages/convex/shared/mcp/protocol.ts",
-        "packages/convex/shared/posthog.ts"
+        "packages/shared/documentText.ts",
+        "packages/shared/mcp/protocol.ts",
+        "packages/shared/posthog.ts"
       ],
       "linter": {
         "rules": {
@@ -302,59 +269,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": [
-                      "convex",
-                      "convex/**",
-                      "**/_generated/**",
-                      "node:*",
-                      "node:*/**",
-                      "zod",
-                      "zod/**"
-                    ],
-                    "message": "This module stays free of Convex, Node and zod imports."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["packages/convex/shared/filesOrigins.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["**"],
-                    "message": "Repo scripts read this module before dependencies are installed, so it imports nothing."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": [
-        "packages/convex/storage/fileUrls.ts",
-        "packages/convex/storage/r2Keys.ts"
-      ],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": ["./*", "!./r2Keys"],
-                    "message": "Tests mock storage/r2 process-wide, so leaf storage modules import only storage/r2Keys."
+                    "group": ["node:*", "node:*/**", "zod", "zod/**"],
+                    "message": "This module stays free of Node and zod imports."
                   }
                 ]
               }
@@ -463,7 +379,6 @@
         "useFilenamingConvention": "off",
         "useDestructuring": "off",
         "noIncrementDecrement": "off",
-        // Requires ES2022 lib (`Array.at`) in the Convex tsconfig.
         "useAtIndex": "off",
         // Requires threading the caught error through every rethrow.
         "useErrorCause": "off"

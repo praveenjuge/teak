@@ -1,4 +1,4 @@
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 
 export interface CheckoutTab {
   close: () => void;

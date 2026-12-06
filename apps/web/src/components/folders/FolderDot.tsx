@@ -1,4 +1,4 @@
-import type { FolderColor } from "@teak/convex/shared/folders";
+import type { FolderColor } from "@teak/shared/folders";
 import { FOLDER_DOT_CLASSES } from "../../lib/folders";
 import { cn } from "../../lib/utils";
 

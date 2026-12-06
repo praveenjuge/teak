@@ -2,7 +2,7 @@ package com.praveenjuge.teak.core.model
 
 data class TextCardInput(val content: String, val type: CardType, val url: String? = null)
 
-/** Port of `resolveTextCardInput` in packages/convex/shared/utils/linkDetection.ts. */
+/** Port of `resolveTextCardInput` in packages/shared/utils/linkDetection.ts. */
 object LinkDetection {
     /**
      * JavaScript's `\s`. Java's `\s` is ASCII only, so a URL followed by a no-break space ran on into

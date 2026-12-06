@@ -62,7 +62,7 @@ export const FILES_UPLOAD_MAX_TTL_SECONDS = 15 * 60;
 
 /** Upper bound for a signed op request's validity, enforced by the worker. */
 export const FILES_OP_MAX_TTL_SECONDS = 15 * 60;
-/** Validity Convex gives each signed op request it mints. */
+/** Validity teak-api gives each signed op request it mints. */
 export const FILES_OP_TTL_SECONDS = 10 * 60;
 
 /** What the `capabilities` op reports; the deploy readiness check reads it. */
@@ -74,7 +74,6 @@ export interface FilesCapabilities {
   fetcher: boolean;
   images: boolean;
   importModes: readonly string[];
-  maintenanceTasks: readonly string[];
   onboardingFiles: boolean;
   operations: readonly string[];
   renderer: boolean;

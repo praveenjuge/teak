@@ -61,7 +61,7 @@ test("reports the session gone when the server keeps refusing the refresh", asyn
   expect(await within(fetchSessionToken(load), 500)).toBeNull();
 });
 
-test("hands Convex the token AuthKit already renewed without refreshing", async () => {
+test("hands the app API the token AuthKit already renewed without refreshing", async () => {
   let refreshes = 0;
   const token = await newerSessionToken(
     "held-token",
@@ -76,7 +76,7 @@ test("hands Convex the token AuthKit already renewed without refreshing", async 
   expect(refreshes).toBe(0);
 });
 
-test("refreshes when AuthKit still has the token Convex holds", async () => {
+test("refreshes when AuthKit still has the token the app API holds", async () => {
   const token = await newerSessionToken(
     "held-token",
     () => Promise.resolve("held-token"),

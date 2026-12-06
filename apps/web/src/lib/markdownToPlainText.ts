@@ -1,9 +1,9 @@
 import {
   mayHaveCardLinks,
   replaceCardLinkTokens,
-} from "@teak/convex/shared/cardLinks";
-import { truncateCodePoints } from "@teak/convex/shared/utils/codePoints";
-import { trimTrailingUrlPunctuation } from "@teak/convex/shared/utils/linkDetection";
+} from "@teak/shared/cardLinks";
+import { truncateCodePoints } from "@teak/shared/utils/codePoints";
+import { trimTrailingUrlPunctuation } from "@teak/shared/utils/linkDetection";
 
 const MAX_PREVIEW_LENGTH = 500;
 /** Room for links' ids, which drop out when shown as titles. */

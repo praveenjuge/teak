@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/convex/shared/highlights/constants";
+import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
+import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, lt, or } from "drizzle-orm";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { readLiveFolders } from "../../reads/library/folders";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import { cards, exportJobs, highlights } from "../../vault/schema";
@@ -35,7 +35,7 @@ const EXPORT_HIGHLIGHT_READ_UNITS = 2_000_000;
 
 const isActiveCard = (card: { isDeleted?: boolean }) => card.isDeleted !== true;
 
-/** Drops the fields a document doesn't have, as Convex's JSON does. */
+/** Drops the fields a document doesn't have, as wire JSON leaves them out. */
 const defined = <T extends Record<string, unknown>>(row: T): T =>
   Object.fromEntries(
     Object.entries(row).filter(([, value]) => value !== undefined)
@@ -165,8 +165,8 @@ const snapshotPage = (
 };
 
 const cardBatch = z.strictObject({
-  jobId: convexId(),
-  cardIds: z.array(convexId()),
+  jobId: documentId(),
+  cardIds: z.array(documentId()),
 });
 
 /** `loadCardHighlights`: a card's highlights, oldest first. */
@@ -235,11 +235,11 @@ const exportHighlights = (
   return { cards: found, read };
 };
 
-const jobArgs = z.strictObject({ jobId: convexId() });
+const jobArgs = z.strictObject({ jobId: documentId() });
 
 export const EXPORT_GATEWAY: GatewayFunctions = {
   "dataExport:markRunning": gateway.mutation(
-    z.strictObject({ jobId: convexId(), workflowId: z.string().optional() }),
+    z.strictObject({ jobId: documentId(), workflowId: z.string().optional() }),
     (ctx, { jobId, workflowId }, artifactKey: string) => {
       const job = readExportJob(ctx, jobId);
       if (
@@ -266,7 +266,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
 
   "dataExport:recordExportProgress": gateway.mutation(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       processedCount: z.number().optional(),
       stage: z.enum(["snapshotting", "archiving"]).optional(),
     }),
@@ -285,7 +285,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
 
   "dataExport:getExportSnapshotPage": gateway.query(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       cursor: z.string().nullable(),
       numItems: z.number(),
     }),
@@ -324,7 +324,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
 
   "dataExport:completeExport": gateway.mutation(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       artifactKey: z.string(),
       artifactBytes: z.number(),
       cardCount: z.number(),
@@ -336,7 +336,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
 
   "dataExport:failExport": gateway.mutation(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       failureClass: z.enum(EXPORT_FAILURE_CLASSES),
     }),
     (ctx, { failureClass, jobId }) => {

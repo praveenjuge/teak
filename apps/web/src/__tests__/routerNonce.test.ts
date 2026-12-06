@@ -3,8 +3,7 @@ import { expect, test } from "bun:test";
 // the context server.ts passed (`handle(request, { context: { nonce } })`).
 import { runWithStartContext } from "@tanstack/start-storage-context";
 
-// The route tree it loads creates the Convex client.
-process.env.VITE_PUBLIC_CONVEX_URL ??= "https://fixture.convex.cloud";
+process.env.VITE_PUBLIC_API_URL ??= "https://fixture.example/api";
 
 const { getRouter } = await import("../router");
 

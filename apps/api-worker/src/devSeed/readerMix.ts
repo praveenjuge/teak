@@ -1,22 +1,22 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import {
-  articleImageObjectKey,
-  articlePlainText,
-  articleTextObjectKey,
-  countWords,
-} from "@teak/convex/shared/article";
-import {
-  stageCompleted,
-  stageFailed,
-  stagePending,
-} from "@teak/convex/shared/processingStatus";
-import { codePointLength } from "@teak/convex/shared/utils/codePoints";
 import {
   filesCardKeyPrefix,
   PAGE_ARCHIVE_ROLE,
   parseFilesKeyPrefix,
   sha256Hex,
 } from "@teak/files-protocol";
+import {
+  articleImageObjectKey,
+  articlePlainText,
+  articleTextObjectKey,
+  countWords,
+} from "@teak/shared/article";
+import type { Doc } from "@teak/shared/model";
+import {
+  stageCompleted,
+  stageFailed,
+  stagePending,
+} from "@teak/shared/processingStatus";
+import { codePointLength } from "@teak/shared/utils/codePoints";
 import type { BackgroundContext } from "../background/context";
 import { isCoreConfigured, putObject } from "../background/core";
 import { saveArticleText } from "../background/processing/articleText";
@@ -35,8 +35,7 @@ import {
   seedObjectKey,
 } from "./cards";
 
-// `reader-mix` (Convex's `devSeed/articles.ts`): links for the Read tab in
-// every state. One write adds the cards with their saved copies and article
+// `reader-mix`: links for the Read tab in every state. One write adds the cards with their saved copies and article
 // states; then the copies, each ready article's Markdown and images are
 // stored through the Core Worker, and the article is recorded as the
 // workflow records it (`saveArticleText`).
@@ -430,8 +429,7 @@ const storeArticle = async (
 
 /**
  * `writeReaderMixObjects`: the copies, then each ready article. A failure
- * is logged and stops the rest, as Convex's scheduled action does: the
- * cards stay, their articles pending.
+ * is logged and stops the rest: the cards stay, their articles pending.
  */
 const writeReaderMixObjects = async (
   bg: BackgroundContext,

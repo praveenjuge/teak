@@ -29,7 +29,7 @@ Clients send the release as `$app_version` (web adds `commit_sha`); teak-api's e
 
 ## Event catalog
 
-`packages/convex/shared/analytics.ts` holds every event and its typed properties; add events there first. Rules:
+`packages/shared/analytics.ts` holds every event and its typed properties; add events there first. Rules:
 
 - Keep properties low-cardinality. Never send card content, URLs, file names, search text, prompts or outputs; send qualifier keys, short reason codes and size buckets instead.
 - Search (`?q=`) and shared text (`?title=`, `?text=`, `?url=`) are masked by `MASKED_URL_PARAMS` in `posthog-config.ts`. Keep such text out of other URL parameters, or add the parameter there.
@@ -49,9 +49,9 @@ Not obvious from the names:
 - `page_archive_failed`: 408, 425, 429 and 5xx count only after three retries. Archive and article events never fail the card.
 - Mail refused at delivery and failed attachment uploads have no event (the Worker logs `upload_refused`).
 - `$ai_generation` (Core Worker) uses PostHog's `$ai_*` properties; cost comes from `apps/core-worker/src/ai/aiPricing.ts`. Never prompts or outputs.
-- `api_request` and `mcp_tool_called` are in the catalog, but only Convex sent them, so nothing sends them now (`apps/api-worker/src/mcp/server.ts`).
+- `api_request` and `mcp_tool_called` are in the catalog, but teak-api doesn't send them (`apps/api-worker/src/mcp/server.ts`).
 
-`$exception` events are built and scrubbed in `packages/convex/shared/posthog.ts`. Retryable backend errors aren't reported.
+`$exception` events are built and scrubbed in `packages/shared/posthog.ts`. Retryable backend errors aren't reported.
 
 ## Performance rules
 

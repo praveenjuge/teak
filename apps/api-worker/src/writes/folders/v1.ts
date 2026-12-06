@@ -1,5 +1,5 @@
-import { parsePublicApiBody } from "@teak/convex/shared/publicApiBodies";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import {
   serializeFolder,
   serializeFolderRuleRun,
@@ -13,7 +13,7 @@ import { changeFolderCards } from "./membership";
 import { undoFolderRuleRun } from "./rules";
 
 // The `/v1` folder writes on teak-api (`publicApi/http/folders.ts` and the
-// mutations in `publicApi/folders.ts`), answered as Convex answers them.
+// mutations in `publicApi/folders.ts`).
 // None takes an Idempotency-Key.
 
 const invalid = (message: string) => new V1Error(400, "INVALID_INPUT", message);

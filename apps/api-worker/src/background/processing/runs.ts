@@ -1,14 +1,14 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { articleSkipReason } from "@teak/convex/shared/article";
-import { pageArchiveSkipReason } from "@teak/convex/shared/pageArchive";
-import {
-  mergeProcessingStages,
-  stagePending,
-} from "@teak/convex/shared/processingStatus";
 import {
   CARD_RUN_STAGES,
   type CardProcessingParams,
 } from "@teak/files-protocol";
+import { articleSkipReason } from "@teak/shared/article";
+import type { Doc } from "@teak/shared/model";
+import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
+import {
+  mergeProcessingStages,
+  stagePending,
+} from "@teak/shared/processingStatus";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { cards, workflowDispatches } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
@@ -21,8 +21,7 @@ import {
   markUnfinishedCardStagesFailed,
 } from "./lifecycle";
 
-// How a card's processing run is sent and settled (`cardProcessingDispatch`
-// in packages/convex/card/processingRuns.ts): a reset starts its card over
+// How a card's processing run is sent and settled: a reset starts its card over
 // as it is sent, a run that dies fails its unfinished stages, and a run that
 // ends files its card when AI left it untagged and starts the saved copy a
 // page sent meanwhile asks for.

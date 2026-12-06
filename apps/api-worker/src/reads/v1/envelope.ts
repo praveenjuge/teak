@@ -1,5 +1,5 @@
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import {
   APP_ERROR_STATUS,
   InvalidCursorError,
@@ -8,8 +8,7 @@ import {
 } from "../appApi";
 import type { ReadContext } from "../context";
 
-// The public API's envelope on teak-api, as `publicApi/http` answers on
-// Convex: a handler answers a status and a JSON body; an error with a code
+// The public API's envelope on teak-api: a handler answers a status and a JSON body; an error with a code
 // answers `{ code, error, ...extras }` with that status; anything else is
 // the API's JSON 500. Every answer carries the gateway's CORS headers and a
 // request ID (`withPublicApiGatewayHeaders`).
@@ -20,7 +19,7 @@ export interface V1Call {
   params: Readonly<Record<string, string>>;
   /** The query string. */
   query: URLSearchParams;
-  /** The request's URL: answers build links from it, as Convex's do. */
+  /** The request's URL: answers build links from it. */
   url: string;
 }
 
@@ -99,7 +98,7 @@ export const runV1Read = async (
       );
     }
     if (error instanceof ReadError) {
-      // A ConvexError, as `mapConvexErrorToResponse` answers it.
+      // An AppError: its code and the status `APP_ERROR_STATUS` gives it.
       const data = (error.data ?? {}) as { code?: unknown };
       const code = typeof data.code === "string" ? data.code : "BAD_REQUEST";
       return respond(

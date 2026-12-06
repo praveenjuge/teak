@@ -16,7 +16,7 @@ bun run dev --detach
 It starts teak-api and the Core Worker in workerd, the WorkOS emulator and the web app ("The local stack" in `apps/docs/content/docs/(open-source)/development.mdx`). The first signed-in load can show "Loading cards" for up to a minute.
 
 - The account is in `.agents/.state/stack.json` (`account.email`, `account.password`; kept in `.agents/.state/local-dev-account.json`), seeded once with about 30 sample cards.
-- Both Workers reload on save. Functions in `packages/convex` don't run locally; only the shared code teak-api imports does.
+- Both Workers reload on save.
 - Don't background plain `bun run dev`: the agent tool stops it after 30 minutes. `--local`, `--push` and `--teak-api` are gone.
 - Without `bunx wrangler login`, Workers AI, Browser Rendering and Vectorize are fakes (no search by meaning). Containers (link fetching, screenshots) run only on x86-64 Docker or with `TEAK_DEV_CONTAINERS=1`; on Apple silicon a saved link gets no title or picture. `--status` says which are real.
 - Data persists. To start over: `bun run dev --stop`, then trash `.agents/.state/teak-api/dev`, `.agents/.state/core-worker/dev` and `.agents/.state/local-dev-account.json`.

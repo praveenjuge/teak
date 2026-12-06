@@ -1,22 +1,19 @@
-import { readResponseTextWithinLimit } from "@teak/convex/shared/boundedResponse";
-import {
-  OAUTH_SURFACES,
-  type OAuthSurface,
-} from "@teak/convex/shared/oauthSurfaces";
+import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
+import { OAUTH_SURFACES, type OAuthSurface } from "@teak/shared/oauthSurfaces";
 import {
   isLoopbackHostname as loopback,
   validateOAuthUrl,
-} from "@teak/convex/shared/oauthUrl";
+} from "@teak/shared/oauthUrl";
 import {
   PRODUCTION_WORKOS_RESOURCES,
   workosResourcesFor,
-} from "@teak/convex/shared/workosResources";
+} from "@teak/shared/workosResources";
 
 export {
   OAUTH_SURFACES,
   type OAuthSurface,
-} from "@teak/convex/shared/oauthSurfaces";
-export { validateOAuthUrl } from "@teak/convex/shared/oauthUrl";
+} from "@teak/shared/oauthSurfaces";
+export { validateOAuthUrl } from "@teak/shared/oauthUrl";
 
 export interface AuthDiscovery {
   readonly authorizationEndpoint: string;

@@ -18,7 +18,7 @@ A link whose saved copy holds an article gets a **Preview · Read** toggle in th
 
 ## Driving it with e2e MCP and the API
 
-Preconditions: seed `reader-mix` ([README](./README.md), "Seeding a pack"); `reader-search-1000` is Convex-only. Without the link-fetch Container, save through `POST /v1/page-snapshots/upload` ([Saved copies of pages](./page-archive.md)).
+Preconditions: seed `reader-mix` ([README](./README.md), "Seeding a pack"); no seed makes `reader-search-1000`. Without the link-fetch Container, save through `POST /v1/page-snapshots/upload` ([Saved copies of pages](./page-archive.md)).
 
 Steps:
 

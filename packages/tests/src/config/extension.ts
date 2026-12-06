@@ -29,7 +29,6 @@ export const buildExtension = (apiOrigin: string) =>
       env: {
         ...process.env,
         VITE_PUBLIC_API_URL: apiOrigin,
-        VITE_PUBLIC_CONVEX_SITE_URL: apiOrigin,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });

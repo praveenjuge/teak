@@ -13,9 +13,9 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
 import androidx.work.testing.WorkManagerTestInitHelper
-import com.praveenjuge.teak.core.data.FakeConvexApi
+import com.praveenjuge.teak.core.data.FakeAppApi
 import com.praveenjuge.teak.core.data.UpdateGate
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.model.AuthMode
 import com.praveenjuge.teak.core.model.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,17 +45,17 @@ import kotlin.test.assertTrue
 class UploadQueueTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val server = MockWebServer().apply { start() }
-    private val convex = FakeConvexApi()
-    private val uploader = FileUploader(convex, OkHttpClient())
+    private val api = FakeAppApi()
+    private val uploader = FileUploader(api, OkHttpClient())
     private val authMode = MutableStateFlow<AuthMode?>(null)
     private val factory = object : WorkerFactory() {
         override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker =
-            UploadWorker(appContext, workerParameters, uploader, UpdateGate(authMode, "1.0.97"), convex)
+            UploadWorker(appContext, workerParameters, uploader, UpdateGate(authMode, "1.0.97"), api)
     }
 
     /** What `auth:getAuthMode` answers right now. */
     private fun serverMinimum(android: String) {
-        convex.responses["auth:getAuthMode"] = {
+        api.responses["auth:getAuthMode"] = {
             buildJsonObject {
                 put("primary", "workos")
                 put("signupsDisabled", false)
@@ -67,14 +67,14 @@ class UploadQueueTest {
     @Before
     fun setUp() {
         serverMinimum("1.0.0")
-        convex.responses["cards:uploadAndCreateCard"] = {
+        api.responses["cards:uploadAndCreateCard"] = {
             buildJsonObject {
                 put("success", true)
                 put("uploadKey", "users/u1/${it["fileName"]}")
                 put("uploadUrl", server.url("/upload").toString())
             }
         }
-        convex.responses["cards:finalizeUploadedCard"] = {
+        api.responses["cards:finalizeUploadedCard"] = {
             buildJsonObject {
                 put("success", true)
                 put("cardId", "card_${it["fileName"]}")
@@ -132,12 +132,12 @@ class UploadQueueTest {
         assertEquals(1, info.runAttemptCount)
         assertEquals(WorkInfo.State.ENQUEUED, info.state)
         assertTrue(File(file.path).exists(), "the staged copy is kept for the updated app")
-        assertTrue(convex.calls.all { it.name == "auth:getAuthMode" }, "only the minimum was asked for")
+        assertTrue(api.calls.all { it.name == "auth:getAuthMode" }, "only the minimum was asked for")
     }
 
     @Test
     fun `runs held for an update don't use up a file's network retries`() {
-        convex.responses["cards:uploadAndCreateCard"] = {
+        api.responses["cards:uploadAndCreateCard"] = {
             throw TeakException(TeakException.OFFLINE, "Check your connection and try again.")
         }
         val file = staged("photo.jpg", "image/jpeg")
@@ -161,7 +161,7 @@ class UploadQueueTest {
 
     @Test
     fun `a staged file's own name never collides with its retry count`() {
-        convex.responses["cards:uploadAndCreateCard"] = {
+        api.responses["cards:uploadAndCreateCard"] = {
             throw TeakException(TeakException.OFFLINE, "Check your connection and try again.")
         }
         val file = staged(".offline-failures", "text/plain")
@@ -187,7 +187,7 @@ class UploadQueueTest {
         WorkManagerUploadRepository(context).enqueue(listOf(staged("photo.jpg", "image/jpeg")))
         runQueue()
 
-        assertEquals(1, convex.calls.count { it.name == "cards:finalizeUploadedCard" })
+        assertEquals(1, api.calls.count { it.name == "cards:finalizeUploadedCard" })
     }
 
     @Test
@@ -203,7 +203,7 @@ class UploadQueueTest {
         )
         runQueue()
 
-        val prepared = convex.calls.filter { it.name == "cards:uploadAndCreateCard" }.map { it.args["fileName"] to it.args["fileType"] }
+        val prepared = api.calls.filter { it.name == "cards:uploadAndCreateCard" }.map { it.args["fileName"] to it.args["fileType"] }
         assertEquals(
             listOf("recording.m4a" to "audio/mp4", "photo.jpg" to "image/jpeg", "clip.mp4" to "video/mp4"),
             prepared,
@@ -217,8 +217,8 @@ class UploadQueueTest {
     @Test
     fun `a failed upload shows its own error and the next file still uploads`() {
         server.enqueue(MockResponse().setResponseCode(200))
-        val prepare = convex.responses.getValue("cards:uploadAndCreateCard")
-        convex.responses["cards:uploadAndCreateCard"] = { args ->
+        val prepare = api.responses.getValue("cards:uploadAndCreateCard")
+        api.responses["cards:uploadAndCreateCard"] = { args ->
             if (args["fileName"] != "recording.m4a") {
                 prepare(args)
             } else {
@@ -257,7 +257,7 @@ class UploadQueueTest {
 
     @Test
     fun `a full card limit stops the queue, explains every row and deletes every staged copy`() {
-        convex.responses["cards:uploadAndCreateCard"] = {
+        api.responses["cards:uploadAndCreateCard"] = {
             buildJsonObject {
                 put("success", false)
                 put("errorCode", TeakException.CARD_LIMIT_REACHED)
@@ -273,7 +273,7 @@ class UploadQueueTest {
         repository.enqueue(files)
         runQueue()
 
-        assertEquals(1, convex.calls.count { it.name == "cards:uploadAndCreateCard" })
+        assertEquals(1, api.calls.count { it.name == "cards:uploadAndCreateCard" })
         files.forEach { assertFalse(File(it.path).parentFile!!.exists(), "${it.fileName} is still staged") }
         val rows = runBlocking { withTimeout(5_000) { repository.uploads.first { it.size == 3 } } }.associateBy { it.fileName }
         rows.values.forEach {
@@ -288,8 +288,8 @@ class UploadQueueTest {
     @Test
     fun `an unexpected error fails only its own upload and deletes its copy`() {
         server.enqueue(MockResponse().setResponseCode(200))
-        val prepare = convex.responses.getValue("cards:uploadAndCreateCard")
-        convex.responses["cards:uploadAndCreateCard"] = { args ->
+        val prepare = api.responses.getValue("cards:uploadAndCreateCard")
+        api.responses["cards:uploadAndCreateCard"] = { args ->
             if (args["fileName"] == "recording.m4a") error("Unexpected") else prepare(args)
         }
         val files = listOf(staged("recording.m4a", "audio/mp4"), staged("photo.jpg", "image/jpeg"))
@@ -317,7 +317,7 @@ class UploadQueueTest {
         assertTrue(WorkManager.getInstance(context).getWorkInfosByTag(UploadWorker.TAG).get().isEmpty())
         assertFalse(StagingArea.root(context).exists())
         assertFalse(counter.exists(), "its retry count goes too")
-        assertTrue(convex.calls.isEmpty())
+        assertTrue(api.calls.isEmpty())
     }
 
     @Test

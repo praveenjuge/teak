@@ -1,16 +1,16 @@
-import { api } from "@teak/convex";
-import { parseSearchQuery } from "@teak/convex/shared";
+import type { TeakTranslator } from "@teak/i18n";
+import { useTranslations } from "@teak/i18n/react";
+import { parseSearchQuery } from "@teak/shared";
+import { api } from "@teak/shared/appApi";
 import {
   MAX_FOLDER_AUTO_TAGS,
   MAX_SMART_FOLDER_QUERY_LENGTH,
-} from "@teak/convex/shared/folders";
+} from "@teak/shared/folders";
 import {
   explainInvalidTagName,
   HIDDEN_TAG_KEYS,
   tagKey,
-} from "@teak/convex/shared/tags";
-import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/tags";
 import { useEffect, useId, useState } from "react";
 import { Plus, X } from "vadivam-react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ import { useSingleFlight } from "@/hooks/useSingleFlight";
 import type { FolderSummary } from "@/lib/folders";
 import { isImeComposing } from "@/lib/keyboardShortcuts";
 import { useMutation, useQuery } from "@/lib/queryHooks";
-import { convexErrorData } from "@/lib/serverErrors";
+import { appErrorData } from "@/lib/serverErrors";
 import { cn } from "@/lib/utils";
 
 const PREVIEW_DELAY_MS = 300;
@@ -181,7 +181,7 @@ export function FolderRulesFields({
       await undoRun({ folderId: folder._id, runId: lastRun._id });
       onUndone(lastRun._id);
     } catch (caught) {
-      setUndoError(convexErrorData(caught).message ?? t("undoFailed"));
+      setUndoError(appErrorData(caught).message ?? t("undoFailed"));
     }
   });
 

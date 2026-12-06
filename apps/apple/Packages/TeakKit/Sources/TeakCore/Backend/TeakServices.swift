@@ -22,7 +22,7 @@ public enum TeakServices {
 
     /// Where the app keeps the last auth mode it read from this backend.
     public static func authModeCacheKey(config: TeakConfig = .current) -> String {
-        "teak.auth-mode.\(config.convexURL.absoluteString)"
+        "teak.auth-mode.\(config.appAPIURL.absoluteString)"
     }
 
     /// The last auth mode the app read, for code that runs without a live connection to it.
@@ -45,8 +45,8 @@ public enum TeakServices {
     /// Asks the server for its minimum version first, since the cached one can be stale or missing when the
     /// app hasn't run, and caches the answer for the app and the extensions. Without an answer (offline), the
     /// cached minimum decides. Shortcuts and the extensions call it before saving.
-    public static func requireCurrentVersion(using convex: some ConvexCaller, config: TeakConfig = .current) async throws {
-        guard let mode = try? await convex.query(ConvexFunctions.getAuthMode) else {
+    public static func requireCurrentVersion(using api: some AppCaller, config: TeakConfig = .current) async throws {
+        guard let mode = try? await api.query(AppFunctions.getAuthMode) else {
             return try requireCurrentVersion(config: config)
         }
         if let data = try? JSONEncoder().encode(mode), (try? AuthMode.parse(data)) != nil {

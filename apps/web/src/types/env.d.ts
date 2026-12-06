@@ -13,8 +13,6 @@ interface ImportMetaEnv {
   readonly VITE_PUBLIC_API_URL?: string;
   readonly VITE_PUBLIC_APP_VERSION?: string;
   readonly VITE_PUBLIC_COMMIT_SHA?: string;
-  readonly VITE_PUBLIC_CONVEX_SITE_URL?: string;
-  readonly VITE_PUBLIC_CONVEX_URL?: string;
   readonly VITE_PUBLIC_FILES_BASE?: string;
   readonly VITE_PUBLIC_POSTHOG_PROJECT_TOKEN?: string;
 }

@@ -1,6 +1,6 @@
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { isSafeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { useTranslations } from "@teak/i18n/react";
+import type { Id } from "@teak/shared/model";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";

@@ -16,7 +16,7 @@ Vimeo videos and podcast episodes are found by what's said in them: Teak keeps V
 
 ## Driving it with e2e MCP
 
-Preconditions: the seeded steps use Convex's `video-captions` and `podcast-transcripts` packs, which no local stack seeds ([README](./README.md), "Seeding a pack"): report them unreachable locally. Live saves need the link-fetch and media Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1` locally); Whisper is fake without `bunx wrangler login`.
+Preconditions: the seeded steps use the `video-captions` and `podcast-transcripts` packs, which no seed makes ([README](./README.md), "Seeding a pack"): report them unreachable locally. Live saves need the link-fetch and media Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1` locally); Whisper is fake without `bunx wrangler login`.
 
 - **Spoken phrase.** "hermit crab" lists "Episode 42: Tide pools"; "velvet harbor theorem" lists "A two-hour Vimeo lecture".
 - **CJK.** "こんにちは" lists "A Vimeo video with Japanese captions".

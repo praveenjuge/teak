@@ -1,7 +1,7 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import { filesCardKeyPrefix, parseFilesKeyPrefix } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
@@ -11,10 +11,8 @@ import { keyPrefixOf } from "./processingRpc";
 
 // A link's preview, screenshot and preview image (`linkMetadata.ts`). A
 // write that swaps a stored object deletes the one it replaced once it
-// commits, or the one it brought when it doesn't. Convex also schedules
-// `rawMetadataMaintenance.archiveCard` when a raw payload is still inline;
-// the Core Worker archives raw payloads itself before it writes, so that
-// fallback isn't ported.
+// commits, or the one it brought when it doesn't. The Core Worker archives
+// raw payloads itself before it writes.
 
 type CardDoc = Doc<"cards">;
 type CardMetadata = NonNullable<CardDoc["metadata"]>;
@@ -335,7 +333,7 @@ const updateCardPreviewImage = (
   );
 };
 
-const cardIdArgs = z.strictObject({ cardId: convexId() });
+const cardIdArgs = z.strictObject({ cardId: documentId() });
 
 export const LINK_METADATA_GATEWAY: GatewayFunctions = {
   "linkMetadata:getCardForLinkFetch": gateway.query(
@@ -387,7 +385,7 @@ export const LINK_METADATA_GATEWAY: GatewayFunctions = {
 
   "linkMetadata:updateCardMetadata": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       linkPreview: z.any().optional(),
       status: z.enum(["completed", "failed"]),
       refresh: z.boolean().optional(),
@@ -402,7 +400,7 @@ export const LINK_METADATA_GATEWAY: GatewayFunctions = {
 
   "linkMetadata:updateCardScreenshot": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       screenshotStorageKey: z.string(),
       screenshotUpdatedAt: z.number(),
       screenshotWidth: z.number().optional(),
@@ -415,7 +413,7 @@ export const LINK_METADATA_GATEWAY: GatewayFunctions = {
 
   "linkMetadata:updateCardPreviewImage": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       imageHeight: z.number(),
       imageStorageKey: z.string(),
       imageUpdatedAt: z.number(),

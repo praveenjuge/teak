@@ -1,14 +1,14 @@
 /**
  * Turns a Teak tool result into what the view shows. The result is the
  * tool's `structuredContent`: the public API's card JSON (see
- * packages/convex/publicApi/http/serializers.ts).
+ * apps/api-worker/src/reads/v1/cardSerialize.ts).
  */
 
-import { type CardType, cardTypes } from "@teak/convex/shared/constants";
-import type { TeakToolName } from "@teak/convex/shared/mcp/catalog";
+import { type CardType, cardTypes } from "@teak/shared/constants";
+import type { TeakToolName } from "@teak/shared/mcp/catalog";
 import type { Card } from "teak-sdk";
 
-export type { CardType } from "@teak/convex/shared/constants";
+export type { CardType } from "@teak/shared/constants";
 
 const CARD_TYPES = cardTypes;
 

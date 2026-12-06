@@ -1,11 +1,7 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
 
-process.env.VITE_PUBLIC_CONVEX_URL ??= "https://fixture.convex.cloud";
-// The app API lives on the deployment's `.convex.site` twin.
-const appApiPrefix = new URL(
-  "/app/",
-  process.env.VITE_PUBLIC_CONVEX_URL.replace(/\.convex\.cloud$/, ".convex.site")
-).href;
+process.env.VITE_PUBLIC_API_URL ??= "https://api.fixture.example/api";
+const appApiPrefix = `${process.env.VITE_PUBLIC_API_URL.replace(/\/+$/, "")}/app/`;
 
 type Answer = (args: Record<string, unknown>) => Promise<unknown>;
 const answers = new Map<string, Answer>();

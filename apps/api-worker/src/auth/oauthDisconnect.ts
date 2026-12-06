@@ -1,6 +1,6 @@
-import { MAX_BEARER_LENGTH, parseBearer } from "@teak/convex/shared/bearer";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
-import { verifyWorkosConnectTokenSignatureForRevocation } from "@teak/convex/shared/workosConnectTokens";
+import { MAX_BEARER_LENGTH, parseBearer } from "@teak/shared/bearer";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { verifyWorkosConnectTokenSignatureForRevocation } from "@teak/shared/workosConnectTokens";
 import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
@@ -8,9 +8,8 @@ import { vaultFor } from "../vault/userVault";
 import { checkConsent } from "../writes/account/workos";
 import { connectIssuer, connectResources } from "./connect";
 
-// `POST /v1/oauth/disconnect` (Convex's `workos/connectRevocation.ts`): a
-// CLI, extension or Raycast Connect grant disconnects itself with its own
-// token, expired or not. 204 done, 401 refused, 503 WorkOS unavailable. The
+// `POST /v1/oauth/disconnect`: a CLI, extension or Raycast Connect grant
+// disconnects itself with its own token, expired or not. 204 done, 401 refused, 503 WorkOS unavailable. The
 // consent decides whose grant it is; that owner's vault deletes the WorkOS
 // app and records the revocation (`disconnectApplication`).
 

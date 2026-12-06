@@ -1,10 +1,10 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   type DispatchItem,
   MAX_DISPATCH_ITEMS,
   WORKFLOW_INSTANCE_MISSING,
   type WorkflowName,
 } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import {
   and,
   asc,
@@ -24,17 +24,16 @@ import type { BackgroundContext } from "./context";
 import { coreBackground } from "./core";
 import { type GatewayFunctions, gateway } from "./gateway";
 
-// The vault's outbox dispatcher: `workflowDispatch.ts` on Convex, run by the
-// vault's alarm instead of scheduled actions. Writes record their outside
-// work as `workflow_dispatches` rows in their own transaction
-// (src/writes/outbox.ts); when a row comes due, the alarm claims it, hands
-// it to the Core Worker's `TeakApiBackground.dispatch`, and settles it from
-// the answer. A run reports its end through the gateway
+// The vault's outbox dispatcher, run by the vault's alarm. Writes record their
+// outside work as `workflow_dispatches` rows in their own transaction
+// (src/writes/outbox.ts); when a row comes due, the alarm claims it, hands it
+// to the Core Worker's `TeakApiBackground.dispatch`, and settles it from the
+// answer. A run reports its end through the gateway
 // (`workflowDispatch:complete`), and runs that stay silent past their kind's
 // limit are looked up (`reconcileStaleRuns`). Each kind declares, beside its
 // domain code, how it is sent and settled (`DispatchKindSpec`); kinds only
-// teak-api records (an edge identity to purge, a deleted account's vectors)
-// are `call`s the vault makes itself.
+// teak-api records (an edge identity to purge, a deleted account's vectors) are
+// `call`s the vault makes itself.
 
 export type DispatchRow = Doc<"workflowDispatches">;
 
@@ -182,7 +181,7 @@ const claimRow = (
   }
   if (spec.delivery === "analytics-event") {
     ctx.docs.delete(workflowDispatches, row._id);
-    // Without capture, Convex never queues the event; teak-api drops it.
+    // Without capture, the event is dropped.
     return captureEvents && row.params
       ? {
           id: row._id,

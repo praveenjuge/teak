@@ -69,7 +69,7 @@ const setEnabled = async (ctx: AccountContext, enabled: boolean) => {
   }
   const [existing] = rows;
   if (existing ? existing.enabled === enabled : !enabled) {
-    // Convex spends the token even when nothing changes.
+    // The token is spent even when nothing changes.
     await ctx.vault((w) =>
       spendLimit(w, "inboundEmailSettings", { key: teakUserId })
     );

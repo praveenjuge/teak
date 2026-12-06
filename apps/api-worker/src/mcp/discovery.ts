@@ -1,28 +1,25 @@
-import { isLocalDevelopmentHostname } from "@teak/convex/shared/localHosts";
-import { MCP_CORS_HEADERS } from "@teak/convex/shared/mcp/protocol";
-import { OAUTH_SURFACES } from "@teak/convex/shared/oauthSurfaces";
+import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
+import { MCP_CORS_HEADERS } from "@teak/shared/mcp/protocol";
+import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import {
   OAUTH_PROTECTED_RESOURCE_PATH,
   OAUTH_PROTECTED_RESOURCE_PATHS,
   PUBLIC_API_OPERATION_IDS,
   publicApiEndpointLabel,
   TEAK_OAUTH_CLIENTS_PATH,
-} from "@teak/convex/shared/publicApiContract";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
-import { WORKOS_CLIENT_ID } from "@teak/convex/shared/workosIds";
+} from "@teak/shared/publicApiContract";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { Hono } from "hono";
 import { connectIssuer, connectResources } from "../auth/connect";
 import type { Env } from "../env";
 
-// OAuth discovery and the API's index, as Convex serves them
-// (`publicApi/http/meta.ts`, and `mcp/httpServer.ts`'s protected resource
-// route): `/.well-known/oauth-protected-resource` (and `/mcp` under it) for
+// OAuth discovery and the API's index: `/.well-known/oauth-protected-resource` (and `/mcp` under it) for
 // MCP clients, `/.well-known/teak-oauth-clients.json` for Teak's own
 // clients and the SDK, `GET /v1`, and the public API's `GET /healthz` (a
 // liveness answer; `GET /v1/healthz` in app.ts checks what teak-api depends
 // on). None takes a credential. A deployment
-// missing its Connect issuer, resources or clients answers 500, as Convex's
-// throw does.
+// missing its Connect issuer, resources or clients answers 500.
 
 export const API_VERSION = "v1";
 
@@ -102,9 +99,7 @@ const publicOrigin = (env: Env): string | undefined => {
 };
 
 /**
- * `resolveTeakDevApiUrl`, without Convex's default: the dev deployment's own
- * API origin when one is set. The default names Convex's dev site, never a
- * teak-api origin, so it is left out.
+ * The dev deployment's own API origin, when one is set.
  */
 const devApiOrigin = (env: Env): string | undefined => {
   const raw = env.TEAK_DEV_API_URL?.trim();

@@ -5,7 +5,7 @@ import android.util.Log
 import com.praveenjuge.teak.core.data.auth.SignInException
 import com.praveenjuge.teak.core.data.auth.SignInMethod
 import com.praveenjuge.teak.core.data.catchingFailures
-import com.praveenjuge.teak.core.data.convex.teakText
+import com.praveenjuge.teak.core.data.api.teakText
 import com.praveenjuge.teak.core.data.repository.AccountRepository
 import com.praveenjuge.teak.core.model.UiText
 import kotlinx.coroutines.flow.MutableStateFlow

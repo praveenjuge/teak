@@ -106,7 +106,7 @@ const storeCard = async (
     try {
       await env.BUCKET.delete(written);
     } catch {
-      // Convex registered every key first, so account deletion still finds
+      // teak-api registered every key first, so account deletion still finds
       // whatever stays.
     }
   }

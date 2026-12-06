@@ -177,7 +177,7 @@ describe("env-audit auditFiles", () => {
 
   test("deleted aliases fail even when otherwise valid", () => {
     const findings = auditFiles(
-      new Map([["packages/convex/a.ts", "process.env.PUBLIC_API_URL\n"]])
+      new Map([["apps/api-worker/src/a.ts", "process.env.PUBLIC_API_URL\n"]])
     );
     expect(
       findings.some(
@@ -220,7 +220,7 @@ describe("env-audit auditFiles", () => {
       new Map([
         [
           "apps/web/src/a.ts",
-          "const url = process.env.VITE_PUBLIC_CONVEX_URL;\n",
+          "const url = process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
       ])
     );
@@ -228,7 +228,7 @@ describe("env-audit auditFiles", () => {
       findings.some(
         (finding) =>
           finding.kind === "direct-alias-read" &&
-          finding.name === "VITE_PUBLIC_CONVEX_URL"
+          finding.name === "VITE_PUBLIC_WORKOS_REDIRECT_URI"
       )
     ).toBe(true);
   });
@@ -238,19 +238,19 @@ describe("env-audit auditFiles", () => {
       new Map([
         [
           "apps/web/src/lib/public-env.ts",
-          "const url = process.env.VITE_PUBLIC_CONVEX_URL;\n",
+          "const url = process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
         [
           "apps/extension/lib/env.ts",
-          "const url = import.meta.env.VITE_PUBLIC_CONVEX_SITE_URL;\n",
+          "const url = import.meta.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
         [
           "apps/web/src/tests/setup.ts",
-          "const url = process.env.VITE_PUBLIC_CONVEX_URL;\n",
+          "const url = process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
         [
           "packages/tests/src/harness.ts",
-          "const url = process.env.VITE_PUBLIC_CONVEX_URL;\n",
+          "const url = process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
       ])
     );

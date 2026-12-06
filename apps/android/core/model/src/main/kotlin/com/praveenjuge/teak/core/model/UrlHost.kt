@@ -2,7 +2,7 @@ package com.praveenjuge.teak.core.model
 
 import java.net.IDN
 
-/** A port of `normalizeUrlHost` and `hostForDisplay` in `packages/convex/shared/utils/urlHost.ts`. */
+/** A port of `normalizeUrlHost` and `hostForDisplay` in `packages/shared/utils/urlHost.ts`. */
 object UrlHost {
     private val OPAQUE_SCHEME = Regex("^[a-z][a-z\\d+.-]*:(?!//)(?!\\d)", RegexOption.IGNORE_CASE)
     private val HAS_SCHEME = Regex("^[a-z][a-z\\d+.-]*://", RegexOption.IGNORE_CASE)

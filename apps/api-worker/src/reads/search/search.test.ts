@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { relevanceSearchKey } from "@teak/convex/shared/search/relevance";
 import { CARD_EMBEDDING_VERSION, sha256Hex } from "@teak/files-protocol";
+import { relevanceSearchKey } from "@teak/shared/search/relevance";
 import {
   doc,
   type Scenario,
@@ -32,7 +32,7 @@ const card = (fields: Record<string, unknown>) => {
   });
 };
 
-/** A card's search document, as Convex's search sync writes it. */
+/** A card's search document, as the search sync writes it. */
 const searchDocument = (
   of: ReturnType<typeof card>,
   extra: Record<string, unknown> = {}
@@ -107,7 +107,7 @@ const sketchInside = card({ content: "A quick sketch" });
 const sketchPrefix = card({ content: "Sketchbook ideas" });
 const sketchWord = card({ content: "Sketch of the porch" });
 const sketchExact = card({ content: "Sketch" });
-// 34 bytes: Convex's index and query both drop it.
+// 34 bytes: the index and the query both drop it.
 const longWord = card({ content: "Supercalifragilisticexpialidocious tune" });
 const all = [
   soup,
@@ -182,8 +182,8 @@ beforeAll(async () => {
       createdAt: 1,
       expiresAt: 2,
     }),
-    // Cards like the soup: the soup itself ranks first, as Convex's ranking
-    // can, and is left out.
+    // Cards like the soup: the soup itself ranks first, as a ranking can,
+    // and is left out.
     doc("semanticSearchResults", {
       userId: TEAK_USER,
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nlike\n${soup._id}`),
@@ -286,14 +286,14 @@ describe("keyword search", () => {
     );
   });
 
-  test("keeps a word's combining marks, as Convex's tokenizer does", async () => {
+  test("keeps a word's combining marks", async () => {
     expect(ids(await search({ searchQuery: "दुनिया" }))).toEqual(sorted(hindi));
     expect(ftsQuery("text", "สวัสดี ครับ")).toBe('{text} : ("สวัสดี" OR "ครับ"*)');
-    // A virama isn't Alphabetic, so Convex splits the word there.
+    // A virama isn't Alphabetic, so the word splits there.
     expect(ftsQuery("text", "नमस्ते")).toBe('{text} : ("नमस" OR "ते"*)');
   });
 
-  test("drops a term of 32 bytes or more, as Convex does", async () => {
+  test("drops a term of 32 bytes or more", async () => {
     expect(
       ids(await search({ searchQuery: "supercalifragilisticexpialidocious" }))
     ).toEqual([]);
@@ -390,7 +390,7 @@ describe("card links", () => {
 });
 
 describe("the reads around search", () => {
-  test("answer a signed-out caller as Convex does", async () => {
+  test("answer a signed-out caller", async () => {
     expect(
       (
         await call(

@@ -120,11 +120,11 @@ public enum CardFieldChange: Hashable, Sendable {
     case moveToTrash
     case restore
 
-    public func args(cardId: String) -> ConvexArgs {
+    public func args(cardId: String) -> AppArgs {
         switch self {
         case let .content(value): ["cardId": .string(cardId), "field": "content", "value": .string(value)]
-        case let .notes(value): ["cardId": .string(cardId), "field": "notes", "value": value.map(ConvexValue.string) ?? .null]
-        case let .tags(value): ["cardId": .string(cardId), "field": "tags", "value": .array(value.map(ConvexValue.string))]
+        case let .notes(value): ["cardId": .string(cardId), "field": "notes", "value": value.map(JSONValue.string) ?? .null]
+        case let .tags(value): ["cardId": .string(cardId), "field": "tags", "value": .array(value.map(JSONValue.string))]
         case let .removeAiTag(tag): ["cardId": .string(cardId), "field": "removeAiTag", "tagToRemove": .string(tag)]
         case let .metadataTitle(value): ["cardId": .string(cardId), "field": "metadataTitle", "value": .string(value)]
         case let .url(value): ["cardId": .string(cardId), "field": "url", "value": .string(value)]

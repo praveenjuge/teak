@@ -3,9 +3,9 @@
 /**
  * Environment readiness checks for local development.
  *
- * Validates Bun, dependency lock consistency, Convex isolation, generated
- * files, WorkOS sign-in credentials, ports, and selected-target readiness. Reports
- * variable names and remediation only, never values.
+ * Validates Bun and Node, dependency lock consistency, the environment
+ * contract, local dotenv hygiene, ports, and selected-target readiness.
+ * Reports variable names and remediation only, never values.
  *
  * Usage: bun run doctor [--json] [--target <target>]
  *
@@ -16,20 +16,11 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseConvexEnvOutput } from "../cloudflare/check-cloudflare.ts";
 import {
   checkBunVersion,
   checkNodeVersion,
   isInstallStale,
-  readConvexSelection,
 } from "../dev/capabilities.ts";
-import {
-  DEV_DEPLOYMENT,
-  planDevSelection,
-  RECOMMENDED_DEV_VARS,
-  readConvexAccess,
-} from "../dev/dev-deployment.ts";
-import { runCommand } from "../dev/proc.ts";
 import {
   isPortInUse,
   resolveWorktree,
@@ -39,16 +30,13 @@ import { auditDotenv } from "../env/dotenv-audit.ts";
 import { auditFiles, listScannedFiles } from "../env/env-audit.ts";
 import { validateWebEnvContent } from "../env/validate-env.ts";
 import { currentStack } from "../lib/stack-state.ts";
-import { listDeploymentVarNames } from "./setup-convex.ts";
 
 const ROOT = join(import.meta.dir, "../..");
-const CONVEX_PATH = join(ROOT, "packages/convex");
 
 export const DOCTOR_VERSION = 1;
 
 export const DOCTOR_TARGETS = [
   "web",
-  "convex",
   "core",
   "extension",
   "cli",
@@ -109,7 +97,7 @@ export const parseDoctorArgs = (argv: string[]): DoctorOptions => {
 };
 
 export const DOCTOR_USAGE =
-  "Usage: bun run doctor [--json] [--target web|convex|core|extension|cli|docs]";
+  "Usage: bun run doctor [--json] [--target web|core|extension|cli|docs]";
 
 export const findMissingKeys = (content: string, keys: string[]): string[] => {
   const values = new Map<string, string>();
@@ -128,38 +116,6 @@ export const findMissingKeys = (content: string, keys: string[]): string[] => {
     }
     return value.replace(/^['"]|['"]$/g, "").length === 0;
   });
-};
-
-const convexCommand = async (
-  args: string[],
-  timeoutMs = 25_000
-): Promise<{ exitCode: number; stdout: string; stderr: string } | null> => {
-  try {
-    return await runCommand(["bunx", "convex", ...args], {
-      cwd: CONVEX_PATH,
-      timeoutMs,
-    });
-  } catch {
-    return null;
-  }
-};
-
-type EnvPresence = "found" | "missing" | "unavailable";
-
-const convexEnvPresence = async (name: string): Promise<EnvPresence> => {
-  const result = await convexCommand(["env", "get", name]);
-  if (!result) {
-    return "unavailable";
-  }
-  const parsed = parseConvexEnvOutput(
-    result.stdout,
-    result.stderr,
-    result.exitCode
-  );
-  if (parsed.status === "found") {
-    return "found";
-  }
-  return parsed.status === "missing" ? "missing" : "unavailable";
 };
 
 export const checkDotenvHygiene = (): DoctorCheck => {
@@ -204,81 +160,6 @@ export const checkDependencyLock = (): DoctorCheck =>
         severity: "error",
       };
 
-export const checkConvexIsolation = (): DoctorCheck => {
-  const access = readConvexAccess();
-  if (access.kind === "refused") {
-    return {
-      detail: access.detail,
-      id: "convex-isolation",
-      ok: false,
-      remediation: access.remediation,
-      severity: "error",
-    };
-  }
-  const selection = readConvexSelection();
-  const plan = planDevSelection(selection.deployment);
-  if (plan.action === "refuse") {
-    return {
-      detail: plan.detail,
-      id: "convex-isolation",
-      ok: false,
-      remediation: plan.remediation,
-      severity: "error",
-    };
-  }
-  if (plan.action === "select" && access.kind === "login") {
-    return {
-      detail: selection.deployment
-        ? `${selection.deployment} is selected, not the shared dev deployment`
-        : "no deployment selected yet",
-      id: "convex-isolation",
-      ok: false,
-      remediation: [`Run bun run setup; it selects ${DEV_DEPLOYMENT}`],
-      severity: "error",
-    };
-  }
-  return {
-    detail: `the shared dev deployment ${DEV_DEPLOYMENT} through ${access.kind === "deploy-key" ? "CONVEX_DEPLOY_KEY" : "your Convex login"}`,
-    id: "convex-isolation",
-    ok: true,
-    severity: "error",
-  };
-};
-
-export const checkConvexGenerated = (): DoctorCheck => {
-  const generated = ["server.js", "server.d.ts", "api.d.ts"].map((file) =>
-    join(CONVEX_PATH, "_generated", file)
-  );
-  const missing = generated.filter((file) => !existsSync(file));
-  if (missing.length > 0) {
-    return {
-      detail: `missing generated files: ${missing.map((file) => file.split("/").pop()).join(", ")}`,
-      id: "convex-generated",
-      ok: false,
-      remediation: ["Run bun run setup (it runs convex dev --once)"],
-      severity: "error",
-    };
-  }
-  const empty = generated.filter(
-    (file) => readFileSync(file, "utf-8").trim().length === 0
-  );
-  if (empty.length > 0) {
-    return {
-      detail: `empty generated files: ${empty.map((file) => file.split("/").pop()).join(", ")}`,
-      id: "convex-generated",
-      ok: false,
-      remediation: ["Run bunx convex codegen in packages/convex"],
-      severity: "error",
-    };
-  }
-  return {
-    detail: "Convex generated bindings are present",
-    id: "convex-generated",
-    ok: true,
-    severity: "error",
-  };
-};
-
 export const checkEnvAudit = (): DoctorCheck => {
   const files = new Map<string, string>();
   for (const rel of listScannedFiles(ROOT)) {
@@ -305,118 +186,6 @@ export const checkEnvAudit = (): DoctorCheck => {
     severity: "error",
   };
 };
-
-export const checkConvexSiteUrl = async (): Promise<DoctorCheck> => {
-  const presence = await convexEnvPresence("SITE_URL");
-  if (presence === "found") {
-    return {
-      detail: "SITE_URL is set on the selected deployment",
-      id: "convex-site-url",
-      ok: true,
-      severity: "error",
-    };
-  }
-  if (presence === "missing") {
-    return {
-      detail: "SITE_URL is missing on the selected deployment",
-      id: "convex-site-url",
-      ok: false,
-      remediation: [
-        "The repository owner sets SITE_URL on the dev deployment (see teakvault.com/docs/development#maintainer-setup)",
-      ],
-      severity: "error",
-    };
-  }
-  return {
-    detail: "Convex deployment is unreachable; SITE_URL could not be verified",
-    id: "convex-site-url",
-    ok: true,
-    remediation: [
-      "Run bunx convex login (or check CONVEX_DEPLOY_KEY) and re-run",
-    ],
-    severity: "warn",
-  };
-};
-
-export const checkDevVars = async (): Promise<DoctorCheck> => {
-  const listed = await listDeploymentVarNames(CONVEX_PATH);
-  if (listed.status === "unavailable") {
-    return {
-      detail: "Convex deployment is unreachable; dev settings not verified",
-      id: "convex-dev-vars",
-      ok: true,
-      severity: "warn",
-    };
-  }
-  const unset = RECOMMENDED_DEV_VARS.filter((name) => !listed.names.has(name));
-  return unset.length === 0
-    ? {
-        detail: "dev seeding and the push lease are configured",
-        id: "convex-dev-vars",
-        ok: true,
-        severity: "warn",
-      }
-    : {
-        detail: `the dev deployment doesn't set ${unset.join(", ")}`,
-        id: "convex-dev-vars",
-        ok: true,
-        remediation: [
-          "The repository owner sets them once (see teakvault.com/docs/development#maintainer-setup)",
-        ],
-        severity: "warn",
-      };
-};
-
-const WORKOS_DEPLOYMENT_VARS = ["WORKOS_CLIENT_ID", "WORKOS_API_KEY"];
-
-export const evaluateWorkosPresence = (
-  presence: Map<string, EnvPresence>
-): DoctorCheck => {
-  const missing = WORKOS_DEPLOYMENT_VARS.filter(
-    (name) => presence.get(name) === "missing"
-  );
-  if (missing.length > 0) {
-    return {
-      detail: `sign-in is not configured: ${missing.join(", ")} missing on the selected deployment`,
-      id: "convex-workos",
-      ok: false,
-      remediation: [
-        "The repository owner sets WORKOS_CLIENT_ID and WORKOS_API_KEY from WorkOS staging on the dev deployment",
-      ],
-      severity: "error",
-    };
-  }
-  if (WORKOS_DEPLOYMENT_VARS.some((name) => presence.get(name) !== "found")) {
-    return {
-      detail:
-        "Convex deployment is unreachable; WorkOS credentials could not be verified",
-      id: "convex-workos",
-      ok: true,
-      remediation: [
-        "Run bunx convex login (or check CONVEX_DEPLOY_KEY) and re-run",
-      ],
-      severity: "warn",
-    };
-  }
-  return {
-    detail:
-      "WORKOS_CLIENT_ID and WORKOS_API_KEY are set on the selected deployment",
-    id: "convex-workos",
-    ok: true,
-    severity: "error",
-  };
-};
-
-export const checkConvexWorkos = async (): Promise<DoctorCheck> =>
-  evaluateWorkosPresence(
-    new Map(
-      await Promise.all(
-        WORKOS_DEPLOYMENT_VARS.map(
-          async (name) => [name, await convexEnvPresence(name)] as const
-        )
-      )
-    )
-  );
 
 export const checkPorts = async (): Promise<DoctorCheck> => {
   const worktree = await resolveWorktree(ROOT);
@@ -478,7 +247,7 @@ export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
         id,
         ok: false,
         remediation: [
-          "Fix the listed keys or delete the file and re-run bun run setup",
+          "Fix the listed keys or delete the file; bun run dev needs none",
         ],
         severity: "error",
       };
@@ -490,23 +259,6 @@ export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
       severity: "error",
     };
   }
-  if (target === "convex") {
-    return existsSync(join(CONVEX_PATH, "convex.config.ts")) &&
-      existsSync(join(CONVEX_PATH, "_generated", "server.js"))
-      ? {
-          detail: "convex config and generated bindings are present",
-          id,
-          ok: true,
-          severity: "error",
-        }
-      : {
-          detail: "convex config or generated bindings are missing",
-          id,
-          ok: false,
-          remediation: ["Run bun run setup"],
-          severity: "error",
-        };
-  }
   if (target === "core") {
     if (!existsSync(join(ROOT, "apps/core-worker/wrangler.jsonc"))) {
       return {
@@ -517,20 +269,13 @@ export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
         severity: "error",
       };
     }
-    return existsSync(join(ROOT, "apps/core-worker/.dev.vars"))
-      ? {
-          detail: "core worker config and local dev vars are present",
-          id,
-          ok: true,
-          severity: "error",
-        }
-      : {
-          detail: "core worker .dev.vars is missing (FILES_SIGNING_SECRET)",
-          id,
-          ok: true,
-          remediation: ["Run bun run sync:cloudflare-dev"],
-          severity: "warn",
-        };
+    return {
+      detail:
+        "core worker config is present (bun run dev runs it on the local stack)",
+      id,
+      ok: true,
+      severity: "error",
+    };
   }
   if (target === "extension") {
     const path = join(ROOT, `apps/${target}/.env.local`);
@@ -546,7 +291,7 @@ export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
           id,
           ok: true,
           remediation: [
-            `Run bun run setup --target ${target} to derive VITE_PUBLIC_CONVEX_* for a standalone build`,
+            `Set VITE_PUBLIC_API_URL in apps/${target}/.env.local or the shell for a standalone build`,
           ],
           severity: "warn",
         };
@@ -559,38 +304,16 @@ export const checkTargetReadiness = (target: DoctorTarget): DoctorCheck => {
   };
 };
 
-const NON_CONVEX_TARGETS: ReadonlySet<DoctorTarget> = new Set([
-  "cli",
-  "docs",
-  "core",
-  "web",
-]);
-
-export const needsConvexChecks = (target: DoctorTarget): boolean =>
-  !NON_CONVEX_TARGETS.has(target);
-
 export const runDoctor = async (
   target: DoctorTarget
 ): Promise<DoctorReport> => {
-  const needsConvex = needsConvexChecks(target);
-  const [siteUrlCheck, workosCheck, devVarsCheck] = needsConvex
-    ? await Promise.all([
-        checkConvexSiteUrl(),
-        checkConvexWorkos(),
-        checkDevVars(),
-      ])
-    : [null, null, null];
   const checks: DoctorCheck[] = [
     checkBunVersion(),
     await checkNodeVersion(),
     checkDependencyLock(),
-    ...(needsConvex ? [checkConvexIsolation(), checkConvexGenerated()] : []),
     checkEnvAudit(),
     checkDotenvHygiene(),
     checkTargetReadiness(target),
-    ...(siteUrlCheck ? [siteUrlCheck] : []),
-    ...(workosCheck ? [workosCheck] : []),
-    ...(devVarsCheck ? [devVarsCheck] : []),
     await checkPorts(),
   ];
   return {

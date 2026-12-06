@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-private let appAPIURL = URL(string: "https://x.convex.site")!
+private let appAPIURL = URL(string: "https://api.example.test")!
 
 private func file(_ name: String, bytes: Int = 1024) -> URL {
     let url = Fixture.tempDirectory().appending(path: name)
@@ -32,7 +32,7 @@ private func backend(putStatuses: [Int] = [200], finalize: [String: Any] = ["suc
 }
 
 private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
-    UploadPipeline(convex: AppAPI(baseURL: appAPIURL, transport: transport) { _ in "token" },
+    UploadPipeline(api: AppAPI(baseURL: appAPIURL, transport: transport) { _ in "token" },
                    transport: transport, retryDelays: [.zero, .zero])
 }
 
@@ -154,7 +154,7 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
 }
 
 @Suite(.english) struct AppAPITests {
-    private func call(_ status: Int, _ json: Any) async throws -> ConvexVoid {
+    private func call(_ status: Int, _ json: Any) async throws -> AppVoid {
         nonisolated(unsafe) let json = json
         let transport = ScriptedTransport { _, _ in (status, json) }
         return try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in nil }.mutation("cards:createCard", [:])
@@ -162,11 +162,11 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
 
     @Test func postsTheArgumentsToTheFunctionsRoute() async throws {
         let transport = ScriptedTransport { _, _ in (200, NSNull()) }
-        let _: ConvexVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in "token" }
+        let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in "token" }
             .query("card/vaultSetup:getVaultSetup", ["probe": .bool(true)])
         let (request, body) = transport.requests[0]
         #expect(request.httpMethod == "POST")
-        #expect(request.url?.absoluteString == "https://x.convex.site/app/card/vaultSetup/getVaultSetup")
+        #expect(request.url?.absoluteString == "https://api.example.test/app/card/vaultSetup/getVaultSetup")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer token")
         #expect(body as? [String: Bool] == ["probe": true])
     }
@@ -178,7 +178,7 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
         }
     }
 
-    /// Android's ConvexApi test checks the same codes.
+    /// Android's HttpAppApi test checks the same codes.
     @Test func wordsKnownCodesInTheAppsLanguage() async {
         await #expect(throws: TeakError(code: "DUPLICATE_NAME", message: "A folder with this name already exists")) {
             try await call(409, ["code": "DUPLICATE_NAME", "error": "Server words",
@@ -221,14 +221,14 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
             request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh"
                 ? (200, NSNull()) : (401, ["code": "UNAUTHENTICATED", "error": "Sign in"])
         }
-        let _: ConvexVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { forceRefresh in
+        let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { forceRefresh in
             forceRefresh ? "fresh" : "stale"
         }.query("cards:trashCount", [:])
         #expect(transport.requests.map { $0.0.value(forHTTPHeaderField: "Authorization") } == ["Bearer stale", "Bearer fresh"])
 
         let refused = ScriptedTransport { _, _ in (401, ["code": "UNAUTHENTICATED", "error": "Sign in"]) }
         await #expect(throws: TeakError.signedOut) {
-            let _: ConvexVoid = try await AppAPI(baseURL: appAPIURL, transport: refused) { _ in "token" }
+            let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: refused) { _ in "token" }
                 .query("cards:trashCount", [:])
         }
         #expect(refused.count == 2)
@@ -237,25 +237,21 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
     @Test func reportsAnOfflineDevice() async {
         let transport = ScriptedTransport { _, _ in throw URLError(.notConnectedToInternet) }
         await #expect(throws: TeakError.offline) {
-            let _: ConvexVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in nil }.query("x:y", [:])
+            let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in nil }.query("x:y", [:])
         }
     }
 
     @Test func sendsNumbersAsDoubles() async throws {
         let transport = ScriptedTransport { _, _ in (200, NSNull()) }
-        let _: ConvexVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in nil }
+        let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in nil }
             .query("cards:searchMobileCardSummariesPaginated", ["paginationOpts": ["numItems": .number(20), "cursor": nil]])
         let body = String(data: transport.requests[0].0.httpBody!, encoding: .utf8)!
         #expect(body.contains("\"numItems\":20"))
         #expect(!body.contains("$integer"))
     }
 
-    @Test func findsTheAppAPIBesideTheDeployment() {
-        #expect(TeakConfig.appAPIOrigin(for: URL(string: "https://happy-otter-123.convex.cloud")!).absoluteString
-            == "https://happy-otter-123.convex.site")
-        #expect(TeakConfig.appAPIOrigin(for: URL(string: "http://127.0.0.1:4410")!).absoluteString
-            == "http://127.0.0.1:4411")
-        #expect(TeakConfig.trustedAppAPIURL("https://happy-otter-123.convex.site") != nil)
+    @Test func ignoresOtherOrigins() {
+        #expect(TeakConfig.trustedAppAPIURL("https://happy-otter-123.convex.site") == nil)
         #expect(TeakConfig.trustedAppAPIURL("https://evil.example.com") == nil)
     }
 
@@ -271,15 +267,8 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
 
     @Test func callsTheAppAPIUnderTheEdgeProxysPath() async throws {
         let transport = ScriptedTransport { _, _ in (200, NSNull()) }
-        let _: ConvexVoid = try await AppAPI(baseURL: TeakConfig.edgeAPIURL, transport: transport) { _ in nil }
+        let _: AppVoid = try await AppAPI(baseURL: TeakConfig.edgeAPIURL, transport: transport) { _ in nil }
             .query("cards:getCards", [:])
         #expect(transport.requests[0].0.url?.absoluteString == "https://teakvault.com/api/app/cards/getCards")
-    }
-
-    @Test func trustsOnlyConvexOrigins() {
-        #expect(TeakConfig.trustedConvexOrigin("https://uncommon-ladybug-882.convex.cloud") != nil)
-        #expect(TeakConfig.trustedConvexOrigin("https://evil.example.com") == nil)
-        #expect(TeakConfig.trustedConvexOrigin("http://x.convex.cloud") == nil)
-        #expect(TeakConfig.trustedConvexOrigin("https://x.convex.cloud/path") == nil)
     }
 }

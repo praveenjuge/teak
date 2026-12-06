@@ -1,4 +1,4 @@
-import type { RemoteLookupInput } from "@teak/convex/shared/linkCategory/remoteDetails";
+import type { RemoteLookupInput } from "@teak/shared/linkCategory/remoteDetails";
 import { errorMessage } from "../../../errors";
 import { readAppleMusicDetails } from "./appleMusic";
 import { fetchArxivDetails } from "./arxiv";
@@ -7,7 +7,7 @@ import { fetchOpenLibraryDetails, findIsbn } from "./openLibrary";
 import { fetchSpotifyDetails } from "./spotify";
 import { fetchWikipediaDetails } from "./wikipedia";
 
-export type { RemoteLookupInput } from "@teak/convex/shared/linkCategory/remoteDetails";
+export type { RemoteLookupInput } from "@teak/shared/linkCategory/remoteDetails";
 export type { RemoteDetails, RemoteFetchDeps, RemoteSource } from "./common";
 
 export const remoteSourceFor = (

@@ -70,7 +70,7 @@ actor SpotlightIndexer {
         work.yield(CardIndex.Changes(remove: [id]))
     }
 
-    func refresh(_ backend: any ConvexCaller) async {
+    func refresh(_ backend: any AppCaller) async {
         if let lastRefresh, lastRefresh.duration(to: .now) < Self.refreshInterval { return }
         lastRefresh = .now
         var newest: [IndexedCard] = []
@@ -78,7 +78,7 @@ actor SpotlightIndexer {
         var complete = false
         do {
             while newest.count < CardIndex.refreshCount {
-                let result = try await backend.query(ConvexFunctions.searchCardSummaries,
+                let result = try await backend.query(AppFunctions.searchCardSummaries,
                                                      CardIndex.searchArgs("", limit: CardIndex.maxPageSize, cursor: cursor))
                 newest += result.page.page.compactMap { IndexedCard($0) }
                 cursor = result.page.continueCursor

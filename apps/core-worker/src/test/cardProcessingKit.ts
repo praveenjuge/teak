@@ -1,8 +1,8 @@
 import type { FilesErrorCode, FilesOpOutcome } from "@teak/files-protocol";
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
-import { createConvexRpc } from "../convexRpc";
 import type { FilesOp } from "../opSpecs";
+import { createWorkflowRpc, type TeakApiGateway } from "../workflowRpc";
 import type {
   CardJob,
   CardProcessingDeps,
@@ -10,12 +10,12 @@ import type {
 import type { OpCaller } from "../workflows/deps";
 import type { BackgroundEnv } from "../workflows/runtime";
 import {
-  createFakeConvex,
-  FakeConvexError,
+  createFakeGateway,
+  FakeGatewayError,
   type FakeHandler,
-  fakeConvexEnv,
-  TEST_CONVEX_SITE_URL,
-} from "./fakeConvex";
+  fakeGatewayEnv,
+  TEST_VAULT,
+} from "./fakeGateway";
 
 export const CARD_ID = "k57card0000000000000000000000001";
 export const USER_ID = "user_1";
@@ -52,7 +52,7 @@ const merge = (card: FakeCard, stages: Record<string, unknown> | undefined) => {
   };
 };
 
-export const createCardConvex = (
+export const createCardGateway = (
   card: FakeCard | null,
   handlers: Record<string, FakeHandler> = {}
 ) => {
@@ -69,10 +69,10 @@ export const createCardConvex = (
     (name: string, fn: FakeHandler): FakeHandler =>
     (args, request) => {
       if (!card) {
-        throw new FakeConvexError("card_missing", "card_missing");
+        throw new FakeGatewayError("card_missing", "card_missing");
       }
       if (request.guard && request.guard.rev !== (card.processingRev ?? 0)) {
-        throw new FakeConvexError(
+        throw new FakeGatewayError(
           `stale revision for ${name}`,
           "stale_processing_revision"
         );
@@ -311,7 +311,7 @@ export const createCardConvex = (
         record(processingStatus as Record<string, unknown>);
         merge(card as FakeCard, processingStatus as Record<string, unknown>);
         Object.assign(card as FakeCard, fields);
-        // Convex keeps the transcript in its text rows and its length on the card.
+        // teak-api keeps the transcript in its text rows and its length on the card.
         if (typeof fields.aiTranscript === "string") {
           Object.assign(card as FakeCard, {
             aiTranscriptCharCount: fields.aiTranscript.length,
@@ -412,7 +412,7 @@ export const createCardConvex = (
       }
     ),
   };
-  const fake = createFakeConvex({ ...base, ...handlers });
+  const fake = createFakeGateway({ ...base, ...handlers });
   return { ...fake, stageWrites };
 };
 
@@ -489,7 +489,7 @@ export const createMemoryBucket = () => {
 
 export const testEnv = (fields: Partial<BackgroundEnv> = {}): BackgroundEnv =>
   ({
-    ...fakeConvexEnv,
+    ...fakeGatewayEnv,
     BUCKET: createMemoryBucket().bucket,
     ...fields,
   }) as BackgroundEnv;
@@ -508,15 +508,16 @@ export const noNetwork = {
 
 export const testDeps = (
   env: BackgroundEnv,
-  fetcher: typeof fetch,
+  binding: TeakApiGateway,
   ops: OpCaller,
   extra: Partial<CardProcessingDeps> = {}
 ): CardProcessingDeps => {
-  const convex =
-    extra.convex ?? createConvexRpc(env, TEST_CONVEX_SITE_URL, fetcher);
+  const gateway =
+    extra.gateway ??
+    createWorkflowRpc({ TEAK_API_GATEWAY: binding }, { vault: TEST_VAULT });
   return {
     aiGate: createAiGateReader(env),
-    convex,
+    gateway,
     filesOp: ops,
     ...noNetwork,
     ...extra,
@@ -531,7 +532,7 @@ export const testJob = (
   cardId: CARD_ID as CardJob["cardId"],
   deps,
   env,
-  origin: { convexSiteUrl: TEST_CONVEX_SITE_URL },
+  origin: { vault: TEST_VAULT },
   rev,
 });
 

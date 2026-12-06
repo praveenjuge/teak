@@ -8,8 +8,8 @@ import {
 } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
-import { loadTargetEnv, parseDotenvValue } from "../env/env-loader.ts";
-import type { ConvexMode, SupportedTarget } from "../env/env-targets.ts";
+import { loadTargetEnv } from "../env/env-loader.ts";
+import type { SupportedTarget } from "../env/env-targets.ts";
 import { runCommand } from "./proc.ts";
 import { isPortInUse, type WorktreePorts } from "./worktree-env.ts";
 
@@ -187,37 +187,6 @@ export const markInstallFresh = (root: string): void => {
   writeFileSync(installStampPath(root), lockHash(root));
 };
 
-export type ConvexSelectionSource = "env" | "dotenv" | "none";
-
-export interface ConvexSelection {
-  deployment?: string;
-  source: ConvexSelectionSource;
-}
-
-export const readConvexSelection = (
-  env: NodeJS.ProcessEnv = process.env,
-  dotenvPath: string = join(
-    import.meta.dir,
-    "../..",
-    "packages/convex/.env.local"
-  )
-): ConvexSelection => {
-  const fromEnv = env.CONVEX_DEPLOYMENT?.trim();
-  if (fromEnv) {
-    return { deployment: fromEnv, source: "env" };
-  }
-  if (existsSync(dotenvPath)) {
-    const fromDotenv = parseDotenvValue(
-      readFileSync(dotenvPath, "utf-8"),
-      "CONVEX_DEPLOYMENT"
-    )?.trim();
-    if (fromDotenv) {
-      return { deployment: fromDotenv, source: "dotenv" };
-    }
-  }
-  return { source: "none" };
-};
-
 export const checkTcp = (
   host: string,
   port: number,
@@ -264,12 +233,6 @@ export interface ToolingCapability {
   status: VersionStatus | "missing";
 }
 
-export interface CredentialCapability {
-  name: string;
-  present: boolean | null;
-  required: boolean;
-}
-
 export interface PortCapability {
   free: boolean | null;
   port: number;
@@ -277,7 +240,6 @@ export interface PortCapability {
 }
 
 export interface Capabilities {
-  credentials: CredentialCapability[];
   filesystem: FilesystemCapability[];
   network: NetworkCapability[];
   plannedWrites: string[];
@@ -287,7 +249,6 @@ export interface Capabilities {
 
 export const plannedWritesFor = (
   target: SupportedTarget,
-  convex: ConvexMode,
   root: string
 ): string[] => {
   const writes: string[] = [];
@@ -300,21 +261,16 @@ export const plannedWritesFor = (
       writes.push(`${file.path} (generate)`);
     }
   }
-  if (convex !== "skip") {
-    writes.push("packages/convex/_generated/ (convex codegen)");
-  }
   return writes;
 };
 
 export const planCapabilities = async (options: {
   checkNetwork: boolean;
-  convex: ConvexMode;
-  env?: NodeJS.ProcessEnv;
   root: string;
   target: SupportedTarget;
   worktree: WorktreePorts;
 }): Promise<Capabilities> => {
-  const { convex, root, target, worktree } = options;
+  const { root, target, worktree } = options;
   const pinned = readPinnedVersions(root);
   const bunStatus = checkRuntimeVersion(Bun.version, pinned.bun);
   const nodeActual = await readNodeVersion();
@@ -340,21 +296,6 @@ export const planCapabilities = async (options: {
     }
   }
 
-  const env = options.env ?? process.env;
-  const selection = readConvexSelection(
-    env,
-    join(root, "packages/convex/.env.local")
-  );
-  const credentials: CredentialCapability[] = [];
-  if (convex === "cloud") {
-    credentials.push({
-      name: "Convex CLI login, or CONVEX_DEPLOY_KEY (a dev key) in cloud sessions",
-      required: true,
-      present:
-        selection.deployment || env.CONVEX_DEPLOY_KEY?.trim() ? true : null,
-    });
-  }
-
   const ports: PortCapability[] = [
     { port: worktree.web, purpose: "web app", free: null },
     { port: worktree.docs, purpose: "docs site", free: null },
@@ -371,10 +312,6 @@ export const planCapabilities = async (options: {
         writable: isWritable(join(root, "node_modules")) || isWritable(root),
       },
       { path: "apps/*/.env.local", writable: isWritable(join(root, "apps")) },
-      {
-        path: "packages/convex/.env.local",
-        writable: isWritable(join(root, "packages/convex")),
-      },
     ],
     network,
     tooling: [
@@ -391,8 +328,7 @@ export const planCapabilities = async (options: {
         status: nodeStatus,
       },
     ],
-    credentials,
     ports,
-    plannedWrites: plannedWritesFor(target, convex, root),
+    plannedWrites: plannedWritesFor(target, root),
   };
 };

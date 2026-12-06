@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -7,7 +7,7 @@ import {
   linkChecks,
   linkPasteJobs,
 } from "../../vault/schema";
-import { type AppReads, appRead, convexId, ReadError } from "../appApi";
+import { type AppReads, appRead, documentId, ReadError } from "../appApi";
 import { readOwnCard } from "../cards/reads";
 import type { ReadContext } from "../context";
 import { documentFrom, documentsFrom } from "../documents";
@@ -165,17 +165,17 @@ export const JOBS_READS: AppReads = {
   }),
 
   "dataImport:getImportFailureSamples": appRead(
-    z.strictObject({ jobId: convexId() }),
+    z.strictObject({ jobId: documentId() }),
     (ctx, { jobId }) => importFailureSamples(ctx, jobId)
   ),
 
   "card/linkCheck:getLinkCheck": appRead(
-    z.strictObject({ cardId: convexId() }),
+    z.strictObject({ cardId: documentId() }),
     (ctx, { cardId }) => (ctx.teakUserId ? linkCheck(ctx, cardId) : null)
   ),
 
   "card/pasteLinks:getLinkPaste": appRead(
-    z.strictObject({ jobId: convexId() }),
+    z.strictObject({ jobId: documentId() }),
     (ctx, { jobId }) => (ctx.teakUserId ? linkPaste(ctx, jobId) : null)
   ),
 };

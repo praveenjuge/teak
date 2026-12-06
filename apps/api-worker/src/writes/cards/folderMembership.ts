@@ -1,11 +1,11 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   FOLDER_ERROR_MESSAGES,
   MAX_FOLDERS_PER_CARD,
-} from "@teak/convex/shared/folders";
-import { MAX_CARD_TAGS, tagKey } from "@teak/convex/shared/tags";
+} from "@teak/shared/folders";
+import type { Doc } from "@teak/shared/model";
+import { MAX_CARD_TAGS, tagKey } from "@teak/shared/tags";
 import { and, asc, eq } from "drizzle-orm";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards, folderRuleApplications, folders } from "../../vault/schema";
 import { refuse, type WriteContext } from "../context";
 import { patchCard } from "./cardWrites";
@@ -33,7 +33,7 @@ export const requireFolderForUser = (
   ctx: WriteContext,
   id: string
 ): FolderDoc => {
-  const folder = convexId().safeParse(id).success
+  const folder = documentId().safeParse(id).success
     ? ctx.docs.get<FolderDoc>(folders, id)
     : null;
   if (

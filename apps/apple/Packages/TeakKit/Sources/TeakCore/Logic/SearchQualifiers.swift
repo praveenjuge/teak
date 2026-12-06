@@ -1,7 +1,7 @@
 import Foundation
 
 /// A port of `parseSearchQuery` and its helpers in
-/// `packages/convex/shared/search/qualifiers.ts`, so the search field turns
+/// `packages/shared/search/qualifiers.ts`, so the search field turns
 /// typed qualifiers into chips the way the web does. The backend parses the
 /// search text itself, operators included; this reads only the flat form and
 /// decides what each chip says. Text with `-`, `OR` or parentheses is sent as

@@ -2,7 +2,7 @@ package com.praveenjuge.teak.feature.capture.share
 
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.upload.SkippedFile
 import com.praveenjuge.teak.core.data.upload.StageResult
 import com.praveenjuge.teak.core.data.upload.StagedFile

@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import { importInstanceId } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, gt, lt, or } from "drizzle-orm";
 import { decodePageCursor, lastPage, nextPage } from "../../reads/pagination";
 import { importJobItems, importJobs } from "../../vault/schema";

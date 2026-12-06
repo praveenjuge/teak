@@ -1,7 +1,7 @@
 import {
   PRO_MONTHLY_PRICE_CENTS,
   PRO_YEARLY_PRICE_CENTS,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
 
 export const yearlySavingsPercent = (
   monthlyCents = PRO_MONTHLY_PRICE_CENTS,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { FilesOp } from "../../opSpecs";
 import {
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -15,7 +15,7 @@ import { extractPaletteFromImage, generateRenderables } from "./renderables";
 const setup = (
   fields: Partial<FakeCard> | null,
   answers: Partial<Record<FilesOp, OpAnswer>> = {},
-  handlers: Parameters<typeof createCardConvex>[1] = {}
+  handlers: Parameters<typeof createCardGateway>[1] = {}
 ) => {
   const card = fields
     ? makeCard({
@@ -23,20 +23,20 @@ const setup = (
         ...fields,
       })
     : null;
-  const convex = createCardConvex(card, handlers);
+  const gateway = createCardGateway(card, handlers);
   const fakes = createFakeOps(answers);
   const env = testEnv();
-  const job = testJob(env, testDeps(env, convex.fetcher, fakes.ops));
+  const job = testJob(env, testDeps(env, gateway.binding, fakes.ops));
   const lastCall = (name: string) =>
-    convex.callsTo(`workflows/steps/renderables/mutations:${name}`).at(-1)
+    gateway.callsTo(`workflows/steps/renderables/mutations:${name}`).at(-1)
       ?.args;
   return {
     card,
     colors: () =>
-      convex
+      gateway
         .callsTo("workflows/aiMetadata/mutations:updateCardColors")
         .map((call) => call.args.colors),
-    convex,
+    gateway,
     fakes,
     lastCall,
     run: (cardType: string) => generateRenderables(job, cardType),
@@ -47,9 +47,9 @@ const setup = (
 describe("renderables", () => {
   describe("the stage", () => {
     test("is sent alone, so a parallel metadata write survives", async () => {
-      const { convex, run } = setup({ type: "text" });
+      const { gateway, run } = setup({ type: "text" });
       await run("text");
-      const sent = convex.callsTo("ai/mutations:updateCardProcessing").at(-1)
+      const sent = gateway.callsTo("ai/mutations:updateCardProcessing").at(-1)
         ?.args.processingStatus;
       expect(Object.keys(sent as object)).toEqual(["renderables"]);
     });

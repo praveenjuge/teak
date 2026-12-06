@@ -19,7 +19,7 @@ A user types `/table` in a web note to add a table with a header row, fills it w
 
 ## Driving it with Playwright (or e2e MCP)
 
-Preconditions: Convex's `note-tables` pack isn't seeded locally ([README](./README.md), "Seeding a pack"): make cards by hand or report the step unreachable. Mint a key (`scripts/api-key.ts mint`) to read `GET $SITE/v1/cards/<id>`.
+Preconditions: no seed makes the `note-tables` pack ([README](./README.md), "Seeding a pack"): make cards by hand or report the step unreachable. Mint a key (`scripts/api-key.ts mint`) to read `GET $SITE/v1/cards/<id>`.
 
 Steps:
 

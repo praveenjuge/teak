@@ -108,18 +108,6 @@ export const isUsableSlot = (slot: number): boolean =>
   slot < SLOT_COUNT &&
   stackPorts(slotPorts(slot)).every((port) => !RESERVED_PORTS.has(port));
 
-/**
- * Every web origin a checkout can run on: the main checkout's and each slot a
- * worktree can lease. WorkOS staging allows exactly these
- * (`authKit.dev.configure.corsOrigins` in packages/convex/convex.json).
- */
-export const webOrigins = (): string[] => [
-  MAIN_SITE_URL,
-  ...Array.from({ length: SLOT_COUNT }, (_, slot) => slot)
-    .filter(isUsableSlot)
-    .map((slot) => slotPorts(slot).siteUrl),
-];
-
 export const pickSlot = async (
   root: string,
   leases: Record<string, number>,

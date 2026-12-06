@@ -11,7 +11,7 @@ export type AppLinkProps = Omit<
 
 /**
  * A router link to an app URL built as a string. Teak builds its URLs once
- * (`@teak/convex/shared/webRoutes`) for every app, so links take them whole.
+ * (`@teak/shared/webRoutes`) for every app, so links take them whole.
  */
 export function AppLink({ href, ...props }: AppLinkProps) {
   // The router builds the destination from `href`; `to` only satisfies the

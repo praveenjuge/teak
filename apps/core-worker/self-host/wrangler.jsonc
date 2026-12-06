@@ -125,16 +125,6 @@
       "name": "teak-import",
       "binding": "IMPORTS",
       "class_name": "ImportWorkflow"
-    },
-    {
-      "name": "teak-account-deletion",
-      "binding": "ACCOUNT_DELETION",
-      "class_name": "AccountDeletionWorkflow"
-    },
-    {
-      "name": "teak-maintenance",
-      "binding": "MAINTENANCE",
-      "class_name": "MaintenanceWorkflow"
     }
   ],
   "queues": {
@@ -176,23 +166,18 @@
   "analytics_engine_datasets": [
     { "binding": "AI_USAGE", "dataset": "teak_ai_usage" }
   ],
+  // The weekly sweep of uploads left pending in R2 (src/scheduled/cron.ts).
+  // Every other background job runs per account in teak-api.
   "triggers": {
-    "crons": [
-      "0 2 * * *",
-      "0 3 * * *",
-      "0 */6 * * *",
-      "0 4 * * 1",
-      "15 * * * *",
-      "45 * * * *"
-    ]
+    "crons": ["0 4 * * 1"]
   },
   "limits": {
     "cpu_ms": 300000,
     "subrequests": 20000
   },
   // Only values that are the same for every self-hosted deployment. The
-  // deploy script adds the rest (CONVEX_SITE_URLS, FILES_PUBLIC_ORIGIN and
-  // the optional ones) from self-host/.env as --var flags.
+  // deploy script adds the rest (FILES_PUBLIC_ORIGIN and the optional ones)
+  // from self-host/.env as --var flags.
   "vars": {
     // Workers AI calls go through the account's `default` AI Gateway, which
     // AI Gateway creates on the first call, so there's nothing to set up.
@@ -203,15 +188,33 @@
     // Each of the text and HTML bodies is cut to this many UTF-8 bytes.
     "MAX_BODY_BYTES": "1048576"
   },
+  // Your teak-api Worker, deployed under the name `teak-api`: runs read and
+  // write their account's vault through its workflow gateway
+  // (src/workflowRpc.ts), the edge proxy sends it every API and MCP request
+  // (src/edge/apiProxy.ts), and Save by email hands it each message
+  // (src/email/delivery.ts).
+  "services": [
+    {
+      "binding": "TEAK_API_GATEWAY",
+      "service": "teak-api",
+      "entrypoint": "WorkflowGateway"
+    },
+    {
+      "binding": "TEAK_API_EDGE",
+      "service": "teak-api",
+      "entrypoint": "EdgeRouter"
+    },
+    {
+      "binding": "TEAK_API_INBOUND",
+      "service": "teak-api",
+      "entrypoint": "InboundEmail"
+    }
+  ],
   // `bun run deploy:self-host -- --with-secrets` uploads them from
   // self-host/.env.secrets; deploys without the flag keep what the Worker
   // has. A deploy fails while any of them is missing.
   "secrets": {
-    "required": [
-      "EMAIL_INBOUND_SIGNING_SECRET",
-      "FILES_SIGNING_SECRET",
-      "WORKFLOW_RPC_ROOT_SECRET"
-    ]
+    "required": ["FILES_SIGNING_SECRET"]
   },
   "observability": {
     "enabled": true,

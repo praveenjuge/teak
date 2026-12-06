@@ -1,9 +1,9 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import { CARD_EMBEDDING_VERSION, sha256Hex } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import {
   type RelevanceScore,
   relevanceSearchKey,
-} from "@teak/convex/shared/search/relevance";
-import { CARD_EMBEDDING_VERSION, sha256Hex } from "@teak/files-protocol";
+} from "@teak/shared/search/relevance";
 import { and, asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import {
@@ -15,8 +15,7 @@ import { documentFrom } from "../documents";
 
 // The search caches a query reads and never fills: meaning rankings and
 // relevance scores the Core Worker stored for a search, keyed by a hash of
-// it (`search/semanticCache.ts`, `search/relevanceCache.ts` on Convex). As
-// there, a query reads an entry whatever its expiry; cleanup removes them.
+// it. A query reads an entry whatever its expiry; cleanup removes them.
 
 export type SemanticRanking = { cardId: string; score: number }[];
 

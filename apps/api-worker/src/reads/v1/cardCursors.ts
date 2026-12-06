@@ -1,11 +1,11 @@
-import { shuffleRank } from "@teak/convex/shared/search/shuffle";
-import { savedAtOf } from "@teak/convex/shared/search/sort";
+import { shuffleRank } from "@teak/shared/search/shuffle";
+import { savedAtOf } from "@teak/shared/search/sort";
 import type { CardDoc } from "../cards/finish";
 import { invalidInput } from "./cardParams";
 
-// The public API's cursors (`publicApi/cursors.ts`): base64 JSON that says
-// where a list, search or shuffle stopped. Where Convex's embeds its own
-// paginate cursor (`page`), teak-api's embeds its own position instead.
+// The public API's cursors: base64 JSON that says where a list, search or
+// shuffle stopped. A list's or walk's `page` is teak-api's own page cursor
+// (src/reads/pagination.ts).
 
 export const invalidCursor = () =>
   invalidInput("Query parameter `cursor` is invalid");

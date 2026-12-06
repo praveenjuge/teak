@@ -1,13 +1,10 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { parseCardLinkIds } from "@teak/convex/shared/cardLinks";
-import {
-  cardDisplayTitle,
-  cardPreviewText,
-} from "@teak/convex/shared/cardTitle";
-import { isLinkPrice } from "@teak/convex/shared/price";
-import type { CardListInclude } from "@teak/convex/shared/publicApiContract";
-import { isCardHidden } from "@teak/convex/shared/tags";
-import { cardAppUrl } from "@teak/convex/shared/webRoutes";
+import { parseCardLinkIds } from "@teak/shared/cardLinks";
+import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
+import type { Doc } from "@teak/shared/model";
+import { isLinkPrice } from "@teak/shared/price";
+import type { CardListInclude } from "@teak/shared/publicApiContract";
+import { isCardHidden } from "@teak/shared/tags";
+import { cardAppUrl } from "@teak/shared/webRoutes";
 import { and, desc, eq } from "drizzle-orm";
 import { cardLinks, cards } from "../../vault/schema";
 import { appBaseUrl } from "../appUrl";

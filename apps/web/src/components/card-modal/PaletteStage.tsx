@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import { paletteEditing } from "@/lib/paletteColors";
 import { PalettePreview } from "../card-previews/PalettePreview";

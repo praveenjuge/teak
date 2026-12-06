@@ -17,13 +17,13 @@ A user leaves cards out with `-` before a word, phrase or filter, matches either
 ## How to get to it (user POV)
 
 - Search box (`/`), the `?` sheet, the pack's smart folders.
-- Apple and Android: `apple-search-operators` in [apple](./apple.md), `android-search-operators` in [android](./android.md). Hints come from `packages/convex/shared/search/suggestionHints.ts`.
+- Apple and Android: `apple-search-operators` in [apple](./apple.md), `android-search-operators` in [android](./android.md). Hints come from `packages/shared/search/suggestionHints.ts`.
 
 ## Driving it with e2e MCP
 
-Preconditions: Convex's `search-operators` pack isn't seeded locally ([README](./README.md), "Seeding a pack"): report counted steps unreachable. Where seeded: 400 cards, folders "Inbox" and "Reading list", three smart folders.
+Preconditions: no seed makes the `search-operators` pack ([README](./README.md), "Seeding a pack"): make the cards a counted step reads by hand, or report it unreachable. The counts below assume that pack: 400 cards, folders "Inbox" and "Reading list", three smart folders.
 
-Expected counts (`packages/convex/edge/devSeed.test.ts` checks them):
+Expected counts with that pack:
 
 | Search, written as `#scenario-search-operators (…)` | Cards |
 | --- | --- |

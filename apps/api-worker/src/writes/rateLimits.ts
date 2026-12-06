@@ -1,15 +1,12 @@
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { rateLimits } from "../vault/schema";
 import type { WriteContext } from "./context";
 
-// The write limits Convex's card functions spend (`rateLimiter.check` and
-// `rateLimiter.limit` from @convex-dev/rate-limiter), as token buckets in the
-// vault. The bucket math is the component's (`calculateRateLimit` and
-// `_checkRateLimitInternal`): a bucket refills at `rate` per `period` up to
+// The write limits card functions spend, as token buckets in the vault: a
+// bucket refills at `rate` per `period` up to
 // `capacity`, and a reserving call may take it below zero by `maxReserved`.
-// Convex shards a busy bucket so parallel writes rarely conflict; a vault
-// runs one write at a time, so each bucket is one unsharded row.
+// A vault runs one write at a time, so each bucket is one unsharded row.
 
 type LimitName = keyof typeof RATE_LIMIT_CONFIG;
 

@@ -925,7 +925,6 @@
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEAK_APP_API_URL = "https://teakvault.com/api";
-				TEAK_CONVEX_URL = "https://uncommon-ladybug-882.convex.cloud";
 				TEAK_DISPLAY_NAME = Teak;
 				TEAK_ENVIRONMENT = production;
 				TEAK_POSTHOG_TOKEN = "";
@@ -1181,13 +1180,12 @@
 				SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEAK_APP_API_URL = "";
-				TEAK_CONVEX_URL = "https://reminiscent-kangaroo-59.convex.cloud";
+				TEAK_APP_API_URL = "http://localhost:4102/api";
 				TEAK_DISPLAY_NAME = "Teak Dev";
 				TEAK_ENVIRONMENT = development;
 				TEAK_POSTHOG_TOKEN = "";
 				TEAK_WEB_URL = "http://localhost:3000";
-				TEAK_WORKOS_URL = "https://api.workos.com";
+				TEAK_WORKOS_URL = "http://localhost:4100";
 			};
 			name = Debug;
 		};

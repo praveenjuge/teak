@@ -1,4 +1,4 @@
-import type { api } from "@teak/convex";
+import type { TeakTranslator } from "@teak/i18n";
 import {
   combineSearchQueries,
   describePriceBound,
@@ -6,8 +6,9 @@ import {
   hostForDisplay,
   parsePriceBound,
   parseSearchQuery,
-} from "@teak/convex/shared";
-import type { CardType } from "@teak/convex/shared/constants";
+} from "@teak/shared";
+import type { api, FunctionResult } from "@teak/shared/appApi";
+import type { CardType } from "@teak/shared/constants";
 import {
   explainInvalidFolderName,
   FOLDER_ERROR_MESSAGES,
@@ -15,13 +16,11 @@ import {
   folderNameKey,
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_USER,
-} from "@teak/convex/shared/folders";
-import type { TeakTranslator } from "@teak/i18n";
-import type { FunctionReturnType } from "convex/server";
+} from "@teak/shared/folders";
 
 export type FoldersTranslator = TeakTranslator<"lib.folders">;
 
-export type FolderSummary = FunctionReturnType<
+export type FolderSummary = FunctionResult<
   typeof api.folders.listFolders
 >[number];
 

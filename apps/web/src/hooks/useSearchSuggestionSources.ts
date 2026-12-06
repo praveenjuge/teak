@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@/lib/queryHooks";
 import type { SearchSuggestionSources } from "../components/search/searchSuggestions";

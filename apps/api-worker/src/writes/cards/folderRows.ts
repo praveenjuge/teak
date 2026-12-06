@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { MAX_FOLDERS_PER_CARD } from "@teak/convex/shared/folders";
+import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
+import type { Doc } from "@teak/shared/model";
 import { and, asc, eq } from "drizzle-orm";
 import { folderCardCounts, folderCards, folders } from "../../vault/schema";
 import type { WriteContext } from "../context";

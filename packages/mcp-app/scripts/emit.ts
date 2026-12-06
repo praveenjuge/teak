@@ -6,7 +6,7 @@ const html = readFileSync(
   "utf8"
 );
 const target = fileURLToPath(
-  new URL("../../convex/shared/mcp/appHtml.generated.ts", import.meta.url)
+  new URL("../../shared/mcp/appHtml.generated.ts", import.meta.url)
 );
 
 writeFileSync(

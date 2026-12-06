@@ -1,30 +1,30 @@
 import {
-  CARD_ERROR_CODES,
-  CARD_ERROR_MESSAGES,
-  FREE_TIER_LIMIT,
-} from "@teak/convex/shared/constants";
-import {
-  FileFormatValidationError,
-  fileUploadErrorCode,
-  validateUploadFile,
-} from "@teak/convex/shared/fileFormats";
-import {
-  isMarkdownFileName,
-  MarkdownContentError,
-  validateMarkdownByteLength,
-} from "@teak/convex/shared/markdown";
-import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
+import {
+  CARD_ERROR_CODES,
+  CARD_ERROR_MESSAGES,
+  FREE_TIER_LIMIT,
+} from "@teak/shared/constants";
+import {
+  FileFormatValidationError,
+  fileUploadErrorCode,
+  validateUploadFile,
+} from "@teak/shared/fileFormats";
+import {
+  isMarkdownFileName,
+  MarkdownContentError,
+  validateMarkdownByteLength,
+} from "@teak/shared/markdown";
 import { isNull } from "drizzle-orm";
 import type { BackgroundContext } from "../../background/context";
 import { type CoreEnv, signedUploadUrl } from "../../background/core";
 import { registerOwnedObject } from "../../background/processing/ownership";
 import { cardUsageSnapshot } from "../../reads/account/profile";
 import { cards } from "../../vault/schema";
-import { convexError, refuse, type WriteContext } from "../context";
+import { appError, refuse, type WriteContext } from "../context";
 
 // A signed URL a client (or the Core Worker, for an email's attachment) PUTs
 // a file to before its card exists: `mintPendingUpload` and
@@ -86,7 +86,7 @@ export const ensureCardQuotaAvailable = (ctx: WriteContext): void => {
         .limit(FREE_TIER_LIMIT)
         .all().length >= FREE_TIER_LIMIT;
   if (usage.isSaturated || isAtLimit) {
-    throw convexError({
+    throw appError({
       code: CARD_ERROR_CODES.CARD_LIMIT_REACHED,
       message: CARD_ERROR_MESSAGES.CARD_LIMIT_REACHED,
     });
@@ -101,7 +101,7 @@ export interface PendingUpload {
 
 /**
  * `mintPendingUpload`'s checks, in a write: the file and the plan, and the
- * pending key it goes to. Throws a refusal with Convex's codes.
+ * pending key it goes to. Throws a refusal with the app's codes.
  */
 export const planPendingUpload = (
   ctx: WriteContext,

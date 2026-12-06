@@ -1,20 +1,19 @@
 import { getTableColumns } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import {
-  type ConvexDocument,
   decodeRow,
   type Row,
   type SqlValue,
+  type StoredDocument,
   type TableCodec,
 } from "../copy/codec";
 import { COPY_SPECS, codecFor } from "../copy/tables";
 
-// Rows as the Convex documents they hold. Reads select whole rows with
-// Drizzle and decode them with the account copy's codec (src/copy/codec.ts),
-// the one that proved each copied document reads back unchanged: `id` and
+// Rows as the documents they hold. Reads select whole rows with Drizzle and
+// decode them with the table codec (src/copy/codec.ts): `id` and
 // `creation_time` as `_id` and `_creationTime`, a missing optional field
-// left out, JSON columns parsed. So a ported read starts from exactly the
-// documents Convex's function started from.
+// left out, JSON columns parsed. Writes encode with the same codec, so a
+// written document reads back unchanged.
 
 const CODECS = new Map<SQLiteTable, TableCodec>(
   COPY_SPECS.map((spec) => [spec.table, codecFor(spec)])
@@ -23,7 +22,7 @@ const CODECS = new Map<SQLiteTable, TableCodec>(
 const codecOf = (table: SQLiteTable): TableCodec => {
   const codec = CODECS.get(table);
   if (!codec) {
-    throw new Error("not a table that holds Convex documents");
+    throw new Error("not a table that holds documents");
   }
   return codec;
 };
@@ -37,9 +36,9 @@ const columnNames = (table: SQLiteTable) =>
 
 /**
  * Decodes the raw values of whole rows of `table`, as `.values()` gives them
- * for `db.select().from(table)`, into Convex documents.
+ * for `db.select().from(table)`, into documents.
  */
-export const documentsFrom = <D = ConvexDocument>(
+export const documentsFrom = <D = StoredDocument>(
   table: SQLiteTable,
   rows: unknown[][]
 ): D[] => {
@@ -55,7 +54,7 @@ export const documentsFrom = <D = ConvexDocument>(
 };
 
 /** One document, or null. */
-export const documentFrom = <D = ConvexDocument>(
+export const documentFrom = <D = StoredDocument>(
   table: SQLiteTable,
   rows: unknown[][]
 ): D | null => documentsFrom<D>(table, rows)[0] ?? null;

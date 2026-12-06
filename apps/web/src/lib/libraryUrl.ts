@@ -4,7 +4,7 @@
  * read and written by `searchUrlState`; this keeps the rest in one place.
  */
 
-import { CARD_PARAM } from "@teak/convex/shared/webRoutes";
+import { CARD_PARAM } from "@teak/shared/webRoutes";
 
 export const ADD_TO_FOLDER_PARAM = "addTo";
 

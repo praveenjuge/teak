@@ -13,11 +13,13 @@ import { createTestHarness } from "wrangler";
 // Card processing on Cloudflare's real Workflows engine (Miniflare, through
 // Wrangler's test harness), not the fake step runner the other tests use. It
 // proves what only the engine decides: that step retry configs are accepted
-// and retried, that a NonRetryableError ends a step at once, and that every
-// run, skipped or failed, reports back to Convex. A local server stands in for
-// Convex's workflow RPC endpoint and records each call.
+// and retried, that a NonRetryableError ends a step at once, and that a run
+// reports back to teak-api. A second Worker stands in for teak-api's
+// `WorkflowGateway` on `TEAK_API_GATEWAY` (engine.integration-entry.ts), and
+// hands each call to a local server here that records it.
 
 const WORKER_DIR = join(import.meta.dir, "../../..");
+const VAULT = "teak_engine_vault";
 const CARD_ID = "jd7f2kz9m8w6y1v3h4n5q0r8s2t6u4x1";
 const LOAD_CARD = "card/processingRpc:getCardForProcessing";
 const MARK_IN_PROGRESS = "card/processingRpc:markStagesInProgress";
@@ -31,6 +33,7 @@ interface RpcCall {
 }
 
 const calls: RpcCall[] = [];
+const vaults: string[] = [];
 let answer: (call: RpcCall) => Response = () => ok(null);
 
 function ok(value: unknown): Response {
@@ -68,13 +71,17 @@ const answerBatch = async (batch: {
   return ok(values);
 };
 
-const convex = Bun.serve({
+const recorder = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   async fetch(request) {
-    const body = (await request.json()) as
-      | RpcCall
-      | { guard?: RpcCall["guard"]; kind: "batch"; ops: RpcCall[] };
+    const { payload: body, vault } = (await request.json()) as {
+      payload:
+        | RpcCall
+        | { guard?: RpcCall["guard"]; kind: "batch"; ops: RpcCall[] };
+      vault: string;
+    };
+    vaults.push(vault);
     if (body.kind === "batch" && "ops" in body) {
       return await answerBatch(body);
     }
@@ -83,7 +90,6 @@ const convex = Bun.serve({
     return answer(call);
   },
 });
-const convexSiteUrl = `http://127.0.0.1:${convex.port}`;
 
 const server = createTestHarness({
   root: WORKER_DIR,
@@ -101,10 +107,22 @@ const server = createTestHarness({
             class_name: "CardProcessingWorkflow",
           },
         ],
-        vars: {
-          CONVEX_SITE_URLS: convexSiteUrl,
-          WORKFLOW_RPC_ROOT_SECRET: "teak-engine-test-root-secret",
-        },
+        services: [
+          {
+            binding: "TEAK_API_GATEWAY",
+            service: "teak-api-engine-test",
+            entrypoint: "WorkflowGateway",
+          },
+        ],
+      },
+    },
+    {
+      config: {
+        name: "teak-api-engine-test",
+        main: "src/workflows/cardProcessing/engine.integration-entry.ts",
+        compatibility_date: "2026-08-01",
+        compatibility_flags: ["nodejs_compat"],
+        vars: { RECORDER_URL: `http://127.0.0.1:${recorder.port}` },
       },
     },
   ],
@@ -126,7 +144,10 @@ const callsTo = (name: string) => calls.filter((call) => call.name === name);
 
 let instances = 0;
 
-const process = async (status: "complete" | "errored") => {
+const process = async (
+  status: "complete" | "errored",
+  params: Record<string, unknown> = { cardId: CARD_ID, rev: 1, vault: VAULT }
+) => {
   const worker = server.getWorker();
   await using workflow = await worker.introspectWorkflow("CARD_PROCESSING");
   await workflow.modifyAll(async (modifier) => {
@@ -136,7 +157,7 @@ const process = async (status: "complete" | "errored") => {
   instances += 1;
   await env.CARD_PROCESSING.create({
     id: `engine-test-${instances}`,
-    params: { cardId: CARD_ID, convexSiteUrl, rev: 1 },
+    params,
   });
   const [instance] = await workflow.get();
   if (!instance) {
@@ -156,11 +177,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await server.close();
-  await convex.stop(true);
+  await recorder.stop(true);
 });
 
 beforeEach(() => {
   calls.length = 0;
+  vaults.length = 0;
 });
 
 describe("card processing on the Workflows engine", () => {
@@ -175,9 +197,10 @@ describe("card processing on the Workflows engine", () => {
     expect(callsTo(COMPLETE).map((call) => call.args.status)).toEqual([
       "complete",
     ]);
+    expect(new Set(vaults)).toEqual(new Set([VAULT]));
   }, 60_000);
 
-  test("stops at the first write Convex refuses as stale, without retrying it", async () => {
+  test("stops at the first write teak-api refuses as stale, without retrying it", async () => {
     answer = (call) => {
       if (call.name === LOAD_CARD) {
         return ok(loadedCard(1));
@@ -202,7 +225,7 @@ describe("card processing on the Workflows engine", () => {
     ]);
   }, 60_000);
 
-  test("retries loading the card while Convex is unavailable", async () => {
+  test("retries loading the card while teak-api is unavailable", async () => {
     let outages = 2;
     answer = (call) => {
       if (call.name !== LOAD_CARD) {
@@ -222,19 +245,13 @@ describe("card processing on the Workflows engine", () => {
     expect(callsTo(LOAD_CARD)).toHaveLength(3);
   }, 60_000);
 
-  test("reports a run Convex refuses as errored, without retrying it", async () => {
-    answer = (call) =>
-      call.name === LOAD_CARD
-        ? new Response("forbidden", { status: 403 })
-        : ok(null);
+  test("ends a run without a vault at once, before it reaches teak-api", async () => {
+    const error = await process("errored", { cardId: CARD_ID, rev: 1 });
 
-    await process("errored");
-
-    expect(callsTo(LOAD_CARD)).toHaveLength(1);
-    const reports = callsTo(COMPLETE);
-    expect(reports.map((call) => call.args.status)).toEqual(["errored"]);
-    expect(String(reports[0]?.args.error)).toContain(
-      `convex_rpc_refused:${LOAD_CARD}:403`
-    );
+    // The engine reports only that a step threw a NonRetryableError
+    // (`workflow_rpc_no_vault`, from src/workflowRpc.ts), with no retry.
+    expect(error).toMatchObject({ name: "WorkflowFatalError" });
+    expect(String(error.message)).toContain("NonRetryableError");
+    expect(calls).toEqual([]);
   }, 60_000);
 });

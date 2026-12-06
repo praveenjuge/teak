@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { validateImportCard } from "@teak/convex/import/validate";
-import { importMaxBytes } from "@teak/convex/shared/importSources";
+import { validateImportCard } from "@teak/shared/import/validate";
+import { importMaxBytes } from "@teak/shared/importSources";
 import { parseInstapaperCsv } from "./instapaper";
 import { parseLinkwardenJson } from "./linkwarden";
 import { parseMymindCsv } from "./mymind";

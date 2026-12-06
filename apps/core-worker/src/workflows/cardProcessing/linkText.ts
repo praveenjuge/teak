@@ -1,9 +1,5 @@
-import { internal } from "@teak/convex/_generated/api";
-import {
-  linkOcrSourceKeys,
-  normalizeImageOcrText,
-  workflowOriginLabel,
-} from "@teak/files-protocol";
+import { linkOcrSourceKeys, normalizeImageOcrText } from "@teak/files-protocol";
+import { rpc } from "@teak/shared/appApi";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { type CardJob, guardOf, loadCard } from "./context";
 
@@ -26,7 +22,6 @@ export const readLinkImageText = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      convexSiteUrl: workflowOriginLabel(job.origin),
       userId: card.userId,
     },
     async (): Promise<LinkTextOutcome> => {
@@ -44,8 +39,8 @@ export const readLinkImageText = async (
         }
       }
       const aiOcrText = normalizeImageOcrText(texts.join("\n\n")) ?? "";
-      await job.deps.convex.mutation(
-        internal.workflows.aiMetadata.mutations.updateCardAI,
+      await job.deps.gateway.mutation(
+        rpc.workflows.aiMetadata.mutations.updateCardAI,
         { aiOcrText, cardId: job.cardId, ocrCheckedAt: Date.now() },
         guardOf(job)
       );

@@ -1,17 +1,17 @@
-import { internal } from "@teak/convex/_generated/api";
-import {
-  type ProcessingStageStatus,
-  stageCompleted,
-  stageFailed,
-} from "@teak/convex/shared/processingStatus";
 import type {
   FilesCaptureScreenshotParams,
   FilesCaptureScreenshotResult,
   FilesOpOutcome,
 } from "@teak/files-protocol";
-import { batchOp } from "../../convexRpc";
+import { rpc } from "@teak/shared/appApi";
+import {
+  type ProcessingStageStatus,
+  stageCompleted,
+  stageFailed,
+} from "@teak/shared/processingStatus";
 import { errorMessage } from "../../errors";
 import { normalizeUrl } from "../../linkPreview/url";
+import { batchOp } from "../../workflowRpc";
 import { decodeStepError, encodeStepError } from "../errors";
 import { computedBackoff } from "../runtime";
 import {
@@ -65,8 +65,8 @@ export type ScreenshotOutcome =
   | { reason: string; status: "failed" };
 
 const recordStage = (job: CardJob, screenshot: ProcessingStageStatus) =>
-  job.deps.convex.mutation(
-    internal.ai.mutations.updateCardProcessing,
+  job.deps.gateway.mutation(
+    rpc.ai.mutations.updateCardProcessing,
     { cardId: job.cardId, processingStatus: { screenshot } },
     guardOf(job)
   );
@@ -101,9 +101,9 @@ const save = async (
   { height, storedBytes, width }: FilesCaptureScreenshotResult
 ): Promise<ScreenshotOutcome> => {
   // The screenshot and its stage's completion land in one write.
-  await job.deps.convex.batch(
+  await job.deps.gateway.batch(
     [
-      batchOp.mutation(internal.linkMetadata.updateCardScreenshot, {
+      batchOp.mutation(rpc.linkMetadata.updateCardScreenshot, {
         cardId: job.cardId,
         // How much the page shows: a near-blank page's JPEG is tiny, and its
         // tile uses the text layout instead (`isLowDetailScreenshot`).
@@ -113,7 +113,7 @@ const save = async (
         screenshotUpdatedAt: Date.now(),
         screenshotWidth: width,
       }),
-      batchOp.mutation(internal.ai.mutations.updateCardProcessing, {
+      batchOp.mutation(rpc.ai.mutations.updateCardProcessing, {
         cardId: job.cardId,
         processingStatus: { screenshot: stageCompleted(Date.now()) },
       }),
@@ -141,16 +141,16 @@ const screenshotTarget = async (
  * call: the screenshot facts and the card, for its object key.
  */
 const markAndRead = async (job: CardJob) => {
-  const [, card, loaded] = await job.deps.convex.batch(
+  const [, card, loaded] = await job.deps.gateway.batch(
     [
-      batchOp.mutation(internal.card.processingRpc.markStagesInProgress, {
+      batchOp.mutation(rpc.card.processingRpc.markStagesInProgress, {
         cardId: job.cardId,
         stages: ["screenshot"],
       }),
-      batchOp.query(internal.linkMetadata.getCardForScreenshot, {
+      batchOp.query(rpc.linkMetadata.getCardForScreenshot, {
         cardId: job.cardId,
       }),
-      batchOp.query(internal.card.processingRpc.getCardForProcessing, {
+      batchOp.query(rpc.card.processingRpc.getCardForProcessing, {
         cardId: job.cardId,
       }),
     ],

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bulkItemProblem } from "@teak/convex/shared/bulkItems";
+import { bulkItemProblem } from "@teak/shared/bulkItems";
 import { type Command, InvalidArgumentError } from "commander";
 import { TeakApiError } from "teak-sdk";
 import {

@@ -1,7 +1,7 @@
 package com.praveenjuge.teak.feature.library
 
 import androidx.lifecycle.SavedStateHandle
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.repository.CardQuery
 import com.praveenjuge.teak.core.data.repository.CardsRepository
 import com.praveenjuge.teak.core.data.repository.LibraryView

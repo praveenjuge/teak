@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
+import { COLOR_HUE_BUCKETS } from "@teak/shared/constants";
 import { renderSharedConstants as renderAndroid } from "../../apps/android/scripts/shared-constants";
 import { renderSharedConstants as renderApple } from "../../apps/apple/scripts/shared-constants";
 import { MAX_COLUMNS } from "../../apps/web/src/components/grids/gridColumns";
-import { loadFixture } from "../../packages/convex/__tests__/shared/loadFixture.test-utils";
-import { COLOR_HUE_BUCKETS } from "../../packages/convex/shared/constants";
+import { loadFixture } from "../../packages/shared/__tests__/loadFixture.test-utils";
 import { buildNativeConstants, COLOR_HUE_SWATCHES } from "./native-constants";
 
 const GROUPS = new Set(["limits", "messages", "searchSuggestionHints"]);

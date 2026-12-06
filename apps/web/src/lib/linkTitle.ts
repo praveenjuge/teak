@@ -1,5 +1,5 @@
-import { cardOwnTitle } from "@teak/convex/shared/cardTitle";
 import type { TeakTranslator } from "@teak/i18n";
+import { cardOwnTitle } from "@teak/shared/cardTitle";
 import { englishTranslator } from "./englishTranslators";
 
 export type LinkTitleTranslator = TeakTranslator<"lib.linkTitle">;

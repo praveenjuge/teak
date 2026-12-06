@@ -1,19 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import type { Command } from "commander";
-import { program } from "../../apps/cli/src/index";
-import {
-  CLI_LOCAL_COMMANDS,
-  CLI_OPERATIONS,
-} from "../../apps/cli/src/operations";
-import { listFlagFor } from "../../apps/cli/src/options";
-import { callTeakV1Tool } from "../../packages/convex/mcp/tools";
-import { CARD_ERROR_CODES } from "../../packages/convex/shared/constants";
+import { APP_API_FUNCTIONS } from "@teak/shared/appApiContract";
+import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import {
   TEAK_TOOLS,
   TEAK_V1_TOOLS,
   toolInputSchema,
-} from "../../packages/convex/shared/mcp/catalog";
+} from "@teak/shared/mcp/catalog";
+import { runTeakV1Tool } from "@teak/shared/mcp/tools";
 import {
   APP_ONLY_CARD_ERROR_CODES,
   CARD_LIST_PARAMS,
@@ -22,7 +16,14 @@ import {
   PUBLIC_API_ERROR_CODES,
   PUBLIC_API_OPERATION_IDS,
   type PublicApiOperationCall,
-} from "../../packages/convex/shared/publicApiContract";
+} from "@teak/shared/publicApiContract";
+import type { Command } from "commander";
+import { program } from "../../apps/cli/src/index";
+import {
+  CLI_LOCAL_COMMANDS,
+  CLI_OPERATIONS,
+} from "../../apps/cli/src/operations";
+import { listFlagFor } from "../../apps/cli/src/options";
 import {
   buildCardsSearchParams,
   createTeakClient,
@@ -61,7 +62,7 @@ const mcpSample = (tool: (typeof TEAK_TOOLS)[number]) =>
 
 const mcpOperations = async (tool: (typeof TEAK_TOOLS)[number]) => {
   const reached: string[] = [];
-  await callTeakV1Tool(
+  await runTeakV1Tool(
     tool.name,
     mcpSample(tool),
     new Request("https://teak.test/mcp", {
@@ -353,16 +354,10 @@ describe("public surface parity", () => {
     }
   });
 
-  test("an app-only change names its session function, why, and what reads it", async () => {
+  test("an app-only change names its app API function, why, and what reads it", () => {
     for (const change of APP_ONLY_CHANGES) {
       expect(change.reason.length).toBeGreaterThan(10);
-      const [modulePath, exportName] = change.convex.split(":");
-      const module = (await import(
-        `../../packages/convex/${modulePath}.ts`
-      )) as Record<string, unknown>;
-      expect({ change: change.convex, exported: exportName in module }).toEqual(
-        { change: change.convex, exported: true }
-      );
+      expect(Object.keys(APP_API_FUNCTIONS)).toContain(change.appFunction);
     }
   });
 

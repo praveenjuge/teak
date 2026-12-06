@@ -1,16 +1,8 @@
-export const CANONICAL_CONVEX_URL = "CONVEX_URL";
-export const CANONICAL_CONVEX_SITE_URL = "CONVEX_SITE_URL";
 export const CANONICAL_SITE_URL = "SITE_URL";
 
-export const CANONICAL_FACTS = [
-  CANONICAL_CONVEX_URL,
-  CANONICAL_CONVEX_SITE_URL,
-  CANONICAL_SITE_URL,
-] as const;
+export const CANONICAL_FACTS = [CANONICAL_SITE_URL] as const;
 
 export const ALIAS_DERIVATIONS: Record<string, readonly string[]> = {
-  [CANONICAL_CONVEX_URL]: ["VITE_PUBLIC_CONVEX_URL"],
-  [CANONICAL_CONVEX_SITE_URL]: ["VITE_PUBLIC_CONVEX_SITE_URL"],
   [CANONICAL_SITE_URL]: ["VITE_PUBLIC_WORKOS_REDIRECT_URI"],
 };
 
@@ -27,30 +19,3 @@ export const canonicalFor = (name: string): string | undefined =>
   ALIAS_TO_CANONICAL.get(name);
 
 export const frameworkAliases = (): string[] => [...ALIAS_TO_CANONICAL.keys()];
-
-export interface CanonicalDeployment {
-  convexSiteUrl: string;
-  convexUrl: string;
-  siteUrl?: string;
-}
-
-export const generateAliasValues = (
-  canonical: CanonicalDeployment
-): Record<string, string> => {
-  const values: Record<string, string> = {};
-  for (const alias of ALIAS_DERIVATIONS[CANONICAL_CONVEX_URL] ?? []) {
-    values[alias] = canonical.convexUrl;
-  }
-  for (const alias of ALIAS_DERIVATIONS[CANONICAL_CONVEX_SITE_URL] ?? []) {
-    values[alias] = canonical.convexSiteUrl;
-  }
-  if (canonical.siteUrl) {
-    for (const alias of ALIAS_DERIVATIONS[CANONICAL_SITE_URL] ?? []) {
-      values[alias] =
-        alias === "VITE_PUBLIC_WORKOS_REDIRECT_URI"
-          ? new URL("/callback", canonical.siteUrl).toString()
-          : canonical.siteUrl;
-    }
-  }
-  return values;
-};

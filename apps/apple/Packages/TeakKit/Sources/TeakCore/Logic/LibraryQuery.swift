@@ -31,7 +31,7 @@ public enum LibrarySort: Hashable, Sendable {
 
     public var isShuffle: Bool { if case .shuffle = self { true } else { false } }
 
-    var args: ConvexArgs {
+    var args: AppArgs {
         switch self {
         case .newest: [:]
         case .oldest: ["sort": "oldest"]
@@ -432,9 +432,9 @@ public struct LibraryQuery: Hashable, Sendable {
 
     /// Arguments for `requestSemanticResults`, which warms the results the
     /// paged search reads.
-    public func semanticArgs(now: Date = Date(), timeZone: TimeZone = .current) -> ConvexArgs? {
+    public func semanticArgs(now: Date = Date(), timeZone: TimeZone = .current) -> AppArgs? {
         guard wantsSemanticResults, let words = searchText(now: now, timeZone: timeZone) else { return nil }
-        var args: ConvexArgs = ["searchQuery": .string(words)]
+        var args: AppArgs = ["searchQuery": .string(words)]
         if let folder = filters.folder { args["folderId"] = .string(folder.id) }
         return args
     }
@@ -463,7 +463,7 @@ public struct LibraryQuery: Hashable, Sendable {
         return (joined.isEmpty ? nil : joined, range)
     }
 
-    public func searchArgs(now: Date = Date(), timeZone: TimeZone = .current) -> ConvexArgs {
+    public func searchArgs(now: Date = Date(), timeZone: TimeZone = .current) -> AppArgs {
         let effective = effectiveFilters
         var args = sort.args
         if effective.favoritesOnly { args["favoritesOnly"] = true }

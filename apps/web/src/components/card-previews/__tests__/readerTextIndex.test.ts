@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { normalizeReaderText } from "@teak/convex/shared/highlights/anchor";
+import { normalizeReaderText } from "@teak/shared/highlights/anchor";
 import {
   buildReaderTextMap,
   locateRaw,

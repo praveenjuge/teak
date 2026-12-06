@@ -1,5 +1,5 @@
-import type { BulkCardAction } from "@teak/convex/shared/bulkCardActions";
 import { useTranslations } from "@teak/i18n/react";
+import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import type { ReactNode } from "react";
 import {
   Archive,

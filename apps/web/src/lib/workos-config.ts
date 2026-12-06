@@ -1,4 +1,4 @@
-import { isLocalDevelopmentHostname } from "@teak/convex/shared/localHosts";
+import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
 
 export function readWorkosWebConfig(
   environment: NodeJS.ProcessEnv = process.env

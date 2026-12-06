@@ -1,7 +1,7 @@
 import Foundation
 
 /// Tags that hide a card from every view but a search for them. Ports
-/// `isHiddenTagList` (`packages/convex/shared/tags.ts`) and the web's hints.
+/// `isHiddenTagList` (`packages/shared/tags.ts`) and the web's hints.
 public enum HiddenTags {
     public static var keys: [String] { SharedConstants.shared.hiddenTagKeys }
 

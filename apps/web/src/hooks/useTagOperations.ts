@@ -1,10 +1,10 @@
-import { api } from "@teak/convex";
-import type { TagOperationKind } from "@teak/convex/shared/tags";
 import { useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
+import type { TagOperationKind } from "@teak/shared/tags";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useMutation, useQuery } from "@/lib/queryHooks";
-import { convexErrorData } from "../lib/serverErrors";
+import { appErrorData } from "../lib/serverErrors";
 import {
   isTagOperationStalled,
   TAG_OPERATION_OVERLAY_MS,
@@ -81,7 +81,7 @@ export function useTagOperations(): UseTagOperationsResult {
       } catch (error) {
         if (
           operation.kind === "rename" &&
-          convexErrorData(error).code === "TAG_EXISTS"
+          appErrorData(error).code === "TAG_EXISTS"
         ) {
           return await start({ ...input, kind: "merge" });
         }

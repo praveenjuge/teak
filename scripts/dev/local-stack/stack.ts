@@ -35,7 +35,7 @@ import { startEmulator } from "./emulator.ts";
 // and teak-api under `wrangler dev`, and the web app under Vite (its dev
 // server for `bun run dev`; a production build under `vite preview` for E2E,
 // which serves pages without compiling them on demand). Every client calls
-// teak-api; nothing reaches Convex.
+// teak-api.
 
 const ROOT = join(import.meta.dir, "../../..");
 const WEB_DIR = join(ROOT, "apps/web");

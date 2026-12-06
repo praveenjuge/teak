@@ -3,7 +3,7 @@ package com.praveenjuge.teak.core.data.offline
 import android.content.Context
 import com.praveenjuge.teak.core.data.auth.SessionManager
 import com.praveenjuge.teak.core.data.auth.SessionState
-import com.praveenjuge.teak.core.data.convex.teakJson
+import com.praveenjuge.teak.core.data.api.teakJson
 import com.praveenjuge.teak.core.data.di.ApplicationScope
 import com.praveenjuge.teak.core.model.Card
 import com.praveenjuge.teak.core.model.CardSheet

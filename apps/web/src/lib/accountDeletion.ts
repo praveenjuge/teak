@@ -1,4 +1,4 @@
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
+import { captureClientException } from "@teak/shared/clientTelemetry";
 import { signInPath } from "./authUrls";
 
 /**

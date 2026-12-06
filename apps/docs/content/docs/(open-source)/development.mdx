@@ -94,7 +94,7 @@ A package two or more workspaces use takes its version from the `catalog` in the
 - `apps/cli`, because `npm publish` doesn't resolve `catalog:`; its ranges match the catalog's.
 - `apps/raycast`, which installs from its own npm lockfile for the Raycast store.
 
-A package the root `overrides` pins (React, Convex) has the same version in the catalog; move both together (`scripts/repo/repo-hygiene.test.ts` checks).
+A package the root `overrides` pins (React) has the same version in the catalog; move both together (`scripts/repo/repo-hygiene.test.ts` checks).
 
 ## The local stack
 
@@ -131,14 +131,14 @@ Every linked worktree leases its own block of ports on first run (`scripts/dev/w
 | Target | Needs | Limitations |
 | --- | --- | --- |
 | `web`, `docs`, `cli` | Nothing beyond install | None |
-| `extension` | Access to the Convex development deployment, for a standalone build | `bun run dev extension` needs nothing |
+| `extension` | `VITE_PUBLIC_API_URL` in the shell or `apps/extension/.env.local`, for a standalone build | `bun run dev extension` needs nothing |
 | `core-worker` | `bun run sync:cloudflare-dev --isolated` afterwards | Worker secrets are owned by the sync command, not setup |
 
 iOS simulators, device builds, the Mac app and Xcode need macOS; the Android app needs the Android SDK.
 
 ## Cloud agents
 
-`.agents/setup` prepares a fresh Linux VM: the pinned Node and Bun, packages, the end-to-end suite's browsers and, with `CONVEX_DEPLOY_KEY`, the extension's env file.
+`.agents/setup` prepares a fresh Linux VM: the pinned Node and Bun, packages and the end-to-end suite's browsers.
 
 - **Claude Code on the web:** set the setup script to `bash .agents/setup` (cached). The SessionStart hook in `.claude/settings.json` finishes each session: it runs `.agents/setup` on an unready VM, reinstalls when `bun.lock` moved, warms the Turbo cache once per VM, and prints `bun run dev --status`.
 - **Codex cloud:** set the setup script to `bash .agents/setup`.
@@ -154,7 +154,7 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 
 **Environment settings**
 
-- **Secrets:** none for `bun run dev`; `CONVEX_DEPLOY_KEY` only writes the extension's env file. Exported variables win ([Where values come from](#where-values-come-from)); the hook warns when `CONVEX_DEPLOYMENT`, `WORKOS_*` or `VITE_PUBLIC_*` are exported, so prefix commands with `env -u NAME`.
+- **Secrets:** none. Exported variables win ([Where values come from](#where-values-come-from)); the hook warns when `WORKOS_*` or `VITE_PUBLIC_*` are exported, so prefix commands with `env -u NAME`.
 - **Setup script:** `bash .agents/setup` takes about 90 seconds. The hook's `.agents/setup --session` (about 15 seconds) reinstalls when `bun.lock` moved past `node_modules/.teak-install` and logs to `.agents/.state/session-setup.log`; `.agents/setup --warm` logs to `.turbo/teak-warm.log`.
 - **Network:** "Full", or "Custom" with the default list plus `*.posthog.com`, `nodejs.org`, GitHub release downloads, Playwright's download hosts, `dl-cdn.alpinelinux.org` (Container builds), `fonts.gstatic.com` (docs), `www.raycast.com` (`ray lint`) and `docs.mcp.cloudflare.com`. The proxy names a refused host.
 - **Turbo remote cache (optional):** add `TURBO_TOKEN` and `TURBO_TEAM` to the environment's variables.
@@ -186,14 +186,14 @@ Every environment value has one owner and one classification, listed in `scripts
 
 1. Explicit shell exports (CI, `export`, a command prefix).
 2. The dotenv files declared for the command's target in `scripts/env/env-targets.ts`, read through `scripts/env/env-loader.ts`.
-3. Provider stores: the Convex dashboard, Cloudflare (Wrangler and Workers Builds), GitHub.
+3. Provider stores: Cloudflare (Wrangler and Workers Builds), GitHub.
 4. Files setup writes from canonical facts, never edited by hand.
 
-Setup never overwrites a value a person set. `bun run dev` hands every surface the stack's URLs and sign-in values itself, over any dotenv file. Because shell exports win, don't export `CONVEX_DEPLOYMENT`, `WORKOS_*` or `VITE_PUBLIC_*`.
+Setup never overwrites a value a person set. `bun run dev` hands every surface the stack's URLs and sign-in values itself, over any dotenv file. Because shell exports win, don't export `WORKOS_*` or `VITE_PUBLIC_*`.
 
 ### Canonical facts and generated aliases
 
-`CONVEX_URL` and `CONVEX_SITE_URL` are the canonical deployment facts, and `SITE_URL` the app origin. Setup generates the `VITE_PUBLIC_*` aliases from them (`scripts/env/env-aliases.ts`) into each app's `.env.local`, which Vite inlines.
+`SITE_URL` is the app origin. `bun run dev` hands each surface its URLs; a standalone build reads its `VITE_PUBLIC_*` values, such as `VITE_PUBLIC_API_URL`, from the shell or the app's `.env.local`, which Vite inlines.
 
 Supported commands ignore root `.env*` files; `scripts/env/dotenv-audit.ts` still scans them for production selectors. Teak never deletes or rewrites your dotenv files.
 
@@ -226,7 +226,7 @@ The REST API (`/v1`), MCP (`/mcp`), discovery routes and OpenAPI spec are teak-a
 
 Teak's repository is public, so every pull request title, body, comment and linked image is public. Fill `.github/pull_request_template.md` and follow these rules for anything you post on GitHub.
 
-- **Title:** a conventional commit, `type(scope): outcome`, such as `fix(web): steady grid selection`. The scope is the workspace (`web`, `extension`, `convex`, `docs`...).
+- **Title:** a conventional commit, `type(scope): outcome`, such as `fix(web): steady grid selection`. The scope is the workspace (`web`, `extension`, `api-worker`, `core-worker`, `docs`...).
 - **Body:** fill the template's sections in order; delete unused ones and every HTML comment. Lead with the user-visible outcome, then what a reviewer needs. Report verification faithfully: commands and results, what you drove in the running app, and what you couldn't check and why.
 - **Never include** secrets of any kind (name a new env var, never its value); real user data such as emails, card content, IP addresses, analytics IDs or production account IDs (describe counts and patterns instead); names of people, employers, clients or other companies and their internal products (services Teak already integrates with are fine); links a reviewer can't open, internal hostnames or local paths; or raw logs you haven't trimmed and redacted.
 - **Screenshots and video:** capture only the local or development stack, signed in as the seeded account. Check every frame, and recapture when one shows other tabs, bookmarks, notifications, devtools with cookies or headers, env output, or anything above. Cover the states the change touches (empty, loading, populated, error; light and dark; 390px and 1440px). For API, CLI and MCP changes, show output with tokens replaced by `<redacted>`. Don't commit screenshots only for the pull request.
@@ -238,7 +238,3 @@ Re-read the title and body as a stranger would, and tick the template's "Safe to
 Keep the attribution lines your harness adds and nothing else about the session. Agents can't upload GitHub attachments: publish screenshots and video as a private artifact page linked under Proof (the text must stand without it), or send them to the owner. When in doubt about a detail, leave it out and tell the owner.
 
 </Visibility>
-
-## Maintainer setup
-
-`bun run dev` doesn't use the Convex development deployment (`dev:reminiscent-kangaroo-59`); a standalone extension build (`bun run setup --target extension`) and native debug builds do. For cloud sessions that need it, the owner creates a dev deploy key once (`bunx convex deployment token create cloud-agents --deployment dev` in `packages/convex`) and adds it to each cloud environment's secrets as `CONVEX_DEPLOY_KEY`. The key has full access to the development deployment; keep it out of untrusted environments.

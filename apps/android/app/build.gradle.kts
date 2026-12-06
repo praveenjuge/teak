@@ -28,11 +28,13 @@ val posthogToken: String = providers.gradleProperty("POSTHOG_ANDROID_TOKEN")
     .getOrElse("")
     .trim()
 
-val sharedDevConvexUrl = "https://reminiscent-kangaroo-59.convex.cloud"
-val productionConvexUrl = "https://uncommon-ladybug-882.convex.cloud"
-// Release builds call the app API through Teak's edge proxy, which routes each account to its backend. Debug
-// builds call the shared development deployment's .convex.site origin: it has no edge proxy.
+// Release builds call the app API through Teak's edge proxy and sign in with hosted WorkOS. Debug builds use
+// the main checkout's local stack (`bun run dev`, ports in scripts/deployments.json): its edge proxy and WorkOS
+// emulator, reached over `adb reverse tcp:4102 tcp:4102` and `adb reverse tcp:4100 tcp:4100`.
+val localStackApiUrl = "http://localhost:4102/api"
+val localStackWorkOsUrl = "http://localhost:4100"
 val productionApiUrl = "https://teakvault.com/api"
+val hostedWorkOsUrl = "https://api.workos.com"
 
 android {
     namespace = "com.praveenjuge.teak"
@@ -62,16 +64,16 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             resValue("string", "app_name", "Teak Dev")
-            buildConfigField("String", "CONVEX_URL", "\"$sharedDevConvexUrl\"")
-            buildConfigField("String", "APP_API_URL", "\"\"")
+            buildConfigField("String", "APP_API_URL", "\"$localStackApiUrl\"")
+            buildConfigField("String", "WORKOS_URL", "\"$localStackWorkOsUrl\"")
             buildConfigField("String", "POSTHOG_TOKEN", "\"\"")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             resValue("string", "app_name", "Teak")
-            buildConfigField("String", "CONVEX_URL", "\"$productionConvexUrl\"")
             buildConfigField("String", "APP_API_URL", "\"$productionApiUrl\"")
+            buildConfigField("String", "WORKOS_URL", "\"$hostedWorkOsUrl\"")
             buildConfigField("String", "POSTHOG_TOKEN", "\"$posthogToken\"")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("upload")

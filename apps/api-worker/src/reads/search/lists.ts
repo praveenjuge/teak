@@ -1,9 +1,6 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { CardType } from "@teak/convex/shared/constants";
-import {
-  shuffleDescends,
-  shuffleStart,
-} from "@teak/convex/shared/search/shuffle";
+import type { CardType } from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
+import { shuffleDescends, shuffleStart } from "@teak/shared/search/shuffle";
 import { and, eq, gte, inArray, lt, lte, type SQL, sql } from "drizzle-orm";
 import { cardSearchTags, cards, folderCards } from "../../vault/schema";
 import type { CardDoc } from "../cards/finish";
@@ -22,8 +19,8 @@ import { decodePageCursor, encodePageCursor } from "../pagination";
 import { flagEquals, flagNotTrue, typeList } from "./common";
 import { type KeyedRange, pageKeyed } from "./paging";
 
-// The index ranges search pages through (`card/listQuery.ts` and
-// `card/shuffle.ts` on Convex), each as a keyed range in Convex's order.
+// The index ranges search pages through, each as a keyed range in its
+// index's order.
 
 type FolderCardDoc = Doc<"folderCards">;
 type CardSearchTagDoc = Doc<"cardSearchTags">;
@@ -188,8 +185,7 @@ const shuffleSegmentRange = (
       ...(!options.favoritesOnly && singleType
         ? [eq(cards.type, singleType)]
         : []),
-      // A card without a shuffle key sorts before every key, as Convex
-      // orders a missing field.
+      // A card without a shuffle key sorts before every key.
       upperRange
         ? gte(cards.shuffleKey, start)
         : sql`(${cards.shuffleKey} IS NULL OR ${cards.shuffleKey} < ${start})`,
@@ -210,7 +206,7 @@ const shuffleSegmentRange = (
 /**
  * Where a walk resumes (`decodeShuffleWalkCursor`). A walk cursor holds its
  * seed; one for another seed, or one that doesn't hold a walk, starts the
- * walk over, as on Convex. A cursor teak-api didn't write is refused.
+ * walk over. A cursor teak-api didn't write is refused.
  */
 const decodeWalk = (seed: number, cursor: string | null): WalkPosition => {
   const start = { segment: 0, after: null };
@@ -237,7 +233,7 @@ const decodeWalk = (seed: number, cursor: string | null): WalkPosition => {
 /**
  * `pageShuffleWalk`: the next page of a seeded walk through the cards, one
  * segment of their shuffle keys at a time. A page stays inside one segment,
- * so it can come back short with more to read, as on Convex. The cursor is
+ * so it can come back short with more to read. The cursor is
  * null once the walk ends.
  */
 export const pageShuffleWalk = (

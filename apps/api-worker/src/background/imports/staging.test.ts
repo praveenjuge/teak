@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import {
   call,
   cards,
@@ -21,7 +21,7 @@ import { queueImportWorkflow } from "./jobs";
 
 // The import Workflow's calls through teak-api's gateway (`dataImport.ts`,
 // `import/sourceVersion.ts`, `import/staging.ts`) and the `import` outbox
-// kind's failure (`import/workflowRun.ts`), as Convex answers them.
+// kind's failure (`import/workflowRun.ts`).
 
 const kit = setUpImportWorld();
 

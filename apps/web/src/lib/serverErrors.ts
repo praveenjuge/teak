@@ -1,4 +1,5 @@
-import { MAX_FILES_PER_UPLOAD } from "@teak/convex/shared/constants";
+import { englishMessages, type TeakTranslator } from "@teak/i18n";
+import { MAX_FILES_PER_UPLOAD } from "@teak/shared/constants";
 import {
   MAX_FOLDER_AUTO_TAGS,
   MAX_FOLDER_NAME_LENGTH,
@@ -6,9 +7,8 @@ import {
   MAX_FOLDERS_PER_CARD,
   MAX_FOLDERS_PER_USER,
   MAX_SMART_FOLDER_QUERY_LENGTH,
-} from "@teak/convex/shared/folders";
-import { MAX_CARD_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/convex/shared/tags";
-import { englishMessages, type TeakTranslator } from "@teak/i18n";
+} from "@teak/shared/folders";
+import { MAX_CARD_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
 import { englishTranslator } from "@/lib/englishTranslators";
 
 type ErrorsTranslator = TeakTranslator<"errors">;
@@ -100,8 +100,8 @@ export const translateServerMessage = (
 
 const CARD_CODES = new Set(Object.keys(englishMessages.errors.cards));
 
-/** The `code` and `message` a Convex function's `ConvexError` carries. */
-export const convexErrorData = (
+/** The `code` and `message` an app function's `AppError` carries. */
+export const appErrorData = (
   error: unknown
 ): { code?: string; message?: string } => {
   const data =
@@ -123,7 +123,7 @@ export const serverErrorMessage = (
   error: unknown,
   fallback: string
 ): string => {
-  const { code, message } = convexErrorData(error);
+  const { code, message } = appErrorData(error);
   if (message && matchEnglishMessage(message)) {
     return translateServerMessage(t, message);
   }

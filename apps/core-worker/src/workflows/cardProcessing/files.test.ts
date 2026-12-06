@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { documentTextObjectKey } from "@teak/convex/shared/documentText";
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
 import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
+import { documentTextObjectKey } from "@teak/shared/documentText";
+import { inferFileFormat } from "@teak/shared/fileFormats";
 import { freezeObject, gatedEnv } from "../../deletionGate";
 import {
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   makeCard,
   testDeps,
@@ -28,10 +28,10 @@ describe("document text", () => {
     const bucket = new FakeBucket();
     const env = gatedEnv(withObjectGates(testEnv({ BUCKET: bucket as never })));
     const card = makeCard({});
-    const convex = createCardConvex(card);
+    const gateway = createCardGateway(card);
     const job = testJob(
       env,
-      testDeps(env, convex.fetcher, createFakeOps({}).ops)
+      testDeps(env, gateway.binding, createFakeOps({}).ops)
     );
     const text = "Quarterly plan";
     const key = documentTextObjectKey(

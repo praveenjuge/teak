@@ -2,28 +2,20 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/convex/shared/**",
-        "$TURBO_ROOT$/packages/convex/devUrls.ts"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/shared/**"]
     },
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/convex/shared/**",
-        "$TURBO_ROOT$/packages/convex/devUrls.ts",
-        "$TURBO_ROOT$/packages/convex/publicApi/http/serializers.ts",
-        "$TURBO_ROOT$/packages/convex/card/queryUtils.ts"
+        "$TURBO_ROOT$/packages/shared/**",
+        "$TURBO_ROOT$/apps/api-worker/src/**"
       ]
     },
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/convex/shared/**",
-        "$TURBO_ROOT$/packages/convex/devUrls.ts",
-        "$TURBO_ROOT$/packages/convex/publicApi/http/serializers.ts",
-        "$TURBO_ROOT$/packages/convex/card/queryUtils.ts"
+        "$TURBO_ROOT$/packages/shared/**",
+        "$TURBO_ROOT$/apps/api-worker/src/**"
       ]
     }
   }

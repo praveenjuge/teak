@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import type { LinkCategoryMetadata } from "@teak/convex/shared";
-import { parseStructuredData } from "@teak/convex/shared/linkCategory/rules";
 import { sha256Hex } from "@teak/files-protocol";
+import type { LinkCategoryMetadata } from "@teak/shared";
+import { parseStructuredData } from "@teak/shared/linkCategory/rules";
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   createMemoryBucket,
   type FakeCard,
@@ -64,7 +64,7 @@ const categorize = (
         ...fields,
       })
     : null;
-  const convex = createCardConvex(card, {
+  const gateway = createCardGateway(card, {
     "workflows/steps/categorization/mutations:takeArxivSlot": () =>
       options.arxivSlot === undefined ? { retryAfter: 0 } : options.arxivSlot,
   });
@@ -86,14 +86,14 @@ const categorize = (
     : {};
   const run = () =>
     categorizeLink({
-      ...testJob(env, testDeps(env, convex.fetcher, fakes.ops, network)),
+      ...testJob(env, testDeps(env, gateway.binding, fakes.ops, network)),
       ...(options.refresh ? { refresh: true } : {}),
     });
   const saved = () =>
-    convex
+    gateway
       .callsTo("workflows/steps/categorization/mutations:updateCategorization")
       .at(-1)?.args.metadata as LinkCategoryMetadata | undefined;
-  return { card, convex, fakes, run, saved, siteRequests };
+  return { card, gateway, fakes, run, saved, siteRequests };
 };
 
 const json = (body: unknown) => Response.json(body);
@@ -198,7 +198,7 @@ describe("categorization", () => {
         });
 
       test("adds Wikipedia's facts and stores its lead image for a page with none", async () => {
-        const { convex, fakes, run, saved, siteRequests } = categorize(
+        const { gateway, fakes, run, saved, siteRequests } = categorize(
           {
             metadata: { linkPreview: { status: "success", title: "Leaf" } },
             url: WIKIPEDIA_ARTICLE,
@@ -232,7 +232,7 @@ describe("categorization", () => {
           (call) => call.op === "store-remote-asset"
         );
         expect(store?.params).toMatchObject({ kind: "image", url: LEAD_IMAGE });
-        const write = convex
+        const write = gateway
           .callsTo(
             "workflows/steps/categorization/mutations:updateCategorization"
           )
@@ -244,7 +244,7 @@ describe("categorization", () => {
       });
 
       test("never replaces the page's own image", async () => {
-        const { convex, fakes, run } = categorize(
+        const { gateway, fakes, run } = categorize(
           {
             metadata: {
               linkPreview: {
@@ -263,7 +263,7 @@ describe("categorization", () => {
 
         expect(fakes.opsCalled()).not.toContain("store-remote-asset");
         expect(
-          convex
+          gateway
             .callsTo(
               "workflows/steps/categorization/mutations:updateCategorization"
             )
@@ -369,13 +369,13 @@ describe("categorization", () => {
       expect(saved()?.raw?.structured).toBeUndefined();
     });
 
-    test("archives a large raw category in R2 and sends Convex only its reference", async () => {
+    test("archives a large raw category in R2 and sends teak-api only its reference", async () => {
       const memory = createMemoryBucket();
       const raw = {
         structured: { "@type": "Article", headline: "Keep ".repeat(300) },
         structuredMeta: { fetchedAt: 120 },
       };
-      const { convex, run, saved } = categorize(
+      const { gateway, run, saved } = categorize(
         {
           metadata: {
             linkCategory: {
@@ -415,7 +415,7 @@ describe("categorization", () => {
       });
       expect(saved()).not.toHaveProperty("raw");
       expect(
-        convex.callsTo("storage/ownership:registerObject")[0]
+        gateway.callsTo("storage/ownership:registerObject")[0]
       ).toMatchObject({
         args: { key, userId: USER_ID },
         guard: { cardId: CARD_ID, rev: 1 },

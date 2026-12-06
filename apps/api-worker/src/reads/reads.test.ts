@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
@@ -13,8 +13,8 @@ import {
 import { type ReadCall, serveRead } from "./serve";
 
 // The read routes through the whole app: the AuthKit session picks the
-// caller's vault and the app API query runs there and answers as Convex
-// does. src/writes/routes.test.ts has the writes.
+// caller's vault and the app API query runs there.
+// src/writes/routes.test.ts has the writes.
 
 const authKit = await fakeAuthKit();
 let world: Scenario;
@@ -80,7 +80,7 @@ const appCall = async (
 };
 
 describe("POST /app/<query>", () => {
-  test("answers Convex's own errors: arguments it refuses", async () => {
+  test("refuses arguments that don't match the function's", async () => {
     const response = await appCall("/app/cards/getCard", {});
     expect(response.status).toBe(400);
     const body = (await response.json()) as { code: string; error: string };
@@ -90,7 +90,7 @@ describe("POST /app/<query>", () => {
     );
   });
 
-  test("refuses an ID that can't be a Convex ID, as `v.id` does", async () => {
+  test("refuses an ID that isn't shaped as a document ID", async () => {
     for (const id of ["", "not a card", "K".repeat(32)]) {
       const response = await appCall("/app/cards/getCard", { id });
       expect(response.status).toBe(400);
@@ -126,7 +126,7 @@ describe("POST /app/<query>", () => {
     expect(vaults).toEqual(["__no_user__"]);
   });
 
-  test("reads as no one signed out, as Convex does", async () => {
+  test("reads as no one when signed out", async () => {
     for (const headers of [{}, { Authorization: "Bearer not-a-token" }]) {
       const signedOut = await app.request(
         "/app/cards/getCards",

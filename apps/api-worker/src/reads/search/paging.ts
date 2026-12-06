@@ -6,9 +6,9 @@ import { documentsFrom } from "../documents";
 import { decodePageCursor, END_CURSOR, encodePageCursor } from "../pagination";
 import { type KeyValue, keyedAfter } from "./common";
 
-// Convex's `.paginate()` over one index range, with teak-api's cursors: a
-// page holds the next `numItems` rows the range orders by its fields, then
-// `_creationTime` and `_id`. As on Convex, a page that comes back full says
+// Pagination over one index range, with teak-api's cursors: a page holds
+// the next `numItems` rows the range orders by its fields, then
+// `_creationTime` and `_id`. A page that comes back full says
 // there may be more (`isDone: false`) without looking for it, and a cursor
 // at the end reads an empty, done page.
 
@@ -82,7 +82,7 @@ export const pageKeyed = <T>(
     .from(range.table)
     .where(where)
     .orderBy(...range.columns.map((column) => by(column)));
-  // A page with an end holds every row up to it, as Convex's `endCursor`.
+  // A page with an `endCursor` holds every row up to it.
   if (end && args.endCursor) {
     return {
       rows: documentsFrom<T>(range.table, base.values()),

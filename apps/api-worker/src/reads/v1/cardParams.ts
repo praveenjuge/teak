@@ -1,10 +1,10 @@
-import type { CardType } from "@teak/convex/shared/constants";
+import type { CardType } from "@teak/shared/constants";
 import {
   COLOR_HUE_BUCKETS,
   normalizeColorHueBucket,
   normalizeVisualStyle,
   VISUAL_STYLE_TAXONOMY,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
 import {
   ARCHIVED_FILTERS,
   CARD_LIST_INCLUDES,
@@ -12,13 +12,13 @@ import {
   PUBLIC_API_CARD_SORTS,
   PUBLIC_API_CARD_TYPES,
   type SearchMode,
-} from "@teak/convex/shared/publicApiContract";
+} from "@teak/shared/publicApiContract";
 import {
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_LIMIT,
-} from "@teak/convex/shared/publicApiLimits";
-import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/convex/shared/search/constants";
-import { expressionWantsArchived } from "@teak/convex/shared/search/expression";
+} from "@teak/shared/publicApiLimits";
+import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
+import { expressionWantsArchived } from "@teak/shared/search/expression";
 import {
   combineSearchQueries,
   formatSearchExpression,
@@ -26,14 +26,14 @@ import {
   type PriceBound,
   parseSearchQuery,
   type SearchSimilarity,
-} from "@teak/convex/shared/search/qualifiers";
+} from "@teak/shared/search/qualifiers";
 import {
   isSearchMode,
   type SemanticRequest,
   semanticRequestFor,
-} from "@teak/convex/shared/search/semantic";
-import { parseShuffleSeed } from "@teak/convex/shared/search/shuffle";
-import { tagKey } from "@teak/convex/shared/tags";
+} from "@teak/shared/search/semantic";
+import { parseShuffleSeed } from "@teak/shared/search/shuffle";
+import { tagKey } from "@teak/shared/tags";
 import {
   normalizeVisualFilterArgs,
   type VisualFilterState,
@@ -41,9 +41,8 @@ import {
 import { narrowTypesForQuery } from "../search/planner";
 import { V1Error } from "./envelope";
 
-// `GET /v1/cards`'s query parameters, as `publicApi/http/routeParsing.ts`
-// and `publicApi/http/shared.ts` read them on Convex: the same checks in
-// the same order, refused with the same messages.
+// `GET /v1/cards`'s query parameters: each checked in a fixed order and
+// refused with its own message.
 
 export type ArchivedFilter = (typeof ARCHIVED_FILTERS)[number];
 
@@ -229,7 +228,7 @@ const checkDates = (params: URLSearchParams) => {
   return { createdAfter, createdBefore };
 };
 
-/** `parseCardsQueryOptions`: every check, in Convex's order. */
+/** `parseCardsQueryOptions`: every check, in order. */
 export const parseCardsQueryOptions = (
   params: URLSearchParams
 ): CardsQueryOptions => {

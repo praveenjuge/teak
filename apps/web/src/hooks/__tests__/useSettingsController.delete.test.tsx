@@ -14,7 +14,7 @@ const transport = await createAppTransport();
 mock.module("../useDeviceSessions", () => ({
   useDeviceSessions: () => ({ isCurrentIdentity: () => false }),
 }));
-mock.module("@teak/convex/shared/clientTelemetry", () => ({
+mock.module("@teak/shared/clientTelemetry", () => ({
   captureClientException: mock(),
 }));
 

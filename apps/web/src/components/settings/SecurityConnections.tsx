@@ -1,6 +1,6 @@
-import { api } from "@teak/convex";
 import type { TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
 import { useState } from "react";
 import { AppWindow, Laptop, Smartphone, type VadivamIcon } from "vadivam-react";
 import { usePaginatedQuery } from "@/lib/queryHooks";

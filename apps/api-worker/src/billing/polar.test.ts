@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { POLAR_PLAN_IDS } from "@teak/convex/shared/polarPlans";
+import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { drizzle } from "drizzle-orm/d1";
 import { Webhook } from "standardwebhooks";
 import { createApp } from "../app";

@@ -1,14 +1,13 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { applyQuoteFormattingToList } from "@teak/convex/shared/quoteFormatting";
 import type { FilesImageRendition } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
+import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import { asc, eq } from "drizzle-orm";
 import { cardTextContents } from "../../vault/schema";
 import type { ReadContext, ReadEnv } from "../context";
 import { documentsFrom } from "../documents";
 import { tryResolveImageUrl, tryResolveObjectUrl } from "./fileUrls";
 
-// The last step of every read that returns cards, as `card/queryUtils.ts`
-// takes it on Convex: sign each card's file links (full, grid or summary
+// The last step of every read that returns cards: sign each card's file links (full, grid or summary
 // renditions), drop what a list doesn't show, and show quote cards without
 // their quote marks.
 
@@ -53,7 +52,7 @@ export type AttachCardUrls = (
   cards: CardDoc[]
 ) => Promise<CardWithUrls[]>;
 
-/** An object without its `undefined` fields, as Convex returns values. */
+/** An object without its `undefined` fields, as the wire format leaves them out. */
 export const withoutUndefined = <T extends Record<string, unknown>>(
   value: T
 ): T =>

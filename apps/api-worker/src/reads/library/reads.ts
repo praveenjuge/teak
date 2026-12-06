@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type AppReads, appRead, convexId } from "../appApi";
+import { type AppReads, appRead, documentId } from "../appApi";
 import {
   findRuleRun,
   folderSummary,
@@ -11,8 +11,8 @@ import { previewFolderRule } from "./rulePreview";
 import { getLatestTagOperation, getTagOperation, listTagSummary } from "./tags";
 
 // The library's reads: folders and their rules, tags and tag operations,
-// and a card's highlights. Each answers what its Convex function answers,
-// and `[]` or null when no one is signed in, as Convex's `sessionQuery`.
+// and a card's highlights. Each answers `[]` or null when no one is signed
+// in.
 
 export const LIBRARY_READS: AppReads = {
   "folders:listFolders": appRead(z.strictObject({}), (ctx) =>
@@ -31,7 +31,7 @@ export const LIBRARY_READS: AppReads = {
   ),
 
   "folders:getFolderRuleRun": appRead(
-    z.strictObject({ folderId: convexId(), runId: convexId() }),
+    z.strictObject({ folderId: documentId(), runId: documentId() }),
     (ctx, { folderId, runId }) =>
       ctx.teakUserId ? findRuleRun(ctx, folderId, runId) : null
   ),
@@ -56,7 +56,7 @@ export const LIBRARY_READS: AppReads = {
   ),
 
   "highlight/highlights:listForCard": appRead(
-    z.strictObject({ cardId: convexId() }),
+    z.strictObject({ cardId: documentId() }),
     (ctx, { cardId }) =>
       ctx.teakUserId ? (listCardHighlights(ctx, cardId) ?? []) : []
   ),

@@ -3,7 +3,7 @@
 /**
  * Applies Teak's R2 bucket configuration through the Cloudflare API:
  *
- * - lifecycle rules: export archives expire after 8 days (Convex deletes them
+ * - lifecycle rules: export archives expire after 8 days (teak-api deletes them
  *   after 7; this is the backstop for anything it misses), and incomplete
  *   multipart uploads are aborted after a day;
  * - event notifications: every object written under `users/` or `dev/users/`
@@ -22,8 +22,7 @@
  *        bun run r2:lifecycle --apply    # make the changes
  */
 
-import { CLOUDFLARE_ACCOUNT_ID } from "../dev/core-worker-dev-boundary";
-import { cloudflareClient } from "./cloudflare-client";
+import { CLOUDFLARE_ACCOUNT_ID, cloudflareClient } from "./cloudflare-client";
 
 export const R2_RULE_PREFIX = "teak-";
 const DAY_SECONDS = 24 * 60 * 60;

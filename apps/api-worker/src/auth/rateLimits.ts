@@ -1,4 +1,3 @@
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
 import {
   buildEdgeRateLimitSigningPayload,
   EDGE_RATE_LIMIT_HEADER,
@@ -8,11 +7,11 @@ import {
   sha256Hex,
   verifySignature,
 } from "@teak/files-protocol";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import type { Env } from "../env";
 import { vaultFor } from "../vault/userVault";
 
-// The public API's request limits on teak-api, as `publicApi/http/auth.ts`
-// and `rateLimiter.ts` keep them on Convex. Each caller's own limit
+// The public API's request limits on teak-api. Each caller's own limit
 // (`publicApiRequests`, per API key or Connect client) is exact: a token
 // bucket in the caller's vault, charged in a write of its own. Credentials
 // that don't check out share one coarse limit, `invalidApiAuth`, kept by the

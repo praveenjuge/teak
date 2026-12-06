@@ -21,7 +21,7 @@ data class TimeFilter(val labelText: UiText, val range: CreatedAtRange)
 /**
  * Turns searches like "last week", "monday", "June 2024" or "2024-06-05 to 2024-07-01" into a
  * created-at range, so the library filters by date instead of searching text. Port of
- * `parseTimeSearchQuery` in packages/convex/shared/utils/timeSearch.ts; weeks start on Sunday.
+ * `parseTimeSearchQuery` in packages/shared/utils/timeSearch.ts; weeks start on Sunday.
  * The words people type stay English; only the label follows the app's language.
  */
 object TimeSearch {

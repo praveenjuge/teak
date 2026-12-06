@@ -2,8 +2,8 @@ import Foundation
 import TeakCore
 import WidgetKit
 
-/// Keeps the Favorites widget's snapshot in the app group: while Convex is
-/// signed in it follows the newest favorites, saves them with small
+/// Keeps the Favorites widget's snapshot in the app group: while the backend
+/// is signed in it follows the newest favorites, saves them with small
 /// thumbnails and asks WidgetKit to redraw. Signing out empties it, so the
 /// widget never shows another account's cards.
 @MainActor
@@ -29,7 +29,7 @@ final class FavoritesWidgetWriter {
             await clearing?.value
             while !Task.isCancelled {
                 do {
-                    for try await result in backend.subscribe(ConvexFunctions.searchCardSummaries,
+                    for try await result in backend.subscribe(AppFunctions.searchCardSummaries,
                                                               FavoritesSnapshot.searchArgs) {
                         if await Self.save(result.page.page, to: container) {
                             WidgetCenter.shared.reloadTimelines(ofKind: FavoritesSnapshot.widgetKind)

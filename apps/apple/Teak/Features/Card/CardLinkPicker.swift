@@ -86,9 +86,9 @@ final class CardLinkPickerModel {
         search = Task { [weak self, backend, cardId] in
             try? await Task.sleep(for: Self.debounce)
             guard !Task.isCancelled else { return }
-            let args: ConvexArgs = ["query": .string(query), "excludeCardId": .string(cardId)]
+            let args: AppArgs = ["query": .string(query), "excludeCardId": .string(cardId)]
             do {
-                let cards = try await backend.query(ConvexFunctions.searchCardLinkSuggestions, args)
+                let cards = try await backend.query(AppFunctions.searchCardLinkSuggestions, args)
                 guard !Task.isCancelled, let self else { return }
                 results = .ready(cards)
                 highlighted = 0

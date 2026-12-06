@@ -1,8 +1,8 @@
-import { api } from "@teak/convex";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
-import { captureEvent } from "@teak/convex/shared/analytics";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
+import { api } from "@teak/shared/appApi";
+import { captureClientException } from "@teak/shared/clientTelemetry";
+import type { Doc, Id } from "@teak/shared/model";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { useQuery } from "@/lib/queryHooks";

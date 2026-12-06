@@ -1,29 +1,29 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import {
-  explainInvalidCardSource,
-  normalizeCardSource,
-} from "@teak/convex/shared/cardSource";
-import { PAGE_SNAPSHOT_ROLE } from "@teak/convex/shared/pageArchive";
-import { parsePublicApiBody } from "@teak/convex/shared/publicApiBodies";
-import {
-  BULK_CARD_OPERATIONS,
-  type BulkCardOperation,
-  type PublicApiOperationId,
-} from "@teak/convex/shared/publicApiContract";
-import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/convex/shared/publicApiLimits";
-import { isCardHidden } from "@teak/convex/shared/tags";
-import { cardAppUrl } from "@teak/convex/shared/webRoutes";
 import {
   FILES_PENDING_CARD_SEGMENT,
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
+import {
+  explainInvalidCardSource,
+  normalizeCardSource,
+} from "@teak/shared/cardSource";
+import type { Doc } from "@teak/shared/model";
+import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
+import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
+import {
+  BULK_CARD_OPERATIONS,
+  type BulkCardOperation,
+  type PublicApiOperationId,
+} from "@teak/shared/publicApiContract";
+import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiLimits";
+import { isCardHidden } from "@teak/shared/tags";
+import { cardAppUrl } from "@teak/shared/webRoutes";
 import { eq } from "drizzle-orm";
 import type { ApiCardSource } from "../../auth/v1Caller";
 import { reprocessCardForUser } from "../../background/processing/reprocess";
 import { createUploadedCardForV1 } from "../../background/uploads/cards";
 import { accountStorageObjects } from "../../global/schema";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { appBaseUrl } from "../../reads/appUrl";
 import { type CardDoc, finishCardDetail } from "../../reads/cards/finish";
 import { readOwnCard } from "../../reads/cards/reads";
@@ -61,9 +61,8 @@ import {
 } from "./payloads";
 
 // The `/v1` card writes (`publicApi/http/cards.ts`, `pins.ts` and the
-// mutations in `publicApi/cardsForUser.ts` and `publicApi/cards.ts`), each
-// answered as Convex answers it. A card in an answer is read once the write
-// has committed.
+// mutations in `publicApi/cardsForUser.ts` and `publicApi/cards.ts`). A card
+// in an answer is read once the write has committed.
 
 /** One authorized `/v1` write. */
 export interface V1WriteCall {
@@ -98,7 +97,7 @@ export const loadCard = (
   options: { includeDeleted?: boolean; precheck?: () => void } = {}
 ): CardDoc => {
   const { cardId } = call.params;
-  if (!(cardId && convexId().safeParse(cardId).success)) {
+  if (!(cardId && documentId().safeParse(cardId).success)) {
     throw notFound();
   }
   options.precheck?.();

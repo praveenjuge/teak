@@ -4,7 +4,7 @@ import {
   ORGANIZATION_SAME_AS,
   SITE_NAME,
   SITE_URL,
-} from "@teak/convex/shared/organization";
+} from "@teak/shared/organization";
 
 export const SITE_DESCRIPTION =
   "Teak is a personal knowledge hub for saving, finding, and syncing cards across web, desktop, mobile, and agents.";

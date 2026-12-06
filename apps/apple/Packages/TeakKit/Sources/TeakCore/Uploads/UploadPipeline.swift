@@ -20,8 +20,8 @@ public struct UploadItem: Sendable, Hashable {
         self.duration = duration
     }
 
-    var additionalMetadata: ConvexValue? {
-        var metadata: ConvexArgs = [:]
+    var additionalMetadata: JSONValue? {
+        var metadata: AppArgs = [:]
         if let width { metadata["width"] = .number(width) }
         if let height { metadata["height"] = .number(height) }
         if let duration { metadata["duration"] = .number(duration) }
@@ -66,14 +66,14 @@ public struct UploadPipeline: Sendable {
         let errorCode: String?
     }
 
-    let convex: any ConvexCaller
+    let api: any AppCaller
     let transport: any FileUploadTransport
     let retryDelays: [Duration]
-    let source: ConvexValue
+    let source: JSONValue
 
-    public init(convex: any ConvexCaller, transport: any FileUploadTransport = URLSessionFileUpload(),
-                retryDelays: [Duration] = [.milliseconds(300), .milliseconds(900)], source: ConvexValue = CardSource.apple) {
-        self.convex = convex
+    public init(api: any AppCaller, transport: any FileUploadTransport = URLSessionFileUpload(),
+                retryDelays: [Duration] = [.milliseconds(300), .milliseconds(900)], source: JSONValue = CardSource.apple) {
+        self.api = api
         self.source = source
         self.transport = transport
         self.retryDelays = retryDelays
@@ -93,7 +93,7 @@ public struct UploadPipeline: Sendable {
 
     public func upload(_ item: UploadItem) async throws -> String {
         let (format, mimeType, size) = try Self.validate(item)
-        var prepareArgs: ConvexArgs = [
+        var prepareArgs: AppArgs = [
             "fileName": .string(item.fileName),
             "fileType": .string(mimeType),
             "fileSize": .number(size),
@@ -101,7 +101,7 @@ public struct UploadPipeline: Sendable {
             "content": .string(item.fileName),
         ]
         if let metadata = item.additionalMetadata { prepareArgs["additionalMetadata"] = metadata }
-        let prepared = try await convex.mutation(ConvexFunctions.uploadAndCreateCard, prepareArgs)
+        let prepared = try await api.mutation(AppFunctions.uploadAndCreateCard, prepareArgs)
         guard prepared.success, let key = prepared.uploadKey, let rawURL = prepared.uploadUrl,
               let uploadURL = URL(string: rawURL)
         else { throw TeakError.card(code: prepared.errorCode, message: prepared.error, fallback: tr("native.errors.prepareUpload")) }
@@ -112,7 +112,7 @@ public struct UploadPipeline: Sendable {
         finalizeArgs["fileKey"] = .string(key)
         if let etag { finalizeArgs["fileEtag"] = .string(etag) }
         finalizeArgs["source"] = source
-        let finalized = try await convex.action(ConvexFunctions.finalizeUploadedCard, finalizeArgs)
+        let finalized = try await api.action(AppFunctions.finalizeUploadedCard, finalizeArgs)
         guard finalized.success, let cardId = finalized.cardId else {
             throw TeakError.card(code: finalized.errorCode, message: finalized.error, fallback: tr("native.errors.createCard"))
         }

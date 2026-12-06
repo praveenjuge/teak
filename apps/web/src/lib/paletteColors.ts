@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import {
   MAX_PALETTE_COLORS,
   normalizeHexColor,
-} from "@teak/convex/shared/utils/colorUtils";
+} from "@teak/shared/utils/colorUtils";
 
 export type PaletteField = "addColor" | "removeColor";
 

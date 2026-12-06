@@ -84,7 +84,7 @@ describe("bootstrapUser", () => {
     expect(renamed?.name).toBe("Renamed");
   });
 
-  test("answers each refusal as Convex does", async () => {
+  test("answers each refusal with its status", async () => {
     expect(await bootstrap(null)).toEqual({
       status: "quarantined",
       reason: "invalid_session",

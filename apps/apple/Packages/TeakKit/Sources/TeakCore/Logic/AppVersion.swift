@@ -1,7 +1,7 @@
 import Foundation
 
 /// The app's version against the oldest one the backend still serves, as
-/// `isAppVersionBelow` (packages/convex/shared/appVersions.ts) reads them.
+/// `isAppVersionBelow` (packages/shared/appVersions.ts) reads them.
 public enum AppVersion {
     /// "1.0.97" → [1, 0, 97]; nil for anything but 1–4 dot-separated numbers.
     public static func parse(_ value: String) -> [Int]? {

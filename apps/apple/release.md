@@ -15,7 +15,7 @@ App Group: `group.com.praveenjuge.teak`
 3. Per platform (`IOS`, `MAC_OS`), the build leg on the `xcode-27` runner (`scripts/select-xcode.sh`):
    - checks tag, lockstep versions, Xcode, asc and credentials; an older version in review or rejected is cleared and promoted to the new one. Dry runs stop here.
    - reuses a `VALID` build the manifest proves, or allocates a build number above every iOS and macOS build (never below 90), cross-checked with `asc builds next-build-number`.
-   - signs with the repository key's distribution certificates and App Store profiles for all four bundles (each must carry the App Group), archives scheme `Teak`, verifies bundle IDs, versions, production Convex URL, PostHog token (app only), entitlements, profiles and signatures, and uploads dSYMs with `posthog-cli dsym upload`.
+   - signs with the repository key's distribution certificates and App Store profiles for all four bundles (each must carry the App Group), archives scheme `Teak`, verifies bundle IDs, versions, production app API URL, PostHog token (app only), entitlements, profiles and signatures, and uploads dSYMs with `posthog-cli dsym upload`.
 4. The submit leg checks the package digest, runs `asc builds upload --wait` (exactly one `VALID` build), creates the version (`AFTER_APPROVAL`), applies `store/store.config.json` and the screenshot sets with `scripts/apply-store-metadata.sh` (`store/screenshots/README.md`), fills the age-rating fields, validates, runs review doctor and submits. Submit legs run one at a time.
 5. A proof pass waits for `WAITING_FOR_REVIEW` and writes `teak-apple-<ios|macos>-<version>-app-store.json` to the GitHub Release.
 

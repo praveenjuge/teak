@@ -3,6 +3,11 @@
 // They live here, outside apps/raycast, so the published extension never
 // carries a test that needs the monorepo.
 import { expect, test } from "bun:test";
+import {
+  COLOR_HUE_BUCKETS,
+  VISUAL_STYLE_TAXONOMY,
+} from "@teak/shared/constants";
+import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
 import { HIDDEN_TAGS } from "../../apps/raycast/src/lib/hiddenTags";
 import {
   HUE_OPTIONS,
@@ -12,12 +17,7 @@ import {
   cardLinkTokensToText,
   parseCardLinkIds,
 } from "../../apps/raycast/src/lib/teakCardLinks";
-import { loadFixture } from "../../packages/convex/__tests__/shared/loadFixture.test-utils";
-import {
-  COLOR_HUE_BUCKETS,
-  VISUAL_STYLE_TAXONOMY,
-} from "../../packages/convex/shared/constants";
-import { HIDDEN_TAG_KEYS } from "../../packages/convex/shared/tags";
+import { loadFixture } from "../../packages/shared/__tests__/loadFixture.test-utils";
 import {
   renderTeakCardLinks,
   TEAK_CARD_LINKS_PATH,

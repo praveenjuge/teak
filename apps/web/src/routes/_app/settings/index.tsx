@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { SettingsError } from "@/components/settings/SettingsError";
 import {
   parseSettingsDialogParam,

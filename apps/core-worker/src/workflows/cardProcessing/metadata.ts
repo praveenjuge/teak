@@ -1,21 +1,17 @@
-import { internal } from "@teak/convex/_generated/api";
-import { cardLinkTokensToText } from "@teak/convex/shared/cardLinks";
-import {
-  extractVisualStylesFromTags,
-  isVisualStyleCardType,
-} from "@teak/convex/shared/constants";
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
-import {
-  stageCompleted,
-  stagePending,
-} from "@teak/convex/shared/processingStatus";
 import {
   AI_METADATA_PROMPT_VERSION,
   buildLinkMetadataPrompt,
   isScannedPdf,
   MAX_AI_METADATA_INPUT_CHARS,
-  workflowOriginLabel,
 } from "@teak/files-protocol";
+import { rpc } from "@teak/shared/appApi";
+import { cardLinkTokensToText } from "@teak/shared/cardLinks";
+import {
+  extractVisualStylesFromTags,
+  isVisualStyleCardType,
+} from "@teak/shared/constants";
+import { inferFileFormat } from "@teak/shared/fileFormats";
+import { stageCompleted, stagePending } from "@teak/shared/processingStatus";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import type { WorkflowTelemetry } from "../telemetry";
@@ -463,8 +459,8 @@ const completeWithoutAi = async (
   job: CardJob,
   read: Pick<Generated, "aiOcrText" | "ocrChecked"> = {}
 ): Promise<MetadataResult> => {
-  await job.deps.convex.mutation(
-    internal.workflows.aiMetadata.mutations.updateCardAI,
+  await job.deps.gateway.mutation(
+    rpc.workflows.aiMetadata.mutations.updateCardAI,
     {
       aiTags: [],
       cardId: job.cardId,
@@ -482,8 +478,8 @@ const deferToBackfill = async (
   options: MetadataOptions
 ): Promise<MetadataResult> => {
   if (options.restorePendingOnDefer) {
-    await job.deps.convex.mutation(
-      internal.ai.mutations.updateCardProcessing,
+    await job.deps.gateway.mutation(
+      rpc.ai.mutations.updateCardProcessing,
       {
         cardId: job.cardId,
         onlyIfInProgress: true,
@@ -516,7 +512,6 @@ export const generateCardMetadata = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      convexSiteUrl: workflowOriginLabel(job.origin),
       userId: card.userId,
     },
     async () => {

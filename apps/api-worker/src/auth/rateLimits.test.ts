@@ -85,7 +85,7 @@ describe("limitInvalidAuth", () => {
     };
   };
 
-  test("refuses once the shared limit is spent, as Convex does", async () => {
+  test("refuses once the shared limit is spent", async () => {
     const spent = limiter(false);
     const refusal = await limitInvalidAuth(
       envWith({ INVALID_AUTH_LIMITER: spent.binding }),

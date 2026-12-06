@@ -29,7 +29,7 @@ Apps with browser sign-in send a short-lived OAuth access token instead, as the 
 
 - Discover the authorization server from `/.well-known/oauth-protected-resource/mcp`, then its `/.well-known/oauth-authorization-server` document. `/.well-known/teak-oauth-clients.json` has Teak's first-party client IDs, issuer, endpoints and MCP resource in one document. These may be cached for five minutes; discovery never sends an access token.
 - Request `https://teakvault.com/api` as the OAuth resource. REST requests need a Connect access token with exactly that audience; AuthKit session tokens and tokens issued for `{{mcp-url}}` are rejected.
-- On a development or self-hosted deployment, the API resource is `/api` on the origin of the MCP resource its `/.well-known/oauth-protected-resource/mcp` lists, such as `https://<deployment>.convex.site/api`.
+- On a development or self-hosted deployment, the API resource is `/api` on the origin of the MCP resource its `/.well-known/oauth-protected-resource/mcp` lists, such as `https://yourdomain.com/api`.
 
 ### Disconnect an OAuth connection
 

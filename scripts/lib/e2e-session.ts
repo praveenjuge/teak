@@ -56,12 +56,6 @@ const emulator = async (origin: string, path: string, body: unknown) => {
 
 export interface E2eUrls {
   appOrigin: string;
-  /**
-   * The native apps' launch config still names a Convex URL, which they
-   * check is on this machine; they call the app API at `edgeApiUrl`, so this
-   * is teak-api's origin.
-   */
-  convexUrl: string;
   /** The Core Worker's edge proxy, where the apps call the app API. */
   edgeApiUrl: string;
   emulatorOrigin: string;
@@ -70,7 +64,6 @@ export interface E2eUrls {
 /** The URLs the native apps use against a running E2E stack. */
 export const e2eUrls = (stack: StackState): E2eUrls => ({
   appOrigin: stack.urls.appOrigin,
-  convexUrl: stack.urls.apiOrigin,
   edgeApiUrl: edgeApiUrl(stack.ports),
   emulatorOrigin: stack.urls.emulatorOrigin,
 });

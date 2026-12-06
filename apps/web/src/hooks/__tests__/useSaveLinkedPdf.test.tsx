@@ -15,8 +15,8 @@ const transport = await createAppTransport();
 transport.onCall((call) => save(call.args));
 
 const events: unknown[][] = [];
-const realAnalytics = await import("@teak/convex/shared/analytics");
-mock.module("@teak/convex/shared/analytics", () => ({
+const realAnalytics = await import("@teak/shared/analytics");
+mock.module("@teak/shared/analytics", () => ({
   ...realAnalytics,
   captureEvent: (...args: unknown[]) => {
     events.push(args);

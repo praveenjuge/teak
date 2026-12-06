@@ -5,23 +5,21 @@ import {
   sqliteTable,
   text,
 } from "drizzle-orm/sqlite-core";
-import { convexSystemFields, flag, json, whole } from "../../schema/columns";
+import { flag, json, systemFields, whole } from "../../schema/columns";
 
-// Tables teak-api keeps for itself, with no Convex table to copy from.
+// Tables teak-api keeps for its own upkeep, outside the table map in
+// src/copy/tables.ts.
 
 /**
  * The vault's workflow dispatch outbox: work a write starts outside the
  * vault (a card-processing run, stored objects to delete, an analytics
- * event), recorded in the same transaction as the write, as Convex's
- * `workflowDispatches` records it (`workflowDispatch/outbox.ts`). Rows keep
- * Convex's shape so the dispatcher ports unchanged; the vault's alarm
- * flushes them (src/background/dispatch.ts). Convex's own outbox is
- * never copied (`NOT_COPIED` in `packages/convex/accountCopy.ts`).
+ * event), recorded in the same transaction as the write. The vault's alarm
+ * flushes them (src/background/dispatch.ts).
  */
 export const workflowDispatches = sqliteTable(
   "workflow_dispatches",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     kind: text("kind").notNull(),
     key: text("key").notNull(),
     instanceId: text("instance_id"),
@@ -48,15 +46,12 @@ export const workflowDispatches = sqliteTable(
 
 /**
  * Rate limits on writes (`shared/rateLimits.ts`): one token bucket per limit
- * and key, as Convex's rate limiter component keeps them. Convex spreads a
- * busy limit over shards to avoid write conflicts; a vault has none, so each
- * bucket is one row. The component's rows stay in Convex: a moved account
- * starts with full buckets.
+ * and key, each one row.
  */
 export const rateLimits = sqliteTable(
   "rate_limits",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     name: text("name").notNull(),
     key: text("limit_key"),
     value: real("value").notNull(),
@@ -66,11 +61,10 @@ export const rateLimits = sqliteTable(
 );
 
 /**
- * Work a write leaves for later inside the vault: Convex's
- * `ctx.scheduler.runAfter(delay, ...)` with a delay, such as a deleted
+ * Work a write leaves for later inside the vault, such as a deleted
  * folder's cleanup once its Undo window closes. The vault's alarm runs each
  * task when it is due, in a write of its own (src/writes/tasks.ts). Nothing
- * here leaves the vault, and nothing copies it.
+ * here leaves the vault.
  */
 export const vaultTasks = sqliteTable(
   "vault_tasks",

@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
+import { api } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
 import { getBlockEditor, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
 

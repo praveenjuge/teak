@@ -7,9 +7,8 @@ import { fakeD1, migratedGlobalDb } from "../test/storage";
 import { doc, TEAK_USER } from "../test/vaultScenario";
 import { resolveSessionOwner } from "./session";
 
-// Which Teak user a session's WorkOS user resolves to, from D1 `users`, as
-// `workos/identity.ts` resolves it on Convex: one row, not deleted or being
-// deleted, with a verified address.
+// Which Teak user a session's WorkOS user resolves to, from D1 `users`: one
+// row, not deleted or being deleted, with a verified address.
 
 const WORKOS_USER = "user_01OWNERCHECK";
 

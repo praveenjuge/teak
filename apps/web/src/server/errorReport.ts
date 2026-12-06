@@ -1,5 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { createPostHogBatch } from "@teak/convex/shared/posthog";
+import { createPostHogBatch } from "@teak/shared/posthog";
 import { releaseProperties } from "@/lib/posthog-config";
 import packageJson from "../../package.json" with { type: "json" };
 

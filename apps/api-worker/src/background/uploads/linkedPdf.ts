@@ -1,22 +1,22 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
-import { isArxivPdfUrl, parseArxivId } from "@teak/convex/shared/utils/arxiv";
 import {
   buildCardObjectKey,
   type FilesLinkedPdfResult,
   filesOpTimeoutMs,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
-import type { Value } from "convex/values";
+import type { Doc } from "@teak/shared/model";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
+import type { Value } from "@teak/shared/wireValue";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { convexId, ReadError } from "../../reads/appApi";
+import { documentId, ReadError } from "../../reads/appApi";
 import { V1Error } from "../../reads/v1/envelope";
 import { cards, linkedPdfs } from "../../vault/schema";
 import { type AccountWrites, accountWrite } from "../../writes/account/context";
 import {
-  convexError,
+  appError,
   errorCode,
   refuse,
   type WriteContext,
@@ -105,7 +105,7 @@ const rowForCard = (ctx: WriteContext, cardId: string) => {
 
 /** `claimLinkedPdf`: the paper's card, or a claim to save it. */
 const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
-  const card = convexId().safeParse(cardId).success
+  const card = documentId().safeParse(cardId).success
     ? ctx.docs.get<CardDoc>(cards, cardId)
     : null;
   if (!(card && card.userId === ctx.teakUserId)) {
@@ -123,9 +123,9 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
   }
   const row = rowForCard(ctx, card._id);
   if (row && row.pdfUrl === pdfUrl) {
-    const documentId = existingDocument(ctx, row);
-    if (documentId) {
-      return { cardId: documentId, kind: "existing" };
+    const existingId = existingDocument(ctx, row);
+    if (existingId) {
+      return { cardId: existingId, kind: "existing" };
     }
     if (
       row.status === "pending" &&
@@ -137,7 +137,7 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
   ensureCardQuotaAvailable(ctx);
   const allowed = spendLimit(ctx, "savePdf", { key: ctx.teakUserId });
   if (!allowed.ok) {
-    throw convexError({
+    throw appError({
       code: "RATE_LIMITED",
       message: SAVE_PDF_ERROR_MESSAGES.RATE_LIMITED,
       limit: RATE_LIMIT_CONFIG.savePdf.capacity,
@@ -199,9 +199,9 @@ const completeLinkedPdf = (
   if (!row || row.userId !== ctx.teakUserId) {
     throw refuse("NOT_FOUND", SAVE_PDF_ERROR_MESSAGES.NOT_FOUND);
   }
-  const documentId = existingDocument(ctx, row);
-  if (documentId) {
-    return { cardId: documentId, created: false };
+  const existingId = existingDocument(ctx, row);
+  if (existingId) {
+    return { cardId: existingId, created: false };
   }
   if (row.claimToken !== args.claimToken || row.status !== "pending") {
     throw refuse("IN_PROGRESS", SAVE_PDF_ERROR_MESSAGES.IN_PROGRESS);
@@ -299,7 +299,7 @@ export const saveLinkedPdf = async (
 
 export const LINKED_PDF_WRITES: AccountWrites = {
   "card/saveLinkedPdf:saveLinkedPdf": accountWrite(
-    z.strictObject({ cardId: convexId() }),
+    z.strictObject({ cardId: documentId() }),
     (ctx, { cardId }) => saveLinkedPdf(ownerBackground(ctx), cardId, "web")
   ),
 };

@@ -1,20 +1,19 @@
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import {
-  convexToJson,
+  fromWireJson,
   type JSONValue,
-  jsonToConvex,
+  toWireJson,
   type Value,
-} from "convex/values";
+} from "@teak/shared/wireValue";
 import { z } from "zod";
 import type { ReadContext } from "./context";
 
-// The app API's envelope on teak-api, as `packages/convex/appApi/http.ts`
-// answers it: `POST /app/<module>/<name>` with the function's arguments as
-// the JSON body, answered with its result as Convex JSON, or `{ code,
-// error, data }` with the status Convex gives that code. Each read is
-// registered with a zod schema for its arguments (strict, as Convex's
-// validators are) and a function that runs it.
+// The app API's envelope on teak-api: `POST /app/<module>/<name>` with the
+// function's arguments as the JSON body, answered with its result in the
+// app's wire format (`toWireJson`), or `{ code, error, data }` with the
+// status `APP_ERROR_STATUS` gives that code. Each read is registered with a
+// strict zod schema for its arguments and a function that runs it.
 
 export interface AppRead<A = unknown> {
   args: z.ZodType<A>;
@@ -30,7 +29,7 @@ export const appRead = <S extends z.ZodType>(
 export type AppReads = Partial<Record<AppApiFunctionName, AppRead>>;
 
 /**
- * A ConvexError a read throws on Convex: its data (usually `{ code,
+ * An expected failure a read or write throws: its data (usually `{ code,
  * message }`) reaches the app as the error's code, message and data.
  */
 export class ReadError extends Error {
@@ -55,7 +54,7 @@ export class InvalidCursorError extends Error {
   }
 }
 
-// The public API's statuses (`CONVEX_ERROR_STATUS`), and the codes only
+// The public API's statuses (`V1_ERROR_STATUS`), and the codes only
 // the apps' functions throw.
 export const APP_ERROR_STATUS = new Map<string, number>([
   ["CONFLICT", 409],
@@ -108,7 +107,7 @@ const invalidInput = (error: string) =>
 const isPlainObject = (value: unknown): value is Record<string, Value> =>
   Object.prototype.toString.call(value) === "[object Object]";
 
-/** A zod issue as the first line of Convex's ArgumentValidationError. */
+/** A zod issue as the first line of the argument error the app reads. */
 const argumentError = (error: z.ZodError): string => {
   const [issue] = error.issues;
   let reason = "Value does not match validator.";
@@ -126,8 +125,8 @@ const argumentError = (error: z.ZodError): string => {
 };
 
 /**
- * A request body checked against a function's arguments, as Convex checks
- * them before the function runs: the arguments, or the 400 that refuses them.
+ * A request body checked against a function's arguments before the
+ * function runs: the arguments, or the 400 that refuses them.
  */
 export const parseAppArgs = <A>(
   schema: z.ZodType<A>,
@@ -136,7 +135,7 @@ export const parseAppArgs = <A>(
   let args: Value = {};
   if (body.trim()) {
     try {
-      args = jsonToConvex(JSON.parse(body) as JSONValue);
+      args = fromWireJson(JSON.parse(body) as JSONValue);
     } catch (error) {
       return {
         answer: invalidInput(
@@ -186,7 +185,7 @@ export const appFailure = (error: unknown, kind: string): ReadResponse => {
     const answer = appAnswer(APP_ERROR_STATUS.get(code) ?? 400, {
       code,
       error: error.message,
-      data: convexToJson(error.data),
+      data: toWireJson(error.data),
     });
     return code === "RATE_LIMITED"
       ? {
@@ -216,19 +215,18 @@ export const runAppRead = async (
   }
   try {
     const result = (await read.run(ctx, parsed.args)) ?? null;
-    return appAnswer(200, convexToJson(result as Value));
+    return appAnswer(200, toWireJson(result as Value));
   } catch (error) {
     return appFailure(error, "read");
   }
 };
 
 /**
- * Convex's `v.id(table)`: a string shaped as a Convex ID, which teak-api
- * keeps as text. Convex refuses one that doesn't decode; teak-api can't
- * check the table or checksum an ID encodes, so a well-shaped ID of another
- * table reads as a missing row.
+ * A document ID argument: 31 to 37 lowercase letters and digits, kept as
+ * text. teak-api checks only the shape, so a well-shaped ID of another table
+ * reads as a missing row.
  */
-export const convexId = () => z.string().regex(/^[0-9a-z]{31,37}$/u);
+export const documentId = () => z.string().regex(/^[0-9a-z]{31,37}$/u);
 
 /** `paginationOptsValidator`. */
 export const paginationOpts = z.strictObject({

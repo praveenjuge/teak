@@ -1,12 +1,12 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type {
-  ServerEventCatalog,
-  ServerEventName,
-} from "@teak/convex/shared/analytics";
 import {
   cardProcessingInstanceId,
   MAX_DISPATCH_DELETE_KEYS,
 } from "@teak/files-protocol";
+import type {
+  ServerEventCatalog,
+  ServerEventName,
+} from "@teak/shared/analytics";
+import type { Doc } from "@teak/shared/model";
 import { and, eq } from "drizzle-orm";
 import { assertKeyInNamespace } from "../background/core";
 import { cards, workflowDispatches } from "../vault/schema";
@@ -23,8 +23,7 @@ type CardDoc = Doc<"cards">;
 type DispatchDoc = Doc<"workflowDispatches">;
 
 /**
- * Work teak-api records that Convex starts some other way (an action it
- * schedules, or a call inside a Workflow step): an edge identity cache entry
+ * Outside work a write records for later: an edge identity cache entry
  * to drop, a deleted account's vectors and its PostHog person, and a new
  * account's onboarding cards, whose files the Core Worker stores. The vault
  * does these itself when they come due (`call` kinds in
@@ -91,7 +90,7 @@ export const queueObjectDeletion = (
 /**
  * `queueBackendEvent`: one backend analytics event for the Core Worker to
  * send to PostHog. The dispatcher sends it only where capture is on
- * (`POSTHOG_PROJECT_TOKEN`), as Convex queues one only then.
+ * (`POSTHOG_PROJECT_TOKEN`).
  */
 export const queueBackendEvent = <Name extends ServerEventName>(
   ctx: WriteContext,

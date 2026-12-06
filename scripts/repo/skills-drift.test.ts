@@ -24,7 +24,7 @@ const findNestedSkills = (root: string): string[] => {
 };
 
 describe("skills drift", () => {
-  test("convex skills live only in the canonical root source", () => {
+  test("skills live only in the canonical root source", () => {
     expect(findNestedSkills(ROOT)).toEqual([]);
     expect(existsSync(join(ROOT, ".agents/skills"))).toBe(true);
   });

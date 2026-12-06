@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
-import type { Deps, EmailEnv, InboundMessage } from "../email/types";
+import type {
+  Deps,
+  InboundAnswer,
+  InboundEmailEnv,
+  InboundMessage,
+  TeakApiInbound,
+} from "../email/types";
 
 export const fixture = (name: string): string =>
   readFileSync(new URL(`../email/fixtures/${name}`, import.meta.url), "utf8");
@@ -34,12 +40,45 @@ export const messageOf = (
   return { message, rejections };
 };
 
-export const TEST_ENV: EmailEnv = {
-  CONVEX_SITE_URL: "https://test-deployment.convex.site",
-  EMAIL_INBOUND_SIGNING_SECRET: "test-inbound-secret",
+/** teak-api's `InboundEmail` entrypoint, answering what each call is given. */
+export const fakeTeakApi = (
+  answers: {
+    attachment?: (request: unknown) => InboundAnswer;
+    ingest?: (payload: unknown) => InboundAnswer;
+  } = {}
+) => {
+  const ingested: unknown[] = [];
+  const finalized: unknown[] = [];
+  const inbound: TeakApiInbound = {
+    ingest: (payload) => {
+      ingested.push(payload);
+      return Promise.resolve(
+        answers.ingest?.(payload) ?? {
+          status: 200,
+          body: { receiptKey: null, status: "saved", uploads: [] },
+        }
+      );
+    },
+    attachment: (request) => {
+      finalized.push(request);
+      return Promise.resolve(
+        answers.attachment?.(request) ?? {
+          status: 200,
+          body: { cardId: "card", status: "saved" },
+        }
+      );
+    },
+  };
+  return { finalized, inbound, ingested };
+};
+
+export const testEnv = (
+  inbound: TeakApiInbound = fakeTeakApi().inbound
+): InboundEmailEnv => ({
   INBOUND_EMAIL_DOMAIN: "in.teakvault.com",
   MAX_BODY_BYTES: "1048576",
-};
+  TEAK_API_INBOUND: inbound,
+});
 
 export interface RecordedRequest {
   body: unknown;
@@ -96,7 +135,6 @@ export const fakeDeps = (
     log: (entry) => {
       logs.push(entry);
     },
-    now: () => Date.UTC(2026, 9, 14, 9, 30),
     sleep: (ms) => {
       sleeps.push(ms);
       return Promise.resolve();

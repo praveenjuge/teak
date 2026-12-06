@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/convex/shared/highlights/constants";
+import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
+import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import {
@@ -139,8 +139,8 @@ const embeddingRow = (ctx: WriteContext, cardId: string) =>
 
 /**
  * `markCardForEmbedding`: the card is due to be embedded once edits settle.
- * The ledger row is the record: the vault's embedding job (src/background/embeddings.ts) claims due rows,
- * where Convex schedules `embedDue` beside it.
+ * The ledger row is the record: the vault's embedding job
+ * (src/background/embeddings.ts) claims due rows.
  */
 export const markCardForEmbedding = (
   ctx: WriteContext,
@@ -165,7 +165,7 @@ export const markCardForEmbedding = (
 
 /**
  * `tombstoneCardEmbedding`: a deleted card's vector is due to be deleted
- * (the embedding job deletes it; Convex schedules `deleteVectors`). A card never
+ * (the embedding job deletes it). A card never
  * embedded just loses its row.
  */
 export const tombstoneCardEmbedding = (ctx: WriteContext, cardId: string) => {

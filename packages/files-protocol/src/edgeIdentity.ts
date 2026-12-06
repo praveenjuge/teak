@@ -1,13 +1,4 @@
-export const EDGE_IDENTITY_PATH = "/edge/v1/identity" as const;
-
-export const EDGE_IDENTITY_MAX_TTL_SECONDS = 60;
-
-const SHA256_HEX = /^[0-9a-f]{64}$/u;
 const WORKOS_USER_ID = /^user_[0-9A-Za-z]{1,64}$/u;
-
-export type EdgeIdentityLookup =
-  | { tokenHash: string }
-  | { workosUserId: string };
 
 /**
  * What the edge asks teak-api's `EdgeRouter.identity` about, over the
@@ -47,37 +38,6 @@ export const parseTeakApiEdgeIdentityLookup = (
   return null;
 };
 
-export interface EdgeIdentityResult {
-  /** The credential owner's Teak user ID, or null when Convex does not know it. */
-  userId: string | null;
-}
-
-export const parseEdgeIdentityLookup = (
-  value: unknown
-): EdgeIdentityLookup | null => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return null;
-  }
-  const keys = Object.keys(value);
-  if (keys.length !== 1) {
-    return null;
-  }
-  const record = value as Record<string, unknown>;
-  if (
-    typeof record.tokenHash === "string" &&
-    SHA256_HEX.test(record.tokenHash)
-  ) {
-    return { tokenHash: record.tokenHash };
-  }
-  if (
-    typeof record.workosUserId === "string" &&
-    WORKOS_USER_ID.test(record.workosUserId)
-  ) {
-    return { workosUserId: record.workosUserId };
-  }
-  return null;
-};
-
 /** The edge identity cache's entry for an API key, by its token's hash. */
 export const edgeIdentityKeyForToken = (tokenHash: string) =>
   `key:${tokenHash}` as const;
@@ -88,7 +48,7 @@ export const edgeIdentityKeyForWorkosUser = (workosUserId: string) =>
 
 export const EDGE_IDENTITY_PURGE_MAX_KEYS = 100;
 
-/** `purge-edge-identity`: cache entries Convex asks the Core Worker to forget. */
+/** `purge-edge-identity`: cache entries teak-api asks the Core Worker to forget. */
 export interface FilesEdgeIdentityPurgeParams {
   keys: string[];
 }
@@ -108,20 +68,9 @@ export const parseEdgeIdentityPurgeKeys = (value: unknown): string[] | null =>
     ? (value as string[])
     : null;
 
-export const buildEdgeIdentitySigningPayload = ({
-  bodySha256,
-  expiresAt,
-  requestId,
-}: {
-  bodySha256: string;
-  expiresAt: string;
-  requestId: string;
-}): string =>
-  ["edge-identity", "1", requestId, expiresAt, bodySha256].join("\n");
-
 /**
- * The edge rate-limit attestation: the Worker tells Convex it has already
- * charged a request to its user's edge limit, so Convex skips its own
+ * The edge rate-limit attestation: the Worker tells teak-api it has already
+ * charged a request to its user's edge limit, so teak-api skips its own
  * per-request charge. It binds to the request's credential (the SHA-256 hex
  * digest of its `Authorization` header value) and a short expiry, so it
  * cannot be moved to another credential and goes stale quickly. MCP tool
@@ -134,7 +83,7 @@ export const EDGE_RATE_LIMIT_MAX_TTL_SECONDS = 60;
 /**
  * Which edge limit an attested request was charged to: its owner's
  * (`API_REQUEST_LIMITER`), or the unknown-credential limit by address. Only
- * an owner charge covers Convex's per-user `publicApiRequests`; an unknown
+ * an owner charge covers teak-api's per-user API limit; an unknown
  * credential can still turn out valid (a key the edge hasn't learned yet), so
  * that attestation only covers the shared invalid-credential bucket.
  */

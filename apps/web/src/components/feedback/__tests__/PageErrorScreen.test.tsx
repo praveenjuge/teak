@@ -8,7 +8,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const captured: unknown[][] = [];
-mock.module("@teak/convex/shared/clientTelemetry", () => ({
+mock.module("@teak/shared/clientTelemetry", () => ({
   captureClientException: (...args: unknown[]) => captured.push(args),
 }));
 
@@ -47,7 +47,7 @@ test("a page that fails says so in place, reports it, and Try again reloads", as
     configurable: true,
     value: reload,
   });
-  const error = new Error("[CONVEX Q(tags:listTagSummary)]");
+  const error = new Error("tags:listTagSummary failed");
   const container = await render(
     <PageErrorScreen boundary="app" error={error} />
   );
@@ -61,7 +61,7 @@ test("a page that fails says so in place, reports it, and Try again reloads", as
 });
 
 function BrokenFolders(): never {
-  throw new Error("[CONVEX Q(folders:listFolders)] Server Error");
+  throw new Error("folders:listFolders failed");
 }
 
 test("folders that fail to load leave the rest of the sidebar standing", async () => {

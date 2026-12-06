@@ -1,25 +1,22 @@
 #!/usr/bin/env bash
 # Prepares a fresh Linux VM for a cloud agent: the pinned Node and Bun,
-# workspace packages, the E2E suite's browsers, and the extension's env file.
-# That last step needs CONVEX_DEPLOY_KEY, a dev deploy key for the shared dev
-# deployment, in the environment's secrets; without it the VM still runs
-# `bun run dev`, unit tests and the E2E suite (none need secrets). Safe to
+# workspace packages and the E2E suite's browsers. None of it needs secrets:
+# the VM then runs `bun run dev`, unit tests and the E2E suite. Safe to
 # re-run.
 #
 # - Claude Code on the web: set the environment's setup script to
-#   `bash .agents/setup`; the SessionStart hook also runs it when needed.
-#   The environment's secrets aren't set while a setup script runs, so there
-#   the last step always skips; the hook runs `.agents/setup --session` to do
-#   it, and to reinstall when bun.lock has moved past the cached snapshot.
+#   `bash .agents/setup`; the SessionStart hook also runs it when needed,
+#   and runs `.agents/setup --session` to reinstall when bun.lock has moved
+#   past the cached snapshot.
 # - Codex cloud: set the environment's setup script to `bash .agents/setup`.
 # - Amp: runs it as the orb setup script; .agents/resume restores the PATH.
 #   In an orb (AMP_ORB=1) it also starts Docker and installs JDK 21, the
 #   Android SDK and Gradle for the Android app's JUnit/Robolectric tests.
 #
-# `--session` runs only the steps that depend on the checkout and the
-# secrets (dependencies and the dev deployment), for a VM whose toolchain and
-# browsers are already in place. `--warm` fills the Turbo cache with a full
-# typecheck, once per VM; the SessionStart hook runs it in the background.
+# `--session` runs only the steps that depend on the checkout (dependencies),
+# for a VM whose toolchain and browsers are already in place. `--warm` fills
+# the Turbo cache with a full typecheck, once per VM; the SessionStart hook
+# runs it in the background.
 #
 # Start the stack afterwards with `bun run dev --detach`.
 set -euo pipefail
@@ -354,18 +351,6 @@ warm_turbo_cache() {
   printf 'Warmed the Turbo cache in %ss.\n' "$((SECONDS - started))"
 }
 
-bootstrap_development() {
-  # `bun run dev` needs no secrets: it runs teak-api, the Core Worker and the
-  # WorkOS emulator on this VM.
-  if [[ "${CONVEX_DEPLOY_KEY:-}" != dev:* ]]; then
-    printf 'Skipped the extension'"'"'s env file: a standalone extension build needs CONVEX_DEPLOY_KEY (a dev deploy key) in this environment'"'"'s secrets. bun run dev needs none. See apps/docs/content/docs/(open-source)/development.mdx.\n'
-    return
-  fi
-  # The extension reads its own VITE_PUBLIC_* file; without it `wxt build`
-  # stops with a pointer back here.
-  TURBO_UI=false bun run setup --target extension
-}
-
 session_only=false
 case "${1:-}" in
   "") ;;
@@ -398,7 +383,6 @@ if [[ "$session_only" == true ]]; then
     step "Install the E2E suite's browsers" install_e2e_browsers
     lock_hash | tr -d '\n' >"$install_stamp"
   fi
-  step "Connect to the shared dev deployment" bootstrap_development
   exit 0
 fi
 
@@ -418,7 +402,6 @@ hash -r
 
 step "Install workspace dependencies" install_dependencies
 step "Install the E2E suite's browsers" install_e2e_browsers
-step "Connect to the shared dev deployment" bootstrap_development
 
 if [[ "${AMP_ORB:-}" == 1 ]]; then
   step "Start Docker" start_docker

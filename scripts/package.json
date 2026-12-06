@@ -12,14 +12,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@teak/convex": "workspace:*",
     "@teak/files-protocol": "workspace:*",
     "@teak/i18n": "workspace:*",
+    "@teak/shared": "workspace:*",
     "@workos-inc/node": "catalog:",
     "@workos/authkit-session": "catalog:",
     "@workos/emulate": "0.14.0",
     "commander": "catalog:",
-    "convex": "catalog:",
     "playwright-core": "catalog:",
     "prettier": "3.8.1",
     "teak-sdk": "workspace:*",

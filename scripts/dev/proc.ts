@@ -8,14 +8,12 @@
  * throw) with a nonzero exit and the timeout recorded on stderr so existing
  * tail-extraction surfaces it. Spawn failures propagate to the caller.
  *
- * A normal exit ends the tree too. The Convex CLI signals the local backend
- * it started and exits without waiting, so a backend that does not stop
- * keeps the fixed port bound and the next `convex dev` refuses to start.
+ * A normal exit ends the tree too: a CLI that starts a server and exits
+ * without waiting for it would otherwise leave that server holding its port.
  * Only the process group created here is signalled, so a process some other
  * command started is never touched.
  */
 
-// Matches the window `convex dev` gives a previous backend to stop.
 const GROUP_EXIT_GRACE_MS = 5000;
 
 const groupAlive = (pgid: number): boolean => {

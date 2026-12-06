@@ -7,7 +7,7 @@ import {
   test,
 } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { ConvexError } from "convex/values";
+import { AppError } from "@teak/shared/appError";
 import type { Root } from "react-dom/client";
 import type { TagOperationView } from "../../lib/tags";
 
@@ -118,7 +118,7 @@ test("Retry on a rename that got part way merges the rest into the new name", as
   transport.seed("tags:getLatestTagOperation", operation());
   transport.seed("tags:getTagOperation", operation({ status: "failed" }));
   startMutation.mockImplementationOnce(() => {
-    throw new ConvexError({ code: "TAG_EXISTS", message: "exists" });
+    throw new AppError({ code: "TAG_EXISTS", message: "exists" });
   });
   startMutation.mockImplementationOnce(async () =>
     operation({ _id: "op2", kind: "merge" })

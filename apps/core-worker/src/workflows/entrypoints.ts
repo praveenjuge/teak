@@ -4,11 +4,9 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 import { gatedEnv } from "../deletionGate";
-import { runAccountDeletion } from "./accountDeletion";
 import { runCardProcessing } from "./cardProcessing/run";
 import { runExport } from "./export";
 import { runImport } from "./import";
-import { runMaintenance } from "./maintenance";
 import type { BackgroundEnv, Steps, WorkflowRun } from "./runtime";
 
 /**
@@ -41,17 +39,5 @@ export class ExportWorkflow extends WorkflowEntrypoint<BackgroundEnv> {
 export class ImportWorkflow extends WorkflowEntrypoint<BackgroundEnv> {
   run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep) {
     return runImport(toRun(this.env, event as never, step));
-  }
-}
-
-export class AccountDeletionWorkflow extends WorkflowEntrypoint<BackgroundEnv> {
-  run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep) {
-    return runAccountDeletion(toRun(this.env, event as never, step));
-  }
-}
-
-export class MaintenanceWorkflow extends WorkflowEntrypoint<BackgroundEnv> {
-  run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep) {
-    return runMaintenance(toRun(this.env, event as never, step));
   }
 }

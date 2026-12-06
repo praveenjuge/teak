@@ -1,3 +1,4 @@
+import type { TeakTranslator } from "@teak/i18n";
 import {
   CARD_TYPE_ALIASES,
   describePriceBound,
@@ -9,12 +10,12 @@ import {
   parseSearchQuery,
   type SearchQualifier,
   type SearchQualifierKey,
-} from "@teak/convex/shared";
+} from "@teak/shared";
 import {
   CARD_TYPE_LABELS,
   type CardType,
   cardTypes,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
 import {
   SEARCH_EXCLUDE_HINTS,
   SEARCH_IS_OPTIONS,
@@ -22,9 +23,8 @@ import {
   SEARCH_QUALIFIER_HINTS,
   SEARCH_SUGGESTION_GROUP_MESSAGE_KEYS,
   type SearchSuggestionGroup,
-} from "@teak/convex/shared/search/suggestionHints";
-import { isHiddenTagList } from "@teak/convex/shared/tags";
-import type { TeakTranslator } from "@teak/i18n";
+} from "@teak/shared/search/suggestionHints";
+import { isHiddenTagList } from "@teak/shared/tags";
 import type { CardTypesTranslator } from "../cards/cardTypeLabel";
 
 type SearchTranslator = TeakTranslator<"search">;

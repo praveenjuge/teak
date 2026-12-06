@@ -1,12 +1,12 @@
-import { internal } from "@teak/convex/_generated/api";
+import { rpc } from "@teak/shared/appApi";
 import {
   PAGE_ARCHIVE_ROLE,
   type PageArchiveFailureReason,
   type PageArchiveSkip,
   pageArchiveSkipReason,
-} from "@teak/convex/shared/pageArchive";
-import { batchOp } from "../../convexRpc";
+} from "@teak/shared/pageArchive";
 import { normalizeUrl } from "../../linkPreview/url";
+import { batchOp } from "../../workflowRpc";
 import { isSuperseded } from "../errors";
 import type { StepConfig } from "../runtime";
 import { type CardJob, guardOf, loadCard, objectKey } from "./context";
@@ -44,15 +44,15 @@ const markStage = (
     status: "failed" | "in_progress";
   }
 ) =>
-  job.deps.convex.mutation(
-    internal.workflows.steps.archive.mutations.markPageArchiveStage,
+  job.deps.gateway.mutation(
+    rpc.workflows.steps.archive.mutations.markPageArchiveStage,
     { cardId: job.cardId, ...args },
     guardOf(job)
   );
 
 /**
  * The stage failed for good: the step ran out of retries. A step that never
- * got as far as marking the stage in progress (Convex unreachable while it
+ * got as far as marking the stage in progress (teak-api unreachable while it
  * read the card) leaves it pending, and the run still reports complete, so
  * nothing else would ever close it.
  */
@@ -100,13 +100,13 @@ export const archivePage = async (
     role: PAGE_ARCHIVE_ROLE,
   });
   // The stage's in-progress mark and the copy's registration, in one call.
-  const [, registered] = await job.deps.convex.batch(
+  const [, registered] = await job.deps.gateway.batch(
     [
       batchOp.mutation(
-        internal.workflows.steps.archive.mutations.markPageArchiveStage,
+        rpc.workflows.steps.archive.mutations.markPageArchiveStage,
         { cardId: job.cardId, status: "in_progress" }
       ),
-      batchOp.mutation(internal.storage.ownership.registerObject, {
+      batchOp.mutation(rpc.storage.ownership.registerObject, {
         key: destinationKey,
         userId: card.userId,
       }),
@@ -153,8 +153,8 @@ export const archivePage = async (
     return { reason, status: "failed" };
   }
   try {
-    await job.deps.convex.mutation(
-      internal.workflows.steps.archive.mutations.recordPageArchive,
+    await job.deps.gateway.mutation(
+      rpc.workflows.steps.archive.mutations.recordPageArchive,
       {
         archive: {
           bytes: result.bytes,

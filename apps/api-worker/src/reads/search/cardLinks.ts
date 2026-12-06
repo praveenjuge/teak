@@ -1,27 +1,17 @@
-import {
-  MAX_CARD_LINKS,
-  parseCardLinkIds,
-} from "@teak/convex/shared/cardLinks";
-import {
-  cardDisplayTitle,
-  cardPreviewText,
-} from "@teak/convex/shared/cardTitle";
-import {
-  isCardHidden,
-  isHiddenTagList,
-  tagKey,
-} from "@teak/convex/shared/tags";
+import { MAX_CARD_LINKS, parseCardLinkIds } from "@teak/shared/cardLinks";
+import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
+import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { cardLinks } from "../../vault/schema";
-import { type AppReads, appRead, convexId } from "../appApi";
+import { type AppReads, appRead, documentId } from "../appApi";
 import type { CardDoc } from "../cards/finish";
 import type { ReadContext } from "../context";
 import { loadCard, loadCards } from "./common";
 import { searchDocuments } from "./fts";
 import { cardListRange, takeRange } from "./lists";
 
-// Links between text cards (`card/cardLinks.ts` on Convex): what a card's
+// Links between text cards: what a card's
 // `[[…]]` links point at, the cards that link to one, and the cards to
 // offer after `[[`.
 
@@ -223,7 +213,7 @@ export const CARD_LINK_READS: AppReads = {
   ),
 
   "cards:getCardBacklinks": appRead(
-    z.strictObject({ cardId: convexId() }),
+    z.strictObject({ cardId: documentId() }),
     (ctx, args) => {
       const userId = ctx.teakUserId;
       const card = userId ? loadCard(ctx, args.cardId) : null;

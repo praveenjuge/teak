@@ -1,5 +1,5 @@
-import { MAX_TAG_NAME_LENGTH, tagKey } from "@teak/convex/shared/tags";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { MAX_TAG_NAME_LENGTH, tagKey } from "@teak/shared/tags";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Check, Search, Tag } from "vadivam-react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { useRetainedWhileClosing } from "../../hooks/useRetainedWhileClosing";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import type { StartTagOperationInput } from "../../hooks/useTagOperations";
 import { isImeComposing } from "../../lib/keyboardShortcuts";
-import { convexErrorData } from "../../lib/serverErrors";
+import { appErrorData } from "../../lib/serverErrors";
 import {
   explainTagNameInput,
   type TagSummaryItem,
@@ -118,7 +118,7 @@ function TagManagerForm({
         onOpenChange(false);
       } catch (caught) {
         setServerError({
-          code: convexErrorData(caught).code,
+          code: appErrorData(caught).code,
           message: errors.message(caught, t("startFailed")),
         });
       }

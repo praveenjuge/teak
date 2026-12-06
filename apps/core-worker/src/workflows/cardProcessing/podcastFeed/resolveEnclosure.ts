@@ -1,7 +1,7 @@
 import {
   getRawAttribute,
   type RawSelectorMap,
-} from "@teak/convex/shared/linkCategory/providers/common";
+} from "@teak/shared/linkCategory/providers/common";
 import { errorMessage } from "../../../errors";
 import {
   fetchRemoteText,

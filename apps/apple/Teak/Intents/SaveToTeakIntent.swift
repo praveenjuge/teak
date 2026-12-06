@@ -22,7 +22,7 @@ struct SaveToTeakIntent: AppIntent {
             throw TeakError(message: tr("native.app.saveRequest.emptyMessage"))
         }
         let _: String = try await IntentSession.http()
-            .mutation(ConvexFunctions.createCard, LinkDetection.resolve(content).createArgs)
+            .mutation(AppFunctions.createCard, LinkDetection.resolve(content).createArgs)
         return .result(dialog: IntentDialog(stringLiteral: tr("native.capture.savedToTeak")))
     }
 }

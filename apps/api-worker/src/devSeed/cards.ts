@@ -1,14 +1,13 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
 import { buildCardObjectKey, parseFilesKeyPrefix } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
+import { urlKey } from "@teak/shared/utils/urlKey";
 import { eq } from "drizzle-orm";
 import type { BackgroundContext } from "../background/context";
 import { cards } from "../vault/schema";
 import type { CompletedCardDef } from "../writes/cards/completedCards";
 import type { WriteContext } from "../writes/context";
 
-// What the dev seed packs share (Convex's `devSeed/helpers.ts` and
-// `devSeed/packs.ts`).
+// What the dev seed packs share.
 
 export interface SeedResult {
   cards: number;

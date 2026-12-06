@@ -1,14 +1,13 @@
-import type { api } from "@teak/convex";
+import type { api, FunctionResult } from "@teak/shared/appApi";
 import {
   type HighlightSpan,
   spansOverlap,
   unionSpans,
-} from "@teak/convex/shared/highlights/anchor";
-import { cleanHighlightNote } from "@teak/convex/shared/highlights/constants";
-import type { FunctionReturnType } from "convex/server";
-import { convexErrorData } from "@/lib/serverErrors";
+} from "@teak/shared/highlights/anchor";
+import { cleanHighlightNote } from "@teak/shared/highlights/constants";
+import { appErrorData } from "@/lib/serverErrors";
 
-export type CardHighlight = FunctionReturnType<
+export type CardHighlight = FunctionResult<
   typeof api.highlight.highlights.listForCard
 >[number];
 
@@ -111,7 +110,7 @@ export type HighlightProblem =
   | "tooLong";
 
 export const highlightProblem = (error: unknown): HighlightProblem => {
-  const { code, message } = convexErrorData(error);
+  const { code, message } = appErrorData(error);
   switch (code) {
     case "RATE_LIMITED":
       return "rateLimited";
@@ -190,8 +189,8 @@ const OPTIMISTIC_ID_PREFIX = "optimistic-";
 
 /**
  * The id a new highlight shows until its create returns the real one. It
- * comes from the passage, not a counter: Convex runs an optimistic update
- * again whenever query results arrive, and the row must keep its id each
+ * comes from the passage, not a counter: an optimistic update runs again
+ * whenever query results arrive, and the row must keep its id each
  * time.
  */
 export const optimisticHighlightId = (span: {

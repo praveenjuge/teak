@@ -4,7 +4,7 @@ import com.praveenjuge.teak.core.data.AndroidDeviceState
 import com.praveenjuge.teak.core.data.DeviceState
 import com.praveenjuge.teak.core.data.TeakConfig
 import com.praveenjuge.teak.core.data.auth.Clock
-import com.praveenjuge.teak.core.data.auth.ConvexUserBootstrap
+import com.praveenjuge.teak.core.data.auth.DefaultUserBootstrap
 import com.praveenjuge.teak.core.data.auth.DefaultWorkOsAuthApi
 import com.praveenjuge.teak.core.data.auth.KeystoreSessionStore
 import com.praveenjuge.teak.core.data.auth.SessionManager
@@ -12,8 +12,8 @@ import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.auth.SessionStore
 import com.praveenjuge.teak.core.data.auth.UserBootstrap
 import com.praveenjuge.teak.core.data.auth.WorkOsAuthApi
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.AppApi
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.HttpAppApi
 import com.praveenjuge.teak.core.data.offline.DiskOfflineCopies
 import com.praveenjuge.teak.core.data.offline.FileOutbox
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
@@ -22,11 +22,11 @@ import com.praveenjuge.teak.core.data.prefs.DataStorePreferencesRepository
 import com.praveenjuge.teak.core.data.prefs.PreferencesRepository
 import com.praveenjuge.teak.core.data.repository.AccountRepository
 import com.praveenjuge.teak.core.data.repository.CardsRepository
-import com.praveenjuge.teak.core.data.repository.ConvexAccountRepository
-import com.praveenjuge.teak.core.data.repository.ConvexLanguageRepository
-import com.praveenjuge.teak.core.data.repository.ConvexCardsRepository
-import com.praveenjuge.teak.core.data.repository.ConvexFoldersRepository
-import com.praveenjuge.teak.core.data.repository.ConvexTagsRepository
+import com.praveenjuge.teak.core.data.repository.DefaultAccountRepository
+import com.praveenjuge.teak.core.data.repository.DefaultLanguageRepository
+import com.praveenjuge.teak.core.data.repository.DefaultCardsRepository
+import com.praveenjuge.teak.core.data.repository.DefaultFoldersRepository
+import com.praveenjuge.teak.core.data.repository.DefaultTagsRepository
 import com.praveenjuge.teak.core.data.repository.FoldersRepository
 import com.praveenjuge.teak.core.data.repository.LanguageRepository
 import com.praveenjuge.teak.core.data.repository.TagsRepository
@@ -76,13 +76,13 @@ object DataProvidesModule {
 
     @Provides
     @Singleton
-    fun convexApi(
+    fun appApi(
         config: TeakConfig,
         httpClient: OkHttpClient,
         device: DeviceState,
         sessions: SessionManager,
         @ApplicationScope scope: CoroutineScope,
-    ): ConvexApi = AppApi(
+    ): AppApi = HttpAppApi(
         baseUrl = config.appApiUrl,
         httpClient = httpClient,
         device = device,
@@ -99,12 +99,12 @@ abstract class DataBindsModule {
     @Binds abstract fun sessionStore(impl: KeystoreSessionStore): SessionStore
     @Binds abstract fun deviceState(impl: AndroidDeviceState): DeviceState
     @Binds abstract fun workOsAuthApi(impl: DefaultWorkOsAuthApi): WorkOsAuthApi
-    @Binds abstract fun userBootstrap(impl: ConvexUserBootstrap): UserBootstrap
-    @Binds abstract fun cardsRepository(impl: ConvexCardsRepository): CardsRepository
-    @Binds abstract fun foldersRepository(impl: ConvexFoldersRepository): FoldersRepository
-    @Binds abstract fun tagsRepository(impl: ConvexTagsRepository): TagsRepository
-    @Binds abstract fun accountRepository(impl: ConvexAccountRepository): AccountRepository
-    @Binds abstract fun languageRepository(impl: ConvexLanguageRepository): LanguageRepository
+    @Binds abstract fun userBootstrap(impl: DefaultUserBootstrap): UserBootstrap
+    @Binds abstract fun cardsRepository(impl: DefaultCardsRepository): CardsRepository
+    @Binds abstract fun foldersRepository(impl: DefaultFoldersRepository): FoldersRepository
+    @Binds abstract fun tagsRepository(impl: DefaultTagsRepository): TagsRepository
+    @Binds abstract fun accountRepository(impl: DefaultAccountRepository): AccountRepository
+    @Binds abstract fun languageRepository(impl: DefaultLanguageRepository): LanguageRepository
     @Binds abstract fun preferencesRepository(impl: DataStorePreferencesRepository): PreferencesRepository
     @Binds abstract fun uploadRepository(impl: WorkManagerUploadRepository): UploadRepository
     @Binds abstract fun outbox(impl: FileOutbox): Outbox

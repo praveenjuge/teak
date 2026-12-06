@@ -1,5 +1,5 @@
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Sparkles } from "vadivam-react";
 import { cn } from "../../lib/utils";

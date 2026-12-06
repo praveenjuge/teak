@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { type AppWrites, appWrite } from "../appWrite";
 import {
   createHighlight,
@@ -12,7 +12,7 @@ import {
 export const HIGHLIGHT_APP_WRITES: AppWrites = {
   "highlight/highlights:create": appWrite(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       articleKey: z.string(),
       quote: z.string(),
       prefix: z.string().optional(),

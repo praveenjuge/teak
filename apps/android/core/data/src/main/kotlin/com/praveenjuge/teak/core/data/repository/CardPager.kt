@@ -1,7 +1,7 @@
 package com.praveenjuge.teak.core.data.repository
 
-import com.praveenjuge.teak.core.data.convex.AppApi
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.HttpAppApi
+import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.model.CardSummary
 import com.praveenjuge.teak.core.model.CardSummaryPage
 import kotlinx.coroutines.CoroutineScope
@@ -24,8 +24,7 @@ data class PagedCards(
 )
 
 /**
- * Infinite scroll over `searchMobileCardSummariesPaginated`, like Convex's `usePaginatedQuery`. Each page is its own
- * live view keyed by its cursors. Once the next page starts, a page reads up to that page's start (`endCursor`), so a
+ * Infinite scroll over `searchMobileCardSummariesPaginated`. Each page is its own live view keyed by its cursors. Once the next page starts, a page reads up to that page's start (`endCursor`), so a
  * card added or removed grows or shrinks the page instead of moving where the next one begins: pages never overlap or
  * leave a gap between them.
  */
@@ -150,6 +149,6 @@ class CardPager(
     companion object {
         const val PAGE_SIZE = 20
 
-        private fun Throwable?.isInvalidCursor() = (this as? TeakException)?.code == AppApi.INVALID_CURSOR
+        private fun Throwable?.isInvalidCursor() = (this as? TeakException)?.code == HttpAppApi.INVALID_CURSOR
     }
 }

@@ -81,7 +81,7 @@ describe("the export Workflow's calls", () => {
     expect(
       (await writeApp(world, "dataExport:cancelExport", { jobId })).body
     ).toEqual({ canceled: false });
-    // Another account's job (or none) is not found, as Convex answers.
+    // Another account's job (or none) is not found.
     const missing = await writeApp(world, "dataExport:cancelExport", {
       jobId: "k0000000000000000000000000000zzz",
     });

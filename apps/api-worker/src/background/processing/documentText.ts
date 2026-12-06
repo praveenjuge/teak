@@ -1,10 +1,7 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import {
-  documentTextObjectKey,
-  searchPrefix,
-} from "@teak/convex/shared/documentText";
+import { documentTextObjectKey, searchPrefix } from "@teak/shared/documentText";
+import type { Doc } from "@teak/shared/model";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
@@ -77,7 +74,7 @@ export const saveDocumentText = (
 export const DOCUMENT_TEXT_GATEWAY: GatewayFunctions = {
   "card/documentText:saveDocumentText": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       key: z.string(),
       text: z.string(),
       charCount: z.number(),

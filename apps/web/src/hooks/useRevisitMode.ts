@@ -1,4 +1,4 @@
-import type { BulkCardAction } from "@teak/convex/shared/bulkCardActions";
+import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import { useCallback, useEffect, useRef } from "react";
 import type { BulkRunResult } from "../lib/bulkCardActions";
 import type { LibrarySort } from "../lib/searchUrlState";

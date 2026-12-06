@@ -1,6 +1,3 @@
-import { internal } from "@teak/convex/_generated/api";
-import { isVisualStyle, type VisualStyle } from "@teak/convex/shared/constants";
-import { HIDDEN_TAG_KEYS } from "@teak/convex/shared/tags";
 import {
   buildLinkMetadataPrompt,
   buildTextMetadataPrompt,
@@ -12,7 +9,10 @@ import {
   TEXT_METADATA_MODEL_ID,
   validateTextMetadata,
 } from "@teak/files-protocol";
-import type { FunctionArgs } from "convex/server";
+import type { FunctionArgs } from "@teak/shared/appApi";
+import { rpc } from "@teak/shared/appApi";
+import { isVisualStyle, type VisualStyle } from "@teak/shared/constants";
+import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
 import { errorMessage } from "../../errors";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { type CardJob, guardOf } from "./context";
@@ -65,13 +65,13 @@ const languageOf = (value: unknown): Pick<GeneratedMetadata, "aiLanguage"> => {
 };
 
 type CardAiWrite = FunctionArgs<
-  typeof internal.workflows.aiMetadata.mutations.updateCardAI
+  typeof rpc.workflows.aiMetadata.mutations.updateCardAI
 >;
 
 /** Saves AI output to the card under the run's revision. */
 export const saveCardAi = (job: CardJob, args: CardAiWrite): Promise<boolean> =>
-  job.deps.convex.mutation(
-    internal.workflows.aiMetadata.mutations.updateCardAI,
+  job.deps.gateway.mutation(
+    rpc.workflows.aiMetadata.mutations.updateCardAI,
     args,
     guardOf(job)
   );

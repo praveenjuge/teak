@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -41,25 +41,25 @@ const setup = (
   answers: Partial<
     Record<FilesOp, OpAnswer | ((params: Record<string, unknown>) => OpAnswer)>
   >,
-  handlers: Parameters<typeof createCardConvex>[1] = {},
+  handlers: Parameters<typeof createCardGateway>[1] = {},
   { refresh = false }: { refresh?: boolean } = {}
 ) => {
-  const convex = createCardConvex(card, handlers);
+  const gateway = createCardGateway(card, handlers);
   const fakes = createFakeOps(answers);
   const env = testEnv();
   const job = {
-    ...testJob(env, testDeps(env, convex.fetcher, fakes.ops)),
+    ...testJob(env, testDeps(env, gateway.binding, fakes.ops)),
     ...(refresh ? { refresh } : {}),
   };
   const history = () =>
-    convex.stageWrites
+    gateway.stageWrites
       .filter((write) => write.stage === "screenshot")
       .map((write) => write.status);
   return {
     capture: (attempt = 1, options?: { lastAttempt?: boolean }) =>
       captureScreenshotStep(job, attempt, options),
     card,
-    convex,
+    gateway,
     fakes,
     history,
   };
@@ -67,7 +67,7 @@ const setup = (
 
 describe("screenshot", () => {
   test("renders the cached page, stores it, and completes the stage", async () => {
-    const { capture, convex, fakes, history } = setup(linkCard(), {
+    const { capture, gateway, fakes, history } = setup(linkCard(), {
       "capture-screenshot": CAPTURED,
       "fetch-link-page": PAGE,
     });
@@ -76,11 +76,11 @@ describe("screenshot", () => {
     const params = fakes.calls.find((call) => call.op === "capture-screenshot")
       ?.params as Record<string, string>;
     expect(params.destinationKey).toContain(`/${CARD_ID}/screenshot/`);
-    expect(convex.callsTo("storage/ownership:registerObject")[0]?.args).toEqual(
-      { key: params.destinationKey, userId: USER_ID }
-    );
     expect(
-      convex.callsTo("linkMetadata:updateCardScreenshot")[0]?.args
+      gateway.callsTo("storage/ownership:registerObject")[0]?.args
+    ).toEqual({ key: params.destinationKey, userId: USER_ID });
+    expect(
+      gateway.callsTo("linkMetadata:updateCardScreenshot")[0]?.args
     ).toMatchObject({
       screenshotBytes: CAPTURED_BYTES,
       screenshotHeight: 900,
@@ -97,7 +97,7 @@ describe("screenshot", () => {
     });
 
   test("falls back to the page when the saved copy is declined, under the same key", async () => {
-    const { capture, convex, fakes } = setup(archivedCard("full"), {
+    const { capture, gateway, fakes } = setup(archivedCard("full"), {
       "capture-screenshot": (params) =>
         params.archiveKey
           ? { declined: "NOT_FOUND", message: "source_not_found" }
@@ -116,6 +116,6 @@ describe("screenshot", () => {
       .map((call) => call.params as Record<string, string>);
     expect(fromPage?.htmlGzipBase64).toBeDefined();
     expect(fromPage?.destinationKey).toBe(fromCopy?.destinationKey);
-    expect(convex.callsTo("storage/ownership:registerObject")).toHaveLength(1);
+    expect(gateway.callsTo("storage/ownership:registerObject")).toHaveLength(1);
   });
 });

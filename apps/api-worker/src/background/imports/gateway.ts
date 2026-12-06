@@ -1,6 +1,6 @@
-import { cardTypes } from "@teak/convex/shared/constants";
+import { cardTypes } from "@teak/shared/constants";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { type GatewayFunctions, gateway } from "../gateway";
 import {
   bindSourceVersion,
@@ -16,9 +16,9 @@ import {
   recordPage,
 } from "./staging";
 
-// The import Workflow's calls through teak-api's gateway, by their Convex
-// names (`dataImport.ts`, `import/sourceVersion.ts`, `import/staging.ts`),
-// each checked as Convex's validator checks it.
+// The import Workflow's calls through teak-api's gateway, by their RPC
+// names (`dataImport:*`, `import/sourceVersion:*`, `import/staging:*`),
+// each with a strict schema for its arguments.
 
 /** `colorValidator`. */
 const color = z.strictObject({
@@ -77,7 +77,7 @@ const stagedItem = z.strictObject({
 export const IMPORT_GATEWAY: GatewayFunctions = {
   "dataImport:finishJob": gateway.mutation(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       status: z.enum(["completed", "failed", "canceled"]),
       reportKey: z.string().optional(),
       failureClass: z.string().optional(),
@@ -89,30 +89,30 @@ export const IMPORT_GATEWAY: GatewayFunctions = {
   ),
   "dataImport:getFailureReportRows": gateway.query(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       cursor: z.string().nullable(),
       limit: z.number(),
     }),
     getFailureReportRows
   ),
   "dataImport:getWorkflowJob": gateway.query(
-    z.strictObject({ jobId: convexId() }),
+    z.strictObject({ jobId: documentId() }),
     (ctx, { jobId }) => getWorkflowJob(ctx, jobId)
   ),
   "dataImport:setPhase": gateway.mutation(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       status: z.enum(["parsing", "importing"]),
       phase: z.string(),
     }),
     setPhase
   ),
   "import/sourceVersion:bind": gateway.mutation(
-    z.strictObject({ jobId: convexId(), sourceEtag: z.string() }),
+    z.strictObject({ jobId: documentId(), sourceEtag: z.string() }),
     bindSourceVersion
   ),
   "import/staging:recordFailures": gateway.mutation(
-    z.strictObject({ jobId: convexId(), items: z.array(failedItem) }),
+    z.strictObject({ jobId: documentId(), items: z.array(failedItem) }),
     (ctx, args) =>
       recordFailures(ctx, {
         ...args,
@@ -124,7 +124,7 @@ export const IMPORT_GATEWAY: GatewayFunctions = {
   ),
   "import/staging:recordPage": gateway.mutation(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       page: z.number(),
       cursor: z.number(),
       nextCursor: z.number().nullable(),
@@ -137,7 +137,7 @@ export const IMPORT_GATEWAY: GatewayFunctions = {
   ),
   "import/staging:createBatch": gateway.mutation(
     z.strictObject({
-      jobId: convexId(),
+      jobId: documentId(),
       from: z.strictObject({ part: z.number(), offset: z.number() }),
       part: z.number(),
       offset: z.number(),

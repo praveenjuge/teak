@@ -1,22 +1,21 @@
-import type { api } from "@teak/convex";
+import type { TeakTranslator } from "@teak/i18n";
+import type { api, FunctionResult } from "@teak/shared/appApi";
 import {
   MAX_TAG_NAME_LENGTH,
   TAG_OPERATION_STALL_MS,
   tagKey,
-} from "@teak/convex/shared/tags";
-import type { TeakTranslator } from "@teak/i18n";
-import type { FunctionReturnType } from "convex/server";
+} from "@teak/shared/tags";
 import { type ErrorsTranslator, translateErrorKey } from "./serverErrors";
 
 export type TagSummaryItem = NonNullable<
-  FunctionReturnType<typeof api.tags.listTagSummary>
+  FunctionResult<typeof api.tags.listTagSummary>
 >["items"][number];
 
 export const tagDisplayName = (item: Pick<TagSummaryItem, "label" | "name">) =>
   item.label ?? item.name;
 
 export type TagOperationView = NonNullable<
-  FunctionReturnType<typeof api.tags.getLatestTagOperation>
+  FunctionResult<typeof api.tags.getLatestTagOperation>
 >;
 
 export const isTagOperationStalled = (

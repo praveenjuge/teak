@@ -1,10 +1,10 @@
-import { api } from "@teak/convex";
 import { useTranslations } from "@teak/i18n/react";
+import type { FunctionResult } from "@teak/shared/appApi";
+import { api } from "@teak/shared/appApi";
 import {
   useAccessToken,
   useAuth,
 } from "@workos/authkit-tanstack-react-start/client";
-import type { FunctionReturnType } from "convex/server";
 import {
   Fragment,
   type ReactNode,
@@ -24,7 +24,7 @@ import { useAppAuth } from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
 import { PostHogIdentify } from "./PostHogIdentify";
 
-type Bootstrap = FunctionReturnType<typeof api.workosBootstrap.ensureUser>;
+type Bootstrap = FunctionResult<typeof api.workosBootstrap.ensureUser>;
 
 const isMissingFunction = (error: unknown) =>
   error instanceof Error &&
@@ -76,13 +76,13 @@ export function WorkosAuthBoundary({
   const signedIn = auth.isAuthenticated && identity !== null && !changed;
   // While the session token is on its way, the profile the server fetched
   // for this page (its seed) opens the app at once.
-  const awaitingConvex =
+  const awaitingToken =
     auth.isLoading && !loading && identity !== null && !changed;
   const profile = useQuery(
     api.auth.getAuthUser,
-    signedIn || awaitingConvex ? {} : "skip"
+    signedIn || awaitingToken ? {} : "skip"
   );
-  const openEarly = awaitingConvex && Boolean(profile);
+  const openEarly = awaitingToken && Boolean(profile);
   const [owner, setOwner] = useState<{
     identity: string;
     teakUserId: string;

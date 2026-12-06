@@ -23,7 +23,6 @@ self-hoster wouldn't need it too.
 | `runbooks/releases.md` | prepare any release, or release the CLI or SDK |
 | `runbooks/self-driving.md` | run the daily production check or the weekly guide audit |
 | `runbooks/claude-directory.md` | submit or update Teak's listing in Claude's directory (connector and plugin) |
-| `runbooks/watching-convex.md` | read the daily Convex usage count, now that every account is on teak-api |
 | `runbooks/vault-backups.md` | check the nightly vault backups, or restore an account's vault |
 
 Every guide and runbook starts with `Last reviewed: YYYY-MM-DD`; update it
@@ -45,11 +44,10 @@ Teak's own, edited here:
   `features/`. Every user-facing change updates its map. Its doctor is
   `.agents/skills/verify-teak/scripts/doctor.ts`, not
   `scripts/setup/doctor.ts`.
-- `teak-convex-backend` (`packages/convex`) and `teak-core-worker`
-  (`apps/core-worker`): rules and proof steps for those workspaces.
+- `teak-core-worker` (`apps/core-worker`): rules and proof steps for that
+  workspace.
 - `teak-release`: releasing every product from one prompt; the runbooks stay
   the source for each product.
-- `verify-workflow-dispatch`: the TLA+ model of the workflow dispatch outbox.
 
 Vendored, pinned in `skills-lock.json` (`scripts/repo/skills-drift.test.ts`
 checks them). Update them with `npx skills`, never by hand, then delete the
@@ -59,8 +57,7 @@ checks them). Update them with `npx skills`, never by hand, then delete the
   `durable-objects`, `cloudflare-email-service`
   (`npx skills add cloudflare/skills -s <name> -a codex -y`). `.mcp.json`
   registers Cloudflare's docs MCP server (`cloudflare-docs`).
-- Convex: `convex` and `convex-*`. WorkOS: `workos`. Tooling: `shadcn`,
-  `ultracite`, `e2e`.
+- WorkOS: `workos`. Tooling: `shadcn`, `ultracite`, `e2e`.
 - From pstack (`cursor/plugins`): `principle-prove-it-works`,
   `create-verification-skill`, `maintain-verification-skill` and
   `no-comments`. They are written for Cursor; read the

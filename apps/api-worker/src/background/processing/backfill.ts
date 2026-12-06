@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { stageFailed } from "@teak/convex/shared/processingStatus";
+import type { Doc } from "@teak/shared/model";
+import { stageFailed } from "@teak/shared/processingStatus";
 import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../writes/cards/derived";
@@ -191,7 +191,7 @@ export const BACKFILL_GATEWAY: GatewayFunctions = {
     claimAiBackfillCards
   ),
   "ai/backfill:releaseAiBackfillCards": gateway.mutation(
-    z.strictObject({ cardIds: z.array(convexId()) }),
+    z.strictObject({ cardIds: z.array(documentId()) }),
     (ctx, { cardIds }) => releaseAiBackfillCards(ctx, cardIds)
   ),
 };

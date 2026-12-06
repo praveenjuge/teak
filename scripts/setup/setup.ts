@@ -9,23 +9,11 @@ import {
   readNodeVersion,
   readPinnedVersions,
 } from "../dev/capabilities.ts";
-import { DEV_DEPLOYMENT_URLS } from "../dev/dev-deployment.ts";
 import { runCommand } from "../dev/proc.ts";
 import { resolveWorktree, type WorktreePorts } from "../dev/worktree-env.ts";
-import { generateAliasValues } from "../env/env-aliases.ts";
-import {
-  type ConvexMode,
-  getTargetSpec,
-  isSupportedTarget,
-  type SupportedTarget,
-} from "../env/env-targets.ts";
-import { setupDevDeployment } from "./setup-deployment.ts";
-import { ensureDerivedEnv, ensureWebEnv } from "./setup-derived-env.ts";
-import type { WorkosCredentialName } from "./setup-workos.ts";
+import { isSupportedTarget, type SupportedTarget } from "../env/env-targets.ts";
 
 const ROOT = join(import.meta.dir, "../..");
-const WEB_ENV_PATH = join(ROOT, "apps/web/.env.local");
-const EXTENSION_ENV_PATH = join(ROOT, "apps/extension/.env.local");
 
 export const requiredBunVersion = (packageManager: string): string => {
   const match = /^bun@(\d+\.\d+\.\d+)$/.exec(packageManager.trim());
@@ -54,7 +42,6 @@ export interface SetupCheck {
 
 export interface SetupOptions {
   check: boolean;
-  convex: ConvexMode | null;
   json: boolean;
   target: string;
 }
@@ -62,24 +49,19 @@ export interface SetupOptions {
 export interface SetupReport {
   capabilities?: Capabilities;
   checks: SetupCheck[];
-  convex: string;
   mode: "check" | "run";
   ok: boolean;
   profile: string;
   target: string;
   version: number;
-  workos: "staging" | null;
   worktree: WorktreePorts | null;
 }
 
 export const SETUP_USAGE =
-  "Usage: bun run setup [--target web|docs|cli|extension|core-worker] [--convex cloud|skip] [--check] [--json]";
-
-const CONVEX_MODES: readonly string[] = ["cloud", "skip"];
+  "Usage: bun run setup [--target web|docs|cli|extension|core-worker] [--check] [--json]";
 
 export const parseSetupArgs = (argv: string[]): SetupOptions => {
   let target = "web";
-  let convex: ConvexMode | null = null;
   let check = false;
   let json = false;
   const args = argv.slice(2);
@@ -96,14 +78,6 @@ export const parseSetupArgs = (argv: string[]): SetupOptions => {
         throw new Error("Missing value for --target");
       }
       target = value;
-    } else if (arg === "--convex") {
-      const value = args[++i];
-      if (!(value && CONVEX_MODES.includes(value))) {
-        throw new Error(
-          `Unknown --convex "${value ?? ""}" (expected cloud, skip)`
-        );
-      }
-      convex = value as ConvexMode;
     } else if (arg === "--help" || arg === "-h") {
       throw new Error("help");
     } else {
@@ -111,39 +85,7 @@ export const parseSetupArgs = (argv: string[]): SetupOptions => {
     }
     i++;
   }
-  return { target, convex, check, json };
-};
-
-export const resolveSetupConvex = (
-  target: SupportedTarget,
-  explicit: ConvexMode | null
-): ConvexMode => explicit ?? getTargetSpec(target).defaultConvex;
-
-interface DerivedFilePlan {
-  keys: string[];
-  path: string;
-}
-
-const WEB_PLAN: DerivedFilePlan = {
-  path: WEB_ENV_PATH,
-  keys: [
-    "VITE_PUBLIC_CONVEX_URL",
-    "VITE_PUBLIC_CONVEX_SITE_URL",
-    "VITE_PUBLIC_WORKOS_REDIRECT_URI",
-  ],
-};
-
-const DERIVED_FILE_PLANS: Record<SupportedTarget, DerivedFilePlan[]> = {
-  web: [WEB_PLAN],
-  docs: [],
-  cli: [],
-  extension: [
-    {
-      path: EXTENSION_ENV_PATH,
-      keys: ["VITE_PUBLIC_CONVEX_URL", "VITE_PUBLIC_CONVEX_SITE_URL"],
-    },
-  ],
-  "core-worker": [],
+  return { target, check, json };
 };
 
 const reportWith = (
@@ -151,10 +93,8 @@ const reportWith = (
 ): SetupReport => ({
   version: SETUP_VERSION,
   target: "web",
-  convex: "cloud",
   profile: "local",
   mode: "run",
-  workos: null,
   worktree: null,
   ...partial,
   ok: !partial.checks.some((check) => !check.ok && check.severity === "error"),
@@ -275,109 +215,21 @@ export const prepareCheckout = async (
 
 export const runSetup = async (
   target: SupportedTarget,
-  convex: ConvexMode,
   checkOnly: boolean,
   root: string = ROOT
 ): Promise<SetupReport> => {
   const worktree = await resolveWorktree(root);
-  const base = { target, convex, profile: "local", worktree };
-  let workos: "staging" | null = null;
-  const fail = (checks: SetupCheck[]): SetupReport =>
-    reportWith({
-      ...base,
-      workos,
-      mode: checkOnly ? "check" : "run",
-      checks,
-    });
-
-  const siteUrl = worktree.siteUrl;
-  const webEnvPath =
-    target === "web" ? join(root, "apps/web/.env.local") : undefined;
-
-  let workosValues: Partial<Record<WorkosCredentialName, string>> = {};
-  let convexEnv = process.env;
   const prepared = await prepareCheckout(root, checkOnly);
-  const checks = prepared.checks;
-  if (!prepared.ok) {
-    return fail(checks);
-  }
-
-  if (convex === "skip") {
-    checks.push({
-      id: "setup-convex-selection",
-      ok: true,
-      severity: "error",
-      detail: `${target} needs no Convex deployment (convex: skip)`,
-    });
-  } else {
-    workos = "staging";
-    const cloud = await setupDevDeployment(root, checkOnly);
-    checks.push(...cloud.checks);
-    if (!cloud.ok) {
-      return fail(checks);
-    }
-    workosValues = cloud.workos;
-    convexEnv = cloud.env;
-  }
-
-  // The dev stack hands the web app and the extension their URLs, so only
-  // an explicit `--convex cloud` writes Convex ones into their env files.
-  const plans = convex === "cloud" ? DERIVED_FILE_PLANS[target] : [];
-  if (plans.length === 0) {
-    checks.push({
-      id: "setup-derived-env",
-      ok: true,
-      severity: "error",
-      detail: `${target} needs no derived dotenv file`,
-    });
-  } else if (checkOnly) {
-    const rel = plans.map((plan) => plan.path.replace(`${root}/`, ""));
-    checks.push({
-      id: "setup-derived-env",
-      ok: true,
-      severity: "error",
-      detail: `would derive ${rel.join(", ")} from the dev deployment without overwriting custom values`,
-    });
-  } else {
-    const aliases = generateAliasValues({ ...DEV_DEPLOYMENT_URLS, siteUrl });
-    const outcomes = plans.map((plan) => {
-      const rel = plan.path.replace(`${root}/`, "");
-      if (plan.path === webEnvPath) {
-        return `${rel}: ${ensureWebEnv(plan.path, {
-          ...DEV_DEPLOYMENT_URLS,
-          siteUrl,
-          workos: { WORKOS_CLIENT_ID: workosValues.WORKOS_CLIENT_ID },
-        })}`;
-      }
-      const entries = Object.fromEntries(
-        plan.keys.map((key) => [key, aliases[key] ?? ""])
-      );
-      return `${rel}: ${ensureDerivedEnv(plan.path, entries)}`;
-    });
-    checks.push({
-      id: "setup-derived-env",
-      ok: true,
-      severity: "error",
-      detail: outcomes.join("; "),
-    });
-  }
-
-  if (target === "core-worker") {
-    checks.push({
-      id: "setup-files-pointer",
-      ok: true,
-      severity: "warn",
-      detail: "worker secrets are owned by sync:cloudflare-dev, not setup",
-      remediation: ["Run bun run sync:cloudflare-dev after setup"],
-    });
-  }
-
-  const report = fail(checks);
-  if (checkOnly) {
+  const report = reportWith({
+    target,
+    profile: "local",
+    worktree,
+    mode: checkOnly ? "check" : "run",
+    checks: prepared.checks,
+  });
+  if (checkOnly && prepared.ok) {
     report.capabilities = await planCapabilities({
       checkNetwork: true,
-      convex,
-      env: convexEnv,
       root,
       target,
       worktree,
@@ -388,7 +240,7 @@ export const runSetup = async (
 
 const printHuman = (report: SetupReport, checkOnly: boolean): void => {
   console.log(
-    `\nTeak setup (target: ${report.target}, convex: ${report.convex}, WorkOS: ${report.workos ?? "none"}, worktree: ${report.worktree?.namespace ?? "main"})`
+    `\nTeak setup (target: ${report.target}, worktree: ${report.worktree?.namespace ?? "main"})`
   );
   for (const check of report.checks) {
     let mark = "✗";
@@ -442,8 +294,7 @@ const main = async (): Promise<void> => {
     process.exitCode = 1;
     return;
   }
-  const convex = resolveSetupConvex(options.target, options.convex);
-  const report = await runSetup(options.target, convex, options.check, ROOT);
+  const report = await runSetup(options.target, options.check, ROOT);
   if (options.json) {
     console.log(JSON.stringify(report, null, 2));
   } else {

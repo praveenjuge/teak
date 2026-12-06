@@ -5,7 +5,7 @@ import {
   MAX_BULK_TAGS,
   normalizeTagList,
   tagKey,
-} from "@teak/convex/shared/tags";
+} from "@teak/shared/tags";
 
 /**
  * Every tag edit in the web app goes through here. A typed tag is trimmed and

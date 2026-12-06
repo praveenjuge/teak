@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type { Id } from "@teak/convex/_generated/dataModel";
 import {
   FOLDER_ERROR_MESSAGES,
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_USER,
-} from "@teak/convex/shared/folders";
+} from "@teak/shared/folders";
+import type { Id } from "@teak/shared/model";
 import { englishTranslator } from "../englishTranslators";
 import {
   buildSmartFolderQuery,

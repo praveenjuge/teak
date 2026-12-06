@@ -1,10 +1,6 @@
-import type { CardType } from "@teak/convex/shared/constants";
-import { fuseRankings } from "@teak/convex/shared/search/semantic";
-import {
-  isCardHidden,
-  isHiddenTagList,
-  tagKey,
-} from "@teak/convex/shared/tags";
+import type { CardType } from "@teak/shared/constants";
+import { fuseRankings } from "@teak/shared/search/semantic";
+import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { cardSearchTags } from "../../vault/schema";
 import type { CardDoc } from "../cards/finish";
@@ -34,11 +30,11 @@ import {
 } from "./cardFilters";
 import { isSimilarAnchorAvailable } from "./cardSemantic";
 
-// Card search for `/v1/cards`, as `publicApi/search.ts` runs it on Convex.
-// Meaning matches and similar cards are app search's own (src/reads/search);
-// keyword and image-text reads keep Convex's read budgets (cardDocuments.ts),
-// and a tag's cards come from `cardSearchTags`, at most 4,096 rows a search,
-// as on Convex. Past a budget the answer is Convex's "too broad" error.
+// Card search for `/v1/cards`. Meaning matches and similar cards are app
+// search's own (src/reads/search); keyword and image-text reads keep their
+// read budgets (cardDocuments.ts), and a tag's cards come from
+// `cardSearchTags`, at most 4,096 rows a search. Past a budget the answer is
+// the "too broad" error.
 
 type Ctx = Pick<ReadContext, "teakUserId" | "vault">;
 
@@ -206,8 +202,8 @@ const searchCardsByExactTag = (
     cardListScope(args.archived, args.isDeleted === true)
   );
   const t = cardSearchTags;
-  // Convex's index range takes the type and favourite only within one
-  // archive state; across both it filters the rows it reads.
+  // The index range takes the type and favourite only within one archive
+  // state; across both the rows read are filtered.
   const indexed = archived !== "any";
   const by = args.sort === "oldest" ? asc : desc;
   const rows = ctx.vault
@@ -230,8 +226,8 @@ const searchCardsByExactTag = (
     .limit(Math.max(0, args.scanBudget.remaining) + 1)
     .all();
   const matchLimit = Math.min(4096, Math.max(1, args.limit));
-  // Cards load as the walk reaches their rows, as Convex gets each one, so
-  // a short page doesn't load the whole range.
+  // Cards load as the walk reaches their rows, so a short page doesn't load
+  // the whole range.
   const loaded = new Map<string, CardDoc>();
   let loadedThrough = 0;
   const cardFor = (index: number) => {

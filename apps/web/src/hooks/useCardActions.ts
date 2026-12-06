@@ -1,13 +1,10 @@
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
-import {
-  type CardPinSource,
-  captureEvent,
-} from "@teak/convex/shared/analytics";
-import type { BulkCardAction } from "@teak/convex/shared/bulkCardActions";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
-import { doneActionLabel } from "@teak/convex/shared/linkCategories";
-import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
 import { useTranslations } from "@teak/i18n/react";
+import { type CardPinSource, captureEvent } from "@teak/shared/analytics";
+import type { BulkCardAction } from "@teak/shared/bulkCardActions";
+import { captureClientException } from "@teak/shared/clientTelemetry";
+import { doneActionLabel } from "@teak/shared/linkCategories";
+import type { Doc, Id } from "@teak/shared/model";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";

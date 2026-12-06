@@ -3,7 +3,7 @@ package com.praveenjuge.teak.feature.organize
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.praveenjuge.teak.core.data.catchingFailures
-import com.praveenjuge.teak.core.data.convex.teakText
+import com.praveenjuge.teak.core.data.api.teakText
 import com.praveenjuge.teak.core.data.repository.TagsRepository
 import com.praveenjuge.teak.core.model.TagCount
 import com.praveenjuge.teak.core.model.TagOperation
