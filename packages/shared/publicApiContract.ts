@@ -226,6 +226,76 @@ export const PUBLIC_API_OPERATIONS = {
     body: true,
     access: "session",
   },
+  getTrashCount: { method: "GET", path: "/v1/trash/count", access: "session" },
+  emptyTrash: { method: "DELETE", path: "/v1/trash", access: "session" },
+  listTopSites: {
+    method: "GET",
+    path: "/v1/cards/top-sites",
+    access: "session",
+  },
+  getHiddenCards: {
+    method: "GET",
+    path: "/v1/cards/hidden",
+    access: "session",
+  },
+  listCardLinkSuggestions: {
+    method: "GET",
+    path: "/v1/cards/link-suggestions",
+    access: "session",
+  },
+  listCardLinkTargets: {
+    method: "GET",
+    path: "/v1/cards/link-targets",
+    access: "session",
+  },
+  getCardFileUrl: {
+    method: "GET",
+    path: "/v1/cards/{cardId}/file-url",
+    access: "session",
+  },
+  refreshCardMediaUrl: {
+    method: "POST",
+    path: "/v1/cards/{cardId}/media-url",
+    body: true,
+    access: "session",
+  },
+  getCardSimilarSummary: {
+    method: "GET",
+    path: "/v1/cards/{cardId}/similar-summary",
+    access: "session",
+  },
+  listCardBacklinks: {
+    method: "GET",
+    path: "/v1/cards/{cardId}/backlinks",
+    access: "session",
+  },
+  undoCardThumbnail: {
+    method: "POST",
+    path: "/v1/cards/{cardId}/thumbnail/undo",
+    body: true,
+    access: "session",
+  },
+  getCardLinkCheck: {
+    method: "GET",
+    path: "/v1/cards/{cardId}/link-check",
+    access: "session",
+  },
+  checkCardLink: {
+    method: "POST",
+    path: "/v1/cards/{cardId}/link-check",
+    access: "session",
+  },
+  startLinkPaste: {
+    method: "POST",
+    path: "/v1/link-pastes",
+    body: true,
+    access: "session",
+  },
+  getLinkPaste: {
+    method: "GET",
+    path: "/v1/link-pastes/{pasteId}",
+    access: "session",
+  },
 } as const satisfies Record<string, PublicApiOperationSpec>;
 
 export type PublicApiOperationId = keyof typeof PUBLIC_API_OPERATIONS;

@@ -167,7 +167,7 @@ Each is also an [MCP](/docs/mcp) tool, [SDK](/docs/sdk) method and [CLI](/docs/c
 
 ## Teak's apps
 
-Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit session token instead of a key, and name themselves in a `Teak-Client` header (`web`, `apple`, `android` or `share_intent`). These account operations take only that session; an API key or OAuth token gets `403` `SESSION_REQUIRED`. A session whose account Teak can't use (email not verified, frozen) gets `403` `ACCOUNT_UNAVAILABLE` with a `reason`.
+Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit session token instead of a key, and name themselves in a `Teak-Client` header (`web`, `apple`, `android` or `share_intent`). These operations take only that session; an API key or OAuth token gets `403` `SESSION_REQUIRED`. A session whose account Teak can't use (email not verified, frozen) gets `403` `ACCOUNT_UNAVAILABLE` with a `reason`.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -183,6 +183,16 @@ Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit ses
 | `GET /v1/billing` | Whether billing is on, and when a cancelled Pro plan ends |
 | `POST /v1/billing/checkout`, `POST /v1/billing/portal` | A checkout or billing portal link |
 | `GET /v1/email-saving`, `PUT /v1/email-saving` | Save by email's address and settings, or turn it on or off |
+| `GET /v1/trash/count`, `DELETE /v1/trash` | Count the cards in Trash, or delete them for good, a batch at a time |
+| `GET /v1/cards/top-sites` | The sites the newest links come from most |
+| `GET /v1/cards/hidden` | Whether an empty view (`?view=`, `?folder=`) hides cards |
+| `GET /v1/cards/link-suggestions`, `GET /v1/cards/link-targets` | Cards to link to as someone types (`?q=`), and linked cards' titles (`?id=`, repeated) |
+| `GET /v1/cards/:cardId/file-url` | A download link for a card's file |
+| `POST /v1/cards/:cardId/media-url` | A fresh link to one of a card's files or images |
+| `GET /v1/cards/:cardId/similar-summary`, `GET /v1/cards/:cardId/backlinks` | Whether similar cards can be found yet, and the cards linking here |
+| `POST /v1/cards/:cardId/thumbnail/undo` | Undo a link's image change |
+| `GET /v1/cards/:cardId/link-check`, `POST /v1/cards/:cardId/link-check` | Whether a link was found dead, or check it before opening |
+| `POST /v1/link-pastes`, `GET /v1/link-pastes/:pasteId` | Save many pasted links, and follow how it goes |
 
 Lists answer `items` and `pageInfo` like cards do. They aren't in the SDK, CLI or MCP.
 

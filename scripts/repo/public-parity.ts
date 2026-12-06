@@ -5,7 +5,9 @@ import {
 } from "@teak/shared/mcp/catalog";
 import {
   PUBLIC_API_OPERATION_IDS,
+  PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
+  type PublicApiOperationSpec,
 } from "@teak/shared/publicApiContract";
 import { SHORTCUTS } from "../../apps/cli/src/index";
 import { CLI_OPERATIONS } from "../../apps/cli/src/operations";
@@ -63,7 +65,8 @@ const appSignIn: PublicParityGaps = {
 
 /**
  * What the surfaces leave out, by operation; an operation every surface
- * reaches has no entry. The MCP tools that call an operation are read from
+ * reaches has no entry, and an `access: "session"` one leaves out all three
+ * without one. The MCP tools that call an operation are read from
  * the catalog, the SDK members and CLI commands from what each declares.
  */
 export const PUBLIC_PARITY: Partial<
@@ -125,29 +128,16 @@ export const PUBLIC_PARITY: Partial<
   },
   getAuthConfig: appSignIn,
   bootstrapAccount: appSignIn,
-  updateMe: sessionOnly,
-  deleteMe: sessionOnly,
-  listApiKeys: sessionOnly,
-  createApiKey: sessionOnly,
-  revokeAllApiKeys: sessionOnly,
-  rotateApiKey: sessionOnly,
-  revokeApiKey: sessionOnly,
-  listSessions: sessionOnly,
-  revokeOtherSessions: sessionOnly,
-  revokeSession: sessionOnly,
-  listConnections: sessionOnly,
-  disconnectConnection: sessionOnly,
-  getBilling: sessionOnly,
-  createCheckout: sessionOnly,
-  createBillingPortal: sessionOnly,
-  getEmailSaving: sessionOnly,
-  setEmailSaving: sessionOnly,
 };
 
 /** Every public operation with its gaps, in contract order. */
 export const PUBLIC_PARITY_ROWS: readonly PublicParityRow[] =
   PUBLIC_API_OPERATION_IDS.map((operationId) => ({
     operationId,
+    ...((PUBLIC_API_OPERATIONS[operationId] as PublicApiOperationSpec)
+      .access === "session"
+      ? sessionOnly
+      : {}),
     ...PUBLIC_PARITY[operationId],
   }));
 

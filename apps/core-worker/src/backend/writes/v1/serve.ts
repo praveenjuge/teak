@@ -13,6 +13,7 @@ import {
   HIGHLIGHT_V1_WRITES,
 } from "../highlights/v1";
 import { TAG_V1_FAILURE_MESSAGES, TAG_V1_WRITES } from "../tags/v1";
+import { CARD_HELPER_V1_WRITES } from "./cardHelpers";
 import {
   CARD_V1_WRITES,
   V1_FAILURE_MESSAGES,
@@ -115,6 +116,7 @@ const V1_WRITES = new Map(
     ...EXPORT_V1_WRITES,
     ...UPLOAD_V1_WRITES,
     ...ACCOUNT_V1_WRITES,
+    ...CARD_HELPER_V1_WRITES,
   }) as [PublicApiOperationId, V1Write][]
 );
 
