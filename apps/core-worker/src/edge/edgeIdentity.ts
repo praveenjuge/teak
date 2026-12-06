@@ -11,6 +11,7 @@ import {
   hmacSha256Hex,
   SIGNED_REQUEST_HEADERS,
   sha256Hex,
+  type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
 import type { ApiProxyEnv } from "./apiProxy";
 import { isMcpPathname } from "./mcpEdge";
@@ -107,11 +108,40 @@ type OwnerLookup =
   | { kind: "unknown" }
   | { kind: "unavailable" };
 
-const lookupOwner = async (
+/** A credential to look up: an API key (with its digest), or a WorkOS user. */
+type Credential =
+  | { apiKey: string; tokenHash: string }
+  | { workosUserId: string };
+
+const ownerFrom = (userId: unknown): OwnerLookup =>
+  typeof userId === "string" && userId
+    ? { kind: "owner", userId }
+    : { kind: "unknown" };
+
+const withinLookupTimeout = <T>(promise: Promise<T>): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("edge identity lookup timed out")),
+      LOOKUP_TIMEOUT_MS
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+};
+
+/**
+ * Self-host's lookup, at Convex's `POST /edge/v1/identity`: signed with the
+ * files signing secret, and sent a key's SHA-256 digest, never the key.
+ */
+const lookupOwnerOnConvex = async (
   env: EdgeIdentityEnv,
-  lookup: EdgeIdentityLookup,
+  credential: Credential,
   fetcher: typeof fetch
 ): Promise<OwnerLookup> => {
+  const lookup: EdgeIdentityLookup =
+    "apiKey" in credential
+      ? { tokenHash: credential.tokenHash }
+      : { workosUserId: credential.workosUserId };
   const body = JSON.stringify(lookup);
   const requestId = crypto.randomUUID();
   const expiresAt = String(
@@ -143,9 +173,29 @@ const lookupOwner = async (
     return { kind: "unavailable" };
   }
   const { userId } = (await response.json()) as { userId?: unknown };
-  return typeof userId === "string" && userId
-    ? { kind: "owner", userId }
-    : { kind: "unknown" };
+  return ownerFrom(userId);
+};
+
+/**
+ * The credential's owner, from the backend the proxy sends the request to:
+ * teak-api over `TEAK_API_EDGE`, which checks it against D1 as it will check
+ * the request, else Convex.
+ */
+const lookupOwner = async (
+  env: EdgeIdentityEnv,
+  credential: Credential,
+  fetcher: typeof fetch
+): Promise<OwnerLookup> => {
+  if (!env.TEAK_API_EDGE) {
+    return await lookupOwnerOnConvex(env, credential, fetcher);
+  }
+  const lookup: TeakApiEdgeIdentityLookup =
+    "apiKey" in credential
+      ? { apiKey: credential.apiKey }
+      : { workosUserId: credential.workosUserId };
+  return ownerFrom(
+    await withinLookupTimeout(env.TEAK_API_EDGE.identity(lookup))
+  );
 };
 
 const readCachedOwner = async (
@@ -163,10 +213,10 @@ const lookupAndCacheOwner = async (
   env: EdgeIdentityEnv,
   ctx: Pick<ExecutionContext, "waitUntil">,
   cacheKey: string,
-  lookup: EdgeIdentityLookup,
+  credential: Credential,
   fetcher: typeof fetch
 ): Promise<OwnerLookup> => {
-  const owner = await lookupOwner(env, lookup, fetcher).catch(
+  const owner = await lookupOwner(env, credential, fetcher).catch(
     (): OwnerLookup => ({ kind: "unavailable" })
   );
   if (owner.kind !== "unavailable" && env.EDGE_IDENTITY) {
@@ -195,7 +245,7 @@ export const resolveEdgeIdentity = async (
   const fetcher = deps.fetcher ?? fetch;
   const verifyToken = deps.verifyToken ?? verifyWorkosConnectTokenSignature;
   const token = parseBearer(request.headers.get("authorization"));
-  if (!(token && env.API_UPSTREAM_ORIGIN)) {
+  if (!(token && (env.TEAK_API_EDGE || env.API_UPSTREAM_ORIGIN))) {
     return addressIdentity(request);
   }
 
@@ -214,7 +264,7 @@ export const resolveEdgeIdentity = async (
         env,
         ctx,
         cacheKey,
-        { tokenHash },
+        { apiKey: token, tokenHash },
         fetcher
       );
     }

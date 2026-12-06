@@ -223,7 +223,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["cloudflare"],
     required: false,
-    note: "Host whose /api, /mcp and OAuth discovery paths the Worker proxies to Convex, set as a Wrangler var. Unset disables the proxy.",
+    note: "Host whose /api, /mcp and OAuth discovery paths the Worker proxies to teak-api (or Convex on self-host), set as a Wrangler var. Unset disables the proxy.",
   }),
   spec("API_UPSTREAM_ORIGIN", {
     owners: ["@teak/core-worker"],
@@ -233,7 +233,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "url",
     providers: ["cloudflare"],
     required: false,
-    note: "Convex HTTP origin (convex.site) the API proxy forwards to, set as a Wrangler var.",
+    note: "Self-host only: the Convex HTTP origin (convex.site) the API proxy forwards to and asks about API keys, set as a Wrangler var. Teak's own deployment binds TEAK_API_EDGE instead and leaves it unset.",
   }),
   spec("API_WORKOS_ISSUER", {
     owners: ["@teak/core-worker"],
@@ -309,7 +309,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     providers: ["cloudflare"],
     required: false,
     kind: "binding",
-    note: "Service binding to teak-api's EdgeRouter entrypoint: the edge proxy sends every API, MCP and Polar request to teak-api through it. Unset (self-host), the proxy sends them to API_UPSTREAM_ORIGIN.",
+    note: "Service binding to teak-api's EdgeRouter entrypoint: the edge proxy sends every API, MCP and Polar request to teak-api through it, and asks it who owns an API key or WorkOS token for its rate limits. Unset (self-host), the proxy sends both to API_UPSTREAM_ORIGIN.",
   }),
   spec("CARD_VECTORS_0", {
     owners: ["@teak/core-worker"],

@@ -5,6 +5,7 @@ import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
 import {
   EDGE_RATE_LIMIT_HEADER,
   TEAK_API_EDGE_ORIGIN,
+  type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
@@ -12,11 +13,13 @@ import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
 /** teak-api's `EdgeRouter` entrypoint, over a service binding. */
 export interface TeakApiEdge {
   fetch: (request: Request) => Promise<Response>;
+  /** The Teak user ID a credential belongs to, for the edge's rate limits. */
+  identity: (lookup: TeakApiEdgeIdentityLookup) => Promise<string | null>;
 }
 
-// The deployment picks the backend: production binds teak-api
-// (`TEAK_API_EDGE`) and every request goes there; self-host and development
-// bind nothing and send it to `API_UPSTREAM_ORIGIN` (Convex).
+// The deployment picks the backend: Teak's own deployment and the local
+// stack bind teak-api (`TEAK_API_EDGE`) and every request goes there;
+// self-host binds nothing and sends it to `API_UPSTREAM_ORIGIN` (Convex).
 export interface ApiProxyEnv {
   API_PUBLIC_HOST?: string;
   API_UPSTREAM_ORIGIN?: string;

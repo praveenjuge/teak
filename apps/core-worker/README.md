@@ -91,12 +91,14 @@ covers how Teak's own Workers behave and are operated.
 and `/.well-known/teak-oauth-clients.json`) reach Convex through this Worker
 (`src/edge/apiProxy.ts`). Zone routes in `wrangler.jsonc` catch those paths on
 `teakvault.com` ahead of the `teak-site` Worker that serves the rest of the
-site. The proxy forwards each request to the same Convex
+site. The proxy forwards each request to the same backend
 HTTP path the docs site's Vercel rewrites used (`/api` → `/v1`,
 `/api/<path>` → `/<path>`, MCP and discovery paths unchanged), streams request
 and response bodies, does not follow redirects, and adds the site's security
-headers. `API_PUBLIC_HOST` and `API_UPSTREAM_ORIGIN` configure it; unset, the
-Worker proxies nothing, and the development Worker sets neither.
+headers. `API_PUBLIC_HOST` turns it on. The backend is teak-api over the
+`TEAK_API_EDGE` service binding on Teak's own deployment and the local stack,
+or the Convex origin in `API_UPSTREAM_ORIGIN` on a self-hosted one; with
+neither, the Worker proxies nothing, and the development Worker sets none.
 
 - Bodies whose `Content-Length` is over Convex's 20 MB HTTP action limit get
   413 `CONTENT_TOO_LARGE` without reaching Convex; an unreachable Convex is
@@ -141,24 +143,36 @@ bucket, so limits follow the user across their API keys and OAuth apps:
 `user:<teakUserId>` for a known Teak API key or a WorkOS access token that
 verifies at the edge (`verifyWorkosConnectToken` from `@teak/convex`, against
 `API_WORKOS_ISSUER` and the `/api` or `/mcp` audience on `API_PUBLIC_HOST`);
-`workos:<id>` for a verified token Convex cannot map or cannot be reached
-about; and `ip:<address>` for everything else (an IPv6 client by its /64,
-`ip:<prefix>::/64`, since one host holds a whole /64), so made-up credentials
-never choose their own bucket. It is identity for limiting only: Convex still
-authenticates every request.
+`workos:<id>` for a verified token the backend cannot map or cannot be
+reached about; and `ip:<address>` for everything else (an IPv6 client by its
+/64, `ip:<prefix>::/64`, since one host holds a whole /64), so made-up
+credentials never choose their own bucket. It is identity for limiting only:
+the backend still authenticates every request.
 
-Convex answers at `POST /edge/v1/identity` (`packages/convex/edgeIdentity.ts`),
-a read-only lookup signed with the shared files signing secret over its own
-`edge-identity` payload (`@teak/files-protocol`). The Worker sends a key's
-SHA-256 digest, never the key; Convex knows a key by the digest its validation
-caches in `apiKeyAuthCache`. Answers are cached in the `EDGE_IDENTITY` KV
-namespace for five minutes, or a minute for an unknown credential, so a new
-key is recognized within a minute. Revoking, rotating or deleting a key, an
-account deletion, and disconnecting an OAuth app ask the Worker to forget the
-entries at once (the `purge-edge-identity` op, which accepts only `key:` and
-`workos:` entries and does nothing where `EDGE_IDENTITY` isn't bound); the
-five-minute expiry is the backstop if that call fails. A failed lookup, or a
-failed KV read, is not cached.
+The edge asks the backend it proxies to. With `TEAK_API_EDGE` bound it calls
+teak-api's `EdgeRouter.identity` over the binding
+(`apps/api-worker/src/auth/edgeIdentity.ts`), which answers from D1
+`teak-global` with the same code that checks the request when it arrives: an
+API key as `/v1` takes it (`usableKeyOwner` in `src/auth/v1Caller.ts`), a
+WorkOS user as a Connect token's owner is found (`resolveConnectOwner` in
+`src/auth/connect.ts`). The lookup writes nothing, so it neither stamps a
+key's use nor spends what it has left. The key goes over the binding, which
+never leaves Cloudflare and carries the request's own `Authorization` anyway.
+On a self-hosted deployment, which has no teak-api, Convex answers at
+`POST /edge/v1/identity` (`packages/convex/edgeIdentity.ts`), a read-only
+lookup signed with the shared files signing secret over its own
+`edge-identity` payload (`@teak/files-protocol`); the Worker sends it a key's
+SHA-256 digest, never the key, and Convex knows a key by the digest its
+validation caches in `apiKeyAuthCache`.
+
+Answers are cached in the `EDGE_IDENTITY` KV namespace by the key's digest or
+the WorkOS user, for five minutes, or a minute for an unknown credential, so
+a new key is recognized within a minute. Revoking, rotating or deleting a
+key, an account deletion, and disconnecting an OAuth app ask the Worker to
+forget the entries at once (the `purge-edge-identity` op, which accepts only
+`key:` and `workos:` entries and does nothing where `EDGE_IDENTITY` isn't
+bound); the five-minute expiry is the backstop if that call fails. A failed
+or timed-out lookup (two seconds), or a failed KV read, is not cached.
 
 ### Edge rate limits
 

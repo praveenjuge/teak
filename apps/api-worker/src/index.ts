@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isVaultName, type WorkflowRpcResponse } from "@teak/files-protocol";
 import { createApp } from "./app";
+import { resolveEdgeIdentity } from "./auth/edgeIdentity";
 import { handleSweepBatch, runBackgroundCrons } from "./background/sweeps";
 import type { Env } from "./env";
 import type { InboundAnswer } from "./inbound/ingest";
@@ -18,6 +19,11 @@ const app = createApp();
 export class EdgeRouter extends WorkerEntrypoint<Env> {
   override async fetch(request: Request): Promise<Response> {
     return await app.fetch(request, this.env, this.ctx);
+  }
+
+  /** Who the edge charges a request's rate limits to (src/auth/edgeIdentity.ts). */
+  async identity(lookup: unknown): Promise<string | null> {
+    return await resolveEdgeIdentity(this.env, lookup);
   }
 }
 

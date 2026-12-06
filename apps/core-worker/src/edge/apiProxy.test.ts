@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { TEAK_API_EDGE_ORIGIN } from "@teak/files-protocol";
 import { unstable_readConfig } from "wrangler";
 import {
   API_PROXY_DOCUMENT_TTL_SECONDS,
@@ -97,10 +98,7 @@ const FORMER_DOCS_REWRITES = [
     "/.well-known/oauth-protected-resource",
     "/.well-known/oauth-protected-resource/mcp",
   ].map((path) => ({ source: path, destination: path })),
-].map(({ source, destination }) => ({
-  source,
-  destination: `https://uncommon-ladybug-882.convex.site${destination}`,
-}));
+];
 
 describe("parity with the docs site's former rewrites", () => {
   const rewrites = FORMER_DOCS_REWRITES.map((rewrite) => ({
@@ -108,30 +106,43 @@ describe("parity with the docs site's former rewrites", () => {
     destination: rewrite.destination.replace(":path*", "v1/cards"),
   }));
 
-  test("the production Worker forwards to the origin the rewrites used", () => {
-    const origins = new Set(
-      FORMER_DOCS_REWRITES.map((rewrite) => new URL(rewrite.destination).origin)
+  test("the production Worker sends them to teak-api, never Convex", () => {
+    expect(prodConfig.services).toContainEqual(
+      expect.objectContaining({
+        binding: "TEAK_API_EDGE",
+        service: "teak-api",
+        entrypoint: "EdgeRouter",
+      })
     );
-    expect([...origins]).toEqual([String(prodConfig.vars.API_UPSTREAM_ORIGIN)]);
+    expect(prodConfig.vars.API_UPSTREAM_ORIGIN).toBeUndefined();
     expect(prodConfig.vars.API_PUBLIC_HOST).toBe("teakvault.com");
   });
 
-  test.each(rewrites)("$source reaches $destination", async (rewrite) => {
-    const { calls, fetcher } = upstream();
-    const env = {
-      API_PUBLIC_HOST: String(prodConfig.vars.API_PUBLIC_HOST),
-      API_UPSTREAM_ORIGIN: String(prodConfig.vars.API_UPSTREAM_ORIGIN),
-    };
-    const response = await proxy(
-      new Request(`https://teakvault.com${rewrite.source}?limit=5`),
-      { fetcher },
-      env
-    );
-    expect(response?.status).toBe(200);
-    expect(calls.map((call) => call.url)).toEqual([
-      `${rewrite.destination}?limit=5`,
-    ]);
-  });
+  test.each(rewrites)(
+    "$source reaches teak-api at $destination",
+    async (rewrite) => {
+      const urls: string[] = [];
+      const edge: TeakApiEdge = {
+        fetch: (request) => {
+          urls.push(request.url);
+          return Promise.resolve(Response.json({ ok: true }));
+        },
+        identity: () => Promise.resolve(null),
+      };
+      const response = await proxy(
+        new Request(`https://teakvault.com${rewrite.source}?limit=5`),
+        {},
+        {
+          API_PUBLIC_HOST: String(prodConfig.vars.API_PUBLIC_HOST),
+          TEAK_API_EDGE: edge,
+        }
+      );
+      expect(response?.status).toBe(200);
+      expect(urls).toEqual([
+        `${TEAK_API_EDGE_ORIGIN}${rewrite.destination}?limit=5`,
+      ]);
+    }
+  );
 
   test.each(rewrites)("a production route catches $source", (rewrite) => {
     const routePatterns = (prodConfig.routes ?? []).flatMap((route) =>
@@ -655,6 +666,7 @@ describe("with teak-api bound", () => {
         });
         return respond();
       },
+      identity: () => Promise.resolve(null),
     };
     return { env: { ...ENV, TEAK_API_EDGE: edge }, forwarded };
   };
@@ -768,7 +780,10 @@ describe("with teak-api bound", () => {
   test("answers 502 in the API's error shape when teak-api fails", async () => {
     const env: ApiProxyEnv = {
       ...ENV,
-      TEAK_API_EDGE: { fetch: () => Promise.reject(new Error("down")) },
+      TEAK_API_EDGE: {
+        fetch: () => Promise.reject(new Error("down")),
+        identity: () => Promise.resolve(null),
+      },
     };
     const response = await proxy(
       new Request("https://teakvault.com/api/v1/cards"),
