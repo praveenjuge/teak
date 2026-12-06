@@ -9,7 +9,6 @@
 
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { normalizeConvexSiteUrl } from "@teak/files-protocol";
 
 const WORKER_DIR = join(import.meta.dir, "../../apps/core-worker");
 export const SELF_HOST_DIR = join(WORKER_DIR, "self-host");
@@ -29,17 +28,20 @@ export const API_ROUTE_PATHS = [
   "/.well-known/teak-oauth-clients.json*",
 ] as const;
 
-const REQUIRED_KEYS = ["CONVEX_SITE_URLS", "FILES_PUBLIC_ORIGIN"] as const;
+const REQUIRED_KEYS = ["FILES_PUBLIC_ORIGIN"] as const;
 const OPTIONAL_KEYS = [
   "API_PUBLIC_HOST",
-  "API_UPSTREAM_ORIGIN",
   "API_WORKOS_ISSUER",
   "INBOUND_EMAIL_DOMAIN",
   "POSTHOG_PROJECT_TOKEN",
   "AI_GATEWAY_ID",
 ] as const;
 // Keys an older self-host/.env may still hold; the deploy ignores them.
-const RETIRED_KEYS: readonly string[] = ["ANALYTICS_ACCOUNT_ID"];
+const RETIRED_KEYS: readonly string[] = [
+  "ANALYTICS_ACCOUNT_ID",
+  "API_UPSTREAM_ORIGIN",
+  "CONVEX_SITE_URLS",
+];
 export const SELF_HOST_KEYS: readonly string[] = [
   ...REQUIRED_KEYS,
   ...OPTIONAL_KEYS,
@@ -127,25 +129,11 @@ export const planSelfHostDeploy = (
     throw new Error(`self-host/.env is missing ${missing.join(", ")}`);
   }
 
-  const convexSiteUrls = (values.CONVEX_SITE_URLS ?? "")
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter(Boolean)
-    .map((entry) => {
-      const origin = normalizeConvexSiteUrl(entry);
-      if (!origin) {
-        throw new Error(
-          `CONVEX_SITE_URLS must list Convex HTTP actions origins, got "${entry}"`
-        );
-      }
-      return origin;
-    });
   const filesOrigin = httpsOrigin(
     "FILES_PUBLIC_ORIGIN",
     values.FILES_PUBLIC_ORIGIN ?? ""
   );
   const vars: Record<string, string> = {
-    CONVEX_SITE_URLS: convexSiteUrls.join(","),
     FILES_PUBLIC_ORIGIN: filesOrigin,
   };
 
@@ -161,18 +149,13 @@ export const planSelfHostDeploy = (
       );
     }
     vars.API_PUBLIC_HOST = apiHost;
-    vars.API_UPSTREAM_ORIGIN = values.API_UPSTREAM_ORIGIN
-      ? httpsOrigin("API_UPSTREAM_ORIGIN", values.API_UPSTREAM_ORIGIN)
-      : (convexSiteUrls[0] ?? "");
     vars.API_WORKOS_ISSUER = httpsOrigin(
       "API_WORKOS_ISSUER",
       values.API_WORKOS_ISSUER
     );
     routes.push(...API_ROUTE_PATHS.map((path) => `${apiHost}${path}`));
-  } else if (values.API_UPSTREAM_ORIGIN || values.API_WORKOS_ISSUER) {
-    throw new Error(
-      "API_UPSTREAM_ORIGIN and API_WORKOS_ISSUER take effect only with API_PUBLIC_HOST"
-    );
+  } else if (values.API_WORKOS_ISSUER) {
+    throw new Error("API_WORKOS_ISSUER takes effect only with API_PUBLIC_HOST");
   }
 
   if (values.INBOUND_EMAIL_DOMAIN) {

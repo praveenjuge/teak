@@ -1,12 +1,10 @@
 import { InvalidCursorError } from "./appApi";
 
-// teak-api's pagination cursors. Convex's are opaque to teak-api, so a
-// cursor Convex wrote is refused as invalid (the app starts the list again,
-// as it does when Convex refuses one) and teak-api writes its own: `tk1.`
-// and base64 JSON of where the page stopped, usually the last row's sort
-// key, so the next page starts after it even when rows were added or
-// removed in between. A paginated read answers Convex's
-// `{ page, isDone, continueCursor }`.
+// teak-api's pagination cursors: `tk1.` and base64 JSON of where the page
+// stopped, usually the last row's sort key, so the next page starts after it
+// even when rows were added or removed in between. Any other cursor is
+// refused as invalid, and the app starts the list again. A paginated read
+// answers `{ page, isDone, continueCursor }`.
 
 const PREFIX = "tk1.";
 

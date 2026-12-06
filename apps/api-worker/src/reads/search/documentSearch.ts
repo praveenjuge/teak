@@ -1,11 +1,11 @@
-import { SEARCH_PREFIX_MAX_BYTES } from "@teak/convex/shared/documentText";
-import { buildCardSearchText } from "@teak/convex/shared/search/searchText";
+import { SEARCH_PREFIX_MAX_BYTES } from "@teak/shared/documentText";
+import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {
   SEMANTIC_FALLBACK_MIN_SCORE,
   SEMANTIC_MIN_SCORE,
-} from "@teak/convex/shared/search/semantic";
-import { isCardHidden } from "@teak/convex/shared/tags";
-import { cardSiteHost } from "@teak/convex/shared/utils/urlHost";
+} from "@teak/shared/search/semantic";
+import { isCardHidden } from "@teak/shared/tags";
+import { cardSiteHost } from "@teak/shared/utils/urlHost";
 import { ReadError } from "../appApi";
 import { type CardDoc, readCardTranscript } from "../cards/finish";
 import { scopeArchived } from "../cards/list";
@@ -25,16 +25,16 @@ import {
   searchTextContents,
 } from "./fts";
 
-// Keyword and meaning reads behind search (`search/searchReads.ts` on
-// Convex): search documents found by their text, cards found by their
+// Keyword and meaning reads behind search: search documents found by their
+// text, cards found by their
 // file's or article's text, and cards a cached meaning ranking names.
 // A search reads up to the index's 1,024 results; when it reads them all and
 // fewer cards than it wants pass its filters, it can't tell whether more
-// would, and fails "too broad" as Convex does.
+// would, and fails "too broad".
 
 const SEARCH_TOO_BROAD = "search_too_broad";
 
-/** Convex's `searchTooBroad()`: clients see `INVALID_INPUT` and the message. */
+/** `searchTooBroad()`: clients see `INVALID_INPUT` and the message. */
 export const searchTooBroad = () =>
   new ReadError({
     code: "INVALID_INPUT",
@@ -108,7 +108,7 @@ const keepSearchDocuments = (
       args.searchTexts?.set(card._id, document.searchableText);
     }
   }
-  // Convex checks its 1,024-result cap before probing exhaustion, so a
+  // The 1,024-result cap is checked before probing exhaustion, so a
   // saturated search can't prove every match was examined.
   if (
     documents.length === SEARCH_INDEX_RESULT_LIMIT &&

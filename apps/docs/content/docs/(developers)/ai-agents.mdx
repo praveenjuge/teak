@@ -9,15 +9,13 @@ related:
   - /docs/cli
 ---
 
-Teak gives AI agents a private, lasting memory of the links, notes, files, tags and design references a person saves. Pick how your agent connects below.
+Teak gives AI agents a private, lasting memory of what a person saves: links, notes, files, tags and design references.
 
 ![AI assistants, ChatGPT, scripts and the terminal reach the same Teak library through MCP, the REST API, the SDK and the CLI](../images/ai-agents.webp)
 
 ## When to use Teak
 
-Use Teak when a person wants to keep something past the current conversation: save a link or note, find something collected earlier, organize research with tags, or reach one private library from every app and agent. Don't use it as a scratchpad for throwaway information.
-
-Every route reaches the same cards with the same operations: save, search, read, update, tag, favorite, pin, organize into folders, delete, and sync.
+Use Teak when a person wants to keep something past the conversation, not as a scratchpad. Every route reaches the same cards.
 
 | Use | For | Sign in with |
 | --- | --- | --- |
@@ -27,7 +25,7 @@ Every route reaches the same cards with the same operations: save, search, read,
 | [CLI](/docs/cli) | Shell scripts and coding agents in a terminal | Browser sign-in (`teak login`) or `TEAK_API_KEY` |
 | [WebMCP](/docs/webmcp) | Agents in the signed-in Teak web app | Your browser session |
 
-[Connect your client](/docs/mcp#connect-your-client) has setup for each assistant, including Teak's Claude Code plugin. ChatGPT connectors and Deep Research use Teak's `search` and `fetch` tools.
+[Connect your client](/docs/mcp#connect-your-client) has setup for each assistant, including Teak's Claude Code plugin.
 
 ## What should coding agents read first?
 
@@ -39,8 +37,7 @@ Start with the compact map, then the API or MCP pages as needed:
 
 <Visibility for="agents">
 
-Load these URLs in order before calling Teak tools. Prefer `.md` mirrors for
-the page body without HTML chrome.
+Load these URLs in order before calling Teak tools. Prefer the `.md` mirrors.
 
 </Visibility>
 
@@ -56,13 +53,11 @@ the page body without HTML chrome.
 
 ## Is there an Agent Skill?
 
-Yes. It teaches an agent to save, search, retrieve, update, favorite, pin, delete, and sync Teak cards through the CLI, API, SDK, or MCP server. Install it from [Skills.sh](https://skills.sh/praveenjuge/teak):
+Yes. It teaches an agent which route to use (CLI, API, SDK or MCP), how to sign in, and never to print, store or commit secrets. Install it from [Skills.sh](https://skills.sh/praveenjuge/teak):
 
 ```bash
 npx skills add praveenjuge/teak --skill teak
 ```
-
-It works with Codex, Claude Code, Cursor, GitHub Copilot, Windsurf, and other skill-aware agents, and covers which route to use, how to sign in, and never printing, storing or committing secrets.
 
 <Prompt
   description="Ask the agent to use the Teak skill."
@@ -73,9 +68,4 @@ It works with Codex, Claude Code, Cursor, GitHub Copilot, Windsurf, and other sk
 
 ### Discovery
 
-Agents that discover skills on websites read Teak's index at either address:
-
-- `https://teakvault.com/.well-known/agent-skills/index.json`
-- `https://api.teakvault.com/.well-known/agent-skills/index.json`, which redirects to the first
-
-It lists the `teak` skill with a `sha256:` digest of its `SKILL.md`, so an agent can verify what it downloads.
+The skill index at `https://teakvault.com/.well-known/agent-skills/index.json` (also via `https://api.teakvault.com`) lists the `teak` skill with a `sha256:` digest of its `SKILL.md` to verify downloads.

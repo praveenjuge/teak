@@ -1,13 +1,10 @@
-import { captureEvent } from "@teak/convex/shared/analytics";
-import type { CardType } from "@teak/convex/shared/constants";
-import { isCardHidden } from "@teak/convex/shared/tags";
-import { normalizeHexColor } from "@teak/convex/shared/utils/colorUtils";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
-import {
-  hostForDisplay,
-  normalizeUrlHost,
-} from "@teak/convex/shared/utils/urlHost";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
+import type { CardType } from "@teak/shared/constants";
+import { isCardHidden } from "@teak/shared/tags";
+import { normalizeHexColor } from "@teak/shared/utils/colorUtils";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { hostForDisplay, normalizeUrlHost } from "@teak/shared/utils/urlHost";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { useId, useMemo, useState } from "react";
 import {

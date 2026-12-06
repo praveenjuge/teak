@@ -1,10 +1,10 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
-import { urlHostForDisplay } from "@teak/convex/shared/utils/urlHost";
 import type {
   FilesLinkCheckOutcome,
   FilesLinkCheckResult,
 } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { tryResolveObjectUrl } from "../../reads/cards/fileUrls";
@@ -26,8 +26,7 @@ import { callCoreOp, isCoreConfigured } from "../core";
 // still there: a fresh answer is reused, else one check claims the card,
 // asks the Core Worker (`check-link`) and records what it found. An answer
 // Teak isn't sure of always opens the original. Each step that reads or
-// writes the vault is its own transaction, as each is its own Convex query
-// or mutation.
+// writes the vault is its own transaction.
 
 type CardDoc = Doc<"cards">;
 type LinkCheckDoc = Doc<"linkChecks">;

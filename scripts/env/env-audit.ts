@@ -78,7 +78,6 @@ const SKIP_DIRS = new Set([
   "test-results",
   ".state",
   ".tmp",
-  ".convex",
   ".wrangler",
   ".gradle",
   ".wxt",

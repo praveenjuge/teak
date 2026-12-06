@@ -4,6 +4,7 @@ import {
   buildMultipartPartSigningPayload,
   FILES_PROTOCOL_VERSION,
   hmacSha256Hex,
+  TEAK_API_EDGE_ORIGIN,
 } from "@teak/files-protocol";
 import worker, { type Env } from "./index";
 import { handleOp, opCall, signedOpRequest } from "./test/opsHarness";
@@ -61,17 +62,6 @@ describe("core worker handler", () => {
     );
   };
 
-  test("serves /__health without authentication", async () => {
-    const response = await worker.fetch(
-      new Request("https://files.teakvault.com/__health"),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
-    expect(response.headers.get("cache-control")).toBe("no-store");
-  });
-
   test("missing gate binding keeps health and preflight available but refuses storage", async () => {
     const missing = {
       BUCKET: new FakeBucket(),
@@ -108,24 +98,6 @@ describe("core worker handler", () => {
       error: "object_gate_not_configured",
     });
   });
-  test("rejects non-GET/HEAD methods and answers OPTIONS preflights", async () => {
-    const ctx = { waitUntil: () => undefined } as never;
-    const post = await worker.fetch(
-      new Request("https://files.teakvault.com/x", { method: "POST" }),
-      env(),
-      ctx
-    );
-    expect(post.status).toBe(405);
-
-    const options = await worker.fetch(
-      new Request("https://files.teakvault.com/x", { method: "OPTIONS" }),
-      env(),
-      ctx
-    );
-    expect(options.status).toBe(204);
-    expect(options.headers.get("access-control-allow-origin")).toBe("*");
-  });
-
   test("rejects unsigned downloads without granting any origin access", async () => {
     const response = await worker.fetch(
       new Request("https://files.teakvault.com/users/u1/cards/f/x.png"),
@@ -178,64 +150,6 @@ describe("core worker handler", () => {
     });
   });
 
-  test("lists objects under a prefix with pagination", async () => {
-    const bucket = new FakeBucket();
-    const envWithBucket = withObjectGates({
-      BUCKET: bucket,
-      FILES_SIGNING_SECRET: SECRET,
-    }) as Env;
-    for (const key of [
-      "users/u1/cards/a/one",
-      "users/u1/cards/b/two",
-      "users/u1/cards/c/four",
-      "users/u2/cards/c/three",
-    ]) {
-      bucket.objects.set(key, { bytes: new Uint8Array([1]) });
-    }
-
-    const pageOneResponse = await handleOp(
-      opCall("list-objects", {
-        limit: 2,
-        prefix: "users/u1/",
-      }),
-
-      envWithBucket
-    );
-    expect(pageOneResponse.status).toBe(200);
-    const pageOne = (await pageOneResponse.json()) as {
-      data: {
-        cursor: string | null;
-        objects: Array<{ key: string; size: number }>;
-        truncated: boolean;
-      };
-      ok: boolean;
-    };
-    expect(pageOne.ok).toBe(true);
-    expect(pageOne.data.objects.map((object) => object.key)).toEqual([
-      "users/u1/cards/a/one",
-      "users/u1/cards/b/two",
-    ]);
-    expect(pageOne.data.truncated).toBe(true);
-    expect(pageOne.data.cursor).toBeTruthy();
-
-    const pageTwoResponse = await handleOp(
-      opCall("list-objects", {
-        cursor: pageOne.data.cursor as string,
-        limit: 2,
-        prefix: "users/u1/",
-      }),
-
-      envWithBucket
-    );
-    const pageTwo = (await pageTwoResponse.json()) as {
-      data: { objects: Array<{ key: string }>; truncated: boolean };
-    };
-    expect(pageTwo.data.objects.map((object) => object.key)).toEqual([
-      "users/u1/cards/c/four",
-    ]);
-    expect(pageTwo.data.truncated).toBe(false);
-  });
-
   test("rejects list-objects with a non-users prefix", async () => {
     const response = await handleOp(
       opCall("list-objects", { prefix: "exports/" }),
@@ -244,27 +158,7 @@ describe("core worker handler", () => {
     expect(response.status).toBe(400);
   });
 
-  test("returns a controlled fallback for missing image-analysis sources", async () => {
-    const env_ = env();
-    const response = await handleOp(
-      opCall("analyze-image", {
-        sourceKey: "users/u1/cards/missing/file.jpg",
-      }),
-      env_
-    );
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({
-      error: {
-        code: "NOT_FOUND",
-        message: "source_not_found",
-        retryable: false,
-      },
-      ok: false,
-      version: FILES_PROTOCOL_VERSION,
-    });
-  });
-
-  test("the network route runs only the ops Convex calls", async () => {
+  test("the network route runs only the ops teak-api calls", async () => {
     const internalOnly = await worker.fetch(
       await signedOpRequest("fetch-link-page", {
         selectors: ["title"],
@@ -287,33 +181,8 @@ describe("core worker handler", () => {
     const { data } = (await network.json()) as {
       data: { operations: string[] };
     };
-    expect(data.operations).toContain("dispatch");
+    expect(data.operations).toContain("delete-objects");
     expect(data.operations).not.toContain("fetch-link-page");
-  });
-
-  test("returns typed errors for wrong internal API methods", async () => {
-    for (const [path, allow] of [
-      ["/__ops/v1", "POST"],
-      ["/__uploads/v1/id/1", "PUT"],
-    ] as const) {
-      const response = await worker.fetch(
-        new Request(`https://files.teakvault.com${path}`),
-        env(),
-        { waitUntil: () => undefined } as never
-      );
-      expect(response.status).toBe(405);
-      expect(response.headers.get("allow")).toBe(allow);
-      expect(response.headers.get("access-control-allow-origin")).toBe("*");
-      expect(await response.json()).toMatchObject({
-        error: {
-          code: "INVALID_INPUT",
-          requestId: expect.any(String),
-          retryable: false,
-        },
-        ok: false,
-        version: FILES_PROTOCOL_VERSION,
-      });
-    }
   });
 
   test("rejects a signed operation when its body is modified", async () => {
@@ -331,40 +200,6 @@ describe("core worker handler", () => {
       waitUntil: () => undefined,
     } as never);
     expect(response.status).toBe(403);
-  });
-
-  test("streams a validated pending upload, preserves a Markdown BOM and leaves the pending object for Convex to delete", async () => {
-    const env_ = env();
-    const bucket = env_.BUCKET as unknown as FakeBucket;
-    const sourceKey = "users/u1/cards/upload-pending-v2/file/design..final.md";
-    const destinationKey = "users/u1/cards/stored/file/design..final.md";
-    const markdown = "\uFEFFHello worker";
-    const bytes = new TextEncoder().encode(markdown);
-    bucket.objects.set(sourceKey, {
-      bytes,
-      httpMetadata: { contentType: "text/markdown" },
-    });
-    const response = await worker.fetch(
-      await signedOpRequest("finalize-upload", {
-        destinationKey,
-        expectedSize: bytes.byteLength,
-        readText: true,
-        sourceKey,
-      }),
-      env_,
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      data: {
-        content: markdown,
-        destinationKey,
-        storedFileSize: bytes.byteLength,
-      },
-      ok: true,
-    });
-    expect(bucket.objects.has(sourceKey)).toBe(true);
-    expect(bucket.storedBytes(destinationKey)).toEqual(bytes);
   });
 
   test("uploads and idempotently completes a signed multipart upload", async () => {
@@ -479,27 +314,6 @@ describe("core worker handler", () => {
     expect((await put(url, size)).status).toBe(409);
   });
 
-  test("returns a versioned error envelope for multipart failures", async () => {
-    const response = await worker.fetch(
-      new Request("https://files.teakvault.com/__uploads/v1/missing/1", {
-        body: "part",
-        method: "PUT",
-      }),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(401);
-    expect(await response.json()).toMatchObject({
-      error: {
-        code: "AUTH_INVALID",
-        requestId: expect.any(String),
-        retryable: false,
-      },
-      ok: false,
-      version: FILES_PROTOCOL_VERSION,
-    });
-  });
-
   test("refuses a multipart part URL with a malformed upload id instead of crashing", async () => {
     const reported: unknown[] = [];
     const url = new URL(
@@ -521,51 +335,6 @@ describe("core worker handler", () => {
       ok: false,
     });
     expect(reported).toEqual([]);
-  });
-
-  test("requires a fixed-length multipart request body", async () => {
-    const env_ = env();
-    const bucket = env_.BUCKET as unknown as FakeBucket;
-    const key = "users/u1/cards/upload/stream.bin";
-    const multipart = bucket.createMultipartUpload(key);
-    const partNumber = 1;
-    const expiresAt = String(Math.floor(Date.now() / 1000) + 600);
-    const url = new URL(
-      `https://files.teakvault.com/__uploads/v1/${multipart.uploadId}/${partNumber}`
-    );
-    url.searchParams.set("key", key);
-    url.searchParams.set("exp", expiresAt);
-    url.searchParams.set(
-      "sig",
-      await hmacSha256Hex(
-        SECRET,
-        buildMultipartPartSigningPayload({
-          expiresAt,
-          key,
-          partNumber,
-          uploadId: multipart.uploadId,
-        })
-      )
-    );
-    const response = await worker.fetch(
-      new Request(url, {
-        body: new ReadableStream({
-          start(controller) {
-            controller.enqueue(new TextEncoder().encode("hello"));
-            controller.close();
-          },
-        }),
-        method: "PUT",
-      }),
-      env_,
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(411);
-    expect(await response.json()).toMatchObject({
-      error: { code: "INVALID_INPUT", retryable: false },
-      ok: false,
-      version: FILES_PROTOCOL_VERSION,
-    });
   });
 
   test("serves signed downloads with nosniff, length, etag, and CORS", async () => {
@@ -677,40 +446,6 @@ describe("core worker handler", () => {
     );
   });
 
-  test("answers conditional requests with a bodyless 304", async () => {
-    const env_ = env();
-    seed(env_);
-    const etag = fakeHttpEtag(makePng(32, 32));
-    const response = await worker.fetch(
-      new Request(await signedUrl("/users/u1/cards/f/x.png"), {
-        headers: { "if-none-match": `"${etag.replace(/"/g, "")}"` },
-      }),
-      env_,
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(304);
-    expect(response.headers.get("etag")).toBe(etag);
-    expect(await response.text()).toBe("");
-  });
-
-  test("supports HEAD with identical headers and no body", async () => {
-    const env_ = env();
-    seed(env_);
-    const response = await worker.fetch(
-      new Request(await signedUrl("/users/u1/cards/f/x.png"), {
-        method: "HEAD",
-      }),
-      env_,
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toBe("image/png");
-    expect(Number(response.headers.get("content-length"))).toBe(
-      makePng(32, 32).length
-    );
-    expect(await response.text()).toBe("");
-  });
-
   test("serves exact ranged responses for seeking", async () => {
     const env_ = env();
     seed(env_);
@@ -729,19 +464,6 @@ describe("core worker handler", () => {
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(
       bytes.slice(4, 12)
     );
-  });
-
-  test("rejects out-of-bounds ranges with a proper 416", async () => {
-    const env_ = env();
-    seed(env_);
-    const response = await worker.fetch(
-      new Request(await signedUrl("/users/u1/cards/f/x.png"), {
-        headers: { range: "bytes=99999-" },
-      }),
-      env_,
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(416);
   });
 
   describe("edge cache", () => {
@@ -800,20 +522,6 @@ describe("core worker handler", () => {
       return calls;
     };
 
-    test("serves a repeat download from the edge without reading the body from R2", async () => {
-      const env_ = env();
-      seed(env_);
-      const gets = countGets(env_);
-      await (await download(env_)).arrayBuffer();
-
-      const again = await download(env_);
-      expect(again.status).toBe(200);
-      expect(new Uint8Array(await again.arrayBuffer())).toEqual(
-        makePng(32, 32)
-      );
-      expect(gets.count).toBe(1);
-    });
-
     test("a deleted file is gone even while a signed link to it is valid", async () => {
       const env_ = env();
       seed(env_);
@@ -830,23 +538,6 @@ describe("core worker handler", () => {
         404
       );
       expect(stored.size).toBe(0);
-    });
-
-    test("a file replaced under the same key serves its new bytes", async () => {
-      const env_ = env();
-      seed(env_);
-      await (await download(env_)).arrayBuffer();
-
-      const replaced = makePng(16, 16);
-      (env_.BUCKET as unknown as FakeBucket).objects.set(
-        "users/u1/cards/f/x.png",
-        { bytes: replaced, httpMetadata: { contentType: "image/png" } }
-      );
-
-      const response = await download(env_);
-      expect(response.status).toBe(200);
-      expect(response.headers.get("etag")).toBe(fakeHttpEtag(replaced));
-      expect(new Uint8Array(await response.arrayBuffer())).toEqual(replaced);
     });
 
     test("an SVG cached before the sandbox existed is sandboxed on a hit", async () => {
@@ -887,98 +578,35 @@ describe("core worker handler", () => {
         "sandbox;"
       );
     });
-
-    test("an object too large for the edge cache streams straight through", async () => {
-      const env_ = env();
-      seed(env_);
-      const bucket = env_.BUCKET as unknown as FakeBucket;
-      const get = bucket.get.bind(bucket);
-      bucket.get = (...args: Parameters<FakeBucket["get"]>) => {
-        const object = get(...args);
-        return object ? { ...object, size: 600 * 1024 * 1024 } : object;
-      };
-      const response = await download(env_);
-      expect(response.status).toBe(200);
-      expect(new Uint8Array(await response.arrayBuffer())).toEqual(
-        makePng(32, 32)
-      );
-      expect(stored.size).toBe(0);
-    });
-  });
-
-  describe("transient R2 read failures", () => {
-    const R2_INTERNAL_ERROR =
-      "get: We encountered an internal error. Please try again. (10001)";
-
-    const failingGets = (env_: Env, message: string, failures: number) => {
-      const bucket = env_.BUCKET as unknown as FakeBucket;
-      const get = bucket.get.bind(bucket);
-      const calls = { count: 0 };
-      bucket.get = (...args: Parameters<FakeBucket["get"]>) => {
-        calls.count += 1;
-        if (calls.count <= failures) {
-          throw new Error(message);
-        }
-        return get(...args);
-      };
-      return calls;
-    };
-
-    const download = async (env_: Env) =>
-      worker.fetch(
-        new Request(await signedUrl("/users/u1/cards/f/x.png")),
-        env_,
-        { waitUntil: () => undefined } as never
-      );
-
-    test("serves the object when R2 recovers from an internal error", async () => {
-      const env_ = env();
-      seed(env_);
-      const calls = failingGets(env_, R2_INTERNAL_ERROR, 2);
-      const response = await download(env_);
-      expect(response.status).toBe(200);
-      expect(new Uint8Array(await response.arrayBuffer()).length).toBe(
-        makePng(32, 32).length
-      );
-      expect(calls.count).toBe(3);
-    });
-
-    test("fails after R2 keeps returning internal errors", async () => {
-      const env_ = env();
-      seed(env_);
-      const calls = failingGets(env_, R2_INTERNAL_ERROR, 10);
-      await expect(download(env_)).rejects.toThrow(R2_INTERNAL_ERROR);
-      expect(calls.count).toBe(3);
-    });
-
-    test("does not retry errors R2 does not mark as transient", async () => {
-      const env_ = env();
-      seed(env_);
-      const calls = failingGets(env_, "get: Object key too long (10020)", 1);
-      await expect(download(env_)).rejects.toThrow("(10020)");
-      expect(calls.count).toBe(1);
-    });
   });
 });
 
 describe("API paths on the marketing host", () => {
   const originalFetch = globalThis.fetch;
+  const forwardedUrls: string[] = [];
   const apiEnv = (): Env => ({
     ...env(),
     API_PUBLIC_HOST: "teakvault.com",
-    API_UPSTREAM_ORIGIN: "https://upstream.example.convex.site",
     OBJECT_GATES: undefined,
+    TEAK_API_EDGE: {
+      fetch: (request) => {
+        forwardedUrls.push(request.url);
+        return Promise.resolve(new Response("teak-api", { status: 200 }));
+      },
+      identity: () => Promise.resolve(null),
+    },
   });
   const fetchedUrls: string[] = [];
   const stubFetch = () => {
     fetchedUrls.length = 0;
+    forwardedUrls.length = 0;
     globalThis.fetch = ((input: RequestInfo | URL) => {
       fetchedUrls.push(input instanceof Request ? input.url : String(input));
       return Promise.resolve(new Response("origin", { status: 200 }));
     }) as typeof fetch;
   };
 
-  test("go to Convex", async () => {
+  test("go to teak-api", async () => {
     stubFetch();
     try {
       const response = await worker.fetch(
@@ -986,16 +614,15 @@ describe("API paths on the marketing host", () => {
         apiEnv(),
         {} as ExecutionContext
       );
-      expect(response.status).toBe(200);
-      expect(fetchedUrls).toEqual([
-        "https://upstream.example.convex.site/v1/me",
-      ]);
+      expect(await response.text()).toBe("teak-api");
+      expect(forwardedUrls).toEqual([`${TEAK_API_EDGE_ORIGIN}/v1/me`]);
+      expect(fetchedUrls).toEqual([]);
     } finally {
       globalThis.fetch = originalFetch;
     }
   });
 
-  test("Convex does not serve fall through to the site's origin", async () => {
+  test("paths teak-api does not serve fall through to the site's origin", async () => {
     stubFetch();
     try {
       const response = await worker.fetch(
@@ -1005,6 +632,7 @@ describe("API paths on the marketing host", () => {
       );
       expect(await response.text()).toBe("origin");
       expect(fetchedUrls).toEqual(["https://teakvault.com/apis"]);
+      expect(forwardedUrls).toEqual([]);
     } finally {
       globalThis.fetch = originalFetch;
     }

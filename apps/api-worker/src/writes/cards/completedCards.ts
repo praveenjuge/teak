@@ -1,24 +1,24 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { DefaultCardDef } from "@teak/convex/shared/onboarding/cards";
+import type { Doc } from "@teak/shared/model";
+import type { DefaultCardDef } from "@teak/shared/onboarding/cards";
 import {
   buildInitialProcessingStatus,
   type ProcessingStatus,
   stageCompleted,
-} from "@teak/convex/shared/processingStatus";
-import { buildColorFacets } from "@teak/convex/shared/utils/colorUtils";
+} from "@teak/shared/processingStatus";
+import { buildColorFacets } from "@teak/shared/utils/colorUtils";
 import { storeCardTranscript } from "../../background/processing/textContents";
 import type { WriteContext } from "../context";
 import { queueCardProcessing } from "../outbox";
 import { insertCard, type NewCard } from "./cardWrites";
 import { ensureCardUsageShards } from "./usage";
 
-// Convex's `insertCompletedCards` (`card/defaultCards.ts`): finished cards,
+// `insertCompletedCards`: finished cards,
 // shown complete at once, for a new account's getting-started set
 // (src/background/onboarding.ts) and the dev seed packs (src/devSeed).
 
 type CardDoc = Doc<"cards">;
 
-/** Convex's `DevScenarioCardDef`: a card to insert finished. */
+/** A card to insert finished. */
 export interface CompletedCardDef extends DefaultCardDef {
   aiOcrText?: string;
   completedAt?: number;

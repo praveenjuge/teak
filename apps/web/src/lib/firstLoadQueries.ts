@@ -1,8 +1,8 @@
-import { api } from "@teak/convex";
-import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/convex/shared";
-import { TAGS_PATH } from "@teak/convex/shared/webRoutes";
-import type { FunctionReference } from "convex/server";
-import type { JSONValue } from "convex/values";
+import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
+import type { FunctionRef } from "@teak/shared/appApi";
+import { api } from "@teak/shared/appApi";
+import { TAGS_PATH } from "@teak/shared/webRoutes";
+import type { JSONValue } from "@teak/shared/wireValue";
 import { initialCardsSearchQueryArgs } from "./cardsSearchState";
 import { type FolderSummary, folderIdForPath } from "./folders";
 import { ADD_TO_FOLDER_PARAM } from "./libraryUrl";
@@ -16,7 +16,7 @@ import {
 
 export interface FirstLoadQuery {
   args: Record<string, unknown>;
-  query: FunctionReference<"query">;
+  query: FunctionRef<"query">;
 }
 
 export interface FirstLoadContext {

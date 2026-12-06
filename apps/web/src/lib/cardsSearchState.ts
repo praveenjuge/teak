@@ -1,4 +1,3 @@
-import type { Id } from "@teak/convex/_generated/dataModel";
 import {
   classifySearchToken,
   combineSearchQueries,
@@ -12,12 +11,13 @@ import {
   searchExpressionParts,
   semanticRequestFor,
   type TimeFilter,
-} from "@teak/convex/shared";
+} from "@teak/shared";
 import type {
   CardType,
   ColorHueBucket,
   VisualStyle,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
+import type { Id } from "@teak/shared/model";
 import { type LibraryView, libraryViewFlags } from "./libraryViews";
 import {
   comparableSearch,

@@ -66,7 +66,7 @@ class SignInException(
             SignInException("Unable to connect. Please try again.", cause, UiText.of("native.errors.connectFailed"))
 
         fun vaultUnavailable(cause: Throwable? = null) =
-            SignInException(ConvexUserBootstrap.UNABLE_TO_OPEN_VAULT, cause, UiText.of("native.errors.vaultUnavailable"))
+            SignInException(DefaultUserBootstrap.UNABLE_TO_OPEN_VAULT, cause, UiText.of("native.errors.vaultUnavailable"))
 
         fun verifyEmail() = SignInException("Verify your email before opening your vault.", text = UiText.of("native.errors.verifyEmail"))
 

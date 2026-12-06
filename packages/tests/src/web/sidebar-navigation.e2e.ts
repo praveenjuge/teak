@@ -107,6 +107,7 @@ test("the collapsed sidebar is remembered across reloads", async ({
   await expect(screen.getByRole("button", "Keep sidebar open")).toBeVisible();
   await expect(screen.getByRole("button", "Toggle sidebar")).toHaveCount(0);
   await reloadApp(browser);
+  await expectVault({ browser, screen });
   await expect(sidebar).toHaveAttribute("data-state", "collapsed");
   await screen.getByRole("link", "Trash").click();
   await expect(screen.getByPlaceholder("Search Trash")).toBeVisible();

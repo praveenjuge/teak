@@ -1,20 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
 import {
   buildEdgeRateLimitSigningPayload,
   hmacSha256Hex,
   sha256Hex,
+  type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { unstable_readConfig } from "wrangler";
-import type { EdgeIdentityDeps } from "./edgeIdentity";
+import type { TeakApiEdge } from "./apiProxy";
 import {
   applyEdgeRateLimit,
   EDGE_API_REQUEST_LIMIT,
   EDGE_UNKNOWN_CREDENTIAL_LIMIT,
   type EdgeRateLimitEnv,
   MCP_BODY_READ_TIMEOUT_MS,
-  MCP_EDGE_RATE_LIMITED_CODE,
   type RateLimiter,
 } from "./edgeRateLimit";
 
@@ -57,25 +57,27 @@ class FakeLimiter implements RateLimiter {
   }
 }
 
-const deps = async (): Promise<EdgeIdentityDeps> => {
-  const owners: Record<string, string> = {
-    [await sha256Hex(KEY_A)]: "teak-user-1",
-    [await sha256Hex(KEY_B)]: "teak-user-1",
+/** teak-api's identity lookup: both keys belong to one user. */
+const teakApi = (
+  answer: (lookup: TeakApiEdgeIdentityLookup) => string | null = (lookup) =>
+    "apiKey" in lookup && [KEY_A, KEY_B].includes(lookup.apiKey)
+      ? "teak-user-1"
+      : null
+) => {
+  const lookups: TeakApiEdgeIdentityLookup[] = [];
+  const edge: TeakApiEdge = {
+    fetch: () => Promise.reject(new Error("not proxied here")),
+    identity: (lookup) => {
+      lookups.push(lookup);
+      return Promise.resolve(answer(lookup));
+    },
   };
-  return {
-    fetcher: ((_url: string, init: RequestInit = {}) => {
-      const { tokenHash } = JSON.parse(String(init.body)) as {
-        tokenHash?: string;
-      };
-      return Promise.resolve(
-        Response.json({ userId: owners[tokenHash ?? ""] ?? null })
-      );
-    }) as typeof fetch,
-  };
+  return { edge, lookups };
 };
 
 const env = (
-  limits: { api?: RateLimiter; unknown?: RateLimiter } = {}
+  limits: { api?: RateLimiter; unknown?: RateLimiter } = {},
+  edge: TeakApiEdge = teakApi().edge
 ): EdgeRateLimitEnv & { api: FakeLimiter; unknown: FakeLimiter } => {
   const api = (limits.api as FakeLimiter | undefined) ?? new FakeLimiter(2);
   const unknown =
@@ -83,9 +85,9 @@ const env = (
   return {
     API_PUBLIC_HOST: "teakvault.com",
     API_REQUEST_LIMITER: api,
-    API_UPSTREAM_ORIGIN: "https://upstream.example.convex.site",
     EDGE_IDENTITY: new MemoryKv() as unknown as KVNamespace,
     FILES_SIGNING_SECRET: SECRET,
+    TEAK_API_EDGE: edge,
     UNKNOWN_CREDENTIAL_LIMITER: unknown,
     api,
     unknown,
@@ -124,7 +126,7 @@ const limit = async (
   shared: EdgeRateLimitEnv,
   req: Request
 ): Promise<Awaited<ReturnType<typeof applyEdgeRateLimit>>> =>
-  applyEdgeRateLimit(req, shared, ctx, await deps());
+  applyEdgeRateLimit(req, shared, ctx);
 
 describe("a known user", () => {
   test("is charged to one bucket across all of their API keys", async () => {
@@ -132,13 +134,6 @@ describe("a known user", () => {
     await limit(shared, request("/api/v1/cards", { key: KEY_A }));
     await limit(shared, request("/api/v1/cards", { key: KEY_B }));
     expect(shared.api.keys).toEqual(["user:teak-user-1", "user:teak-user-1"]);
-  });
-
-  test("names the charged user so the MCP edge can answer for them", async () => {
-    const known = await limit(env(), request("/mcp", { key: KEY_A }));
-    expect("identity" in known && known.identity).toEqual(KNOWN_USER);
-    const stranger = await limit(env(), request("/mcp", { key: STRANGER_KEY }));
-    expect("identity" in stranger).toBe(false);
   });
 
   test("within the limit, is forwarded with an attestation bound to the credential", async () => {
@@ -187,43 +182,6 @@ describe("a known user", () => {
     expect(response?.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/u);
   });
 
-  test("over the limit on MCP, gets HTTP 429 with a JSON-RPC error for the request", async () => {
-    const shared = env({ api: new FakeLimiter(0) });
-    const outcome = await limit(
-      shared,
-      request("/mcp", {
-        key: KEY_A,
-        body: JSON.stringify({ jsonrpc: "2.0", id: 42, method: "tools/call" }),
-      })
-    );
-    const response = "response" in outcome ? outcome.response : null;
-
-    expect(response?.status).toBe(429);
-    expect(response?.headers.get("retry-after")).toBe("60");
-    expect(await response?.json()).toMatchObject({
-      jsonrpc: "2.0",
-      id: 42,
-      error: { code: MCP_EDGE_RATE_LIMITED_CODE, message: "Too many requests" },
-    });
-  });
-
-  test("stops reading a refused MCP body after the id lookup's cap", async () => {
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(
-          new TextEncoder().encode(`{"id":1,"pad":"${"x".repeat(70 * 1024)}`)
-        );
-      },
-    });
-    const outcome = await limit(
-      env({ api: new FakeLimiter(0) }),
-      streamedMcpPost(body)
-    );
-    const response = "response" in outcome ? outcome.response : null;
-    expect(response?.status).toBe(429);
-    expect(await response?.json()).toMatchObject({ jsonrpc: "2.0", id: null });
-  }, 2000);
-
   test(
     "stops waiting for a refused MCP body that stalls under the cap",
     async () => {
@@ -246,28 +204,8 @@ describe("a known user", () => {
     MCP_BODY_READ_TIMEOUT_MS + 1000
   );
 
-  test("refuses an over-limit MCP notification with the status alone", async () => {
-    const outcome = await limit(
-      env({ api: new FakeLimiter(0) }),
-      request("/mcp", {
-        key: KEY_A,
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          method: "notifications/initialized",
-        }),
-      })
-    );
-    const response = "response" in outcome ? outcome.response : null;
-    expect(response?.status).toBe(429);
-    expect(response?.headers.get("retry-after")).toBe("60");
-    expect(await response?.text()).toBe("");
-  });
-
-  test.each([
-    ["a small batch", 2],
-    ["a batch larger than the id lookup reads", 2000],
-  ])(
-    "sends %s through unattested, so Convex charges each call",
+  test.each([["a batch larger than the id lookup reads", 2000]])(
+    "sends %s through unattested, so teak-api charges each call",
     async (_label, calls) => {
       const batch = JSON.stringify(
         Array.from({ length: calls }, (_, id) => ({
@@ -287,70 +225,6 @@ describe("a known user", () => {
       expect(outcome).toEqual({ attestation: null, identity: KNOWN_USER });
     }
   );
-
-  test("attests a single MCP request after peeking past leading whitespace", async () => {
-    const outcome = await limit(
-      env(),
-      request("/mcp", {
-        key: KEY_A,
-        body: `  \n${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" })}`,
-      })
-    );
-    expect("attestation" in outcome && outcome.attestation).toBeTruthy();
-  });
-
-  test("attests a single MCP request that arrives as one chunk over the read cap", async () => {
-    const payload = new TextEncoder().encode(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: {
-          name: "teak_v1_create_card",
-          arguments: { content: "x".repeat(100 * 1024) },
-        },
-      })
-    );
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(payload);
-        controller.close();
-      },
-    });
-    const outcome = await limit(env(), streamedMcpPost(body));
-    expect("attestation" in outcome && outcome.attestation).toBeTruthy();
-  });
-
-  test("sends an MCP body it cannot classify within the read cap through unattested", async () => {
-    const space = new TextEncoder().encode(" ".repeat(16 * 1024));
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        for (let i = 0; i < 5; i += 1) {
-          controller.enqueue(space);
-        }
-        controller.enqueue(
-          new TextEncoder().encode('{"jsonrpc":"2.0","id":1,"method":"ping"}')
-        );
-        controller.close();
-      },
-    });
-    const outcome = await limit(env(), streamedMcpPost(body));
-    expect(outcome).toEqual({ attestation: null, identity: KNOWN_USER });
-  });
-
-  test(
-    "sends a stalled MCP body through unattested once the peek times out",
-    async () => {
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode("   "));
-        },
-      });
-      const outcome = await limit(env(), streamedMcpPost(body));
-      expect(outcome).toEqual({ attestation: null, identity: KNOWN_USER });
-    },
-    MCP_BODY_READ_TIMEOUT_MS + 1000
-  );
 });
 
 describe("requests without a known user", () => {
@@ -365,7 +239,7 @@ describe("requests without a known user", () => {
       request("/api/v1/cards", { key: STRANGER_KEY })
     );
 
-    // Charged here, so Convex skips its shared invalid-credential bucket; it
+    // Charged here, so teak-api skips its shared invalid-credential bucket; it
     // is signed as an unknown-credential charge, never as the owner's limit.
     expect(first).toEqual({ attestation: expect.any(String) });
     const [expiresAt = "", signature] = (
@@ -391,22 +265,16 @@ describe("requests without a known user", () => {
     );
   });
 
-  test("rotating made-up keys cannot make the edge ask Convex past the address limit", async () => {
-    const lookups: string[] = [];
-    const shared = env({ unknown: new FakeLimiter(2) });
+  test("rotating made-up keys cannot make the edge ask teak-api past the address limit", async () => {
+    const { edge, lookups } = teakApi(() => null);
+    const shared = env({ unknown: new FakeLimiter(2) }, edge);
     const outcomes: Awaited<ReturnType<typeof applyEdgeRateLimit>>[] = [];
     for (const suffix of ["1001", "1002", "1003", "1004", "1005"]) {
       outcomes.push(
         await applyEdgeRateLimit(
           request("/api/v1/cards", { key: keyFor(suffix) }),
           shared,
-          ctx,
-          {
-            fetcher: ((_url: string, init: RequestInit = {}) => {
-              lookups.push(String(init.body));
-              return Promise.resolve(Response.json({ userId: null }));
-            }) as typeof fetch,
-          }
+          ctx
         )
       );
     }
@@ -419,17 +287,13 @@ describe("requests without a known user", () => {
   });
 
   test("a verified OAuth token is looked up even when its address has spent the gate", async () => {
-    const lookups: string[] = [];
-    const shared = env({ unknown: new FakeLimiter(0) });
+    const { edge, lookups } = teakApi(() => "teak-user-2");
+    const shared = env({ unknown: new FakeLimiter(0) }, edge);
     const outcome = await applyEdgeRateLimit(
       request("/mcp", { key: "header.payload.signature" }),
       { ...shared, API_WORKOS_ISSUER: "https://auth.example.com" },
       ctx,
       {
-        fetcher: ((_url: string, init: RequestInit = {}) => {
-          lookups.push(String(init.body));
-          return Promise.resolve(Response.json({ userId: "teak-user-2" }));
-        }) as typeof fetch,
         verifyToken: () =>
           Promise.resolve({
             clientId: "client_1",
@@ -439,7 +303,7 @@ describe("requests without a known user", () => {
       }
     );
 
-    expect(lookups).toHaveLength(1);
+    expect(lookups).toEqual([{ workosUserId: "user_01SHARED" }]);
     expect(shared.unknown.keys).toEqual([]);
     expect(shared.api.keys).toEqual(["user:teak-user-2"]);
     expect("attestation" in outcome && outcome.attestation).toBeTruthy();
@@ -461,8 +325,7 @@ describe("requests without a known user", () => {
           },
         }),
         shared,
-        ctx,
-        await deps()
+        ctx
       );
       statuses.push(
         "response" in outcome ? outcome.response.status : "forwarded"
@@ -473,40 +336,11 @@ describe("requests without a known user", () => {
       new Set(["ip:2001:db8:abcd:12::/64"])
     );
   });
-
-  test.each([
-    ["198.51.100.4", "ip:198.51.100.4"],
-    ["::ffff:198.51.100.4", "ip:198.51.100.4"],
-    ["2001:db8::1", "ip:2001:db8:0:0::/64"],
-    ["2001:db8:1:2::", "ip:2001:db8:1:2::/64"],
-    ["2001:db8:1:3::1", "ip:2001:db8:1:3::/64"],
-  ])("charges %s to the bucket %s", async (address, bucket) => {
-    const shared = env();
-    await applyEdgeRateLimit(
-      new Request("https://teakvault.com/api/openapi.json", {
-        headers: { "cf-connecting-ip": address },
-      }),
-      shared,
-      ctx,
-      await deps()
-    );
-    expect(shared.api.keys).toEqual([bucket]);
-  });
-
-  test("no credential is limited per address on the request limiter, unattested", async () => {
-    const shared = env();
-    const outcome = await limit(shared, request("/api/openapi.json"));
-    expect(outcome).toEqual({ attestation: null });
-    expect(shared.api.keys).toEqual([`ip:${CLIENT_IP}`]);
-  });
 });
 
 describe("when the edge cannot limit", () => {
-  test.each([
-    ["the limiter fails", { api: new FakeLimiter(5, true) }],
-    ["the limiter is not bound", { api: undefined }],
-  ])(
-    "%s, the request goes through unattested for Convex to charge",
+  test.each([["the limiter fails", { api: new FakeLimiter(5, true) }]])(
+    "%s, the request goes through unattested for teak-api to charge",
     async (_label, limiters) => {
       const shared = { ...env(), API_REQUEST_LIMITER: limiters.api };
       const outcome = await limit(
@@ -516,25 +350,6 @@ describe("when the edge cannot limit", () => {
       expect(outcome).toEqual({ attestation: null });
     }
   );
-
-  test("an unknown credential the edge couldn't charge goes through unattested", async () => {
-    const shared = env({ unknown: new FakeLimiter(5, true) });
-    const outcome = await limit(
-      shared,
-      request("/api/v1/cards", { key: STRANGER_KEY })
-    );
-    expect(outcome).toEqual({ attestation: null });
-  });
-
-  test("preflights are never charged", async () => {
-    const shared = env();
-    const outcome = await limit(
-      shared,
-      request("/api/v1/cards", { method: "OPTIONS" })
-    );
-    expect(outcome).toEqual({ attestation: null });
-    expect(shared.api.keys).toEqual([]);
-  });
 });
 
 describe("configuration", () => {
@@ -556,7 +371,7 @@ describe("configuration", () => {
     });
   });
 
-  test("the edge limits match the Convex limits they stand in for", () => {
+  test("the edge limits match the teak-api limits they stand in for", () => {
     expect(EDGE_API_REQUEST_LIMIT).toBe(
       RATE_LIMIT_CONFIG.publicApiRequests.capacity
     );

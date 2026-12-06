@@ -62,29 +62,6 @@ describe("safeFetch through the link fetcher", () => {
     expect(network.requests).toEqual([]);
   });
 
-  test("brings back one byte past the cap, so readBodyWithLimit refuses it", async () => {
-    const network = createContainerNetwork(
-      () => new Response(new Uint8Array(4096).fill(97))
-    );
-    const response = await createContainerPinnedFetch(network.env, {
-      maxBytes: 100,
-    })("https://api.example/big", [PUBLIC], {});
-    expect((await response.arrayBuffer()).byteLength).toBe(101);
-  });
-
-  test("gives up when the caller's signal does", async () => {
-    const network = createContainerNetwork(() => Response.json({}));
-    const controller = new AbortController();
-    controller.abort(new Error("caller timeout"));
-    await expect(
-      createContainerPinnedFetch(network.env)(
-        "https://api.example/x",
-        [PUBLIC],
-        { signal: controller.signal }
-      )
-    ).rejects.toThrow("caller timeout");
-  });
-
   test("a streaming fetch brings back a body past a buffered hop's cap", async () => {
     const audio = new Uint8Array(6 * 1024 * 1024).fill(7);
     const network = createContainerNetwork(

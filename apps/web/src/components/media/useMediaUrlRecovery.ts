@@ -1,5 +1,5 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
+import { api } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReadAction } from "@/lib/queryHooks";
 import {

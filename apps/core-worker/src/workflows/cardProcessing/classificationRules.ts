@@ -1,12 +1,12 @@
-import type { CardType } from "@teak/convex/shared/constants";
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
-import { normalizeQuoteContent } from "@teak/convex/shared/quoteFormatting";
+import type { CardType } from "@teak/shared/constants";
+import { inferFileFormat } from "@teak/shared/fileFormats";
+import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
 import {
   type Color,
   extractPaletteColors,
   MAX_COLOR_NAME_WORDS,
   parseColorString,
-} from "@teak/convex/shared/utils/colorUtils";
+} from "@teak/shared/utils/colorUtils";
 
 export interface PaletteSource {
   content?: unknown;

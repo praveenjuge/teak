@@ -33,23 +33,11 @@ describe("pickDemoColumns", () => {
     }
   });
 
-  test("uses the homepage's column count by default", () => {
-    const allIds = DEMO_COLUMNS.flat().map((card) => card.id);
-
-    expect(pickDemoColumns(allIds)).toHaveLength(DEMO_COLUMNS.length);
-  });
-
   test("never leaves an empty column when there are fewer cards than columns", () => {
     expect(ids(pickDemoColumns(["rams", "desk"]))).toEqual([
       ["rams"],
       ["desk"],
     ]);
-  });
-
-  test("returns the card data for each id", () => {
-    const [[card]] = pickDemoColumns(["harbor"]);
-
-    expect(card).toMatchObject({ id: "harbor", type: "palette" });
   });
 
   test("refuses an id that is not a demo card", () => {

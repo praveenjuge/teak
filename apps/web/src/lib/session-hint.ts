@@ -2,11 +2,11 @@ import {
   SESSION_HINT_COOKIE,
   SESSION_HINT_MAX_AGE_SECONDS,
   sessionHintDomain,
-} from "@teak/convex/shared/sessionHint";
+} from "@teak/shared/sessionHint";
 import type { CookieInit } from "./cookie";
 
 // Readable from script on purpose: teakvault.com reads it to show "Open Teak".
-// It is a hint, not a credential (packages/convex/shared/sessionHint.ts).
+// It is a hint, not a credential (packages/shared/sessionHint.ts).
 export function sessionHintCookie(
   origin: string,
   signedIn: boolean

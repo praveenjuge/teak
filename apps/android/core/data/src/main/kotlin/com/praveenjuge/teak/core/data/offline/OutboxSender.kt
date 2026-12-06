@@ -2,11 +2,11 @@ package com.praveenjuge.teak.core.data.offline
 
 import android.util.Log
 import com.praveenjuge.teak.core.data.UpdateGate
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
-import com.praveenjuge.teak.core.data.convex.TeakException
-import com.praveenjuge.teak.core.data.convex.isRetryable
-import com.praveenjuge.teak.core.data.convex.mutation
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.TeakException
+import com.praveenjuge.teak.core.data.api.isRetryable
+import com.praveenjuge.teak.core.data.api.mutation
 import com.praveenjuge.teak.core.data.repository.textCardArgs
 import com.praveenjuge.teak.core.model.PendingEdits
 import java.io.IOException
@@ -20,7 +20,7 @@ import javax.inject.Inject
  */
 class OutboxSender @Inject constructor(
     private val outbox: Outbox,
-    private val convex: ConvexApi,
+    private val api: AppApi,
     private val copies: OfflineCopies,
     private val gate: UpdateGate,
 ) {
@@ -28,7 +28,7 @@ class OutboxSender @Inject constructor(
 
     suspend fun sendAll(owner: String): Outcome {
         // Asked of the server on every run: the cached minimum can predate one raised while this device was offline.
-        if (gate.serverHoldsWrites(convex)) return Outcome.Retry
+        if (gate.serverHoldsWrites(api)) return Outcome.Retry
         while (true) {
             val next = outbox.next() ?: return Outcome.Done
             // Checked before every send, so a minimum raised mid-run keeps the rest queued.
@@ -50,10 +50,10 @@ class OutboxSender @Inject constructor(
     private suspend fun send(item: OutboxItem) {
         when (item) {
             is OutboxItem.Edit -> {
-                convex.mutation(ConvexFunctions.updateCardField, item.change.args(item.cardId))
+                api.mutation(AppFunctions.updateCardField, item.change.args(item.cardId))
                 keepInCopy(item)
             }
-            is OutboxItem.CreateText -> convex.mutation(ConvexFunctions.createCard, textCardArgs(item.text, item.source))
+            is OutboxItem.CreateText -> api.mutation(AppFunctions.createCard, textCardArgs(item.text, item.source))
         }
     }
 

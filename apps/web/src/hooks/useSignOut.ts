@@ -1,5 +1,5 @@
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { useTranslations } from "@teak/i18n/react";
+import { captureClientException } from "@teak/shared/clientTelemetry";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/sign-out-client";

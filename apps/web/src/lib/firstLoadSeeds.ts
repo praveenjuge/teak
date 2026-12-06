@@ -1,6 +1,5 @@
-import { api } from "@teak/convex";
-import { getFunctionName } from "convex/server";
-import { convexToJson, type Value } from "convex/values";
+import { api } from "@teak/shared/appApi";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { callAppFunctionAs } from "./appApi";
 import {
   type FirstLoadQuery,
@@ -15,7 +14,7 @@ import { folderIdForPath } from "./folders";
 // answered by then loads in the browser as before.
 export const FIRST_LOAD_SEED_BUDGET_MS = 600;
 
-const LIST_FOLDERS = getFunctionName(api.folders.listFolders);
+const LIST_FOLDERS = api.folders.listFolders;
 
 /**
  * Runs the queries the page at `href` shows first with the visitor's access
@@ -30,14 +29,14 @@ export async function fetchFirstLoadSeeds(
   const url = new URL(href);
   const seeds: QuerySeed[] = [];
   const started = new Set<string>();
-  const seed = async ({ query, args }: FirstLoadQuery) => {
+  const seed = async ({ query, args }: FirstLoadQuery): Promise<unknown> => {
     if (args.createdAtRange !== undefined) {
       // A date filter's range comes from the clock in the visitor's time
       // zone, which only the browser knows, so it asks for other args.
       return;
     }
-    const name = getFunctionName(query);
-    const argsJson = convexToJson(args as Value);
+    const name = query;
+    const argsJson = toWireJson(args as Value);
     const key = querySeedKey(name, argsJson);
     if (started.has(key)) {
       return;
@@ -45,7 +44,7 @@ export async function fetchFirstLoadSeeds(
     started.add(key);
     try {
       const value = await callAppFunctionAs(token, query, args as never);
-      seeds.push({ name, args: argsJson, value: convexToJson(value) });
+      seeds.push({ name, args: argsJson, value: toWireJson(value as Value) });
       return value;
     } catch {
       // The browser runs it live instead.
@@ -56,7 +55,7 @@ export async function fetchFirstLoadSeeds(
   if (folderIdForPath(url.pathname)) {
     // A manual folder's cards are known only once the folders say its kind.
     const folders = pending[
-      queries.findIndex(({ query }) => getFunctionName(query) === LIST_FOLDERS)
+      queries.findIndex(({ query }) => query === LIST_FOLDERS)
     ] as Promise<FolderSummary[] | undefined>;
     pending.push(
       folders.then(async (loaded) => {

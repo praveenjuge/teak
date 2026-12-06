@@ -13,9 +13,8 @@ import {
   tryResolveObjectUrl,
 } from "./fileUrls";
 
-// Signed file links as `storage/fileUrls.ts` signs them on Convex (its tests
-// are `__tests__/storage/r2.test.ts`): the same signature over the same
-// payload, the type and disposition a file opens with, one expiry for each
+// Signed file links: the same signature over the same payload, the type
+// and disposition a file opens with, one expiry for each
 // 6-hour window, and no link for a key outside the deployment's namespace.
 
 const SECRET = "test-signing-secret";

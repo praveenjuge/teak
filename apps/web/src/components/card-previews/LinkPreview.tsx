@@ -1,6 +1,6 @@
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
-import { urlHostForDisplay } from "@teak/convex/shared/utils/urlHost";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ImagePlus } from "vadivam-react";

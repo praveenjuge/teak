@@ -14,8 +14,6 @@ export type StackPorts = Pick<
 
 export const EMULATOR_CLIENT_ID = "client_01TEAKE2EEMULATOR";
 export const EMULATOR_API_KEY = "sk_test_default";
-export const E2E_EMAIL_INBOUND_SIGNING_SECRET =
-  "teak-e2e-email-inbound-signing-secret-local-only-0001";
 export const EMULATOR_COOKIE_PASSWORD =
   "teak-e2e-emulator-cookie-password-0001";
 
@@ -48,10 +46,6 @@ export const emulatorWebEnv = (ports: StackPorts) => {
   const urls = stackUrls(ports);
   return {
     VITE_PUBLIC_API_URL: urls.apiOrigin,
-    // Blank over any Convex URL an env file still has (Vite lets the
-    // process environment win), so the app knows only the local stack.
-    VITE_PUBLIC_CONVEX_URL: "",
-    VITE_PUBLIC_CONVEX_SITE_URL: "",
     VITE_PUBLIC_FILES_BASE: coreWorkerOrigin(ports),
     VITE_PUBLIC_WORKOS_REDIRECT_URI: `${urls.appOrigin}/callback`,
     WORKOS_CLIENT_ID: EMULATOR_CLIENT_ID,

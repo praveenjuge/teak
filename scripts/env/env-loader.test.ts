@@ -22,9 +22,9 @@ describe("env-loader", () => {
 
   test("parser drops inline comments from unquoted values only", () => {
     const parsed = parseDotenvContent(
-      'CONVEX_DEPLOYMENT=dev:name # team: teak, project: x\nHASH=a#b\nQUOTED="c # d"\n'
+      'TEAK_DEV_APP_URL=http://localhost:3000 # main checkout\nHASH=a#b\nQUOTED="c # d"\n'
     );
-    expect(parsed.values.get("CONVEX_DEPLOYMENT")).toBe("dev:name");
+    expect(parsed.values.get("TEAK_DEV_APP_URL")).toBe("http://localhost:3000");
     expect(parsed.values.get("HASH")).toBe("a#b");
     expect(parsed.values.get("QUOTED")).toBe("c # d");
   });
@@ -40,25 +40,16 @@ describe("env-loader", () => {
     mkdirSync(join(root, "apps/web"), { recursive: true });
     writeFileSync(
       join(root, "apps/web/.env.local"),
-      "VITE_PUBLIC_CONVEX_URL=http://127.0.0.1:3210\n"
+      "VITE_PUBLIC_API_URL=http://127.0.0.1:3210\n"
     );
     writeFileSync(join(root, ".env.local"), "POISON=should-not-load\n");
     const loaded = loadTargetEnv("web", root);
-    expect(loaded.values.get("VITE_PUBLIC_CONVEX_URL")).toBe(
+    expect(loaded.values.get("VITE_PUBLIC_API_URL")).toBe(
       "http://127.0.0.1:3210"
     );
     expect(loaded.values.has("POISON")).toBe(false);
     expect(loaded.files.map((file) => file.path)).toEqual([
       "apps/web/.env.local",
     ]);
-  });
-
-  test("loadTargetEnv reports missing files without values", () => {
-    const root = mkdtempSync(join(tmpdir(), "teak-loader-"));
-    const loaded = loadTargetEnv("extension", root);
-    expect(loaded.files).toEqual([
-      { path: "apps/extension/.env.local", exists: false, names: [] },
-    ]);
-    expect(loaded.values.size).toBe(0);
   });
 });

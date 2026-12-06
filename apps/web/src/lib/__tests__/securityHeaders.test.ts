@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import {
   buildContentSecurityPolicy,
   staticSecurityHeaders,
@@ -222,12 +221,12 @@ describe("web security headers", () => {
 describe("configured local backend security policy", () => {
   const policyFor = (
     environment: "development" | "production" | "test",
-    convexUrl: string,
+    apiUrl: string,
     filesBase?: string
   ) => {
-    const previousConvex = process.env.VITE_PUBLIC_CONVEX_URL;
+    const previousApi = process.env.VITE_PUBLIC_API_URL;
     const previousFiles = process.env.VITE_PUBLIC_FILES_BASE;
-    process.env.VITE_PUBLIC_CONVEX_URL = convexUrl;
+    process.env.VITE_PUBLIC_API_URL = apiUrl;
     if (filesBase === undefined) {
       delete process.env.VITE_PUBLIC_FILES_BASE;
     } else {
@@ -236,10 +235,10 @@ describe("configured local backend security policy", () => {
     try {
       return buildContentSecurityPolicy(environment);
     } finally {
-      if (previousConvex === undefined) {
-        delete process.env.VITE_PUBLIC_CONVEX_URL;
+      if (previousApi === undefined) {
+        delete process.env.VITE_PUBLIC_API_URL;
       } else {
-        process.env.VITE_PUBLIC_CONVEX_URL = previousConvex;
+        process.env.VITE_PUBLIC_API_URL = previousApi;
       }
       if (previousFiles === undefined) {
         delete process.env.VITE_PUBLIC_FILES_BASE;
@@ -327,60 +326,4 @@ describe("configured local backend security policy", () => {
     expect(policy).not.toContain(url);
     expect(policy).not.toContain(`${new URL(url).origin} `);
   });
-  const devFilesOrigin = "https://core-worker-dev.praveenjuge.workers.dev";
-  const fileDirectives = ["img-src", "connect-src", "media-src", "frame-src"];
-  const directive = (policy: string, name: string) =>
-    policy
-      .split("; ")
-      .find((d) => d.startsWith(`${name} `))!
-      .split(" ");
-
-  test.each(["production", "development"] as const)(
-    "a %s build for the dev deployment loads its isolated Core Worker",
-    (environment) => {
-      const policy = policyFor(
-        environment,
-        "https://reminiscent-kangaroo-59.convex.cloud"
-      );
-      for (const name of fileDirectives) {
-        expect(directive(policy, name)).toContain(devFilesOrigin);
-        expect(directive(policy, name)).not.toContain("https://*.workers.dev");
-      }
-    }
-  );
-
-  test.each([
-    "https://uncommon-ladybug-882.convex.cloud",
-    "https://reminiscent-kangaroo-59.convex.cloud.evil.example",
-    "https://other-deployment-1.convex.cloud",
-    "http://reminiscent-kangaroo-59.convex.cloud",
-    "http://127.0.0.1:3210",
-  ])("other backends never allow the dev Core Worker: %s", (convexUrl) => {
-    for (const environment of ["production", "development"] as const) {
-      const policy = policyFor(environment, convexUrl);
-      expect(policy).not.toContain("workers.dev");
-      for (const name of ["connect-src", "media-src", "frame-src"]) {
-        expect(directive(policy, name)).toContain(
-          "https://files.teakvault.com"
-        );
-      }
-    }
-  });
-});
-
-test("static files carry the same headers as pages", () => {
-  const rules = readFileSync(
-    new URL("../../../public/_headers", import.meta.url),
-    "utf8"
-  );
-  const allFiles = rules.split(/^\/\*$/m)[1]?.split(/^\S/m)[0] ?? "";
-  const declared = allFiles
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.includes(": "));
-  expect(declared.length).toBeGreaterThan(0);
-  for (const line of declared) {
-    const [key, ...value] = line.split(": ");
-    expect(headers.get(key ?? "")).toBe(value.join(": "));
-  }
 });

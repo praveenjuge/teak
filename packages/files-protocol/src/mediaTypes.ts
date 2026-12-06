@@ -1,7 +1,7 @@
 /**
  * The media type rules both sides of the contract read: how a type is
  * normalised, and which types say only "some bytes". The file format
- * registry (`FILE_FORMATS` in `@teak/convex/shared/fileFormats`) builds on
+ * registry (`FILE_FORMATS` in `@teak/shared/fileFormats`) builds on
  * these; the Core Worker's link fetcher, which bundles only this package,
  * reads them here.
  */

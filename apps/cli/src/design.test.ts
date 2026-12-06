@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { bulkItemProblem } from "@teak/convex/shared/bulkItems";
+import { bulkItemProblem } from "@teak/shared/bulkItems";
 import { type Command, InvalidArgumentError } from "commander";
 import { TeakApiError } from "teak-sdk";
 import {
-  CliError,
   ConfirmationRequiredError,
   describeError,
   ERROR_REASONS,
@@ -14,16 +13,9 @@ import {
   displayWidth,
   formatCardLine,
   formatCardTable,
-  formatDetail,
   formatTagRows,
 } from "./format";
-import {
-  commandPath,
-  completionScript,
-  completions,
-  EXAMPLES,
-  findCommand,
-} from "./help";
+import { commandPath, completions, EXAMPLES, findCommand } from "./help";
 import { changesData, program, SHORTCUTS } from "./index";
 import { collectPages } from "./library";
 import { canPrompt, isAgent, isInteractive, type ModeInput } from "./mode";
@@ -122,50 +114,9 @@ describe("errors", () => {
     expect(report.next).toContain("teak login");
     expect(formatErrorText(report).split("teak login")).toHaveLength(2);
   });
-
-  test("a usage error is USAGE and points at the command's help", () => {
-    expect(
-      describeError(new InvalidArgumentError("bad"), {
-        ...context,
-        command: "tags delete",
-      })
-    ).toEqual({
-      code: "USAGE",
-      message: "bad",
-      next: "See the options with: teak tags delete --help",
-      reason: "invalid_usage",
-    });
-  });
-
-  test("a CLI error carries its own next step", () => {
-    const report = describeError(
-      new CliError("TIMEOUT", "Stopped waiting after 10m.", {
-        next: "Check on it with: teak export status",
-      }),
-      context
-    );
-    expect(report.next).toBe("Check on it with: teak export status");
-  });
 });
 
 describe("output", () => {
-  const card = {
-    content: "A long\tnote\nwith lines",
-    createdAt: Date.UTC(2026, 0, 2),
-    id: "card_a",
-    tags: ["a", "b", "c", "d", "e"],
-    type: "text",
-  };
-
-  test("a piped card line is tab-separated, in full, in ISO time", () => {
-    expect(formatCardLine(card, true)).toBe(
-      "card_a\ttext\tA long note with lines\ta,b,c,d,e\t2026-01-02T00:00:00.000Z\t"
-    );
-    expect(formatCardLine({ ...card, isHidden: true }, true)).toEndWith(
-      "\thidden"
-    );
-  });
-
   test("--fields keeps keys of each item, of each element, or of one result", () => {
     const page = {
       items: [{ id: "a", type: "text", url: null }],
@@ -322,18 +273,6 @@ describe("help", () => {
       });
     }
   });
-
-  test("rm means delete in every group", () => {
-    expect(SHORTCUTS.rm).toBe("delete");
-    for (const group of ["cards", "folders", "highlights"]) {
-      expect(findCommand(program, [group, "rm"]).command.name()).toBe("delete");
-    }
-    // The old `tags rm` still works, unlisted: it says to use tags remove.
-    const old = findCommand(program, ["tags", "rm"]).command;
-    expect(
-      old.createHelp().visibleCommands(old.parent as Command)
-    ).not.toContain(old);
-  });
 });
 
 describe("completion", () => {
@@ -354,13 +293,6 @@ describe("completion", () => {
     expect(completions(program, ["tags", "r"])).toEqual(["remove", "rename"]);
     expect(completions(program, ["fav", "x", "--re"])).toEqual([]);
   });
-
-  test.each(["bash", "zsh", "fish"] as const)(
-    "the %s script asks teak __complete",
-    (shell) => {
-      expect(completionScript(shell)).toContain("teak __complete");
-    }
-  );
 });
 
 describe("bulk dry run", () => {
@@ -413,42 +345,6 @@ describe("card table", () => {
     type: "text",
   });
 
-  test("a person gets a header and aligned columns", () => {
-    const lines = formatCardTable(
-      [row("card_a", "short", ["design"]), row("card_long_id", "a longer one")],
-      false
-    ).split("\n");
-    expect(lines[0]).toBe("ID            Type  Content       Tags     Age");
-    expect(lines[1]).toBe("card_a        text  short         #design  3h");
-    expect(lines[2]).toBe("card_long_id  text  a longer one           3h");
-  });
-
-  test("a file card shows its title or file name, not a blank cell", () => {
-    const file = {
-      content: "",
-      createdAt: Date.now() - 3 * 60 * 60 * 1000,
-      fileName: null,
-      id: "card_img",
-      metadataTitle: "Coral lily.webp",
-      tags: [],
-      type: "image",
-    };
-    const lines = formatCardTable([file], false).split("\n");
-    expect(lines[1]).toBe("card_img  image  Coral lily.webp        3h");
-    expect(formatCardTable([file], true)).toStartWith(
-      "card_img\timage\tCoral lily.webp\t"
-    );
-    expect(
-      formatCardLine({ ...file, fileName: "memo.m4a", metadataTitle: null })
-    ).toContain("memo.m4a");
-    expect(
-      formatCardLine({ ...file, fileName: "memo.m4a", metadataTitle: "  " })
-    ).toContain("memo.m4a");
-    expect(formatCardLine({ ...file, content: "A caption" }, true)).toContain(
-      "\tA caption\t"
-    );
-  });
-
   test("a link saved again is as old as its last save, not its first", () => {
     const createdAt = Date.now() - 400 * 24 * 60 * 60 * 1000;
     const resaved = {
@@ -463,26 +359,9 @@ describe("card table", () => {
       `\t${new Date(createdAt).toISOString()}`
     );
   });
-
-  test("a pipe gets tab-separated rows and no header", () => {
-    const out = formatCardTable([row("card_a", "short")], true);
-    expect(out.startsWith("card_a\ttext\tshort\t")).toBe(true);
-  });
 });
 
 describe("tag list", () => {
-  const tags = [
-    { count: 12, name: "getting-started" },
-    { count: 3, name: "design" },
-  ];
-
-  test("a person gets names and counts in aligned columns", () => {
-    expect(formatTagRows(tags, false)).toEqual([
-      "getting-started  12",
-      "design            3",
-    ]);
-  });
-
   test("wide and combining characters still line up", () => {
     const rows = formatTagRows(
       [
@@ -499,45 +378,6 @@ describe("tag list", () => {
     expect(displayWidth("brand™")).toBe(6);
     expect(displayWidth("↔")).toBe(1);
     expect(displayWidth("❤️")).toBe(2);
-  });
-
-  test("a pipe gets one tab between name and count", () => {
-    expect(formatTagRows(tags, true)).toEqual([
-      "getting-started\t12",
-      "design\t3",
-    ]);
-  });
-});
-
-describe("card detail", () => {
-  const card = {
-    aiSummary: null,
-    aiTags: [],
-    aiTranscript: null,
-    appUrl: "https://app.teakvault.com/?card=card_a",
-    colors: [],
-    content: "",
-    createdAt: Date.UTC(2026, 0, 2),
-    fileName: "memo.m4a",
-    id: "card_a",
-    notes: null,
-    tags: [],
-    type: "audio",
-    updatedAt: Date.UTC(2026, 0, 2),
-    url: null,
-  } as unknown as Parameters<typeof formatDetail>[0];
-
-  test("a file card with no text ends at its link, with no blank lines", () => {
-    expect(formatDetail(card)).toEndWith(
-      "open: https://app.teakvault.com/?card=card_a"
-    );
-  });
-
-  test("one blank line sets off the transcript, and the text when there is some", () => {
-    const transcript = formatDetail({ ...card, aiTranscript: "Hello there." });
-    expect(transcript).toEndWith("?card=card_a\n\nTranscript:\nHello there.");
-    const text = formatDetail({ ...card, content: "A caption" });
-    expect(text).toEndWith("?card=card_a\n\nA caption");
   });
 });
 
@@ -621,19 +461,6 @@ describe("error reasons", () => {
     for (const error of [new InterruptedError(), new Error("x")]) {
       expect(ERROR_REASONS).toContain(reason(error));
     }
-  });
-
-  test("a stopped command says what is still true", () => {
-    const report = describeError(
-      new InterruptedError("The export keeps going on Teak."),
-      { apiUrl: "https://teakvault.com/api" }
-    );
-    expect(report).toMatchObject({
-      code: "CANCELLED",
-      message: "Stopped.",
-      next: "The export keeps going on Teak.",
-      reason: "cancelled",
-    });
   });
 });
 

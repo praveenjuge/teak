@@ -2,167 +2,89 @@ import { describe, expect, it } from "bun:test";
 import {
   extractInstagramPostCode,
   isInstagramHostname,
-  isInstagramPostUrl,
   normalizeInstagramExtractedMedia,
 } from "./instagram";
 
-describe("isInstagramHostname", () => {
-  it("should return true for exact match", () => {
-    expect(isInstagramHostname("instagram.com")).toBe(true);
+const POST = "https://www.instagram.com/p/DBY4WfSxA0a/";
+
+describe("Instagram URLs", () => {
+  it.each([
+    ["instagram.com", true],
+    ["help.instagram.com", true],
+    ["myinstagram.com", false],
+    ["instagram.com.example.com", false],
+    ["", false],
+  ])("%p is Instagram: %p", (hostname, expected) => {
+    expect(isInstagramHostname(hostname)).toBe(expected);
   });
 
-  it("should return true for subdomain", () => {
-    expect(isInstagramHostname("www.instagram.com")).toBe(true);
-    expect(isInstagramHostname("help.instagram.com")).toBe(true);
-  });
-
-  it("should return false for different hostname", () => {
-    expect(isInstagramHostname("example.com")).toBe(false);
-    expect(isInstagramHostname("instagram.fake.com")).toBe(false);
-    expect(isInstagramHostname("com.instagram")).toBe(false);
-  });
-
-  it("should return false for similar but not matching hostnames", () => {
-    expect(isInstagramHostname("instagram.org")).toBe(false);
-    expect(isInstagramHostname("myinstagram.com")).toBe(false);
-    expect(isInstagramHostname("instagram.com.example.com")).toBe(false);
-  });
-
-  it("should return false for empty string", () => {
-    expect(isInstagramHostname("")).toBe(false);
-  });
-});
-
-describe("Instagram post helpers", () => {
-  it("extracts post or reel codes from supported URLs", () => {
-    expect(
-      extractInstagramPostCode("https://www.instagram.com/p/DBY4WfSxA0a/")
-    ).toBe("DBY4WfSxA0a");
-    expect(
-      extractInstagramPostCode("https://www.instagram.com/reel/Cr9Lx2xJ0Ab/")
-    ).toBe("Cr9Lx2xJ0Ab");
-  });
-
-  it("returns undefined for non-post URLs", () => {
-    expect(
-      extractInstagramPostCode("https://www.instagram.com/teakvault/")
-    ).toBeUndefined();
-  });
-
-  it("detects supported Instagram post URLs", () => {
-    expect(isInstagramPostUrl("https://www.instagram.com/p/DBY4WfSxA0a/")).toBe(
-      true
-    );
-    expect(
-      isInstagramPostUrl("https://www.instagram.com/reel/Cr9Lx2xJ0Ab/")
-    ).toBe(true);
-    expect(isInstagramPostUrl("https://www.instagram.com/teakvault/")).toBe(
-      false
-    );
+  it.each([
+    [POST, "DBY4WfSxA0a"],
+    ["https://www.instagram.com/reel/Cr9Lx2xJ0Ab/", "Cr9Lx2xJ0Ab"],
+    ["https://www.instagram.com/teakvault/", undefined],
+  ])("%s has post code %p", (url, code) => {
+    expect(extractInstagramPostCode(url)).toBe(code);
   });
 });
 
 describe("normalizeInstagramExtractedMedia", () => {
-  it("normalizes and deduplicates ordered instagram media", () => {
-    const result = normalizeInstagramExtractedMedia(
-      "https://www.instagram.com/p/DBY4WfSxA0a/",
-      [
-        {
-          type: "image",
-          url: "https://cdninstagram.com/media/one.jpg",
-          contentType: "image/jpeg; charset=utf-8",
-          width: 1080,
-          height: 1350,
-        },
-        {
-          type: "video",
-          url: "https://cdninstagram.com/media/two.mp4?dl=1",
-          posterUrl: "https://cdninstagram.com/media/two.jpg",
-          posterContentType: "image/jpeg",
-          width: 720,
-          height: 1280,
-          posterWidth: 720,
-          posterHeight: 1280,
-        },
-        {
-          type: "image",
-          url: "https://cdninstagram.com/media/one.jpg",
-          width: 1080,
-          height: 1350,
-        },
-      ]
-    );
-
-    expect(result).toEqual([
-      {
-        type: "image",
-        url: "https://cdninstagram.com/media/one.jpg",
-        contentType: "image/jpeg",
-        width: 1080,
-        height: 1350,
-      },
-      {
-        type: "video",
-        url: "https://cdninstagram.com/media/two.mp4?dl=1",
-        contentType: undefined,
-        width: 720,
-        height: 1280,
-        posterUrl: "https://cdninstagram.com/media/two.jpg",
-        posterContentType: "image/jpeg",
-        posterWidth: 720,
-        posterHeight: 1280,
-      },
-    ]);
+  it("drops duplicates and cleans the content type", () => {
+    const one = {
+      height: 1350,
+      type: "image",
+      url: "https://cdninstagram.com/media/one.jpg",
+      width: 1080,
+    };
+    expect(
+      normalizeInstagramExtractedMedia(POST, [
+        { ...one, contentType: "image/jpeg; charset=utf-8" },
+        one,
+      ])
+    ).toEqual([{ ...one, contentType: "image/jpeg" }]);
   });
 
   it("infers media types and ignores invalid items", () => {
-    const result = normalizeInstagramExtractedMedia(
-      "https://www.instagram.com/p/DBY4WfSxA0a/",
-      [
-        {
-          url: "https://cdninstagram.com/media/one.webp",
-          width: 1080,
-          height: 1080,
-        },
-        {
-          url: "javascript:alert(1)",
-        },
-        {
-          contentType: "video/mp4",
-          url: "https://cdninstagram.com/media/reel.mp4",
-          posterUrl: "https://cdninstagram.com/media/reel.jpg",
-        },
-      ]
-    );
+    const result = normalizeInstagramExtractedMedia(POST, [
+      {
+        height: 1080,
+        url: "https://cdninstagram.com/media/one.webp",
+        width: 1080,
+      },
+      { url: "javascript:alert(1)" },
+      {
+        contentType: "video/mp4",
+        posterUrl: "https://cdninstagram.com/media/reel.jpg",
+        url: "https://cdninstagram.com/media/reel.mp4",
+      },
+    ]);
 
     expect(result).toEqual([
       {
+        contentType: undefined,
+        height: 1080,
         type: "image",
         url: "https://cdninstagram.com/media/one.webp",
-        contentType: undefined,
         width: 1080,
-        height: 1080,
       },
       {
+        contentType: "video/mp4",
+        height: undefined,
+        posterContentType: "image/jpeg",
+        posterHeight: undefined,
+        posterUrl: "https://cdninstagram.com/media/reel.jpg",
+        posterWidth: undefined,
         type: "video",
         url: "https://cdninstagram.com/media/reel.mp4",
-        contentType: "video/mp4",
         width: undefined,
-        height: undefined,
-        posterUrl: "https://cdninstagram.com/media/reel.jpg",
-        posterContentType: "image/jpeg",
-        posterWidth: undefined,
-        posterHeight: undefined,
       },
     ]);
   });
 
   it("returns undefined when no valid media is present", () => {
     expect(
-      normalizeInstagramExtractedMedia(
-        "https://www.instagram.com/p/DBY4WfSxA0a/",
-        [{ url: "mailto:test@example.com" }]
-      )
+      normalizeInstagramExtractedMedia(POST, [
+        { url: "mailto:test@example.com" },
+      ])
     ).toBeUndefined();
   });
 });

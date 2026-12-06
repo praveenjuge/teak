@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { buildCardSearchTags } from "@teak/convex/shared/search/searchText";
-import { tagKey } from "@teak/convex/shared/tags";
+import type { Doc } from "@teak/shared/model";
+import { buildCardSearchTags } from "@teak/shared/search/searchText";
+import { tagKey } from "@teak/shared/tags";
 import { and, asc, eq, lt, lte } from "drizzle-orm";
 import {
   cardSearchDocuments,
@@ -23,9 +23,9 @@ import {
 // (`card/onCardChanged.ts`). A card write restarts the card's tag sync with a
 // snapshot of the card; the sync then writes one row per tag in batches,
 // prunes the rows of older generations, and records how each tag's count
-// moved. On Convex each batch is a scheduled mutation; here batches are the
-// write's follow-ups (`ctx.schedule`), so they run before it commits, and a
-// batch of a generation a later write replaced stands down, as on Convex.
+// moved. Batches are the write's follow-ups (`ctx.schedule`), so they run
+// before it commits, and a batch of a generation a later write replaced
+// stands down.
 
 type CardDoc = Doc<"cards">;
 type StateDoc = Doc<"cardSearchTagSyncStates">;

@@ -17,14 +17,14 @@ public struct UserBootstrap: Sendable {
     /// for a new account's `user_signed_up`. A backend deployed before `ensureUserWithSignup` doesn't have it,
     /// so the sign-in carries on through `ensureUser`, as on the web.
     public func ensureUser(accessToken: String, authMethod: String? = nil) async throws {
-        let convex = AppAPI(baseURL: appAPIURL, transport: transport, timeout: 10) { _ in accessToken }
-        var signup: ConvexArgs = ["platform": "apple"]
+        let api = AppAPI(baseURL: appAPIURL, transport: transport, timeout: 10) { _ in accessToken }
+        var signup: AppArgs = ["platform": "apple"]
         if let authMethod { signup["authMethod"] = .string(authMethod) }
         let result: Result
         do {
-            result = try await convex.mutation(ConvexFunctions.ensureUserWithSignup, signup)
+            result = try await api.mutation(AppFunctions.ensureUserWithSignup, signup)
         } catch let error as TeakError where error.code == TeakError.missingFunctionCode {
-            result = try await convex.mutation(ConvexFunctions.ensureUser)
+            result = try await api.mutation(AppFunctions.ensureUser)
         }
         switch result.status {
         case "ok": return

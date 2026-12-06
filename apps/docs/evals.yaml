@@ -151,12 +151,12 @@ questions:
   - id: run-from-source
     question: How do I run Teak locally from its source code?
     expected:
-      - Run bunx convex login, then bun run dev
-      - It runs against Teak's shared development deployment, which needs access from the repository owner
+      - Run bun run dev
+      - It starts a local stack with a seeded account and needs no account or credentials
     routes: /docs/development
 
   - id: tests-without-access
-    question: Can I run Teak's tests without access to its development deployment?
+    question: Can I run Teak's tests without any credentials?
     expected:
       - The unit tests run with bun run test
       - The end-to-end suite runs with bun run --cwd packages/tests e2e on its own local stack and needs no secrets
@@ -179,6 +179,6 @@ questions:
   - id: self-hosted-cards-not-processed
     question: My self-hosted Teak saves cards but never processes them. What's missing?
     expected:
-      - Put WORKFLOW_RPC_ROOT_SECRET on the Core Worker
-      - Set the derived WORKFLOW_RPC_SECRET on the Convex deployment; until then background work stays queued
+      - Bind teak-api's CORE_BACKGROUND service to the Core Worker's TeakApiBackground entrypoint
+      - Without it, background work stays queued
     routes: /docs/self-hosting

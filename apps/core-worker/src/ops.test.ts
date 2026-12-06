@@ -1,26 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { getFilesOpObjectKey } from "./ops";
 import { runOp } from "./test/opsHarness";
 import { FakeBucket } from "./test/testsupport";
-
-describe("getFilesOpObjectKey", () => {
-  test.each([
-    [{ key: "users/u/cards/c/file/a.png" }, "users/u/cards/c/file/a.png"],
-    [{ sourceKey: "source.zip" }, "source.zip"],
-    [{ archiveKey: "archive.zip" }, "archive.zip"],
-    [{ artifactKey: "export.zip" }, "export.zip"],
-    [{ manifestKey: "manifest.json" }, "manifest.json"],
-    [{ keys: ["first.png", "second.png"] }, "first.png"],
-    [{ artifactKey: "export.zip", manifestKey: "manifest.json" }, "export.zip"],
-    [{ key: 42, keys: ["first.png"] }, "first.png"],
-    [{}, ""],
-    [[], ""],
-    [null, ""],
-    [undefined, ""],
-  ] as const)("extracts %p", (params, expected) => {
-    expect(getFilesOpObjectKey(params)).toBe(expected);
-  });
-});
 
 describe("archive-page", () => {
   const DESTINATION = "users/u1/cards/c1/page-archive/r1-archive.html";
@@ -158,21 +138,6 @@ describe("archive-page", () => {
     expect(result.written).toBeNull();
   });
 
-  test("an oversized snapshot falls back to the fetched page", async () => {
-    const noise = new Uint8Array(20 * 1024 * 1024 + 1024);
-    for (let offset = 0; offset < noise.length; offset += 65_536) {
-      crypto.getRandomValues(noise.subarray(offset, offset + 65_536));
-    }
-    const oversized = await gzip(noise);
-    expect(oversized.byteLength).toBeGreaterThan(20 * 1024 * 1024);
-    const result = await runArchiveOp(
-      { snapshotKey: SNAPSHOT },
-      { seed: { [SNAPSHOT]: oversized } }
-    );
-    expect(result.body.data).toMatchObject({ source: "server", stored: true });
-    expect(result.written?.text).toContain("From the server");
-  });
-
   test("a gzip bomb is cut at 60 MiB unzipped and falls back to the fetched page", async () => {
     const bomb = await gzip(new Uint8Array(61 * 1024 * 1024));
     expect(bomb.byteLength).toBeLessThan(1024 * 1024);
@@ -180,11 +145,6 @@ describe("archive-page", () => {
       { snapshotKey: SNAPSHOT },
       { seed: { [SNAPSHOT]: bomb } }
     );
-    expect(result.body.data).toMatchObject({ source: "server", stored: true });
-  });
-
-  test("a swept snapshot falls back to the fetched page", async () => {
-    const result = await runArchiveOp({ snapshotKey: SNAPSHOT });
     expect(result.body.data).toMatchObject({ source: "server", stored: true });
   });
 

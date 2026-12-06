@@ -1,10 +1,10 @@
-import type { LinkCategoryDetail } from "@teak/convex/shared";
 import {
   type DnsResolver,
   type PinnedFetch,
   readBodyWithLimit,
   safeFetch,
 } from "@teak/files-protocol/ssrf";
+import type { LinkCategoryDetail } from "@teak/shared";
 import { errorMessage } from "../../../errors";
 import { sanitizeText } from "../../../linkPreview/parsing";
 import { TEAKBOT_USER_AGENT } from "../../../userAgent";
@@ -148,4 +148,4 @@ export const jsonLdNodes = (entities: unknown[]): unknown[] =>
 export type {
   RemoteDetails,
   RemoteSource,
-} from "@teak/convex/shared/linkCategory/remoteDetails";
+} from "@teak/shared/linkCategory/remoteDetails";

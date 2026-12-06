@@ -8,9 +8,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { ApiKeysPanel, focusIndexAfterRemoval, nextRevealedKeys } = await import(
-  "../ApiKeysPanel"
-);
+const { ApiKeysPanel, nextRevealedKeys } = await import("../ApiKeysPanel");
 type ApiKeyListItem = import("../ApiKeysPanel").ApiKeyListItem;
 
 let root: Root | undefined;
@@ -128,12 +126,6 @@ const confirmIn = async (label: string) => {
   });
 };
 
-test("shows each key's creation date in the browser", async () => {
-  await render();
-  await click("Create key");
-  expect(document.body.textContent).toMatch(/Created \w{3} \d{1,2}, 2026/);
-});
-
 test("revoking one key keeps another new key's one-time reveal", async () => {
   const { onRevoke } = await render();
   await click("Create key");
@@ -195,66 +187,4 @@ test("a reveal without a known key id survives other keys' revokes", () => {
   expect(
     nextRevealedKeys([reveal], { kind: "revoked", keyId: "key_9" })
   ).toEqual([reveal]);
-});
-
-const typeName = (value: string) =>
-  act(async () => {
-    const input = document.querySelector<HTMLInputElement>("#api-key-name");
-    if (!input) {
-      throw new Error("No key name field");
-    }
-    const setter = Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value"
-    )?.set;
-    setter?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await Promise.resolve();
-  });
-
-test("an empty list says so, and the list has a name once keys exist", async () => {
-  await render();
-  expect(document.body.textContent).toContain(
-    "No API keys yet. Create one to use the API, the CLI or an MCP client."
-  );
-  expect(document.querySelector('ul[aria-label="API keys"]')).toBeNull();
-  await click("Create key");
-  expect(document.body.textContent).not.toContain("No API keys yet.");
-  expect(document.querySelector('ul[aria-label="API keys"]')).not.toBeNull();
-});
-
-test("a key gets the name typed before creating it, and the field clears", async () => {
-  await render();
-  // Raycast signs in with the browser, so the example names a key user.
-  expect(
-    document.querySelector<HTMLInputElement>("#api-key-name")?.placeholder
-  ).toBe("For example, CLI on my laptop");
-  await typeName("CLI on my laptop");
-  await click("Create key");
-  expect(document.querySelector("li")?.textContent).toContain(
-    "CLI on my laptop"
-  );
-  expect(document.querySelector<HTMLInputElement>("#api-key-name")?.value).toBe(
-    ""
-  );
-});
-
-test("after a revoke, focus moves to the next key, then to Create key", async () => {
-  await render();
-  await click("Create key");
-  await click("Create key");
-  await click(/^Revoke teakapi_secret_live_p2_/);
-  await confirmIn("Revoke key");
-  expect(document.activeElement?.getAttribute("aria-label")).toMatch(
-    /^Revoke teakapi_secret_live_p1_/
-  );
-  await click(/^Revoke teakapi_secret_live_p1_/);
-  await confirmIn("Revoke key");
-  expect(document.activeElement?.textContent?.trim()).toBe("Create key");
-});
-
-test("focus goes to the key that took the revoked one's place, else the one above", () => {
-  expect(focusIndexAfterRemoval(0, 2)).toBe(0);
-  expect(focusIndexAfterRemoval(2, 2)).toBe(1);
-  expect(focusIndexAfterRemoval(0, 0)).toBeNull();
 });

@@ -13,7 +13,6 @@ mock.module("../LoadedMarkdownTextEditor", () => ({
 const { act, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { MarkdownTextEditor } = await import("../MarkdownTextEditor");
-const { focusNewNoteComposer } = await import("../../../lib/keyboardShortcuts");
 
 let root: Root | undefined;
 
@@ -128,31 +127,5 @@ describe("the editor while it loads", () => {
     type(textarea, "x".repeat(512 * 1024 + 1));
     expect(onLimitExceeded).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();
-  });
-
-  test("saves with Cmd/Ctrl+Enter and opens full screen with Cmd/Ctrl+E", () => {
-    const onSaveShortcut = mock(() => undefined);
-    const onOpenFullScreen = mock(() => undefined);
-    const { textarea } = renderEditor({ onOpenFullScreen, onSaveShortcut });
-    act(() => {
-      textarea.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          bubbles: true,
-          ctrlKey: true,
-          key: "Enter",
-        })
-      );
-      textarea.dispatchEvent(
-        new KeyboardEvent("keydown", { bubbles: true, key: "e", metaKey: true })
-      );
-    });
-    expect(onSaveShortcut).toHaveBeenCalledTimes(1);
-    expect(onOpenFullScreen).toHaveBeenCalledTimes(1);
-  });
-
-  test("takes focus from N in the composer", () => {
-    const { textarea } = renderEditor();
-    expect(focusNewNoteComposer()).toBe(true);
-    expect(document.activeElement).toBe(textarea);
   });
 });

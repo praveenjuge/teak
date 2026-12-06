@@ -1,8 +1,12 @@
 import { Buffer } from "node:buffer";
-import { internal } from "@teak/convex/_generated/api";
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { exportArtifactObjectKeys } from "@teak/convex/export/artifactKey";
-import { buildBookmarksHtml } from "@teak/convex/export/bookmarks";
+import type { ExportParams, FilesOpOutcome } from "@teak/files-protocol";
+import {
+  FILES_EXPORT_MANIFEST_VERSION,
+  type FilesExportManifest,
+} from "@teak/files-protocol";
+import { rpc } from "@teak/shared/appApi";
+import { exportArtifactObjectKeys } from "@teak/shared/export/artifactKey";
+import { buildBookmarksHtml } from "@teak/shared/export/bookmarks";
 import {
   BOOKMARKS_ENTRY_NAME,
   CARDS_ENTRY_NAME,
@@ -12,28 +16,24 @@ import {
   MANIFEST_ENTRY_NAME,
   MAX_EXPORT_BYTES,
   MAX_EXPORT_CARDS,
-} from "@teak/convex/export/constants";
-import { buildCardsCsv } from "@teak/convex/export/csv";
+} from "@teak/shared/export/constants";
+import { buildCardsCsv } from "@teak/shared/export/csv";
 import {
   buildFilePath,
   buildManifest,
   computeExpiry,
   type ExportableCard,
   serializeCard,
-} from "@teak/convex/export/serialize";
-import type { ExportParams, FilesOpOutcome } from "@teak/files-protocol";
-import {
-  FILES_EXPORT_MANIFEST_VERSION,
-  type FilesExportManifest,
-} from "@teak/files-protocol";
+} from "@teak/shared/export/serialize";
+import type { Id } from "@teak/shared/model";
 import type { BuildExportResult } from "../archives/export";
-import type { ConvexRpc } from "../convexRpc";
 import { errorMessage } from "../errors";
 import { queueObjectDeletions } from "../queues/objectDeletions";
-import { type OpDeps, resolveOpDeps, settleConvexErrors } from "./deps";
+import type { WorkflowRpc } from "../workflowRpc";
+import { type OpDeps, resolveOpDeps, settleGatewayErrors } from "./deps";
 import {
-  CONVEX_STEP,
   exponentialStep,
+  GATEWAY_STEP,
   runReported,
   stepPages,
   type WorkflowRun,
@@ -79,7 +79,7 @@ interface SnapshotPage {
 const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
 
 const readArchiveCards = async (
-  convex: ConvexRpc,
+  gateway: WorkflowRpc,
   jobId: Id<"exportJobs">,
   pages: readonly SnapshotPage[]
 ): Promise<ArchiveCard[]> => {
@@ -96,18 +96,18 @@ const readArchiveCards = async (
   const cardIds = pages.flatMap((page) => page.cardIds);
   for (let start = 0; start < cardIds.length; start += CARDS_PAGE_SIZE) {
     add(
-      await convex.query(internal.dataExport.getExportCardsByIds, {
+      await gateway.query(rpc.dataExport.getExportCardsByIds, {
         cardIds: cardIds.slice(start, start + CARDS_PAGE_SIZE),
         jobId,
       })
     );
   }
-  await readHighlights(convex, jobId, inputs);
+  await readHighlights(gateway, jobId, inputs);
   return inputs;
 };
 
 const readHighlights = async (
-  convex: ConvexRpc,
+  gateway: WorkflowRpc,
   jobId: Id<"exportJobs">,
   inputs: ArchiveCard[]
 ) => {
@@ -121,7 +121,7 @@ const readHighlights = async (
         highlights: NonNullable<ExportableCard["highlights"]>;
       }>;
       read: number;
-    } = await convex.query(internal.dataExport.getExportHighlights, {
+    } = await gateway.query(rpc.dataExport.getExportHighlights, {
       cardIds: batch.map((input) => input.card._id as Id<"cards">),
       jobId,
     });
@@ -204,7 +204,7 @@ export const runExport = (
   run: WorkflowRun<ExportParams>,
   deps: OpDeps = {}
 ): Promise<{ status: ExportOutcome }> => {
-  const { convex, ops } = resolveOpDeps(run, deps);
+  const { gateway, ops } = resolveOpDeps(run, deps);
   const { env, instanceId, step } = run;
   const jobId = run.params.jobId as Id<"exportJobs">;
   const { userId } = run.params;
@@ -212,7 +212,7 @@ export const runExport = (
   const takeSnapshotPage = async (
     cursor: string | null
   ): Promise<Omit<SnapshotPage, "canceled">> => {
-    const page = await convex.query(internal.dataExport.getExportSnapshotPage, {
+    const page = await gateway.query(rpc.dataExport.getExportSnapshotPage, {
       cursor,
       jobId,
       numItems: SNAPSHOT_PAGE_SIZE,
@@ -231,9 +231,9 @@ export const runExport = (
   // in R2, and nothing else ever deletes a job's artifact unless it is ready.
   let archiveStarted: string | undefined;
   const fail = (failureClass: ExportFailureClass) =>
-    step.do(`fail export (${failureClass})`, CONVEX_STEP, () =>
-      settleConvexErrors(async () => {
-        await convex.mutation(internal.dataExport.failExport, {
+    step.do(`fail export (${failureClass})`, GATEWAY_STEP, () =>
+      settleGatewayErrors(async () => {
+        await gateway.mutation(rpc.dataExport.failExport, {
           failureClass,
           jobId,
         });
@@ -250,7 +250,7 @@ export const runExport = (
 
   const ensureOwned = async (key: string) => {
     if (
-      !(await convex.mutation(internal.storage.ownership.registerObject, {
+      !(await gateway.mutation(rpc.storage.ownership.registerObject, {
         exportJobId: jobId,
         key,
         userId,
@@ -264,16 +264,16 @@ export const runExport = (
     artifactKey: string,
     createdAtMs: number
   ): Promise<ArchiveResult> => {
-    await convex.mutation(internal.dataExport.recordExportProgress, {
+    await gateway.mutation(rpc.dataExport.recordExportProgress, {
       jobId,
       stage: "archiving",
     });
-    if (await convex.query(internal.dataExport.isCancelRequested, { jobId })) {
+    if (await gateway.query(rpc.dataExport.isCancelRequested, { jobId })) {
       return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
     }
-    const inputs = await readArchiveCards(convex, jobId, pages);
-    const folders: Array<{ id: string; name: string }> = await convex.query(
-      internal.dataExport.getExportFolderNames,
+    const inputs = await readArchiveCards(gateway, jobId, pages);
+    const folders: Array<{ id: string; name: string }> = await gateway.query(
+      rpc.dataExport.getExportFolderNames,
       { jobId }
     );
     const folderNames = new Map(
@@ -343,7 +343,7 @@ export const runExport = (
       return { failureClass: EXPORT_FAILURE_CLASS.ARCHIVE_FAILED, ok: false };
     }
     const built = outcome.data;
-    if (await convex.query(internal.dataExport.isCancelRequested, { jobId })) {
+    if (await gateway.query(rpc.dataExport.isCancelRequested, { jobId })) {
       return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
     }
     return {
@@ -369,9 +369,9 @@ export const runExport = (
   };
 
   const body = async (): Promise<{ status: ExportOutcome }> => {
-    const running = await step.do("mark running", CONVEX_STEP, () =>
-      settleConvexErrors(() =>
-        convex.mutation(internal.dataExport.markRunning, {
+    const running = await step.do("mark running", GATEWAY_STEP, () =>
+      settleGatewayErrors(() =>
+        gateway.mutation(rpc.dataExport.markRunning, {
           jobId,
           workflowId: instanceId,
         })
@@ -388,18 +388,18 @@ export const runExport = (
     for await (const recorded of stepPages<SnapshotPage>(
       step,
       "snapshot page",
-      CONVEX_STEP,
+      GATEWAY_STEP,
       () =>
-        settleConvexErrors(async () => {
+        settleGatewayErrors(async () => {
           const snapshot = await takeSnapshotPage(cursor);
-          await convex.mutation(internal.dataExport.recordExportProgress, {
+          await gateway.mutation(rpc.dataExport.recordExportProgress, {
             jobId,
             processedCount: totalCount + snapshot.addedCount,
             stage: "snapshotting",
           });
           const canceled =
             !snapshot.isDone &&
-            (await convex.query(internal.dataExport.isCancelRequested, {
+            (await gateway.query(rpc.dataExport.isCancelRequested, {
               jobId,
             }));
           return { ...snapshot, canceled };
@@ -426,7 +426,7 @@ export const runExport = (
 
     // A retried build must write the same manifest, or its checkpoint (keyed
     // by the manifest's ETag) never matches and every attempt starts over.
-    const createdAtMs = await step.do("archive clock", CONVEX_STEP, () =>
+    const createdAtMs = await step.do("archive clock", GATEWAY_STEP, () =>
       Promise.resolve(Date.now())
     );
     let archive: ArchiveResult;
@@ -449,9 +449,9 @@ export const runExport = (
       return finish(archive.failureClass);
     }
     const { ok: _ok, ...completed } = archive;
-    await step.do("complete export", CONVEX_STEP, () =>
-      settleConvexErrors(async () => {
-        await convex.mutation(internal.dataExport.completeExport, {
+    await step.do("complete export", GATEWAY_STEP, () =>
+      settleGatewayErrors(async () => {
+        await gateway.mutation(rpc.dataExport.completeExport, {
           ...completed,
           jobId,
         });
@@ -479,6 +479,6 @@ export const runExport = (
         throw error;
       }
     },
-    convex
+    gateway
   );
 };

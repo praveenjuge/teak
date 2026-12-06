@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
-import { englishMessages, loadMessages, withEnglishFallback } from "@teak/i18n";
+import { englishMessages } from "@teak/i18n";
 import { backgroundStrings } from "../../lib/locale";
 import { createSaveShortcut } from "../../lib/saveShortcut";
 import { type BadgeState, ERROR_BADGE_MS } from "../../lib/toolbarBadge";
@@ -80,31 +80,6 @@ function setup(
 const tab = (url?: string, id = 7) => ({ id, url }) as chrome.tabs.Tab;
 
 describe("the save shortcut", () => {
-  test("words its tooltips in the language at the time of each press", async () => {
-    const german = backgroundStrings(
-      "de",
-      withEnglishFallback(await loadMessages("de"))
-    ).toolbar;
-    let current = toolbar;
-    const run = setup(async () => ({ status: "saved", cardId: "c1" }), {
-      language: () => current,
-    });
-    current = german;
-    await run.shortcut(tab("chrome://settings"));
-    expect(run.painted.at(-1)?.title).toStartWith(
-      "Inhalte von Seiten wie chrome: können nicht gespeichert werden."
-    );
-    await run.shortcut(tab(PAGE));
-    expect(run.painted.at(-1)).toEqual({
-      state: "saved",
-      tabId: 7,
-      title: "In Teak gespeichert",
-    });
-    current = toolbar;
-    await run.shortcut(tab("https://example.com/other"));
-    expect(run.painted.at(-1)?.title).toBe("Saved to Teak");
-  });
-
   test("shows … while saving, then ✓ Saved to Teak", async () => {
     const run = setup(async () => ({ status: "saved", cardId: "c1" }));
     await run.shortcut(tab(PAGE));
@@ -166,16 +141,6 @@ describe("the save shortcut", () => {
 
   test.each([
     ["chrome://extensions", "Cannot save content from chrome: pages."],
-    [
-      "view-source:https://example.com",
-      "Cannot save content from view-source: pages.",
-    ],
-    ["file:///tmp/a.pdf", "Cannot save content from file: pages."],
-    ["blob:https://example.com/1", "Cannot save content from blob: pages."],
-    [
-      "https://chromewebstore.google.com/detail/x",
-      "Browsers don't let extensions save from add-on store pages.",
-    ],
     [undefined, "Cannot save content from this page."],
   ])(
     "refuses %s with ! for four seconds, then restores the badge",

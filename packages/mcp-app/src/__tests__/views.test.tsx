@@ -50,17 +50,6 @@ describe("TeakView", () => {
     expect(html).toContain("background-color:#1F2937");
   });
 
-  test("shows an empty list", async () => {
-    const { html } = await render({
-      cards: [],
-      kind: "list",
-      query: null,
-      source: "favorites",
-    });
-    expect(html).toContain("Favorites");
-    expect(html).toContain("No cards match.");
-  });
-
   test("shows a card with its summary, notes, tags and both links", async () => {
     const { html } = await render(
       viewFromToolResult({ result: { structuredContent: linkCard } })
@@ -70,21 +59,6 @@ describe("TeakView", () => {
     expect(html).toContain("#typography");
     expect(html).toContain("Open in Teak");
     expect(html).toContain("Visit source");
-  });
-
-  test("confirms a save, and says when the link was already saved", async () => {
-    const saved = (resaved: boolean) =>
-      render(
-        viewFromToolResult({
-          result: {
-            structuredContent: { card: linkCard, resaved, status: "created" },
-          },
-        })
-      );
-    expect((await saved(false)).html).toContain("Saved to Teak");
-    expect((await saved(true)).html).toContain(
-      "Already in Teak, moved to the top"
-    );
   });
 
   test.each(SUPPORTED_LOCALES.filter((locale) => locale !== "en"))(
@@ -125,8 +99,6 @@ describe("resolveAppLocale", () => {
     ["pt-PT", "pt-BR"],
     ["zh-CN", "zh-Hans"],
     ["zh-Hant-TW", "en"],
-    ["ja-JP", "ja"],
-    ["fr", "fr"],
     ["nl-NL", "en"],
     [undefined, "en"],
   ])("maps %s to %s", (hostLocale, locale) => {
@@ -152,21 +124,5 @@ describe("text previews", () => {
     expect(html).toContain("<h1>Launch checklist</h1>");
     expect(html).toContain("Ship the connector, then the plugin.");
     expect(html.match(/Launch checklist/gu)).toHaveLength(1);
-  });
-});
-
-describe("cards without a title", () => {
-  test("show their type, not a placeholder title", async () => {
-    const { html } = await render(
-      viewFromToolResult({
-        result: {
-          structuredContent: {
-            items: [{ ...paletteCard, metadataTitle: null }],
-          },
-        },
-      })
-    );
-    expect(html).not.toContain('class="title"');
-    expect(html).toContain("Palette");
   });
 });

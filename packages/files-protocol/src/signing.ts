@@ -1,8 +1,8 @@
 /**
- * The signed HTTP boundary between Convex and the Core Worker. Each request
+ * The signed HTTP boundary between teak-api and the Core Worker. Each request
  * kind has a sign function the caller uses and a verify function the
  * receiver uses, so the route, headers, limits and expiry rules live once.
- * Everything here runs on WebCrypto, in Convex, Workers and Bun alike.
+ * Everything here runs on WebCrypto, in Workers and Bun alike.
  */
 
 import {
@@ -21,12 +21,6 @@ import {
   type FilesSuccessEnvelope,
 } from "./ops";
 import { isValidObjectKey } from "./storage";
-import {
-  buildWorkflowDispatchSigningPayload,
-  buildWorkflowRpcSigningPayload,
-  WORKFLOW_RPC_MAX_TTL_SECONDS,
-  WORKFLOW_RPC_PATH,
-} from "./workflows";
 
 /** Headers that carry a signed request's id, expiry and signature. */
 export const SIGNED_REQUEST_HEADERS = {
@@ -48,10 +42,8 @@ export const FILES_MULTIPART_MAX_PART_BYTES = 16 * 1024 * 1024;
 export const FILES_MULTIPART_SIZED_URL_MAX_TTL_SECONDS = 24 * 60 * 60;
 export const FILES_MULTIPART_SIZED_PART_MAX_BYTES = 64 * 1024 * 1024;
 
-/** Validity Convex gives a single-file upload URL it mints. */
+/** Validity teak-api gives a single-file upload URL it mints. */
 export const FILES_UPLOAD_TTL_SECONDS = 10 * 60;
-/** Validity of a workflow RPC call and a dispatch proof. */
-export const WORKFLOW_RPC_TTL_SECONDS = 2 * 60;
 
 const hex = (bytes: ArrayBuffer): string =>
   Array.from(new Uint8Array(bytes), (byte) =>
@@ -635,130 +627,3 @@ export const verifyMultipartPartUrl = async (
   }
   return { key, ok: true, partNumber, size, uploadId };
 };
-
-export const signWorkflowRpcRequest = async (
-  {
-    body,
-    convexSiteUrl,
-    secret,
-    requestId = crypto.randomUUID(),
-  }: {
-    body: string;
-    convexSiteUrl: string;
-    requestId?: string;
-    secret: string;
-  },
-  nowSeconds = nowInSeconds()
-): Promise<{ headers: Record<string, string>; url: string }> => {
-  const expiresAt = String(nowSeconds + WORKFLOW_RPC_TTL_SECONDS);
-  const signature = await hmacSha256Hex(
-    secret,
-    buildWorkflowRpcSigningPayload({
-      bodySha256: await sha256Hex(body),
-      convexSiteUrl,
-      expiresAt,
-      requestId,
-    })
-  );
-  return {
-    headers: {
-      "content-type": "application/json",
-      [SIGNED_REQUEST_HEADERS.expiresAt]: expiresAt,
-      [SIGNED_REQUEST_HEADERS.requestId]: requestId,
-      [SIGNED_REQUEST_HEADERS.signature]: signature,
-    },
-    url: `${convexSiteUrl}${WORKFLOW_RPC_PATH}`,
-  };
-};
-
-export const verifyWorkflowRpcRequest = async (
-  secret: string,
-  convexSiteUrl: string,
-  headers: Headers,
-  body: ArrayBuffer | string,
-  nowSeconds = nowInSeconds()
-): Promise<boolean> => {
-  const requestId = headers.get(SIGNED_REQUEST_HEADERS.requestId);
-  if (!requestId || requestId.length > 128) {
-    return false;
-  }
-  const bodySha256 = await sha256Hex(body);
-  const check = await verifySignature(
-    secret,
-    {
-      expiresAt: headers.get(SIGNED_REQUEST_HEADERS.expiresAt),
-      maxTtlSeconds: WORKFLOW_RPC_MAX_TTL_SECONDS,
-      payload: (expiresAt) =>
-        buildWorkflowRpcSigningPayload({
-          bodySha256,
-          convexSiteUrl,
-          expiresAt,
-          requestId,
-        }),
-      signature: headers.get(SIGNED_REQUEST_HEADERS.signature),
-    },
-    nowSeconds
-  );
-  return check.ok;
-};
-
-/**
- * Proof that a deployment's own workflow RPC secret signed the items it
- * dispatches: the files signing secret that authenticates the op is shared
- * with development, so it alone can't say which deployment sent it.
- */
-export const signDispatchProof = async (
-  {
-    convexSiteUrl,
-    items,
-    secret,
-  }: { convexSiteUrl: string; items: unknown[]; secret: string },
-  nowSeconds = nowInSeconds()
-): Promise<{ expiresAt: string; signature: string }> => {
-  const expiresAt = String(nowSeconds + WORKFLOW_RPC_TTL_SECONDS);
-  const signature = await hmacSha256Hex(
-    secret,
-    buildWorkflowDispatchSigningPayload({
-      convexSiteUrl,
-      expiresAt,
-      itemsSha256: await sha256Hex(JSON.stringify(items)),
-    })
-  );
-  return { expiresAt, signature };
-};
-
-export const verifyDispatchProof = async (
-  secret: string,
-  convexSiteUrl: string,
-  proof: { expiresAt: unknown; items: unknown; signature: unknown },
-  nowSeconds = nowInSeconds()
-): Promise<boolean> => {
-  const { expiresAt, items, signature } = proof;
-  if (typeof expiresAt !== "string" || typeof signature !== "string") {
-    return false;
-  }
-  const itemsSha256 = await sha256Hex(JSON.stringify(items));
-  const check = await verifySignature(
-    secret,
-    {
-      expiresAt,
-      maxTtlSeconds: WORKFLOW_RPC_MAX_TTL_SECONDS,
-      payload: (exp) =>
-        buildWorkflowDispatchSigningPayload({
-          convexSiteUrl,
-          expiresAt: exp,
-          itemsSha256,
-        }),
-      signature,
-    },
-    nowSeconds
-  );
-  return check.ok;
-};
-
-/** The string the Worker signs for each Save by email request to Convex. */
-export const buildInboundEmailSigningPayload = (
-  path: string,
-  timestamp: string,
-  bodySha256: string
-): string => `teak-inbound-email\nv1\n${path}\n${timestamp}\n${bodySha256}`;

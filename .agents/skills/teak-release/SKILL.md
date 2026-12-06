@@ -5,56 +5,56 @@ description: 'Release every Teak product from one prompt: the next-patch version
 
 # Release Teak
 
-One version change ships everything: merging it lets `Version Tag` tag `v<version>` and run the Apple (iOS), extension, CLI, SDK, Android (Google Play) and MCP Registry workflows. The Raycast Store PR is a hand step, done here. The runbooks are the source per product; this skill gives the order and last time's lessons. Read `.agents/runbooks/releases.md` first.
+Merging one version change lets `Version Tag` run the Apple, extension, CLI, SDK, Android and MCP Registry workflows; the Raycast Store PR is done by hand. Each product's runbook stays the source (`.agents/runbooks/releases.md` first, then `apps/apple/release.md`, `apps/android/release.md`, `apps/extension/release.md`); this skill gives the order and lessons.
 
-Work in a fresh branch from `origin/main` (`git fetch origin`). Never merge with `--auto` (`main` has no required checks, so it merges at once); wait for green, then `gh pr merge <n> --squash`.
+Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no required checks, so it merges at once); wait for green, then `gh pr merge <n> --squash`.
 
 ## 1. See what's changing
 
-- Last version: `git describe --tags --abbrev=0 origin/main`. Per product: `git log --oneline v<last>..origin/main -- apps/<apple|android|extension|raycast|cli> packages/sdk`.
-- Raycast: only the diff between `apps/raycast` and the store's copy (`extensions/teak-raycast` on `raycast/extensions` main, via `gh api`) is unreleased; the changelog's top entry may already have shipped under `{PR_MERGE_DATE}`.
+- `git describe --tags --abbrev=0 origin/main`, then `git log --oneline v<last>..origin/main -- apps/<apple|android|extension|raycast|cli> packages/sdk`.
+- Raycast: only the diff against the store's copy (`extensions/teak-raycast` on `raycast/extensions` main, via `gh api`) is unreleased; the top changelog entry may already have shipped under `{PR_MERGE_DATE}`.
 
 ## 2. The release PR
 
-1. `bun run release:prepare <next patch>` (lockstep validator included).
-2. App Store: rewrite `version.whatsNew` in `apps/apple/store/store.config.json` from the Apple changes. Google Play: rewrite `whatsNew` in `apps/android/store/store.config.json` from the Android changes (500 characters at most). Always write real notes from the user-visible changes; never leave it empty, or Play shows a generic "small fixes" note.
-3. Raycast: in `apps/raycast/CHANGELOG.md`, add `## [<title>] - {PR_MERGE_DATE}` at the top for what the store lacks, and give the previous entry its real merge date from the store's copy.
-4. Prove Raycast outside the monorepo: copy `apps/raycast` to the scratchpad, then `npm ci`, `npx --no-install tsc --noEmit`, `bun test src/__tests__ --isolate`, `npx --no-install ray build -e dist` and `npx --no-install ray lint` (`--no-install` keeps them to the lockfile's versions).
-5. Commit (the pre-commit hook runs the affected checks), open the PR with the template, merge on green.
+1. `bun run release:prepare <next patch>`.
+2. Write real notes from user-visible changes in `version.whatsNew` (`apps/apple/store/store.config.json`) and `whatsNew` (`apps/android/store/store.config.json`, 500 characters). Never leave Android's empty.
+3. In `apps/raycast/CHANGELOG.md`, add `## [<title>] - {PR_MERGE_DATE}` for what the store lacks, and give the previous entry its real merge date from the store's copy.
+4. Prove Raycast outside the monorepo: copy `apps/raycast` to the scratchpad, then `npm ci`, `npx --no-install tsc --noEmit`, `bun test src/__tests__ --isolate`, `npx --no-install ray build -e dist`, `npx --no-install ray lint` (`--no-install` pins the lockfile's versions).
+5. Commit, open the PR with the template, merge on green.
 
 ## 3. The tag workflows
 
-`gh run list --commit <merge sha>` shows Version Tag and the product runs; Version Tag goes green only when each child does.
+`gh run list --commit <merge sha>`; Version Tag goes green only when every child does.
 
-- **SDK Release:** npm can take minutes to serve attestations; the verify step waits, and if it still fails, `gh run rerun <id> --failed` (a published version passes when its bytes match).
-- **Apple:** iOS submits and waits for review; `asc status --app 6756574989` shows the state. `Apple Release Status` starts the Mac within 15 minutes of iOS going live.
-- **Extension:** green means both stores accepted the upload; AMO's API shows the live version: `curl -s https://addons.mozilla.org/api/v5/addons/addon/teak/`.
-- **MCP Registry:** publishes with `MCP_PRIVATE_KEY` and confirms the version is listed.
-- **Android:** builds the bundle, uploads its mapping to PostHog, submits to Play's internal track and production at full rollout. Green means Play accepted the edit and it's in review; `teak-android-<version>-play.json` on the GitHub Release proves both tracks serve the version. A failure opens an `Android release v<version>` issue with the rerun command (`apps/android/release.md`).
+- **SDK:** npm can be slow to serve attestations; if verify still fails, `gh run rerun <id> --failed`.
+- **Apple:** iOS waits for review; the Mac starts within 15 minutes of iOS going live.
+- **Extension:** green means both stores accepted the upload.
+- **Android:** green means Play is reviewing; a failure opens an issue with the rerun command.
 
 ## 4. Raycast Store PR
 
 Read "Raycast extension" in `apps/docs/content/docs/(open-source)/architecture.mdx`.
 
-- `ray publish` refuses `-I` for a public extension and stalls under a script's pseudo-terminal: run `npx --no-install ray publish` from `apps/raycast` in a Terminal-panel tab and read it there. It takes about 15 minutes (it clones `raycast/extensions`).
-- "getting fork" failing with a 422 about the `workflow` scope means the fork is behind a workflow change upstream; `gh repo sync praveenjuge/raycast-extensions --branch main` and run it again.
-- "some contributions are available" means the store changed the extension (the merge bot's changelog date, re-compressed `metadata/` screenshots). Run `npx --no-install ray pull-contributions` (not the `@raycast/api@latest` the CLI suggests): keep ours for code and the changelog, theirs for the PNGs, restore anything outside `apps/raycast` to `HEAD`, commit, and publish again. Land the screenshots on `main` in a PR so the next publish doesn't stop on them.
-- It opens a draft PR "Update teak-raycast extension". Retitle it `Update Teak: <changelog title>`, describe the changes since the store version (the template's Description, Screencast and Checklist, with validation from step 2), and `gh pr ready <n> --repo raycast/extensions`.
-- Review bots comment within minutes. Fix in `apps/raycast` on a Teak PR first, then `ray publish` again to push it to the store PR; reply on each thread and resolve it.
+- `ray publish` refuses `-I` and stalls under a script's pseudo-terminal: run `npx --no-install ray publish` from `apps/raycast` in a Terminal-panel tab. It takes about 15 minutes.
+- "getting fork" 422 about the `workflow` scope: `gh repo sync praveenjuge/raycast-extensions --branch main`, then retry.
+- "some contributions are available": run `npx --no-install ray pull-contributions` (not `@raycast/api@latest`), keep ours for code and the changelog and theirs for the PNGs, restore anything outside `apps/raycast` to `HEAD`, commit, publish again, and land the screenshots on `main` in a PR.
+- Retitle the draft PR `Update Teak: <changelog title>`, fill Description, Screencast and Checklist (with step 2's validation), then `gh pr ready <n> --repo raycast/extensions`.
+- Fix review-bot comments in `apps/raycast` on a Teak PR first, `ray publish` again, then reply and resolve each thread.
 
 ## 5. Status table
 
-Check each live and report one table (product, where, status, next step):
+Report one table (product, where, status, next step):
 
 - iOS and Mac: `asc status --app 6756574989`.
-- Chrome: the store page `https://chromewebstore.google.com/detail/negnmfifahnnagnbnfppmlgfajngdpob` shows the live version.
-- Firefox: the AMO API above. CLI and SDK: `npm view teak-cli version`, `npm view teak-sdk version`.
-- MCP Registry: `https://registry.modelcontextprotocol.io/v0/servers/com.teakvault%2Fmcp/versions/<version>` answers 200.
-- Android: `https://play.google.com/store/apps/details?id=com.praveenjuge.teak` shows the live version; Play Console's Publishing overview (a read-only `aside exec`) shows whether it's in review.
+- Chrome: `https://chromewebstore.google.com/detail/negnmfifahnnagnbnfppmlgfajngdpob`.
+- Firefox: `curl -s https://addons.mozilla.org/api/v5/addons/addon/teak/`.
+- CLI and SDK: `npm view teak-cli version`, `npm view teak-sdk version`.
+- MCP Registry: `https://registry.modelcontextprotocol.io/v0/servers/com.teakvault%2Fmcp/versions/<version>` returns 200.
+- Android: `https://play.google.com/store/apps/details?id=com.praveenjuge.teak`, plus Play Console's Publishing overview (read-only `aside exec`) for review state.
 - Raycast: `gh pr view <n> --repo raycast/extensions`.
 
 ## Gotchas
 
-- This shell aliases `cp` to prompt before overwriting, which hangs; use `/bin/cp -f`. `rm` is blocked; use `trash`. With `pipefail` set, `… | grep -q` can fail when the producer gets SIGPIPE; capture into a variable first.
+- `cp` prompts before overwriting and hangs; use `/bin/cp -f`. Use `trash`, not `rm`. Under `pipefail`, `… | grep -q` can fail on SIGPIPE; capture into a variable first.
 - Never launch the Mac app or take desktop screenshots unasked; drive Raycast's UI only when asked.
-- Outward steps (store submissions and the Raycast PR) are what "release" asks for.
+- "Release" includes the outward steps: store submissions and the Raycast PR.

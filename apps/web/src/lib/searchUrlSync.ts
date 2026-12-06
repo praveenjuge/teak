@@ -1,4 +1,4 @@
-import { CARD_PARAM } from "@teak/convex/shared/webRoutes";
+import { CARD_PARAM } from "@teak/shared/webRoutes";
 import { searchWithout } from "./libraryUrl";
 import {
   comparableSearch,

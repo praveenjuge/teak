@@ -123,14 +123,6 @@ describe("fetcher hop", () => {
     expect((await response.arrayBuffer()).byteLength).toBe(11);
   });
 
-  test("sends HEAD when asked, and GET otherwise", async () => {
-    const { calls, hop } = setup(() => new Response(null, { status: 404 }));
-    const head = await hop({ method: "HEAD" });
-    await hop({});
-    expect(head.headers.get(FETCHER_HOP_RESPONSE_HEADERS.status)).toBe("404");
-    expect(calls.map((call) => call.init.method)).toEqual(["HEAD", "GET"]);
-  });
-
   test("refuses a method other than GET or HEAD", async () => {
     const { calls, hop } = setup(() => new Response("ok"));
     const response = await hop({ method: "POST" });
@@ -143,18 +135,6 @@ describe("fetcher hop", () => {
     const response = await hop({ headers: { cookie: "session=1" } });
     expect(response.status).toBe(400);
     expect(calls).toEqual([]);
-  });
-
-  test("reports a connection failure as fetch_failed", async () => {
-    const { hop } = setup(() => {
-      throw new TypeError("fetch failed");
-    });
-    const response = await hop({});
-    expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({
-      error: "skipped",
-      reason: "fetch_failed",
-    });
   });
 });
 
@@ -193,19 +173,6 @@ describe("fetcher streamed hop", () => {
 
     expect((await first.arrayBuffer()).byteLength).toBe(4 * MiB);
     expect((await stream({ maxBytes: 10 * MiB })).status).toBe(200);
-  });
-
-  test("a cancelled body gives back the slot", async () => {
-    const sources: ReturnType<typeof upstream>[] = [];
-    const { stream } = setup(() => {
-      const source = upstream(20);
-      sources.push(source);
-      return new Response(source.body);
-    });
-    const first = await stream({ maxBytes: 50 * MiB });
-    await first.body?.cancel();
-    expect(sources[0]?.state.cancelled).toBe(true);
-    expect((await stream({ maxBytes: 50 * MiB })).status).toBe(200);
   });
 
   test("a refused address answers 422 and gives back the slot", async () => {

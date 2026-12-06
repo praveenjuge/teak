@@ -1,8 +1,3 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import {
-  buildEmbeddingText,
-  embeddingHash,
-} from "@teak/convex/shared/embeddingText";
 import {
   CURRENT_VECTOR_SHARD,
   EMBED_UPSERT_MAX_ITEMS,
@@ -10,6 +5,8 @@ import {
   VECTOR_DELETE_MAX_IDS,
   vectorNamespaceForUser,
 } from "@teak/files-protocol";
+import { buildEmbeddingText, embeddingHash } from "@teak/shared/embeddingText";
+import type { Doc } from "@teak/shared/model";
 import {
   and,
   asc,
@@ -26,16 +23,15 @@ import type { AlarmJob, AlarmReadContext } from "./alarm";
 import type { BackgroundContext, BackgroundEnv } from "./context";
 import { callCoreOp, isCoreConfigured } from "./core";
 
-// Search by meaning's ledger, kept up by the vault's alarm: Convex's
-// `embedding/embedCard.ts` and `embedding/state.ts`. A card write marks its
-// ledger row due 30 s out (`markCardForEmbedding`) or tombstones it
+// Search by meaning's ledger, kept up by the vault's alarm. A card write marks
+// its ledger row due 30 s out (`markCardForEmbedding`) or tombstones it
 // (`tombstoneCardEmbedding`); when the alarm fires, this job claims the due
 // rows (64 at most, leased for 10 minutes), embeds their text 32 to an
-// `embed-upsert` on the Core Worker, and records each result only if the
-// row is still due at the time it read, so an older job never marks a newer
-// edit done. Unchanged text (the same hash) settles without a call. Failures
-// back off (30 s doubling) five times, then keep `attempts` and `lastError`
-// for the backfill. Tombstoned vectors are deleted, retried the same way.
+// `embed-upsert` on the Core Worker, and records each result only if the row is
+// still due at the time it read, so an older job never marks a newer edit done.
+// Unchanged text (the same hash) settles without a call. Failures back off (30
+// s doubling) five times, then keep `attempts` and `lastError` for the
+// backfill. Tombstoned vectors are deleted, retried the same way.
 
 type EmbeddingRow = Doc<"cardEmbeddings">;
 type CardDoc = Doc<"cards">;
@@ -225,8 +221,7 @@ const recordEmbedded = (
     } else if (args.hash !== undefined && args.shard !== undefined) {
       // This job wrote a vector the ledger no longer accounts for: a card
       // deleted mid-upsert (its unsharded row went with it) or a tombstone
-      // without a shard. A tombstone with the shard deletes it, as Convex's
-      // `deleteVectorIds` and `parkVectorDeletes` do.
+      // without a shard. A tombstone with the shard deletes it.
       if (row) {
         if (row.shard === undefined) {
           ctx.docs.patch(cardEmbeddings, row._id, { shard: args.shard });

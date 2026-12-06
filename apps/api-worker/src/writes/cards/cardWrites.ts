@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import { cards } from "../../vault/schema";
 import type { WriteContext } from "../context";
 import type { Fields } from "../store";

@@ -1,4 +1,4 @@
-import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/convex/shared/constants";
+import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
 import { openActionPopup } from "../lib/actionPopup";
 import { APP_URL } from "../lib/appUrl";
 import { getCaptureOwner } from "../lib/captureOwner";

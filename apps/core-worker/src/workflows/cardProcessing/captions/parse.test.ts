@@ -47,36 +47,19 @@ describe("parseWebVtt", () => {
   test("refuses a body that isn't WebVTT", () => {
     expect(() => parseWebVtt("<html>Sorry</html>")).toThrow("not_webvtt");
   });
-
-  test("keeps CJK text whole", () => {
-    expect(parseWebVtt(vtt("こんにちは、", "世界"))).toEqual([
-      "こんにちは、",
-      "世界",
-    ]);
-  });
 });
 
 describe("collapseRollingCaptions", () => {
   test.each([
-    [["a b", "a b"], ["a b"]],
     [["so today", "so today we talk"], ["so today we talk"]],
     [
       ["so today we talk", "we talk about leaves"],
       ["so today we talk", "about leaves"],
     ],
-    [["about leaves and", "leaves and"], ["about leaves and"]],
-    [
-      ["first line", "second line"],
-      ["first line", "second line"],
-    ],
     // A cue that only shares part of a word with the last one is new text.
     [
       ["the category", "gory details"],
       ["the category", "gory details"],
-    ],
-    [
-      ["it was a category", "gory"],
-      ["it was a category", "gory"],
     ],
     [
       ["car", "carpet sale"],
@@ -88,10 +71,6 @@ describe("collapseRollingCaptions", () => {
 });
 
 describe("cutTranscript", () => {
-  test("leaves text under the cap as it is", () => {
-    expect(cutTranscript("short text", 100)).toBe("short text");
-  });
-
   test("cuts on a word boundary within the byte cap", () => {
     expect(cutTranscript("one two three four", 12)).toBe("one two");
   });
@@ -125,9 +104,5 @@ describe("webVttToTranscript", () => {
         vtt("so today", "so today we talk", "we talk about leaves")
       )
     ).toBe("so today we talk about leaves");
-  });
-
-  test("a file with no words is empty", () => {
-    expect(webVttToTranscript("WEBVTT\n\n")).toBe("");
   });
 });

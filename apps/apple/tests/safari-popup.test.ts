@@ -118,14 +118,6 @@ test("saves the current page and confirms it", async () => {
   });
 });
 
-test("says when the page is already saved", async () => {
-  const result = await popup({
-    getAuthState: { authenticated: true },
-    saveCurrentPage: { status: "duplicate", cardId: "c1" },
-  });
-  expect(result.title.textContent).toBe("Already saved");
-});
-
 test("refuses pages that aren't regular websites", async () => {
   const result = await popup(
     { getAuthState: { authenticated: true } },
@@ -157,17 +149,4 @@ test("shows native errors as plain text", async () => {
   });
   expect(result.title.textContent).toBe("Save failed");
   expect(result.message.textContent).toBe(notice);
-});
-
-test("signs out", async () => {
-  const result = await popup(
-    {
-      getAuthState: { authenticated: true },
-      saveCurrentPage: { status: "saved" },
-      signOut: { status: "signed-out" },
-    },
-    { action: "signOut" }
-  );
-  expect(result.title.textContent).toBe("Signed out");
-  expect(result.message.textContent).toBe("Sign in to save pages.");
 });

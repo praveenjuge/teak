@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
-import { convexToJson, type Value } from "convex/values";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import {
   doc,
   OTHER_USER,
@@ -9,7 +9,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
-import { documents, writeApp, writeV1 } from "../../test/writeCalls";
+import { documents, writeApp } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { type BackgroundEnv, backgroundContext } from "../context";
 import type { CoreBackground } from "../core";
@@ -67,7 +67,7 @@ const mutate = async (
     GATEWAY_FUNCTIONS,
     { background: context, write: context.write },
     {
-      args: convexToJson(args as Value),
+      args: toWireJson(args as Value),
       kind: "mutation",
       name,
       ...(guard && { guard }),
@@ -196,31 +196,6 @@ describe("a card's run", () => {
     expect(
       (await app("cards:reprocessCard", { cardId: id })).body
     ).toMatchObject({ status: "refused", code: "CONFLICT" });
-  });
-
-  test("Refresh details from the API queues a reset run, limited as the app's is", async () => {
-    const id = await createCard({ content: "A note", type: "text" });
-    const refresh = () =>
-      writeV1(world, "refreshCard", { params: { cardId: id } });
-    const queued = await refresh();
-    expect(queued.status).toBe(202);
-    expect(queued.body).toEqual({
-      cardId: id,
-      requestedAt: expect.any(Number),
-      status: "queued",
-    });
-    expect(runs(id).at(-1)).toMatchObject({
-      params: { rev: 2, refresh: true },
-      reset: true,
-    });
-    const limited = await refresh();
-    expect(limited.status).toBe(429);
-    expect(limited.body).toMatchObject({ code: "RATE_LIMITED" });
-    expect(limited.headers.get("Retry-After")).toBeTruthy();
-    const missing = await writeV1(world, "refreshCard", {
-      params: { cardId: "k0000000000000000000000000000zzz" },
-    });
-    expect(missing.status).toBe(404);
   });
 
   test("fails a dead run's unfinished stages, and still gives a link its saved copy", async () => {

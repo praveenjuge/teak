@@ -1,7 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { api } from "@teak/convex";
-import type { Doc, Id } from "@teak/convex/_generated/dataModel";
-import { getFunctionName } from "convex/server";
+import { api } from "@teak/shared/appApi";
+import type { Doc, Id } from "@teak/shared/model";
 import type { OptimisticLocalStore } from "@/lib/optimisticStore";
 import {
   addCaptureToSearchQueries,
@@ -26,12 +25,11 @@ const card = (overrides: Partial<Doc<"cards">> = {}): Doc<"cards"> =>
   }) as Doc<"cards">;
 
 const isGridQuery = (query: unknown) =>
-  getFunctionName(query as typeof api.cards.searchCardsPaginated) ===
-  getFunctionName(api.cards.searchCardsPaginated);
+  (query as typeof api.cards.searchCardsPaginated) ===
+  api.cards.searchCardsPaginated;
 
 const isCardDetailQuery = (query: unknown) =>
-  getFunctionName(query as typeof api.cards.getCardByUrlId) ===
-  getFunctionName(api.cards.getCardByUrlId);
+  (query as typeof api.cards.getCardByUrlId) === api.cards.getCardByUrlId;
 
 describe("card query optimistic updates", () => {
   it("matches the same favorite and search filters as the rendered list", () => {
@@ -263,7 +261,7 @@ const GRID_PAGE_ARGS = { paginationOpts: { cursor: null, numItems: 50 } };
 const storeWith = (cards: Doc<"cards">[]) => {
   const queries = new Map<string, unknown>([
     [
-      getFunctionName(api.cards.searchCardsPaginated),
+      api.cards.searchCardsPaginated,
       [
         {
           args: GRID_PAGE_ARGS,
@@ -271,20 +269,20 @@ const storeWith = (cards: Doc<"cards">[]) => {
         },
       ],
     ],
-    [getFunctionName(api.cards.getCardByUrlId), []],
+    [api.cards.getCardByUrlId, []],
   ]);
   let single: Doc<"cards"> | undefined = cards[0];
   const localStore = {
     getAllQueries: (query: unknown) => {
-      const name = getFunctionName(query as typeof api.cards.searchCards);
-      if (name === getFunctionName(api.cards.getCard)) {
+      const name = query as typeof api.cards.searchCards;
+      if (name === api.cards.getCard) {
         return single ? [{ args: { id: single._id }, value: single }] : [];
       }
       return queries.get(name) ?? [];
     },
     setQuery: (query: unknown, args: unknown, value: unknown) => {
-      const name = getFunctionName(query as typeof api.cards.searchCards);
-      if (name === getFunctionName(api.cards.getCard)) {
+      const name = query as typeof api.cards.searchCards;
+      if (name === api.cards.getCard) {
         single = value as Doc<"cards">;
       } else {
         queries.set(name, [{ args, value }]);
@@ -294,7 +292,7 @@ const storeWith = (cards: Doc<"cards">[]) => {
   return {
     grid: () =>
       (
-        queries.get(getFunctionName(api.cards.searchCardsPaginated)) as Array<{
+        queries.get(api.cards.searchCardsPaginated) as Array<{
           value: { page: Doc<"cards">[] };
         }>
       )[0]?.value.page,
@@ -395,8 +393,8 @@ describe("a capture being saved from the composer", () => {
     };
     state.store = {
       getAllQueries: (query: unknown) =>
-        getFunctionName(query as typeof api.cards.searchCardsPaginated) ===
-        getFunctionName(api.cards.searchCardsPaginated)
+        (query as typeof api.cards.searchCardsPaginated) ===
+        api.cards.searchCardsPaginated
           ? [
               {
                 args: { paginationOpts: { cursor: null, numItems: 20 } },

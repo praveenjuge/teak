@@ -1,6 +1,6 @@
 package com.praveenjuge.teak.core.model
 
-/** The name and type an upload is sent with, so the backend takes it (`packages/convex/shared/fileFormats.ts`). */
+/** The name and type an upload is sent with, so the backend takes it (`packages/shared/fileFormats.ts`). */
 object UploadFiles {
     private val SEPARATORS = Regex("[/\\\\]+")
     private val CONTROL = Regex("[\\u0000-\\u001F\\u007F]")

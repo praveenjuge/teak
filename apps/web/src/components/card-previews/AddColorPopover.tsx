@@ -1,6 +1,6 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { parsePaletteHex } from "@teak/convex/shared/utils/colorUtils";
 import { useTranslations } from "@teak/i18n/react";
+import type { Doc } from "@teak/shared/model";
+import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Plus } from "vadivam-react";
 import { Button } from "@/components/ui/button";

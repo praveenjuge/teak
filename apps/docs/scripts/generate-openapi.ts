@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { openApiSpec } from "@teak/convex/publicApi/openApi/spec";
+import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const generatedDir = join(root, ".generated");
@@ -24,7 +24,7 @@ export const writeIfChanged = (
 };
 
 const spec = {
-  ...openApiSpec,
+  ...buildPublicApiOpenApi(),
   servers: [
     { url: "https://teakvault.com/api" },
     { url: "https://api.teakvault.com" },

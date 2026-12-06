@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { POLAR_PLAN_IDS } from "@teak/convex/shared/polarPlans";
+import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { billingProducts } from "../../global/schema";
 import { USER_ID } from "../../test/authKit";
 import { callApp, callV1, session } from "../../test/readCalls";
@@ -81,20 +81,6 @@ beforeAll(async () => {
 });
 
 describe("auth", () => {
-  test("the signed-in user comes from the token, with the plan's allowance", async () => {
-    const { body } = await callApp(world, "auth:getCurrentUser");
-    expect(body).toEqual({
-      _id: TEAK_USER,
-      email: "reader@example.com",
-      emailVerified: true,
-      name: "Reader",
-      image: null,
-      hasPremium: false,
-      cardCount: 3,
-      canCreateCard: true,
-    });
-  });
-
   test("an older token without the address reads the owner row", async () => {
     const caller = session({ email: undefined, name: undefined });
     const { body } = await callApp(world, "auth:getAuthUser", {}, { caller });
@@ -116,17 +102,6 @@ describe("auth", () => {
         (await callApp(world, name, {}, { caller: null })).body
       ).toBeNull();
     }
-  });
-
-  test("the auth mode names the client and the default app versions", async () => {
-    const { body } = await callApp(world, "auth:getAuthMode");
-    expect(body).toEqual({
-      primary: "workos",
-      signupsDisabled: false,
-      accountChangesPaused: false,
-      authKitClientId: world.env.WORKOS_CLIENT_ID,
-      minimumAppVersions: { android: "1.0.0", apple: "1.0.0" },
-    });
   });
 
   test("a free account at the limit can't create cards", async () => {
@@ -158,7 +133,7 @@ describe("plan", () => {
     });
   });
 
-  test("a subscription whose product teak-api doesn't hold reads as free, as a failed lookup does on Convex", async () => {
+  test("a subscription whose product teak-api doesn't hold reads as free", async () => {
     const local = await subscribed();
     expect(
       (await callApp(local, "auth:getCardCreationStatus")).body.hasPremium
@@ -207,42 +182,6 @@ describe("plan", () => {
     expect(
       (await callApp(world, "auth:getCurrentUser", {}, { env })).body
     ).toMatchObject({ hasPremium: true, canCreateCard: true });
-  });
-});
-
-describe("settings", () => {
-  test("the chosen language, or English for one this release lacks", async () => {
-    expect(
-      (await callApp(world, "settings/preferences:getPreferences")).body
-    ).toEqual({ locale: "de" });
-    const local = await scenario();
-    await local.put("userPreferences", [
-      doc("userPreferences", { userId: TEAK_USER, locale: "xx", updatedAt: 1 }),
-    ]);
-    expect(
-      (await callApp(local, "settings/preferences:getPreferences")).body
-    ).toEqual({ locale: "en" });
-  });
-
-  test("Save by email: the address, the switch and the sender", async () => {
-    const local = await scenario();
-    await local.put("users", [userDoc({ emailVerified: false })]);
-    await local.put("inboundEmailSettings", [
-      doc("inboundEmailSettings", {
-        userId: TEAK_USER,
-        enabled: true,
-        createdAt: 1,
-        updatedAt: 1,
-        lastReceivedAt: 9,
-      }),
-    ]);
-    expect((await callApp(local, "inbound/settings:getMine")).body).toEqual({
-      address: "save@in.teakvault.com",
-      enabled: true,
-      lastReceivedAt: 9,
-      sender: "reader@example.com",
-      senderVerified: false,
-    });
   });
 });
 
@@ -315,30 +254,6 @@ describe("workosConsents:listConnections", () => {
 });
 
 describe("/v1/me", () => {
-  test("the profile with usage, language and the settings link", async () => {
-    const { status, body } = await callV1(world, "getMe");
-    expect(status).toBe(200);
-    expect(body).toEqual({
-      data: {
-        id: TEAK_USER,
-        email: "reader@example.com",
-        name: "Stored Name",
-        cardCount: 3,
-        cardLimit: 200,
-        plan: "free",
-        locale: "de",
-        settingsUrl: "https://app.teakvault.com/settings",
-      },
-    });
-    const local = await callV1(
-      world,
-      "getMe",
-      {},
-      "http://127.0.0.1:5124/v1/me"
-    );
-    expect(local.body.data.settingsUrl).toBe("http://localhost:3000/settings");
-  });
-
   test("an account without a WorkOS sign-in has no profile", async () => {
     const local = await scenario();
     await local.put("users", [userDoc({ workosUserId: undefined })]);

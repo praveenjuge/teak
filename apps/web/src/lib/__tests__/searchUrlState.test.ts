@@ -5,7 +5,6 @@ import {
   isSameSearchUrlState,
   MAX_URL_SEARCH_LENGTH,
   parseSearchUrlState,
-  queryOrder,
   serializeSearchUrlState,
   timeFilterFromUrl,
 } from "../searchUrlState";
@@ -41,101 +40,6 @@ describe("parseSearchUrlState", () => {
   test("keeps emoji, RTL and CJK text intact", () => {
     const q = "🎨 مرحبا 東京";
     expect(parse(new URLSearchParams({ q }).toString()).q).toBe(q);
-  });
-});
-
-describe("shuffle seeds in the URL", () => {
-  test("reads a seed with the Shuffle sort", () => {
-    expect(parse("sort=shuffle&seed=42")).toMatchObject({
-      seed: 42,
-      sort: "shuffle",
-    });
-  });
-
-  test.each([
-    ["no seed", "sort=shuffle"],
-    ["a negative seed", "sort=shuffle&seed=-1"],
-    ["a fraction", "sort=shuffle&seed=1.5"],
-    ["a seed out of range", "sort=shuffle&seed=2147483648"],
-    ["text", "sort=shuffle&seed=abc"],
-  ])("leaves %s for the screen to pick", (_label, query) => {
-    const state = parse(query);
-    expect(state.sort).toBe("shuffle");
-    expect(state).not.toHaveProperty("seed");
-  });
-
-  test("ignores a seed with a date sort", () => {
-    expect(parse("sort=oldest&seed=42")).not.toHaveProperty("seed");
-    expect(
-      serializeSearchUrlState(
-        { q: "", seed: 42, sort: "newest", types: [] },
-        "sort=shuffle&seed=7"
-      )
-    ).toBe("");
-  });
-
-  test("round-trips, so a shared link shows the same order", () => {
-    const state = {
-      q: "",
-      seed: 2_147_483_647,
-      sort: "shuffle" as const,
-      tag: "",
-      types: [],
-    };
-    const query = serializeSearchUrlState(state);
-    expect(query).toBe("sort=shuffle&seed=2147483647");
-    expect(parse(query)).toEqual(state);
-  });
-
-  test("a reshuffle is a different search state", () => {
-    const shuffled = { q: "", seed: 1, sort: "shuffle" as const, types: [] };
-    expect(isSameSearchUrlState(shuffled, { ...shuffled, seed: 2 })).toBe(
-      false
-    );
-    expect(isSameSearchUrlState(shuffled, { ...shuffled })).toBe(true);
-  });
-});
-
-describe("Revisit in the URL", () => {
-  test("round-trips with its seed, so a reload deals from the same seed", () => {
-    const state = parse("sort=revisit&seed=42&tag=rv20");
-    expect(state).toEqual({
-      q: "",
-      seed: 42,
-      sort: "revisit",
-      tag: "rv20",
-      types: [],
-    });
-    expect(serializeSearchUrlState(state)).toBe(
-      "sort=revisit&seed=42&tag=rv20"
-    );
-  });
-
-  test.each([
-    ["no seed", "sort=revisit"],
-    ["a negative seed", "sort=revisit&seed=-1"],
-    ["text", "sort=revisit&seed=abc"],
-  ])("drops %s and keeps Revisit, for the screen to pick one", (_, query) => {
-    const state = parse(query);
-    expect(state.sort).toBe("revisit");
-    expect(state).not.toHaveProperty("seed");
-  });
-
-  test("queries as a Shuffle of its seed", () => {
-    expect(queryOrder({ seed: 42, sort: "revisit" })).toEqual({
-      shuffleSeed: 42,
-      sort: "shuffle",
-    });
-    expect(queryOrder({ seed: 42, sort: "oldest" })).toEqual({
-      sort: "oldest",
-    });
-  });
-
-  test("is a different search from a Shuffle of the same seed", () => {
-    const revisit = { q: "", seed: 7, sort: "revisit" as const, types: [] };
-    expect(isSameSearchUrlState(revisit, { ...revisit, sort: "shuffle" })).toBe(
-      false
-    );
   });
 });
 

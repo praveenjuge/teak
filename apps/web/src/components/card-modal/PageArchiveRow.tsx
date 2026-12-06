@@ -1,9 +1,9 @@
+import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import {
   type PageArchiveFailureReason,
   toPageArchiveFailureReason,
-} from "@teak/convex/shared/pageArchive";
-import { formatBytes } from "@teak/convex/shared/utils/formatBytes";
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/pageArchive";
+import { formatBytes } from "@teak/shared/utils/formatBytes";
 import type { ReactNode } from "react";
 import { Info } from "vadivam-react";
 import { Skeleton } from "@/components/ui/skeleton";

@@ -268,7 +268,7 @@ private func request() -> AuthKitRequest {
         #expect(await session.user == nil)
     }
 
-    @Test func publishesEveryNewTokenToConvex() async throws {
+    @Test func publishesEveryNewTokenToTheBackend() async throws {
         let storage = MemoryStorage(Fixture.stored())
         let session = makeSession(storage, ScriptedTransport { _, _ in (200, Fixture.response(refresh: "rotated")) })
         try await session.restore()
@@ -304,7 +304,7 @@ private final class TokenLog: @unchecked Sendable {
     var values: [String?] { lock.withLock { _values } }
 }
 
-private let bootstrapURL = URL(string: "https://x.convex.site")!
+private let bootstrapURL = URL(string: "https://api.example.test")!
 
 @Suite(.english) struct BootstrapTests {
     @Test func opensTheVaultWithOneCallThatSaysWhereTheSignupCameFrom() async throws {
@@ -375,16 +375,16 @@ final class Counter: @unchecked Sendable {
             return (500, [String: Any]())
         }
         let session = makeSession(MemoryStorage(), transport)
-        let config = TeakConfig(convexURL: URL(string: "https://convex.invalid")!, webURL: URL(string: "https://web.invalid")!,
+        let config = TeakConfig(appAPIURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
                                 appGroup: "group.test", keychainAccessGroup: nil, posthogToken: nil, environment: "test")
         let http = TeakServices.http(config: config, session: session)
         await #expect(throws: TeakError.signedOut) {
-            let _: ConvexVoid = try await http.query("cards:get")
+            let _: AppVoid = try await http.query("cards:get")
         }
     }
 
     @Test func upgradeAndManageOpenThePlanPage() {
-        let config = TeakConfig(convexURL: URL(string: "https://convex.invalid")!,
+        let config = TeakConfig(appAPIURL: URL(string: "https://api.invalid")!,
                                 webURL: URL(string: "https://app.teakvault.com")!,
                                 appGroup: "group.test", keychainAccessGroup: nil, posthogToken: nil, environment: "test")
         #expect(config.planURL.absoluteString == "https://app.teakvault.com/settings/plan")
@@ -392,7 +392,7 @@ final class Counter: @unchecked Sendable {
 
     @Test func shortcutsReadTheMinimumVersionTheAppCached() throws {
         let group = "group.test.min-version.\(UUID().uuidString)"
-        let config = TeakConfig(convexURL: URL(string: "https://convex.invalid")!, webURL: URL(string: "https://web.invalid")!,
+        let config = TeakConfig(appAPIURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
                                 appGroup: group, keychainAccessGroup: nil, posthogToken: nil, environment: "test",
                                 version: "1.0.97")
         defer { UserDefaults().removePersistentDomain(forName: group) }
@@ -408,7 +408,7 @@ final class Counter: @unchecked Sendable {
 
     @Test func shortcutsAndExtensionsAskTheServerForItsMinimum() async throws {
         let group = "group.test.min-version-live.\(UUID().uuidString)"
-        let config = TeakConfig(convexURL: URL(string: "https://convex.invalid")!, webURL: URL(string: "https://web.invalid")!,
+        let config = TeakConfig(appAPIURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
                                 appGroup: group, keychainAccessGroup: nil, posthogToken: nil, environment: "test",
                                 version: "1.0.97")
         defer { UserDefaults().removePersistentDomain(forName: group) }
@@ -417,12 +417,12 @@ final class Counter: @unchecked Sendable {
             (200, ["primary": "workos", "signupsDisabled": false, "authKitClientId": Fixture.clientId,
                    "minimumAppVersions": ["android": "1.0.0", "apple": minimum]])
         }
-        let convex = AppAPI(baseURL: config.appAPIURL, transport: transport) { _ in nil }
+        let api = AppAPI(baseURL: config.appAPIURL, transport: transport) { _ in nil }
         // Nothing cached yet, so only the server's answer can stop the save.
-        await #expect(throws: TeakError.self) { try await TeakServices.requireCurrentVersion(using: convex, config: config) }
+        await #expect(throws: TeakError.self) { try await TeakServices.requireCurrentVersion(using: api, config: config) }
         #expect(TeakServices.requiresUpdate(config: config), "the answer is cached for the app and the extensions")
         minimum = "1.0.97"
-        try await TeakServices.requireCurrentVersion(using: convex, config: config)
+        try await TeakServices.requireCurrentVersion(using: api, config: config)
         #expect(!TeakServices.requiresUpdate(config: config))
     }
 }

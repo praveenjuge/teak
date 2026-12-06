@@ -1,9 +1,9 @@
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import {
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
   type PublicApiOperationSpec,
-} from "@teak/convex/shared/publicApiContract";
+} from "@teak/shared/publicApiContract";
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
 import type { ReadEnv, SessionCaller } from "../reads/context";
@@ -13,9 +13,9 @@ import { accountContext, runAppWrite } from "./app";
 import type { WriteStores } from "./run";
 import { runV1Write } from "./v1/serve";
 
-// One write, inside the caller's vault (the UserVault Durable Object): an
-// app mutation or a `/v1` write, ported from Convex and run in the vault's
-// own transaction (src/writes/run.ts).
+// One write, inside the caller's vault (the UserVault Durable Object): an app
+// mutation or a `/v1` write, run in the vault's own transaction
+// (src/writes/run.ts).
 
 export type WriteCall =
   | {

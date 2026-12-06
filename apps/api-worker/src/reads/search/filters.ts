@@ -6,15 +6,15 @@ import {
   normalizeVisualStyleFilters,
   VISUAL_STYLE_CARD_TYPES,
   type VisualStyle,
-} from "@teak/convex/shared/constants";
-import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/convex/shared/search/constants";
+} from "@teak/shared/constants";
+import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
 import {
   type CardListSort,
   compareCardsBySavedAt,
-} from "@teak/convex/shared/search/sort";
-import { matchesVisualFilters } from "@teak/convex/shared/search/visualFilters";
-import { isCardHidden } from "@teak/convex/shared/tags";
-import { normalizeHexFilters } from "@teak/convex/shared/utils/colorUtils";
+} from "@teak/shared/search/sort";
+import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
+import { isCardHidden } from "@teak/shared/tags";
+import { normalizeHexFilters } from "@teak/shared/utils/colorUtils";
 import type { CardDoc } from "../cards/finish";
 import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../context";
@@ -22,7 +22,7 @@ import { type CreatedAtRange, cardSavedAt, isSavedAtInRange } from "./common";
 import { cardListRange, takeRange } from "./lists";
 
 // Style, hue and hex filters, and the card-level checks every search
-// applies after its read (`card/visualFilters.ts` on Convex).
+// applies after its read.
 
 export interface VisualFilterState {
   hasVisualFilters: boolean;
@@ -36,7 +36,7 @@ const capped = <T>(values: T[]): T[] | undefined => {
   return kept.length > 0 ? kept : undefined;
 };
 
-/** `normalizeVisualFilterArgs`; an invalid hex throws, as on Convex. */
+/** `normalizeVisualFilterArgs`; an invalid hex throws. */
 export const normalizeVisualFilterArgs = (args: {
   hexFilters?: string[];
   hueFilters?: string[];
@@ -122,8 +122,8 @@ export const findVisualMatches = (
   const sort = options.sort ?? "newest";
   const perType = visualTypesWithin(options.types, options.visualFilters).map(
     (type) => {
-      // Convex streams every row, flagged-hidden ones too, and counts each
-      // against the scan limit before it drops hidden cards.
+      // Every row counts against the scan limit, flagged-hidden ones too;
+      // hidden cards are dropped after.
       const rows = takeRange(
         ctx,
         cardListRange(

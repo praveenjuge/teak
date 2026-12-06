@@ -1,28 +1,25 @@
-import { cardTypes } from "@teak/convex/shared/constants";
-import { SEARCH_MODES } from "@teak/convex/shared/publicApiContract";
+import { cardTypes } from "@teak/shared/constants";
+import { SEARCH_MODES } from "@teak/shared/publicApiContract";
 import {
   clampPageSize,
   clampSearchOffset,
   resolveQuickSearchCommand,
-} from "@teak/convex/shared/search/constants";
+} from "@teak/shared/search/constants";
 import {
   hasSearchQualifiers,
   parseSearchQuery,
-} from "@teak/convex/shared/search/qualifiers";
-import { similarityRequest } from "@teak/convex/shared/search/semantic";
-import {
-  isShuffleSeed,
-  shuffleBySeed,
-} from "@teak/convex/shared/search/shuffle";
+} from "@teak/shared/search/qualifiers";
+import { similarityRequest } from "@teak/shared/search/semantic";
+import { isShuffleSeed, shuffleBySeed } from "@teak/shared/search/shuffle";
 import {
   CARD_LIST_SORTS,
   type CardListSort,
   compareCardsBySavedAt,
   normalizeCardListSort,
-} from "@teak/convex/shared/search/sort";
-import { matchesVisualFilters } from "@teak/convex/shared/search/visualFilters";
+} from "@teak/shared/search/sort";
+import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { z } from "zod";
-import { convexId, InvalidCursorError, paginationOpts } from "../appApi";
+import { documentId, InvalidCursorError, paginationOpts } from "../appApi";
 import {
   type AttachCardUrls,
   type CardDoc,
@@ -69,12 +66,12 @@ import {
 } from "./planner";
 import { loadSimilarCards } from "./similar";
 
-// `cards:searchCardsPaginated` and the mobile summaries built on it
-// (`search/searchCardsPaginated.ts` on Convex): one handler that lists,
+// `cards:searchCardsPaginated` and the mobile summaries built on it: one
+// handler that lists,
 // filters, searches by keyword and by meaning, and shuffles, a page at a
 // time. Ranked searches page by offset into their ordered matches; lists
-// page through an index range. Convex's per-page row budgets are left out,
-// so a filtered page is never cut short by them.
+// page through an index range. There is no per-page row budget, so a
+// filtered page is never cut short by one.
 
 export const createdAtRange = z.strictObject({
   start: z.number(),
@@ -94,7 +91,7 @@ export const searchCardsPaginatedArgs = z.strictObject({
   createdAtRange: createdAtRange.optional(),
   sort: z.enum(CARD_LIST_SORTS).optional(),
   shuffleSeed: z.number().optional(),
-  folderId: convexId().optional(),
+  folderId: documentId().optional(),
   folderQuery: z.string().optional(),
   tag: z.string().optional(),
   mode: z.enum(SEARCH_MODES).optional(),
@@ -490,7 +487,7 @@ export const searchCardsPaginatedHandler = async (
     { cursor, endCursor, numItems }
   );
   // A pinned card only drops out of what's returned, so a page can come back
-  // up to the pin cap short, as on Convex.
+  // up to the pin cap short.
   const page = args.excludePinned
     ? listed.rows.filter((card) => card.pinPosition === undefined)
     : listed.rows;

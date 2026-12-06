@@ -1,5 +1,5 @@
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
-import { hexToRgb } from "@teak/convex/shared/utils/colorUtils";
+import { inferFileFormat } from "@teak/shared/fileFormats";
+import { hexToRgb } from "@teak/shared/utils/colorUtils";
 import { formatClockTime } from "@/lib/clockTime";
 import { startsWithTable } from "@/lib/markdownToPlainText";
 

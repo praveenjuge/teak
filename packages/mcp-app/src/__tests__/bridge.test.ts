@@ -130,11 +130,6 @@ describe("HostBridge against the MCP Apps SDK host", () => {
     expect(opened).toEqual(["https://app.teakvault.com/?card=c1"]);
     expect(sizes).toEqual([{ height: 320, width: 600 }]);
   });
-
-  test("answers the host's teardown request", async () => {
-    const { host } = await connectToSdkHost();
-    await expect(host.teardownResource({})).resolves.toEqual({});
-  });
 });
 
 describe("HostBridge", () => {

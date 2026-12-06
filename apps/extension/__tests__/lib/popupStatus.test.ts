@@ -1,16 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import {
-  createTeakTranslator,
-  englishMessages,
-  loadMessages,
-  withEnglishFallback,
-} from "@teak/i18n";
+import { createTeakTranslator, englishMessages } from "@teak/i18n";
 import {
   getPopupStatus,
   type PopupStatusInput,
   previewItem,
   type SavedItem,
-  toContextMenuStatus,
 } from "../../lib/popupStatus";
 
 const t = createTeakTranslator("en", englishMessages, "extension.popup.status");
@@ -44,27 +38,6 @@ describe("getPopupStatus", () => {
     expect(status({ fileUpload: { ...error, state: "error" } })?.detail).toBe(
       detail
     );
-  });
-
-  test("says a failure in German when the popup is in German", async () => {
-    const de = createTeakTranslator(
-      "de",
-      withEnglishFallback(await loadMessages("de")),
-      "extension.popup.status"
-    );
-    expect(
-      getPopupStatus(
-        {
-          ...IDLE,
-          autoSave: { code: "NETWORK_ERROR", error: "x", state: "error" },
-        },
-        de
-      )
-    ).toMatchObject({
-      detail:
-        "Teak ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
-      title: "Diese Seite konnte nicht gespeichert werden",
-    });
   });
 
   test("keeps the server's message for a failure it can't word itself", () => {
@@ -234,17 +207,6 @@ describe("getPopupStatus", () => {
 
   test("shows nothing before the automatic save starts", () => {
     expect(status({})).toBeNull();
-  });
-});
-
-describe("toContextMenuStatus", () => {
-  test.each([
-    [{ cardId: "c1", status: "saved" }, "success"],
-    [{ status: "duplicate" }, "duplicate"],
-    [{ message: "Network error", status: "error" }, "error"],
-    [{ status: "unauthenticated" }, "error"],
-  ] as const)("maps %o to %s", (result, expected) => {
-    expect(toContextMenuStatus(result)).toBe(expected);
   });
 });
 

@@ -1,11 +1,11 @@
+import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
 import {
   archivedRawSummary,
   RAW_METADATA_MAX_BYTES,
   type RawMetadataKind,
   serializeArchivableRaw,
-} from "@teak/convex/storage/rawMetadataJson";
-import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
-import { convexToJson, jsonToConvex, type Value } from "convex/values";
+} from "@teak/shared/storage/rawMetadataJson";
+import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
 import { errorMessage } from "../../errors";
 import { type CardJob, ensureObjectOwnership } from "./context";
 
@@ -51,29 +51,29 @@ interface ArchivablePart {
 }
 
 /**
- * The archivable JSON of `raw` as Convex would store it: the RPC drops
+ * The archivable JSON of `raw` as teak-api would store it: the RPC drops
  * undefined fields (a selector result without attributes), so the digest
- * matches the one Convex's own archive would compute.
+ * matches the one teak-api's own archive would compute.
  */
 const storedRawJson = (raw: unknown): string | null => {
   if (raw === undefined) {
     return null;
   }
   try {
-    return serializeArchivableRaw(jsonToConvex(convexToJson(raw as Value)));
+    return serializeArchivableRaw(fromWireJson(toWireJson(raw as Value)));
   } catch {
     return null;
   }
 };
 
 /**
- * Moves a part's raw provider payload to R2 before the part reaches Convex,
- * so the card stores only the reference and Convex never schedules its own
+ * Moves a part's raw provider payload to R2 before the part reaches teak-api,
+ * so the card stores only the reference and teak-api never schedules its own
  * archive. Same rules as `storage/rawMetadataMaintenance:archiveCard`: tiny or
  * non-lossless JSON stays inline, and the object is read back and its hash
  * and JSON checked first. A superseded run (a `NonRetryableError` from the
  * guarded ownership write) ends the step; any other failure keeps the payload
- * inline, which Convex then archives as before.
+ * inline, which teak-api then archives as before.
  */
 export const archiveRawMetadata = async <T extends ArchivablePart>(
   job: CardJob,

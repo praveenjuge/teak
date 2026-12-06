@@ -1,11 +1,11 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   explainInvalidFolderName,
   folderNameKey,
   MAX_FOLDERS_PER_CARD,
   MAX_FOLDERS_PER_USER,
   normalizeFolderName,
-} from "@teak/convex/shared/folders";
+} from "@teak/shared/folders";
+import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
 import { readLiveFolders } from "../../reads/library/folders";
 import { folders } from "../../vault/schema";

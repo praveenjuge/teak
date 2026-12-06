@@ -6,8 +6,7 @@ enum E2EStack {
     static let apiKey = "sk_test_default"
 
     struct Urls {
-        let appAPI: String?
-        let convex: String
+        let appAPI: String
         let emulator: String
         let web: String
     }
@@ -15,12 +14,11 @@ enum E2EStack {
     /// From `TEAK_E2E_*` (xcodebuild passes them as `TEST_RUNNER_TEAK_E2E_*`).
     static func urls() throws -> Urls {
         let environment = ProcessInfo.processInfo.environment
-        guard let convex = environment["TEAK_E2E_CONVEX_URL"], let emulator = environment["TEAK_E2E_EMULATOR_URL"]
+        guard let appAPI = environment["TEAK_E2E_APP_API_URL"], let emulator = environment["TEAK_E2E_EMULATOR_URL"]
         else {
-            throw XCTSkip("Start the E2E stack and pass TEAK_E2E_CONVEX_URL and TEAK_E2E_EMULATOR_URL (scripts/ui-tests.sh does both)")
+            throw XCTSkip("Start the E2E stack and pass TEAK_E2E_APP_API_URL and TEAK_E2E_EMULATOR_URL (scripts/ui-tests.sh does both)")
         }
-        return Urls(appAPI: environment["TEAK_E2E_APP_API_URL"], convex: convex, emulator: emulator,
-                    web: environment["TEAK_E2E_WEB_URL"] ?? "http://localhost:3000")
+        return Urls(appAPI: appAPI, emulator: emulator, web: environment["TEAK_E2E_WEB_URL"] ?? "http://localhost:3000")
     }
 
     struct Account {
@@ -42,8 +40,7 @@ enum E2EStack {
             "email": email, "email_verified": true, "first_name": "Teak", "last_name": "Test", "password": password,
         ])
         var environment = [
-            "TeakAppAPIURL": urls.appAPI ?? "",
-            "TeakConvexURL": urls.convex,
+            "TeakAppAPIURL": urls.appAPI,
             "TeakWorkOSURL": urls.emulator,
             "TeakWebURL": urls.web,
             "TeakEnvironment": "e2e",

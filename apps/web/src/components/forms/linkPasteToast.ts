@@ -1,13 +1,9 @@
-import type { api } from "@teak/convex";
-import {
-  FREE_TIER_LIMIT,
-  LINK_PASTE_LIMIT,
-} from "@teak/convex/shared/constants";
 import type { TeakTranslator } from "@teak/i18n";
-import type { FunctionReturnType } from "convex/server";
+import type { api, FunctionResult } from "@teak/shared/appApi";
+import { FREE_TIER_LIMIT, LINK_PASTE_LIMIT } from "@teak/shared/constants";
 
 export type LinkPasteProgress = NonNullable<
-  FunctionReturnType<typeof api.card.pasteLinks.getLinkPaste>
+  FunctionResult<typeof api.card.pasteLinks.getLinkPaste>
 >;
 
 export interface LinkPasteToast {

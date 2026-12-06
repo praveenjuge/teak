@@ -1,13 +1,13 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/convex/shared/constants";
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
+import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, lt } from "drizzle-orm";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { fileUploadSessions } from "../../vault/schema";
 import { type AccountWrites, accountWrite } from "../../writes/account/context";
 import { type AppWrites, appWrite } from "../../writes/appWrite";
@@ -307,7 +307,7 @@ const completeMultipartUpload = async (
 export const MULTIPART_APP_WRITES: AppWrites = {
   "fileUploads:recordMultipartPart": appWrite(
     z.strictObject({
-      sessionId: convexId(),
+      sessionId: documentId(),
       partNumber: z.number(),
       etag: z.string(),
       size: z.number(),
@@ -321,7 +321,7 @@ export const MULTIPART_ACCOUNT_WRITES: AccountWrites = {
     prepareMultipartUpload(ownerBackground(ctx), args)
   ),
   "fileUploads:completeMultipartUpload": accountWrite(
-    z.strictObject({ sessionId: convexId() }),
+    z.strictObject({ sessionId: documentId() }),
     (ctx, { sessionId }) =>
       completeMultipartUpload(ownerBackground(ctx), sessionId)
   ),

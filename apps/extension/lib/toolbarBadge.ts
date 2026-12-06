@@ -1,5 +1,5 @@
-import { CARD_ERROR_CODES } from "@teak/convex/shared/constants";
 import type { TeakTranslator } from "@teak/i18n";
+import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import type { TeakSaveResponse } from "../types/messages";
 
 export type BadgeState = "error" | "none" | "saved" | "saving";

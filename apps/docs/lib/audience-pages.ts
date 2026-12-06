@@ -1,4 +1,4 @@
-import { SITE_URL } from "@teak/convex/shared/organization";
+import { SITE_URL } from "@teak/shared/organization";
 import { buildPageSchemas } from "./jsonld";
 import { FREE_CARD_LIMIT } from "./pricing";
 

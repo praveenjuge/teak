@@ -26,7 +26,7 @@ class SettingsViewModelTest {
     private val language = FakeLanguageRepository()
 
     private fun newViewModel() =
-        SettingsViewModel(account, preferences, language, TeakConfig("https://test.convex.cloud", "1.0.85", isDebug = true))
+        SettingsViewModel(account, preferences, language, TeakConfig("https://api.example.test", "1.0.85", isDebug = true))
 
     @Test
     fun `choosing a language saves it and offers Undo`() = runTest {

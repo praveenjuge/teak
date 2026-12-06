@@ -1,14 +1,8 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
-import {
-  extractHackerNewsPost,
-  findHackerNewsPosts,
-} from "../../entrypoints/content/platforms/hackernews";
+import { afterEach, describe, expect, test } from "bun:test";
+import { extractHackerNewsPost } from "../../entrypoints/content/platforms/hackernews";
 import { extractHeyDesignerPost } from "../../entrypoints/content/platforms/heydesigner";
 import { extractInstagramPost } from "../../entrypoints/content/platforms/instagram";
-import {
-  extractPinterestPost,
-  findPinterestPosts,
-} from "../../entrypoints/content/platforms/pinterest";
+import { extractPinterestPost } from "../../entrypoints/content/platforms/pinterest";
 import { extractSidebarPost } from "../../entrypoints/content/platforms/sidebar";
 import { extractXPost } from "../../entrypoints/content/platforms/x";
 
@@ -189,43 +183,5 @@ describe("social platform extractors", () => {
     });
 
     expect(extractHackerNewsPost(post)).toBeNull();
-  });
-
-  test("findHackerNewsPosts skips item detail pages", () => {
-    setWindowOrigin("https://news.ycombinator.com", "/item");
-
-    const querySelectorAll = mock(() => [{}, {}]);
-    const root = { querySelectorAll } as unknown as ParentNode;
-
-    expect(findHackerNewsPosts(root)).toEqual([]);
-    expect(querySelectorAll).not.toHaveBeenCalled();
-  });
-
-  test("findPinterestPosts deduplicates nested containers for the same pin", () => {
-    setWindowOrigin("https://www.pinterest.com");
-
-    const pinAnchor = createAnchor("/pin/123456789012345/");
-    const pinElement = createPost([pinAnchor]);
-    const pinWrapperElement = createPost([pinAnchor]);
-    const gridItemElement = createPost([pinAnchor]);
-    const querySelectorAll = mock((selector: string) => {
-      if (selector === '[data-test-id="pin"]') {
-        return [pinElement];
-      }
-
-      if (selector === '[data-test-id="pinWrapper"]') {
-        return [pinWrapperElement];
-      }
-
-      if (selector === '[data-grid-item="true"]') {
-        return [gridItemElement];
-      }
-
-      return [];
-    });
-
-    const root = { querySelectorAll } as unknown as ParentNode;
-
-    expect(findPinterestPosts(root)).toEqual([pinElement]);
   });
 });

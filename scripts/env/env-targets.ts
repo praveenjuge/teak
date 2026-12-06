@@ -10,12 +10,8 @@ export const SUPPORTED_TARGETS = [
 
 export type SupportedTarget = (typeof SUPPORTED_TARGETS)[number];
 
-export type ConvexMode = "cloud" | "skip";
-
 export interface TargetSpec {
-  defaultConvex: ConvexMode;
   dotenvFiles: string[];
-  needsConvex: boolean;
   note: string;
   profiles: EnvProfile[];
   target: SupportedTarget;
@@ -26,44 +22,31 @@ export const TARGET_SPECS: Record<SupportedTarget, TargetSpec> = {
     target: "web",
     profiles: ["local", "preview", "production"],
     dotenvFiles: ["apps/web/.env.local"],
-    needsConvex: false,
-    defaultConvex: "skip",
     note: "TanStack Start app. `bun run dev` runs it on this checkout's local teak-api and signs in through the WorkOS emulator; no dotenv needed.",
   },
   docs: {
     target: "docs",
     profiles: ["local", "preview", "production"],
     dotenvFiles: [],
-    needsConvex: false,
-    defaultConvex: "skip",
     note: "Documentation site. No local dotenv; defaults and flags apply.",
   },
   cli: {
     target: "cli",
     profiles: ["local", "preview", "production"],
     dotenvFiles: [],
-    needsConvex: false,
-    defaultConvex: "skip",
     note: "CLI reads TEAK_* overrides from the shell; no local dotenv file.",
   },
   extension: {
     target: "extension",
     profiles: ["local", "preview", "production"],
     dotenvFiles: ["apps/extension/.env.local"],
-    needsConvex: true,
-    defaultConvex: "cloud",
-    note: "Chrome extension. `bun run dev extension` points it at this checkout's local teak-api; for a standalone build, setup derives VITE_PUBLIC_CONVEX_* from the canonical deployment pair.",
+    note: "Chrome extension. `bun run dev extension` points it at this checkout's local teak-api; a standalone build reads VITE_PUBLIC_API_URL from the shell or .env.local.",
   },
   "core-worker": {
     target: "core-worker",
     profiles: ["local", "preview", "production"],
-    dotenvFiles: [
-      "apps/core-worker/.dev.vars",
-      "apps/core-worker/development/.dev.vars",
-    ],
-    needsConvex: false,
-    defaultConvex: "skip",
-    note: "Cloudflare Worker. Local secrets live in .dev.vars (shared production Worker) or development/.dev.vars (isolated development Worker), synced from Convex dev.",
+    dotenvFiles: ["apps/core-worker/.dev.vars"],
+    note: "Cloudflare Worker. `bun run dev` runs it on the local stack with its own values; a standalone `wrangler dev` reads local secrets from .dev.vars.",
   },
 };
 
@@ -87,5 +70,3 @@ export const SUPPORTED_DOTENV_FILES: readonly string[] = [
     )
   ),
 ];
-
-export const CONVEX_DOTENV_FILE = "packages/convex/.env.local";

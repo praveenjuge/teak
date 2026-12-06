@@ -4,67 +4,50 @@ A signed-out visitor to any app route signs in with email and password on Teak's
 
 ## Sub-features
 
-- `auth-redirect` sends an anonymous visit to any app route to the hosted page (the signed-in layout's loader, `loadAppSession`, redirects; see the Redirect step).
-- `auth-sign-in` signs in through the hosted email step, then the password step.
-- `auth-return` lands on `next`, or `/` when there is none.
-- `auth-signed-in-entry` sends a signed-in visit to `/sign-in` or `/sign-up` straight to `next` (or `/`). `/sign-in?reauth=1` (after a failed callback) and `/sign-in?renew=1` (the app's "Sign in" buttons on "Please sign in again." and "Your session changed") still go through the hosted page.
-- `app-loading-frame` paints the app's own wordless frame on a page load before the server has read the session (never a full-screen spinner), its sidebar sized and collapsed per the `sidebar_state` and `sidebar_width` cookies (a head script applies them before paint). When the cards arrive, the server-rendered stand-in grid is `inert` and `aria-hidden` and has no `data-card-id`, so each card's id is on the page once.
-- `auth-site-hint` sets cookie `teak_session_hint=1` on sign-in and clears it on sign-out, so teakvault.com's header shows "Open Teak" instead of "Login" and "Register", and its sign-up buttons link to the app.
+- `auth-redirect`: anonymous app routes go to the hosted page (`loadAppSession`).
+- `auth-sign-in`: email step, then password step.
+- `auth-return` lands on `next`, or `/`.
+- `auth-signed-in-entry`: signed in, `/sign-in` and `/sign-up` skip to `next`; `?reauth=1` and `?renew=1` don't.
+- `app-loading-frame`: a wordless frame, never a spinner, sized by the `sidebar_state` and `sidebar_width` cookies.
+- `auth-site-hint`: cookie `teak_session_hint=1` makes teakvault.com show "Open Teak".
 - `auth-sign-out-settings` signs out from Settings.
 - `auth-sign-out-palette` signs out from the command palette.
-- `auth-first-sign-in` creates a brand-new WorkOS user's account on first sign-in from the session's claims (address, verification, name); Teak has no WorkOS webhook.
-- `auth-first-paint` server-renders a signed-in page load with its content: the sidebar's folders, the first page of cards (Everything with its Pinned row, Favorites, Archive, Trash and manual folders), the Tags list and the Settings account. A search, a smart folder and a brand-new vault still load in the browser: the server renders their loading grid (a search URL never logs "Switched to client rendering"). An empty view the server seeded, such as an empty Archive, renders its empty message on the server, not the loading grid. Only a page load's server render runs those queries; the loader's browser calls (client navigations, `router.invalidate()` after a language change) return `seeds: []`. It stays open past the 10-second session timeout while the backend checks the session; only a rejection closes it. During hydration each seeded query renders the server's output (its seed, or loading) even if live data is in, then switches; a page load never logs "Hydration failed", and early input is kept.
+- `auth-first-sign-in`: the first sign-in creates the account from the session's claims.
+- `auth-first-paint`: page loads are server-rendered and hydrate without losing input.
 
 ## How to get to it (user POV)
 
-- Signed out, open any app URL, such as `<appOrigin>/` or `/settings` (`bun run dev --status` prints the origin).
-- Open `/sign-in` directly.
-- Signed in: Settings → "Sign out".
-- Signed in: Ctrl+K (⌘K on a Mac) → type "sign out" → Enter.
-- Signed in: open `/sign-in` or `/sign-up`, as the site's buttons do.
-- teakvault.com's header, signed in or out (locally: `bun run --cwd apps/docs build:site`, then `bunx blume preview` in `apps/docs`).
+- Any app URL or `/sign-in` signed out; Settings → "Sign out" or Ctrl+K → "sign out"; teakvault.com's header (locally `bun run --cwd apps/docs build:site`, then `bunx blume preview` in `apps/docs`).
 
 ## Driving it with e2e MCP
 
-Preconditions:
+Preconditions: `open_session` starts signed out; credentials are `account.email` and `account.password` in `.agents/.state/stack.json`.
 
-- The doctor passes. `open_session` starts signed out.
-- The email and password are `account.email` and `account.password` in `.agents/.state/stack.json`.
+- **Redirect.** `open_session` lands on the emulator (`urls.emulatorOrigin`) with "Email". `curl -sD - -o /dev/null -H 'accept: text/html' <app>/settings` answers 307 to `/user_management/authorize` with a `wos-auth-verifier` cookie; `accept: application/json` answers 406. Client navigation goes via `/sign-in?next=%2Fsettings`.
+- **Sign in.** Email, "Continue", password, "Continue": `/` with "Everything" and "Search everything".
+- **Deep link.** Signed out, `/settings`, sign in: lands on `/settings`.
+- **Sign out (Settings).** "Sign out" goes via `/sign-in` (not `/login`) to the emulator's "Email"; `/settings` then shows the emulator.
+- **Signed-in entry.** `/sign-in?next=%2Fsettings` opens `/settings` without leaving `localhost`; `/sign-up` opens `/`.
+- **Site hint.** `teak_session_hint=1` is set on sign-in and cleared on sign-out. On the built site with it: "Open Teak", no "Login" or "Register".
+- **First paint.** Scripted `GET /` (session cookies, `accept: text/html`) holds `data-slot="first-paint-grid"` with real cards; placeholders only means the `cards:searchCardsPaginated` seed missed the 600 ms budget (reload) or its arguments drifted (such as `excludePinned`). No `layout-shift` at 1440 or 390 px. Browser loader calls return `seeds: []`.
+- **Search and empty views.** `/?q=<word>` and an empty `/archive` log neither "Switched to client rendering because the server rendering errored" nor "Hydration failed"; with `/assets/**.js` blocked, `/archive` shows "Nothing archived. Archive a card to keep it out of your library.".
+- **Early input.** Six reloads of `/`: after `html[data-hydrated]`, fill "Search everything" at once; 3 s later it's kept.
+- **Loading frame.** Serve the HTML burst with `data-slot="app-loading-shell"` with `/assets/**.js` blocked: sidebar, header, search, placeholders, no spinner (48 px rail with `sidebar_state=false`). Loading `/` normally, `[data-card-id]` never exceeds 30, and the first-paint grid is `aria-hidden="true"` and `inert`.
+- **Slow session check.** After a warm load, hang app API calls with ``context.route(`${apiOrigin}/app/**`, () => {})`` and reload: the grid stays 12 s, no "We couldn't check your session."
+- **Sign out (palette).** Control+k, "sign out", Enter: the emulator page.
 
-Steps:
+**First sign-in** (local stacks):
 
-- **Redirect.** `open_session` opens `/`: the first observation is the WorkOS emulator's page on `urls.emulatorOrigin` (not the app's origin), with textbox "Email" and button "Continue". A page load gets there in one redirect: `curl -sD - -o /dev/null -H 'accept: text/html' <app>/settings` answers 307 with `location` on the emulator's `/user_management/authorize` and a `wos-auth-verifier` cookie, as does a plain `curl` (`accept: */*`); `accept: application/json` alone answers 406. A client-side navigation (its session check is a server function call) goes to `/sign-in?next=%2Fsettings` instead, which then starts AuthKit as a page load.
-- **Email step.** `type` the email into textbox "Email", then `tap` button "Continue": the password step, heading "Enter your password" with textbox "Password".
-- **Password step.** `type` the password into textbox "Password", then `tap` button "Continue": the app opens on `/`, with heading "Everything", sidebar links "Everything", "Favorites", "Tags", "Archive", "Trash" and "Settings", and the combobox "Search everything". A cold stack can show "Loading cards" for up to a minute.
-- **Deep link.** Signed out, `navigate` to `/settings` and sign in: it lands on `/settings` (heading "Settings"), not `/`.
-- **Sign out from Settings.** On `/settings` (heading "Settings"), `tap` button "Sign out": the app passes through `/sign-in` (not `/login`) to the emulator's page with textbox "Email". `navigate` to `/settings` again: the emulator's page, not the app.
-- **Signed-in entry.** Signed in, `navigate` to `/sign-in?next=%2Fsettings`: the app opens on `/settings` (heading "Settings"), never leaving `localhost`. `navigate` to `/sign-up`: the app opens on `/`.
-- **Site hint.** After sign-in the browser's cookie list (not the screen) has `teak_session_hint=1` on the app's host; after sign-out it is gone. On the built site, with that cookie set for the site's host, the header has "Open Teak" and no "Login" or "Register"; without it, the reverse. Hovering "Register" adds `<link rel="preconnect">` tags for the app and the sign-in hosts.
-- **First paint.** Signed in, a scripted `GET /` (session cookies, `accept: text/html`) holds `data-slot="first-paint-grid"` (only placeholder cards means the `cards:searchCardsPaginated` seed is missing or unused: with no seed in the HTML, the query missed the server's 600 ms budget, so load again; with one, its arguments no longer match the grid's, such as `excludePinned` on Everything), and a `layout-shift` `PerformanceObserver` added before load reports no shift on `/` at 1440 and 390 px. `navigate` to `/` (a full page load): once "Loading" is gone, the first `observe` lists card buttons such as "Palette: Citrus" with no "Loading cards" first; likewise `/tags` shows "<n> tags" and `/settings` the account's address. To see the server's HTML alone, load with `/assets/**.js` blocked: the shell, sidebar folders and cards show in even rows that the masonry repacks once scripts run.
-- **Search and empty views.** In a script, load `/?q=<word>` and `/archive` (an account with nothing archived) with a `pageerror` listener: neither logs "Switched to client rendering because the server rendering errored" nor "Hydration failed". With `/assets/**.js` blocked, `/archive` shows "Nothing archived. Archive a card to keep it out of your library." and no "Loading cards" (loading placeholders with no `cards:searchCardsPaginated` seed in the HTML mean the query missed the server's 600 ms budget, so load again).
-- **Hydration keeps early input.** In a script, reload `/` six times; after each, wait for `html[data-hydrated]`, fill combobox "Search everything" at once, wait 3 s and read its value back (the library's lazy chunk hydrates after the root sets `data-hydrated`, so this lands mid-hydration). Every load keeps the text, and no `pageerror` says "Hydration failed".
-- **Loading frame.** Signed in, fetch `/` the same way, reading only through the burst holding `data-slot="app-loading-shell"` (before any `data-card-id`). Serve that HTML with `/assets/**.js` blocked and screenshot at 1440 and 390 px: sidebar column, header bar, search field and placeholder cards, no spinner. With cookie `sidebar_state=false` the column is the 48 px rail; `/settings` shows the Settings skeleton beside it. Then load `/` normally and sample `document.querySelectorAll("[data-card-id]").length` every 30 ms through the handoff: it never exceeds the cards shown (30), and `[data-slot="first-paint-grid"]` has `aria-hidden="true"` while it's there.
-- **Slow session check.** In a Playwright script, after one warm page load, hold every browser request to the app API (`urls.apiOrigin` in `stack.json`) with ``context.route(`${apiOrigin}/app/**`, () => {})`` (a handler that never answers) and load `/` again: the grid and combobox "Search everything" render from the server's data and remain 12 seconds later, with no "We couldn't check your session."
-- **Sign out from the palette.** Signed in, with focus outside a text field, `press` "Control+k": dialog "Command palette" with combobox "Search commands, folders and cards". `type` "sign out" and `press` "Enter": the emulator's sign-in page appears.
-
-**First sign-in.** On either local stack (the WorkOS emulator makes the user).
-
-- Create a verified emulator user: `POST <emulatorOrigin>/user_management/users` with `Authorization: Bearer sk_test_default` and `{"email":"dev+verify-<run-id>@example.org","email_verified":true,"first_name":"Verify","last_name":"Run","password":"…"}` (the origin is `urls.emulatorOrigin` in `stack.json`).
-- Before sign-in, teak-api's D1 has no row for that user's WorkOS ID (the `id` from the POST): `sqlite3 "file:<D1 file>?immutable=1" "SELECT email, email_verified, name FROM users WHERE workos_user_id = '<id>'"` prints nothing (the D1 file is in [teak-api](./teak-api.md)).
-- `open_session` and sign in with that address: within a few seconds the app opens on `/` with combobox "Search everything", not "Loading your account" retries. `navigate` to `/settings`: the account's address is shown.
-- Proof: the same query now prints one row: the address, `email_verified` 1 and `name` "Verify Run".
-- Clean up: delete the test account from Settings → Security.
+- `POST <emulatorOrigin>/user_management/users` with `Authorization: Bearer sk_test_default` and `{"email":"dev+verify-<run-id>@example.org","email_verified":true,"first_name":"Verify","last_name":"Run","password":"…"}`.
+- `sqlite3 "file:<D1 file>?immutable=1" "SELECT email, email_verified, name FROM users WHERE workos_user_id = '<id>'"` prints nothing ([teak-api](./teak-api.md) has the D1 file).
+- Sign in: `/` opens within seconds; the query now prints the address, `1`, "Verify Run". Delete the account from Settings → Security.
 
 ## Gotchas
 
-- Buttons differ: hosted WorkOS (staging, production) has "Continue with email" and "Sign in"; the local stacks' WorkOS emulator has "Continue" for both. Observe before you tap.
-- Never use the hosted page's Google, Microsoft, GitHub or Apple links in a run; they leave the app.
-- The stack's account is verified; a "Verify your email" step means the account is wrong, not the app.
-- The site sees the hint because production's app is on `app.teakvault.com`. Locally the host-only cookie reaches a site preview on another `localhost` port (cookies ignore ports), but on `127.0.0.1` set it by hand.
-- Make brand-new accounts only on a local stack (WorkOS emulator), since staging can't send codes to `example.org`; `src/journey/01-signup.e2e.ts` covers it.
-- `navigate` can observe a page load mid-stream (only "Loading"); `observe` again before judging the first paint.
-- Sign-out leaves the page at once, so assert the emulator's "Email" textbox, not a toast.
-- "Sign out <device> (this device)" in Settings → Security also signs you out; don't tap it during other recipes. "Sign out other devices" keeps this browser but ends every other session of the account, other runs' and your own other browsers' included; confirm it only on a throwaway account.
-- Each sign-in is its own session: signing in twice from one browser adds a second, alike-named row under Devices, differing by sign-in time and "Last active".
-- If the app shows "Please sign in again." or "We couldn't check your session", the session broke: reopen it rather than driving on, and if it recurs, run the doctor and read `.agents/.state/stack.log`.
-- Other sign-in page errors, like "Sign-in is temporarily unavailable" (503) or "Invalid sign-in origin." (400), are stack or configuration failures. Run the doctor.
+- Hosted WorkOS says "Continue with email" and "Sign in"; the emulator says "Continue". Never use its social sign-in links.
+- "Verify your email" means the wrong account.
+- On `127.0.0.1` set the hint cookie by hand.
+- Make new accounts only on a local stack (`src/journey/01-signup.e2e.ts`).
+- Assert the emulator's "Email" after sign-out, not a toast.
+- Security's device sign-outs end sessions, other runs' included.
+- "Please sign in again.", "We couldn't check your session", 503 "Sign-in is temporarily unavailable" or 400 "Invalid sign-in origin.": reopen the session, run the doctor, read `.agents/.state/stack.log`.

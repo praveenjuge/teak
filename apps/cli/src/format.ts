@@ -1,5 +1,5 @@
-import { formatLinkPrice } from "@teak/convex/shared/price";
-import { formatBytes } from "@teak/convex/shared/utils/formatBytes";
+import { formatLinkPrice } from "@teak/shared/price";
+import { formatBytes } from "@teak/shared/utils/formatBytes";
 import type { Card, CardLinkRef, CardLinks } from "teak-sdk";
 import { plainOutput } from "./mode";
 

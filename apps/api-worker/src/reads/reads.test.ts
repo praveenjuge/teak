@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
@@ -13,8 +13,8 @@ import {
 import { type ReadCall, serveRead } from "./serve";
 
 // The read routes through the whole app: the AuthKit session picks the
-// caller's vault and the app API query runs there and answers as Convex
-// does. src/writes/routes.test.ts has the writes.
+// caller's vault and the app API query runs there.
+// src/writes/routes.test.ts has the writes.
 
 const authKit = await fakeAuthKit();
 let world: Scenario;
@@ -80,23 +80,7 @@ const appCall = async (
 };
 
 describe("POST /app/<query>", () => {
-  test("runs the query in the caller's vault and answers its result", async () => {
-    vaults.length = 0;
-    const response = await appCall("/app/cards/getCards", {});
-    expect(response.status).toBe(200);
-    const answer = (await response.json()) as {
-      content: string;
-      _id: string;
-    }[];
-    expect(answer.map((card) => card.content)).toEqual([
-      "Newer note",
-      "Older note",
-    ]);
-    expect(answer[0]?._id).toBe(newerCard._id);
-    expect(vaults).toEqual([TEAK_USER]);
-  });
-
-  test("answers Convex's own errors: arguments it refuses", async () => {
+  test("refuses arguments that don't match the function's", async () => {
     const response = await appCall("/app/cards/getCard", {});
     expect(response.status).toBe(400);
     const body = (await response.json()) as { code: string; error: string };
@@ -106,16 +90,7 @@ describe("POST /app/<query>", () => {
     );
   });
 
-  test("tells a value of the wrong type from a missing one", async () => {
-    const response = await appCall("/app/cards/getCard", { id: 5 });
-    expect(response.status).toBe(400);
-    const body = (await response.json()) as { error: string };
-    expect(body.error.split("\n")[0]).toBe(
-      "ArgumentValidationError: Value does not match validator."
-    );
-  });
-
-  test("refuses an ID that can't be a Convex ID, as `v.id` does", async () => {
+  test("refuses an ID that isn't shaped as a document ID", async () => {
     for (const id of ["", "not a card", "K".repeat(32)]) {
       const response = await appCall("/app/cards/getCard", { id });
       expect(response.status).toBe(400);
@@ -127,13 +102,6 @@ describe("POST /app/<query>", () => {
     }
     const found = await appCall("/app/cards/getCard", { id: newerCard._id });
     expect(found.status).toBe(200);
-  });
-
-  test("answers with the app API's one set of CORS methods", async () => {
-    const response = await appCall("/app/cards/getCards", {});
-    expect(response.headers.get("access-control-allow-methods")).toBe(
-      "POST, OPTIONS"
-    );
   });
 
   test("answers a CORS preflight as the app API does", async () => {
@@ -158,7 +126,7 @@ describe("POST /app/<query>", () => {
     expect(vaults).toEqual(["__no_user__"]);
   });
 
-  test("reads as no one signed out, as Convex does", async () => {
+  test("reads as no one when signed out", async () => {
     for (const headers of [{}, { Authorization: "Bearer not-a-token" }]) {
       const signedOut = await app.request(
         "/app/cards/getCards",

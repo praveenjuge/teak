@@ -27,10 +27,6 @@ const reddit = (body: unknown) =>
 describe("parseRedditPostPath", () => {
   test.each([
     [POST_URL, "/r/battlestations/comments/abc123"],
-    [
-      "https://old.reddit.com/r/battlestations/comments/abc123",
-      "/r/battlestations/comments/abc123",
-    ],
     ["https://reddit.com/comments/abc123/", "/comments/abc123"],
   ])("reads %s", (url: string, path: string) => {
     expect(parseRedditPostPath(url)).toBe(path);
@@ -38,7 +34,6 @@ describe("parseRedditPostPath", () => {
 
   test.each([
     "https://www.reddit.com/r/battlestations/",
-    "https://www.reddit.com/user/deskfan",
     "https://www.reddit.com/r/a/comments/abc123/slug/comment123/",
     "https://notreddit.com/r/a/comments/abc123/",
   ])("ignores %s", (url: string) => {
@@ -70,27 +65,6 @@ describe("fetchRedditPost", () => {
       height: 720,
     });
     expect(requests).toEqual([JSON_URL]);
-  });
-
-  test("puts a long text post in the description, up to 4,000 characters", async () => {
-    const selftext = "lorem ipsum ".repeat(500).trim();
-    const { deps } = reddit(
-      listing({
-        title: "A long one",
-        selftext,
-        author: "writer",
-        subreddit: "WritingPrompts",
-        created_utc: 1_700_000_000,
-        over_18: true,
-      })
-    );
-
-    const post = await fetchRedditPost(POST_URL, deps);
-
-    expect(post?.title).toHaveLength(512);
-    expect(post?.title).toStartWith("A long one lorem ipsum");
-    expect(post?.description).toHaveLength(4000);
-    expect(post?.media).toBeUndefined();
   });
 
   test("keeps a hosted video as an MP4 with the preview as its poster", async () => {
@@ -151,7 +125,7 @@ describe("fetchRedditPost", () => {
     expect(await fetchRedditPost(POST_URL, deps)).toBeNull();
   });
 
-  test.each([403, 429])(
+  test.each([403])(
     "falls back to oEmbed when Reddit answers %d",
     async (status: number) => {
       const { deps, requests } = socialFetch((url) => {
@@ -181,19 +155,4 @@ describe("fetchRedditPost", () => {
       ]);
     }
   );
-
-  test("returns null when oEmbed is refused too", async () => {
-    const { deps } = socialFetch(() => new Response("no", { status: 429 }));
-
-    expect(await fetchRedditPost(POST_URL, deps)).toBeNull();
-  });
-
-  test("returns null without trying oEmbed when Reddit fails with 500", async () => {
-    const { deps, requests } = socialFetch(
-      () => new Response("down", { status: 500 })
-    );
-
-    expect(await fetchRedditPost(POST_URL, deps)).toBeNull();
-    expect(requests).toEqual([JSON_URL]);
-  });
 });

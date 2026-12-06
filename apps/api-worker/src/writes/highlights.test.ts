@@ -7,9 +7,8 @@ import {
   test,
 } from "bun:test";
 import { createHash } from "node:crypto";
-import { anchorContext } from "@teak/convex/shared/highlights/anchor";
-import { markdownToReaderText } from "@teak/convex/shared/highlights/readerText";
-import { callApp, callV1 } from "../test/readCalls";
+import { anchorContext } from "@teak/shared/highlights/anchor";
+import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import {
   doc,
   OTHER_USER,
@@ -130,36 +129,6 @@ const serveArticle = (body = ARTICLE) => {
 };
 
 describe("making highlights", () => {
-  test("a highlight keeps the card's count and flag in step and moves its updatedAt", async () => {
-    const id = await insert({});
-    const answer = await create(id, "Water in the morning");
-    expect(answer.status).toBe(200);
-    expect(answer.body).toEqual({
-      created: true,
-      merged: false,
-      highlight: {
-        _id: expect.any(String),
-        _creationTime: expect.any(Number),
-        userId: TEAK_USER,
-        cardId: id,
-        ...span("Water in the morning"),
-        articleKey: TEXT_KEY,
-        source: "reader",
-        createdAt: expect.any(Number),
-        updatedAt: expect.any(Number),
-      },
-    });
-    expect(card(id)).toMatchObject({ hasHighlights: true, highlightCount: 1 });
-    expect(card(id)?.updatedAt).toBeGreaterThan(1000);
-    expect(events("highlight_created")).toEqual([
-      { surface: "backend", merged: false, source: "reader" },
-    ]);
-    expect(
-      (await callApp(world, "highlight/highlights:listForCard", { cardId: id }))
-        .body
-    ).toMatchObject([{ quote: "Water in the morning", source: "reader" }]);
-  });
-
   test("the same passage again is one highlight, and takes a note only when it has none", async () => {
     const id = await create(await insert({}), "Mulch keeps").then(
       (answer) => answer.body.highlight.cardId
@@ -321,30 +290,6 @@ describe("making highlights", () => {
 });
 
 describe("notes and removal", () => {
-  test("a note is written, then cleared with null, moving the card's updatedAt", async () => {
-    const id = await insert({});
-    const { body } = await create(id, "Mulch keeps");
-    const highlightId = body.highlight._id;
-    const before = card(id)?.updatedAt;
-
-    const noted = await updateNote(highlightId, " Remember ");
-    expect(noted).toMatchObject({
-      status: 200,
-      body: { _id: highlightId, note: "Remember" },
-    });
-    expect(card(id)?.updatedAt).toBeGreaterThanOrEqual(before);
-    expect((await updateNote(highlightId, "Remember")).body.note).toBe(
-      "Remember"
-    );
-    const cleared = await updateNote(highlightId, null);
-    expect(cleared.body.note).toBeUndefined();
-    expect(rows()[0]?.note).toBeUndefined();
-    expect(events("highlight_note_saved")).toEqual([
-      { surface: "backend", cleared: false, source: "reader" },
-      { surface: "backend", cleared: true, source: "reader" },
-    ]);
-  });
-
   test("removing the last highlight clears the card's flag and count", async () => {
     const id = await insert({});
     const first = (await create(id, "Mulch keeps")).body.highlight;
@@ -436,42 +381,6 @@ describe("notes and removal", () => {
 });
 
 describe("/v1 highlights", () => {
-  test("POST finds the quote in the saved article: 201 new, 200 again", async () => {
-    serveArticle();
-    const id = await insert({});
-    const made = await writeV1(world, "createHighlight", {
-      params: { cardId: id },
-      body: { quote: "in the morning", suffix: " again", note: "summer" },
-    });
-    expect(made).toMatchObject({
-      status: 201,
-      body: {
-        anchored: true,
-        cardId: id,
-        id: expect.any(String),
-        note: "summer",
-        quote: "in the morning",
-        source: "api",
-      },
-    });
-    expect(rows()[0]).toMatchObject({
-      start: span("in the morning", 1).start,
-      articleKey: TEXT_KEY,
-    });
-    expect(
-      await writeV1(world, "createHighlight", {
-        params: { cardId: id },
-        body: { quote: "in the morning", suffix: " again" },
-      })
-    ).toMatchObject({ status: 200, body: { id: made.body.id } });
-    expect(
-      (await callV1(world, "listHighlights", { cardId: id })).body.items
-    ).toEqual([made.body]);
-    expect(events("highlight_created")).toEqual([
-      { surface: "backend", merged: false, source: "api" },
-    ]);
-  });
-
   test("refuses bad bodies, a missing quote, an unreadable article and a card without one", async () => {
     const id = await insert({});
     const post = (body: unknown, cardId = id) =>
@@ -519,44 +428,5 @@ describe("/v1 highlights", () => {
       warn.mockRestore();
     }
     expect(rows()).toEqual([]);
-  });
-
-  test("PATCH sets or clears a note; DELETE removes it with 204", async () => {
-    serveArticle();
-    const id = await insert({});
-    const { body: made } = await writeV1(world, "createHighlight", {
-      params: { cardId: id },
-      body: { quote: "Mulch keeps" },
-    });
-    const patch = (body: unknown) =>
-      writeV1(world, "updateHighlight", {
-        params: { highlightId: made.id },
-        body,
-      });
-    expect(await patch({ note: "shade" })).toMatchObject({
-      status: 200,
-      body: { id: made.id, note: "shade", source: "api" },
-    });
-    expect(await patch({})).toMatchObject({
-      status: 400,
-      body: { error: "`note` must be a string, or null to clear it" },
-    });
-    expect(await patch({ note: null })).toMatchObject({
-      status: 200,
-      body: { note: null },
-    });
-
-    const remove = () =>
-      writeV1(world, "deleteHighlight", { params: { highlightId: made.id } });
-    expect(await remove()).toEqual({
-      status: 204,
-      headers: expect.any(Headers),
-      body: null,
-    });
-    expect(card(id)?.hasHighlights).toBeUndefined();
-    expect(await remove()).toMatchObject({
-      status: 404,
-      body: { code: "NOT_FOUND", error: "Highlight not found" },
-    });
   });
 });

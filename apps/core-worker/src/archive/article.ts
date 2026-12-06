@@ -1,15 +1,5 @@
 import { isProbablyReaderable, Readability } from "@mozilla/readability";
 import {
-  ARTICLE_IMAGE_MAX_BYTES,
-  ARTICLE_IMAGE_MAX_WIDTH,
-  ARTICLE_IMAGES_MAX_TOTAL_BYTES,
-  ARTICLE_MAX_IMAGES,
-  articleImageToken,
-  articlePlainText,
-  countWords,
-  isArticleLength,
-} from "@teak/convex/shared/article";
-import {
   FILES_EXTRACTED_TEXT_MAX_CHARACTERS,
   FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesArticleImage,
@@ -19,6 +9,16 @@ import {
   PAGE_ARCHIVE_ROLE,
   parseCardObjectKey,
 } from "@teak/files-protocol";
+import {
+  ARTICLE_IMAGE_MAX_BYTES,
+  ARTICLE_IMAGE_MAX_WIDTH,
+  ARTICLE_IMAGES_MAX_TOTAL_BYTES,
+  ARTICLE_MAX_IMAGES,
+  articleImageToken,
+  articlePlainText,
+  countWords,
+  isArticleLength,
+} from "@teak/shared/article";
 import { parseHTML } from "linkedom";
 import TurndownService from "turndown";
 import { IMAGES_BINDING_MAX_INPUT_BYTES } from "../images/imagesBinding";

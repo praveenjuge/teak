@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import {
   isOnboardingCard,
   ONBOARDING_CARDS,
-} from "@teak/convex/shared/onboarding/cards";
+} from "@teak/shared/onboarding/cards";
 import { cards } from "../vault/schema";
 import {
   type CompletedCardDef,
@@ -10,9 +10,9 @@ import {
 } from "../writes/cards/completedCards";
 import { ALREADY_SEEDED, link, palette, type SeedPack } from "./cards";
 
-// `sample`: the dev account's sample cards, Convex's `DEV_SEED_CARDS` and
-// `devSeed:seed`. Seeded once, on an account holding only its
-// getting-started cards; the links are queued for processing.
+// `sample`: the dev account's sample cards. Seeded once, on an account
+// holding only its getting-started cards; the links are queued for
+// processing.
 
 export const DEV_SEED_CARDS: CompletedCardDef[] = [
   {
@@ -65,7 +65,10 @@ export const DEV_SEED_CARDS: CompletedCardDef[] = [
     content: "Old draft I meant to throw away.",
     isDeleted: true,
   },
-  link("https://docs.convex.dev/home", { tags: ["dev"], isFavorited: true }),
+  link("https://developers.cloudflare.com/workers/", {
+    tags: ["dev"],
+    isFavorited: true,
+  }),
   link("https://workos.com/docs/authkit", { tags: ["dev"] }),
   link("https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout", {
     tags: ["dev", "design"],

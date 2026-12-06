@@ -1,12 +1,9 @@
-import {
-  parseWorkosApiBase,
-  workosIssuer,
-} from "@teak/convex/shared/workosApi";
+import { parseWorkosApiBase, workosIssuer } from "@teak/shared/workosApi";
 import {
   WORKOS_CLIENT_ID,
   WORKOS_SESSION_ID,
   WORKOS_USER_ID,
-} from "@teak/convex/shared/workosIds";
+} from "@teak/shared/workosIds";
 import {
   createRemoteJWKSet,
   errors,
@@ -35,7 +32,7 @@ const keySets = new Map<string, JWTVerifyGetKey>();
 /**
  * The AuthKit client's signing keys, from WorkOS or, on a local run, the
  * emulator (`parseWorkosApiBase` allows only a loopback origin besides
- * api.workos.com). The same URL Convex's auth config trusts.
+ * api.workos.com).
  */
 export const workosKeySet = (
   clientId: string,
@@ -87,7 +84,7 @@ const readingKeys =
 /**
  * The caller of an AuthKit session token, or null when the token isn't one:
  * a bad signature, another issuer, expired or without an expiry, or without
- * a WorkOS user and session. The rules Convex's auth config and `securitySessions.ts` apply:
+ * a WorkOS user and session. The rules:
  * RS256 signed by the client's keys, issued by
  * `https://api.workos.com/user_management/<client>`, and no audience check.
  * Throws when WorkOS's keys can't be read, which is not the caller's fault.

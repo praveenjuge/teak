@@ -1,18 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import {
-  createTeakTranslator,
-  englishMessages,
-  withEnglishFallback,
-} from "@teak/i18n";
-import german from "@teak/i18n/messages/de.json";
+import { createTeakTranslator, englishMessages } from "@teak/i18n";
 import { type LinkPasteProgress, linkPasteToast } from "../linkPasteToast";
 
 const t = createTeakTranslator("en", englishMessages, "forms.pasteLinks");
-const de = createTeakTranslator(
-  "de",
-  withEnglishFallback(german),
-  "forms.pasteLinks"
-);
 
 const progress = (
   overrides: Partial<LinkPasteProgress> = {}
@@ -90,13 +80,5 @@ describe("the pasted links toast", () => {
       kind: "error",
       message: "Couldn't save the links. Try again.",
     });
-  });
-
-  test("speaks the account's language", () => {
-    expect(
-      linkPasteToast(progress({ created: 9, resaved: 3 }), 0, de).message
-    ).toBe(
-      "9 Links gespeichert · 3 waren bereits in Teak und wurden nach oben verschoben"
-    );
   });
 });

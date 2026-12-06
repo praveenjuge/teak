@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.upload.UploadStatus
 import com.praveenjuge.teak.core.designsystem.theme.TeakTheme
 import com.praveenjuge.teak.core.model.UiText

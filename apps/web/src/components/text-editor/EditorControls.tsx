@@ -1,5 +1,5 @@
-import { isSafeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { useTranslations } from "@teak/i18n/react";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";

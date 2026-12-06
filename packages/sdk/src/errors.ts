@@ -1,4 +1,4 @@
-import { PUBLIC_API_ERROR_CODES } from "@teak/convex/shared/publicApiContract";
+import { PUBLIC_API_ERROR_CODES } from "@teak/shared/publicApiContract";
 
 /** Every `code` a TeakApiError carries: the API's, then the client's own. */
 export const ERROR_CODES = [

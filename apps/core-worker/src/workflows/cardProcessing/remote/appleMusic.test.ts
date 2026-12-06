@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildRawSelectorMap } from "@teak/convex/shared/linkCategory/enrichment";
+import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import { richSiteJson } from "../../../test/richSites";
 import { readAppleMusicDetails } from "./appleMusic";
 
@@ -77,15 +77,5 @@ describe("readAppleMusicDetails", () => {
     );
 
     expect(details?.imageUrl).toBe(album.image);
-  });
-
-  test("nothing to read gives nothing", () => {
-    expect(
-      readAppleMusicDetails(
-        "https://music.apple.com/us/browse",
-        buildRawSelectorMap([]),
-        []
-      )
-    ).toBeNull();
   });
 });

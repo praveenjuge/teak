@@ -1,9 +1,9 @@
 package com.praveenjuge.teak.core.data.repository
 
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.ConvexFunctions
-import com.praveenjuge.teak.core.data.convex.mutation
-import com.praveenjuge.teak.core.data.convex.subscribe
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.FolderKind
 import com.praveenjuge.teak.core.model.TagOperation
@@ -41,14 +41,14 @@ interface TagsRepository {
 }
 
 @Singleton
-class ConvexFoldersRepository @Inject constructor(private val convex: ConvexApi) : FoldersRepository {
-    override val folders: Flow<Result<List<Folder>>> = convex.subscribe(ConvexFunctions.listFolders)
+class DefaultFoldersRepository @Inject constructor(private val api: AppApi) : FoldersRepository {
+    override val folders: Flow<Result<List<Folder>>> = api.subscribe(AppFunctions.listFolders)
 
-    override fun folder(id: String): Flow<Result<Folder?>> = convex.subscribe(ConvexFunctions.getFolder, mapOf("folderId" to id))
+    override fun folder(id: String): Flow<Result<Folder?>> = api.subscribe(AppFunctions.getFolder, mapOf("folderId" to id))
 
     override suspend fun create(name: String, query: String?): Folder =
-        convex.mutation(
-            ConvexFunctions.createFolder,
+        api.mutation(
+            AppFunctions.createFolder,
             buildMap {
                 put("name", name.trim())
                 if (query != null) {
@@ -61,8 +61,8 @@ class ConvexFoldersRepository @Inject constructor(private val convex: ConvexApi)
         )
 
     override suspend fun update(id: String, name: String, query: String?): Folder =
-        convex.mutation(
-            ConvexFunctions.updateFolder,
+        api.mutation(
+            AppFunctions.updateFolder,
             buildMap {
                 put("folderId", id)
                 put("name", name.trim())
@@ -71,27 +71,27 @@ class ConvexFoldersRepository @Inject constructor(private val convex: ConvexApi)
         )
 
     override suspend fun delete(id: String) {
-        convex.mutation(ConvexFunctions.deleteFolder, mapOf("folderId" to id))
+        api.mutation(AppFunctions.deleteFolder, mapOf("folderId" to id))
     }
 
-    override suspend fun restore(id: String): Folder = convex.mutation(ConvexFunctions.restoreFolder, mapOf("folderId" to id))
+    override suspend fun restore(id: String): Folder = api.mutation(AppFunctions.restoreFolder, mapOf("folderId" to id))
 
     override suspend fun setCardFolders(cardId: String, folderIds: List<String>) {
-        convex.mutation(ConvexFunctions.setCardFolders, mapOf("cardId" to cardId, "folderIds" to folderIds))
+        api.mutation(AppFunctions.setCardFolders, mapOf("cardId" to cardId, "folderIds" to folderIds))
     }
 }
 
 @Singleton
-class ConvexTagsRepository @Inject constructor(private val convex: ConvexApi) : TagsRepository {
-    override val summary: Flow<Result<TagSummary?>> = convex.subscribe(ConvexFunctions.listTagSummary)
+class DefaultTagsRepository @Inject constructor(private val api: AppApi) : TagsRepository {
+    override val summary: Flow<Result<TagSummary?>> = api.subscribe(AppFunctions.listTagSummary)
 
     override suspend fun requestSummary() {
-        convex.mutation(ConvexFunctions.requestTagSummary)
+        api.mutation(AppFunctions.requestTagSummary)
     }
 
     override suspend fun start(kind: TagOperationKind, from: String, to: String?): TagOperation =
-        convex.mutation(
-            ConvexFunctions.startTagOperation,
+        api.mutation(
+            AppFunctions.startTagOperation,
             buildMap {
                 put("kind", kind.wireName)
                 put("from", from)
@@ -100,5 +100,5 @@ class ConvexTagsRepository @Inject constructor(private val convex: ConvexApi) : 
         )
 
     override fun operation(id: String): Flow<Result<TagOperation?>> =
-        convex.subscribe(ConvexFunctions.getTagOperation, mapOf("operationId" to id))
+        api.subscribe(AppFunctions.getTagOperation, mapOf("operationId" to id))
 }

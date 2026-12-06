@@ -1,17 +1,17 @@
-import { DEFAULT_TEAK_DEV_API_URL } from "@teak/convex/devUrls";
-import { openApiSpec } from "@teak/convex/publicApi/openApi/spec";
+import { resolveTeakDevApiUrl } from "@teak/shared/devUrls";
 import {
   ORGANIZATION_LOGO,
   ORGANIZATION_SAME_AS,
-} from "@teak/convex/shared/organization";
+} from "@teak/shared/organization";
+import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
 import { defineConfig } from "blume";
 import { openapi } from "blume/reference";
 import { legacyReferenceRedirects } from "./lib/referenceRedirects";
 
-const devConvexSite =
-  process.env.TEAK_DEV_API_URL?.trim() || DEFAULT_TEAK_DEV_API_URL;
+// The checkout's local teak-api, which `bun run dev` names.
+const devApi = resolveTeakDevApiUrl(process.env);
 
-function teakDevProxy() {
+function teakDevProxy(target: string) {
   return {
     name: "teak-dev-proxy",
     hooks: {
@@ -25,17 +25,17 @@ function teakDevProxy() {
             server: {
               proxy: {
                 "/api": {
-                  target: devConvexSite,
+                  target,
                   changeOrigin: true,
                   rewrite: (path: string) =>
                     path === "/api" ? "/v1" : path.replace(/^\/api/, ""),
                 },
                 "/mcp": {
-                  target: devConvexSite,
+                  target,
                   changeOrigin: true,
                 },
                 "/.well-known/oauth-protected-resource": {
-                  target: devConvexSite,
+                  target,
                   changeOrigin: true,
                 },
               },
@@ -187,7 +187,7 @@ export default defineConfig({
     { from: "/docs/skills", to: "/docs/ai-agents", status: 301 },
     { from: "/changelog/09-*", to: "/changelog/september-2026", status: 301 },
     { from: "/authors/*", to: "/blog", status: 301 },
-    ...legacyReferenceRedirects(openApiSpec),
+    ...legacyReferenceRedirects(buildPublicApiOpenApi()),
   ],
   markdown: {
     externalLinks: true,
@@ -205,5 +205,5 @@ export default defineConfig({
       ].join("\n"),
     },
   },
-  integrations: [teakDevProxy()],
+  integrations: devApi ? [teakDevProxy(devApi)] : [],
 });

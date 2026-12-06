@@ -12,15 +12,10 @@ export interface TeakApiInbound {
 }
 
 export interface InboundEmailEnv {
-  EMAIL_INBOUND_SIGNING_SECRET?: string;
   INBOUND_EMAIL_DOMAIN?: string;
   MAX_BODY_BYTES?: string;
   /** teak-api's `InboundEmail` entrypoint. */
   TEAK_API_INBOUND?: TeakApiInbound;
-}
-
-export interface EmailEnv extends InboundEmailEnv {
-  CONVEX_SITE_URL?: string;
 }
 
 export interface InboundMessage {
@@ -36,7 +31,6 @@ export interface Deps {
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   /** Structured log line: outcomes and counts only, never content. */
   log: (entry: Record<string, unknown>) => void;
-  now: () => number;
   sleep: (ms: number) => Promise<void>;
   timeout: (ms: number) => AbortSignal;
 }

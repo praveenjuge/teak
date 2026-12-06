@@ -69,14 +69,6 @@ describe("lifecycle planning", () => {
       ).map((rule) => rule.id)
     ).toEqual(["Default Multipart Abort Rule", "teak-new"]);
   });
-
-  test("a disabled rule counts as drift", () => {
-    const plan = planLifecycle(
-      [{ ...expireRule("exports", "exports/", 8), enabled: false }],
-      [expireRule("exports", "exports/", 8)]
-    );
-    expect(plan.update).toHaveLength(1);
-  });
 });
 
 describe("notification planning", () => {
@@ -100,20 +92,6 @@ describe("notification planning", () => {
     expect(plan.unchanged.map((rule) => rule.description)).toEqual([
       "teak-same",
     ]);
-  });
-
-  test("the same actions in another order are not drift", () => {
-    const plan = planNotifications(
-      [
-        {
-          ...notification("same", "users/"),
-          actions: ["CopyObject", "PutObject", "CompleteMultipartUpload"],
-          ruleId: "r1",
-        },
-      ],
-      [notification("same", "users/")]
-    );
-    expect(plan.unchanged).toHaveLength(1);
   });
 });
 

@@ -1,14 +1,14 @@
 import { index, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { convexSystemFields, flag, json, whole } from "../../schema/columns";
+import { flag, json, systemFields, whole } from "../../schema/columns";
 
 // Imports, exports, uploads, pasted links and saved emails: work one user
 // starts that runs in the background.
 
-/** Convex `exportJobs`. */
+/** Export jobs. */
 export const exportJobs = sqliteTable(
   "export_jobs",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     status: text("status").notNull(),
     workflowId: text("workflow_id"),
@@ -35,11 +35,11 @@ export const exportJobs = sqliteTable(
   ]
 );
 
-/** Convex `importJobs`. */
+/** Import jobs. */
 export const importJobs = sqliteTable(
   "import_jobs",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     mode: text("mode").notNull(),
     status: text("status").notNull(),
@@ -75,11 +75,11 @@ export const importJobs = sqliteTable(
   ]
 );
 
-/** Convex `importJobItems`: one item of an import (failed ones, lately). */
+/** `importJobItems`: one item of an import (failed ones, lately). */
 export const importJobItems = sqliteTable(
   "import_job_items",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     jobId: text("job_id").notNull(),
     userId: text("user_id").notNull(),
     sourceIndex: whole("source_index").notNull(),
@@ -123,11 +123,11 @@ export const importJobItems = sqliteTable(
   ]
 );
 
-/** Convex `fileUploadSessions`: a multipart upload in progress. */
+/** `fileUploadSessions`: a multipart upload in progress. */
 export const fileUploadSessions = sqliteTable(
   "file_upload_sessions",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     identityKey: text("identity_key"),
     teakUserId: text("teak_user_id"),
@@ -157,11 +157,11 @@ export const fileUploadSessions = sqliteTable(
   ]
 );
 
-/** Convex `linkPasteJobs`: pasted links, saved one by one. */
+/** `linkPasteJobs`: pasted links, saved one by one. */
 export const linkPasteJobs = sqliteTable(
   "link_paste_jobs",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     urls: json<string[]>("urls").notNull(),
     total: whole("total").notNull(),
@@ -184,11 +184,11 @@ export const linkPasteJobs = sqliteTable(
   ]
 );
 
-/** Convex `inboundEmailReceipts`: one per email saved, so none saves twice. */
+/** `inboundEmailReceipts`: one per email saved, so none saves twice. */
 export const inboundEmailReceipts = sqliteTable(
   "inbound_email_receipts",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     messageKey: text("message_key").notNull(),
     outcome: text("outcome").notNull(),

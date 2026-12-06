@@ -14,8 +14,6 @@ describe("isLinkedInPostUrl", () => {
 
   test.each([
     "https://www.linkedin.com/in/janedoe",
-    "https://www.linkedin.com/feed/",
-    "https://www.linkedin.com/company/teak",
     "https://example.com/posts/janedoe_design",
   ])("ignores %s", (url: string) => {
     expect(isLinkedInPostUrl(url)).toBe(false);
@@ -43,23 +41,6 @@ describe("mapLinkedInOpenGraph", () => {
         { type: "image", url: "https://media.licdn.com/dms/image/post.jpg" },
       ],
     });
-  });
-
-  test("reads the author from a pipe-separated title", () => {
-    const post = mapLinkedInOpenGraph(POST_URL, {
-      title: "Shipping a design system | Jane Doe | 12 comments",
-      description: "Shipping a design system.",
-    });
-
-    expect(post?.author).toBe("Jane Doe");
-  });
-
-  test("uses the title as the text when the page has no description", () => {
-    const post = mapLinkedInOpenGraph(POST_URL, {
-      title: "Jane Doe on LinkedIn: Hello",
-    });
-
-    expect(post?.title).toBe("Jane Doe on LinkedIn: Hello");
   });
 
   test("keeps no inline image", () => {

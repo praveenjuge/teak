@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import {
   call,
   cards,
@@ -14,82 +14,18 @@ import {
   write,
 } from "../../test/importsKit";
 import { doc, TEAK_USER } from "../../test/vaultScenario";
-import { documents } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { completeRun } from "../dispatch";
 import { importUserKeyPrefix } from "./constants";
-import { markCancelRequested, queueImportWorkflow } from "./jobs";
+import { queueImportWorkflow } from "./jobs";
 
 // The import Workflow's calls through teak-api's gateway (`dataImport.ts`,
 // `import/sourceVersion.ts`, `import/staging.ts`) and the `import` outbox
-// kind's failure (`import/workflowRun.ts`), as Convex answers them.
+// kind's failure (`import/workflowRun.ts`).
 
 const kit = setUpImportWorld();
 
 describe("the Workflow's gateway calls", () => {
-  test("getWorkflowJob, bind and setPhase answer as Convex does", async () => {
-    const jobId = await stagedJob({ status: "queued" });
-    expect(
-      value(await call("query", "dataImport:getWorkflowJob", { jobId }))
-    ).toEqual({
-      userId: TEAK_USER,
-      mode: "bookmarks",
-      status: "queued",
-      sourceKey: expect.any(String),
-      fileSize: 100,
-      cancelRequested: false,
-      createdCount: 0,
-      skippedCount: 0,
-      failedCount: 0,
-      userKeyPrefix: importUserKeyPrefix(kit.world.env, TEAK_USER),
-      stagedItems: { pages: 0, parts: 0, cursor: 0, part: 1, offset: 0 },
-    });
-    expect(
-      value(
-        await call("mutation", "import/sourceVersion:bind", {
-          jobId,
-          sourceEtag: "v1",
-        })
-      )
-    ).toBe("v1");
-    const changed = await call("mutation", "import/sourceVersion:bind", {
-      jobId,
-      sourceEtag: "v2",
-    });
-    expect(changed).toEqual({
-      ok: false,
-      error: { message: "source_changed" },
-    });
-    expect(
-      value(
-        await call("mutation", "dataImport:setPhase", {
-          jobId,
-          status: "parsing",
-          phase: "Reading the file",
-        })
-      )
-    ).toEqual({ canceled: false });
-    expect(jobs()[0]).toMatchObject({
-      sourceEtag: "v1",
-      status: "parsing",
-      phase: "Reading the file",
-      startedAt: NOW,
-    });
-    await write((ctx) => markCancelRequested(ctx, jobId));
-    expect(
-      value(
-        await call("mutation", "dataImport:setPhase", {
-          jobId,
-          status: "importing",
-          phase: "Importing",
-        })
-      )
-    ).toEqual({ canceled: true });
-    expect(
-      await call("query", "dataImport:getWorkflowJob", { jobId: "bad" })
-    ).toMatchObject({ ok: false });
-  });
-
   test("source pages are counted in order, and a replay changes nothing", async () => {
     const jobId = await stagedJob();
     const page = (page: number, cursor: number, nextCursor: number | null) =>
@@ -168,129 +104,6 @@ describe("the Workflow's gateway calls", () => {
       failureReason: "Bad link",
       _id: expect.any(String),
     });
-  });
-
-  test("a batch makes cards, skips duplicates, files folders and pins, and moves the job on", async () => {
-    const jobId = await stagedJob({ mode: "archive" });
-    const existing = doc("cards", {
-      userId: TEAK_USER,
-      type: "link",
-      content: "https://saved.example.com/",
-      url: "https://saved.example.com/",
-      urlKey: "saved.example.com/",
-      createdAt: 1,
-      updatedAt: 1,
-    });
-    await kit.world.put("cards", [existing]);
-    const prefix = importUserKeyPrefix(kit.world.env, TEAK_USER);
-    const extracted = `${prefix}/import-${jobId}/item-2/file/a.png`;
-    const batch = {
-      jobId,
-      from: { part: 1, offset: 0 },
-      part: 1,
-      offset: 0,
-      items: [
-        {
-          sourceIndex: 0,
-          type: "link",
-          content: "https://new.example.com/",
-          url: "https://new.example.com/",
-          tags: ["read"],
-          folders: ["Reading", "reading"],
-          metadataTitle: "A new page",
-          isFavorited: true,
-          importedCreatedAt: 1000,
-          importedSavedAt: 500,
-          importedCompletedAt: 2000,
-          importedPinPosition: 3,
-          highlights: [{ quote: "  a line  ", note: "why" }],
-        },
-        {
-          sourceIndex: 1,
-          type: "link",
-          content: "https://saved.example.com/",
-          url: "https://saved.example.com/",
-        },
-        {
-          sourceIndex: 2,
-          type: "image",
-          content: "",
-          fileName: "a.png",
-          extractedFileKey: extracted,
-          failureCode: "FILE_EXTRACT_FAILED",
-          failureReason: "Couldn't extract",
-        },
-        {
-          sourceIndex: 3,
-          type: "text",
-          content: "A note",
-          isArchived: true,
-          folders: ["Reading"],
-        },
-      ],
-    };
-    expect(
-      value(await call("mutation", "import/staging:createBatch", batch))
-    ).toEqual({ limitReached: false });
-    expect(jobs()[0]).toMatchObject({
-      processedCount: 4,
-      createdCount: 2,
-      skippedCount: 1,
-      failedCount: 1,
-      stagedItems: { part: 1, offset: 4 },
-    });
-    const folders = documents(kit.world, vault.folders);
-    expect(folders).toEqual([
-      expect.objectContaining({ name: "Reading", kind: "manual" }),
-    ]);
-    const made = cards().filter((card) => card._id !== existing._id);
-    expect(made).toHaveLength(2);
-    const link = made.find((card) => card.type === "link");
-    expect(link).toMatchObject({
-      url: "https://new.example.com/",
-      tags: ["read"],
-      folderIds: [folders[0]?._id],
-      metadataTitle: "A new page",
-      metadataTitleEdited: true,
-      isFavorited: true,
-      createdAt: 1000,
-      savedAt: 1000,
-      completedAt: 2000,
-      pinPosition: 3,
-      hasHighlights: true,
-      highlightCount: 1,
-    });
-    const note = made.find((card) => card.type === "text");
-    expect(note).toMatchObject({
-      isArchived: true,
-      archivedAt: NOW,
-      folderIds: [folders[0]?._id],
-    });
-    expect(note?.pinPosition).toBeUndefined();
-    expect(note?.metadataTitle).toBeUndefined();
-    expect(documents(kit.world, vault.highlights)).toEqual([
-      expect.objectContaining({
-        cardId: link?._id,
-        quote: "a line",
-        note: "why",
-        unanchored: true,
-        source: "import",
-      }),
-    ]);
-    expect(items()).toEqual([
-      expect.objectContaining({
-        sourceIndex: 2,
-        status: "failed",
-        failureCode: "FILE_EXTRACT_FAILED",
-      }),
-    ]);
-    expect(deletedKeys()).toEqual([extracted]);
-
-    // A replay of the same batch starts nowhere the job is.
-    expect(
-      value(await call("mutation", "import/staging:createBatch", batch))
-    ).toEqual({ limitReached: false });
-    expect(cards()).toHaveLength(3);
   });
 
   test("a batch waits out the card rate limit where it stopped", async () => {

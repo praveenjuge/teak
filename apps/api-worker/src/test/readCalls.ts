@@ -1,5 +1,5 @@
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { JWTPayload } from "jose";
 import type { ReadEnv, SessionCaller } from "../reads/context";
 import { serveRead } from "../reads/serve";

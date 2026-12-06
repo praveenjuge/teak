@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  expandEnvReferences,
-  formatEnvIssues,
-  validateWebEnvContent,
-} from "./validate-env.ts";
+import { expandEnvReferences, validateWebEnvContent } from "./validate-env.ts";
 
-const convexInputs =
-  "VITE_PUBLIC_CONVEX_URL=http://127.0.0.1:3210\nVITE_PUBLIC_CONVEX_SITE_URL=http://127.0.0.1:3211\n";
+const apiInputs = "VITE_PUBLIC_API_URL=http://localhost:4104\n";
 const webAuthInputs =
   "VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3142/callback\nWORKOS_COOKIE_PASSWORD=test-session-password-for-fixtures-only\n";
 const credentials =
@@ -14,45 +9,32 @@ const credentials =
 const authInputs = webAuthInputs + credentials;
 
 describe("validateWebEnvContent", () => {
-  test("empty when local Convex URLs and WorkOS inputs are present and valid", () => {
-    expect(validateWebEnvContent(convexInputs + authInputs, {})).toEqual([]);
+  test("empty when the API URL and WorkOS inputs are present and valid", () => {
+    expect(validateWebEnvContent(apiInputs + authInputs, {})).toEqual([]);
   });
 
-  test("reports missing keys with setup hint", () => {
-    const issues = validateWebEnvContent(
-      `VITE_PUBLIC_CONVEX_URL=http://127.0.0.1:3210\n${authInputs}`,
-      {}
-    );
+  test("reports missing keys with a hint", () => {
+    const issues = validateWebEnvContent(authInputs, {});
     expect(issues).toHaveLength(1);
-    expect(issues[0]?.key).toBe("VITE_PUBLIC_CONVEX_SITE_URL");
+    expect(issues[0]?.key).toBe("VITE_PUBLIC_API_URL");
     expect(issues[0]?.problem).toBe("missing");
-    expect(issues[0]?.hint).toContain("bun run setup");
+    expect(issues[0]?.hint).toContain("bun run dev");
   });
 
   test("flags non-URL values", () => {
     const issues = validateWebEnvContent(
-      `VITE_PUBLIC_CONVEX_URL=not-a-url\nVITE_PUBLIC_CONVEX_SITE_URL=http://127.0.0.1:3211\n${authInputs}`,
+      `VITE_PUBLIC_API_URL=not-a-url\n${authInputs}`,
       {}
     );
     expect(issues).toHaveLength(1);
     expect(issues[0]?.problem).toBe("invalid-url");
   });
 
-  test("formatEnvIssues renders actionable lines", () => {
-    const text = formatEnvIssues(
-      validateWebEnvContent(`VITE_PUBLIC_CONVEX_URL=\n${authInputs}`, {})
-    );
-    expect(text).toContain("VITE_PUBLIC_CONVEX_URL");
-    expect(text).toContain("bun run setup");
-  });
-
   test("expands $VARIABLE references before URL validation", () => {
     const content = [
-      "CONVEX_URL=http://127.0.0.1:3210",
-      "CONVEX_SITE_URL=http://127.0.0.1:3211",
-      "VITE_PUBLIC_CONVEX_URL=$CONVEX_URL",
+      "API_ORIGIN=http://localhost:4104",
       // biome-ignore lint/suspicious/noTemplateCurlyInString: intentional dotenv fixture, not a template
-      "VITE_PUBLIC_CONVEX_SITE_URL=${CONVEX_SITE_URL}",
+      "VITE_PUBLIC_API_URL=${API_ORIGIN}",
       authInputs,
     ].join("\n");
     expect(validateWebEnvContent(content, {})).toEqual([]);
@@ -64,17 +46,17 @@ describe("validateWebEnvContent", () => {
 });
 
 describe("AuthKit readiness", () => {
-  test("names the missing WorkOS client with a setup hint, and needs no API key", () => {
-    const issues = validateWebEnvContent(convexInputs + webAuthInputs, {});
+  test("names the missing WorkOS client with a hint, and needs no API key", () => {
+    const issues = validateWebEnvContent(apiInputs + webAuthInputs, {});
     expect(issues.map((issue) => [issue.key, issue.problem])).toEqual([
       ["WORKOS_CLIENT_ID", "missing"],
     ]);
-    expect(issues[0]?.hint).toContain("bun run setup");
+    expect(issues[0]?.hint).toContain("WorkOS");
   });
 
   test("accepts credentials exported in the shell", () => {
     expect(
-      validateWebEnvContent(convexInputs + webAuthInputs, {
+      validateWebEnvContent(apiInputs + webAuthInputs, {
         WORKOS_CLIENT_ID: "client_dev123",
       })
     ).toEqual([]);
@@ -82,7 +64,7 @@ describe("AuthKit readiness", () => {
 
   test("rejects a short cookie password and never prints credential values", () => {
     const issues = validateWebEnvContent(
-      `${convexInputs}VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3142/callback\nWORKOS_CLIENT_ID=client_dev123\nWORKOS_COOKIE_PASSWORD=private-test-value\n`,
+      `${apiInputs}VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3142/callback\nWORKOS_CLIENT_ID=client_dev123\nWORKOS_COOKIE_PASSWORD=private-test-value\n`,
       {}
     );
     expect(issues.map((issue) => issue.problem)).toEqual([

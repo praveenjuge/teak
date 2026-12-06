@@ -1,21 +1,21 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { resolveSizeBucket } from "@teak/convex/shared/analytics";
+import { cardTypeStages } from "@teak/files-protocol";
+import { resolveSizeBucket } from "@teak/shared/analytics";
+import type { Doc } from "@teak/shared/model";
 import {
   PAGE_ARCHIVE_FAILURE_REASONS,
   pageArchiveFailureFor,
   pageArchiveSkipReason,
-} from "@teak/convex/shared/pageArchive";
+} from "@teak/shared/pageArchive";
 import {
   mergeProcessingStages,
   stageCompleted,
   stageFailed,
   stageInProgress,
   stagePending,
-} from "@teak/convex/shared/processingStatus";
-import { normalizeQuoteContent } from "@teak/convex/shared/quoteFormatting";
-import { cardTypeStages } from "@teak/files-protocol";
+} from "@teak/shared/processingStatus";
+import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import { refuse, type WriteContext } from "../../writes/context";
@@ -32,8 +32,7 @@ import { pageArchive } from "./validators";
 // The writes of a run's steps (`workflows/steps/*`): a link's saved copy,
 // its category, a podcast's audio, the card's type, and the slots that keep
 // arXiv and transcription within their limits. The slots spend the vault's
-// token buckets (`rateLimits.ts`); arXiv's, one deployment-wide bucket on
-// Convex, is each account's own here.
+// token buckets (`rateLimits.ts`), so arXiv's limit is per account.
 
 type CardDoc = Doc<"cards">;
 
@@ -183,7 +182,7 @@ const updateCategorization = (
     previewImage,
   }: {
     cardId: string;
-    // biome-ignore lint/suspicious/noExplicitAny: Convex's `v.any()`.
+    // biome-ignore lint/suspicious/noExplicitAny: any value, stored as JSON.
     metadata: any;
     previewImage?: {
       imageHeight: number;
@@ -309,7 +308,7 @@ export const STEPS_GATEWAY: GatewayFunctions = {
   "workflows/steps/archive/mutations:recordPageArchive": gateway.mutation(
     z.strictObject({
       archive: pageArchive,
-      cardId: convexId(),
+      cardId: documentId(),
       durationMs: z.number().optional(),
       snapshotKey: z.string().optional(),
     }),
@@ -318,7 +317,7 @@ export const STEPS_GATEWAY: GatewayFunctions = {
   ),
   "workflows/steps/archive/mutations:markPageArchiveStage": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       httpStatus: z.number().optional(),
       reason: z.enum(PAGE_ARCHIVE_FAILURE_REASONS).optional(),
       source: z.enum(["server", "extension"]).optional(),
@@ -330,7 +329,7 @@ export const STEPS_GATEWAY: GatewayFunctions = {
   "workflows/steps/categorization/mutations:updateCategorization":
     gateway.mutation(
       z.strictObject({
-        cardId: convexId(),
+        cardId: documentId(),
         metadata: z.any(),
         previewImage: z
           .strictObject({
@@ -361,7 +360,7 @@ export const STEPS_GATEWAY: GatewayFunctions = {
     ),
   "workflows/steps/podcast/mutations:trackPodcastAudio": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       key: z.string(),
       stored: z.boolean(),
     }),
@@ -372,7 +371,7 @@ export const STEPS_GATEWAY: GatewayFunctions = {
   "workflows/steps/classificationMutations:recordClassification":
     gateway.mutation(
       z.strictObject({
-        cardId: convexId(),
+        cardId: documentId(),
         type: z.string().optional(),
         confidence: z.number(),
       }),

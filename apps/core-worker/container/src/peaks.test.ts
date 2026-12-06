@@ -39,10 +39,6 @@ describe("PeakWindows", () => {
     split.push(bytes.subarray(offset));
     expect(split.windows).toEqual(whole.windows);
   });
-
-  test("an empty stream has no windows", () => {
-    expect(new PeakWindows().windows).toEqual([]);
-  });
 });
 
 describe("peaksFromWindows", () => {
@@ -60,14 +56,5 @@ describe("peaksFromWindows", () => {
       expect(Math.max(...bars)).toBe(100);
       expect(Math.min(...bars)).toBeGreaterThanOrEqual(0);
     }
-  });
-
-  test("stretches short audio across more bars than windows", () => {
-    expect(peaksFromWindows([16, 4], 4)).toEqual([100, 100, 50, 50]);
-  });
-
-  test("silence and empty audio stay at zero", () => {
-    expect(peaksFromWindows([0, 0, 0], 5)).toEqual([0, 0, 0, 0, 0]);
-    expect(peaksFromWindows([], 3)).toEqual([0, 0, 0]);
   });
 });

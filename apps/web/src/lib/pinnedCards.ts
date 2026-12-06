@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { PIN_ERROR_CODES } from "@teak/convex/shared/pins";
+import type { Doc } from "@teak/shared/model";
+import { PIN_ERROR_CODES } from "@teak/shared/pins";
 import type { CardsSearchQueryArgs } from "./cardsSearchState";
 import type { LibraryView } from "./libraryViews";
-import { convexErrorData } from "./serverErrors";
+import { appErrorData } from "./serverErrors";
 
 /**
  * The pinned strip shows on the plain library: the All view with no search,
@@ -118,4 +118,4 @@ export function restoredPinOrder(
 }
 
 export const isPinLimitError = (error: unknown): boolean =>
-  convexErrorData(error).code === PIN_ERROR_CODES.PIN_LIMIT_REACHED;
+  appErrorData(error).code === PIN_ERROR_CODES.PIN_LIMIT_REACHED;

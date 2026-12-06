@@ -4,9 +4,9 @@ import {
   SlashCommand,
   type SlashCommandSuggestionItem,
 } from "@editorcn/block-editor";
-import { cardLinkTokenTitle } from "@teak/convex/shared/cardLinks";
-import { isSafeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { useTranslations } from "@teak/i18n/react";
+import { cardLinkTokenTitle } from "@teak/shared/cardLinks";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { type Editor, Extension } from "@tiptap/core";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";

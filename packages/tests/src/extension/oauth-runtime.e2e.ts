@@ -22,7 +22,7 @@ declare global {
   }
 }
 const origin = "https://extension-runtime.test";
-const site = "https://fixture.convex.site";
+const site = "https://api.fixture.example";
 const owner = "permanent-teak-owner";
 const surfaces = ["cli", "raycast", "chrome", "firefox"];
 const extensionModule = (name: string) =>
@@ -114,7 +114,7 @@ for (const mode of ["production", "development"] as const) {
           "--target=browser",
           "--format=esm",
           "--define",
-          `import.meta.env=${JSON.stringify({ BROWSER: surface, DEV: isDevelopment, VITE_PUBLIC_CONVEX_SITE_URL: site })}`,
+          `import.meta.env=${JSON.stringify({ BROWSER: surface, DEV: isDevelopment, VITE_PUBLIC_API_URL: site })}`,
           "--outfile",
           bundle,
         ],

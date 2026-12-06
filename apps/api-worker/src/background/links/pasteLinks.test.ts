@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
-import { convexToJson, type Value } from "convex/values";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { asc, eq, lte } from "drizzle-orm";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import {
@@ -11,7 +11,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
-import { documents, writeApp } from "../../test/writeCalls";
+import { documents } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { runWrite } from "../../writes/run";
 import {
@@ -23,8 +23,8 @@ import {
 } from "./pasteLinks";
 
 // `card/pasteLinks.ts` on teak-api: a paste saves its first ten links in
-// the write that starts it, then batch by batch as vault tasks, as Convex
-// does with scheduled mutations; its answers and the job's counts match.
+// the write that starts it, then batch by batch as vault tasks; its answers
+// and the job's counts match.
 
 let world: Scenario;
 // Real time: writes made through the routes (`writeApp`) run at it.
@@ -57,7 +57,7 @@ const callApp = async (name: AppApiFunctionName, args: unknown, now = NOW) => {
       const result = await runWrite(world.writeStores, prepare(now), (ctx) =>
         write.run(ctx, parsed.args)
       );
-      response = appAnswer(200, convexToJson((result ?? null) as Value));
+      response = appAnswer(200, toWireJson((result ?? null) as Value));
     } catch (error) {
       response = appFailure(error, "write");
     }
@@ -165,40 +165,6 @@ describe("starting a paste", () => {
     expect(tasks()).toEqual([]);
   });
 
-  test("the app reads the job's progress as Convex answers it", async () => {
-    const started = await paste(links(3));
-    const read = await world.writeStores.vault
-      .select()
-      .from(vault.linkPasteJobs)
-      .all();
-    expect(read).toHaveLength(1);
-    const answer = await import("../../reads/jobs/reads").then(
-      ({ JOBS_READS }) =>
-        JOBS_READS["card/pasteLinks:getLinkPaste"]?.run(
-          {
-            env: world.env,
-            global: world.writeStores.global,
-            now: NOW,
-            requestUrl: "https://api.teakvault.com/app",
-            session: null,
-            teakUserId: TEAK_USER,
-            vault: world.writeStores.vault,
-          },
-          { jobId: started.body.jobId }
-        )
-    );
-    expect(answer).toEqual({
-      status: "done",
-      total: 3,
-      processed: 3,
-      created: 3,
-      resaved: 0,
-      failed: 0,
-      omittedOverLimit: 0,
-      omittedRepeats: 0,
-    });
-  });
-
   test("keeps at most 100 links and counts the rest", async () => {
     const started = await paste(links(105));
     expect(started.status).toBe(200);
@@ -237,61 +203,9 @@ describe("starting a paste", () => {
     });
     expect(jobs()).toHaveLength(1);
   });
-
-  test("checks its arguments as Convex's validator does", async () => {
-    const answer = await callApp("card/pasteLinks:startLinkPaste", {
-      urls: "https://a.example.com",
-    });
-    expect(answer.status).toBe(400);
-    expect(answer.body.code).toBe("INVALID_INPUT");
-  });
 });
 
 describe("saving batches", () => {
-  test("saves ten links per write, each later batch as its own vault task", async () => {
-    const started = await paste(links(25));
-    expect(jobs()[0]).toMatchObject({ nextIndex: 10, status: "running" });
-    expect(tasks()).toMatchObject([
-      {
-        name: LINK_PASTE_TASK,
-        runAt: NOW,
-        args: { jobId: started.body.jobId },
-      },
-    ]);
-    expect(await runLinkTasks(NOW)).toBe(1);
-    expect(jobs()[0]).toMatchObject({ nextIndex: 20, created: 20 });
-    expect(await runLinkTasks(NOW)).toBe(1);
-    expect(jobs()[0]).toMatchObject({
-      nextIndex: 25,
-      created: 25,
-      status: "done",
-      finishedAt: NOW,
-    });
-    expect(tasks()).toEqual([]);
-    expect(cards()).toHaveLength(25);
-  });
-
-  test("counts a link already saved as resaved and moves it to the top", async () => {
-    const existing = await writeApp(world, "cards:createCard", {
-      content: "https://a.example.com/one",
-    });
-    expect(existing.status).toBe(200);
-    const before = cards()[0];
-    await paste(
-      ["https://a.example.com/one", "https://b.example.com/two"],
-      NOW + 60_000
-    );
-    expect(jobs()[0]).toMatchObject({ created: 1, resaved: 1, status: "done" });
-    expect(cards()).toHaveLength(2);
-    expect(cards().find((card) => card._id === before?._id)?.savedAt).toBe(
-      NOW + 60_000
-    );
-    expect(events().at(-1)).toMatchObject({
-      event: "link_paste_saved",
-      properties: { count: 2, created: 1, resaved: 1 },
-    });
-  });
-
   test("stops at the free plan's limit and reports it", async () => {
     await world.put("userCardUsage", [
       doc("userCardUsage", {

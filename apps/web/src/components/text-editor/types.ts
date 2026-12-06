@@ -1,4 +1,4 @@
-import type { CardType } from "@teak/convex/shared/constants";
+import type { CardType } from "@teak/shared/constants";
 
 export interface CardLinkSuggestion {
   id: string;

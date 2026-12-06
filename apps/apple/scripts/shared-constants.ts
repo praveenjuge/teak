@@ -1,6 +1,6 @@
 /**
  * Regenerate after changing a value in scripts/repo/native-constants.ts or the
- * `packages/convex/shared` code it reads:
+ * `packages/shared` code it reads:
  *   bun --no-env-file run apps/apple/scripts/shared-constants.ts --write
  */
 import { resolve } from "node:path";

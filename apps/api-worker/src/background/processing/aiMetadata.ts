@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { mergeProcessingStages } from "@teak/convex/shared/processingStatus";
-import { buildColorFacets } from "@teak/convex/shared/utils/colorUtils";
+import type { Doc } from "@teak/shared/model";
+import { mergeProcessingStages } from "@teak/shared/processingStatus";
+import { buildColorFacets } from "@teak/shared/utils/colorUtils";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import { autoFileCard } from "../../writes/folders/autoFile";
@@ -19,7 +19,7 @@ type CardDoc = Doc<"cards">;
 export const AI_METADATA_GATEWAY: GatewayFunctions = {
   "workflows/aiMetadata/mutations:updateCardAI": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       aiTags: z.array(z.string()).optional(),
       aiSummary: z.string().optional(),
       /** The language of `aiSummary` and `aiTags`; sent with them or not at all. */
@@ -93,7 +93,7 @@ export const AI_METADATA_GATEWAY: GatewayFunctions = {
 
   "workflows/aiMetadata/mutations:updateCardColors": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       colors: z.array(color).optional(),
     }),
     (ctx, { cardId, colors }) => {

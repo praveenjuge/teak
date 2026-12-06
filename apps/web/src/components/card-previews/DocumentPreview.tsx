@@ -1,10 +1,10 @@
+import type { TeakTranslator } from "@teak/i18n";
+import { useTranslations } from "@teak/i18n/react";
 import {
   type FileFormat,
   type FileKind,
   inferFileFormat,
-} from "@teak/convex/shared/fileFormats";
-import type { TeakTranslator } from "@teak/i18n";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/fileFormats";
 import { useState } from "react";
 import { Archive, Code, ExternalLink, File, FileText } from "vadivam-react";
 import { Button } from "@/components/ui/button";

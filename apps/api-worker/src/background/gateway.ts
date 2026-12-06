@@ -4,7 +4,7 @@ import {
   type WorkflowRpcGuard,
   type WorkflowRpcResponse,
 } from "@teak/files-protocol";
-import { convexToJson, jsonToConvex, type Value } from "convex/values";
+import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { ReadError } from "../reads/appApi";
@@ -12,11 +12,10 @@ import { cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import type { BackgroundContext } from "./context";
 
-// teak-api's workflow gateway: what Convex's `workflowGateway.ts` is to a
-// Workflow on Convex. A Core Worker run started for a vault calls it over the
-// `TEAK_API_GATEWAY` service binding (the `WorkflowGateway` entrypoint),
-// with the same requests it signs for Convex: a function by its Convex name
-// (`card/processingRpc:getCardForProcessing`), Convex JSON arguments, an
+// teak-api's workflow gateway. A Core Worker run started for a vault calls it
+// over the `TEAK_API_GATEWAY` service binding (the `WorkflowGateway`
+// entrypoint) with signed requests: a function by its RPC name
+// (`card/processingRpc:getCardForProcessing`), arguments in wire JSON, an
 // optional processing-revision guard, or a batch of queries and mutations.
 // Each name maps to a hand port (`GATEWAY_FUNCTIONS`, src/background/
 // registry.ts). Queries and mutations run as one write in the vault; a batch
@@ -55,7 +54,7 @@ export type GatewayFunctions = Record<string, GatewayFunction>;
 
 /**
  * Builders that keep each port's arguments typed by its schema. Schemas are
- * strict, as Convex's validators are; IDs arrive as strings.
+ * strict; IDs arrive as strings.
  */
 export const gateway = {
   query: <S extends z.ZodType>(
@@ -103,7 +102,7 @@ export const checkGuard = (ctx: WriteContext, guard: WorkflowRpcGuard) => {
   }
 };
 
-/** What crossed the gateway wrong: Convex's `ArgumentValidationError`. */
+/** What crossed the gateway wrong: answered as an `ArgumentValidationError`. */
 class GatewayCallError extends Error {
   constructor(message: string) {
     super(message);
@@ -118,7 +117,7 @@ const isGuarded = (fn: GatewayWrite<unknown>, args: unknown) =>
 const decodeArgs = (fn: GatewayFunction, name: string, args: unknown) => {
   let value: Value;
   try {
-    value = jsonToConvex(args as never);
+    value = fromWireJson(args as never);
   } catch {
     throw new GatewayCallError(`Invalid arguments for ${name}`);
   }
@@ -146,14 +145,14 @@ const describeError = (
     }
     return {
       ...(code ? { code } : {}),
-      data: convexToJson(data),
+      data: toWireJson(data),
       message: error.message,
     };
   }
   return { message: error instanceof Error ? error.message : String(error) };
 };
 
-const encode = (value: unknown) => convexToJson((value ?? null) as Value);
+const encode = (value: unknown) => toWireJson((value ?? null) as Value);
 
 export interface GatewayRunner {
   /** The context an action runs with. */
@@ -164,7 +163,7 @@ export interface GatewayRunner {
 
 /**
  * Serves one gateway request in the vault: a call or a batch, answered with
- * the envelope the Core Worker reads from Convex.
+ * the envelope the Core Worker reads.
  */
 export const serveGateway = async (
   functions: GatewayFunctions,

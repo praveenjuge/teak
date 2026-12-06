@@ -1,5 +1,5 @@
-import { MAX_FOLDER_CARD_IDS } from "@teak/convex/shared/folders";
-import { convexId } from "../../reads/appApi";
+import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
+import { documentId } from "../../reads/appApi";
 import {
   applyFolderMembership,
   type FolderMembershipAction,
@@ -85,8 +85,7 @@ export const applyFolderMembershipToCards = (
  * `changeFolderCardsForUser`: the API's add and remove, which take any
  * strings as card IDs. One that can't be an ID fails without being read.
  * teak-api can't tell a card's ID from another table's, so a well-shaped ID
- * of something else fails in its place in the list, where Convex lists it
- * with the malformed ones at the end.
+ * of something else fails in its place in the list.
  */
 export const changeFolderCards = (
   ctx: WriteContext,
@@ -95,7 +94,7 @@ export const changeFolderCards = (
   const valid: string[] = [];
   const invalid: string[] = [];
   for (const id of args.cardIds) {
-    (convexId().safeParse(id).success ? valid : invalid).push(id);
+    (documentId().safeParse(id).success ? valid : invalid).push(id);
   }
   if (valid.length === 0) {
     if (requireFolderForUser(ctx, args.folderId).kind === "smart") {

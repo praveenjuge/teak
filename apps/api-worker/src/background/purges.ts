@@ -1,5 +1,5 @@
-import { POSTHOG_UI_HOST, posthogProjectId } from "@teak/convex/shared/posthog";
 import { VECTOR_DELETE_MAX_IDS } from "@teak/files-protocol";
+import { POSTHOG_UI_HOST, posthogProjectId } from "@teak/shared/posthog";
 import type { BackgroundEnv } from "./context";
 import { callCoreOp } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
@@ -8,9 +8,9 @@ import { type DispatchRow, registerDispatchKind } from "./dispatch";
 // they come due (`call` delivery), retried with the outbox's backoff:
 // - `purgeEdgeIdentity`: revoked credentials' entries in the edge's identity
 //   cache (`purge-edge-identity`), so the edge stops treating them as their
-//   owner's at once (Convex's `edgeIdentity.ts` schedules the same op).
+//   owner's at once.
 // - `purgeUserVectors`: a deleted account's vectors, by ID and shard
-//   (`vector-delete`), as the Core Worker's account deletion does for Convex.
+//   (`vector-delete`).
 // - `deleteAnalyticsPerson`: a deleted account's PostHog person, events and
 //   recordings (`accountDeletion/analytics.ts`).
 

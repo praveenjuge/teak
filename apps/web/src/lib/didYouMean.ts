@@ -1,4 +1,4 @@
-import { parseSearchQuery } from "@teak/convex/shared";
+import { parseSearchQuery } from "@teak/shared";
 
 /**
  * "Did you mean" for a search that found nothing: each word that isn't in the

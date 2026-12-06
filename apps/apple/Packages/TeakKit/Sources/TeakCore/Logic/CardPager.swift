@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// Infinite scroll over `ConvexFunctions.searchCardSummaries`, like Convex's
-/// `usePaginatedQuery`: each page is its own live view keyed by its cursors.
+/// Infinite scroll over `AppFunctions.searchCardSummaries`: each page is its
+/// own live view keyed by its cursors.
 /// Once the next page starts, a page reads up to that page's start
 /// (`endCursor`), so a card added or removed grows or shrinks the page instead
 /// of moving where the next one begins; a page that grows too big is split.
@@ -34,7 +34,7 @@ public final class CardPager {
 
     @ObservationIgnored private let backend: TeakBackend
     @ObservationIgnored private var slots: [Slot] = []
-    @ObservationIgnored private var args: ConvexArgs = [:]
+    @ObservationIgnored private var args: AppArgs = [:]
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var loadedIds: (generation: Int, ids: Set<String>)?
     @ObservationIgnored private var kept: [CardSummary]?
@@ -43,7 +43,7 @@ public final class CardPager {
         self.backend = backend
     }
 
-    public func load(_ args: ConvexArgs, force: Bool = false) {
+    public func load(_ args: AppArgs, force: Bool = false) {
         guard force || args != self.args || slots.isEmpty else { return }
         self.args = args
         restart()
@@ -95,14 +95,14 @@ public final class CardPager {
     }
 
     private func start(_ slot: Slot) {
-        var options: ConvexArgs = ["numItems": .number(Self.pageSize), "cursor": slot.cursor.map(ConvexValue.string) ?? .null]
+        var options: AppArgs = ["numItems": .number(Self.pageSize), "cursor": slot.cursor.map(JSONValue.string) ?? .null]
         if let end = slot.endCursor { options["endCursor"] = .string(end) }
         var query = args
         query["paginationOpts"] = .object(options)
         let generation = generation
         slot.task = Task { [weak self, backend] in
             do {
-                for try await page in backend.subscribe(ConvexFunctions.searchCardSummaries, query) {
+                for try await page in backend.subscribe(AppFunctions.searchCardSummaries, query) {
                     guard let self, generation == self.generation else { return }
                     slot.page = page.page
                     slot.error = nil

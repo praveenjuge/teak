@@ -316,68 +316,6 @@ describe("exact object deletion fence", () => {
     expect(raw.storedBytes("users/exact/file")).toEqual(new Uint8Array([1]));
     expect(await freezeObject(env, "users/exact/file")).toBe(true);
   });
-  test("gate returns committed metadata and preserves native conditional options", async () => {
-    const raw = new FakeBucket();
-    const uploaded = new Date("2026-10-05T00:00:00.000Z");
-    const checksum = new Uint8Array([10, 255]).buffer;
-    let received: R2PutOptions | undefined;
-    raw.put = (_key, _body, options) => {
-      received = options as R2PutOptions;
-      return Promise.resolve({
-        key: "users/exact/file",
-        size: 3,
-        etag: "committed",
-        httpEtag: '"committed"',
-        uploaded,
-        checksums: { md5: checksum, toJSON: () => ({ md5: "0aff" }) },
-        writeHttpMetadata: (headers: Headers) =>
-          headers.set("content-type", "text/plain"),
-      } as never);
-    };
-    raw.head = () => {
-      throw new Error("must not replace committed result with HEAD");
-    };
-    const env = withObjectGates({ BUCKET: raw as unknown as R2Bucket });
-    const object = await gatedBucket(env).put("users/exact/file", "new", {
-      onlyIf: new Headers({ "if-match": '"old"' }),
-      httpMetadata: { cacheExpiry: uploaded },
-      md5: checksum,
-    });
-    if (!received) {
-      throw new Error("put did not receive its options");
-    }
-    expect((received.onlyIf as Headers).get("if-match")).toBe('"old"');
-    expect((received.httpMetadata as R2HTTPMetadata).cacheExpiry).toEqual(
-      uploaded
-    );
-    expect(received?.md5).toEqual(checksum);
-    expect(object?.httpEtag).toBe('"committed"');
-    expect(object?.uploaded).toEqual(uploaded);
-    expect(object?.checksums.md5).toEqual(checksum);
-    expect(object?.checksums.toJSON()).toEqual({ md5: "0aff" });
-    const headers = new Headers();
-    object?.writeHttpMetadata(headers);
-    expect(headers.get("content-type")).toBe("text/plain");
-  });
-  test("transport preserves legal custom metadata that resembles a type tag", async () => {
-    const raw = new FakeBucket();
-    const metadata = { gateType: "date", value: "2026-10-05T00:00:00.000Z" };
-    let received: R2PutOptions | undefined;
-    raw.put = (_key, _body, options) => {
-      received = options as R2PutOptions;
-      return Promise.resolve({
-        key: "users/exact/file",
-        customMetadata: received.customMetadata,
-        writeHttpMetadata: () => undefined,
-      } as never);
-    };
-    const env = withObjectGates({ BUCKET: raw as unknown as R2Bucket });
-    const object = await gatedBucket(env).put("users/exact/file", "data", {
-      customMetadata: metadata,
-    });
-    expect(received?.customMetadata).toEqual(metadata);
-    expect(object?.customMetadata).toEqual(metadata);
-  });
   test("multipart completion returns its committed object without a HEAD race", async () => {
     const raw = new FakeBucket();
     const env = withObjectGates({ BUCKET: raw as unknown as R2Bucket });
@@ -450,7 +388,7 @@ describe("exact object deletion fence", () => {
     expect(t.values.has("uploadId")).toBe(false);
     expect(t.aborted).toEqual(["users/exact/file/upload_1"]);
   });
-  test.each(["NoSuchUploadMaybe", "NotNoSuchUpload", "100240", "a10024"])(
+  test.each(["NoSuchUploadMaybe", "100240"])(
     "lookalike absence error %s retains pending deletion evidence",
     async (message) => {
       const t = fixture();

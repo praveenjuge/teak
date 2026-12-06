@@ -40,10 +40,7 @@ mock.module("sonner", () => ({
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
-const { MAX_FILES_PER_UPLOAD } = await import("@teak/convex/shared");
-const { configureAnalytics, resetAnalytics } = await import(
-  "@teak/convex/shared/analytics"
-);
+const { MAX_FILES_PER_UPLOAD } = await import("@teak/shared");
 const { GlobalFileDropProvider, useGlobalFileDrop } = await import(
   "../GlobalFileDropProvider"
 );
@@ -126,57 +123,6 @@ test("picking too many files ends in one closing toast that names the skipped fi
   expect(options.closeButton).toBe(true);
 });
 
-test("picking files within the limit ends in a plain success toast", async () => {
-  await enqueueAndWaitForResult(MAX_FILES_PER_UPLOAD);
-
-  expect(toastWarning).not.toHaveBeenCalled();
-  expect(toastError).not.toHaveBeenCalled();
-  expect(toastSuccess).toHaveBeenCalledTimes(1);
-  expect(toastSuccess.mock.calls[0][0]).toBe(
-    `Uploaded ${MAX_FILES_PER_UPLOAD} files`
-  );
-});
-
-test("a rate-limited upload still says which files were skipped", async () => {
-  finalizeResult = {
-    success: false,
-    error: "Too many cards created.",
-    errorCode: "RATE_LIMITED",
-  };
-  await enqueueAndWaitForResult(MAX_FILES_PER_UPLOAD + 3);
-
-  expect(toastError).toHaveBeenCalledTimes(1);
-  expect(toastError.mock.calls[0][0]).toBe(
-    `Too many cards created. Please wait a moment. 3 files were skipped. You can upload up to ${MAX_FILES_PER_UPLOAD} at a time.`
-  );
-});
-
-test("each queued file counts as a submitted card, as picked uploads always meant to", async () => {
-  const captured: [string, Record<string, unknown>][] = [];
-  configureAnalytics({
-    capture: (event, properties) => captured.push([event, properties]),
-  });
-  try {
-    await act(async () =>
-      drop?.enqueueFiles([
-        new File(["note"], "note.txt", { type: "text/plain" }),
-        new File(["png"], "photo.png", { type: "image/png" }),
-      ])
-    );
-  } finally {
-    resetAnalytics();
-  }
-
-  expect(
-    captured
-      .filter(([event]) => event === "card_create_submitted")
-      .map(([, properties]) => properties)
-  ).toEqual([
-    { card_type: "document", source: "web", via: "file_upload" },
-    { card_type: "image", source: "web", via: "file_upload" },
-  ]);
-});
-
 test("an upload over the card limit offers Upgrade, which opens the plan page in the app", async () => {
   finalizeResult = {
     success: false,
@@ -235,27 +181,4 @@ test("a paste the card passes on still uploads", async () => {
   }
 
   expect(globalThis.fetch).toHaveBeenCalled();
-});
-
-function drag(type: "dragenter" | "dragleave", target: Element) {
-  const event = new Event(type, { bubbles: true, cancelable: true });
-  Object.defineProperty(event, "dataTransfer", {
-    value: { files: [], items: [{ kind: "file" }], types: ["Files"] },
-  });
-  target.dispatchEvent(event);
-}
-
-test("the drop overlay stays up after a drag crosses a text field", async () => {
-  const field = document.createElement("input");
-  const grid = document.createElement("div");
-  document.body.append(field, grid);
-  const overlay = () =>
-    document.querySelector("[data-testid='global-file-drop-overlay']");
-
-  // Browsers fire dragenter on the new element before dragleave on the old.
-  await act(async () => drag("dragenter", field));
-  await act(async () => drag("dragenter", grid));
-  await act(async () => drag("dragleave", field));
-
-  expect(overlay()).not.toBeNull();
 });

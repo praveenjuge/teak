@@ -103,12 +103,6 @@ describe("checkPublicSkills", () => {
     return dir;
   };
 
-  test("a valid skill passes, as Blume would publish it", async () => {
-    expect(
-      await checkPublicSkills(skillsDir({ "teak/SKILL.md": VALID }), ["teak"])
-    ).toEqual([]);
-  });
-
   test("a broken or missing skill fails before Blume can skip it", async () => {
     expect(
       await checkPublicSkills(

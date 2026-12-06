@@ -3,24 +3,28 @@ import * as global from "../global/schema";
 import * as vault from "../vault/schema";
 import { type TableCodec, tableCodec } from "./codec";
 
-/** A Convex table name, or `<component>:<table>` (packages/convex/accountCopy.ts). */
-type CopiedTable = string;
+/**
+ * A table's name in the app's data model (`Doc<"cards">`), or
+ * `<group>:<table>` for billing and API keys.
+ */
+type TableName = string;
 
-// Where each Convex table a user has rows in lives in teak-api, and why. The
-// tables Convex leaves behind, and why, are `NOT_COPIED` in
-// packages/convex/accountCopy.ts; `tables.test.ts` checks the two lists
-// together name every Convex table.
+// Where each table of a user's documents lives in teak-api, and why.
+// src/test/tableShapes.json holds each table's document shape, and
+// `tables.test.ts` checks every mapped table against it. The shapes it holds
+// that aren't mapped here are of tables teak-api doesn't keep
+// (`apiKeyAuthCache`, `appApiSessions`, `devPushLeases`,
+// `operationalRetentionStates`, `sweepCursors`) and of `workflowDispatches`,
+// the vault's own outbox (src/vault/schema/local.ts).
 
-/** Which of a user's rows in a D1 table the copy owns. */
+/** Which of a user's rows in a D1 table are theirs. */
 export interface GlobalScope {
   /** A WHERE clause with one `?`, the Teak user ID. */
   where: string;
 }
 
 interface CopySpecBase {
-  convex: CopiedTable;
-  /** Rows per page read from Convex (the copy halves it on a failed read). */
-  pageSize: number;
+  name: TableName;
   table: SQLiteTable;
   why: string;
 }
@@ -35,41 +39,39 @@ const byUser = (column = "user_id"): GlobalScope => ({
   where: `"${column}" = ?`,
 });
 
-const PAGE = 200;
-// Cards and their text can be large; keep a page well under Convex's limits.
-const LARGE_PAGE = 50;
-
 const inVault = (
-  convex: CopiedTable,
+  name: TableName,
   table: SQLiteTable,
-  why: string,
-  pageSize = PAGE
-): CopySpec => ({ convex, home: "vault", table, why, pageSize });
+  why: string
+): CopySpec => ({
+  name,
+  home: "vault",
+  table,
+  why,
+});
 
 const inGlobal = (
-  convex: CopiedTable,
+  name: TableName,
   table: SQLiteTable,
   why: string,
   scope: GlobalScope,
   nullable?: readonly string[]
 ): CopySpec => ({
-  convex,
+  name,
   home: "global",
   table,
   why,
   scope,
-  pageSize: PAGE,
   ...(nullable ? { nullable } : {}),
 });
 
 const PER_USER = "One user's rows; nothing reads them across users.";
 const PER_USER_SWEPT =
-  "One user's rows; Convex sweeps them across users by expiry, which the vault's own alarm does instead.";
+  "One user's rows; the vault's own alarm sweeps them by expiry.";
 
 /**
- * Every copied table, in copy order: a parent before its children, so a
- * D1 scope that follows a parent (billing) sees it. Rows are pruned in the
- * reverse order.
+ * Every table of a user's documents, a parent before its children (billing's
+ * subscriptions follow its customers).
  */
 export const COPY_SPECS: readonly CopySpec[] = [
   inGlobal(
@@ -87,7 +89,7 @@ export const COPY_SPECS: readonly CopySpec[] = [
   inGlobal(
     "apiIdempotencyKeys",
     global.apiIdempotencyKeys,
-    "Checked at the API edge before the vault opens, and swept across users by expiry (phase 8 put it here).",
+    "Checked at the API edge before the vault opens, and swept across users by expiry.",
     byUser()
   ),
   inGlobal(
@@ -135,7 +137,7 @@ export const COPY_SPECS: readonly CopySpec[] = [
   inGlobal(
     "polar:products",
     global.billingProducts,
-    "Polar's catalog, not anyone's rows: each copy carries all of it, so a copied subscription finds its product. Polar's product webhooks keep it after the move.",
+    "Polar's catalog, not anyone's rows; Polar's product webhooks keep it.",
     { where: "? IS NOT NULL" },
     ["modifiedAt", "description"]
   ),
@@ -145,25 +147,22 @@ export const COPY_SPECS: readonly CopySpec[] = [
     "`/v1` finds a key by its lookup prefix before it knows the owner, so its vault.",
     byUser("owner_id")
   ),
-  inVault("cards", vault.cards, PER_USER, LARGE_PAGE),
+  inVault("cards", vault.cards, PER_USER),
   inVault(
     "cardSearchDocuments",
     vault.cardSearchDocuments,
-    "One user's rows, and FTS5's content table: keyword search runs inside the vault.",
-    LARGE_PAGE
+    "One user's rows, and FTS5's content table: keyword search runs inside the vault."
   ),
   inVault(
     "cardTextContents",
     vault.cardTextContents,
-    "One user's rows, and FTS5's content table for document, article and transcript text.",
-    LARGE_PAGE
+    "One user's rows, and FTS5's content table for document, article and transcript text."
   ),
   inVault("cardSearchTags", vault.cardSearchTags, PER_USER),
   inVault(
     "cardSearchTagSyncStates",
     vault.cardSearchTagSyncStates,
-    "One card's sync state; read through the user's cards.",
-    LARGE_PAGE
+    "One card's sync state; read through the user's cards."
   ),
   inVault(
     "cardEmbeddings",
@@ -203,38 +202,27 @@ export const COPY_SPECS: readonly CopySpec[] = [
   inVault("exportJobs", vault.exportJobs, PER_USER_SWEPT),
   inVault("importJobs", vault.importJobs, PER_USER_SWEPT),
   inVault("importJobItems", vault.importJobItems, PER_USER),
-  inVault(
-    "fileUploadSessions",
-    vault.fileUploadSessions,
-    PER_USER_SWEPT,
-    LARGE_PAGE
-  ),
+  inVault("fileUploadSessions", vault.fileUploadSessions, PER_USER_SWEPT),
   inVault("linkPasteJobs", vault.linkPasteJobs, PER_USER_SWEPT),
   inVault("inboundEmailReceipts", vault.inboundEmailReceipts, PER_USER_SWEPT),
 ];
 
-/** Component tables the copy leaves behind: the rate limiter's, which has no home. */
-export const NOT_COPIED_COMPONENT_TABLES: Record<string, string> = {
-  "rateLimiterV2:rateLimits":
-    "No home. Rate limits move to the Workers Rate Limiting binding and per-user quotas in the vault; a moved account starts with fresh windows.",
-};
-
 const codecs = new Map<string, TableCodec>(
   COPY_SPECS.map((spec) => [
-    spec.convex,
+    spec.name,
     tableCodec(spec.table, { nullable: spec.nullable }),
   ])
 );
 
-/** The codec for a copied table's rows. */
+/** The codec for a mapped table's rows. */
 export const codecFor = (spec: CopySpec): TableCodec => {
-  const codec = codecs.get(spec.convex);
+  const codec = codecs.get(spec.name);
   if (!codec) {
-    throw new Error(`no codec for ${spec.convex}`);
+    throw new Error(`no codec for ${spec.name}`);
   }
   return codec;
 };
 
-/** The spec for a Convex table name, if the copy knows it. */
-export const copySpec = (convex: string): CopySpec | undefined =>
-  COPY_SPECS.find((spec) => spec.convex === convex);
+/** The spec for a table name, if the map has it. */
+export const copySpec = (name: string): CopySpec | undefined =>
+  COPY_SPECS.find((spec) => spec.name === name);

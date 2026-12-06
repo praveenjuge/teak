@@ -1,13 +1,13 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { pageArchiveSkipReason } from "@teak/convex/shared/pageArchive";
+import { cardTypeStages } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
+import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import {
   buildInitialProcessingStatus,
   type ProcessingStageKey,
   type ProcessingStatus,
   stageFailed,
   stagePending,
-} from "@teak/convex/shared/processingStatus";
-import { cardTypeStages } from "@teak/files-protocol";
+} from "@teak/shared/processingStatus";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";

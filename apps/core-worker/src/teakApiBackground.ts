@@ -13,20 +13,20 @@ import { errorMessage } from "./errors";
 import type { Env } from "./index";
 import { InvalidOpInput } from "./opFailure";
 import type { AiBackfillMessage } from "./queues/aiBackfill";
-import { type Ending, endingOf } from "./scheduled/workflowReconcile";
 import { listObjects } from "./storage/objectOps";
 import {
   dispatchItems,
   parseDispatchItems,
   workflowBinding,
 } from "./workflows/dispatch";
+import { type Ending, endingOf } from "./workflows/instanceStatus";
 
 // teak-api's way into the Core Worker's background work, over a service
 // binding, so it is never on the internet and needs no signature: each
 // account's vault hands its due outbox rows here (`dispatch`), asks how its
 // silent runs ended (`endings`), and queues cards for the AI backfill. Runs
-// it starts carry `vault` instead of `convexSiteUrl`, so they call back
-// through teak-api's `WorkflowGateway` (src/convexRpc.ts).
+// it starts carry `vault`, and call back through teak-api's
+// `WorkflowGateway` (src/workflowRpc.ts).
 
 const vaultOf = (value: unknown): string => {
   if (!isVaultName(value)) {

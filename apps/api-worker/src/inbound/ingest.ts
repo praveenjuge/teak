@@ -1,16 +1,13 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { EmailAttachmentSkipReason } from "@teak/convex/shared/analytics";
-import { CARD_ERROR_CODES } from "@teak/convex/shared/constants";
-import {
-  type EmailCardPlan,
-  planEmailCards,
-} from "@teak/convex/shared/emailContent";
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
+import type { EmailAttachmentSkipReason } from "@teak/shared/analytics";
+import { CARD_ERROR_CODES } from "@teak/shared/constants";
+import { type EmailCardPlan, planEmailCards } from "@teak/shared/emailContent";
+import { inferFileFormat } from "@teak/shared/fileFormats";
 import {
   type InboundEmail,
   inboundMessageKey,
-} from "@teak/convex/shared/inboundEmail";
-import { normalizeIdentityEmail } from "@teak/convex/shared/workosIds";
+} from "@teak/shared/inboundEmail";
+import type { Doc } from "@teak/shared/model";
+import { normalizeIdentityEmail } from "@teak/shared/workosIds";
 import { desc, eq, lt } from "drizzle-orm";
 import type { BackgroundContext } from "../background/context";
 import { type DispatchRow, registerDispatchKind } from "../background/dispatch";
@@ -44,8 +41,8 @@ import {
 // `ingestEmail` saves one email in its sender's vault: its body card, and a
 // pending upload for each attachment the Core Worker then PUTs and
 // finalizes; a redelivered email answers its receipt again. Each answer is
-// the HTTP status and body Convex's route gives, for the Core Worker's
-// email handler (src/inbound/serve.ts carries it there).
+// an HTTP status and body for the Core Worker's email handler
+// (src/inbound/serve.ts carries it there).
 
 export const EMAIL_TAG = "email";
 const MAX_ATTACHMENTS = 50;
@@ -59,7 +56,7 @@ const MAX_FOLLOW_UPS = 3;
 const MAX_SCHEDULED_RETRIES = 30;
 const RETRY_KIND = "retryEmailAttachment";
 
-/** An answer as Convex's route gives it. */
+/** An HTTP status and body for the Core Worker's email handler. */
 export interface InboundAnswer {
   body: unknown;
   headers?: Record<string, string>;
@@ -111,7 +108,7 @@ export const findSender = async (
   email: string
 ): Promise<string | null> => {
   // A deleted account keeps its row and its email; only the live one counts,
-  // and two live ones are ambiguous. Newest first, as Convex's index reads.
+  // and two live ones are ambiguous. Newest first.
   const live = documentsFrom<Doc<"users">>(
     users,
     await global
@@ -319,7 +316,7 @@ const ingestWrite = (
 
 /**
  * Saves one verified email in its sender's vault (the vault this runs in),
- * and answers as Convex's `POST /inbound/email` does after `findSender`.
+ * and answers the Core Worker's email handler.
  */
 export const ingestEmail = async (
   bg: BackgroundContext,
@@ -541,8 +538,8 @@ export const finalizeAttachment = async (
 };
 
 /**
- * Convex's `inboundEmailAttachment` route after its checks: the finalize's
- * outcome, 202 while it waits.
+ * An attachment's answer once its checks pass: the finalize's outcome, 202
+ * while it waits.
  */
 export const finalizeAttachmentAnswer = async (
   bg: BackgroundContext,

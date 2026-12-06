@@ -1,8 +1,8 @@
 import { useHydrated } from "@tanstack/react-router";
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/convex/shared";
-import type { BulkCardAction } from "@teak/convex/shared/bulkCardActions";
 import { useTranslations } from "@teak/i18n/react";
+import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
+import type { BulkCardAction } from "@teak/shared/bulkCardActions";
+import type { Doc } from "@teak/shared/model";
 import { ConfigProvider, Masonry, type ThemeConfig } from "antd";
 import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import {

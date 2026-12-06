@@ -1,27 +1,27 @@
-import { type CardType, cardTypes } from "@teak/convex/shared/constants";
-import { MAX_FILE_SIZE } from "@teak/convex/shared/fileFormats";
-import {
-  isMarkdownFileName,
-  MARKDOWN_CONTENT_MAX_BYTES,
-} from "@teak/convex/shared/markdown";
-import {
-  PAGE_SNAPSHOT_MAX_BYTES,
-  PAGE_SNAPSHOT_ROLE,
-} from "@teak/convex/shared/pageArchive";
-import { parsePublicApiBody } from "@teak/convex/shared/publicApiBodies";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
-import { RATE_LIMIT_CONFIG } from "@teak/convex/shared/rateLimits";
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
-import type { Value } from "convex/values";
+import { type CardType, cardTypes } from "@teak/shared/constants";
+import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import {
+  isMarkdownFileName,
+  MARKDOWN_CONTENT_MAX_BYTES,
+} from "@teak/shared/markdown";
+import {
+  PAGE_SNAPSHOT_MAX_BYTES,
+  PAGE_SNAPSHOT_ROLE,
+} from "@teak/shared/pageArchive";
+import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
+import type { Value } from "@teak/shared/wireValue";
 import { z } from "zod";
 import { ReadError } from "../../reads/appApi";
 import { V1Error } from "../../reads/v1/envelope";
 import { type AccountWrites, accountWrite } from "../../writes/account/context";
-import { convexError, refuse } from "../../writes/context";
+import { appError, refuse } from "../../writes/context";
 import { spendLimit } from "../../writes/rateLimits";
 import { finalizeForUser } from "../../writes/uploads/finalize";
 import {
@@ -213,7 +213,7 @@ const createPageSnapshotUpload: V1Write = async (call) => {
       key: ctx.teakUserId,
     });
     if (!allowed.ok) {
-      throw convexError({
+      throw appError({
         code: "RATE_LIMITED",
         limit: RATE_LIMIT_CONFIG.pageSnapshotUploads.capacity,
         message: "Too many page snapshots. Try again in a minute.",
@@ -259,7 +259,7 @@ const createPageSnapshotUpload: V1Write = async (call) => {
 /**
  * A file card from `POST /v1/cards` (`finalizeUploadedCardForUser`), made
  * once the Core Worker has moved and checked the upload. Its answer carries
- * no `card`, as Convex's doesn't.
+ * no `card`.
  */
 export const createUploadedCardForV1 = async (
   call: V1WriteCall,

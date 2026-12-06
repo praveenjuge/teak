@@ -7,7 +7,7 @@ import {
   readFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { SCENARIOS } from "@teak/convex/devSeed/scenarios";
+import { DEV_SEED_PACKS } from "../../apps/api-worker/src/devSeed/packs";
 
 const ROOT = join(import.meta.dir, "../..");
 const SKILL = join(ROOT, ".agents/skills/verify-teak");
@@ -169,7 +169,7 @@ describe("verify-teak feature map", () => {
   });
 
   test("every seed pack a recipe names exists", () => {
-    const known = new Set(SCENARIOS.map((pack) => pack.name));
+    const known = new Set(DEV_SEED_PACKS.map((pack) => pack.name));
     for (const file of recipeFiles()) {
       for (const pack of seedPacks(readFileSync(file, "utf-8"))) {
         expect(known.has(pack), `${file} seeds unknown pack ${pack}`).toBe(

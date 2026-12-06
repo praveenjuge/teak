@@ -1,4 +1,3 @@
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
 import {
   buildFileSigningPayload,
   buildImageSigningPayload,
@@ -10,11 +9,11 @@ import {
   hmacSha256Hex,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
+import { inferFileFormat } from "@teak/shared/fileFormats";
 import type { ReadEnv } from "../context";
 
-// Signed file links, as `storage/fileUrls.ts` signs them on Convex: the
-// same payloads, secret and 6-hour expiry buckets, so a link teak-api signs
-// is the link Convex signs for the same file in the same window.
+// Signed file links, in 6-hour expiry buckets, so the same file signed in
+// the same window gets the same link.
 
 const SIGNED_URL_BUCKET_SECONDS = 6 * 60 * 60;
 

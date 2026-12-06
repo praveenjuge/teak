@@ -1,4 +1,4 @@
-import type { UploadMultipleFilesResultItem } from "@teak/convex/shared";
+import type { UploadMultipleFilesResultItem } from "@teak/shared";
 import { capBatchForQueue } from "./fileDrop";
 
 export interface UploadQueueSnapshot {

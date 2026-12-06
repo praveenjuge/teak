@@ -88,14 +88,10 @@ test("an op takes the AI usage it is attributed to beside its own params", async
       AI: {
         run: () => ({ response: '{"summary":"A note.","tags":["note"]}' }),
       } as never,
-      CONVEX_SITE_URLS: "https://happy-otter-123.convex.site",
     } as never,
     "generate-text-metadata",
     {
-      aiUsage: {
-        convexSiteUrl: "https://happy-otter-123.convex.site",
-        userId: "teak_u1",
-      },
+      aiUsage: { userId: "teak_u1" },
       prompt: "A note",
     }
   );

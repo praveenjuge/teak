@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { UploadMultipleFilesResultItem } from "@teak/convex/shared";
+import type { UploadMultipleFilesResultItem } from "@teak/shared";
 import { createUploadQueue, type UploadQueueHandlers } from "../queue";
 
 const file = (name: string) => new File([name], name);

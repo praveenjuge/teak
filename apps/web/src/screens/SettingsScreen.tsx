@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
-import { api } from "@teak/convex";
-import { SETTINGS_PATHS } from "@teak/convex/shared/webRoutes";
+import { api } from "@teak/shared/appApi";
+import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useEffect } from "react";
 import {
   AppearanceSettings,

@@ -1,5 +1,5 @@
 import type { DispatchItem } from "@teak/files-protocol";
-import { convexToJson, type Value } from "convex/values";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { backgroundContext } from "../background/context";
 import type { CoreBackground } from "../background/core";
 import { serveGateway } from "../background/gateway";
@@ -104,7 +104,7 @@ export const gatewayCall = async <T = any>(
   const answer = await serveGateway(
     GATEWAY_FUNCTIONS,
     { background: bg, write: bg.write },
-    { args: convexToJson(args as Value), kind, name }
+    { args: toWireJson(args as Value), kind, name }
   );
   if (!answer.ok) {
     throw new Error(answer.error.message);

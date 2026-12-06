@@ -1,7 +1,7 @@
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
-import { bulkCardActionValidator } from "@teak/convex/shared/bulkCardActions";
-import { cardTypes } from "@teak/convex/shared/constants";
-import { convexToJson, type Value } from "convex/values";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
+import { cardTypes } from "@teak/shared/constants";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { z } from "zod";
 import { backgroundContext } from "../background/context";
 import { EXPORT_APP_WRITES } from "../background/exports/app";
@@ -12,7 +12,7 @@ import { UPLOAD_APP_WRITES } from "../background/uploads/registry";
 import {
   appAnswer,
   appFailure,
-  convexId,
+  documentId,
   parseAppArgs,
   type ReadResponse,
 } from "../reads/appApi";
@@ -33,8 +33,8 @@ import { SETTINGS_APP_WRITES } from "./settings/app";
 import { TAG_APP_WRITES } from "./tags/app";
 
 // The app API's mutations on teak-api (`POST /app/<module>/<name>`),
-// each checked with a strict zod schema shaped as Convex's validator and
-// answered in the app API's envelope, as `appApi/http.ts` answers them.
+// each checked with a strict zod schema and answered in the app API's
+// envelope.
 
 const cardType = z.enum(cardTypes as unknown as [string, ...string[]]);
 
@@ -74,12 +74,7 @@ const createFor = (
     trashedDuplicate,
   });
 
-const bulkAction = z.enum(
-  bulkCardActionValidator.members.map((member) => member.value) as unknown as [
-    string,
-    ...string[],
-  ]
-);
+const bulkAction = z.enum(BULK_CARD_ACTIONS);
 
 const CARD_APP_WRITES: AppWrites = {
   "cards:createCard": appWrite(
@@ -96,7 +91,7 @@ const CARD_APP_WRITES: AppWrites = {
   ),
   "cards:updateCardField": appWrite(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       field: z.enum(UPDATE_CARD_FIELDS),
       value: z.any().optional(),
       tagToRemove: z.string().optional(),
@@ -108,11 +103,11 @@ const CARD_APP_WRITES: AppWrites = {
   ),
   "cards:bulkUpdateCards": appWrite(
     z.strictObject({
-      cardIds: z.array(convexId()),
+      cardIds: z.array(documentId()),
       action: bulkAction,
       tags: z.array(z.string()).optional(),
-      folderId: convexId().optional(),
-      fromFolderId: convexId().optional(),
+      folderId: documentId().optional(),
+      fromFolderId: documentId().optional(),
     }),
     (ctx, args) =>
       applyBulkCardAction(ctx, {
@@ -123,7 +118,7 @@ const CARD_APP_WRITES: AppWrites = {
       })
   ),
   "cards:permanentDeleteCard": appWrite(
-    z.strictObject({ id: convexId() }),
+    z.strictObject({ id: documentId() }),
     (ctx, { id }) => {
       permanentDeleteCard(ctx, id);
       return null;
@@ -131,14 +126,14 @@ const CARD_APP_WRITES: AppWrites = {
   ),
   "cards:emptyTrash": appWrite(z.strictObject({}), (ctx) => emptyTrash(ctx)),
   "cards:setCardPinned": appWrite(
-    z.strictObject({ cardId: convexId(), pinned: z.boolean() }),
+    z.strictObject({ cardId: documentId(), pinned: z.boolean() }),
     (ctx, { cardId, pinned }) => {
       setCardPinned(ctx, cardId, pinned);
       return null;
     }
   ),
   "cards:reorderPinnedCards": appWrite(
-    z.strictObject({ cardIds: z.array(convexId()) }),
+    z.strictObject({ cardIds: z.array(documentId()) }),
     (ctx, { cardIds }) => {
       reorderPinnedCards(ctx, cardIds);
       return null;
@@ -218,7 +213,7 @@ const runAccountWrite = async (
   const ctx = accountContext(stores, prepare);
   try {
     const result = await write.run(ctx, parsed.args);
-    return appAnswer(200, convexToJson((result ?? null) as Value));
+    return appAnswer(200, toWireJson((result ?? null) as Value));
   } catch (error) {
     return appFailure(error, "write");
   }
@@ -253,7 +248,7 @@ export const runAppWrite = async (
       if (write.signedOut) {
         return appAnswer(
           200,
-          convexToJson((write.signedOut.value ?? null) as Value)
+          toWireJson((write.signedOut.value ?? null) as Value)
         );
       }
       throw refuse("UNAUTHENTICATED", "User must be authenticated");
@@ -268,7 +263,7 @@ export const runAppWrite = async (
       },
       (ctx) => write.run(ctx, parsed.args)
     );
-    return appAnswer(200, convexToJson((result ?? null) as Value));
+    return appAnswer(200, toWireJson((result ?? null) as Value));
   } catch (error) {
     return appFailure(error, "write");
   }

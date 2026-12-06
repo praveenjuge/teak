@@ -1,7 +1,7 @@
 import Foundation
 
 /// Marking a link done. Ports `doneActionLabel` and `ACTIONABLE_LINK_CATEGORIES`
-/// (`packages/convex/shared/linkCategories.ts`) and the web's toggle copy.
+/// (`packages/shared/linkCategories.ts`) and the web's toggle copy.
 public enum LinkDone {
     public static func verb(_ category: String?) -> String {
         guard let category, !category.isEmpty else { return "done" }
@@ -76,7 +76,7 @@ public struct LinkPrice: Codable, Sendable, Hashable {
         self.currency = currency
     }
 
-    /// Port of `formatLinkPrice` (`packages/convex/shared/price.ts`): zero is
+    /// Port of `formatLinkPrice` (`packages/shared/price.ts`): zero is
     /// "Free", a currency formats as money, anything else as a plain amount.
     public func formatted(locale: Locale = AppLanguage.locale) -> String {
         if amount == 0 { return tr("native.details.free") }

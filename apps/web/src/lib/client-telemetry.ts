@@ -1,7 +1,7 @@
 // Starts PostHog and routes analytics and client errors to it. The client
 // entry imports this before the app hydrates.
-import { configureAnalytics } from "@teak/convex/shared/analytics";
-import { configureClientTelemetry } from "@teak/convex/shared/clientTelemetry";
+import { configureAnalytics } from "@teak/shared/analytics";
+import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
 import { startPostHog, withPostHog } from "./posthog-client";
 import { releaseProperties } from "./posthog-config";
 

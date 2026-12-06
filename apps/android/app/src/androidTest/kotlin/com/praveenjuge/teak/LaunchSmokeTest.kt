@@ -8,8 +8,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Launches the real app. It fails if the native Convex client can't load (as JNA 5.14 couldn't on
- * 16 KB-page devices) or startup crashes, and passes once either sign-in or the library shows.
+ * Launches the real app. It fails if startup crashes (a native library that can't load on 16 KB-page
+ * devices, say), and passes once either sign-in or the library shows.
  */
 @RunWith(AndroidJUnit4::class)
 class LaunchSmokeTest {

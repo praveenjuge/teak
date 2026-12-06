@@ -1,0 +1,29 @@
+{
+  "name": "@teak/shared",
+  "version": "1.0.99",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*.ts"
+  },
+  "scripts": {
+    "test": "SITE_URL=http://localhost:3000 bun test __tests__ --dots",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@teak/files-protocol": "workspace:*",
+    "hast-util-sanitize": "^5.0.2",
+    "htmlparser2": "catalog:",
+    "jose": "catalog:",
+    "mdast-util-from-markdown": "^2.0.3",
+    "mdast-util-gfm": "^3.1.0",
+    "mdast-util-to-hast": "^13.2.1",
+    "micromark-extension-gfm": "^3.0.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "typescript": "catalog:"
+  }
+}

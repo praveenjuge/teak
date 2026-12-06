@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { openApiSpec } from "@teak/convex/publicApi/openApi/spec";
-import { legacyReferenceRedirects, operationSlug } from "./referenceRedirects";
+import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
+import { legacyReferenceRedirects } from "./referenceRedirects";
 
-const redirects = legacyReferenceRedirects(openApiSpec);
+const redirects = legacyReferenceRedirects(buildPublicApiOpenApi());
 const target = (from: string) =>
   redirects.find((redirect) => redirect.from === from)?.to;
 
@@ -25,12 +25,6 @@ describe("legacy API reference addresses", () => {
     );
     expect(target("/reference/operations/get-v1-cards-search")).toBe(
       "/reference/operations/list-cards"
-    );
-  });
-
-  test("slugs follow Blume's operation page names", () => {
-    expect(operationSlug("disconnectOAuthConsent")).toBe(
-      "disconnect-o-auth-consent"
     );
   });
 

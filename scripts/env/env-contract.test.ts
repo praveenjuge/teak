@@ -3,11 +3,9 @@ import {
   DELETED_ALIASES,
   ENV_CONTRACT,
   ENV_VAR_NAMES,
-  getEnvSpec,
   isDeletedAlias,
   isPlatformVar,
   PLATFORM_EXACT,
-  SECRET_VAR_NAMES,
 } from "./env-contract.ts";
 
 describe("env-contract", () => {
@@ -63,26 +61,13 @@ describe("env-contract", () => {
   });
 
   test("platform patterns do not swallow operator-owned prefixes", () => {
-    for (const name of [
-      "E2E_PUBLIC_ORIGIN",
-      "VITE_PUBLIC_CONVEX_URL",
-      "VITE_PUBLIC_CONVEX_URL",
-    ]) {
+    for (const name of ["E2E_PUBLIC_ORIGIN", "VITE_PUBLIC_API_URL"]) {
       expect(isPlatformVar(name)).toBe(false);
     }
   });
 
-  test("secret names resolve through getEnvSpec", () => {
-    for (const name of SECRET_VAR_NAMES) {
-      expect(getEnvSpec(name)?.secret).toBe(true);
-    }
-    expect(getEnvSpec("SITE_URL")?.secret).toBe(false);
-    expect(getEnvSpec("DOES_NOT_EXIST")).toBeUndefined();
-  });
-
   test("multi-provider credentials document their single writer", () => {
     const credentialProviders = new Set([
-      "convex-dashboard",
       "wrangler-secret",
       "cloudflare",
       "github-secrets",

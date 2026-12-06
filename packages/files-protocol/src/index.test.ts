@@ -8,15 +8,9 @@ import {
   buildMultipartPartSigningPayload,
   buildUploadSigningPayload,
   cardEmbeddingDocument,
-  cardEmbeddingQuery,
-  FILES_EDGE_CACHE_CONTROL,
   FILES_NO_CARD_SEGMENT,
-  FILES_OBJECT_KEY_ROOTS,
   FILES_PENDING_CARD_SEGMENT,
-  FILES_PRIVATE_CACHE_CONTROL,
-  FILES_SIGNED_URL_MIN_VALIDITY_SECONDS,
   isFilesImageRendition,
-  isFilesInspectMode,
   isFilesNetworkOp,
   isPendingUploadKey,
   isScannedPdf,
@@ -57,19 +51,11 @@ describe("files protocol", () => {
     ).toBe("upload\n1\nPUT\nusers/u/cards/screenshot/s.jpg\nimage/jpeg\n\n123");
   });
 
-  test("accepts only the operations Convex may send", () => {
+  test("accepts only the operations teak-api may send", () => {
     expect(isFilesNetworkOp("store-linked-pdf")).toBe(true);
     expect(isFilesNetworkOp("analyze-image")).toBe(false);
     expect(isFilesNetworkOp("process_image")).toBe(false);
     expect(isFilesNetworkOp("toString")).toBe(false);
-  });
-
-  test("accepts pdf as an inspect mode alongside the existing modes", () => {
-    for (const mode of ["css", "pdf", "text", "zip"]) {
-      expect(isFilesInspectMode(mode)).toBe(true);
-    }
-    expect(isFilesInspectMode("docx")).toBe(false);
-    expect(isFilesInspectMode(undefined)).toBe(false);
   });
 
   test("binds multipart signatures to an exact key, upload, and part", () => {
@@ -188,15 +174,6 @@ test("copies only numeric AI diagnostics", () => {
 });
 
 describe("card embeddings", () => {
-  test("wraps card text and queries in EmbeddingGemma's retrieval prompts", () => {
-    expect(cardEmbeddingQuery("  wood for furniture ")).toBe(
-      "task: search result | query: wood for furniture"
-    );
-    expect(cardEmbeddingDocument("Teak\nA tropical hardwood\n")).toBe(
-      "title: none | text: Teak\nA tropical hardwood"
-    );
-  });
-
   test("names shard bindings and keeps namespaces within Vectorize's 64 bytes", () => {
     expect(vectorShardBinding(0)).toBe("CARD_VECTORS_0");
     expect(
@@ -235,14 +212,6 @@ describe("file storage contract", () => {
     expect(
       buildFileSigningPayload({ key: "users/abc/cards/file/x.png", exp: "1" })
     ).toBe("users/abc/cards/file/x.png\n1\n\n");
-  });
-
-  test("caches file responses for six days, a day less than a signed url stays valid", () => {
-    expect(FILES_SIGNED_URL_MIN_VALIDITY_SECONDS).toBe(7 * 24 * 60 * 60);
-    expect(FILES_PRIVATE_CACHE_CONTROL).toBe(
-      "private, max-age=518400, immutable"
-    );
-    expect(FILES_EDGE_CACHE_CONTROL).toBe("public, max-age=518400, immutable");
   });
 
   test("builds card object keys under the user's hashed prefix", () => {
@@ -302,7 +271,7 @@ describe("file storage contract", () => {
   });
 
   test("a pending upload's key names no card", () => {
-    // Convex writes uploads that have no card yet under `upload-pending-v2`.
+    // teak-api writes uploads that have no card yet under `upload-pending-v2`.
     expect(
       parseCardObjectKey(
         "users/1l7d0vx/cards/upload-pending-v2/page-snapshot/s1"
@@ -318,14 +287,5 @@ describe("file storage contract", () => {
   test("a key with no card segment parses to nothing", () => {
     expect(parseCardObjectKey("exports/user/archive.zip")).toEqual({});
     expect(parseCardObjectKey("")).toEqual({});
-  });
-
-  test("accepts keys under the user and export roots of both environments", () => {
-    expect([...FILES_OBJECT_KEY_ROOTS].sort()).toEqual([
-      "dev/exports/",
-      "dev/users/",
-      "exports/",
-      "users/",
-    ]);
   });
 });

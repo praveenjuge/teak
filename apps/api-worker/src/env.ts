@@ -43,7 +43,7 @@ export type Env = Omit<
   /** Local runs only: the WorkOS emulator's origin. */
   WORKOS_API_BASE_URL?: string;
   /**
-   * Polar (src/billing/polar.ts), named as Convex names them: the API token
+   * Polar (src/billing/polar.ts): the API token
    * checkout and the portal use, its server (`sandbox` or `production`), and
    * the secret Polar's webhooks are signed with. Unset, billing links fail
    * and `/polar/events` answers 404.
@@ -60,13 +60,13 @@ export type Env = Omit<
   TEAK_API_ADMIN_TOKEN?: string;
   /**
    * The files Worker's origin and signing secret, which sign file links in
-   * answers, as Convex's do (src/reads/cards/fileUrls.ts).
+   * answers (src/reads/cards/fileUrls.ts).
    */
   FILES_BASE?: string;
   FILES_SIGNING_SECRET?: string;
   /**
-   * More of Convex's deployment values its reads depend on, named as Convex
-   * names them (src/reads/context.ts, `ReadEnv`).
+   * More deployment values the reads depend on (src/reads/context.ts,
+   * `ReadEnv`).
    */
   AI_PAUSED?: string;
   BILLING_DISABLED?: string;
@@ -84,16 +84,16 @@ export type Env = Omit<
   WORKOS_CONNECT_FIREFOX_CLIENT_ID?: string;
   WORKOS_CONNECT_RAYCAST_CLIENT_ID?: string;
   /**
-   * WorkOS Connect (src/auth/connect.ts), named as Convex names them: the
+   * WorkOS Connect (src/auth/connect.ts): the
    * issuer whose access tokens `/v1` and `/mcp` take (unset, they are
    * refused), and the origin of their audiences (unset, Teak's).
    */
   WORKOS_AUTHKIT_DOMAIN?: string;
   WORKOS_RESOURCE_ORIGIN?: string;
   /**
-   * The origins the MCP server names itself by (src/mcp/discovery.ts), as
-   * Convex's `getPublicMcpUrl` reads them: a self-hosted deployment's
-   * public origin, and the dev deployment's API origin.
+   * The origins the MCP server names itself by (src/mcp/discovery.ts): a
+   * self-hosted deployment's public origin, and the dev deployment's API
+   * origin.
    */
   PUBLIC_ORIGIN?: string;
   TEAK_DEV_API_URL?: string;

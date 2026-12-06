@@ -10,7 +10,7 @@ import { RENDERABLES_GATEWAY } from "./renderables";
 import { STEPS_GATEWAY } from "./steps";
 
 // Every function a card-processing run (and the AI backfill) calls through
-// teak-api's gateway, by its Convex name.
+// teak-api's gateway, by its RPC name.
 export const PROCESSING_GATEWAY: GatewayFunctions = {
   ...PROCESSING_RPC_GATEWAY,
   ...LINK_METADATA_GATEWAY,

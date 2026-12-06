@@ -4,13 +4,12 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
-import {
-  type FunctionArgs,
-  type FunctionReference,
-  type FunctionReturnType,
-  getFunctionName,
-  type OptionalRestArgs,
-} from "convex/server";
+import type {
+  FunctionArgs,
+  FunctionRef,
+  FunctionResult,
+  OptionalRestArgs,
+} from "@teak/shared/appApi";
 import {
   APP_QUERY_ROOT,
   appPagesKey,
@@ -35,7 +34,7 @@ const pageOptsOf = (args: Args): PageOpts | null => {
 const withoutPageOpts = ({ paginationOpts: _, ...rest }: Args): Args => rest;
 
 /**
- * The query cache as Convex's optimistic updates see it, so the card edits'
+ * The query cache as optimistic updates see it, so the card edits'
  * predictions (`lib/cardQueryOptimisticUpdates.ts`) run unchanged: each page
  * of a paginated query is one query whose `paginationOpts.id` is its index.
  * Every entry it changes is remembered, so a failed write puts it back. It
@@ -53,8 +52,8 @@ export class QueryCacheStore {
     this.#client = client;
   }
 
-  getQuery(query: FunctionReference<"query">, ...rest: unknown[]) {
-    const name = getFunctionName(query);
+  getQuery(query: FunctionRef<"query">, ...rest: unknown[]) {
+    const name = query;
     const args = (rest[0] ?? {}) as Args;
     const page = pageOptsOf(args);
     if (!page) {
@@ -65,8 +64,8 @@ export class QueryCacheStore {
     )?.pages[page.id];
   }
 
-  getAllQueries(query: FunctionReference<"query">) {
-    const name = getFunctionName(query);
+  getAllQueries(query: FunctionRef<"query">) {
+    const name = query;
     const entries: { args: Args; value: unknown }[] = [];
     for (const [key, data] of this.#client.getQueriesData({
       queryKey: [APP_QUERY_ROOT, name],
@@ -95,8 +94,8 @@ export class QueryCacheStore {
     return entries as never;
   }
 
-  setQuery(query: FunctionReference<"query">, args: Args, value: unknown) {
-    const name = getFunctionName(query);
+  setQuery(query: FunctionRef<"query">, args: Args, value: unknown) {
+    const name = query;
     const page = pageOptsOf(args);
     if (!page) {
       this.#write(appQueryKey(name, args), () => value);
@@ -144,24 +143,24 @@ export class QueryCacheStore {
 }
 
 /**
- * The cache as an optimistic update sees it, with the methods of Convex's
- * store, so the card edits' predictions read and write queries by reference.
+ * The cache as an optimistic update sees it, so the card edits' predictions
+ * read and write queries by reference.
  */
 export interface OptimisticLocalStore {
-  getAllQueries: <Query extends FunctionReference<"query">>(
+  getAllQueries: <Query extends FunctionRef<"query">>(
     query: Query
   ) => {
     args: FunctionArgs<Query>;
-    value: undefined | FunctionReturnType<Query>;
+    value: undefined | FunctionResult<Query>;
   }[];
-  getQuery: <Query extends FunctionReference<"query">>(
+  getQuery: <Query extends FunctionRef<"query">>(
     query: Query,
     ...args: OptionalRestArgs<Query>
-  ) => undefined | FunctionReturnType<Query>;
-  setQuery: <Query extends FunctionReference<"query">>(
+  ) => undefined | FunctionResult<Query>;
+  setQuery: <Query extends FunctionRef<"query">>(
     query: Query,
     args: FunctionArgs<Query>,
-    value: undefined | FunctionReturnType<Query>
+    value: undefined | FunctionResult<Query>
   ) => void;
 }
 

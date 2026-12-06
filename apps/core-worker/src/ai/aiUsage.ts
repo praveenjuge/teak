@@ -4,7 +4,6 @@ import { estimateWorkersAiCostUsd } from "./aiPricing";
 
 export interface AiUsageContext {
   cardId?: string;
-  convexSiteUrl: string;
   userId: string;
 }
 
@@ -57,8 +56,13 @@ export const readAiTokenUsage = (
   };
 };
 
+/**
+ * The dataset's columns, by position. `backend` is always `teak-api` now; it
+ * keeps blob1, so older rows (which held the backend's origin there) line up
+ * with new ones.
+ */
 export const AI_USAGE_BLOBS = [
-  "convexSiteUrl",
+  "backend",
   "model",
   "functionId",
   "outcome",
@@ -91,7 +95,7 @@ export const recordAiCall = (env: AiUsageEnv, facts: AiCallFacts): void => {
   }
   try {
     const blobs: Record<AiUsageBlob, string> = {
-      convexSiteUrl: context.convexSiteUrl,
+      backend: "teak-api",
       functionId: facts.functionId,
       model: facts.model,
       outcome: facts.outcome,

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-/// A paged card list that reads like Convex's `.paginate`: a cursor is the last card a page read, and a page stops
+/// A paged card list that reads like the backend's paged search: a cursor is the last card a page read, and a page stops
 /// at `endCursor` when one is given, or after `numItems` cards when not.
 private final class PagedCards: @unchecked Sendable {
     private let lock = NSLock()

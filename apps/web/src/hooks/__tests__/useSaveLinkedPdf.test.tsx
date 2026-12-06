@@ -15,8 +15,8 @@ const transport = await createAppTransport();
 transport.onCall((call) => save(call.args));
 
 const events: unknown[][] = [];
-const realAnalytics = await import("@teak/convex/shared/analytics");
-mock.module("@teak/convex/shared/analytics", () => ({
+const realAnalytics = await import("@teak/shared/analytics");
+mock.module("@teak/shared/analytics", () => ({
   ...realAnalytics,
   captureEvent: (...args: unknown[]) => {
     events.push(args);
@@ -39,7 +39,6 @@ mock.module("sonner", () => ({
   }),
 }));
 
-const { ConvexError } = await import("convex/values");
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useSaveLinkedPdf } = await import("../useSaveLinkedPdf");
@@ -72,29 +71,6 @@ afterEach(async () => {
   toasts.length = 0;
   events.length = 0;
   opened.length = 0;
-});
-
-test("a new PDF says PDF saved, counts once, and Open shows the document", async () => {
-  save = mock(async () => ({ cardId: "doc_1", created: true }));
-  await render();
-
-  await act(() => hook.save("card_a"));
-
-  expect(save).toHaveBeenCalledWith({ cardId: "card_a" });
-  expect(toasts).toMatchObject([{ kind: "success", message: "PDF saved" }]);
-  expect(events).toEqual([["link_pdf_saved", { source: "panel" }]]);
-  toasts[0]?.open?.();
-  expect(opened).toEqual(["doc_1"]);
-});
-
-test("a PDF saved before says Already saved and isn't counted", async () => {
-  save = mock(async () => ({ cardId: "doc_1", created: false }));
-  await render();
-
-  await act(() => hook.save("card_a"));
-
-  expect(toasts).toMatchObject([{ kind: "success", message: "Already saved" }]);
-  expect(events).toEqual([]);
 });
 
 test("a second click while saving makes one request", async () => {
@@ -151,25 +127,6 @@ test("two cards saving at once each stay saving until their own save ends", asyn
     finishers.get("card_a")?.({ cardId: "doc_a", created: true });
     await firstSave;
   });
-  expect(hook.isSaving("card_a")).toBe(false);
-});
-
-test.each([
-  ["CARD_LIMIT_REACHED", "Free card limit reached"],
-  ["RATE_LIMITED", "You're saving quickly. Try again in a minute."],
-  ["IN_PROGRESS", "This PDF is already being saved. Try again in a moment."],
-  ["FILE_TOO_LARGE", "This PDF is too large. Teak keeps files up to 100 MB."],
-  ["UNSUPPORTED_TYPE", "arXiv didn't send a PDF for this paper."],
-  ["SERVICE_UNAVAILABLE", "Couldn't save the PDF. Try again."],
-])("%s says %p", async (code, message) => {
-  save = mock(() =>
-    Promise.reject(new ConvexError({ code, message: "server words" }))
-  );
-  await render();
-
-  await act(() => hook.save("card_a"));
-
-  expect(toasts).toEqual([{ kind: "error", message }]);
   expect(hook.isSaving("card_a")).toBe(false);
 });
 

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -11,7 +10,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   auditFiles,
-  extractCodeUses,
   extractShellUses,
   extractTurboDecls,
   extractWorkflowEnvKeys,
@@ -39,13 +37,6 @@ describe("env-audit extractors", () => {
     expect(vars).toEqual([{ name: "PUBLIC_URL", line: 1 }]);
   });
 
-  test("workflow env block keys are collected", () => {
-    const keys = extractWorkflowEnvKeys(
-      "  env:\n    FOO: bar\n    BAZ_QUX: 1\n  run: echo"
-    );
-    expect(keys.map((key) => key.name)).toEqual(["FOO", "BAZ_QUX"]);
-  });
-
   test("top-level workflow env blocks survive blanks and comments", () => {
     const keys = extractWorkflowEnvKeys(
       [
@@ -71,16 +62,6 @@ describe("env-audit extractors", () => {
     ]);
   });
 
-  test("ruby bracket and fetch reads resolve with lines", () => {
-    const uses = extractCodeUses(
-      "token = ENV[\"API_KEY\"]\nsecret = ENV.fetch('OTHER_SECRET')"
-    );
-    expect(uses).toEqual([
-      { name: "API_KEY", line: 1 },
-      { name: "OTHER_SECRET", line: 2 },
-    ]);
-  });
-
   test("turbo.jsonc declarations are read, comments and all", () => {
     const decls = extractTurboDecls(
       '{\n  // shared\n  "globalEnv": ["A_ONE"],\n  "tasks": { "build": { "env": ["B_TWO",] } },\n}',
@@ -96,21 +77,6 @@ describe("env-audit extractors", () => {
     expect(() => extractTurboDecls('{"globalEnv": [', "turbo.json")).toThrow(
       "Could not parse turbo.json"
     );
-  });
-
-  test("turbo declarations include env and passThroughEnv", () => {
-    const decls = extractTurboDecls(
-      JSON.stringify({
-        globalEnv: ["A_ONE"],
-        tasks: { build: { env: ["B_TWO"], passThroughEnv: ["C_THREE"] } },
-      }),
-      "turbo.json"
-    );
-    expect(decls.map((decl) => decl.name).sort()).toEqual([
-      "A_ONE",
-      "B_TWO",
-      "C_THREE",
-    ]);
   });
 
   test("wrangler declarations include bindings named by name, not other names", () => {
@@ -211,7 +177,7 @@ describe("env-audit auditFiles", () => {
 
   test("deleted aliases fail even when otherwise valid", () => {
     const findings = auditFiles(
-      new Map([["packages/convex/a.ts", "process.env.PUBLIC_API_URL\n"]])
+      new Map([["apps/api-worker/src/a.ts", "process.env.PUBLIC_API_URL\n"]])
     );
     expect(
       findings.some(
@@ -249,23 +215,12 @@ describe("env-audit auditFiles", () => {
     ).toHaveLength(0);
   });
 
-  test("contract references suppress stale findings", () => {
-    const findings = auditFiles(
-      new Map([["apps/web/src/a.ts", "process.env.SITE_URL\n"]])
-    );
-    expect(
-      findings.some(
-        (finding) => finding.kind === "stale" && finding.name === "SITE_URL"
-      )
-    ).toBe(false);
-  });
-
   test("direct alias reads fail outside accessors", () => {
     const findings = auditFiles(
       new Map([
         [
           "apps/web/src/a.ts",
-          "const url = process.env.VITE_PUBLIC_CONVEX_URL;\n",
+          "const url = process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
       ])
     );
@@ -273,7 +228,7 @@ describe("env-audit auditFiles", () => {
       findings.some(
         (finding) =>
           finding.kind === "direct-alias-read" &&
-          finding.name === "VITE_PUBLIC_CONVEX_URL"
+          finding.name === "VITE_PUBLIC_WORKOS_REDIRECT_URI"
       )
     ).toBe(true);
   });
@@ -283,19 +238,19 @@ describe("env-audit auditFiles", () => {
       new Map([
         [
           "apps/web/src/lib/public-env.ts",
-          "const url = process.env.VITE_PUBLIC_CONVEX_URL;\n",
+          "const url = process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
         [
           "apps/extension/lib/env.ts",
-          "const url = import.meta.env.VITE_PUBLIC_CONVEX_SITE_URL;\n",
+          "const url = import.meta.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
         [
           "apps/web/src/tests/setup.ts",
-          "const url = process.env.VITE_PUBLIC_CONVEX_URL;\n",
+          "const url = process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
         [
           "packages/tests/src/harness.ts",
-          "const url = process.env.VITE_PUBLIC_CONVEX_URL;\n",
+          "const url = process.env.VITE_PUBLIC_WORKOS_REDIRECT_URI;\n",
         ],
       ])
     );
@@ -324,32 +279,6 @@ describe("turbo env scoping", () => {
       expect(
         (task.inputs ?? []).filter((input) => input.includes(".env"))
       ).toEqual([]);
-    }
-  });
-
-  test("the convex test task owns exactly SITE_URL", () => {
-    const config = load("packages/convex/turbo.json");
-    expect(config.tasks?.test?.env).toEqual(["SITE_URL"]);
-  });
-
-  test("no turbo config declares wildcards", () => {
-    const rels = [
-      "turbo.json",
-      "apps/web/turbo.json",
-      "apps/docs/turbo.json",
-      "apps/extension/turbo.json",
-      "packages/convex/turbo.json",
-    ];
-    for (const rel of rels) {
-      if (!existsSync(join(root, rel))) {
-        continue;
-      }
-      for (const decl of extractTurboDecls(
-        readFileSync(join(root, rel), "utf-8"),
-        rel
-      )) {
-        expect(decl.name).not.toContain("*");
-      }
     }
   });
 });

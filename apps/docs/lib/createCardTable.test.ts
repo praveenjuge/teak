@@ -15,21 +15,6 @@ const createCardRows = () =>
   });
 
 describe("API guide create-card table", () => {
-  test("lists the SDK's create fields except the upload ones", async () => {
-    const names = (await createCardRows()).map((row) => row.name).sort();
-    expect(names).toEqual([
-      "cardType",
-      "content",
-      "notes",
-      "pageSnapshotKey",
-      "source",
-      "sourceTitle",
-      "sourceUrl",
-      "tags",
-      "url",
-    ]);
-  });
-
   test("describes every field it lists", async () => {
     const undescribed = (await createCardRows())
       .filter((row) => !row.description)

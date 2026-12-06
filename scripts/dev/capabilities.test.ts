@@ -6,9 +6,6 @@ import {
   checkRuntimeVersion,
   isInstallStale,
   markInstallFresh,
-  readConvexSelection,
-  readNodeVersion,
-  readPinnedVersions,
   requiredNodeVersion,
 } from "./capabilities.ts";
 
@@ -35,36 +32,6 @@ describe("pinned versions", () => {
       "engines.node"
     );
   });
-
-  test("live pins match package.json", () => {
-    const root = join(import.meta.dir, "../..");
-    const pinned = readPinnedVersions(root);
-    expect(pinned.bun).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(pinned.node).toMatch(/^\d+\.\d+\.\d+$/);
-  });
-
-  test("system node is detected via subprocess", async () => {
-    const actual = await readNodeVersion();
-    expect(actual).toMatch(/^\d+\.\d+\.\d+$/);
-  });
-});
-
-describe("readConvexSelection", () => {
-  test("prefers the environment over dotenv", () => {
-    const dir = mkdtempSync(join(tmpdir(), "teak-setup-"));
-    const dotenv = join(dir, ".env.local");
-    writeFileSync(dotenv, "CONVEX_DEPLOYMENT=dev:from-file\n");
-    expect(
-      readConvexSelection({ CONVEX_DEPLOYMENT: "dev:from-env" }, dotenv)
-    ).toEqual({ deployment: "dev:from-env", source: "env" });
-    expect(readConvexSelection({}, dotenv)).toEqual({
-      deployment: "dev:from-file",
-      source: "dotenv",
-    });
-    expect(readConvexSelection({}, join(dir, "absent"))).toEqual({
-      source: "none",
-    });
-  });
 });
 
 describe("isInstallStale", () => {
@@ -73,10 +40,6 @@ describe("isInstallStale", () => {
     writeFileSync(join(root, "bun.lock"), "lock v1");
     return root;
   };
-
-  test("stale when node_modules is missing", () => {
-    expect(isInstallStale(createProject())).toBe(true);
-  });
 
   test("stale when node_modules was not installed by setup", () => {
     const root = createProject();

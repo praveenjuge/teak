@@ -1,5 +1,5 @@
-import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/convex/shared/constants";
 import { sha256Hex } from "@teak/files-protocol";
+import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { apiIdempotencyKeys } from "../../global/schema";
 import type { GlobalDb } from "../../reads/context";
@@ -27,7 +27,7 @@ const IDEMPOTENCY_PENDING_LEASE_MS = 10 * 60 * 1000;
 type KeyRow = typeof apiIdempotencyKeys.$inferSelect;
 
 /**
- * A `v.any()` value for `response_body`, which keeps Convex's `null` as the
+ * Any value for `response_body`, which keeps a stored `null` as the
  * JSON text `null` (Drizzle would write SQL NULL into the NOT NULL column).
  */
 const anyValue = (value: unknown) =>

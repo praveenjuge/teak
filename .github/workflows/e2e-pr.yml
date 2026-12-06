@@ -45,3 +45,33 @@ jobs:
             .agents/.state/stack.log
           if-no-files-found: warn
           retention-days: 7
+
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TURBO_UI: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+      - run: bun ci
+      - name: Install Chromium
+        working-directory: packages/tests
+        run: bunx e2e-web install --with-deps chromium
+      # The runner builds the extension against the stack it starts.
+      - name: Run the browser extension suite
+        run: bun run --cwd packages/tests e2e --config e2e.extension.config.ts --retries 1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-pr-extension
+          include-hidden-files: true
+          path: |
+            packages/tests/.e2e
+            .agents/.state/stack.log
+          if-no-files-found: warn
+          retention-days: 7

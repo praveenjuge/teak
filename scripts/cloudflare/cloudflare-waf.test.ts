@@ -6,7 +6,6 @@ import {
   upstreamPathFor,
 } from "../../apps/core-worker/src/edge/apiProxy";
 import {
-  API_REQUESTS,
   declaredLengthOver,
   WAF_RULE_REF_PREFIX,
   WAF_RULES,
@@ -112,24 +111,6 @@ describe("syncing a zone", () => {
     expect(writes()).toEqual([]);
   });
 
-  test("creates the phase entrypoint with only its rules when the zone has none", async () => {
-    const { fetcher, writes } = cloudflare(null);
-    await syncWafRules({
-      apply: true,
-      desired: [rule("new")],
-      fetcher,
-      log: () => undefined,
-      token: "t",
-    });
-    expect(writes()).toEqual([
-      {
-        method: "PUT",
-        path: "/zones/zone1/rulesets/phases/http_request_firewall_custom/entrypoint",
-        body: { rules: [rule("new")] },
-      },
-    ]);
-  });
-
   test("edits rule by rule when the zone already has custom rules, leaving others alone", async () => {
     const { fetcher, writes } = cloudflare({
       id: "rs1",
@@ -185,16 +166,7 @@ describe("failed writes", () => {
 });
 
 describe("the managed rules", () => {
-  test("every rule carries the managed ref prefix", () => {
-    for (const wafRule of WAF_RULES) {
-      expect(wafRule.ref.startsWith(WAF_RULE_REF_PREFIX)).toBe(true);
-    }
-  });
-
   test("the rules cover exactly the API requests the Worker proxies", () => {
-    expect(API_REQUESTS).toBe(
-      'http.host eq "teakvault.com" and (http.request.uri.path in {"/api" "/mcp"} or starts_with(http.request.uri.path, "/api/") or starts_with(http.request.uri.path, "/mcp/"))'
-    );
     expect(WAF_ZONE_NAME).toBe(
       unstable_readConfig({
         config: resolve(

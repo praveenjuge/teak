@@ -1,8 +1,8 @@
 import {
   MARKDOWN_CONTENT_MAX_BYTES,
   markdownContentByteLength,
-} from "@teak/convex/shared/markdown";
-import { isSafeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
+} from "@teak/shared/markdown";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import {
   decodeHtmlEntities,
   getSchema,

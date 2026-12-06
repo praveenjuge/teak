@@ -3,7 +3,7 @@ package com.praveenjuge.teak.core.data.offline
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
-import com.praveenjuge.teak.core.data.FakeConvexApi
+import com.praveenjuge.teak.core.data.FakeAppApi
 import com.praveenjuge.teak.core.data.InMemorySessionStore
 import com.praveenjuge.teak.core.data.Tokens
 import com.praveenjuge.teak.core.data.auth.AuthSession
@@ -13,7 +13,7 @@ import com.praveenjuge.teak.core.data.auth.SessionManager
 import com.praveenjuge.teak.core.data.auth.SignInMethod
 import com.praveenjuge.teak.core.data.auth.UserBootstrap
 import com.praveenjuge.teak.core.data.auth.WorkOsAuthApi
-import com.praveenjuge.teak.core.data.convex.teakJson
+import com.praveenjuge.teak.core.data.api.teakJson
 import com.praveenjuge.teak.core.model.CardFieldChange
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -61,7 +61,7 @@ class FileOutboxTest {
 
     @Test
     fun `a write is tagged with the account that made it`() = runTest {
-        val outbox = FileOutbox(context, FakeConvexApi(), signedInAs("user_a"), backgroundScope)
+        val outbox = FileOutbox(context, FakeAppApi(), signedInAs("user_a"), backgroundScope)
 
         outbox.add(listOf(OutboxItem.CreateText("t1", "Written offline")))
 
@@ -75,7 +75,7 @@ class FileOutboxTest {
             OutboxItem.Edit("e1", "c1", CardFieldChange.Favorite(true), ownerId = "user_b"),
         )
 
-        val outbox = FileOutbox(context, FakeConvexApi(), signedInAs("user_b"), backgroundScope)
+        val outbox = FileOutbox(context, FakeAppApi(), signedInAs("user_b"), backgroundScope)
         outbox.next()
 
         assertEquals(listOf("e1"), outbox.items.first { items -> items.none { it.ownerId == "user_a" } }.map { it.id })
@@ -85,7 +85,7 @@ class FileOutboxTest {
     fun `a write with no one signed in is refused instead of dropped later`() = runTest {
         store.session = null
         val sessions = SessionManager(store, NoAuthApi, NoBootstrap, backgroundScope, Clock { now }).apply { restore() }
-        val outbox = FileOutbox(context, FakeConvexApi(), sessions, backgroundScope)
+        val outbox = FileOutbox(context, FakeAppApi(), sessions, backgroundScope)
 
         kotlin.test.assertFailsWith<IllegalStateException> { outbox.add(listOf(OutboxItem.CreateText("t1", "Lost"))) }
         assertEquals(null, outbox.next())

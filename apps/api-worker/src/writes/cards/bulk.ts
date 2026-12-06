@@ -1,14 +1,14 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { CardChangeSource } from "@teak/convex/shared/analytics";
+import type { CardChangeSource } from "@teak/shared/analytics";
 import {
   type BulkCardAction,
   MAX_BULK_CARD_IDS,
-} from "@teak/convex/shared/bulkCardActions";
+} from "@teak/shared/bulkCardActions";
+import type { Doc } from "@teak/shared/model";
 import {
   explainInvalidCardTags,
   MAX_BULK_TAGS,
   normalizeTagList,
-} from "@teak/convex/shared/tags";
+} from "@teak/shared/tags";
 import { cards } from "../../vault/schema";
 import { errorCode, refuse, type WriteContext } from "../context";
 import {

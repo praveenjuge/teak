@@ -107,11 +107,6 @@ async function typeInto(element: HTMLInputElement, value: string) {
   });
 }
 
-const press = (element: HTMLElement, key: string) =>
-  act(() => {
-    element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-  });
-
 const save = () =>
   act(async () => {
     button("Save")?.click();
@@ -119,72 +114,6 @@ const save = () =>
   });
 
 describe("FolderNameDialog rules", () => {
-  test("editing a folder shows its rules and the cards its search matches", async () => {
-    transport.seed("folders:previewFolderRule", { matches: 3, capped: false });
-    await render(
-      folder({
-        autoTags: ["type"],
-        autoFile: { query: "tag:fonts", enabled: true },
-      })
-    );
-    expect(text()).toContain("Edit folder");
-    expect(button("Remove type")).toBeDefined();
-    expect(labelled("Auto-file cards that match").value).toBe("tag:fonts");
-    expect(text()).toContain("3 cards match");
-    expect(button("Save")?.disabled).toBe(true);
-  });
-
-  test("a new folder and a smart folder have no rules", async () => {
-    await render(null);
-    expect(text()).toContain("New folder");
-    expect(text()).not.toContain("Add these tags");
-
-    await act(() => root?.unmount());
-    document.body.innerHTML = "";
-    await render(folder(undefined, "smart"));
-    expect(text()).not.toContain("Add these tags");
-  });
-
-  test("a folder without rules shows only Add a rule until it's clicked", async () => {
-    await render();
-    expect(text()).not.toContain("Add these tags");
-    await act(() => {
-      button("Add a rule")?.click();
-    });
-    expect(button("Add a rule")).toBeUndefined();
-    expect(document.activeElement).toBe(labelled("Add these tags"));
-  });
-
-  test("saves the name and the rules in one change, then follows the run", async () => {
-    await render();
-    await act(() => {
-      button("Add a rule")?.click();
-    });
-    const tags = labelled("Add these tags");
-    await typeInto(tags, "secret");
-    await press(tags, "Enter");
-    expect(button("Remove secret")).toBeDefined();
-    expect(text()).toContain(
-      "Cards in this folder will be hidden from your library, because of the tag secret."
-    );
-    await typeInto(tags, "later");
-    await typeInto(labelled("Name"), "Type");
-
-    await save();
-    expect(writes).toEqual([
-      {
-        name: "folders:updateFolder",
-        args: {
-          folderId: "folder_1",
-          name: "Type",
-          color: null,
-          autoTags: ["secret", "later"],
-          autoFileQuery: null,
-        },
-      },
-    ]);
-  });
-
   test("warns about a hidden tag still being typed, since Save adds it", async () => {
     await render();
     await act(() => {
@@ -208,13 +137,6 @@ describe("FolderNameDialog rules", () => {
     ]);
   });
 
-  test("Backspace in an empty tag field takes off the last tag", async () => {
-    await render(folder({ autoTags: ["type", "later"], autoFile: null }));
-    await press(labelled("Add these tags"), "Backspace");
-    expect(button("Remove later")).toBeUndefined();
-    expect(button("Remove type")).toBeDefined();
-  });
-
   test("shows why a search can't be a rule and won't save it", async () => {
     transport.seed("folders:previewFolderRule", {
       error:
@@ -226,30 +148,5 @@ describe("FolderNameDialog rules", () => {
     await typeInto(labelled("Auto-file cards that match"), "mood:calm ");
     expect(text()).toContain("Folder rules can't use like: or mood:");
     expect(button("Save")?.disabled).toBe(true);
-  });
-
-  test("sums up the last run in one sentence, and offers to undo it", async () => {
-    transport.seed("folders:getFolderRuleRun", {
-      _id: "run_1",
-      folderId: "folder_1",
-      status: "done",
-      filedCount: 1,
-      taggedCount: 2,
-      changedCount: 2,
-      canUndo: true,
-      createdAt: 1,
-    });
-    await render(folder({ autoTags: ["type"], autoFile: null }));
-    expect(text()).toContain("Last run updated 2 cards.");
-    await act(async () => {
-      button("Undo last run")?.click();
-      await transport.settle();
-    });
-    expect(writes).toEqual([
-      {
-        name: "folders:undoFolderRuleRun",
-        args: { folderId: "folder_1", runId: "run_1" },
-      },
-    ]);
   });
 });

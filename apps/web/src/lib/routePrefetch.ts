@@ -1,5 +1,4 @@
-import { api } from "@teak/convex";
-import { getFunctionName } from "convex/server";
+import { api } from "@teak/shared/appApi";
 import {
   appPagesKey,
   appQueryKey,
@@ -19,7 +18,7 @@ const PREFETCH_FRESH_MS = 5000;
 /** Starts one query (or a paginated one's first page) in the shared cache. */
 function prefetch({ query, args }: FirstLoadQuery): Promise<void> {
   const client = getQueryClient();
-  const name = getFunctionName(query);
+  const name = query;
   const { paginationOpts, ...rest } = args as Record<string, unknown> & {
     paginationOpts?: PageParam;
   };
@@ -52,15 +51,13 @@ function prefetch({ query, args }: FirstLoadQuery): Promise<void> {
     .catch(() => undefined);
 }
 
-const LIST_FOLDERS = getFunctionName(api.folders.listFolders);
+const LIST_FOLDERS = api.folders.listFolders;
 
 /** Starts a page's first queries in the shared cache, before it renders. */
 export function prefetchFirstQueries(url: URL): Promise<void> {
   const queries = firstLoadQueries(url, { folders: loadedFolders() });
   const started = queries.map(prefetch);
-  const foldersAt = queries.findIndex(
-    ({ query }) => getFunctionName(query) === LIST_FOLDERS
-  );
+  const foldersAt = queries.findIndex(({ query }) => query === LIST_FOLDERS);
   if (!folderIdForPath(url.pathname) || loadedFolders().length > 0) {
     return Promise.all(started).then(() => undefined);
   }
@@ -78,12 +75,12 @@ export function prefetchFirstQueries(url: URL): Promise<void> {
 }
 
 const firstLoadKey = ({ query, args }: FirstLoadQuery) =>
-  JSON.stringify([getFunctionName(query), args]);
+  JSON.stringify([query, args]);
 
 function loadedFolders(): readonly Pick<FolderSummary, "_id" | "kind">[] {
   return (
     getQueryClient().getQueryData<FolderSummary[]>(
-      appQueryKey(getFunctionName(api.folders.listFolders), {})
+      appQueryKey(api.folders.listFolders, {})
     ) ?? []
   );
 }

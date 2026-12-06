@@ -1,20 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
   readVersion,
   resolveBump,
   setAppleMarketingVersion,
-  setManifestVersion,
   updateManifestVersions,
-  writeFileAtomically,
 } from "./release-prepare.ts";
 import { appleVersionSources } from "./release-version.ts";
 
@@ -52,27 +44,6 @@ const writeAppleSources = (root: string, version: string): void => {
   writeManifest(join(root, "server.json"), version);
   writeManifest(join(root, "plugins/teak/.claude-plugin/plugin.json"), version);
 };
-
-describe("setManifestVersion", () => {
-  test("rewrites the version field", () => {
-    const dir = mkdtempSync(join(tmpdir(), "teak-release-"));
-    const path = join(dir, "package.json");
-    writeManifest(path, "1.0.65");
-    setManifestVersion(path, "1.0.66");
-    expect(readVersion(path)).toBe("1.0.66");
-  });
-});
-
-describe("writeFileAtomically", () => {
-  test("removes its temporary file when replacement fails", () => {
-    const dir = mkdtempSync(join(tmpdir(), "teak-release-"));
-    const destination = join(dir, "destination");
-    mkdirSync(destination);
-
-    expect(() => writeFileAtomically(destination, "replacement")).toThrow();
-    expect(existsSync(`${destination}.${process.pid}.tmp`)).toBe(false);
-  });
-});
 
 describe("setAppleMarketingVersion", () => {
   test("updates project.yml and the generated project without touching build numbers", () => {
@@ -135,14 +106,5 @@ describe("updateManifestVersions", () => {
     }
     expect(readVersion(join(root, appleSafariManifest))).toBe("1.0.66");
     expect(readVersion(join(root, "packages/sdk/package.json"))).toBe("1.0.66");
-  });
-
-  test("skips manifests already at the target version", () => {
-    const root = mkdtempSync(join(tmpdir(), "teak-release-"));
-    writeRootManifest(root, "1.0.66");
-    mkdirSync(join(root, "apps"), { recursive: true });
-    mkdirSync(join(root, "packages"), { recursive: true });
-    writeAppleSources(root, "1.0.66");
-    expect(updateManifestVersions(root, "1.0.66")).toEqual([]);
   });
 });

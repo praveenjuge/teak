@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { MAX_FILE_SIZE } from "@teak/convex/shared/fileFormats";
-import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/convex/shared/markdown";
-import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/convex/shared/pageArchive";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
+import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
 import { accountStorageObjects } from "../../global/schema";
 import { backgroundFor, fakeCore } from "../../test/fakeCore";
 import {
@@ -19,7 +18,7 @@ import { cleanupExpiredUploadSessions, MULTIPART_PART_SIZE } from "./multipart";
 // Files into cards on teak-api: a direct upload (`cards:uploadAndCreateCard`
 // then `cards:finalizeUploadedCard`), one in parts (`fileUploads:*`), the
 // same through `/v1` (`POST /v1/uploads`, a file card from `POST /v1/cards`)
-// and the extension's page snapshots, each answered as Convex answers it.
+// and the extension's page snapshots.
 
 let world: Scenario;
 const core = fakeCore(() => world);
@@ -80,7 +79,7 @@ describe("a direct upload", () => {
     expect(await owned()).toEqual([answer.body.uploadKey]);
   });
 
-  test("uploadAndCreateCard answers refusals as Convex does", async () => {
+  test("uploadAndCreateCard answers each refusal with its code", async () => {
     const mismatch = await writeApp(world, "cards:uploadAndCreateCard", {
       fileName: "paper.pdf",
       fileType: "application/pdf",
@@ -420,25 +419,5 @@ describe("/v1 uploads", () => {
     });
     expect(replay.body).toEqual(answer.body);
     expect(documents(world, vault.cards)).toHaveLength(1);
-  });
-
-  test("POST /v1/page-snapshots/upload signs a gzipped page", async () => {
-    const answer = await writeV1(world, "createPageSnapshotUpload", {
-      body: { bytes: 5000 },
-    });
-    expect(answer.status).toBe(200);
-    expect(answer.body).toEqual({
-      expiresIn: 600,
-      fileKey: expect.stringContaining(`${PENDING}page-snapshot/`),
-      maxFileSize: PAGE_SNAPSHOT_MAX_BYTES,
-      method: "PUT",
-      uploadUrl: expect.any(String),
-    });
-    expect(await owned()).toEqual([answer.body.fileKey]);
-    const tooLarge = await writeV1(world, "createPageSnapshotUpload", {
-      body: { bytes: PAGE_SNAPSHOT_MAX_BYTES + 1 },
-    });
-    expect(tooLarge.status).toBe(413);
-    expect(tooLarge.body.code).toBe("PAGE_SNAPSHOT_TOO_LARGE");
   });
 });

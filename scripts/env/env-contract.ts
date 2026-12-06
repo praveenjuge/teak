@@ -13,8 +13,6 @@ export const DELETED_ALIASES = [
   // The web app's names from before it moved to Vite (now VITE_PUBLIC_*).
   "NEXT_PUBLIC_APP_VERSION",
   "NEXT_PUBLIC_COMMIT_SHA",
-  "NEXT_PUBLIC_CONVEX_SITE_URL",
-  "NEXT_PUBLIC_CONVEX_URL",
   "NEXT_PUBLIC_FILES_BASE",
   "NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN",
   "NEXT_PUBLIC_WORKOS_REDIRECT_URI",
@@ -79,8 +77,6 @@ export const PLATFORM_EXACT = [
   "CI",
   // Claude Code's SessionStart hooks append exports to this file.
   "CLAUDE_ENV_FILE",
-  "CONVEX_CLOUD_URL",
-  "CONVEX_DEPLOYMENT",
   "DEV",
   "GH_TOKEN",
   "GITHUB_ACTIONS",
@@ -96,8 +92,6 @@ export const PLATFORM_EXACT = [
   "GITHUB_TOKEN",
   "HOME",
   "INIT_CWD",
-  // actions/setup-java sets it; the TLA+ runner (scripts/formal/tlc.ts) reads it.
-  "JAVA_HOME",
   "MODE",
   "NEXT_RUNTIME",
   "NODE_BINARY",

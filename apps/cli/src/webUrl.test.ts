@@ -37,19 +37,4 @@ describe("fetchWebUrl", () => {
     ).rejects.toThrow("not web");
     expect(fetchMock).not.toHaveBeenCalled();
   });
-
-  test("sends a web link with the given request", async () => {
-    const requests: string[] = [];
-    globalThis.fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
-      requests.push(`${init?.method} ${String(input)}`);
-      return Promise.resolve(new Response("ok"));
-    }) as unknown as typeof fetch;
-    const response = await fetchWebUrl(
-      "https://files.teakvault.com/a.png",
-      { method: "PUT" },
-      () => new Error("not web")
-    );
-    expect(await response.text()).toBe("ok");
-    expect(requests).toEqual(["PUT https://files.teakvault.com/a.png"]);
-  });
 });

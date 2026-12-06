@@ -1,4 +1,4 @@
-import { truncateCodePoints } from "@teak/convex/shared/utils/codePoints";
+import { truncateCodePoints } from "@teak/shared/utils/codePoints";
 import { TeakApiError, type TeakClient } from "teak-sdk";
 import type { TeakSaveResponse } from "../types/messages";
 import { isSupportedInlineSaveHost } from "../types/social";

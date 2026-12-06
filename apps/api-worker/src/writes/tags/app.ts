@@ -12,7 +12,7 @@ export const TAG_APP_WRITES: AppWrites = {
     }),
     (ctx, args) => startTagOperation(ctx, args)
   ),
-  // Signed out, Convex answers null instead of refusing.
+  // Signed out, answers null instead of refusing.
   "tags:requestTagSummary": appWrite(
     z.strictObject({}),
     (ctx) => requestTagSummary(ctx),

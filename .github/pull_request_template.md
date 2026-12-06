@@ -9,7 +9,7 @@ This PR is public. Read "Pull requests" in apps/docs/content/docs/(open-source)/
 
 ## Changes
 
-<!-- Bullets grouped by area (web, extension, convex, docs...). Lead with the behavior, then the detail a reviewer needs. -->
+<!-- Bullets grouped by area (web, extension, api, docs...). Lead with the behavior, then the detail a reviewer needs. -->
 
 -
 

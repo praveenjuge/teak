@@ -1,39 +1,3 @@
-export const WORKFLOW_RPC_PATH = "/__workflow/v1" as const;
-
-export const WORKFLOW_RPC_MAX_TTL_SECONDS = 5 * 60;
-
-export const WORKFLOW_RPC_MAX_BODY_BYTES = 4 * 1024 * 1024;
-
-export const buildWorkflowRpcSecretPayload = (convexSiteUrl: string): string =>
-  ["workflow-rpc-secret", "1", convexSiteUrl].join("\n");
-
-export const buildWorkflowRpcSigningPayload = ({
-  bodySha256,
-  convexSiteUrl,
-  expiresAt,
-  requestId,
-}: {
-  bodySha256: string;
-  convexSiteUrl: string;
-  expiresAt: string;
-  requestId: string;
-}): string =>
-  ["workflow-rpc", "2", convexSiteUrl, requestId, expiresAt, bodySha256].join(
-    "\n"
-  );
-
-/** Signed with the deployment's workflow RPC secret over `JSON.stringify(items)`. */
-export const buildWorkflowDispatchSigningPayload = ({
-  convexSiteUrl,
-  expiresAt,
-  itemsSha256,
-}: {
-  convexSiteUrl: string;
-  expiresAt: string;
-  itemsSha256: string;
-}): string =>
-  ["workflow-dispatch", "1", convexSiteUrl, expiresAt, itemsSha256].join("\n");
-
 export type WorkflowRpcKind = "action" | "mutation" | "query";
 
 /**
@@ -47,16 +11,16 @@ export interface WorkflowRpcGuard {
 }
 
 export interface WorkflowRpcRequest {
-  /** Convex JSON (`convexToJson`) of the function's arguments. */
+  /** Wire JSON (`toWireJson` in @teak/shared/wireValue) of the arguments. */
   args: unknown;
   guard?: WorkflowRpcGuard;
   kind: WorkflowRpcKind;
-  /** `path/to/module:export`, as `getFunctionName` gives it. */
+  /** `path/to/module:export`, a name in `@teak/shared/appApi`. */
   name: string;
 }
 
 /**
- * Why Convex refused a guarded write: the card is gone, or a newer run
+ * Why teak-api refused a guarded write: the card is gone, or a newer run
  * replaced this one. Another try can't land either.
  */
 export const WORKFLOW_RPC_ERROR_CODES = [
@@ -75,7 +39,7 @@ export type WorkflowRpcResponse =
   | { ok: true; value: unknown }
   | {
       /**
-       * A `ConvexError`'s code: a `WorkflowRpcErrorCode` or the function's
+       * An `AppError`'s code: a `WorkflowRpcErrorCode` or the function's
        * own. In a batch, `index` names the op that failed.
        */
       error: { code?: string; data?: unknown; index?: number; message: string };
@@ -128,15 +92,15 @@ export const parseWorkflowRpcRequest = (
 
 /** One query or mutation in a batch. */
 export interface WorkflowRpcBatchOp {
-  /** Convex JSON (`convexToJson`) of the function's arguments. */
+  /** Wire JSON (`toWireJson` in @teak/shared/wireValue) of the arguments. */
   args: unknown;
   kind: "mutation" | "query";
-  /** `path/to/module:export`, as `getFunctionName` gives it. */
+  /** `path/to/module:export`, a name in `@teak/shared/appApi`. */
   name: string;
 }
 
 /**
- * Several queries and mutations in one signed call: Convex runs them in
+ * Several queries and mutations in one call: teak-api runs them in
  * order in one transaction (a mutation when any op writes or a guard is
  * given, else a query), checking the guard once before the first. One that
  * fails rolls the earlier writes back and refuses the whole batch, naming its
@@ -204,22 +168,14 @@ export const parseWorkflowRpcBatchRequest = (
     : null;
 };
 
-export const WORKFLOW_NAMES = [
-  "card-processing",
-  "export",
-  "import",
-  "account-deletion",
-  "maintenance",
-] as const;
+export const WORKFLOW_NAMES = ["card-processing", "export", "import"] as const;
 export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
 
 /** The Worker binding each workflow runs under, in every Wrangler config. */
 export const WORKFLOW_BINDINGS = {
-  "account-deletion": "ACCOUNT_DELETION",
   "card-processing": "CARD_PROCESSING",
   export: "EXPORTS",
   import: "IMPORTS",
-  maintenance: "MAINTENANCE",
 } as const satisfies Record<WorkflowName, string>;
 export type WorkflowBindingName =
   (typeof WORKFLOW_BINDINGS)[keyof typeof WORKFLOW_BINDINGS];
@@ -237,12 +193,6 @@ export const cardProcessingInstanceId = (cardId: string, rev: number) =>
   `card-${cardId}-${rev}`;
 export const exportInstanceId = (jobId: string) => `export-${jobId}`;
 export const importInstanceId = (jobId: string) => `import-${jobId}`;
-export const accountDeletionInstanceId = (
-  stateId: string,
-  generation: number,
-  attempt: number
-) => `account-deletion-${stateId}-${generation}-${attempt}`;
-
 export interface ExportParams {
   jobId: string;
   userId: string;
@@ -252,29 +202,12 @@ export interface ImportParams {
   jobId: string;
 }
 
-export interface AccountDeletionParams {
-  generation: number;
-  stateId: string;
-}
-
-export const MAINTENANCE_TASKS = [
-  "card-cleanup",
-  "export-cleanup",
-  "orphan-sweep",
-  "receipt-cleanup",
-] as const;
-export type MaintenanceTask = (typeof MAINTENANCE_TASKS)[number];
-
-export interface MaintenanceParams {
-  task: MaintenanceTask;
-}
-
 export const MAX_DISPATCH_ITEMS = 100;
 export const MAX_DISPATCH_DELETE_KEYS = 100;
 
 /**
- * A backend product event the Worker sends to PostHog as Convex would have
- * (`$lib: teak-backend`). Convex field names can't start with `$`, so the
+ * A backend product event the Worker sends to PostHog (`$lib:
+ * teak-backend`). Field names on the wire don't start with `$`, so the
  * Worker adds `$app_version` and `$set` itself.
  */
 export interface AnalyticsEventItem {
@@ -307,67 +240,19 @@ export const DISPATCH_ITEM_TYPES = [
   "analytics-event",
 ] as const satisfies readonly DispatchItem["type"][];
 
-export interface DispatchParams {
-  convexSiteUrl: string;
-  /** Unix seconds; the proof is refused after this. */
-  expiresAt: string;
-  items: DispatchItem[];
-  signature: string;
-}
-
 /**
- * Where a run reads and writes: a Convex deployment's HTTP origin, through
- * its signed workflow gateway, or, for an account on teak-api, the account's
- * vault (its Teak user ID), through teak-api's `WorkflowGateway` over a
- * service binding. Exactly one is set.
+ * Where a run reads and writes: the account's vault (its Teak user ID),
+ * through teak-api's `WorkflowGateway` over a service binding.
  */
-export type WorkflowOriginParams =
-  | { convexSiteUrl: string; vault?: undefined }
-  | { convexSiteUrl?: undefined; vault: string };
+export interface WorkflowOriginParams {
+  vault: string;
+}
 
 const VAULT_NAME = /^[A-Za-z0-9_-]{1,200}$/u;
 
 /** A Teak user ID that can name a vault. */
 export const isVaultName = (value: unknown): value is string =>
   typeof value === "string" && VAULT_NAME.test(value);
-
-/**
- * Names a run's backend in logs and AI usage: the Convex origin, or
- * `teak-api` for a vault.
- */
-export const workflowOriginLabel = (origin: WorkflowOriginParams): string =>
-  origin.convexSiteUrl ?? "teak-api";
-
-export const normalizeConvexSiteUrl = (value: unknown): string | null => {
-  if (typeof value !== "string" || value.length > 300) {
-    return null;
-  }
-  try {
-    const url = new URL(value);
-    if (
-      !(url.protocol === "https:" || url.protocol === "http:") ||
-      url.username ||
-      url.password ||
-      (url.pathname !== "/" && url.pathname !== "") ||
-      url.search ||
-      url.hash
-    ) {
-      return null;
-    }
-    return url.origin;
-  } catch {
-    return null;
-  }
-};
-
-export const parseConvexSiteUrls = (value: string | undefined): string[] => [
-  ...new Set(
-    (value ?? "")
-      .split(",")
-      .map((entry) => normalizeConvexSiteUrl(entry.trim()))
-      .filter((entry): entry is string => entry !== null)
-  ),
-];
 
 export interface DispatchItemResult {
   error?: string;

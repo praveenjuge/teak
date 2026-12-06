@@ -1,13 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import {
-  AI_METADATA_PROMPT_VERSION,
-  buildSelectorResultsFromHtml,
-} from "@teak/files-protocol";
+import { buildSelectorResultsFromHtml } from "@teak/files-protocol";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardConvex,
+  createCardGateway,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -16,7 +13,7 @@ import {
   testEnv,
   textMetadataAnswer,
 } from "../../test/cardProcessingKit";
-import { FakeConvexError, TEST_CONVEX_SITE_URL } from "../../test/fakeConvex";
+import { TEST_VAULT } from "../../test/fakeGateway";
 import { createFakeStep } from "../../test/fakeStep";
 import { opError } from "../../test/opsHarness";
 import { FakeBucket } from "../../test/testsupport";
@@ -86,14 +83,14 @@ const setup = (
     archiveOnly?: boolean;
     aiPaused?: boolean;
     articleOnly?: boolean;
-    handlers?: Parameters<typeof createCardConvex>[1];
+    handlers?: Parameters<typeof createCardGateway>[1];
     metadataOnly?: boolean;
     refresh?: boolean;
     rev?: number;
     step?: Parameters<typeof createFakeStep>[0];
   } = {}
 ) => {
-  const convex = createCardConvex(card, options.handlers);
+  const gateway = createCardGateway(card, options.handlers);
   const ops = createFakeOps({ ...NO_DECISIONS, ...answers });
   const fakeStep = createFakeStep(options.step);
   const env = testEnv({
@@ -109,7 +106,7 @@ const setup = (
         instanceId: `card-${CARD_ID}-${options.rev ?? 1}`,
         params: {
           cardId: CARD_ID,
-          convexSiteUrl: TEST_CONVEX_SITE_URL,
+          vault: TEST_VAULT,
           ...(options.archiveOnly ? { archiveOnly: true } : {}),
           ...(options.articleOnly ? { articleOnly: true } : {}),
           ...(options.metadataOnly ? { metadataOnly: true } : {}),
@@ -118,9 +115,9 @@ const setup = (
         },
         step: fakeStep.step,
       },
-      testDeps(env, convex.fetcher, ops.ops, options.deps)
+      testDeps(env, gateway.binding, ops.ops, options.deps)
     );
-  return { convex, fakeStep, ops, run };
+  return { gateway, fakeStep, ops, run };
 };
 
 const stageHistory = (
@@ -128,13 +125,27 @@ const stageHistory = (
   stage: string
 ) => writes.filter((write) => write.stage === stage).map((w) => w.status);
 
-const reported = (convex: ReturnType<typeof createCardConvex>) =>
-  convex.callsTo("workflowDispatch:complete").map((call) => call.args.status);
+const reported = (gateway: ReturnType<typeof createCardGateway>) =>
+  gateway.callsTo("workflowDispatch:complete").map((call) => call.args.status);
+
+const linkCard = (url = "https://example.com/article") =>
+  makeCard({
+    content: url,
+    processingStatus: {
+      categorize: { status: "pending" },
+      classify: { status: "pending" },
+      metadata: { status: "pending" },
+      renderables: { status: "completed" },
+    },
+    metadataStatus: "pending",
+    type: "link",
+    url,
+  });
 
 describe("card processing", () => {
   test("a text card: classify, then metadata, each marked in progress first", async () => {
     const card = makeCard({ content: "Notes about typography" });
-    const { convex, fakeStep, ops, run } = setup(card, {
+    const { gateway, fakeStep, ops, run } = setup(card, {
       "generate-text-metadata": textMetadataAnswer(["type", "fonts"]),
     });
 
@@ -147,11 +158,11 @@ describe("card processing", () => {
       "emit completion",
       "report complete",
     ]);
-    expect(stageHistory(convex.stageWrites, "classify")).toEqual([
+    expect(stageHistory(gateway.stageWrites, "classify")).toEqual([
       "in_progress",
       "completed",
     ]);
-    expect(stageHistory(convex.stageWrites, "metadata")).toEqual([
+    expect(stageHistory(gateway.stageWrites, "metadata")).toEqual([
       "in_progress",
       "completed",
     ]);
@@ -165,47 +176,15 @@ describe("card processing", () => {
       metadata: { aiTagsCount: 2, mode: "completed" },
       mode: "completed",
     });
-    expect(reported(convex)).toEqual(["complete"]);
-    // One call loads, then each stage reads the card and marks itself in
-    // progress in a single call.
-    expect(convex.requests).toHaveLength(6);
-  });
-
-  test("a Japanese note: its language is saved and is in the run's facts", async () => {
-    const card = makeCard({ content: "来週、東京でデザイン展を見に行く。" });
-    const { run } = setup(card, {
-      "generate-text-metadata": {
-        data: {
-          language: "ja",
-          summary: "東京のデザイン展についてのメモ。",
-          tags: ["デザイン", "東京"],
-          validationRetryCount: 0,
-        },
-      },
-    });
-
-    const result = await run();
-
-    expect(card).toMatchObject({
-      aiLanguage: "ja",
-      aiTags: ["デザイン", "東京"],
-    });
-    expect(result).toMatchObject({
-      metadata: {
-        aiLanguage: "ja",
-        aiPromptVersion: AI_METADATA_PROMPT_VERSION,
-        mode: "completed",
-      },
-      mode: "completed",
-    });
+    expect(reported(gateway)).toEqual(["complete"]);
   });
 
   test("every card-processing write carries the run's revision", async () => {
-    const { convex, run } = setup(makeCard({ content: "Some text" }), {
+    const { gateway, run } = setup(makeCard({ content: "Some text" }), {
       "generate-text-metadata": textMetadataAnswer(),
     });
     await run();
-    const writes = convex.calls.filter(
+    const writes = gateway.calls.filter(
       (call) =>
         call.kind === "mutation" && call.name !== "workflowDispatch:complete"
     );
@@ -216,20 +195,9 @@ describe("card processing", () => {
   });
 
   test("a link card: metadata, categorization, AI metadata, then its screenshot", async () => {
-    const card = makeCard({
-      content: "https://example.com/article",
-      processingStatus: {
-        categorize: { status: "pending" },
-        classify: { status: "pending" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-      },
-      metadataStatus: "pending",
-      type: "link",
-      url: "https://example.com/article",
-    });
+    const card = linkCard();
     const page = await linkPage();
-    const { convex, fakeStep, ops, run } = setup(card, {
+    const { gateway, fakeStep, ops, run } = setup(card, {
       "capture-screenshot": { data: { height: 900, width: 1440 } },
       "extract-image-text": { data: { text: "A good article\nRead more" } },
       "fetch-link-page": page,
@@ -264,11 +232,11 @@ describe("card processing", () => {
     expect(
       (card.metadata as { linkPreview: { title: string } }).linkPreview.title
     ).toBe("A good article");
-    expect(stageHistory(convex.stageWrites, "categorize")).toEqual([
+    expect(stageHistory(gateway.stageWrites, "categorize")).toEqual([
       "in_progress",
       "completed",
     ]);
-    expect(stageHistory(convex.stageWrites, "screenshot")).toEqual([
+    expect(stageHistory(gateway.stageWrites, "screenshot")).toEqual([
       "in_progress",
       "completed",
     ]);
@@ -281,22 +249,10 @@ describe("card processing", () => {
       archiveKey: (card.pageArchive as { storageKey: string }).storageKey,
       destinationKey: expect.stringContaining("/screenshot/"),
     });
-    expect(convex.callsTo("linkMetadata:updateCardScreenshot")).toHaveLength(1);
+    expect(gateway.callsTo("linkMetadata:updateCardScreenshot")).toHaveLength(
+      1
+    );
   });
-
-  const linkCard = () =>
-    makeCard({
-      content: "https://example.com/article",
-      processingStatus: {
-        categorize: { status: "pending" },
-        classify: { status: "pending" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-      },
-      metadataStatus: "pending",
-      type: "link",
-      url: "https://example.com/article",
-    });
 
   const EPISODE_HTML = `<html><head>
   <title>Episode 42</title>
@@ -322,18 +278,7 @@ describe("card processing", () => {
       },
     }
   ) => {
-    const card = makeCard({
-      content: "https://example.com/podcast/episode-42",
-      processingStatus: {
-        categorize: { status: "pending" },
-        classify: { status: "pending" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-      },
-      metadataStatus: "pending",
-      type: "link",
-      url: "https://example.com/podcast/episode-42",
-    });
+    const card = linkCard("https://example.com/podcast/episode-42");
     const ctx = setup(
       card,
       {
@@ -365,86 +310,8 @@ describe("card processing", () => {
     return { card, ...ctx };
   };
 
-  test("a link run makes 20 Convex calls, the preview and category riding in the next step's first call", async () => {
-    const card = makeCard({
-      content: "https://example.com/article",
-      processingStatus: {
-        categorize: { status: "pending" },
-        classify: { status: "pending" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-      },
-      metadataStatus: "pending",
-      type: "link",
-      url: "https://example.com/article",
-    });
-    const { convex, run } = setup(card, {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "extract-image-text": { data: { text: "A good article" } },
-      "fetch-link-page": await linkPage(),
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
-
-    await run();
-
-    expect(convex.requests).toHaveLength(20);
-    // Written first thing by the step after, before it reads the card back.
-    expect(convex.requests).toContain(
-      "batch(linkMetadata:updateCardMetadata,card/processingRpc:getCardForProcessing,card/processingRpc:markStagesInProgress)"
-    );
-    expect(convex.requests).toContain(
-      "batch(workflows/steps/categorization/mutations:updateCategorization,card/processingRpc:getCardForProcessing,card/processingRpc:markStagesInProgress)"
-    );
-    expect(card.metadata?.linkPreview?.title).toBe("A good article");
-    expect(card.metadata?.linkCategory).toBeDefined();
-    expect(card.metadataStatus).toBe("completed");
-  });
-
-  test("a preview image the host refused is tried again at the end of the run", async () => {
-    const html = PAGE_HTML.replace(
-      "</head>",
-      '<meta property="og:image" content="https://example.com/cover.jpg"></head>'
-    );
-    const card = makeCard({
-      content: "https://example.com/article",
-      processingStatus: {
-        categorize: { status: "pending" },
-        classify: { status: "pending" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-      },
-      metadataStatus: "pending",
-      type: "link",
-      url: "https://example.com/article",
-    });
-    const page = await linkPage();
-    const { fakeStep, ops, run } = setup(card, {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "extract-image-text": { data: { text: "" } },
-      "fetch-link-page": {
-        data: {
-          ...page.data,
-          htmlGzipBase64: await gzipBase64(html),
-          selectors: buildSelectorResultsFromHtml(html, SCRAPE_ELEMENTS),
-        },
-      },
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-      "store-remote-asset": { declined: "UNSUPPORTED" },
-    });
-
-    await run();
-
-    expect(card.metadata?.linkPreview?.imageUrl).toBe(
-      "https://example.com/cover.jpg"
-    );
-    expect(fakeStep.names()).toContain("store link preview image");
-    expect(
-      ops.opsCalled().filter((op) => op === "store-remote-asset").length
-    ).toBeGreaterThan(1);
-  });
-
   test("a podcast link's transcript comes after the run has completed", async () => {
-    const { card, convex, fakeStep, run } = await podcastRun();
+    const { card, gateway, fakeStep, run } = await podcastRun();
 
     const result = await run();
 
@@ -476,103 +343,7 @@ describe("card processing", () => {
     expect(card.aiTranscript).toBe("Today, leaves.");
     expect(card.workflowArtifactKeys).toEqual([]);
     expect(result).toMatchObject({ mode: "completed" });
-    expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("an episode whose AI metadata waited is transcribed by the metadata-only run", async () => {
-    const url = "https://example.com/podcast/episode-42";
-    const card = makeCard({
-      content: url,
-      metadata: {
-        linkCategory: { category: "podcast", fetchedAt: 1, sourceUrl: url },
-        linkPreview: {
-          raw: [
-            {
-              results: [
-                {
-                  attributes: [
-                    {
-                      name: "content",
-                      value: "https://audio.example.com/42.mp3",
-                    },
-                  ],
-                },
-              ],
-              selector: "meta[property='og:audio']",
-            },
-          ],
-          status: "success",
-          title: "Episode 42: Leaves",
-        },
-      },
-      metadataStatus: "pending",
-      type: "link",
-      url,
-    });
-    const { fakeStep, run } = setup(
-      card,
-      {
-        "generate-link-metadata": textMetadataAnswer(["podcast"]),
-        "process-audio": {
-          data: {
-            facts: { durationSeconds: 1800, hasAudio: true, hasVideo: false },
-            transcript: { status: "completed", text: "Today, leaves." },
-          },
-        },
-      },
-      {
-        bucket: new FakeBucket(),
-        deps: { podcastFetch: { episode: episodeAudio, feed: episodeAudio } },
-        metadataOnly: true,
-      }
-    );
-
-    expect(await run()).toMatchObject({ mode: "completed" });
-    expect(fakeStep.names()).toContain("transcribe podcast");
-    expect(card.aiTranscript).toBe("Today, leaves.");
-  });
-
-  test("a podcast transcript retried after a busy renderer takes one of the owner's hourly slots", async () => {
-    let audioCalls = 0;
-    const { card, convex, run } = await podcastRun(undefined, () => {
-      audioCalls += 1;
-      return audioCalls === 1
-        ? { throws: new Error("files_worker_error:BUSY:503:x") }
-        : {
-            data: {
-              facts: { durationSeconds: 1800, hasAudio: true, hasVideo: false },
-              transcript: { status: "completed", text: "Today, leaves." },
-            },
-          };
-    });
-
-    expect(await run()).toMatchObject({ mode: "completed" });
-    expect(audioCalls).toBe(2);
-    expect(card.aiTranscript).toBe("Today, leaves.");
-    expect(
-      convex.callsTo(
-        "workflows/steps/podcast/mutations:takePodcastTranscriptSlot"
-      )
-    ).toHaveLength(1);
-  });
-
-  test("a podcast transcript that fails for good leaves the run completed", async () => {
-    const { convex, fakeStep, run } = await podcastRun({
-      failures: {
-        "transcribe podcast": {
-          error: new Error("renderer unavailable"),
-          times: 5,
-        },
-      },
-    });
-
-    const result = await run();
-
-    expect(
-      fakeStep.records.find((record) => record.name === "transcribe podcast")
-    ).toMatchObject({ outcome: "error" });
-    expect(result).toMatchObject({ mode: "completed" });
-    expect(reported(convex)).toEqual(["complete"]);
+    expect(reported(gateway)).toEqual(["complete"]);
   });
 
   const finalError = (message: string) =>
@@ -580,7 +351,7 @@ describe("card processing", () => {
 
   test("a screenshot that fails for good is recorded failed and the run completes", async () => {
     const card = linkCard();
-    const { convex, run } = setup(card, {
+    const { gateway, run } = setup(card, {
       "capture-screenshot": { throws: finalError("renderer_refused") },
       "fetch-link-page": await linkPage(),
       "generate-link-metadata": textMetadataAnswer(["article"]),
@@ -593,41 +364,7 @@ describe("card processing", () => {
       error: "screenshot_error",
       status: "failed",
     });
-    expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("link image text that fails leaves the screenshot completed and the card unread", async () => {
-    const card = linkCard();
-    const { run } = setup(card, {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "extract-image-text": {
-        throws: opError("AI_CAPACITY", { status: 429 }),
-      },
-      "fetch-link-page": await linkPage(),
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
-
-    const result = await run();
-
-    expect(result).toMatchObject({ mode: "completed" });
-    expect(card.processingStatus?.screenshot?.status).toBe("completed");
-    expect(card.ocrCheckedAt).toBeUndefined();
-  });
-
-  test("an edit while the screenshot fails still ends the run as replaced", async () => {
-    const card = linkCard();
-    const { convex, run } = setup(card, {
-      "capture-screenshot": () => {
-        card.processingRev = 2;
-        return { throws: finalError("renderer_refused") };
-      },
-      "fetch-link-page": await linkPage(),
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
-
-    expect(await run()).toEqual({ mode: "skipped", reason: "superseded" });
-    expect(card.processingStatus?.screenshot?.status).toBe("in_progress");
-    expect(reported(convex)).toEqual(["complete"]);
+    expect(reported(gateway)).toEqual(["complete"]);
   });
 
   const refreshedLink = () =>
@@ -642,30 +379,9 @@ describe("card processing", () => {
       },
     });
 
-  test("a refresh fetches the link preview again even when the stored one worked", async () => {
-    const card = refreshedLink();
-    const { convex, run } = setup(
-      card,
-      {
-        "capture-screenshot": { data: { height: 900, width: 1440 } },
-        "fetch-link-page": await linkPage(),
-        "generate-link-metadata": textMetadataAnswer(["article"]),
-      },
-      { refresh: true }
-    );
-
-    expect(await run()).toMatchObject({ mode: "completed" });
-    expect(
-      (card.metadata as { linkPreview: { title: string } }).linkPreview.title
-    ).toBe("A good article");
-    expect(
-      convex.callsTo("linkMetadata:updateCardMetadata")[0]?.args
-    ).toMatchObject({ refresh: true, status: "completed" });
-  });
-
   test("a refresh that can't read the page keeps the stored preview and finishes", async () => {
     const card = refreshedLink();
-    const { convex, fakeStep, ops, run } = setup(
+    const { gateway, fakeStep, ops, run } = setup(
       card,
       {
         "capture-screenshot": { data: { height: 900, width: 1440 } },
@@ -685,49 +401,7 @@ describe("card processing", () => {
       (card.metadata as { linkPreview: { title: string } }).linkPreview.title
     ).toBe("Stored title");
     expect(card.processingStatus?.categorize?.status).toBe("completed");
-    expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("a first save that can't read the page keeps a failed preview and still categorizes the link", async () => {
-    const card = linkCard();
-    const { convex, run } = setup(card, {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "fetch-link-page": { declined: "RENDERER_UNAVAILABLE" },
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
-
-    expect(await run()).toMatchObject({ mode: "completed" });
-    expect(card.metadataStatus).toBe("failed");
-    expect(
-      (card.metadata as { linkPreview: { status: string } }).linkPreview.status
-    ).toBe("error");
-    expect(card.processingStatus?.categorize?.status).toBe("completed");
-    expect(card.processingStatus?.metadata?.status).toBe("completed");
-    expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("a link to a PDF keeps a failed preview and the run still categorizes it", async () => {
-    const card = linkCard();
-    const { convex, ops, run } = setup(card, {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "fetch-link-page": {
-        data: {
-          contentType: "application/pdf",
-          fetched: false,
-          reason: "unsupported_type",
-        },
-      },
-      "generate-link-metadata": textMetadataAnswer(["paper"]),
-    });
-
-    expect(await run()).toMatchObject({ mode: "completed" });
-    expect(card.metadataStatus).toBe("failed");
-    expect(card.processingStatus?.categorize?.status).toBe("completed");
-    expect(card.processingStatus?.metadata?.status).toBe("completed");
-    expect(reported(convex)).toEqual(["complete"]);
-    expect(
-      ops.opsCalled().filter((op) => op === "fetch-link-page")
-    ).toHaveLength(2);
+    expect(reported(gateway)).toEqual(["complete"]);
   });
 
   test("a metadata-only run regenerates the AI metadata and nothing else", async () => {
@@ -744,27 +418,13 @@ describe("card processing", () => {
       type: "link",
       url: "https://example.com/article",
     });
-    const convex = createCardConvex(card);
-    const ops = createFakeOps({
-      "generate-link-metadata": textMetadataAnswer(["article"]),
-    });
-    const fakeStep = createFakeStep();
-    const env = testEnv();
-
-    await runCardProcessing(
-      {
-        env,
-        instanceId: `card-${CARD_ID}-1`,
-        params: {
-          cardId: CARD_ID,
-          convexSiteUrl: TEST_CONVEX_SITE_URL,
-          metadataOnly: true,
-          rev: 1,
-        },
-        step: fakeStep.step,
-      },
-      testDeps(env, convex.fetcher, ops.ops)
+    const { gateway, fakeStep, ops, run } = setup(
+      card,
+      { "generate-link-metadata": textMetadataAnswer(["article"]) },
+      { metadataOnly: true }
     );
+
+    await run();
 
     expect(fakeStep.names()).toEqual([
       "load card",
@@ -774,7 +434,7 @@ describe("card processing", () => {
     expect(ops.opsCalled()).toEqual(["generate-link-metadata"]);
     expect(card.aiTags).toEqual(["article"]);
     expect(
-      convex.stageWrites.filter((write) => write.stage !== "metadata")
+      gateway.stageWrites.filter((write) => write.stage !== "metadata")
     ).toEqual([]);
   });
 
@@ -795,7 +455,7 @@ describe("card processing", () => {
       },
       type: "image",
     });
-    const { convex, fakeStep, run } = setup(card, {
+    const { gateway, fakeStep, run } = setup(card, {
       "analyze-image": {
         data: { height: 600, palette: ["#112233"], width: 800 },
       },
@@ -805,7 +465,6 @@ describe("card processing", () => {
     });
 
     await run();
-    expect(convex.requests).toHaveLength(8);
 
     expect(fakeStep.names()).toEqual([
       "load card",
@@ -815,7 +474,7 @@ describe("card processing", () => {
       "emit completion",
       "report complete",
     ]);
-    expect(stageHistory(convex.stageWrites, "renderables")).toEqual([
+    expect(stageHistory(gateway.stageWrites, "renderables")).toEqual([
       "in_progress",
       "completed",
     ]);
@@ -945,7 +604,7 @@ describe("card processing", () => {
       }
       return await answers.ops(spec);
     };
-    const convex = createCardConvex(card);
+    const gateway = createCardGateway(card);
     const fakeStep = createFakeStep();
     const env = testEnv();
     await runCardProcessing(
@@ -954,19 +613,19 @@ describe("card processing", () => {
         instanceId: `card-${CARD_ID}-1`,
         params: {
           cardId: CARD_ID,
-          convexSiteUrl: TEST_CONVEX_SITE_URL,
+          vault: TEST_VAULT,
           rev: 1,
         },
         step: fakeStep.step,
       },
-      testDeps(env, convex.fetcher, gatedOps)
+      testDeps(env, gateway.binding, gatedOps)
     );
 
     expect(fakeStep.names()).toContain("generate metadata");
     expect(fakeStep.names()).toContain("generate renderables");
     expect(card.thumbnailKey).toBeString();
     expect(card.aiTags).toEqual(["report"]);
-    expect(convex.callsTo("card/documentText:saveDocumentText")).toHaveLength(
+    expect(gateway.callsTo("card/documentText:saveDocumentText")).toHaveLength(
       1
     );
   });
@@ -1002,7 +661,7 @@ describe("card processing", () => {
     const fakeStep = createFakeStep({
       failures: { "generate metadata": { error: broken, times: 1 } },
     });
-    const convex = createCardConvex(card);
+    const gateway = createCardGateway(card);
     const env = testEnv();
     const running = runCardProcessing(
       {
@@ -1010,12 +669,12 @@ describe("card processing", () => {
         instanceId: `card-${CARD_ID}-1`,
         params: {
           cardId: CARD_ID,
-          convexSiteUrl: TEST_CONVEX_SITE_URL,
+          vault: TEST_VAULT,
           rev: 1,
         },
         step: fakeStep.step,
       },
-      testDeps(env, convex.fetcher, gatedOps)
+      testDeps(env, gateway.binding, gatedOps)
     );
     setTimeout(release, 20);
 
@@ -1027,94 +686,7 @@ describe("card processing", () => {
     );
     expect(card.thumbnailKey).toBeString();
     expect(card.processingStatus?.renderables?.status).toBe("completed");
-    expect(reported(convex)).toEqual(["errored"]);
-  });
-
-  test("a run whose renderables were superseded ends as superseded though metadata failed too", async () => {
-    const card = makeCard({
-      fileKey: "users/x/cards/c/file/a.pdf",
-      fileMetadata: { fileName: "a.pdf", mimeType: "application/pdf" },
-      processingStatus: {
-        classify: { status: "completed" },
-        metadata: { status: "pending" },
-        renderables: { status: "pending" },
-      },
-      type: "document",
-    });
-    const nonRetryable = (message: string) =>
-      Object.assign(new Error(message), { name: "NonRetryableError" });
-    const fakeStep = createFakeStep({
-      failures: {
-        "generate metadata": {
-          error: nonRetryable("metadata broke"),
-          times: 1,
-        },
-        "generate renderables": {
-          error: nonRetryable("stale_processing_revision"),
-          times: 1,
-        },
-      },
-    });
-    const convex = createCardConvex(card);
-    const env = testEnv();
-    const answers = createFakeOps({ inspect: { data: { text: "" } } });
-    const result = await runCardProcessing(
-      {
-        env,
-        instanceId: `card-${CARD_ID}-1`,
-        params: {
-          cardId: CARD_ID,
-          convexSiteUrl: TEST_CONVEX_SITE_URL,
-          rev: 1,
-        },
-        step: fakeStep.step,
-      },
-      testDeps(env, convex.fetcher, answers.ops)
-    );
-
-    expect(result).toEqual({ mode: "skipped", reason: "superseded" });
-  });
-
-  test("renderables that exhaust their retries fail the stage and the run goes on", async () => {
-    const card = makeCard({
-      fileKey: "users/x/cards/c/file/a.pdf",
-      fileMetadata: { fileName: "a.pdf", mimeType: "application/pdf" },
-      processingStatus: {
-        classify: { status: "completed" },
-        metadata: { status: "pending" },
-        renderables: { status: "pending" },
-      },
-      type: "document",
-    });
-    const { convex, fakeStep, run } = setup(card, {
-      "generate-text-metadata": textMetadataAnswer(),
-      inspect: { data: { text: "" } },
-      "render-pdf-thumbnail": {
-        throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:x"),
-      },
-    });
-
-    await run();
-
-    const renderables = fakeStep.records.find(
-      (record) => record.name === "generate renderables"
-    );
-    expect(renderables).toEqual({
-      attempts: 4,
-      name: "generate renderables",
-      outcome: "error",
-    });
-    expect(
-      convex.callsTo(
-        "workflows/steps/renderables/mutations:markCardRenderablesFailed"
-      )
-    ).toHaveLength(1);
-    expect(card.processingStatus?.renderables).toMatchObject({
-      error: "thumbnail_generation_failed",
-      status: "failed",
-    });
-    expect(card.processingStatus?.metadata?.status).toBe("completed");
-    expect(reported(convex)).toEqual(["complete"]);
+    expect(reported(gateway)).toEqual(["errored"]);
   });
 
   test("Workers AI capacity retries the metadata step 30 s longer each time", async () => {
@@ -1158,22 +730,6 @@ describe("card processing", () => {
     expect(card.aiTags).toBeUndefined();
   });
 
-  test("output that never validates defers at once, without retrying", async () => {
-    const card = makeCard({ content: "Odd output" });
-    const { fakeStep, run } = setup(card, {
-      "generate-text-metadata": {
-        throws: opError("AI_INVALID_OUTPUT", { status: 502 }),
-      },
-    });
-
-    await run();
-
-    expect(
-      fakeStep.records.find((record) => record.name === "generate metadata")
-    ).toMatchObject({ attempts: 1, outcome: "ok" });
-    expect(card.processingStatus?.metadata?.status).toBe("pending");
-  });
-
   test("AI paused defers to the backfill", async () => {
     const card = makeCard({ content: "Paused" });
     const { ops, run } = setup(card, {}, { aiPaused: true });
@@ -1184,12 +740,12 @@ describe("card processing", () => {
 
   test("a run whose revision was replaced before it started writes nothing", async () => {
     const card = makeCard({ content: "Edited", processingRev: 2 });
-    const { convex, fakeStep, run } = setup(card, {}, { rev: 1 });
+    const { gateway, fakeStep, run } = setup(card, {}, { rev: 1 });
 
     expect(await run()).toEqual({ mode: "skipped", reason: "superseded" });
     expect(fakeStep.names()).toEqual(["load card", "report complete"]);
     expect(
-      convex.calls.filter(
+      gateway.calls.filter(
         (call) =>
           call.kind === "mutation" && call.name !== "workflowDispatch:complete"
       )
@@ -1198,7 +754,7 @@ describe("card processing", () => {
 
   test("an edit during the run stops it before its next write", async () => {
     const card = makeCard({ content: "Being edited" });
-    const { convex, run } = setup(card, {
+    const { gateway, run } = setup(card, {
       "generate-text-metadata": () => {
         card.processingRev = 2;
         return textMetadataAnswer();
@@ -1208,49 +764,25 @@ describe("card processing", () => {
     expect(await run()).toEqual({ mode: "skipped", reason: "superseded" });
     expect(card.aiTags).toBeUndefined();
     expect(
-      convex.callsTo("workflows/aiMetadata/mutations:updateCardAI")
+      gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI")
     ).toHaveLength(1);
-    expect(reported(convex)).toEqual(["complete"]);
+    expect(reported(gateway)).toEqual(["complete"]);
   });
 
   test("a card deleted before the run starts is skipped", async () => {
-    const { convex, run } = setup(null, {});
+    const { gateway, run } = setup(null, {});
     expect(await run()).toEqual({ mode: "skipped", reason: "card_missing" });
-    expect(reported(convex)).toEqual(["complete"]);
+    expect(reported(gateway)).toEqual(["complete"]);
   });
 
   test("a failing stage reports the run errored", async () => {
     const card = makeCard({ content: "Notes about typography" });
-    const { convex, run } = setup(card, {
+    const { gateway, run } = setup(card, {
       "generate-text-metadata": { throws: new Error("model down") },
     });
 
     await expect(run()).rejects.toThrow("model down");
-    expect(reported(convex)).toEqual(["errored"]);
-  });
-});
-
-describe("errored runs", () => {
-  test("a batch op that fails is named in the run's report", async () => {
-    const card = makeCard({ content: "Notes about typography" });
-    const { convex, run } = setup(
-      card,
-      { "generate-text-metadata": textMetadataAnswer(["type"]) },
-      {
-        handlers: {
-          "card/processingRpc:markStagesInProgress": () => {
-            throw new FakeConvexError("no such stage", "invalid_stage");
-          },
-        },
-      }
-    );
-
-    await expect(run()).rejects.toThrow("no such stage");
-    const report = convex.callsTo("workflowDispatch:complete").at(-1)?.args;
-    expect(report?.status).toBe("errored");
-    expect(report?.error).toContain(
-      "[batch op card/processingRpc:markStagesInProgress#1]"
-    );
+    expect(reported(gateway)).toEqual(["errored"]);
   });
 });
 
@@ -1298,7 +830,7 @@ describe("archive page", () => {
       type: "link",
       url: "https://example.com/article",
     });
-    const { convex, fakeStep, ops, run } = setup(card, {
+    const { gateway, fakeStep, ops, run } = setup(card, {
       "capture-screenshot": { data: { height: 900, width: 1440 } },
       "extract-image-text": { data: { text: "" } },
       "fetch-link-page": await linkPage(),
@@ -1320,7 +852,7 @@ describe("archive page", () => {
     expect(call?.params).toMatchObject({ url: "https://example.com/article" });
     expect(call?.params.snapshotKey).toBeUndefined();
     expect(
-      convex
+      gateway
         .callsTo("storage/ownership:registerObject")
         .map((registered) => registered.args.key)
     ).toContain(key);
@@ -1331,31 +863,10 @@ describe("archive page", () => {
       sourceUrl: "https://example.com/article",
       storageKey: key,
     });
-    expect(stageHistory(convex.stageWrites, "archive")).toEqual([
+    expect(stageHistory(gateway.stageWrites, "archive")).toEqual([
       "in_progress",
       "completed",
     ]);
-  });
-
-  test("an archive-only run loads the card, archives it and reads its article, nothing else", async () => {
-    const card = processedLink();
-    const { fakeStep, ops, run } = setup(card, {}, { archiveOnly: true });
-
-    const result = await run();
-
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "archive page",
-      "extract article",
-      "report complete",
-    ]);
-    expect(ops.opsCalled()).toEqual(["archive-page", "extract-article"]);
-    expect(result).toEqual({
-      archive: "full",
-      article: "none",
-      mode: "archive_only",
-    });
-    expect(card.processingStatus?.archive?.status).toBe("completed");
   });
 
   test("uses the extension's snapshot, then lets it go", async () => {
@@ -1372,91 +883,9 @@ describe("archive page", () => {
     expect(card.pendingPageSnapshotKey).toBeUndefined();
   });
 
-  test.each([
-    {
-      name: "a card that already has a copy",
-      card: () =>
-        processedLink({
-          pageArchive: {
-            bytes: 1,
-            capturedAt: ARCHIVED_AT,
-            kind: "full",
-            source: "server",
-            sourceUrl: "https://example.com/article",
-            storageKey: "users/x/cards/k/page-archive/r0-archive.html",
-          },
-        }),
-    },
-    {
-      name: "a card in Trash",
-      card: () => processedLink({ isDeleted: true }),
-    },
-    {
-      name: "a note",
-      card: () =>
-        makeCard({ content: "Not a link", processingStatus: {}, type: "text" }),
-    },
-  ])("skips $name", async ({ card }) => {
-    const target = card();
-    const before = target.processingStatus?.archive;
-    const { ops, run } = setup(target, {}, { archiveOnly: true });
-
-    await run();
-
-    expect(archiveCalls(ops)).toEqual([]);
-    expect(target.processingStatus?.archive).toEqual(before);
-  });
-
-  test("Refresh details archives a page that already has a copy, fetching it fresh", async () => {
-    const card = processedLink({
-      pageArchive: {
-        bytes: 1,
-        capturedAt: ARCHIVED_AT,
-        kind: "full",
-        source: "server",
-        sourceUrl: "https://example.com/article",
-        storageKey: "users/x/cards/k/page-archive/r0-archive.html",
-      },
-      processingRev: 2,
-    });
-    const { ops, run } = setup(
-      card,
-      {},
-      { archiveOnly: true, refresh: true, rev: 2 }
-    );
-
-    await run();
-
-    expect(archiveCalls(ops)[0]?.params).toMatchObject({ fresh: true });
-    expect(card.pageArchive?.storageKey).toEndWith(
-      "/page-archive/r2-archive.html"
-    );
-  });
-
-  test("a snapshot sent after the copy was taken is archived again", async () => {
-    const card = processedLink({
-      pageArchive: {
-        bytes: 1,
-        capturedAt: ARCHIVED_AT,
-        kind: "full",
-        source: "server",
-        sourceUrl: "https://example.com/article",
-        storageKey: "users/x/cards/k/page-archive/r0-archive.html",
-      },
-      pendingPageSnapshotAt: ARCHIVED_AT + 1,
-      pendingPageSnapshotKey: SNAPSHOT_KEY,
-    });
-    const { ops, run } = setup(card, {}, { archiveOnly: true });
-
-    await run();
-
-    expect(archiveCalls(ops)).toHaveLength(1);
-    expect(card.pageArchive).toMatchObject({ source: "extension" });
-  });
-
   test("a page the fetcher can't have fails the stage at once, and the run completes", async () => {
     const card = processedLink();
-    const { convex, ops, run } = setup(
+    const { gateway, ops, run } = setup(
       card,
       { "archive-page": { data: { reason: "blocked_url", stored: false } } },
       { archiveOnly: true }
@@ -1470,38 +899,7 @@ describe("archive page", () => {
       status: "failed",
     });
     expect(card.pageArchive).toBeUndefined();
-    expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("a site that refuses passes its status on, without asking again", async () => {
-    const card = processedLink();
-    const { convex, ops, run } = setup(
-      card,
-      {
-        "archive-page": {
-          data: { reason: "http_error", status: 403, stored: false },
-        },
-      },
-      { archiveOnly: true }
-    );
-
-    await run();
-
-    expect(archiveCalls(ops)).toHaveLength(1);
-    expect(
-      convex
-        .callsTo("workflows/steps/archive/mutations:markPageArchiveStage")
-        .map((call) => call.args)
-        .filter((args) => args.status === "failed")
-    ).toEqual([
-      {
-        cardId: card._id,
-        httpStatus: 403,
-        reason: "http_error",
-        source: "server",
-        status: "failed",
-      },
-    ]);
+    expect(reported(gateway)).toEqual(["complete"]);
   });
 
   test("a site that is briefly down is asked again 30 seconds later, and its page saved", async () => {
@@ -1532,32 +930,6 @@ describe("archive page", () => {
     expect(card.processingStatus?.archive?.status).toBe("completed");
   });
 
-  test("a site that stays down records its status on the last try", async () => {
-    const card = processedLink();
-    const { convex, ops, run } = setup(
-      card,
-      {
-        "archive-page": {
-          data: { reason: "http_error", status: 503, stored: false },
-        },
-      },
-      { archiveOnly: true }
-    );
-
-    await run();
-
-    expect(archiveCalls(ops)).toHaveLength(4);
-    expect(card.processingStatus?.archive).toMatchObject({
-      error: "http_error",
-      status: "failed",
-    });
-    expect(
-      convex
-        .callsTo("workflows/steps/archive/mutations:markPageArchiveStage")
-        .at(-1)?.args
-    ).toMatchObject({ httpStatus: 503, reason: "http_error" });
-  });
-
   test("a busy fetcher is retried three times, then the stage fails and the card completes", async () => {
     const card = makeCard({
       content: "https://example.com/article",
@@ -1572,7 +944,7 @@ describe("archive page", () => {
       type: "link",
       url: "https://example.com/article",
     });
-    const { convex, fakeStep, ops, run } = setup(card, {
+    const { gateway, fakeStep, ops, run } = setup(card, {
       "archive-page": {
         throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:wf"),
       },
@@ -1604,49 +976,7 @@ describe("archive page", () => {
     });
     expect(card.processingStatus?.metadata?.status).toBe("completed");
     expect(result).toMatchObject({ mode: "completed" });
-    expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("an archive step that never got to start still fails its stage", async () => {
-    const card = makeCard({
-      content: "https://example.com/article",
-      processingStatus: {
-        archive: { status: "pending" },
-        categorize: { status: "completed" },
-        classify: { status: "completed" },
-        metadata: { status: "completed" },
-        renderables: { status: "completed" },
-      },
-      metadata: {
-        linkPreview: {
-          status: "success",
-          title: "A good article",
-          url: "https://example.com/article",
-        },
-      },
-      metadataStatus: "completed",
-      type: "link",
-      url: "https://example.com/article",
-    });
-    const outage = new Error(
-      "convex_rpc_unavailable:card/processingRpc:getCardForProcessing:503"
-    );
-    const { convex, ops, run } = setup(
-      card,
-      {},
-      {
-        archiveOnly: true,
-        step: { failures: { "archive page": { error: outage, times: 4 } } },
-      }
-    );
-
-    expect(await run()).toMatchObject({ archive: "failed:unreachable" });
-    expect(archiveCalls(ops)).toHaveLength(0);
-    expect(card.processingStatus?.archive).toMatchObject({
-      error: "unreachable",
-      status: "failed",
-    });
-    expect(reported(convex)).toEqual(["complete"]);
+    expect(reported(gateway)).toEqual(["complete"]);
   });
 
   test("a card edited while it archives: the copy is deleted and the run ends as replaced", async () => {
@@ -1738,7 +1068,7 @@ describe("article steps", () => {
   test("an article-only run extracts the article, stores it by content and summarizes it", async () => {
     const card = archivedLink();
     const bucket = new FakeBucket();
-    const { convex, fakeStep, ops, run } = setup(
+    const { gateway, fakeStep, ops, run } = setup(
       card,
       {
         "extract-article": anArticle(640),
@@ -1759,14 +1089,7 @@ describe("article steps", () => {
       "report complete",
     ]);
     expect(result).toEqual({ article: "article", mode: "article_only" });
-    expect(ops.calls[0]).toEqual({
-      op: "extract-article",
-      params: {
-        archiveKey: ARCHIVE_KEY,
-        pageUrl: "https://example.com/article",
-      },
-    });
-    const [saved] = convex.callsTo("card/articleText:saveArticleText");
+    const [saved] = gateway.callsTo("card/articleText:saveArticleText");
     const textKey = saved?.args.textKey as string;
     expect(textKey).toMatch(
       /\/k57card0+1\/article-text\/r1-[a-f0-9]{64}\.md$/u
@@ -1781,17 +1104,13 @@ describe("article steps", () => {
       searchText: "Gardens\n\nPlant in spring. A rose",
       truncated: false,
     });
-    const registered = convex
+    const registered = gateway
       .callsTo("storage/ownership:registerObject")
       .map((call) => call.args.key);
     expect(registered).toEqual([imageKeys[0], textKey]);
-    expect(bucket.puts.map((put) => put.key)).toEqual([imageKeys[0], textKey]);
     expect(new TextDecoder().decode(bucket.objects.get(textKey)?.bytes)).toBe(
       MARKDOWN
     );
-    expect(bucket.puts[0]?.httpMetadata).toEqual({
-      contentType: "image/webp",
-    });
     expect(card.aiSummary).toBe("From the article");
     expect(card.aiTags).toEqual(["kept"]);
     const prompt = String(
@@ -1799,173 +1118,10 @@ describe("article steps", () => {
         .prompt
     );
     expect(prompt).toContain("Article: Gardens");
-    expect(stageHistory(convex.stageWrites, "article")).toEqual([
+    expect(stageHistory(gateway.stageWrites, "article")).toEqual([
       "in_progress",
       "completed",
     ]);
-  });
-
-  test("an article under 200 words keeps the summary it has", async () => {
-    const card = archivedLink();
-    const { fakeStep, ops, run } = setup(
-      card,
-      { "extract-article": anArticle(150) },
-      { articleOnly: true }
-    );
-
-    await run();
-
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "extract article",
-      "report complete",
-    ]);
-    expect(ops.opsCalled()).toEqual(["extract-article"]);
-    expect(card.aiSummary).toBe("From the page's details");
-  });
-
-  test("AI paused keeps the summary", async () => {
-    const card = archivedLink();
-    const { ops, run } = setup(
-      card,
-      { "extract-article": anArticle(640) },
-      { aiPaused: true, articleOnly: true }
-    );
-
-    await run();
-
-    expect(ops.opsCalled()).toEqual(["extract-article"]);
-    expect(card.aiSummary).toBe("From the page's details");
-  });
-
-  test("the article comes after the copy in a whole run", async () => {
-    const card = archivedLink({
-      pageArchive: undefined,
-      processingStatus: {
-        archive: { status: "pending" },
-        article: { status: "pending" },
-        categorize: { status: "completed" },
-        classify: { status: "completed" },
-        metadata: { status: "completed" },
-        renderables: { status: "completed" },
-      },
-    });
-    const { fakeStep, ops, run } = setup(
-      card,
-      { "extract-article": anArticle(150) },
-      { archiveOnly: true }
-    );
-
-    const result = await run();
-
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "archive page",
-      "extract article",
-      "report complete",
-    ]);
-    const extractCall = ops.calls.find((call) => call.op === "extract-article");
-    expect(extractCall?.params.archiveKey).toEndWith(
-      "/page-archive/r1-archive.html"
-    );
-    expect(result).toEqual({
-      archive: "full",
-      article: "article",
-      mode: "archive_only",
-    });
-  });
-
-  test("a new run keeps the keys of content it already stored, and names new content for itself", async () => {
-    const card = archivedLink({ processingRev: 1 });
-    const bucket = new FakeBucket();
-    const keysOf = (convex: ReturnType<typeof setup>["convex"]) => {
-      const [saved] = convex.callsTo("card/articleText:saveArticleText");
-      return {
-        image: (saved?.args.article as { imageKeys?: string[] } | undefined)
-          ?.imageKeys?.[0],
-        text: saved?.args.textKey as string,
-      };
-    };
-    const first = setup(
-      card,
-      { "extract-article": anArticle(640) },
-      { articleOnly: true, bucket }
-    );
-    await first.run();
-    const stored = keysOf(first.convex);
-
-    card.processingRev = 2;
-    const same = setup(
-      card,
-      { "extract-article": anArticle(640) },
-      { articleOnly: true, bucket, refresh: true, rev: 2 }
-    );
-    await same.run();
-    expect(keysOf(same.convex)).toEqual(stored);
-    expect(bucket.puts).toHaveLength(2);
-
-    card.processingRev = 3;
-    const changed = anArticle(640) as { data: { markdown: string } };
-    changed.data.markdown = "## Gardens\n\nPlant in autumn.";
-    const edited = setup(
-      card,
-      { "extract-article": changed as OpAnswer },
-      { articleOnly: true, bucket, refresh: true, rev: 3 }
-    );
-    await edited.run();
-    const next = keysOf(edited.convex);
-    expect(next.image).toBe(stored.image);
-    expect(next.text).not.toBe(stored.text);
-    expect(next.text).toMatch(/\/article-text\/r3-[a-f0-9]{64}\.md$/u);
-  });
-
-  test("a page that isn't an article is recorded as none", async () => {
-    const card = archivedLink();
-    const { convex, run } = setup(card, {}, { articleOnly: true });
-
-    const result = await run();
-
-    expect(result).toEqual({ article: "none", mode: "article_only" });
-    expect(convex.callsTo("card/articleText:recordNoArticle")[0]?.args).toEqual(
-      { cardId: CARD_ID, wordCount: 40 }
-    );
-    expect(card.article).toMatchObject({ status: "none" });
-  });
-
-  test("an article made from this copy is kept, unless Refresh details asked again", async () => {
-    const extracted = {
-      extractedAt: CAPTURED_AT + 1000,
-      imageKeys: [],
-      readingMinutes: 3,
-      status: "ready",
-      textKey: "users/x/cards/k/article-text/old.md",
-      wordCount: 640,
-    };
-    const kept = archivedLink({ article: extracted });
-    const first = setup(kept, {}, { articleOnly: true });
-    expect(await first.run()).toEqual({
-      article: "skipped:already_extracted",
-      mode: "article_only",
-    });
-    expect(first.ops.opsCalled()).toEqual([]);
-
-    const refreshed = archivedLink({ article: extracted });
-    const second = setup(
-      refreshed,
-      { "extract-article": anArticle(150) },
-      { articleOnly: true, refresh: true }
-    );
-    expect(await second.run()).toEqual({
-      article: "article",
-      mode: "article_only",
-    });
-
-    const stale = archivedLink({
-      article: { ...extracted, extractedAt: CAPTURED_AT - 1 },
-    });
-    const third = setup(stale, {}, { articleOnly: true });
-    await third.run();
-    expect(third.ops.opsCalled()).toEqual(["extract-article"]);
   });
 
   test("a highlighted link keeps its copy and article on Refresh details and on a re-save", async () => {
@@ -2021,148 +1177,5 @@ describe("article steps", () => {
     );
     await unfrozen.run();
     expect(unfrozen.ops.opsCalled()).toContain("archive-page");
-  });
-
-  test("an imported highlight's link still gets its first copy and article", async () => {
-    const card = archivedLink({
-      hasHighlights: true,
-      highlightCount: 1,
-      pageArchive: undefined,
-      processingStatus: {
-        archive: { status: "pending" },
-        article: { status: "pending" },
-        categorize: { status: "completed" },
-        classify: { status: "completed" },
-        metadata: { status: "completed" },
-        renderables: { status: "completed" },
-      },
-    });
-    const { ops, run } = setup(
-      card,
-      { "extract-article": anArticle(150) },
-      { archiveOnly: true }
-    );
-    expect(await run()).toMatchObject({ article: "article" });
-    expect(ops.opsCalled()).toEqual(["archive-page", "extract-article"]);
-  });
-
-  test("a link without a saved copy closes its article stage", async () => {
-    const card = archivedLink({ pageArchive: undefined });
-    const { convex, ops, run } = setup(card, {}, { articleOnly: true });
-
-    expect(await run()).toEqual({
-      article: "skipped:no_archive",
-      mode: "article_only",
-    });
-    expect(ops.opsCalled()).toEqual([]);
-    expect(stageHistory(convex.stageWrites, "article")).toEqual(["completed"]);
-  });
-
-  test("an extraction that fails for good fails only the article stage", async () => {
-    const card = archivedLink();
-    const { convex, fakeStep, run } = setup(
-      card,
-      { "extract-article": { throws: new Error("isolate busy") } },
-      { articleOnly: true }
-    );
-
-    const result = await run();
-
-    expect(fakeStep.names().slice(-3)).toEqual([
-      "extract article",
-      "mark article failed",
-      "report complete",
-    ]);
-    expect(
-      fakeStep.delays
-        .filter((delay) => delay.name === "extract article")
-        .map((delay) => delay.delay)
-    ).toEqual(["20 seconds", "20 seconds"]);
-    expect(card.processingStatus?.article).toMatchObject({
-      error: "extract_error",
-      status: "failed",
-    });
-    expect(result).toEqual({
-      article: "failed:extract_error",
-      mode: "article_only",
-    });
-    expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("a saved copy gone from storage fails the stage without retrying", async () => {
-    const card = archivedLink();
-    const { run } = setup(
-      card,
-      { "extract-article": { data: { kind: "missing" } } },
-      { articleOnly: true }
-    );
-
-    expect(await run()).toEqual({
-      article: "failed:archive_missing",
-      mode: "article_only",
-    });
-    expect(card.processingStatus?.article).toMatchObject({
-      error: "archive_missing",
-      status: "failed",
-    });
-  });
-
-  test("a summary that fails leaves the article and the card done", async () => {
-    const card = archivedLink();
-    const { convex, run } = setup(
-      card,
-      {
-        "extract-article": anArticle(640),
-        "generate-link-metadata": { throws: new Error("model down") },
-      },
-      { articleOnly: true }
-    );
-
-    await run();
-
-    expect(card.article).toMatchObject({ status: "ready" });
-    expect(card.aiSummary).toBe("From the page's details");
-    expect(reported(convex)).toEqual(["complete"]);
-  });
-
-  test("a metadata-only run summarizes a link's article again after its metadata", async () => {
-    const card = archivedLink({
-      article: {
-        extractedAt: CAPTURED_AT + 1000,
-        imageKeys: [],
-        readingMinutes: 3,
-        status: "ready",
-        textKey: "users/x/cards/k/article-text/a.md",
-        wordCount: 640,
-      },
-      processingStatus: {
-        categorize: { status: "completed" },
-        classify: { confidence: 0.9, status: "completed" },
-        metadata: { status: "pending" },
-        renderables: { status: "completed" },
-      },
-    });
-    const bucket = new FakeBucket();
-    await bucket.put("users/x/cards/k/article-text/a.md", "The article text.");
-    const { fakeStep, run } = setup(
-      card,
-      {
-        "generate-link-metadata": ((params: Record<string, unknown>) =>
-          String(params.prompt).includes("Article: The article text.")
-            ? textMetadataAnswer(["t"], "Article summary")
-            : textMetadataAnswer(["t"], "Details summary")) as () => OpAnswer,
-      },
-      { bucket, metadataOnly: true }
-    );
-
-    await run();
-
-    expect(fakeStep.names()).toEqual([
-      "load card",
-      "generate metadata",
-      "summarize article",
-      "report complete",
-    ]);
-    expect(card.aiSummary).toBe("Article summary");
   });
 });

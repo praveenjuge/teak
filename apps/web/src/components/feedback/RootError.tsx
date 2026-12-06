@@ -1,6 +1,6 @@
 import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { useTranslations } from "@teak/i18n/react";
+import { captureClientException } from "@teak/shared/clientTelemetry";
 import { useEffect } from "react";
 import { CookieLocaleProvider } from "@/components/providers/CookieLocaleProvider";
 import { StatusScreen } from "@/components/StatusScreen";

@@ -1,6 +1,9 @@
-import { api } from "@teak/convex";
-import { captureEvent, resolveSizeBucket } from "@teak/convex/shared/analytics";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
+import type { englishMessages, TeakTranslator } from "@teak/i18n";
+import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
+import type { FunctionResult } from "@teak/shared/appApi";
+import { api } from "@teak/shared/appApi";
+import { captureClientException } from "@teak/shared/clientTelemetry";
 import {
   IMPORT_FAILURE,
   IMPORT_MODES,
@@ -9,12 +12,9 @@ import {
   type ImportMode,
   importFileMatches,
   importMaxBytes,
-} from "@teak/convex/shared/importSources";
-import { normalizeErrorClass } from "@teak/convex/shared/telemetry";
-import { formatBytes } from "@teak/convex/shared/utils/formatBytes";
-import type { englishMessages, TeakTranslator } from "@teak/i18n";
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { FunctionReturnType } from "convex/server";
+} from "@teak/shared/importSources";
+import { normalizeErrorClass } from "@teak/shared/telemetry";
+import { formatBytes } from "@teak/shared/utils/formatBytes";
 import {
   type ChangeEvent,
   type DragEvent,
@@ -63,7 +63,7 @@ import { putParts } from "./importUpload";
 import { SettingsRow, SettingsSection, SettingsTile } from "./SettingsSection";
 
 type ImportJob = NonNullable<
-  FunctionReturnType<typeof api.dataImport.getLatestImport>
+  FunctionResult<typeof api.dataImport.getLatestImport>
 >;
 
 /** What the progress shows, all an upload has before its job exists. */

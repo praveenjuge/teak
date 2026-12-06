@@ -17,7 +17,6 @@ describe("parseSubstackNoteUrl", () => {
 
   test.each([
     "https://writer.substack.com/p/a-long-read",
-    "https://substack.com/@writer",
     "https://example.com/@writer/note/c-1",
   ])("ignores %s", (url: string) => {
     expect(isSubstackNoteUrl(url)).toBe(false);

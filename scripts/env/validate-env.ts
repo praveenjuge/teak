@@ -6,10 +6,7 @@ import { readWorkosWebConfig } from "../../apps/web/src/lib/workos-config";
 const ROOT = join(import.meta.dir, "../..");
 const WEB_ENV_PATH = join(ROOT, "apps/web/.env.local");
 
-export const REQUIRED_WEB_ENV_KEYS = [
-  "VITE_PUBLIC_CONVEX_URL",
-  "VITE_PUBLIC_CONVEX_SITE_URL",
-] as const;
+export const REQUIRED_WEB_ENV_KEYS = ["VITE_PUBLIC_API_URL"] as const;
 
 export const REQUIRED_WEB_AUTH_KEYS = [
   "WORKOS_CLIENT_ID",
@@ -80,7 +77,7 @@ export const validateWebEnvContent = (
     const raw = values.get(key);
     if (raw === undefined || raw === "") {
       issues.push({
-        hint: `Add ${key} to apps/web/.env.local (bun run setup writes local defaults).`,
+        hint: `Add ${key} to apps/web/.env.local, or delete the file: bun run dev hands the web app its URLs.`,
         key,
         problem: "missing",
       });
@@ -100,7 +97,7 @@ export const validateWebEnvContent = (
   const missingAuth = REQUIRED_WEB_AUTH_KEYS.filter((key) => !lookup(key));
   for (const key of missingAuth) {
     issues.push({
-      hint: `Add ${key} to apps/web/.env.local (bun run setup writes it from your WorkOS staging or development environment).`,
+      hint: `Add ${key} to apps/web/.env.local from your WorkOS staging or development environment, or delete the file: bun run dev signs in through the WorkOS emulator.`,
       key,
       problem: "missing",
     });
@@ -120,7 +117,7 @@ export const validateWebEnvContent = (
     issues.push({
       key: "WORKOS_CLIENT_ID",
       problem: "invalid-auth-config",
-      hint: "Configure the same development WorkOS client/API key as the Convex deployment, a cookie password of at least 32 characters, and the app origin + /callback. Never use production credentials locally.",
+      hint: "Configure the same development WorkOS client as teak-api, a cookie password of at least 32 characters, and the app origin + /callback. Never use production credentials locally.",
     });
   }
   return issues;
@@ -133,7 +130,9 @@ export const formatEnvIssues = (issues: EnvIssue[]): string =>
 
 const main = (): void => {
   if (!existsSync(WEB_ENV_PATH)) {
-    console.error("✗ apps/web/.env.local missing — run: bun run setup");
+    console.error(
+      "✗ apps/web/.env.local missing (bun run dev needs none; it hands the web app its URLs)"
+    );
     process.exitCode = 1;
     return;
   }
@@ -143,7 +142,7 @@ const main = (): void => {
     process.exitCode = 1;
     return;
   }
-  console.log("✓ web env: Convex URLs and WorkOS sign-in present and valid.");
+  console.log("✓ web env: API URL and WorkOS sign-in present and valid.");
 };
 
 if (import.meta.main) {

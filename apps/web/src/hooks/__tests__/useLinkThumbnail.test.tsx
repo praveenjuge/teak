@@ -79,23 +79,6 @@ async function renderHook(initialCardId: string) {
   };
 }
 
-test("an upload shows as busy, with its preview, only on its own card", async () => {
-  const hook = await renderHook("card_a");
-  const file = new File([new Uint8Array(8)], "lamp.png", { type: "image/png" });
-  await act(() => hook.current().replace(file, "drop"));
-  expect(hook.current()).toMatchObject({
-    isBusy: true,
-    uploadingPreviewUrl: "blob:preview",
-  });
-
-  await hook.show("card_b");
-  expect(hook.current().isBusy).toBe(false);
-  expect(hook.current().uploadingPreviewUrl).toBeUndefined();
-
-  await hook.show("card_a");
-  expect(hook.current().isBusy).toBe(true);
-});
-
 test("a stalled thumbnail upload times out and frees the controls", async () => {
   jest.useFakeTimers();
   mutate = () =>

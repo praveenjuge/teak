@@ -1,29 +1,28 @@
 import {
   explainInvalidCardSource,
   normalizeCardSource,
-} from "@teak/convex/shared/cardSource";
-import { parseCardTitle } from "@teak/convex/shared/cardTitle";
-import { type CardType, isCardType } from "@teak/convex/shared/constants";
-import { MAX_FOLDERS_PER_CARD } from "@teak/convex/shared/folders";
+} from "@teak/shared/cardSource";
+import { parseCardTitle } from "@teak/shared/cardTitle";
+import { type CardType, isCardType } from "@teak/shared/constants";
+import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import {
   MARKDOWN_CONTENT_MAX_BYTES,
   MARKDOWN_CONTENT_TOO_LARGE_MESSAGE,
   markdownContentByteLength,
-} from "@teak/convex/shared/markdown";
-import { PUBLIC_API_CARD_TYPES } from "@teak/convex/shared/publicApiContract";
+} from "@teak/shared/markdown";
+import { PUBLIC_API_CARD_TYPES } from "@teak/shared/publicApiContract";
 import {
   CARD_TAG_ERROR_MESSAGES,
   MAX_TAG_NAME_LENGTH,
-} from "@teak/convex/shared/tags";
+} from "@teak/shared/tags";
 import {
   extractPaletteColors,
   MAX_PALETTE_COLORS,
-} from "@teak/convex/shared/utils/colorUtils";
-import { isSafeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
+} from "@teak/shared/utils/colorUtils";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 
-// The public API's write bodies, checked as `publicApi/http/payloads.ts` and
-// `publicApi/validation.ts` check them on Convex: each check returns why an
-// input is refused, or the cleaned value.
+// The public API's write bodies: each check returns why an input is
+// refused, or the cleaned value.
 
 const FILE_CARD_TYPES = ["image", "video", "audio", "document"] as const;
 const NOTES_MAX_BYTES = 256 * 1024;

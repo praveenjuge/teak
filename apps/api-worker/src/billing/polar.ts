@@ -9,12 +9,9 @@ import { decodeRow, encodeDocument, type Row } from "../copy/codec";
 import { globalStore } from "../copy/store";
 import { codecFor, copySpec } from "../copy/tables";
 
-// Polar, as Teak's billing uses it (`billing/polar.ts`, the @convex-dev/polar
-// component): the API client, and the webhook that mirrors Polar's
-// subscriptions and products into D1 `billing_subscriptions` and
-// `billing_products`, in the component's row shapes, so the plan reads
-// (src/reads/account/profile.ts) and the account copy see the same rows
-// Convex keeps.
+// Polar, as Teak's billing uses it: the API client, and the webhook that
+// mirrors Polar's subscriptions and products into D1 `billing_subscriptions`
+// and `billing_products` for the plan reads (src/reads/account/profile.ts).
 
 /** Polar calls a request may wait on (`POLAR_TIMEOUT_MS`). */
 const POLAR_TIMEOUT_MS = 15_000;
@@ -178,7 +175,7 @@ export const productRow = (product: Product) => ({
   })),
 });
 
-/** JSON-safe: drops the `undefined` fields Convex would store as missing. */
+/** JSON-safe: drops `undefined` fields, so they are stored as missing. */
 const plain = (value: unknown) =>
   JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 

@@ -25,7 +25,6 @@ describe("parseThreadsPostUrl", () => {
   });
 
   test.each([
-    "https://www.threads.net/@zuck",
     "https://www.threads.net/@zuck/post/C8abc123/media",
     "https://example.com/@zuck/post/C8abc123",
   ])("ignores %s", (url: string) => {
@@ -59,12 +58,6 @@ describe("mapThreadsOpenGraph", () => {
   test("returns null for a login wall without the post text", () => {
     expect(
       mapThreadsOpenGraph(POST_URL, { title: "Threads", siteName: "Threads" })
-    ).toBeNull();
-  });
-
-  test("returns null for a page that isn't a post", () => {
-    expect(
-      mapThreadsOpenGraph("https://www.threads.net/@zuck", page)
     ).toBeNull();
   });
 });

@@ -1,10 +1,13 @@
 #!/usr/bin/env bun
 // `bun run e2e`: starts this checkout's local stack (scripts/dev/local-stack),
-// warms it up, runs the Chromium and WebKit suites (or the e2e arguments
-// given), and stops it. `bun run e2e:stack` (`stack`) only runs the stack.
+// warms it up while it builds the browser extension, runs the Chromium,
+// extension and WebKit suites (or the e2e arguments given), and stops it.
+// `bun run e2e:stack` (`stack`) only runs the stack.
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { runLocalStack } from "@teak/scripts/dev/local-stack/run";
+import { buildExtension } from "../config/extension";
+import { env as stackEnv } from "../helpers/env";
 
 const TESTS = join(import.meta.dir, "../..");
 const stackOnly = process.argv[2] === "stack";
@@ -18,8 +21,10 @@ const runs: string[][] =
     ? [e2eArgs]
     : [
         ["--config", "e2e.config.ts"],
+        ["--config", "e2e.extension.config.ts"],
         ["--config", "e2e.webkit.config.ts"],
       ];
+const EXTENSION_CONFIG = "e2e.extension.config.ts";
 
 const e2e = (args: string[], env: NodeJS.ProcessEnv) =>
   new Promise<number>((resolve) => {
@@ -32,7 +37,17 @@ const e2e = (args: string[], env: NodeJS.ProcessEnv) =>
   });
 
 const suite = async (env: NodeJS.ProcessEnv): Promise<number> => {
+  const extensionBuild = runs.some((args) => args.includes(EXTENSION_CONFIG))
+    ? buildExtension(stackEnv.apiUrl).then(
+        () => 0,
+        (error: unknown) => {
+          console.error(error);
+          return 1;
+        }
+      )
+    : Promise.resolve(0);
   let exitCode = await e2e(["--config", "e2e.warmup.config.ts"], env);
+  exitCode ||= await extensionBuild;
   if (exitCode === 0) {
     for (const args of runs) {
       const code = await e2e(args, env);

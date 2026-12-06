@@ -1,6 +1,6 @@
-import { api } from "@teak/convex";
-import { tagKey } from "@teak/convex/shared/tags";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
+import { tagKey } from "@teak/shared/tags";
 import {
   memo,
   type ReactNode,

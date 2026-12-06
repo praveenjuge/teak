@@ -1,16 +1,13 @@
-import type {
-  SignupMethod,
-  SignupPlatform,
-} from "@teak/convex/shared/analytics";
+import type { SignupMethod, SignupPlatform } from "@teak/shared/analytics";
 import type { NewAccount } from "../../auth/bootstrap";
 import { vaultSetups } from "../../vault/schema";
 import type { WriteContext } from "../context";
 import { insertDispatch, queueBackendEvent } from "../outbox";
 
 // A new account's first write in its vault (`linkWorkosUser`'s tail):
-// `startVaultSetup`, `queueUserCreated`, and the onboarding cards Convex's
-// `createDefaultCardsForUser` adds once the Core Worker has stored their
-// files. Those go through the outbox (src/background/onboarding.ts).
+// `startVaultSetup`, `queueUserCreated`, and the onboarding cards, added once
+// the Core Worker has stored their files. Those go through the outbox
+// (src/background/onboarding.ts).
 
 /**
  * `isInternalAccount`: Teak's E2E accounts and the addresses or `@domain`s

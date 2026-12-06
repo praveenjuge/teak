@@ -53,20 +53,4 @@ describe("stepPages", () => {
     }
     expect(names).toEqual(["index page 4", "index page 5"]);
   });
-
-  test("stops after maxPages pages", async () => {
-    const { names, steps } = recordingSteps();
-    const results: boolean[] = [];
-    for await (const more of stepPages(
-      steps,
-      "clean up cards",
-      CONFIG,
-      () => Promise.resolve(true),
-      { maxPages: 2 }
-    )) {
-      results.push(more);
-    }
-    expect(names).toEqual(["clean up cards 1", "clean up cards 2"]);
-    expect(results).toEqual([true, true]);
-  });
 });

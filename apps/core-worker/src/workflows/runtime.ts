@@ -1,18 +1,18 @@
 import type { WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
-import { internal } from "@teak/convex/_generated/api";
 import type {
   WorkflowCompletionStatus,
   WorkflowOriginParams,
 } from "@teak/files-protocol";
-import {
-  type ConvexRpc,
-  createWorkflowRpc,
-  type TeakApiGatewayEnv,
-} from "../convexRpc";
+import { rpc } from "@teak/shared/appApi";
 import { errorMessage } from "../errors";
 import type { FilesOpsEnv } from "../ops";
 import type { TelemetryEnvVars } from "../telemetry";
+import {
+  createWorkflowRpc,
+  type TeakApiGatewayEnv,
+  type WorkflowRpc,
+} from "../workflowRpc";
 
 export interface BackgroundEnv
   extends FilesOpsEnv,
@@ -48,20 +48,17 @@ export interface WorkflowRun<Params> {
   step: Steps;
 }
 
-/** Only the origin fields of a run's params: a Convex deployment or a vault. */
+/** Only the origin field of a run's params: its vault. */
 export const workflowOrigin = (
   params: WorkflowOriginParams
-): WorkflowOriginParams =>
-  params.vault === undefined
-    ? { convexSiteUrl: params.convexSiteUrl }
-    : { vault: params.vault };
+): WorkflowOriginParams => ({ vault: params.vault });
 
-export const convexFor = (
+export const gatewayFor = (
   env: BackgroundEnv,
   params: WorkflowOriginParams
-): ConvexRpc => createWorkflowRpc(env, workflowOrigin(params));
+): WorkflowRpc => createWorkflowRpc(env, workflowOrigin(params));
 
-export const CONVEX_STEP: StepConfig = {
+export const GATEWAY_STEP: StepConfig = {
   retries: { backoff: "exponential", delay: "5 seconds", limit: 8 },
   timeout: "2 minutes",
 };
@@ -124,7 +121,7 @@ export const NO_RETRY = (
 export const runReported = async <T>(
   run: WorkflowRun<unknown>,
   body: () => Promise<T>,
-  convex: ConvexRpc = convexFor(run.env, run.params)
+  gateway: WorkflowRpc = gatewayFor(run.env, run.params)
 ): Promise<T> => {
   const report = async (status: WorkflowCompletionStatus, error?: string) => {
     try {
@@ -132,7 +129,7 @@ export const runReported = async <T>(
         `report ${status}`,
         { retries: { backoff: "exponential", delay: "10 seconds", limit: 6 } },
         async () => {
-          await convex.mutation(internal.workflowDispatch.complete, {
+          await gateway.mutation(rpc.workflowDispatch.complete, {
             instanceId: run.instanceId,
             status,
             ...(error ? { error: error.slice(0, 300) } : {}),

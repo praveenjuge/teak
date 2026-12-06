@@ -1,29 +1,28 @@
+import type {
+  FunctionRef,
+  FunctionResult,
+  OptionalRestArgs,
+} from "@teak/shared/appApi";
 import {
   APP_API_FUNCTIONS,
   type AppApiFunctionName,
   appApiPath,
-} from "@teak/convex/shared/appApiContract";
+} from "@teak/shared/appApiContract";
+import { AppError } from "@teak/shared/appError";
 import {
-  type FunctionReference,
-  type FunctionReturnType,
-  getFunctionName,
-  type OptionalRestArgs,
-} from "convex/server";
-import {
-  ConvexError,
-  convexToJson,
+  fromWireJson,
   type JSONValue,
-  jsonToConvex,
+  toWireJson,
   type Value,
-} from "convex/values";
+} from "@teak/shared/wireValue";
 import { appApiBase } from "./public-env";
 
 /**
  * The web app's one way to the backend: `POST /app/<module>/<name>` with
  * the function's arguments, signed in with the AuthKit session
- * (`packages/convex/shared/appApiContract.ts`). It answers with the
- * function's own result, and fails as the Convex client did: a function's
- * `ConvexError` arrives with its data, anything else as a plain `Error`.
+ * (`packages/shared/appApiContract.ts`). It answers with the
+ * function's own result, or fails: a function's `AppError` arrives with its
+ * data, anything else as a plain `Error`.
  */
 
 /** The session's access token, or null when signed out. */
@@ -73,10 +72,10 @@ const appApiUrl = (base: string, name: string): string => {
 };
 
 /** A function to run: its reference or its name ("cards:getCard"). */
-export type AppFunction = FunctionReference<"query" | "mutation" | "action">;
+export type AppFunction = FunctionRef<"query" | "mutation" | "action">;
 
 export const functionNameOf = (fn: AppFunction | string): string =>
-  typeof fn === "string" ? fn : getFunctionName(fn);
+  typeof fn === "string" ? fn : fn;
 
 interface AppErrorBody {
   code?: string;
@@ -95,7 +94,7 @@ const readErrorBody = async (response: Response): Promise<AppErrorBody> => {
 const failureOf = (status: number, body: AppErrorBody): Error =>
   body.data === undefined
     ? new Error(body.error ?? `The request failed (${status})`)
-    : new ConvexError(jsonToConvex(body.data) as Value);
+    : new AppError(fromWireJson(body.data) as Value);
 
 const post = (
   url: string,
@@ -119,7 +118,7 @@ export interface CallOptions {
 }
 
 // The function each failure came from, so a screen's error boundary can
-// catch failures of its own read (Convex put the name in the message).
+// catch failures of its own read.
 const failedFunctions = new WeakMap<object, string>();
 
 /** The app function a failure from `callAppFunction` came from. */
@@ -132,7 +131,7 @@ export const failedFunctionOf = (error: unknown): string | undefined =>
 export function callAppFunction<Fn extends AppFunction>(
   fn: Fn,
   ...args: OptionalRestArgs<Fn>
-): Promise<FunctionReturnType<Fn>>;
+): Promise<FunctionResult<Fn>>;
 export function callAppFunction<Result = unknown>(
   fn: string,
   args?: Record<string, unknown>,
@@ -158,11 +157,11 @@ export async function callAppFunction(
 const requestFor = (name: string, args: Record<string, unknown>) => {
   const base = appApiBase();
   if (!base) {
-    throw new Error("Missing VITE_PUBLIC_CONVEX_SITE_URL (run: bun run setup)");
+    throw new Error("Missing VITE_PUBLIC_API_URL (run: bun run setup)");
   }
   return {
     url: appApiUrl(base, name),
-    body: JSON.stringify(convexToJson(args as Value)),
+    body: JSON.stringify(toWireJson(args as Value)),
   };
 };
 
@@ -170,7 +169,7 @@ const resultOf = async (response: Response): Promise<unknown> => {
   if (!response.ok) {
     throw failureOf(response.status, await readErrorBody(response));
   }
-  return jsonToConvex((await response.json()) as JSONValue);
+  return fromWireJson((await response.json()) as JSONValue);
 };
 
 async function run(
@@ -206,7 +205,7 @@ export function callAppFunctionAs<Fn extends AppFunction>(
   token: string | null,
   fn: Fn,
   ...args: OptionalRestArgs<Fn>
-): Promise<FunctionReturnType<Fn>>;
+): Promise<FunctionResult<Fn>>;
 export async function callAppFunctionAs(
   token: string | null,
   fn: AppFunction,

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { api } from "@teak/convex";
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import { api } from "@teak/shared/appApi";
+import type { Doc } from "@teak/shared/model";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";

@@ -1,19 +1,19 @@
 /**
- * Every value from `packages/convex/shared` that the Apple and Android apps
+ * Every value from `packages/shared` that the Apple and Android apps
  * read. Both apps generate their constants from this one manifest, so a value
  * either app uses reaches both:
  *   bun --no-env-file run apps/apple/scripts/shared-constants.ts --write
  *   bun --no-env-file run apps/android/scripts/shared-constants.ts --write
  */
 import {
-  bulkCardActionValidator,
+  BULK_CARD_ACTIONS,
   MAX_BULK_CARD_IDS,
-} from "../../packages/convex/shared/bulkCardActions";
+} from "@teak/shared/bulkCardActions";
 import {
   CARD_LINK_PATTERN,
   CARD_LINK_TITLE_MAX_LENGTH,
   MAX_CARD_LINKS,
-} from "../../packages/convex/shared/cardLinks";
+} from "@teak/shared/cardLinks";
 import {
   CARD_ERROR_MESSAGES,
   CARD_TYPE_LABELS,
@@ -28,39 +28,39 @@ import {
   VISUAL_STYLE_ALIAS_MAP,
   VISUAL_STYLE_LABELS,
   VISUAL_STYLE_TAXONOMY,
-} from "../../packages/convex/shared/constants";
+} from "@teak/shared/constants";
 import {
   FILE_FORMATS,
   GENERIC_MIME_TYPES,
   MAX_FILE_NAME_LENGTH,
   MAX_FILE_SIZE,
-} from "../../packages/convex/shared/fileFormats";
-import { FOLDER_ERROR_MESSAGES } from "../../packages/convex/shared/folders";
+} from "@teak/shared/fileFormats";
+import { FOLDER_ERROR_MESSAGES } from "@teak/shared/folders";
 import {
   ACTIONABLE_LINK_CATEGORIES,
   LINK_CATEGORY_DONE_VERB,
-} from "../../packages/convex/shared/linkCategories";
-import { MARKDOWN_CONTENT_MAX_BYTES } from "../../packages/convex/shared/markdown";
-import { SEARCH_TOKEN_TRIM_CHARACTERS } from "../../packages/convex/shared/search/constants";
+} from "@teak/shared/linkCategories";
+import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
+import { SEARCH_TOKEN_TRIM_CHARACTERS } from "@teak/shared/search/constants";
 import {
   CARD_TYPE_ALIASES,
   SEARCH_IS_WORDS,
   SEARCH_QUALIFIER_KEYS,
-} from "../../packages/convex/shared/search/qualifiers";
+} from "@teak/shared/search/qualifiers";
 import {
   SEARCH_EXCLUDE_HINTS,
   SEARCH_IS_OPTIONS,
   SEARCH_OR_HINT,
   SEARCH_QUALIFIER_HINTS,
   SEARCH_SUGGESTION_GROUP_MESSAGE_KEYS,
-} from "../../packages/convex/shared/search/suggestionHints";
+} from "@teak/shared/search/suggestionHints";
 import {
   HIDDEN_TAG_KEYS,
   MAX_BULK_TAGS,
   MAX_TAG_KEY_LENGTH,
   MAX_TAG_NAME_LENGTH,
   TAG_ERROR_MESSAGES,
-} from "../../packages/convex/shared/tags";
+} from "@teak/shared/tags";
 import { VECTOR_QUERY_MAX_CHARS } from "../../packages/files-protocol/src/embeddings";
 import {
   LOCALE_NAMES,
@@ -69,7 +69,7 @@ import {
 
 /**
  * The swatch each color filter shows. The web shows colors by name only, so
- * the native apps keep this table here rather than in `packages/convex/shared`.
+ * the native apps keep this table here rather than in `packages/shared`.
  */
 export const COLOR_HUE_SWATCHES: Record<ColorHueBucket, string> = {
   red: "#EF4444",
@@ -117,9 +117,7 @@ export const buildNativeConstants = () => ({
   hiddenTagKeys: [...HIDDEN_TAG_KEYS],
   linkCategoryDoneVerbs: sortedRecord(LINK_CATEGORY_DONE_VERB),
   actionableLinkCategories: [...ACTIONABLE_LINK_CATEGORIES].sort(),
-  bulkCardActions: bulkCardActionValidator.members.map(
-    (member) => member.value
-  ),
+  bulkCardActions: [...BULK_CARD_ACTIONS],
   visualStyles: [...VISUAL_STYLE_TAXONOMY],
   visualStyleLabels: VISUAL_STYLE_LABELS,
   visualStyleAliases: sortedRecord(VISUAL_STYLE_ALIAS_MAP),

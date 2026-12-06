@@ -22,7 +22,7 @@ interface AppEnv {
   Variables: { claims: JWTPayload; session: WorkosSession };
 }
 
-/** Every error answers `{ code, error }`, as Convex's API does. */
+/** Every error answers `{ code, error }`. */
 const ErrorBody = z
   .object({ code: z.string(), error: z.string() })
   .openapi("Error");
@@ -101,8 +101,7 @@ export interface AppOptions {
 
 /**
  * Checks the request's AuthKit session. `required`, a request without a
- * valid one is refused; otherwise it goes on signed out, as Convex runs an
- * app function for a caller it can't verify.
+ * valid one is refused; otherwise it goes on signed out.
  */
 const checkSession =
   (

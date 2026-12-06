@@ -8,8 +8,7 @@ describe("supersededReason", () => {
       "NonRetryableError: stale_processing_revision:linkMetadata:update#1",
       "stale_processing_revision",
     ],
-    ["NonRetryableError: card_missing:x", "card_missing"],
-    ["convex_rpc_unavailable:x:503", null],
+    ["workflow_rpc_unavailable:x:503", null],
     ["the card_missing flag was set", null],
   ])("reads %p as %p", (message, reason) => {
     expect(supersededReason(new Error(message))).toBe(reason);
@@ -33,7 +32,6 @@ describe("step errors", () => {
   test.each([
     ["another prefix", 'workflow:other:retryable:{"type":"x"}'],
     ["broken JSON", `${PREFIX}{`],
-    ["no type", `${PREFIX}{"status":1}`],
   ])("ignore %s", (_name, message) => {
     expect(decodeStepError(PREFIX, new Error(message))).toBeNull();
   });

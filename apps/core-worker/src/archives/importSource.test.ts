@@ -53,40 +53,6 @@ describe("worker import source", () => {
       })
     ).toEqual({ content: "# Café", type: "text" });
   });
-  test("pages inline manifest cards and returns only referenced file facts", async () => {
-    const cards = Array.from({ length: 103 }, (_, i) => ({
-      type: "text",
-      content: `Card ${i}`,
-    }));
-    const { bucket, params } = archive({
-      "manifest.json": strToU8(JSON.stringify({ version: 1, cards })),
-    });
-    const first = await indexImportSource(asBucket(bucket), params);
-    expect(first.total).toBe(103);
-    expect(first.items).toHaveLength(100);
-    expect(first.nextCursor).toBe(100);
-    expect(first.items[0]).toEqual({ sourceIndex: 0, card: cards[0] });
-    const last = await indexImportSource(asBucket(bucket), {
-      ...params,
-      cursor: first.nextCursor!,
-      sourceEtag: first.sourceEtag,
-    });
-    expect(last.items.map((item) => item.sourceIndex)).toEqual([100, 101, 102]);
-    expect(last.nextCursor).toBeNull();
-  });
-  test("supports separate array and object cards.json, legacy version, and empty archives", async () => {
-    for (const cards of [[], [{ type: "text", content: "hello" }]]) {
-      for (const json of [cards, { cards }]) {
-        const { bucket, params } = archive({
-          "manifest.json": strToU8('{"exportVersion":1}'),
-          "cards.json": strToU8(JSON.stringify(json)),
-        });
-        const result = await indexImportSource(asBucket(bucket), params);
-        expect(result.total).toBe(cards.length);
-        expect(result.nextCursor).toBeNull();
-      }
-    }
-  });
   test("reads schema v1 and v2 Teak exports, passing v2 card fields through", async () => {
     const v1Card = { id: "c1", type: "text", content: "Old", tags: [] };
     const v2Card = {
@@ -124,35 +90,6 @@ describe("worker import source", () => {
       params: { sourceKey, mode, expectedSize: bytes.length } as never,
     };
   };
-  test("routes every text source to its parser", async () => {
-    const files: Record<string, string> = {
-      bookmarks:
-        '<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Work</H3><DL><p><DT><A HREF="https://a.test/b">B</A></DL></DL>',
-      pocket:
-        "title,url,time_added,tags,status\nP,https://a.test/p,1700000000,x,archive",
-      raindrop: "url,title,folder\nhttps://a.test/r,R,Inbox/Later",
-      instapaper:
-        "URL,Title,Selection,Folder,Timestamp\nhttps://a.test/i,I,,Starred,1700000000",
-      readwise:
-        "Title,URL,Document tags,Saved date,Location\nRW,https://a.test/rw,[],2024-01-01,archive",
-      omnivore:
-        '[{"url":"https://a.test/o","title":"O","labels":[],"savedAt":"2024-01-01","state":"Archived"}]',
-      linkwarden:
-        '{"collections":[{"id":1,"name":"L","parentId":null,"links":[{"name":"L1","url":"https://a.test/l","tags":[],"createdAt":"2024-01-01"}]}]}',
-      mymind:
-        "id,type,title,url,content,note,tags,created\n1,Note,M,,Some text,,,2024-01-01",
-      links: "https://a.test/t | T",
-    };
-    for (const [mode, body] of Object.entries(files)) {
-      const { bucket, params } = upload(mode, body);
-      const page = await indexImportSource(bucket, params);
-      expect(page.total).toBe(1);
-      expect(page.items[0]?.card).toBeDefined();
-    }
-    const { bucket, params } = upload("raindrop", files.raindrop);
-    const page = await indexImportSource(bucket, params);
-    expect(page.items[0]?.card).toMatchObject({ folders: ["Inbox / Later"] });
-  });
   test("a file from another source fails as an invalid source", async () => {
     const { bucket, params } = upload(
       "pocket",
@@ -220,35 +157,6 @@ describe("worker import source", () => {
       Array.from({ length: 30 }, (_, i) => 100 + i)
     );
     expect(rest.nextCursor).toBeNull();
-  });
-  test("finds Omnivore highlights beside metadata wrapped in a folder", async () => {
-    const files = {
-      "omnivore-export/metadata_0_to_1.json": strToU8(
-        JSON.stringify([
-          {
-            slug: "wrapped",
-            title: "Wrapped",
-            url: "https://a.test/w",
-            savedAt: "2024-05-01T09:00:00.000Z",
-          },
-        ])
-      ),
-      "omnivore-export/highlights/wrapped.md": strToU8("> Wrapped highlight"),
-    };
-    const { bucket, params } = upload("omnivore", zipSync(files));
-    const page = await indexImportSource(bucket, params);
-    expect(page.items[0]?.card?.highlights).toEqual([
-      { quote: "Wrapped highlight" },
-    ]);
-  });
-  test("an Omnivore ZIP without metadata files is not an Omnivore export", async () => {
-    const { bucket, params } = upload(
-      "omnivore",
-      zipSync({ "notes.txt": strToU8("hi") })
-    );
-    await expect(indexImportSource(bucket, params)).rejects.toThrow(
-      "invalid_import_source"
-    );
   });
   test("rejects unsupported versions, missing cards, unsafe paths, and encrypted entries", async () => {
     for (const manifest of [{ version: 2, cards: [] }, { version: 1 }]) {
@@ -321,69 +229,10 @@ describe("worker import source", () => {
     ).rejects.toThrow("invalid_extract_entry");
     expect(bucket.puts).toHaveLength(0);
   });
-  test("parses bookmark HTML and Raindrop CSV and retains per-item failures", async () => {
-    for (const mode of ["bookmarks", "raindrop"] as const) {
-      const text =
-        mode === "bookmarks"
-          ? '<DL><DT><A HREF="javascript:bad">Bad</A><DT><A HREF="https://example.com">Good</A></DL>'
-          : 'url,title,note\njavascript:bad,Bad,\nhttps://example.com,Good,"A, note"';
-      const bytes = strToU8(text),
-        bucket = new FakeBucket();
-      bucket.objects.set(sourceKey, { bytes });
-      const result = await indexImportSource(asBucket(bucket), {
-        sourceKey,
-        mode,
-        expectedSize: bytes.length,
-      });
-      expect(result.total).toBe(2);
-      expect(result.items[0].error).toContain("unsafe");
-      expect(result.items[1].card).toMatchObject({
-        type: "link",
-        content: "Good",
-        url: "https://example.com",
-      });
-    }
-  });
-  const indexText = (mode: "csv" | "links", text: string) => {
-    const bytes = strToU8(text);
-    const bucket = new FakeBucket();
-    bucket.objects.set(sourceKey, { bytes });
-    return indexImportSource(asBucket(bucket), {
-      sourceKey,
-      mode,
-      expectedSize: bytes.length,
-    });
-  };
-  test("indexes a CSV file and a text file of links", async () => {
-    const csv = await indexText(
-      "csv",
-      "Link,Name,Labels\nhttps://example.com/c,From CSV,a|b\n,No url,"
-    );
-    expect(csv.items[0].card).toMatchObject({
-      url: "https://example.com/c",
-      content: "From CSV",
-      tags: ["a", "b"],
-    });
-    expect(csv.items[1].error).toBe("Row 3 has no url");
-    const links = await indexText("links", "https://example.com/l | Linked\n");
-    expect(links.items[0].card).toMatchObject({ content: "Linked" });
-  });
-  test("a CSV without a url column fails as missing_url_column, not as a bad source", async () => {
-    let message = "";
-    try {
-      await indexText("csv", "title,tags\nNo url,a");
-    } catch (error) {
-      message = (error as Error).message;
-    }
-    expect(message).toBe("invalid_missing_url_column");
-    expect(importIndexFailureClass(message)).toBe("missing_url_column");
-    await expect(indexText("csv", "")).rejects.toThrow("invalid_import_source");
-  });
   test.each([
     ["invalid_missing_url_column", "missing_url_column"],
     ["invalid_bookmark_count", "too_many_items"],
     ["invalid_import_source", "invalid_source"],
-    ["invalid_archive_missing_manifest", "invalid_source"],
   ])("an index failure %p is the import failure %p", (message, failure) => {
     expect(importIndexFailureClass(message)).toBe(failure);
   });

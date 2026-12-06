@@ -19,12 +19,15 @@
     "../apps/android/scripts/*.ts",
     "../apps/android/tests/*.ts"
   ],
-  // These import Core Worker modules typed against the Workers runtime, whose
-  // globals clash with Bun's; apps/core-worker's typecheck covers those modules.
+  // These import Core Worker or teak-api modules typed against the Workers
+  // runtime, whose globals clash with Bun's; apps/core-worker's and
+  // apps/api-worker's typechecks cover those modules.
   "exclude": [
     "node_modules",
     "clef-eval/run.ts",
     "cloudflare/cloudflare-waf.ts",
-    "cloudflare/cloudflare-waf.test.ts"
+    "cloudflare/cloudflare-waf.test.ts",
+    "repo/seed-packs-docs.test.ts",
+    "repo/verify-feature-map.test.ts"
   ]
 }

@@ -1,5 +1,4 @@
-import type { api } from "@teak/convex";
-import type { FunctionReturnType } from "convex/server";
+import type { api, FunctionResult } from "@teak/shared/appApi";
 import {
   getUploadEtag,
   isAbortError,
@@ -12,7 +11,7 @@ const UPLOAD_CONCURRENCY = 3;
 
 /** The parts still to send, as `createImportUpload` plans them. */
 export type UploadPlan = Omit<
-  FunctionReturnType<typeof api.importUpload.createImportUpload>,
+  FunctionResult<typeof api.importUpload.createImportUpload>,
   "jobId"
 >;
 

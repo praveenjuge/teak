@@ -1,5 +1,5 @@
 import { validateOAuthUrl } from "teak-sdk";
-import { getApiUrl, getConvexSiteUrl } from "./env";
+import { getApiUrl } from "./env";
 
 const baseUrl = (url: string) => {
   const parsed = validateOAuthUrl(url, Boolean(import.meta.env.DEV));
@@ -9,14 +9,9 @@ const baseUrl = (url: string) => {
 /** The Teak API base URL: an origin, or an origin and a path such as `/api`. */
 export const teakSite = () => baseUrl(getApiUrl());
 
-/**
- * The deployment's Convex site URL: it names development storage, so a dev
- * build pointed at another API URL still finds its sign-in, and sign-ins
- * saved before `teakSite` moved to the API URL are bound to it.
- */
-export const convexSite = () => baseUrl(getConvexSiteUrl());
+/** Development builds keep each API's sign-in apart in storage. */
 export const siteStorageKey = (name: string) =>
-  import.meta.env.DEV ? `${name}:${convexSite()}` : name;
+  import.meta.env.DEV ? `${name}:${teakSite()}` : name;
 export const captureOwnerKey = () => siteStorageKey("teakOAuthOwner");
 
 export async function getCaptureOwner(): Promise<string | undefined> {

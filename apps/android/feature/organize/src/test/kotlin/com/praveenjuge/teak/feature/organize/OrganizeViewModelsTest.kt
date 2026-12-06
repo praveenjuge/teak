@@ -1,6 +1,6 @@
 package com.praveenjuge.teak.feature.organize
 
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.FolderKind
 import com.praveenjuge.teak.core.model.TagCount

@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import type { EditorLibrary } from "./editor-library";
 import { expect, test } from "./fixtures";

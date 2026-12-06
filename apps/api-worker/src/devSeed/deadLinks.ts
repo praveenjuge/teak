@@ -13,8 +13,7 @@ import {
   seedObjectKey,
 } from "./cards";
 
-// `dead-links` (Convex's `devSeed/deadLinks.ts`): link cards with archived
-// copies whose pages answer 404, 410, 403, 500, slowly or not at all, for the
+// `dead-links`: link cards with archived copies whose pages answer 404, 410, 403, 500, slowly or not at all, for the
 // dead-link fallback (`/open`). By default they point at public test
 // endpoints; an end-to-end run passes its own `origin`, a local server that
 // answers the same paths. The copies are small pages stored through the Core

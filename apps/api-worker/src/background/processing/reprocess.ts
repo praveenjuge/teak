@@ -1,7 +1,7 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import type { FilesImageRendition } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import { z } from "zod";
-import { convexId, ReadError } from "../../reads/appApi";
+import { documentId, ReadError } from "../../reads/appApi";
 import {
   tryResolveImageUrl,
   tryResolveObjectUrl,
@@ -97,8 +97,8 @@ const REPROCESS_REFUSAL_CODES = new Set([
 ]);
 
 /**
- * A refusal the app shows as it is, answered instead of thrown. As on
- * Convex, the write commits what it did before the refusal (a spent bucket).
+ * A refusal the app shows as it is, answered instead of thrown, so the
+ * write commits what it did before the refusal (a spent bucket).
  */
 const reprocessRefusal = (error: unknown) => {
   if (!(error instanceof ReadError)) {
@@ -128,7 +128,7 @@ const reprocessRefusal = (error: unknown) => {
 
 export const PROCESSING_APP_WRITES: AppWrites = {
   "cards:reprocessCard": appWrite(
-    z.strictObject({ cardId: convexId() }),
+    z.strictObject({ cardId: documentId() }),
     (ctx, { cardId }) => {
       try {
         return {
@@ -171,7 +171,7 @@ export const PROCESSING_ACCOUNT_WRITES: AccountWrites = {
   "cards:refreshCardMediaUrl": accountWrite(
     z.strictObject({
       key: z.string(),
-      cardId: convexId(),
+      cardId: documentId(),
       rendition: z.enum(["tiny", "compact", "grid", "detail"]).optional(),
     }),
     async (ctx, args) => {

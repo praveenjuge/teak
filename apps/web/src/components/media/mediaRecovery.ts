@@ -1,7 +1,7 @@
 import {
   type FilesImageRendition,
   parseFilesImagePath,
-} from "@teak/convex/shared/filesImages";
+} from "@teak/shared/filesImages";
 import { filesOrigins } from "@/lib/public-env";
 
 const RETRY_PARAM = "teak_retry";

@@ -1,6 +1,6 @@
 import { expect, mock, test } from "bun:test";
 
-mock.module("@teak/convex/shared/clientTelemetry", () => ({
+mock.module("@teak/shared/clientTelemetry", () => ({
   captureClientException: mock(),
 }));
 const { deleteAccountAndLeave, LEAVE_AFTER_DELETION_URL } = await import(

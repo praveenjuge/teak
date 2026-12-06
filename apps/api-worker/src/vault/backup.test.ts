@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { dueVaultSweeps } from "../background/sweeps";
-import { type ConvexDocument, encodeDocument } from "../copy/codec";
+import { encodeDocument, type StoredDocument } from "../copy/codec";
 import { codecFor, copySpec } from "../copy/tables";
 import { fakeBucket } from "../test/bucket";
 import { putVaultRows, wakeVault } from "../test/storage";
@@ -14,7 +14,7 @@ import type { UserVault } from "./userVault";
 
 const OWNER = "teak_backup_owner";
 
-const put = (db: Database, table: string, documents: ConvexDocument[]) => {
+const put = (db: Database, table: string, documents: StoredDocument[]) => {
   const spec = copySpec(table);
   if (!spec) {
     throw new Error(`not a copied table: ${table}`);

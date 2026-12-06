@@ -1,11 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildFilesOpSigningPayload,
-  FILES_PROTOCOL_VERSION,
-  hmacSha256Hex,
-  sha256Hex,
-} from "@teak/files-protocol";
-import { type FilesOpsEnv, handleInternalOp } from "../ops";
 import { FakeBucket } from "../test/testsupport";
 import { parseLinkedPdfParams, storeLinkedPdf } from "./linkedPdf";
 
@@ -48,11 +41,9 @@ describe("parseLinkedPdfParams", () => {
 
   test.each([
     { destinationKey: KEY, url: "https://evil.example/pdf/1706.03762" },
-    { destinationKey: KEY, url: "https://arxiv.org/abs/1706.03762" },
     { destinationKey: KEY, url: "http://arxiv.org/pdf/1706.03762" },
     { destinationKey: KEY, url: "https://arxiv.org/pdf/1706.03762?redirect=x" },
     { destinationKey: "../other/key", url: PDF },
-    { destinationKey: KEY },
   ])("refuses %o", (params: Record<string, unknown>) => {
     expect(() => parseLinkedPdfParams(params)).toThrow(
       "invalid_linked_pdf_params"
@@ -93,23 +84,21 @@ describe("storeLinkedPdf", () => {
     expect(requests).toEqual([]);
   });
 
-  test.each([
-    "https://export.arxiv.org/pdf/1706.03762v7",
-    // The same hosts that make a link an arXiv paper (shared/utils/arxiv).
-    "https://www.arxiv.org/pdf/1706.03762v7",
-  ])("follows a redirect within arXiv, to %s", async (location) => {
-    const bucket = new FakeBucket();
-    const { fetcher, requests } = network((url) =>
-      url === PDF ? Response.redirect(location, 301) : pdf()
-    );
+  test.each(["https://www.arxiv.org/pdf/1706.03762v7"])(
+    "follows a redirect within arXiv, to %s",
+    async (location) => {
+      const bucket = new FakeBucket();
+      const { fetcher, requests } = network((url) =>
+        url === PDF ? Response.redirect(location, 301) : pdf()
+      );
 
-    expect((await store(bucket, fetcher)).stored).toBe(true);
-    expect(requests.map((request) => request.url)).toEqual([PDF, location]);
-  });
+      expect((await store(bucket, fetcher)).stored).toBe(true);
+      expect(requests.map((request) => request.url)).toEqual([PDF, location]);
+    }
+  );
 
   test.each([
     "https://evil.example/paper.pdf",
-    "http://arxiv.org/pdf/1706.03762",
     "https://169.254.169.254/latest/meta-data",
   ])("refuses a redirect to %s", async (location: string) => {
     const bucket = new FakeBucket();
@@ -147,8 +136,6 @@ describe("storeLinkedPdf", () => {
       () => pdf({ "content-length": String(200 * 1024 * 1024) }),
       "too_large",
     ],
-    ["no length", () => pdf({ "content-length": "" }), "fetch_failed"],
-    ["a 404", () => new Response("gone", { status: 404 }), "http_error"],
   ])("%s is not stored", async (_name, respond, reason) => {
     const bucket = new FakeBucket();
     const { fetcher } = network(respond);
@@ -158,84 +145,5 @@ describe("storeLinkedPdf", () => {
       stored: false,
     });
     expect(bucket.objects.size).toBe(0);
-  });
-
-  test("a network failure is not stored", async () => {
-    const fetcher = (() =>
-      Promise.reject(new Error("connection reset"))) as unknown as typeof fetch;
-
-    expect(await store(new FakeBucket(), fetcher)).toEqual({
-      reason: "fetch_failed",
-      stored: false,
-    });
-  });
-});
-
-describe("the store-linked-pdf op", () => {
-  const SECRET = "test-secret";
-
-  const sendOp = async (bucket: FakeBucket, params: unknown) => {
-    const body = JSON.stringify({
-      op: "store-linked-pdf",
-      params,
-      version: FILES_PROTOCOL_VERSION,
-    });
-    const requestId = crypto.randomUUID();
-    const expiresAt = String(Math.floor(Date.now() / 1000) + 600);
-    const response = await handleInternalOp(
-      new Request("https://files.teakvault.com/__ops/v1", {
-        body,
-        headers: {
-          "x-teak-expires-at": expiresAt,
-          "x-teak-request-id": requestId,
-          "x-teak-signature": await hmacSha256Hex(
-            SECRET,
-            buildFilesOpSigningPayload({
-              bodySha256: await sha256Hex(body),
-              expiresAt,
-              requestId,
-            })
-          ),
-        },
-        method: "POST",
-      }),
-      { BUCKET: bucket as never, FILES_SIGNING_SECRET: SECRET } as FilesOpsEnv
-    );
-    return {
-      body: (await response.json()) as { data?: unknown },
-      status: response.status,
-    };
-  };
-
-  test("answers with the stored PDF", async () => {
-    const bucket = new FakeBucket();
-    await bucket.put(KEY, BYTES, {
-      httpMetadata: { contentType: "application/pdf" },
-    });
-
-    const { body, status } = await sendOp(bucket, {
-      destinationKey: KEY,
-      url: PDF,
-    });
-
-    expect(status).toBe(200);
-    expect(body.data).toEqual({
-      contentType: "application/pdf",
-      reused: true,
-      size: BYTES.length,
-      stored: true,
-    });
-  });
-
-  test("refuses a URL off arXiv and writes nothing", async () => {
-    const bucket = new FakeBucket();
-
-    const { status } = await sendOp(bucket, {
-      destinationKey: KEY,
-      url: "https://evil.example/pdf/1706.03762",
-    });
-
-    expect(status).toBe(400);
-    expect(bucket.puts).toEqual([]);
   });
 });

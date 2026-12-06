@@ -1,7 +1,7 @@
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { z } from "zod";
 import { serializeExport } from "../../reads/account/v1";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import {
   DOWNLOAD_URL_TTL_SECONDS,
   exportDownloadUrl,
@@ -31,7 +31,7 @@ export const EXPORT_APP_WRITES: AppWrites = {
     startExportJob(ctx)
   ),
   "dataExport:cancelExport": appWrite(
-    z.strictObject({ jobId: convexId() }),
+    z.strictObject({ jobId: documentId() }),
     (ctx, { jobId }) => cancelExportJob(ctx, jobId)
   ),
 };
@@ -39,7 +39,7 @@ export const EXPORT_APP_WRITES: AppWrites = {
 export const EXPORT_ACCOUNT_WRITES: AccountWrites = {
   /** `readExportDownloadUrl`: a link for the advertised 15 minutes, or null. */
   "dataExport:getExportDownloadUrl": accountWrite(
-    z.strictObject({ jobId: convexId() }),
+    z.strictObject({ jobId: documentId() }),
     async (ctx, { jobId }) => {
       const { teakUserId } = requireOwner(ctx);
       const url = await exportDownloadUrl({ ...ctx.read, teakUserId }, jobId);

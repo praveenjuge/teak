@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { useEffect, useState } from "react";
 import { useQuery } from "@/lib/queryHooks";
 import { useNow } from "./useNow";

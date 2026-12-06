@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { workosResourcesFor } from "@teak/convex/shared/workosResources";
+import { workosResourcesFor } from "@teak/shared/workosResources";
 import type { AuthDiscovery } from "teak-sdk";
 import { env } from "../helpers/env";
 import { expect, test } from "../helpers/test";

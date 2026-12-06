@@ -1,6 +1,6 @@
 # Play Console answers
 
-These are the answers for Teak's App content forms in Play Console (Policy and programs → App content). Keep them true to the app: when the app starts collecting something new, update this file and the form together.
+Answers for Play Console's App content forms (Policy and programs → App content). Update this file and the form together when the app collects something new.
 
 ## App details
 
@@ -16,20 +16,20 @@ These are the answers for Teak's App content forms in Play Console (Policy and p
 
 ## Ads
 
-The app contains no ads.
+No ads.
 
 ## App access
 
-All functionality is behind sign-in, but anyone can create a free account in the app, so reviewers don't need a demo account (App Store review accepted the same). Choose "All or some functionality is restricted" and add one instruction with no username or password:
+Anyone can sign up free in the app, so reviewers need no demo account. Choose "All or some functionality is restricted" and add one instruction with no username or password:
 
 - **Name:** Create a free account
 - **Instructions:** "Tap Continue with Google and pick any Google account, or tap Register with Email, to create a free Teak account. The library then opens. Use the Add tab to save a note or link, record a voice memo or upload a photo. Share a link to Teak from Chrome to test the share sheet. Settings has Delete Account."
 
-If Google asks for credentials anyway, create a demo account with email sign-up on teakvault.com, add a few sample cards, and enter its email and password in the form only. Never commit them.
+If Google insists, create a demo account by email sign-up on teakvault.com, add a few cards, and enter its credentials only in the form.
 
 ## Content rating
 
-Use the IARC questionnaire:
+IARC questionnaire:
 
 - Category: Utility, Productivity, Communication, or Other.
 - Violence, sexuality, language, controlled substances and gambling: none.
@@ -50,7 +50,7 @@ No.
 
 - **In the app:** Settings, Delete Account. It asks you to type "delete account" to confirm.
 - **On the web:** https://app.teakvault.com, Settings, Delete account.
-- **Deletion link for the Data safety form:** https://teakvault.com/docs/delete-account. It has the steps for every app and an email option for people who can't sign in.
+- **Deletion link for the Data safety form:** https://teakvault.com/docs/delete-account.
 - **What happens:** the account, sign-in details, cards, tags and uploaded files are deleted, along with the PostHog usage events, crash reports and session recordings linked to the account, within the privacy policy's 30 days.
 
 ## Data safety
@@ -60,7 +60,7 @@ No.
 - **Collects or shares any of the required data types:** yes.
 - **All collected data is encrypted in transit:** yes (HTTPS and WSS only).
 - **Users can request that data be deleted:** yes, in the app and on the web.
-- **Shared with third parties:** none. Convex, WorkOS, Cloudflare and PostHog act as service providers on our behalf, which Play doesn't count as sharing.
+- **Shared with third parties:** none. WorkOS, Cloudflare and PostHog are service providers acting for Teak, which Play doesn't count as sharing.
 
 ### Data types collected
 
@@ -80,7 +80,7 @@ No.
 | App info and performance: Diagnostics | Yes | No | No | Analytics (stability) |
 | Device or other IDs | Yes | No | No | Analytics |
 
-PostHog processes the analytics rows. Release builds send app open and close events and crash reports, linked to the Teak account ID with the email address as a person property, plus a random install ID that PostHog creates before sign-in. No advertising ID or hardware identifiers.
+PostHog handles the analytics rows: app open and close events and crash reports, linked to the account ID (email as a person property) and a random pre-sign-in install ID. No advertising or hardware IDs.
 
 ### Not collected
 
@@ -104,18 +104,8 @@ No. Cards are stored until the person deletes them.
 - **`RECORD_AUDIO`:** asked for only when recording a voice memo.
 - **`CAMERA`:** asked for only when taking a photo from the Add screen.
 - **`POST_NOTIFICATIONS`:** asked for once before the first upload, to show upload progress.
-- **`FOREGROUND_SERVICE_DATA_SYNC`:** uploads a file the person chose, with a visible notification. In the Foreground service permissions form, the task is Network processing, "Other" (uploading or downloading), and the video is https://drive.google.com/file/d/1MYtPMeRMwYtlkYT1I_jqqHndZHfCRxPA/view. The video picks a file, allows notifications, and shows the "Saving to Teak" progress while Teak is in the background. It's shared as "anyone with the link can view" from hello@praveenjuge.com's Drive. Record a new one if the upload flow changes.
+- **`FOREGROUND_SERVICE_DATA_SYNC`:** uploads a file the person chose, with a visible notification. In the Foreground service permissions form, the task is Network processing, "Other" (uploading or downloading), and the video is https://drive.google.com/file/d/1MYtPMeRMwYtlkYT1I_jqqHndZHfCRxPA/view (shared "anyone with the link" from hello@praveenjuge.com's Drive; it picks a file, allows notifications, and shows "Saving to Teak" in the background). Re-record it if the upload flow changes.
 
 ## Store listing assets
 
-`store.config.json` holds the listing text (title, short and full description) and the release notes, and names the images in `listing/en-US/graphics/`:
-
-- `icon.png`, 512 × 512
-- `feature_graphic.png`, 1024 × 500
-- `phone-screenshots/`, five 1080 × 1920 phone screenshots, in order
-
-The feature graphic and screenshots come from the store images pipeline in
-`scripts/store-assets/README.md`. Each Android release publishes the text and
-any changed images (see `../release.md`), so edit them here, not in Play
-Console. Tablet screenshots (7-inch and 10-inch, at least one each) are still
-to come.
+`store.config.json` and `listing/en-US/graphics/` (`icon.png` 512 × 512, `feature_graphic.png` 1024 × 500, five 1080 × 1920 `phone-screenshots/`) are published by each release (`../release.md`); images come from `scripts/store-assets/README.md`. Tablet screenshots (7-inch and 10-inch) are still to come.

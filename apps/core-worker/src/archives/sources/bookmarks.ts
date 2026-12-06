@@ -1,6 +1,6 @@
-import type { ImportCardInput } from "@teak/convex/import/validate";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { MAX_IMPORT_CARDS } from "@teak/files-protocol";
+import type { ImportCardInput } from "@teak/shared/import/validate";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Parser } from "htmlparser2";
 import {
   cleanTags,

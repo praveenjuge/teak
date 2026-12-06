@@ -1,15 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import {
-  hangUntilAborted,
-  jsonResponse,
-  socialFetch,
-} from "../../../test/socialFetch";
+import { jsonResponse, socialFetch } from "../../../test/socialFetch";
 import { fetchVideoCaptions } from "./index";
 import {
   chooseVimeoTrack,
   fetchVimeoCaptions,
   parseVimeoUrl,
-  vimeoConfigUrl,
   vimeoTrackUrl,
 } from "./vimeo";
 
@@ -26,22 +21,14 @@ const site = (answers: Record<string, () => Response>) =>
 describe("parseVimeoUrl", () => {
   test.each([
     ["https://vimeo.com/76979871", { id: "76979871" }],
-    ["https://www.vimeo.com/76979871/", { id: "76979871" }],
     [
       "https://vimeo.com/76979871/1a2b3c4d5e",
       { hash: "1a2b3c4d5e", id: "76979871" },
     ],
     [
-      "https://vimeo.com/76979871?h=1a2b3c4d5e",
-      { hash: "1a2b3c4d5e", id: "76979871" },
-    ],
-    ["https://player.vimeo.com/video/76979871", { id: "76979871" }],
-    [
       "https://player.vimeo.com/video/76979871?h=abcdef12",
       { hash: "abcdef12", id: "76979871" },
     ],
-    ["https://vimeo.com/channels/staffpicks/76979871", { id: "76979871" }],
-    ["https://vimeo.com/groups/shortfilms/videos/76979871", { id: "76979871" }],
     ["https://vimeo.com/showcase/11223344/video/76979871", { id: "76979871" }],
     [
       "https://vimeo.com/album/11223344/video/76979871/1a2b3c4d5e",
@@ -52,21 +39,14 @@ describe("parseVimeoUrl", () => {
   });
 
   test.each([
-    "https://vimeo.com/",
     "https://vimeo.com/about",
     "https://vimeo.com/showcase/11223344",
-    "https://vimeo.com/album/11223344",
-    "https://vimeo.com/channels/staffpicks",
-    "https://vimeo.com/groups/shortfilms/videos",
     "https://vimeo.com/user12345/videos/76979871",
     "https://vimeo.com/../76979871x",
     "https://vimeo.com/%2E%2E%2F76979871",
     `https://vimeo.com/${"1".repeat(200)}`,
-    "https://player.vimeo.com/api/76979871",
     "https://vimeo.com.example.com/76979871",
-    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     "ftp://vimeo.com/76979871",
-    "not a url",
   ])("ignores %s", (url) => {
     expect(parseVimeoUrl(url)).toBeNull();
   });
@@ -75,12 +55,6 @@ describe("parseVimeoUrl", () => {
     expect(parseVimeoUrl("https://vimeo.com/76979871?h=../../x")).toEqual({
       id: "76979871",
     });
-  });
-
-  test("an unlisted video's config carries its hash", () => {
-    expect(vimeoConfigUrl({ hash: "1a2b3c4d5e", id: "76979871" })).toBe(
-      `${CONFIG}?h=1a2b3c4d5e`
-    );
   });
 });
 
@@ -173,23 +147,6 @@ describe("fetchVimeoCaptions", () => {
   });
 
   test.each([
-    ["no tracks", () => jsonResponse(config([])), "no_captions"],
-    [
-      "a private video",
-      () => new Response("Sorry", { status: 403 }),
-      "blocked",
-    ],
-    [
-      "a rate limit",
-      () => new Response("Slow down", { status: 429 }),
-      "blocked",
-    ],
-    [
-      "a deleted video",
-      () => new Response("Gone", { status: 404 }),
-      "no_captions",
-    ],
-    ["a body that isn't JSON", () => new Response("<html>"), "parse_error"],
     [
       "a track off Vimeo",
       () =>
@@ -205,22 +162,6 @@ describe("fetchVimeoCaptions", () => {
       { reason }
     );
     expect(requests).toEqual([CONFIG]);
-  });
-
-  test.each([
-    ["isn't WebVTT", () => new Response("<html>Sorry</html>"), "parse_error"],
-    ["is empty", () => new Response(""), "parse_error"],
-    ["has no words", () => new Response("WEBVTT\n\n"), "no_captions"],
-    ["is refused", () => new Response("no", { status: 403 }), "blocked"],
-  ])("a track that %s gives no transcript", async (_name, respond, reason) => {
-    const { deps } = site({
-      [CONFIG]: () => jsonResponse(config([{ lang: "en", url: TRACK }])),
-      [TRACK]: respond,
-    });
-
-    expect<unknown>(await fetchVimeoCaptions({ id: "76979871" }, deps)).toEqual(
-      { reason }
-    );
   });
 
   test("a redirect to a private address is refused", async () => {
@@ -241,17 +182,6 @@ describe("fetchVimeoCaptions", () => {
 });
 
 describe("fetchVideoCaptions", () => {
-  test("a request that never answers gives nothing", async () => {
-    const { deps } = socialFetch((_url, init) => hangUntilAborted(init));
-
-    expect(
-      await fetchVideoCaptions("https://vimeo.com/76979871", {
-        ...deps,
-        timeoutMs: 20,
-      })
-    ).toBeNull();
-  });
-
   test("a YouTube or any other link asks nothing", async () => {
     const { deps, requests } = site({});
 

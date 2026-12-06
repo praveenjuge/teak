@@ -1,7 +1,9 @@
 import { environment } from "@raycast/api";
 
 const DEFAULT_TEAK_DEV_APP_URL = "http://localhost:3000";
-const DEFAULT_TEAK_DEV_API_URL = "https://reminiscent-kangaroo-59.convex.site";
+// The main checkout's local teak-api (scripts/deployments.json); `bun run dev`
+// passes each checkout's own in TEAK_DEV_API_URL.
+const DEFAULT_TEAK_DEV_API_URL = "http://127.0.0.1:4104";
 
 const normalizeBaseUrl = (label: string, rawUrl: string): string => {
   let parsedUrl: URL;

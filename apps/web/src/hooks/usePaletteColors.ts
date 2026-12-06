@@ -1,9 +1,9 @@
-import type { Id } from "@teak/convex/_generated/dataModel";
+import { useTranslations } from "@teak/i18n/react";
+import type { Id } from "@teak/shared/model";
 import {
   normalizeHexColor,
   paletteColorFromHex,
-} from "@teak/convex/shared/utils/colorUtils";
-import { useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/utils/colorUtils";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";

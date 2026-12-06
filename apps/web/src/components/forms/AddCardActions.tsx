@@ -1,6 +1,6 @@
-import { captureEvent } from "@teak/convex/shared/analytics";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
 import { useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
+import { captureClientException } from "@teak/shared/clientTelemetry";
 import {
   createContext,
   type ReactNode,

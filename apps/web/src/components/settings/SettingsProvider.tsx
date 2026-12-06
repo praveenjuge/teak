@@ -1,10 +1,10 @@
 import { useLocation } from "@tanstack/react-router";
-import { api } from "@teak/convex";
-import { captureEvent } from "@teak/convex/shared/analytics";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
-import { getPolarPlanIds } from "@teak/convex/shared/polarPlans";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
+import { api } from "@teak/shared/appApi";
+import { captureClientException } from "@teak/shared/clientTelemetry";
+import { getPolarPlanIds } from "@teak/shared/polarPlans";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import {
   createContext,
   type ReactNode,

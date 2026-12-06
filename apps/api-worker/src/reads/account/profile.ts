@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { FREE_TIER_LIMIT } from "@teak/convex/shared/constants";
-import { isApprovedActiveSubscription } from "@teak/convex/shared/polarPlans";
-import { workosDisplayName } from "@teak/convex/shared/workosIds";
 import { DEFAULT_LOCALE, isSupportedLocale } from "@teak/i18n/locales";
+import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
+import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
+import { workosDisplayName } from "@teak/shared/workosIds";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import {
   billingCustomers,
@@ -39,7 +39,7 @@ export interface SubscriptionDoc {
 }
 
 /**
- * Deployment values Convex reads that `ReadEnv` doesn't name yet. The
+ * Deployment values account reads use that `ReadEnv` doesn't name yet. The
  * vault hands reads the Worker's whole env, so each is read when bound.
  */
 export const accountEnv = (ctx: Pick<ReadContext, "env">): ReadEnv => ctx.env;

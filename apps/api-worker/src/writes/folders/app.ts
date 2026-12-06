@@ -1,6 +1,6 @@
-import { FOLDER_COLORS } from "@teak/convex/shared/folders";
+import { FOLDER_COLORS } from "@teak/shared/folders";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { type AppWrites, appWrite } from "../appWrite";
 import {
   requireFolderForUser,
@@ -16,7 +16,7 @@ import { applyFolderMembershipToCards } from "./membership";
 import { undoFolderRuleRun } from "./rules";
 
 // The app API's folders mutations on teak-api (`folders.ts`), each with a
-// schema shaped as Convex's validator.
+// strict schema for its arguments.
 
 /** `folderColorValidator`. */
 const folderColor = z.enum(FOLDER_COLORS);
@@ -29,8 +29,8 @@ const folderRuleArgs = {
 };
 
 const folderCards = z.strictObject({
-  folderId: convexId(),
-  cardIds: z.array(convexId()),
+  folderId: documentId(),
+  cardIds: z.array(documentId()),
 });
 
 export const FOLDER_APP_WRITES: AppWrites = {
@@ -59,7 +59,7 @@ export const FOLDER_APP_WRITES: AppWrites = {
     (ctx, { folderId }) => deleteFolder(ctx, folderId)
   ),
   "folders:restoreFolder": appWrite(
-    z.strictObject({ folderId: convexId() }),
+    z.strictObject({ folderId: documentId() }),
     (ctx, { folderId }) => restoreFolder(ctx, folderId)
   ),
   "folders:addCardsToFolder": appWrite(folderCards, (ctx, args) =>
@@ -69,11 +69,11 @@ export const FOLDER_APP_WRITES: AppWrites = {
     applyFolderMembershipToCards(ctx, { ...args, action: "remove" })
   ),
   "folders:setCardFolders": appWrite(
-    z.strictObject({ cardId: convexId(), folderIds: z.array(convexId()) }),
+    z.strictObject({ cardId: documentId(), folderIds: z.array(documentId()) }),
     (ctx, { cardId, folderIds }) => setCardFolders(ctx, cardId, folderIds)
   ),
   "folders:undoFolderRuleRun": appWrite(
-    z.strictObject({ folderId: convexId(), runId: convexId() }),
+    z.strictObject({ folderId: documentId(), runId: documentId() }),
     (ctx, { folderId, runId }) => {
       requireFolderForUser(ctx, folderId);
       return undoFolderRuleRun(ctx, folderId, runId);

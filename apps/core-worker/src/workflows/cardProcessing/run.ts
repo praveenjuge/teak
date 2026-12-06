@@ -1,17 +1,17 @@
 import { NonRetryableError } from "cloudflare:workflows";
-import { internal } from "@teak/convex/_generated/api";
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/convex/shared/article";
 import {
   type CardProcessingParams,
   cardTypeStages,
 } from "@teak/files-protocol";
+import { rpc } from "@teak/shared/appApi";
+import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/shared/article";
+import type { Id } from "@teak/shared/model";
 import { errorMessage } from "../../errors";
 import { isSuperseded, rethrowSuperseded, supersededReason } from "../errors";
 import {
-  CONVEX_STEP,
   computedBackoff,
   exponentialStep,
+  GATEWAY_STEP,
   NO_RETRY,
   runReported,
   stepAttempts,
@@ -162,7 +162,7 @@ export const runCardProcessing = (
         throw error;
       }
     },
-    job.deps.convex
+    job.deps.gateway
   );
 };
 
@@ -185,7 +185,7 @@ const processCard = async (
 ): Promise<CardProcessingResult> => {
   const initial = await step.do(
     "load card",
-    CONVEX_STEP,
+    GATEWAY_STEP,
     async (): Promise<InitialFacts | null> => {
       const loaded = await loadCard(job);
       if (!loaded) {
@@ -235,11 +235,11 @@ const processCard = async (
     initial.classification ??
     (await step.do(
       "classify",
-      CONVEX_STEP,
+      GATEWAY_STEP,
       reported(
         "card.classification",
         "classification",
-        stepAttempts(CONVEX_STEP),
+        stepAttempts(GATEWAY_STEP),
         () => classifyCard(job)
       )
     ));
@@ -302,7 +302,7 @@ const processCard = async (
         job.refresh
           ? "keep link preview after refresh"
           : "save failed link preview",
-        CONVEX_STEP,
+        GATEWAY_STEP,
         () => saveFailedLinkPreview(job, failure)
       );
     }
@@ -348,10 +348,9 @@ const processCard = async (
         cardId: job.cardId,
         error: errorMessage(error),
       });
-      await step.do("mark renderables failed", CONVEX_STEP, async () => {
-        await job.deps.convex.mutation(
-          internal.workflows.steps.renderables.mutations
-            .markCardRenderablesFailed,
+      await step.do("mark renderables failed", GATEWAY_STEP, async () => {
+        await job.deps.gateway.mutation(
+          rpc.workflows.steps.renderables.mutations.markCardRenderablesFailed,
           { cardId: job.cardId, error: "thumbnail_generation_failed" },
           guardOf(job)
         );
@@ -510,7 +509,7 @@ const archivePageStep = async (
       error: errorMessage(error),
     });
     await step
-      .do("mark archive failed", CONVEX_STEP, () => markArchiveFailed(job))
+      .do("mark archive failed", GATEWAY_STEP, () => markArchiveFailed(job))
       .catch((markError: unknown) => {
         rethrowSuperseded(markError);
         return null;
@@ -541,7 +540,7 @@ const articleSteps = async (
       error: errorMessage(error),
     });
     await step
-      .do("mark article failed", CONVEX_STEP, () => markArticleFailed(job))
+      .do("mark article failed", GATEWAY_STEP, () => markArticleFailed(job))
       .catch((markError: unknown) => {
         rethrowSuperseded(markError);
         return null;

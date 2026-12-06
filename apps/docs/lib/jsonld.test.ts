@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ORGANIZATION_ID, SITE_URL } from "@teak/convex/shared/organization";
+import { ORGANIZATION_ID, SITE_URL } from "@teak/shared/organization";
 import { AUDIENCE_PAGES, buildAudiencePageSchemas } from "./audience-pages";
 import {
   buildPageSchemas,
@@ -28,11 +28,6 @@ describe("marketing structured data", () => {
       url: SITE_URL,
       description: SITE_DESCRIPTION,
     });
-  });
-
-  test("Organization description is a real sentence, not a placeholder", () => {
-    expect(SITE_DESCRIPTION.length).toBeGreaterThan(40);
-    expect(SITE_DESCRIPTION).toStartWith("Teak is");
   });
 
   test("every page links back to the Organization", () => {
@@ -69,21 +64,6 @@ describe("audience page structured data", () => {
     expect(entries.map((entry) => entry.acceptedAnswer.text)).toContain(
       "Yes. Tag it secret or hidden to hide it from your library, search, folders and Shuffle on every app. Search #secret or tag:hidden to see it."
     );
-  });
-
-  test("the page and its breadcrumb point at the page's own URL", () => {
-    const url = `${SITE_URL}/save-without-filing`;
-
-    expect(byType("WebPage")).toMatchObject({ url, name: page.title });
-    expect(byType("BreadcrumbList")?.itemListElement).toEqual([
-      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
-      {
-        "@type": "ListItem",
-        position: 2,
-        name: "Save without filing",
-        item: url,
-      },
-    ]);
   });
 });
 

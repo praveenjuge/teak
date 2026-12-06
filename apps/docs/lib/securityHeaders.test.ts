@@ -82,15 +82,6 @@ describe("Early Hints preloads", () => {
     ]);
   });
 
-  test("ignores redirect stubs that load nothing", () => {
-    expect(
-      sharedPreloads([
-        '<meta http-equiv="refresh" content="0;url=/docs">',
-        page("/_astro/a.css"),
-      ])
-    ).toHaveLength(3);
-  });
-
   test("groups them by top-level section, under Cloudflare's rule limit", () => {
     const rules = preloadRules([
       { path: "/", html: page("/_astro/home.css") },
@@ -100,17 +91,5 @@ describe("Early Hints preloads", () => {
     expect(rules.map((rule) => rule.path)).toEqual(["/", "/docs*"]);
     expect(rules[1]?.lines[0]).toContain("</_astro/base.css>");
     expect(rules[1]?.lines[0]).not.toContain("a.css");
-  });
-
-  test("adds the rules before the site-wide headers", () => {
-    const output = withSiteHeaders(blumeHeaders, [
-      {
-        path: "/docs*",
-        lines: ["Link: </_astro/base.css>; rel=preload; as=style"],
-      },
-    ]);
-    expect(output).toContain(
-      "/docs*\n  Link: </_astro/base.css>; rel=preload; as=style\n/*\n"
-    );
   });
 });

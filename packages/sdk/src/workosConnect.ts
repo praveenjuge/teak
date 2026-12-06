@@ -1,5 +1,5 @@
-import { readResponseTextWithinLimit } from "@teak/convex/shared/boundedResponse";
-import { workosResourcesFor } from "@teak/convex/shared/workosResources";
+import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
+import { workosResourcesFor } from "@teak/shared/workosResources";
 import { type AuthDiscovery, validateOAuthUrl } from "./authDiscovery";
 
 export const WORKOS_CONNECT_SCOPE = "openid profile email offline_access";

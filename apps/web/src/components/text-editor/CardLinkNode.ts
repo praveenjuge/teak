@@ -1,7 +1,4 @@
-import {
-  CARD_LINK_PATTERN,
-  formatCardLinkToken,
-} from "@teak/convex/shared/cardLinks";
+import { CARD_LINK_PATTERN, formatCardLinkToken } from "@teak/shared/cardLinks";
 import { Node } from "@tiptap/core";
 
 const TOKEN_AT_START = new RegExp(`^${CARD_LINK_PATTERN.source}`);

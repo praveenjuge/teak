@@ -3,7 +3,7 @@ package com.praveenjuge.teak.core.data.upload
 import androidx.work.Data
 import androidx.work.WorkInfo
 import androidx.work.workDataOf
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.TeakException
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner

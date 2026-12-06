@@ -1,5 +1,5 @@
-import { formatLinkPrice, isLinkPrice } from "@teak/convex/shared/price";
-import { urlHostForDisplay } from "@teak/convex/shared/utils/urlHost";
+import { formatLinkPrice, isLinkPrice } from "@teak/shared/price";
+import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { ResilientMediaImage, SiteFavicon } from "../media";

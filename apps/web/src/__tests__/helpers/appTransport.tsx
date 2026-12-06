@@ -7,8 +7,7 @@ import {
 import {
   APP_API_FUNCTIONS,
   type AppApiFunctionName,
-} from "@teak/convex/shared/appApiContract";
-import { getFunctionName } from "convex/server";
+} from "@teak/shared/appApiContract";
 import type { ReactNode } from "react";
 
 interface Request {
@@ -27,11 +26,11 @@ interface Pending extends Request {
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 
 const nameOf = (fn: unknown): string =>
-  typeof fn === "string" ? fn : getFunctionName(fn as never);
+  typeof fn === "string" ? fn : (fn as never);
 
 /**
  * The app API for screens under test: queries answer with a `seed` at once,
- * or wait for the test to `reply`, as a Convex subscription did; mutations
+ * or wait for the test to `reply`; mutations
  * and actions go to `onCall`. Install it before importing what you test.
  */
 export async function createAppTransport() {
@@ -101,8 +100,7 @@ export async function createAppTransport() {
         pending.push(entry);
       }
     }
-    // A plain query on screen takes the new answer, as a Convex subscription
-    // pushed it. A page list only changes when it reads its pages again.
+    // A plain query on screen takes the new answer. A page list only changes when it reads its pages again.
     for (const query of client
       .getQueryCache()
       .findAll({ queryKey: ["app", path] })) {

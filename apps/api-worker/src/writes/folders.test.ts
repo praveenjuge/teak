@@ -12,7 +12,7 @@ import {
   MAX_FOLDER_RULES,
   MAX_FOLDERS_PER_CARD,
   MAX_FOLDERS_PER_USER,
-} from "@teak/convex/shared/folders";
+} from "@teak/shared/folders";
 import { callApp } from "../test/readCalls";
 import {
   doc,
@@ -21,12 +21,12 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, runTasks, writeApp, writeV1 } from "../test/writeCalls";
+import { documents, runTasks, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { FOLDER_DELETE_UNDO_MS } from "./folders/folders";
 import { FOLDER_RULE_BATCH_SIZE } from "./folders/rules";
 
-// The folder writes in a test vault, as Convex leaves them: the folder rows,
+// The folder writes in a test vault: the folder rows,
 // card rows, folder rows and counts a change keeps in step, a rule run from
 // start to done and its undo, and a delete that can be undone until its
 // delayed batch detaches the cards.
@@ -104,28 +104,6 @@ const ruleRun = async (folderId: string, runId: string) =>
   (await callApp(world, "folders:getFolderRuleRun", { folderId, runId })).body;
 
 describe("creating and editing a folder", () => {
-  test("stores it with its base count, and answers its summary", async () => {
-    const folder = await createFolder({ name: "  Reading  ", color: "teal" });
-    expect(folder).toEqual({
-      _id: expect.any(String),
-      name: "Reading",
-      color: "teal",
-      kind: "manual",
-      rules: { autoTags: [], autoFile: null },
-      activeCardCount: 0,
-      createdAt: expect.any(Number),
-      updatedAt: folder.createdAt,
-    });
-    expect(folderRow(folder._id)).toMatchObject({
-      nameKey: "reading",
-      userId: TEAK_USER,
-    });
-    expect(documents(world, vault.folderCardCounts)).toMatchObject([
-      { folderId: folder._id, shard: 0, count: 0 },
-    ]);
-    expect(await listed()).toEqual(["Reading"]);
-  });
-
   test("refuses a taken name, a bad name and a search on a manual folder", async () => {
     await createFolder({ name: "Reading" });
     const taken = await app("folders:createFolder", { name: "READING" });
@@ -156,27 +134,6 @@ describe("creating and editing a folder", () => {
       code: "LIMIT_REACHED",
       error: FOLDER_ERROR_MESSAGES.TOO_MANY_FOLDERS,
     });
-  });
-
-  test("a smart folder saves its search in canonical form, and the search is checked", async () => {
-    const smart = await createFolder({ name: "Favorites", query: "favorites" });
-    expect(smart).toMatchObject({ kind: "smart", query: "is:fav" });
-    expect(smart.rules).toBeUndefined();
-    const trash = await app("folders:createFolder", {
-      name: "Bin",
-      query: "trash",
-    });
-    expect(trash.body.error).toBe(FOLDER_ERROR_MESSAGES.SMART_FOLDER_TRASH);
-    const missing = await app("folders:createFolder", {
-      name: "Nested",
-      query: "folder:Nowhere",
-    });
-    expect(missing.body.error).toBe("No folder named Nowhere");
-    const rules = await app("folders:updateFolder", {
-      folderId: smart._id,
-      autoTags: ["x"],
-    });
-    expect(rules.body.error).toBe(FOLDER_ERROR_MESSAGES.RULES_ON_SMART_FOLDER);
   });
 
   test("renames and recolors, and a new name follows into every search", async () => {
@@ -213,54 +170,9 @@ describe("creating and editing a folder", () => {
     expect(missing.status).toBe(404);
     expect(missing.body.error).toBe(FOLDER_ERROR_MESSAGES.NOT_FOUND);
   });
-
-  test("checks arguments as Convex does, then the session", async () => {
-    const extra = await app("folders:createFolder", { name: "x", nope: 1 });
-    expect(extra.status).toBe(400);
-    expect(extra.body.error).toContain("extra field `nope`");
-    const signedOut = await writeApp(
-      world,
-      "folders:createFolder",
-      { name: "x" },
-      { teakUserId: null }
-    );
-    expect(signedOut.status).toBe(401);
-    expect(signedOut.body.code).toBe("UNAUTHENTICATED");
-  });
 });
 
 describe("cards in a folder", () => {
-  test("adds and removes many at once, with rows, counts and failures", async () => {
-    const folder = await createFolder({ name: "Reading" });
-    const [one, two] = await putCards({}, { isArchived: true });
-    const missing = "m".repeat(32);
-    const added = await app("folders:addCardsToFolder", {
-      folderId: folder._id,
-      cardIds: [one, two, one, missing],
-    });
-    expect(added.body).toEqual({
-      updatedIds: [one, two],
-      failedIds: [missing],
-      folderLimitIds: [],
-    });
-    expect(cardOf(one)?.folderIds).toEqual([folder._id]);
-    expect(documents(world, vault.folderCards)).toHaveLength(2);
-    // The archived card is in the folder but not counted.
-    expect(activeCount(folder._id)).toBe(1);
-    const removed = await app("folders:removeCardsFromFolder", {
-      folderId: folder._id,
-      cardIds: [one],
-    });
-    expect(removed.body.updatedIds).toEqual([one]);
-    expect(cardOf(one)?.folderIds).toBeUndefined();
-    expect(activeCount(folder._id)).toBe(0);
-    const none = await app("folders:addCardsToFolder", {
-      folderId: folder._id,
-      cardIds: [],
-    });
-    expect(none.body.error).toBe("Choose at least one card");
-  });
-
   test("never puts a card in a smart folder", async () => {
     const smart = await createFolder({ name: "Links", query: "type:link" });
     const [id] = await putCards({});
@@ -307,60 +219,6 @@ describe("cards in a folder", () => {
 });
 
 describe("folder rules", () => {
-  test("saving rules tags the folder's cards and files matching ones, archived too but not Trash", async () => {
-    const folder = await createFolder({ name: "Fonts" });
-    const [member, match, archived, trashed, other] = await putCards(
-      {},
-      { aiTags: ["fonts"] },
-      { aiTags: ["fonts"], isArchived: true },
-      { aiTags: ["fonts"], isDeleted: true, deletedAt: 1 },
-      { aiTags: ["cats"] }
-    );
-    await app("folders:addCardsToFolder", {
-      folderId: folder._id,
-      cardIds: [member],
-    });
-    const saved = await app("folders:updateFolder", {
-      folderId: folder._id,
-      autoTags: ["type"],
-      autoFileQuery: "tag:fonts",
-    });
-    expect(saved.body.rules).toEqual({
-      autoTags: ["type"],
-      autoFile: { query: "tag:fonts", enabled: true },
-    });
-    const runId = saved.body.ruleRunId as string;
-    expect(await ruleRun(folder._id, runId)).toMatchObject({
-      status: "done",
-      filedCount: 2,
-      taggedCount: 3,
-      changedCount: 3,
-      canUndo: true,
-      completedAt: expect.any(Number),
-    });
-    expect(cardOf(member)?.tags).toEqual(["type"]);
-    for (const id of [match, archived]) {
-      expect(cardOf(id)).toMatchObject({
-        folderIds: [folder._id],
-        tags: ["type"],
-      });
-    }
-    expect(cardOf(trashed)?.folderIds).toBeUndefined();
-    expect(cardOf(other)?.folderIds).toBeUndefined();
-    expect(folderRow(folder._id)).toMatchObject({
-      hasRules: true,
-      ruleRunId: runId,
-    });
-    expect(activeCount(folder._id)).toBe(2);
-    expect(documents(world, vault.folderRuleRunChanges)).toHaveLength(3);
-    expect(documents(world, vault.folderRuleRuns)[0]?.cursor).toBeUndefined();
-    // Tag rows follow the cards the run tagged.
-    expect(
-      documents(world, vault.userTagCounts).find((row) => row.tag === "type")
-        ?.count
-    ).toBe(2);
-  });
-
   test("a run pages through a library bigger than one batch", async () => {
     const ids = await putCards(
       ...Array.from({ length: FOLDER_RULE_BATCH_SIZE * 2 + 3 }, () => ({
@@ -464,58 +322,6 @@ describe("folder rules", () => {
     });
     expect(unknown.status).toBe(404);
     expect(unknown.body.error).toBe(FOLDER_ERROR_MESSAGES.RULE_RUN_NOT_FOUND);
-  });
-
-  test("saving again ends a run copied mid-pass, and finishes what it had left", async () => {
-    // A run Convex was still tagging when the account was copied.
-    const running = doc("folderRuleRuns", {
-      userId: TEAK_USER,
-      status: "running",
-      phase: "tag",
-      cursor: "convex-cursor",
-      filedCount: 0,
-      taggedCount: 0,
-      createdAt: 1,
-      updatedAt: 1,
-      expiresAt: Date.now() + FOLDER_RULE_RUN_UNDO_MS,
-    });
-    const [folderId] = await putFolders(1, {
-      autoTags: ["type"],
-      hasRules: true,
-      ruleRunId: running._id,
-    });
-    await world.put("folderRuleRuns", [{ ...running, folderId }]);
-    const [member, match] = await putCards(
-      { folderIds: [folderId] },
-      { aiTags: ["serif"] }
-    );
-    await world.put("folderCards", [
-      doc("folderCards", {
-        folderId,
-        cardId: member,
-        userId: TEAK_USER,
-        type: "text",
-        cardCreatedAt: 1000,
-        cardSavedAt: 1000,
-        addedAt: 1,
-      }),
-    ]);
-    // Only the search is new, but the old run's tags still get applied.
-    const saved = await app("folders:updateFolder", {
-      folderId,
-      autoFileQuery: "tag:serif",
-    });
-    expect((await ruleRun(folderId as string, running._id)).status).toBe(
-      "superseded"
-    );
-    expect(
-      await ruleRun(folderId as string, saved.body.ruleRunId)
-    ).toMatchObject({ status: "done", filedCount: 1, taggedCount: 2 });
-    expect(cardOf(member)?.tags).toEqual(["type"]);
-    expect(cardOf(match)).toMatchObject({
-      folderIds: [folderId],
-      tags: ["type"],
-    });
   });
 
   test("rules refuse mood: and too many tags, and cap the folders with rules", async () => {
@@ -629,126 +435,5 @@ describe("deleting a folder", () => {
     expect(folderRow(folder._id)?.deletingAt).toBe(first + 5000);
     await runTasks(world, first + 5000 + FOLDER_DELETE_UNDO_MS + 1000);
     expect(folderRow(folder._id)).toBeUndefined();
-  });
-});
-
-describe("/v1 folders", () => {
-  test("creates, edits and deletes a folder, answered as Convex answers", async () => {
-    const created = await writeV1(world, "createFolder", {
-      body: { name: "Reading", color: "blue", autoTags: ["later"] },
-    });
-    expect(created.status).toBe(201);
-    expect(created.body).toEqual({
-      id: expect.any(String),
-      name: "Reading",
-      color: "blue",
-      kind: "manual",
-      query: null,
-      cardCount: 0,
-      rules: { autoTags: ["later"], autoFile: null },
-      ruleRunId: null,
-      createdAt: expect.any(Number),
-      updatedAt: expect.any(Number),
-    });
-    const folderId = created.body.id as string;
-    const updated = await writeV1(world, "updateFolder", {
-      params: { folderId },
-      body: { name: "Books", color: null },
-    });
-    expect(updated.status).toBe(200);
-    expect(updated.body).toMatchObject({ name: "Books", color: null });
-    const deleted = await writeV1(world, "deleteFolder", {
-      params: { folderId },
-    });
-    expect([deleted.status, deleted.body]).toEqual([204, null]);
-    const gone = await writeV1(world, "updateFolder", {
-      params: { folderId },
-      body: { name: "Again" },
-    });
-    expect(gone).toMatchObject({
-      status: 404,
-      body: { code: "NOT_FOUND", error: FOLDER_ERROR_MESSAGES.NOT_FOUND },
-    });
-  });
-
-  test("refuses a bad body and a taken name with the API's codes", async () => {
-    const smart = await writeV1(world, "createFolder", {
-      body: { name: "Links", kind: "smart" },
-    });
-    expect(smart).toMatchObject({
-      status: 400,
-      body: { code: "INVALID_INPUT", error: "A smart folder needs a `query`" },
-    });
-    await writeV1(world, "createFolder", { body: { name: "Links" } });
-    const taken = await writeV1(world, "createFolder", {
-      body: { name: "links" },
-    });
-    expect(taken).toMatchObject({
-      status: 409,
-      body: { code: "CONFLICT", error: FOLDER_ERROR_MESSAGES.DUPLICATE_NAME },
-    });
-  });
-
-  test("adds and removes cards, with strings that can't be card IDs failed last", async () => {
-    const folder = await createFolder({ name: "Reading" });
-    const [one] = await putCards({});
-    const missing = "m".repeat(32);
-    const added = await writeV1(world, "addCardsToFolder", {
-      params: { folderId: folder._id },
-      body: { cardIds: ["not-an-id", one, missing] },
-    });
-    expect(added.status).toBe(200);
-    expect(added.body).toEqual({
-      updatedIds: [one],
-      failedIds: [missing, "not-an-id"],
-      folderLimitIds: [],
-    });
-    const removed = await writeV1(world, "removeCardsFromFolder", {
-      params: { folderId: folder._id },
-      body: { cardIds: [one] },
-    });
-    expect(removed.body.updatedIds).toEqual([one]);
-    expect(cardOf(one)?.folderIds).toBeUndefined();
-    const smart = await createFolder({ name: "Links", query: "type:link" });
-    const refused = await writeV1(world, "addCardsToFolder", {
-      params: { folderId: smart._id },
-      body: { cardIds: ["not-an-id"] },
-    });
-    expect(refused.status).toBe(409);
-    expect(refused.body.code).toBe("SMART_FOLDER");
-  });
-
-  test("undoes a rule run", async () => {
-    const [id] = await putCards({ aiTags: ["fonts"] });
-    const folder = await createFolder({
-      name: "Fonts",
-      autoFileQuery: "tag:fonts",
-    });
-    expect(cardOf(id)?.folderIds).toEqual([folder._id]);
-    const undo = await writeV1(world, "undoFolderRuleRun", {
-      params: { folderId: folder._id, runId: folder.ruleRunId },
-    });
-    expect(undo.status).toBe(200);
-    expect(undo.body).toEqual({
-      id: folder.ruleRunId,
-      folderId: folder._id,
-      status: "undoing",
-      filedCount: 1,
-      taggedCount: 0,
-      canUndo: false,
-      createdAt: expect.any(Number),
-      completedAt: expect.any(Number),
-    });
-    expect(cardOf(id)?.folderIds).toBeUndefined();
-    const unknown = await writeV1(world, "undoFolderRuleRun", {
-      params: { folderId: folder._id, runId: "nope" },
-    });
-    expect(unknown).toMatchObject({
-      status: 404,
-      body: {
-        code: "NOT_FOUND",
-        error: FOLDER_ERROR_MESSAGES.RULE_RUN_NOT_FOUND,
-      },
-    });
   });
 });

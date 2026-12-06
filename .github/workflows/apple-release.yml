@@ -51,7 +51,7 @@ env:
   MINIMUM_BUILD_NUMBER: "90"
   PROJECT_PATH: apps/apple/Teak.xcodeproj
   SCHEME_NAME: Teak
-  TEAK_CONVEX_URL: https://uncommon-ladybug-882.convex.cloud
+  EXPECTED_APP_API_URL: https://teakvault.com/api
   POSTHOG_CLI_VERSION: "0.18.10"
   POSTHOG_CLI_HOST: https://us.posthog.com
   RELEASE_NOTES: ${{ inputs.release_notes }}
@@ -529,7 +529,7 @@ jobs:
           verify_bundle() {
             local bundle_path="$1" expected_bundle="$2"
             local plist="$bundle_path/${contents}Info.plist"
-            local bundle_id version build_number convex_url environment posthog_token
+            local bundle_id version build_number app_api_url environment posthog_token
             bundle_id="$(plutil -extract CFBundleIdentifier raw "$plist")"
             version="$(plutil -extract CFBundleShortVersionString raw "$plist")"
             build_number="$(plutil -extract CFBundleVersion raw "$plist")"
@@ -537,10 +537,10 @@ jobs:
               echo "$expected_bundle identity mismatch: $bundle_id $version ($build_number)." >&2
               exit 1
             fi
-            convex_url="$(plutil -extract TeakConvexURL raw "$plist")"
+            app_api_url="$(plutil -extract TeakAppAPIURL raw "$plist")"
             environment="$(plutil -extract TeakEnvironment raw "$plist")"
             posthog_token="$(plutil -extract TeakPostHogToken raw "$plist" 2>/dev/null || true)"
-            if [ "$convex_url" != "$TEAK_CONVEX_URL" ] || [ "$environment" != "production" ]; then
+            if [ "$app_api_url" != "$EXPECTED_APP_API_URL" ] || [ "$environment" != "production" ]; then
               echo "$expected_bundle is missing the production runtime configuration." >&2
               exit 1
             fi

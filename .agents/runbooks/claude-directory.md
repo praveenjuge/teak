@@ -1,18 +1,17 @@
 # Claude directory listing
 
-Last reviewed: 2026-11-01
+Last reviewed: 2026-12-06
 
-Teak is listed in Claude's directory (claude.ai/directory) twice, paired:
+Teak has two paired listings in Claude's directory, managed by Praveen at
+<https://claude.ai/directory/manage>:
 
-- **MCP connector**: the remote server `https://teakvault.com/mcp`. It reaches
-  claude.ai, Claude Desktop, Claude mobile, Cowork and Claude Code.
-- **Plugin bundle**: `plugins/teak` in `praveenjuge/teak`, mirrored to the
-  root of `praveenjuge/teak-plugin` (the directory downloads a plugin's whole
-  repository, and this one is over its 50 MiB limit). It adds the Teak skill and `/teak:save`, `/teak:search`, `/teak:recent`,
-  and points at the same server URL so people with both see one set of tools.
+- **MCP connector**: `https://teakvault.com/mcp`.
+- **Plugin**: `plugins/teak`, mirrored to the root of `praveenjuge/teak-plugin`
+  (this repository is over the directory's 50 MiB limit). It adds the Teak
+  skill and `/teak:save`, `/teak:search`, `/teak:recent`, and uses the same
+  server URL.
 
-Both are submitted and maintained by Praveen (Owner of the Claude
-organization) at <https://claude.ai/directory/manage>. Anthropic's guides:
+Anthropic's guides:
 [submit a connector](https://claude.com/docs/connectors/building/submission),
 [connector review criteria](https://claude.com/docs/connectors/building/review-criteria),
 [authentication](https://claude.com/docs/connectors/building/authentication),
@@ -21,18 +20,14 @@ organization) at <https://claude.ai/directory/manage>. Anthropic's guides:
 Escalations: `mcp-review@anthropic.com` (connector), `directory@anthropic.com`
 (plugin or listing ownership).
 
-## What the server already meets
+## What the server must keep meeting
 
-- Remote over HTTPS, Streamable HTTP, stateless JSON.
-- OAuth: an unauthenticated call gets `401` with
-  `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/mcp"`;
-  `resource` is exactly `https://teakvault.com/mcp`; the one authorization
-  server is the production WorkOS AuthKit issuer, which advertises
-  `client_id_metadata_document_supported: true`, `none` in
-  `token_endpoint_auth_methods_supported`, PKCE `S256`, a
-  `registration_endpoint` and `offline_access`. Claude therefore signs in
-  with its Client ID Metadata Document: no Anthropic-held client is needed.
-  Recheck with:
+- Streamable HTTP over HTTPS, stateless JSON.
+- OAuth: an unauthenticated call gets `401` with a `WWW-Authenticate`
+  `resource_metadata` URL; `resource` is exactly `https://teakvault.com/mcp`;
+  the WorkOS AuthKit issuer advertises Client ID Metadata Documents, `none`
+  token auth, PKCE `S256`, a `registration_endpoint` and `offline_access`, so
+  no Anthropic-held client is needed. Recheck with:
 
   ```bash
   curl -s https://teakvault.com/.well-known/oauth-protected-resource/mcp
@@ -41,30 +36,28 @@ Escalations: `mcp-review@anthropic.com` (connector), `directory@anthropic.com`
   ```
 
 - Every tool has a `title` and `readOnlyHint`/`destructiveHint`
-  (`packages/convex/shared/mcp/catalog.ts`); deletes need `confirm: true`. Tool
-  names are under 64 characters, and reads and writes are separate tools.
-- The card view (`ui://teak/cards.html`, `packages/mcp-app`) is an MCP App:
-  its sandbox origin is derived from the server URL, its CSP allows images
-  from `files.teakvault.com` only, and it makes no network requests.
+  (`packages/shared/mcp/catalog.ts`); deletes need `confirm: true`;
+  names are under 64 characters; reads and writes are separate tools.
+- The card view (`ui://teak/cards.html`, `packages/mcp-app`) makes no network
+  requests, and its CSP allows images from `files.teakvault.com` only.
 
 ## Before changing the listing
 
-When tools, sign-in or the card view change, re-check before you edit the
-portal:
+When tools, sign-in or the card view change:
 
-1. In a Claude organization, add `https://teakvault.com/mcp` as a custom
-   connector, complete Teak's consent screen, and call each tool family:
-   search, get, create, update, favorite, archive, tags, folders, highlights,
-   delete (to Trash) and restore. The card view must render for search, get,
-   list favorites and create. Repeat the sign-in in Claude Code
-   (`claude mcp add --transport http teak https://teakvault.com/mcp`) and
-   run the same calls through the MCP Inspector.
+1. Add `https://teakvault.com/mcp` as a custom connector in a Claude
+   organization, sign in, and call each tool family: search, get, create,
+   update, favorite, archive, tags, folders, highlights, delete (to Trash)
+   and restore. The card view must render for search, get, list favorites and
+   create. Repeat in Claude Code
+   (`claude mcp add --transport http teak https://teakvault.com/mcp`) and the
+   MCP Inspector.
 2. The reviewer account is a production Pro account the owner controls,
    seeded with `TEAK_API_KEY=... bun --no-env-file run scripts/seed/seed-demo-account.ts`
-   (safe to re-run; revoke the key afterwards). Its password lives in the
+   (safe to re-run; revoke the key afterwards). Its password stays in the
    password manager and goes only into the portal's Test & launch step.
-3. Carousel screenshots: 3–5 PNGs at least 1000px wide, cropped to the card
-   view, one per prompt below, from the reviewer account. No video or GIFs.
+3. Carousel screenshots: 3–5 PNGs, at least 1000px wide, cropped to the card
+   view, one per prompt below. No video or GIFs.
 
 ## Connector portal answers
 
@@ -156,28 +149,22 @@ tool name, outcome, status and duration (`.agents/guides/analytics.md`).
 
 ## Plugin
 
-The plugin listing points at `praveenjuge/teak-plugin` (plugin at the
-repository root, branch `main`) and updates through the GitHub push webhook,
-paired with the connector in the portal. Its data-handling answers: the
-plugin stores no personal data, sends data only to its declared connector
-(`https://teakvault.com/mcp`), and is not for people under 18.
+The listing points at `praveenjuge/teak-plugin` (repository root, branch
+`main`) and updates through the GitHub push webhook. Data-handling answers:
+it stores no personal data, sends data only to `https://teakvault.com/mcp`,
+and is not for people under 18.
 
-`claude plugin validate ./plugins/teak` checks the plugin locally, and
-`scripts/repo/claude-plugin.test.ts` checks that it names only real tools and the
-same server URL as `server.json`. The plugin's `version` moves with every
-release (`.agents/runbooks/releases.md`); the directory publishes passing
-versions from `main`.
-
-Edit the plugin only in `plugins/teak`. The Claude Plugin Sync workflow
-(`.github/workflows/claude-plugin-sync.yml`) pushes `git subtree split
---prefix plugins/teak` to `praveenjuge/teak-plugin` on every `main` push that
-touches it, with the write deploy key in the `TEAK_PLUGIN_DEPLOY_KEY` secret.
-A push someone made to the mirror by hand makes the next sync fail; reset the
-mirror to the split rather than forcing it from the workflow.
+- Check it with `claude plugin validate ./plugins/teak`;
+  `scripts/repo/claude-plugin.test.ts` checks its tool names and server URL.
+- Its `version` moves with every release (`.agents/runbooks/releases.md`).
+- Edit it only in `plugins/teak`. `.github/workflows/claude-plugin-sync.yml`
+  pushes `git subtree split --prefix plugins/teak` to the mirror on every
+  `main` push that touches it (deploy key in the `TEAK_PLUGIN_DEPLOY_KEY`
+  secret). A hand push to the mirror breaks the next sync: reset the mirror
+  to the split, don't force it from the workflow.
 
 ## After listing
 
-- Server health and usage by tool: the connector's dashboard in the portal.
-- Plugin installs and runs: the plugin's **Usage** tab.
-- A changed tool list syncs from the server; listing text and categories
-  change in the portal.
+Server health and usage by tool are on the connector's portal dashboard;
+plugin installs on its **Usage** tab. Tool changes sync from the server;
+listing text and categories change in the portal.

@@ -101,7 +101,7 @@ import com.praveenjuge.teak.core.model.SearchQualifier
 import com.praveenjuge.teak.core.model.SearchQuery
 import com.praveenjuge.teak.core.model.Tags
 import com.praveenjuge.teak.core.model.UiText
-import com.praveenjuge.teak.core.data.convex.teakText
+import com.praveenjuge.teak.core.data.api.teakText
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val LOAD_MORE_THRESHOLD = 5

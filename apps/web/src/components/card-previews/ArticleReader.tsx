@@ -1,11 +1,11 @@
-import { captureEvent } from "@teak/convex/shared/analytics";
+import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
 import {
   articleWordsBucket,
   parseArticleImageToken,
-} from "@teak/convex/shared/article";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
-import { urlHostForDisplay } from "@teak/convex/shared/utils/urlHost";
-import { useIntlLocale, useTranslations } from "@teak/i18n/react";
+} from "@teak/shared/article";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import type { ReactNode, RefObject } from "react";
 import {
   createContext,

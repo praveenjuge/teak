@@ -1,4 +1,4 @@
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { AccountWrites } from "../../writes/account/context";
 import type { AppWrites } from "../../writes/appWrite";
 import type { VaultTasks } from "../../writes/taskTypes";

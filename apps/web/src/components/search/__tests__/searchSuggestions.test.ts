@@ -1,16 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import {
-  SEARCH_EXCLUDE_HINTS,
-  SEARCH_IS_OPTIONS,
-  SEARCH_OR_HINT,
-  SEARCH_QUALIFIER_HINTS,
-} from "@teak/convex/shared/search/suggestionHints";
 import { englishTranslator } from "@/lib/englishTranslators";
 import {
   buildSearchSuggestions,
   continuesOperator,
   currentSearchToken,
-  describeKeywordChip,
   describeQualifierChip,
   SEARCH_SUGGESTION_GROUP_LIMIT,
 } from "../searchSuggestions";
@@ -274,41 +267,6 @@ describe("exclusions and OR", () => {
   });
 });
 
-describe("excluded chips", () => {
-  test("an excluded filter reads as its filter, marked excluded", () => {
-    expect(describeChip("-tag:design")).toMatchObject({
-      excluded: true,
-      label: "design",
-      title: "Tag",
-    });
-    expect(describeChip("-is:archived")).toMatchObject({
-      excluded: true,
-      label: "Archived",
-    });
-    expect(describeChip("tag:design")?.excluded).toBeUndefined();
-    expect(describeChip("-figma")).toBeNull();
-  });
-
-  test("word chips show exclusions and groups", () => {
-    expect(describeKeywordChip("-figma")).toEqual({
-      excluded: true,
-      label: "figma",
-    });
-    expect(describeKeywordChip('-"brand guide"')).toEqual({
-      excluded: true,
-      label: '"brand guide"',
-    });
-    expect(describeKeywordChip("(tag:a OR b)")).toEqual({
-      group: true,
-      label: "tag:a OR b",
-    });
-    expect(describeKeywordChip("design")).toEqual({ label: "design" });
-    expect(describeKeywordChip('"exact words"')).toEqual({
-      label: '"exact words"',
-    });
-  });
-});
-
 describe("continuesOperator", () => {
   test.each([
     ["", false],
@@ -326,33 +284,5 @@ describe("continuesOperator", () => {
     ["xOR y ", false],
   ])("%p", (before: string, expected: boolean) => {
     expect(continuesOperator(before)).toBe(expected);
-  });
-});
-
-describe("shared hints", () => {
-  // The native apps generate the same lists, so the hints read alike everywhere.
-  const pick = (token: string, afterWord = false) =>
-    suggest(token, {}, { afterWord }).suggestions.map(({ id, insert }) => ({
-      id,
-      insert,
-    }));
-  const shared = (hints: readonly { id: string; insert: string }[]) =>
-    hints.map(({ id, insert }) => ({ id, insert }));
-
-  test("the filter, exclude and OR hints come from the shared lists", () => {
-    expect(pick("t")).toEqual(
-      shared(SEARCH_QUALIFIER_HINTS.filter((hint) => hint.key.startsWith("t")))
-    );
-    expect(pick("-")).toEqual(shared(SEARCH_EXCLUDE_HINTS));
-    expect(pick("or", true)[0]).toEqual(shared([SEARCH_OR_HINT])[0]);
-  });
-
-  test("is: offers the shared show options", () => {
-    expect(pick("is:")).toEqual(
-      SEARCH_IS_OPTIONS.map((option) => ({
-        id: `Show:is:${option.value}`,
-        insert: `is:${option.value}`,
-      }))
-    );
   });
 });

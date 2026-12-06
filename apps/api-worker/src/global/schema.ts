@@ -6,18 +6,17 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { convexSystemFields, flag, json, whole } from "../schema/columns";
+import { flag, json, systemFields, whole } from "../schema/columns";
 
 // D1 `teak-global`: tables a request reads before it knows whose vault to
-// open, or that a job sweeps across users. Rows keep their Convex IDs as
-// opaque text keys, and new rows get the same shape. `src/copy/tables.ts`
-// says where each Convex table lives and why.
+// open, or that a job sweeps across users. Document IDs are opaque text
+// keys. `src/copy/tables.ts` says where each table lives and why.
 
-/** Convex `users`: a Teak user ID and the WorkOS identity behind it. */
+/** `users`: a Teak user ID and the WorkOS identity behind it. */
 export const users = sqliteTable(
   "users",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     teakUserId: text("teak_user_id").notNull(),
     identityOrigin: text("identity_origin"),
     email: text("email").notNull(),
@@ -27,7 +26,7 @@ export const users = sqliteTable(
     name: text("name"),
     deletionStartedAt: whole("deletion_started_at"),
     deletedAt: whole("deleted_at"),
-    // Convex's marker that the account left it; teak-api never reads it.
+    // When the account moved to teak-api; nothing reads it.
     movedToCloudflareAt: whole("moved_to_cloudflare_at"),
   },
   (t) => [
@@ -37,11 +36,11 @@ export const users = sqliteTable(
   ]
 );
 
-/** Convex `workosConsents`: OAuth clients a user let in, through Connect. */
+/** `workosConsents`: OAuth clients a user let in, through Connect. */
 export const workosConsents = sqliteTable(
   "workos_consents",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     consentId: text("consent_id").notNull(),
     userId: text("user_id").notNull(),
     workosUserId: text("workos_user_id").notNull(),
@@ -62,7 +61,7 @@ export const workosConsents = sqliteTable(
   ]
 );
 
-/** Convex `apiIdempotencyKeys`: replayable responses for `Idempotency-Key`. */
+/** `apiIdempotencyKeys`: replayable responses for `Idempotency-Key`. */
 export const apiIdempotencyKeys = sqliteTable(
   "api_idempotency_keys",
   {
@@ -76,7 +75,7 @@ export const apiIdempotencyKeys = sqliteTable(
     state: text("state", { enum: ["pending", "completed"] }).notNull(),
     leaseToken: text("lease_token"),
     responseStatus: integer("response_status").notNull(),
-    // Convex's `v.any()`: any value, `null` stored as the JSON text `null`.
+    // Any value, `null` stored as the JSON text `null`.
     responseBody: text("response_body", { mode: "json" }).notNull(),
     expiresAt: integer("expires_at").notNull(),
     createdAt: integer("created_at").notNull(),
@@ -91,11 +90,11 @@ export const apiIdempotencyKeys = sqliteTable(
   ]
 );
 
-/** Convex `accountDeletionStates`: an account deletion's progress. */
+/** `accountDeletionStates`: an account deletion's progress. */
 export const accountDeletionStates = sqliteTable(
   "account_deletion_states",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     startedAt: whole("started_at").notNull(),
     initiationProvider: text("initiation_provider"),
@@ -118,13 +117,13 @@ export const accountDeletionStates = sqliteTable(
 );
 
 /**
- * Convex `accountStorageObjects`: R2 objects an account owns outside its
+ * `accountStorageObjects`: R2 objects an account owns outside its
  * cards. The Core Worker asks who owns a key, so it is looked up by key.
  */
 export const accountStorageObjects = sqliteTable(
   "account_storage_objects",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     key: text("key").notNull(),
     exportJobId: text("export_job_id"),
@@ -136,13 +135,13 @@ export const accountStorageObjects = sqliteTable(
 );
 
 /**
- * Convex `inboundEmailSettings`: whether mail from an account's sign-in
+ * `inboundEmailSettings`: whether mail from an account's sign-in
  * address to save@ becomes cards, checked before the sender's vault opens.
  */
 export const inboundEmailSettings = sqliteTable(
   "inbound_email_settings",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     userId: text("user_id").notNull(),
     enabled: flag("enabled").notNull(),
     createdAt: whole("created_at").notNull(),
@@ -152,11 +151,11 @@ export const inboundEmailSettings = sqliteTable(
   (t) => [index("inbound_email_settings_user").on(t.userId)]
 );
 
-// Billing: the Polar component's tables. Its queries return rows without
-// `_id` or `_creationTime`, so they are keyed by Polar's own IDs. A field
+// Billing: Polar's customers, subscriptions and products. Rows have no `_id`
+// or `_creationTime`; they are keyed by Polar's own IDs. A field
 // Polar sends as optional and nullable is JSON, which keeps the two apart.
 
-/** Polar component `customers`: a Teak user's Polar customer. */
+/** Polar `customers`: a Teak user's Polar customer. */
 export const billingCustomers = sqliteTable(
   "billing_customers",
   {
@@ -167,7 +166,7 @@ export const billingCustomers = sqliteTable(
   (t) => [index("billing_customers_user").on(t.userId)]
 );
 
-/** Polar component `subscriptions`. */
+/** Polar `subscriptions`. */
 export const billingSubscriptions = sqliteTable(
   "billing_subscriptions",
   {
@@ -207,8 +206,8 @@ export const billingSubscriptions = sqliteTable(
 );
 
 /**
- * Polar component `products`: Polar's catalog, not anyone's data. Filled
- * from Polar by the billing port (phase 12), as Convex's product sync does.
+ * Polar `products`: Polar's catalog, not anyone's data. Filled
+ * from Polar by the billing port (phase 12).
  */
 export const billingProducts = sqliteTable(
   "billing_products",
@@ -234,14 +233,12 @@ export const billingProducts = sqliteTable(
 );
 
 /**
- * The API keys component's `apiKeys`. Its queries never return a key's
- * hash, so the copy can't fill this table; the API keys port (phase 12)
- * copies the hashes.
+ * Teak's API keys (src/global/apiKeys.ts): each key's hash, never the key.
  */
 export const apiKeys = sqliteTable(
   "api_keys",
   {
-    ...convexSystemFields(),
+    ...systemFields(),
     hash: text("hash").notNull(),
     lookupPrefix: text("lookup_prefix").notNull(),
     keyPrefix: text("key_prefix").notNull(),
@@ -269,59 +266,6 @@ export const apiKeys = sqliteTable(
   ]
 );
 
-// Shadow reads: while accounts were still on Convex, the edge handed
-// teak-api their reads with Convex's answers, and these tables kept what
-// teak-api found. Kept as the move's record; nothing writes them now.
-
-/** A shadowed account: when its copy ran and when it last wrote. */
-export const shadowAccounts = sqliteTable("shadow_accounts", {
-  teakUserId: text("teak_user_id").primaryKey(),
-  /** The newest write the edge saw from the account. */
-  lastWriteAt: whole("last_write_at"),
-  /** When the latest copy started: the vault holds Convex as of then. */
-  copyStartedAt: whole("copy_started_at"),
-  /** When that copy ended, null while it runs. */
-  copyFinishedAt: whole("copy_finished_at"),
-  /** Whether that copy's check found every table equal. */
-  copyOk: flag("copy_ok"),
-  copyError: text("copy_error"),
-});
-
-/**
- * One shadowed read. `outcome` is `match`; `differs`, an unexplained
- * difference; `stale`, a difference while the copy was behind (the account
- * wrote after it started, or it was running); `skipped`, a read teak-api
- * can't repeat (a Convex cursor, no copy yet); or `error`, teak-api failed.
- */
-export const shadowReads = sqliteTable(
-  "shadow_reads",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    at: whole("at").notNull(),
-    teakUserId: text("teak_user_id").notNull(),
-    /** The `/v1` operation ID or the app function's name. */
-    route: text("route").notNull(),
-    method: text("method").notNull(),
-    path: text("path").notNull(),
-    outcome: text("outcome", {
-      enum: ["match", "differs", "stale", "skipped", "error"],
-    }).notNull(),
-    reason: text("reason"),
-    convexStatus: whole("convex_status").notNull(),
-    teakApiStatus: whole("teak_api_status"),
-    teakApiMs: whole("teak_api_ms"),
-    differences: json("differences"),
-    copyStartedAt: whole("copy_started_at"),
-    lastWriteAt: whole("last_write_at"),
-  },
-  (t) => [
-    index("shadow_reads_at").on(t.at),
-    index("shadow_reads_outcome_at").on(t.outcome, t.at),
-    index("shadow_reads_route_at").on(t.route, t.at),
-    index("shadow_reads_user_at").on(t.teakUserId, t.at),
-  ]
-);
-
 /**
  * One cross-user sweep a Cron Trigger started (src/background/sweeps.ts):
  * which tasks it fans out, how many accounts' messages it queued, and how
@@ -343,8 +287,8 @@ export const sweepRuns = sqliteTable(
   (table) => [index("sweep_runs_started").on(table.startedAt)]
 );
 
-// The account router: which backend served each account while Teak moved
-// off Convex, and what each move did. Every account is on teak-api now.
+// The account router: which backend served each account during the move
+// to teak-api, and what each move did. Every account is on teak-api now.
 // Sign-up still writes an account's row; the move tables are its record.
 
 /**

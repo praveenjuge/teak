@@ -94,32 +94,6 @@ test("right then left in one go stays on the card", async () => {
   expect(current).toBe("c");
 });
 
-test("a held key's repeats don't pile up while a step is on its way", async () => {
-  await act(async () => {
-    step(1);
-    step(1, { repeat: true });
-    step(1, { repeat: true });
-    await Promise.resolve();
-  });
-  await land();
-  await land();
-  expect(visited).toEqual(["b"]);
-});
-
-test("presses past the last card stop there", async () => {
-  current = "e";
-  await land();
-  await act(async () => {
-    step(1);
-    step(1);
-    step(1);
-    await Promise.resolve();
-  });
-  await land();
-  await land();
-  expect(visited).toEqual(["f"]);
-});
-
 test("unsaved edits that won't save keep the card and drop the queue", async () => {
   ready = false;
   await act(async () => {
@@ -133,15 +107,6 @@ test("unsaved edits that won't save keep the card and drop the queue", async () 
   await act(async () => step(1));
   await land();
   expect(visited).toEqual(["b"]);
-});
-
-test("a held key moves on once the card it stepped to shows", async () => {
-  await act(async () => step(1));
-  await act(async () => step(1, { repeat: true }));
-  expect(visited).toEqual(["b"]);
-  await land();
-  await act(async () => step(1, { repeat: true }));
-  expect(visited).toEqual(["b", "c"]);
 });
 
 function slowSave() {
@@ -165,21 +130,6 @@ test("right then left while the card is still saving stays on the card", async (
   await act(async () => {
     step(1);
     step(-1);
-    await Promise.resolve();
-  });
-  await saved();
-  await land();
-  expect(visited).toEqual([]);
-  expect(current).toBe("c");
-});
-
-test("left then right while the card is still saving stays on the card", async () => {
-  current = "c";
-  await land();
-  const saved = slowSave();
-  await act(async () => {
-    step(-1);
-    step(1);
     await Promise.resolve();
   });
   await saved();

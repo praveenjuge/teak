@@ -13,7 +13,6 @@ import java.util.Optional
  * one (`app/src/debug`); every other build leaves the Optional empty.
  */
 interface E2ELaunch {
-    val convexUrl: String?
     /** The stack's edge proxy, where the app calls the app API as release builds do teakvault.com/api. */
     val appApiUrl: String?
     val workosUrl: String?
@@ -36,11 +35,10 @@ object AppModule {
     fun teakConfig(e2e: Optional<E2ELaunch>): TeakConfig {
         val launch = e2e.orElse(null)
         return TeakConfig(
-            convexUrl = launch?.convexUrl ?: BuildConfig.CONVEX_URL,
+            appApiBaseUrl = launch?.appApiUrl ?: BuildConfig.APP_API_URL,
             versionName = BuildConfig.VERSION_NAME,
             isDebug = BuildConfig.DEBUG,
-            workosBaseUrl = launch?.workosUrl ?: TeakConfig.HOSTED_WORKOS,
-            appApiBaseUrl = launch?.appApiUrl ?: BuildConfig.APP_API_URL,
+            workosBaseUrl = launch?.workosUrl ?: BuildConfig.WORKOS_URL,
         )
     }
 }

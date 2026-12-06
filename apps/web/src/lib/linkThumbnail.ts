@@ -1,11 +1,11 @@
+import type { TeakTranslator } from "@teak/i18n";
 import {
   THUMBNAIL_MAX_BYTES,
   THUMBNAIL_MIME_TYPES,
   toThumbnailMimeType,
-} from "@teak/convex/shared/thumbnails";
-import type { TeakTranslator } from "@teak/i18n";
+} from "@teak/shared/thumbnails";
 import {
-  convexErrorData,
+  appErrorData,
   type ErrorsTranslator,
   translateErrorKey,
   translateServerMessage,
@@ -59,7 +59,7 @@ export const linkThumbnailErrorMessage = (
   errors: ErrorsTranslator,
   t: LinkThumbnailTranslator
 ): string => {
-  const { code, message } = convexErrorData(error);
+  const { code, message } = appErrorData(error);
   switch (code) {
     case "UNSUPPORTED_TYPE":
       return translateErrorKey(errors, "thumbnails.unsupported");

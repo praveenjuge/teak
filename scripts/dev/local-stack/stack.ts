@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createWriteStream, mkdirSync, rmSync } from "node:fs";
+import { createWriteStream, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   recordStartingStack,
@@ -32,8 +32,10 @@ import type { emulatorDevIdentity } from "./devAccount.ts";
 import { startEmulator } from "./emulator.ts";
 
 // The local stack, one per checkout: the WorkOS emulator, the Core Worker
-// and teak-api under `wrangler dev`, and the web app under Vite. Every
-// client calls teak-api; nothing reaches Convex.
+// and teak-api under `wrangler dev`, and the web app under Vite (its dev
+// server for `bun run dev`; a production build under `vite preview` for E2E,
+// which serves pages without compiling them on demand). Every client calls
+// teak-api.
 
 const ROOT = join(import.meta.dir, "../../..");
 const WEB_DIR = join(ROOT, "apps/web");
@@ -131,6 +133,37 @@ const servicesNote = (
   }; ${containerNote}.`;
 };
 
+/**
+ * Builds the web app for the E2E stack, with the stack's URLs inlined, into
+ * `apps/web/dist`, which `vite preview` serves. It is a development build, as
+ * the dev server's is: sign-in takes a plain-HTTP callback only outside
+ * production. The preview Worker reads its settings (the emulator's WorkOS
+ * client and the callback) from `dist/server/.dev.vars`.
+ */
+const buildWebForE2e = async (ports: WorktreePorts, env: NodeJS.ProcessEnv) => {
+  const webVars = emulatorWebEnv(ports);
+  // Not CLOUDFLARE_INCLUDE_PROCESS_ENV: with it the Cloudflare plugin writes
+  // the whole environment into dist/server/.dev.vars.
+  const { CLOUDFLARE_INCLUDE_PROCESS_ENV: _, ...buildVars } = webVars;
+  const build = await runCommand(["bunx", "vite", "build"], {
+    cwd: WEB_DIR,
+    env: { ...env, ...buildVars, NODE_ENV: "development" },
+    timeoutMs: 300_000,
+  });
+  if (build.exitCode !== 0) {
+    throw new Error(
+      `The web app's build failed:\n${build.stderr || build.stdout}`
+    );
+  }
+  const serverVars = Object.entries(buildVars).map(
+    ([name, value]) => `${name}=${JSON.stringify(value)}`
+  );
+  writeFileSync(
+    join(WEB_DIR, "dist/server/.dev.vars"),
+    `${serverVars.join("\n")}\n`
+  );
+};
+
 export const startStack = async (
   options: StackOptions
 ): Promise<RunningStack> => {
@@ -162,14 +195,27 @@ export const startStack = async (
     options.kind === "dev"
       ? await devCoreWorkerOptions(env)
       : { ...E2E_CORE_WORKER_OPTIONS };
+  const webEnv = { ...env, PORT: String(ports.web), ...emulatorWebEnv(ports) };
+  const webBuild =
+    options.kind === "e2e" ? buildWebForE2e(ports, env) : Promise.resolve();
   const emulator = await startEmulator(ports, options.devIdentity);
   const log = createWriteStream(STACK_LOG_PATH);
-  const web = spawn("bun", ["run", "dev"], {
-    cwd: WEB_DIR,
-    detached: true,
-    env: { ...env, PORT: String(ports.web), ...emulatorWebEnv(ports) },
-    stdio: ["ignore", "pipe", "pipe"],
+  await webBuild.catch(async (error: unknown) => {
+    await emulator.close();
+    throw error;
   });
+  const web = spawn(
+    "bunx",
+    options.kind === "e2e"
+      ? ["vite", "preview", "--port", String(ports.web), "--strictPort"]
+      : ["vite", "dev"],
+    {
+      cwd: WEB_DIR,
+      detached: true,
+      env: webEnv,
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
   let coreWorker = startCoreWorker(ports, log, coreWorkerOptions, env);
   let teakApi: RunningTeakApi | null = null;
   for (const stream of [web.stdout, web.stderr]) {

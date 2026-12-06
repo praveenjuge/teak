@@ -1,19 +1,16 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { isWorkosIssuer, validateOAuthUrl } from "@teak/convex/shared/oauthUrl";
+import type { Doc } from "@teak/shared/model";
+import { isWorkosIssuer, validateOAuthUrl } from "@teak/shared/oauthUrl";
 import {
   verifyWorkosConnectTokenSignature,
   type WorkosConnectPrincipal,
   type WorkosResource,
-} from "@teak/convex/shared/workosConnectTokens";
-import {
-  CONNECT_CONSENT_ID,
-  WORKOS_USER_ID,
-} from "@teak/convex/shared/workosIds";
+} from "@teak/shared/workosConnectTokens";
+import { CONNECT_CONSENT_ID, WORKOS_USER_ID } from "@teak/shared/workosIds";
 import {
   PRODUCTION_WORKOS_RESOURCES,
   type WorkosResources,
   workosResourcesFor,
-} from "@teak/convex/shared/workosResources";
+} from "@teak/shared/workosResources";
 import { and, eq, lt } from "drizzle-orm";
 import { users, workosConsents } from "../global/schema";
 import type { GlobalDb } from "../reads/context";

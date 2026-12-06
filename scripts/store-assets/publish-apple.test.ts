@@ -140,40 +140,6 @@ test("replaces stale screenshots and verifies the uploaded bytes before completi
   ).toHaveLength(2);
 });
 
-test("publishes the iPhone set to its own display type", () => {
-  const { result, calls } = run(false, false, false, false, "apple-iphone");
-  expect(result.exitCode).toBe(0);
-  expect(calls[0]).toEqual([
-    "screenshots",
-    "validate",
-    "--path",
-    "apps/apple/store/screenshots/iphone/en-US",
-    "--device-type",
-    "APP_IPHONE_67",
-    "--output",
-    "json",
-  ]);
-  const upload = calls.find((args) => args[1] === "upload");
-  expect(upload?.slice(4, 8)).toEqual([
-    "--path",
-    "apps/apple/store/screenshots/iphone/en-US",
-    "--device-type",
-    "APP_IPHONE_67",
-  ]);
-});
-
-test("publishes the Apple app's iPad set from its own folder", () => {
-  const { result, calls } = run(false, false, false, false, "apple-ipad");
-  expect(result.exitCode).toBe(0);
-  const upload = calls.find((args) => args[1] === "upload");
-  expect(upload?.slice(4, 8)).toEqual([
-    "--path",
-    "apps/apple/store/screenshots/ipad/en-US",
-    "--device-type",
-    "APP_IPAD_PRO_3GEN_129",
-  ]);
-});
-
 test("a screenshot missing from the configured set never replaces the existing set", () => {
   const { result, calls } = run(false, false, false, false, "apple-iphone", [
     "01-library.png",

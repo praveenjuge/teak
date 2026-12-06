@@ -1,4 +1,3 @@
-import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
 import {
   buildEdgeRateLimitSigningPayload,
   EDGE_RATE_LIMIT_MAX_TTL_SECONDS,
@@ -6,6 +5,7 @@ import {
   hmacSha256Hex,
   sha256Hex,
 } from "@teak/files-protocol";
+import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import {
   addressKey,
   type EdgeIdentity,
@@ -21,6 +21,8 @@ export interface RateLimiter {
 
 export interface EdgeRateLimitEnv extends EdgeIdentityEnv {
   API_REQUEST_LIMITER?: RateLimiter;
+  /** Signs the attestation teak-api checks before trusting the edge's charge. */
+  FILES_SIGNING_SECRET: string;
   UNKNOWN_CREDENTIAL_LIMITER?: RateLimiter;
 }
 
@@ -272,7 +274,7 @@ export const applyEdgeRateLimit = async (
   const unknownCredential =
     !isKnownUser(identity) && request.headers.has("authorization");
   // An unknown credential this edge has charged (its lookup, or the
-  // unknown-credential limiter below) is attested as such, so Convex skips
+  // unknown-credential limiter below) is attested as such, so teak-api skips
   // its shared invalid-credential bucket but still charges the owner's limit,
   // per tool call, if the credential turns out valid.
   if (identity.source === "address" && identity.lookup === "charged") {

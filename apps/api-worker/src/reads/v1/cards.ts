@@ -1,13 +1,13 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { PUBLIC_API_MAX_LIMIT } from "@teak/convex/shared/publicApiLimits";
-import { applyQuoteFormattingToList } from "@teak/convex/shared/quoteFormatting";
-import { combineSearchQueries } from "@teak/convex/shared/search/qualifiers";
+import type { Doc } from "@teak/shared/model";
+import { PUBLIC_API_MAX_LIMIT } from "@teak/shared/publicApiLimits";
+import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
+import { combineSearchQueries } from "@teak/shared/search/qualifiers";
 import {
   RELEVANCE_CANDIDATE_LIMIT,
   type RelevanceScore,
-} from "@teak/convex/shared/search/relevance";
-import { isSafeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
+} from "@teak/shared/search/relevance";
+import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, asc, desc, eq, gt, gte, isNull, or } from "drizzle-orm";
 import { cards, cardTombstones, folders } from "../../vault/schema";
 import { type CardDoc, finishCardDetail, finishCards } from "../cards/finish";
@@ -56,8 +56,7 @@ import {
 } from "./cardSerialize";
 import { type V1Call, V1Error, type V1Reads, v1Json } from "./envelope";
 
-// `/v1` card reads, as `publicApi/http/cards.ts` and `duplicate.ts` answer
-// them on Convex: the card list and its search, the changes feed, the
+// `/v1` card reads: the card list and its search, the changes feed, the
 // duplicate check, one card and its stored text.
 
 const MAX_SHUFFLE_READS = 4;
@@ -87,7 +86,7 @@ interface ListArgs {
   semanticRanking?: SemanticRanking;
 }
 
-/** A page query's options: Convex's `normalizeCardsQueryOptions` inputs. */
+/** A page query's options: `normalizeCardsQueryOptions`'s inputs. */
 const searchOptions = (
   ctx: ReadContext,
   { folderId, options, semanticRanking }: ListArgs,
@@ -222,8 +221,8 @@ const scannedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
       PUBLIC_API_MAX_LIMIT,
       MAX_QUERY_SCAN - scannedRows
     );
-    // Each window is its own query on Convex (`scanCardsPageForUser`), so
-    // its own options, and its own budget for the text words read.
+    // Each window is its own scan, with its own options and its own budget
+    // for the text words read.
     const scan = scanCards(
       ctx,
       { ...options },
@@ -523,7 +522,7 @@ const listCardChanges = async (ctx: ReadContext, call: V1Call) => {
       }
     }
     const last = rows.at(-1);
-    // A full page says there may be more, as Convex's `.paginate()` does.
+    // A full page says there may be more.
     if (rows.length === limit && last) {
       return await respond({
         hasMore: true,

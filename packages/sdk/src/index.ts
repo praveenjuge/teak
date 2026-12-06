@@ -1,4 +1,4 @@
-export { formatBytes } from "@teak/convex/shared/utils/formatBytes";
+export { formatBytes } from "@teak/shared/utils/formatBytes";
 export {
   type AuthDiscovery,
   discoverAuthServer,
@@ -33,7 +33,7 @@ export {
   WORKOS_CONNECT_SCOPE,
 } from "./workosConnect";
 
-import { type CardType, cardTypes } from "@teak/convex/shared/constants";
+import { type CardType, cardTypes } from "@teak/shared/constants";
 import {
   type FileKind,
   type FilePreviewFacts,
@@ -42,9 +42,9 @@ import {
   MAX_FILE_SIZE,
   mimeTypeForFileName,
   validateFileName,
-} from "@teak/convex/shared/fileFormats";
+} from "@teak/shared/fileFormats";
 
-import type { FOLDER_COLORS } from "@teak/convex/shared/folders";
+import type { FOLDER_COLORS } from "@teak/shared/folders";
 import {
   type CARD_CONTENT_KINDS,
   CARD_LIST_PARAM_NAMES,
@@ -61,8 +61,8 @@ import {
   publicApiOperationSpec,
   publicApiPath,
   publicApiPathParams,
-} from "@teak/convex/shared/publicApiContract";
-import { TAG_OPERATION_STALL_MS } from "@teak/convex/shared/tags";
+} from "@teak/shared/publicApiContract";
+import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import { errorFromResponse, isObject, TeakApiError } from "./errors";
 import { type WaitOptions, waitFor } from "./waitFor";
 
@@ -70,20 +70,20 @@ export {
   cardLinkTokensToText,
   formatCardLinkToken,
   parseCardLinkIds,
-} from "@teak/convex/shared/cardLinks";
-export type { CardType } from "@teak/convex/shared/constants";
+} from "@teak/shared/cardLinks";
+export type { CardType } from "@teak/shared/constants";
 export {
   CARD_LIST_PARAMS,
   type CardListParam,
   type CardListParamSpec,
   SEARCH_QUERY_HELP,
-} from "@teak/convex/shared/publicApiContract";
+} from "@teak/shared/publicApiContract";
 export {
   /** Tags that keep a card out of lists until a search names one. */
   HIDDEN_TAG_KEYS,
   /** How long a tag change may go without progress before Teak gives up on it. */
   TAG_OPERATION_STALL_MS,
-} from "@teak/convex/shared/tags";
+} from "@teak/shared/tags";
 export {
   AUTH_ERROR_CODES,
   ERROR_CODES,

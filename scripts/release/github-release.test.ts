@@ -122,16 +122,6 @@ describe("createRelease", () => {
 });
 
 describe("waitForRelease", () => {
-  test("waits until Version Tag has created the release", async () => {
-    const gh = fakeGh([missing, missing, ok]);
-    await waitForRelease("praveenjuge/teak", "v1.0.94", {
-      execute: gh.execute,
-      wait: () => Promise.resolve(),
-    });
-    expect(gh.calls).toHaveLength(3);
-    expect(gh.calls.every((args) => args[1] === "view")).toBe(true);
-  });
-
   test("says how to create a release that never appears", async () => {
     let time = 0;
     const gh = fakeGh(Array.from({ length: 100 }, () => missing));

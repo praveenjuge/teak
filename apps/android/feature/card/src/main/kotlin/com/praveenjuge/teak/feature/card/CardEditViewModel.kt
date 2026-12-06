@@ -3,7 +3,7 @@ package com.praveenjuge.teak.feature.card
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.praveenjuge.teak.core.data.catchingFailures
-import com.praveenjuge.teak.core.data.convex.teakText
+import com.praveenjuge.teak.core.data.api.teakText
 import com.praveenjuge.teak.core.data.repository.CardsRepository
 import com.praveenjuge.teak.core.model.Card
 import com.praveenjuge.teak.core.model.CardEdit

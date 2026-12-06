@@ -1,6 +1,6 @@
-import { API_KEY_NAME_MAX_LENGTH } from "@teak/convex/shared/apiKeyName";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
+import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
 import { useEffect, useRef, useState } from "react";
 import { Copy, KeyRound, RotateCw, Trash } from "vadivam-react";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";

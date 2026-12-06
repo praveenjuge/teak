@@ -1,6 +1,6 @@
-import { parsePublicApiBody } from "@teak/convex/shared/publicApiBodies";
-import type { PublicApiOperationId } from "@teak/convex/shared/publicApiContract";
-import type { TagOperationKind } from "@teak/convex/shared/tags";
+import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { TagOperationKind } from "@teak/shared/tags";
 import { serializeTagOperation } from "../../reads/library/v1";
 import { V1Error } from "../../reads/v1/envelope";
 import { runWrite } from "../run";
@@ -8,7 +8,7 @@ import type { V1Write } from "../v1/cards";
 import { startTagOperation } from "./tagOperations";
 
 // The `/v1` tags writes on teak-api (`publicApi/http/tags.ts`): each starts
-// a tag operation and answers 202 with it, as Convex does.
+// a tag operation and answers 202 with it.
 
 /** `tagChangeOf`: the tag a change starts from and the one it ends at. */
 const tagChangeOf = (

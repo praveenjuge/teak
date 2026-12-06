@@ -268,7 +268,7 @@ struct SaveRequestView: View {
             }
         }
         // On a cold launch the link can come before the session is read and
-        // sent to Convex. Waiting is cut short when that takes too long.
+        // sent to the backend. Waiting is cut short when that takes too long.
         .task(id: isReady) {
             if !isReady { try? await Task.sleep(for: .seconds(10)) }
             guard !Task.isCancelled, !started else { return }
@@ -281,7 +281,7 @@ struct SaveRequestView: View {
     private var isReady: Bool {
         if app.updateRequired { return true }
         guard app.phase != .loading else { return false }
-        return app.user == nil || app.isConvexAuthenticated || !app.isOnline
+        return app.user == nil || app.isBackendAuthenticated || !app.isOnline
     }
 
     private func state(_ title: String, _ message: String, _ symbol: String) -> some View {

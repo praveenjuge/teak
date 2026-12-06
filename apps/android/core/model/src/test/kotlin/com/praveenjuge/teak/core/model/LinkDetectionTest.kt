@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import org.junit.Test
 import kotlin.test.assertEquals
 
-/** Runs the rows in `linkDetection.json`, which `packages/convex/__tests__/shared/utils/linkDetection.test.ts` runs too. */
+/** Runs the rows in `linkDetection.json`, which `packages/shared/__tests__/utils/linkDetection.test.ts` runs too. */
 class LinkDetectionTest {
     @Serializable
     private data class Row(val content: String, val url: String?, val cleanedContent: String)

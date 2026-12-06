@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { expectVault, gotoApp, onScreenText } from "../helpers/app";
 import { expect, test } from "./fixtures";
 

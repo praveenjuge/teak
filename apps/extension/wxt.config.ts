@@ -98,7 +98,7 @@ export default defineConfig({
       "apps/*/package.json",
       "packages/*/package.json",
       "apps/extension/**",
-      "packages/convex/**",
+      "packages/shared/**",
       "packages/files-protocol/**",
       "packages/i18n/**",
       "packages/sdk/**",
@@ -110,8 +110,6 @@ export default defineConfig({
       "**/node_modules/**",
       "apps/extension/.output/**",
       "packages/sdk/dist/**",
-      "packages/convex/_generated/ai/**",
-      "packages/convex/card/onboarding/**",
     ],
   },
   vite: () => ({

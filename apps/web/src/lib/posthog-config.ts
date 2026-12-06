@@ -2,8 +2,8 @@ import {
   POSTHOG_ASSETS_HOST,
   POSTHOG_INGEST_HOST,
   POSTHOG_UI_HOST,
-} from "@teak/convex/shared/posthog";
-import { scrubTelemetryValue } from "@teak/convex/shared/telemetry";
+} from "@teak/shared/posthog";
+import { scrubTelemetryValue } from "@teak/shared/telemetry";
 import type { CaptureResult, PostHogConfig } from "posthog-js";
 
 export const POSTHOG_PROXY_PATH = "/ingest";

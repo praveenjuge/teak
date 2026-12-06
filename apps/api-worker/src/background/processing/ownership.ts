@@ -5,7 +5,7 @@ import {
   accountStorageObjects,
   users,
 } from "../../global/schema";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { newDocumentId } from "../../writes/store";
 import type { BackgroundContext } from "../context";
 import { assertKeyInNamespace } from "../core";
@@ -85,7 +85,7 @@ export const OWNERSHIP_GATEWAY: GatewayFunctions = {
     z.strictObject({
       userId: z.string(),
       key: z.string(),
-      exportJobId: convexId().optional(),
+      exportJobId: documentId().optional(),
     }),
     // The account may have started closing since the key was registered.
     (ctx, _args, registered: boolean) => registered && !ctx.account.closed,

@@ -1,6 +1,6 @@
 package com.praveenjuge.teak.core.data.offline
 
-import com.praveenjuge.teak.core.data.FakeConvexApi
+import com.praveenjuge.teak.core.data.FakeAppApi
 import com.praveenjuge.teak.core.data.FakeOfflineCopies
 import com.praveenjuge.teak.core.data.FakeOutbox
 import com.praveenjuge.teak.core.data.UpdateGate
@@ -16,18 +16,18 @@ import kotlin.test.assertEquals
 
 class OutboxSenderTest {
     private val outbox = FakeOutbox()
-    private val convex = FakeConvexApi()
+    private val api = FakeAppApi()
 
     /** The minimum the app has cached or last heard live. */
     private val cached = MutableStateFlow<AuthMode?>(null)
-    private val sender = OutboxSender(outbox, convex, FakeOfflineCopies(), UpdateGate(cached, "1.0.97"))
+    private val sender = OutboxSender(outbox, api, FakeOfflineCopies(), UpdateGate(cached, "1.0.97"))
 
     private fun minimum(android: String) =
         AuthMode(primary = "workos", signupsDisabled = false, minimumAppVersions = AuthMode.MinimumAppVersions(android = android))
 
     /** What `auth:getAuthMode` answers right now. */
     private fun serverMinimum(android: String) {
-        convex.responses["auth:getAuthMode"] = {
+        api.responses["auth:getAuthMode"] = {
             buildJsonObject {
                 put("primary", "workos")
                 put("signupsDisabled", false)
@@ -39,12 +39,12 @@ class OutboxSenderTest {
     private suspend fun queue(vararg texts: String) =
         outbox.add(texts.map { OutboxItem.CreateText(id = it, text = it, ownerId = "user_1") })
 
-    private fun sentTexts() = convex.calls.filter { it.name == "cards:createCard" }.map { it.args["content"] }
+    private fun sentTexts() = api.calls.filter { it.name == "cards:createCard" }.map { it.args["content"] }
 
     @Test
     fun `sends every queued write at or above the server's minimum`() = runTest {
         serverMinimum("1.0.97")
-        convex.responses["cards:createCard"] = { JsonPrimitive("card_1") }
+        api.responses["cards:createCard"] = { JsonPrimitive("card_1") }
         queue("first", "second")
 
         assertEquals(OutboxSender.Outcome.Done, sender.sendAll("user_1"))
@@ -77,7 +77,7 @@ class OutboxSenderTest {
     fun `keeps the rest when the minimum rises mid-run`() = runTest {
         serverMinimum("1.0.97")
         cached.value = minimum("1.0.97")
-        convex.responses["cards:createCard"] = {
+        api.responses["cards:createCard"] = {
             cached.value = minimum("2.0.0")
             JsonPrimitive("card_1")
         }

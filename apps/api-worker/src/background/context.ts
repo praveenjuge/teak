@@ -7,7 +7,7 @@ import type { CoreEnv } from "./core";
 // alarm's jobs (the outbox flush, embeddings, reconcile) and a sweep a cron
 // fans out. Unlike a write, it may await: it reaches the Core Worker, D1 and
 // other services, and changes the vault only through `write`, each call one
-// transaction, as a Convex action calls `runMutation`.
+// transaction.
 
 /** The deployment values background work reads beside a write's. */
 export interface BackgroundEnv extends ReadEnv, CoreEnv {

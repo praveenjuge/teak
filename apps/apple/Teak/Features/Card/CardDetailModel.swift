@@ -44,7 +44,7 @@ final class CardDetailModel {
             var failures = 0
             while !Task.isCancelled {
                 do {
-                    for try await value in backend.subscribe(ConvexFunctions.getCard, ["id": .string(id)]) {
+                    for try await value in backend.subscribe(AppFunctions.getCard, ["id": .string(id)]) {
                         card = value
                         isLoading = false
                         if reportsOpen, let value {
@@ -109,7 +109,7 @@ final class CardDetailModel {
         if backlinksTask == nil, card != nil {
             backlinksTask = Task {
                 do {
-                    for try await value in backend.subscribe(ConvexFunctions.getCardBacklinks, ["cardId": .string(id)]) {
+                    for try await value in backend.subscribe(AppFunctions.getCardBacklinks, ["cardId": .string(id)]) {
                         backlinks = value
                     }
                 } catch {}
@@ -122,8 +122,8 @@ final class CardDetailModel {
         guard !ids.isEmpty else { return linkTargets = [:] }
         linksTask = Task {
             do {
-                for try await targets in backend.subscribe(ConvexFunctions.getCardLinkTargets,
-                                                           ["cardIds": .array(ids.map(ConvexValue.string))]) {
+                for try await targets in backend.subscribe(AppFunctions.getCardLinkTargets,
+                                                           ["cardIds": .array(ids.map(JSONValue.string))]) {
                     linkTargets = Dictionary(targets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 }
             } catch {}
@@ -171,7 +171,7 @@ final class CardDetailModel {
         defer { isRefreshing = false }
         message = nil
         do {
-            let result = try await backend.mutation(ConvexFunctions.reprocessCard, ["cardId": .string(id)])
+            let result = try await backend.mutation(AppFunctions.reprocessCard, ["cardId": .string(id)])
             if result.isQueued {
                 show(tr("native.card.notice.refreshing"))
             } else {
@@ -182,8 +182,8 @@ final class CardDetailModel {
         }
     }
 
-    private func update(_ args: ConvexArgs) async throws {
-        let _: ConvexVoid = try await backend.mutation(ConvexFunctions.updateCardField, args.merging(["cardId": .string(id)]) { $1 })
+    private func update(_ args: AppArgs) async throws {
+        let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, args.merging(["cardId": .string(id)]) { $1 })
     }
 
     func toggleFavorite() async -> Bool {
@@ -208,7 +208,7 @@ final class CardDetailModel {
     }
 
     private func write(_ change: CardFieldChange) async throws {
-        let _: ConvexVoid = try await backend.mutation(ConvexFunctions.updateCardField, change.args(cardId: id))
+        let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, change.args(cardId: id))
     }
 
     func saveTitle(_ input: String) async {
@@ -297,7 +297,7 @@ final class CardDetailModel {
 
     func deleteForever() async -> Bool {
         await perform(tr("native.card.failed.delete")) {
-            let _: ConvexVoid = try await self.backend.mutation(ConvexFunctions.permanentDeleteCard, ["id": .string(self.id)])
+            let _: AppVoid = try await self.backend.mutation(AppFunctions.permanentDeleteCard, ["id": .string(self.id)])
         }
     }
 
@@ -305,7 +305,7 @@ final class CardDetailModel {
         isSaving = true
         defer { isSaving = false }
         for change in changes {
-            let _: ConvexVoid = try await backend.mutation(ConvexFunctions.updateCardField, change.args(cardId: id))
+            let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, change.args(cardId: id))
         }
     }
 

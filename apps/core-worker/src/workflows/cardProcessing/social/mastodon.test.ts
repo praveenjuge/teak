@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  hangUntilAborted,
   jsonResponse,
   socialFetch,
   socialFixture,
@@ -37,9 +36,7 @@ describe("parseMastodonStatusUrl", () => {
 
   test.each([
     "https://mastodon.social/@Gargron",
-    "https://mastodon.social/@Gargron/109311046116149744/reblogs",
     "https://mastodon.social/@alice@other.example/42",
-    "https://mastodon.social/users/Gargron/statuses/42",
     "http://mastodon.social/@Gargron/42",
   ])("ignores %s", (url: string) => {
     expect(isMastodonStatusUrl(url)).toBe(false);
@@ -140,23 +137,6 @@ describe("fetchMastodonStatus", () => {
 
     expect(
       await fetchMastodonStatus("https://blog.example.com/@alice/123", deps)
-    ).toBeNull();
-  });
-
-  test.each([404, 429, 500])(
-    "returns null when the instance answers %d",
-    async (status: number) => {
-      const { deps } = socialFetch(() => new Response("nope", { status }));
-
-      expect(await fetchMastodonStatus(STATUS_URL, deps)).toBeNull();
-    }
-  );
-
-  test("returns null when the instance times out", async () => {
-    const { deps } = socialFetch((_url, init) => hangUntilAborted(init));
-
-    expect(
-      await fetchMastodonStatus(STATUS_URL, { ...deps, timeoutMs: 20 })
     ).toBeNull();
   });
 

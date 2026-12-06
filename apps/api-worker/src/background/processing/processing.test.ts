@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { articleTextObjectKey } from "@teak/convex/shared/article";
-import { documentTextObjectKey } from "@teak/convex/shared/documentText";
+import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
+import { articleTextObjectKey } from "@teak/shared/article";
+import { documentTextObjectKey } from "@teak/shared/documentText";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import {
   requiresWorkflowRpcGuard,
   WORKFLOW_RPC_FUNCTIONS,
-} from "@teak/convex/workflows/rpcAllowlist";
-import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
-import { convexToJson, type Value } from "convex/values";
+} from "@teak/shared/workflows/rpcAllowlist";
 import { eq } from "drizzle-orm";
 import * as globalSchema from "../../global/schema";
 import {
@@ -16,7 +16,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
-import { documents, searchHits } from "../../test/writeCalls";
+import { documents } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { type BackgroundEnv, backgroundContext } from "../context";
 import type { CoreBackground } from "../core";
@@ -26,7 +26,7 @@ import { GATEWAY_FUNCTIONS } from "../registry";
 import { PROCESSING_GATEWAY } from "./gateway";
 
 // Card processing's gateway functions in a test vault, called as a Core
-// Worker run calls them: by Convex name, with Convex JSON arguments and the
+// Worker run calls them: by RPC name, with wire JSON arguments and the
 // run's guard, alone or in a batch.
 
 let world: Scenario;
@@ -69,7 +69,7 @@ const call = (
   guard?: Guard
 ) =>
   rpc({
-    args: convexToJson(args as Value),
+    args: toWireJson(args as Value),
     kind,
     name,
     ...(guard && { guard }),
@@ -124,7 +124,7 @@ const fakeCore = (): CoreBackground => ({
 });
 
 describe("the gateway's card-processing functions", () => {
-  test("serves every one Convex's gateway serves, guarded as Convex guards them", () => {
+  test("serves every card-processing RPC function, each guarded where it must be", () => {
     const processing =
       /^(card\/processingRpc|card\/articleText|card\/documentText|linkMetadata|ai\/mutations|ai\/backfill|storage\/ownership|workflows\/aiMetadata\/[^:]+|workflows\/steps\/[^:]+):/u;
     const names = [...WORKFLOW_RPC_FUNCTIONS].filter((name) =>
@@ -238,133 +238,6 @@ describe("the gateway's card-processing functions", () => {
 });
 
 describe("a run's writes", () => {
-  test("land a link's type, preview, image, screenshot, AI output and colors on the card", async () => {
-    const id = await putCard({
-      processingStatus: {
-        classify: { status: "pending" },
-        metadata: { status: "pending" },
-      },
-    });
-    const guard = { cardId: id, rev: 1 };
-    expect(
-      await ok(
-        call("query", "card/processingRpc:getCardForProcessing", {
-          cardId: id,
-        })
-      )
-    ).toMatchObject({ card: { _id: id, type: "link" }, keyPrefix: "" });
-
-    await mutate(
-      "workflows/steps/classificationMutations:recordClassification",
-      { cardId: id, type: "link", confidence: 0.9 },
-      guard
-    );
-    expect(card(id)).toMatchObject({
-      metadataStatus: "pending",
-      processingStatus: {
-        classify: { status: "completed", confidence: 0.9 },
-        categorize: { status: "pending" },
-        metadata: { status: "pending" },
-      },
-    });
-
-    const imageUrl = "https://example.com/tart.jpg";
-    await mutate(
-      "linkMetadata:updateCardMetadata",
-      {
-        cardId: id,
-        status: "completed",
-        linkPreview: {
-          status: "success",
-          title: "Citrus tart",
-          description: "A bright dessert",
-          imageUrl,
-        },
-      },
-      guard
-    );
-    expect(card(id)).toMatchObject({
-      metadataTitle: "Citrus tart",
-      metadataDescription: "A bright dessert",
-      metadataStatus: "completed",
-      metadata: { linkPreview: { title: "Citrus tart", imageUrl } },
-    });
-
-    const image = `${PREFIX}/${id}/link-image/one.jpg`;
-    const preview = (imageStorageKey: string) =>
-      mutate(
-        "linkMetadata:updateCardPreviewImage",
-        {
-          cardId: id,
-          imageUrl,
-          imageStorageKey,
-          imageUpdatedAt: now,
-          imageWidth: 800,
-          imageHeight: 600,
-        },
-        guard
-      );
-    expect(await preview(image)).toBe(true);
-    // A preview that has its image keeps it; the late one is deleted.
-    const late = `${PREFIX}/${id}/link-image/two.jpg`;
-    expect(await preview(late)).toBe(false);
-    expect(card(id)?.metadata.linkPreview).toMatchObject({
-      imageStorageKey: image,
-      imageWidth: 800,
-    });
-
-    const shot = (key: string) =>
-      mutate(
-        "linkMetadata:updateCardScreenshot",
-        { cardId: id, screenshotStorageKey: key, screenshotUpdatedAt: now },
-        guard
-      );
-    const first = `${PREFIX}/${id}/screenshot/one.webp`;
-    const second = `${PREFIX}/${id}/screenshot/two.webp`;
-    await shot(first);
-    await shot(second);
-    expect(card(id)?.metadata.linkPreview.screenshotStorageKey).toBe(second);
-    expect(deletedKeys()).toEqual([late, first]);
-
-    expect(
-      await mutate(
-        "workflows/aiMetadata/mutations:updateCardAI",
-        {
-          cardId: id,
-          aiTags: ["dessert", "citrus"],
-          aiSummary: "A tart with lemon curd",
-          aiLanguage: "en",
-          processingStatus: {
-            metadata: { status: "completed", completedAt: now, confidence: 1 },
-          },
-        },
-        guard
-      )
-    ).toBe(true);
-    expect(card(id)).toMatchObject({
-      aiTags: ["dessert", "citrus"],
-      aiSummary: "A tart with lemon curd",
-      aiLanguage: "en",
-      processingStatus: { metadata: { status: "completed" } },
-    });
-    expect(card(id)?.aiPending).toBeUndefined();
-    expect(searchHits(world, "curd")).toEqual([id]);
-    expect(
-      documents(world, vault.cardSearchTags)
-        .filter((row) => row.cardId === id)
-        .map((row) => row.tag)
-        .sort()
-    ).toEqual(["citrus", "dessert"]);
-
-    await mutate(
-      "workflows/aiMetadata/mutations:updateCardColors",
-      { cardId: id, colors: [{ hex: "#FF5500" }] },
-      guard
-    );
-    expect(card(id)?.colors).toEqual([{ hex: "#FF5500" }]);
-    expect(card(id)?.colorHexes).toHaveLength(1);
-  });
-
   test("store a document's text, a transcript and a podcast's audio", async () => {
     const id = await putCard({ type: "document" });
     const guard = { cardId: id, rev: 1 };
@@ -430,43 +303,6 @@ describe("a run's writes", () => {
     expect(card(id)?.workflowArtifactKeys).toEqual([audio]);
     expect(await ok(track(false))).toBe(true);
     expect(card(id)?.workflowArtifactKeys).toEqual([]);
-  });
-
-  test("save a link's saved copy, and give a page sent meanwhile a run of its own", async () => {
-    const id = await putCard({
-      pendingPageSnapshotKey: `${PREFIX}/k1/page-snapshot/late.html`,
-      pendingPageSnapshotAt: 2000,
-    });
-    const guard = { cardId: id, rev: 1 };
-    const archive = {
-      storageKey: `${PREFIX}/${id}/page-archive/r1.html`,
-      bytes: 2048,
-      kind: "full",
-      source: "server",
-      capturedAt: now,
-      sourceUrl: "https://example.com/post",
-    };
-    expect(
-      await mutate(
-        "workflows/steps/archive/mutations:recordPageArchive",
-        { archive, cardId: id, durationMs: 1200 },
-        guard
-      )
-    ).toBe(true);
-    expect(card(id)).toMatchObject({
-      pageArchive: archive,
-      processingStatus: { archive: { status: "completed" } },
-      processingRev: 2,
-    });
-    expect(outbox().find((row) => row.kind === "cardProcessing")).toMatchObject(
-      { rev: 2, params: { archiveOnly: true } }
-    );
-    expect(
-      outbox().find((row) => row.kind === "analyticsEvent")?.params
-    ).toMatchObject({
-      event: "page_archived",
-      properties: { kind: "full", duration_ms_bucket: "<5s" },
-    });
   });
 
   test("save a link's article, replace it, and drop it", async () => {

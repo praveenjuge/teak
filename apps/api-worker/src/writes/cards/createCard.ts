@@ -1,33 +1,33 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import type { CardCreationSource } from "@teak/convex/shared/analytics";
-import { normalizeCardSource } from "@teak/convex/shared/cardSource";
-import { truncateCardTitle } from "@teak/convex/shared/cardTitle";
+import { filesCardKeyPrefix, parseFilesKeyPrefix } from "@teak/files-protocol";
+import type { CardCreationSource } from "@teak/shared/analytics";
+import { normalizeCardSource } from "@teak/shared/cardSource";
+import { truncateCardTitle } from "@teak/shared/cardTitle";
 import {
   CARD_ERROR_CODES,
   CARD_ERROR_MESSAGES,
   type CardType,
-} from "@teak/convex/shared/constants";
-import { pageArchiveSkipReason } from "@teak/convex/shared/pageArchive";
+} from "@teak/shared/constants";
+import type { Doc } from "@teak/shared/model";
+import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import {
   buildInitialProcessingStatus,
   mergeProcessingStages,
   stageCompleted,
   stagePending,
-} from "@teak/convex/shared/processingStatus";
-import { normalizeQuoteContent } from "@teak/convex/shared/quoteFormatting";
-import { isBareLinkContent } from "@teak/convex/shared/utils/bareLink";
+} from "@teak/shared/processingStatus";
+import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
+import { isBareLinkContent } from "@teak/shared/utils/bareLink";
 import {
   buildColorFacets,
   extractPaletteColors,
   MAX_PALETTE_COLORS,
-} from "@teak/convex/shared/utils/colorUtils";
-import { extractUrlFromContent } from "@teak/convex/shared/utils/linkDetection";
-import { assertSafeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
-import { urlKey } from "@teak/convex/shared/utils/urlKey";
-import { filesCardKeyPrefix, parseFilesKeyPrefix } from "@teak/files-protocol";
+} from "@teak/shared/utils/colorUtils";
+import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
+import { assertSafeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { cards } from "../../vault/schema";
-import { convexError, refuse, type WriteContext } from "../context";
+import { appError, refuse, type WriteContext } from "../context";
 import {
   isCardRunInFlight,
   queueBackendEvent,
@@ -160,7 +160,7 @@ const assertClientKeysInUserNamespace = (
 export const authorizeCardSave = (ctx: WriteContext) => {
   const limited = spendLimit(ctx, "cardCreation", { key: ctx.teakUserId });
   if (!limited.ok) {
-    throw convexError({
+    throw appError({
       code: CARD_ERROR_CODES.RATE_LIMITED,
       message: CARD_ERROR_MESSAGES.RATE_LIMITED,
       retryAt: ctx.now + limited.retryAfter,

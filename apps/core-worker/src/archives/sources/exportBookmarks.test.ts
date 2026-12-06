@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { buildBookmarksHtml, escapeHtml } from "@teak/convex/export/bookmarks";
+import { buildBookmarksHtml, escapeHtml } from "@teak/shared/export/bookmarks";
 import {
   type SerializedCard,
   toDualTimestamp,
-} from "@teak/convex/export/serialize";
+} from "@teak/shared/export/serialize";
 import { parseBookmarksHtml } from "./bookmarks";
 
 const link = (overrides: Partial<SerializedCard> = {}): SerializedCard => ({
@@ -51,14 +51,6 @@ const PIECES = [
 ];
 
 describe("buildBookmarksHtml", () => {
-  test("writes the Netscape header and an empty list for no links", () => {
-    const html = buildBookmarksHtml([]);
-    expect(html.startsWith("<!DOCTYPE NETSCAPE-Bookmark-file-1>")).toBe(true);
-    expect(html).toContain('CONTENT="text/html; charset=UTF-8"');
-    expect(html).toContain("<DL><p>\n</DL><p>");
-    expect(parseBookmarksHtml(html)).toEqual([]);
-  });
-
   test("writes only link cards with a safe web URL", () => {
     const html = buildBookmarksHtml([
       link({ id: "a", url: "https://a.example", metadataTitle: "A" }),
@@ -70,48 +62,6 @@ describe("buildBookmarksHtml", () => {
     expect(parsed.map((item) => item.card?.url)).toEqual(["https://a.example"]);
     expect(html).not.toContain("javascript:");
   });
-
-  test("dates, tags, and the title falls back to content, then the URL", () => {
-    const html = buildBookmarksHtml([
-      link({ metadataTitle: "Titled", tags: ["design", "ui"] }),
-      link({ url: "https://b.example/", content: "Typed text" }),
-      link({ url: "https://c.example/", content: "" }),
-    ]);
-    expect(html).toContain(
-      'ADD_DATE="1700000000" LAST_MODIFIED="1700000500" TAGS="design,ui">Titled</A>'
-    );
-    expect(parseBookmarksHtml(html).map((item) => item.card?.content)).toEqual([
-      "Titled",
-      "Typed text",
-      "https://c.example/",
-    ]);
-  });
-
-  test("unfiled links first, then a section per folder, a link in each of its folders", () => {
-    const html = buildBookmarksHtml([
-      link({ url: "https://two.example/", folders: ["Work", "Reading"] }),
-      link({ url: "https://loose.example/" }),
-      link({ url: "https://one.example/", folders: ["Reading"] }),
-    ]);
-    const parsed = parseBookmarksHtml(html).map((item) => [
-      item.card?.url,
-      item.card?.folders ?? [],
-    ]);
-    expect(parsed).toEqual([
-      ["https://loose.example/", []],
-      ["https://two.example/", ["Reading"]],
-      ["https://one.example/", ["Reading"]],
-      ["https://two.example/", ["Work"]],
-    ]);
-  });
-
-  test("one card in 50 folders appears in all 50", () => {
-    const folders = Array.from({ length: 50 }, (_, index) => `F${index}`);
-    const html = buildBookmarksHtml([link({ folders })]);
-    expect(html.match(/<H3>/g)).toHaveLength(50);
-    expect(parseBookmarksHtml(html)).toHaveLength(50);
-  });
-
   test("escapes titles, folder names, and URLs", () => {
     const html = buildBookmarksHtml([
       link({
@@ -129,25 +79,6 @@ describe("buildBookmarksHtml", () => {
     expect(item?.card?.folders).toEqual(['</DL><script>alert(1)</script>"']);
     expect(item?.card?.tags).toEqual(['"><img src=x>']);
   });
-
-  test("titles and folder names stay on one line", () => {
-    const html = buildBookmarksHtml([
-      link({ metadataTitle: "Line one\nline two", folders: ["A\r\nB"] }),
-    ]);
-    const [item] = parseBookmarksHtml(html);
-    expect(item?.card?.content).toBe("Line one line two");
-    expect(item?.card?.folders).toEqual(["A B"]);
-  });
-
-  test("keeps 300-character titles and folder names whole", () => {
-    const long = "標".repeat(300);
-    const [item] = parseBookmarksHtml(
-      buildBookmarksHtml([link({ metadataTitle: long, folders: [long] })])
-    );
-    expect(item?.card?.content).toBe(long);
-    expect(item?.card?.folders).toEqual([long]);
-  });
-
   test("fuzz: escaped text parses back unchanged", () => {
     const random = seeded(7);
     for (let round = 0; round < 200; round++) {

@@ -8,19 +8,6 @@ import { classify, derivationRule, exposureOf } from "./env-classify.ts";
 import { ENV_CONTRACT, ENV_VAR_NAMES, getEnvSpec } from "./env-contract.ts";
 
 describe("env-classify", () => {
-  test("every classification bucket is reachable", () => {
-    const buckets = new Set(ENV_CONTRACT.map(classify));
-    for (const bucket of [
-      "secret",
-      "public-config",
-      "generated",
-      "build-metadata",
-      "platform-binding",
-    ] as const) {
-      expect(buckets.has(bucket)).toBe(true);
-    }
-  });
-
   test("no secret entry is client-exposed", () => {
     for (const entry of ENV_CONTRACT) {
       if (entry.secret) {

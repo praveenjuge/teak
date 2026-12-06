@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { ConvexError } from "convex/values";
+import { AppError } from "@teak/shared/appError";
 import { asFetch } from "@/__tests__/helpers/testDoubles";
 import { useFileUploadCore as useFileUploadCoreIn } from "../useFileUploadCore";
 import {
@@ -141,7 +141,7 @@ describe("file upload initialization and multipart flow", () => {
   test("shows a multipart error's own message and code", async () => {
     const prepareMultipartUpload = mock(() =>
       Promise.reject(
-        new ConvexError({ code: "NOT_FOUND", message: "Upload expired" })
+        new AppError({ code: "NOT_FOUND", message: "Upload expired" })
       )
     );
     const hook = useFileUploadCore({

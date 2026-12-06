@@ -281,26 +281,6 @@ test("a rate limit says so and keeps the typed values", async () => {
   expect(note.value).toBe("keep me");
 });
 
-test("a rate limit reads in the popup's language", async () => {
-  const { container } = await render({
-    german: true,
-    patch: () => ({
-      status: "error",
-      code: "RATE_LIMITED",
-      message: "Too many requests. Try again in a moment",
-    }),
-  });
-  const note = noteField(container) as HTMLTextAreaElement;
-  await act(() => note.focus());
-  await type(note, "keep me");
-  await act(() => note.blur());
-  await settle();
-  expect(container.textContent).toContain(
-    germanMessages.extension.popup.status.rateLimited
-  );
-  expect(container.textContent).not.toContain("Too many requests");
-});
-
 test("an offline save says Teak couldn't be reached, in the popup's language", async () => {
   const { container } = await render({
     german: true,

@@ -1,11 +1,10 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import { filesCardKeyPrefix, parseFilesKeyPrefix } from "@teak/files-protocol";
+import type { Doc } from "@teak/shared/model";
 import type { ReadEnv } from "../../reads/context";
 
-// What an import needs from Convex modules outside `shared/`, copied:
-// `import/constants.ts`, the key builders in `import/indexItems.ts` and
-// `importedBookmarkTitle` in `import/items.ts`. The Core Worker imports the
-// originals, so the keys both sides build stay the same.
+// What an import needs beyond @teak/shared: its constants, the key builders
+// and `importedBookmarkTitle`. The keys must match the ones the Core Worker
+// builds.
 
 type ImportJobDoc = Doc<"importJobs">;
 

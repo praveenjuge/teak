@@ -1,15 +1,12 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import { inboundEmailDomain, inboundSaveAddress } from "@teak/files-protocol";
 import {
   DEFAULT_MINIMUM_APP_VERSIONS,
   parseAppVersion,
-} from "@teak/convex/shared/appVersions";
-import { OAUTH_SURFACES } from "@teak/convex/shared/oauthSurfaces";
-import { subscriptionStatusOf } from "@teak/convex/shared/polarPlans";
-import {
-  CONNECT_CONSENT_ID,
-  WORKOS_CLIENT_ID,
-} from "@teak/convex/shared/workosIds";
-import { inboundEmailDomain, inboundSaveAddress } from "@teak/files-protocol";
+} from "@teak/shared/appVersions";
+import type { Doc } from "@teak/shared/model";
+import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
+import { subscriptionStatusOf } from "@teak/shared/polarPlans";
+import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { listApiKeys } from "../../global/apiKeys";
@@ -133,7 +130,7 @@ const listConnections = async (
       lastUsedAt: row.lastSeenAt,
     }));
   const last = rows.at(-1);
-  // A full page may have more after it, as Convex's paginate answers.
+  // A full page may have more after it.
   return last && rows.length >= numItems
     ? nextPage(page, [last.firstSeenAt, last._creationTime, last._id])
     : lastPage(page);

@@ -9,23 +9,16 @@ related:
   - /docs/testing
 ---
 
-**Prerequisites:** Git, plus Bun and Node.js at the versions pinned in `package.json` (`packageManager` and `engines.node`). Setup and doctor warn on a different patch version and refuse a different minor or major one, and CI reads the same pins.
+**Prerequisites:** Git, plus Bun and Node.js at the versions pinned in `package.json` (`packageManager` and `engines.node`). Setup and doctor warn on a different patch version and refuse a different minor or major one.
 
 ![A terminal running bun run dev --detach, which prints the app's URL, sign-in and ports, then bun run doctor with its checks](../images/development.webp)
-
-[Architecture](/docs/architecture) shows how the pieces fit together.
 
 ## Quick start
 
 <Steps>
   <Step title="Clone the repository">
     ```bash
-    git clone https://github.com/praveenjuge/teak.git
-    ```
-  </Step>
-  <Step title="Move into the project">
-    ```bash
-    cd teak
+    git clone https://github.com/praveenjuge/teak.git && cd teak
     ```
   </Step>
   <Step title="Start the app">
@@ -33,7 +26,7 @@ related:
     bun run dev
     ```
 
-    The first run installs dependencies and starts [the local stack](#the-local-stack): the web app on this checkout's own backend, with a sign-in account seeded with sample cards. When it's ready it prints the URL and the sign-in. It needs no account or credentials.
+    It installs dependencies, starts [the local stack](#the-local-stack) with a seeded account, and prints the URL and sign-in. No account or credentials needed.
   </Step>
   <Step title="Check the setup">
     ```bash
@@ -44,14 +37,14 @@ related:
 
 <Visibility for="agents">
 
-Agents start the stack with `bun run dev --detach`, which runs it in its own session, returns once the app is ready, and keeps it up until `bun run dev --stop`. Don't start plain `bun run dev` as a background command: the tool's background time limit (30 minutes in Claude Code) stops it. A running stack writes its URLs, ports and sign-in to `.agents/.state/stack.json` and logs to `.agents/.state/stack.log`; scripts read it with `bun run dev --status --json` (or `currentStack` in `scripts/lib/stack-state.ts`) rather than parsing the file. To prove a change in the running app, follow `.agents/skills/verify-teak/SKILL.md`.
+Start the stack with `bun run dev --detach` (it returns once ready and runs until `bun run dev --stop`), never plain `bun run dev` in the background, which the tool's time limit kills. A running stack writes its URLs, ports and sign-in to `.agents/.state/stack.json` and logs to `.agents/.state/stack.log`; scripts read it with `bun run dev --status --json` or `currentStack` in `scripts/lib/stack-state.ts`. To prove a change in the running app, follow `.agents/skills/verify-teak/SKILL.md`.
 
 </Visibility>
 
 ## Access points
 
 - Web app: http://localhost:3000 (each git worktree gets its own ports; `bun run dev --status` prints them)
-- teak-api, the backend, in workerd: http://127.0.0.1:4104/v1/healthz. It serves the app API, the REST API (`/v1`) and MCP (`/mcp`); [teak-api](/docs/architecture#teak-api-appsapi-worker).
+- [teak-api](/docs/architecture#teak-api-appsapi-worker), serving the app API, `/v1` and `/mcp`: http://127.0.0.1:4104/v1/healthz
 - Docs (proxies `/api` and `/mcp` to the local teak-api): http://localhost:3001
 - iPhone, iPad and Mac app with its Safari extension: Xcode (`apps/apple`)
 - Android app: Gradle (`apps/android`)
@@ -59,10 +52,10 @@ Agents start the stack with `bun run dev --detach`, which runs it in its own ses
 ## Core commands
 
 ```bash
-bun run dev              # Start the web app on the local stack, seeded
+bun run dev              # Start the local stack, seeded
 bun run dev --detach     # Start in the background and return once ready
 bun run dev --status     # This checkout's ports, URLs and sign-in
-bun run dev --status --json  # The same for scripts; --wait waits until a starting stack is ready
+bun run dev --status --json  # For scripts; --wait waits for a starting stack
 bun run dev --stop       # Stop this checkout's stack
 bun run setup            # Set up only (--target for other surfaces)
 bun run doctor           # Validate the environment (--json --target for agents)
@@ -81,79 +74,75 @@ bun run build:extension  # Package Chrome extension
 bun run build:raycast    # Build Raycast extension
 
 bun run lint && bun run typecheck
-bun run test             # Every workspace's unit tests and the repo checks in scripts/ (turbo)
-bun run verify           # typecheck + lint + test for what this branch changed (turbo --affected)
+bun run test             # Every workspace's tests and repo checks (turbo)
+bun run verify           # typecheck + lint + test for what this branch changed
 bun run verify:all       # typecheck + lint + test in every workspace
 bun run --cwd packages/tests e2e # The end-to-end suite, on its own local stack
 
 bun run check            # Quality report (Ultracite)
 bun run fix              # Auto-fix issues
 
-bun run pre-commit       # Pre-commit checks: Biome on staged files (CI's bun run check), then affected typecheck, lint, build and the repo checks
+bun run pre-commit       # Biome on staged files, then affected checks
 bun run publish:raycast  # Publish to Raycast store
 bun run clean            # Clear Turborepo caches
 ```
 
-[Testing](/docs/testing) covers which tests to write and how to run each suite.
-
 ## Dependencies
 
-A package that two or more workspaces depend on takes its version from the `catalog` in the root `package.json`, and each workspace lists it as `"catalog:"`. To move one of these packages to a new version, change its range in the catalog and run `bun install`. When a second workspace starts using a package, add the package to the catalog with `bun add --catalog`. Two workspaces write out ranges instead:
+A package two or more workspaces use takes its version from the `catalog` in the root `package.json`, listed as `"catalog:"`. Change its range there and run `bun install`; add a newly shared package with `bun add --catalog`. Two workspaces write out ranges instead:
 
-- `apps/cli` is published with `npm publish`, which doesn't resolve `catalog:`, so its ranges match the catalog's.
-- `apps/raycast` installs from its own npm lockfile for the Raycast store, so its versions move on their own.
+- `apps/cli`, because `npm publish` doesn't resolve `catalog:`; its ranges match the catalog's.
+- `apps/raycast`, which installs from its own npm lockfile for the Raycast store.
 
-A package the root `overrides` pins, so every transitive user gets one copy (React, Convex), takes the same exact version in the catalog; move both together.
-
-`scripts/repo/repo-hygiene.test.ts` checks all of this.
+A package the root `overrides` pins (React) has the same version in the catalog; move both together (`scripts/repo/repo-hygiene.test.ts` checks).
 
 ## The local stack
 
-`bun run dev` runs one stack per checkout, from `scripts/dev/local-stack/` (the same stack the [end-to-end suite](/docs/testing#end-to-end-suite) runs against):
+`bun run dev` runs one stack per checkout from `scripts/dev/local-stack/`, the same one the [end-to-end suite](/docs/testing#end-to-end-suite) uses:
 
-- **teak-api** ([architecture](/docs/architecture#teak-api-appsapi-worker)) in workerd under `wrangler dev`, with its own D1 database and Durable Objects. It's the only backend: the web app, the docs site, the extension, the CLI and Raycast all call it.
-- **The Core Worker** in workerd, which runs card processing, Save by email, files and the edge proxy (`/api/...`).
+- **teak-api** in workerd under `wrangler dev`, with its own D1 database and Durable Objects; every surface calls it.
+- **The Core Worker** in workerd: card processing, Save by email, files and the edge proxy (`/api/...`).
 - **The WorkOS emulator**, which signs you in.
 - **The web app** under Vite.
 
-Both Workers reload this checkout's code when you save, and nothing you do reaches Cloudflare or another checkout. The stack keeps its data between runs in `.agents/.state/teak-api/dev` and `.agents/.state/core-worker/dev`; to start over, run `bun run dev --stop` and move those two folders and `.agents/.state/local-dev-account.json` to the trash.
+Both Workers reload when you save. Data lives in `.agents/.state/teak-api/dev` and `.agents/.state/core-worker/dev`; to start over, run `bun run dev --stop` and trash those two folders and `.agents/.state/local-dev-account.json`.
 
 ### Signing in
 
-The stack creates `dev+local-<checkout>@example.org` on the emulator, with a password kept in the ignored `.agents/.state/local-dev-account.json`, and seeds its vault once with about 30 sample cards (`apps/api-worker/src/devSeed`). `bun run dev --status` prints the email and password. For a session without a browser, `bun run smoke:web` signs that account in through the emulator, and `scripts/lib/workos-test-session.ts` does the same for scripts.
+The stack creates `dev+local-<checkout>@example.org` on the emulator, with its password in the ignored `.agents/.state/local-dev-account.json`, and seeds about 30 sample cards once (`apps/api-worker/src/devSeed`); `bun run dev --status` prints both. `bun run smoke:web` signs it in without a browser, and `scripts/lib/workos-test-session.ts` does the same for scripts.
 
-WorkOS Connect (the CLI's and Raycast's browser sign-in, the extensions' sign-in, MCP OAuth) and billing don't run on the emulator; use an API key from Settings → Security → API keys for the CLI, Raycast and MCP.
+WorkOS Connect (browser sign-in for the CLI, Raycast, the extensions and MCP) and billing don't run on the emulator; use an API key from Settings.
 
 ### Workers AI, Vectorize and Containers
 
-- **Workers AI, Browser Rendering and Vectorize:** with a Cloudflare login (`bunx wrangler login`), the Core Worker reaches the real ones through [remote bindings](https://developers.cloudflare.com/workers/development-testing/#remote-bindings) on Teak's development resources, never production. Without one, it uses fakes, so summaries, tags, transcripts and semantic search are placeholders.
-- **Containers** (link page fetching, screenshots and the renderer) need Docker running `linux/amd64` images. The stack starts them when Docker runs on x86-64, or when `TEAK_DEV_CONTAINERS=1`; on Apple silicon that needs Docker with Rosetta. With colima, a VM of its own keeps your other containers apart: `colima start teak-amd64 --vz-rosetta`, then `DOCKER_HOST=unix://$HOME/.colima/teak-amd64/docker.sock TEAK_DEV_CONTAINERS=1 bun run dev --detach` (colima makes the new VM your default Docker context; `docker context use colima` switches back). `TEAK_DEV_CONTAINERS=0` turns them off. If they don't come up, the stack restarts the Core Worker without them. Without Containers, a saved link stays without its title and picture.
+- **Workers AI, Browser Rendering and Vectorize:** with a Cloudflare login (`bunx wrangler login`), the Core Worker uses Teak's development resources through [remote bindings](https://developers.cloudflare.com/workers/development-testing/#remote-bindings); without one, fakes give placeholder summaries, tags, transcripts and semantic search.
+- **Containers** (link fetching, screenshots, the renderer) need Docker running `linux/amd64` images. The stack starts them on x86-64 Docker, or with `TEAK_DEV_CONTAINERS=1` (Apple silicon with Rosetta). With colima: `colima start teak-amd64 --vz-rosetta`, then `DOCKER_HOST=unix://$HOME/.colima/teak-amd64/docker.sock TEAK_DEV_CONTAINERS=1 bun run dev --detach` (`docker context use colima` switches back). `TEAK_DEV_CONTAINERS=0` turns them off. If they fail, the Core Worker restarts without them and links save without title and picture.
 
 `bun run dev --status` says which of these are real in your stack.
 
 ### Worktrees
 
-Every linked worktree leases its own block of ports the first time it runs, recorded in the repository's git directory (`scripts/dev/worktree-env.ts`), so stacks in different worktrees run side by side. The main checkout keeps web 3000, docs 3001 and extension 3003. `bun run dev --status` prints the ports.
+Every linked worktree leases its own block of ports on first run (`scripts/dev/worktree-env.ts`), so stacks run side by side. The main checkout keeps web 3000, docs 3001 and extension 3003.
 
 ## Supported targets and limitations
 
-`bun run setup --target <name>` prepares one surface. `bun run dev` needs none of it.
+`bun run setup --target <name>` prepares one surface; `bun run dev` needs none.
 
 | Target | Needs | Limitations |
 | --- | --- | --- |
 | `web`, `docs`, `cli` | Nothing beyond install | None |
-| `extension` | Access to the Convex development deployment, for a standalone build | `bun run dev extension` needs nothing |
+| `extension` | `VITE_PUBLIC_API_URL` in the shell or `apps/extension/.env.local`, for a standalone build | `bun run dev extension` needs nothing |
 | `core-worker` | `bun run sync:cloudflare-dev --isolated` afterwards | Worker secrets are owned by the sync command, not setup |
 
-iOS simulators, device builds, the Mac app, Xcode, and Safari stay on macOS. The Android app needs the Android SDK.
+iOS simulators, device builds, the Mac app and Xcode need macOS; the Android app needs the Android SDK.
 
 ## Cloud agents
 
-`.agents/setup` prepares a fresh Linux VM: the pinned Node and Bun, packages, the end-to-end suite's browsers and, when `CONVEX_DEPLOY_KEY` is present, the extension's env file. Without the key it still prepares the VM for `bun run dev`, unit tests and the end-to-end suite.
+`.agents/setup` prepares a fresh Linux VM: the pinned Node and Bun, packages and the end-to-end suite's browsers.
 
-- **Claude Code on the web:** set the environment's setup script to `bash .agents/setup` so the result is cached. Setup scripts there don't receive the environment's secrets, so the SessionStart hook in `.claude/settings.json` finishes the job each session: it runs `.agents/setup` on a VM that isn't ready, reinstalls packages when `bun.lock` has moved past the cached snapshot, warms the Turbo cache in the background once per VM, and prints `bun run dev --status`.
-- **Codex cloud:** set the environment's setup script to `bash .agents/setup`.
-- **Amp:** runs `.agents/setup` as the orb setup script and `.agents/resume` on resume. In an orb, setup also starts Docker under systemd and installs JDK 21, the Android SDK and the pinned Gradle, so the Android app's lint and JUnit/Robolectric tests run (there is no emulator). The full end-to-end suite runs out of memory on an 8 GB orb, even with Gradle stopped (`./gradlew --stop` in `apps/android`); run it on a larger orb size, or run one directory at a time.
+- **Claude Code on the web:** set the setup script to `bash .agents/setup` (cached). The SessionStart hook in `.claude/settings.json` finishes each session: it runs `.agents/setup` on an unready VM, reinstalls when `bun.lock` moved, warms the Turbo cache once per VM, and prints `bun run dev --status`.
+- **Codex cloud:** set the setup script to `bash .agents/setup`.
+- **Amp:** runs `.agents/setup` as the orb setup script and `.agents/resume` on resume. In an orb, setup also starts Docker and installs JDK 21, the Android SDK and Gradle, for Android lint and JUnit/Robolectric tests (no emulator). The full end-to-end suite runs out of memory on an 8 GB orb; use a larger orb or one directory at a time.
 
 Then run `bun run dev --detach`. It needs no secrets.
 
@@ -161,21 +150,21 @@ Then run `bun run dev --detach`. It needs no secrets.
 
 **Cloud sessions in detail**
 
-What runs in a Claude Code on the web session (and similar Linux VMs), what doesn't, and the fix for each. Last verified on a cloud VM 2026-10-25, when `bun run dev` still used the Convex development deployment; the lines about the local stack were rewritten 2026-12-06 without a cloud run. The image, the proxy and the CLIs change under this section: to re-check it, start a fresh session on `main`, run `bun run doctor`, `bun run dev --detach` and sign in, `bun test src/workflows/cardProcessing/engine.test.ts` in `apps/core-worker`, and `TEAK_DEV_CONTAINERS=1 bun run dev --detach` until both Containers build. Update the date and fix what drifted in the same PR.
+What runs in a Claude Code on the web session (and similar Linux VMs). Last verified on a cloud VM 2026-10-25; the local-stack lines were rewritten 2026-12-06 without a cloud run. To re-check, on a fresh `main` session run `bun run doctor`, `bun run dev --detach` and sign in, `bun test src/workflows/cardProcessing/engine.test.ts` in `apps/core-worker`, and `TEAK_DEV_CONTAINERS=1 bun run dev --detach` until both Containers build; update the date in the same PR.
 
 **Environment settings**
 
-- **Secrets:** none for `bun run dev`. `CONVEX_DEPLOY_KEY` (a dev deploy key) only writes the extension's env file for a standalone build. Other exported variables win over what `bun run dev` and the end-to-end suite set ([Where values come from](#where-values-come-from)); the SessionStart hook warns when `CONVEX_DEPLOYMENT`, `WORKOS_*` or `VITE_PUBLIC_*` are exported; prefix commands with `env -u NAME` until they're removed.
-- **Setup script:** `bash .agents/setup` takes about 90 seconds on a fresh VM. The hook's `.agents/setup --session` takes about 15 seconds and reinstalls when `bun.lock` moved past `node_modules/.teak-install`; it logs to `.agents/.state/session-setup.log`, and the hook warns in the session when it or Docker fails to start; `.agents/setup --warm` logs to `.turbo/teak-warm.log`.
-- **Network:** "Full", or "Custom" with the default list plus `*.posthog.com`, `nodejs.org`, GitHub release downloads, Playwright's download hosts, `dl-cdn.alpinelinux.org` (Container builds), `fonts.gstatic.com` (docs), `www.raycast.com` (`ray lint`) and `docs.mcp.cloudflare.com`. If a host is refused, the proxy names it.
+- **Secrets:** none. Exported variables win ([Where values come from](#where-values-come-from)); the hook warns when `WORKOS_*` or `VITE_PUBLIC_*` are exported, so prefix commands with `env -u NAME`.
+- **Setup script:** `bash .agents/setup` takes about 90 seconds. The hook's `.agents/setup --session` (about 15 seconds) reinstalls when `bun.lock` moved past `node_modules/.teak-install` and logs to `.agents/.state/session-setup.log`; `.agents/setup --warm` logs to `.turbo/teak-warm.log`.
+- **Network:** "Full", or "Custom" with the default list plus `*.posthog.com`, `nodejs.org`, GitHub release downloads, Playwright's download hosts, `dl-cdn.alpinelinux.org` (Container builds), `fonts.gstatic.com` (docs), `www.raycast.com` (`ray lint`) and `docs.mcp.cloudflare.com`. The proxy names a refused host.
 - **Turbo remote cache (optional):** add `TURBO_TOKEN` and `TURBO_TEAM` to the environment's variables.
 - **`NODE_OPTIONS`:** nothing to set; the hook adds `--use-openssl-ca` so Node tasks under Turbo trust the proxy.
 
-**Driving the app.** The app runs on the VM's `localhost` with no port forwarding, so drive it with headless Chromium through the `e2e` MCP server (`config: "packages/tests/e2e.config.ts"`) and send screenshots. While the dev stack runs, that config starts the image's Chromium with a DevTools port and attaches over CDP (`packages/tests/src/config/cloud-chromium.ts`); the SessionStart hook links the end-to-end suite's pinned browsers into `/opt/pw-browsers`, where MCP servers look. For file uploads, e2e's `upload` tool can't reach the composer's on-the-fly input or Settings' hidden import input: read the port from `/tmp/teak-cloud-chromium-*/DevToolsActivePort`, `chromium.connectOverCDP` with the repo's `playwright-core`, then use `page.on("filechooser")` and `setFiles`, or `setInputFiles` on `input[type=file][accept=".csv"]`. Audio recording needs `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`; MP4 doesn't play in Playwright's Chromium, so check video with WebM.
+**Driving the app.** The app is on the VM's `localhost` with no port forwarding: drive it with headless Chromium through the `e2e` MCP server (`config: "packages/tests/e2e.config.ts"`) and send screenshots. That config attaches over CDP to the image's Chromium while the dev stack runs (`packages/tests/src/config/cloud-chromium.ts`); the hook links the pinned browsers into `/opt/pw-browsers`. For the composer's on-the-fly input or Settings' hidden import input, which e2e's `upload` can't reach, read the port from `/tmp/teak-cloud-chromium-*/DevToolsActivePort`, `chromium.connectOverCDP` with the repo's `playwright-core`, and use `page.on("filechooser")` with `setFiles`, or `setInputFiles` on `input[type=file][accept=".csv"]`. Audio needs `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`; check video with WebM, since MP4 doesn't play.
 
 **Needs care**
 
-- **Containers:** the hook starts Docker (`.agents/hooks/start-docker.sh`, log in `/tmp/teak-dockerd.log`) and exports `WRANGLER_DOCKER_BIN=scripts/dev/cloud-docker.sh`, which adds the proxy's CA to the images `wrangler dev` builds. Build an image by hand with `scripts/dev/cloud-docker-build.sh teak-renderer apps/core-worker/container` (or `teak-fetcher . apps/core-worker/fetcher/Dockerfile`) and never deploy what it builds; a `wrangler deploy` from a session fails at the download step on purpose.
+- **Containers:** the hook starts Docker (`.agents/hooks/start-docker.sh`, log in `/tmp/teak-dockerd.log`) and exports `WRANGLER_DOCKER_BIN=scripts/dev/cloud-docker.sh`, which adds the proxy's CA to built images. Build one by hand with `scripts/dev/cloud-docker-build.sh teak-renderer apps/core-worker/container` (or `teak-fetcher . apps/core-worker/fetcher/Dockerfile`); never deploy what it builds.
 - **End-to-end suite:** `bun run dev --stop` first, then `bun run --cwd packages/tests e2e`, then `bun run dev --detach`. Run one Chromium at a time on 4 vCPUs. If a browser is missing, run `env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD bun --cwd=packages/tests x e2e-web install chromium webkit`.
 
 **Doesn't work**
@@ -189,24 +178,24 @@ What runs in a Claude Code on the web session (and similar Linux VMs), what does
 
 ## Environment and configuration
 
-Every environment value has one owner and one classification. Names and metadata live in `scripts/env/env-contract.ts`; values are never committed, printed, or pasted into docs.
+Every environment value has one owner and one classification, listed in `scripts/env/env-contract.ts`; values are never committed, printed, or pasted into docs.
 
 ### Where values come from
 
-`setup`, `doctor`, `dev` and `audit:env` run with Bun's automatic dotenv loading turned off (`--no-env-file`). They read only:
+`setup`, `doctor`, `dev` and `audit:env` run with Bun's automatic dotenv loading off (`--no-env-file`) and read only, highest precedence first:
 
 1. Explicit shell exports (CI, `export`, a command prefix).
 2. The dotenv files declared for the command's target in `scripts/env/env-targets.ts`, read through `scripts/env/env-loader.ts`.
-3. Provider stores: the Convex dashboard, Cloudflare (Wrangler and Workers Builds), GitHub.
-4. Files setup writes from canonical facts, which are never edited by hand.
+3. Provider stores: Cloudflare (Wrangler and Workers Builds), GitHub.
+4. Files setup writes from canonical facts, never edited by hand.
 
-Precedence is top-down: a shell export wins over a dotenv file, and a dotenv file wins over a generated default. Setup never overwrites a value a person set, but refreshes what it generated. `bun run dev` hands the web app and the other surfaces the local stack's URLs and the emulator's sign-in values itself, over any dotenv file. Because shell exports win, don't export `CONVEX_DEPLOYMENT`, `WORKOS_*` or `VITE_PUBLIC_*` in your shell.
+Setup never overwrites a value a person set. `bun run dev` hands every surface the stack's URLs and sign-in values itself, over any dotenv file. Because shell exports win, don't export `WORKOS_*` or `VITE_PUBLIC_*`.
 
 ### Canonical facts and generated aliases
 
-`CONVEX_URL` and `CONVEX_SITE_URL` are the canonical deployment facts, and `SITE_URL` is the canonical app origin. Framework aliases (`VITE_PUBLIC_*`) are generated from them by setup (`scripts/env/env-aliases.ts`). Builds need the aliases at build time, but nobody maintains them by hand. The web app and the extension share the names: Vite reads them from each app's `.env.local` and inlines them (`import.meta.env`), and in development the Cloudflare Vite plugin loads the web app's file into the Worker too.
+`SITE_URL` is the app origin. `bun run dev` hands each surface its URLs; a standalone build reads its `VITE_PUBLIC_*` values, such as `VITE_PUBLIC_API_URL`, from the shell or the app's `.env.local`, which Vite inlines.
 
-Supported commands ignore root `.env*` files; put values in a shell export or the target's declared file. `scripts/env/dotenv-audit.ts` still scans root files for production selectors, because editors and other tools may load them. Teak never deletes or rewrites your dotenv files.
+Supported commands ignore root `.env*` files; `scripts/env/dotenv-audit.ts` still scans them for production selectors. Teak never deletes or rewrites your dotenv files.
 
 ### Classifications
 
@@ -216,40 +205,36 @@ Supported commands ignore root `.env*` files; put values in a shell export or th
 - `build-metadata`: derived from provider metadata, such as the commit SHA or version.
 - `platform-binding`: provisioned by the platform, not supplied by an operator.
 
-Classification is derived from the contract's metadata (`scripts/env/env-classify.ts`), so it can't drift from the declared fields.
+`scripts/env/env-classify.ts` derives the classification from the contract.
 
 ### Diagnostics
 
 - `bun run audit:env`: the contract-versus-repository audit plus the dotenv audit.
 - `bun run scripts/env/dotenv-audit.ts [--json]`: local dotenv state, names only.
 - `bun run scripts/env/env-contract-report.ts [--json]`: baseline metrics and per-target manual-supply counts.
-- `bun run doctor --target <t> --json`: readiness with stable check IDs and remediations. Its output is redacted (check names and fixes, never secret values), so paste it when you report a setup problem.
+- `bun run doctor --target <t> --json`: redacted readiness checks with fixes; paste it when reporting a setup problem.
 
 ### Development overrides
 
-`bun run dev` sets these for each checkout's stack: `TEAK_DEV_APP_URL` on teak-api (the web app its answers link to) and `TEAK_DEV_API_URL` for the docs site and Raycast (teak-api's origin). Every other variable is in [Self-Hosting](/docs/self-hosting#detailed-environment-reference).
+`bun run dev` sets `TEAK_DEV_APP_URL` on teak-api (the web app its answers link to) and `TEAK_DEV_API_URL` for the docs site and Raycast (teak-api's origin). Every other variable is in [Self-Hosting](/docs/self-hosting#detailed-environment-reference).
 
 ## Public API and MCP
 
-The REST API (`/v1`), MCP endpoint (`/mcp`), discovery routes and OpenAPI spec are teak-api routes (`apps/api-worker/src/reads`, `src/writes` and `src/mcp`), so a change to them is live in the local stack as soon as you save. Call them on teak-api's origin from `bun run dev --status`, with an API key from Settings. `bun run dev docs` proxies `/api`, `/mcp` and the OAuth protected-resource metadata to it, so local docs and examples use production's paths: `http://localhost:3001/api/v1` and `http://localhost:3001/mcp`.
+The REST API (`/v1`), MCP (`/mcp`), discovery routes and OpenAPI spec are teak-api routes (`apps/api-worker/src/reads`, `src/writes` and `src/mcp`). Call them on teak-api's origin from `bun run dev --status` with an API key from Settings. `bun run dev docs` proxies `/api`, `/mcp` and the OAuth metadata to it, so local docs use production's paths: `http://localhost:3001/api/v1` and `http://localhost:3001/mcp`.
 
 ## Pull requests
 
 Teak's repository is public, so every pull request title, body, comment and linked image is public. Fill `.github/pull_request_template.md` and follow these rules for anything you post on GitHub.
 
-- **Title:** a conventional commit, `type(scope): outcome`, such as `fix(web): steady grid selection`. The scope is the workspace (`web`, `extension`, `convex`, `docs`...).
-- **Body:** fill the template's sections in order, and delete the ones that don't apply and every HTML comment. Lead with the user-visible outcome, then what a reviewer needs to read the diff. Report verification faithfully: the commands you ran and what they returned, what you drove in the running app, and anything you couldn't check and why.
+- **Title:** a conventional commit, `type(scope): outcome`, such as `fix(web): steady grid selection`. The scope is the workspace (`web`, `extension`, `api-worker`, `core-worker`, `docs`...).
+- **Body:** fill the template's sections in order; delete unused ones and every HTML comment. Lead with the user-visible outcome, then what a reviewer needs. Report verification faithfully: commands and results, what you drove in the running app, and what you couldn't check and why.
 - **Never include** secrets of any kind (name a new env var, never its value); real user data such as emails, card content, IP addresses, analytics IDs or production account IDs (describe counts and patterns instead); names of people, employers, clients or other companies and their internal products (services Teak already integrates with are fine); links a reviewer can't open, internal hostnames or local paths; or raw logs you haven't trimmed and redacted.
-- **Screenshots and video:** capture only the local or development stack, signed in as the seeded account. Look at every frame before you link it, and recapture when one shows other tabs, bookmarks, notifications, devtools with cookies or headers, a terminal with env output, or anything above. Cover the states the change touches (empty, loading, populated, error; light and dark; 390px and 1440px). For API, CLI and MCP changes, use captured requests and output with tokens replaced by `<redacted>`. Don't commit screenshots to the branch only to show them in the pull request.
+- **Screenshots and video:** capture only the local or development stack, signed in as the seeded account. Check every frame, and recapture when one shows other tabs, bookmarks, notifications, devtools with cookies or headers, env output, or anything above. Cover the states the change touches (empty, loading, populated, error; light and dark; 390px and 1440px). For API, CLI and MCP changes, show output with tokens replaced by `<redacted>`. Don't commit screenshots only for the pull request.
 
-Before you post, re-read the title and body as a stranger would, and tick the template's "Safe to publish" boxes only once each one is true.
+Re-read the title and body as a stranger would, and tick the template's "Safe to publish" boxes only once each is true.
 
 <Visibility for="agents">
 
-Keep the attribution lines your harness adds and nothing else about the session. Agents can't upload GitHub attachments, so publish screenshots and video as a private artifact page from the session and link it under Proof (the owner can open it; the text must still stand without it), or send them to the owner and summarize them in text. When in doubt about a detail, leave it out and tell the owner in the session.
+Keep the attribution lines your harness adds and nothing else about the session. Agents can't upload GitHub attachments: publish screenshots and video as a private artifact page linked under Proof (the text must stand without it), or send them to the owner. When in doubt about a detail, leave it out and tell the owner.
 
 </Visibility>
-
-## Maintainer setup
-
-The Convex development deployment (`dev:reminiscent-kangaroo-59`) no longer runs `bun run dev`; only a standalone extension build reads it, through `bun run setup --target extension`. For cloud sessions that need that build, the repository owner creates a dev deploy key once (`bunx convex deployment token create cloud-agents --deployment dev` in `packages/convex`) and adds it to each cloud environment's secrets as `CONVEX_DEPLOY_KEY`. The key has full access to the development deployment, so keep it out of untrusted environments.

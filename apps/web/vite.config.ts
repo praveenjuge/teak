@@ -10,9 +10,8 @@ import { resolveCommitSha } from "./scripts/build-env.ts";
 import { installFilesPlugin } from "./scripts/installFilesPlugin.ts";
 import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
 
-// One copy each of React and Convex: a second copy breaks hooks, and a
-// ConvexError from one copy fails `instanceof` in the other.
-const singletons = ["convex", "react", "react-dom"] as const;
+// One copy of React: a second copy breaks hooks.
+const singletons = ["react", "react-dom"] as const;
 
 export default defineConfig(({ mode }) => {
   // The env files `bun run setup` writes, plus the build's own environment.
@@ -67,12 +66,7 @@ export default defineConfig(({ mode }) => {
       cloudflare({ viteEnvironment: { name: "ssr" } }),
       tailwindcss(),
       tanstackStart({
-        importProtection: {
-          behavior: "error",
-          // @teak/convex's entry is named index.client.ts only so Convex
-          // doesn't bundle it as a function module; it is safe on the server.
-          server: { excludeFiles: ["**/packages/convex/index.client.ts"] },
-        },
+        importProtection: { behavior: "error" },
       }),
       react(),
       babel({ presets: [reactCompilerPreset()] }),

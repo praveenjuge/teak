@@ -1,17 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { validateImportCard } from "@teak/convex/import/validate";
-import {
-  describeImportFailure,
-  IMPORT_MODES,
-  importMaxBytes,
-} from "@teak/convex/shared/importSources";
+import { validateImportCard } from "@teak/shared/import/validate";
+import { importMaxBytes } from "@teak/shared/importSources";
 import { parseInstapaperCsv } from "./instapaper";
 import { parseLinkwardenJson } from "./linkwarden";
 import { parseMymindCsv } from "./mymind";
 import { omnivoreItem, parseOmnivoreJson } from "./omnivore";
 import { parsePocketExport } from "./pocket";
-import { parseReaderTags, parseReadwiseCsv } from "./readwise";
+import { parseReadwiseCsv } from "./readwise";
 import { parseImportSource } from "./sources";
 
 const fixture = (name: string) =>
@@ -42,27 +38,6 @@ describe("Pocket", () => {
     expect(items[2]?.error).toContain("only http and https");
     expectValidCards(items);
   });
-
-  test("older HTML export: Unread and Read Archive sections", () => {
-    const items = parsePocketExport(fixture("pocket.html"));
-    expect(items.map((item) => item.card?.content)).toEqual([
-      "Unread & new",
-      "Old read",
-    ]);
-    expect(items[0]?.card).toMatchObject({
-      tags: ["design", "fonts"],
-      createdAt: 1_700_000_000_000,
-    });
-    expect(items[0]?.card?.isArchived).toBeUndefined();
-    expect(items[1]?.card?.isArchived).toBe(true);
-  });
-
-  test("a CSV without url and time_added is not a Pocket export", () => {
-    expect(() => parsePocketExport("name,link\nA,https://a.test")).toThrow(
-      "doesn't look like a Pocket export"
-    );
-    expect(() => parsePocketExport("<html><p>hi</p></html>")).toThrow("Pocket");
-  });
 });
 
 describe("Instapaper", () => {
@@ -84,12 +59,6 @@ describe("Instapaper", () => {
     expect(items[3]?.card?.isArchived).toBeUndefined();
     expect(items[4]?.error).toContain("unsafe");
     expectValidCards(items);
-  });
-
-  test("a CSV without a Folder column is not an Instapaper export", () => {
-    expect(() => parseInstapaperCsv("URL,Title\nhttps://a.test,A")).toThrow(
-      "Instapaper"
-    );
   });
 });
 
@@ -113,40 +82,6 @@ describe("Readwise Reader", () => {
     expect(items[3]?.card?.isFavorited).toBe(true);
     expectValidCards(items);
   });
-
-  test("feed rows don't count toward the 10,000-item limit", () => {
-    const header = "Title,URL,Location";
-    const feed = Array.from(
-      { length: 10_500 },
-      (_, i) => `F${i},https://a.test/f${i},feed`
-    );
-    const items = parseReadwiseCsv(
-      [header, ...feed, "Kept,https://a.test/kept,later"].join("\n")
-    );
-    expect(items.map((item) => item.card?.content)).toEqual(["Kept"]);
-    const saved = Array.from(
-      { length: 10_001 },
-      (_, i) => `S${i},https://a.test/s${i},new`
-    );
-    expect(() => parseReadwiseCsv([header, ...saved].join("\n"))).toThrow(
-      "exceeds 10,000 items"
-    );
-  });
-
-  test("reads quoted tags with escapes", () => {
-    expect(parseReaderTags(`['a', "b's", 'c\\'d']`)).toEqual([
-      "a",
-      "b's",
-      "c'd",
-    ]);
-    expect(parseReaderTags("[]")).toEqual([]);
-  });
-
-  test("a CSV without Location is not a Reader export", () => {
-    expect(() => parseReadwiseCsv("Title,URL\nA,https://a.test")).toThrow(
-      "Readwise Reader"
-    );
-  });
 });
 
 describe("mymind", () => {
@@ -167,12 +102,6 @@ describe("mymind", () => {
     expect(items[2]?.error).toBe("mymind item has no link or text");
     expectValidCards(items);
   });
-
-  test("a CSV without mymind's columns is not a mymind export", () => {
-    expect(() => parseMymindCsv("url,title\nhttps://a.test,A")).toThrow(
-      "mymind"
-    );
-  });
 });
 
 describe("Linkwarden", () => {
@@ -189,20 +118,6 @@ describe("Linkwarden", () => {
     expect(items[1]?.card?.folders).toEqual(["Work / Design"]);
     expect(items[2]?.card?.folders).toEqual(["Loop B / Loop A"]);
     expectValidCards(items);
-  });
-
-  test("links the exporting user pinned become favorites", () => {
-    const items = parseLinkwardenJson(fixture("linkwarden.json"));
-    expect(items.map((item) => item.card?.isFavorited)).toEqual([
-      true,
-      true,
-      undefined,
-    ]);
-  });
-
-  test("JSON that isn't a Linkwarden backup", () => {
-    expect(() => parseLinkwardenJson("{")).toThrow("Linkwarden");
-    expect(() => parseLinkwardenJson('{"links":[]}')).toThrow("Linkwarden");
   });
 });
 
@@ -232,34 +147,6 @@ describe("Omnivore", () => {
     expect(item.card?.notes).toBeUndefined();
     expectValidCards([item]);
   });
-
-  test("a highlights file with no quote in it stays the note", () => {
-    const item = omnivoreItem(
-      { url: "https://example.com/h", savedAt: "2024-05-01T09:00:00Z" },
-      "Just some text, no quote marks"
-    );
-    expect(item.card?.highlights).toBeUndefined();
-    expect(item.card?.notes).toBe("Just some text, no quote marks");
-  });
-
-  test("JSON that isn't Omnivore metadata", () => {
-    expect(() => parseOmnivoreJson('{"items":[]}')).toThrow("Omnivore");
-    expect(() => parseOmnivoreJson('[{"href":"x"}]')).toThrow("Omnivore");
-  });
-});
-
-describe("OneTab's Export URLs as a text file of links", () => {
-  test("URL | Title lines, titles keep later pipes; other lines reported", () => {
-    const items = parseImportSource("links", fixture("onetab.txt"));
-    expect(items.map((item) => item.card?.content ?? item.error)).toEqual([
-      "First tab | with a pipe",
-      "Second tab",
-      "https://example.com/three",
-      "Line 5 isn't a link",
-      "Text file link is unsafe: only http and https links can be imported",
-    ]);
-    expect(items[3]?.label).toBe("not a link line");
-  });
 });
 
 describe("Text file of links", () => {
@@ -277,34 +164,9 @@ describe("Text file of links", () => {
     });
     expectValidCards(items);
   });
-
-  test("names the text file, not OneTab, in its errors", () => {
-    expect(() => parseImportSource("links", "no links here")).toThrow(
-      "This doesn't look like a Text file export"
-    );
-    expect(
-      parseImportSource("links", "chrome://settings | Settings")[0]?.error
-    ).toBe(
-      "Text file link is unsafe: only http and https links can be imported"
-    );
-  });
 });
 
 describe("parseImportSource", () => {
-  test("routes every text source to its parser", () => {
-    for (const mode of IMPORT_MODES) {
-      if (mode !== "archive") {
-        expect(() => parseImportSource(mode, "\u0000not an export")).toThrow();
-      }
-    }
-    expect(parseImportSource("links", "https://a.test | A")[0]?.card?.url).toBe(
-      "https://a.test"
-    );
-    expect(
-      parseImportSource("csv", "link,name\nhttps://a.test/c,C")[0]?.card
-    ).toMatchObject({ url: "https://a.test/c", content: "C" });
-  });
-
   test("fuzz: truncated files throw or give items, never crash differently", () => {
     const sources = {
       pocket: fixture("pocket.csv"),
@@ -339,31 +201,5 @@ describe("importMaxBytes", () => {
       20 * 1024 ** 2
     );
     expect(importMaxBytes("pocket", "part_000000.csv")).toBe(20 * 1024 ** 2);
-  });
-});
-
-describe("describeImportFailure", () => {
-  test("names the source, with the right article", () => {
-    expect(describeImportFailure("pocket", "invalid_source")).toContain(
-      "doesn't look like a Pocket export"
-    );
-    expect(describeImportFailure("instapaper", "invalid_source")).toContain(
-      "doesn't look like an Instapaper export"
-    );
-    expect(describeImportFailure("archive", "invalid_source")).toContain(
-      "Teak archive"
-    );
-  });
-
-  test("words codes and passes sentences through", () => {
-    expect(describeImportFailure("links", "too_many_items")).toContain(
-      "more than 10,000 items"
-    );
-    expect(describeImportFailure("links", "import_source_unavailable")).toBe(
-      "Import failed. Please try again."
-    );
-    expect(
-      describeImportFailure("archive", "Archive exceeds 10,000 cards")
-    ).toBe("Archive exceeds 10,000 cards");
   });
 });

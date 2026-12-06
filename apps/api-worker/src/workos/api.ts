@@ -1,9 +1,9 @@
-import { readResponseTextWithinLimit } from "@teak/convex/shared/boundedResponse";
-import { parseWorkosApiBase } from "@teak/convex/shared/workosApi";
+import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
+import { parseWorkosApiBase } from "@teak/shared/workosApi";
 import {
   WORKOS_SESSION_CURSOR,
   WORKOS_SESSION_ID,
-} from "@teak/convex/shared/workosIds";
+} from "@teak/shared/workosIds";
 
 // The few WorkOS Management API endpoints Teak calls (`workos/client.ts`,
 // `workos/sessions.ts`, `workos/authorizedApps.ts`), called directly: the

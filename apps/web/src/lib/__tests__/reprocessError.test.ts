@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ConvexError } from "convex/values";
+import { AppError } from "@teak/shared/appError";
 import { englishTranslator } from "../englishTranslators";
 import { getReprocessErrorMessage } from "../reprocessError";
 
@@ -14,7 +14,7 @@ describe("getReprocessErrorMessage", () => {
   ])("shows the backend's own %s message", (code, message) => {
     expect(
       getReprocessErrorMessage(
-        new ConvexError({ code, message }),
+        new AppError({ code, message }),
         reprocessT,
         errorsT
       )
@@ -24,13 +24,10 @@ describe("getReprocessErrorMessage", () => {
   test.each([
     ["a network error", new Error("fetch failed")],
     [
-      "an internal ConvexError",
-      new ConvexError({ code: "INTERNAL", message: "stack trace" }),
+      "an internal AppError",
+      new AppError({ code: "INTERNAL", message: "stack trace" }),
     ],
-    [
-      "a blank message",
-      new ConvexError({ code: "RATE_LIMITED", message: " " }),
-    ],
+    ["a blank message", new AppError({ code: "RATE_LIMITED", message: " " })],
     ["a string", "boom"],
     ["nothing", undefined],
   ])("falls back to a generic line for %s", (_label, error) => {

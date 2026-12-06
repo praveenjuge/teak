@@ -3,7 +3,7 @@ const MAX_RETRY_DELAY_MS = 30_000;
 // same way, so a refusal only counts once it repeats.
 const REFUSALS_BEFORE_SIGN_OUT = 3;
 
-// Convex reads a null token as "signed out" and never asks again, so null
+// The app reads a null token as "signed out" and stops asking, so null
 // must mean the session is really gone. A request that never reached the
 // server (a dropped connection, a laptop waking up) says nothing about the
 // session, so wait for the network and try again instead.
@@ -28,9 +28,9 @@ export async function fetchSessionToken(
   }
 }
 
-// Convex asks for a forced token shortly before each one expires, but AuthKit
+// The app API asks for a forced token when its token was refused, but AuthKit
 // has usually renewed it already: hand that one over, and only make AuthKit
-// refresh again when it would return the token Convex already holds.
+// refresh again when it would return the token the app API already holds.
 export async function newerSessionToken(
   held: string | null,
   getAccessToken: () => Promise<string | undefined>,

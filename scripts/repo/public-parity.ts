@@ -1,14 +1,14 @@
-import { SHORTCUTS } from "../../apps/cli/src/index";
-import { CLI_OPERATIONS } from "../../apps/cli/src/operations";
 import {
   TEAK_TOOLS,
   type TeakTool,
   toolInputSchema,
-} from "../../packages/convex/shared/mcp/catalog";
+} from "@teak/shared/mcp/catalog";
 import {
   PUBLIC_API_OPERATION_IDS,
   type PublicApiOperationId,
-} from "../../packages/convex/shared/publicApiContract";
+} from "@teak/shared/publicApiContract";
+import { SHORTCUTS } from "../../apps/cli/src/index";
+import { CLI_OPERATIONS } from "../../apps/cli/src/operations";
 import { SDK_OPERATIONS } from "../../packages/sdk/src/operations";
 
 export interface IntentionalGap {
@@ -117,7 +117,7 @@ export const PUBLIC_PARITY_ROWS: readonly PublicParityRow[] =
   }));
 
 export interface AppOnlyChange {
-  convex: string;
+  appFunction: string;
   feature: string;
   readBy?: PublicApiOperationId;
   reason: string;
@@ -126,7 +126,7 @@ export interface AppOnlyChange {
 export const APP_ONLY_CHANGES: readonly AppOnlyChange[] = [
   {
     feature: "Set the account language",
-    convex: "settings/preferences:setLocale",
+    appFunction: "settings/preferences:setLocale",
     readBy: "getMe",
     reason: "a display preference set in Settings",
   },

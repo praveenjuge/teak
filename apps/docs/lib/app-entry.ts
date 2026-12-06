@@ -1,5 +1,5 @@
-import { SESSION_HINT_COOKIE } from "@teak/convex/shared/sessionHint";
-import { SIGN_IN_PATH, SIGN_UP_PATH } from "@teak/convex/shared/webRoutes";
+import { SESSION_HINT_COOKIE } from "@teak/shared/sessionHint";
+import { SIGN_IN_PATH, SIGN_UP_PATH } from "@teak/shared/webRoutes";
 
 export const WEB_APP_URL = "https://app.teakvault.com";
 // Link straight to the routes that start AuthKit: `/login` and `/register`

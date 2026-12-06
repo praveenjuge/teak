@@ -33,17 +33,14 @@ to 1. The per-style table shows any single style below the bar.
 
 ## Fixtures
 
-- `link-categories.json`: links on made-up sites, as the resolver sees them.
-  Links a domain or path rule decides are skipped, as in production.
-- `card-types.json`: notes, quotations with and without quote marks, palettes,
-  and code or dialogue that only looks like one. A note in quote marks saved
-  with no type is a quote from creation and never reaches Clef, so it is
-  skipped; `"savedAs": "text"` marks one a client saved as text, which Clef
-  reviews.
-- `search.json`: a small library and searches with graded relevance (0 to 3);
-  `fused` is the order the search returns before Best match.
-- `visual-styles/`: add your own or CC0 images and label them in
-  `labels.json`. Images are not committed.
+- `link-categories.json`: links on made-up sites; ones a domain or path rule
+  decides are skipped, as in production.
+- `card-types.json`: notes, quotations, palettes and look-alikes. A quoted
+  note saved with no type never reaches Clef and is skipped;
+  `"savedAs": "text"` marks one Clef reviews.
+- `search.json`: a small library and searches graded 0–3; `fused` is the
+  order before Best match.
+- `visual-styles/`: your own or CC0 images, labelled in `labels.json`, not
+  committed.
 
-Every fixture is made up. Never add real cards or anything from a real
-account.
+Every fixture is made up. Never add anything from a real account.

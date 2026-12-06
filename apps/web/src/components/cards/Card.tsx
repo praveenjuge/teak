@@ -1,6 +1,6 @@
-import { doneActionLabel } from "@teak/convex/shared/linkCategories";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
+import { doneActionLabel } from "@teak/shared/linkCategories";
 import type { DragEvent, KeyboardEvent } from "react";
 import { memo, use, useRef } from "react";
 import {

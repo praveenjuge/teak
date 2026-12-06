@@ -1,5 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
-import { MAX_FILE_SIZE } from "@teak/convex/shared/fileFormats";
+import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import type { TeakClient } from "teak-sdk";
 import {
   isSafeDownloadableAssetUrl,

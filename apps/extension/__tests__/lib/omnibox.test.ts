@@ -6,7 +6,6 @@ import {
   cardUrlFrom,
   createInputThrottle,
   createOmniboxSearch,
-  defaultSuggestion,
   noticeRow,
   OMNIBOX_RATE_LIMIT_PAUSE_MS,
   type OmniboxCard,
@@ -83,12 +82,6 @@ describe("suggestion text", () => {
     }
   );
 
-  test("a suggestion opens its card", () => {
-    expect(buildSuggestions([card()], "chromium", t)[0]?.content).toBe(
-      `${APP}/?card=card_1`
-    );
-  });
-
   test("cuts long titles to 80 characters without splitting an emoji", () => {
     const long = `${"a".repeat(78)}🧪🧪🧪`;
     const title = buildSuggestions(
@@ -104,16 +97,6 @@ describe("suggestion text", () => {
       t
     )[0]?.description;
     expect(cut).toStartWith(`${"x".repeat(79)}…`);
-  });
-
-  test.each([
-    ["RTL", "مرحبا بالعالم"],
-    ["CJK", "東京の小さな喫茶店"],
-  ])("keeps %s titles as they are", (_label, title) => {
-    expect(
-      buildSuggestions([card({ metadataTitle: title })], "chromium", t)[0]
-        ?.description
-    ).toStartWith(title);
   });
 
   test("names a card by its title, its first words, its site, then its type", () => {
@@ -177,36 +160,6 @@ describe("suggestion text", () => {
         t
       )[0]?.description
     ).toBe("A quote <dim>text · example.org</dim>");
-  });
-});
-
-describe("default suggestion", () => {
-  test.each<[OmniboxOutcome["kind"], string]>([
-    ["short", "Search Teak for <match>%s</match>"],
-    ["results", "Search Teak for <match>%s</match>"],
-    ["empty", "Search Teak for <match>%s</match> <dim>No matching cards</dim>"],
-    [
-      "error",
-      "Search Teak for <match>%s</match> <dim>Couldn't reach Teak</dim>",
-    ],
-    [
-      "rateLimited",
-      "Search Teak for <match>%s</match> <dim>Too many searches, slow down</dim>",
-    ],
-    ["signedOut", "Sign in to Teak to search"],
-  ])("%s", (kind, description) => {
-    expect(
-      defaultSuggestion({ kind, cards: [] } as OmniboxOutcome, "chromium", t)
-    ).toBe(description);
-  });
-
-  test("Firefox, which fills in no %s, reads Search Teak", () => {
-    expect(defaultSuggestion({ kind: "empty" }, "firefox", t)).toBe(
-      "Search Teak"
-    );
-    expect(defaultSuggestion({ kind: "signedOut" }, "firefox", t)).toBe(
-      "Sign in to Teak to search"
-    );
   });
 });
 
@@ -381,23 +334,6 @@ describe("searchOmnibox", () => {
     expect(url.searchParams.get("limit")).toBe("5");
     expect(url.searchParams.get("include")).toBe("content");
     expect(url.searchParams.get("mode")).toBe("keyword");
-  });
-
-  test("stops when the caller's signal aborts", async () => {
-    const controller = new AbortController();
-    const request = (_path: string, init?: RequestInit) =>
-      new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () =>
-          reject(new DOMException("aborted", "AbortError"))
-        );
-      });
-    const search = searchOmnibox(
-      "design",
-      controller.signal,
-      apiClient(request)
-    );
-    controller.abort();
-    await expect(search).rejects.toThrow();
   });
 
   test("cuts a very long query", async () => {

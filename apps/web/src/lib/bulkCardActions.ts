@@ -1,9 +1,9 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { TeakTranslator } from "@teak/i18n";
 import {
   type BulkCardAction,
   MAX_BULK_CARD_IDS,
-} from "@teak/convex/shared/bulkCardActions";
-import type { TeakTranslator } from "@teak/i18n";
+} from "@teak/shared/bulkCardActions";
+import type { Doc } from "@teak/shared/model";
 import { clipFolderName } from "./clipFolderName";
 
 export type BulkCopyTranslator = TeakTranslator<"lib.bulkCardActions">;

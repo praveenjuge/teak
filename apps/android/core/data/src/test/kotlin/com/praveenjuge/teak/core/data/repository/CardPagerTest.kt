@@ -1,7 +1,7 @@
 package com.praveenjuge.teak.core.data.repository
 
-import com.praveenjuge.teak.core.data.convex.AppApi
-import com.praveenjuge.teak.core.data.convex.TeakException
+import com.praveenjuge.teak.core.data.api.HttpAppApi
+import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.model.BulkAction
 import com.praveenjuge.teak.core.model.BulkResult
 import com.praveenjuge.teak.core.model.Card
@@ -115,7 +115,7 @@ class CardPagerTest {
             pager.loadMore()
             pager.loadMore()
 
-            assertEquals(AppApi.INVALID_CURSOR, (pager.state.value.error as? TeakException)?.code)
+            assertEquals(HttpAppApi.INVALID_CURSOR, (pager.state.value.error as? TeakException)?.code)
             assertEquals(listOf(null, null, "c1", null, null, "c1"), alwaysInvalid.cursors)
         }
 
@@ -217,5 +217,5 @@ class CardPagerTest {
     }
 }
 
-/** The app API's answer for a cursor Convex no longer accepts. */
-private fun invalidCursor() = AppApi.failure(400, """{"code":"INVALID_CURSOR","error":"The pagination cursor is invalid"}""")
+/** The app API's answer for a cursor the backend no longer accepts. */
+private fun invalidCursor() = HttpAppApi.failure(400, """{"code":"INVALID_CURSOR","error":"The pagination cursor is invalid"}""")

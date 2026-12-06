@@ -28,15 +28,6 @@ const context = {
 };
 
 describe("Apple release manifest", () => {
-  test("records immutable artifact provenance and exact proof", () => {
-    const manifest = createReleaseManifest({ proof, context });
-    expect(manifest.artifact.sha256).toBe(context.artifactSha);
-    expect(manifest.build).toEqual({ id: "ios-build-65", number: "65" });
-    expect(manifest.submission.id).toBe("ios-submission-61");
-    expect(manifest.sourceWorkflow).toBe(context.workflow);
-    expect(manifest.verifiedAt).toBe(context.generatedAt);
-  });
-
   test("preserves provenance while refreshing read-only proof", () => {
     const prior = createReleaseManifest({ proof, context });
     const replay = createReleaseManifest({

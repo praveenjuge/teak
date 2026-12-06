@@ -9,7 +9,7 @@ import {
   quoteSearchValue,
   searchExpressionParts,
   type TimeFilter,
-} from "@teak/convex/shared";
+} from "@teak/shared";
 import {
   type CardType,
   COLOR_HUE_BUCKETS,
@@ -17,7 +17,7 @@ import {
   isCardType,
   isVisualStyle,
   type VisualStyle,
-} from "@teak/convex/shared/constants";
+} from "@teak/shared/constants";
 import { libraryQuery } from "./libraryUrl";
 
 export type LibrarySort = CardListSort | "revisit";

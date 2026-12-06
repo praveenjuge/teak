@@ -1,6 +1,6 @@
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { type CardType, cardTypes } from "@teak/convex/shared/constants";
-import { MAX_PINNED_CARDS } from "@teak/convex/shared/pins";
+import { type CardType, cardTypes } from "@teak/shared/constants";
+import type { Id } from "@teak/shared/model";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 
 /**
  * Minimal structural view of the WebMCP `ModelContext` API surface Teak uses.

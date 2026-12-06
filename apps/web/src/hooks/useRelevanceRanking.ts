@@ -1,6 +1,6 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { RELEVANCE_HOLD_MS } from "@teak/convex/shared/search/relevance";
+import { api } from "@teak/shared/appApi";
+import type { Id } from "@teak/shared/model";
+import { RELEVANCE_HOLD_MS } from "@teak/shared/search/relevance";
 import { useEffect, useState } from "react";
 import { useReadAction } from "@/lib/queryHooks";
 import { semanticSearchText } from "../lib/cardsSearchState";

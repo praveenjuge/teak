@@ -1,6 +1,6 @@
-import { MAX_TAG_NAME_LENGTH } from "@teak/convex/shared/tags";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
+import { MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
 import {
   type KeyboardEvent,
   useCallback,

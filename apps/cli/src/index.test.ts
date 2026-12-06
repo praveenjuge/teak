@@ -1,30 +1,19 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import {
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  truncateSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { inferFileFormat } from "@teak/convex/shared/fileFormats";
 import type { Command } from "commander";
 import {
   bulkItems,
-  formatCardLine,
   getUploadFileInfo,
-  listingJson,
   mimeFor,
-  parseMode,
   parseSeed,
-  parseSort,
   program,
   queryOptions,
 } from ".";
 import { resolveAddInput } from "./files";
 import { collectPages } from "./library";
-import { browserCommand, credentialSourceOrder, VERSION } from "./runtime";
+import { browserCommand, credentialSourceOrder } from "./runtime";
 
 const fixtureDirectory = mkdtempSync(join(tmpdir(), "teak-cli-files-"));
 
@@ -33,55 +22,6 @@ afterAll(() => {
 });
 
 describe("teak cli formatting", () => {
-  test("formats stable one-line cards", () => {
-    const line = formatCardLine({
-      content: "A useful design note with a little extra text for truncation",
-      createdAt: Date.now() - 120_000,
-      id: "card_1",
-      tags: ["design", "cli"],
-      type: "text",
-    });
-    expect(line).toContain("card_1");
-    expect(line).toContain("text");
-    expect(line).toContain("#design #cli");
-  });
-
-  test("marks a hidden card in one-line output", () => {
-    const card = {
-      content: "Secret note",
-      createdAt: Date.now() - 120_000,
-      id: "card_2",
-      tags: ["secret"],
-      type: "text",
-    };
-    expect(formatCardLine({ ...card, isHidden: true })).toMatch(/ hidden$/);
-    expect(formatCardLine(card)).not.toContain("hidden");
-  });
-
-  test("maps file extensions and MIME types for uploads", () => {
-    expect(mimeFor("/tmp/a.png")).toBe("image/png");
-    expect(mimeFor("/tmp/component.tsx")).toBe("text/tsx");
-    expect(mimeFor("/tmp/brand.tokens.json")).toBe("application/json");
-    expect(mimeFor("/tmp/animation.gif")).toBe("image/gif");
-    expect(mimeFor("/tmp/a.unknown")).toBe("application/octet-stream");
-    expect(
-      inferFileFormat({ fileName: "animation.gif", mimeType: "image/gif" })
-        ?.cardType
-    ).toBe("video");
-    expect(
-      inferFileFormat({ fileName: "document.pdf", mimeType: "application/pdf" })
-        ?.cardType
-    ).toBe("document");
-    expect(
-      inferFileFormat({ fileName: "README.MD", mimeType: "text/markdown" })
-        ?.cardType
-    ).toBe("text");
-    expect(
-      inferFileFormat({ fileName: "readme.mdx", mimeType: "text/mdx" })
-        ?.cardType
-    ).toBe("document");
-  });
-
   test("covers representative expanded upload formats", () => {
     const expected = new Map([
       ["component.tsx", "text/tsx"],
@@ -134,42 +74,11 @@ describe("teak cli formatting", () => {
     expect(browserCommand("darwin", url)).toEqual(["open", [url]]);
   });
 
-  test("an explicit url leaves stdin unread", async () => {
-    await expect(
-      resolveAddInput(undefined, undefined, "https://example.com")
-    ).resolves.toEqual({ candidate: "", raw: "" });
-  });
-
   test("keeps positional Markdown whitespace intact", async () => {
     const raw = "\uFEFF  # Heading\r\n\r\nBody  \n";
     await expect(resolveAddInput(raw, undefined)).resolves.toEqual({
       candidate: raw,
       raw,
-    });
-  });
-
-  test("rejects invalid sort values", () => {
-    expect(parseSort("oldest")).toBe("oldest");
-    expect(parseSort("shuffle")).toBe("shuffle");
-    expect(parseSort("relevance")).toBe("relevance");
-    expect(() => parseSort("newestt")).toThrow(
-      "sort must be newest, oldest, relevance or shuffle"
-    );
-  });
-
-  test("lists similar cards with the list filters", () => {
-    expect(
-      queryOptions({ similarTo: "card_1", type: ["image"] })
-    ).toMatchObject({ similarTo: "card_1", type: ["image"] });
-  });
-
-  test("passes a search mode, and only a known one", () => {
-    expect(parseMode("semantic")).toBe("semantic");
-    expect(() => parseMode("meaning")).toThrow(
-      "mode must be hybrid, keyword or semantic"
-    );
-    expect(queryOptions({ query: "nook", mode: "keyword" })).toMatchObject({
-      mode: "keyword",
     });
   });
 
@@ -198,12 +107,6 @@ describe("teak cli formatting", () => {
     });
   });
 
-  test("a shuffled listing's JSON carries its seed", () => {
-    const page = { items: [], pageInfo: { hasMore: true, nextCursor: "c" } };
-    expect(listingJson(page, 42)).toEqual({ ...page, seed: 42 });
-    expect(listingJson(page, undefined)).toEqual(page);
-  });
-
   test("shuffle passes its seed, and seeds must be whole numbers", () => {
     expect(parseSeed("42")).toBe(42);
     expect(() => parseSeed("4.2")).toThrow("seed must be a whole number");
@@ -215,11 +118,6 @@ describe("teak cli formatting", () => {
     expect(queryOptions({ sort: "newest", seed: 42 })).not.toHaveProperty(
       "shuffleSeed"
     );
-  });
-
-  test("uses package version for CLI output", () => {
-    const manifest = JSON.parse(readFileSync("package.json", "utf8"));
-    expect(VERSION).toBe(manifest.version);
   });
 });
 

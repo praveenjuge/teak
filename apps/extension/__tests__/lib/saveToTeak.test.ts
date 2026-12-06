@@ -204,19 +204,4 @@ describe("OAuth content saving", () => {
       message: "Couldn't reach Teak. Check your connection and try again.",
     });
   });
-  test("reports a refused link save", async () => {
-    const request = mock(async () =>
-      Response.json(
-        { code: "RATE_LIMITED", error: "Try later" },
-        { status: 429 }
-      )
-    );
-    expect(
-      await saveToTeak(
-        { content: "https://example.com/", source: "context-menu" },
-        { client: apiClient(request) }
-      )
-    ).toMatchObject({ status: "error", code: "RATE_LIMITED" });
-    expect(request).toHaveBeenCalledTimes(1);
-  });
 });

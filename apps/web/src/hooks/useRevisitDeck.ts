@@ -1,7 +1,7 @@
-import { api } from "@teak/convex";
-import type { Doc } from "@teak/convex/_generated/dataModel";
-import { SEARCH_MAX_OFFSET, SEARCH_MAX_PAGE_SIZE } from "@teak/convex/shared";
-import { captureEvent } from "@teak/convex/shared/analytics";
+import { SEARCH_MAX_OFFSET, SEARCH_MAX_PAGE_SIZE } from "@teak/shared";
+import { captureEvent } from "@teak/shared/analytics";
+import { api } from "@teak/shared/appApi";
+import type { Doc } from "@teak/shared/model";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callAppFunction } from "@/lib/appApi";
 import type { CardWithUrls } from "../components/cards/types";

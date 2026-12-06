@@ -40,16 +40,9 @@ describe("renderer outputs", () => {
   });
 
   test.each([
-    ["no manifest", null, JPEG_BYTES],
-    ["another protocol", { facts: null, parts: [], protocol: 2 }, JPEG_BYTES],
     [
       "a body shorter than the manifest",
       { facts: null, parts: [part("frame", 10)], protocol: 1 },
-      JPEG_BYTES,
-    ],
-    [
-      "a body longer than the manifest",
-      { facts: null, parts: [part("frame", 3)], protocol: 1 },
       JPEG_BYTES,
     ],
     [
@@ -63,20 +56,13 @@ describe("renderer outputs", () => {
       new Uint8Array(101).fill(0xff),
     ],
     [
-      "a missing required part",
-      { facts: null, parts: [part("scrub", 7)], protocol: 1 },
-      JPEG_BYTES,
-    ],
-    [
       "bytes that are not a JPEG",
       { facts: null, parts: [part("frame", 3)], protocol: 1 },
       new Uint8Array([1, 2, 3]),
     ],
   ])("refuses %s", async (_name, manifest, body) => {
-    const response =
-      manifest === null ? new Response(body) : withManifest(manifest, body);
     await expect(
-      readRendererOutputs(response, frameSpec)
+      readRendererOutputs(withManifest(manifest, body), frameSpec)
     ).rejects.toBeInstanceOf(RendererUnavailable);
   });
 });

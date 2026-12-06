@@ -11,7 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Mirrors `packages/convex/__tests__/shared/linkCategories.test.ts`, `price.test.ts` (formatLinkPrice),
+ * Mirrors `packages/shared/__tests__/linkCategories.test.ts`, `price.test.ts` (formatLinkPrice),
  * `tags.test.ts` (names and hidden tags) and `apps/web/src/lib/__tests__/exif.test.ts`.
  */
 class LinkStateTest {

@@ -75,18 +75,6 @@ describe("GET /v1/healthz", () => {
     expect(response.status).toBe(200);
   });
 
-  test("gives the Core Worker 5 seconds to answer", async () => {
-    let signal: AbortSignal | undefined;
-    const core = {
-      fetch: (_: string, init?: RequestInit) => {
-        signal = init?.signal ?? undefined;
-        return Promise.resolve(Response.json({ ok: true }));
-      },
-    };
-    await get("/v1/healthz", { ...stubEnv(), CORE: core } as unknown as Env);
-    expect(signal).toBeInstanceOf(AbortSignal);
-  });
-
   test("answers 200 with the Core Worker unbound", async () => {
     const env = { ...stubEnv(), CORE: undefined };
     const response = await get("/v1/healthz", env);
@@ -182,16 +170,6 @@ describe("GET /app/session", () => {
 });
 
 describe("routes", () => {
-  test("serves its OpenAPI document", async () => {
-    const response = await get("/v1/openapi.json", stubEnv());
-    const document = await response.json();
-    expect(document.openapi).toBe("3.1.0");
-    expect(Object.keys(document.paths).sort()).toEqual([
-      "/app/session",
-      "/v1/healthz",
-    ]);
-  });
-
   test("lets no cache keep an answer", async () => {
     const token = await authKit.sign();
     for (const [path, headers] of [

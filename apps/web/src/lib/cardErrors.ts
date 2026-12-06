@@ -1,4 +1,4 @@
-import { CARD_ERROR_CODES } from "@teak/convex/shared";
+import { CARD_ERROR_CODES } from "@teak/shared";
 
 type CardErrorCode = (typeof CARD_ERROR_CODES)[keyof typeof CARD_ERROR_CODES];
 
@@ -12,7 +12,7 @@ const asCardErrorCode = (code: unknown): CardErrorCode | null =>
     : null;
 
 /**
- * The card error a call failed with: a Convex error's `data.code`, the
+ * The card error a call failed with: an app error's `data.code`, the
  * `code` of an error the client made itself, or a failed upload's
  * `errorCode`. `null` for anything else.
  */

@@ -1,5 +1,5 @@
-import { TRASH_RETENTION_MS } from "@teak/convex/shared/constants";
 import { useTranslations } from "@teak/i18n/react";
+import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

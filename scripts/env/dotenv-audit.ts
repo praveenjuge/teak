@@ -7,29 +7,13 @@ import {
   isPlatformVar,
 } from "./env-contract.ts";
 import { readDotenvFile } from "./env-loader.ts";
-import { CONVEX_DOTENV_FILE, SUPPORTED_DOTENV_FILES } from "./env-targets.ts";
+import { SUPPORTED_DOTENV_FILES } from "./env-targets.ts";
 
 export const DOTENV_AUDIT_VERSION = 1;
 
 const ROOT = join(import.meta.dir, "../..");
 
-/** Legacy ambient files Bun would load; never consumed by our commands. */
-export const LEGACY_ROOT_DOTENV_FILES = [
-  ".env",
-  ".env.local",
-  ".env.development",
-  ".env.development.local",
-  ".env.test",
-  ".env.test.local",
-  ".env.production",
-  ".env.production.local",
-] as const;
-
-export type DotenvFindingKind =
-  | "deleted-alias"
-  | "production-selector"
-  | "wrong-scope"
-  | "stale-key";
+export type DotenvFindingKind = "deleted-alias" | "wrong-scope" | "stale-key";
 
 export interface DotenvFinding {
   detail: string;
@@ -48,16 +32,6 @@ const isReleaseOnly = (name: string): boolean => {
   );
 };
 
-const selectsProduction = (name: string, value: string): boolean => {
-  if (value.trim().length === 0) {
-    return false;
-  }
-  if (name === "CONVEX_DEPLOY_KEY") {
-    return true;
-  }
-  return name === "CONVEX_DEPLOYMENT" && value.trim().startsWith("prod:");
-};
-
 const auditSupportedFile = (
   rel: string,
   root: string,
@@ -67,7 +41,7 @@ const auditSupportedFile = (
   if (!parsed) {
     return;
   }
-  for (const [name, value] of parsed.values) {
+  for (const name of parsed.names) {
     if (isDeletedAlias(name)) {
       findings.push({
         kind: "deleted-alias",
@@ -75,17 +49,6 @@ const auditSupportedFile = (
         path: rel,
         severity: "error",
         detail: "deleted alias is still present in local dotenv state",
-      });
-      continue;
-    }
-    if (selectsProduction(name, value)) {
-      findings.push({
-        kind: "production-selector",
-        name,
-        path: rel,
-        severity: "error",
-        detail:
-          "production selector in a local-profile file; local bootstrap refuses it",
       });
       continue;
     }
@@ -111,36 +74,10 @@ const auditSupportedFile = (
   }
 };
 
-const auditLegacyRootFile = (
-  rel: string,
-  root: string,
-  findings: DotenvFinding[]
-): void => {
-  const parsed = readDotenvFile(join(root, rel));
-  if (!parsed) {
-    return;
-  }
-  for (const [name, value] of parsed.values) {
-    if (selectsProduction(name, value)) {
-      findings.push({
-        kind: "production-selector",
-        name,
-        path: rel,
-        severity: "warn",
-        detail:
-          "production selector in a legacy root dotenv file (supported commands ignore this file, but other tools may not)",
-      });
-    }
-  }
-};
-
 export const auditDotenv = (root: string = ROOT): DotenvFinding[] => {
   const findings: DotenvFinding[] = [];
-  for (const rel of [...SUPPORTED_DOTENV_FILES, CONVEX_DOTENV_FILE]) {
+  for (const rel of SUPPORTED_DOTENV_FILES) {
     auditSupportedFile(rel, root, findings);
-  }
-  for (const rel of LEGACY_ROOT_DOTENV_FILES) {
-    auditLegacyRootFile(rel, root, findings);
   }
   return findings.sort((a, b) =>
     `${a.path}:${a.name}:${a.kind}`.localeCompare(

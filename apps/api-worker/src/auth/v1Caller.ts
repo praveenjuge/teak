@@ -1,5 +1,5 @@
-import { bearerCredentialKind, parseBearer } from "@teak/convex/shared/bearer";
-import type { WorkosResource } from "@teak/convex/shared/workosConnectTokens";
+import { bearerCredentialKind, parseBearer } from "@teak/shared/bearer";
+import type { WorkosResource } from "@teak/shared/workosConnectTokens";
 import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
 import {
@@ -27,7 +27,7 @@ export type ApiCardSource = "api" | "mcp" | "cli" | "raycast" | "extension";
 export interface V1Caller {
   cardSource: ApiCardSource;
   /**
-   * The `publicApiRequests` key the call is charged to, as Convex keys it:
+   * The `publicApiRequests` key the call is charged to:
    * `component:<keyId>` for an API key, `workos:<clientId>:<teakUserId>`
    * (`workosRateLimitKey`) for a Connect token.
    */

@@ -43,6 +43,13 @@
       "when": 1796444069540,
       "tag": "0005_account_router",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796541909522,
+      "tag": "0006_drop_shadow_tables",
+      "breakpoints": true
     }
   ]
 }

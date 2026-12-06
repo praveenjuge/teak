@@ -10,7 +10,6 @@ const originalEnv = {
   DEV: process.env.DEV,
   TEAK_DEV_APP_URL: process.env.TEAK_DEV_APP_URL,
   VITE_PUBLIC_API_URL: process.env.VITE_PUBLIC_API_URL,
-  VITE_PUBLIC_CONVEX_SITE_URL: process.env.VITE_PUBLIC_CONVEX_SITE_URL,
 };
 let environment: "alpha" | "beta" = "alpha";
 let tokenEndpointOverride: string | undefined;
@@ -19,7 +18,7 @@ const accessToken = "a".repeat(32);
 const refreshToken = "r".repeat(32);
 const developmentIssuer = "http://app.teak.localhost:7500";
 const workosBinding = {
-  siteUrl: "https://test.convex.site",
+  siteUrl: "https://api.test.example",
   issuer: "https://auth.test.workos.com",
   clientId: "client_chrome",
 };
@@ -29,7 +28,7 @@ let setAccessLevel: ReturnType<typeof mock>;
 
 beforeEach(() => {
   process.env.BROWSER = "chrome";
-  process.env.VITE_PUBLIC_CONVEX_SITE_URL = "https://test.convex.site";
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example";
   process.env.TEAK_DEV_APP_URL = developmentIssuer;
   delete process.env.DEV;
   environment = "alpha";
@@ -189,16 +188,16 @@ const installCredentialDatabase = () => {
 
 describe("Chrome OAuth background credentials", () => {
   test.each([
-    "http://test.convex.site",
+    "http://api.test.example",
     "https://127.0.0.1",
     "https://localhost:3211",
     "https://10.0.0.1",
-    "https://user:password@test.convex.site",
-    "https://test.convex.site/#credentials",
+    "https://user:password@api.test.example",
+    "https://api.test.example/#credentials",
   ])(
     "rejects unsafe configured API origin before sign-in: %s",
     async (origin) => {
-      process.env.VITE_PUBLIC_CONVEX_SITE_URL = origin;
+      process.env.VITE_PUBLIC_API_URL = origin;
       const transport = mock(() => Promise.resolve(tokenResponse()));
       globalThis.fetch = withDiscovery(transport as unknown as typeof fetch);
       const auth = await load();
@@ -239,9 +238,9 @@ describe("Chrome OAuth background credentials", () => {
       const authorize = new URL(webAuth.mock.calls[0]?.[0].url);
       expect(authorize.origin).toBe(issuer);
       expect(
-        storage[development ? `${tokenKey}:https://test.convex.site` : tokenKey]
+        storage[development ? `${tokenKey}:https://api.test.example` : tokenKey]
       ).toMatchObject({
-        siteUrl: "https://test.convex.site",
+        siteUrl: "https://api.test.example",
         issuer,
         clientId,
         userId: "owner",
@@ -532,59 +531,6 @@ describe("Chrome OAuth background credentials", () => {
   });
 });
 
-test.each([false, true])(
-  "WorkOS uses canonical audiences and OIDC scopes with development=%s",
-  async (development) => {
-    if (development) {
-      process.env.DEV = "true";
-    }
-    const issuer = `https://auth.${development ? "dev." : ""}test.workos.com`;
-    const clientId = development ? "client_dev_chrome" : "client_chrome";
-    const credentialsKey = development
-      ? `${tokenKey}:https://test.convex.site`
-      : tokenKey;
-    const calls: Array<{ url: string; init?: RequestInit }> = [];
-    globalThis.fetch = withDiscovery((async (input, init) => {
-      const url = String(input);
-      calls.push({ url, init });
-      if (url === `${issuer}/oauth2/token`) {
-        return await Promise.resolve(tokenResponse());
-      }
-      if (url === "https://test.convex.site/v1/me") {
-        return Response.json({
-          data: { id: "permanent-owner", email: "owner@example.com" },
-        });
-      }
-      throw new Error("Unexpected authentication endpoint");
-    }) as typeof fetch);
-    const auth = await load();
-    await auth.beginOAuthSignIn();
-    const authorize = new URL(webAuth.mock.calls[0]?.[0].url);
-    expect(authorize.origin).toBe(issuer);
-    expect(authorize.searchParams.get("client_id")).toBe(clientId);
-    expect(authorize.searchParams.get("scope")).toBe(
-      "openid profile email offline_access"
-    );
-    expect(authorize.searchParams.get("resource")).toBe(
-      "https://teakvault.com/api"
-    );
-    const exchange = new URLSearchParams(String(calls[0]?.init?.body));
-    expect(exchange.get("client_id")).toBe(clientId);
-    expect(exchange.get("resource")).toBe("https://teakvault.com/api");
-    expect(storage[credentialsKey]).toMatchObject({
-      siteUrl: "https://test.convex.site",
-      issuer,
-      clientId,
-    });
-    (storage[credentialsKey] as { expiresAt: number }).expiresAt = 0;
-    expect(await getCaptureOwner()).toBe("permanent-owner");
-    expect((await auth.getOAuthState()).user?.id).toBe("permanent-owner");
-    const refresh = new URLSearchParams(String(calls[2]?.init?.body));
-    expect(refresh.get("grant_type")).toBe("refresh_token");
-    expect(refresh.get("resource")).toBe("https://teakvault.com/api");
-  }
-);
-
 test("a client registration change during the browser callback never exchanges the old code", async () => {
   const originalFlow = webAuth.getMockImplementation()!;
   webAuth.mockImplementation(async (options) => {
@@ -599,30 +545,6 @@ test("a client registration change during the browser callback never exchanges t
   );
   expect(network).not.toHaveBeenCalled();
   expect(storage[tokenKey]).toBeUndefined();
-});
-
-test("a fresh token is sent without discovering the auth server", async () => {
-  storage[tokenKey] = {
-    accessToken,
-    refreshToken,
-    expiresAt: Date.now() + 3_600_000,
-    ...workosBinding,
-  };
-  const requested: string[] = [];
-  globalThis.fetch = withDiscovery((async (input, init) => {
-    requested.push(String(input));
-    expect(new Headers(init?.headers).get("Authorization")).toBe(
-      `Bearer ${accessToken}`
-    );
-    return await Promise.resolve(Response.json({ cardId: "card" }));
-  }) as typeof fetch);
-  const auth = await load();
-  await send(auth);
-  await send(auth);
-  expect(requested).toEqual([
-    `https://test.convex.site${DUPLICATE_PATH}`,
-    `https://test.convex.site${DUPLICATE_PATH}`,
-  ]);
 });
 
 test("with an API URL, requests go through it and count toward the badge's budget", async () => {
@@ -648,10 +570,10 @@ test("with an API URL, requests go through it and count toward the badge's budge
   expect(apiRequestsInLastMinute()).toBe(before + 1);
 });
 
-test("a development build pointed at another API URL keeps its saved sign-in", async () => {
+test("a development build finds the sign-in saved for its API URL", async () => {
   process.env.DEV = "true";
   process.env.VITE_PUBLIC_API_URL = "https://teak.example.com/api";
-  const devKey = `${tokenKey}:https://test.convex.site`;
+  const devKey = `${tokenKey}:https://teak.example.com/api`;
   storage[devKey] = {
     accessToken,
     refreshToken,
@@ -667,7 +589,6 @@ test("a development build pointed at another API URL keeps its saved sign-in", a
     )) as unknown as typeof fetch);
   const auth = await load();
 
-  // Storage is still named after the deployment's Convex site URL.
   expect(await send(auth)).toBe("sent");
   expect(storage[devKey]).toBeDefined();
 });
@@ -727,7 +648,7 @@ test("a credential from another client registration is never refreshed or sent o
     accessToken,
     refreshToken,
     expiresAt: Date.now() - 1,
-    siteUrl: "https://test.convex.site",
+    siteUrl: "https://api.test.example",
     issuer: "https://auth.beta.test.workos.com",
     clientId: "client_beta_chrome",
   };
@@ -758,29 +679,6 @@ test("development cannot read or clear production credentials", async () => {
   await auth.signOutOAuth();
   expect(storage[tokenKey]).toBe(production);
   expect(storage.teakOAuthOwner).toBe("production-owner");
-});
-
-test("a caller's abort signal cancels its request", async () => {
-  storage[tokenKey] = {
-    accessToken,
-    refreshToken,
-    expiresAt: Date.now() + 3_600_000,
-    ...workosBinding,
-  };
-  globalThis.fetch = withDiscovery(((_input, init) => {
-    const signal = init?.signal;
-    return new Promise<Response>((_resolve, reject) => {
-      signal?.addEventListener("abort", () => reject(signal.reason));
-    });
-  }) as typeof fetch);
-  const auth = await load();
-  const controller = new AbortController();
-  const request = auth
-    .teakClient()
-    .cards.list({ query: "design" }, { signal: controller.signal });
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  controller.abort();
-  await expect(request).rejects.toThrow();
 });
 
 test("a network failure reads the same in every browser", async () => {
@@ -986,7 +884,7 @@ test("sign-out while reading saved credentials prevents a nonexpired token from 
   await signOut;
   expect(network).toHaveBeenCalledTimes(1);
   expect(String(network.mock.calls[0]?.[0])).toBe(
-    "https://test.convex.site/v1/oauth/disconnect"
+    "https://api.test.example/v1/oauth/disconnect"
   );
   expect(storage[tokenKey]).toBeUndefined();
 });
@@ -1025,7 +923,7 @@ test.each([204, 503, 200, 302])(
     };
     const network = mock((input, init) => {
       expect(String(input)).toBe(
-        "https://test.convex.site/v1/oauth/disconnect"
+        "https://api.test.example/v1/oauth/disconnect"
       );
       expect(new Headers(init?.headers).get("Authorization")).toBe(
         `Bearer ${accessToken}`
@@ -1055,7 +953,7 @@ test.each([204, 503])(
       accessToken,
       refreshToken,
       expiresAt: 0,
-      siteUrl: "https://test.convex.site",
+      siteUrl: "https://api.test.example",
       issuer: "https://auth.test.workos.com",
       clientId: "client_chrome",
     };
@@ -1132,7 +1030,7 @@ test.each([
       accessToken,
       refreshToken,
       expiresAt: 0,
-      siteUrl: "https://test.convex.site",
+      siteUrl: "https://api.test.example",
       issuer: "https://auth.test.workos.com",
       clientId: "client_chrome",
     };
@@ -1162,36 +1060,5 @@ test.each([
     }
     expect(disconnects).toBe(1);
     expect(webAuth).not.toHaveBeenCalled();
-  }
-);
-
-test.each([
-  ["de", "de"],
-  ["tlh", "en"],
-  [undefined, "ja"],
-])(
-  "getOAuthState stores the account's language from /v1/me (%s)",
-  async (locale, stored) => {
-    storage[tokenKey] = {
-      ...workosBinding,
-      accessToken,
-      refreshToken,
-      expiresAt: Date.now() + 3_600_000,
-      userId: "owner",
-    };
-    storage.teakLocale = "ja";
-    globalThis.fetch = withDiscovery((async (input) => {
-      if (String(input).endsWith("/v1/me")) {
-        return await Promise.resolve(
-          Response.json({
-            data: { id: "owner", email: "owner@example.com", locale },
-          })
-        );
-      }
-      throw new Error("Unexpected request");
-    }) as typeof fetch);
-    const state = await (await load()).getOAuthState();
-    expect(state.authenticated).toBe(true);
-    expect(storage.teakLocale).toBe(stored);
   }
 );

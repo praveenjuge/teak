@@ -9,13 +9,13 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { configureClientTelemetry, resetClientTelemetry } = await import(
-  "@teak/convex/shared/clientTelemetry"
+  "@teak/shared/clientTelemetry"
 );
 const { CardsReadBoundary } = await import("../CardsReadBoundary");
 const { Component } = await import("react");
 const { callAppFunction, setAppApiTokenSource } = await import("@/lib/appApi");
 
-import.meta.env.VITE_PUBLIC_CONVEX_SITE_URL = "https://backend.example";
+import.meta.env.VITE_PUBLIC_API_URL = "https://backend.example";
 setAppApiTokenSource(async () => "token");
 
 /** What a read gets when the app API fails it. */
@@ -148,11 +148,4 @@ test("errors other than the card read go on to the app's error screen", async ()
   expect(document.body.textContent).toContain("App error screen");
   expect(document.body.textContent).not.toContain("Couldn't load your cards.");
   expect(captured).not.toHaveBeenCalled();
-});
-
-test("a healthy read renders the grid without a retry key", async () => {
-  const { keys } = await renderBoundary({ current: false });
-
-  expect(document.body.textContent).toContain("Cards grid");
-  expect(keys).toEqual([undefined]);
 });

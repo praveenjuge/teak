@@ -3,11 +3,11 @@ import {
   type CardListParam,
   MAX_SHUFFLE_SEED,
   SEARCH_QUERY_HELP,
-} from "@teak/convex/shared/publicApiContract";
-import { formatSearchQualifier } from "@teak/convex/shared/search/qualifiers";
-import { parseShuffleSeed } from "@teak/convex/shared/search/shuffle";
-import { parsePaletteHex } from "@teak/convex/shared/utils/colorUtils";
-import { parseTimeSearchQuery } from "@teak/convex/shared/utils/timeSearch";
+} from "@teak/shared/publicApiContract";
+import { formatSearchQualifier } from "@teak/shared/search/qualifiers";
+import { parseShuffleSeed } from "@teak/shared/search/shuffle";
+import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
+import { parseTimeSearchQuery } from "@teak/shared/utils/timeSearch";
 import { type Command, InvalidArgumentError, Option } from "commander";
 import type { CardListInput, CardSort, CardType, SearchMode } from "teak-sdk";
 import { warn } from "./runtime";

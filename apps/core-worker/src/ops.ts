@@ -1,6 +1,4 @@
 import type { BrowserWorker } from "@cloudflare/puppeteer";
-import { CRONS, cronTasksOn } from "@teak/convex/cronSchedules";
-import { readResponseTextWithinLimit } from "@teak/convex/shared/boundedResponse";
 import {
   DISPATCH_ITEM_TYPES,
   FILES_IMPORT_MODES,
@@ -18,13 +16,14 @@ import {
   filesSuccessEnvelope,
   isFilesInspectMode,
   isFilesNetworkOp,
-  MAINTENANCE_TASKS,
   PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES,
   parseEdgeIdentityPurgeKeys,
   SIGNED_REQUEST_HEADERS,
   VECTOR_DELETE_MAX_IDS,
   verifyFilesOpRequest,
 } from "@teak/files-protocol";
+import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
+import { CRONS } from "@teak/shared/cronSchedules";
 import type { AiGatewayEnv, WorkersAiBinding } from "./ai/aiGateway";
 import { type AiUsageContext, runWithAiUsage } from "./ai/aiUsage";
 import {
@@ -57,7 +56,6 @@ import {
   type InspectRequest,
   runInspect,
 } from "./archives/inspect";
-import { allowedConvexSiteUrl } from "./convexRpc";
 import { errorMessage } from "./errors";
 import { finalizeImageUpload } from "./images/finalizeImage";
 import { analyzeImage } from "./images/imageAnalysis";
@@ -119,7 +117,8 @@ import {
   storeOnboardingFiles,
 } from "./storage/onboardingFiles";
 import { reportInternalOpError } from "./telemetry";
-import { runDispatch, type WorkflowBindingsEnv } from "./workflows/dispatch";
+import type { TeakApiGatewayEnv } from "./workflowRpc";
+import type { WorkflowBindingsEnv } from "./workflows/dispatch";
 
 export const getFilesOpObjectKey = (params: unknown): string => {
   if (!params || typeof params !== "object" || Array.isArray(params)) {
@@ -144,7 +143,10 @@ export const getFilesOpObjectKey = (params: unknown): string => {
     : "";
 };
 
-export interface FilesOpsEnv extends AiGatewayEnv, WorkflowBindingsEnv {
+export interface FilesOpsEnv
+  extends AiGatewayEnv,
+    TeakApiGatewayEnv,
+    WorkflowBindingsEnv {
   AI?: WorkersAiBinding;
   /** `true` pauses every AI step (see `ai/aiGate.ts`). A secret. */
   AI_PAUSED?: string;
@@ -378,15 +380,14 @@ const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
     operations: FILES_NETWORK_OPS,
     dispatchItems: DISPATCH_ITEM_TYPES,
     importModes: FILES_IMPORT_MODES,
-    crons: cronTasksOn("cloudflare").map((task) => CRONS[task].name),
-    maintenanceTasks: MAINTENANCE_TASKS,
+    crons: [CRONS.sweepStalePendingUploads.name],
     ai: Boolean(env.AI),
     browser: Boolean(env.BROWSER),
     images: Boolean(env.IMAGES),
     renderer: Boolean(env.MEDIA_RENDERER),
     fetcher: Boolean(env.LINK_FETCHER),
     vectors: Boolean(env.CARD_VECTORS_0),
-    workflows: Boolean(env.WORKFLOW_RPC_ROOT_SECRET && env.CARD_PROCESSING),
+    workflows: Boolean(env.TEAK_API_GATEWAY && env.CARD_PROCESSING),
     vectorTypes: true,
     onboardingFiles: Boolean(env.ASSETS),
     ...(params.checkRenderer === true ? await checkRendererHealth(env) : {}),
@@ -397,7 +398,6 @@ const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
   "create-multipart": (params, { env }) => createMultipart(env, params),
   "delete-object": (params, { env }) => deleteObject(env, params),
   "delete-objects": (params, { env }) => deleteObjects(env, params),
-  dispatch: (params, { ctx, env }) => runDispatch(env, params, Date.now(), ctx),
   "embed-upsert": (params, { env }) =>
     embedUpsert(env, parseEmbedUpsertParams(params)),
   "extract-image-text": (params, { env, origin }) =>
@@ -526,7 +526,7 @@ const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
     storeRemoteAsset(env, parseRemoteAssetParams(params)),
 };
 
-/** The network route: a signed op from Convex, one of the network ops. */
+/** The network route: a signed op from teak-api, one of the network ops. */
 export const handleInternalOp = async (
   request: Request,
   env: FilesOpsEnv,
@@ -589,24 +589,13 @@ export const handleInternalOp = async (
   );
 };
 
-const aiUsageParam = (
-  env: FilesOpsEnv,
-  value: unknown
-): AiUsageContext | null => {
+const aiUsageParam = (value: unknown): AiUsageContext | null => {
   if (!value || typeof value !== "object") {
     return null;
   }
-  const { convexSiteUrl, userId } = value as Record<string, unknown>;
-  // teak-api's ops name their backend `teak-api` (`workflowOriginLabel`).
-  const origin =
-    convexSiteUrl === "teak-api"
-      ? convexSiteUrl
-      : allowedConvexSiteUrl(env, convexSiteUrl);
-  return origin &&
-    typeof userId === "string" &&
-    userId.length > 0 &&
-    userId.length <= 200
-    ? { convexSiteUrl: origin, userId }
+  const { userId } = value as Record<string, unknown>;
+  return typeof userId === "string" && userId.length > 0 && userId.length <= 200
+    ? { userId }
     : null;
 };
 
@@ -649,7 +638,7 @@ export const runFilesOp = async (
       ),
       status: 200,
     });
-    const usage = aiUsageParam(env, aiUsage);
+    const usage = aiUsageParam(aiUsage);
     return await (usage ? runWithAiUsage(usage, run) : run());
   } catch (error) {
     if (error instanceof OpFailure) {

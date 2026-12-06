@@ -1,5 +1,5 @@
-import { anchorQuote } from "@teak/convex/shared/highlights/anchor";
-import { markdownToReaderText } from "@teak/convex/shared/highlights/readerText";
+import { anchorQuote } from "@teak/shared/highlights/anchor";
+import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { readStoredText } from "../../reads/v1/cardContent";
 import type { WriteContext } from "../../writes/context";
 import {
@@ -12,9 +12,9 @@ import { registerDispatchKind } from "../dispatch";
 
 // Imported highlights arrive as quotes alone. Once a card's article is saved
 // (`saveArticleText`), this finds each in the article's text as the reader
-// shows it and records where it is (`highlight/anchorPending.ts`). Convex
-// schedules the action; here it is an outbox call the vault's alarm makes,
-// retried with the outbox's backoff when the article can't be read.
+// shows it and records where it is (`highlight/anchorPending.ts`), as an outbox
+// call the vault's alarm makes, retried with the outbox's backoff when the
+// article can't be read.
 
 const ANCHOR_KIND = "anchorPendingHighlights";
 

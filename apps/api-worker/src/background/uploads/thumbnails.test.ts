@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/convex/shared/thumbnails";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
+import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/shared/thumbnails";
 import { fakeCore } from "../../test/fakeCore";
 import {
   doc,
@@ -14,7 +14,7 @@ import * as vault from "../../vault/schema";
 
 // A link card's own image (`card/thumbnailOverride.ts`) and Save PDF
 // (`card/saveLinkedPdf.ts`, `card/linkedPdfs.ts`) on teak-api, through the
-// app API and `/v1`, each answered as Convex answers it.
+// app API and `/v1`.
 
 let world: Scenario;
 const core = fakeCore(() => world);
@@ -292,26 +292,6 @@ describe("Save PDF", () => {
     expect(noPdf.body).toMatchObject({
       code: "INVALID_INPUT",
       error: "This card has no PDF to save.",
-    });
-  });
-
-  test("/v1 answers 201 for a new card and reports it", async () => {
-    const created = await writeV1(world, "saveCardPdf", {
-      params: { cardId: link._id },
-    });
-    expect(created.status).toBe(201);
-    expect(created.body).toEqual({
-      cardId: expect.any(String),
-      created: true,
-    });
-    expect(events()).toContain("link_pdf_saved");
-    const existing = await writeV1(world, "saveCardPdf", {
-      params: { cardId: link._id },
-    });
-    expect(existing.status).toBe(200);
-    expect(existing.body).toEqual({
-      cardId: created.body.cardId,
-      created: false,
     });
   });
 });

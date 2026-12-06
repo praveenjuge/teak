@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
-import { MAX_FOLDER_CARD_IDS } from "@teak/convex/shared/folders";
-import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/convex/shared/publicApiContract";
+import { isSupportedLocale, LOCALE_NAMES } from "@teak/i18n/locales";
+import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
+import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiContract";
 import {
   THUMBNAIL_ERROR_MESSAGES,
   THUMBNAIL_MAX_BYTES,
   toThumbnailMimeType,
-} from "@teak/convex/shared/thumbnails";
-import { isSupportedLocale, LOCALE_NAMES } from "@teak/i18n/locales";
+} from "@teak/shared/thumbnails";
 import { InvalidArgumentError } from "commander";
 import {
   type BulkCardsOperation,

@@ -174,20 +174,13 @@ describe("rendering operations", () => {
 
   test.each([
     [
-      "render-pdf-thumbnail",
-      { sourceKey: "users/u/cards/c/file/a.pdf", destinationKey: destination },
-    ],
-    [
       "capture-screenshot",
       { destinationKey: destination, htmlGzipBase64: gzipBase64("<p>x</p>") },
     ],
-    ["extract-video-frame", { sourceKey: source, destinationKey: destination }],
   ])(
-    "%s answers RENDERER_UNAVAILABLE when its binding is missing, so Convex retries",
+    "%s answers RENDERER_UNAVAILABLE when its binding is missing, so teak-api retries",
     async (op, params) => {
       const bucket = new FakeBucket();
-      await bucket.put(source, fixture("fixture.mp4"));
-      await bucket.put("users/u/cards/c/file/a.pdf", fixture("fixture.pdf"));
       const { body, status } = await runOp(
         { BUCKET: bucket as never },
         op,

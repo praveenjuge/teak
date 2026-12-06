@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   ARTICLE_FAILURE_REASONS,
   ARTICLE_IMAGE_ROLE,
@@ -9,16 +8,17 @@ import {
   articleWordsBucket,
   isArticleObjectKey,
   readingMinutes,
-} from "@teak/convex/shared/article";
-import { searchPrefix } from "@teak/convex/shared/documentText";
+} from "@teak/shared/article";
+import { searchPrefix } from "@teak/shared/documentText";
+import type { Doc } from "@teak/shared/model";
 import {
   mergeProcessingStages,
   stageCompleted,
   stageFailed,
   stageInProgress,
-} from "@teak/convex/shared/processingStatus";
+} from "@teak/shared/processingStatus";
 import { z } from "zod";
-import { convexId } from "../../reads/appApi";
+import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { deleteArticleTextRow } from "../../writes/cards/cardRows";
 import { patchCard } from "../../writes/cards/cardWrites";
@@ -285,7 +285,7 @@ const saveArticleSummary = (
 export const ARTICLE_TEXT_GATEWAY: GatewayFunctions = {
   "card/articleText:saveArticleText": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       textKey: z.string(),
       /** The article as plain text; the row keeps its first 32 KiB. */
       searchText: z.string(),
@@ -303,13 +303,13 @@ export const ARTICLE_TEXT_GATEWAY: GatewayFunctions = {
     { guarded: true }
   ),
   "card/articleText:recordNoArticle": gateway.mutation(
-    z.strictObject({ cardId: convexId(), wordCount: z.number().optional() }),
+    z.strictObject({ cardId: documentId(), wordCount: z.number().optional() }),
     recordNoArticle,
     { guarded: true }
   ),
   "card/articleText:markArticleStage": gateway.mutation(
     z.strictObject({
-      cardId: convexId(),
+      cardId: documentId(),
       reason: z.enum(ARTICLE_FAILURE_REASONS).optional(),
       status: z.enum(["in_progress", "failed", "completed"]),
     }),
@@ -317,7 +317,7 @@ export const ARTICLE_TEXT_GATEWAY: GatewayFunctions = {
     { guarded: true }
   ),
   "card/articleText:saveArticleSummary": gateway.mutation(
-    z.strictObject({ cardId: convexId(), aiSummary: z.string() }),
+    z.strictObject({ cardId: documentId(), aiSummary: z.string() }),
     saveArticleSummary,
     { guarded: true }
   ),

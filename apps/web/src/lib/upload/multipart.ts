@@ -1,4 +1,4 @@
-import type { Id } from "@teak/convex/_generated/dataModel";
+import type { Id } from "@teak/shared/model";
 import {
   getUploadEtag,
   throwIfAborted,

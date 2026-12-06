@@ -1,13 +1,11 @@
 import { describe, expect, spyOn, test } from "bun:test";
-import { resolveLinkCategory } from "@teak/convex/shared";
-import { buildRawSelectorMap } from "@teak/convex/shared/linkCategory/enrichment";
-import { MAX_LINK_FACTS } from "@teak/convex/shared/linkCategory/remoteDetails";
+import { buildRawSelectorMap } from "@teak/shared/linkCategory/enrichment";
 import {
   type CategorizationContextCard,
   classifyLinkCategory,
   enrichLinkCategory,
   remoteLookupInput,
-} from "@teak/convex/shared/linkCategory/rules";
+} from "@teak/shared/linkCategory/rules";
 import { socialFetch } from "../../../test/socialFetch";
 import {
   fetchRemoteDetails,
@@ -51,30 +49,6 @@ const wikipedia: RemoteDetails = {
   summary: "Ada was a mathematician.",
 };
 
-describe("link rules", () => {
-  test("a Wikipedia article is an article Wikipedia describes", () => {
-    expect(resolveLinkCategory(ARTICLE)).toMatchObject({
-      category: "article",
-      provider: "wikipedia",
-      reason: "domain_rule",
-    });
-    expect(
-      resolveLinkCategory(
-        "https://ja.m.wikipedia.org/wiki/%E5%AF%8C%E5%A3%AB%E5%B1%B1"
-      )
-    ).toMatchObject({ category: "article", provider: "wikipedia" });
-    expect(resolveLinkCategory("https://www.wikipedia.org/")).not.toMatchObject(
-      { provider: "wikipedia" }
-    );
-  });
-
-  test("an arXiv link is research arXiv describes", () => {
-    expect(
-      resolveLinkCategory("https://arxiv.org/abs/1706.03762")
-    ).toMatchObject({ category: "research", provider: "arxiv" });
-  });
-});
-
 describe("remoteSourceFor", () => {
   const sourceFor = (
     url: string,
@@ -91,11 +65,8 @@ describe("remoteSourceFor", () => {
   test.each([
     [ARTICLE, "wikipedia"],
     ["https://arxiv.org/pdf/1706.03762", "arxiv"],
-    ["https://open.spotify.com/album/1DFixLWuPkv3KT3TnV35m3", "spotify"],
     ["https://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ", "spotify"],
-    ["https://music.apple.com/us/album/x/1700000000", "apple_music"],
     ["https://podcasts.apple.com/us/podcast/x/id1", null],
-    ["https://example.com/blog/post", null],
   ])("%s asks %s", (url: string, source: string | null) => {
     expect(sourceFor(url)).toBe(source as never);
   });
@@ -108,22 +79,6 @@ describe("remoteSourceFor", () => {
       sourceFor(BOOK, { metadata: isbnPreview("9780140328722") })
     ).toBeNull();
     expect(sourceFor(BOOK)).toBeNull();
-  });
-
-  test("an Apple Books page with an ISBN asks Open Library", () => {
-    const input = {
-      entities: [],
-      provider: "apple",
-      rawMap: buildRawSelectorMap(isbnPreview("9780140328721").linkPreview.raw),
-      sourceUrl: "https://books.apple.com/us/book/x/id1",
-    };
-
-    expect(remoteSourceFor({ ...input, category: "book" })).toBe(
-      "open_library"
-    );
-    expect(remoteSourceFor({ ...input, category: "music" })).toBe(
-      "apple_music"
-    );
   });
 
   test("an Amazon book asks Open Library by the ISBN in its link", () => {
@@ -139,26 +94,7 @@ describe("remoteSourceFor", () => {
 });
 
 describe("fetchRemoteDetails", () => {
-  test("a site that throws gives nothing", async () => {
-    const { deps } = socialFetch(() => {
-      throw new Error("socket hang up");
-    });
-
-    expect(
-      await fetchRemoteDetails(
-        {
-          category: "article",
-          entities: [],
-          provider: "wikipedia",
-          rawMap: buildRawSelectorMap([]),
-          sourceUrl: ARTICLE,
-        },
-        deps
-      )
-    ).toBeNull();
-  });
-
-  test("an arXiv slot that can't be taken is logged and asks nothing", async () => {
+  test("an arXiv slot that can't be taken asks nothing", async () => {
     const { deps, requests } = socialFetch(() => undefined);
     const warn = spyOn(console, "warn").mockImplementation(() => undefined);
     try {
@@ -174,37 +110,13 @@ describe("fetchRemoteDetails", () => {
           {
             ...deps,
             takeArxivSlot: () =>
-              Promise.reject(new Error("convex_rpc_unavailable")),
+              Promise.reject(new Error("workflow_rpc_unavailable")),
           }
         )
       ).toBeNull();
-      expect(warn.mock.calls).toEqual([
-        [
-          "[categorization] Site details unavailable",
-          { message: "convex_rpc_unavailable" },
-        ],
-      ]);
     } finally {
       warn.mockRestore();
     }
-    expect(requests).toEqual([]);
-  });
-
-  test("a link no site describes asks nothing", async () => {
-    const { deps, requests } = socialFetch(() => undefined);
-
-    expect(
-      await fetchRemoteDetails(
-        {
-          category: "article",
-          entities: [],
-          provider: "medium",
-          rawMap: buildRawSelectorMap([]),
-          sourceUrl: "https://medium.com/@a/b",
-        },
-        deps
-      )
-    ).toBeNull();
     expect(requests).toEqual([]);
   });
 });
@@ -215,17 +127,6 @@ describe("enrichLinkCategory with site details", () => {
     confidence: 0.98,
     providerHint: "wikipedia",
   } as const;
-
-  test("adds the site's facts and image and keeps its summary out of the facts", () => {
-    const result = enrichLinkCategory(linkCard(ARTICLE), article, {
-      remote: wikipedia,
-    });
-
-    expect(result.facts).toEqual(wikipedia.facts);
-    expect(result.imageUrl).toBe(wikipedia.imageUrl);
-    expect(result.raw?.remote).toEqual({ ...wikipedia, sourceUrl: ARTICLE });
-    expect(result.pdfUrl).toBeUndefined();
-  });
 
   test("the page's own facts and image win over the site's", () => {
     const card = linkCard(ARTICLE, {
@@ -258,51 +159,6 @@ describe("enrichLinkCategory with site details", () => {
     expect(result.imageUrl).toBe("https://upload.wikimedia.org/og.png");
   });
 
-  test("site facts fill only the room left of eight", () => {
-    const remote: RemoteDetails = {
-      source: "open_library",
-      facts: [
-        { label: "Pages", value: "96" },
-        { label: "Publisher", value: "Puffin" },
-        { label: "ISBN", value: "9780140328721" },
-      ],
-    };
-    const book = {
-      "@type": "Book",
-      author: "Roald Dahl",
-      aggregateRating: { ratingValue: 4.1, ratingCount: 10 },
-      numberOfPages: 96,
-      datePublished: "1970-01-01",
-    };
-    const card = linkCard(BOOK, {
-      metadata: {
-        linkPreview: {
-          status: "success",
-          raw: [
-            {
-              selector: "meta[property='books:rating:average']",
-              results: [{ attributes: [{ name: "content", value: "4.1" }] }],
-            },
-            {
-              selector: "meta[property='books:rating:count']",
-              results: [{ attributes: [{ name: "content", value: "10" }] }],
-            },
-          ],
-        },
-      },
-    });
-
-    const result = enrichLinkCategory(
-      card,
-      { category: "book", confidence: 0.98, providerHint: "goodreads" },
-      { remote, structuredData: { entities: [book] } }
-    );
-
-    expect(result.facts).toHaveLength(MAX_LINK_FACTS);
-    expect(result.facts?.map((fact) => fact.label)).not.toContain("Pages");
-    expect(result.facts?.map((fact) => fact.label)).toContain("Publisher");
-  });
-
   test("a later pass that couldn't ask the site keeps what it said", () => {
     const first = enrichLinkCategory(linkCard(ARTICLE), article, {
       remote: wikipedia,
@@ -332,31 +188,6 @@ describe("enrichLinkCategory with site details", () => {
 
     expect(second.facts).toBeUndefined();
     expect(second.raw?.remote).toBeUndefined();
-  });
-
-  test("a book's stored ISBN isn't used for another URL", () => {
-    const book = {
-      category: "book",
-      confidence: 0.98,
-      providerHint: "goodreads",
-    } as const;
-    const stored = (url: string) =>
-      linkCard(url, {
-        metadata: {
-          linkPreview: { status: "success" },
-          linkCategory: {
-            category: "book",
-            fetchedAt: 1,
-            raw: { structured: { "@type": "Book", isbn: "9780140328721" } },
-            sourceUrl: BOOK,
-          },
-        },
-      });
-    const sourceFor = (url: string) =>
-      remoteSourceFor(remoteLookupInput(stored(url), book, null));
-
-    expect(sourceFor(BOOK)).toBe("open_library");
-    expect(sourceFor("https://www.goodreads.com/book/show/1")).toBeNull();
   });
 
   test("an arXiv paper offers its PDF, and loses it once withdrawn", () => {

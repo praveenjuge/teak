@@ -1,8 +1,8 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import {
   buildCardSearchText,
   CARD_SEARCH_TEXT_FIELDS,
-} from "@teak/convex/shared/search/searchText";
+} from "@teak/shared/search/searchText";
 import { asc, eq } from "drizzle-orm";
 import { readCardTranscript } from "../../reads/cards/finish";
 import { cardSearchDocuments, cards } from "../../vault/schema";

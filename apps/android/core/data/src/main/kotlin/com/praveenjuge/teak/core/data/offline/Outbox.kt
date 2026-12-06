@@ -11,8 +11,8 @@ import androidx.work.WorkManager
 import androidx.work.await
 import com.praveenjuge.teak.core.data.auth.SessionManager
 import com.praveenjuge.teak.core.data.auth.SessionState
-import com.praveenjuge.teak.core.data.convex.ConvexApi
-import com.praveenjuge.teak.core.data.convex.teakJson
+import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.teakJson
 import com.praveenjuge.teak.core.data.di.ApplicationScope
 import com.praveenjuge.teak.core.data.repository.CARD_SOURCE
 import com.praveenjuge.teak.core.model.CardFieldChange
@@ -101,7 +101,7 @@ interface Outbox {
 @Singleton
 class FileOutbox @Inject constructor(
     @ApplicationContext private val context: Context,
-    convex: ConvexApi,
+    api: AppApi,
     private val sessions: SessionManager,
     @ApplicationScope scope: CoroutineScope,
 ) : Outbox {
@@ -134,7 +134,7 @@ class FileOutbox @Inject constructor(
         // WorkManager waits for the network too; the network coming back also schedules another attempt for what's
         // waiting.
         scope.launch {
-            combine(convex.isConnected.distinctUntilChanged(), _items) { connected, items -> connected && items.isNotEmpty() }
+            combine(api.isConnected.distinctUntilChanged(), _items) { connected, items -> connected && items.isNotEmpty() }
                 .distinctUntilChanged()
                 .filter { it }
                 .collect { OutboxWorker.schedule(context) }

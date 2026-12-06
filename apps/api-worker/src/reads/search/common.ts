@@ -1,5 +1,5 @@
-import type { CardType } from "@teak/convex/shared/constants";
-import { savedAtOf } from "@teak/convex/shared/search/sort";
+import type { CardType } from "@teak/shared/constants";
+import { savedAtOf } from "@teak/shared/search/sort";
 import { and, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { cards } from "../../vault/schema";
@@ -8,9 +8,9 @@ import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../context";
 import { documentsFrom } from "../documents";
 
-// What the search reads share: the archive filters Convex's search takes,
-// loading cards by ID, date ranges, and the null-aware ordering a keyset
-// cursor resumes from (`card/listQuery.ts`, `card/queryUtils.ts`).
+// What the search reads share: the archive filters search takes, loading
+// cards by ID, date ranges, and the null-aware ordering a keyset cursor
+// resumes from.
 
 export type ArchivedFilter = "exclude" | "only" | "include";
 
@@ -40,18 +40,18 @@ export const isSavedAtInRange = (
   range?: CreatedAtRange
 ): boolean => !range || (savedAt >= range.start && savedAt < range.end);
 
-/** `ensureValidRange`: Convex throws a plain error, answered as a 500. */
+/** `ensureValidRange`: a plain error, answered as a 500. */
 export const ensureValidRange = (range?: CreatedAtRange) => {
   if (range && range.start >= range.end) {
     throw new Error("Invalid createdAtRange");
   }
 };
 
-/** A flag column that is `true`, or missing for `undefined` (Convex `eq`). */
+/** A flag column that is `true`, or missing for `undefined`. */
 export const flagEquals = (column: SQLiteColumn, value: true | undefined) =>
   value === undefined ? isNull(column) : eq(column, true);
 
-/** A flag column that isn't `true` (Convex `neq(field, true)`). */
+/** A flag column that isn't `true`: false or missing. */
 export const flagNotTrue = (column: SQLiteColumn) =>
   or(isNull(column), eq(column, false)) as SQL;
 
@@ -92,7 +92,7 @@ export const loadCardMap = (
   return byId;
 };
 
-/** One card by ID, whoever owns it (Convex `db.get`), or null. */
+/** One card by ID, whoever owns it, or null. */
 export const loadCard = (
   ctx: Pick<ReadContext, "vault">,
   cardId: string
@@ -102,7 +102,7 @@ export type KeyValue = number | string | null;
 
 /**
  * Rows ordered after `values` on `columns`, in `order`. A missing value
- * (SQL NULL) sorts first, as Convex sorts `undefined` before any number.
+ * (SQL NULL) sorts first, before any number.
  */
 export const keyedAfter = (
   columns: readonly SQLiteColumn[],

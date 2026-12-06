@@ -1,9 +1,9 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { captureEvent } from "@teak/convex/shared/analytics";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
-import { normalizeErrorClass } from "@teak/convex/shared/telemetry";
 import { useTranslations } from "@teak/i18n/react";
+import { captureEvent } from "@teak/shared/analytics";
+import { api } from "@teak/shared/appApi";
+import { captureClientException } from "@teak/shared/clientTelemetry";
+import type { Id } from "@teak/shared/model";
+import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {

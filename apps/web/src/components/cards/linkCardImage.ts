@@ -1,4 +1,4 @@
-import { isLowDetailScreenshot } from "@teak/convex/shared/screenshotDetail";
+import { isLowDetailScreenshot } from "@teak/shared/screenshotDetail";
 import { useState } from "react";
 import type { CardWithUrls, LinkPreviewMetadata } from "./types";
 

@@ -1,11 +1,11 @@
-import { internal } from "@teak/convex/_generated/api";
-import type { CardType } from "@teak/convex/shared/constants";
-import { normalizeQuoteContent } from "@teak/convex/shared/quoteFormatting";
-import { isBareLinkContent } from "@teak/convex/shared/utils/bareLink";
 import {
   isCardTypeDecisionType,
   readCardTypeDecision,
 } from "@teak/files-protocol";
+import { rpc } from "@teak/shared/appApi";
+import type { CardType } from "@teak/shared/constants";
+import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
+import { isBareLinkContent } from "@teak/shared/utils/bareLink";
 import {
   buildPaletteAnalysisText,
   colorsMatch,
@@ -80,8 +80,8 @@ const maybeUpdatePaletteColors = async (
   }
   const dbColors = colors.map(toDbColor);
   if (!colorsMatch(card.colors, dbColors)) {
-    await job.deps.convex.mutation(
-      internal.workflows.aiMetadata.mutations.updateCardColors,
+    await job.deps.gateway.mutation(
+      rpc.workflows.aiMetadata.mutations.updateCardColors,
       { cardId: job.cardId, colors: dbColors },
       guardOf(job)
     );
@@ -92,8 +92,8 @@ const recordClassification = (
   job: CardJob,
   args: { confidence: number; type?: CardType }
 ) =>
-  job.deps.convex.mutation(
-    internal.workflows.steps.classificationMutations.recordClassification,
+  job.deps.gateway.mutation(
+    rpc.workflows.steps.classificationMutations.recordClassification,
     { cardId: job.cardId, ...args },
     guardOf(job)
   );

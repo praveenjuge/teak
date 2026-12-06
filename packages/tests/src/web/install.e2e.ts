@@ -1,4 +1,4 @@
-import { api } from "@teak/convex";
+import { api } from "@teak/shared/appApi";
 import { appPath, gotoApp, reloadApp } from "../helpers/app";
 import { E2E_PASSWORD } from "../helpers/env";
 import { type Browser, describe } from "../helpers/test";

@@ -230,11 +230,11 @@ enum FixtureValue: Decodable, Equatable, Sendable {
     }
 }
 
-/// Test cases the TypeScript tests in `packages/convex/__tests__/shared/` and
+/// Test cases the TypeScript tests in `packages/shared/__tests__/` and
 /// Android's `core:model` tests read too, so every port runs the same rows.
 enum Fixtures {
     static func load<T: Decodable>(_ name: String, as type: T.Type = T.self) -> T {
-        let url = repositoryRoot.appending(path: "packages/convex/__tests__/shared/fixtures/\(name).json")
+        let url = repositoryRoot.appending(path: "packages/shared/__tests__/fixtures/\(name).json")
         do {
             return try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
         } catch {

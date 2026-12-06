@@ -1,16 +1,15 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
 import {
   FOLDER_ERROR_MESSAGES,
   MAX_FOLDERS_PER_USER,
-} from "@teak/convex/shared/folders";
+} from "@teak/shared/folders";
+import type { Doc } from "@teak/shared/model";
 import { asc, eq, isNull } from "drizzle-orm";
 import { folderCardCounts, folderRuleRuns, folders } from "../../vault/schema";
 import { ReadError } from "../appApi";
 import type { ReadContext } from "../context";
 import { documentFrom, documentsFrom } from "../documents";
 
-// Folders and their rule runs, as `folder/folders.ts`, `folder/lookup.ts`,
-// `folder/folderRows.ts` and `folder/rules.ts` read them on Convex.
+// Folders and their rule runs.
 
 export type FolderDoc = Doc<"folders">;
 type RuleRunDoc = Doc<"folderRuleRuns">;
@@ -38,7 +37,7 @@ export interface FolderSummary {
   updatedAt: number;
 }
 
-/** One vault row by ID, as Convex's `ctx.db.get`. */
+/** One vault row by ID, or null. */
 const vaultDoc = <D>(
   ctx: VaultReader,
   table: typeof folders | typeof folderRuleRuns,

@@ -1,7 +1,7 @@
 import { beforeEach, expect } from "bun:test";
-import type { AppApiFunctionName } from "@teak/convex/shared/appApiContract";
 import type { DispatchItem } from "@teak/files-protocol";
-import { convexToJson, type Value } from "convex/values";
+import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { backgroundContext } from "../background/context";
 import type { CoreBackground } from "../background/core";
 import { serveGateway } from "../background/gateway";
@@ -117,7 +117,7 @@ const prepare = (now: number) => ({
 
 const answered = (run: () => Promise<unknown>) =>
   run().then(
-    (result) => appAnswer(200, convexToJson((result ?? null) as Value)),
+    (result) => appAnswer(200, toWireJson((result ?? null) as Value)),
     (error: unknown) => appFailure(error, "write")
   );
 
@@ -178,7 +178,7 @@ export const recordPart = async (args: unknown, now = NOW) => {
 export const background = (now = NOW) =>
   backgroundContext(kit.world.writeStores, env(), TEAK_USER, () => now);
 
-/** A Workflow's call through the gateway, with Convex JSON both ways. */
+/** A Workflow's call through the gateway, with wire JSON both ways. */
 export const call = async (
   kind: "mutation" | "query",
   name: string,
@@ -189,7 +189,7 @@ export const call = async (
   return await serveGateway(
     IMPORT_GATEWAY,
     { background: bg, write: bg.write },
-    { args: convexToJson(args as Value), kind, name }
+    { args: toWireJson(args as Value), kind, name }
   );
 };
 

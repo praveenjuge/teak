@@ -1,6 +1,6 @@
 package com.praveenjuge.teak.core.model
 
-/** A port of `packages/convex/shared/tags.ts`; keep them in step. */
+/** A port of `packages/shared/tags.ts`; keep them in step. */
 object Tags {
     private val hiddenKeys = HIDDEN_TAG_KEYS.toSet()
 

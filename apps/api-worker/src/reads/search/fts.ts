@@ -1,4 +1,4 @@
-import type { Doc } from "@teak/convex/_generated/dataModel";
+import type { Doc } from "@teak/shared/model";
 import { and, eq, getTableColumns, type SQL, sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { cardSearchDocuments, cardTextContents } from "../../vault/schema";
@@ -6,17 +6,15 @@ import type { ReadContext } from "../context";
 import { documentsFrom } from "../documents";
 import { flagEquals } from "./common";
 
-// Convex keyword search (`withSearchIndex`) on the vault's FTS5 indexes
-// (migrations/vault/0002_card_search_fts.sql). Convex splits the query into
-// terms on whitespace and punctuation, drops a term of 32 bytes or more,
+// Keyword search on the vault's FTS5 indexes
+// (migrations/vault/0002_card_search_fts.sql). A query splits into terms on whitespace and punctuation, drops a term of 32 bytes or more,
 // lowercases the rest, keeps 16, and finds documents holding any of them,
 // the last as a prefix, ranked by relevance (BM25, newest first on a tie), at most 1,024.
-// FTS5 matches the same documents; its ranking may differ.
 
 export type CardSearchDocument = Doc<"cardSearchDocuments">;
 export type CardTextContent = Doc<"cardTextContents">;
 
-/** How many documents one Convex search reads at most. */
+/** How many documents one search reads at most. */
 export const SEARCH_INDEX_RESULT_LIMIT = 1024;
 
 const MAX_TERMS = 16;
@@ -24,16 +22,15 @@ const MAX_TERMS = 16;
  * many UTF-8 bytes or longer, before lowercasing. */
 const MAX_TERM_BYTES = 32;
 const utf8 = new TextEncoder();
-// Convex's tokenizer (tantivy's `SimpleTokenizer`) ends a term at any
-// character that isn't Rust's `char::is_alphanumeric`: the Unicode
+// A term ends at any character that isn't Rust's `char::is_alphanumeric`: the Unicode
 // Alphabetic property or a number. Alphabetic covers most combining marks,
 // such as Thai and Devanagari vowel signs, so a word keeps them; a virama
 // isn't Alphabetic and splits it, as there.
 const TERM_SEPARATOR = /[^\p{Alphabetic}\p{N}]+/u;
 
 /**
- * The FTS5 query for a Convex search string, or null when it has no terms
- * (Convex finds nothing then).
+ * The FTS5 query for a search string, or null when it has no terms (the
+ * search finds nothing then).
  */
 export const ftsQuery = (column: string, text: string): string | null => {
   const terms = text

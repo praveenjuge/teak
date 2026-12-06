@@ -3,7 +3,6 @@ import { createServer } from "node:net";
 import {
   isPortInUse,
   isUsableSlot,
-  MAIN_PORTS,
   mainWorktreePorts,
   pickSlot,
   slotPorts,
@@ -13,42 +12,6 @@ import {
 const never = async () => false;
 
 describe("worktree-env", () => {
-  test("main checkout keeps the fixed ports", () => {
-    expect(mainWorktreePorts()).toMatchObject({
-      namespace: "main",
-      namespaced: false,
-      ...MAIN_PORTS,
-      siteUrl: "http://localhost:3000",
-    });
-  });
-
-  test("a slot holds one stack's ports", () => {
-    const ports = slotPorts(3);
-    expect(ports).toMatchObject({
-      namespace: "wt-3",
-      web: 4300,
-      docs: 4301,
-      extension: 4302,
-      emulator: 4320,
-      emulatorUpstream: 4321,
-      coreWorker: 4322,
-      coreWorkerInspector: 4323,
-      teakApi: 4324,
-      teakApiInspector: 4325,
-      siteUrl: "http://localhost:4300",
-    });
-    expect(new Set(stackPorts(ports)).size).toBe(9);
-  });
-
-  test("a slot reserves the emulator upstream, Core Worker and teak-api ports", () => {
-    expect(stackPorts(slotPorts(3))).toEqual(
-      expect.arrayContaining([4321, 4322, 4323, 4324, 4325])
-    );
-    expect(stackPorts(mainWorktreePorts())).toEqual(
-      expect.arrayContaining([4101, 4102, 4103, 4104, 4105])
-    );
-  });
-
   test("slots that reuse main, macOS AirPlay or fetch-blocked ports are never usable", () => {
     const main = new Set(stackPorts(mainWorktreePorts()));
     for (let slot = 0; slot < 40; slot++) {

@@ -1,12 +1,12 @@
-import type { UploadMultipleFilesResultItem } from "@teak/convex/shared";
-import { CARD_ERROR_CODES } from "@teak/convex/shared/constants";
+import type { TeakTranslator } from "@teak/i18n";
+import type { UploadMultipleFilesResultItem } from "@teak/shared";
+import { CARD_ERROR_CODES } from "@teak/shared/constants";
 import {
   FILE_FORMATS,
   FILE_VALIDATION_MESSAGES,
   GENERIC_MIME_TYPES,
   MAX_FILE_SIZE,
-} from "@teak/convex/shared/fileFormats";
-import type { TeakTranslator } from "@teak/i18n";
+} from "@teak/shared/fileFormats";
 import { CARD_DRAG_TYPE } from "../folders";
 
 export interface ExtractFilesResult {

@@ -167,7 +167,6 @@ export class UserVault extends DurableObject<Env> {
   /**
    * Save by email for the account whose vault this is (src/inbound): an
    * email from its sender, or an attachment of one the Core Worker stored.
-   * Answers as Convex's inbound routes do.
    */
   async serveInbound(call: InboundCall): Promise<InboundAnswer> {
     this.rememberOwner(call.teakUserId);

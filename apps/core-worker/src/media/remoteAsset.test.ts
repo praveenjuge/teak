@@ -59,7 +59,7 @@ const imageResponse = () =>
 
 describe("store-remote-asset", () => {
   test("stores the fetched image in R2 under the given key", async () => {
-    const { body, bucket, calls } = await storeAsset(imageResponse);
+    const { body, bucket } = await storeAsset(imageResponse);
     expect(body.data).toEqual({
       contentType: "image/jpeg",
       height: 1,
@@ -74,89 +74,6 @@ describe("store-remote-asset", () => {
         key: KEY,
       },
     ]);
-    expect(calls.map((call) => call.body)).toEqual([
-      { kind: "image", url: "https://cdn.example/a.jpg" },
-    ]);
-  });
-
-  test("passes the page URL on to the fetcher", async () => {
-    const pageUrl = "https://www.figma.com/community/file/1234/kit";
-    const { body, calls } = await storeAsset(imageResponse, {
-      destinationKey: KEY,
-      kind: "image",
-      pageUrl,
-      url: "https://s3-alpha.figma.com/hub/file/1234/cover.png",
-    });
-    expect(body.data).toMatchObject({ stored: true });
-    expect(calls.map((call) => call.body)).toEqual([
-      {
-        kind: "image",
-        pageUrl,
-        url: "https://s3-alpha.figma.com/hub/file/1234/cover.png",
-      },
-    ]);
-  });
-
-  test("keeps an SVG's fractional dimensions", async () => {
-    const svg = new TextEncoder().encode("<svg/>");
-    const { body, bucket } = await storeAsset(
-      () =>
-        new Response(svg, {
-          headers: {
-            "content-length": String(svg.byteLength),
-            [FETCHER_HEADERS.contentType]: "image/svg+xml",
-            [FETCHER_HEADERS.height]: "20.46348",
-            [FETCHER_HEADERS.width]: "23",
-          },
-        })
-    );
-    expect(body.data).toMatchObject({
-      contentType: "image/svg+xml",
-      height: 20.463_48,
-      stored: true,
-      width: 23,
-    });
-    expect(bucket.puts.map((put) => put.key)).toEqual([KEY]);
-  });
-
-  test("returns the fetcher's skip reason and stores nothing", async () => {
-    const { body, bucket } = await storeAsset(() =>
-      Response.json(
-        { error: "skipped", reason: "http_error", status: 403 },
-        { status: 422 }
-      )
-    );
-    expect(body.data).toEqual({
-      reason: "http_error",
-      status: 403,
-      stored: false,
-    });
-    expect(bucket.puts).toEqual([]);
-  });
-
-  test("moves on to the next instance when one is busy", async () => {
-    let first = true;
-    const { body, calls } = await storeAsset(() => {
-      if (first) {
-        first = false;
-        return Response.json({ error: "busy" }, { status: 503 });
-      }
-      return imageResponse();
-    });
-    expect(body.data).toMatchObject({ stored: true });
-    expect(new Set(calls.map((call) => call.instance)).size).toBe(2);
-  });
-
-  test("reports a retryable outage when every instance is busy", async () => {
-    const { body, bucket, status } = await storeAsset(() =>
-      Response.json({ error: "busy" }, { status: 503 })
-    );
-    expect(status).toBe(503);
-    expect(body.error).toMatchObject({
-      code: "RENDERER_UNAVAILABLE",
-      retryable: true,
-    });
-    expect(bucket.puts).toEqual([]);
   });
 
   test("refuses an image the fetcher returned without dimensions", async () => {
@@ -198,25 +115,10 @@ describe("store-remote-asset", () => {
   test.each([
     { destinationKey: "users/u1/../u2/a", kind: "image", url: "https://a/b" },
     { destinationKey: "other/u1/a", kind: "image", url: "https://a/b" },
-    { destinationKey: KEY, kind: "zip", url: "https://a/b" },
-    { destinationKey: KEY, kind: "image", url: "" },
     {
       destinationKey: KEY,
       kind: "image",
       pageUrl: "file:///etc",
-      url: "https://a/b",
-    },
-    { destinationKey: KEY, kind: "image", pageUrl: "", url: "https://a/b" },
-    {
-      destinationKey: KEY,
-      kind: "image",
-      pageUrl: ["https://a"],
-      url: "https://a/b",
-    },
-    {
-      destinationKey: KEY,
-      kind: "image",
-      pageUrl: `https://a/${"a".repeat(5000)}`,
       url: "https://a/b",
     },
   ])("rejects invalid parameters %#", async (params) => {

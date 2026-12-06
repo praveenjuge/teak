@@ -5,7 +5,7 @@ import {
   createStart,
 } from "@tanstack/react-start";
 import { getCookie, getRequest } from "@tanstack/react-start/server";
-import { SESSION_HINT_COOKIE } from "@teak/convex/shared/sessionHint";
+import { SESSION_HINT_COOKIE } from "@teak/shared/sessionHint";
 import { authkitMiddleware } from "@workos/authkit-tanstack-react-start";
 import { reportServerError } from "@/server/errorReport";
 import {

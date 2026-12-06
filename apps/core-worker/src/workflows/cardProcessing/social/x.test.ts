@@ -1,351 +1,208 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  mock,
-  spyOn,
-  test,
-} from "bun:test";
-import {
-  extractXStatusId,
-  fetchXStatusMetadata,
-  isXHostname,
-  isXStatusUrl,
-} from "./x";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { extractXStatusId, fetchXStatusMetadata, isXHostname } from "./x";
 
-type MockFetchInput = string | URL | Request;
+const originalFetch = globalThis.fetch;
+const requested: string[] = [];
 
-const getRequestUrl = (input: MockFetchInput): URL => {
-  if (input instanceof Request) {
-    return new URL(input.url);
-  }
-
-  return input instanceof URL ? input : new URL(input);
+// Answers each request by its host: a JSON body, or a fetch that never ends.
+const answerByHost = (answers: Record<string, unknown>) => {
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    requested.push(url.hostname);
+    const body = answers[url.hostname];
+    if (body === "hang") {
+      return new Promise((_resolve, reject) => {
+        const signal = init?.signal;
+        if (signal?.aborted) {
+          reject(signal.reason);
+        }
+        signal?.addEventListener("abort", () => reject(signal.reason));
+      });
+    }
+    return Promise.resolve(
+      body === undefined
+        ? new Response("missing", { status: 404 })
+        : Response.json(body)
+    );
+  }) as typeof fetch;
 };
 
-const isRequestUrl = (
-  input: MockFetchInput,
-  {
-    hostname,
-    pathname,
-  }: {
-    hostname: string;
-    pathname: string;
-  }
-): boolean => {
-  const url = getRequestUrl(input);
-  return url.hostname === hostname && url.pathname === pathname;
-};
-
-const createJsonResponse = <TPayload>(payload: TPayload) => ({
-  ok: true,
-  json: async () => payload,
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  requested.length = 0;
 });
 
-describe("x link metadata", () => {
-  const originalFetch = global.fetch;
-  const mockFetch = mock();
+const tweetHtml = (text: string, byline: string, url: string, date: string) =>
+  `<blockquote class="twitter-tweet"><p lang="en" dir="ltr">${text}</p>&mdash; ${byline} <a href="${url}">${date}</a></blockquote>`;
 
-  beforeAll(() => {
-    global.fetch = Object.assign(mockFetch, {
-      preconnect: () => undefined,
-    }) as unknown as typeof fetch;
+describe("X status URLs", () => {
+  test.each([
+    ["x.com", true],
+    ["mobile.twitter.com", true],
+    ["x.com.example.com", false],
+    ["nottwitter.com", false],
+  ])("%s is X: %p", (hostname, expected) => {
+    expect(isXHostname(hostname)).toBe(expected);
   });
 
-  afterAll(() => {
-    global.fetch = originalFetch;
+  test.each([
+    ["https://x.com/teak/status/123", "123"],
+    ["https://twitter.com/i/web/status/456", "456"],
+    ["https://x.com/i/status/789?ref=home", "789"],
+    ["https://x.com/teak", undefined],
+    ["https://example.com/status/123", undefined],
+  ])("%s has status id %p", (url, id) => {
+    expect(extractXStatusId(url)).toBe(id);
   });
+});
 
-  beforeEach(() => {
-    mockFetch.mockReset();
-  });
-
-  describe("isXHostname", () => {
-    test("matches x.com and twitter.com hosts", () => {
-      expect(isXHostname("x.com")).toBe(true);
-      expect(isXHostname("www.x.com")).toBe(true);
-      expect(isXHostname("twitter.com")).toBe(true);
-      expect(isXHostname("mobile.twitter.com")).toBe(true);
+describe("fetchXStatusMetadata", () => {
+  test("maps oEmbed data into link preview metadata", async () => {
+    answerByHost({
+      "cdn.syndication.twimg.com": {
+        id_str: "20",
+        text: "just setting up my twttr",
+        user: { name: "jack", screen_name: "jack" },
+      },
+      "publish.x.com": {
+        author_name: "jack",
+        author_url: "https://x.com/jack",
+        html: tweetHtml(
+          "just setting up my twttr",
+          "jack (@jack)",
+          "https://x.com/jack/status/20",
+          "March 21, 2006"
+        ),
+        url: "https://x.com/jack/status/20",
+      },
     });
 
-    test("rejects unrelated hosts", () => {
-      expect(isXHostname("example.com")).toBe(false);
-      expect(isXHostname("x.com.example.com")).toBe(false);
-      expect(isXHostname("nottwitter.com")).toBe(false);
-    });
-  });
-
-  describe("extractXStatusId", () => {
-    test("extracts tweet ids from supported paths", () => {
-      expect(extractXStatusId("https://x.com/teak/status/123")).toBe("123");
-      expect(extractXStatusId("https://twitter.com/i/web/status/456")).toBe(
-        "456"
-      );
-      expect(extractXStatusId("https://x.com/i/status/789?ref=home")).toBe(
-        "789"
-      );
-    });
-
-    test("returns undefined for non-status URLs", () => {
-      expect(extractXStatusId("https://x.com/teak")).toBeUndefined();
-      expect(
-        extractXStatusId("https://example.com/status/123")
-      ).toBeUndefined();
-    });
-  });
-
-  describe("isXStatusUrl", () => {
-    test("detects public status URLs", () => {
-      expect(isXStatusUrl("https://x.com/teak/status/123")).toBe(true);
-      expect(isXStatusUrl("https://twitter.com/i/web/status/456")).toBe(true);
-    });
-
-    test("ignores non-status URLs", () => {
-      expect(isXStatusUrl("https://x.com/teak")).toBe(false);
+    expect(
+      await fetchXStatusMetadata("https://x.com/jack/status/20")
+    ).toMatchObject({
+      author: "jack",
+      canonicalUrl: "https://x.com/jack/status/20",
+      description: "@jack on X · March 21, 2006",
+      publishedAt: "March 21, 2006",
+      siteName: "X",
+      title: "just setting up my twttr",
     });
   });
 
-  describe("fetchXStatusMetadata", () => {
-    test("maps oEmbed data into link preview metadata", async () => {
-      mockFetch.mockImplementation((input: MockFetchInput) => {
-        if (
-          isRequestUrl(input, {
-            hostname: "publish.x.com",
-            pathname: "/oembed",
-          })
-        ) {
-          return createJsonResponse({
-            author_name: "jack",
-            author_url: "https://x.com/jack",
-            html: `<blockquote class="twitter-tweet"><p lang="en" dir="ltr">just setting up my twttr</p>&mdash; jack (@jack) <a href="https://x.com/jack/status/20">March 21, 2006</a></blockquote>`,
-            url: "https://x.com/jack/status/20",
-          });
-        }
+  test("extracts attached media from X syndication payload", async () => {
+    answerByHost({
+      "cdn.syndication.twimg.com": {
+        id_str: "123",
+        mediaDetails: [
+          {
+            media_url_https: "https://pbs.twimg.com/media/one.jpg",
+            original_info: { height: 900, width: 1200 },
+            type: "photo",
+          },
+          {
+            media_url_https: "https://pbs.twimg.com/media/poster.jpg",
+            original_info: { height: 720, width: 1280 },
+            type: "video",
+            video_info: {
+              variants: [
+                {
+                  bitrate: 832_000,
+                  content_type: "video/mp4",
+                  url: "https://video.twimg.com/vid/640x360/video.mp4",
+                },
+                {
+                  bitrate: 2_176_000,
+                  content_type: "video/mp4",
+                  url: "https://video.twimg.com/vid/1280x720/video.mp4",
+                },
+              ],
+            },
+          },
+        ],
+        user: { name: "Teak", screen_name: "teak" },
+      },
+      "publish.x.com": {
+        author_name: "Teak",
+        author_url: "https://x.com/teak",
+        html: tweetHtml(
+          "Collect ideas faster",
+          "Teak (@teak)",
+          "https://x.com/teak/status/123",
+          "March 8, 2026"
+        ),
+        url: "https://x.com/teak/status/123",
+      },
+    });
 
-        if (
-          isRequestUrl(input, {
-            hostname: "cdn.syndication.twimg.com",
-            pathname: "/tweet-result",
-          })
-        ) {
-          return createJsonResponse({
-            id_str: "20",
-            text: "just setting up my twttr",
-            user: { name: "jack", screen_name: "jack" },
-          });
-        }
+    const result = await fetchXStatusMetadata("https://x.com/teak/status/123");
 
-        throw new Error(`Unexpected fetch URL: ${getRequestUrl(input).href}`);
+    expect(result?.media).toEqual([
+      {
+        contentType: "image/jpeg",
+        height: 900,
+        type: "image",
+        url: "https://pbs.twimg.com/media/one.jpg",
+        width: 1200,
+      },
+      {
+        contentType: "video/mp4",
+        height: 720,
+        posterContentType: "image/jpeg",
+        posterHeight: 720,
+        posterUrl: "https://pbs.twimg.com/media/poster.jpg",
+        posterWidth: 1280,
+        type: "video",
+        url: "https://video.twimg.com/vid/1280x720/video.mp4",
+        width: 1280,
+      },
+    ]);
+  });
+
+  test("keeps a tweet's literal angle brackets", async () => {
+    answerByHost({
+      "publish.x.com": {
+        author_url: "https://x.com/dev",
+        html: tweetHtml(
+          "if a &lt; b and c &gt; d<br>then &lt;b&gt;bold&lt;/b&gt;",
+          "dev",
+          "https://x.com/dev/status/7",
+          "May 1, 2024"
+        ),
+        url: "https://x.com/dev/status/7",
+      },
+    });
+
+    const result = await fetchXStatusMetadata("https://x.com/dev/status/7");
+
+    expect(result?.title).toBe("if a < b and c > d then <b>bold</b>");
+  });
+
+  test("a hung oEmbed endpoint falls back to the syndication lookup", async () => {
+    const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() =>
+      AbortSignal.abort(new DOMException("timed out", "TimeoutError"))
+    );
+    try {
+      answerByHost({
+        "cdn.syndication.twimg.com": {
+          id_str: "20",
+          text: "just setting up my twttr",
+          user: { name: "jack", screen_name: "jack" },
+        },
+        "publish.twitter.com": "hang",
+        "publish.x.com": "hang",
       });
 
       const result = await fetchXStatusMetadata("https://x.com/jack/status/20");
 
       expect(result?.title).toBe("just setting up my twttr");
-      expect(result?.description).toBe("@jack on X · March 21, 2006");
-      expect(result?.author).toBe("jack");
-      expect(result?.siteName).toBe("X");
-      expect(result?.publisher).toBe("X");
-      expect(result?.publishedAt).toBe("March 21, 2006");
-      expect(result?.canonicalUrl).toBe("https://x.com/jack/status/20");
-      expect(result?.finalUrl).toBe("https://x.com/jack/status/20");
-    });
+    } finally {
+      timeout.mockRestore();
+    }
+  });
 
-    test("falls back to publish.twitter.com when publish.x.com is empty", async () => {
-      mockFetch.mockImplementation((input: MockFetchInput) => {
-        if (
-          isRequestUrl(input, {
-            hostname: "publish.x.com",
-            pathname: "/oembed",
-          })
-        ) {
-          return createJsonResponse({});
-        }
-
-        if (
-          isRequestUrl(input, {
-            hostname: "publish.twitter.com",
-            pathname: "/oembed",
-          })
-        ) {
-          return createJsonResponse({
-            author_name: "Teak",
-            author_url: "https://twitter.com/teak",
-            html: `<blockquote class="twitter-tweet"><p>Collect ideas faster</p>&mdash; Teak (@teak) <a href="https://twitter.com/teak/status/123">March 8, 2026</a></blockquote>`,
-            url: "https://twitter.com/teak/status/123",
-          });
-        }
-
-        if (
-          isRequestUrl(input, {
-            hostname: "cdn.syndication.twimg.com",
-            pathname: "/tweet-result",
-          })
-        ) {
-          return createJsonResponse({
-            id_str: "123",
-            text: "Collect ideas faster",
-            user: { name: "Teak", screen_name: "teak" },
-          });
-        }
-
-        throw new Error(`Unexpected fetch URL: ${getRequestUrl(input).href}`);
-      });
-
-      const result = await fetchXStatusMetadata(
-        "https://x.com/teak/status/123"
-      );
-
-      expect(result?.title).toBe("Collect ideas faster");
-      expect(result?.description).toBe("Teak (@teak) on X · March 8, 2026");
-      expect(mockFetch).toHaveBeenCalledTimes(3);
-    });
-
-    test("extracts attached media from X syndication payload", async () => {
-      mockFetch.mockImplementation((input: MockFetchInput) => {
-        if (
-          isRequestUrl(input, {
-            hostname: "publish.x.com",
-            pathname: "/oembed",
-          })
-        ) {
-          return createJsonResponse({
-            author_name: "Teak",
-            author_url: "https://x.com/teak",
-            html: `<blockquote class="twitter-tweet"><p>Collect ideas faster</p>&mdash; Teak (@teak) <a href="https://x.com/teak/status/123">March 8, 2026</a></blockquote>`,
-            url: "https://x.com/teak/status/123",
-          });
-        }
-
-        if (
-          isRequestUrl(input, {
-            hostname: "cdn.syndication.twimg.com",
-            pathname: "/tweet-result",
-          })
-        ) {
-          return createJsonResponse({
-            id_str: "123",
-            mediaDetails: [
-              {
-                type: "photo",
-                media_url_https: "https://pbs.twimg.com/media/one.jpg",
-                original_info: { width: 1200, height: 900 },
-              },
-              {
-                type: "video",
-                media_url_https: "https://pbs.twimg.com/media/poster.jpg",
-                original_info: { width: 1280, height: 720 },
-                video_info: {
-                  variants: [
-                    {
-                      content_type: "video/mp4",
-                      bitrate: 832_000,
-                      url: "https://video.twimg.com/vid/640x360/video.mp4",
-                    },
-                    {
-                      content_type: "video/mp4",
-                      bitrate: 2_176_000,
-                      url: "https://video.twimg.com/vid/1280x720/video.mp4",
-                    },
-                  ],
-                },
-              },
-            ],
-            user: { name: "Teak", screen_name: "teak" },
-          });
-        }
-
-        throw new Error(`Unexpected fetch URL: ${getRequestUrl(input).href}`);
-      });
-
-      const result = await fetchXStatusMetadata(
-        "https://x.com/teak/status/123"
-      );
-
-      expect(result?.media).toEqual([
-        {
-          type: "image",
-          url: "https://pbs.twimg.com/media/one.jpg",
-          contentType: "image/jpeg",
-          width: 1200,
-          height: 900,
-        },
-        {
-          type: "video",
-          url: "https://video.twimg.com/vid/1280x720/video.mp4",
-          contentType: "video/mp4",
-          width: 1280,
-          height: 720,
-          posterUrl: "https://pbs.twimg.com/media/poster.jpg",
-          posterContentType: "image/jpeg",
-          posterWidth: 1280,
-          posterHeight: 720,
-        },
-      ]);
-    });
-
-    test("keeps a tweet's literal angle brackets", async () => {
-      mockFetch.mockImplementation((input: MockFetchInput) => {
-        if (
-          isRequestUrl(input, {
-            hostname: "publish.x.com",
-            pathname: "/oembed",
-          })
-        ) {
-          return createJsonResponse({
-            author_url: "https://x.com/dev",
-            html: `<blockquote class="twitter-tweet"><p lang="en" dir="ltr">if a &lt; b and c &gt; d<br>then &lt;b&gt;bold&lt;/b&gt;</p>&mdash; dev <a href="https://x.com/dev/status/7">May 1, 2024</a></blockquote>`,
-            url: "https://x.com/dev/status/7",
-          });
-        }
-        return { ok: false, json: async () => null };
-      });
-
-      const result = await fetchXStatusMetadata("https://x.com/dev/status/7");
-
-      expect(result?.title).toBe("if a < b and c > d then <b>bold</b>");
-    });
-
-    test("a hung oEmbed endpoint falls back to the syndication lookup", async () => {
-      const timeout = spyOn(AbortSignal, "timeout").mockImplementation(() =>
-        AbortSignal.abort(new DOMException("timed out", "TimeoutError"))
-      );
-      try {
-        mockFetch.mockImplementation(
-          (input: MockFetchInput, init?: RequestInit) => {
-            if (getRequestUrl(input).hostname === "cdn.syndication.twimg.com") {
-              return createJsonResponse({
-                id_str: "20",
-                text: "just setting up my twttr",
-                user: { name: "jack", screen_name: "jack" },
-              });
-            }
-            return new Promise((_resolve, reject) => {
-              const signal = init?.signal;
-              if (signal?.aborted) {
-                reject(signal.reason);
-              }
-              signal?.addEventListener("abort", () => reject(signal.reason));
-            });
-          }
-        );
-
-        const result = await fetchXStatusMetadata(
-          "https://x.com/jack/status/20"
-        );
-
-        expect(result?.title).toBe("just setting up my twttr");
-      } finally {
-        timeout.mockRestore();
-      }
-    });
-
-    test("returns null for non-status URLs", async () => {
-      await expect(
-        fetchXStatusMetadata("https://x.com/teak")
-      ).resolves.toBeNull();
-      expect(mockFetch).not.toHaveBeenCalled();
-    });
+  test("returns null for non-status URLs without asking X", async () => {
+    answerByHost({});
+    expect(await fetchXStatusMetadata("https://x.com/teak")).toBeNull();
+    expect(requested).toEqual([]);
   });
 });

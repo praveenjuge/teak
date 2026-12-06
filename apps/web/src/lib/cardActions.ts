@@ -1,5 +1,5 @@
-import type { BulkCardAction } from "@teak/convex/shared/bulkCardActions";
 import type { Messages } from "@teak/i18n";
+import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import { type CopyableCard, cardCopyKind } from "./cardCopy";
 import { isApplePlatform } from "./platform";
 

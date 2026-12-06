@@ -26,7 +26,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { api } from "../../../../packages/convex/_generated/api.js";
+import { api } from "../../../../packages/shared/appApi.ts";
 import {
   EMULATOR_API_KEY,
   EMULATOR_CLIENT_ID,

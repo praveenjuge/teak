@@ -1,8 +1,8 @@
-import { api } from "@teak/convex";
-import type { Id } from "@teak/convex/_generated/dataModel";
-import { captureClientException } from "@teak/convex/shared/clientTelemetry";
-import { sanitizeExternalUrl } from "@teak/convex/shared/utils/safeUrl";
 import { useTranslations } from "@teak/i18n/react";
+import { api } from "@teak/shared/appApi";
+import { captureClientException } from "@teak/shared/clientTelemetry";
+import type { Id } from "@teak/shared/model";
+import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { callAppFunction } from "@/lib/appApi";
