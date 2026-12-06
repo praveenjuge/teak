@@ -210,7 +210,7 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
   };
 };
 
-/** Runs the call, then loses teak-api's answer to the first `name` call. */
+/** Runs the call, then loses the backend's answer to the first `name` call. */
 const loseResponseOnce =
   (name: string): WrapGateway =>
   (call) => {
@@ -219,7 +219,7 @@ const loseResponseOnce =
       const answer = await call(vault, payload);
       if (!lost && (payload as { name?: string }).name === name) {
         lost = true;
-        throw new Error("teak-api answer lost");
+        throw new Error("the backend answer lost");
       }
       return answer;
     };

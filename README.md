@@ -41,8 +41,7 @@ teak/
 │   ├── raycast/       # Raycast extension
 │   ├── cli/           # npm command line client
 │   ├── docs/          # Website and documentation (Blume)
-│   ├── api-worker/    # teak-api: the backend, public API and MCP server
-│   └── core-worker/   # Cloudflare Worker for files, card processing, Save by email and the API edge proxy
+│   └── core-worker/   # The Cloudflare Worker: the backend, public API and MCP server, files, card processing and Save by email
 ├── packages/
 │   ├── shared/        # Plain TypeScript every surface shares, and the app API contract
 │   ├── files-protocol/ # File URL and upload contract for the Core Worker

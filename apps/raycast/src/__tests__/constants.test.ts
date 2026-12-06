@@ -13,9 +13,9 @@ describe("raycast local constants", () => {
     expect(TEAK_HOME_URL).toBe("http://localhost:3000");
   });
 
-  test("uses the main checkout's local teak-api in development", async () => {
+  test("uses the main checkout's local API in development", async () => {
     const { getApiBaseUrl } = await loadLocalConstants();
-    expect(getApiBaseUrl()).toBe("http://127.0.0.1:4104");
+    expect(getApiBaseUrl()).toBe("http://127.0.0.1:4102/api");
   });
 
   test("builds local card URLs from the local app origin", async () => {

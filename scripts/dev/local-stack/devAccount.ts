@@ -2,9 +2,9 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { api } from "@teak/shared/appApi";
+import { seedDevPack } from "../../lib/local-backend.ts";
 import type { StackState, StackUrls } from "../../lib/stack-state.ts";
 import { waitForTeakAccount } from "../../lib/teak-account.ts";
-import { seedDevPack } from "../../lib/teak-api-local.ts";
 import { EMULATOR_API_KEY, EMULATOR_CLIENT_ID } from "./config.ts";
 
 // The account `bun run dev` signs in with. Its WorkOS identity (user ID,
@@ -13,7 +13,7 @@ import { EMULATOR_API_KEY, EMULATOR_CLIENT_ID } from "./config.ts";
 // memory, comes back with the same user and keys on every start: the local
 // vault stays this user's, and a session the browser holds still verifies.
 // Once the stack answers, a first sign-in opens the vault (`ensureUserWithSignup`) and
-// teak-api's dev seed adds the sample cards to a vault that has only its
+// The backend's dev seed adds the sample cards to a vault that has only its
 // onboarding ones.
 
 const IDENTITY_PATH = join(

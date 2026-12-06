@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  BACKEND_TICK,
   cronProfile,
   cronTasksOn,
   scheduleFor,
@@ -30,18 +31,20 @@ describe("Core Worker Cron Triggers", () => {
       vars?: { CRON_PROFILE?: string };
     };
 
+  // Development runs no backend, so it has no backend tick.
   test.each([
-    "apps/core-worker/wrangler.jsonc",
-    "apps/core-worker/development/wrangler.jsonc",
-    "apps/core-worker/self-host/wrangler.jsonc",
+    ["apps/core-worker/wrangler.jsonc", [BACKEND_TICK]],
+    ["apps/core-worker/development/wrangler.jsonc", []],
+    ["apps/core-worker/self-host/wrangler.jsonc", [BACKEND_TICK]],
   ])(
-    "the Cloudflare tasks' schedules for its profile are exactly the Cron Triggers in %s",
-    (file) => {
+    "the Cloudflare tasks' schedules for its profile and the backend tick are exactly the Cron Triggers in %s",
+    (file, backend) => {
       const { triggers, vars } = config(file);
       const profile = cronProfile(vars?.CRON_PROFILE);
-      const schedules = new Set(
-        cronTasksOn("cloudflare").map((task) => scheduleFor(task, profile))
-      );
+      const schedules = new Set([
+        ...cronTasksOn("cloudflare").map((task) => scheduleFor(task, profile)),
+        ...backend,
+      ]);
       expect([...new Set(triggers?.crons ?? [])].sort()).toEqual(
         [...schedules].sort()
       );
@@ -57,15 +60,6 @@ describe("Core Worker Cron Triggers", () => {
       ].map((file) => cronProfile(config(file).vars?.CRON_PROFILE))
     ).toEqual(["production", "development", "production"]);
   });
-});
-
-test("teak-api has the Cron Trigger that runs its background crons", () => {
-  // Its scheduled handler (apps/api-worker/src/background/sweeps.ts) runs on
-  // every trigger; without one, no sweep or backup ever runs.
-  const { triggers } = Bun.JSONC.parse(
-    read("apps/api-worker/wrangler.jsonc")
-  ) as { triggers?: { crons?: string[] } };
-  expect(triggers?.crons ?? []).not.toEqual([]);
 });
 
 test("the API page documents every /v1 method and path", () => {

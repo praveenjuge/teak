@@ -1,0 +1,19 @@
+{
+  // The SDK's response types against the backend's serializers
+  // (src/responseTypes.check.ts), with the Workers runtime's types from
+  // apps/core-worker/worker-configuration.d.ts rather than Bun's.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    // The vault imports its generated migrations.js.
+    "allowJs": true,
+    "types": ["node"]
+  },
+  "include": ["src/responseTypes.check.ts"]
+}

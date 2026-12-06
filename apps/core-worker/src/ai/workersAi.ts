@@ -107,7 +107,7 @@ export interface WorkersAiEnv extends AiGatewayEnv, AiUsageEnv {
  *
  * `capacityRetries: 0` leaves the waiting to the caller: card metadata's
  * workflow step backs off for half a minute and more on AI_CAPACITY, and
- * embeddings answer teak-api inside its timeout.
+ * embeddings answer the backend inside its timeout.
  */
 export const runWorkersAi = async (
   env: WorkersAiEnv,

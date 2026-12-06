@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import worker, { type Env } from "./index";
-import { TEST_SECRET as SECRET, signedOpRequest } from "./test/opsHarness";
+import type { FilesOpsEnv } from "./ops";
+import { handleOp, opCall, TEST_SECRET as SECRET } from "./test/opsHarness";
 import { withObjectGates } from "./test/testsupport";
 
-const finalizeRequest = (sourceKey: string): Promise<Request> =>
-  signedOpRequest("finalize-upload", {
+const finalizeCall = (sourceKey: string) =>
+  opCall("finalize-upload", {
     destinationKey: "users/9f8a/cards/c123/file/final.png",
     sourceKey,
   });
@@ -28,11 +28,11 @@ const failingOp = async (token?: string) => {
     // A test fixture value ("phc_test" or none), not a real token.
     // nosemgrep: codacy.yaml.security.hard-coded-tokens
     POSTHOG_PROJECT_TOKEN: token,
-  }) as unknown as Env;
-  const response = await worker.fetch(
-    await finalizeRequest("users/9f8a/cards/c123/file/photo.png"),
+  }) as unknown as FilesOpsEnv;
+  const response = await handleOp(
+    finalizeCall("users/9f8a/cards/c123/file/photo.png"),
     env_,
-    { waitUntil: (promise: Promise<unknown>) => pending.push(promise) } as never
+    { waitUntil: (promise: Promise<unknown>) => pending.push(promise) }
   );
   await Promise.all(pending);
   return { posthog, response, sent };
@@ -69,11 +69,10 @@ describe("core worker error reporting", () => {
     const env_ = withObjectGates({
       BUCKET: { get: () => Promise.resolve(null) },
       FILES_SIGNING_SECRET: SECRET,
-    }) as unknown as Env;
-    const response = await worker.fetch(
-      await finalizeRequest("users/9f8a/cards/c123/file/gone.png"),
-      env_,
-      { waitUntil: () => undefined } as never
+    }) as unknown as FilesOpsEnv;
+    const response = await handleOp(
+      finalizeCall("users/9f8a/cards/c123/file/gone.png"),
+      env_
     );
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({

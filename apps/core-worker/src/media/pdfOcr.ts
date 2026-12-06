@@ -10,7 +10,7 @@ import {
   readImageText,
   toDataUrl,
 } from "../images/imageMetadata";
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { OpFailure } from "../opFailure";
 import { renderPdfPageBytes } from "./mediaJobs";
 import { RendererDeclined } from "./rendererClient";

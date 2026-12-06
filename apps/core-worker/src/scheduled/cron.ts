@@ -6,7 +6,7 @@ import type { BackgroundEnv } from "../workflows/runtime";
 
 // The Core Worker's own Cron Trigger: the weekly sweep of uploads left
 // pending in R2. Every other background job (cleanups, the AI backfill, the
-// orphan sweep) runs per account in teak-api (apps/api-worker/src/
+// orphan sweep) runs per account in the backend (apps/core-worker/src/backend/
 // background/sweeps.ts).
 
 export interface CronEnv extends BackgroundEnv {

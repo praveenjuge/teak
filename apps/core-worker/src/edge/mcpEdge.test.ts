@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TEAK_API_EDGE_ORIGIN } from "@teak/files-protocol";
+import { BACKEND_ORIGIN } from "@teak/files-protocol";
 import { TEAK_V1_TOOLS } from "@teak/shared/mcp/catalog";
 import { MCP_CORS_HEADERS } from "@teak/shared/mcp/protocol";
 import { handleApiProxyRequest } from "./apiProxy";
@@ -28,7 +28,7 @@ const rpc = (id: number | null, method: string, params?: unknown) => ({
 });
 
 describe("MCP protocol at the edge", () => {
-  test("leaves initialize to teak-api, which checks the key is still live", async () => {
+  test("leaves initialize to the backend, which checks the key is still live", async () => {
     expect(
       await answerMcpAtEdge(
         mcp(rpc(1, "initialize", { protocolVersion: "2025-06-18" })),
@@ -55,7 +55,7 @@ describe("MCP protocol at the edge", () => {
     expect(await response?.text()).toBe("");
   });
 
-  test("lists the same tools teak-api lists", async () => {
+  test("lists the same tools the backend lists", async () => {
     const response = await answerMcpAtEdge(mcp(rpc(2, "tools/list")), USER);
     const body = (await response?.json()) as { result: { tools: unknown[] } };
     expect(body.result.tools).toEqual(
@@ -78,7 +78,7 @@ describe("MCP protocol at the edge", () => {
     ]);
   });
 
-  test("carries the MCP and API headers teak-api adds", async () => {
+  test("carries the MCP and API headers the backend adds", async () => {
     const response = await answerMcpAtEdge(mcp(rpc(1, "ping")), USER);
     for (const [name, value] of Object.entries(MCP_CORS_HEADERS)) {
       expect(response?.headers.get(name)).toBe(value);
@@ -112,7 +112,7 @@ describe("MCP protocol at the edge", () => {
       "a client that accepts no JSON",
       mcp(rpc(1, "ping"), { accept: "text/html" }),
     ],
-  ])("leaves %s to teak-api", async (_name, request) => {
+  ])("leaves %s to the backend", async (_name, request) => {
     expect(await answerMcpAtEdge(request, USER)).toBeNull();
   });
 
@@ -122,10 +122,10 @@ describe("MCP protocol at the edge", () => {
       { key: "ip:203.0.113.9", source: "address" } as const,
     ],
     [
-      "a WorkOS user teak-api has not mapped",
+      "a WorkOS user the backend has not mapped",
       { key: "workos:user_1", source: "oauth" } as const,
     ],
-  ])("leaves %s to teak-api", async (_name, identity) => {
+  ])("leaves %s to the backend", async (_name, identity) => {
     expect(await answerMcpAtEdge(mcp(rpc(1, "ping")), identity)).toBeNull();
   });
 });
@@ -137,12 +137,12 @@ describe("the API proxy", () => {
       request,
       {
         API_PUBLIC_HOST: "teakvault.com",
-        TEAK_API_EDGE: {
+        BACKEND: {
           fetch: async (forwardedRequest) => {
             forwarded.push(
               `${forwardedRequest.url} ${await forwardedRequest.text()}`
             );
-            return new Response("from teak-api", { status: 401 });
+            return new Response("from the backend", { status: 401 });
           },
           identity: () => Promise.resolve(null),
         },
@@ -159,7 +159,7 @@ describe("the API proxy", () => {
     return { forwarded, response };
   };
 
-  test("answers a known user's ping without reaching teak-api", async () => {
+  test("answers a known user's ping without reaching the backend", async () => {
     const { forwarded, response } = await proxy(mcp(rpc(1, "ping")), USER);
     expect(forwarded).toEqual([]);
     expect(response?.status).toBe(200);
@@ -170,7 +170,7 @@ describe("the API proxy", () => {
     const body = rpc(1, "tools/call", { name: "teak_v1_get_me" });
     const { forwarded, response } = await proxy(mcp(body), USER);
     expect(forwarded).toEqual([
-      `${TEAK_API_EDGE_ORIGIN}/mcp ${JSON.stringify(body)}`,
+      `${BACKEND_ORIGIN}/mcp ${JSON.stringify(body)}`,
     ]);
     expect(response?.status).toBe(401);
   });

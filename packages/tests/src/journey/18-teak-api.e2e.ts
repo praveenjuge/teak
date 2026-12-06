@@ -13,7 +13,8 @@ test.beforeAll(async () => {
 });
 
 const get = (path: string, init: RequestInit = {}) =>
-  // The origin is this checkout's local teak-api; tests pass literal paths.
+  // This checkout's local API (the Core Worker's `/api`); tests pass literal
+  // paths.
   // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   fetch(`${env.apiUrl}${path}`, init);
 

@@ -1,13 +1,13 @@
 # App API
 
-The web, Apple and Android apps call every backend function they use over plain HTTP with their AuthKit session: `POST /app/<module>/<name>` with the function's arguments as the JSON body, answered by teak-api in the wire format of `packages/shared/wireValue.ts`. Requests reach teak-api directly or through the Core Worker's edge proxy at `/api/app/...`.
+The web, Apple and Android apps call every backend function they use over plain HTTP with their AuthKit session: `POST /app/<module>/<name>` with the function's arguments as the JSON body, answered by the Core Worker's backend in the wire format of `packages/shared/wireValue.ts`. Requests arrive at `/api/app/...` on the API host.
 
 ## Sub-features
 
 - `app-api-parity` (**Parity**): every function in `packages/shared/appApiContract.ts`, with the arguments and result `packages/shared/appFunctions.ts` gives it.
 - `app-api-writes` (**Write**), `app-api-signed-out` (**Signed out**), `app-api-edge` (**Edge proxy**: a bearer skips edge rate limits).
 - `app-api-errors` (**Errors**; also a bad cursor 400 `INVALID_CURSOR`, a `RATE_LIMITED` error 429 with `Retry-After`).
-- `app-api-clients-through-edge`: the web app (browser and server-side loads) and native release builds call only `https://teakvault.com/api` (`VITE_PUBLIC_API_URL`, `TEAK_APP_API_URL`, `APP_API_URL`), the CSP allows it. Locally the web app calls teak-api directly (`VITE_PUBLIC_API_URL` = `urls.apiOrigin`) and native E2E launches the Core Worker (`http://localhost:<coreWorker port>/api`). Native Debug builds take theirs from the same build settings.
+- `app-api-clients-through-edge`: the web app (browser and server-side loads) and native release builds call only `https://teakvault.com/api` (`VITE_PUBLIC_API_URL`, `TEAK_APP_API_URL`, `APP_API_URL`), the CSP allows it. Locally the web app calls the Core Worker's `/api` (`VITE_PUBLIC_API_URL` = `urls.apiOrigin`) and native E2E launches the Core Worker (`http://localhost:<coreWorker port>/api`). Native Debug builds take theirs from the same build settings.
 
 ## How to get to it (user POV)
 
@@ -33,11 +33,11 @@ Steps (save each to `$E/app-<step>.txt`):
 - **Signed out.** No `Authorization`: `auth/getAuthMode` 200; `auth/getCurrentUser` 200 `null`; `cards/createCard` 401 `{"code":"UNAUTHENTICATED",…,"data":{"code":"UNAUTHENTICATED",…}}`. `Bearer aaa.bbb.ccc`: the same.
 - **Errors.** `app cards/getCard` (no `id`): 400 `INVALID_INPUT` naming it; `app admin/deleteEverything`: 404; `curl -i "$SITE/app/cards/trashCount"` (GET): 404 `No such route`; `curl -i -X OPTIONS "$SITE/app/cards/trashCount" -H "Origin: $(jq -r .urls.appOrigin .agents/.state/stack.json)" -H "Access-Control-Request-Method: POST"`: 204, `Access-Control-Allow-Origin: *`.
 - **Edge proxy.** Repeat **Parity** with `SITE=http://localhost:<coreWorker port>/api` (`ports.coreWorker`): same bodies; never 429 with a bearer.
-- **Clients through the edge.** Sign in to the web app: the network log (`read_network_requests`) shows every `/app/...` call on `urls.apiOrigin`; the CSP's `connect-src` lists it. `grep -E "POST /app/" .agents/.state/stack.log` shows teak-api's lines, server-side seeds included. Native E2E launches ([android](./android.md), [apple](./apple.md)) log the Core Worker's `POST /api/app/...`. Release: `BuildConfig.APP_API_URL` and `TeakAppAPIURL` in `Info.plist` are `https://teakvault.com/api`.
+- **Clients through the edge.** Sign in to the web app: the network log (`read_network_requests`) shows every `/app/...` call on `urls.apiOrigin`; the CSP's `connect-src` lists it. `grep -E "POST /api/app/" .agents/.state/stack.log` shows them, server-side seeds and native E2E launches ([android](./android.md), [apple](./apple.md)) included. Release: `BuildConfig.APP_API_URL` and `TeakAppAPIURL` in `Info.plist` are `https://teakvault.com/api`.
 
 ## Gotchas
 
-- Locally the routes are this checkout's teak-api, live on save.
+- Locally the routes are this checkout's Core Worker, live on save.
 - Bodies use the wire format (`packages/shared/wireValue.ts`): a 64-bit integer is `{"$integer": "<base64>"}`, bytes `{"$bytes": "<base64>"}`; an empty body is `{}`.
 - An expired token is treated as signed out (200 `null`, 401 on writes), not an error.
 - `scripts/repo/app-api.test.ts` fails when an app calls an unlisted function or the committed `openapi.json` is stale; regenerate with `bun --no-env-file run scripts/app-api/openapi.ts`.

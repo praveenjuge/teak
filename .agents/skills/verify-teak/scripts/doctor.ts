@@ -2,7 +2,7 @@
 /**
  * Read-only health check for verify-teak: is this checkout's running stack
  * worth driving? It checks the recorded stack is alive and ready, the web app
- * sends visitors to sign-in, and teak-api and the Core Worker answer. It
+ * sends visitors to sign-in, and the backend and the Core Worker answer. It
  * never starts, stops or writes anything, and prints the account email but
  * never its password.
  *
@@ -104,7 +104,7 @@ const main = async () => {
   }
   // The stack signs in through the WorkOS emulator it records.
   await checkWeb(state.urls.appOrigin, state.urls.emulatorOrigin);
-  await checkWorker("teak-api", `${state.urls.apiOrigin}/v1/healthz`);
+  await checkWorker("backend", `${state.urls.apiOrigin}/v1/healthz`);
   await checkWorker("core worker", `${coreWorkerOrigin(state.ports)}/__health`);
 };
 

@@ -3,7 +3,7 @@ import {
   sha256Hex,
   type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
-import type { TeakApiEdge } from "./apiProxy";
+import type { BackendEdge } from "./apiProxy";
 import {
   EDGE_IDENTITY_KNOWN_TTL_SECONDS,
   EDGE_IDENTITY_UNKNOWN_TTL_SECONDS,
@@ -35,13 +35,13 @@ class FakeKv {
   }
 }
 
-/** teak-api's edge identity lookup, answering from `owners`. */
+/** The backend's edge identity lookup, answering from `owners`. */
 const teakApi = (
   owners: Record<string, string>,
   answer?: () => Promise<string | null>
 ) => {
   const lookups: TeakApiEdgeIdentityLookup[] = [];
-  const edge: TeakApiEdge = {
+  const edge: BackendEdge = {
     fetch: () => Promise.reject(new Error("not proxied here")),
     identity: (lookup) => {
       lookups.push(lookup);
@@ -59,13 +59,13 @@ const teakApi = (
 };
 
 const env = (
-  edge: TeakApiEdge | undefined,
+  edge: BackendEdge | undefined,
   kv = new FakeKv()
 ): EdgeIdentityEnv & { kv: FakeKv } => ({
   API_PUBLIC_HOST: "teakvault.com",
-  API_WORKOS_ISSUER: "https://auth.example.com",
+  WORKOS_AUTHKIT_DOMAIN: "https://auth.example.com",
   EDGE_IDENTITY: kv as unknown as KVNamespace,
-  TEAK_API_EDGE: edge,
+  BACKEND: edge,
   kv,
 });
 
@@ -97,7 +97,7 @@ const verifiedAs =
     );
 
 describe("API keys", () => {
-  test("bucket by the key owner teak-api names", async () => {
+  test("bucket by the key owner the backend names", async () => {
     const { edge, lookups } = teakApi({ [API_KEY]: "teak-user-1" });
     const identity = await resolveEdgeIdentity(
       request("/api/v1/cards", `Bearer ${API_KEY}`),
@@ -109,7 +109,7 @@ describe("API keys", () => {
     expect(lookups).toEqual([{ apiKey: API_KEY }]);
   });
 
-  test("answer from KV for five minutes once teak-api names the owner", async () => {
+  test("answer from KV for five minutes once the backend names the owner", async () => {
     const { edge, lookups } = teakApi({ [API_KEY]: "teak-user-1" });
     const shared = env(edge);
     const req = () => request("/api/v1/cards", `Bearer ${API_KEY}`);
@@ -142,9 +142,9 @@ describe("API keys", () => {
     );
   });
 
-  test("fall back to the address without caching when teak-api fails", async () => {
+  test("fall back to the address without caching when the backend fails", async () => {
     const { edge, lookups } = teakApi({}, () =>
-      Promise.reject(new Error("teak-api down"))
+      Promise.reject(new Error("the backend down"))
     );
     const shared = env(edge);
     const req = () => request("/api/v1/cards", `Bearer ${API_KEY}`);
@@ -158,7 +158,7 @@ describe("API keys", () => {
     expect(lookups).toHaveLength(2);
   });
 
-  test("bucket by address on a deployment without teak-api", async () => {
+  test("bucket by address on a deployment without the backend", async () => {
     const identity = await resolveEdgeIdentity(
       request("/api/v1/cards", `Bearer ${API_KEY}`),
       env(undefined),
@@ -181,7 +181,7 @@ describe("WorkOS access tokens", () => {
     expect(lookups).toEqual([{ workosUserId: "user_01VERIFIED" }]);
   });
 
-  test("a token that fails verification never reaches teak-api", async () => {
+  test("a token that fails verification never reaches the backend", async () => {
     const { edge, lookups } = teakApi({});
     const identity = await resolveEdgeIdentity(
       request("/mcp", "Bearer forged.token.value"),
@@ -243,7 +243,7 @@ describe("with the real WorkOS token verifier", () => {
       const resolve = async (path: string, audience: string) =>
         resolveEdgeIdentity(
           request(path, `Bearer ${await sign(audience)}`),
-          { ...env(edge), API_WORKOS_ISSUER: issuer },
+          { ...env(edge), WORKOS_AUTHKIT_DOMAIN: issuer },
           ctx
         );
 

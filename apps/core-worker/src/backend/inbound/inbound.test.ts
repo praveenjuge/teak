@@ -1,0 +1,177 @@
+import { beforeEach, describe, expect, test } from "bun:test";
+import { filesSuccessEnvelope } from "@teak/files-protocol";
+import { backgroundContext } from "../background/context";
+import type { Env } from "../env";
+import { coreOps } from "../test/coreOps";
+import {
+  doc,
+  type Scenario,
+  scenario,
+  TEAK_USER,
+  userDoc,
+} from "../test/vaultScenario";
+import { documents } from "../test/writeCalls";
+import * as vault from "../vault/schema";
+import {
+  type InboundCall,
+  serveInboundAttachment,
+  serveInboundEmail,
+  serveInboundInVault,
+} from "./serve";
+
+// Save by email in the backend, as the Core Worker's email handler calls it
+// over `BACKEND_INBOUND`: the sender found in D1, the email saved in its
+// vault with a receipt, and an attachment the Core Worker stored made a card,
+// with the Core Worker faked behind `CORE`.
+
+let world: Scenario;
+let ops: { op: string; params: any }[];
+
+const respond = (init: RequestInit): Response => {
+  const { op, params } = JSON.parse(String(init.body));
+  ops.push({ op, params });
+  return Response.json(
+    filesSuccessEnvelope(
+      "test",
+      op === "finalize-upload"
+        ? {
+            destinationKey: params.destinationKey,
+            sourceEtag: "e",
+            storedEtag: "e",
+            storedFileSize: 3016,
+            storedMimeType: "application/pdf",
+          }
+        : {}
+    )
+  );
+};
+
+const core = coreOps({
+  fetch: (_url: string, init: RequestInit) => Promise.resolve(respond(init)),
+});
+
+const env = (extra: Partial<Env> = {}) => {
+  const value = {
+    ...world.env,
+    CORE: core,
+    GLOBAL_DB: world.d1,
+    USER_VAULT: {
+      getByName: (teakUserId: string) => ({
+        serveInbound: (call: InboundCall) =>
+          serveInboundInVault(
+            backgroundContext(world.writeStores, value, teakUserId),
+            call
+          ),
+      }),
+    },
+    ...extra,
+  } as unknown as Env;
+  return value;
+};
+
+const settings = (enabled: boolean) =>
+  doc("inboundEmailSettings", {
+    userId: TEAK_USER,
+    enabled,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+
+beforeEach(async () => {
+  world = await scenario();
+  ops = [];
+  await world.put("users", [userDoc()]);
+  await world.put("inboundEmailSettings", [settings(true)]);
+});
+
+const email = (fields: Record<string, unknown> = {}) => ({
+  v: 1,
+  from: "Reader@Example.com",
+  messageId: "<trip-1@mail.example.org>",
+  date: "Tue, 14 Oct 2026 09:30:00 +0000",
+  subject: "Fwd: notes from the trip",
+  text: "We leave at eight and walk the ridge before lunch.",
+  html: null,
+  attachments: [],
+  ...fields,
+});
+
+const events = () =>
+  documents(world, vault.workflowDispatches)
+    .map((row) => row.params as any)
+    .filter((params) => params?.event?.startsWith("email_"))
+    .map((params) => [
+      params.event,
+      params.properties.outcome ?? params.properties.reason,
+    ]);
+
+describe("an email from a sender with Save by email on", () => {
+  test("delivered again, is answered from its receipt and saved once", async () => {
+    await serveInboundEmail(env(), email());
+    const again = await serveInboundEmail(env(), email());
+    expect(again).toEqual({
+      status: 200,
+      body: { receiptKey: null, status: "duplicate", uploads: [] },
+    });
+    expect(documents(world, vault.cards)).toHaveLength(1);
+  });
+
+  test("a file Teak won't take is skipped, the rest saved", async () => {
+    const answer = await serveInboundEmail(
+      env(),
+      email({
+        attachments: [
+          {
+            fileName: "setup.exe",
+            index: 0,
+            mimeType: "application/x-msdownload",
+            size: 10,
+          },
+        ],
+      })
+    );
+    expect(answer.body).toMatchObject({ status: "saved", uploads: [] });
+    expect(events()).toContainEqual(["email_attachment_skipped", "format"]);
+  });
+});
+
+describe("an email Teak won't save", () => {
+  test("from an address no account signs in with is refused", async () => {
+    expect(
+      await serveInboundEmail(env(), email({ from: "someone@example.org" }))
+    ).toEqual({ status: 404, body: { error: "unknown_sender" } });
+    expect(documents(world, vault.cards)).toEqual([]);
+  });
+
+  test("from an account with Save by email off is refused", async () => {
+    world = await scenario();
+    await world.put("users", [userDoc()]);
+    await world.put("inboundEmailSettings", [settings(false)]);
+    expect((await serveInboundEmail(env(), email())).status).toBe(404);
+  });
+
+  test("from an unverified address is refused", async () => {
+    world = await scenario();
+    await world.put("users", [userDoc({ emailVerified: false })]);
+    await world.put("inboundEmailSettings", [settings(true)]);
+    expect((await serveInboundEmail(env(), email())).status).toBe(404);
+  });
+
+  test("that isn't a message is refused as invalid", async () => {
+    expect(await serveInboundEmail(env(), { v: 2 })).toEqual({
+      status: 400,
+      body: { error: "invalid_payload" },
+    });
+  });
+
+  test("an attachment no receipt holds is unknown", async () => {
+    expect(
+      await serveInboundAttachment(env(), {
+        v: 1,
+        receiptKey: `${TEAK_USER}:nope`,
+        index: 0,
+        fileKey: "k",
+      })
+    ).toEqual({ status: 404, body: { error: "unknown_attachment" } });
+  });
+});

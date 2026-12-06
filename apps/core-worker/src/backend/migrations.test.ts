@@ -1,0 +1,248 @@
+import { Database } from "bun:sqlite";
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  type DrizzleSQLiteSnapshotJSON,
+  generateSQLiteDrizzleJson,
+  generateSQLiteMigration,
+} from "drizzle-kit/api";
+import { drizzle } from "drizzle-orm/bun-sqlite";
+import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
+import vaultBundle from "../../migrations/vault/migrations.js";
+import * as globalSchema from "./global/schema";
+import * as vaultSchema from "./vault/schema";
+import { SEARCH_INDEXES } from "./vault/userVault";
+
+const MIGRATIONS = join(import.meta.dir, "../../migrations");
+
+const journal = (folder: string) =>
+  JSON.parse(
+    readFileSync(join(MIGRATIONS, folder, "meta/_journal.json"), "utf8")
+  ) as { entries: { idx: number; tag: string }[] };
+
+const latestSnapshot = (folder: string) => {
+  const last = journal(folder).entries.at(-1);
+  const name = `${String(last?.idx ?? 0).padStart(4, "0")}_snapshot.json`;
+  return JSON.parse(
+    readFileSync(join(MIGRATIONS, folder, "meta", name), "utf8")
+  ) as DrizzleSQLiteSnapshotJSON;
+};
+
+const tables = (db: Database) =>
+  db
+    .query(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle%' ORDER BY name"
+    )
+    .all()
+    .map((row) => (row as { name: string }).name);
+
+const migrated = (folder: string) => {
+  const sqlite = new Database(":memory:");
+  migrate(drizzle(sqlite), { migrationsFolder: join(MIGRATIONS, folder) });
+  return sqlite;
+};
+
+// What a table looks like: each column's name, NOT NULL and key, and each
+// index's name, uniqueness and columns.
+const shapeOf = (db: Database, table: string) => ({
+  columns: (
+    db.query(`PRAGMA table_info(${table})`).all() as {
+      name: string;
+      notnull: number;
+      pk: number;
+    }[]
+  )
+    .map(({ name, notnull, pk }) => ({
+      name,
+      notNull: notnull === 1,
+      pk: pk > 0,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name)),
+  indexes: (
+    db.query(`PRAGMA index_list(${table})`).all() as {
+      name: string;
+      origin: string;
+      unique: number;
+    }[]
+  )
+    .filter((index) => index.origin === "c")
+    .map(({ name, unique }) => ({
+      name,
+      unique: unique === 1,
+      columns: (
+        db.query(`PRAGMA index_info(${name})`).all() as { name: string }[]
+      ).map((column) => column.name),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name)),
+});
+
+// The same shape, as the Drizzle schema declares it.
+const declaredShape = (table: SQLiteTable) => {
+  const config = getTableConfig(table);
+  return {
+    columns: config.columns
+      .map((column) => ({
+        name: column.name,
+        notNull: column.notNull,
+        pk: column.primary,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    indexes: config.indexes
+      .map((index) => ({
+        name: index.config.name,
+        unique: index.config.unique,
+        columns: index.config.columns.map(
+          (column) => (column as { name: string }).name
+        ),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  };
+};
+
+const schemaTables = (schema: Record<string, unknown>) =>
+  Object.values(schema)
+    .filter((table): table is SQLiteTable => table instanceof SQLiteTable)
+    .map((table) => getTableConfig(table).name);
+
+// An external-content FTS5 index is a virtual table and four shadow tables.
+const ftsTables = (index: string) =>
+  ["", "_config", "_data", "_docsize", "_idx"].map(
+    (suffix) => `${index}${suffix}`
+  );
+
+describe.each([
+  ["global", globalSchema, []],
+  ["vault", vaultSchema, SEARCH_INDEXES.flatMap(ftsTables)],
+] as const)("%s migrations", (folder, schema, virtualTables) => {
+  test("apply in order to an empty database", () => {
+    expect(tables(migrated(folder))).toEqual(
+      [...schemaTables(schema), ...virtualTables].sort()
+    );
+  });
+
+  test("build each table as the schema declares it", () => {
+    const sqlite = migrated(folder);
+    for (const table of Object.values(schema)) {
+      if (table instanceof SQLiteTable) {
+        expect(shapeOf(sqlite, getTableConfig(table).name)).toEqual(
+          declaredShape(table)
+        );
+      }
+    }
+  });
+
+  test("hold every change to the schema (run `bun run db:generate`)", async () => {
+    const current = await generateSQLiteDrizzleJson(schema);
+    const pending = await generateSQLiteMigration(
+      latestSnapshot(folder),
+      current
+    );
+    expect(pending).toEqual([]);
+  });
+});
+
+test("the vault's bundle holds every migration in its journal", () => {
+  const tags = journal("vault").entries.map((entry) => entry.tag);
+  const bundled = Object.values(vaultBundle.migrations);
+  expect(bundled).toHaveLength(tags.length);
+  for (const [i, tag] of tags.entries()) {
+    expect(bundled[i]).toBe(
+      readFileSync(join(MIGRATIONS, "vault", `${tag}.sql`), "utf8")
+    );
+  }
+});
+
+describe("vault keyword search", () => {
+  const searchDocument = (id: string, searchableText: string) => [
+    id,
+    1,
+    `card_${id}`,
+    "user_1",
+    searchableText,
+    "link",
+    1,
+    1,
+    1,
+    1,
+  ];
+  const insert = (db: Database, id: string, text: string) =>
+    db.run(
+      `INSERT INTO card_search_documents (id, creation_time, card_id, user_id, searchable_text, type, source_updated_at, card_created_at, card_saved_at, card_creation_time) VALUES (${new Array(10).fill("?").join(", ")})`,
+      searchDocument(id, text)
+    );
+  const matches = (db: Database, query: string) =>
+    (
+      db
+        .query(
+          "SELECT d.id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH ? ORDER BY d.id"
+        )
+        .all(query) as { id: string }[]
+    ).map((row) => row.id);
+
+  test("finds a card by its text, accents and word starts included", () => {
+    const db = migrated("vault");
+    insert(db, "a", "Crème brûlée recipe");
+    insert(db, "b", "Sourdough starter");
+    expect(matches(db, "creme")).toEqual(["a"]);
+    expect(matches(db, "sour*")).toEqual(["b"]);
+  });
+
+  test("follows every update and delete of its table", () => {
+    const db = migrated("vault");
+    insert(db, "a", "first words");
+    db.run(
+      "UPDATE card_search_documents SET searchable_text = 'second words' WHERE id = 'a'"
+    );
+    expect(matches(db, "first")).toEqual([]);
+    expect(matches(db, "second")).toEqual(["a"]);
+    db.run("DELETE FROM card_search_documents WHERE id = 'a'");
+    expect(matches(db, "words")).toEqual([]);
+    for (const index of SEARCH_INDEXES) {
+      db.run(
+        `INSERT INTO ${index}(${index}, rank) VALUES ('integrity-check', 1)`
+      );
+    }
+  });
+
+  test("finds document text through the text index", () => {
+    const db = migrated("vault");
+    db.run(
+      "INSERT INTO card_text_contents (id, creation_time, card_id, user_id, kind, text, char_count, truncated) VALUES ('t', 1, 'card_t', 'user_1', 'document', 'quarterly revenue table', 23, 0)"
+    );
+    const found = db
+      .query(
+        "SELECT c.card_id FROM card_text_fts f JOIN card_text_contents c ON c.seq = f.rowid WHERE card_text_fts MATCH 'revenue'"
+      )
+      .all();
+    expect(found).toEqual([{ card_id: "card_t" }]);
+  });
+});
+
+test("the D1 rebuild of api_idempotency_keys keeps phase 8's rows", () => {
+  const sqlite = new Database(":memory:");
+  const run = (tag: string) => {
+    for (const statement of readFileSync(
+      join(MIGRATIONS, "global", `${tag}.sql`),
+      "utf8"
+    ).split("--> statement-breakpoint")) {
+      sqlite.run(statement);
+    }
+  };
+  const [first, second] = journal("global").entries.map((entry) => entry.tag);
+  run(first ?? "");
+  sqlite.run(
+    "INSERT INTO api_idempotency_keys (id, user_id, key_hash, method, path, request_hash, state, response_status, response_body, expires_at, created_at, updated_at) VALUES ('k', 'u', 'h', 'POST', '/v1/cards', 'r', 'pending', 0, NULL, 3, 1, 2)"
+  );
+  run(second ?? "");
+  expect(
+    sqlite
+      .query(
+        "SELECT id, creation_time, response_body, created_at FROM api_idempotency_keys"
+      )
+      .all()
+  ).toEqual([
+    { id: "k", creation_time: 1, response_body: "null", created_at: 1 },
+  ]);
+});

@@ -6,7 +6,7 @@ import {
 import { scrubTelemetryString } from "./telemetry";
 
 // WorkOS's failed sign-in events, read by teak-api's hourly cron
-// (apps/api-worker/src/background/sweeps.ts).
+// (apps/core-worker/src/backend/background/sweeps.ts).
 
 /**
  * WorkOS's failed sign-in events. A failure at the identity provider, such as

@@ -2,7 +2,7 @@
  * Runs one of Teak's MCP tools: checks its arguments against the catalog's
  * schema, calls the public API operation it maps to through the executor
  * the server passes, and words the answer as an MCP tool result. teak-api's
- * MCP server (`apps/api-worker/src/mcp`) runs every tool through it and
+ * MCP server (`apps/core-worker/src/backend/mcp`) runs every tool through it and
  * records `mcp_tool_called`.
  */
 import { EDGE_RATE_LIMIT_HEADER } from "@teak/files-protocol";

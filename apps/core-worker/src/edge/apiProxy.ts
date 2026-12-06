@@ -1,6 +1,6 @@
 import {
+  BACKEND_ORIGIN,
   EDGE_RATE_LIMIT_HEADER,
-  TEAK_API_EDGE_ORIGIN,
   type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
 import { APP_API_PATH_PREFIX } from "@teak/shared/appApiContract";
@@ -10,21 +10,24 @@ import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
 
-/** teak-api's `EdgeRouter` entrypoint, over a service binding. */
-export interface TeakApiEdge {
+/**
+ * The backend half of this Worker, as the edge calls it (`backendEdge` in
+ * src/index.ts): its app, and who a credential belongs to.
+ */
+export interface BackendEdge {
   fetch: (request: Request) => Promise<Response>;
   /** The Teak user ID a credential belongs to, for the edge's rate limits. */
   identity: (lookup: TeakApiEdgeIdentityLookup) => Promise<string | null>;
 }
 
-// Every request goes to teak-api over its `TEAK_API_EDGE` binding; a
-// deployment without it serves no API.
+// Every request goes to the backend; a deployment without `API_PUBLIC_HOST`
+// serves no API.
 export interface ApiProxyEnv {
   API_PUBLIC_HOST?: string;
-  TEAK_API_EDGE?: TeakApiEdge;
+  BACKEND?: BackendEdge;
 }
 
-/** The largest request body the proxy hands teak-api. */
+/** The largest request body the proxy hands the backend. */
 export const API_PROXY_MAX_BODY_BYTES = 20_000_000;
 
 export const API_PROXY_DOCUMENT_TTL_SECONDS = 300;
@@ -137,7 +140,7 @@ const declaredBodyTooLarge = (request: Request): boolean => {
 
 /**
  * Reads a body sent without a Content-Length (chunked), up to the limit.
- * Buffering lets the proxy answer 413 before teak-api sees any of it: a stream
+ * Buffering lets the proxy answer 413 before the backend sees any of it: a stream
  * cut off mid-proxy would surface as a failed fetch, not as this answer.
  * Returns null once the body passes the limit.
  */
@@ -196,8 +199,8 @@ export const handleApiProxyRequest = async (
   } = {}
 ): Promise<Response | null> => {
   const publicHost = env.API_PUBLIC_HOST;
-  const teakApi = env.TEAK_API_EDGE;
-  if (!(publicHost && teakApi)) {
+  const backend = env.BACKEND;
+  if (!(publicHost && backend)) {
     return null;
   }
   const url = new URL(incoming.url);
@@ -218,7 +221,7 @@ export const handleApiProxyRequest = async (
   // Rate-limit first, so a refused caller never makes the Worker buffer a body.
   // The apps' routes are signed in with an AuthKit session, which these
   // limits can't tell from a made-up token; their functions keep the limits
-  // they have when the apps call teak-api directly. A request without one is
+  // they have when the apps call the backend directly. A request without one is
   // limited like any other.
   const isAppSession =
     upstreamPath.startsWith(APP_API_PATH_PREFIX) &&
@@ -264,8 +267,7 @@ export const handleApiProxyRequest = async (
     }
   }
 
-  // The host is never looked at: the binding reaches teak-api whatever it is.
-  const target = `${TEAK_API_EDGE_ORIGIN}${upstreamPath}${url.search}`;
+  const target = `${BACKEND_ORIGIN}${upstreamPath}${url.search}`;
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit = {
     method: request.method,
@@ -276,7 +278,7 @@ export const handleApiProxyRequest = async (
 
   let upstream: Response;
   try {
-    upstream = await teakApi.fetch(new Request(target, init));
+    upstream = await backend.fetch(new Request(target, init));
   } catch {
     return errorResponse(
       502,

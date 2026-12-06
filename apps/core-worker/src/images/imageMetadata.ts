@@ -7,7 +7,7 @@ import {
 } from "@teak/files-protocol";
 import { runWorkersAi } from "../ai/workersAi";
 import { errorMessage } from "../errors";
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import {
   buildImageTransformOptions,

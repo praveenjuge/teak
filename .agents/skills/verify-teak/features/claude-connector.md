@@ -28,8 +28,8 @@ Mint a key (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`); `SITE`, `
 
 ## Gotchas
 
-- After changing `packages/mcp-app`, `bun run build` there regenerates `packages/shared/mcp/appHtml.generated.ts` (its test fails if stale); teak-api reloads it on save.
-- Locally `appUrl` points at `TEAK_DEV_APP_URL`, which `bun run dev` sets on teak-api.
+- After changing `packages/mcp-app`, `bun run build` there regenerates `packages/shared/mcp/appHtml.generated.ts` (its test fails if stale); the Core Worker reloads it on save.
+- Locally `appUrl` points at `TEAK_DEV_APP_URL`, which `bun run dev` sets on the Core Worker.
 - Link screenshots saved before 31 Oct 2026 can be unstyled: old data, not the view.
 - The plugin's own server (`https://teakvault.com/mcp`) needs OAuth, which a cloud session can't complete; use the API-key config. The consent flow is checked by hand before directory submission (`.agents/runbooks/claude-directory.md`).
 - `scripts/mcp-app-host.ts` can't prove how Claude sizes or frames the view.

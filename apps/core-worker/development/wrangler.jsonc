@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   // Isolated development Worker, with its own bucket, vector index and
-  // signing key. No teak-api deployment binds it, so it runs no Workflows
+  // signing key. It has no D1 database or vaults, so it runs no Workflows
   // and serves no API or Save by email. Deploy with
   // `bun run deploy:development`; never add the production custom domain.
   "name": "core-worker-dev",
@@ -9,6 +9,8 @@
   "main": "../src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
+  // The vault's Drizzle migrations import their SQL as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   // Files the Worker reads through env.ASSETS: the getting-started files
   // new accounts get (src/storage/onboardingFiles.ts). The Worker runs first for
   // every request, so no path serves an asset directly.
@@ -156,7 +158,7 @@
     "AI_GATEWAY_ID": "teak-files-development",
     "MEDIA_RENDERER_INSTANCES": "2",
     "LINK_FETCHER_INSTANCES": "2",
-    "FILES_PUBLIC_ORIGIN": "https://core-worker-dev.praveenjuge.workers.dev",
+    "FILES_BASE": "https://core-worker-dev.praveenjuge.workers.dev",
     // Save by email: Email Routing's catch-all rule for this domain sends
     // every message here, and only save@ (and save+anything@) is accepted.
     "INBOUND_EMAIL_DOMAIN": "in-dev.teakvault.com",

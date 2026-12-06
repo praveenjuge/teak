@@ -6,18 +6,13 @@
  */
 
 import {
-  buildFilesOpSigningPayload,
   buildMultipartPartSigningPayload,
   buildUploadSigningPayload,
-  FILES_OP_MAX_TTL_SECONDS,
-  FILES_OP_PATH,
-  FILES_OP_TTL_SECONDS,
   FILES_PROTOCOL_VERSION,
   FILES_UPLOAD_MAX_TTL_SECONDS,
   FILES_UPLOAD_PATH,
   type FilesErrorCode,
   type FilesErrorEnvelope,
-  type FilesOpRequest,
   type FilesSuccessEnvelope,
 } from "./ops";
 import { isValidObjectKey } from "./storage";
@@ -28,9 +23,6 @@ export const SIGNED_REQUEST_HEADERS = {
   requestId: "x-teak-request-id",
   signature: "x-teak-signature",
 } as const;
-
-/** The largest signed op request body the Worker reads. */
-export const FILES_OP_MAX_BODY_BYTES = 1024 * 1024;
 
 export const FILES_MULTIPART_PART_PATH = "/__uploads/v1" as const;
 /** R2 needs every part but the last to be the same size; 100 covers 100 MiB at 1 MiB. */
@@ -252,80 +244,6 @@ const withoutTrailingSlash = (base: string): string => {
     end -= 1;
   }
   return base.slice(0, end);
-};
-
-export interface SignedOpRequest {
-  body: string;
-  headers: Record<string, string>;
-  method: "POST";
-  url: string;
-}
-
-export const signFilesOpRequest = async (
-  {
-    base,
-    op,
-    params,
-    secret,
-    requestId = crypto.randomUUID(),
-  }: {
-    base: string;
-    op: string;
-    params: Record<string, unknown>;
-    requestId?: string;
-    secret: string;
-  },
-  nowSeconds = nowInSeconds()
-): Promise<SignedOpRequest> => {
-  const body = JSON.stringify({
-    op,
-    params,
-    version: FILES_PROTOCOL_VERSION,
-  } satisfies FilesOpRequest);
-  const expiresAt = String(nowSeconds + FILES_OP_TTL_SECONDS);
-  const signature = await hmacSha256Hex(
-    secret,
-    buildFilesOpSigningPayload({
-      bodySha256: await sha256Hex(body),
-      expiresAt,
-      requestId,
-    })
-  );
-  return {
-    body,
-    headers: {
-      "content-type": "application/json",
-      [SIGNED_REQUEST_HEADERS.expiresAt]: expiresAt,
-      [SIGNED_REQUEST_HEADERS.requestId]: requestId,
-      [SIGNED_REQUEST_HEADERS.signature]: signature,
-    },
-    method: "POST",
-    url: `${withoutTrailingSlash(base)}${FILES_OP_PATH}`,
-  };
-};
-
-export const verifyFilesOpRequest = async (
-  secret: string,
-  headers: Headers,
-  body: string,
-  nowSeconds = nowInSeconds()
-): Promise<SignatureCheck> => {
-  const requestId = headers.get(SIGNED_REQUEST_HEADERS.requestId);
-  if (!requestId) {
-    return MISSING;
-  }
-  const bodySha256 = await sha256Hex(body);
-  return await verifySignature(
-    secret,
-    {
-      expiresAt: headers.get(SIGNED_REQUEST_HEADERS.expiresAt),
-      maxTtlSeconds: FILES_OP_MAX_TTL_SECONDS,
-      payload: (expiresAt) =>
-        buildFilesOpSigningPayload({ bodySha256, expiresAt, requestId }),
-      signature: headers.get(SIGNED_REQUEST_HEADERS.signature),
-    },
-    nowSeconds
-  );
 };
 
 export interface SignedUploadUrl {

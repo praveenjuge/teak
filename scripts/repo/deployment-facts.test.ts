@@ -41,7 +41,7 @@ test("the docs state the main checkout's ports", () => {
     `The main checkout keeps web ${p.web}, docs ${p.docs} and extension ${p.extension}.`
   );
   expect(read("apps/docs/content/docs/(open-source)/testing.mdx")).toContain(
-    `The main checkout uses web ${p.web}, the emulator ${p.emulator}/${p.emulatorUpstream} and the Core Worker ${p.coreWorker} (its inspector on ${p.coreWorkerInspector}), and teak-api ${p.teakApi} (its inspector on ${p.teakApiInspector})`
+    `The main checkout uses web ${p.web}, the emulator ${p.emulator}/${p.emulatorUpstream} and the Core Worker ${p.coreWorker} (its inspector on ${p.coreWorkerInspector})`
   );
 });
 
@@ -60,6 +60,6 @@ test("debug builds default to the main checkout's local stack", () => {
   expect(xcode).toContain(`TEAK_APP_API_URL: ${edge}`);
   expect(xcode).toContain(`TEAK_WORKOS_URL: ${emulator}`);
   expect(read("apps/raycast/src/lib/constants.ts")).toContain(
-    `const DEFAULT_TEAK_DEV_API_URL = "http://127.0.0.1:${p.teakApi}";`
+    `const DEFAULT_TEAK_DEV_API_URL = "http://127.0.0.1:${p.coreWorker}/api";`
   );
 });

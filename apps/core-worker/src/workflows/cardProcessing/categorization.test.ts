@@ -369,7 +369,7 @@ describe("categorization", () => {
       expect(saved()?.raw?.structured).toBeUndefined();
     });
 
-    test("archives a large raw category in R2 and sends teak-api only its reference", async () => {
+    test("archives a large raw category in R2 and sends the backend only its reference", async () => {
       const memory = createMemoryBucket();
       const raw = {
         structured: { "@type": "Article", headline: "Keep ".repeat(300) },

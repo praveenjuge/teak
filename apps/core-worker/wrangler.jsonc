@@ -4,6 +4,9 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
+  // The vault migrations (migrations/vault) are SQL files Drizzle's migrator
+  // imports as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   // Files the Worker reads through env.ASSETS: the getting-started files
   // new accounts get (src/storage/onboardingFiles.ts). The Worker runs first for
   // every request, so no path serves an asset directly.
@@ -37,6 +40,19 @@
     {
       "binding": "BUCKET",
       "bucket_name": "teak-files-prod"
+    },
+    // Each vault's nightly backup (src/backend/vault/backup.ts): private,
+    // kept 30 days by the bucket's lifecycle rule.
+    { "binding": "VAULT_BACKUPS", "bucket_name": "teak-vault-backups" }
+  ],
+  // Cross-user tables: users, API keys, OAuth consents, email senders,
+  // billing, idempotency. `bun run deploy` applies migrations/global first.
+  "d1_databases": [
+    {
+      "binding": "GLOBAL_DB",
+      "database_name": "teak-global",
+      "database_id": "350286e4-a3ef-4953-8cf3-d859e89c918d",
+      "migrations_dir": "migrations/global"
     }
   ],
   "ratelimits": [
@@ -48,6 +64,14 @@
     {
       "name": "UNKNOWN_CREDENTIAL_LIMITER",
       "namespace_id": "6942",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    // The backend's shared limit on credentials that don't check out
+    // (`invalidApiAuth`, src/backend/auth/rateLimits.ts): coarse, per
+    // location. Each caller's own limit is an exact bucket in their vault.
+    {
+      "name": "INVALID_AUTH_LIMITER",
+      "namespace_id": "6943",
       "simple": { "limit": 60, "period": 60 }
     }
   ],
@@ -65,23 +89,20 @@
     "bindings": [
       { "name": "OBJECT_GATES", "class_name": "ObjectDeletionGate" },
       { "name": "MEDIA_RENDERER", "class_name": "MediaRenderer" },
-      { "name": "LINK_FETCHER", "class_name": "LinkFetcher" }
+      { "name": "LINK_FETCHER", "class_name": "LinkFetcher" },
+      // One SQLite Durable Object per account: its vault. Its tables migrate
+      // when it wakes (src/backend/vault/userVault.ts), not on deploy.
+      { "name": "USER_VAULT", "class_name": "UserVault" }
     ]
   },
-  "migrations": [
-    {
-      "tag": "object-deletion-gates-v1",
-      "new_sqlite_classes": ["ObjectDeletionGate"]
-    },
-    {
-      "tag": "media-renderer-v1",
-      "new_sqlite_classes": ["MediaRenderer"]
-    },
-    {
-      "tag": "link-fetcher-v1",
-      "new_sqlite_classes": ["LinkFetcher"]
-    }
-  ],
+  // UserVault came over from the teak-api Worker on Dec 6, 2026 (a
+  // cross-Worker transfer: .agents/runbooks/merge-teak-api.md).
+  "exports": {
+    "ObjectDeletionGate": { "type": "durable-object", "storage": "sqlite" },
+    "MediaRenderer": { "type": "durable-object", "storage": "sqlite" },
+    "LinkFetcher": { "type": "durable-object", "storage": "sqlite" },
+    "UserVault": { "type": "durable-object", "storage": "sqlite" }
+  },
   "containers": [
     {
       "class_name": "MediaRenderer",
@@ -139,6 +160,9 @@
   "queues": {
     "producers": [
       { "binding": "OBJECT_DELETIONS", "queue": "teak-object-deletions" },
+      // Cross-user sweeps fan out one message per account; the consumer runs
+      // its tasks in the account's vault and counts it in D1 `sweep_runs`.
+      { "binding": "SWEEPS", "queue": "teak-api-sweeps" },
       { "binding": "AI_BACKFILL", "queue": "teak-ai-backfill" },
       { "binding": "R2_EVENTS", "queue": "teak-r2-events" }
     ],
@@ -169,16 +193,23 @@
         "max_batch_size": 100,
         "max_batch_timeout": 30,
         "max_retries": 5
+      },
+      {
+        "queue": "teak-api-sweeps",
+        "max_batch_size": 10,
+        "max_batch_timeout": 30,
+        "max_retries": 3
       }
     ]
   },
   "analytics_engine_datasets": [
     { "binding": "AI_USAGE", "dataset": "teak_ai_usage" }
   ],
-  // The weekly sweep of uploads left pending in R2 (src/scheduled/cron.ts).
-  // Every other background job runs per account in teak-api.
+  // The weekly sweep of uploads left pending in R2 (src/scheduled/cron.ts),
+  // and every 15 minutes the backend's crons, each on its own schedule
+  // (src/backend/background/sweeps.ts).
   "triggers": {
-    "crons": ["0 4 * * 1"]
+    "crons": ["0 4 * * 1", "*/15 * * * *"]
   },
   "limits": {
     "cpu_ms": 300000,
@@ -188,47 +219,53 @@
     // AI Gateway for every Workers AI call (src/ai/aiGateway.ts). Create it in
     // the dashboard before deploying: a named gateway must exist first.
     "AI_GATEWAY_ID": "teak-files",
-    // Public PostHog project token for error reports (production only).
+    // Public PostHog project token for error reports and backend analytics
+    // (production only).
     "POSTHOG_PROJECT_TOKEN": "phc_nMZjok7SyRwAJVbk34ifkYukb3vzhLBx89WQLju89yBn",
     "MEDIA_RENDERER_INSTANCES": "4",
     "LINK_FETCHER_INSTANCES": "4",
     "API_PUBLIC_HOST": "teakvault.com",
-    "API_WORKOS_ISSUER": "https://teak.authkit.app",
-    "FILES_PUBLIC_ORIGIN": "https://files.teakvault.com",
+    // The origin signed file links point at.
+    "FILES_BASE": "https://files.teakvault.com",
+    // Production AuthKit client: session tokens must be issued for it.
+    "WORKOS_CLIENT_ID": "client_01M46HC8K0DD50SC59QX9DV3MX",
+    // Issuer of Connect (OAuth) tokens from the CLI, Raycast, the extensions
+    // and MCP clients (src/backend/auth/connect.ts). Without it every such
+    // token is refused.
+    "WORKOS_AUTHKIT_DOMAIN": "https://teak.authkit.app",
+    // The oldest app builds that may sync (auth:getAuthMode); older ones show
+    // "Update Teak".
+    "MINIMUM_APPLE_APP_VERSION": "1.0.99",
+    "MINIMUM_ANDROID_APP_VERSION": "1.0.99",
     // Save by email: Email Routing's catch-all rule for this domain sends
     // every message here, and only save@ (and save+anything@) is accepted.
     "INBOUND_EMAIL_DOMAIN": "in.teakvault.com",
     // Each of the text and HTML bodies is cut to this many UTF-8 bytes.
     "MAX_BODY_BYTES": "1048576"
   },
-  // teak-api, which serves every account.
+  // The backend's ops (R2, Workers AI, Vectorize, Containers) run in a
+  // fresh invocation of this Worker's `CoreOps` entrypoint, so heavy work
+  // never runs on a vault Durable Object's thread (src/coreOps.ts).
   "services": [
-    // teak-api's workflow gateway (src/workflowRpc.ts): each run reads and
-    // writes its account's vault through it.
-    {
-      "binding": "TEAK_API_GATEWAY",
-      "service": "teak-api",
-      "entrypoint": "WorkflowGateway"
-    },
-    // The API and MCP edge proxy sends every request here
-    // (src/edge/apiProxy.ts).
-    {
-      "binding": "TEAK_API_EDGE",
-      "service": "teak-api",
-      "entrypoint": "EdgeRouter"
-    },
-    // Save by email (src/email/delivery.ts).
-    {
-      "binding": "TEAK_API_INBOUND",
-      "service": "teak-api",
-      "entrypoint": "InboundEmail"
-    }
+    { "binding": "CORE", "service": "core-worker", "entrypoint": "CoreOps" }
   ],
   // Put with `wrangler secret put` (README, "Secrets and local vars"). A
-  // deploy fails while any of them is missing. The optional AI_PAUSED and
-  // LINK_FETCH_PAUSED switches aren't listed.
+  // deploy fails while any of them is missing. The optional switches
+  // (AI_PAUSED, LINK_FETCH_PAUSED, SIGNUPS_PAUSED) and the admin token
+  // (TEAK_API_ADMIN_TOKEN) aren't listed.
   "secrets": {
-    "required": ["FILES_SIGNING_SECRET"]
+    "required": [
+      "FILES_SIGNING_SECRET",
+      "POLAR_ACCESS_TOKEN",
+      "POLAR_SERVER",
+      "POLAR_WEBHOOK_SECRET",
+      "POSTHOG_PERSON_DELETION_API_KEY",
+      "WORKOS_API_KEY",
+      "WORKOS_CONNECT_CHROME_CLIENT_ID",
+      "WORKOS_CONNECT_CLI_CLIENT_ID",
+      "WORKOS_CONNECT_FIREFOX_CLIENT_ID",
+      "WORKOS_CONNECT_RAYCAST_CLIENT_ID"
+    ]
   },
   "observability": {
     "enabled": true,

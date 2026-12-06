@@ -25,7 +25,7 @@ const ACTION_RPC_TIMEOUT_MS = 10 * 60_000 + 30_000;
 
 const WORKFLOW_RPC_UNAVAILABLE = "workflow_rpc_unavailable";
 
-/** teak-api didn't answer: worth another try. */
+/** The backend didn't answer: worth another try. */
 export const isWorkflowRpcUnavailable = (error: unknown): boolean =>
   error instanceof Error && error.message.startsWith(WORKFLOW_RPC_UNAVAILABLE);
 
@@ -110,33 +110,36 @@ export interface WorkflowRpc {
 }
 
 /**
- * teak-api's workflow gateway (its `WorkflowGateway` entrypoint), which runs
- * each call in the vault of the account the run belongs to.
+ * An account's vault (src/backend/vault/userVault.ts): its gateway runs each
+ * call (src/backend/background/gateway.ts).
  */
-export interface TeakApiGateway {
-  call: (vault: string, payload: unknown) => Promise<WorkflowRpcResponse>;
+export interface VaultGateway {
+  serveGateway: (
+    vault: string,
+    payload: unknown
+  ) => Promise<WorkflowRpcResponse>;
 }
 
-export interface TeakApiGatewayEnv {
-  TEAK_API_GATEWAY?: TeakApiGateway;
+export interface VaultGatewayEnv {
+  USER_VAULT?: { getByName: (name: string) => VaultGateway };
 }
 
-/** A service-binding call to teak-api's gateway, for one account's vault. */
+/** A call to one account's vault gateway. */
 const send = async (
-  env: TeakApiGatewayEnv,
+  env: VaultGatewayEnv,
   vault: string,
   label: string,
   payload: Record<string, unknown>,
   timeoutMs: number
 ): Promise<WorkflowRpcResponse> => {
-  const gateway = env.TEAK_API_GATEWAY;
-  if (!gateway) {
-    throw new NonRetryableError("teak_api_gateway_not_configured");
+  const vaults = env.USER_VAULT;
+  if (!vaults) {
+    throw new NonRetryableError("vault_gateway_not_configured");
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      gateway.call(vault, payload),
+      vaults.getByName(vault).serveGateway(vault, payload),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("timed out")), timeoutMs);
       }),
@@ -155,7 +158,7 @@ const send = async (
  * that is gone) can never reach its data, so each call ends it.
  */
 export const createWorkflowRpc = (
-  env: TeakApiGatewayEnv,
+  env: VaultGatewayEnv,
   origin: Partial<WorkflowOriginParams>
 ): WorkflowRpc => {
   const { vault } = origin;

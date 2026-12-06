@@ -147,7 +147,7 @@ describe("statusReport", () => {
     ports,
     startedAt: "2026-10-25T00:00:00.000Z",
     urls: {
-      apiOrigin: `http://127.0.0.1:${ports.teakApi}`,
+      apiOrigin: `http://localhost:${ports.coreWorker}/api`,
       appOrigin: `http://localhost:${ports.web}`,
       emulatorOrigin: `http://localhost:${ports.emulator}`,
     },

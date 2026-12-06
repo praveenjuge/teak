@@ -177,7 +177,9 @@ describe("env-audit auditFiles", () => {
 
   test("deleted aliases fail even when otherwise valid", () => {
     const findings = auditFiles(
-      new Map([["apps/api-worker/src/a.ts", "process.env.PUBLIC_API_URL\n"]])
+      new Map([
+        ["apps/core-worker/src/backend/a.ts", "process.env.PUBLIC_API_URL\n"],
+      ])
     );
     expect(
       findings.some(

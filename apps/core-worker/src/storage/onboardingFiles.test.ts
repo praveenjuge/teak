@@ -1,13 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  buildFilesOpSigningPayload,
-  FILES_PROTOCOL_VERSION,
-  hmacSha256Hex,
-  sha256Hex,
-} from "@teak/files-protocol";
-import { type FilesOpsEnv, handleInternalOp } from "../ops";
+import { runOp } from "../test/opsHarness";
 import { FakeBucket } from "../test/testsupport";
 
 const SECRET = "test-secret";
@@ -32,42 +26,17 @@ const sendOp = async (
   params: unknown,
   assets: Fetcher | undefined = assetsFromDisk()
 ) => {
-  const body = JSON.stringify({
-    op: "store-onboarding-files",
-    params,
-    version: FILES_PROTOCOL_VERSION,
-  });
-  const requestId = crypto.randomUUID();
-  const expiresAt = String(Math.floor(Date.now() / 1000) + 600);
-  const response = await handleInternalOp(
-    new Request("https://files.teakvault.com/__ops/v1", {
-      body,
-      headers: {
-        "x-teak-expires-at": expiresAt,
-        "x-teak-request-id": requestId,
-        "x-teak-signature": await hmacSha256Hex(
-          SECRET,
-          buildFilesOpSigningPayload({
-            bodySha256: await sha256Hex(body),
-            expiresAt,
-            requestId,
-          })
-        ),
-      },
-      method: "POST",
-    }),
-    {
-      ASSETS: assets,
-      BUCKET: bucket as never,
-      FILES_SIGNING_SECRET: SECRET,
-    } as FilesOpsEnv
+  const { body, status } = await runOp(
+    { ASSETS: assets, BUCKET: bucket as never, FILES_SIGNING_SECRET: SECRET },
+    "store-onboarding-files",
+    params as Record<string, unknown>
   );
   return {
-    body: (await response.json()) as {
+    body: body as {
       data?: { cards: Record<string, unknown>[] };
       error?: { code: string };
     },
-    status: response.status,
+    status,
   };
 };
 

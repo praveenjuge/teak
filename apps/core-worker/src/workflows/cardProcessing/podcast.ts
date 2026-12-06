@@ -109,7 +109,7 @@ const loadEligibleCard = async (
   ) {
     return miss("not_podcast");
   }
-  // teak-api keeps a transcript in its text rows, with only its length on the card.
+  // The backend keeps a transcript in its text rows, with only its length on the card.
   if (options.keepTranscript && card.aiTranscriptCharCount) {
     return miss("already_transcribed");
   }

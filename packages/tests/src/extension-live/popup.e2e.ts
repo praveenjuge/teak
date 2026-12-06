@@ -49,7 +49,8 @@ const signInExtension = async (browser: Browser) => {
     {
       apiKey,
       issuer: new URL(env.emulatorUrl).origin,
-      site: new URL(env.apiUrl).origin,
+      // The API base, path included (`teakSite` in the extension).
+      site: env.apiUrl.replace(/\/+$/u, ""),
       userId,
     }
   );

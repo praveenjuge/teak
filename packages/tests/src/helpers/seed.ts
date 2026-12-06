@@ -1,11 +1,11 @@
+import { seedDevPack } from "@teak/scripts/lib/local-backend";
 import { readStackState } from "@teak/scripts/lib/stack-state";
-import { seedDevPack } from "@teak/scripts/lib/teak-api-local";
 import { findEmulatorUser } from "./emulator";
 
 const ROOT = new URL("../../../../", import.meta.url).pathname;
 
 /**
- * Adds a dev seed pack (apps/api-worker/src/devSeed) to an E2E account
+ * Adds a dev seed pack (apps/core-worker/src/backend/devSeed) to an E2E account
  * through the local teak-api's `POST /internal/dev/seed`. The account must
  * have signed in once, so its vault exists.
  */

@@ -2,7 +2,7 @@ import type { FilesErrorCode, FilesOpOutcome } from "@teak/files-protocol";
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
 import type { FilesOp } from "../opSpecs";
-import { createWorkflowRpc, type TeakApiGateway } from "../workflowRpc";
+import { createWorkflowRpc } from "../workflowRpc";
 import type {
   CardJob,
   CardProcessingDeps,
@@ -14,6 +14,8 @@ import {
   FakeGatewayError,
   type FakeHandler,
   fakeGatewayEnv,
+  fakeVaults,
+  type GatewayBinding,
   TEST_VAULT,
 } from "./fakeGateway";
 
@@ -311,7 +313,7 @@ export const createCardGateway = (
         record(processingStatus as Record<string, unknown>);
         merge(card as FakeCard, processingStatus as Record<string, unknown>);
         Object.assign(card as FakeCard, fields);
-        // teak-api keeps the transcript in its text rows and its length on the card.
+        // The backend keeps the transcript in its text rows and its length on the card.
         if (typeof fields.aiTranscript === "string") {
           Object.assign(card as FakeCard, {
             aiTranscriptCharCount: fields.aiTranscript.length,
@@ -508,13 +510,16 @@ export const noNetwork = {
 
 export const testDeps = (
   env: BackgroundEnv,
-  binding: TeakApiGateway,
+  binding: GatewayBinding,
   ops: OpCaller,
   extra: Partial<CardProcessingDeps> = {}
 ): CardProcessingDeps => {
   const gateway =
     extra.gateway ??
-    createWorkflowRpc({ TEAK_API_GATEWAY: binding }, { vault: TEST_VAULT });
+    createWorkflowRpc(
+      { USER_VAULT: fakeVaults(binding.call) },
+      { vault: TEST_VAULT }
+    );
   return {
     aiGate: createAiGateReader(env),
     gateway,

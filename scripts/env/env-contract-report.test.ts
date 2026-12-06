@@ -16,8 +16,8 @@ describe("env-contract-report", () => {
       derivedFrom: "SITE_URL",
     });
     const manual = spec("SITE_URL", {
-      owners: ["@teak/api-worker"],
-      targets: ["api-worker"],
+      owners: ["@teak/core-worker"],
+      targets: ["core-worker"],
       profiles: ["local"],
       secret: false,
       validation: "url",

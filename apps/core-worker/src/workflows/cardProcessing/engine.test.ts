@@ -14,9 +14,9 @@ import { createTestHarness } from "wrangler";
 // Wrangler's test harness), not the fake step runner the other tests use. It
 // proves what only the engine decides: that step retry configs are accepted
 // and retried, that a NonRetryableError ends a step at once, and that a run
-// reports back to teak-api. A second Worker stands in for teak-api's
-// `WorkflowGateway` on `TEAK_API_GATEWAY` (engine.integration-entry.ts), and
-// hands each call to a local server here that records it.
+// reports back to its vault. A second Worker's stand-in `UserVault`
+// (engine.integration-entry.ts) answers `USER_VAULT`, and hands each call to
+// a local server here that records it.
 
 const WORKER_DIR = join(import.meta.dir, "../../..");
 const VAULT = "teak_engine_vault";
@@ -107,21 +107,27 @@ const server = createTestHarness({
             class_name: "CardProcessingWorkflow",
           },
         ],
-        services: [
-          {
-            binding: "TEAK_API_GATEWAY",
-            service: "teak-api-engine-test",
-            entrypoint: "WorkflowGateway",
-          },
-        ],
+        durable_objects: {
+          bindings: [
+            {
+              name: "USER_VAULT",
+              class_name: "UserVault",
+              script_name: "teak-vault-engine-test",
+            },
+          ],
+        },
       },
     },
     {
       config: {
-        name: "teak-api-engine-test",
+        name: "teak-vault-engine-test",
         main: "src/workflows/cardProcessing/engine.integration-entry.ts",
         compatibility_date: "2026-08-01",
         compatibility_flags: ["nodejs_compat"],
+        durable_objects: {
+          bindings: [{ name: "USER_VAULT", class_name: "UserVault" }],
+        },
+        migrations: [{ tag: "v1", new_sqlite_classes: ["UserVault"] }],
         vars: { RECORDER_URL: `http://127.0.0.1:${recorder.port}` },
       },
     },
@@ -200,7 +206,7 @@ describe("card processing on the Workflows engine", () => {
     expect(new Set(vaults)).toEqual(new Set([VAULT]));
   }, 60_000);
 
-  test("stops at the first write teak-api refuses as stale, without retrying it", async () => {
+  test("stops at the first write the backend refuses as stale, without retrying it", async () => {
     answer = (call) => {
       if (call.name === LOAD_CARD) {
         return ok(loadedCard(1));
@@ -225,7 +231,7 @@ describe("card processing on the Workflows engine", () => {
     ]);
   }, 60_000);
 
-  test("retries loading the card while teak-api is unavailable", async () => {
+  test("retries loading the card while the backend is unavailable", async () => {
     let outages = 2;
     answer = (call) => {
       if (call.name !== LOAD_CARD) {
@@ -245,7 +251,7 @@ describe("card processing on the Workflows engine", () => {
     expect(callsTo(LOAD_CARD)).toHaveLength(3);
   }, 60_000);
 
-  test("ends a run without a vault at once, before it reaches teak-api", async () => {
+  test("ends a run without a vault at once, before it reaches the backend", async () => {
     const error = await process("errored", { cardId: CARD_ID, rev: 1 });
 
     // The engine reports only that a step threw a NonRetryableError

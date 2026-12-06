@@ -9,14 +9,14 @@ related:
 
 Read this before adding a field, table, index, API operation or background step. [Architecture](/docs/architecture#working-in-each-workspace) applies too.
 
-![A public API feature moves from the operation to its teak-api handler, OpenAPI, MCP tool, SDK method, CLI command and the parity row](../images/adding-a-feature.webp)
+![A public API feature moves from the operation to its backend handler, OpenAPI, MCP tool, SDK method, CLI command and the parity row](../images/adding-a-feature.webp)
 
 ## One feature, every surface
 
 A public API feature ships on MCP, the SDK and the CLI in the same pull request, in this order:
 
 1. The operation in `PUBLIC_API_OPERATIONS` (`packages/shared/publicApiContract.ts`): its `operationId`, method, path and whether it reads a JSON body. Routes and OpenAPI paths come from it.
-2. Its handler in teak-api: a read in `V1_READS` (`apps/api-worker/src/reads/v1/reads.ts`), a write in `apps/api-worker/src/writes/v1` (`servesV1Write` in `serve.ts`). An operation with neither answers `501`.
+2. Its handler in the backend: a read in `V1_READS` (`apps/core-worker/src/backend/reads/v1/reads.ts`), a write in `apps/core-worker/src/backend/writes/v1` (`servesV1Write` in `serve.ts`). An operation with neither answers `501`.
 3. Its OpenAPI description in `packages/shared/publicApiOpenApi/`, keyed by `operationId`. TypeScript fails until every operation has one.
 4. The tool in `packages/shared/mcp/catalog.ts`: its Zod arguments, the operation it calls and its summary.
 5. The method in `packages/sdk/src/index.ts`, which calls the operation by `operationId`.
@@ -27,12 +27,12 @@ Shared enum values, limits and error codes live in `publicApiContract.ts` too (a
 
 ## Data
 
-- Every card write goes through `insertCard` or `patchCard` (`apps/api-worker/src/writes/cards/cardWrites.ts`). They set the derived fields (`urlHost`, `urlKey`, `isHidden`, `aiPending`, in `src/writes/cards/derived.ts`), `savedAt` and `shuffleKey`, and run the change hook (`src/writes/cards/onCardChanged.ts`) that keeps search, tag, folder, link and embedding rows in step; a new field the hook reads goes in its `CARD_CHANGE_FIELDS`.
-- A new table or column goes in the Drizzle schema (`src/vault/schema` for a user's data, `src/global/schema.ts` for cross-user tables) with a migration from `bun run db:generate` ([teak-api](/docs/architecture#teak-api-appsapi-worker)). A field the apps read also goes in `packages/shared/model.ts`, and a change to what an app API function takes or answers in `packages/shared/appFunctions.ts`.
+- Every card write goes through `insertCard` or `patchCard` (`apps/core-worker/src/backend/writes/cards/cardWrites.ts`). They set the derived fields (`urlHost`, `urlKey`, `isHidden`, `aiPending`, in `src/backend/writes/cards/derived.ts`), `savedAt` and `shuffleKey`, and run the change hook (`src/backend/writes/cards/onCardChanged.ts`) that keeps search, tag, folder, link and embedding rows in step; a new field the hook reads goes in its `CARD_CHANGE_FIELDS`.
+- A new table or column goes in the Drizzle schema (`apps/core-worker/src/backend/vault/schema` for a user's data, `src/backend/global/schema.ts` for cross-user tables) with a migration from `bun run db:generate` in `apps/core-worker` ([Core Worker](/docs/architecture#core-worker-appscore-worker)). A field the apps read also goes in `packages/shared/model.ts`, and a change to what an app API function takes or answers in `packages/shared/appFunctions.ts`.
 - A new boolean flag is optional and only ever `true`, never `true | false`, so `false` and missing can't disagree.
 - Stay backward compatible: new arguments are optional, and every client tolerates unknown enum values; native apps update on their own schedule.
-- Account deletion removes every new table, per-card row and R2 key: account deletion (`src/writes/account/deletion.ts`) empties the vault tables it lists and the user's D1 rows, so add a new table there, and card hard delete (`deleteCardForever` in `src/writes/cards/deleteCard.ts`) and `cardStorageObjectKeys` remove a card's rows and objects.
-- Card processing runs in the Core Worker (`apps/core-worker/src/workflows/cardProcessing/run.ts`). Add new steps after the existing ones and never rename one ([Rules every change keeps](/docs/architecture#rules-every-change-keeps)). Every write a step makes passes the run's `guard: { cardId, rev }`, and every function it calls is listed in `packages/shared/workflows/rpcAllowlist.ts`, answered by teak-api's gateway (`GATEWAY_FUNCTIONS` in `apps/api-worker/src/background/registry.ts`) and typed in `packages/shared/rpcFunctions.ts`. A step reads the card and marks its stage in one call (`loadAndMark`) and batches writes that go together in one batch call; `run.test.ts` keeps a budget of calls per card type.
+- Account deletion removes every new table, per-card row and R2 key: account deletion (`src/backend/writes/account/deletion.ts`) empties the vault tables it lists and the user's D1 rows, so add a new table there, and card hard delete (`deleteCardForever` in `src/backend/writes/cards/deleteCard.ts`) and `cardStorageObjectKeys` remove a card's rows and objects.
+- Card processing runs in the Core Worker (`apps/core-worker/src/workflows/cardProcessing/run.ts`). Add new steps after the existing ones and never rename one ([Rules every change keeps](/docs/architecture#rules-every-change-keeps)). Every write a step makes passes the run's `guard: { cardId, rev }`, and every function it calls is listed in `packages/shared/workflows/rpcAllowlist.ts`, answered by the backend's gateway (`GATEWAY_FUNCTIONS` in `apps/core-worker/src/backend/background/registry.ts`) and typed in `packages/shared/rpcFunctions.ts`. A step reads the card and marks its stage in one call (`loadAndMark`) and batches writes that go together in one batch call; `run.test.ts` keeps a budget of calls per card type.
 - Analytics events go in `packages/shared/analytics.ts`, with low-cardinality properties and never card content, URLs, file names, prompts or outputs.
 - Values that are the same in every deployment are typed code with an optional environment override, not new configuration (see `scripts/release/build-metadata.ts`).
 
@@ -43,12 +43,11 @@ Shared enum values, limits and error codes live in `publicApiContract.ts` too (a
 
 ## Backfills
 
-teak-api has no backfill runner. Change data with SQL in a vault migration when it can, which each vault runs when it next wakes; otherwise as a per-account sweep (`apps/api-worker/src/background/vaultSweeps.ts`) that does one page at a time. Every migration or backfill needs the owner's explicit approval, and production runs are the owner's. Delete a one-off sweep and its tests once it has run.
+The backend has no backfill runner. Change data with SQL in a vault migration when it can, which each vault runs when it next wakes; otherwise as a per-account sweep (`apps/core-worker/src/backend/background/vaultSweeps.ts`) that does one page at a time. Every migration or backfill needs the owner's explicit approval, and production runs are the owner's. Delete a one-off sweep and its tests once it has run.
 
 ## Deploys
 
-- Core Worker changes deploy before the changes that use them.
-- Workers Builds deploys the Core Worker, the web app (`teak-app`), the docs site (`teak-site`) and teak-api (`apps/api-worker`, D1 migrations first) from `main`.
+- Workers Builds deploys the Core Worker (D1 migrations first), the web app (`teak-app`) and the docs site (`teak-site`) from `main`.
 
 ## Plans and limits
 
@@ -66,8 +65,8 @@ A feature people can use updates its docs page and, once it ships, its month's [
 
 | When you change | Update |
 | --- | --- |
-| The public API (`packages/shared/publicApiContract.ts`, `packages/shared/publicApiOpenApi/*.ts`, `apps/api-worker/src/reads/v1`, `apps/api-worker/src/writes/v1`) | `content/docs/(developers)/api.mdx` |
-| MCP (`packages/shared/mcp`, `apps/api-worker/src/mcp`) | `content/docs/(developers)/mcp.mdx` |
+| The public API (`packages/shared/publicApiContract.ts`, `packages/shared/publicApiOpenApi/*.ts`, `apps/core-worker/src/backend/reads/v1`, `apps/core-worker/src/backend/writes/v1`) | `content/docs/(developers)/api.mdx` |
+| MCP (`packages/shared/mcp`, `apps/core-worker/src/backend/mcp`) | `content/docs/(developers)/mcp.mdx` |
 | The SDK (`packages/sdk/src`) | `content/docs/(developers)/sdk.mdx` |
 | The Apple app | `content/docs/(apps)/mac.mdx` and `content/docs/(apps)/mobile.mdx` |
 | The Android app (`apps/android`) | `content/docs/(apps)/android.mdx` |
@@ -89,7 +88,7 @@ Describe the product as it is now; history belongs in the changelog or the pull 
 
 **Awkward data**
 
-On `bun run dev` or the end-to-end stack, seed an account through teak-api's `POST /internal/dev/seed`, or call `seedDevPack` from `scripts/lib/teak-api-local.ts`. Every pack is one entry in `DEV_SEED_PACKS` (`apps/api-worker/src/devSeed/packs.ts`), and `scripts/repo/seed-packs-docs.test.ts` checks this list names each one:
+On `bun run dev` or the end-to-end stack, seed an account through the backend's `POST /internal/dev/seed` (`/api/internal/dev/seed` on the stack's Core Worker), or call `seedDevPack` from `scripts/lib/local-backend.ts`. Every pack is one entry in `DEV_SEED_PACKS` (`apps/core-worker/src/backend/devSeed/packs.ts`), and `scripts/repo/seed-packs-docs.test.ts` checks this list names each one:
 
 Packs: `sample` (the dev account's sample cards, seeded only while every card is a getting-started card), `ordering` (1,000 cards saved over ten years, inserted in shuffled order; pass `"page"` 0 to 4), `reader-mix` (links for the Read tab in every state) and `dead-links` (links with saved copies whose pages are gone or not; pass `origin` for your own status server). A pack run twice adds nothing.
 

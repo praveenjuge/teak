@@ -65,7 +65,7 @@ describe("handleEmail: who can send", () => {
   });
 
   test.each(["dmarc-fail.eml", "forged-below.eml"])(
-    "%s is refused without asking teak-api",
+    "%s is refused without asking the backend",
     async (name) => {
       const { message, rejections } = messageOf(fixture(name));
       const teakApi = fakeTeakApi();
@@ -78,7 +78,7 @@ describe("handleEmail: who can send", () => {
   );
 });
 
-describe("handleEmail: the message teak-api gets", () => {
+describe("handleEmail: the message the backend gets", () => {
   test("hands over the verified sender and the message", async () => {
     const { message, rejections } = messageOf(fixture("multipart.eml"));
     const teakApi = fakeTeakApi();
@@ -118,7 +118,7 @@ describe("handleEmail: the message teak-api gets", () => {
     expect(rejections).toEqual([REJECT_CANT_SAVE]);
   });
 
-  test("a teak-api that takes no writes makes the sender retry", async () => {
+  test("a backend that takes no writes makes the sender retry", async () => {
     const { message } = messageOf(fixture("plain.eml"));
     const teakApi = fakeTeakApi({
       ingest: () => ({ status: 501, body: { error: "not_served" } }),
@@ -129,7 +129,7 @@ describe("handleEmail: the message teak-api gets", () => {
     expect(teakApi.ingested).toHaveLength(3);
   });
 
-  test("a deployment without teak-api makes the sender retry", async () => {
+  test("a deployment without the backend makes the sender retry", async () => {
     const { message } = messageOf(fixture("plain.eml"));
     await expect(
       handleEmail(

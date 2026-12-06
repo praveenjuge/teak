@@ -1,17 +1,14 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  LOCAL_CORE_WORKER,
-  LOCAL_TEAK_API_WORKER,
-  localWranglerEnv,
-  WRANGLER_REGISTRY,
-} from "../teak-api.ts";
+import { LOCAL_ADMIN_TOKEN } from "../../lib/local-backend.ts";
+import { runCommand } from "../proc.ts";
 import { coreWorkerOrigin, type StackPorts, stackUrls } from "./config.ts";
 
-// The Core Worker on the local stack: `wrangler dev`, with Workflows, Queues,
-// R2, KV, Durable Objects and Analytics Engine emulated by Miniflare, and
-// teak-api (scripts/dev/teak-api.ts) on its service bindings.
+// The Core Worker on the local stack, one per checkout: `wrangler dev`, with
+// D1, the vaults, Workflows, Queues, R2, KV and Analytics Engine emulated by
+// Miniflare under .agents/.state, so nothing reaches Cloudflare or another
+// checkout. It serves the API at `/api` on `localhost`, as teakvault.com does.
 //
 // The E2E stack needs no Cloudflare account or Docker. Workers AI and the
 // Vectorize index are service bindings to fakes (apps/core-worker/e2e/fakeAi.ts);
@@ -32,13 +29,36 @@ const ROOT = join(import.meta.dir, "../../..");
 const WORKER_DIR = join(ROOT, "apps/core-worker");
 const STATE_ROOT = join(ROOT, ".agents/.state/core-worker");
 
+/**
+ * This checkout's own Wrangler dev registry, which `wrangler dev` sessions
+ * use to find each other's bindings. The default registry is shared by every
+ * checkout on the machine, where a Worker name like the local Core Worker's
+ * would match another checkout's.
+ */
+export const WRANGLER_REGISTRY = join(ROOT, ".agents/.state/wrangler-registry");
+
+/**
+ * The local Worker's name. One stack runs per checkout, and each checkout
+ * has its own dev registry (`WRANGLER_REGISTRY`), so the name is fixed.
+ */
+export const LOCAL_CORE_WORKER = "teak-core-local";
+
 export const E2E_FILES_SIGNING_SECRET =
   "teak-e2e-files-signing-secret-local-only-0001";
 
-/** The local files origin and signing secret teak-api signs file links with. */
-export const localFiles = (ports: StackPorts) => ({
-  base: coreWorkerOrigin(ports),
-  signingSecret: E2E_FILES_SIGNING_SECRET,
+/**
+ * The environment for a local `wrangler` run on this checkout's stack: no
+ * telemetry and this checkout's own dev registry. A token in the environment
+ * may be a deploy one, so it is cleared; remote bindings (Workers AI and the
+ * dev Vectorize index) use the developer's own `wrangler login`.
+ */
+export const localWranglerEnv = (
+  env: NodeJS.ProcessEnv
+): NodeJS.ProcessEnv => ({
+  ...env,
+  CLOUDFLARE_API_TOKEN: "",
+  WRANGLER_REGISTRY_PATH: WRANGLER_REGISTRY,
+  WRANGLER_SEND_METRICS: "false",
 });
 
 interface DeployedContainer {
@@ -54,20 +74,28 @@ interface DeployedWorker {
   compatibility_date: string;
   compatibility_flags: string[];
   containers: DeployedContainer[];
+  d1_databases: {
+    binding: string;
+    database_name: string;
+    migrations_dir: string;
+  }[];
   durable_objects: { bindings: { class_name: string; name: string }[] };
   queues: {
     consumers: { dead_letter_queue?: string; queue: string }[];
     producers: { binding: string; queue: string }[];
   };
   ratelimits: unknown[];
+  rules: unknown[];
   triggers: { crons: string[] };
+  vars: Record<string, string>;
   workflows: { binding: string; class_name: string; name: string }[];
 }
 
 /**
  * The deployed Worker's config (apps/core-worker/wrangler.jsonc). The local
- * Worker takes its runtime, Workflows, queues, rate limits and Cron Triggers
- * from it, so a new Workflow or schedule runs locally without another edit.
+ * Worker takes its runtime, D1, Durable Objects, Workflows, queues, rate
+ * limits and Cron Triggers from it, so a new Workflow or schedule runs
+ * locally without another edit.
  */
 const readDeployedWorker = (): DeployedWorker =>
   Bun.JSONC.parse(
@@ -89,12 +117,22 @@ export interface CoreWorkerOptions {
   /** Run the link fetcher and media renderer Containers in Docker. */
   containers: boolean;
   /**
-   * `dev` keeps its R2, KV and Workflow state between runs, beside the dev
-   * vault; `e2e` starts empty.
+   * `dev` keeps D1, the vaults, R2, KV and Workflow state between runs;
+   * `e2e` starts empty.
    */
   kind: "dev" | "e2e";
   /** Workers AI, Browser Run and Vectorize as remote bindings. */
   remote: boolean;
+}
+
+/** What the backend half needs from the rest of the stack. */
+export interface BackendOptions {
+  /** The stack's web app, which links in answers open. */
+  appOrigin: string;
+  /** Aborted when the stack stops: no Worker starts after it. */
+  signal?: AbortSignal;
+  /** The WorkOS emulator: its AuthKit client, API and key. */
+  workos: { apiBaseUrl: string; apiKey: string; clientId: string };
 }
 
 /** The E2E stack's Core Worker: fakes only, fresh state. */
@@ -110,11 +148,13 @@ export const coreWorkerStateDir = (kind: CoreWorkerOptions["kind"]) =>
 
 /**
  * The local Core Worker's config, and the fake services' Worker beside it.
- * Like production, it binds teak-api, so the edge proxy sends the API to its
- * `EdgeRouter` entrypoint and Save by email goes to its `InboundEmail` one.
+ * It takes writes for every account, trusts the WorkOS emulator rather than
+ * production's AuthKit, and opens `/internal` to the local admin token (the
+ * dev seeds).
  */
 export const coreWorkerConfigs = (
   ports: StackPorts,
+  backend: BackendOptions,
   options: CoreWorkerOptions = E2E_CORE_WORKER_OPTIONS
 ) => {
   const deployed = readDeployedWorker();
@@ -125,12 +165,22 @@ export const coreWorkerConfigs = (
     main: join(WORKER_DIR, "src/index.ts"),
     compatibility_date: compatibilityDate,
     compatibility_flags: deployed.compatibility_flags,
+    rules: deployed.rules,
     assets: {
       directory: join(WORKER_DIR, "assets"),
       binding: "ASSETS",
       run_worker_first: true,
     },
-    r2_buckets: [{ binding: "BUCKET", bucket_name: "teak-local-files" }],
+    r2_buckets: [
+      { binding: "BUCKET", bucket_name: "teak-local-files" },
+      { binding: "VAULT_BACKUPS", bucket_name: "teak-local-vault-backups" },
+    ],
+    d1_databases: deployed.d1_databases.map((database) => ({
+      ...database,
+      // Local D1 keys its file by this ID; it never names a real database.
+      database_id: `${database.database_name}-local`,
+      migrations_dir: join(WORKER_DIR, database.migrations_dir),
+    })),
     kv_namespaces: [
       { binding: "EDGE_IDENTITY", id: "teak-local-edge-identity" },
       { binding: "LINK_PAGE_CACHE", id: "teak-local-link-page-cache" },
@@ -223,35 +273,29 @@ export const coreWorkerConfigs = (
               service: FAKE_AI_WORKER,
             },
           ]),
-      // teak-api's workflow gateway: a run reads and writes its vault here.
-      {
-        binding: "TEAK_API_GATEWAY",
-        entrypoint: "WorkflowGateway",
-        service: LOCAL_TEAK_API_WORKER,
-      },
-      // The edge proxy sends every API request here, as deployed.
-      {
-        binding: "TEAK_API_EDGE",
-        entrypoint: "EdgeRouter",
-        service: LOCAL_TEAK_API_WORKER,
-      },
-      {
-        binding: "TEAK_API_INBOUND",
-        entrypoint: "InboundEmail",
-        service: LOCAL_TEAK_API_WORKER,
-      },
+      // The Worker itself, where the backend runs a file or AI op.
+      { binding: "CORE", entrypoint: "CoreOps", service: LOCAL_CORE_WORKER },
     ],
     images: { binding: "IMAGES" },
     triggers: { crons: deployed.triggers.crons },
     vars: {
-      FILES_PUBLIC_ORIGIN: coreWorkerOrigin(ports),
+      FILES_BASE: coreWorkerOrigin(ports),
       FILES_SIGNING_SECRET: E2E_FILES_SIGNING_SECRET,
       INBOUND_EMAIL_DOMAIN: "in.teakvault.com",
       API_PUBLIC_HOST: new URL(urls.appOrigin).hostname,
       MEDIA_RENDERER_INSTANCES: "1",
       LINK_FETCHER_INSTANCES: "1",
+      MINIMUM_APPLE_APP_VERSION: deployed.vars.MINIMUM_APPLE_APP_VERSION,
+      MINIMUM_ANDROID_APP_VERSION: deployed.vars.MINIMUM_ANDROID_APP_VERSION,
+      TEAK_DEV_APP_URL: backend.appOrigin,
+      WORKOS_CLIENT_ID: backend.workos.clientId,
+      WORKOS_API_BASE_URL: backend.workos.apiBaseUrl,
+      // The emulator's key: never a real WorkOS key in a local config.
+      WORKOS_API_KEY: backend.workos.apiKey,
+      // nosemgrep: codacy.yaml.security.hard-coded-tokens
+      TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
       ...(options.remote ? { AI_GATEWAY_ID: DEV_AI_GATEWAY } : {}),
-    },
+    } as Record<string, string>,
   };
   const fakeAi = {
     name: FAKE_AI_WORKER,
@@ -270,28 +314,70 @@ export interface RunningCoreWorker {
   origin: string;
 }
 
+/** What starting the Worker runs and where it keeps state; tests pass fakes. */
+export interface CoreWorkerRuntime {
+  runCommand: typeof runCommand;
+  spawn: typeof spawn;
+  stateRoot: string;
+}
+
+const RUNTIME: CoreWorkerRuntime = { runCommand, spawn, stateRoot: STATE_ROOT };
+
 /**
- * Starts the local Core Worker and the fake services' Worker beside it. An
- * E2E run starts from empty state; a dev run keeps it, beside the dev vault.
+ * Applies the D1 migrations to the local database, then starts the local
+ * Core Worker and the fake services' Worker beside it. An E2E run starts
+ * from empty state; a dev run keeps it. Resolves once `wrangler dev` is
+ * spawned; wait for `/__health` to know it answers.
  */
-export const startCoreWorker = (
+export const startCoreWorker = async (
   ports: StackPorts,
   log: NodeJS.WritableStream,
   options: CoreWorkerOptions,
-  env: NodeJS.ProcessEnv = process.env
-): RunningCoreWorker => {
-  const stateDir = coreWorkerStateDir(options.kind);
+  backend: BackendOptions,
+  env: NodeJS.ProcessEnv = process.env,
+  runtime: CoreWorkerRuntime = RUNTIME
+): Promise<RunningCoreWorker> => {
+  const stateDir = join(runtime.stateRoot, options.kind);
   if (options.kind === "e2e") {
     rmSync(stateDir, { force: true, recursive: true });
   }
   mkdirSync(stateDir, { recursive: true });
   mkdirSync(WRANGLER_REGISTRY, { recursive: true });
-  const { fakeAi, worker } = coreWorkerConfigs(ports, options);
+  const { fakeAi, worker } = coreWorkerConfigs(ports, backend, options);
   const workerConfig = join(stateDir, "wrangler.json");
   const fakeAiConfig = join(stateDir, "fake-ai.wrangler.json");
+  const persist = join(stateDir, "state");
   writeFileSync(workerConfig, `${JSON.stringify(worker, null, 2)}\n`);
   writeFileSync(fakeAiConfig, `${JSON.stringify(fakeAi, null, 2)}\n`);
-  const child = spawn(
+
+  const migrated = await runtime.runCommand(
+    [
+      "bunx",
+      "wrangler",
+      "d1",
+      "migrations",
+      "apply",
+      "GLOBAL_DB",
+      "--local",
+      "--config",
+      workerConfig,
+      "--persist-to",
+      persist,
+    ],
+    { cwd: WORKER_DIR, env: localWranglerEnv(env), timeoutMs: 120_000 }
+  );
+  log.write(migrated.stdout);
+  log.write(migrated.stderr);
+  if (migrated.exitCode !== 0) {
+    throw new Error("The local D1 migrations failed; see the stack log");
+  }
+  // The stack stopped while the migrations ran; nothing would stop a Worker
+  // spawned now.
+  if (backend.signal?.aborted) {
+    throw new Error("the stack stopped before the Core Worker started");
+  }
+
+  const child = runtime.spawn(
     "bunx",
     [
       "wrangler",
@@ -309,15 +395,16 @@ export const startCoreWorker = (
       "--inspector-port",
       String(ports.coreWorkerInspector),
       "--persist-to",
-      join(stateDir, "state"),
+      persist,
       "--show-interactive-dev-session=false",
+      // `/__scheduled` runs a Cron Trigger tick on demand (the sweeps).
       "--test-scheduled",
     ],
     {
       cwd: WORKER_DIR,
       detached: true,
-      // teak-api finds it in this checkout's registry, and no other
-      // checkout's Workers do.
+      // Its Workers find each other in this checkout's registry, and no
+      // other checkout's Workers do.
       env: localWranglerEnv(env),
       stdio: ["ignore", "pipe", "pipe"],
     }

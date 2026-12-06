@@ -10,7 +10,7 @@ import {
   verifyHmacHex,
 } from "@teak/files-protocol";
 import { objectIsFrozen } from "../deletionGate";
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { throughImagesBinding } from "./imagesBinding";
 import { isSvgObject, MAX_SVG_SOURCE_BYTES } from "./svg";
 import { renderSvgToPng } from "./wasm";

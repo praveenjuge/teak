@@ -1,6 +1,5 @@
 import {
   type AnalyticsEventItem,
-  FILES_OP_PATH,
   parseCardObjectKey,
 } from "@teak/files-protocol";
 import { BACKEND_POSTHOG_LIB, createPostHogBatch } from "@teak/shared/posthog";
@@ -61,7 +60,7 @@ const sendException = async (
 };
 
 /**
- * Sends teak-api's queued analytics events in one `/batch/` request, as
+ * Sends the backend's queued analytics events in one `/batch/` request, as
  * backend events (`$lib: teak-backend`). A failed request is
  * tried once more; each event's UUID keeps PostHog from counting it twice.
  */
@@ -114,8 +113,6 @@ export const reportInternalOpError = (
   return sendException(env, ctx, error, {
     ...(cardId ? { "card.id": cardId } : {}),
     "files.op": op,
-    "http.method": "POST",
-    "http.path": FILES_OP_PATH,
     ...(objectKey ? { "object.key": bounded(objectKey) } : {}),
     ...(role ? { "object.role": role } : {}),
   });

@@ -207,11 +207,11 @@ const development = () =>
     "teak — zsh",
     `«r:~/teak» bun run dev --detach
 Starting the local stack in the background…
-Teak dev stack for this checkout (main): the web app on a local teak-api, Core Worker
-and WorkOS emulator.
+Teak dev stack for this checkout (main): the web app on a local Core Worker and
+WorkOS emulator.
   Running at «f:http://localhost:3000». Stop it with «p:bun run dev --stop».
   Sign in as «p:dev+you@example.org» (WorkOS emulator); its vault is seeded with sample cards.
-  Ports: web 3000, teak-api 4104, Core Worker 4102, docs 3001, extension 3003.
+  Ports: web 3000, Core Worker 4102 (the API at /api), docs 3001, extension 3003.
 
 «r:~/teak» bun run doctor
   «g:✓» node-version: Node matches the pinned version
@@ -434,7 +434,7 @@ const connector = (label: string) =>
 const architecture = () => `
   <div class="diagram">
     <h2>How Teak fits together</h2>
-    <p>Every app talks to teak-api; the Core Worker handles files, background work and email.</p>
+    <p>Every app talks to the Core Worker: its backend keeps each account, and the same Worker handles files, background work and email.</p>
     <div class="body">
     <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px">
       ${[
@@ -456,14 +456,14 @@ const architecture = () => `
       ${node("key", "WorkOS AuthKit", "Sign-in for every surface, in every environment")}
       <div class="node accent" style="padding:24px 26px">
         <div class="ic">${icon("database", 24)}</div>
-        <div><strong>teak-api</strong><span>Hono, Drizzle and a SQLite Durable Object per account with D1 for shared tables: the app API, the REST API and MCP server, the workflow dispatch outbox and keyword search</span></div>
+        <div><strong>Core Worker · backend</strong><span>Hono, Drizzle and a SQLite Durable Object per account with D1 for shared tables: the app API, the REST API and MCP server, the workflow dispatch outbox and keyword search</span></div>
       </div>
       ${node("mail", "Email Routing", "Save by email: mail to save@ reaches the Core Worker")}
     </div>
-    ${connector("Workflow dispatch · signed workflow gateway")}
+    ${connector("Workflow dispatch · the vault's workflow gateway")}
     <div class="node" style="padding:22px 26px;border-color:oklch(0.75 0.12 60 / 0.6);background:oklch(0.8 0.12 70 / 0.06)">
       <div class="ic" style="background:oklch(0.8 0.12 70 / 0.18)">${icon("cloud", 24)}</div>
-      <div style="flex:1"><strong>Core Worker</strong><span>Card-processing Workflows, uploads, imports, exports, save by email and the API edge proxy</span>
+      <div style="flex:1"><strong>Core Worker · background work</strong><span>Card-processing Workflows, uploads, imports, exports, save by email and the API edge proxy</span>
         <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">${[
           "R2 files",
           "Workers AI",
@@ -483,7 +483,7 @@ const architecture = () => `
 
 const STEPS = [
   ["Operation", "packages/shared/publicApiContract.ts"],
-  ["teak-api handler", "apps/api-worker/src/reads/v1 · writes/v1"],
+  ["Backend handler", "apps/core-worker/src/backend/reads/v1 · writes/v1"],
   ["OpenAPI operation", "packages/shared/publicApiOpenApi/"],
   ["MCP tool", "packages/shared/mcp/catalog.ts"],
   ["SDK method", "packages/sdk/src/index.ts"],
@@ -520,13 +520,13 @@ const selfHosting = () => `
     <div class="body">
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px">
       ${node("globe", "Web app", "<code>apps/web</code> on Cloudflare Workers<br><i class='tag req'>Required</i>")}
-      ${node("database", "teak-api", "Data, the app API, REST API and MCP<br><i class='tag req'>Required</i>", "accent")}
+      ${node("database", "Core Worker", "Your data, the app API, REST API and MCP<br><i class='tag req'>Required</i>", "accent")}
       ${node("key", "WorkOS AuthKit", "Email and password, plus Google or Apple<br><i class='tag req'>Required</i>")}
     </div>
-    ${connector("Workflow dispatch · signed URLs for files")}
+    ${connector("In the same Worker")}
     <div class="node" style="padding:24px 26px">
       <div class="ic">${icon("cloud", 24)}</div>
-      <div style="flex:1"><strong>Core Worker on Cloudflare Workers Paid</strong>
+      <div style="flex:1"><strong>Files and AI on Cloudflare Workers Paid</strong>
         <span>File storage in R2, thumbnails, screenshots, media processing, AI tags and summaries, and search by meaning</span>
         <i class="tag req">Required for files and AI</i></div>
     </div>
@@ -554,9 +554,9 @@ const LAYERS = [
     "apps/core-worker/src",
   ],
   [
-    "teak-api reads, writes and the workflow gateway",
+    "Backend reads, writes and the workflow gateway",
     "bun test on a bun:sqlite vault and D1",
-    "apps/api-worker/src",
+    "apps/core-worker/src/backend",
   ],
   ["Pure functions", "bun test", "beside the code"],
 ];

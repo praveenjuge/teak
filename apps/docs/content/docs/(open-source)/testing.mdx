@@ -18,8 +18,8 @@ A test earns its place only if it fails when the behavior it names breaks. If br
 | What changed | Test with | Where it lives | Run it |
 | --- | --- | --- | --- |
 | Pure function (parsers, formatters, URL rules) | `bun test` | the workspace's test directory ([table below](#where-files-go)) | `bun test <path>` |
-| teak-api reads, writes, the outbox, sweeps and the workflow gateway | `bun test` on a `bun:sqlite` vault and D1, with the helpers in `apps/api-worker/src/test/` | beside the code in `apps/api-worker/src/**` | `bun run --cwd apps/api-worker test` |
-| Core Worker Workflow behavior only the real engine decides (retries, `NonRetryableError`, what reaches `run()` after a failed step) | `bun test` with Wrangler's `createTestHarness` and a local server standing in for teak-api's workflow gateway | `apps/core-worker/src/**`, like `src/workflows/cardProcessing/engine.test.ts` | `bun test <path>` in `apps/core-worker` |
+| Backend reads, writes, the outbox, sweeps and the workflow gateway | `bun test` on a `bun:sqlite` vault and D1, with the helpers in `apps/core-worker/src/backend/test/` | beside the code in `apps/core-worker/src/backend/**` | `bun run --cwd apps/core-worker test` |
+| Core Worker Workflow behavior only the real engine decides (retries, `NonRetryableError`, what reaches `run()` after a failed step) | `bun test` with Wrangler's `createTestHarness` and a local server standing in for the workflow gateway | `apps/core-worker/src/**`, like `src/workflows/cardProcessing/engine.test.ts` | `bun test <path>` in `apps/core-worker` |
 | Web React UI (components, hooks, screens, lib) | `bun test` + `renderToStaticMarkup` | a `__tests__` folder beside the code, e.g. `apps/web/src/components/cards/__tests__/` | `bun run --cwd apps/web test` |
 | A real browser flow or a cross-surface journey (web, API, CLI, MCP) | [e2e](https://e2e.tester.army/docs) against the local stack and the WorkOS emulator | `packages/tests/src/web/` for web surfaces, `packages/tests/src/journey/` for journeys | `bun run --cwd packages/tests e2e` ([End-to-end suite](#end-to-end-suite)) |
 
@@ -32,10 +32,10 @@ A test outside these paths never runs.
 | Workspace | Test files |
 | --- | --- |
 | `packages/shared` | `__tests__/**/*.test.ts`, mirroring the source folders (`search/x.ts` → `__tests__/search/x.test.ts`) |
-| `apps/api-worker` | `src/**/*.test.ts`, beside the code |
 | `apps/web` | `src/**/*.test.{ts,tsx}` (Bun with happy-dom, `--parallel`), in the `__tests__` folder beside the code; `src/__tests__` holds route and wiring tests. Server route logic lives in plain functions (`src/lib/share/shareActionRoute.ts`, `src/server/`) that tests call. |
 | `packages/tests` | `src/**/*.e2e.ts` (e2e; each `e2e*.config.ts` names the directories it runs), `src/**/*.test.ts` (Bun) |
-| `apps/cli`, `apps/core-worker`, `packages/files-protocol`, `packages/sdk` | `src/**` |
+| `apps/core-worker` | `src/**/*.test.ts` beside the code (the backend's in `src/backend`), `container/src` and `fetcher/src` |
+| `apps/cli`, `packages/files-protocol`, `packages/sdk` | `src/**` |
 | `apps/raycast` | `src/__tests__/**` |
 | `apps/extension` | `__tests__/**` |
 | `packages/i18n` | `src/__tests__/**`. The catalog check is `scripts/repo/i18n-catalog.test.ts`. |
@@ -79,7 +79,7 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 
 ## Reuse before you write
 
-- **teak-api:** `apps/api-worker/src/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the Core Worker), `readCalls.ts` and `writeCalls.ts` (app API and `/v1` calls). Save cards through the write path (`src/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/writes/cards/derived.ts` into it.
+- **Backend:** `apps/core-worker/src/backend/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the Core Worker), `readCalls.ts` and `writeCalls.ts` (app API and `/v1` calls). Save cards through the write path (`src/backend/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/backend/writes/cards/derived.ts` into it.
 - **End-to-end:** `packages/tests/src/helpers/` has `app.ts` (sign-up, sign-in, API keys, deletion), `emulator.ts` (WorkOS users, codes, tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts`, `cli.ts` and `mcp.ts`; headless WorkOS sessions come from `scripts/lib/workos-test-session.ts`.
 - **Raycast:** `createRaycastApiMock` in `apps/raycast/src/__tests__/raycastApiMock.ts`.
 
@@ -95,11 +95,10 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 `packages/tests` holds [e2e](https://e2e.tester.army/docs) journeys across the web app, REST API, CLI and MCP server. They run against the local stack in `scripts/dev/local-stack/`, the one `bun run dev` uses ([The local stack](/docs/development#the-local-stack)), started with empty data every run:
 
 - the official WorkOS emulator ([`@workos/emulate`](https://www.npmjs.com/package/@workos/emulate)), standing in for hosted AuthKit,
-- [teak-api](/docs/architecture#teak-api-appsapi-worker) under `wrangler dev` in local mode (`scripts/dev/teak-api.ts`), the only backend,
-- the Core Worker under `wrangler dev` in local mode (`scripts/dev/local-stack/coreWorker.ts`, with the Workflows, queues and Cron Triggers of `apps/core-worker/wrangler.jsonc`), on Miniflare's Workflows, Queues, R2, KV and Analytics Engine,
+- the [Core Worker](/docs/architecture#core-worker-appscore-worker), the only backend, under `wrangler dev` in local mode (`scripts/dev/local-stack/coreWorker.ts`, with the Workflows, queues and Cron Triggers of `apps/core-worker/wrangler.jsonc`), on Miniflare's D1, Durable Objects, Workflows, Queues, R2, KV and Analytics Engine,
 - the web app, built once in development mode and served by `vite preview`, so parallel browsers never wait on Vite compiling a route.
 
-It needs no secrets, model or API key: every WorkOS value and the Core Worker's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, the emulator 4100/4101 and the Core Worker 4102 (its inspector on 4103), and teak-api 4104 (its inspector on 4105); each linked worktree uses its own ports.
+It needs no secrets, model or API key: every WorkOS value and the Core Worker's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, the emulator 4100/4101 and the Core Worker 4102 (its inspector on 4103); each linked worktree uses its own ports.
 
 ### Run it
 
@@ -113,7 +112,7 @@ bun run --cwd packages/tests e2e
 
 `e2e` checks the pinned runtimes and packages, starts the stack, warms it up (`e2e.warmup.config.ts`), builds the browser extension against the stack, runs the Chromium suite (`e2e.config.ts`), the extension suite (`e2e.extension.config.ts`) and the WebKit half of the matrix (`e2e.webkit.config.ts`), and stops everything. Pass `e2e run` arguments to narrow it, such as `bun run --cwd packages/tests e2e src/journey/03-api.e2e.ts` or `bun run --cwd packages/tests e2e -- --grep editor`.
 
-Save by email's spec goes through the local Core Worker's email handler (wrangler's `/cdn-cgi/local/email`). `seedScenario` (`src/helpers/seed.ts`) fills an account's vault through teak-api's local-only `/internal/dev/seed` route.
+Save by email's spec goes through the local Core Worker's email handler (wrangler's `/cdn-cgi/local/email`). `seedScenario` (`src/helpers/seed.ts`) fills an account's vault through the backend's local-only `/internal/dev/seed` route.
 
 To iterate, keep the stack up in one terminal and run e2e in another:
 
@@ -149,7 +148,7 @@ Files in a suite run in parallel and share nothing. Tests inside a file run in o
 
 ### How the stack is wired
 
-`scripts/dev/teak-api.ts` writes teak-api's local config from `apps/api-worker/wrangler.jsonc`, with the emulator's `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and `WORKOS_API_BASE_URL`, and service bindings pointed at the local Core Worker. The web app gets its emulator settings (no API key: it's a public client), including `WORKOS_API_HOSTNAME`, `WORKOS_API_PORT` and `WORKOS_API_HTTPS`, in `apps/web/dist/server/.dev.vars`, which `vite preview` reads instead of `apps/web/.env.local`.
+`scripts/dev/local-stack/coreWorker.ts` writes the Core Worker's local config from `apps/core-worker/wrangler.jsonc`, with the emulator's `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` and `WORKOS_API_BASE_URL`, and applies the local D1 migrations before the Worker starts. The web app gets its emulator settings (no API key: it's a public client), including `WORKOS_API_HOSTNAME`, `WORKOS_API_PORT` and `WORKOS_API_HTTPS`, in `apps/web/dist/server/.dev.vars`, which `vite preview` reads instead of `apps/web/.env.local`.
 
 The emulator runs with:
 

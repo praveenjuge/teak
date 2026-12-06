@@ -2,13 +2,13 @@
 
 Last reviewed: 2026-12-06
 
-Each account's data lives in its vault, one SQLite Durable Object on teak-api
-(`apps/api-worker/src/vault/userVault.ts`). Two ways get one account's vault
+Each account's data lives in its vault, one SQLite Durable Object on the Core
+Worker (`apps/core-worker/src/backend/vault/userVault.ts`). Two ways get one account's vault
 back:
 
 - **Point-in-time recovery (PITR)**: any second in the last 30 days, always on.
 - **Nightly backup**: at 01:00 UTC the sweep runs `backupVault` in every vault
-  with a card (`apps/api-worker/src/vault/backup.ts`), writing gzipped NDJSON
+  with a card (`apps/core-worker/src/backend/vault/backup.ts`), writing gzipped NDJSON
   to the private R2 bucket `teak-vault-backups` at
   `vaults/<teakUserId>/<time>-<random>.ndjson.gz`. A lifecycle rule deletes
   each after 30 days; account deletion deletes the account's backups. A failed
@@ -20,7 +20,7 @@ rebuilt from the vault's embedding ledger.
 
 ## Check that the nightly backup runs
 
-Run these from `apps/api-worker` with Wrangler's login, or with `cf`.
+Run these from `apps/core-worker` with Wrangler's login, or with `cf`.
 
 1. The newest `backupVault` run has `finished_at` set and `failed` at 0:
 
@@ -50,13 +50,13 @@ A restore replaces the account's whole vault. Only restore with Praveen's OK,
 and tell him what you will restore to.
 
 1. Put an admin token (a random value in a file outside the repository) on
-   teak-api:
+   the Core Worker:
 
    ```bash
-   cf workers secrets update TEAK_API_ADMIN_TOKEN --worker teak-api --type secret_text --text "$(cat <file>)"
+   cf workers secrets update TEAK_API_ADMIN_TOKEN --worker core-worker --type secret_text --text "$(cat <file>)"
    ```
 
-   Then set `ORIGIN=https://teak-api.praveenjuge.workers.dev` and
+   Then set `ORIGIN=https://teakvault.com/api` and
    `AUTH="Authorization: Bearer $(cat <file>)"` in your shell.
 
 2. Restore it one of two ways.
@@ -81,7 +81,7 @@ and tell him what you will restore to.
 
    It answers rows per table, `skippedTables`, `droppedColumns`, `embeddings`
    and `undo`. 409 `REFUSED` names why it won't use a backup (another
-   account's, missing, cut short, or from a newer teak-api). A 500 is the
+   account's, missing, cut short, or from a newer backend). A 500 is the
    bucket failing; retry.
 
    Both refuse (409) an account being deleted. Both re-embed every restored
@@ -102,7 +102,7 @@ and tell him what you will restore to.
 5. Delete the token, and trash its file:
 
    ```bash
-   cf workers secrets delete TEAK_API_ADMIN_TOKEN --worker teak-api --force
+   cf workers secrets delete TEAK_API_ADMIN_TOKEN --worker core-worker --force
    ```
 
 ## What a restore doesn't change
@@ -118,10 +118,10 @@ and tell him what you will restore to.
 ## Local proof
 
 The local stack binds a local `teak-vault-backups`, so the backup routes work
-with the local admin token (`scripts/lib/teak-api-local.ts`). PITR doesn't run
+with the local admin token (`scripts/lib/local-backend.ts`). PITR doesn't run
 locally (an all-zero `bookmark`, a no-op `restore`). To run the nightly
 sweep, send a 01:00 UTC tick:
 
 ```bash
-curl -sS -X POST "http://127.0.0.1:<teak-api port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-api-local" -H "Content-Type: application/json" --data '{"cron":"*/15 * * * *","scheduled_time":1796605205000}'
+curl -sS -X POST "http://127.0.0.1:<Core Worker port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-core-local" -H "Content-Type: application/json" --data '{"cron":"*/15 * * * *","scheduled_time":1796605205000}'
 ```

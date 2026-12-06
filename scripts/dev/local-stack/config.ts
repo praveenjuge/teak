@@ -3,13 +3,7 @@ import type { WorktreePorts } from "../worktree-env.ts";
 
 export type StackPorts = Pick<
   WorktreePorts,
-  | "emulator"
-  | "emulatorUpstream"
-  | "coreWorker"
-  | "coreWorkerInspector"
-  | "teakApi"
-  | "teakApiInspector"
-  | "web"
+  "emulator" | "emulatorUpstream" | "coreWorker" | "coreWorkerInspector" | "web"
 >;
 
 export const EMULATOR_CLIENT_ID = "client_01TEAKE2EEMULATOR";
@@ -20,21 +14,17 @@ export const EMULATOR_COOKIE_PASSWORD =
 export const coreWorkerOrigin = (ports: Pick<StackPorts, "coreWorker">) =>
   `http://127.0.0.1:${ports.coreWorker}`;
 
-/** teak-api in workerd: the backend every client of the stack calls. */
-export const teakApiOrigin = (ports: Pick<StackPorts, "teakApi">) =>
-  `http://127.0.0.1:${ports.teakApi}`;
-
 /**
- * The local Core Worker's edge proxy, where the native apps call the app API
- * as they do teakvault.com/api. It forwards to teak-api, and answers on the
- * web app's host name (its API_PUBLIC_HOST), so it is reached as `localhost`.
+ * The API every client of the stack calls: the local Core Worker's edge
+ * proxy, as teakvault.com/api. It answers on the web app's host name (its
+ * API_PUBLIC_HOST), so it is reached as `localhost`.
  */
 export const edgeApiUrl = (ports: Pick<StackPorts, "coreWorker">) =>
   `http://localhost:${ports.coreWorker}/api`;
 
 export const stackUrls = (ports: StackPorts): Required<StackUrls> => ({
   appOrigin: `http://localhost:${ports.web}`,
-  apiOrigin: teakApiOrigin(ports),
+  apiOrigin: edgeApiUrl(ports),
   emulatorOrigin: `http://localhost:${ports.emulator}`,
 });
 

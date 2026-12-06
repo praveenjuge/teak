@@ -6,10 +6,9 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    // responseTypes.test.ts checks teak-api's serializers, whose vault
-    // imports its generated migrations.js.
-    "allowJs": true,
     "types": ["bun", "node"]
   },
-  "include": ["src", "build.ts"]
+  "include": ["src", "build.ts"],
+  // Checked against the Workers runtime's types (tsconfig.api-types.json).
+  "exclude": ["src/responseTypes.check.ts"]
 }

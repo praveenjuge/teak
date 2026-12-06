@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildFilesOpSigningPayload,
-  CARD_EMBEDDING_MODEL,
-  FILES_PROTOCOL_VERSION,
-  hmacSha256Hex,
-  sha256Hex,
-} from "@teak/files-protocol";
-import { type FilesOpsEnv, handleInternalOp } from "../ops";
+import { CARD_EMBEDDING_MODEL } from "@teak/files-protocol";
+import type { FilesOpsEnv } from "../ops";
+import { runOp as runOpInProcess } from "../test/opsHarness";
 
 const SECRET = "test-secret";
 const NAMESPACE = "teak_user_a";
@@ -123,34 +118,13 @@ const runOp = async (
   op: string,
   params: Record<string, unknown>
 ) => {
-  const body = JSON.stringify({ op, params, version: FILES_PROTOCOL_VERSION });
-  const requestId = crypto.randomUUID();
-  const expiresAt = String(Math.floor(Date.now() / 1000) + 600);
-  const response = await handleInternalOp(
-    new Request("https://files.teakvault.com/__ops/v1", {
-      body,
-      headers: {
-        "x-teak-expires-at": expiresAt,
-        "x-teak-request-id": requestId,
-        "x-teak-signature": await hmacSha256Hex(
-          SECRET,
-          buildFilesOpSigningPayload({
-            bodySha256: await sha256Hex(body),
-            expiresAt,
-            requestId,
-          })
-        ),
-      },
-      method: "POST",
-    }),
-    env
-  );
+  const { body, status } = await runOpInProcess(env, op, params);
   return {
-    body: (await response.json()) as {
+    body: body as {
       data?: Record<string, unknown>;
       error?: { code: string; retryable: boolean };
     },
-    status: response.status,
+    status,
   };
 };
 

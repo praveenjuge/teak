@@ -1,9 +1,7 @@
 import {
   FILES_PROTOCOL_VERSION,
   type FilesErrorCode,
-  type FilesNetworkOp,
   FilesOpError,
-  signFilesOpRequest,
 } from "@teak/files-protocol";
 import type { FilesOp } from "../opSpecs";
 import { answerResponse, type FilesOpsEnv, runFilesOp } from "../ops";
@@ -42,26 +40,7 @@ export const runOp = async (
   return { body: envelope as OpTestResult["body"], status };
 };
 
-/** A request to the network op route, signed the way teak-api signs it. */
-export const signedOpRequest = async (
-  op: FilesNetworkOp | (string & {}),
-  params: Record<string, unknown>,
-  { origin = TEST_ORIGIN, secret = TEST_SECRET } = {}
-): Promise<Request> => {
-  const signed = await signFilesOpRequest({
-    base: origin,
-    op: op as FilesNetworkOp,
-    params,
-    secret,
-  });
-  return new Request(signed.url, {
-    body: signed.body,
-    headers: signed.headers,
-    method: signed.method,
-  });
-};
-
-/** An op for `handleOp`: the Worker-internal ops have no network route. */
+/** An op for `handleOp`. */
 export interface OpCall {
   op: FilesOp | (string & {});
   params: unknown;
@@ -72,10 +51,11 @@ export const opCall = (op: OpCall["op"], params: unknown): OpCall => ({
   params,
 });
 
-/** Runs an op in process and answers as the network route would. */
+/** Runs an op in process and answers as an HTTP response. */
 export const handleOp = async (
   call: OpCall | Promise<OpCall>,
-  env: FilesOpsEnv
+  env: FilesOpsEnv,
+  ctx?: Pick<ExecutionContext, "waitUntil">
 ): Promise<Response> => {
   const { op, params } = await call;
   return answerResponse(
@@ -83,7 +63,8 @@ export const handleOp = async (
       env,
       crypto.randomUUID(),
       { op: op as FilesOp, params, version: FILES_PROTOCOL_VERSION },
-      TEST_ORIGIN
+      TEST_ORIGIN,
+      ctx
     )
   );
 };

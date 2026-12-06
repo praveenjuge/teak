@@ -1,11 +1,11 @@
 ---
 name: teak-core-worker
-description: Change or debug Teak's Cloudflare Core Worker in apps/core-worker. Use for Save by email, Workflows, Queues, Durable Objects, Containers, R2, KV, Workers AI, Vectorize, the API/MCP edge proxy, either Wrangler config, or a card-processing, import, export or deletion run.
+description: Change or debug Teak's Cloudflare Core Worker in apps/core-worker, which is also the backend. Use for the app API, the public API and MCP server, D1 and the per-account vaults, Save by email, Workflows, Queues, Durable Objects, Containers, R2, KV, Workers AI, Vectorize, the API/MCP edge proxy, either Wrangler config, or a card-processing, import, export or deletion run.
 ---
 
 # Teak Core Worker
 
-Read the sections of `apps/core-worker/README.md` the task touches and "Rules every change keeps" in `apps/docs/content/docs/(open-source)/architecture.mdx`. Load the `wrangler`, `workers-best-practices` and `durable-objects` skills as needed.
+Read the sections of `apps/core-worker/README.md` the task touches, "Rules every change keeps" and, for backend code in `src/backend`, "Core Worker (`apps/core-worker`)" in `apps/docs/content/docs/(open-source)/architecture.mdx`. Load the `wrangler`, `workers-best-practices` and `durable-objects` skills as needed.
 
 ## Invariants
 
@@ -15,6 +15,7 @@ Read the sections of `apps/core-worker/README.md` the task touches and "Rules ev
 - `apps/core-worker/development/wrangler.jsonc` binds only development resources, never production buckets, indexes, routes or secrets.
 - Anything added to `wrangler.jsonc` also goes in `apps/core-worker/self-host/wrangler.jsonc` in the same change, without account, route, resource ID or Teak values (`src/deployment.test.ts` enforces it).
 - After a Wrangler config change run `bun run cf-typegen`; never hand-edit `worker-configuration.d.ts`.
+- After a D1 or vault schema change run `bun run db:generate` and commit `migrations/`; never edit a shipped migration.
 
 ## Prove the change
 

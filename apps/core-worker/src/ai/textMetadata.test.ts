@@ -1,5 +1,5 @@
 import { describe, expect, mock, spyOn, test } from "bun:test";
-import { type FilesOpsEnv, handleInternalOp } from "../ops";
+import type { FilesOpsEnv } from "../ops";
 import { handleOp, opCall } from "../test/opsHarness";
 import { FakeBucket } from "../test/testsupport";
 
@@ -25,18 +25,6 @@ describe("signed text/link metadata", () => {
     expect(run.mock.calls[0][2]).toEqual({
       gateway: { collectLog: false, id: "teak-files", skipCache: true },
     });
-  });
-  test("does not run AI for unsigned requests", async () => {
-    const run = mock(async () => result);
-    const response = await handleInternalOp(
-      new Request("https://files.teakvault.com/__ops/v1", {
-        method: "POST",
-        body: "{}",
-      }),
-      env(run)
-    );
-    expect(response.status).toBe(401);
-    expect(run).toHaveBeenCalledTimes(0);
   });
   test("a provider failure keeps the prompt out of the response and the logs", async () => {
     const prompt = "Private diary entry 7c1d";

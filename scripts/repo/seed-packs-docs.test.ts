@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEV_SEED_PACKS } from "../../apps/api-worker/src/devSeed/packs";
+import { DEV_SEED_PACKS } from "../../apps/core-worker/src/backend/devSeed/packs";
 
 const GUIDE = join(
   import.meta.dir,

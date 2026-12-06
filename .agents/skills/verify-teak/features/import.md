@@ -53,7 +53,7 @@ Steps:
 
 ## Gotchas
 
-- A new import mode needs teak-api (checks the mode) and the Core Worker (parses) deployed, Core Worker first.
+- A new import mode needs the Core Worker deployed: the backend checks the mode and the Workflow parses it.
 - `bun test apps/core-worker/src/archives` runs the parsers.
 - Rows count like a spreadsheet (header is row 1).
 - Free plan stops at 200 cards and slows after 30: use an account with room.

@@ -21,8 +21,6 @@ export interface WorktreePorts {
   namespace: string;
   namespaced: boolean;
   siteUrl: string;
-  teakApi: number;
-  teakApiInspector: number;
   web: number;
 }
 
@@ -47,8 +45,6 @@ export const stackPorts = (ports: WorktreePorts): number[] => [
   ports.emulatorUpstream,
   ports.coreWorker,
   ports.coreWorkerInspector,
-  ports.teakApi,
-  ports.teakApiInspector,
 ];
 
 // Slots that would reuse a main checkout port, a port macOS keeps open for
@@ -96,8 +92,6 @@ export const slotPorts = (slot: number): WorktreePorts => {
     emulatorUpstream: web + 21,
     coreWorker: web + 22,
     coreWorkerInspector: web + 23,
-    teakApi: web + 24,
-    teakApiInspector: web + 25,
     siteUrl: `http://localhost:${web}`,
   };
 };

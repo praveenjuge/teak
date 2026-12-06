@@ -8,14 +8,18 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/shared/**",
-        "$TURBO_ROOT$/apps/api-worker/src/**"
+        "$TURBO_ROOT$/apps/core-worker/src/**",
+        "$TURBO_ROOT$/apps/core-worker/migrations/**",
+        "$TURBO_ROOT$/apps/core-worker/worker-configuration.d.ts"
       ]
     },
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/shared/**",
-        "$TURBO_ROOT$/apps/api-worker/src/**"
+        "$TURBO_ROOT$/apps/core-worker/src/**",
+        "$TURBO_ROOT$/apps/core-worker/migrations/**",
+        "$TURBO_ROOT$/apps/core-worker/worker-configuration.d.ts"
       ]
     }
   }

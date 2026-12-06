@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// The local stack (the WorkOS emulator, the Core Worker and teak-api under
-// `wrangler dev`, and the web app), started for this checkout. `bun run dev`
+// The local stack (the WorkOS emulator, the Core Worker under `wrangler
+// dev`, and the web app), started for this checkout. `bun run dev`
 // runs it with `--dev` (kept between runs, with a seeded dev account);
 // packages/tests runs the E2E suite against a fresh one.
 import { join } from "node:path";

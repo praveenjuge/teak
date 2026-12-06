@@ -4,7 +4,7 @@ import {
   type FilesFinalizeImageResult,
   imageTypeForExtension,
 } from "@teak/files-protocol";
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { OpFailure } from "../opFailure";
 import { inspectImageContainer } from "./imageContainer";
 import {

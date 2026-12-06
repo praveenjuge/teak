@@ -1,7 +1,6 @@
 export type EnvTarget =
   | "web"
   | "core-worker"
-  | "api-worker"
   | "extension"
   | "cli"
   | "raycast"

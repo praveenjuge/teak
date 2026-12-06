@@ -35,7 +35,7 @@ const fakeWorkflow = (
   return { binding: binding as unknown as Workflow, created, terminated };
 };
 
-describe("dispatchItems for a teak-api vault", () => {
+describe("dispatchItems for a backend vault", () => {
   test("starts runs that call back the vault", async () => {
     const cards = fakeWorkflow();
     const result = await dispatchItems(

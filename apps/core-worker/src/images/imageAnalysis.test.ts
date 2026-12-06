@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { FakeBucket, makePng } from "../test/testsupport";
 import { analyzeImage } from "./imageAnalysis";
 

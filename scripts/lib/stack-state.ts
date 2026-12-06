@@ -20,7 +20,7 @@ import { dirname, join } from "node:path";
 import type { WorktreePorts } from "../dev/worktree-env.ts";
 
 export interface StackUrls {
-  /** teak-api in workerd, the backend every client calls (`/v1/healthz`). */
+  /** The Core Worker's API, which every client calls (`/v1/healthz`). */
   apiOrigin: string;
   appOrigin: string;
   emulatorOrigin: string;

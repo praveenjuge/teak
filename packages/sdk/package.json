@@ -30,7 +30,7 @@
   "scripts": {
     "build": "bun --no-env-file run build.ts",
     "test": "bun test src --coverage --dots",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.api-types.json --noEmit"
   },
   "devDependencies": {
     "@teak/shared": "workspace:*",

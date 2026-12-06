@@ -17,9 +17,8 @@ runtime.FixedLengthStream ??= FixedLengthStream;
 runtime.caches ??= { default: cacheThatNeverHits };
 
 // The Workers runtime modules Bun cannot resolve. Workflow code only needs
-// NonRetryableError's name and the WorkflowEntrypoint base class; the
-// entrypoint teak-api calls (src/teakApiBackground.ts) only needs
-// WorkerEntrypoint's.
+// NonRetryableError's name and the WorkflowEntrypoint base class. Tests reach
+// a vault through a stub namespace, so DurableObject only has to exist.
 
 class NonRetryableError extends Error {
   constructor(message: string, name = "NonRetryableError") {
@@ -38,10 +37,12 @@ class WorkflowEntrypoint<Env = unknown> {
 }
 
 mock.module("cloudflare:workflows", () => ({ NonRetryableError }));
-// A service binding's entrypoint: the same `ctx` and `env` fields.
+// The same `ctx` and `env` fields.
 class WorkerEntrypoint<Env = unknown> extends WorkflowEntrypoint<Env> {}
+class DurableObject<Env = unknown> extends WorkflowEntrypoint<Env> {}
 
 mock.module("cloudflare:workers", () => ({
+  DurableObject,
   WorkerEntrypoint,
   WorkflowEntrypoint,
 }));

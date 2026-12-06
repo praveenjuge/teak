@@ -5,8 +5,8 @@ import { buildDevCommand, type DevArgs, parseDevArgs } from "./dev.ts";
 import { resolveWorktree } from "./worktree-env.ts";
 
 // The surfaces `bun run dev <target>` and `--all` run, under turbo, against
-// the local stack scripts/dev/dev.ts made sure is running: each finds
-// teak-api through the override it already reads.
+// the local stack scripts/dev/dev.ts made sure is running: each finds its
+// API through the override it already reads.
 
 const ROOT = join(import.meta.dir, "../..");
 

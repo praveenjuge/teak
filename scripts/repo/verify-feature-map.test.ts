@@ -7,7 +7,7 @@ import {
   readFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { DEV_SEED_PACKS } from "../../apps/api-worker/src/devSeed/packs";
+import { DEV_SEED_PACKS } from "../../apps/core-worker/src/backend/devSeed/packs";
 
 const ROOT = join(import.meta.dir, "../..");
 const SKILL = join(ROOT, ".agents/skills/verify-teak");

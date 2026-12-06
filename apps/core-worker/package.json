@@ -6,8 +6,10 @@
     "cf-typegen": "wrangler types",
     "cf-typegen:check": "wrangler types --check",
     "check": "bun run ../../scripts/cloudflare/check-cloudflare.ts",
-    "deploy": "wrangler deploy",
+    "db:generate": "drizzle-kit generate --config drizzle.global.config.ts && drizzle-kit generate --config drizzle.vault.config.ts",
+    "deploy": "wrangler d1 migrations apply teak-global --remote && wrangler deploy",
     "deploy:development": "wrangler deploy --config development/wrangler.jsonc",
+    "deploy:dry-run": "wrangler deploy --dry-run",
     "deploy:self-host": "bun --no-env-file run ../../scripts/cloudflare/self-host-deploy.ts",
     "dev:local": "wrangler dev --var POSTHOG_PROJECT_TOKEN:",
     "fetcher:live-check": "bun fetcher/scripts/live-check.ts",
@@ -17,23 +19,31 @@
   "dependencies": {
     "@cf-wasm/photon": "catalog:",
     "@cloudflare/puppeteer": "1.4.0",
+    "@hono/zod-openapi": "1.6.3",
     "@mozilla/readability": "^0.6.0",
+    "@polar-sh/sdk": "catalog:",
     "@resvg/resvg-wasm": "^2.6.2",
     "@streamparser/json": "^0.0.26",
     "@teak/files-protocol": "workspace:*",
+    "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "client-zip": "^2.4.5",
+    "drizzle-orm": "0.45.4",
     "fflate": "catalog:",
+    "hono": "^4.13.7",
     "htmlparser2": "catalog:",
+    "jose": "catalog:",
     "linkedom": "^0.18.14",
     "postal-mime": "2.7.3",
-    "turndown": "^7.2.4"
+    "turndown": "^7.2.4",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/probe-image-size": "^7.2.5",
     "@types/turndown": "^5.0.6",
-    "jose": "catalog:",
+    "drizzle-kit": "0.31.11",
     "probe-image-size": "7.4.0",
+    "standardwebhooks": "^1.0.0",
     "wrangler": "catalog:"
   }
 }

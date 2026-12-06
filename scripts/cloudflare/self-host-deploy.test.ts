@@ -10,7 +10,7 @@ import {
 } from "./self-host-deploy";
 
 const REQUIRED = {
-  FILES_PUBLIC_ORIGIN: "https://files.example.com",
+  FILES_BASE: "https://files.example.com",
 };
 
 describe("parseEnvFile", () => {
@@ -61,7 +61,7 @@ describe("planSelfHostDeploy", () => {
     expect(planSelfHostDeploy(REQUIRED)).toEqual({
       domains: ["files.example.com"],
       routes: [],
-      vars: { FILES_PUBLIC_ORIGIN: "https://files.example.com" },
+      vars: { FILES_BASE: "https://files.example.com" },
     });
   });
 
@@ -69,12 +69,12 @@ describe("planSelfHostDeploy", () => {
     expect(
       planSelfHostDeploy({
         ...REQUIRED,
-        FILES_PUBLIC_ORIGIN: "https://teak-core-worker.someone.workers.dev/",
+        FILES_BASE: "https://teak-core-worker.someone.workers.dev/",
       })
     ).toMatchObject({
       domains: [],
       vars: {
-        FILES_PUBLIC_ORIGIN: "https://teak-core-worker.someone.workers.dev",
+        FILES_BASE: "https://teak-core-worker.someone.workers.dev",
       },
     });
   });
@@ -83,12 +83,12 @@ describe("planSelfHostDeploy", () => {
     const plan = planSelfHostDeploy({
       ...REQUIRED,
       API_PUBLIC_HOST: "Example.com",
-      API_WORKOS_ISSUER: "https://example.authkit.app",
+      WORKOS_AUTHKIT_DOMAIN: "https://example.authkit.app",
     });
     expect(plan.routes).toEqual(API_ROUTE_PATHS.map((p) => `example.com${p}`));
     expect(plan.vars).toMatchObject({
       API_PUBLIC_HOST: "example.com",
-      API_WORKOS_ISSUER: "https://example.authkit.app",
+      WORKOS_AUTHKIT_DOMAIN: "https://example.authkit.app",
     });
   });
 
@@ -109,26 +109,23 @@ describe("planSelfHostDeploy", () => {
   });
 
   test.each([
-    [{}, "FILES_PUBLIC_ORIGIN"],
+    [{}, "FILES_BASE"],
     [
       { ...REQUIRED, TYPO_KEY: "x" },
       "Unknown keys in self-host/.env: TYPO_KEY",
     ],
-    [
-      { ...REQUIRED, FILES_PUBLIC_ORIGIN: "http://files.example.com" },
-      "FILES_PUBLIC_ORIGIN",
-    ],
-    [{ ...REQUIRED, API_PUBLIC_HOST: "example.com" }, "API_WORKOS_ISSUER"],
+    [{ ...REQUIRED, FILES_BASE: "http://files.example.com" }, "FILES_BASE"],
+    [{ ...REQUIRED, API_PUBLIC_HOST: "example.com" }, "WORKOS_AUTHKIT_DOMAIN"],
     [
       {
         ...REQUIRED,
         API_PUBLIC_HOST: "https://example.com",
-        API_WORKOS_ISSUER: "https://a.authkit.app",
+        WORKOS_AUTHKIT_DOMAIN: "https://a.authkit.app",
       },
       "API_PUBLIC_HOST",
     ],
     [
-      { ...REQUIRED, API_WORKOS_ISSUER: "https://a.authkit.app" },
+      { ...REQUIRED, WORKOS_AUTHKIT_DOMAIN: "https://a.authkit.app" },
       "only with API_PUBLIC_HOST",
     ],
     [

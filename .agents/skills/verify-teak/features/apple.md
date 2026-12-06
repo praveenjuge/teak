@@ -69,7 +69,7 @@ Steps:
 - **Palette colors.** "Sunset palette" → **Add color**: `zz12` "Enter a hex code, such as #FF5500"; `#ff6b6b` "#FF6B6B is already in this palette"; `8e44ad` → **Add**: "Added #8E44AD". Hold a swatch → **Remove color**: "Removed #FFA06B", **Undo** re-adds at the end. No **+** at 12, no Remove at one, neither in Trash; failure "Couldn't update the palette. Try again." AXe: `axe touch --down --up --delay 1.2`, `axe tap --tap-style physical`.
 - **iPhone Duo.** Start the iOS 27.1 "iPhone Duo" from Device Hub (`Xcode_27.2.app/Contents/Applications/DeviceHub.app`) **Start** (not `simctl boot`); build with Xcode 27.2. Closed: tabs down the right edge. Open: sidebar, 2 columns. Partly open: one column before the hinge, two after. Card Info under the card beside the sidebar. `screenshot --display=1` outer, `--display=3` inner; tap tiles, not `openurl`.
 - **UI tests.** `TEAK_IPHONE="<iPhone>" apps/apple/scripts/ui-tests.sh ios -only-testing:TeakUITests/LibraryFlowTests` (also `ipad`; `mac` needs UI automation).
-- **Update required.** `vars.MINIMUM_APPLE_APP_VERSION` = `99.0.0` in `.agents/.state/teak-api/e2e/wrangler.json`: "Update Teak" ("This version of Teak can no longer sync your cards. Update to keep using it.", **Update** → App Store). Restore from `apps/api-worker/wrangler.jsonc`: library returns. Equal to the build's version doesn't block.
+- **Update required.** `vars.MINIMUM_APPLE_APP_VERSION` = `99.0.0` in `.agents/.state/core-worker/e2e/wrangler.json`: "Update Teak" ("This version of Teak can no longer sync your cards. Update to keep using it.", **Update** → App Store). Restore from `apps/core-worker/wrangler.jsonc`: library returns. Equal to the build's version doesn't block.
 
 ## Gotchas
 

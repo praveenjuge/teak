@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
-import { type FilesOpsEnv, handleInternalOp } from "./ops";
+import type { FilesOpsEnv } from "./ops";
 import { handleOp, opCall } from "./test/opsHarness";
 import { FakeBucket } from "./test/testsupport";
 
@@ -88,17 +88,5 @@ describe("signed file operations", () => {
       envFor(bucket)
     );
     expect(changed.status).toBe(409);
-    const unsigned = await handleInternalOp(
-      new Request("http://localhost/__ops/v1", {
-        method: "POST",
-        body: JSON.stringify({
-          op: "index-import-source",
-          version: 1,
-          params: { sourceKey: key },
-        }),
-      }),
-      envFor(bucket)
-    );
-    expect(unsigned.status).toBe(401);
   });
 });

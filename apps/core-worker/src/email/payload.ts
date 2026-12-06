@@ -7,13 +7,13 @@ import {
 import type { Email } from "postal-mime";
 import type { SelectedAttachment } from "./attachments";
 
-// The request teak-api receives for a message.
+// The request the backend receives for a message.
 
 export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 /**
  * MAX_BODY_BYTES, or the default when unset or not a positive integer, and
- * never more than both bodies can carry within teak-api's request limit.
+ * never more than both bodies can carry within the backend's request limit.
  */
 export const maxBodyBytes = (configured: string | undefined): number => {
   const value = Number(configured);

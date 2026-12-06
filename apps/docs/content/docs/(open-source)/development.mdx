@@ -44,8 +44,8 @@ Start the stack with `bun run dev --detach` (it returns once ready and runs unti
 ## Access points
 
 - Web app: http://localhost:3000 (each git worktree gets its own ports; `bun run dev --status` prints them)
-- [teak-api](/docs/architecture#teak-api-appsapi-worker), serving the app API, `/v1` and `/mcp`: http://127.0.0.1:4104/v1/healthz
-- Docs (proxies `/api` and `/mcp` to the local teak-api): http://localhost:3001
+- The API on the [Core Worker](/docs/architecture#core-worker-appscore-worker), serving the app API, `/v1` and `/mcp`: http://localhost:4102/api/v1/healthz
+- Docs (proxies `/api` and `/mcp` to the local Core Worker): http://localhost:3001
 - iPhone, iPad and Mac app with its Safari extension: Xcode (`apps/apple`)
 - Android app: Gradle (`apps/android`)
 
@@ -100,16 +100,15 @@ A package the root `overrides` pins (React) has the same version in the catalog;
 
 `bun run dev` runs one stack per checkout from `scripts/dev/local-stack/`, the same one the [end-to-end suite](/docs/testing#end-to-end-suite) uses:
 
-- **teak-api** in workerd under `wrangler dev`, with its own D1 database and Durable Objects; every surface calls it.
-- **The Core Worker** in workerd: card processing, Save by email, files and the edge proxy (`/api/...`).
+- **The Core Worker** in workerd under `wrangler dev`, with its own D1 database and Durable Objects: the backend every surface calls at `/api`, card processing, Save by email and files.
 - **The WorkOS emulator**, which signs you in.
 - **The web app** under Vite.
 
-Both Workers reload when you save. Data lives in `.agents/.state/teak-api/dev` and `.agents/.state/core-worker/dev`; to start over, run `bun run dev --stop` and trash those two folders and `.agents/.state/local-dev-account.json`.
+The Worker reloads when you save. Its data lives in `.agents/.state/core-worker/dev`; to start over, run `bun run dev --stop` and trash that folder and `.agents/.state/local-dev-account.json`.
 
 ### Signing in
 
-The stack creates `dev+local-<checkout>@example.org` on the emulator, with its password in the ignored `.agents/.state/local-dev-account.json`, and seeds about 30 sample cards once (`apps/api-worker/src/devSeed`); `bun run dev --status` prints both. `bun run smoke:web` signs it in without a browser, and `scripts/lib/workos-test-session.ts` does the same for scripts.
+The stack creates `dev+local-<checkout>@example.org` on the emulator, with its password in the ignored `.agents/.state/local-dev-account.json`, and seeds about 30 sample cards once (`apps/core-worker/src/backend/devSeed`); `bun run dev --status` prints both. `bun run smoke:web` signs it in without a browser, and `scripts/lib/workos-test-session.ts` does the same for scripts.
 
 WorkOS Connect (browser sign-in for the CLI, Raycast, the extensions and MCP) and billing don't run on the emulator; use an API key from Settings.
 
@@ -170,7 +169,7 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 **Doesn't work**
 
 - Cloudflare credentials: Workers AI and Vectorize are fakes, and `bun run dev core` and deploys can't run.
-- WorkOS Connect sign-in for the CLI, Raycast and MCP. Use an API key from Settings with `TEAK_API_URL` set to the stack's teak-api (`bun run dev --status`).
+- WorkOS Connect sign-in for the CLI, Raycast and MCP. Use an API key from Settings with `TEAK_API_URL` set to the stack's API URL (`bun run dev --status`).
 - Apple and Android builds (no macOS, Xcode, Android SDK or `/dev/kvm`).
 - Background processes across a reclaimed VM: run `bun run dev --detach` again each session.
 
@@ -216,17 +215,17 @@ Supported commands ignore root `.env*` files; `scripts/env/dotenv-audit.ts` stil
 
 ### Development overrides
 
-`bun run dev` sets `TEAK_DEV_APP_URL` on teak-api (the web app its answers link to) and `TEAK_DEV_API_URL` for the docs site and Raycast (teak-api's origin). Every other variable is in [Self-Hosting](/docs/self-hosting#detailed-environment-reference).
+`bun run dev` sets `TEAK_DEV_APP_URL` on the Core Worker (the web app its answers link to) and `TEAK_DEV_API_URL` for the docs site and Raycast (the API URL, such as `http://localhost:4102/api`). Every other variable is in [Self-Hosting](/docs/self-hosting#detailed-environment-reference).
 
 ## Public API and MCP
 
-The REST API (`/v1`), MCP (`/mcp`), discovery routes and OpenAPI spec are teak-api routes (`apps/api-worker/src/reads`, `src/writes` and `src/mcp`). Call them on teak-api's origin from `bun run dev --status` with an API key from Settings. `bun run dev docs` proxies `/api`, `/mcp` and the OAuth metadata to it, so local docs use production's paths: `http://localhost:3001/api/v1` and `http://localhost:3001/mcp`.
+The REST API (`/v1`), MCP (`/mcp`), discovery routes and OpenAPI spec are backend routes in the Core Worker (`apps/core-worker/src/backend/reads`, `src/backend/writes` and `src/backend/mcp`). Call them at the API URL from `bun run dev --status` (such as `http://localhost:4102/api/v1`) with an API key from Settings. `bun run dev docs` proxies `/api`, `/mcp` and the OAuth metadata to it, so local docs use production's paths: `http://localhost:3001/api/v1` and `http://localhost:3001/mcp`.
 
 ## Pull requests
 
 Teak's repository is public, so every pull request title, body, comment and linked image is public. Fill `.github/pull_request_template.md` and follow these rules for anything you post on GitHub.
 
-- **Title:** a conventional commit, `type(scope): outcome`, such as `fix(web): steady grid selection`. The scope is the workspace (`web`, `extension`, `api-worker`, `core-worker`, `docs`...).
+- **Title:** a conventional commit, `type(scope): outcome`, such as `fix(web): steady grid selection`. The scope is the workspace (`web`, `extension`, `core-worker`, `docs`...).
 - **Body:** fill the template's sections in order; delete unused ones and every HTML comment. Lead with the user-visible outcome, then what a reviewer needs. Report verification faithfully: commands and results, what you drove in the running app, and what you couldn't check and why.
 - **Never include** secrets of any kind (name a new env var, never its value); real user data such as emails, card content, IP addresses, analytics IDs or production account IDs (describe counts and patterns instead); names of people, employers, clients or other companies and their internal products (services Teak already integrates with are fine); links a reviewer can't open, internal hostnames or local paths; or raw logs you haven't trimmed and redacted.
 - **Screenshots and video:** capture only the local or development stack, signed in as the seeded account. Check every frame, and recapture when one shows other tabs, bookmarks, notifications, devtools with cookies or headers, env output, or anything above. Cover the states the change touches (empty, loading, populated, error; light and dark; 390px and 1440px). For API, CLI and MCP changes, show output with tokens replaced by `<redacted>`. Don't commit screenshots only for the pull request.

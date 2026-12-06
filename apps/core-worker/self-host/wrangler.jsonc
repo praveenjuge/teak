@@ -1,6 +1,7 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
-  // Self-hosted Core Worker. Deploy it with `bun run deploy:self-host` from
+  // Self-hosted Core Worker: the API, MCP and app backend, Workflows and
+  // file storage in one Worker. Deploy it with `bun run deploy:self-host` from
   // apps/core-worker, which reads your values from self-host/.env (ignored)
   // and deploys an ignored copy of this file with them, so the IDs Wrangler
   // writes back never land here. Nothing in this file names Teak's own
@@ -12,6 +13,8 @@
   "main": "../src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
+  // The vault's Drizzle migrations import their SQL as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   // Files the Worker reads through env.ASSETS: the getting-started files
   // new accounts get (src/storage/onboardingFiles.ts). The Worker runs first for
   // every request, so no path serves an asset directly.
@@ -31,6 +34,17 @@
     {
       "binding": "BUCKET",
       "bucket_name": "teak-files"
+    },
+    // Each vault's backups (src/backend/vault/backups.ts).
+    { "binding": "VAULT_BACKUPS", "bucket_name": "teak-vault-backups" }
+  ],
+  // Cross-account tables. Wrangler creates the database on the first deploy;
+  // apply its migrations after it (Self-hosting in the docs).
+  "d1_databases": [
+    {
+      "binding": "GLOBAL_DB",
+      "database_name": "teak-global",
+      "migrations_dir": "../migrations/global"
     }
   ],
   "ratelimits": [
@@ -42,6 +56,11 @@
     {
       "name": "UNKNOWN_CREDENTIAL_LIMITER",
       "namespace_id": "6942",
+      "simple": { "limit": 60, "period": 60 }
+    },
+    {
+      "name": "INVALID_AUTH_LIMITER",
+      "namespace_id": "6943",
       "simple": { "limit": 60, "period": 60 }
     }
   ],
@@ -59,23 +78,19 @@
     "bindings": [
       { "name": "OBJECT_GATES", "class_name": "ObjectDeletionGate" },
       { "name": "MEDIA_RENDERER", "class_name": "MediaRenderer" },
-      { "name": "LINK_FETCHER", "class_name": "LinkFetcher" }
+      { "name": "LINK_FETCHER", "class_name": "LinkFetcher" },
+      // Each account's vault (src/backend/vault/userVault.ts).
+      { "name": "USER_VAULT", "class_name": "UserVault" }
     ]
   },
-  "migrations": [
-    {
-      "tag": "object-deletion-gates-v1",
-      "new_sqlite_classes": ["ObjectDeletionGate"]
-    },
-    {
-      "tag": "media-renderer-v1",
-      "new_sqlite_classes": ["MediaRenderer"]
-    },
-    {
-      "tag": "link-fetcher-v1",
-      "new_sqlite_classes": ["LinkFetcher"]
-    }
-  ],
+  // A deployment made with the old `migrations` list keeps its objects:
+  // Cloudflare matches these classes to the namespaces it already has.
+  "exports": {
+    "ObjectDeletionGate": { "type": "durable-object", "storage": "sqlite" },
+    "MediaRenderer": { "type": "durable-object", "storage": "sqlite" },
+    "LinkFetcher": { "type": "durable-object", "storage": "sqlite" },
+    "UserVault": { "type": "durable-object", "storage": "sqlite" }
+  },
   "containers": [
     {
       "class_name": "MediaRenderer",
@@ -130,6 +145,7 @@
   "queues": {
     "producers": [
       { "binding": "OBJECT_DELETIONS", "queue": "teak-object-deletions" },
+      { "binding": "SWEEPS", "queue": "teak-api-sweeps" },
       { "binding": "AI_BACKFILL", "queue": "teak-ai-backfill" },
       { "binding": "R2_EVENTS", "queue": "teak-r2-events" }
     ],
@@ -160,23 +176,29 @@
         "max_batch_size": 100,
         "max_batch_timeout": 30,
         "max_retries": 5
+      },
+      {
+        "queue": "teak-api-sweeps",
+        "max_batch_size": 10,
+        "max_batch_timeout": 30,
+        "max_retries": 3
       }
     ]
   },
   "analytics_engine_datasets": [
     { "binding": "AI_USAGE", "dataset": "teak_ai_usage" }
   ],
-  // The weekly sweep of uploads left pending in R2 (src/scheduled/cron.ts).
-  // Every other background job runs per account in teak-api.
+  // The weekly sweep of uploads left pending in R2 (src/scheduled/cron.ts),
+  // and the backend's per-account jobs every 15 minutes.
   "triggers": {
-    "crons": ["0 4 * * 1"]
+    "crons": ["0 4 * * 1", "*/15 * * * *"]
   },
   "limits": {
     "cpu_ms": 300000,
     "subrequests": 20000
   },
   // Only values that are the same for every self-hosted deployment. The
-  // deploy script adds the rest (FILES_PUBLIC_ORIGIN and the optional ones)
+  // deploy script adds the rest (FILES_BASE and the optional ones)
   // from self-host/.env as --var flags.
   "vars": {
     // Workers AI calls go through the account's `default` AI Gateway, which
@@ -188,33 +210,21 @@
     // Each of the text and HTML bodies is cut to this many UTF-8 bytes.
     "MAX_BODY_BYTES": "1048576"
   },
-  // Your teak-api Worker, deployed under the name `teak-api`: runs read and
-  // write their account's vault through its workflow gateway
-  // (src/workflowRpc.ts), the edge proxy sends it every API and MCP request
-  // (src/edge/apiProxy.ts), and Save by email hands it each message
-  // (src/email/delivery.ts).
+  // The Worker itself: the backend runs a heavy file or AI op in a fresh
+  // invocation through `CoreOps` (src/index.ts). Change `service` if you
+  // rename the Worker.
   "services": [
     {
-      "binding": "TEAK_API_GATEWAY",
-      "service": "teak-api",
-      "entrypoint": "WorkflowGateway"
-    },
-    {
-      "binding": "TEAK_API_EDGE",
-      "service": "teak-api",
-      "entrypoint": "EdgeRouter"
-    },
-    {
-      "binding": "TEAK_API_INBOUND",
-      "service": "teak-api",
-      "entrypoint": "InboundEmail"
+      "binding": "CORE",
+      "service": "teak-core-worker",
+      "entrypoint": "CoreOps"
     }
   ],
   // `bun run deploy:self-host -- --with-secrets` uploads them from
   // self-host/.env.secrets; deploys without the flag keep what the Worker
   // has. A deploy fails while any of them is missing.
   "secrets": {
-    "required": ["FILES_SIGNING_SECRET"]
+    "required": ["FILES_SIGNING_SECRET", "WORKOS_API_KEY"]
   },
   "observability": {
     "enabled": true,
