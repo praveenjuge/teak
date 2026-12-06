@@ -10,9 +10,7 @@ import { EMBEDDING_ALARM_JOB } from "./embeddings";
 
 // The background work a vault's alarm runs, beside its vault tasks
 // (src/writes/tasks.ts): each job says when it next needs the alarm and does
-// its work when it fires. Jobs run only where teak-api takes writes
-// (`servesBackgroundWork`), so a deployed teak-api that is still dark, whose
-// vaults hold copies of Convex's rows, never acts on them.
+// its work when it fires.
 
 /** What a job reads to say when it next needs the alarm. */
 export type AlarmReadContext = Pick<WriteContext, "docs" | "now" | "vault"> & {

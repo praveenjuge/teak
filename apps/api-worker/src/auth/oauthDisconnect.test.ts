@@ -4,7 +4,6 @@ import { drizzle } from "drizzle-orm/d1";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
-import { registerAccount } from "../router/accounts";
 import { fakeAuthKit, USER_ID } from "../test/authKit";
 import {
   CONNECT_CLIENT,
@@ -35,11 +34,6 @@ let workos: string[];
 beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
-  await registerAccount(world.d1, {
-    backend: "cloudflare",
-    teakUserId: TEAK_USER,
-    workosUserId: USER_ID,
-  });
   workos = [];
   // WorkOS's Management API: the user authorized the CLI's app.
   issuer.install((input, init) => {
@@ -123,15 +117,5 @@ describe("POST /v1/oauth/disconnect", () => {
     const response = await disconnect("not-a-token");
     expect(response.status).toBe(401);
     expect(workos).toEqual([]);
-  });
-
-  test("leaves an account Convex serves to Convex", async () => {
-    await world.d1
-      .prepare("UPDATE accounts SET backend = 'convex' WHERE teak_user_id = ?")
-      .bind(TEAK_USER)
-      .run();
-    expect((await disconnect(await issuer.sign())).status).toBe(503);
-    expect(workos).toEqual([]);
-    expect(await consent()).toBeUndefined();
   });
 });

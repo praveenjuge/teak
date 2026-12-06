@@ -1,16 +1,16 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // teak-api: the backend that replaces Convex (Stage B of the move). It runs
-  // dark: no route sends user traffic here until the edge proxy moves an
-  // account (Stage C). Local runs never read this file directly; the dev
-  // scripts write a local copy from it (scripts/dev/teak-api.ts).
+  // teak-api: Teak's backend. The Core Worker's edge proxy, Save by email
+  // and Workflows reach it over service bindings. Local runs never read this
+  // file directly; the dev scripts write a local copy from it
+  // (scripts/dev/teak-api.ts).
   "name": "teak-api",
   "account_id": "dd19e45b8f2f3cc0393cc2deb51fa27d",
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
-  // Reachable only on workers.dev while it is dark. Set explicitly so a
-  // dashboard toggle can't turn preview URLs on after a deploy.
+  // No routes of its own. Set explicitly so a dashboard toggle can't turn
+  // preview URLs on after a deploy.
   "workers_dev": true,
   "preview_urls": false,
   "routes": [],
@@ -62,10 +62,8 @@
       "entrypoint": "TeakApiBackground"
     }
   ],
-  // Every 15 minutes: keeps each shadowed account's copy recent enough to
-  // compare reads against (src/shadow/freshness.ts), and runs the background
-  // crons on their own schedules (src/background/sweeps.ts). Both do nothing
-  // while no account is shadowed and teak-api takes no writes.
+  // Every 15 minutes: the background crons, each on its own schedule
+  // (src/background/sweeps.ts).
   "triggers": { "crons": ["*/15 * * * *"] },
   // Cross-user sweeps fan out one message per account; the consumer runs
   // its tasks in the account's vault and counts it in D1 `sweep_runs`.
@@ -80,8 +78,7 @@
       }
     ]
   },
-  // A copy of a large account runs inside one cron invocation (and one
-  // `/internal` request): give it the Core Worker's CPU limit.
+  // The Core Worker's CPU limit.
   "limits": { "cpu_ms": 300000 },
   "vars": {
     // Production AuthKit client: session tokens must be issued for it.
@@ -90,13 +87,8 @@
     // and MCP clients (src/auth/connect.ts), as the Core Worker's
     // API_WORKOS_ISSUER. Without it every such token is refused with a 500.
     "WORKOS_AUTHKIT_DOMAIN": "https://teak.authkit.app",
-    // Where an account the routing table doesn't know (a new one) goes
-    // (src/router/accounts.ts): teak-api since phase 15, with Convex's own
-    // NEW_ACCOUNT_BACKEND set to match. Set both back to `convex` to undo.
-    "NEW_ACCOUNT_BACKEND": "cloudflare",
     // The oldest app builds that may sync (auth:getAuthMode); older ones show
-    // "Update Teak". Keep them equal to production Convex's
-    // MINIMUM_*_APP_VERSION while both backends serve accounts.
+    // "Update Teak".
     "MINIMUM_APPLE_APP_VERSION": "1.0.99",
     "MINIMUM_ANDROID_APP_VERSION": "1.0.99"
   },

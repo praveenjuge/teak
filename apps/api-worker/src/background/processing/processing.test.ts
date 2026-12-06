@@ -43,7 +43,7 @@ const PREFIX = filesCardKeyPrefix("", TEAK_USER);
 const bg = (env: Partial<BackgroundEnv> = {}) =>
   backgroundContext(
     world.writeStores,
-    { ...world.env, TEAK_API_SERVES_WRITES: "true", ...env },
+    { ...world.env, ...env },
     TEAK_USER,
     () => now
   );

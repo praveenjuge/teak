@@ -81,11 +81,7 @@ const fakeCore = ({ declines = false } = {}) => {
 };
 
 const bg = (env: Partial<BackgroundEnv> = {}) =>
-  backgroundContext(
-    world.writeStores,
-    { ...world.env, TEAK_API_SERVES_WRITES: "true", ...env },
-    TEAK_USER
-  );
+  backgroundContext(world.writeStores, { ...world.env, ...env }, TEAK_USER);
 
 /** A new account's first write, then its outbox row's call. */
 const signUpAndRun = async (env: Partial<BackgroundEnv>) => {

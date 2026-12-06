@@ -246,7 +246,7 @@ export const fetchSemanticRanking = async (
  * from the cache, with the ones it lacks scored by the Core Worker.
  */
 export const ensureRelevanceScores = async (
-  ctx: Pick<ReadContext, "env" | "shadow" | "teakUserId" | "vault">,
+  ctx: Pick<ReadContext, "env" | "teakUserId" | "vault">,
   {
     cache,
     candidates,
@@ -292,10 +292,7 @@ export const ensureRelevanceScores = async (
       env,
       "score-relevance",
       {
-        // A shadow read's usage was Convex's to count.
-        ...(ctx.shadow
-          ? {}
-          : { aiUsage: { convexSiteUrl: "teak-api", userId } }),
+        aiUsage: { convexSiteUrl: "teak-api", userId },
         query: text,
         cards: missing.map((card) => ({
           id: card._id,

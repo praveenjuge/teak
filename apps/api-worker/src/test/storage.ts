@@ -2,6 +2,9 @@ import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import type { Row } from "../copy/codec";
+import { vaultStore } from "../copy/store";
+import { codecFor, copySpec } from "../copy/tables";
 import type { Env } from "../env";
 import { UserVault } from "../vault/userVault";
 
@@ -56,6 +59,21 @@ export const fakeState = (db: Database) => {
     },
   };
   return { alarm: () => alarm, state, woken: () => woken };
+};
+
+/** Writes rows of a vault table straight into a woken vault's `db`. */
+export const putVaultRows = (db: Database, table: string, rows: Row[]) => {
+  const spec = copySpec(table);
+  if (spec?.home !== "vault") {
+    throw new Error(`not a vault table: ${table}`);
+  }
+  const { sql } = fakeState(db).state.storage;
+  const result = db.transaction(() =>
+    vaultStore.write(sql as unknown as SqlStorage, codecFor(spec), rows)
+  )();
+  if (result.failed.length) {
+    throw new Error(JSON.stringify(result.failed));
+  }
 };
 
 /** A UserVault over `db` and its state, once it has woken and migrated. */

@@ -122,9 +122,8 @@ export const coreWorkerStateDir = (kind: CoreWorkerOptions["kind"]) =>
 
 /**
  * The local Core Worker's config, and the fake services' Worker beside it.
- * Save by email goes to teak-api (`inboundTarget`,
- * apps/core-worker/src/email/target.ts) over its `InboundEmail` entrypoint,
- * and the edge proxy forwards the API to teak-api's origin.
+ * Like production, it binds teak-api, so the edge proxy sends the API to its
+ * `EdgeRouter` entrypoint and Save by email goes to its `InboundEmail` one.
  */
 export const coreWorkerConfigs = (
   ports: StackPorts,
@@ -242,8 +241,7 @@ export const coreWorkerConfigs = (
         entrypoint: "WorkflowGateway",
         service: LOCAL_TEAK_API_WORKER,
       },
-      // The edge asks teak-api's routing table where each account goes, as
-      // deployed; every local account is teak-api's own.
+      // The edge proxy sends every API request here, as deployed.
       {
         binding: "TEAK_API_EDGE",
         entrypoint: "EdgeRouter",
@@ -267,7 +265,6 @@ export const coreWorkerConfigs = (
       API_UPSTREAM_ORIGIN: urls.apiOrigin,
       MEDIA_RENDERER_INSTANCES: "1",
       LINK_FETCHER_INSTANCES: "1",
-      INBOUND_BACKEND: "teak-api",
       ...(options.remote ? { AI_GATEWAY_ID: DEV_AI_GATEWAY } : {}),
     },
   };

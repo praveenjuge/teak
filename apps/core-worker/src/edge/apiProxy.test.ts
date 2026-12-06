@@ -6,6 +6,7 @@ import {
   API_PROXY_MAX_BODY_BYTES,
   type ApiProxyEnv,
   handleApiProxyRequest,
+  type TeakApiEdge,
 } from "./apiProxy";
 
 const prodConfig = unstable_readConfig({
@@ -627,5 +628,156 @@ describe("edge-cached discovery documents", () => {
     await proxy(request.clone(), { cache, fetcher });
     expect(calls).toHaveLength(2);
     expect(cache.entries.size).toBe(0);
+  });
+});
+
+// Production binds teak-api, and every request goes there; self-host and
+// development bind nothing and reach API_UPSTREAM_ORIGIN, as above.
+describe("with teak-api bound", () => {
+  const teakApi = (
+    respond: () => Response = () => Response.json({ from: "teak-api" })
+  ) => {
+    const forwarded: {
+      auth: string | null;
+      body: string;
+      forwardedHost: string | null;
+      method: string;
+      url: string;
+    }[] = [];
+    const edge: TeakApiEdge = {
+      fetch: async (request) => {
+        forwarded.push({
+          auth: request.headers.get("authorization"),
+          body: await request.text(),
+          forwardedHost: request.headers.get("x-forwarded-host"),
+          method: request.method,
+          url: request.url,
+        });
+        return respond();
+      },
+    };
+    return { env: { ...ENV, TEAK_API_EDGE: edge }, forwarded };
+  };
+
+  test("sends every request there with its path, query, body and credentials", async () => {
+    const { env, forwarded } = teakApi();
+    const convex = upstream();
+    const requests = [
+      new Request("https://teakvault.com/api/app/cards/getCards", {
+        body: "{}",
+        headers: { authorization: "Bearer session.jwt.sig" },
+        method: "POST",
+      }),
+      new Request("https://teakvault.com/api/v1/cards?limit=5", {
+        headers: { authorization: "Bearer teak_sk_test" },
+      }),
+      new Request("https://teakvault.com/mcp", {
+        body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
+        method: "POST",
+      }),
+    ];
+    for (const request of requests) {
+      const response = await proxy(request, { fetcher: convex.fetcher }, env);
+      expect(await response?.json()).toEqual({ from: "teak-api" });
+      expect(response?.headers.get("x-frame-options")).toBe("DENY");
+    }
+    expect(forwarded).toEqual([
+      {
+        auth: "Bearer session.jwt.sig",
+        body: "{}",
+        forwardedHost: "teakvault.com",
+        method: "POST",
+        url: "https://teak-api.internal/app/cards/getCards",
+      },
+      {
+        auth: "Bearer teak_sk_test",
+        body: "",
+        forwardedHost: "teakvault.com",
+        method: "GET",
+        url: "https://teak-api.internal/v1/cards?limit=5",
+      },
+      {
+        auth: null,
+        body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
+        forwardedHost: "teakvault.com",
+        method: "POST",
+        url: "https://teak-api.internal/mcp",
+      },
+    ]);
+    expect(convex.calls).toEqual([]);
+  });
+
+  test("sends every Polar event there, whatever account it names", async () => {
+    const { env, forwarded } = teakApi(
+      () => new Response(null, { status: 202 })
+    );
+    const convex = upstream();
+    for (const event of [
+      { type: "order.paid", data: { customer: { external_id: "teak_1" } } },
+      { type: "product.updated", data: { id: "prod_1" } },
+    ]) {
+      const response = await proxy(
+        new Request("https://teakvault.com/api/polar/events", {
+          body: JSON.stringify(event),
+          method: "POST",
+        }),
+        { fetcher: convex.fetcher },
+        env
+      );
+      expect(response?.status).toBe(202);
+    }
+    expect(forwarded.map((call) => call.url)).toEqual([
+      "https://teak-api.internal/polar/events",
+      "https://teak-api.internal/polar/events",
+    ]);
+    expect(convex.calls).toEqual([]);
+  });
+
+  test("serves the public documents from there, through the edge cache", async () => {
+    const cache = new FakeCache();
+    const { env, forwarded } = teakApi(
+      () =>
+        new Response('{"issuer":"https://auth.example"}', {
+          headers: { "Cache-Control": "public, max-age=300" },
+        })
+    );
+    const convex = upstream();
+    const paths = [
+      "/.well-known/oauth-protected-resource",
+      "/api/openapi.json",
+    ];
+    for (const path of [...paths, ...paths]) {
+      const response = await proxy(
+        new Request(`https://teakvault.com${path}`),
+        { cache, fetcher: convex.fetcher },
+        env
+      );
+      await settle();
+      expect(response?.status).toBe(200);
+      expect(response?.headers.get("cache-control")).toBe(
+        "public, max-age=300"
+      );
+    }
+    expect(forwarded.map((call) => call.url)).toEqual([
+      "https://teak-api.internal/.well-known/oauth-protected-resource",
+      "https://teak-api.internal/openapi.json",
+    ]);
+    expect(convex.calls).toEqual([]);
+  });
+
+  test("answers 502 in the API's error shape when teak-api fails", async () => {
+    const env: ApiProxyEnv = {
+      ...ENV,
+      TEAK_API_EDGE: { fetch: () => Promise.reject(new Error("down")) },
+    };
+    const response = await proxy(
+      new Request("https://teakvault.com/api/v1/cards"),
+      {},
+      env
+    );
+    expect(response?.status).toBe(502);
+    expect(await response?.json()).toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+    });
   });
 });

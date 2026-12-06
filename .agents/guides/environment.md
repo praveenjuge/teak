@@ -57,43 +57,24 @@ fallback, then is deleted.
 teak-api (`apps/api-worker/wrangler.jsonc`) is deployed by Workers Builds
 from `main` too, with no build variables: it runs `bun install` and
 `bun run deploy`, which applies `teak-global`'s D1 migrations, then deploys.
-Its config holds `WORKOS_CLIENT_ID`, `NEW_ACCOUNT_BACKEND` and
-`WORKOS_AUTHKIT_DOMAIN` (the Connect token issuer; until Dec 5, 2026 it was
-missing and every CLI, Raycast, extension and MCP token for a moved account
-got a 500) as vars.
+Its config holds `WORKOS_CLIENT_ID` and `WORKOS_AUTHKIT_DOMAIN` (the Connect
+token issuer; until Dec 5, 2026 it was missing and every CLI, Raycast,
+extension and MCP token for a moved account got a 500) as vars.
 Secrets go on with `cf workers secrets update <NAME> --worker teak-api` and
 off with `cf workers secrets delete <NAME> --worker teak-api --force`
 (`cf workers secrets list --worker teak-api` names them, never the values);
 Wrangler's own login works too, from `apps/api-worker`, while it hasn't
-expired. Since the account copy ran on Dec 3, 2026, the deployed Worker holds
-`CONVEX_SITE_URL` and production Convex's own `WORKFLOW_RPC_SECRET`, which
-the copy, the move job and the shadow cron read. `TEAK_API_ADMIN_TOKEN`,
-which opens `/internal`, is put only while an owner uses those routes and
-deleted after; without it they answer 404. It was last deleted on Dec 5,
-2026, after the owner's own accounts moved.
-Locally, beside the shared dev deployment, its `WORKFLOW_RPC_SECRET` goes only
-in the ignored `.agents/.state/teak-api/dev/.dev.vars`; never the production
-one. `TEAK_API_SERVES_WRITES`, which turns teak-api's writes on for every
-account, is set only by the local configs; never put it on the deployed
-Worker. There the routing table (D1 `accounts`) decides which accounts
-teak-api takes writes for (`src/writeAccess.ts`), and an account moves only
-with `POST /internal/accounts/<id>/move`, with Praveen's OK.
-`TEAK_API_WRITE_ACCOUNTS`, the list it replaced, left the code in phase 14
-and the deployed Worker on Dec 5, 2026. `NEW_ACCOUNT_BACKEND` (teak-api var
-and production Convex env) says where new accounts are born; both have said
-`cloudflare` since phase 15 (Dec 5, 2026). Order matters both ways, because
-only the backfill (`bun scripts/dev/move-account.ts backfill`) gives an
-account Convex made a routing row, and the edge sends an account without one
-where the var says. Flipping to `cloudflare`: set Convex first (it stops
-making accounts), check that no Convex `users` row is newer than the newest
-D1 `accounts.created_at` (backfill if one is), then merge the var. Sign-ups
-fail for the few minutes in between instead of a Convex account getting a
-second, empty one on teak-api. Sending new sign-ups back to Convex:
-`bunx convex env set NEW_ACCOUNT_BACKEND convex --prod` from
-`packages/convex` first, then set the var to `convex` in
-`apps/api-worker/wrangler.jsonc` and merge (Workers Builds deploys it).
-Accounts already born on teak-api stay there, but a build before 1.0.98
-calls Convex directly and could make a second account on Convex for one.
+expired. `TEAK_API_ADMIN_TOKEN`, which opens `/internal` (backups and
+restores), is put only while an owner uses those routes and deleted after;
+without it they answer 404.
+
+Every account has been on teak-api since phase 15 (Dec 5, 2026), and the
+code that moved them (the account copy, the move job, the routing table's
+checks and shadow reads) left in December 2026. `CONVEX_SITE_URL` and
+`WORKFLOW_RPC_SECRET`, which only that code read, are no longer read by
+teak-api and can be deleted from the deployed Worker with the owner's OK.
+Production Convex still holds `NEW_ACCOUNT_BACKEND=cloudflare`, so it makes
+no accounts; leave it. D1 `accounts` still records each account's backend.
 
 teak-api's reads answer as Convex's do from the same deployment values, so
 it holds the production Convex values they depend on, put with the owner's
@@ -110,11 +91,10 @@ teak-api's writes read more of Convex's values, named as Convex names them:
 `WORKOS_API_KEY` (signed-in devices, connected apps, deleting a WorkOS
 user). All four were copied from production Convex onto the deployed Worker
 on Dec 5, 2026, with the owner's OK, once accounts started moving; each
-must keep matching Convex's value while both backends serve accounts, so a
-rotation changes both. The same day Polar's one webhook endpoint moved from
-Convex's `/polar/events` to `https://teakvault.com/api/polar/events`, where
-the edge proxy sends each event to the backend of the account it's about,
-and an event about no account to both. The local E2E stack gives teak-api
+were set to match Convex's value then. The same day Polar's one webhook
+endpoint moved from Convex's `/polar/events` to
+`https://teakvault.com/api/polar/events`, which the edge proxy sends to
+teak-api. The local E2E stack gives teak-api
 the WorkOS emulator's key and no Polar values.
 
 Analytics read Convex's values too: `POSTHOG_PROJECT_TOKEN` (backend events
@@ -123,7 +103,7 @@ event of a moved account) and `POSTHOG_PERSON_DELETION_API_KEY` (account
 deletion's PostHog person purge, which fails without it once the token is
 set). Both were copied from production Convex onto the deployed Worker on
 Dec 5, 2026, with the owner's OK, after moved accounts' events had been
-dropped since that morning's moves. A rotation changes both backends.
+dropped since that morning's moves.
 `SITE_URL` and `INBOUND_EMAIL_DOMAIN` stay unset: teak-api's defaults match
 production Convex's values.
 
@@ -132,11 +112,9 @@ Vault backups go to the private R2 bucket `teak-vault-backups` (binding
 objects under `vaults/` after 30 days. Never give it a public domain or r2.dev
 URL. Checking and restoring them is `.agents/runbooks/vault-backups.md`.
 
-Shadow reads (architecture.mdx, "teak-api") are on while the production Core
-Worker holds two secrets naming the one account they compare,
-`TEAK_API_SHADOW_TEAK_USER_ID` and `TEAK_API_SHADOW_WORKOS_USER_ID`; deleting
-either turns them off. They are the owner's to put: shadow mode reads
-production data for that account and copies it into teak-api on a schedule.
+Shadow reads are gone from the code. The production Core Worker's
+`TEAK_API_SHADOW_TEAK_USER_ID` and `TEAK_API_SHADOW_WORKOS_USER_ID` secrets
+are no longer read and can be deleted with the owner's OK.
 
 The app version gate has two parts that move together. `MINIMUM_APPLE_APP_VERSION`
 and `MINIMUM_ANDROID_APP_VERSION` (Convex env, read by `auth:getAuthMode`,

@@ -81,7 +81,7 @@ const accountContext = (env: ReadEnv, signedIn: boolean): AccountContext => {
   };
   return {
     ...shared,
-    read: { ...shared, shadow: false, vault: world.writeStores.vault },
+    read: { ...shared, vault: world.writeStores.vault },
     vault: (work) => {
       if (!teakUserId) {
         throw refuse("UNAUTHENTICATED", "User must be authenticated");

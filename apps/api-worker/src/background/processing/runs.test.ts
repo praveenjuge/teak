@@ -51,7 +51,6 @@ const bg = (env: Partial<BackgroundEnv> = {}) =>
     {
       ...world.env,
       CORE_BACKGROUND: fakeCore(),
-      TEAK_API_SERVES_WRITES: "true",
       ...env,
     },
     TEAK_USER,
@@ -395,11 +394,6 @@ describe("the AI backfill", () => {
       "queue down"
     );
     expect(card(id)?.aiBackfillAttempts).toBe(1);
-    expect(
-      await runAiBackfill(
-        bg({ CORE_BACKGROUND: core, TEAK_API_SERVES_WRITES: "" })
-      )
-    ).toBe(0);
   });
 
   test("gives up on a card after a day of attempts", async () => {

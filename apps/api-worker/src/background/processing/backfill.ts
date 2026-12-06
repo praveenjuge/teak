@@ -7,7 +7,7 @@ import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../writes/cards/derived";
 import type { WriteContext } from "../../writes/context";
-import { type BackgroundContext, servesBackgroundWork } from "../context";
+import type { BackgroundContext } from "../context";
 import { coreBackground } from "../core";
 import { type GatewayFunctions, gateway } from "../gateway";
 
@@ -153,9 +153,6 @@ export const releaseAiBackfillCards = (
  * Answers how many cards it queued.
  */
 export const runAiBackfill = async (bg: BackgroundContext): Promise<number> => {
-  if (!servesBackgroundWork(bg.env, bg.stores.vault)) {
-    return 0;
-  }
   const { cards: claimed, exhausted } = await bg.write(claimAiBackfillCards);
   if (exhausted > 0) {
     console.warn("[aiBackfill] gave up on cards after repeated failures", {

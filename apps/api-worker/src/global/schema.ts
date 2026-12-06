@@ -264,14 +264,14 @@ export const apiKeys = sqliteTable(
     index("api_keys_lookup_prefix").on(t.lookupPrefix),
     index("api_keys_owner_status").on(t.ownerId, t.status),
     index("api_keys_owner_env_status").on(t.ownerId, t.env, t.status),
-    // The edge routes a `/v1` call by its key's owner (src/router).
+    // A `/v1` call's key is looked up by its hash.
     index("api_keys_hash").on(t.hash),
   ]
 );
 
-// Shadow reads (src/shadow): while teak-api runs dark, the edge proxy hands
-// it the reads of the accounts it shadows, with Convex's answers, and these
-// tables keep what teak-api found. Not Convex tables; nothing copies them.
+// Shadow reads: while accounts were still on Convex, the edge handed
+// teak-api their reads with Convex's answers, and these tables kept what
+// teak-api found. Kept as the move's record; nothing writes them now.
 
 /** A shadowed account: when its copy ran and when it last wrote. */
 export const shadowAccounts = sqliteTable("shadow_accounts", {
@@ -343,15 +343,13 @@ export const sweepRuns = sqliteTable(
   (table) => [index("sweep_runs_started").on(table.startedAt)]
 );
 
-// The account router (src/router): which backend serves each account while
-// Teak moves off Convex, and what each move did. teak-api's own tables:
-// never copied, and never pruned by a copy.
+// The account router: which backend served each account while Teak moved
+// off Convex, and what each move did. Every account is on teak-api now.
+// Sign-up still writes an account's row; the move tables are its record.
 
 /**
- * One account's backend: `convex` until it moves, `moving` while the move
- * job copies it (the edge refuses its writes), then `cloudflare`, when its
- * vault here is the source of truth. An account with no row is new, and goes
- * where `NEW_ACCOUNT_BACKEND` says.
+ * One account's backend: `cloudflare` for every account now (`convex` and
+ * `moving` were the states of the move).
  */
 export const accounts = sqliteTable(
   "accounts",
@@ -372,7 +370,7 @@ export const accounts = sqliteTable(
   ]
 );
 
-/** One run of the move job for one account (src/router/move.ts). */
+/** One run of the move job for one account. */
 export const accountMoves = sqliteTable(
   "account_moves",
   {

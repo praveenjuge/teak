@@ -122,8 +122,6 @@ export const teakApiConfig = (
           ([key]) => !PRODUCTION_VARS.has(key)
         )
       ),
-      // Local vaults take writes; the deployed Worker never sets this.
-      TEAK_API_SERVES_WRITES: "true",
       TEAK_DEV_APP_URL: options.appOrigin,
       WORKOS_CLIENT_ID: options.workos.clientId,
       WORKOS_API_BASE_URL: options.workos.apiBaseUrl,

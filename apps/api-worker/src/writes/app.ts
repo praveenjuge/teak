@@ -192,7 +192,6 @@ export const accountContext = (
       now: prepare.now,
       requestUrl: prepare.requestUrl,
       session: prepare.session,
-      shadow: false,
       teakUserId,
       vault: stores.vault,
     },

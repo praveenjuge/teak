@@ -12,7 +12,6 @@ import { createApp } from "../app";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { type ReadCall, serveRead } from "../reads/serve";
-import { registerAccount } from "../router/accounts";
 import { CLIENT_ID, fakeAuthKit, USER_ID } from "../test/authKit";
 import {
   CONNECT_CLIENT,
@@ -29,7 +28,6 @@ import {
   userDoc,
 } from "../test/vaultScenario";
 import { serveWrite, type WriteCall } from "../writes/serve";
-import { clearV1Callers } from "./v1Caller";
 
 // WorkOS Connect tokens on `/v1`, checked by teak-api itself
 // (src/auth/connect.ts) as `publicApi/http/auth.ts` checks them: the
@@ -50,7 +48,6 @@ afterAll(() => {
 beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
-  clearV1Callers();
 });
 
 const env = (extra: Partial<Env> = {}) =>
@@ -58,7 +55,6 @@ const env = (extra: Partial<Env> = {}) =>
     WORKOS_CLIENT_ID: CLIENT_ID,
     GLOBAL_DB: world.d1,
     WORKOS_AUTHKIT_DOMAIN: CONNECT_ISSUER,
-    TEAK_API_SERVES_WRITES: "true",
     USER_VAULT: {
       getByName: () => ({
         serveRead: (call: ReadCall) => serveRead(world.stores, world.env, call),
@@ -99,27 +95,6 @@ describe("a Connect token on /v1", () => {
       workosUserId: USER_ID,
     });
     expect(consent?.firstSeenAt).toBe(consent?.lastSeenAt as number);
-  });
-
-  test("records nothing where teak-api takes no writes", async () => {
-    const answer = await getMe(await issuer.sign(), {
-      TEAK_API_SERVES_WRITES: undefined,
-    });
-    expect(answer.status).toBe(200);
-    expect(await consents()).toEqual([]);
-  });
-
-  test("records it for an account on teak-api, with the all-writes switch off", async () => {
-    await registerAccount(world.d1, {
-      backend: "cloudflare",
-      teakUserId: TEAK_USER,
-      workosUserId: USER_ID,
-    });
-    const answer = await getMe(await issuer.sign(), {
-      TEAK_API_SERVES_WRITES: undefined,
-    });
-    expect(answer.status).toBe(200);
-    expect(await consents()).toHaveLength(1);
   });
 
   test("touches a consent last seen over five minutes ago", async () => {

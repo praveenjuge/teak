@@ -150,7 +150,7 @@ export const action = async (
   };
   const ctx: AccountContext = {
     ...read,
-    read: { ...read, shadow: false, vault: kit.world.writeStores.vault },
+    read: { ...read, vault: kit.world.writeStores.vault },
     vault: (work) => runWrite(kit.world.writeStores, prepare(now), work),
   };
   return asResponse(await answered(() => write.run(ctx, parsed.args)));

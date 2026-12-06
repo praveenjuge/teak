@@ -7,6 +7,7 @@ import {
   type PublicApiOperationId,
 } from "@teak/convex/shared/publicApiContract";
 import { buildPublicApiOpenApi } from "@teak/convex/shared/publicApiOpenApi/document";
+import { TEAK_API_EDGE_ORIGIN } from "@teak/files-protocol";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
@@ -17,9 +18,7 @@ import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { WorkosSession } from "../auth/workosSession";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
-import { shadowCallerOf } from "../shadow/caller";
 import { vaultFor } from "../vault/userVault";
-import { servesAnyWrites, servesWritesFor } from "../writeAccess";
 import { servesAppWrite } from "../writes/app";
 import { servesV1Write } from "../writes/v1/serve";
 import { appAnswer, appApiHeaders, type ReadResponse } from "./appApi";
@@ -30,14 +29,12 @@ import { gatewayHeaders, respond } from "./v1/envelope";
 
 // The app API (`POST /app/<module>/<name>`) and `/v1` routes: every query
 // and GET, and the card writes (src/writes), each answered by its port
-// inside the caller's vault, as Convex answers it. Writes run only where
-// `TEAK_API_SERVES_WRITES` is on (local stacks); elsewhere, and for every
-// write not ported yet, they answer 501.
+// inside the caller's vault, as Convex answers it. A write not ported yet
+// answers 501.
 //
 // `/v1` takes API keys, checked against D1, and WorkOS Connect tokens
-// (src/auth/v1Caller.ts), and the shadow (src/shadow), which runs a read as
-// the account the edge already authorized. The MCP server (src/mcp) runs its
-// tool calls through `serveV1Operation`, as its caller.
+// (src/auth/v1Caller.ts). The MCP server (src/mcp) runs its tool calls
+// through `serveV1Operation`, as its caller.
 
 interface ReadEnv {
   Bindings: Env;
@@ -96,10 +93,18 @@ export const readRoutes = () => {
   );
 
   // The public API's OpenAPI document, the one Convex serves, listing this
-  // origin as its development server.
-  routes.get("/openapi.json", (c) =>
-    v1Answer(200, buildPublicApiOpenApi(new URL(c.req.url).origin))
-  );
+  // origin as its development server. Through the edge (Teak's own API) it
+  // lists the public servers alone.
+  routes.get("/openapi.json", (c) => {
+    const origin = new URL(c.req.url).origin;
+    const spec = buildPublicApiOpenApi(origin);
+    return v1Answer(
+      200,
+      origin === TEAK_API_EDGE_ORIGIN
+        ? { ...spec, servers: spec.servers.slice(0, 2) }
+        : spec
+    );
+  });
 
   routes.post("/app/*", async (c) => {
     const fn = appApiFunctionFor(new URL(c.req.url).pathname);
@@ -107,34 +112,20 @@ export const readRoutes = () => {
       return appJson(404, { code: "NOT_FOUND", error: "Not found" });
     }
     const kind = APP_API_FUNCTIONS[fn.name];
-    const shadowCaller = shadowCallerOf(c.req.raw);
     // Sign-in's bootstrap may run for a WorkOS user with no Teak owner yet,
     // so it runs here, not in a vault.
     if (isBootstrapFunction(fn.name)) {
-      // Where writes are on for some account; `serveBootstrap` decides
-      // whether this one signs in here.
-      if (shadowCaller || !(await servesAnyWrites(c.env))) {
-        return appJson(501, notServedBody(fn.name));
-      }
       const verified = c.get("session") as WorkosSession | undefined;
       return fromReadResponse(
         await serveBootstrap(
           c.env,
           fn.name,
           verified ? c.get("claims") : null,
-          c.req.raw,
           await c.req.text()
         )
       );
     }
-    if (
-      kind !== "query" &&
-      !(
-        !shadowCaller &&
-        servesAppWrite(fn.name) &&
-        (await servesAnyWrites(c.env))
-      )
-    ) {
+    if (kind !== "query" && !servesAppWrite(fn.name)) {
       return appJson(501, notServedBody(fn.name));
     }
     // Signed out (no token, or one that doesn't verify), a function runs as
@@ -145,15 +136,6 @@ export const readRoutes = () => {
       c.get("claims")
     );
     const teakUserId = sessionTeakUserId(session);
-    if (shadowCaller && teakUserId !== shadowCaller) {
-      return appJson(401, {
-        code: "UNAUTHENTICATED",
-        error: "The session isn't the shadowed account's",
-      });
-    }
-    if (kind !== "query" && !(await servesWritesFor(c.env, teakUserId))) {
-      return appJson(501, notServedBody(fn.name));
-    }
     const vault = vaultFor(c.env, teakUserId ?? NO_USER_VAULT);
     const body = await c.req.text();
     if (kind !== "query") {
@@ -175,7 +157,6 @@ export const readRoutes = () => {
         body,
         requestUrl: c.req.url,
         session,
-        shadow: Boolean(shadowCaller),
       })
     );
   });
@@ -188,10 +169,9 @@ export const readRoutes = () => {
     if (!match) {
       return v1Answer(404, { code: "NOT_FOUND", error: "No such route" });
     }
-    const shadowCaller = shadowCallerOf(c.req.raw);
     // A Connect grant's disconnect answers with no body and needs no live
     // token, so it runs outside the `/v1` operations.
-    if (match.operationId === "disconnectOAuthConsent" && !shadowCaller) {
+    if (match.operationId === "disconnectOAuthConsent") {
       return await serveOAuthDisconnect(c.env, c.req.raw);
     }
     const call: V1OperationCall = {
@@ -200,36 +180,22 @@ export const readRoutes = () => {
       method: c.req.method,
       operationId: match.operationId,
       params: { ...match.params },
-      shadow: Boolean(shadowCaller),
       url: c.req.url,
     };
-    if (!(await servesV1Operation(c.env, call))) {
+    if (!servesV1Operation(call)) {
       return v1Answer(501, notServedBody(match.operationId));
     }
-    let caller: V1Caller | null = shadowCaller
-      ? // A shadow call is never charged: Convex charged the real one.
-        {
-          cardSource: "api",
-          rateLimitKey: `shadow:${shadowCaller}`,
-          teakUserId: shadowCaller,
-        }
-      : null;
-    if (!caller) {
-      const resolved = await authorizeV1(c.env, c.req.raw);
-      if (!("teakUserId" in resolved)) {
-        // A credential that didn't check out spends the shared limit.
-        const limited =
-          resolved.status === 401
-            ? await limitInvalidAuth(c.env, c.req.raw)
-            : null;
-        const answer = limited ?? resolved;
-        return v1Answer(answer.status, answer.body, answer.headers);
-      }
-      const limited = await limitApiRequest(c.env, c.req.raw, resolved);
-      if (limited) {
-        return v1Answer(limited.status, limited.body, limited.headers);
-      }
-      caller = resolved;
+    const caller = await authorizeV1(c.env, c.req.raw);
+    if (!("teakUserId" in caller)) {
+      // A credential that didn't check out spends the shared limit.
+      const limited =
+        caller.status === 401 ? await limitInvalidAuth(c.env, c.req.raw) : null;
+      const answer = limited ?? caller;
+      return v1Answer(answer.status, answer.body, answer.headers);
+    }
+    const limited = await limitApiRequest(c.env, c.req.raw, caller);
+    if (limited) {
+      return v1Answer(limited.status, limited.body, limited.headers);
     }
     return await serveV1Operation(c.env, caller, call);
   });
@@ -245,26 +211,12 @@ export interface V1OperationCall {
   method: string;
   operationId: PublicApiOperationId;
   params: Record<string, string>;
-  shadow: boolean;
   url: string;
 }
 
-/**
- * Whether teak-api answers the operation here: every read, and a write it
- * has ported where writes are on, for the caller's account once it is known
- * (never for a shadow call).
- */
-export const servesV1Operation = async (
-  env: Env,
-  call: V1OperationCall,
-  teakUserId?: string
-): Promise<boolean> =>
-  call.method === "GET" ||
-  (!call.shadow &&
-    servesV1Write(call.operationId) &&
-    (teakUserId === undefined
-      ? await servesAnyWrites(env)
-      : await servesWritesFor(env, teakUserId)));
+/** Whether teak-api answers the operation: every read, and the writes it has ported. */
+export const servesV1Operation = (call: V1OperationCall): boolean =>
+  call.method === "GET" || servesV1Write(call.operationId);
 
 /**
  * Runs one `/v1` operation for a caller already authorized, in its vault:
@@ -275,7 +227,7 @@ export const serveV1Operation = async (
   caller: V1Caller,
   call: V1OperationCall
 ): Promise<Response> => {
-  if (!(await servesV1Operation(env, call, caller.teakUserId))) {
+  if (!servesV1Operation(call)) {
     return v1Answer(501, notServedBody(call.operationId));
   }
   const vault = vaultFor(env, caller.teakUserId);
@@ -298,7 +250,6 @@ export const serveV1Operation = async (
       kind: "v1",
       operationId: call.operationId,
       params: call.params,
-      shadow: call.shadow,
       teakUserId: caller.teakUserId,
       url: call.url,
     })

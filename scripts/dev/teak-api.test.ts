@@ -34,7 +34,6 @@ const LOCAL_VARS = {
   FILES_SIGNING_SECRET: files.signingSecret,
   // nosemgrep: codacy.yaml.security.hard-coded-tokens
   TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
-  TEAK_API_SERVES_WRITES: "true",
   TEAK_DEV_APP_URL: appOrigin,
   WORKOS_API_BASE_URL: workos.apiBaseUrl,
   WORKOS_API_KEY: workos.apiKey,
@@ -73,7 +72,6 @@ describe("teakApiConfig", () => {
       FEATURE: "on",
       MINIMUM_ANDROID_APP_VERSION: "1.0.99",
       MINIMUM_APPLE_APP_VERSION: "1.0.99",
-      NEW_ACCOUNT_BACKEND: "cloudflare",
     });
   });
 
@@ -102,17 +100,8 @@ describe("teakApiConfig", () => {
       ...LOCAL_VARS,
       MINIMUM_ANDROID_APP_VERSION: "1.0.99",
       MINIMUM_APPLE_APP_VERSION: "1.0.99",
-      NEW_ACCOUNT_BACKEND: "cloudflare",
     });
     expect(config.vars).not.toHaveProperty("WORKOS_AUTHKIT_DOMAIN");
-  });
-
-  test("takes writes locally only: the deployed Worker never does", () => {
-    expect(deployed.vars).not.toHaveProperty("TEAK_API_SERVES_WRITES");
-    expect(teakApiConfig(options).vars).toHaveProperty(
-      "TEAK_API_SERVES_WRITES",
-      "true"
-    );
   });
 
   test("binds the Core Worker's ops and background entrypoint to the local one", () => {

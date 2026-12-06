@@ -4,7 +4,7 @@ import { dueVaultSweeps } from "../background/sweeps";
 import { type ConvexDocument, encodeDocument } from "../copy/codec";
 import { codecFor, copySpec } from "../copy/tables";
 import { fakeBucket } from "../test/bucket";
-import { wakeVault } from "../test/storage";
+import { putVaultRows, wakeVault } from "../test/storage";
 import { doc } from "../test/vaultScenario";
 import { BACKUP_TASK, backupKey, backupPrefix, deleteBackups } from "./backup";
 import type { UserVault } from "./userVault";
@@ -14,7 +14,7 @@ import type { UserVault } from "./userVault";
 
 const OWNER = "teak_backup_owner";
 
-const put = (vault: UserVault, table: string, documents: ConvexDocument[]) => {
+const put = (db: Database, table: string, documents: ConvexDocument[]) => {
   const spec = copySpec(table);
   if (!spec) {
     throw new Error(`not a copied table: ${table}`);
@@ -26,10 +26,7 @@ const put = (vault: UserVault, table: string, documents: ConvexDocument[]) => {
     }
     return encoded.row;
   });
-  const result = vault.copyWrite(table, rows);
-  if (result.failed.length) {
-    throw new Error(JSON.stringify(result.failed));
-  }
+  putVaultRows(db, table, rows);
 };
 
 const titles = (db: Database) =>
@@ -57,8 +54,8 @@ const setUp = async () => {
   const vault = await wakeVault(db, { VAULT_BACKUPS: bucket });
   const first = doc("cards", { content: "First", userId: OWNER });
   const second = doc("cards", { content: "Second", userId: OWNER });
-  put(vault, "cards", [first, second]);
-  put(vault, "cardTextContents", [
+  put(db, "cards", [first, second]);
+  put(db, "cardTextContents", [
     doc("cardTextContents", {
       cardId: first._id,
       kind: "document",
@@ -66,7 +63,7 @@ const setUp = async () => {
       userId: OWNER,
     }),
   ]);
-  put(vault, "cardEmbeddings", [
+  put(db, "cardEmbeddings", [
     doc("cardEmbeddings", {
       cardId: first._id,
       hash: "h1",
@@ -95,7 +92,7 @@ describe("vault backups", () => {
 
     db.run("UPDATE cards SET content = 'Renamed' WHERE content = 'First'");
     db.run("DELETE FROM card_text_contents");
-    put(vault, "cards", [doc("cards", { content: "Third", userId: OWNER })]);
+    put(db, "cards", [doc("cards", { content: "Third", userId: OWNER })]);
     expect(titles(db)).toEqual(["Renamed", "Second", "Third"]);
     expect(searchHits(db, "lighthouse")).toBe(0);
 
@@ -114,12 +111,10 @@ describe("vault backups", () => {
   test("a restore keeps the vault's live bookkeeping", async () => {
     const { db, vault } = await setUp();
     const backup = await backUp(vault);
-    meta(db, "serves_account", "1");
+    meta(db, "live_mark", "1");
     await vault.restoreFromBackup(OWNER, backup.key);
     expect(
-      db
-        .query("SELECT value FROM vault_meta WHERE key = 'serves_account'")
-        .get()
+      db.query("SELECT value FROM vault_meta WHERE key = 'live_mark'").get()
     ).toEqual({ value: "1" });
   });
 
@@ -127,8 +122,8 @@ describe("vault backups", () => {
     const { db, first, vault } = await setUp();
     const backup = await backUp(vault);
     const later = doc("cards", { content: "Later", userId: OWNER });
-    put(vault, "cards", [later]);
-    put(vault, "cardEmbeddings", [
+    put(db, "cards", [later]);
+    put(db, "cardEmbeddings", [
       doc("cardEmbeddings", {
         cardId: later._id,
         hash: "h2",
@@ -242,8 +237,7 @@ describe("vault backups", () => {
     expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 2, 0))).not.toContain(
       BACKUP_TASK
     );
-    const { bucket, db, objects, state, vault } = await setUp();
-    meta(db, "serves_account", "1");
+    const { bucket, objects, state, vault } = await setUp();
 
     state.failPuts = 1;
     expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({

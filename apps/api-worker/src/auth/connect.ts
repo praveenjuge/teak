@@ -29,8 +29,7 @@ import { newDocumentId } from "../writes/store";
 // then its consent: the owner its WorkOS user maps to, with a verified
 // address, and a consent that isn't revoked or bound to someone else. A
 // consent seen for the first time is recorded, and one not seen for five
-// minutes is touched, only where teak-api takes writes; elsewhere D1 is
-// Convex's copy and Convex records them. Rate limits stay with the caller.
+// minutes is touched. Rate limits stay with the caller.
 
 export interface ConnectEnv {
   WORKOS_AUTHKIT_DOMAIN?: string;
@@ -98,20 +97,14 @@ const resolveConnectOwner = async (
 };
 
 /**
- * Whether teak-api keeps an owner's consents: where it takes the owner's
- * writes (src/writeAccess.ts), since Convex keeps them otherwise.
- */
-export type RecordConsent = (teakUserId: string) => Promise<boolean>;
-
-/**
  * `checkConsent` then `authorizeConnectConsent`, without the rate limit: the
- * owner a verified token acts as. Where `record` says so for the owner, it
- * writes the consent's first and latest use.
+ * owner a verified token acts as. It writes the consent's first and latest
+ * use.
  */
 export const authorizeConsent = async (
   db: GlobalDb,
   principal: WorkosConnectPrincipal,
-  { now, record: recordFor }: { now: number; record: RecordConsent }
+  { now }: { now: number }
 ): Promise<ConsentAuthorization> => {
   if (
     !(
@@ -151,9 +144,7 @@ export const authorizeConsent = async (
   ) {
     return { status: "denied", reason: "consent_binding_conflict" };
   }
-  const due = !existing || now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS;
-  const record = due && (await recordFor(owner.teakUserId));
-  if (record && !existing) {
+  if (!existing) {
     await db.insert(workosConsents).values({
       id: newDocumentId(),
       creationTime: now,
@@ -164,11 +155,7 @@ export const authorizeConsent = async (
       firstSeenAt: now,
       lastSeenAt: now,
     });
-  } else if (
-    record &&
-    existing &&
-    now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS
-  ) {
+  } else if (now - existing.lastSeenAt >= LAST_SEEN_INTERVAL_MS) {
     // `touchConsent`: a parallel request may have moved it on already.
     await db
       .update(workosConsents)
@@ -200,11 +187,7 @@ export const checkConnectToken = async (
   env: ConnectEnv,
   db: GlobalDb,
   token: string,
-  {
-    now = Date.now(),
-    record,
-    resource,
-  }: { now?: number; record: RecordConsent; resource: WorkosResource }
+  { now = Date.now(), resource }: { now?: number; resource: WorkosResource }
 ): Promise<ConnectCheck> => {
   const issuer = connectIssuer(env);
   if (!issuer) {
@@ -243,7 +226,7 @@ export const checkConnectToken = async (
     }
     return { status: "refused", reason, unconfigured: false };
   }
-  const owner = await authorizeConsent(db, principal, { now, record });
+  const owner = await authorizeConsent(db, principal, { now });
   if (owner.status !== "ok") {
     return {
       status: "refused",
