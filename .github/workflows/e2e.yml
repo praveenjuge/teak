@@ -1,6 +1,9 @@
 name: E2E
 
 on:
+  pull_request:
+  push:
+    branches: [main]
   schedule:
     - cron: "23 4 * * *"
   workflow_dispatch:
@@ -11,72 +14,126 @@ on:
         default: ""
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  journeys:
+  # Every pull request and push to main. Chromium runs in four shards, each on
+  # its own stack, and retries a failed test once.
+  pull-request:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: ${{ matrix.timeout }}
+    permissions:
+      contents: read
+      pull-requests: write
     env:
       TURBO_UI: "false"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Chromium 1/4
+            args: --config e2e.config.ts --shard 1/4 --retries 1
+            artifact: e2e-pr-shard-1
+            timeout: 30
+          - name: Chromium 2/4
+            args: --config e2e.config.ts --shard 2/4 --retries 1
+            artifact: e2e-pr-shard-2
+            timeout: 30
+          - name: Chromium 3/4
+            args: --config e2e.config.ts --shard 3/4 --retries 1
+            artifact: e2e-pr-shard-3
+            timeout: 30
+          - name: Chromium 4/4
+            args: --config e2e.config.ts --shard 4/4 --retries 1
+            artifact: e2e-pr-shard-4
+            timeout: 30
+          # The runner builds the extension against the stack it starts.
+          - name: Browser extension
+            args: --config e2e.extension.config.ts --retries 1
+            artifact: e2e-pr-extension
+            timeout: 20
+          # A clean checkout: no dotenv files, setup passes without secrets,
+          # then sign-up, create and search on a fresh stack.
+          - name: Clean container smoke
+            clean: true
+            args: src/matrix
+            artifact: clean-smoke-results
+            comment: true
+            timeout: 30
+          # The WorkOS consent flow and the extension's OAuth module, with
+          # every request answered by fixtures; no stack.
+          - name: Extension OAuth runtime
+            script: e2e:hermetic
+            artifact: hermetic-oauth-runtime
+            comment: true
+            timeout: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
-      - run: bun ci
-      - name: Install browsers
-        working-directory: packages/tests
-        run: bunx e2e-web install --with-deps chromium webkit
-      - name: Run the E2E suite
-        env:
-          E2E_ARGS: ${{ inputs.e2e_args }}
-          GITHUB_TOKEN: ${{ github.token }}
-        # xargs splits the arguments like a shell, honoring quotes such as
-        # --grep "ten warm", without expanding globs such as src/journey/*
-        # or running anything in them.
+      - if: matrix.clean
+        name: Assert clean dotenv state
         run: |
-          if [ -z "$E2E_ARGS" ]; then
-            bun run --cwd packages/tests e2e
-          else
-            printf '%s' "$E2E_ARGS" | xargs bun run --cwd packages/tests e2e
-          fi
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+          test ! -e .env.local
+          test ! -e apps/web/.env.local
+          test ! -e apps/extension/.env.local
+          test ! -e apps/core-worker/.dev.vars
+      - if: matrix.clean
+        name: Setup check passes without secrets
+        run: bun run setup --check
+      - uses: ./.github/actions/e2e-suite
         with:
-          name: e2e-results
-          # The results live under the hidden .e2e folder, which upload-artifact
-          # skips unless asked: without this the artifact held only stack.log.
-          include-hidden-files: true
-          path: |
-            packages/tests/.e2e
-            .agents/.state/stack.log
-          if-no-files-found: warn
-          retention-days: 7
+          script: ${{ matrix.script || 'e2e' }}
+          args: ${{ matrix.args }}
+          # Only these suites comment on the pull request; the shards would
+          # overwrite each other's comment.
+          token: ${{ matrix.comment && github.token || '' }}
+          artifact: ${{ matrix.artifact }}
 
-  docs:
+  # Daily and on demand: Chromium and the WebKit matrix in one run, and the
+  # read-only checks of the published site and production endpoints.
+  daily:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ matrix.timeout }}
+    env:
+      TURBO_UI: "false"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Chromium and WebKit
+            full: true
+            browsers: chromium webkit
+            artifact: e2e-results
+            timeout: 40
+          - name: Docs and production
+            install: tests
+            script: e2e:docs
+            artifact: e2e-docs-results
+            timeout: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
-      - run: bun install --frozen-lockfile --filter @teak/tests
-      - name: Install Chromium
-        working-directory: packages/tests
-        run: bunx e2e-web install --with-deps chromium
-      - run: bun run --cwd packages/tests e2e:docs
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: ./.github/actions/e2e-suite
         with:
-          name: e2e-docs-results
-          path: packages/tests/.e2e/docs
-          if-no-files-found: warn
-          retention-days: 7
+          install: ${{ matrix.install || 'all' }}
+          browsers: ${{ matrix.browsers || 'chromium' }}
+          script: ${{ matrix.script || 'e2e' }}
+          args: ${{ matrix.full && inputs.e2e_args || '' }}
+          token: ${{ github.token }}
+          artifact: ${{ matrix.artifact }}

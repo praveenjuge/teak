@@ -80,24 +80,12 @@ const uncovered = (files: string[], paths: string[]): string[] =>
     (file) => !paths.some((pattern) => new Bun.Glob(pattern).match(file))
   );
 
-const glob = (pattern: string, exclude: RegExp = /$^/): string[] =>
-  [...new Bun.Glob(pattern).scanSync({ cwd: ROOT })]
-    .filter((file) => !exclude.test(file))
-    .sort();
-
 /**
  * The code each path-filtered workflow ships or runs, by entry point. A change
  * to any file those entries import must trigger the workflow, or the change
  * never ships. Workflows that trigger on data rather than code say why.
  */
 const CODE_ENTRIES: Record<string, (() => string[]) | string> = {
-  "extension-oauth-runtime.yml": () => [
-    "packages/tests/e2e.hermetic.config.ts",
-    ...glob("packages/tests/src/{auth-runtime,extension}/**/*.e2e.ts"),
-    // oauth-runtime.e2e.ts bundles these by path for the page.
-    "apps/extension/lib/oauthAuth.ts",
-    "apps/extension/lib/captureOwner.ts",
-  ],
   "claude-plugin-sync.yml":
     "mirrors plugins/teak as files; it runs no repository code",
   "version-tag.yml":
@@ -138,23 +126,6 @@ describe.each(pathFiltered)("%s", (name) => {
     const files = loadedFiles(entries());
     expect(files.length).toBeGreaterThan(0);
     expect(uncovered(files, paths)).toEqual([]);
-  });
-});
-
-describe("Extension OAuth Runtime paths", () => {
-  const paths = filteredPaths("extension-oauth-runtime.yml");
-
-  test("cover the local actions the workflow runs", () => {
-    const text = readFileSync(
-      join(WORKFLOWS, "extension-oauth-runtime.yml"),
-      "utf8"
-    );
-    const actions = [...text.matchAll(/uses: \.\/(\S+)/g)].map(
-      (match) => `${match[1]}/action.yml`
-    );
-    expect(actions.length).toBeGreaterThan(0);
-    // setup-bun reads the pinned Bun and Node versions from the root manifest.
-    expect(uncovered([...actions, "package.json"], paths)).toEqual([]);
   });
 });
 
