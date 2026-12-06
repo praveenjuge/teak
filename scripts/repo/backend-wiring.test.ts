@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  BACKEND_TICK,
-  cronProfile,
-  scheduleFor,
-} from "@teak/shared/cronSchedules";
+import { BACKEND_TICK, CRONS } from "@teak/shared/cronSchedules";
 import {
   PUBLIC_API_OPERATION_IDS,
   publicApiEndpointLabel,
@@ -27,7 +23,6 @@ describe("Core Worker Cron Triggers", () => {
   const config = (file: string) =>
     Bun.JSONC.parse(read(file)) as {
       triggers?: { crons?: string[] };
-      vars?: { CRON_PROFILE?: string };
     };
 
   // Every cron runs from the backend tick; development runs no backend, so
@@ -36,24 +31,10 @@ describe("Core Worker Cron Triggers", () => {
     ["apps/core-worker/wrangler.jsonc", true],
     ["apps/core-worker/development/wrangler.jsonc", false],
     ["apps/core-worker/self-host/wrangler.jsonc", true],
-  ])("the Cron Triggers in %s fit its profile", (file, backend) => {
-    const { triggers, vars } = config(file);
-    const profile = cronProfile(vars?.CRON_PROFILE);
-    expect(triggers?.crons ?? []).toEqual(
-      backend
-        ? [BACKEND_TICK]
-        : [scheduleFor("sweepStalePendingUploads", profile)]
+  ])("the Cron Triggers in %s fit its backend", (file, backend) => {
+    expect(config(file).triggers?.crons ?? []).toEqual(
+      backend ? [BACKEND_TICK] : [CRONS.sweepStalePendingUploads.schedule]
     );
-  });
-
-  test("only the development Worker runs the development profile", () => {
-    expect(
-      [
-        "apps/core-worker/wrangler.jsonc",
-        "apps/core-worker/development/wrangler.jsonc",
-        "apps/core-worker/self-host/wrangler.jsonc",
-      ].map((file) => cronProfile(config(file).vars?.CRON_PROFILE))
-    ).toEqual(["production", "development", "production"]);
   });
 });
 

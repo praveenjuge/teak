@@ -158,7 +158,7 @@ bunx wrangler r2 bucket notification create teak-files --event-type object-creat
 
 Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in; each key is explained there, and the deploy refuses unknown keys. Set `FILES_BASE` to the Worker's public origin: a custom domain such as `https://files.yourdomain.com` (attached on deploy; its zone must be on Cloudflare), or `https://teak-core-worker.<subdomain>.workers.dev`. Set `API_PUBLIC_HOST` too ([Public API and MCP](#public-api-and-mcp)): the apps reach the backend only through it.
 
-`self-host/wrangler.jsonc` binds `CORE` to the Worker itself by its name, `teak-core-worker`; keep that name.
+`self-host/wrangler.jsonc` binds `CORE` to the Worker itself by its name, `teak-core-worker`; keep that name. Card processing runs its file and AI work over that binding, so under another name cards save but never process.
 
 `triggers.crons` must be the one 15-minute trigger (`BACKEND_TICK` in `packages/shared/cronSchedules.ts`, tested): every scheduled task runs from it.
 

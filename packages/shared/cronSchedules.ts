@@ -11,12 +11,6 @@ const DAY_MS = 24 * HOUR_MS;
  */
 export const BACKEND_TICK = "*/15 * * * *";
 
-/**
- * Which schedules the Core Worker runs: a task's `devSchedule` on the
- * development Worker (its `CRON_PROFILE` var), `schedule` everywhere else.
- */
-export type CronProfile = "development" | "production";
-
 export const CRONS = {
   // Notices outbox rows that never started their Workflow.
   workflowDispatchWatchdog: {
@@ -103,7 +97,6 @@ export const CRONS = {
 } as const satisfies Record<
   string,
   {
-    devSchedule?: string;
     everyMs: number;
     name: string;
     schedule: string;
@@ -111,17 +104,3 @@ export const CRONS = {
 >;
 
 export type CronTask = keyof typeof CRONS;
-
-type CronSpec = (typeof CRONS)[CronTask] & {
-  devSchedule?: string;
-};
-
-export const cronProfile = (value: string | undefined): CronProfile =>
-  value === "development" ? "development" : "production";
-
-export const scheduleFor = (task: CronTask, profile: CronProfile): string => {
-  const spec: CronSpec = CRONS[task];
-  return profile === "development"
-    ? (spec.devSchedule ?? spec.schedule)
-    : spec.schedule;
-};

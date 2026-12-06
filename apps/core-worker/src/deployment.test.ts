@@ -227,7 +227,7 @@ const deploymentNeutral = (path: string) => {
 
 // Development is a hand copy of production with renamed resources. What it
 // may change: names and IDs (each resource keeps its binding), where it
-// answers, its schedules (`devSchedule` in cronSchedules.ts), its container
+// answers, its Cron Triggers, its container
 // pool sizes, vars and secrets. It deliberately has no KV, rate limits or
 // routes, so the edge proxy and its caches never run there, and none of the
 // backend's resources (BACKEND_ONLY): no API, vaults or Save by email run
