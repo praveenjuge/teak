@@ -37,6 +37,13 @@ export const fakeState = (db: Database) => {
     storage: {
       sql: { exec },
       transactionSync: <T>(fn: () => T): T => db.transaction(fn)(),
+      // Local workerd's placeholder: there's no point-in-time recovery here.
+      getCurrentBookmark: () =>
+        Promise.resolve(
+          "00000000-00000000-00000000-00000000000000000000000000000000"
+        ),
+      // Takes the bookmark and changes nothing, as local workerd can't.
+      onNextSessionRestoreBookmark: () => Promise.resolve("undo-bookmark"),
       getAlarm: () => Promise.resolve(alarm),
       setAlarm: (at: number) => {
         alarm = at;

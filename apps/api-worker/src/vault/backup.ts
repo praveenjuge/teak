@@ -151,6 +151,8 @@ const decodeCell = (cell: Cell): string | number | null | ArrayBuffer => {
 
 const PAGE = 500;
 const CHUNK = 64 * 1024;
+/** The longest line a restore reads: one row, far past any real one. */
+const MAX_LINE_CHARS = 32 * 1024 * 1024;
 
 const joined = (parts: Uint8Array[], length: number) => {
   const whole = new Uint8Array(length);
@@ -266,6 +268,9 @@ const eachLine = (bytes: Uint8Array, onLine: (line: string) => void) => {
       start = end + 1;
     }
     rest = text.slice(start);
+    if (rest.length > MAX_LINE_CHARS) {
+      throw new BackupRefused("A line of the backup is too long to be a row");
+    }
     if (final && rest.length > 0) {
       onLine(rest);
       rest = "";

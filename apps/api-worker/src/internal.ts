@@ -353,9 +353,21 @@ export const internalRoutes = (
     } catch (error) {
       return c.json({ code: "INVALID", error: (error as Error).message }, 400);
     }
-    // The restart ends the vault's current run, so the call itself fails.
+    // The restart ends the vault's current run, so the call itself fails;
+    // the next call reaches the vault as restored, or says it wasn't.
     await vault.restart().catch(() => undefined);
-    const embeddings = await vault.reconcileAfterRecovery(before);
+    const recovered = await vault.reconcileAfterRecovery(before);
+    if (!recovered.applied) {
+      return c.json(
+        {
+          code: "INTERNAL",
+          error:
+            "The vault didn't restart into the restore, which waits for its next start: send this again to apply it now",
+        },
+        500
+      );
+    }
+    const { embeddings } = recovered;
     console.log("[restore] vault restored to a bookmark");
     return c.json({ bookmark, embeddings, undo }, 200);
   });

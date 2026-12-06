@@ -77,7 +77,9 @@ will restore to.
 
    It answers `bookmark` (where it went), `undo` and `embeddings` (below). The
    vault restarts, and its next request sees the old state. A time outside the
-   last 30 days answers 400.
+   last 30 days answers 400. A 500 saying the vault didn't restart into the
+   restore means it hasn't happened yet but is still set for the vault's next
+   start: send the same request again to apply it now.
 
    **From a nightly backup.** List them, then restore one by its key:
 
@@ -126,8 +128,9 @@ will restore to.
 - Files the restored cards point at must still be in R2. A card deleted for
   good since the restore point has lost its file, so it comes back without
   one.
-- D1 rows aren't touched. A key or folder made after the restore point stays
-  in D1; vault rows that point at it are gone.
+- D1 rows aren't touched. An API key made after the restore point stays in
+  D1. Folders are vault rows, so a folder made since then goes with the
+  restore, like the cards.
 
 ## Local proof
 

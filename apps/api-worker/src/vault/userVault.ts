@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { WorkflowRpcResponse } from "@teak/files-protocol";
+import { eq } from "drizzle-orm";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
@@ -89,6 +90,9 @@ const vaultCodec = (table: string) => {
  * (`vaultFor`). Its tables migrate when it wakes, before it takes a call, so
  * a deploy never has to touch every user's storage.
  */
+/** The mark a point-in-time recovery leaves until its restart applies it. */
+const RECOVERY_PENDING_KEY = "recovery_pending";
+
 export class UserVault extends DurableObject<Env> {
   private readonly db;
 
@@ -357,8 +361,7 @@ export class UserVault extends DurableObject<Env> {
 
   /**
    * Puts the vault back as one of its account's backups has it, and answers
-   * what went back, with the bookmark that undoes it (null where there is
-   * no point-in-time recovery: local runs). A backup it won't use answers
+   * what went back, with the bookmark that undoes it. A backup it won't use answers
    * `refused`; one it can't fetch throws.
    */
   async restoreFromBackup(
@@ -382,7 +385,7 @@ export class UserVault extends DurableObject<Env> {
     }
     const bytes = new Uint8Array(await object.arrayBuffer());
     let summary: RestoreSummary;
-    let undo: string | null;
+    let undo: string;
     try {
       const contents = readBackup(bytes);
       if (contents.header.teakUserId !== teakUserId) {
@@ -398,13 +401,15 @@ export class UserVault extends DurableObject<Env> {
       // the restore, so the bookmark undoes exactly the restore.
       const restored = await this.ctx.blockConcurrencyWhile(
         async (): Promise<
-          { refused: string } | { summary: RestoreSummary; undo: string | null }
+          { refused: string } | { summary: RestoreSummary; undo: string }
         > => {
           const late = this.restoreRefusal();
           if (late) {
             return { refused: late };
           }
-          const bookmark = await this.undoBookmark();
+          // Without a bookmark there'd be no undo: this throws before any
+          // row changes. Local runs answer a placeholder bookmark.
+          const bookmark = await this.ctx.storage.getCurrentBookmark();
           return {
             summary: restoreBackup(
               this.ctx.storage.sql,
@@ -451,9 +456,18 @@ export class UserVault extends DurableObject<Env> {
    * and answers the bookmark that undoes that; `restart` finishes it.
    */
   async restoreToBookmark(bookmark: string): Promise<{ undo: string }> {
-    return {
-      undo: await this.ctx.storage.onNextSessionRestoreBookmark(bookmark),
-    };
+    const undo = await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+    // Written after the bookmark, so the restore takes it away: if it is
+    // still here after the restart, the restore didn't happen.
+    this.db
+      .insert(schema.vaultMeta)
+      .values({ key: RECOVERY_PENDING_KEY, value: String(Date.now()) })
+      .onConflictDoUpdate({
+        set: { value: String(Date.now()) },
+        target: schema.vaultMeta.key,
+      })
+      .run();
+    return { undo };
   }
 
   /**
@@ -475,26 +489,24 @@ export class UserVault extends DurableObject<Env> {
    */
   async reconcileAfterRecovery(
     before: ReturnType<typeof vectorLedger>
-  ): Promise<EmbeddingReconcile> {
-    let reconciled: EmbeddingReconcile = { reembed: 0, vectorsToDelete: 0 };
+  ): Promise<
+    { applied: false } | { applied: true; embeddings: EmbeddingReconcile }
+  > {
+    const pending = eq(schema.vaultMeta.key, RECOVERY_PENDING_KEY);
+    if (this.db.select().from(schema.vaultMeta).where(pending).get()) {
+      this.db.delete(schema.vaultMeta).where(pending).run();
+      return { applied: false };
+    }
+    let embeddings: EmbeddingReconcile = { reembed: 0, vectorsToDelete: 0 };
     this.ctx.storage.transactionSync(() => {
-      reconciled = reconcileEmbeddings(
+      embeddings = reconcileEmbeddings(
         this.ctx.storage.sql,
         before,
         Date.now()
       );
     });
     await this.armAlarm();
-    return reconciled;
-  }
-
-  /** The bookmark that undoes a restore; null without recovery (local). */
-  private async undoBookmark(): Promise<string | null> {
-    try {
-      return await this.ctx.storage.getCurrentBookmark();
-    } catch {
-      return null;
-    }
+    return { applied: true, embeddings };
   }
 
   private deleting(): boolean {

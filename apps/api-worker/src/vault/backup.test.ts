@@ -105,7 +105,7 @@ describe("vault backups", () => {
     }
     expect(restored.rows.cards).toBe(2);
     expect(restored.skippedTables).toEqual([]);
-    expect(restored.undo).toBeNull();
+    expect(restored.undo).toBeString();
     expect(titles(db)).toEqual(["First", "Second"]);
     expect(searchHits(db, "lighthouse")).toBe(1);
     expect(vault.checkSearchIndexes()).toBeNull();
@@ -211,6 +211,25 @@ describe("vault backups", () => {
     const refused = await vault.restoreFromBackup(OWNER, key);
     expect("refused" in refused && refused.refused).toContain("being deleted");
     expect(titles(db)).toEqual(["First", "Second"]);
+  });
+
+  test("a recovery that didn't apply says so, and one that did catches search up", async () => {
+    const { db, vault } = await setUp();
+    const before = vault.vectorLedger();
+    expect(await vault.restoreToBookmark("a-bookmark")).toEqual({
+      undo: "undo-bookmark",
+    });
+    // The fake storage restores nothing, so the restart left the mark.
+    expect(await vault.reconcileAfterRecovery(before)).toEqual({
+      applied: false,
+    });
+    // A restore that applied takes the mark with it.
+    await vault.restoreToBookmark("a-bookmark");
+    db.run("DELETE FROM vault_meta WHERE key = 'recovery_pending'");
+    expect(await vault.reconcileAfterRecovery(before)).toEqual({
+      applied: true,
+      embeddings: { reembed: 1, vectorsToDelete: 0 },
+    });
   });
 
   test("two backups in the same millisecond get their own keys", () => {
