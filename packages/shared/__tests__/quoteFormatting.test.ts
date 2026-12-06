@@ -316,4 +316,49 @@ describe("normalizeQuoteContent", () => {
       );
     });
   });
+
+  describe("Markdown blockquotes", () => {
+    test.each([
+      ["> e2e1206 a quote", "e2e1206 a quote"],
+      ["> a\n> b", "a\nb"],
+      [">a\n>\n>   b", "a\n\n  b"],
+      ["   > indented up to three spaces", "indented up to three spaces"],
+      ["> a\n\n> b", "a\n\nb"],
+      ["> > nested", "nested"],
+    ])("drops every marker of %j", (content, text) => {
+      expect(normalizeQuoteContent(content)).toEqual({
+        text,
+        removedQuotes: false,
+      });
+    });
+
+    test("then drops the quote marks inside", () => {
+      expect(normalizeQuoteContent('> "Be curious." — Ada')).toEqual({
+        text: "Be curious. — Ada",
+        removedQuotes: true,
+      });
+    });
+
+    test.each([
+      "> a quote\nfollowed by a note",
+      "a > b",
+      "->not a marker",
+      "    > a code block",
+    ])("keeps %j, which isn't wholly a blockquote", (content) => {
+      expect(normalizeQuoteContent(content)).toEqual({
+        text: content,
+        removedQuotes: false,
+      });
+    });
+
+    test("shows a quote card saved with markers without them", () => {
+      const card = testDoc("cards", { type: "quote", content: "> a\n> b" });
+      expect(applyQuoteDisplayFormatting(card).content).toBe("a\nb");
+    });
+
+    test("leaves a text card's blockquote alone", () => {
+      const card = testDoc("cards", { type: "text", content: "> a" });
+      expect(applyQuoteDisplayFormatting(card)).toBe(card);
+    });
+  });
 });

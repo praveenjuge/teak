@@ -296,7 +296,7 @@ const recordClassification = (
   }
   if (type === "quote") {
     const normalization = normalizeQuoteContent(card.content ?? "");
-    if (normalization.removedQuotes && normalization.text !== card.content) {
+    if (normalization.text !== (card.content ?? "")) {
       patchData.content = normalization.text;
     }
   }

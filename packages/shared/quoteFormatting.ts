@@ -146,14 +146,51 @@ const findClosingIndex = (
   return -1;
 };
 
+// A Markdown blockquote marker: up to three spaces, `>`, and one optional
+// space or tab (CommonMark). Four spaces start a code block instead.
+const BLOCKQUOTE_MARKER = /^ {0,3}>[ \t]?/;
+
+/**
+ * Drops the `>` markers of text that is wholly a Markdown blockquote, as
+ * `> a` or `> a\n>\n> b`, one level at a time. Text with any non-blank line
+ * outside the blockquote keeps its markers.
+ */
+const stripBlockquoteMarkers = (value: string): string => {
+  let working = value;
+  for (;;) {
+    const lines = working.split("\n");
+    const quoted = lines.filter((line) => line.trim());
+    if (
+      quoted.length === 0 ||
+      !quoted.every((line) => BLOCKQUOTE_MARKER.test(line))
+    ) {
+      return working;
+    }
+    working = lines
+      .map((line) => line.replace(BLOCKQUOTE_MARKER, ""))
+      .join("\n")
+      .trim();
+  }
+};
+
+/**
+ * Quote text without its wrapping: a Markdown blockquote's `>` markers, then
+ * the quote marks around it. `removedQuotes` says whether quote marks were
+ * removed; `text` is the content unchanged when there was nothing to remove.
+ */
 export const normalizeQuoteContent = (
   content?: string | null
 ): QuoteNormalizationResult => {
   const original = typeof content === "string" ? content : "";
-  let working = original.trim();
+  const unquoted = stripBlockquoteMarkers(original).trim();
+  const strippedBlockquote = unquoted !== original.trim();
+  let working = unquoted;
 
   if (working.length < 2) {
-    return { text: original, removedQuotes: false };
+    return {
+      text: strippedBlockquote ? working : original,
+      removedQuotes: false,
+    };
   }
 
   let removed = false;
@@ -177,7 +214,7 @@ export const normalizeQuoteContent = (
   }
 
   return {
-    text: removed ? working : original,
+    text: removed || strippedBlockquote ? working : original,
     removedQuotes: removed,
   };
 };

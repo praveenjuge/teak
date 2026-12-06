@@ -29,6 +29,7 @@ Preconditions: signed in on `/` ([sign-in](./sign-in.md)), grid loaded, no card 
 - **Link inside a sentence.** `Read verify-<run-id> (https://example.com/?verify-<run-id>-s).`: "Open link" opens `https://example.com/?verify-<run-id>-s`; the card reads "Read verify-<run-id>.".
 - **Characters.** `verify-<run-id> 3 < 5 & 7 > 2 <b>not bold</b>` reads exactly that.
 - **Quote.** `"verify-<run-id> quote"`: "Quote: verify-<run-id> quote", dialog "Quote".
+- **Blockquote.** `> verify-<run-id> a quote` (no type sent; the AI may make it a quote): once "Quote: …", tile and dialog read "verify-<run-id> a quote" without the `>`. `> a` then `> b` lose both markers.
 - **Palette.** `#2050D0 #F4A261 verify-<run-id>`: "Text: …", then "Palette: …" within 30 s. One code beside words stays text unless the note says "palette".
 - **Draft.** Type "verify-<run-id> draft", reload: kept (localStorage `teak:composer-draft:<user id>`; if unstorable, closing the tab asks). Save, reload: empty.
 - **Esc.** Escape leaves the composer with text kept; "x" or "/" then runs its shortcut. An open slash or `[[` menu closes first.

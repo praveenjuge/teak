@@ -321,7 +321,7 @@ export const createCardForUser = (
     hasUrl: Boolean(finalUrl),
     isQuoted: quoteNormalization.removedQuotes,
   });
-  if (cardType === "quote" && quoteNormalization.removedQuotes) {
+  if (cardType === "quote") {
     finalContent = quoteNormalization.text;
   }
   if (cardType === "text") {

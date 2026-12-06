@@ -436,4 +436,21 @@ describe("a run's writes", () => {
     }
     expect(await transcript()).toBe(false);
   });
+
+  test("store a blockquote classified as a quote without its markers", async () => {
+    const id = await putCard({
+      type: "text",
+      url: undefined,
+      content: "> e2e a quote\n>\n> second line",
+    });
+    await mutate(
+      "workflows/steps/classificationMutations:recordClassification",
+      { cardId: id, confidence: 0.9, type: "quote" },
+      { cardId: id, rev: 1 }
+    );
+    expect(card(id)).toMatchObject({
+      type: "quote",
+      content: "e2e a quote\n\nsecond line",
+    });
+  });
 });
