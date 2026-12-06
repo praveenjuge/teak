@@ -5,7 +5,7 @@ import { serializeTagOperation } from "../../reads/library/v1";
 import { V1Error } from "../../reads/v1/envelope";
 import { runWrite } from "../run";
 import type { V1Write } from "../v1/cards";
-import { startTagOperation } from "./tagOperations";
+import { requestTagSummary, startTagOperation } from "./tagOperations";
 
 // The `/v1` tags writes in the backend (`publicApi/http/tags.ts`): each starts
 // a tag operation and answers 202 with it.
@@ -54,6 +54,11 @@ export const TAG_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   renameTag: startOperation("rename"),
   mergeTags: startOperation("merge"),
   deleteTag: startOperation("delete"),
+  // A Teak app's session only.
+  requestTagSummary: async (call) => {
+    await runWrite(call.stores, call.prepare, (ctx) => requestTagSummary(ctx));
+    return { status: 204, body: null };
+  },
 };
 
 /**

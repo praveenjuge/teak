@@ -10,7 +10,14 @@ import {
   requireRuleRun,
 } from "./folders";
 import { listCardHighlights } from "./highlights";
-import { getTagOperation, listTags, type TagOperationSummary } from "./tags";
+import { previewFolderRule } from "./rulePreview";
+import {
+  getLatestTagOperation,
+  getTagOperation,
+  listTagSummary,
+  listTags,
+  type TagOperationSummary,
+} from "./tags";
 
 // `/v1` folders, tags, highlights, rule runs and tag operations, as the
 // handlers in `publicApi/http/{folders,tags,highlights}.ts` answer them,
@@ -93,6 +100,22 @@ export const LIBRARY_V1_READS: V1Reads = {
     const { requestSummary: _requestSummary, ...listing } = listTags(ctx);
     return v1Json(200, listing);
   },
+
+  // A Teak app's session only, with `isRefreshing` for the tag screen.
+  getTagSummary: (ctx) =>
+    v1Json(200, { summary: ctx.teakUserId ? listTagSummary(ctx) : null }),
+
+  getLatestTagOperation: (ctx) => {
+    const operation = ctx.teakUserId
+      ? getLatestTagOperation(ctx, ctx.teakUserId)
+      : null;
+    return v1Json(200, {
+      operation: operation ? serializeTagOperation(operation) : null,
+    });
+  },
+
+  previewFolderRule: (ctx, call) =>
+    v1Json(200, previewFolderRule(ctx, call.query.get("q") ?? "")),
 
   getTagOperation: (ctx, call) => {
     const operation = getTagOperation(ctx, param(call, "operationId"));

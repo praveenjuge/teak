@@ -44,8 +44,11 @@ export interface ZodOperation {
   /** Other answers it gives, by status. */
   errors?: Record<number, string>;
   parameters?: readonly Record<string, unknown>[];
-  /** What it answers; omitted, it answers 204 with no body. */
-  response?: z.ZodType;
+  /**
+   * What it answers: a zod schema, or a reference to a shared component
+   * schema. Omitted, it answers 204 with no body.
+   */
+  response?: z.ZodType | { $ref: string };
   /** `session` for an `access: "session"` operation; `none` for no sign-in. */
   security?: "key" | "none" | "session";
   /** The success status; 200 by default (204 without a response). */
@@ -86,7 +89,11 @@ export const zodOperation = ({
       [success]: response
         ? {
             description: "OK",
-            content: { "application/json": { schema: jsonSchema(response) } },
+            content: {
+              "application/json": {
+                schema: "$ref" in response ? response : jsonSchema(response),
+              },
+            },
           }
         : { description: "Done" },
       ...(security === "session" ? { 403: SESSION_REFUSAL } : {}),

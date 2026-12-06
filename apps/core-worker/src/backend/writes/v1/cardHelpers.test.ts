@@ -150,3 +150,64 @@ describe("Link pastes", () => {
     expect(refused.body.code).toBe("INVALID_INPUT");
   });
 });
+
+describe("Folders and tags", () => {
+  const folder = async (name: string) => {
+    const created = await writeV1(world, "createFolder", {
+      ...signedIn,
+      body: { name },
+    });
+    expect(created.status).toBe(201);
+    return created.body.id as string;
+  };
+
+  test("set a card's folders, then delete and restore one", async () => {
+    const cardId = await create({ content: "Filed" });
+    const reading = await folder("Reading");
+    const set = await writeV1(world, "setCardFolders", {
+      ...signedIn,
+      params: { cardId },
+      body: { folderIds: [reading] },
+    });
+    expect(set.status).toBe(200);
+    expect(set.body).toEqual({ folderIds: [reading] });
+    await writeV1(world, "deleteFolder", {
+      ...signedIn,
+      params: { folderId: reading },
+    });
+    const restored = await writeV1(world, "restoreFolder", {
+      ...signedIn,
+      params: { folderId: reading },
+    });
+    expect(restored.status).toBe(200);
+    expect(restored.body).toMatchObject({ id: reading, name: "Reading" });
+  });
+
+  test("preview counts what a smart folder's search would hold", async () => {
+    await create({ content: "One", tags: ["design"] });
+    await create({ content: "Two", tags: ["design"] });
+    const preview = await read("previewFolderRule", {}, "?q=tag%3Adesign");
+    expect(preview.body).toEqual({ matches: 2, capped: false });
+  });
+
+  test("the tag summary, and the latest tag change", async () => {
+    await create({ content: "Tagged", tags: ["old"] });
+    expect((await writeV1(world, "requestTagSummary", signedIn)).status).toBe(
+      204
+    );
+    expect((await read("getTagSummary")).status).toBe(200);
+    expect((await read("getLatestTagOperation")).body).toEqual({
+      operation: null,
+    });
+    const renamed = await writeV1(world, "renameTag", {
+      ...signedIn,
+      body: { from: "old", to: "new" },
+    });
+    const latest = await read("getLatestTagOperation");
+    expect(latest.body.operation).toMatchObject({
+      id: renamed.body.id,
+      kind: "rename",
+      from: "old",
+    });
+  });
+});

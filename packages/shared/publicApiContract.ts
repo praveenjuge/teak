@@ -366,6 +366,37 @@ export const PUBLIC_API_OPERATIONS = {
     path: "/v1/exports/{exportId}/download",
     access: "session",
   },
+  previewFolderRule: {
+    method: "GET",
+    path: "/v1/folders/rule-preview",
+    access: "session",
+  },
+  restoreFolder: {
+    method: "POST",
+    path: "/v1/folders/{folderId}/restore",
+    access: "session",
+  },
+  setCardFolders: {
+    method: "PUT",
+    path: "/v1/cards/{cardId}/folders",
+    body: true,
+    access: "session",
+  },
+  getTagSummary: {
+    method: "GET",
+    path: "/v1/tags/summary",
+    access: "session",
+  },
+  requestTagSummary: {
+    method: "POST",
+    path: "/v1/tags/summary",
+    access: "session",
+  },
+  getLatestTagOperation: {
+    method: "GET",
+    path: "/v1/tags/operations/latest",
+    access: "session",
+  },
 } as const satisfies Record<string, PublicApiOperationSpec>;
 
 export type PublicApiOperationId = keyof typeof PUBLIC_API_OPERATIONS;

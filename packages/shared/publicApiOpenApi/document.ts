@@ -7,6 +7,7 @@ import { folderOperations } from "./folders";
 import { highlightOperations } from "./highlights";
 import { metaOperations } from "./meta";
 import { buildOpenApiPaths } from "./operations";
+import { organizingOperations } from "./organizing";
 import { tagOperations } from "./tags";
 import { transferOperations } from "./transfers";
 
@@ -39,5 +40,6 @@ export const buildPublicApiOpenApi = (devApiUrl?: string) => ({
     ...accountOperations,
     ...cardHelperOperations,
     ...transferOperations,
+    ...organizingOperations,
   }),
 });
