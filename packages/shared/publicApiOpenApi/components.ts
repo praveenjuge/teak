@@ -914,6 +914,11 @@ export const components = {
           description: "Cards the run added tags to.",
           type: "number",
         },
+        changedCount: {
+          description:
+            "Cards the run filed or tagged, each counted once: what undoing it takes back.",
+          type: "number",
+        },
         canUndo: { type: "boolean" },
         createdAt: { type: "number" },
         completedAt: { type: ["number", "null"] },
@@ -924,6 +929,7 @@ export const components = {
         "status",
         "filedCount",
         "taggedCount",
+        "changedCount",
         "canUndo",
         "createdAt",
         "completedAt",

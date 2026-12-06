@@ -2082,6 +2082,8 @@ export interface components {
       filedCount: number;
       /** @description Cards the run added tags to. */
       taggedCount: number;
+      /** @description Cards the run filed or tagged, each counted once: what undoing it takes back. */
+      changedCount: number;
       canUndo: boolean;
       createdAt: number;
       completedAt: number | null;

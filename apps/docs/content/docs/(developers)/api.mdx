@@ -460,7 +460,7 @@ A manual folder's `rules` (`null` for a smart folder) are set with `POST /v1/fol
 
 Rules are returned as `{ "autoTags": [...], "autoFile": { "query": "...", "enabled": true } | null }`. They work in one pass and never put back a card or tag you took out. Up to 50 folders can have rules (`409 RULE_LIMIT`).
 
-Saving new tags, or a new or resumed search, runs the rules over your library (archived cards included); the folder's `ruleRunId` names that run. `GET /v1/folders/:folderId/rule-runs/:runId` returns `{ id, folderId, status, filedCount, taggedCount, canUndo, createdAt, completedAt }`, with `status` `running`, `done`, `undoing`, `undone`, or `superseded`. `POST /v1/folders/:folderId/rule-runs/:runId/undo` takes off what the run added, where it's still there, and keeps the rules; after 24 hours it returns `409 CONFLICT`.
+Saving new tags, or a new or resumed search, runs the rules over your library (archived cards included); the folder's `ruleRunId` names that run. `GET /v1/folders/:folderId/rule-runs/:runId` returns `{ id, folderId, status, filedCount, taggedCount, changedCount, canUndo, createdAt, completedAt }` (`changedCount` counts each card the run filed or tagged once), with `status` `running`, `done`, `undoing`, `undone`, or `superseded`. `POST /v1/folders/:folderId/rule-runs/:runId/undo` takes off what the run added, where it's still there, and keeps the rules; after 24 hours it returns `409 CONFLICT`.
 
 ## Rename, merge, and delete tags
 

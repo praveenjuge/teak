@@ -423,6 +423,8 @@ export type FolderRuleRunStatus =
 /** A pass of a folder's rules over the library; it can be undone for a day. */
 export interface FolderRuleRun {
   canUndo: boolean;
+  /** Cards the run filed or tagged, each counted once. */
+  changedCount: number;
   completedAt: number | null;
   createdAt: number;
   /** Cards the run filed into the folder. */

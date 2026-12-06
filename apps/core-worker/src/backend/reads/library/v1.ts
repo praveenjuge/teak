@@ -45,6 +45,7 @@ export const serializeFolderRuleRun = (run: FolderRuleRunSummary) => ({
   status: run.status,
   filedCount: run.filedCount,
   taggedCount: run.taggedCount,
+  changedCount: run.changedCount,
   canUndo: run.canUndo,
   createdAt: run.createdAt,
   completedAt: run.completedAt ?? null,
