@@ -11,7 +11,7 @@ The web, Apple and Android apps call every backend function they use over plain 
 
 ## How to get to it (user POV)
 
-- The web app calls it for everything, including server-side first renders (`apps/web/src/lib/firstLoadSeeds.ts`) and the sign-up check; [apple](./apple.md) and [android](./android.md) too.
+- The web app calls it for everything, including server-side first renders (`apps/web/src/lib/firstLoadSeeds.ts`) and the sign-up check; [apple](./apple.md) too. Android calls `/v1` instead ([android](./android.md), `android-v1`).
 - Directly: `$SITE/app/<module>/<name>` (`urls.apiOrigin`). Through the edge: `https://teakvault.com/api/app/...`, locally `http://localhost:<coreWorker port>/api/app/...`.
 
 ## Driving it with curl and scripts/api-key.ts

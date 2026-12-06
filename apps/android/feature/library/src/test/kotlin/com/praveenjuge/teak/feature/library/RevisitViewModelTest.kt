@@ -120,7 +120,7 @@ class RevisitViewModelTest {
     @Test
     fun `a short shuffled page reads on until the deck is full`() = runTest {
         val repository = object : CardsRepository by this@RevisitViewModelTest.repository {
-            override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?) = flowOf(
+            override fun page(query: CardQuery, cursor: String?, numItems: Int) = flowOf(
                 Result.success(
                     if (cursor == null) {
                         CardSummaryPage((1..2).map { summary("a$it") }, isDone = false, continueCursor = "next")

@@ -4,7 +4,11 @@ import com.praveenjuge.teak.core.data.auth.AuthSession
 import com.praveenjuge.teak.core.data.auth.PendingSignIn
 import com.praveenjuge.teak.core.data.auth.SessionStore
 import com.praveenjuge.teak.core.data.auth.SessionUser
-import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.HttpTeakApi
+import com.praveenjuge.teak.core.data.api.TeakApi
+import com.praveenjuge.teak.core.data.api.TeakException
+import com.praveenjuge.teak.core.data.api.V1Request
+import com.praveenjuge.teak.core.data.api.offlineException
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
 import com.praveenjuge.teak.core.data.offline.Outbox
 import com.praveenjuge.teak.core.data.offline.OutboxItem
@@ -16,33 +20,41 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.util.Base64
 
-class FakeAppApi : AppApi {
-    data class Call(val name: String, val args: Map<String, Any?>)
+/** `/v1` without a server: each call is recorded, and answered by [responses], by the call's `operationId`. */
+class FakeTeakApi : TeakApi {
+    val calls = mutableListOf<V1Request>()
+    val responses = mutableMapOf<String, (V1Request) -> JsonElement>()
 
-    val calls = mutableListOf<Call>()
-    val responses = mutableMapOf<String, (Map<String, Any?>) -> JsonElement>()
-
-    /** Mutations and actions fail as the app API's do offline. */
+    /** Writes fail as they do offline. */
     var offline = false
 
     /** The device is online, but each call's connection drops before the reply comes. */
     var dropsMidCall = false
 
-    /** Reads fail as the app API's do offline, too. */
+    /** Reads fail as they do offline, too. */
     var readsOffline = false
 
-    override fun subscribe(name: String, args: Map<String, Any?>): Flow<Result<JsonElement>> {
-        calls += Call(name, args)
-        if (readsOffline) return flowOf(Result.failure(com.praveenjuge.teak.core.data.api.offlineException()))
-        return flowOf(Result.success(responses[name]?.invoke(args) ?: JsonNull))
+    override fun subscribe(request: V1Request): Flow<Result<JsonElement>> {
+        calls += request
+        if (readsOffline) return flowOf(Result.failure(offlineException()))
+        return flowOf(
+            try {
+                Result.success(responses[request.operation]?.invoke(request) ?: JsonNull)
+            } catch (e: TeakException) {
+                Result.failure(e)
+            },
+        )
     }
 
-    override suspend fun mutation(name: String, args: Map<String, Any?>): JsonElement = call(name, args)
-
-    override suspend fun action(name: String, args: Map<String, Any?>): JsonElement = call(name, args)
+    override suspend fun write(request: V1Request): JsonElement {
+        if (offline || dropsMidCall) throw offlineException()
+        calls += request
+        return responses[request.operation]?.invoke(request) ?: JsonNull
+    }
 
     override val isConnected: Flow<Boolean> = MutableStateFlow(true)
 
@@ -51,13 +63,19 @@ class FakeAppApi : AppApi {
     /** Whether calls are signed in as the account. */
     var authenticated = true
     override val authenticatedNow: Boolean get() = authenticated
-
-    private fun call(name: String, args: Map<String, Any?>): JsonElement {
-        if (offline || dropsMidCall) throw com.praveenjuge.teak.core.data.api.offlineException()
-        calls += Call(name, args)
-        return responses[name]?.invoke(args) ?: JsonNull
-    }
 }
+
+/** The value of query parameter [name], or null. */
+fun V1Request.param(name: String): String? = query.firstOrNull { it.first == name }?.second
+
+/** Every value of query parameter [name]. */
+fun V1Request.params(name: String): List<String> = query.filter { it.first == name }.map { it.second }
+
+/** The JSON body as an object; empty when there's none. */
+val V1Request.json: JsonObject get() = body as? JsonObject ?: JsonObject(emptyMap())
+
+/** `/v1`'s 404, as [HttpTeakApi] reports it. */
+fun notFound() = HttpTeakApi.failure(404, """{"code":"NOT_FOUND","error":"Card not found"}""")
 
 class InMemorySessionStore : SessionStore {
     var session: AuthSession? = null

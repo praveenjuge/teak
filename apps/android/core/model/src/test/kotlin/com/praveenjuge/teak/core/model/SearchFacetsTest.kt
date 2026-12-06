@@ -58,12 +58,8 @@ class SearchFacetsTest {
     @Test
     fun `sends the lifted words as filters beside the color picked from the menu`() {
         assertEquals(
-            mapOf(
-                "hueFilters" to listOf("red", "blue"),
-                "styleFilters" to listOf("retro"),
-                "searchQuery" to "posters",
-            ),
-            LibraryFilters(hue = ColorHue.Red).toSearchArgs("retro blue posters red"),
+            listOf("q" to "posters", "hue" to "red", "hue" to "blue", "style" to "retro"),
+            LibraryFilters(hue = ColorHue.Red).toListParams("retro blue posters red"),
         )
     }
 }

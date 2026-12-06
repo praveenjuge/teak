@@ -28,13 +28,11 @@ class FakeCardsRepository : CardsRepository {
     val queries = mutableListOf<CardQuery>()
     val writes = mutableListOf<String>()
     val created = mutableListOf<String>()
-    val semanticRequests = mutableListOf<String>()
     val linkTargetRequests = mutableListOf<List<String>>()
     var failingIds: Set<String> = emptySet()
     var createError: Exception? = null
     var emptyTrashError: Exception? = null
     var refreshOutcome: RefreshOutcome = RefreshOutcome.Queued
-    var semanticError: Exception? = null
     var linkTargets: List<CardLinkTarget> = emptyList()
     var backlinks = CardBacklinks()
     /** Cards the `[[` picker can find; a query matches a title containing it. */
@@ -42,8 +40,10 @@ class FakeCardsRepository : CardsRepository {
     val linkSuggestionQueries = mutableListOf<String>()
     var linkSuggestionError: Exception? = null
     var hiddenCards = false
+    /** The `similarity` each page reports, as `/v1` does for a `like:` search. */
+    var similarity: String? = null
 
-    override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> {
+    override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
         queries += query
         return summaries.map { all ->
             val start = cursor?.toInt() ?: 0
@@ -53,6 +53,7 @@ class FakeCardsRepository : CardsRepository {
                     page = all.subList(minOf(start, end), end),
                     isDone = end >= all.size,
                     continueCursor = end.toString(),
+                    similarity = similarity,
                 ),
             )
         }
@@ -173,12 +174,6 @@ class FakeCardsRepository : CardsRepository {
         cards.map { Result.success(it[id]?.let { card -> SimilarAnchor("ok", card.content) } ?: SimilarAnchor("unavailable")) }
 
     override fun viewHasHiddenCards(view: LibraryView, folderId: String?): Flow<Result<Boolean>> = flowOf(Result.success(hiddenCards))
-
-    override suspend fun requestSemanticResults(search: String, folderId: String?): String {
-        semanticError?.let { throw it }
-        semanticRequests += search
-        return "ok"
-    }
 
     private fun write(label: String, id: String, transform: (Card) -> Card) {
         if (id in failingIds) throw IllegalStateException("Write failed for $id")

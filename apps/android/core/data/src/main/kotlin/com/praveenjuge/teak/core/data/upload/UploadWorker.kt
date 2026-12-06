@@ -16,7 +16,7 @@ import com.praveenjuge.teak.core.data.R
 import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.catchingFailures
 import com.praveenjuge.teak.core.data.reportCardLimit
-import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.TeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.repository.CARD_SOURCE
 import com.praveenjuge.teak.core.i18n.AppLanguage
@@ -34,7 +34,7 @@ class UploadWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val uploader: FileUploader,
     private val gate: UpdateGate,
-    private val api: AppApi,
+    private val api: TeakApi,
 ) : CoroutineWorker(context, params) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
 

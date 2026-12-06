@@ -1,13 +1,15 @@
 package com.praveenjuge.teak.core.data.repository
 
-import com.praveenjuge.teak.core.data.api.AppApi
-import com.praveenjuge.teak.core.data.reportCardLimit
-import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.ANDROID_CLIENT
+import com.praveenjuge.teak.core.data.api.SHARE_INTENT_CLIENT
+import com.praveenjuge.teak.core.data.api.TeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
-import com.praveenjuge.teak.core.data.api.action
+import com.praveenjuge.teak.core.data.api.V1
 import com.praveenjuge.teak.core.data.api.isOffline
-import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.notFoundAsNull
+import com.praveenjuge.teak.core.data.api.send
 import com.praveenjuge.teak.core.data.api.subscribe
+import com.praveenjuge.teak.core.data.reportCardLimit
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
 import com.praveenjuge.teak.core.data.offline.Outbox
 import com.praveenjuge.teak.core.data.offline.OutboxItem
@@ -40,8 +42,12 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -61,7 +67,7 @@ data class CardQuery(
     val folderId: String? = null,
 )
 
-/** The library views `viewHasHiddenCards` knows. */
+/** The library views `GET /v1/cards/hidden` knows. */
 enum class LibraryView(val wireName: String) { All("all"), Favorites("favorites"), Archive("archive"), Trash("trash") }
 
 /**
@@ -70,8 +76,8 @@ enum class LibraryView(val wireName: String) { All("all"), Favorites("favorites"
  * needs the server fails offline with [TeakException.OFFLINE].
  */
 interface CardsRepository {
-    /** One page from [cursor]; with [endCursor], up to there however many cards that is, so the page keeps its end. */
-    fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String? = null): Flow<Result<CardSummaryPage>>
+    /** One page of [numItems] cards from [cursor]. */
+    fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>>
 
     /** The full card, or null when it's gone or belongs to someone else. A card kept offline shows at once. */
     fun card(id: String): Flow<Result<Card?>>
@@ -118,25 +124,27 @@ interface CardsRepository {
     fun linkSuggestions(query: String, excludeCardId: String): Flow<Result<List<LinkedCard>>>
     fun similarAnchor(id: String): Flow<Result<SimilarAnchor>>
     fun viewHasHiddenCards(view: LibraryView, folderId: String?): Flow<Result<Boolean>>
-
-    /** Warms the meaning ranking the paged query reads; returns the outcome ("ok", "pending", "rate_limited"…). */
-    suspend fun requestSemanticResults(search: String, folderId: String?): String
 }
 
 @Singleton
 class DefaultCardsRepository @Inject constructor(
-    private val api: AppApi,
+    private val api: TeakApi,
     private val outbox: Outbox,
     private val copies: OfflineCopies,
 ) : CardsRepository {
-    override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?): Flow<Result<CardSummaryPage>> {
-        val args = buildMap<String, Any?> {
-            put("paginationOpts", buildMap { put("numItems", numItems); put("cursor", cursor); endCursor?.let { put("endCursor", it) } })
-            putAll(query.filters.toSearchArgs(query.search))
-            query.folderId?.let { put("folderId", it) }
-            query.range?.let { put("createdAtRange", mapOf("start" to it.start, "end" to it.endExclusive)) }
+    override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
+        val params = buildList {
+            add("limit" to numItems.toString())
+            cursor?.let { add("cursor" to it) }
+            addAll(query.filters.toListParams(query.search))
+            query.folderId?.let { add("folder" to it) }
+            query.range?.let {
+                add("createdAfter" to it.start.toLong().toString())
+                // `createdBefore` includes its moment; the range ends just before its end.
+                add("createdBefore" to (it.endExclusive.toLong() - 1).toString())
+            }
         }
-        return combine(api.subscribe(AppFunctions.searchCardSummaries, args), outbox.pendingEdits) { result, pending ->
+        return combine(api.subscribe(V1.listCards(params)), outbox.pendingEdits) { result, pending ->
             result.map { page -> page.withPending(pending, query.filters) }
         }
     }
@@ -145,21 +153,14 @@ class DefaultCardsRepository @Inject constructor(
         val shown = flow {
             copies.card(id)?.let { emit(Result.success(it)) }
             emitAll(
-                api.subscribe(AppFunctions.getCard, mapOf("id" to id))
-                    // Until the client signs in, the server answers null for every card. That isn't "gone", so it
-                    // mustn't replace what's shown; the server answers again once the client is signed in.
-                    .filterNot { result -> result.isSuccess && result.getOrNull() == null && !api.authenticatedNow }
+                api.subscribe(V1.getCard(id)).notFoundAsNull()
                     // Refreshing the kept copy is best-effort: a full disk mustn't stop the card's updates.
                     .onEach { result ->
                         if (result.isFailure) return@onEach
                         val card = result.getOrNull()
                         try {
-                            when {
-                                card != null -> copies.update(card)
-                                // "No such card" from a signed-in client means it was deleted for good, so is its
-                                // copy. A client that isn't signed in yet gets null for every card.
-                                api.authenticatedNow -> copies.remove(id)
-                            }
+                            // "Not found" means it was deleted for good, so is its copy.
+                            if (card != null) copies.update(card) else copies.remove(id)
                         } catch (_: IOException) {
                         }
                     },
@@ -182,20 +183,20 @@ class DefaultCardsRepository @Inject constructor(
     override suspend fun restore(id: String) = apply(id, listOf(CardFieldChange.Restore))
 
     override suspend fun deleteForever(id: String) {
-        api.mutation(AppFunctions.permanentDeleteCard, mapOf("id" to id))
+        api.send(V1.deleteCard(id, permanent = true))
         copies.remove(id)
     }
 
     override suspend fun emptyTrash(): TrashCount {
-        val count = api.mutation(AppFunctions.emptyTrash)
+        val count = api.send(V1.emptyTrash())
         // Kept cards in Trash are being deleted for good, so their copies go too. A saved copy can be out of date (a
         // card restored on another device), so the server says which ones are still in Trash.
         for (id in copies.kept.value) {
             if (copies.card(id)?.deleted != true) continue
             val result = withTimeoutOrNull(SERVER_CHECK_TIMEOUT_MS) {
-                api.subscribe(AppFunctions.getCard, mapOf("id" to id)).first()
+                api.subscribe(V1.getCard(id)).notFoundAsNull().first()
             } ?: continue
-            if (result.isFailure || !api.authenticatedNow) continue
+            if (result.isFailure) continue
             val card = result.getOrNull()
             // Trash is already empty on the server, so a disk error here mustn't report it as failed.
             try {
@@ -206,7 +207,7 @@ class DefaultCardsRepository @Inject constructor(
         return count
     }
 
-    override fun trashCount(): Flow<Result<TrashCount>> = api.subscribe(AppFunctions.trashCount)
+    override fun trashCount(): Flow<Result<TrashCount>> = api.subscribe(V1.getTrashCount())
 
     override suspend fun bulk(action: BulkAction, ids: List<String>, tags: List<String>, folderId: String?): BulkResult = edits.withLock {
         val change = action.perCardChange()
@@ -217,14 +218,8 @@ class DefaultCardsRepository @Inject constructor(
             if (change != null && mustQueue()) {
                 return@withLock queueBulk(change, batches.drop(index).flatten(), updated, failed)
             }
-            val args = buildMap<String, Any?> {
-                put("cardIds", batch)
-                put("action", action.wireName)
-                if (action == BulkAction.AddTags || action == BulkAction.RemoveTags) put("tags", tags)
-                folderId?.let { put("folderId", it) }
-            }
             val result = try {
-                api.mutation(AppFunctions.bulkUpdateCards, args)
+                api.send(bulkCall(action, batch, tags, folderId))
             } catch (e: TeakException) {
                 if (change == null || !e.isOffline) throw e
                 return@withLock queueBulk(change, batches.drop(index).flatten(), updated, failed)
@@ -242,18 +237,22 @@ class DefaultCardsRepository @Inject constructor(
     }
 
     override suspend fun refresh(id: String): RefreshOutcome {
-        val result = api.mutation(AppFunctions.reprocessCard, mapOf("cardId" to id))
+        val result = try {
+            api.send(V1.refreshCard(id))
+        } catch (e: TeakException) {
+            // Refused with words for people, such as a card that can't be refreshed yet.
+            if (e.isOffline || e.status == null || e.status >= 500) throw e
+            return RefreshOutcome.Refused(e.message)
+        }
         val status = (result["status"] as? JsonPrimitive)?.contentOrNull
-        if (status == "queued") return RefreshOutcome.Queued
-        val message = (result["message"] as? JsonPrimitive)?.contentOrNull
-        return RefreshOutcome.Refused(message)
+        return if (status == "queued") RefreshOutcome.Queued else RefreshOutcome.Refused(null)
     }
 
     override suspend fun apply(id: String, changes: List<CardFieldChange>) = edits.withLock {
         if (mustQueue()) return@withLock queue(id, changes)
         for ((index, change) in changes.withIndex()) {
             try {
-                api.mutation(AppFunctions.updateCardField, change.args(id))
+                api.send(V1.editCard(id, change))
             } catch (e: TeakException) {
                 if (!e.isOffline) throw e
                 return@withLock queue(id, changes.drop(index))
@@ -271,7 +270,7 @@ class DefaultCardsRepository @Inject constructor(
     override suspend fun createFromText(text: String, source: String): String? {
         if (api.connectedNow) {
             return try {
-                api.mutation(AppFunctions.createCard, textCardArgs(text, source))
+                api.send(textCardCall(text, source))
             } catch (e: TeakException) {
                 if (e.code == TeakException.CARD_LIMIT_REACHED) reportCardLimit()
                 throw e
@@ -300,32 +299,17 @@ class DefaultCardsRepository @Inject constructor(
 
     override val offlineChanges: Flow<Long> = copies.changes
 
-    override fun linkTargets(ids: List<String>): Flow<Result<List<CardLinkTarget>>> =
-        api.subscribe(AppFunctions.getCardLinkTargets, mapOf("cardIds" to ids))
+    override fun linkTargets(ids: List<String>): Flow<Result<List<CardLinkTarget>>> = api.subscribe(V1.listCardLinkTargets(ids))
 
-    override fun backlinks(id: String): Flow<Result<CardBacklinks>> =
-        api.subscribe(AppFunctions.getCardBacklinks, mapOf("cardId" to id))
+    override fun backlinks(id: String): Flow<Result<CardBacklinks>> = api.subscribe(V1.listCardBacklinks(id))
 
     override fun linkSuggestions(query: String, excludeCardId: String): Flow<Result<List<LinkedCard>>> =
-        api.subscribe(AppFunctions.searchCardLinkSuggestions, mapOf("query" to query, "excludeCardId" to excludeCardId))
+        api.subscribe(V1.listCardLinkSuggestions(query, excludeCardId))
 
-    override fun similarAnchor(id: String): Flow<Result<SimilarAnchor>> =
-        api.subscribe(AppFunctions.similarAnchorSummary, mapOf("cardId" to id))
+    override fun similarAnchor(id: String): Flow<Result<SimilarAnchor>> = api.subscribe(V1.getCardSimilarSummary(id))
 
     override fun viewHasHiddenCards(view: LibraryView, folderId: String?): Flow<Result<Boolean>> =
-        api.subscribe(
-            AppFunctions.viewHasHiddenCards,
-            if (folderId != null) mapOf("folderId" to folderId) else mapOf("view" to view.wireName),
-        )
-
-    override suspend fun requestSemanticResults(search: String, folderId: String?): String {
-        val args = buildMap<String, Any?> {
-            put("searchQuery", search)
-            folderId?.let { put("folderId", it) }
-        }
-        val result = api.action(AppFunctions.requestSemanticResults, args)
-        return (result["outcome"] as? JsonPrimitive)?.contentOrNull ?: "unavailable"
-    }
+        api.subscribe(if (folderId != null) V1.getHiddenCards(null, folderId) else V1.getHiddenCards(view.wireName, null))
 
     private fun now(): Double = System.currentTimeMillis().toDouble()
 
@@ -341,16 +325,49 @@ class DefaultCardsRepository @Inject constructor(
     }
 }
 
-/** `cards:createCard`'s arguments for typed or shared text: a link when it's just an address, a note otherwise. */
-internal fun textCardArgs(text: String, source: String = CARD_SOURCE): Map<String, Any?> {
+/**
+ * `POST /v1/cards` for typed or shared text: a link when it's just an address, a note otherwise. Text from the share
+ * sheet names it as its `Teak-Client`.
+ */
+internal fun textCardCall(text: String, source: String = CARD_SOURCE) = V1.createCard(textCardBody(text, source), clientFor(source))
+
+internal fun textCardBody(text: String, source: String = CARD_SOURCE): JsonObject {
     val resolved = LinkDetection.resolve(text)
-    return buildMap {
+    return buildJsonObject {
         put("content", resolved.content)
         put("source", source)
         if (resolved.type == CardType.Link) {
-            put("type", CardType.Link.wireName)
-            put("url", resolved.url)
+            put("cardType", CardType.Link.wireName)
+            resolved.url?.let { put("url", it) }
         }
+    }
+}
+
+/** The `Teak-Client` a card saved from [source] names. */
+internal fun clientFor(source: String) = if (source == SHARE_INTENT_SOURCE) SHARE_INTENT_CLIENT else ANDROID_CLIENT
+
+/** `POST /v1/cards/bulk` for one batch, or `POST /v1/folders/{id}/cards` to add it to a folder. */
+private fun bulkCall(action: BulkAction, cardIds: List<String>, tags: List<String>, folderId: String?) = when (action) {
+    BulkAction.AddToFolder -> V1.addCardsToFolder(requireNotNull(folderId) { "Adding to a folder needs its id" }, cardIds)
+    else -> {
+        val operation = when (action) {
+            BulkAction.Unfavorite -> "favorite"
+            else -> action.wireName
+        }
+        V1.bulkCards(
+            operation,
+            cardIds.map { id ->
+                buildJsonObject {
+                    put("cardId", id)
+                    when (action) {
+                        BulkAction.Favorite -> put("isFavorited", true)
+                        BulkAction.Unfavorite -> put("isFavorited", false)
+                        BulkAction.AddTags, BulkAction.RemoveTags -> put("tags", JsonArray(tags.map(::JsonPrimitive)))
+                        else -> Unit
+                    }
+                }
+            },
+        )
     }
 }
 

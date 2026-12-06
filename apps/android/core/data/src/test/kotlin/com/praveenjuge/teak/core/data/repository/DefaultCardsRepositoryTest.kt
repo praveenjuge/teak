@@ -1,28 +1,38 @@
 package com.praveenjuge.teak.core.data.repository
 
 import com.praveenjuge.teak.core.data.Analytics
-import com.praveenjuge.teak.core.data.FakeAppApi
 import com.praveenjuge.teak.core.data.FakeOfflineCopies
 import com.praveenjuge.teak.core.data.FakeOutbox
+import com.praveenjuge.teak.core.data.FakeTeakApi
+import com.praveenjuge.teak.core.data.api.HttpTeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
-import com.praveenjuge.teak.core.data.api.teakJson
+import com.praveenjuge.teak.core.data.json
+import com.praveenjuge.teak.core.data.notFound
 import com.praveenjuge.teak.core.data.offline.OutboxItem
-import com.praveenjuge.teak.core.model.Card
+import com.praveenjuge.teak.core.data.param
+import com.praveenjuge.teak.core.data.params
 import com.praveenjuge.teak.core.model.BulkAction
+import com.praveenjuge.teak.core.model.Card
 import com.praveenjuge.teak.core.model.CardFieldChange
-import com.praveenjuge.teak.core.model.LinkPrice
-import com.praveenjuge.teak.core.model.RefreshOutcome
 import com.praveenjuge.teak.core.model.CardType
 import com.praveenjuge.teak.core.model.CreatedAtRange
 import com.praveenjuge.teak.core.model.LibraryFilters
+import com.praveenjuge.teak.core.model.LinkPrice
+import com.praveenjuge.teak.core.model.RefreshOutcome
 import com.praveenjuge.teak.core.model.TrashCount
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -32,73 +42,69 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DefaultCardsRepositoryTest {
-    private val api = FakeAppApi()
+    private val api = FakeTeakApi()
     private val outbox = FakeOutbox()
     private val copies = FakeOfflineCopies()
     private val repository = DefaultCardsRepository(api, outbox, copies)
 
     @Test
-    fun `a date search sends the range and the words beside it, with float64 numbers`() = runTest {
-        api.responses["cards:searchMobileCardSummariesPaginated"] = {
-            buildJsonObject {
-                put("page", buildJsonArray {})
-                put("isDone", true)
-                put("continueCursor", "")
-            }
-        }
+    fun `a date search sends the range and the words beside it`() = runTest {
+        api.responses["listCards"] = { emptyPage() }
         repository.page(
             CardQuery(search = "figma", range = CreatedAtRange(10, 20), filters = LibraryFilters(favoritesOnly = true)),
             cursor = null,
             numItems = 20,
         ).first()
-        val args = api.calls.single().args
-        assertEquals(mapOf("numItems" to 20, "cursor" to null), args["paginationOpts"])
-        assertEquals(mapOf("start" to 10L, "end" to 20L), args["createdAtRange"])
-        assertEquals("figma", args["searchQuery"])
-        assertEquals(true, args["favoritesOnly"])
+        val call = api.calls.single()
+        assertEquals("/v1/cards", call.path)
+        assertEquals("20", call.param("limit"))
+        assertNull(call.param("cursor"))
+        assertEquals("10", call.param("createdAfter"))
+        assertEquals("19", call.param("createdBefore"))
+        assertEquals("figma", call.param("q"))
+        assertEquals("true", call.param("favorited"))
+        assertEquals("metadata,processing", call.param("include"))
 
-        repository.page(CardQuery(range = CreatedAtRange(10, 20)), cursor = null, numItems = 20).first()
-        assertFalse("searchQuery" in api.calls.last().args)
+        repository.page(CardQuery(range = CreatedAtRange(10, 20)), cursor = "next", numItems = 20).first()
+        assertNull(api.calls.last().param("q"))
+        assertEquals("next", api.calls.last().param("cursor"))
     }
 
     @Test
     fun `style, color and hex words search as filters, as on Apple and the web`() = runTest {
-        api.responses["cards:searchMobileCardSummariesPaginated"] = {
-            buildJsonObject {
-                put("page", buildJsonArray {})
-                put("isDone", true)
-                put("continueCursor", "")
-            }
-        }
+        api.responses["listCards"] = { emptyPage() }
         repository.page(CardQuery(search = "minimal blue #3b82f6 posters"), cursor = null, numItems = 20).first()
-        val args = api.calls.single().args
-        assertEquals(listOf("minimal"), args["styleFilters"])
-        assertEquals(listOf("blue"), args["hueFilters"])
-        assertEquals(listOf("#3B82F6"), args["hexFilters"])
-        assertEquals("posters", args["searchQuery"])
+        val call = api.calls.single()
+        assertEquals(listOf("minimal"), call.params("style"))
+        assertEquals(listOf("blue"), call.params("hue"))
+        assertEquals(listOf("#3B82F6"), call.params("hex"))
+        assertEquals("posters", call.param("q"))
     }
 
     @Test
-    fun `decodes summaries, ignoring fields the app doesn't use`() = runTest {
-        api.responses["cards:searchMobileCardSummariesPaginated"] = {
-            buildJsonObject {
-                put("page", buildJsonArray {
-                    add(buildJsonObject {
-                        put("_id", "c1")
-                        put("_creationTime", 1.0)
-                        put("type", "link")
-                        put("title", "Example")
-                        put("somethingNew", "ignored")
-                    })
-                })
-                put("isDone", false)
-                put("continueCursor", "abc")
-            }
+    fun `decodes a page of cards, ignoring fields the app doesn't use`() = runTest {
+        api.responses["listCards"] = {
+            page(
+                buildJsonObject {
+                    put("id", "c1")
+                    put("createdAt", 1.0)
+                    put("type", "link")
+                    put("title", "Example")
+                    put("aspectRatio", 1.5)
+                    put("colors", buildJsonArray { add(buildJsonObject { put("hex", "#FF0000") }) })
+                    put("somethingNew", "ignored")
+                },
+                nextCursor = "abc",
+            )
         }
         val page = repository.page(CardQuery(search = "design"), null, 20).first().getOrThrow()
-        assertEquals(CardType.Link, page.page.single().type)
+        val card = page.page.single()
+        assertEquals(CardType.Link, card.type)
+        assertEquals("Example", card.title)
+        assertEquals(1.5, card.aspectRatio)
+        assertEquals(listOf("#FF0000"), card.colors)
         assertEquals("abc", page.continueCursor)
-        assertEquals("design", api.calls.single().args["searchQuery"])
+        assertFalse(page.isDone)
     }
 
     @Test
@@ -113,81 +119,76 @@ class DefaultCardsRepositoryTest {
                 CardFieldChange.RemoveColor("#4ECDC4"),
             ),
         )
+        assertEquals(List(5) { "PATCH /v1/cards/c1" }, api.calls.map { "${it.method} ${it.path}" })
         assertEquals(
             listOf(
-                mapOf("cardId" to "c1", "field" to "notes", "value" to null),
-                mapOf("cardId" to "c1", "field" to "tags", "value" to listOf("a")),
-                mapOf("cardId" to "c1", "field" to "removeAiTag", "tagToRemove" to "Color"),
-                mapOf("cardId" to "c1", "field" to "addColor", "value" to "#FF5500"),
-                mapOf("cardId" to "c1", "field" to "removeColor", "value" to "#4ECDC4"),
+                """{"notes":null}""",
+                """{"tags":["a"]}""",
+                """{"removeAiTags":["Color"]}""",
+                """{"addColors":["#FF5500"]}""",
+                """{"removeColors":["#4ECDC4"]}""",
             ),
-            api.calls.map { it.args },
+            api.calls.map { it.body.toString() },
         )
     }
 
     @Test
     fun `saving text with a link makes a link card`() = runTest {
-        api.responses["cards:createCard"] = { JsonPrimitive("new_card") }
+        api.responses["createCard"] = { buildJsonObject { put("cardId", "new_card"); put("status", "created") } }
         assertEquals("new_card", repository.createFromText("https://teakvault.com"))
         assertEquals(
-            mapOf(
-                "content" to "https://teakvault.com",
-                "source" to "android",
-                "type" to "link",
-                "url" to "https://teakvault.com",
-            ),
-            api.calls.single().args,
+            """{"content":"https://teakvault.com","source":"android","cardType":"link","url":"https://teakvault.com"}""",
+            api.calls.single().body.toString(),
         )
-        repository.createFromText("just a note")
-        assertEquals(mapOf("content" to "just a note", "source" to "android"), api.calls.last().args)
+        assertEquals("android", api.calls.single().client)
+        repository.createFromText("just a note", SHARE_INTENT_SOURCE)
+        assertEquals("""{"content":"just a note","source":"share_intent"}""", api.calls.last().body.toString())
+        assertEquals("share_intent", api.calls.last().client)
     }
 
     @Test
-    fun `delete forever uses the id argument and trash uses updateCardField`() = runTest {
+    fun `delete forever asks for permanent, and trash is a plain delete`() = runTest {
         repository.deleteForever("c1")
         repository.moveToTrash("c2")
-        assertEquals("cards:permanentDeleteCard", api.calls[0].name)
-        assertEquals(mapOf("id" to "c1"), api.calls[0].args)
-        assertEquals(mapOf("cardId" to "c2", "field" to "delete"), api.calls[1].args)
+        repository.restore("c2")
+        assertEquals(
+            listOf("DELETE /v1/cards/c1 [(permanent, true)]", "DELETE /v1/cards/c2 []", "POST /v1/cards/c2/restore []"),
+            api.calls.map { "${it.method} ${it.path} ${it.query}" },
+        )
     }
 
     @Test
     fun `empty trash takes no arguments and reports how many cards it deletes`() = runTest {
-        api.responses["cards:emptyTrash"] = { buildJsonObject { put("count", 3.0); put("more", false) } }
+        api.responses["emptyTrash"] = { buildJsonObject { put("count", 3); put("more", false) } }
         assertEquals(TrashCount(3.0), repository.emptyTrash())
-        assertEquals("cards:emptyTrash", api.calls.single().name)
-        assertEquals(emptyMap(), api.calls.single().args)
+        assertEquals("DELETE /v1/trash", api.calls.single().let { "${it.method} ${it.path}" })
     }
 
     @Test
-    fun `trash count follows cards trashCount`() = runTest {
-        api.responses["cards:trashCount"] = { buildJsonObject { put("count", 40.0); put("more", true) } }
+    fun `trash count follows the trash count read`() = runTest {
+        api.responses["getTrashCount"] = { buildJsonObject { put("count", 40); put("more", true) } }
         assertEquals(TrashCount(40.0, more = true), repository.trashCount().first().getOrThrow())
-        assertEquals("cards:trashCount", api.calls.single().name)
+        assertEquals("/v1/trash/count", api.calls.single().path)
     }
 
     @Test
     fun `summaries carry archive, done, category and price`() = runTest {
-        api.responses["cards:searchMobileCardSummariesPaginated"] = {
-            buildJsonObject {
-                put("page", buildJsonArray {
-                    add(buildJsonObject {
-                        put("_id", "c1")
-                        put("_creationTime", 1.0)
-                        put("type", "link")
-                        put("title", "Lamp")
-                        put("isArchived", true)
-                        put("completedAt", 5.0)
-                        put("linkCategory", "product")
-                        put("linkPrice", buildJsonObject {
-                            put("amount", 24.99)
-                            put("currency", "USD")
-                        })
+        api.responses["listCards"] = {
+            page(
+                buildJsonObject {
+                    put("id", "c1")
+                    put("createdAt", 1.0)
+                    put("type", "link")
+                    put("title", "Lamp")
+                    put("isArchived", true)
+                    put("completedAt", 5.0)
+                    put("linkCategory", "product")
+                    put("linkPrice", buildJsonObject {
+                        put("amount", 24.99)
+                        put("currency", "USD")
                     })
-                })
-                put("isDone", true)
-                put("continueCursor", "")
-            }
+                },
+            )
         }
         val card = repository.page(CardQuery(folderId = "f1", filters = LibraryFilters(archivedOnly = true)), null, 20)
             .first().getOrThrow().page.single()
@@ -195,59 +196,85 @@ class DefaultCardsRepositoryTest {
         assertEquals(true, card.isDone)
         assertEquals("product", card.linkCategory)
         assertEquals(LinkPrice(24.99, "USD"), card.linkPrice)
-        val args = api.calls.single().args
-        assertEquals("f1", args["folderId"])
-        assertEquals(true, args["showArchivedOnly"])
+        val call = api.calls.single()
+        assertEquals("f1", call.param("folder"))
+        assertEquals("only", call.param("archived"))
     }
 
     @Test
     fun `bulk actions go in batches of 100 and gather the failures`() = runTest {
-        api.responses["cards:bulkUpdateCards"] = { args ->
-            @Suppress("UNCHECKED_CAST")
-            val ids = args["cardIds"] as List<String>
+        api.responses["bulkCards"] = { call ->
+            val ids = call.json.getValue("items").jsonArray.map { it.jsonObject.getValue("cardId").jsonPrimitive.content }
             buildJsonObject {
-                put("updatedIds", buildJsonArray { ids.drop(1).forEach { add(JsonPrimitive(it)) } })
+                put("operation", "addTags")
+                put("results", buildJsonArray {
+                    ids.forEachIndexed { index, id ->
+                        add(buildJsonObject {
+                            put("index", index)
+                            put("status", if (index == 0) "error" else "success")
+                            put("cardId", id)
+                        })
+                    }
+                })
                 put("failedIds", buildJsonArray { add(JsonPrimitive(ids.first())) })
             }
         }
         val ids = (1..250).map { "c$it" }
         val result = repository.bulk(BulkAction.AddTags, ids, tags = listOf("design"))
 
-        assertEquals(listOf(100, 100, 50), api.calls.map { (it.args["cardIds"] as List<*>).size })
+        assertEquals(listOf(100, 100, 50), api.calls.map { it.json.getValue("items").jsonArray.size })
         assertEquals(listOf("c1", "c101", "c201"), result.failedIds)
         assertEquals(247, result.updatedIds.size)
-        assertEquals(mapOf("action" to "addTags", "tags" to listOf("design")), api.calls.first().args - "cardIds")
+        assertEquals("addTags", api.calls.first().json["operation"]?.jsonPrimitive?.content)
+        assertEquals("""{"cardId":"c1","tags":["design"]}""", api.calls.first().json.getValue("items").jsonArray.first().toString())
+    }
+
+    @Test
+    fun `unfavoriting many cards is the favorite operation set to false, and a folder takes its cards in one call`() = runTest {
+        api.responses["bulkCards"] = { buildJsonObject { put("results", buildJsonArray {}); put("failedIds", buildJsonArray {}) } }
+        api.responses["addCardsToFolder"] = { buildJsonObject { put("updatedIds", buildJsonArray { add(JsonPrimitive("c1")) }) } }
+        repository.bulk(BulkAction.Unfavorite, listOf("c1"))
+        val result = repository.bulk(BulkAction.AddToFolder, listOf("c1"), folderId = "f1")
+
+        assertEquals("""{"operation":"favorite","items":[{"cardId":"c1","isFavorited":false}]}""", api.calls[0].body.toString())
+        assertEquals("POST /v1/folders/f1/cards {\"cardIds\":[\"c1\"]}", api.calls[1].let { "${it.method} ${it.path} ${it.body}" })
+        assertEquals(listOf("c1"), result.updatedIds)
     }
 
     @Test
     fun `a refused refresh carries the server's reason`() = runTest {
-        api.responses["cards:reprocessCard"] = {
-            buildJsonObject {
-                put("status", "refused")
-                put("code", "RATE_LIMITED")
-                put("message", "This card is already refreshing. Try again in a minute.")
-            }
+        api.responses["refreshCard"] = {
+            throw TeakException("RATE_LIMITED", "This card is already refreshing. Try again in a minute.", status = 429)
         }
         assertEquals(
             RefreshOutcome.Refused("This card is already refreshing. Try again in a minute."),
             repository.refresh("c1"),
         )
-        api.responses["cards:reprocessCard"] = { buildJsonObject { put("status", "queued") } }
+        api.responses["refreshCard"] = { buildJsonObject { put("status", "queued") } }
         assertEquals(RefreshOutcome.Queued, repository.refresh("c1"))
+        assertEquals("POST /v1/cards/c1/refresh", api.calls.last().let { "${it.method} ${it.path}" })
     }
 
     @Test
-    fun `archive and done use their own fields`() = runTest {
+    fun `archive, favorite and done each use their own request`() = runTest {
         repository.setArchived("c1", true)
-        repository.setArchived("c1", false)
+        repository.setFavorite("c1", false)
         repository.setDone("c1", true)
         repository.setDone("c1", false)
-        assertEquals(listOf("archive", "unarchive", "done", "undone"), api.calls.map { it.args["field"] })
+        assertEquals(
+            listOf(
+                """PATCH /v1/cards/c1 {"isArchived":true}""",
+                """PATCH /v1/cards/c1/favorite {"isFavorited":false}""",
+                "POST /v1/cards/c1/done null",
+                "DELETE /v1/cards/c1/done null",
+            ),
+            api.calls.map { "${it.method} ${it.path} ${it.body}" },
+        )
     }
 
     @Test
     fun `offline, an edit waits in the outbox and the card shows it`() = runTest {
-        api.responses["cards:getCard"] = { note("c1") }
+        api.responses["getCard"] = { note("c1") }
         api.offline = true
 
         repository.setFavorite("c1", true)
@@ -274,15 +301,7 @@ class DefaultCardsRepositoryTest {
 
     @Test
     fun `a waiting edit takes a card out of a view it no longer belongs in`() = runTest {
-        api.responses["cards:searchMobileCardSummariesPaginated"] = {
-            buildJsonObject {
-                put("page", buildJsonArray {
-                    add(summary("c1"))
-                    add(summary("c2"))
-                })
-                put("isDone", true)
-            }
-        }
+        api.responses["listCards"] = { page(note("c1"), note("c2")) }
         outbox.add(
             listOf(
                 OutboxItem.Edit("e1", "c1", CardFieldChange.MoveToTrash),
@@ -321,12 +340,12 @@ class DefaultCardsRepositoryTest {
         val events = mutableListOf<Pair<String, Map<String, Any>>>()
         Analytics.recorder = { event, properties -> events += event to properties }
         try {
-            api.responses["cards:createCard"] = {
+            api.responses["createCard"] = {
                 throw TeakException(TeakException.CARD_LIMIT_REACHED, "Card limit reached")
             }
             val failure = assertFailsWith<TeakException> { repository.createFromText("Note") }
             assertEquals(TeakException.CARD_LIMIT_REACHED, failure.code)
-            api.responses["cards:createCard"] = { throw TeakException(TeakException.RATE_LIMITED, "Slow down") }
+            api.responses["createCard"] = { throw TeakException(TeakException.RATE_LIMITED, "Slow down") }
             assertFailsWith<TeakException> { repository.createFromText("Another") }
             assertEquals(listOf("card_limit_reached" to mapOf<String, Any>("source" to "android")), events)
         } finally {
@@ -346,22 +365,23 @@ class DefaultCardsRepositoryTest {
 
     @Test
     fun `a kept card shows before the server answers, and the server's copy replaces it`() = runTest {
-        copies.keep(teakJson.decodeFromJsonElement(Card.serializer(), note("c1", content = "Kept")))
-        api.responses["cards:getCard"] = { note("c1", content = "Live") }
+        copies.keep(kept("c1", content = "Kept"))
+        api.responses["getCard"] = { note("c1", content = "Live") }
 
         val shown = repository.card("c1").take(2).toList().map { it.getOrThrow()?.content }
 
         assertEquals(listOf("Kept", "Live"), shown)
         assertEquals("Live", copies.card("c1")?.content)
+        assertEquals("/v1/cards/c1 includeTrashed=true", api.calls.last().let { "${it.path} includeTrashed=${it.param("includeTrashed")}" })
     }
 
     @Test
     fun `a kept card the server says is gone, or that's deleted forever, loses its copy`() = runTest {
-        copies.keep(teakJson.decodeFromJsonElement(Card.serializer(), note("c1")))
-        copies.keep(teakJson.decodeFromJsonElement(Card.serializer(), note("c2")))
-        copies.keep(teakJson.decodeFromJsonElement(Card.serializer(), note("c3")).copy(isDeleted = true))
-        api.responses["cards:getCard"] = { kotlinx.serialization.json.JsonNull }
-        api.responses["cards:emptyTrash"] = { buildJsonObject { put("count", 1.0) } }
+        copies.keep(kept("c1"))
+        copies.keep(kept("c2"))
+        copies.keep(kept("c3").copy(isDeleted = true))
+        api.responses["getCard"] = { throw notFound() }
+        api.responses["emptyTrash"] = { buildJsonObject { put("count", 1) } }
 
         repository.card("c1").take(2).toList()
         repository.deleteForever("c2")
@@ -372,9 +392,9 @@ class DefaultCardsRepositoryTest {
 
     @Test
     fun `emptying Trash keeps the copy of a kept card restored elsewhere`() = runTest {
-        copies.keep(teakJson.decodeFromJsonElement(Card.serializer(), note("c1")).copy(isDeleted = true))
-        api.responses["cards:getCard"] = { note("c1", content = "Restored") }
-        api.responses["cards:emptyTrash"] = { buildJsonObject { put("count", 0.0) } }
+        copies.keep(kept("c1").copy(isDeleted = true))
+        api.responses["getCard"] = { note("c1", content = "Restored") }
+        api.responses["emptyTrash"] = { buildJsonObject { put("count", 0) } }
 
         repository.emptyTrash()
 
@@ -383,27 +403,64 @@ class DefaultCardsRepositoryTest {
     }
 
     @Test
-    fun `a null card before the client signs in keeps the copy`() = runTest {
-        copies.keep(teakJson.decodeFromJsonElement(Card.serializer(), note("c1")))
-        api.responses["cards:getCard"] = { kotlinx.serialization.json.JsonNull }
-        api.authenticated = false
+    fun `a read the server refuses before sign-in keeps the copy`() = runTest {
+        copies.keep(kept("c1"))
+        api.responses["getCard"] = { throw HttpTeakApi.failure(401, """{"code":"UNAUTHORIZED","error":"Invalid or expired access token"}""") }
 
-        assertEquals("Note", repository.card("c1").first().getOrThrow()?.content)
-        assertNull(kotlinx.coroutines.withTimeoutOrNull(1_000) { repository.card("c1").take(2).toList() })
+        val shown = repository.card("c1").take(2).toList()
+
+        assertEquals("Note", shown.first().getOrThrow()?.content)
+        assertTrue(shown.last().isFailure)
         assertEquals(setOf("c1"), copies.kept.value)
     }
 
+    @Test
+    fun `a card from v1 reads into the app's card`() = runTest {
+        api.responses["getCard"] = {
+            buildJsonObject {
+                put("id", "c1")
+                put("createdAt", 5.0)
+                put("type", "image")
+                put("content", "")
+                put("isDeleted", true)
+                put("metadataTitle", "Mine")
+                put("metadataTitleEdited", true)
+                put("fileName", "a.jpg")
+                put("mimeType", "image/jpeg")
+                put("fileDuration", JsonNull)
+                put("imageExif", buildJsonObject { put("make", "Fujifilm") })
+                put("linkPreviewTitle", "Page")
+                put("linkFacts", buildJsonArray { add(buildJsonObject { put("label", "Year"); put("value", "1999") }) })
+            }
+        }
+        val card = repository.card("c1").first().getOrThrow()!!
+        assertEquals(5.0, card.creationTime)
+        assertTrue(card.deleted)
+        assertEquals(true, card.metadataTitleEdited)
+        assertEquals("a.jpg", card.fileMetadata?.fileName)
+        assertEquals("Fujifilm", card.fileMetadata?.exif?.make)
+        assertEquals("success", card.metadata?.linkPreview?.status)
+        assertEquals("Page", card.metadata?.linkPreview?.title)
+        assertEquals("1999", card.metadata?.linkCategory?.facts?.single()?.value)
+    }
+
     private fun note(id: String, content: String = "Note") = buildJsonObject {
-        put("_id", id)
-        put("_creationTime", 1.0)
+        put("id", id)
+        put("createdAt", 1.0)
         put("type", "text")
+        put("title", id)
         put("content", content)
     }
 
-    private fun summary(id: String) = buildJsonObject {
-        put("_id", id)
-        put("_creationTime", 1.0)
-        put("type", "text")
-        put("title", id)
+    private fun kept(id: String, content: String = "Note") = Card(id = id, creationTime = 1.0, type = CardType.Text, content = content)
+
+    private fun page(vararg cards: JsonObject, nextCursor: String? = null) = buildJsonObject {
+        put("items", JsonArray(cards.toList()))
+        put("pageInfo", buildJsonObject {
+            put("hasMore", nextCursor != null)
+            put("nextCursor", nextCursor)
+        })
     }
+
+    private fun emptyPage() = page()
 }

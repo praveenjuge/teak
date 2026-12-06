@@ -82,11 +82,4 @@ class PendingEditsTest {
 
         assertEquals(changes, Json.decodeFromString<List<CardFieldChange>>(encoded))
     }
-
-    @Test
-    fun `favorite, archive and done send the fields the server knows`() {
-        assertEquals(mapOf("cardId" to "c1", "field" to "isFavorited", "value" to false), CardFieldChange.Favorite(false).args("c1"))
-        assertEquals("unarchive", CardFieldChange.Archive(false).args("c1")["field"])
-        assertEquals("done", CardFieldChange.Done(true).args("c1")["field"])
-    }
 }

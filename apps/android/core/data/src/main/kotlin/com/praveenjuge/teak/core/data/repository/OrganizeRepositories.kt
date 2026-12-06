@@ -1,8 +1,9 @@
 package com.praveenjuge.teak.core.data.repository
 
-import com.praveenjuge.teak.core.data.api.AppApi
-import com.praveenjuge.teak.core.data.api.AppFunctions
-import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.TeakApi
+import com.praveenjuge.teak.core.data.api.V1
+import com.praveenjuge.teak.core.data.api.notFoundAsNull
+import com.praveenjuge.teak.core.data.api.send
 import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.FolderKind
@@ -10,6 +11,8 @@ import com.praveenjuge.teak.core.model.TagOperation
 import com.praveenjuge.teak.core.model.TagOperationKind
 import com.praveenjuge.teak.core.model.TagSummary
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,64 +44,52 @@ interface TagsRepository {
 }
 
 @Singleton
-class DefaultFoldersRepository @Inject constructor(private val api: AppApi) : FoldersRepository {
-    override val folders: Flow<Result<List<Folder>>> = api.subscribe(AppFunctions.listFolders)
+class DefaultFoldersRepository @Inject constructor(private val api: TeakApi) : FoldersRepository {
+    override val folders: Flow<Result<List<Folder>>> = api.subscribe(V1.listFolders())
 
-    override fun folder(id: String): Flow<Result<Folder?>> = api.subscribe(AppFunctions.getFolder, mapOf("folderId" to id))
+    override fun folder(id: String): Flow<Result<Folder?>> = api.subscribe(V1.getFolder(id)).notFoundAsNull()
 
     override suspend fun create(name: String, query: String?): Folder =
-        api.mutation(
-            AppFunctions.createFolder,
-            buildMap {
-                put("name", name.trim())
-                if (query != null) {
-                    put("kind", "smart")
-                    put("query", query.trim())
-                } else {
-                    put("kind", FolderKind.Manual.name.lowercase())
-                }
-            },
+        api.send(
+            V1.createFolder(
+                buildJsonObject {
+                    put("name", name.trim())
+                    if (query != null) {
+                        put("kind", FolderKind.Smart.name.lowercase())
+                        put("query", query.trim())
+                    } else {
+                        put("kind", FolderKind.Manual.name.lowercase())
+                    }
+                },
+            ),
         )
 
     override suspend fun update(id: String, name: String, query: String?): Folder =
-        api.mutation(
-            AppFunctions.updateFolder,
-            buildMap {
-                put("folderId", id)
-                put("name", name.trim())
-                if (query != null) put("query", query.trim())
-            },
+        api.send(
+            V1.updateFolder(
+                id,
+                buildJsonObject {
+                    put("name", name.trim())
+                    if (query != null) put("query", query.trim())
+                },
+            ),
         )
 
-    override suspend fun delete(id: String) {
-        api.mutation(AppFunctions.deleteFolder, mapOf("folderId" to id))
-    }
+    override suspend fun delete(id: String) = api.send(V1.deleteFolder(id))
 
-    override suspend fun restore(id: String): Folder = api.mutation(AppFunctions.restoreFolder, mapOf("folderId" to id))
+    override suspend fun restore(id: String): Folder = api.send(V1.restoreFolder(id))
 
-    override suspend fun setCardFolders(cardId: String, folderIds: List<String>) {
-        api.mutation(AppFunctions.setCardFolders, mapOf("cardId" to cardId, "folderIds" to folderIds))
-    }
+    override suspend fun setCardFolders(cardId: String, folderIds: List<String>) = api.send(V1.setCardFolders(cardId, folderIds))
 }
 
 @Singleton
-class DefaultTagsRepository @Inject constructor(private val api: AppApi) : TagsRepository {
-    override val summary: Flow<Result<TagSummary?>> = api.subscribe(AppFunctions.listTagSummary)
+class DefaultTagsRepository @Inject constructor(private val api: TeakApi) : TagsRepository {
+    override val summary: Flow<Result<TagSummary?>> = api.subscribe(V1.getTagSummary())
 
-    override suspend fun requestSummary() {
-        api.mutation(AppFunctions.requestTagSummary)
-    }
+    override suspend fun requestSummary() = api.send(V1.requestTagSummary())
 
     override suspend fun start(kind: TagOperationKind, from: String, to: String?): TagOperation =
-        api.mutation(
-            AppFunctions.startTagOperation,
-            buildMap {
-                put("kind", kind.wireName)
-                put("from", from)
-                if (to != null) put("to", to.trim())
-            },
-        )
+        api.send(V1.startTagOperation(kind, from, to?.trim()))
 
-    override fun operation(id: String): Flow<Result<TagOperation?>> =
-        api.subscribe(AppFunctions.getTagOperation, mapOf("operationId" to id))
+    override fun operation(id: String): Flow<Result<TagOperation?>> = api.subscribe(V1.getTagOperation(id)).notFoundAsNull()
 }

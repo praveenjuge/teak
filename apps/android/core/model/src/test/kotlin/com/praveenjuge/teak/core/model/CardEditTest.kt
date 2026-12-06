@@ -92,7 +92,6 @@ class CardEditTest {
     fun `keeping a suggested tag writes the tags plus it`() {
         val keep = CardEdit.keeping("macro", listOf("flowers"))
         assertEquals(CardFieldChange.Tags(listOf("flowers", "macro")), keep)
-        assertEquals(mapOf("cardId" to "c", "field" to "tags", "value" to listOf("flowers", "macro")), keep?.args("c"))
         assertNull(CardEdit.keeping("Macro", listOf("macro")))
     }
 
@@ -104,16 +103,9 @@ class CardEditTest {
     }
 
     @Test
-    fun `undo after trash restores the card`() {
-        assertEquals(mapOf("cardId" to "c", "field" to "delete"), CardFieldChange.MoveToTrash.args("c"))
-        assertEquals(mapOf("cardId" to "c", "field" to "restore"), CardFieldChange.Restore.args("c"))
-    }
-
-    @Test
     fun `saves a typed link title unless blank or unchanged`() {
         val change = CardEdit.titleChange("  Field notes ", current = "Example")
         assertEquals(CardFieldChange.MetadataTitle("Field notes"), change)
-        assertEquals(mapOf("cardId" to "c", "field" to "metadataTitle", "value" to "Field notes"), change?.args("c"))
         assertNull(CardEdit.titleChange("   ", current = "Example"))
         assertNull(CardEdit.titleChange("Example ", current = "Example"))
     }
@@ -153,7 +145,6 @@ class LinkEditTest {
     fun `saves a new address trimmed`() {
         val change = LinkEdit.change("  https://example.org/new ", current = "https://example.com")
         assertEquals(CardFieldChange.Url("https://example.org/new"), change)
-        assertEquals(mapOf("cardId" to "c", "field" to "url", "value" to "https://example.org/new"), change?.args("c"))
         assertNull(LinkEdit.change("https://example.com", current = "https://example.com"))
     }
 }

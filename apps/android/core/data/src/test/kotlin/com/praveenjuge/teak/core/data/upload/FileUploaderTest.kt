@@ -1,9 +1,12 @@
 package com.praveenjuge.teak.core.data.upload
 
-import com.praveenjuge.teak.core.data.FakeAppApi
+import com.praveenjuge.teak.core.data.FakeTeakApi
+import com.praveenjuge.teak.core.data.json
+import com.praveenjuge.teak.core.data.api.HttpTeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -18,7 +21,7 @@ import kotlin.test.assertFailsWith
 class FileUploaderTest {
     @get:Rule val folder = TemporaryFolder()
     private val server = MockWebServer().apply { start() }
-    private val api = FakeAppApi()
+    private val api = FakeTeakApi()
     private val uploader = FileUploader(api, OkHttpClient())
 
     @After fun tearDown() = server.shutdown()
@@ -29,23 +32,23 @@ class FileUploaderTest {
     }
 
     private fun prepareSucceeds() {
-        api.responses["cards:uploadAndCreateCard"] = {
+        api.responses["createUpload"] = {
             buildJsonObject {
-                put("success", true)
-                put("uploadKey", "users/u1/photo.jpg")
+                put("fileKey", "users/u1/photo.jpg")
                 put("uploadUrl", server.url("/__upload/v1/key").toString())
+                put("expiresAt", 1)
             }
         }
-        api.responses["cards:finalizeUploadedCard"] = {
+        api.responses["createCard"] = {
             buildJsonObject {
-                put("success", true)
                 put("cardId", "card_1")
+                put("status", "created")
             }
         }
     }
 
     @Test
-    fun `prepares, PUTs the bytes, then finalizes with the stored file's ETag`() = runTest {
+    fun `asks where to upload, PUTs the bytes, then makes the card with the stored file's ETag`() = runTest {
         prepareSucceeds()
         server.enqueue(MockResponse().setResponseCode(200).setHeader("ETag", "\"abc123\""))
 
@@ -55,14 +58,13 @@ class FileUploaderTest {
         assertEquals("PUT", put.method)
         assertEquals("image/jpeg", put.getHeader("Content-Type"))
         assertEquals("hello", put.body.readUtf8())
-        val prepare = api.calls.first { it.name == "cards:uploadAndCreateCard" }.args
-        assertEquals(5L, prepare["fileSize"])
-        assertEquals(null, prepare["source"], "uploadAndCreateCard rejects unknown args")
-        val finalize = api.calls.first { it.name == "cards:finalizeUploadedCard" }.args
-        assertEquals("users/u1/photo.jpg", finalize["fileKey"])
-        assertEquals("\"abc123\"", finalize["fileEtag"])
-        assertEquals("android", finalize["source"])
-        assertEquals(mapOf("width" to 640.0), finalize["additionalMetadata"])
+        val prepare = api.calls.first { it.operation == "createUpload" }
+        assertEquals("""{"fileName":"photo.jpg","fileSize":5,"mimeType":"image/jpeg"}""", prepare.body.toString())
+        assertEquals("android", prepare.client)
+        val create = api.calls.first { it.operation == "createCard" }.json
+        assertEquals("users/u1/photo.jpg", create["fileKey"]?.jsonPrimitive?.content)
+        assertEquals("\"abc123\"", create["fileEtag"]?.jsonPrimitive?.content)
+        assertEquals("android", create["source"]?.jsonPrimitive?.content)
     }
 
     @Test
@@ -80,17 +82,13 @@ class FileUploaderTest {
         server.enqueue(MockResponse().setResponseCode(403))
         assertFailsWith<TeakException> { uploader.upload(staged()) }
         assertEquals(1, server.requestCount)
-        assertEquals(null, api.calls.firstOrNull { it.name == "cards:finalizeUploadedCard" })
+        assertEquals(null, api.calls.firstOrNull { it.operation == "createCard" })
     }
 
     @Test
     fun `passes on the server's card limit error`() = runTest {
-        api.responses["cards:uploadAndCreateCard"] = {
-            buildJsonObject {
-                put("success", false)
-                put("errorCode", "CARD_LIMIT_REACHED")
-                put("error", "You've reached the 200 card limit.")
-            }
+        api.responses["createUpload"] = {
+            throw HttpTeakApi.failure(403, """{"code":"CARD_LIMIT_REACHED","error":"You've reached the 200 card limit."}""")
         }
         val error = assertFailsWith<TeakException> { uploader.upload(staged()) }
         assertEquals(TeakException.CARD_LIMIT_REACHED, error.code)

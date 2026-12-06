@@ -11,7 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.await
 import com.praveenjuge.teak.core.data.auth.SessionManager
 import com.praveenjuge.teak.core.data.auth.SessionState
-import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.TeakApi
 import com.praveenjuge.teak.core.data.api.teakJson
 import com.praveenjuge.teak.core.data.di.ApplicationScope
 import com.praveenjuge.teak.core.data.repository.CARD_SOURCE
@@ -101,7 +101,7 @@ interface Outbox {
 @Singleton
 class FileOutbox @Inject constructor(
     @ApplicationContext private val context: Context,
-    api: AppApi,
+    api: TeakApi,
     private val sessions: SessionManager,
     @ApplicationScope scope: CoroutineScope,
 ) : Outbox {

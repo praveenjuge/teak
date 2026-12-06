@@ -11,7 +11,7 @@ enum class FolderKind {
 
 @Serializable
 data class Folder(
-    @SerialName("_id") val id: String,
+    val id: String,
     val name: String,
     val kind: FolderKind = FolderKind.Manual,
     val color: String? = null,
@@ -55,7 +55,7 @@ enum class TagOperationStatus {
 
 @Serializable
 data class TagOperation(
-    @SerialName("_id") val id: String,
+    val id: String,
     val kind: TagOperationKind,
     val from: String,
     val to: String? = null,

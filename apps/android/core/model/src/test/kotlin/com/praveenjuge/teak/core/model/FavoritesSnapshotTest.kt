@@ -78,9 +78,7 @@ class FavoritesSnapshotTest {
 
     @Test
     fun `asks for a full page of the newest favorites`() {
-        val args = FavoritesSnapshot.searchArgs
-        assertEquals(true, args["favoritesOnly"])
-        assertNull(args["searchQuery"])
-        assertEquals(mapOf("numItems" to 100, "cursor" to null), args["paginationOpts"])
+        assertEquals(listOf("favorited" to "true"), FavoritesSnapshot.filters.toListParams())
+        assertEquals(100, FavoritesSnapshot.PAGE_SIZE)
     }
 }

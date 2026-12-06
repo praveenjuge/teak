@@ -1,7 +1,7 @@
 package com.praveenjuge.teak.core.data
 
-import com.praveenjuge.teak.core.data.api.AppApi
-import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.TeakApi
+import com.praveenjuge.teak.core.data.api.V1
 import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.data.repository.AccountRepository
 import com.praveenjuge.teak.core.model.AuthMode
@@ -30,8 +30,8 @@ class UpdateGate(private val authMode: StateFlow<AuthMode?>, private val version
      * or the app wasn't running. True when writes must wait, below the minimum or when the server doesn't
      * answer within [timeoutMs].
      */
-    suspend fun serverHoldsWrites(api: AppApi, timeoutMs: Long = SERVER_CHECK_MS): Boolean {
-        val current = withTimeoutOrNull(timeoutMs) { api.subscribe(AppFunctions.getAuthMode).first() }?.getOrNull()
+    suspend fun serverHoldsWrites(api: TeakApi, timeoutMs: Long = SERVER_CHECK_MS): Boolean {
+        val current = withTimeoutOrNull(timeoutMs) { api.subscribe(V1.getAuthConfig()).first() }?.getOrNull()
         return current == null || holdsWrites(current)
     }
 

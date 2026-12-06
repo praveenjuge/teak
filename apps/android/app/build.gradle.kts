@@ -28,7 +28,7 @@ val posthogToken: String = providers.gradleProperty("POSTHOG_ANDROID_TOKEN")
     .getOrElse("")
     .trim()
 
-// Release builds call the app API through Teak's edge proxy and sign in with hosted WorkOS. Debug builds use
+// Release builds call `/v1` through Teak's edge proxy and sign in with hosted WorkOS. Debug builds use
 // the main checkout's local stack (`bun run dev`, ports in scripts/deployments.json): its edge proxy and WorkOS
 // emulator, reached over `adb reverse tcp:4102 tcp:4102` and `adb reverse tcp:4100 tcp:4100`.
 val localStackApiUrl = "http://localhost:4102/api"

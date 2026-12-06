@@ -16,9 +16,7 @@ import {
 
 const REPO = join(import.meta.dir, "../..");
 const WEB_SOURCE = join(REPO, "apps/web/src");
-const NATIVE_FUNCTION_FILES = [
-  "apps/android/core/data/src/main/kotlin/com/praveenjuge/teak/core/data/api/AppFunctions.kt",
-];
+const NATIVE_FUNCTION_FILES: string[] = [];
 // What the Apple and Android builds in the stores call: the app API stays a
 // compatibility layer for them until new builds ship on /v1 and the forced
 // update floor (`minimumAppVersions`) passes the old ones.

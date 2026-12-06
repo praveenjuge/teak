@@ -13,7 +13,9 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
 import androidx.work.testing.WorkManagerTestInitHelper
-import com.praveenjuge.teak.core.data.FakeAppApi
+import com.praveenjuge.teak.core.data.FakeTeakApi
+import com.praveenjuge.teak.core.data.api.HttpTeakApi
+import com.praveenjuge.teak.core.data.json
 import com.praveenjuge.teak.core.data.UpdateGate
 import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.model.AuthMode
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
@@ -45,7 +48,7 @@ import kotlin.test.assertTrue
 class UploadQueueTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val server = MockWebServer().apply { start() }
-    private val api = FakeAppApi()
+    private val api = FakeTeakApi()
     private val uploader = FileUploader(api, OkHttpClient())
     private val authMode = MutableStateFlow<AuthMode?>(null)
     private val factory = object : WorkerFactory() {
@@ -53,9 +56,9 @@ class UploadQueueTest {
             UploadWorker(appContext, workerParameters, uploader, UpdateGate(authMode, "1.0.97"), api)
     }
 
-    /** What `auth:getAuthMode` answers right now. */
+    /** What `GET /v1/auth/config` answers right now. */
     private fun serverMinimum(android: String) {
-        api.responses["auth:getAuthMode"] = {
+        api.responses["getAuthConfig"] = {
             buildJsonObject {
                 put("primary", "workos")
                 put("signupsDisabled", false)
@@ -67,17 +70,15 @@ class UploadQueueTest {
     @Before
     fun setUp() {
         serverMinimum("1.0.0")
-        api.responses["cards:uploadAndCreateCard"] = {
+        api.responses["createUpload"] = {
             buildJsonObject {
-                put("success", true)
-                put("uploadKey", "users/u1/${it["fileName"]}")
+                put("fileKey", "users/u1/${it.fileName}")
                 put("uploadUrl", server.url("/upload").toString())
             }
         }
-        api.responses["cards:finalizeUploadedCard"] = {
+        api.responses["createCard"] = {
             buildJsonObject {
-                put("success", true)
-                put("cardId", "card_${it["fileName"]}")
+                put("cardId", "card_${it.fileName}")
             }
         }
         WorkManagerTestInitHelper.initializeTestWorkManager(
@@ -132,12 +133,12 @@ class UploadQueueTest {
         assertEquals(1, info.runAttemptCount)
         assertEquals(WorkInfo.State.ENQUEUED, info.state)
         assertTrue(File(file.path).exists(), "the staged copy is kept for the updated app")
-        assertTrue(api.calls.all { it.name == "auth:getAuthMode" }, "only the minimum was asked for")
+        assertTrue(api.calls.all { it.operation == "getAuthConfig" }, "only the minimum was asked for")
     }
 
     @Test
     fun `runs held for an update don't use up a file's network retries`() {
-        api.responses["cards:uploadAndCreateCard"] = {
+        api.responses["createUpload"] = {
             throw TeakException(TeakException.OFFLINE, "Check your connection and try again.")
         }
         val file = staged("photo.jpg", "image/jpeg")
@@ -161,7 +162,7 @@ class UploadQueueTest {
 
     @Test
     fun `a staged file's own name never collides with its retry count`() {
-        api.responses["cards:uploadAndCreateCard"] = {
+        api.responses["createUpload"] = {
             throw TeakException(TeakException.OFFLINE, "Check your connection and try again.")
         }
         val file = staged(".offline-failures", "text/plain")
@@ -187,7 +188,7 @@ class UploadQueueTest {
         WorkManagerUploadRepository(context).enqueue(listOf(staged("photo.jpg", "image/jpeg")))
         runQueue()
 
-        assertEquals(1, api.calls.count { it.name == "cards:finalizeUploadedCard" })
+        assertEquals(1, api.calls.count { it.operation == "createCard" })
     }
 
     @Test
@@ -203,7 +204,7 @@ class UploadQueueTest {
         )
         runQueue()
 
-        val prepared = api.calls.filter { it.name == "cards:uploadAndCreateCard" }.map { it.args["fileName"] to it.args["fileType"] }
+        val prepared = api.calls.filter { it.operation == "createUpload" }.map { it.fileName to it.json["mimeType"]?.jsonPrimitive?.content }
         assertEquals(
             listOf("recording.m4a" to "audio/mp4", "photo.jpg" to "image/jpeg", "clip.mp4" to "video/mp4"),
             prepared,
@@ -217,16 +218,12 @@ class UploadQueueTest {
     @Test
     fun `a failed upload shows its own error and the next file still uploads`() {
         server.enqueue(MockResponse().setResponseCode(200))
-        val prepare = api.responses.getValue("cards:uploadAndCreateCard")
-        api.responses["cards:uploadAndCreateCard"] = { args ->
-            if (args["fileName"] != "recording.m4a") {
-                prepare(args)
+        val prepare = api.responses.getValue("createUpload")
+        api.responses["createUpload"] = { call ->
+            if (call.fileName != "recording.m4a") {
+                prepare(call)
             } else {
-                buildJsonObject {
-                    put("success", false)
-                    put("errorCode", TeakException.UNSUPPORTED_TYPE)
-                    put("error", "This file type isn't supported.")
-                }
+                throw HttpTeakApi.failure(400, """{"code":"${TeakException.UNSUPPORTED_TYPE}","error":"This file type isn't supported."}""")
             }
         }
         val repository = WorkManagerUploadRepository(context)
@@ -257,12 +254,8 @@ class UploadQueueTest {
 
     @Test
     fun `a full card limit stops the queue, explains every row and deletes every staged copy`() {
-        api.responses["cards:uploadAndCreateCard"] = {
-            buildJsonObject {
-                put("success", false)
-                put("errorCode", TeakException.CARD_LIMIT_REACHED)
-                put("error", "You've reached the Free plan's card limit.")
-            }
+        api.responses["createUpload"] = {
+            throw HttpTeakApi.failure(403, """{"code":"${TeakException.CARD_LIMIT_REACHED}","error":"You've reached the Free plan's card limit."}""")
         }
         val files = listOf(
             staged("recording.m4a", "audio/mp4"),
@@ -273,7 +266,7 @@ class UploadQueueTest {
         repository.enqueue(files)
         runQueue()
 
-        assertEquals(1, api.calls.count { it.name == "cards:uploadAndCreateCard" })
+        assertEquals(1, api.calls.count { it.operation == "createUpload" })
         files.forEach { assertFalse(File(it.path).parentFile!!.exists(), "${it.fileName} is still staged") }
         val rows = runBlocking { withTimeout(5_000) { repository.uploads.first { it.size == 3 } } }.associateBy { it.fileName }
         rows.values.forEach {
@@ -288,9 +281,9 @@ class UploadQueueTest {
     @Test
     fun `an unexpected error fails only its own upload and deletes its copy`() {
         server.enqueue(MockResponse().setResponseCode(200))
-        val prepare = api.responses.getValue("cards:uploadAndCreateCard")
-        api.responses["cards:uploadAndCreateCard"] = { args ->
-            if (args["fileName"] == "recording.m4a") error("Unexpected") else prepare(args)
+        val prepare = api.responses.getValue("createUpload")
+        api.responses["createUpload"] = { call ->
+            if (call.fileName == "recording.m4a") error("Unexpected") else prepare(call)
         }
         val files = listOf(staged("recording.m4a", "audio/mp4"), staged("photo.jpg", "image/jpeg"))
         val repository = WorkManagerUploadRepository(context)
@@ -350,3 +343,6 @@ class UploadQueueTest {
         assertEquals(listOf(SkippedFile.unreadable("secret.txt")), result.skipped)
     }
 }
+
+private val com.praveenjuge.teak.core.data.api.V1Request.fileName: String?
+    get() = json["fileName"]?.jsonPrimitive?.content

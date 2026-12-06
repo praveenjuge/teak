@@ -13,7 +13,6 @@ import kotlin.test.assertFailsWith
 
 class DefaultUserBootstrapTest {
     private val server = MockWebServer().apply { start() }
-    // A local backend serves the app API on the port after its own, so the config names the one before the server's.
     private val bootstrap = DefaultUserBootstrap(OkHttpClient(), TeakConfig("http://${server.hostName}:${server.port}", "1.0.0", true))
 
     @After fun tearDown() = server.shutdown()
@@ -25,8 +24,9 @@ class DefaultUserBootstrapTest {
         respond("""{"status":"ok","teakUserId":"teak_1"}""")
         bootstrap.ensureUser("token", "GoogleOAuth")
         val first = server.takeRequest()
-        assertEquals("/app/workosBootstrap/ensureUserWithSignup", first.path)
+        assertEquals("POST /v1/me/bootstrap", "${first.method} ${first.path}")
         assertEquals("Bearer token", first.getHeader("Authorization"))
+        assertEquals("android", first.getHeader("Teak-Client"))
         assertEquals("""{"platform":"android","authMethod":"GoogleOAuth"}""", first.body.readUtf8())
         assertEquals(1, server.requestCount)
     }

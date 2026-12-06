@@ -1,7 +1,7 @@
 package com.praveenjuge.teak.core.data.repository
 
 import android.net.Uri
-import com.praveenjuge.teak.core.data.FakeAppApi
+import com.praveenjuge.teak.core.data.FakeTeakApi
 import com.praveenjuge.teak.core.data.FakeOfflineCopies
 import com.praveenjuge.teak.core.data.FakeOutbox
 import com.praveenjuge.teak.core.data.InMemorySessionStore
@@ -76,7 +76,7 @@ class DefaultAccountRepositoryTest {
         val sessions = SessionManager(store, NoAuthApi, NoBootstrap, backgroundScope, Clock { now })
         val account = DefaultAccountRepository(
             sessions,
-            FakeAppApi().apply {
+            FakeTeakApi().apply {
                 offline = true
                 readsOffline = true
             },

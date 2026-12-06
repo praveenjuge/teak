@@ -58,22 +58,22 @@ data class LibraryFilters(
     }
 
     /**
-     * `cards:searchCardSummaries` arguments for these filters and [search]: the words naming a style, a
-     * color or a hex color filter as `styleFilters`, `hueFilters` and `hexFilters`, as Apple and the web send them.
+     * `GET /v1/cards` query parameters for these filters and [search]: the words naming a style, a color or a hex
+     * color filter as `style`, `hue` and `hex`, as Apple and the web send them; the other words search as `q`.
      */
-    fun toSearchArgs(search: String = ""): Map<String, Any> = buildMap {
+    fun toListParams(search: String = ""): List<Pair<String, String>> = buildList {
         val facets = SearchFacets.split(search)
         val hues = (listOfNotNull(hue?.wireName) + facets.hues).distinct()
-        if (favoritesOnly) put("favoritesOnly", true)
-        if (hues.isNotEmpty()) put("hueFilters", hues)
-        if (facets.styles.isNotEmpty()) put("styleFilters", facets.styles)
-        if (facets.hexes.isNotEmpty()) put("hexFilters", facets.hexes)
-        if (facets.text.isNotEmpty()) put("searchQuery", facets.text)
-        if (trashOnly) put("showTrashOnly", true)
-        if (archivedOnly) put("showArchivedOnly", true)
-        if (types.isNotEmpty()) put("types", types.map { it.wireName })
-        if (sort != CardSort.Newest) put("sort", sort.wireName)
-        if (sort == CardSort.Shuffle) put("shuffleSeed", shuffleSeed)
+        if (facets.text.isNotEmpty()) add("q" to facets.text)
+        if (favoritesOnly) add("favorited" to "true")
+        hues.forEach { add("hue" to it) }
+        facets.styles.forEach { add("style" to it) }
+        facets.hexes.forEach { add("hex" to it) }
+        if (trashOnly) add("trashed" to "true")
+        if (archivedOnly) add("archived" to "only")
+        types.forEach { add("type" to it.wireName) }
+        if (sort != CardSort.Newest) add("sort" to sort.wireName)
+        if (sort == CardSort.Shuffle) add("shuffleSeed" to shuffleSeed.toString())
     }
 
     companion object {

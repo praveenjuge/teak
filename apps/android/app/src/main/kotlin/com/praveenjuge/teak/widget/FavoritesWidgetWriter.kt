@@ -6,8 +6,8 @@ import android.graphics.BitmapFactory
 import androidx.core.graphics.scale
 import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.catchingFailures
-import com.praveenjuge.teak.core.data.api.AppApi
-import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.TeakApi
+import com.praveenjuge.teak.core.data.api.V1
 import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.data.di.ApplicationScope
 import com.praveenjuge.teak.core.data.repository.AccountRepository
@@ -38,7 +38,7 @@ import javax.inject.Singleton
 class FavoritesWidgetWriter @Inject constructor(
     @ApplicationContext private val context: Context,
     private val account: AccountRepository,
-    private val api: AppApi,
+    private val api: TeakApi,
     private val httpClient: OkHttpClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -63,7 +63,7 @@ class FavoritesWidgetWriter @Inject constructor(
     private suspend fun follow() {
         while (true) {
             catchingFailures {
-                api.subscribe(AppFunctions.searchCardSummaries, FavoritesSnapshot.searchArgs).collect { result ->
+                api.subscribe(V1.listCards(FavoritesSnapshot.filters.toListParams() + ("limit" to FavoritesSnapshot.PAGE_SIZE.toString()))).collect { result ->
                     // A page that comes back after signing out isn't the account's.
                     val page = result.getOrNull()?.page ?: return@collect
                     if (!api.authenticatedNow) return@collect

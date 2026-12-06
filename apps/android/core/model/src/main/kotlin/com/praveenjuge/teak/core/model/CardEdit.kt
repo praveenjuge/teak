@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * One `cards:updateCardField` write. Each one sets a value rather than toggling it, so sending one twice
+ * One edit to a card (`V1.editCard`). Each one sets a value rather than toggling it, so sending one twice
  * leaves the card the same: an edit made offline can be sent again after a lost reply.
  */
 @Serializable
@@ -49,23 +49,6 @@ sealed interface CardFieldChange {
 
     @Serializable @SerialName("restore")
     data object Restore : CardFieldChange
-
-    /** The mutation's arguments, as Apple's `CardFieldChange.args(cardId:)`. */
-    fun args(cardId: String): Map<String, Any?> = when (this) {
-        is Content -> mapOf("cardId" to cardId, "field" to "content", "value" to value)
-        is Notes -> mapOf("cardId" to cardId, "field" to "notes", "value" to value)
-        is Tags -> mapOf("cardId" to cardId, "field" to "tags", "value" to value)
-        is RemoveAiTag -> mapOf("cardId" to cardId, "field" to "removeAiTag", "tagToRemove" to tag)
-        is MetadataTitle -> mapOf("cardId" to cardId, "field" to "metadataTitle", "value" to value)
-        is Url -> mapOf("cardId" to cardId, "field" to "url", "value" to value)
-        is AddColor -> mapOf("cardId" to cardId, "field" to "addColor", "value" to hex)
-        is RemoveColor -> mapOf("cardId" to cardId, "field" to "removeColor", "value" to hex)
-        is Favorite -> mapOf("cardId" to cardId, "field" to "isFavorited", "value" to value)
-        is Archive -> mapOf("cardId" to cardId, "field" to if (value) "archive" else "unarchive")
-        is Done -> mapOf("cardId" to cardId, "field" to if (value) "done" else "undone")
-        MoveToTrash -> mapOf("cardId" to cardId, "field" to "delete")
-        Restore -> mapOf("cardId" to cardId, "field" to "restore")
-    }
 }
 
 data class CardEditDraft(

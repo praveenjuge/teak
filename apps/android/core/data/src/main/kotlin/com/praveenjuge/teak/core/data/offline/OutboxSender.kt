@@ -2,12 +2,12 @@ package com.praveenjuge.teak.core.data.offline
 
 import android.util.Log
 import com.praveenjuge.teak.core.data.UpdateGate
-import com.praveenjuge.teak.core.data.api.AppApi
-import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.TeakApi
+import com.praveenjuge.teak.core.data.api.V1
 import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.data.api.isRetryable
-import com.praveenjuge.teak.core.data.api.mutation
-import com.praveenjuge.teak.core.data.repository.textCardArgs
+import com.praveenjuge.teak.core.data.api.send
+import com.praveenjuge.teak.core.data.repository.textCardCall
 import com.praveenjuge.teak.core.model.PendingEdits
 import java.io.IOException
 import javax.inject.Inject
@@ -20,7 +20,7 @@ import javax.inject.Inject
  */
 class OutboxSender @Inject constructor(
     private val outbox: Outbox,
-    private val api: AppApi,
+    private val api: TeakApi,
     private val copies: OfflineCopies,
     private val gate: UpdateGate,
 ) {
@@ -50,10 +50,10 @@ class OutboxSender @Inject constructor(
     private suspend fun send(item: OutboxItem) {
         when (item) {
             is OutboxItem.Edit -> {
-                api.mutation(AppFunctions.updateCardField, item.change.args(item.cardId))
+                api.send(V1.editCard(item.cardId, item.change))
                 keepInCopy(item)
             }
-            is OutboxItem.CreateText -> api.mutation(AppFunctions.createCard, textCardArgs(item.text, item.source))
+            is OutboxItem.CreateText -> api.send(textCardCall(item.text, item.source))
         }
     }
 

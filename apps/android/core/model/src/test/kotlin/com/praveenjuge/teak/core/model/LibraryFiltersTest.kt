@@ -8,20 +8,15 @@ import kotlin.test.assertTrue
 class LibraryFiltersTest {
     @Test
     fun `sends only the filters that are on to the search query`() {
-        assertEquals(emptyMap(), LibraryFilters.Empty.toSearchArgs())
+        assertEquals(emptyList(), LibraryFilters.Empty.toListParams())
         assertEquals(
-            mapOf(
-                "favoritesOnly" to true,
-                "hueFilters" to listOf("blue"),
-                "showTrashOnly" to true,
-                "types" to listOf("image", "link"),
-            ),
+            listOf("favorited" to "true", "hue" to "blue", "trashed" to "true", "type" to "image", "type" to "link"),
             LibraryFilters(
                 favoritesOnly = true,
                 trashOnly = true,
                 types = listOf(CardType.Image, CardType.Link),
                 hue = ColorHue.Blue,
-            ).toSearchArgs(),
+            ).toListParams(),
         )
     }
 
@@ -48,7 +43,7 @@ class LibraryFiltersTest {
     fun `archive and trash are separate views`() {
         val archive = LibraryFilters(trashOnly = true).toggleArchive()
         assertEquals(LibraryFilters(archivedOnly = true), archive)
-        assertEquals(mapOf("showArchivedOnly" to true), archive.toSearchArgs())
+        assertEquals(listOf("archived" to "only"), archive.toListParams())
         assertEquals(UiText.of("native.filters.archive"), archive.titleText)
         assertEquals(LibraryFilters(trashOnly = true), archive.toggleTrash())
     }
@@ -59,9 +54,9 @@ class LibraryFiltersTest {
         val first = LibraryFilters.Empty.sorted(CardSort.Shuffle, random)
         val second = first.sorted(CardSort.Shuffle, random)
         assertTrue(first.shuffleSeed != second.shuffleSeed)
-        assertEquals(mapOf("sort" to "shuffle", "shuffleSeed" to second.shuffleSeed), second.toSearchArgs())
-        assertEquals(mapOf("sort" to "oldest"), first.sorted(CardSort.Oldest).toSearchArgs())
-        assertEquals(emptyMap(), first.sorted(CardSort.Newest).toSearchArgs())
+        assertEquals(listOf("sort" to "shuffle", "shuffleSeed" to second.shuffleSeed.toString()), second.toListParams())
+        assertEquals(listOf("sort" to "oldest"), first.sorted(CardSort.Oldest).toListParams())
+        assertEquals(emptyList(), first.sorted(CardSort.Newest).toListParams())
     }
 
     @Test

@@ -12,11 +12,32 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import java.io.IOException
 
-/** Teak's backend: live views of its functions' answers, and writes. [HttpAppApi] reaches it over the app API. */
-interface AppApi {
-    fun subscribe(name: String, args: Map<String, Any?> = emptyMap()): Flow<Result<JsonElement>>
-    suspend fun mutation(name: String, args: Map<String, Any?> = emptyMap()): JsonElement
-    suspend fun action(name: String, args: Map<String, Any?> = emptyMap()): JsonElement
+/** The `Teak-Client` every call from the app names. */
+const val ANDROID_CLIENT = "android"
+
+/** The `Teak-Client` of calls made from the system share sheet. */
+const val SHARE_INTENT_CLIENT = "share_intent"
+
+/**
+ * One call to Teak's public API, `/v1`: its OpenAPI [operation] (`getCard`), [method], the [path] with its
+ * parameters filled in (`/v1/cards/abc`), the query string and a JSON body. [client] goes out as `Teak-Client`.
+ */
+data class V1Request(
+    val operation: String,
+    val method: String,
+    val path: String,
+    val query: List<Pair<String, String>> = emptyList(),
+    val body: JsonElement? = null,
+    val client: String = ANDROID_CLIENT,
+)
+
+/** Teak's backend: live views of its reads, and writes. [HttpTeakApi] reaches it over `/v1`. */
+interface TeakApi {
+    /** A live view of a read: it reads again whenever something may have changed it. */
+    fun subscribe(request: V1Request): Flow<Result<JsonElement>>
+
+    /** A write, after the ones before it; then every live view reads again. */
+    suspend fun write(request: V1Request): JsonElement
 
     /** Whether the device has a network to reach the server over. */
     val isConnected: Flow<Boolean>
@@ -36,7 +57,10 @@ class TeakException(
     message: String,
     cause: Throwable? = null,
     val text: UiText = code?.let(::textFor) ?: textForFolderMessage(message) ?: UiText.verbatim(message),
+    /** The HTTP status the server refused with, when it did. */
+    val status: Int? = null,
 ) : Exception(message, cause) {
+    val isNotFound: Boolean get() = status == 404
     companion object {
         const val CARD_LIMIT_REACHED = "CARD_LIMIT_REACHED"
         const val FILE_TOO_LARGE = "FILE_TOO_LARGE"

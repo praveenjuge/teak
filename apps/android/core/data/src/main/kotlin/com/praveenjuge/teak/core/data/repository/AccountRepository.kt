@@ -7,10 +7,10 @@ import com.praveenjuge.teak.core.data.auth.SignInException
 import com.praveenjuge.teak.core.data.auth.SignInMethod
 import com.praveenjuge.teak.core.data.auth.SignInOutcome
 import com.praveenjuge.teak.core.data.catchingFailures
-import com.praveenjuge.teak.core.data.api.AppApi
-import com.praveenjuge.teak.core.data.api.AppFunctions
-import com.praveenjuge.teak.core.data.api.action
-import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.TeakApi
+import com.praveenjuge.teak.core.data.api.V1
+import com.praveenjuge.teak.core.data.api.currentUser
+import com.praveenjuge.teak.core.data.api.send
 import com.praveenjuge.teak.core.data.api.subscribe
 import com.praveenjuge.teak.core.data.api.teakJson
 import com.praveenjuge.teak.core.data.di.ApplicationScope
@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,7 +57,7 @@ interface AccountRepository {
 @Singleton
 class DefaultAccountRepository @Inject constructor(
     private val sessions: SessionManager,
-    private val api: AppApi,
+    private val api: TeakApi,
     private val preferences: PreferencesRepository,
     private val uploads: UploadRepository,
     private val outbox: Outbox,
@@ -68,7 +69,8 @@ class DefaultAccountRepository @Inject constructor(
     private val _authMode = MutableStateFlow<AuthMode?>(null)
     override val authMode: StateFlow<AuthMode?> = _authMode.asStateFlow()
 
-    override val currentUser: Flow<Result<CurrentUser?>> = api.subscribe(AppFunctions.getCurrentUser)
+    override val currentUser: Flow<Result<CurrentUser?>> =
+        api.subscribe(V1.getMe()).map { result -> result.map { me -> me.currentUser } }
 
     override val isConnected: Flow<Boolean> = api.isConnected.distinctUntilChanged()
 
@@ -78,7 +80,7 @@ class DefaultAccountRepository @Inject constructor(
                 ?.let { _authMode.value = it }
         }
         scope.launch {
-            api.subscribe(AppFunctions.getAuthMode).collect { result ->
+            api.subscribe(V1.getAuthConfig()).collect { result ->
                 val mode = result.getOrNull() ?: return@collect
                 val previousClient = _authMode.value?.validClientId
                 _authMode.value = mode
@@ -107,7 +109,7 @@ class DefaultAccountRepository @Inject constructor(
     }
 
     override suspend fun deleteAccount() {
-        api.mutation(AppFunctions.deleteMyAccount)
+        api.send(V1.deleteMe())
         clearLocalSession()
     }
 
@@ -121,7 +123,7 @@ class DefaultAccountRepository @Inject constructor(
         withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
             catchingFailures {
                 sessions.accessToken()
-                api.action(AppFunctions.revokeAuthkitSession, mapOf("sessionId" to session.sessionId))
+                api.send(V1.revokeSession(session.sessionId))
             }
         }
     }

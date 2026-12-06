@@ -1,19 +1,16 @@
 package com.praveenjuge.teak.core.data.auth
 
 import com.praveenjuge.teak.core.data.TeakConfig
-import com.praveenjuge.teak.core.data.api.AppFunctions
+import com.praveenjuge.teak.core.data.api.HttpTeakApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
-import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,17 +23,14 @@ interface UserBootstrap {
     suspend fun ensureUser(accessToken: String, authMethod: String? = null)
 }
 
+/** `POST /v1/me/bootstrap` with the token the sign-in just got, before the session is saved. */
 @Singleton
 class DefaultUserBootstrap @Inject constructor(
     private val httpClient: OkHttpClient,
     private val config: TeakConfig,
 ) : UserBootstrap {
     override suspend fun ensureUser(accessToken: String, authMethod: String?) {
-        val signup = buildJsonObject {
-            put("platform", "android")
-            authMethod?.let { put("authMethod", it) }
-        }
-        val result = call(accessToken, AppFunctions.ensureUserWithSignup.name, signup)
+        val result = call(accessToken, authMethod)
         when (result["status"]?.jsonPrimitive?.content) {
             "ok" -> return
             "verify_email" -> throw SignInException.verifyEmail()
@@ -45,12 +39,13 @@ class DefaultUserBootstrap @Inject constructor(
         }
     }
 
-    /** The mutation's result over the app API. */
-    private suspend fun call(accessToken: String, name: String, args: JsonObject): JsonObject = withContext(Dispatchers.IO) {
+    private suspend fun call(accessToken: String, authMethod: String?): JsonObject = withContext(Dispatchers.IO) {
+        val bootstrap = HttpTeakApi.bootstrapRequest(authMethod)
         val request = Request.Builder()
-            .url("${config.appApiUrl.trimEnd('/')}/app/${name.replace(':', '/')}")
+            .url(HttpTeakApi.urlFor(config.appApiUrl.toHttpUrl(), bootstrap))
             .header("Authorization", "Bearer $accessToken")
-            .post(args.toString().toRequestBody("application/json".toMediaType()))
+            .header(HttpTeakApi.TEAK_CLIENT_HEADER, bootstrap.client)
+            .method(bootstrap.method, HttpTeakApi.requestBody(bootstrap))
             .build()
         try {
             httpClient.newCall(request).execute().use { response ->

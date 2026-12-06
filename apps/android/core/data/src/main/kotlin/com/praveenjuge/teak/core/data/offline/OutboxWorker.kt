@@ -6,7 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.praveenjuge.teak.core.data.auth.SessionManager
 import com.praveenjuge.teak.core.data.auth.SessionState
-import com.praveenjuge.teak.core.data.api.AppApi
+import com.praveenjuge.teak.core.data.api.TeakApi
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class OutboxWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val api: AppApi,
+    private val api: TeakApi,
     private val sessions: SessionManager,
     private val sender: OutboxSender,
 ) : CoroutineWorker(context, params) {

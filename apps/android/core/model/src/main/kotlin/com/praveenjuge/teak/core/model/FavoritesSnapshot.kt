@@ -64,14 +64,11 @@ data class FavoritesSnapshot(val cards: List<Card> = emptyList()) {
         private val CARD_ID = Regex("[a-z0-9]{16,64}")
         private val json = Json { ignoreUnknownKeys = true }
 
-        /**
-         * Arguments for the newest favorites, as the library's Favorites filter reads them. A live page keeps the
-         * end it first loaded with, so unfavoriting shrinks it rather than pulling in the next favorite: a full
-         * page leaves room for that, and for cards the snapshot skips.
-         */
-        val searchArgs: Map<String, Any?>
-            get() = LibraryFilters(favoritesOnly = true).toSearchArgs() +
-                ("paginationOpts" to mapOf("numItems" to 100, "cursor" to null))
+        /** The library's Favorites filter, which the widget reads the newest favorites with. */
+        val filters = LibraryFilters(favoritesOnly = true)
+
+        /** How many favorites the widget reads: a full page leaves room for the cards the snapshot skips. */
+        const val PAGE_SIZE = 100
 
         fun folder(filesDir: File): File = File(filesDir, "widgets")
 

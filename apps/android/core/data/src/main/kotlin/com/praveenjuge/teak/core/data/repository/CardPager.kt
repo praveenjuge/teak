@@ -1,6 +1,5 @@
 package com.praveenjuge.teak.core.data.repository
 
-import com.praveenjuge.teak.core.data.api.HttpAppApi
 import com.praveenjuge.teak.core.data.api.TeakException
 import com.praveenjuge.teak.core.model.CardSummary
 import com.praveenjuge.teak.core.model.CardSummaryPage
@@ -21,12 +20,14 @@ data class PagedCards(
     val isRefreshing: Boolean = false,
     val isDone: Boolean = false,
     val error: Throwable? = null,
+    /** The first page's `similarity`, for a `like:` search. */
+    val similarity: String? = null,
 )
 
 /**
- * Infinite scroll over `searchMobileCardSummariesPaginated`. Each page is its own live view keyed by its cursors. Once the next page starts, a page reads up to that page's start (`endCursor`), so a
- * card added or removed grows or shrinks the page instead of moving where the next one begins: pages never overlap or
- * leave a gap between them.
+ * Infinite scroll over `GET /v1/cards`. Each page is its own live view, from the cursor the page before it ended
+ * with. When a page reads again and ends somewhere else (a card was added or removed), the page after it starts over
+ * from the new end, so pages never overlap or leave a gap between them.
  */
 class CardPager(
     private val repository: CardsRepository,
@@ -35,7 +36,6 @@ class CardPager(
 ) {
     private class Slot(
         val cursor: String?,
-        val endCursor: String? = null,
         var job: Job? = null,
         var page: CardSummaryPage? = null,
         var error: Throwable? = null,
@@ -69,17 +69,9 @@ class CardPager(
     }
 
     fun loadMore() {
-        val lastSlot = slots.lastOrNull() ?: return
-        val last = lastSlot.page ?: return
+        val last = slots.lastOrNull()?.page ?: return
         val next = last.continueCursor
         if (last.isDone || next == null) return
-        if (lastSlot.endCursor == null) {
-            // Keep what it shows while the pinned read comes, so nothing blinks.
-            val pinned = Slot(lastSlot.cursor, endCursor = next, page = last)
-            lastSlot.job?.cancel()
-            slots[slots.lastIndex] = pinned
-            start(pinned)
-        }
         subscribe(Slot(next))
     }
 
@@ -90,7 +82,7 @@ class CardPager(
         if (failed == 0) return restart()
         val slot = slots[failed]
         slots.subList(failed, slots.size).apply { forEach { it.job?.cancel() } }.clear()
-        subscribe(Slot(slot.cursor, slot.endCursor))
+        subscribe(Slot(slot.cursor))
     }
 
     private fun restart() {
@@ -108,11 +100,11 @@ class CardPager(
 
     private fun start(slot: Slot) {
         slot.job = scope.launch {
-            repository.page(query, slot.cursor, pageSize, slot.endCursor).collect { result ->
+            repository.page(query, slot.cursor, pageSize).collect { result ->
                 val error = result.exceptionOrNull()
-                if ((slot.cursor != null || slot.endCursor != null) && error.isInvalidCursor() && !restartedForCursor) {
-                    // The paginated query changed underneath us (a backend deploy): start over,
-                    // once per load, so a cursor that keeps failing shows its error instead.
+                if (slot.cursor != null && error.isInvalidCursor() && !restartedForCursor) {
+                    // The cursor no longer reads (a backend deploy): start over, once per load, so a cursor that
+                    // keeps failing shows its error instead.
                     restartedForCursor = true
                     restart()
                     return@collect
@@ -120,11 +112,31 @@ class CardPager(
                 result.onSuccess {
                     slot.page = it
                     slot.error = null
+                    followOn(slot, it)
                 }.onFailure { slot.error = it }
                 if (slot === slots.firstOrNull()) refreshing = false
                 publish()
             }
         }
+    }
+
+    /**
+     * The page after [slot] reads from where [slot] now ends, keeping what it shows until then; when it reads, the
+     * page after it follows the same way. A page that is now the last drops the ones after it.
+     */
+    private fun followOn(slot: Slot, page: CardSummaryPage) {
+        val index = slots.indexOf(slot)
+        val after = slots.getOrNull(index + 1) ?: return
+        val next = page.continueCursor
+        if (next == after.cursor) return
+        if (page.isDone || next == null) {
+            slots.subList(index + 1, slots.size).apply { forEach { it.job?.cancel() } }.clear()
+            return
+        }
+        after.job?.cancel()
+        val moved = Slot(next, page = after.page)
+        slots[index + 1] = moved
+        start(moved)
     }
 
     private fun publish() {
@@ -143,12 +155,14 @@ class CardPager(
             isRefreshing = refreshing,
             isDone = last?.page?.isDone == true,
             error = slots.firstNotNullOfOrNull { it.error },
+            similarity = first?.page?.similarity,
         )
     }
 
     companion object {
         const val PAGE_SIZE = 20
 
-        private fun Throwable?.isInvalidCursor() = (this as? TeakException)?.code == HttpAppApi.INVALID_CURSOR
+        /** `/v1` refuses a cursor it can't read with `400 INVALID_INPUT`. */
+        private fun Throwable?.isInvalidCursor() = (this as? TeakException)?.let { it.status == 400 && it.code == "INVALID_INPUT" } == true
     }
 }

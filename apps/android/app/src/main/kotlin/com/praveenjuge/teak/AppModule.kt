@@ -13,7 +13,7 @@ import java.util.Optional
  * one (`app/src/debug`); every other build leaves the Optional empty.
  */
 interface E2ELaunch {
-    /** The stack's edge proxy, where the app calls the app API as release builds do teakvault.com/api. */
+    /** The stack's edge proxy, where the app calls `/v1` as release builds do under teakvault.com/api. */
     val appApiUrl: String?
     val workosUrl: String?
 

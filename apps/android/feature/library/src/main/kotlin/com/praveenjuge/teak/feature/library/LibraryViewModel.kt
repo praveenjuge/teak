@@ -26,7 +26,6 @@ import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.LibraryFilters
 import com.praveenjuge.teak.core.model.QualifierChip
 import com.praveenjuge.teak.core.model.QualifierChips
-import com.praveenjuge.teak.core.model.SearchFacets
 import com.praveenjuge.teak.core.model.SearchIsValue
 import com.praveenjuge.teak.core.model.SearchQualifier
 import com.praveenjuge.teak.core.model.SearchQuery
@@ -44,7 +43,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -110,7 +108,6 @@ data class LibraryUiState(
     /** The `like:` card is in Trash, deleted or not yours. */
     val anchorUnavailable: Boolean = false,
     val anchorPending: Boolean = false,
-    val semanticOutcome: String? = null,
     val hasHiddenCards: Boolean = false,
     val message: LibraryMessage? = null,
     val isEmptyingTrash: Boolean = false,
@@ -192,9 +189,8 @@ data class LibraryUiState(
                 similar -> EmptyCopy(
                     UiText.of("native.filters.empty.similarTitle"),
                     when {
-                        anchorPending || semanticOutcome == "pending" -> UiText.of("native.similar.pending")
-                        semanticOutcome == "rate_limited" -> UiText.of("native.similar.rateLimited")
-                        semanticOutcome == "unavailable" -> UiText.of("native.similar.unavailable")
+                        anchorPending || paged.similarity == "pending" -> UiText.of("native.similar.pending")
+                        paged.similarity == "unavailable" -> UiText.of("native.similar.unavailable")
                         else -> UiText.of("native.similar.emptyMessage")
                     },
                     EmptyKind.Similar,
@@ -266,8 +262,6 @@ class LibraryViewModel @AssistedInject constructor(
     private var messageId = 0L
     private var loadedQuery: CardQuery? = null
     private var reportedSearch: CardQuery? = null
-    /** The search the ranking by meaning last finished for, or found nothing to rank in. */
-    private var meaningSettledFor: String? = null
 
     init {
         val search = searchText
@@ -303,14 +297,13 @@ class LibraryViewModel @AssistedInject constructor(
                 .launchIn(viewModelScope)
         }
         watchSimilarAnchor()
-        warmMeaningSearch()
         watchHiddenCards()
         watchTrashCount()
     }
 
     /**
-     * Sends `search_performed` once per search, as the web does, once its first results are in. A keyword search
-     * that finds nothing waits for the cards ranked by meaning. The search text is never sent.
+     * Sends `search_performed` once per search, as the web does, once its first results are in. The search text is
+     * never sent.
      */
     private fun reportSearch() {
         val query = loadedQuery ?: return
@@ -319,8 +312,7 @@ class LibraryViewModel @AssistedInject constructor(
             return
         }
         val paged = pager.state.value
-        val waitingForMeaning = paged.cards.isEmpty() && meaningSettledFor != _state.value.search
-        if (query == reportedSearch || paged.isLoading || paged.error != null || waitingForMeaning) return
+        if (query == reportedSearch || paged.isLoading || paged.error != null) return
         reportedSearch = query
         Analytics.capture("search_performed", mapOf("zero_result" to paged.cards.isEmpty(), "result_count" to paged.cards.size))
     }
@@ -351,35 +343,6 @@ class LibraryViewModel @AssistedInject constructor(
             .launchIn(viewModelScope)
     }
 
-    /**
-     * Searches with free words or an anchor also rank by meaning: the action fills the ranking the
-     * paged query reads, so results improve in place. Failures leave the keyword results as they are.
-     */
-    private fun warmMeaningSearch() {
-        combine(searchText.debounce(SEMANTIC_DEBOUNCE_MS).map(String::trim), _state.map { it.folder?.query }) { text, scope -> text to scope }
-            .distinctUntilChanged()
-            .collectLatestIn { (typed, scope) ->
-                _state.update { it.copy(semanticOutcome = null) }
-                rankByMeaning(typed, scope)
-                meaningSettledFor = typed
-                reportSearch()
-            }
-    }
-
-    private suspend fun rankByMeaning(typed: String, scope: String?) {
-        // The words beside a date search by meaning; the date filters the keyword results. A search
-        // that's only a date has nothing to rank, while an empty one still warms a saved `like:` folder.
-        val date = SearchQuery.splitDate(typed, locale = Locale.forLanguageTag(language.current.value))
-        if (date != null && date.rest.isBlank()) return
-        // Style, color and hex words filter rather than rank, as in the paged query.
-        val text = SearchFacets.split(date?.rest ?: typed).text
-        val combined = if (scope != null) SearchQuery.combine(scope, text) else text
-        if (combined == null) return
-        if (SearchQuery.semanticRequest(SearchQuery.parse(combined)) == null) return
-        val outcome = catchingFailures { repository.requestSemanticResults(text, folderId) }.getOrDefault("unavailable")
-        _state.update { it.copy(semanticOutcome = outcome) }
-    }
-
     private fun watchHiddenCards() {
         _state.map { state ->
             val idle = !state.paged.isLoading && state.paged.cards.isEmpty() && state.paged.error == null
@@ -398,10 +361,6 @@ class LibraryViewModel @AssistedInject constructor(
             }
             .onEach { hidden -> _state.update { it.copy(hasHiddenCards = hidden) } }
             .launchIn(viewModelScope)
-    }
-
-    private fun <T> kotlinx.coroutines.flow.Flow<T>.collectLatestIn(block: suspend (T) -> Unit) {
-        viewModelScope.launch { collectLatest(block) }
     }
 
     fun onSearchChange(text: String) {
@@ -576,7 +535,6 @@ class LibraryViewModel @AssistedInject constructor(
 
     companion object {
         const val SEARCH_DEBOUNCE_MS = 250L
-        const val SEMANTIC_DEBOUNCE_MS = 300L
         private const val FILTERS_KEY = "filters"
     }
 }

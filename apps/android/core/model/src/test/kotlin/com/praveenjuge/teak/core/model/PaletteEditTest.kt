@@ -72,16 +72,4 @@ class PaletteEditTest {
         assertFalse(PaletteEdit.contains(card, "#000000"))
         assertFalse(PaletteEdit.contains(card, "red"))
     }
-
-    @Test
-    fun `color edits send one hex code`() {
-        assertEquals(
-            mapOf("cardId" to "p1", "field" to "addColor", "value" to "#FF5500"),
-            CardFieldChange.AddColor("#FF5500").args("p1"),
-        )
-        assertEquals(
-            mapOf("cardId" to "p1", "field" to "removeColor", "value" to "#4ECDC4"),
-            CardFieldChange.RemoveColor("#4ECDC4").args("p1"),
-        )
-    }
 }

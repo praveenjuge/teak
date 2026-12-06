@@ -62,8 +62,8 @@ enum class CardType {
 
 @Serializable
 data class CardSummary(
-    @SerialName("_id") val id: String,
-    @SerialName("_creationTime") val creationTime: Double,
+    val id: String,
+    val creationTime: Double,
     val type: CardType,
     val title: String,
     val previewText: String? = null,
@@ -91,6 +91,8 @@ data class CardSummaryPage(
     val page: List<CardSummary>,
     val isDone: Boolean,
     val continueCursor: String? = null,
+    /** With a `like:` search: `pending` while the card is still being read, `unavailable` when it's gone. */
+    val similarity: String? = null,
 )
 
 @Serializable
@@ -165,6 +167,10 @@ data class LinkPreviewMedia(
     val posterUrl: String? = null,
 )
 
+/**
+ * A card as the app shows it, read from `/v1` (`core.data.api.V1Card`). The `_id` and `_creationTime` names are only
+ * how cards kept offline are written on this device, so copies saved by earlier versions still read.
+ */
 @Serializable
 data class Card(
     @SerialName("_id") val id: String,
@@ -217,9 +223,8 @@ data class AccountPreferences(val locale: String)
 
 @Serializable
 data class CurrentUser(
-    @SerialName("_id") val id: String,
+    val id: String,
     val email: String,
-    val emailVerified: Boolean = false,
     val name: String? = null,
     val hasPremium: Boolean = false,
     val cardCount: Double = 0.0,

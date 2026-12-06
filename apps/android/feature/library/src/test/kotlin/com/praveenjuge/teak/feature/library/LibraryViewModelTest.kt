@@ -86,7 +86,7 @@ class LibraryViewModelTest {
         repository.summaries.value = listOf(summary("a"), summary("b"))
         // Trash never answers here, like a slow first page on a bad connection.
         val slowTrash = object : CardsRepository by repository {
-            override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?) =
+            override fun page(query: CardQuery, cursor: String?, numItems: Int) =
                 if (query.filters.trashOnly) emptyFlow() else repository.page(query, cursor, numItems)
 
             override fun trashCount() = emptyFlow<Result<TrashCount>>()
@@ -112,7 +112,7 @@ class LibraryViewModelTest {
         var answered = false
         // Only the first page ever answers, so the refresh and the new view both stay loading.
         val slowAfterFirst = object : CardsRepository by repository {
-            override fun page(query: CardQuery, cursor: String?, numItems: Int, endCursor: String?) =
+            override fun page(query: CardQuery, cursor: String?, numItems: Int) =
                 if (answered) emptyFlow() else repository.page(query, cursor, numItems).also { answered = true }
         }
         val viewModel = LibraryViewModel(null, null, slowAfterFirst, folders, language, account, SavedStateHandle())
@@ -193,7 +193,6 @@ class LibraryViewModelTest {
             UiText.of("native.filters.empty.noCardsFrom"),
             assertIs<LibraryEmptyState.NoMatches>(viewModel.state.value.emptyState).copy.message,
         )
-        assertTrue(repository.semanticRequests.isEmpty())
     }
 
     @Test
@@ -393,33 +392,23 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun `searches with free words or an anchor also rank by meaning`() = runTest {
+    fun `an empty like search says when the card is still being read, or can't be compared`() = runTest {
         val viewModel = library()
-        viewModel.onSearchChange("is:archived tag:x")
-        advanceUntilIdle()
-        assertEquals(emptyList(), repository.semanticRequests)
-
-        viewModel.onSearchChange("cozy chair")
-        advanceTimeBy(LibraryViewModel.SEMANTIC_DEBOUNCE_MS - 50)
-        assertEquals(emptyList(), repository.semanticRequests)
-        advanceUntilIdle()
         viewModel.onSearchChange("like:j979t50bv7gjxz2mazwwf5tes18gbvnt")
+        repository.similarity = "pending"
         advanceUntilIdle()
+        assertEquals(
+            UiText.of("native.similar.pending"),
+            assertIs<LibraryEmptyState.NoMatches>(viewModel.state.value.emptyState).copy.message,
+        )
 
-        assertEquals(listOf("cozy chair", "like:j979t50bv7gjxz2mazwwf5tes18gbvnt"), repository.semanticRequests)
-        assertEquals("ok", viewModel.state.value.semanticOutcome)
-    }
-
-    @Test
-    fun `a failed meaning search leaves the keyword results alone`() = runTest {
-        repository.semanticError = IllegalStateException("offline")
-        val viewModel = library("a")
-        viewModel.onSearchChange("cozy chair")
+        repository.similarity = "unavailable"
+        viewModel.onSearchChange("like:k979t50bv7gjxz2mazwwf5tes18gbvnt")
         advanceUntilIdle()
-
-        assertEquals("unavailable", viewModel.state.value.semanticOutcome)
-        assertEquals(listOf("a"), viewModel.state.value.paged.cards.map { it.id })
-        assertNull(viewModel.state.value.message)
+        assertEquals(
+            UiText.of("native.similar.unavailable"),
+            assertIs<LibraryEmptyState.NoMatches>(viewModel.state.value.emptyState).copy.message,
+        )
     }
 
     @Test
@@ -459,16 +448,6 @@ class LibraryViewModelTest {
         folders.all.value = emptyList()
         advanceUntilIdle()
         assertTrue(viewModel.state.value.folderMissing)
-    }
-
-    @Test
-    fun `a smart folder that saves a like search ranks by meaning with nothing typed`() = runTest {
-        folders.all.value = listOf(
-            Folder(id = "f1", name = "Like this", kind = FolderKind.Smart, query = "like:j979t50bv7gjxz2mazwwf5tes18gbvnt"),
-        )
-        library(folderId = "f1")
-        advanceUntilIdle()
-        assertEquals(listOf(""), repository.semanticRequests)
     }
 
     @Test

@@ -1,20 +1,19 @@
 package com.praveenjuge.teak.core.data.upload
 
-import com.praveenjuge.teak.core.data.api.AppApi
-import com.praveenjuge.teak.core.data.api.AppFunctions
-import com.praveenjuge.teak.core.data.api.action
-import com.praveenjuge.teak.core.data.api.mutation
+import com.praveenjuge.teak.core.data.api.TeakApi
 import com.praveenjuge.teak.core.data.api.TeakException
-import com.praveenjuge.teak.core.data.api.string
+import com.praveenjuge.teak.core.data.api.V1
+import com.praveenjuge.teak.core.data.api.isRetryable
+import com.praveenjuge.teak.core.data.api.send
 import com.praveenjuge.teak.core.data.repository.CARD_SOURCE
+import com.praveenjuge.teak.core.data.repository.clientFor
 import com.praveenjuge.teak.core.model.MAX_FILE_SIZE
 import com.praveenjuge.teak.core.model.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -39,7 +38,7 @@ data class StagedFile(
 
 @Singleton
 class FileUploader @Inject constructor(
-    private val api: AppApi,
+    private val api: TeakApi,
     private val httpClient: OkHttpClient,
 ) {
     /** Returns the new card's ID. Throws [TeakException] with the server's code on failure. */
@@ -47,38 +46,31 @@ class FileUploader @Inject constructor(
         if (file.size > MAX_FILE_SIZE) {
             throw TeakException(TeakException.FILE_TOO_LARGE, "File is too large. Maximum file size is 100MB.")
         }
-        val metadata = file.metadata.takeIf { it.isNotEmpty() }
-        val prepared = api.mutation(
-            AppFunctions.uploadAndCreateCard,
-            buildMap {
-                put("fileName", file.fileName)
-                put("fileType", file.mimeType)
-                put("fileSize", file.size)
-                metadata?.let { put("additionalMetadata", it) }
-            },
-        )
-        prepared.requireSuccess(::prepareFailed)
-        val uploadKey = prepared.string("uploadKey") ?: throw prepareFailed(null)
-        val uploadUrl = prepared.string("uploadUrl") ?: throw prepareFailed(null)
+        val client = clientFor(file.source)
+        val prepared = try {
+            api.send(V1.createUpload(file.fileName, file.size, file.mimeType, client))
+        } catch (e: TeakException) {
+            throw if (e.isRetryable || e.code?.let(TeakException::textFor) != null) e else prepareFailed(e.code)
+        }
         onProgress(0.05f)
 
-        val etag = put(uploadUrl, File(file.path), file.mimeType) { sent -> onProgress(0.05f + 0.9f * sent) }
+        val etag = put(prepared.uploadUrl, File(file.path), file.mimeType) { sent -> onProgress(0.05f + 0.9f * sent) }
 
-        val finalized = api.action(
-            AppFunctions.finalizeUploadedCard,
-            buildMap {
-                put("fileKey", uploadKey)
-                put("fileName", file.fileName)
-                put("fileSize", file.size)
-                put("fileType", file.mimeType)
-                put("source", file.source)
-                etag?.let { put("fileEtag", it) }
-                metadata?.let { put("additionalMetadata", it) }
-            },
-        )
-        finalized.requireSuccess(::createFailed)
+        val body = buildJsonObject {
+            put("fileKey", prepared.fileKey)
+            put("fileName", file.fileName)
+            put("fileSize", file.size)
+            put("mimeType", file.mimeType)
+            put("source", file.source)
+            etag?.let { put("fileEtag", it) }
+        }
+        val cardId = try {
+            api.send(V1.createCard(body, client))
+        } catch (e: TeakException) {
+            throw if (e.isRetryable || e.code?.let(TeakException::textFor) != null) e else createFailed(e.code)
+        }
         onProgress(1f)
-        return finalized.string("cardId") ?: throw createFailed(null)
+        return cardId.ifEmpty { throw createFailed(null) }
     }
 
     private suspend fun put(url: String, file: File, mimeType: String, onProgress: (Float) -> Unit): String? =
@@ -107,13 +99,6 @@ class FileUploader @Inject constructor(
             }
             error("Every attempt either returns or throws")
         }
-
-    private fun JsonObject.requireSuccess(fallback: (code: String?) -> TeakException) {
-        if (get("success")?.jsonPrimitive?.booleanOrNull != true) {
-            val code = string("errorCode")
-            throw string("error")?.let { TeakException(code, it) } ?: fallback(code)
-        }
-    }
 
     private fun prepareFailed(code: String?) =
         TeakException(code, "Failed to prepare upload", text = code?.let(TeakException::textFor) ?: UiText.of("native.errors.prepareUpload"))

@@ -12,8 +12,8 @@ import com.praveenjuge.teak.core.data.auth.SessionState
 import com.praveenjuge.teak.core.data.auth.SessionStore
 import com.praveenjuge.teak.core.data.auth.UserBootstrap
 import com.praveenjuge.teak.core.data.auth.WorkOsAuthApi
-import com.praveenjuge.teak.core.data.api.AppApi
-import com.praveenjuge.teak.core.data.api.HttpAppApi
+import com.praveenjuge.teak.core.data.api.TeakApi
+import com.praveenjuge.teak.core.data.api.HttpTeakApi
 import com.praveenjuge.teak.core.data.offline.DiskOfflineCopies
 import com.praveenjuge.teak.core.data.offline.FileOutbox
 import com.praveenjuge.teak.core.data.offline.OfflineCopies
@@ -76,13 +76,13 @@ object DataProvidesModule {
 
     @Provides
     @Singleton
-    fun appApi(
+    fun teakApi(
         config: TeakConfig,
         httpClient: OkHttpClient,
         device: DeviceState,
         sessions: SessionManager,
         @ApplicationScope scope: CoroutineScope,
-    ): AppApi = HttpAppApi(
+    ): TeakApi = HttpTeakApi(
         baseUrl = config.appApiUrl,
         httpClient = httpClient,
         device = device,
