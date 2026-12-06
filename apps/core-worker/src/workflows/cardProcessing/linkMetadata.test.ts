@@ -7,7 +7,7 @@ import { createContainerPinnedFetch } from "../../media/pinnedHop";
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardGateway,
+  createCardVault,
   createContainerNetwork,
   createFakeOps,
   createMemoryBucket,
@@ -19,7 +19,7 @@ import {
   testJob,
   USER_ID,
 } from "../../test/cardProcessingKit";
-import type { WrapGateway } from "../../test/fakeRun";
+import type { WrapVault } from "../../test/fakeRun";
 import type { OpCaller } from "../deps";
 import { callFilesOp } from "../filesOps";
 import type { BackgroundEnv } from "../runtime";
@@ -83,13 +83,13 @@ const setup = (
     addresses?: string[];
     bucket?: R2Bucket;
     env?: Partial<BackgroundEnv>;
-    handlers?: Parameters<typeof createCardGateway>[1];
-    wrapGateway?: WrapGateway;
+    handlers?: Parameters<typeof createCardVault>[1];
+    wrapVault?: WrapVault;
     resolveDns?: (hostname: string) => Promise<string[]>;
     route?: (url: string) => Response | undefined;
   } = {}
 ) => {
-  const backend = createCardGateway(card, options.handlers);
+  const backend = createCardVault(card, options.handlers);
   const fakes = createFakeOps(answers);
   const network = createContainerNetwork(options.route ?? (() => undefined));
   const memory = createMemoryBucket();
@@ -102,9 +102,7 @@ const setup = (
     env,
     testDeps(
       env,
-      options.wrapGateway
-        ? options.wrapGateway(backend.binding)
-        : backend.binding,
+      options.wrapVault ? options.wrapVault(backend.binding) : backend.binding,
       fakes.ops,
       {
         pinnedFetch: createContainerPinnedFetch(env),
@@ -217,7 +215,7 @@ describe("link metadata", () => {
         "store-remote-asset": { data: { reason: "too_large", stored: false } },
       },
       {
-        wrapGateway: (binding) => ({
+        wrapVault: (binding) => ({
           ...binding,
           workflowCall: async (vault, name, args, guard) => {
             if (name === "updateCardMetadata" && refusals > 0) {
@@ -455,7 +453,7 @@ describe("link page cache on refresh", () => {
         : fakes.ops(spec);
     const process = async (refresh: boolean) => {
       const card = linkCard();
-      const backend = createCardGateway(card);
+      const backend = createCardVault(card);
       const deps = testDeps(env, backend.binding, ops, {
         pinnedFetch: createContainerPinnedFetch(env),
         resolveDns: () => Promise.resolve([PUBLIC]),

@@ -1,54 +1,10 @@
-const WORKOS_USER_ID = /^user_[0-9A-Za-z]{1,64}$/u;
+// What the Core Worker's edge proxy shares with other packages: the op
+// that drops edge identity cache entries, and the rate-limit attestation
+// MCP tool calls forward.
 
-/**
- * What the edge asks teak-api's `EdgeRouter.identity` about, over the
- * `TEAK_API_EDGE` service binding: the API key itself (teak-api checks it as
- * `/v1` does, and the proxied request hands it over anyway) or a verified
- * WorkOS token's user. teak-api answers the owner's Teak user ID, or null.
- */
-export type TeakApiEdgeIdentityLookup =
-  | { apiKey: string }
-  | { workosUserId: string };
+const EDGE_IDENTITY_PURGE_MAX_KEYS = 100;
 
-const API_KEY_MAX_LENGTH = 256;
-
-export const parseTeakApiEdgeIdentityLookup = (
-  value: unknown
-): TeakApiEdgeIdentityLookup | null => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return null;
-  }
-  if (Object.keys(value).length !== 1) {
-    return null;
-  }
-  const record = value as Record<string, unknown>;
-  if (
-    typeof record.apiKey === "string" &&
-    record.apiKey.length > 0 &&
-    record.apiKey.length <= API_KEY_MAX_LENGTH
-  ) {
-    return { apiKey: record.apiKey };
-  }
-  if (
-    typeof record.workosUserId === "string" &&
-    WORKOS_USER_ID.test(record.workosUserId)
-  ) {
-    return { workosUserId: record.workosUserId };
-  }
-  return null;
-};
-
-/** The edge identity cache's entry for an API key, by its token's hash. */
-export const edgeIdentityKeyForToken = (tokenHash: string) =>
-  `key:${tokenHash}` as const;
-
-/** The edge identity cache's entry for a WorkOS user. */
-export const edgeIdentityKeyForWorkosUser = (workosUserId: string) =>
-  `workos:${workosUserId}` as const;
-
-export const EDGE_IDENTITY_PURGE_MAX_KEYS = 100;
-
-/** `purge-edge-identity`: cache entries teak-api asks the Core Worker to forget. */
+/** `purge-edge-identity`: edge identity cache entries the backend drops. */
 export interface FilesEdgeIdentityPurgeParams {
   keys: string[];
 }
@@ -69,9 +25,9 @@ export const parseEdgeIdentityPurgeKeys = (value: unknown): string[] | null =>
     : null;
 
 /**
- * The edge rate-limit attestation: the Worker tells teak-api it has already
- * charged a request to its user's edge limit, so teak-api skips its own
- * per-request charge. It binds to the request's credential (the SHA-256 hex
+ * The edge rate-limit attestation: the edge proxy tells the backend it has
+ * already charged a request to its user's edge limit, so the backend skips
+ * its own per-request charge. It binds to the request's credential (the SHA-256 hex
  * digest of its `Authorization` header value) and a short expiry, so it
  * cannot be moved to another credential and goes stale quickly. MCP tool
  * calls forward it with the same `Authorization` header.
@@ -83,7 +39,7 @@ export const EDGE_RATE_LIMIT_MAX_TTL_SECONDS = 60;
 /**
  * Which edge limit an attested request was charged to: its owner's
  * (`API_REQUEST_LIMITER`), or the unknown-credential limit by address. Only
- * an owner charge covers teak-api's per-user API limit; an unknown
+ * an owner charge covers the backend's per-user API limit; an unknown
  * credential can still turn out valid (a key the edge hasn't learned yet), so
  * that attestation only covers the shared invalid-credential bucket.
  */

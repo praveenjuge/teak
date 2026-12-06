@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { ObjectWriteBlockedError } from "../storage/writeBlocked";
 import {
+  fakeBackend,
   fakeDeps,
-  fakeTeakApi,
   fixture,
   messageOf,
   testEnv,
@@ -20,7 +20,7 @@ const noNetwork = () =>
   });
 
 const withUpload = () =>
-  fakeTeakApi({
+  fakeBackend({
     ingest: () => ({
       status: 200,
       body: {
@@ -36,7 +36,7 @@ describe("handleEmail: who can send", () => {
     const { message, rejections } = messageOf(fixture("plain.eml"), {
       to: "notes@in.teakvault.com",
     });
-    const teakApi = fakeTeakApi();
+    const teakApi = fakeBackend();
     await handleEmail(message, testEnv(teakApi.inbound), noNetwork().deps);
     expect(rejections).toEqual([REJECT_UNKNOWN_ADDRESS]);
     expect(teakApi.ingested).toEqual([]);
@@ -49,7 +49,7 @@ describe("handleEmail: who can send", () => {
     "%s is accepted and dropped, with no request and no reply",
     async (_name, eml, from) => {
       const { message, rejections } = messageOf(eml, { from });
-      const teakApi = fakeTeakApi();
+      const teakApi = fakeBackend();
       const net = noNetwork();
       await handleEmail(message, testEnv(teakApi.inbound), net.deps);
       expect(rejections).toEqual([]);
@@ -71,7 +71,7 @@ describe("handleEmail: who can send", () => {
     "%s is refused without asking the backend",
     async (name) => {
       const { message, rejections } = messageOf(fixture(name));
-      const teakApi = fakeTeakApi();
+      const teakApi = fakeBackend();
       const net = noNetwork();
       await handleEmail(message, testEnv(teakApi.inbound), net.deps);
       expect(rejections).toEqual([REJECT_CANT_SAVE]);
@@ -84,7 +84,7 @@ describe("handleEmail: who can send", () => {
 describe("handleEmail: the message the backend gets", () => {
   test("hands over the verified sender and the message", async () => {
     const { message, rejections } = messageOf(fixture("multipart.eml"));
-    const teakApi = fakeTeakApi();
+    const teakApi = fakeBackend();
     await handleEmail(message, testEnv(teakApi.inbound), noNetwork().deps);
 
     expect(rejections).toEqual([]);
@@ -114,7 +114,7 @@ describe("handleEmail: the message the backend gets", () => {
 
   test("an unknown sender is refused", async () => {
     const { message, rejections } = messageOf(fixture("plain.eml"));
-    const teakApi = fakeTeakApi({
+    const teakApi = fakeBackend({
       ingest: () => ({ status: 404, body: { error: "unknown_sender" } }),
     });
     await handleEmail(message, testEnv(teakApi.inbound), noNetwork().deps);
@@ -123,7 +123,7 @@ describe("handleEmail: the message the backend gets", () => {
 
   test("a backend that takes no writes makes the sender retry", async () => {
     const { message } = messageOf(fixture("plain.eml"));
-    const teakApi = fakeTeakApi({
+    const teakApi = fakeBackend({
       ingest: () => ({ status: 501, body: { error: "not_served" } }),
     });
     await expect(

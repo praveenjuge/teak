@@ -1,6 +1,6 @@
-import { edgeIdentityKeyForToken } from "@teak/files-protocol";
 import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
 import { z } from "zod";
+import { edgeIdentityKeyForToken } from "../../../edge/edgeIdentity";
 import {
   API_KEY_ACCESS,
   API_KEY_LIST_LIMIT,

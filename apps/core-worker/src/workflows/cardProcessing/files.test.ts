@@ -4,7 +4,7 @@ import { documentTextObjectKey } from "@teak/shared/documentText";
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { freezeObject, gatedEnv } from "../../deletionGate";
 import {
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   makeCard,
   testDeps,
@@ -28,7 +28,7 @@ describe("document text", () => {
     const bucket = new FakeBucket();
     const env = gatedEnv(withObjectGates(testEnv({ BUCKET: bucket as never })));
     const card = makeCard({});
-    const backend = createCardGateway(card);
+    const backend = createCardVault(card);
     const job = testJob(
       env,
       testDeps(env, backend.binding, createFakeOps({}).ops)

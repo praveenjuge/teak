@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   makeCard,
   type OpAnswer,
@@ -28,7 +28,7 @@ const decide = async (
   answer: OpAnswer | OpCaller,
   options: { timeoutMs?: number; userId?: string } = {}
 ) => {
-  const backend = createCardGateway(makeCard());
+  const backend = createCardVault(makeCard());
   const fakes = createFakeOps(
     typeof answer === "function" ? {} : { "decide-card-type": answer }
   );

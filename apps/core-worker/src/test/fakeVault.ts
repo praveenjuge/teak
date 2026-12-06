@@ -9,17 +9,17 @@ import { errorMessage } from "../errors";
 import type { VaultWorkflowCalls } from "../workflows/backend";
 
 /** What a vault's workflow calls do, faked. */
-export type GatewayBinding = VaultWorkflowCalls;
+export type VaultBinding = VaultWorkflowCalls;
 
 /** A fake `USER_VAULT` whose every vault answers workflow calls. */
-export const fakeVaults = (binding: GatewayBinding) => ({
+export const fakeVaults = (binding: VaultBinding) => ({
   getByName: () => binding,
 });
 
 export const TEST_VAULT = "teak_test_user";
 export const TEST_SIGNING_SECRET = "test-files-signing-secret";
 
-export const fakeGatewayEnv = {
+export const fakeVaultEnv = {
   FILES_BASE: "https://files.teakvault.com",
   FILES_SIGNING_SECRET: TEST_SIGNING_SECRET,
 };
@@ -39,7 +39,7 @@ export type FakeHandler = (
 ) => unknown | Promise<unknown>;
 
 /** A function's refusal, carrying a code as a `ReadError` does. */
-export class FakeGatewayError extends Error {
+export class FakeVaultError extends Error {
   readonly code: string | undefined;
   constructor(message: string, code?: string) {
     super(message);
@@ -52,7 +52,7 @@ const refusal = (error: unknown, index?: number) =>
   error instanceof VaultCallError
     ? error
     : new VaultCallError(errorMessage(error), {
-        ...(error instanceof FakeGatewayError && error.code
+        ...(error instanceof FakeVaultError && error.code
           ? { code: error.code }
           : {}),
         index,
@@ -88,7 +88,7 @@ const refused = (
  * vault calls in `requests`. `binding` is what a vault's stub answers
  * (`fakeVaults` turns it into a `USER_VAULT`).
  */
-export const createFakeGateway = (handlers: Record<string, FakeHandler>) => {
+export const createFakeVault = (handlers: Record<string, FakeHandler>) => {
   const calls: FakeCall[] = [];
   const requests: string[] = [];
   const vaults: string[] = [];
@@ -96,11 +96,11 @@ export const createFakeGateway = (handlers: Record<string, FakeHandler>) => {
     calls.push(call);
     const handler = handlers[call.name];
     if (!handler) {
-      throw new Error(`fake gateway: no handler for ${call.name}`);
+      throw new Error(`fake vault: no handler for ${call.name}`);
     }
     return (await handler(call.args, call)) ?? null;
   };
-  const binding: GatewayBinding = {
+  const binding: VaultBinding = {
     workflowCall: async (vault, name, args, guard) => {
       vaults.push(vault);
       const refusedCall = refused(name, guard, args);

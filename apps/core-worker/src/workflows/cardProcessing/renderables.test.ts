@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { FilesOp } from "../../opSpecs";
 import {
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -15,7 +15,7 @@ import { extractPaletteFromImage, generateRenderables } from "./renderables";
 const setup = (
   fields: Partial<FakeCard> | null,
   answers: Partial<Record<FilesOp, OpAnswer>> = {},
-  handlers: Parameters<typeof createCardGateway>[1] = {}
+  handlers: Parameters<typeof createCardVault>[1] = {}
 ) => {
   const card = fields
     ? makeCard({
@@ -23,7 +23,7 @@ const setup = (
         ...fields,
       })
     : null;
-  const backend = createCardGateway(card, handlers);
+  const backend = createCardVault(card, handlers);
   const fakes = createFakeOps(answers);
   const env = testEnv();
   const job = testJob(env, testDeps(env, backend.binding, fakes.ops));

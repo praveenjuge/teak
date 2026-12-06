@@ -1,12 +1,9 @@
-import {
-  edgeIdentityKeyForToken,
-  filesCardKeyPrefix,
-  parseFilesKeyPrefix,
-} from "@teak/files-protocol";
+import { filesCardKeyPrefix, parseFilesKeyPrefix } from "@teak/files-protocol";
 import type { Doc } from "@teak/shared/model";
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { edgeIdentityKeyForToken } from "../../../edge/edgeIdentity";
 import { requirePolarApi } from "../../billing/polar";
 import { COPY_SPECS } from "../../copy/tables";
 import { listKeysByStatus, revokeKey } from "../../global/apiKeys";

@@ -66,7 +66,8 @@ export const sendCronEvents = (
     parseDispatchItems({ items }).map((item) =>
       item?.type === "analytics-event" ? item : null
     ),
-    { vault: "teak-api" }
+    // Events start no runs, so no vault takes this origin.
+    { vault: "crons" }
   );
 
 /**

@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import { importStagedPartKey } from "@teak/shared/import/indexItems";
 import { strToU8, zipSync } from "fflate";
-import type { FakeHandler } from "../test/fakeGateway";
 import { createFakeQueue } from "../test/fakeQueue";
-import { createTestRun, type WrapGateway } from "../test/fakeRun";
+import { createTestRun, type WrapVault } from "../test/fakeRun";
+import type { FakeHandler } from "../test/fakeVault";
 import { runImport } from "./import";
 
 const USER_PREFIX = "users/0000abcd/cards";
@@ -81,7 +81,7 @@ const importBackend = (job: Record<string, unknown> = {}) => {
 const setup = (
   backend: ReturnType<typeof importBackend>,
   source?: Uint8Array,
-  wrapGateway?: WrapGateway
+  wrapVault?: WrapVault
 ) => {
   const queue = createFakeQueue();
   const test = createTestRun(
@@ -90,7 +90,7 @@ const setup = (
       env: { OBJECT_DELETIONS: queue.queue as never },
       handlers: backend.handlers,
       instanceId: "import-job-1",
-      wrapGateway,
+      wrapVault,
     }
   );
   if (source) {
@@ -212,7 +212,7 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
 
 /** Runs the call, then loses the backend's answer to the first `name` call. */
 const loseResponseOnce =
-  (name: string): WrapGateway =>
+  (name: string): WrapVault =>
   (binding) => {
     let lost = false;
     return {

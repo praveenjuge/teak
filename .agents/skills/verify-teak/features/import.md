@@ -20,7 +20,7 @@ Settings → Import & export brings in bookmarks, CSVs, text files of links, nam
 
 ## Driving it with e2e MCP
 
-Preconditions: no import running. Fixtures in `packages/tests/src/web/import-fixtures/` (upload paths relative to `packages/tests`): `full.csv`, `aliases.csv`, `no-url.csv`, `variants.csv`, `unsafe-urls.csv`, `semicolon.csv`, `unclosed-quote.csv`, `links.txt`. Edge-case files are in `apps/core-worker/src/archives/sources/fixtures/`.
+Preconditions: no import running. Fixtures in `packages/tests/src/web/import-fixtures/` (upload paths relative to `packages/tests`): `full.csv`, `aliases.csv`, `no-url.csv`, `variants.csv`, `unsafe-urls.csv`, `semicolon.csv`, `unclosed-quote.csv`, `links.txt`. Edge-case files are in `apps/core-worker/src/importExport/sources/fixtures/`.
 
 Steps:
 
@@ -54,7 +54,7 @@ Steps:
 ## Gotchas
 
 - A new import mode needs the Core Worker deployed: the backend checks the mode and the Workflow parses it.
-- `bun test apps/core-worker/src/archives` runs the parsers.
+- `bun test apps/core-worker/src/importExport` runs the parsers.
 - Rows count like a spreadsheet (header is row 1).
 - Free plan stops at 200 cards and slows after 30: use an account with room.
 - Deleting a file from an archive doesn't test `import-archive-partial` ("Missing ZIP entry" is caught before extraction); use the header change.

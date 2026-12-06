@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { FilesOp } from "../../opSpecs";
 import {
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -31,7 +31,7 @@ const setup = (
   >,
   envFields: Parameters<typeof testEnv>[0] = {}
 ) => {
-  const backend = createCardGateway(card);
+  const backend = createCardVault(card);
   const fakes = createFakeOps(answers);
   const env = testEnv(envFields);
   const job = testJob(env, testDeps(env, backend.binding, fakes.ops));

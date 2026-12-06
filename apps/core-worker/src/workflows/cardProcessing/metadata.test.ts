@@ -8,7 +8,7 @@ import {
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   createMemoryBucket,
   type FakeCard,
@@ -82,7 +82,7 @@ const setup = (
   fields: Partial<FakeCard> | null,
   answers: Partial<Record<FilesOp, OpAnswer>> = {},
   envFields: Partial<Parameters<typeof testEnv>[0]> = {},
-  handlers: Parameters<typeof createCardGateway>[1] = {},
+  handlers: Parameters<typeof createCardVault>[1] = {},
   network?: (url: string) => Response | undefined
 ) => {
   const card = fields ? makeCard({ content: "", ...fields }) : null;
@@ -97,7 +97,7 @@ const setup = (
         },
       }
     : {};
-  const backend = createCardGateway(card, handlers);
+  const backend = createCardVault(card, handlers);
   const fakes = createFakeOps(answers);
   const env = testEnv({
     AI: workersAi as never,

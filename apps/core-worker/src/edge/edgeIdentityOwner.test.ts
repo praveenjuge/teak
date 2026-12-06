@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import type { Env } from "../env";
-import { insertKey } from "../global/apiKeys";
-import * as globalSchema from "../global/schema";
-import { USER_ID } from "../test/authKit";
+import type { Env } from "../backend/env";
+import { insertKey } from "../backend/global/apiKeys";
+import * as globalSchema from "../backend/global/schema";
+import { USER_ID } from "../backend/test/authKit";
 import {
   type Scenario,
   scenario,
   TEAK_USER,
   userDoc,
-} from "../test/vaultScenario";
-import { resolveEdgeIdentity } from "./edgeIdentity";
+} from "../backend/test/vaultScenario";
+import { edgeIdentityOwner } from "./edgeIdentity";
 
 // The edge proxy's rate-limit identity: the owner the backend would take the
 // credential for, read from D1 without writing anything.
@@ -46,7 +46,7 @@ describe("API keys", () => {
     const key = await newKey();
     const before = await keyRow();
 
-    expect(await resolveEdgeIdentity(env(), { apiKey: key })).toBe(TEAK_USER);
+    expect(await edgeIdentityOwner(env(), { apiKey: key })).toBe(TEAK_USER);
     expect(await keyRow()).toEqual(before);
     expect(before?.lastUsedAt).toBeNull();
   });
@@ -58,20 +58,18 @@ describe("API keys", () => {
       .set({ status: "revoked" })
       .where(eq(globalSchema.apiKeys.lookupPrefix, key.split("_")[3] ?? ""));
 
-    expect(await resolveEdgeIdentity(env(), { apiKey: key })).toBeNull();
+    expect(await edgeIdentityOwner(env(), { apiKey: key })).toBeNull();
     expect(
-      await resolveEdgeIdentity(env(), {
+      await edgeIdentityOwner(env(), {
         apiKey: `teakapi_secret_live_abcd1234_${"f".repeat(64)}`,
       })
     ).toBeNull();
-    expect(
-      await resolveEdgeIdentity(env(), { apiKey: "not-a-key" })
-    ).toBeNull();
+    expect(await edgeIdentityOwner(env(), { apiKey: "not-a-key" })).toBeNull();
   });
 
   test("names no one for a key /v1 won't take", async () => {
     const key = await newKey(["read_only"]);
-    expect(await resolveEdgeIdentity(env(), { apiKey: key })).toBeNull();
+    expect(await edgeIdentityOwner(env(), { apiKey: key })).toBeNull();
   });
 
   test("names no one for a key whose owner is being deleted", async () => {
@@ -80,7 +78,7 @@ describe("API keys", () => {
       .update(globalSchema.users)
       .set({ deletionStartedAt: Date.now() })
       .where(eq(globalSchema.users.teakUserId, TEAK_USER));
-    expect(await resolveEdgeIdentity(env(), { apiKey: key })).toBeNull();
+    expect(await edgeIdentityOwner(env(), { apiKey: key })).toBeNull();
   });
 
   test("leaves an expired key's status for /v1 to write", async () => {
@@ -88,21 +86,21 @@ describe("API keys", () => {
     await db()
       .update(globalSchema.apiKeys)
       .set({ expiresAt: Date.now() - 1000 });
-    expect(await resolveEdgeIdentity(env(), { apiKey: key })).toBeNull();
+    expect(await edgeIdentityOwner(env(), { apiKey: key })).toBeNull();
     expect((await keyRow())?.status).toBe("active");
   });
 });
 
 describe("WorkOS users", () => {
   test("names the Teak user a WorkOS user signs in as", async () => {
-    expect(await resolveEdgeIdentity(env(), { workosUserId: USER_ID })).toBe(
+    expect(await edgeIdentityOwner(env(), { workosUserId: USER_ID })).toBe(
       TEAK_USER
     );
   });
 
   test("names no one for a WorkOS user with no Teak account", async () => {
     expect(
-      await resolveEdgeIdentity(env(), { workosUserId: "user_nobody" })
+      await edgeIdentityOwner(env(), { workosUserId: "user_nobody" })
     ).toBeNull();
   });
 });
@@ -116,6 +114,6 @@ test("ignores a lookup that isn't one", async () => {
     { workosUserId: "not a user" },
     { apiKey: "a", workosUserId: USER_ID },
   ]) {
-    expect(await resolveEdgeIdentity(env(), lookup)).toBeNull();
+    expect(await edgeIdentityOwner(env(), lookup)).toBeNull();
   }
 });

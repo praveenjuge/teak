@@ -139,7 +139,7 @@ export const createBackend = (
     }
     const vaults = env.USER_VAULT;
     if (!vaults) {
-      throw new NonRetryableError("vault_gateway_not_configured");
+      throw new NonRetryableError("vault_binding_not_configured");
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {

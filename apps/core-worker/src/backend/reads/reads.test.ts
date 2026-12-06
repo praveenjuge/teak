@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { BACKEND_ORIGIN } from "@teak/files-protocol";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
@@ -156,7 +156,7 @@ describe("GET /openapi.json", () => {
   });
 
   test("leaves out the backend's internal origin", async () => {
-    expect(await servers(BACKEND_ORIGIN)).toBe(
+    expect(await servers(IN_WORKER_BACKEND_ORIGIN)).toBe(
       "https://teakvault.com/api https://api.teakvault.com"
     );
   });

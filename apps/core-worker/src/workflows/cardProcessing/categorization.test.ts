@@ -5,7 +5,7 @@ import { parseStructuredData } from "@teak/shared/linkCategory/rules";
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   createMemoryBucket,
   type FakeCard,
@@ -64,7 +64,7 @@ const categorize = (
         ...fields,
       })
     : null;
-  const backend = createCardGateway(card, {
+  const backend = createCardVault(card, {
     takeArxivSlot: () =>
       options.arxivSlot === undefined ? { retryAfter: 0 } : options.arxivSlot,
   });

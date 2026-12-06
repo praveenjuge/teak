@@ -4,7 +4,7 @@ import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -13,8 +13,8 @@ import {
   testEnv,
   textMetadataAnswer,
 } from "../../test/cardProcessingKit";
-import { TEST_VAULT } from "../../test/fakeGateway";
 import { createFakeStep } from "../../test/fakeStep";
+import { TEST_VAULT } from "../../test/fakeVault";
 import { opError } from "../../test/opsHarness";
 import { FakeBucket } from "../../test/testsupport";
 import type { CardProcessingDeps } from "./context";
@@ -83,14 +83,14 @@ const setup = (
     archiveOnly?: boolean;
     aiPaused?: boolean;
     articleOnly?: boolean;
-    handlers?: Parameters<typeof createCardGateway>[1];
+    handlers?: Parameters<typeof createCardVault>[1];
     metadataOnly?: boolean;
     refresh?: boolean;
     rev?: number;
     step?: Parameters<typeof createFakeStep>[0];
   } = {}
 ) => {
-  const backend = createCardGateway(card, options.handlers);
+  const backend = createCardVault(card, options.handlers);
   const ops = createFakeOps({ ...NO_DECISIONS, ...answers });
   const fakeStep = createFakeStep(options.step);
   const env = testEnv({
@@ -125,7 +125,7 @@ const stageHistory = (
   stage: string
 ) => writes.filter((write) => write.stage === stage).map((w) => w.status);
 
-const reported = (backend: ReturnType<typeof createCardGateway>) =>
+const reported = (backend: ReturnType<typeof createCardVault>) =>
   backend.callsTo("completeDispatch").map((call) => call.args.status);
 
 const linkCard = (url = "https://example.com/article") =>
@@ -601,7 +601,7 @@ describe("card processing", () => {
       }
       return await answers.ops(spec);
     };
-    const backend = createCardGateway(card);
+    const backend = createCardVault(card);
     const fakeStep = createFakeStep();
     const env = testEnv();
     await runCardProcessing(
@@ -656,7 +656,7 @@ describe("card processing", () => {
     const fakeStep = createFakeStep({
       failures: { "generate metadata": { error: broken, times: 1 } },
     });
-    const backend = createCardGateway(card);
+    const backend = createCardVault(card);
     const env = testEnv();
     const running = runCardProcessing(
       {

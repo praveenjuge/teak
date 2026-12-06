@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { freezeObject, gatedEnv } from "../../deletionGate";
 import type { FilesOp } from "../../opSpecs";
 import {
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -93,13 +93,13 @@ const setup = (
     processAudio = transcribed("Today we talk about leaves."),
   }: {
     aiPaused?: boolean;
-    handlers?: Parameters<typeof createCardGateway>[1];
+    handlers?: Parameters<typeof createCardVault>[1];
     network?: (url: string) => Response | undefined;
     processAudio?: OpAnswer | ((params: Record<string, unknown>) => OpAnswer);
   } = {}
 ) => {
   const card = makeCard(fields);
-  const backend = createCardGateway(card, handlers);
+  const backend = createCardVault(card, handlers);
   const fakes = createFakeOps({ "process-audio": processAudio });
   const bucket = new FakeBucket();
   // Gated as a workflow run's env is (`workflows/entrypoints.ts`).

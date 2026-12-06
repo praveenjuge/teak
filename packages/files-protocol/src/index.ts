@@ -81,10 +81,9 @@ export type FilesImportMarkdownResult =
     };
 
 export * from "./article";
-export * from "./backendOrigin";
 export * from "./cardProcessing";
 export * from "./decisions";
-export * from "./edgeIdentity";
+export * from "./edge";
 export * from "./embeddings";
 export * from "./inboundEmail";
 export * from "./inspect";

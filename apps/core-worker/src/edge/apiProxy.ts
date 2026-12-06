@@ -1,12 +1,9 @@
-import {
-  BACKEND_ORIGIN,
-  EDGE_RATE_LIMIT_HEADER,
-  type TeakApiEdgeIdentityLookup,
-} from "@teak/files-protocol";
+import { EDGE_RATE_LIMIT_HEADER } from "@teak/files-protocol";
 import { APP_API_PATH_PREFIX } from "@teak/shared/appApiContract";
 import { parseBearer } from "@teak/shared/bearer";
 import { WELL_KNOWN_PATHS } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import type { EdgeIdentityLookup } from "./edgeIdentity";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
 
@@ -17,7 +14,7 @@ import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
 export interface BackendEdge {
   fetch: (request: Request) => Promise<Response>;
   /** The Teak user ID a credential belongs to, for the edge's rate limits. */
-  identity: (lookup: TeakApiEdgeIdentityLookup) => Promise<string | null>;
+  identity: (lookup: EdgeIdentityLookup) => Promise<string | null>;
 }
 
 // Every request goes to the backend; a deployment without `API_PUBLIC_HOST`
@@ -26,6 +23,12 @@ export interface ApiProxyEnv {
   API_PUBLIC_HOST?: string;
   BACKEND?: BackendEdge;
 }
+
+/**
+ * The origin the proxy puts on the requests it hands the backend app, in the
+ * same Worker. It never resolves: the backend only reads the path.
+ */
+export const IN_WORKER_BACKEND_ORIGIN = "https://backend.internal";
 
 /** The largest request body the proxy hands the backend. */
 export const API_PROXY_MAX_BODY_BYTES = 20_000_000;
@@ -267,7 +270,7 @@ export const handleApiProxyRequest = async (
     }
   }
 
-  const target = `${BACKEND_ORIGIN}${upstreamPath}${url.search}`;
+  const target = `${IN_WORKER_BACKEND_ORIGIN}${upstreamPath}${url.search}`;
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit = {
     method: request.method,

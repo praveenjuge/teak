@@ -10,14 +10,14 @@ import type {
 import type { OpCaller } from "../workflows/deps";
 import type { BackgroundEnv } from "../workflows/runtime";
 import {
-  createFakeGateway,
-  FakeGatewayError,
+  createFakeVault,
   type FakeHandler,
-  fakeGatewayEnv,
+  FakeVaultError,
+  fakeVaultEnv,
   fakeVaults,
-  type GatewayBinding,
   TEST_VAULT,
-} from "./fakeGateway";
+  type VaultBinding,
+} from "./fakeVault";
 
 export const CARD_ID = "k57card0000000000000000000000001";
 export const USER_ID = "user_1";
@@ -54,7 +54,7 @@ const merge = (card: FakeCard, stages: Record<string, unknown> | undefined) => {
   };
 };
 
-export const createCardGateway = (
+export const createCardVault = (
   card: FakeCard | null,
   handlers: Record<string, FakeHandler> = {}
 ) => {
@@ -71,10 +71,10 @@ export const createCardGateway = (
     (name: string, fn: FakeHandler): FakeHandler =>
     (args, request) => {
       if (!card) {
-        throw new FakeGatewayError("card_missing", "card_missing");
+        throw new FakeVaultError("card_missing", "card_missing");
       }
       if (request.guard && request.guard.rev !== (card.processingRev ?? 0)) {
-        throw new FakeGatewayError(
+        throw new FakeVaultError(
           `stale revision for ${name}`,
           "stale_processing_revision"
         );
@@ -359,7 +359,7 @@ export const createCardGateway = (
       return null;
     }),
   };
-  const fake = createFakeGateway({ ...base, ...handlers });
+  const fake = createFakeVault({ ...base, ...handlers });
   return { ...fake, stageWrites };
 };
 
@@ -436,7 +436,7 @@ export const createMemoryBucket = () => {
 
 export const testEnv = (fields: Partial<BackgroundEnv> = {}): BackgroundEnv =>
   ({
-    ...fakeGatewayEnv,
+    ...fakeVaultEnv,
     BUCKET: createMemoryBucket().bucket,
     ...fields,
   }) as BackgroundEnv;
@@ -455,7 +455,7 @@ export const noNetwork = {
 
 export const testDeps = (
   env: BackgroundEnv,
-  binding: GatewayBinding,
+  binding: VaultBinding,
   ops: OpCaller,
   extra: Partial<CardProcessingDeps> = {}
 ): CardProcessingDeps => {

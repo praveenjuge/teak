@@ -33,18 +33,6 @@ import {
   vectorQuery,
   vectorSimilar,
 } from "./ai/vectors";
-import { parseArchivePageParams, runArchivePage } from "./archive/archivePage";
-import {
-  parseExtractArticleParams,
-  runExtractArticle,
-} from "./archive/article";
-import { buildExportIntoBucket } from "./archives/export";
-import { indexImportSource, readImportMarkdown } from "./archives/importSource";
-import {
-  extractZipEntries,
-  type InspectRequest,
-  runInspect,
-} from "./archives/inspect";
 import { errorMessage } from "./errors";
 import { finalizeImageUpload } from "./images/finalizeImage";
 import { analyzeImage } from "./images/imageAnalysis";
@@ -53,6 +41,16 @@ import {
   generateImageMetadataForOp,
   loadImageForAi,
 } from "./images/imageMetadata";
+import { buildExportIntoBucket } from "./importExport/export";
+import {
+  indexImportSource,
+  readImportMarkdown,
+} from "./importExport/importSource";
+import {
+  extractZipEntries,
+  type InspectRequest,
+  runInspect,
+} from "./importExport/inspect";
 import { checkLinkOp } from "./linkCheck";
 import {
   captureHtmlScreenshot,
@@ -93,6 +91,14 @@ import {
   type FilesOpResult,
   isFilesOp,
 } from "./opSpecs";
+import {
+  parseArchivePageParams,
+  runArchivePage,
+} from "./pageArchive/archivePage";
+import {
+  parseExtractArticleParams,
+  runExtractArticle,
+} from "./pageArchive/article";
 import {
   abortMultipart,
   cleanupStalePendingUploads,

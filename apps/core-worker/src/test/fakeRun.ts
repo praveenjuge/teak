@@ -1,18 +1,18 @@
 import { createBackend } from "../workflows/backend";
 import type { BackgroundEnv, Steps, WorkflowRun } from "../workflows/runtime";
-import {
-  createFakeGateway,
-  type FakeHandler,
-  fakeGatewayEnv,
-  fakeVaults,
-  type GatewayBinding,
-  TEST_VAULT,
-} from "./fakeGateway";
 import { createFakeStep } from "./fakeStep";
+import {
+  createFakeVault,
+  type FakeHandler,
+  fakeVaultEnv,
+  fakeVaults,
+  TEST_VAULT,
+  type VaultBinding,
+} from "./fakeVault";
 import { FakeBucket } from "./testsupport";
 
 /** Wraps the fake vault's calls, to fail or delay some of them. */
-export type WrapGateway = (binding: GatewayBinding) => GatewayBinding;
+export type WrapVault = (binding: VaultBinding) => VaultBinding;
 
 export const createTestRun = <Params>(
   params: Params,
@@ -21,19 +21,19 @@ export const createTestRun = <Params>(
     handlers?: Record<string, FakeHandler>;
     instanceId?: string;
     step?: ReturnType<typeof createFakeStep>;
-    wrapGateway?: WrapGateway;
+    wrapVault?: WrapVault;
   } = {}
 ) => {
   const bucket = new FakeBucket();
-  const fake = createFakeGateway({
+  const fake = createFakeVault({
     completeDispatch: () => null,
     ...options.handlers,
   });
-  const binding: GatewayBinding = options.wrapGateway
-    ? options.wrapGateway(fake.binding)
+  const binding: VaultBinding = options.wrapVault
+    ? options.wrapVault(fake.binding)
     : fake.binding;
   const env = {
-    ...fakeGatewayEnv,
+    ...fakeVaultEnv,
     BUCKET: bucket as unknown as R2Bucket,
     USER_VAULT: fakeVaults(binding),
     ...options.env,

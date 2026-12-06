@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { FilesOp } from "../../opSpecs";
 import {
   CARD_ID,
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -41,10 +41,10 @@ const setup = (
   answers: Partial<
     Record<FilesOp, OpAnswer | ((params: Record<string, unknown>) => OpAnswer)>
   >,
-  handlers: Parameters<typeof createCardGateway>[1] = {},
+  handlers: Parameters<typeof createCardVault>[1] = {},
   { refresh = false }: { refresh?: boolean } = {}
 ) => {
-  const backend = createCardGateway(card, handlers);
+  const backend = createCardVault(card, handlers);
   const fakes = createFakeOps(answers);
   const env = testEnv();
   const job = {

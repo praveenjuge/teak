@@ -29,7 +29,7 @@ type DispatchDoc = Doc<"workflowDispatches">;
  * does these itself when they come due (`call` kinds in
  * src/background/dispatch.ts).
  */
-export type TeakApiDispatchKind =
+export type CallDispatchKind =
   | "purgeEdgeIdentity"
   | "purgeUserVectors"
   | "deleteAnalyticsPerson"
@@ -44,7 +44,7 @@ interface NewDispatch {
   instanceId?: string;
   key: string;
   keys?: string[];
-  kind: DispatchDoc["kind"] | TeakApiDispatchKind;
+  kind: DispatchDoc["kind"] | CallDispatchKind;
   params?: unknown;
   reset?: true;
   rev?: number;

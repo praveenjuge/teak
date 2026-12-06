@@ -4,11 +4,11 @@ import {
   buildEdgeRateLimitSigningPayload,
   hmacSha256Hex,
   sha256Hex,
-  type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { unstable_readConfig } from "wrangler";
 import type { BackendEdge } from "./apiProxy";
+import type { EdgeIdentityLookup } from "./edgeIdentity";
 import {
   applyEdgeRateLimit,
   EDGE_API_REQUEST_LIMIT,
@@ -59,12 +59,12 @@ class FakeLimiter implements RateLimiter {
 
 /** The backend's identity lookup: both keys belong to one user. */
 const teakApi = (
-  answer: (lookup: TeakApiEdgeIdentityLookup) => string | null = (lookup) =>
+  answer: (lookup: EdgeIdentityLookup) => string | null = (lookup) =>
     "apiKey" in lookup && [KEY_A, KEY_B].includes(lookup.apiKey)
       ? "teak-user-1"
       : null
 ) => {
-  const lookups: TeakApiEdgeIdentityLookup[] = [];
+  const lookups: EdgeIdentityLookup[] = [];
   const edge: BackendEdge = {
     fetch: () => Promise.reject(new Error("not proxied here")),
     identity: (lookup) => {

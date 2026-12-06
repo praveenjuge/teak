@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { MAX_AI_METADATA_INPUT_CHARS } from "@teak/files-protocol";
 import {
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   makeCard,
   type OpAnswer,
@@ -26,7 +26,7 @@ const setup = (answer: OpAnswer) => {
     "generate-text-metadata": answer,
   });
   const env = testEnv({ POSTHOG_PROJECT_TOKEN: "phc_test" });
-  const backend = createCardGateway(makeCard());
+  const backend = createCardVault(makeCard());
   const job = testJob(env, testDeps(env, backend.binding, fakes.ops));
   const events: Record<string, unknown>[] = [];
   const telemetry = createWorkflowTelemetry(env, {

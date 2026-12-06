@@ -1,8 +1,9 @@
 /**
- * The signed HTTP boundary between teak-api and the Core Worker. Each request
- * kind has a sign function the caller uses and a verify function the
- * receiver uses, so the route, headers, limits and expiry rules live once.
- * Everything here runs on WebCrypto, in Workers and Bun alike.
+ * The Core Worker's signed HTTP boundary: upload, multipart part and file
+ * link URLs browsers use, and signed requests to its own routes. Each kind
+ * has a sign function and a verify function, so the route, headers, limits
+ * and expiry rules live once. Everything here runs on WebCrypto, in Workers
+ * and Bun alike.
  */
 
 import {
@@ -29,13 +30,13 @@ export const FILES_MULTIPART_PART_PATH = "/__uploads/v1" as const;
 export const FILES_MULTIPART_MAX_PARTS = 100;
 /** A part URL with no size bound is valid this long and takes this much. */
 export const FILES_MULTIPART_URL_MAX_TTL_SECONDS = 60 * 60;
-export const FILES_MULTIPART_MAX_PART_BYTES = 16 * 1024 * 1024;
+const FILES_MULTIPART_MAX_PART_BYTES = 16 * 1024 * 1024;
 /** A part URL bound to an exact size may live a day and carry this much. */
 export const FILES_MULTIPART_SIZED_URL_MAX_TTL_SECONDS = 24 * 60 * 60;
-export const FILES_MULTIPART_SIZED_PART_MAX_BYTES = 64 * 1024 * 1024;
+const FILES_MULTIPART_SIZED_PART_MAX_BYTES = 64 * 1024 * 1024;
 
 /** Validity teak-api gives a single-file upload URL it mints. */
-export const FILES_UPLOAD_TTL_SECONDS = 10 * 60;
+const FILES_UPLOAD_TTL_SECONDS = 10 * 60;
 
 const hex = (bytes: ArrayBuffer): string =>
   Array.from(new Uint8Array(bytes), (byte) =>
@@ -117,7 +118,7 @@ export const verifyHmacHex = async (
 
 export const nowInSeconds = (): number => Math.floor(Date.now() / 1000);
 
-export type SignedExpiry = "valid" | "malformed" | "expired" | "too_far";
+type SignedExpiry = "valid" | "malformed" | "expired" | "too_far";
 
 /**
  * A signed request's expiry: Unix seconds written as a plain integer, not
@@ -305,7 +306,7 @@ export const signUploadUrl = async (
   return { expiresAt, key, url: url.toString() };
 };
 
-export type UploadUrlCheck =
+type UploadUrlCheck =
   | { contentType: string; key: string; ok: true; size: number | null }
   | {
       code: FilesErrorCode;
@@ -484,7 +485,7 @@ export const signMultipartPartUrl = async (
   return url.toString();
 };
 
-export type MultipartPartUrlCheck =
+type MultipartPartUrlCheck =
   | {
       key: string;
       ok: true;

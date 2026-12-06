@@ -19,13 +19,13 @@ import { completeRun } from "../dispatch";
 import { importUserKeyPrefix } from "./constants";
 import { queueImportWorkflow } from "./jobs";
 
-// The import Workflow's calls through the backend's gateway (`dataImport.ts`,
-// `import/sourceVersion.ts`, `import/staging.ts`) and the `import` outbox
-// kind's failure (`import/workflowRun.ts`).
+// The import Workflow's calls into the vault (`IMPORT_PORTS`,
+// src/backend/background/imports/ports.ts) and the `import` outbox kind's
+// failure.
 
 const kit = setUpImportWorld();
 
-describe("the Workflow's gateway calls", () => {
+describe("the Workflow's vault calls", () => {
   test("source pages are counted in order, and a replay changes nothing", async () => {
     const jobId = await stagedJob();
     const page = (page: number, cursor: number, nextCursor: number | null) =>

@@ -42,7 +42,6 @@ import {
   SIGNED_REQUEST_HEADERS,
   verifyMultipartPartUrl,
 } from "@teak/files-protocol";
-import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./archive/inline";
 import { handleApiProxyRequest } from "./edge/apiProxy";
 import {
   applyEdgeRateLimit,
@@ -57,6 +56,7 @@ import {
 } from "./images/imageTransform";
 import { parseSingleByteRange, verifySignedFileRequest } from "./lib";
 import { runOp } from "./ops";
+import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./pageArchive/inline";
 import { handleQueueBatch, queueRole } from "./queues";
 import { handleSignedUpload } from "./storage/upload";
 import { reportUnhandledError } from "./telemetry";

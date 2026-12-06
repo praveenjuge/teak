@@ -81,7 +81,7 @@ const keyOwner = async (
 
 /**
  * The owner `/v1` would take an API key for, read-only: the edge proxy's
- * rate-limit identity (src/auth/edgeIdentity.ts). It writes nothing, so a
+ * rate-limit identity (`edgeIdentityOwner`, src/edge/edgeIdentity.ts). It writes nothing, so a
  * lookup neither stamps the key's use nor spends what it has left.
  */
 export const usableKeyOwner = async (

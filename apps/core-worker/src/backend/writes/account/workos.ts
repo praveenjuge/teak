@@ -1,4 +1,3 @@
-import { edgeIdentityKeyForWorkosUser } from "@teak/files-protocol";
 import {
   CONNECT_CONSENT_ID,
   WORKOS_SESSION_CURSOR,
@@ -6,6 +5,7 @@ import {
 } from "@teak/shared/workosIds";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { edgeIdentityKeyForWorkosUser } from "../../../edge/edgeIdentity";
 import { users, workosConsents } from "../../global/schema";
 import { paginationOpts } from "../../reads/appApi";
 import {

@@ -33,7 +33,7 @@ import { type Ports, port } from "./ports";
 import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
 import { runVaultSweeps } from "./vaultSweeps";
 
-// The background frame in a test vault: the workflow gateway, the outbox
+// The background frame in a test vault: the workflow ports, the outbox
 // dispatcher, the embedding ledger's job and the cron sweeps, with the Core
 // Worker faked at its bindings (the ops behind `CORE`; the Workflows, queues
 // and PostHog its background calls reach, test/coreBindings.ts).

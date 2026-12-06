@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  sha256Hex,
-  type TeakApiEdgeIdentityLookup,
-} from "@teak/files-protocol";
+import { sha256Hex } from "@teak/files-protocol";
 import type { BackendEdge } from "./apiProxy";
+import type { EdgeIdentityLookup } from "./edgeIdentity";
 import {
   EDGE_IDENTITY_KNOWN_TTL_SECONDS,
   EDGE_IDENTITY_UNKNOWN_TTL_SECONDS,
@@ -40,7 +38,7 @@ const teakApi = (
   owners: Record<string, string>,
   answer?: () => Promise<string | null>
 ) => {
-  const lookups: TeakApiEdgeIdentityLookup[] = [];
+  const lookups: EdgeIdentityLookup[] = [];
   const edge: BackendEdge = {
     fetch: () => Promise.reject(new Error("not proxied here")),
     identity: (lookup) => {

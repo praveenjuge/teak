@@ -198,7 +198,7 @@ export const createApp = ({
 
   app.notFound((c) => c.json(errorBody("NOT_FOUND", "No such route"), 404));
   app.onError((error, c) => {
-    console.error("[teak-api] unhandled", error);
+    console.error("[backend] unhandled", error);
     return c.json(errorBody("INTERNAL", "Something went wrong"), 500);
   });
   return app;

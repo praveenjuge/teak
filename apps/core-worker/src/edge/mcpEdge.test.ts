@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { BACKEND_ORIGIN } from "@teak/files-protocol";
 import { TEAK_V1_TOOLS } from "@teak/shared/mcp/catalog";
 import { MCP_CORS_HEADERS } from "@teak/shared/mcp/protocol";
-import { handleApiProxyRequest } from "./apiProxy";
+import { handleApiProxyRequest, IN_WORKER_BACKEND_ORIGIN } from "./apiProxy";
 import type { EdgeIdentity } from "./edgeIdentity";
 import { answerMcpAtEdge } from "./mcpEdge";
 
@@ -170,7 +169,7 @@ describe("the API proxy", () => {
     const body = rpc(1, "tools/call", { name: "teak_v1_get_me" });
     const { forwarded, response } = await proxy(mcp(body), USER);
     expect(forwarded).toEqual([
-      `${BACKEND_ORIGIN}/mcp ${JSON.stringify(body)}`,
+      `${IN_WORKER_BACKEND_ORIGIN}/mcp ${JSON.stringify(body)}`,
     ]);
     expect(response?.status).toBe(401);
   });

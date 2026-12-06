@@ -1,14 +1,82 @@
-import {
-  edgeIdentityKeyForToken,
-  edgeIdentityKeyForWorkosUser,
-  sha256Hex,
-  type TeakApiEdgeIdentityLookup,
-} from "@teak/files-protocol";
+import { sha256Hex } from "@teak/files-protocol";
 import { bearerCredentialKind, parseBearer } from "@teak/shared/bearer";
 import { verifyWorkosConnectTokenSignature } from "@teak/shared/workosConnectTokens";
 import { workosResourcesFor } from "@teak/shared/workosResources";
+import { drizzle } from "drizzle-orm/d1";
+import { resolveConnectOwner } from "../backend/auth/connect";
+import { usableKeyOwner } from "../backend/auth/v1Caller";
+import type { Env as BackendEnv } from "../backend/env";
+import * as globalSchema from "../backend/global/schema";
 import type { ApiProxyEnv, BackendEdge } from "./apiProxy";
 import { isMcpPathname } from "./mcpEdge";
+
+const WORKOS_USER_ID = /^user_[0-9A-Za-z]{1,64}$/u;
+const API_KEY_MAX_LENGTH = 256;
+
+/**
+ * What the edge asks the backend about (`backendEdge(...).identity`, in
+ * src/backend/index.ts): the API key itself (checked as `/v1` checks it; the
+ * proxied request hands it over anyway) or a verified WorkOS token's user.
+ * The answer is the owner's Teak user ID, or null.
+ */
+export type EdgeIdentityLookup = { apiKey: string } | { workosUserId: string };
+
+export const parseEdgeIdentityLookup = (
+  value: unknown
+): EdgeIdentityLookup | null => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  if (Object.keys(value).length !== 1) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.apiKey === "string" &&
+    record.apiKey.length > 0 &&
+    record.apiKey.length <= API_KEY_MAX_LENGTH
+  ) {
+    return { apiKey: record.apiKey };
+  }
+  if (
+    typeof record.workosUserId === "string" &&
+    WORKOS_USER_ID.test(record.workosUserId)
+  ) {
+    return { workosUserId: record.workosUserId };
+  }
+  return null;
+};
+
+/** The edge identity cache's entry for an API key, by its token's hash. */
+export const edgeIdentityKeyForToken = (tokenHash: string) =>
+  `key:${tokenHash}` as const;
+
+/** The edge identity cache's entry for a WorkOS user. */
+export const edgeIdentityKeyForWorkosUser = (workosUserId: string) =>
+  `workos:${workosUserId}` as const;
+
+/**
+ * The backend's answer to a lookup: the owner it would take the credential
+ * for (an API key checked as `/v1` checks it, a verified WorkOS token's user
+ * as a Connect token's owner is found), read from D1 without writing. It is
+ * identity for limiting only: the request is still authenticated when it
+ * arrives.
+ */
+export const edgeIdentityOwner = async (
+  env: Pick<BackendEnv, "GLOBAL_DB">,
+  lookup: unknown
+): Promise<string | null> => {
+  const credential = parseEdgeIdentityLookup(lookup);
+  if (!credential) {
+    return null;
+  }
+  const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
+  if ("apiKey" in credential) {
+    return await usableKeyOwner(db, credential.apiKey, Date.now());
+  }
+  const owner = await resolveConnectOwner(db, credential.workosUserId);
+  return owner.status === "ok" ? owner.teakUserId : null;
+};
 
 export interface EdgeIdentityEnv extends ApiProxyEnv {
   EDGE_IDENTITY?: KVNamespace;
@@ -124,7 +192,7 @@ const withinLookupTimeout = <T>(promise: Promise<T>): Promise<T> => {
  */
 const lookupOwner = async (
   backend: BackendEdge,
-  lookup: TeakApiEdgeIdentityLookup
+  lookup: EdgeIdentityLookup
 ): Promise<OwnerLookup> =>
   ownerFrom(await withinLookupTimeout(backend.identity(lookup)));
 
@@ -144,7 +212,7 @@ const lookupAndCacheOwner = async (
   backend: BackendEdge,
   ctx: Pick<ExecutionContext, "waitUntil">,
   cacheKey: string,
-  lookup: TeakApiEdgeIdentityLookup
+  lookup: EdgeIdentityLookup
 ): Promise<OwnerLookup> => {
   const owner = await lookupOwner(backend, lookup).catch(
     (): OwnerLookup => ({ kind: "unavailable" })

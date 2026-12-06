@@ -25,8 +25,8 @@ import {
   serializeCard,
 } from "@teak/shared/export/serialize";
 import type { Id } from "@teak/shared/model";
-import type { BuildExportResult } from "../archives/export";
 import { errorMessage } from "../errors";
+import type { BuildExportResult } from "../importExport/export";
 import { queueObjectDeletions } from "../queues/objectDeletions";
 import type { Backend } from "./backend";
 import { type OpDeps, resolveOpDeps, settleBackendErrors } from "./deps";

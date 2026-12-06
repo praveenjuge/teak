@@ -22,8 +22,8 @@ import {
 import type { WorkersAiBinding } from "../ai/aiGateway";
 import { meteredAiRun } from "../ai/aiUsage";
 import { isAudioDecodeError } from "../ai/transcript";
-import { MAX_PDF_TEXT_PAGES, textFacts } from "../archives/inspect";
 import { errorMessage } from "../errors";
+import { MAX_PDF_TEXT_PAGES, textFacts } from "../importExport/inspect";
 import { OpFailure } from "../opFailure";
 import {
   callRenderer,

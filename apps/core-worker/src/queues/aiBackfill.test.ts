@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   CARD_ID,
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -10,7 +10,7 @@ import {
   testEnv,
   textMetadataAnswer,
 } from "../test/cardProcessingKit";
-import { fakeVaults, TEST_VAULT } from "../test/fakeGateway";
+import { fakeVaults, TEST_VAULT } from "../test/fakeVault";
 import { opError } from "../test/opsHarness";
 import type { FakeBucket } from "../test/testsupport";
 import { createBackend } from "../workflows/backend";
@@ -55,7 +55,7 @@ const consume = async (
   attempts = 1,
   extra: { bucket?: FakeBucket; deps?: Partial<CardProcessingDeps> } = {}
 ) => {
-  const backend = createCardGateway(card);
+  const backend = createCardVault(card);
   const fakes = createFakeOps(answers);
   const env = testEnv(
     extra.bucket ? { BUCKET: extra.bucket as unknown as R2Bucket } : {}

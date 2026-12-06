@@ -49,8 +49,9 @@ Workflow runs and saves no email.
 `src/index.ts` is the entry; the root of `src/` holds only shared plumbing
 (`ops.ts`, `lib.ts`, `telemetry.ts`, `opFailure.ts`,
 `deletionGate.ts`, `coreBackground.ts`). Everything else sits in its
-area's folder (`backend/`, `edge/`, `ai/`, `images/`, `media/`, `archives/`, `storage/`,
-`scheduled/`, `workflows/`, `queues/`, `email/`), with tests beside each
+area's folder (`backend/`, `edge/`, `ai/`, `images/`, `media/`,
+`pageArchive/` (saved page copies), `importExport/` (export ZIPs and import
+sources), `storage/`, `workflows/`, `queues/`, `email/`), with tests beside each
 module and shared doubles in `test/` and `fixtures/`. D1 and vault
 migrations are in `migrations/global` and `migrations/vault`.
 
@@ -76,8 +77,8 @@ drift, `--apply` applies; it only touches rules whose `ref` starts with
 
 **Edge identity** (`src/edge/edgeIdentity.ts`) picks a rate-limit bucket
 (`user:`, `workos:` or `ip:`) for limiting only; the backend still
-authenticates. Key owners come from the backend's
-`src/backend/auth/edgeIdentity.ts` (a read-only D1 lookup); answers are cached in the `EDGE_IDENTITY` KV
+authenticates. Key owners come from
+`edgeIdentityOwner` in the same file (a read-only D1 lookup); answers are cached in the `EDGE_IDENTITY` KV
 namespace (five minutes, a minute for an unknown credential). Revoking a key, deleting an
 account or disconnecting an OAuth app calls the `purge-edge-identity` op.
 
@@ -118,7 +119,7 @@ shared types:
 | Op | Notes |
 | --- | --- |
 | `analyze-image` | Dimensions, colors, EXIF (`fileMetadata.exif`; GPS never read). Writes nothing. |
-| `build-export` | Resumable multipart ZIP via client-zip (`src/archives/export.ts`) |
+| `build-export` | Resumable multipart ZIP via client-zip (`src/importExport/export.ts`) |
 | `inspect` | ZIP by ranged reads; `pdf` mode runs `pdftotext` in the renderer (≤100 MiB, 50 pages, 512 KiB) |
 | `create-`/`complete-`/`abort-multipart` | Signed `PUT /__uploads/v1/...` per exact part, up to `FILES_MULTIPART_MAX_PARTS` |
 | `finalize-upload`, `finalize-image-upload`, `extract-import-files` | Move pending objects to their keys |
@@ -202,9 +203,9 @@ with internet, guarded by `packages/files-protocol/src/ssrf.ts` and
 
 - `index-import-source` pages a source and binds its ETag;
   `read-import-markdown` reads one entry.
-- `src/archives/zip.ts` reads ZIP and ZIP64 and rejects multi-disk,
+- `src/importExport/zip.ts` reads ZIP and ZIP64 and rejects multi-disk,
   encrypted, duplicate, traversal and unsupported entries.
-- Parsers live in `src/archives/sources/` (no second parser, no S3
+- Parsers live in `src/importExport/sources/` (no second parser, no S3
   fallback).
 - Multipart abort is idempotent only for R2 `NoSuchUpload` (10024).
 

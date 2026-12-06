@@ -6,7 +6,7 @@ import type {
 import type {
   FilesEdgeIdentityPurgeParams,
   FilesEdgeIdentityPurgeResult,
-} from "./edgeIdentity";
+} from "./edge";
 import type {
   FilesEmbedUpsertParams,
   FilesEmbedUpsertResult,

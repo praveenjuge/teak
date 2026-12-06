@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { BACKEND_ORIGIN } from "@teak/files-protocol";
 import { unstable_readConfig } from "wrangler";
 import {
   API_PROXY_MAX_BODY_BYTES,
   type ApiProxyEnv,
   type BackendEdge,
   handleApiProxyRequest,
+  IN_WORKER_BACKEND_ORIGIN,
 } from "./apiProxy";
 
 const prodConfig = unstable_readConfig({
@@ -127,7 +127,7 @@ describe("parity with the docs site's former rewrites", () => {
       );
       expect(response?.status).toBe(200);
       expect(calls.map((call) => call.url)).toEqual([
-        `${BACKEND_ORIGIN}${rewrite.destination}?limit=5`,
+        `${IN_WORKER_BACKEND_ORIGIN}${rewrite.destination}?limit=5`,
       ]);
     }
   );
@@ -170,7 +170,7 @@ describe("forwarding", () => {
     expect(response?.status).toBe(201);
     expect(await response?.text()).toBe('{"id":"card_1"}');
     const [call] = calls;
-    expect(call?.url).toBe(`${BACKEND_ORIGIN}/v1/cards`);
+    expect(call?.url).toBe(`${IN_WORKER_BACKEND_ORIGIN}/v1/cards`);
     expect(call?.method).toBe("POST");
     expect(call?.body).toBe('{"content":"hello"}');
     expect(call?.headers.get("authorization")).toBe("Bearer teak_sk_test");
@@ -232,7 +232,7 @@ describe("forwarding", () => {
 describe("edge rate limits", () => {
   const withLimit = (
     outcome: { response: Response } | { attestation: string | null },
-    edge: TeakApiEdge
+    edge: BackendEdge
   ) =>
     handleApiProxyRequest(
       new Request("https://teakvault.com/api/v1/me", {
@@ -301,7 +301,9 @@ describe("upstream origin pinning", () => {
       const { calls, edge } = upstream();
       await proxy(new Request(`https://teakvault.com${path}`), { edge });
       expect(calls).toHaveLength(1);
-      expect(new URL(calls[0]?.url ?? "").origin).toBe(BACKEND_ORIGIN);
+      expect(new URL(calls[0]?.url ?? "").origin).toBe(
+        IN_WORKER_BACKEND_ORIGIN
+      );
     }
   );
 });
@@ -381,21 +383,21 @@ describe("every API surface", () => {
         body: "{}",
         forwardedHost: "teakvault.com",
         method: "POST",
-        url: `${BACKEND_ORIGIN}/app/cards/getCards`,
+        url: `${IN_WORKER_BACKEND_ORIGIN}/app/cards/getCards`,
       },
       {
         auth: "Bearer teak_sk_test",
         body: "",
         forwardedHost: "teakvault.com",
         method: "GET",
-        url: `${BACKEND_ORIGIN}/v1/cards?limit=5`,
+        url: `${IN_WORKER_BACKEND_ORIGIN}/v1/cards?limit=5`,
       },
       {
         auth: null,
         body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
         forwardedHost: "teakvault.com",
         method: "POST",
-        url: `${BACKEND_ORIGIN}/mcp`,
+        url: `${IN_WORKER_BACKEND_ORIGIN}/mcp`,
       },
     ]);
   });

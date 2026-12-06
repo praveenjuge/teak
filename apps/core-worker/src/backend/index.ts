@@ -1,5 +1,5 @@
+import { edgeIdentityOwner } from "../edge/edgeIdentity";
 import { createApp } from "./app";
-import { resolveEdgeIdentity } from "./auth/edgeIdentity";
 import type { Env } from "./env";
 import type { InboundAnswer } from "./inbound/ingest";
 import { serveInboundAttachment, serveInboundEmail } from "./inbound/serve";
@@ -16,13 +16,13 @@ const app = createApp();
 /**
  * The backend as the edge proxy (src/edge/apiProxy.ts) calls it: API, MCP,
  * app API and Polar's webhooks, and who the edge charges a request's rate
- * limits to (src/backend/auth/edgeIdentity.ts).
+ * limits to (`edgeIdentityOwner`, src/edge/edgeIdentity.ts).
  */
 export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
   fetch: async (request: Request): Promise<Response> =>
     await app.fetch(request, env, ctx),
   identity: async (lookup: unknown): Promise<string | null> =>
-    await resolveEdgeIdentity(env, lookup),
+    await edgeIdentityOwner(env, lookup),
 });
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  createCardGateway,
+  createCardVault,
   createFakeOps,
   type FakeCard,
   makeCard,
@@ -9,7 +9,7 @@ import {
   testJob,
   USER_ID,
 } from "../../test/cardProcessingKit";
-import { TEST_VAULT } from "../../test/fakeGateway";
+import { TEST_VAULT } from "../../test/fakeVault";
 import { callFilesOp } from "../filesOps";
 import { classifyCard } from "./classification";
 import type { CardJob } from "./context";
@@ -26,7 +26,7 @@ const classify = async (fields: Record<string, unknown> | null) => {
   const card = fields
     ? ({ _id: "c1", userId: USER_ID, ...fields } as unknown as FakeCard)
     : null;
-  const backend = createCardGateway(card);
+  const backend = createCardVault(card);
   const env = testEnv();
   const job: CardJob = {
     cardId: (card?._id ?? "c1") as CardJob["cardId"],
@@ -223,7 +223,7 @@ describe("card type review by Clef", () => {
     } = {}
   ) => {
     const card = makeCard({ ...fields, type: fields.type ?? "text" });
-    const backend = createCardGateway(card);
+    const backend = createCardVault(card);
     const aiCalls: Record<string, unknown>[] = [];
     const points: AnalyticsEngineDataPoint[] = [];
     const env = testEnv({

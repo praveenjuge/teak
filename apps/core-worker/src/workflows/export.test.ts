@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { unzipSync } from "fflate";
-import type { FakeHandler } from "../test/fakeGateway";
 import { createTestRun } from "../test/fakeRun";
 import type { createFakeStep } from "../test/fakeStep";
+import type { FakeHandler } from "../test/fakeVault";
 import { makePng } from "../test/testsupport";
 import { runExport } from "./export";
 import { callFilesOp } from "./filesOps";

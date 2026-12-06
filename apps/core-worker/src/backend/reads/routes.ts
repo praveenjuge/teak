@@ -1,4 +1,3 @@
-import { BACKEND_ORIGIN } from "@teak/files-protocol";
 import {
   APP_API_FUNCTIONS,
   appApiFunctionFor,
@@ -11,6 +10,7 @@ import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload } from "jose";
+import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { isBootstrapFunction, serveBootstrap } from "../auth/bootstrap";
 import { serveOAuthDisconnect } from "../auth/oauthDisconnect";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
@@ -99,7 +99,7 @@ export const readRoutes = () => {
     const spec = buildPublicApiOpenApi(origin);
     return v1Answer(
       200,
-      origin === BACKEND_ORIGIN
+      origin === IN_WORKER_BACKEND_ORIGIN
         ? { ...spec, servers: spec.servers.slice(0, 2) }
         : spec
     );

@@ -41,7 +41,7 @@ export const messageOf = (
 };
 
 /** The backend's `InboundEmail` entrypoint, answering what each call is given. */
-export const fakeTeakApi = (
+export const fakeBackend = (
   answers: {
     attachment?: (request: unknown) => InboundAnswer;
     ingest?: (payload: unknown) => InboundAnswer;
@@ -73,7 +73,7 @@ export const fakeTeakApi = (
 };
 
 export const testEnv = (
-  inbound: BackendInbound = fakeTeakApi().inbound
+  inbound: BackendInbound = fakeBackend().inbound
 ): InboundEmailEnv => ({
   INBOUND_EMAIL_DOMAIN: "in.teakvault.com",
   MAX_BODY_BYTES: "1048576",
