@@ -42,10 +42,9 @@ const workerCalls = () =>
   new Set(
     WORKER_SOURCES.flatMap(workerFiles).flatMap((file) =>
       [...readFileSync(file, "utf8").matchAll(INTERNAL_REFERENCE)]
+        // A file path such as `src/internal.ts` is not a call.
+        .filter((match) => match.input[match.index - 1] !== "/")
         .map(([, reference]) => functionName(reference ?? ""))
-        // A call names a module and a function; a lone segment is a file
-        // name in a comment, such as `src/internal.ts`.
-        .filter((name) => !name.startsWith(":"))
     )
   );
 
