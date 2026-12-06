@@ -1,8 +1,9 @@
+import { useMutation } from "@tanstack/react-query";
 import { api } from "@teak/shared/appApi";
 import { useEffect } from "react";
 import { useBulkUpdateCards, useSetCardPinned } from "@/hooks/useCardMutations";
 import { callAppFunction } from "@/lib/appApi";
-import { useMutation } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
 import { getModelContext } from "@/lib/webmcpContext";
 
 export function WebMcpTools() {
@@ -12,7 +13,7 @@ export function WebMcpTools() {
   const bulkUpdateCards = useBulkUpdateCards();
   const setCardPinned = useSetCardPinned();
   // A write, so the library reads again and shows the new card.
-  const createCard = useMutation(api.cards.createCard);
+  const createCard = useMutation(appMutation(api.cards.createCard)).mutateAsync;
 
   useEffect(() => {
     const modelContext = getModelContext();

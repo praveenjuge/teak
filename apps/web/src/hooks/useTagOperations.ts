@@ -1,9 +1,11 @@
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { api } from "@teak/shared/appApi";
 import type { TagOperationKind } from "@teak/shared/tags";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useMutation, useQuery } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
+import { tagQueries } from "@/lib/queries/tags";
 import { appErrorData } from "../lib/serverErrors";
 import {
   isTagOperationStalled,
@@ -42,11 +44,12 @@ export function useTagOperations(): UseTagOperationsResult {
   const tl = useTranslations("lib.tags");
   const tc = useTranslations("common");
   const errors = useServerErrors();
-  const startMutation = useMutation(api.tags.startTagOperation);
+  const startMutation = useMutation(
+    appMutation(api.tags.startTagOperation)
+  ).mutateAsync;
   const latest: TagOperationView | null | undefined = useQuery(
-    api.tags.getLatestTagOperation,
-    {}
-  );
+    tagQueries.latestOperation()
+  ).data;
   const [followedId, setFollowedId] = useState<string | null>(null);
   const runningId = latest?.status === "running" ? latest._id : undefined;
   useEffect(() => {
@@ -55,9 +58,10 @@ export function useTagOperations(): UseTagOperationsResult {
     }
   }, [runningId]);
   const operation: TagOperationView | null | undefined = useQuery(
-    api.tags.getTagOperation,
-    followedId ? { operationId: followedId } : "skip"
-  );
+    tagQueries.operation(
+      followedId ? { operationId: followedId as never } : skipToken
+    )
+  ).data;
   const settledRef = useRef(new Set<string>());
 
   const start = useCallback(

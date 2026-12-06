@@ -33,10 +33,30 @@ afterAll(() => {
   globalThis.fetch = realFetch;
 });
 
-const { fetchFirstLoadSeeds } = await import("../firstLoadSeeds");
+const { fetchFirstLoadSeeds: fetchSeeds } = await import("../firstLoadSeeds");
+
+interface Seed {
+  args: Record<string, unknown>;
+  name: string;
+  value: unknown;
+}
+
+/** The queries the seeds carry, as the browser's cache will get them. */
+const fetchFirstLoadSeeds = async (...request: Parameters<typeof fetchSeeds>) =>
+  (
+    JSON.parse(await fetchSeeds(...request)) as {
+      queries: { queryKey: unknown[]; state: { data: unknown } }[];
+    }
+  ).queries.map(
+    ({ queryKey, state }): Seed => ({
+      name: queryKey[1] as string,
+      args: queryKey[2] as Record<string, unknown>,
+      value: state.data,
+    })
+  );
 
 const never = () => new Promise<never>(() => undefined);
-const names = (seeds: { name: string }[]) => seeds.map(({ name }) => name);
+const names = (seeds: Seed[]) => seeds.map(({ name }) => name);
 
 beforeEach(() => {
   answers.clear();

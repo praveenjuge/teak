@@ -33,18 +33,17 @@ mock.module("sonner", () => ({
 
 const { ImportPanel, importPanelState } = await import("../ImportPanel");
 const { putParts } = await import("../importUpload");
-const { QuerySeedsProvider } = await import("@/lib/queryHooks");
+const { dataQueries } = await import("@/lib/queries/data");
 const { isAbortError } = await import("../../../lib/upload/transport");
 
 function renderImportPanel() {
-  const seeds = [
-    { name: "dataImport:getLatestImport", args: {}, value: importQueryResult },
-  ];
+  transport.client.setQueryData(
+    dataQueries.latestImport().queryKey,
+    importQueryResult as never
+  );
   return renderToStaticMarkup(
     <transport.Provider>
-      <QuerySeedsProvider seeds={seeds as never}>
-        <ImportPanel />
-      </QuerySeedsProvider>
+      <ImportPanel />
     </transport.Provider>
   );
 }

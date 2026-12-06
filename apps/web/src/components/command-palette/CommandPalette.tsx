@@ -1,9 +1,12 @@
+import {
+  skipToken,
+  type UseInfiniteQueryResult,
+  useInfiniteQuery,
+} from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import { defaultFilter } from "cmdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderSearch, Search } from "vadivam-react";
-import { useQueryResult } from "@/lib/queryHooks";
 import { useBillingEnabled } from "../../hooks/useBillingEnabled";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useFolders } from "../../hooks/useFolders";
@@ -35,6 +38,7 @@ import {
   folderPath,
 } from "../../lib/folders";
 import { libraryViewLabel } from "../../lib/libraryViews";
+import { cardQueries } from "../../lib/queries/cards";
 import {
   SETTINGS_SECTION_KEYWORDS,
   SETTINGS_SECTIONS,
@@ -320,19 +324,20 @@ function usePaletteCards(query: string, pathname: string | null) {
   const [debounced] = useDebouncedValue(trimmed, REMOTE_SEARCH_DEBOUNCE_MS);
   const active = debounced.length >= PALETTE_MIN_CARD_QUERY_LENGTH;
   const args = useMemo(
-    () =>
-      active
-        ? {
-            ...paletteCardSearchArgs(debounced, pathname),
-            paginationOpts: { cursor: null, numItems: PALETTE_CARD_LIMIT },
-          }
-        : ("skip" as const),
+    () => (active ? paletteCardSearchArgs(debounced, pathname) : skipToken),
     [active, debounced, pathname]
   );
-  const result = useQueryResult(api.cards.searchCardsPaginated, args) as
-    | { page: PaletteCard[] }
-    | Error
-    | undefined;
+  // Only the first page shows; a failure shows in place.
+  const {
+    data: firstPage,
+    error,
+  }: UseInfiniteQueryResult<{ page: PaletteCard[] } | undefined> =
+    useInfiniteQuery({
+      ...cardQueries.search(args, PALETTE_CARD_LIMIT),
+      select: (data) => data.pages[0] as { page: PaletteCard[] } | undefined,
+      throwOnError: false,
+    });
+  const result = firstPage ?? error ?? undefined;
 
   if (trimmed.length < PALETTE_MIN_CARD_QUERY_LENGTH) {
     return { status: "idle" } as const;

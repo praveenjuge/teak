@@ -1,11 +1,13 @@
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { api } from "@teak/shared/appApi";
 import type { Id } from "@teak/shared/model";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
+import { appMutation } from "@/lib/appQueries";
 import { clipFolderName } from "@/lib/clipFolderName";
-import { useMutation, useQuery } from "@/lib/queryHooks";
+import { folderQueries } from "@/lib/queries/folders";
 import { useServerErrors } from "./useServerErrors";
 
 interface FollowedRun {
@@ -25,11 +27,16 @@ export function useFolderRuleRunToast() {
   const tc = useTranslations("common");
   const errors = useServerErrors();
   const [followed, setFollowed] = useState<FollowedRun | null>(null);
-  const run = useQuery(
-    api.folders.getFolderRuleRun,
-    followed ? { folderId: followed.folderId, runId: followed.runId } : "skip"
+  const { data: run } = useQuery(
+    folderQueries.ruleRun(
+      followed
+        ? { folderId: followed.folderId, runId: followed.runId }
+        : skipToken
+    )
   );
-  const undoRun = useMutation(api.folders.undoFolderRuleRun);
+  const undoRun = useMutation(
+    appMutation(api.folders.undoFolderRuleRun)
+  ).mutateAsync;
   const settled = useRef(new Set<string>());
 
   const follow = useCallback((next: FollowedRun) => setFollowed(next), []);

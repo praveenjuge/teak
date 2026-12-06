@@ -11,8 +11,7 @@ import { getAuth, getSignInUrl } from "@workos/authkit-tanstack-react-start";
 import type { AuthKitProviderProps } from "@workos/authkit-tanstack-react-start/client";
 import { configureWorkos } from "@/server/workos";
 import { signInPath } from "./authUrls";
-import type { QuerySeed } from "./firstLoadQueries";
-import { fetchFirstLoadSeeds } from "./firstLoadSeeds";
+import { type FirstLoadSeeds, fetchFirstLoadSeeds } from "./firstLoadSeeds";
 import { localeFromCookie } from "./locale";
 import { getSafeNextPath } from "./safe-next-path";
 import {
@@ -27,8 +26,8 @@ export interface AppSession {
   initialAuth: NonNullable<AuthKitProviderProps["initialAuth"]>;
   locale: UiLocale;
   messages: PartialMessages;
-  /** A promise on a page load, rendered on the server; empty otherwise. */
-  seeds: QuerySeed[] | Promise<QuerySeed[]>;
+  /** A promise on a page load, rendered on the server; none otherwise. */
+  seeds?: Promise<FirstLoadSeeds>;
   sidebar: { defaultOpen: boolean; defaultWidth: number };
 }
 
@@ -99,7 +98,9 @@ export const loadAppSession = createServerFn({ method: "GET" })
     // content streams into the same response when the seeds answer (within
     // their budget; the promise never rejects).
     const seeds =
-      data.seeds && accessToken ? fetchFirstLoadSeeds(href, accessToken) : [];
+      data.seeds && accessToken
+        ? fetchFirstLoadSeeds(href, accessToken)
+        : undefined;
     const messages = await loadMessages(locale);
     return {
       accessToken,

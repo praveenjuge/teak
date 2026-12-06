@@ -1,3 +1,9 @@
+import {
+  type QueryClient,
+  skipToken,
+  useMutation,
+  useQuery,
+} from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { api } from "@teak/shared/appApi";
 import {
@@ -8,7 +14,9 @@ import {
 import type { Id } from "@teak/shared/model";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useMutation, useQuery } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
+import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
+import { cardQueries } from "@/lib/queries/cards";
 import {
   type CardHighlight,
   createPendingHighlightIds,
@@ -33,6 +41,54 @@ export interface CardHighlightsControl {
 
 const HIGHLIGHT_TOAST_ID = "card-highlight";
 
+/** Changes every cached highlight list that holds the highlight. */
+const updateListsWith = (
+  client: QueryClient,
+  highlightId: string,
+  update: (list: CardHighlight[]) => CardHighlight[]
+) => {
+  for (const [queryKey, list] of client.getQueriesData<CardHighlight[]>({
+    queryKey: [APP_QUERY_ROOT, api.highlight.highlights.listForCard],
+  })) {
+    if (list?.some((row) => row._id === highlightId)) {
+      client.setQueryData(queryKey, update(list));
+    }
+  }
+};
+
+const createHighlightMutation = appMutation(api.highlight.highlights.create, {
+  optimistic: (client, input) => {
+    const { queryKey } = cardQueries.highlights({ cardId: input.cardId });
+    client.setQueryData(queryKey, (list) =>
+      list
+        ? withNewHighlight(list, input, {
+            cardId: input.cardId,
+            id: optimisticHighlightId(input),
+            now: Date.now(),
+          }).list
+        : list
+    );
+  },
+});
+
+const updateNoteMutation = appMutation(api.highlight.highlights.updateNote, {
+  optimistic: (client, input) =>
+    updateListsWith(client, input.highlightId, (list) =>
+      list.map((row) =>
+        row._id === input.highlightId
+          ? { ...row, note: input.note?.trim() || undefined }
+          : row
+      )
+    ),
+});
+
+const removeHighlightMutation = appMutation(api.highlight.highlights.remove, {
+  optimistic: (client, input) =>
+    updateListsWith(client, input.highlightId, (list) =>
+      list.filter((row) => row._id !== input.highlightId)
+    ),
+});
+
 export function useCardHighlights(
   cardId: string | null | undefined,
   enabled: boolean
@@ -43,64 +99,14 @@ export function useCardHighlights(
     () => (cardId ? { cardId: cardId as Id<"cards"> } : null),
     [cardId]
   );
-  const highlights = useQuery(
-    api.highlight.highlights.listForCard,
-    enabled && args ? args : "skip"
+  const { data: highlights } = useQuery(
+    cardQueries.highlights(enabled && args ? args : skipToken)
   );
   const [pendingIds] = useState(createPendingHighlightIds);
 
-  const createHighlight = useMutation(
-    api.highlight.highlights.create
-  ).withOptimisticUpdate((store, input) => {
-    const query = { cardId: input.cardId };
-    const list = store.getQuery(api.highlight.highlights.listForCard, query);
-    if (!list) {
-      return;
-    }
-    store.setQuery(
-      api.highlight.highlights.listForCard,
-      query,
-      withNewHighlight(list, input, {
-        cardId: input.cardId,
-        id: optimisticHighlightId(input),
-        now: Date.now(),
-      }).list
-    );
-  });
-  const updateHighlightNote = useMutation(
-    api.highlight.highlights.updateNote
-  ).withOptimisticUpdate((store, input) => {
-    for (const { args: query, value } of store.getAllQueries(
-      api.highlight.highlights.listForCard
-    )) {
-      if (value?.some((row: CardHighlight) => row._id === input.highlightId)) {
-        store.setQuery(
-          api.highlight.highlights.listForCard,
-          query,
-          value.map((row: CardHighlight) =>
-            row._id === input.highlightId
-              ? { ...row, note: input.note?.trim() || undefined }
-              : row
-          )
-        );
-      }
-    }
-  });
-  const removeHighlight = useMutation(
-    api.highlight.highlights.remove
-  ).withOptimisticUpdate((store, input) => {
-    for (const { args: query, value } of store.getAllQueries(
-      api.highlight.highlights.listForCard
-    )) {
-      if (value?.some((row: CardHighlight) => row._id === input.highlightId)) {
-        store.setQuery(
-          api.highlight.highlights.listForCard,
-          query,
-          value.filter((row: CardHighlight) => row._id !== input.highlightId)
-        );
-      }
-    }
-  });
+  const createHighlight = useMutation(createHighlightMutation).mutateAsync;
+  const updateHighlightNote = useMutation(updateNoteMutation).mutateAsync;
+  const removeHighlight = useMutation(removeHighlightMutation).mutateAsync;
 
   const showProblem = useCallback(
     (error: unknown) => {

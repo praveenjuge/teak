@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
@@ -6,8 +7,8 @@ import type { Id } from "@teak/shared/model";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
+import { appMutation } from "@/lib/appQueries";
 import { isCardLimitError } from "@/lib/cardErrors";
-import { useAction } from "@/lib/queryHooks";
 import { type ErrorsTranslator, translateErrorKey } from "@/lib/serverErrors";
 
 export type SavePdfTranslator = TeakTranslator<"hooks.savePdf">;
@@ -41,7 +42,9 @@ const withoutCard = (cardIds: ReadonlySet<string>, cardId: string) => {
 export function useSaveLinkedPdf(onOpenCard?: (cardId: string) => void) {
   const t = useTranslations("hooks.savePdf");
   const errors = useTranslations("errors");
-  const savePdf = useAction(api.card.saveLinkedPdf.saveLinkedPdf);
+  const savePdf = useMutation(
+    appMutation(api.card.saveLinkedPdf.saveLinkedPdf)
+  ).mutateAsync;
   const { showUpgradeToast } = useUpgradeAction();
   const inFlight = useRef(new Set<string>());
   const [savingCardIds, setSavingCardIds] = useState<ReadonlySet<string>>(

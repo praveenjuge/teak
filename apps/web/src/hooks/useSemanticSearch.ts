@@ -1,11 +1,15 @@
+import { useMutation } from "@tanstack/react-query";
 import { api } from "@teak/shared/appApi";
 import type { Id } from "@teak/shared/model";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useReadAction } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
+import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
 import { semanticSearchText } from "../lib/cardsSearchState";
 
-// The stored ranking reaches the screen through the search it ranks.
-const SEARCH_RESULTS = { refreshes: [api.cards.searchCardsPaginated] };
+// What it stores reaches the screen through the card search it ranks.
+const SEARCH_RESULTS = {
+  invalidates: [[APP_QUERY_ROOT, api.cards.searchCardsPaginated]],
+};
 
 /**
  * How long a search that found no words waits for its meaning matches before
@@ -39,10 +43,12 @@ export function useSemanticSearch(args: {
   outcome: SemanticSearchOutcome | null;
   retry: () => void;
 } {
-  const requestSemanticResults = useReadAction(
-    api.search.semanticActions.requestSemanticResults,
-    SEARCH_RESULTS
-  );
+  const requestSemanticResults = useMutation(
+    appMutation(
+      api.search.semanticActions.requestSemanticResults,
+      SEARCH_RESULTS
+    )
+  ).mutateAsync;
   const { enabled = true, folderId, folderQuery } = args;
   const searchQuery = args.searchQuery ?? "";
   const text = enabled ? semanticSearchText(searchQuery, folderQuery) : "";

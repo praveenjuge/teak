@@ -1,9 +1,9 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import { useCallback, useMemo } from "react";
 import type { RemovableSearchChip } from "@/components/search/NoSearchResults";
 import { describeKeywordChip } from "@/components/search/searchSuggestions";
-import { useQuery } from "@/lib/queryHooks";
+import { tagQueries } from "@/lib/queries/tags";
 import {
   buildSearchVocabulary,
   suggestSearchSpelling,
@@ -97,9 +97,8 @@ export function useNoResultsHelp({
   } = controller;
   const wantsSuggestion = foundNothing && searchTerms !== "";
   const tagSummary = useQuery(
-    api.tags.listTagSummary,
-    wantsSuggestion ? {} : "skip"
-  );
+    tagQueries.summary(wantsSuggestion ? {} : skipToken)
+  ).data;
   const suggestion = useMemo(() => {
     if (!wantsSuggestion) {
       return null;

@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import {
   createTeakTranslator,
@@ -14,8 +15,8 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
 import { TOAST_IDS, UNDO_TOAST_DURATION_MS } from "@/constants/toast";
+import { appMutation } from "@/lib/appQueries";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";
-import { useMutation } from "@/lib/queryHooks";
 
 const languageToastId = (count: number) => `${TOAST_IDS.language}-${count}`;
 
@@ -28,7 +29,9 @@ export interface LanguageSetting {
 export function useLanguageSetting(): LanguageSetting | null {
   const localeSwitch = useLocaleSwitch();
   const t = useTranslations("settings.language");
-  const setLocale = useMutation(api.settings.preferences.setLocale);
+  const setLocale = useMutation(
+    appMutation(api.settings.preferences.setLocale)
+  ).mutateAsync;
   const router = useRouter();
   const [pending, setPending] = useState(false);
   // Undo dismisses its own toast, so each change gets a fresh id; reusing

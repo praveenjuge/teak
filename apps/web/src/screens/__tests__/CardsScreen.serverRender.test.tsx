@@ -6,10 +6,9 @@ GlobalRegistrator.register({ url: "http://localhost:3000/archive" });
 const { TestRouter, testRouter } = await import("@/__tests__/helpers/router");
 const { renderToString } = await import("react-dom/server");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
-const { QuerySeedsProvider } = await import("@/lib/queryHooks");
-const { firstPageArgs, LIBRARY_PAGE_SIZE } = await import(
-  "../../lib/firstLoadQueries"
-);
+const { firstLoadQueries, readsPages } = await import("@/lib/firstLoadQueries");
+const { cardQueries } = await import("@/lib/queries/cards");
+const { folderQueries } = await import("@/lib/queries/folders");
 const { CardsScreen } = await import("../CardsScreen");
 const { libraryUrlProps } = await import("./helpers/libraryUrl");
 const { ComposerProvider } = await import(
@@ -24,29 +23,29 @@ afterAll(async () => {
 // from the page's seeds alone, as the browser hydrates it.
 test("server-renders an empty Archive's seeded page as empty, not loading", async () => {
   const transport = await createAppTransport();
-  const seeds = [
-    { name: "card/vaultSetup:getVaultSetup", args: {}, value: null },
-    { name: "folders:listFolders", args: {}, value: [] },
-    {
-      name: "cards:searchCardsPaginated",
-      args: firstPageArgs({ showArchivedOnly: true }, LIBRARY_PAGE_SIZE),
-      value: { continueCursor: "end", isDone: true, page: [] },
-    },
-  ];
+  const { client } = transport;
+  client.setQueryData(cardQueries.vaultSetup().queryKey, null as never);
+  client.setQueryData(folderQueries.list().queryKey, []);
+  // The Archive's first page, under the key the page loader prefetches.
+  const archive = firstLoadQueries(new URL("https://app.example/archive")).find(
+    readsPages
+  );
+  client.setQueryData(archive?.queryKey ?? [], {
+    pageParams: [archive?.initialPageParam],
+    pages: [{ continueCursor: "end", isDone: true, page: [] }],
+  });
   const rendered = renderToString(
     <TestRouter router={testRouter("/archive")}>
       <transport.Provider>
-        <QuerySeedsProvider seeds={seeds as never}>
-          <ComposerProvider>
-            <CardsScreen
-              {...libraryUrlProps()}
-              onCloseCard={() => undefined}
-              onOpenCard={() => undefined}
-              selectedCardId={null}
-              view="archive"
-            />
-          </ComposerProvider>
-        </QuerySeedsProvider>
+        <ComposerProvider>
+          <CardsScreen
+            {...libraryUrlProps()}
+            onCloseCard={() => undefined}
+            onOpenCard={() => undefined}
+            selectedCardId={null}
+            view="archive"
+          />
+        </ComposerProvider>
       </transport.Provider>
     </TestRouter>
   );

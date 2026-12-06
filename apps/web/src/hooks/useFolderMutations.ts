@@ -1,8 +1,7 @@
-import type { FunctionArgs } from "@teak/shared/appApi";
+import { useMutation } from "@tanstack/react-query";
 import { api } from "@teak/shared/appApi";
-import { useMemo } from "react";
-import type { OptimisticUpdate } from "@/lib/optimisticStore";
-import { useMutation } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
+import { folderQueries } from "@/lib/queries/folders";
 import type { FolderSummary } from "../lib/folders";
 
 /**
@@ -10,51 +9,39 @@ import type { FolderSummary } from "../lib/folders";
  * a delete shows in every folder list before the server answers.
  */
 
-const updateFolderLocally: OptimisticUpdate<
-  FunctionArgs<typeof api.folders.updateFolder>
-> = (localStore, { color, folderId, name }) => {
-  const current = localStore.getQuery(api.folders.listFolders, {});
-  if (!current || (color === undefined && name === undefined)) {
-    return;
-  }
-  localStore.setQuery(
-    api.folders.listFolders,
-    {},
-    current.map((folder: FolderSummary) =>
-      folder._id === folderId
-        ? {
-            ...folder,
-            ...(color === undefined ? {} : { color: color ?? undefined }),
-            ...(name === undefined ? {} : { name: name.trim() }),
-          }
-        : folder
-    )
-  );
-};
-
-const deleteFolderLocally: OptimisticUpdate<
-  FunctionArgs<typeof api.folders.deleteFolder>
-> = (localStore, { folderId }) => {
-  const current = localStore.getQuery(api.folders.listFolders, {});
-  if (current) {
-    localStore.setQuery(
-      api.folders.listFolders,
-      {},
-      current.filter((folder: FolderSummary) => folder._id !== folderId)
+const updateFolder = appMutation(api.folders.updateFolder, {
+  optimistic: (client, { color, folderId, name }) => {
+    if (color === undefined && name === undefined) {
+      return;
+    }
+    client.setQueryData(folderQueries.list().queryKey, (current) =>
+      current?.map((folder: FolderSummary) =>
+        folder._id === folderId
+          ? {
+              ...folder,
+              ...(color === undefined ? {} : { color: color ?? undefined }),
+              ...(name === undefined ? {} : { name: name.trim() }),
+            }
+          : folder
+      )
     );
-  }
-};
+  },
+});
 
-export const useCreateFolder = () => useMutation(api.folders.createFolder);
+const deleteFolder = appMutation(api.folders.deleteFolder, {
+  optimistic: (client, { folderId }) => {
+    client.setQueryData(folderQueries.list().queryKey, (current) =>
+      current?.filter((folder: FolderSummary) => folder._id !== folderId)
+    );
+  },
+});
 
-export const useUpdateFolder = () => {
-  const run = useMutation(api.folders.updateFolder);
-  return useMemo(() => run.withOptimisticUpdate(updateFolderLocally), [run]);
-};
+export const useCreateFolder = () =>
+  useMutation(appMutation(api.folders.createFolder)).mutateAsync;
 
-export const useDeleteFolder = () => {
-  const run = useMutation(api.folders.deleteFolder);
-  return useMemo(() => run.withOptimisticUpdate(deleteFolderLocally), [run]);
-};
+export const useUpdateFolder = () => useMutation(updateFolder).mutateAsync;
 
-export const useRestoreFolder = () => useMutation(api.folders.restoreFolder);
+export const useDeleteFolder = () => useMutation(deleteFolder).mutateAsync;
+
+export const useRestoreFolder = () =>
+  useMutation(appMutation(api.folders.restoreFolder)).mutateAsync;

@@ -1,11 +1,11 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
 import { useCallback, useEffect, useRef } from "react";
 import { useAppAuth } from "@/components/providers/AppDataProvider";
 import { useCopyCard } from "@/hooks/useCardClipboard";
 import { useCardHighlights } from "@/hooks/useCardHighlights";
 import type { ClientCard } from "@/lib/cardTypes";
-import { useQuery } from "@/lib/queryHooks";
+import { cardQueries } from "@/lib/queries/cards";
 import {
   type RunnableCardActionId,
   useCardActions,
@@ -57,9 +57,8 @@ export function ConnectedCardModal({
   );
 
   const hydratedCard = useQuery(
-    api.cards.getCardByUrlId,
-    canHydrateCard ? { id: cardId as string } : "skip"
-  );
+    cardQueries.byUrlId(canHydrateCard ? { id: cardId as string } : skipToken)
+  ).data;
 
   const resolvedCard = hydratedCard ?? cardData ?? null;
   const { pendingCardId: reprocessingCardId, reprocess } = useReprocessCard();
@@ -86,9 +85,12 @@ export function ConnectedCardModal({
   });
   // Only a server-confirmed card: an optimistic one has no real id yet.
   const backlinks = useQuery(
-    api.cards.getCardBacklinks,
-    canHydrateCard && hydratedCard?._id ? { cardId: hydratedCard._id } : "skip"
-  );
+    cardQueries.backlinks(
+      canHydrateCard && hydratedCard?._id
+        ? { cardId: hydratedCard._id }
+        : skipToken
+    )
+  ).data;
 
   // A link with an article, or with highlights an import brought: only a
   // server-confirmed card, as with backlinks.

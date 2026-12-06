@@ -1,3 +1,4 @@
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
@@ -20,9 +21,10 @@ import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { useSingleFlight } from "@/hooks/useSingleFlight";
+import { appMutation } from "@/lib/appQueries";
 import type { FolderSummary } from "@/lib/folders";
 import { isImeComposing } from "@/lib/keyboardShortcuts";
-import { useMutation, useQuery } from "@/lib/queryHooks";
+import { folderQueries } from "@/lib/queries/folders";
 import { appErrorData } from "@/lib/serverErrors";
 import { cn } from "@/lib/utils";
 
@@ -81,15 +83,17 @@ export function useFolderRulesForm(
   }, [active, folder, setPreviewQuery]);
 
   const preview = useQuery(
-    api.folders.previewFolderRule,
-    active && previewQuery ? { query: previewQuery } : "skip"
-  );
+    folderQueries.rulePreview(
+      active && previewQuery ? { query: previewQuery } : skipToken
+    )
+  ).data;
   const lastRun = useQuery(
-    api.folders.getFolderRuleRun,
-    active && folder.ruleRunId
-      ? { folderId: folder._id, runId: folder.ruleRunId }
-      : "skip"
-  );
+    folderQueries.ruleRun(
+      active && folder.ruleRunId
+        ? { folderId: folder._id, runId: folder.ruleRunId }
+        : skipToken
+    )
+  ).data;
 
   const pendingTag = tagInput.trim();
   const tagProblem = pendingTag ? explainInvalidTagName(pendingTag) : null;
@@ -167,7 +171,9 @@ export function FolderRulesFields({
   const tagInputId = useId();
   const queryId = useId();
   const enabledId = useId();
-  const undoRun = useMutation(api.folders.undoFolderRuleRun);
+  const undoRun = useMutation(
+    appMutation(api.folders.undoFolderRuleRun)
+  ).mutateAsync;
   const [undoError, setUndoError] = useState<string | null>(null);
   const [focusTags, setFocusTags] = useState(false);
   const { folder, lastRun, preview } = form;

@@ -1,7 +1,8 @@
+import { useMutation } from "@tanstack/react-query";
 import { api } from "@teak/shared/appApi";
 import type { Id } from "@teak/shared/model";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useReadAction } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
 import {
   appendMediaRetryParam,
   canRetryMedia,
@@ -29,7 +30,9 @@ export function useMediaUrlRecovery({
   srcSet?: string;
   storageKey?: string;
 }) {
-  const refreshMediaUrl = useReadAction(api.cards.refreshCardMediaUrl);
+  const refreshMediaUrl = useMutation(
+    appMutation(api.cards.refreshCardMediaUrl, { invalidates: "none" })
+  ).mutateAsync;
   const [display, setDisplay] = useState({ src, srcSet });
   const retried = useRef<boolean>(false);
   const resumeAt = useRef<{ playing: boolean; time: number } | null>(null);

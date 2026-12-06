@@ -1,6 +1,10 @@
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@teak/shared/appApi";
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
+import { cardQueries } from "@/lib/queries/cards";
+import { folderQueries } from "@/lib/queries/folders";
+import { tagQueries } from "@/lib/queries/tags";
 import type { SearchSuggestionSources } from "../components/search/searchSuggestions";
 import { type FolderSummary, manualFolders } from "../lib/folders";
 
@@ -12,11 +16,13 @@ const SUMMARY_REQUESTS = 3;
 export function useSearchSuggestionSources(
   enabled: boolean
 ): SearchSuggestionSources {
-  const skip = enabled ? {} : "skip";
-  const tagSummary = useQuery(api.tags.listTagSummary, skip);
+  const skip = enabled ? {} : skipToken;
+  const { data: tagSummary } = useQuery(tagQueries.summary(skip));
   // Someone who never opened Tags has no summary yet: ask for it, as Tags
   // does, and the reads that follow a write pick it up once it's built.
-  const requestSummary = useMutation(api.tags.requestTagSummary);
+  const requestSummary = useMutation(
+    appMutation(api.tags.requestTagSummary)
+  ).mutateAsync;
   // A failed request is asked again a little later, a few times at most.
   const [request, setRequest] = useState<{
     sent: number;
@@ -46,12 +52,10 @@ export function useSearchSuggestionSources(
     return () => clearTimeout(retry);
   }, [request.status]);
   const folders: FolderSummary[] | undefined = useQuery(
-    api.folders.listFolders,
-    skip
-  );
-  const sites = useQuery(
-    api.cards.listTopSites,
-    enabled ? { limit: 20 } : "skip"
+    folderQueries.list(skip)
+  ).data;
+  const { data: sites } = useQuery(
+    cardQueries.topSites(enabled ? { limit: 20 } : skipToken)
   );
   return useMemo(
     () => ({

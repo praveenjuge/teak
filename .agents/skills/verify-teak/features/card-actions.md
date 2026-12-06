@@ -35,7 +35,7 @@ Preconditions: signed in, a marked text card ([capture](./capture.md), [find](./
 - **Tags.** `verify-<run-id>-tag` + Enter: "Remove tag verify-<run-id>-tag"; survives reload; `tag:verify-<run-id>-tag` finds it.
 - **Quick tag edits.** `-t1`, `-t2`, `-t3` quickly: all saved. Backspace twice in the empty box: only `-t1` left. `VERIFY-<run-id>-T1`: "Already tagged #verify-<run-id>-t1".
 - **Empty note.** Clear all, Escape: "Empty notes aren't saved. The note keeps its last text." (quotes: "Empty quotes aren't saved. The quote keeps its last text.").
-- **Favorite.** "Favorite" → "Unfavorite"; "Favorites" lists it. `f` twice quickly: ends not a favorite, never flips back.
+- **Favorite.** "Favorite" → "Unfavorite" at once, before `bulkUpdateCards` answers; "Favorites" lists it. `f` twice quickly: the second `bulkUpdateCards` leaves only after the first answers, and it ends not a favorite, never flipping back. A write that fails puts the card back (`src/web/data-layer.e2e.ts` holds and fails the request).
 - **Arrows after the card leaves the view.** On `/favorites?q=verify-<run-id>`, "Unfavorite" the middle of three: ArrowRight still opens the next.
 - **Same action, every surface.** Favorite via right-click, grid `f`, dialog and bulk bar: instant, all agree after reload. Same for "Archive" ("Archived 1 card") and "Move to Trash" ("Moved 1 card to Trash"), each with "Undo".
 - **Touch.** `viewport: 820×1180, hasTouch: true, isMobile: true`: "More actions" always shown, no "Favorite"/"Open link", heart beside it; menu "Select", "Add tags…", "Add to folder…", "Favorite", "Pin to top", "Refresh details", "Archive", "Move to Trash", no key letters; "More for Start here" and "More for <tag>" visible. Mouse at 1440 px: hidden until hover.

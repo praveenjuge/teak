@@ -1,70 +1,76 @@
-import { api } from "@teak/shared/appApi";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
+import {
+  type DehydratedState,
+  dehydrate,
+  hydrate,
+  type QueryClient,
+  type QueryFunctionContext,
+} from "@tanstack/react-query";
+import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
 import { callAppFunctionAs } from "./appApi";
+import { requestOf } from "./appQueries";
+import { makeQueryClient } from "./appQueryClient";
 import {
   type FirstLoadQuery,
   firstLoadQueries,
-  type QuerySeed,
-  querySeedKey,
+  readsPages,
 } from "./firstLoadQueries";
-import type { FolderSummary } from "./folders";
 import { folderIdForPath } from "./folders";
+import { folderQueries } from "./queries/folders";
 
 // The page waits this long at most for its first queries; whatever hasn't
 // answered by then loads in the browser as before.
 export const FIRST_LOAD_SEED_BUDGET_MS = 600;
 
-const LIST_FOLDERS = api.folders.listFolders;
+/**
+ * A page load's first answers: the server's cache, dehydrated as JSON with
+ * each answer in the app API's wire form.
+ */
+export type FirstLoadSeeds = string;
 
 /**
  * Runs the queries the page at `href` shows first with the visitor's access
  * token, so the server can render real content in the first paint. The token
- * stays on the server: only the results go to the page.
+ * stays on the server: only the answers go to the page, dehydrated in the
+ * app API's wire form.
  */
 export async function fetchFirstLoadSeeds(
   href: string,
   token: string,
   budgetMs = FIRST_LOAD_SEED_BUDGET_MS
-): Promise<QuerySeed[]> {
+): Promise<FirstLoadSeeds> {
   const url = new URL(href);
-  const seeds: QuerySeed[] = [];
-  const started = new Set<string>();
-  const seed = async ({ query, args }: FirstLoadQuery): Promise<unknown> => {
-    if (args.createdAtRange !== undefined) {
-      // A date filter's range comes from the clock in the visitor's time
-      // zone, which only the browser knows, so it asks for other args.
-      return;
-    }
-    const name = query;
-    const argsJson = toWireJson(args as Value);
-    const key = querySeedKey(name, argsJson);
-    if (started.has(key)) {
-      return;
-    }
-    started.add(key);
-    try {
-      const value = await callAppFunctionAs(token, query, args as never);
-      seeds.push({ name, args: argsJson, value: toWireJson(value as Value) });
-      return value;
-    } catch {
-      // The browser runs it live instead.
-    }
+  const client = makeQueryClient();
+  // Read once each: the manual folder's second pass asks for most again.
+  const once = {
+    queryFn: ({ queryKey, pageParam }: QueryFunctionContext) => {
+      const { name, args } = requestOf(queryKey, pageParam);
+      return callAppFunctionAs(token, name as never, args as never);
+    },
+    staleTime: Number.POSITIVE_INFINITY,
   };
-  const queries = firstLoadQueries(url);
-  const pending = queries.map(seed);
+  const seed = (query: FirstLoadQuery): Promise<void> => {
+    // A date filter's range comes from the clock in the visitor's time zone,
+    // which only the browser knows, so it asks for other args.
+    if (requestOf(query.queryKey).args.createdAtRange !== undefined) {
+      return Promise.resolve();
+    }
+    // A failed read is left out: the browser runs it live instead.
+    return readsPages(query)
+      ? client.prefetchInfiniteQuery({ ...query, ...once } as never)
+      : client.prefetchQuery({ ...query, ...once } as never);
+  };
+  const pending = firstLoadQueries(url).map(seed);
   if (folderIdForPath(url.pathname)) {
     // A manual folder's cards are known only once the folders say its kind.
-    const folders = pending[
-      queries.findIndex(({ query }) => query === LIST_FOLDERS)
-    ] as Promise<FolderSummary[] | undefined>;
     pending.push(
-      folders.then(async (loaded) => {
-        if (loaded) {
+      client
+        .fetchQuery({ ...folderQueries.list(), ...once } as never)
+        .then(async (folders) => {
           await Promise.all(
-            firstLoadQueries(url, { folders: loaded }).map(seed)
+            firstLoadQueries(url, { folders: folders as never }).map(seed)
           );
-        }
-      })
+        })
+        .catch(() => undefined)
     );
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,5 +81,22 @@ export async function fetchFirstLoadSeeds(
     }),
   ]);
   clearTimeout(timer);
-  return seeds.slice();
+  return JSON.stringify(
+    dehydrate(client, {
+      serializeData: (data) => toWireJson(data as Value),
+    })
+  );
 }
+
+/**
+ * Puts a page load's first answers into the browser's cache before the page
+ * hydrates, so its first render matches the server's. Each is stale at once,
+ * so the screen reads it again as it mounts.
+ */
+export const hydrateFirstLoadSeeds = (
+  client: QueryClient,
+  seeds: FirstLoadSeeds
+) =>
+  hydrate(client, JSON.parse(seeds) as DehydratedState, {
+    defaultOptions: { deserializeData: fromWireJson },
+  });

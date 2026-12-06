@@ -1,6 +1,6 @@
-import { api } from "@teak/shared/appApi";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useQuery } from "@/lib/queryHooks";
+import { cardQueries } from "@/lib/queries/cards";
 import { useNow } from "./useNow";
 
 export const VAULT_SETUP_MAX_MS = 45_000;
@@ -26,7 +26,7 @@ export const vaultSetupState = (
 };
 
 export function useVaultSetup(): VaultSetupState {
-  const setup = useQuery(api.card.vaultSetup.getVaultSetup, {});
+  const setup = useQuery(cardQueries.vaultSetup()).data;
   const [shownAt, setShownAt] = useState<number | null>(null);
   const now = useNow({
     until: [

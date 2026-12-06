@@ -1,30 +1,33 @@
 import { useCallback, useEffect, useRef } from "react";
 
-export type PaginationStatus =
-  | "LoadingFirstPage"
-  | "CanLoadMore"
-  | "LoadingMore"
-  | "Exhausted";
-
+/**
+ * Keeps reading pages while none of the loaded cards shows, and again when a
+ * page someone asked for added nothing shown: what's hidden (related cards
+ * with "Hide related", a smart folder's filter) must not stall the grid.
+ * Takes `useInfiniteQuery`'s own fields.
+ */
 export function useLoadUntilMatches({
   count,
-  loadMore,
-  pageSize,
-  status,
+  fetchNextPage,
+  hasNextPage,
+  isFetchingNextPage,
 }: {
   count: number;
-  loadMore: (pageSize: number) => void;
-  pageSize: number;
-  status: PaginationStatus;
+  fetchNextPage: () => Promise<unknown>;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
 }) {
   const countAtLoadMoreRef = useRef<number | null>(null);
+  const canLoadMore = hasNextPage && !isFetchingNextPage;
   const requestMore = useCallback(() => {
     countAtLoadMoreRef.current = count;
-    loadMore(pageSize);
-  }, [count, loadMore, pageSize]);
+    if (canLoadMore) {
+      fetchNextPage().catch(() => undefined);
+    }
+  }, [canLoadMore, count, fetchNextPage]);
 
   useEffect(() => {
-    if (status !== "CanLoadMore") {
+    if (!canLoadMore) {
       return;
     }
     if (count === 0 || countAtLoadMoreRef.current === count) {
@@ -32,11 +35,7 @@ export function useLoadUntilMatches({
     } else {
       countAtLoadMoreRef.current = null;
     }
-  }, [count, status, requestMore]);
+  }, [canLoadMore, count, requestMore]);
 
-  return {
-    isSeekingFirstMatch:
-      count === 0 && (status === "CanLoadMore" || status === "LoadingMore"),
-    requestMore,
-  };
+  return { isSeekingFirstMatch: count === 0 && hasNextPage, requestMore };
 }

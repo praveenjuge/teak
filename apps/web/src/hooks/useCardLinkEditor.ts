@@ -1,8 +1,9 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { api } from "@teak/shared/appApi";
 import { parseCardLinkIds } from "@teak/shared/cardLinks";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { callAppFunction } from "@/lib/appApi";
-import { useQuery } from "@/lib/queryHooks";
+import { cardQueries } from "@/lib/queries/cards";
 import type {
   CardLinkOptions,
   CardLinkTarget,
@@ -19,9 +20,8 @@ export function useCardLinkEditor({
 }): CardLinkOptions {
   const idsKey = parseCardLinkIds(value).join(",");
   const cardIds = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
-  const found = useQuery(
-    api.cards.getCardLinkTargets,
-    cardIds.length > 0 ? { cardIds } : "skip"
+  const { data: found } = useQuery(
+    cardQueries.linkTargets(cardIds.length > 0 ? { cardIds } : skipToken)
   );
   // While a changed id list loads, the last answer stands, so a missing
   // card's pill doesn't flash its stored title.

@@ -1,8 +1,10 @@
+import { useMutation } from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { api } from "@teak/shared/appApi";
 import { useCallback } from "react";
 import { toast } from "sonner";
+import { appMutation } from "@/lib/appQueries";
 import {
   type CopyableCard as CardToCopy,
   cardCopyKind,
@@ -11,7 +13,6 @@ import {
 } from "@/lib/cardCopy";
 import { copyText } from "@/lib/clipboard";
 import { englishTranslator } from "@/lib/englishTranslators";
-import { useReadAction } from "@/lib/queryHooks";
 import { sizeSvgRoot } from "@/lib/svgSize";
 
 export type ClipboardTranslator = TeakTranslator<"hooks.clipboard">;
@@ -179,7 +180,9 @@ interface CopyableCard extends CardToCopy {
  * image the same way (`copyImage`).
  */
 export function useCopyCard() {
-  const refresh = useReadAction(api.cards.refreshCardMediaUrl);
+  const refresh = useMutation(
+    appMutation(api.cards.refreshCardMediaUrl, { invalidates: "none" })
+  ).mutateAsync;
   const { handleCopyImage } = useCardClipboard();
   const copyImage = useCallback(
     (card: CopyableCard) => {

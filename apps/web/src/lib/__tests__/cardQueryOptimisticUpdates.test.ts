@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { api } from "@teak/shared/appApi";
+import { QueryClient } from "@tanstack/react-query";
 import type { Doc, Id } from "@teak/shared/model";
-import type { OptimisticLocalStore } from "@/lib/optimisticStore";
+import { cardQueries } from "@/lib/queries/cards";
 import {
   addCaptureToSearchQueries,
   addCardToSearchQueries,
@@ -24,12 +24,42 @@ const card = (overrides: Partial<Doc<"cards">> = {}): Doc<"cards"> =>
     ...overrides,
   }) as Doc<"cards">;
 
-const isGridQuery = (query: unknown) =>
-  (query as typeof api.cards.searchCardsPaginated) ===
-  api.cards.searchCardsPaginated;
+type GridArgs = Parameters<typeof cardQueries.search>[0] & object;
 
-const isCardDetailQuery = (query: unknown) =>
-  (query as typeof api.cards.getCardByUrlId) === api.cards.getCardByUrlId;
+/** A cache holding card grids as the library reads them, a page at a time. */
+const cacheWith = (
+  grids: { args: GridArgs; pages: Doc<"cards">[][] }[],
+  { cards = [] as Doc<"cards">[], urlCards = [] as unknown[] } = {}
+) => {
+  const client = new QueryClient();
+  for (const { args, pages } of grids) {
+    client.setQueryData(cardQueries.search(args).queryKey, {
+      pageParams: pages.map((_page, index) => ({
+        cursor: index === 0 ? null : `page-${index}`,
+        numItems: 20,
+      })),
+      pages: pages.map((page, index) => ({
+        continueCursor: index + 1 < pages.length ? `page-${index + 1}` : null,
+        isDone: index + 1 === pages.length,
+        page: page as never,
+      })),
+    });
+  }
+  for (const single of cards) {
+    client.setQueryData(cardQueries.card({ id: single._id }).queryKey, single);
+  }
+  for (const [index, value] of urlCards.entries()) {
+    client.setQueryData(
+      cardQueries.byUrlId({ id: `url-${index}` }).queryKey,
+      value as never
+    );
+  }
+  const grid = (args: GridArgs, page = 0) =>
+    client.getQueryData(cardQueries.search(args).queryKey)?.pages[page]?.page as
+      | Doc<"cards">[]
+      | undefined;
+  return { client, grid };
+};
 
 describe("card query optimistic updates", () => {
   it("matches the same favorite and search filters as the rendered list", () => {
@@ -89,7 +119,6 @@ describe("card query optimistic updates", () => {
   });
 
   it("keeps a card the server matched on text the client lacks when another card changes", () => {
-    const values: Array<{ page: Doc<"cards">[] }> = [];
     const pdf = card({
       _id: "card-2" as Id<"cards">,
       content: "scan.pdf",
@@ -100,37 +129,17 @@ describe("card query optimistic updates", () => {
       ...card({ _id: "card-3" as Id<"cards">, content: "billing" }),
       matchedByMeaning: true,
     };
-    const localStore = {
-      getAllQueries: (query: unknown) =>
-        isGridQuery(query)
-          ? [
-              {
-                args: {
-                  paginationOpts: { cursor: null, numItems: 20 },
-                  searchQuery: "invoice",
-                },
-                value: {
-                  continueCursor: null,
-                  isDone: true,
-                  page: [card({ content: "invoice" }), pdf, related],
-                },
-              },
-            ]
-          : [],
-      setQuery: (
-        _query: unknown,
-        _args: unknown,
-        value: { page: Doc<"cards">[] }
-      ) => values.push(value),
-    } as unknown as OptimisticLocalStore;
+    const args = { searchQuery: "invoice" };
+    const { client, grid } = cacheWith([
+      { args, pages: [[card({ content: "invoice" }), pdf, related]] },
+    ]);
 
-    updateCardInSearchQueries(
-      localStore,
-      "card-1" as Id<"cards">,
-      (current) => ({ ...current, isFavorited: false })
-    );
+    updateCardInSearchQueries(client, "card-1" as Id<"cards">, (current) => ({
+      ...current,
+      isFavorited: false,
+    }));
 
-    expect(values[0]?.page.map((entry) => entry._id)).toEqual([
+    expect(grid(args)?.map((entry) => entry._id)).toEqual([
       "card-1",
       "card-2",
       "card-3",
@@ -138,166 +147,91 @@ describe("card query optimistic updates", () => {
   });
 
   it("puts a new card on the first newest-first page of the grids it belongs in", () => {
-    const page = (args: Record<string, unknown>, cursor: string | null) => ({
-      args: { ...args, paginationOpts: { cursor, numItems: 20 } },
-      value: { continueCursor: null, isDone: false, page: [card()] },
-    });
-    const queries = [
-      page({}, null),
-      page({}, "next-page"),
-      page({ sort: "oldest" }, null),
-      page({ searchQuery: "design" }, null),
-      page({ favoritesOnly: true }, null),
-      page({ types: ["text"] }, null),
+    const grids: GridArgs[] = [
+      {},
+      { sort: "oldest" },
+      { searchQuery: "design" },
+      { favoritesOnly: true },
+      { types: ["text"] },
     ];
-    const written: unknown[] = [];
-    const localStore = {
-      getAllQueries: (query: unknown) => (isGridQuery(query) ? queries : []),
-      setQuery: (_query: unknown, args: unknown) => written.push(args),
-    } as unknown as OptimisticLocalStore;
+    const { client, grid } = cacheWith(
+      grids.map((args) => ({ args, pages: [[card()], [card()]] }))
+    );
 
     addCardToSearchQueries(
-      localStore,
+      client,
       card({ _id: "new-card" as Id<"cards">, isFavorited: undefined })
     );
 
-    expect(written).toEqual([queries[0].args, queries[5].args]);
+    const gotNewCard = (args: GridArgs, page: number) =>
+      grid(args, page)?.[0]?._id === "new-card";
+    expect(grids.map((args) => gotNewCard(args, 0))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(grids.some((args) => gotNewCard(args, 1))).toBe(false);
   });
 
   it("removes an unfavorited card from paginated Favorites pages", () => {
-    const values: Array<{ page: Doc<"cards">[] }> = [];
-    const localStore = {
-      getAllQueries: (query: unknown) =>
-        isGridQuery(query)
-          ? [
-              {
-                args: {
-                  favoritesOnly: true,
-                  paginationOpts: { cursor: null, numItems: 20 },
-                },
-                value: {
-                  continueCursor: null,
-                  isDone: true,
-                  page: [card()],
-                },
-              },
-            ]
-          : [],
-      setQuery: (
-        _query: unknown,
-        _args: unknown,
-        value: { page: Doc<"cards">[] }
-      ) => values.push(value),
-    } as unknown as OptimisticLocalStore;
+    const args = { favoritesOnly: true };
+    const { client, grid } = cacheWith([{ args, pages: [[card()]] }]);
 
     const updatedCard = updateCardInSearchQueries(
-      localStore,
+      client,
       "card-1" as Id<"cards">,
       (current) => ({ ...current, isFavorited: false })
     );
 
     expect(updatedCard?.isFavorited).toBe(false);
-    expect(values).toEqual([
-      {
-        continueCursor: null,
-        isDone: true,
-        page: [],
-      },
-    ]);
+    expect(grid(args)).toEqual([]);
   });
 
   it("updates the open card's own query, so its dialog shows the edit at once", () => {
-    const written: Array<{ args: unknown; value: unknown }> = [];
     const detail = (id: string) => ({
-      args: { id },
-      value: { ...card({ _id: id as Id<"cards"> }), fileUrl: "https://f" },
+      ...card({ _id: id as Id<"cards"> }),
+      fileUrl: "https://f",
     });
-    const localStore = {
-      getAllQueries: (query: unknown) =>
-        isCardDetailQuery(query)
-          ? [
-              detail("card-1"),
-              detail("card-2"),
-              { args: { id: "x" }, value: null },
-            ]
-          : [],
-      setQuery: (_query: unknown, args: unknown, value: unknown) =>
-        written.push({ args, value }),
-    } as unknown as OptimisticLocalStore;
+    const { client } = cacheWith([], {
+      urlCards: [detail("card-1"), detail("card-2"), null],
+    });
 
-    updateCardInSearchQueries(
-      localStore,
-      "card-1" as Id<"cards">,
-      (current) => ({ ...current, tags: ["kept"] })
-    );
+    updateCardInSearchQueries(client, "card-1" as Id<"cards">, (current) => ({
+      ...current,
+      tags: ["kept"],
+    }));
 
-    expect(written).toEqual([
-      {
-        args: { id: "card-1" },
-        value: { ...detail("card-1").value, tags: ["kept"] },
-      },
-    ]);
+    const byUrl = (index: number) =>
+      client.getQueryData(cardQueries.byUrlId({ id: `url-${index}` }).queryKey);
+    expect(byUrl(0)).toEqual({ ...detail("card-1"), tags: ["kept"] });
+    expect(byUrl(1)).toEqual(detail("card-2"));
+    expect(byUrl(2)).toBeNull();
   });
 
   it("leaves the open card's query alone when an update removes the card", () => {
-    const written: unknown[] = [];
-    const localStore = {
-      getAllQueries: (query: unknown) =>
-        isCardDetailQuery(query)
-          ? [{ args: { id: "card-1" }, value: card() }]
-          : [],
-      setQuery: (_query: unknown, args: unknown) => written.push(args),
-    } as unknown as OptimisticLocalStore;
+    const { client } = cacheWith([], { urlCards: [card()] });
 
-    updateCardInSearchQueries(localStore, "card-1" as Id<"cards">, () => null);
+    updateCardInSearchQueries(client, "card-1" as Id<"cards">, () => null);
 
-    expect(written).toEqual([]);
+    expect(
+      client.getQueryData(cardQueries.byUrlId({ id: "url-0" }).queryKey)
+    ).toEqual(card());
   });
 });
 
-const GRID_PAGE_ARGS = { paginationOpts: { cursor: null, numItems: 50 } };
-
-/** A local store holding one grid page and the single-card query. */
+/** A cache holding one grid page and the card's own query. */
 const storeWith = (cards: Doc<"cards">[]) => {
-  const queries = new Map<string, unknown>([
-    [
-      api.cards.searchCardsPaginated,
-      [
-        {
-          args: GRID_PAGE_ARGS,
-          value: { continueCursor: "", isDone: true, page: cards },
-        },
-      ],
-    ],
-    [api.cards.getCardByUrlId, []],
-  ]);
-  let single: Doc<"cards"> | undefined = cards[0];
-  const localStore = {
-    getAllQueries: (query: unknown) => {
-      const name = query as typeof api.cards.searchCards;
-      if (name === api.cards.getCard) {
-        return single ? [{ args: { id: single._id }, value: single }] : [];
-      }
-      return queries.get(name) ?? [];
-    },
-    setQuery: (query: unknown, args: unknown, value: unknown) => {
-      const name = query as typeof api.cards.searchCards;
-      if (name === api.cards.getCard) {
-        single = value as Doc<"cards">;
-      } else {
-        queries.set(name, [{ args, value }]);
-      }
-    },
-  } as unknown as OptimisticLocalStore;
+  const { client, grid } = cacheWith([{ args: {}, pages: [cards] }], {
+    cards: cards.slice(0, 1),
+  });
   return {
-    grid: () =>
-      (
-        queries.get(api.cards.searchCardsPaginated) as Array<{
-          value: { page: Doc<"cards">[] };
-        }>
-      )[0]?.value.page,
-    localStore,
-    single: () => single,
+    client,
+    grid: () => grid({}),
+    single: () =>
+      cards[0] &&
+      client.getQueryData(cardQueries.card({ id: cards[0]._id }).queryKey),
   };
 };
 
@@ -307,7 +241,7 @@ describe("an edit to one card's field", () => {
   it("hides a card at once when it gets a hidden tag", () => {
     const store = storeWith([card()]);
     applyCardFieldUpdate(
-      store.localStore,
+      store.client,
       { cardId, field: "tags", value: [" Secret ", "secret"] },
       5
     );
@@ -321,7 +255,7 @@ describe("an edit to one card's field", () => {
 
   it("takes a deleted card out of the grid and marks its own query deleted", () => {
     const store = storeWith([card()]);
-    applyCardFieldUpdate(store.localStore, { cardId, field: "delete" }, 5);
+    applyCardFieldUpdate(store.client, { cardId, field: "delete" }, 5);
     expect(store.grid()).toEqual([]);
     expect(store.single()).toMatchObject({ deletedAt: 5, isDeleted: true });
   });
@@ -329,10 +263,10 @@ describe("an edit to one card's field", () => {
   it("marks a link done, and an edited title as the person's own", () => {
     const link = card({ type: "link", url: "https://example.com" });
     const store = storeWith([link]);
-    applyCardFieldUpdate(store.localStore, { cardId, field: "done" }, 5);
+    applyCardFieldUpdate(store.client, { cardId, field: "done" }, 5);
     expect(store.single()?.completedAt).toBe(5);
     applyCardFieldUpdate(
-      store.localStore,
+      store.client,
       { cardId, field: "metadataTitle", value: "  Mine  " },
       6
     );
@@ -368,7 +302,7 @@ describe("an edit to one card's field", () => {
     const palette = card({ colors: [{ hex: "#000000" }], type: "palette" });
     const store = storeWith([palette]);
     applyCardFieldUpdate(
-      store.localStore,
+      store.client,
       { cardId, field: "addColor", value: "#FF0000" },
       5
     );
@@ -387,30 +321,13 @@ describe("an edit to one card's field", () => {
 
 describe("a capture being saved from the composer", () => {
   const firstPage = (page: Doc<"cards">[]) => {
-    const state = {
-      page,
-      store: {} as OptimisticLocalStore,
-    };
-    state.store = {
-      getAllQueries: (query: unknown) =>
-        (query as typeof api.cards.searchCardsPaginated) ===
-        api.cards.searchCardsPaginated
-          ? [
-              {
-                args: { paginationOpts: { cursor: null, numItems: 20 } },
-                value: { continueCursor: "", isDone: true, page: state.page },
-              },
-            ]
-          : [],
-      setQuery: (
-        _query: unknown,
-        _args: unknown,
-        value: { page: Doc<"cards">[] }
-      ) => {
-        state.page = value.page;
+    const { client, grid } = cacheWith([{ args: {}, pages: [page] }]);
+    return {
+      get page() {
+        return grid({}) ?? [];
       },
-    } as unknown as OptimisticLocalStore;
-    return state;
+      store: client,
+    };
   };
   const link = card({
     _id: "saved-link" as Id<"cards">,

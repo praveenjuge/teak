@@ -10,7 +10,12 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { useLoadUntilMatches } = await import("../useLoadUntilMatches");
-type PaginationStatus = import("../useLoadUntilMatches").PaginationStatus;
+// The pagination states as `useInfiniteQuery` reports them.
+type PaginationStatus = "CanLoadMore" | "Exhausted" | "LoadingMore";
+const fieldsFor = (status: PaginationStatus) => ({
+  hasNextPage: status !== "Exhausted",
+  isFetchingNextPage: status === "LoadingMore",
+});
 
 let root: Root | undefined;
 
@@ -20,10 +25,14 @@ afterEach(async () => {
 });
 
 function setup() {
-  const loadMore = mock((_pageSize: number) => undefined);
+  const loadMore = mock(() => Promise.resolve());
   let current = {} as ReturnType<typeof useLoadUntilMatches>;
   function Harness(props: { count: number; status: PaginationStatus }) {
-    current = useLoadUntilMatches({ ...props, loadMore, pageSize: 30 });
+    current = useLoadUntilMatches({
+      count: props.count,
+      fetchNextPage: loadMore,
+      ...fieldsFor(props.status),
+    });
     return null;
   }
   root = createRoot(document.createElement("div"));
@@ -36,7 +45,6 @@ test("keeps asking for pages while none has matched", async () => {
   const { current, loadMore, show } = setup();
   await show(0, "CanLoadMore");
   expect(loadMore).toHaveBeenCalledTimes(1);
-  expect(loadMore).toHaveBeenLastCalledWith(30);
   expect(current().isSeekingFirstMatch).toBe(true);
 
   await show(0, "LoadingMore");

@@ -1,14 +1,13 @@
+import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import type { Messages } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import {
   parseSearchQuery,
-  SEARCH_DEFAULT_CARD_LIMIT,
   searchExpressionQualifiers,
   searchOperatorsUsed,
 } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
 import type { Doc, Id } from "@teak/shared/model";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -39,10 +38,11 @@ import { Button } from "@/components/ui/button";
 import { useCardModalFilterActions } from "@/hooks/useCardModalFilterActions";
 import { useCardsSearchController } from "@/hooks/useCardsSearchController";
 import { useVaultSetup } from "@/hooks/useVaultSetup";
+import { pageItems } from "@/lib/appQueries";
 import type { CardsVisualFilters } from "@/lib/cardsSearchState";
 import { clipFolderName } from "@/lib/clipFolderName";
-import { LIBRARY_PAGE_SIZE } from "@/lib/firstLoadQueries";
-import { usePaginatedQuery, useQuery } from "@/lib/queryHooks";
+import { cardQueries } from "@/lib/queries/cards";
+import { folderQueries } from "@/lib/queries/folders";
 import {
   LazyConnectedCardModal as ConnectedCardModal,
   preloadCardModal,
@@ -101,6 +101,10 @@ import {
 } from "../lib/searchUrlSync";
 
 type CardsScreenMessage = keyof Messages["screens"]["cards"];
+
+// One empty list, so a screen that syncs state when its cards change doesn't
+// loop while they load.
+const NO_CARDS: Doc<"cards">[] = [];
 
 const EMPTY_VIEW_COPY: Record<
   Exclude<LibraryView, "all">,
@@ -174,13 +178,13 @@ export function CardsScreen({
     []
   );
   const folder: FolderSummary | null | undefined = useQuery(
-    api.folders.getFolder,
-    folderId ? { folderId } : "skip"
-  );
+    folderQueries.folder(folderId ? { folderId } : skipToken)
+  ).data;
   const addToFolder: FolderSummary | null | undefined = useQuery(
-    api.folders.getFolder,
-    addToFolderId ? { folderId: addToFolderId } : "skip"
-  );
+    folderQueries.folder(
+      addToFolderId ? { folderId: addToFolderId } : skipToken
+    )
+  ).data;
   const isFolderView = Boolean(folderId);
   const isSmartFolder = folder?.kind === "smart";
   const gridAddToFolder = useMemo(
@@ -266,21 +270,26 @@ export function CardsScreen({
     enabled: !(isFolderView && !folder),
   });
   const {
-    results: cards,
-    status: cardsStatus,
-    loadMore,
-  } = usePaginatedQuery(
-    api.cards.searchCardsPaginated,
-    (isFolderView && !folder) || relevance.holding
-      ? "skip"
-      : {
-          ...gridCardsQueryArgs(queryArgs, pinned.shown),
-          ...(relevance.useRelevanceScores ? { useRelevanceScores: true } : {}),
-          ...(queryRetryKey ? { retryKey: queryRetryKey } : {}),
-        },
-    // The seed the server fetched for the first page has this size too.
-    { initialNumItems: LIBRARY_PAGE_SIZE }
-  );
+    data: cards = NO_CARDS,
+    fetchNextPage,
+    hasNextPage: cardsHaveMore,
+    isFetchingNextPage: cardsLoadingMore,
+    isPending: cardsPending,
+    isSuccess: cardsLoaded,
+  } = useInfiniteQuery({
+    ...cardQueries.search(
+      (isFolderView && !folder) || relevance.holding
+        ? skipToken
+        : {
+            ...gridCardsQueryArgs(queryArgs, pinned.shown),
+            ...(relevance.useRelevanceScores
+              ? { useRelevanceScores: true }
+              : {}),
+            ...(queryRetryKey ? { retryKey: queryRetryKey } : {}),
+          }
+    ),
+    select: pageItems,
+  });
   const semanticSearch = useSemanticSearch({
     ...queryArgs,
     enabled: !(isFolderView && !folder),
@@ -298,9 +307,10 @@ export function CardsScreen({
     [queryArgs.searchQuery, isSmartFolder, folder?.query]
   );
   const similarAnchor = useQuery(
-    api.cards.similarAnchorSummary,
-    anchorCardId ? { cardId: anchorCardId } : "skip"
-  );
+    cardQueries.similarAnchor(
+      anchorCardId ? { cardId: anchorCardId } : skipToken
+    )
+  ).data;
   let similarAnchorTitle: string | undefined;
   if (anchorCardId) {
     similarAnchorTitle =
@@ -345,7 +355,7 @@ export function CardsScreen({
     asks:
       displayCards.length === 0 &&
       hasNoSearchFilters &&
-      cardsStatus !== "LoadingFirstPage" &&
+      !cardsPending &&
       !(isFolderView && (folder === undefined || isSmartFolder)),
     folderId: folder?._id,
     view: (view ?? "all") === "all" && showArchivedOnly ? "archive" : view,
@@ -414,15 +424,15 @@ export function CardsScreen({
       // (related cards with "Hide related", or a smart folder's filter) must
       // still load the next one.
       count: displayCards.length,
-      loadMore,
-      pageSize: SEARCH_DEFAULT_CARD_LIMIT,
-      status: cardsStatus,
+      fetchNextPage,
+      hasNextPage: cardsHaveMore,
+      isFetchingNextPage: cardsLoadingMore,
     });
 
   useEffect(() => {
     if (
       !searchController.hasActiveSearch ||
-      cardsStatus === "LoadingFirstPage" ||
+      cardsPending ||
       isSeekingFirstMatch ||
       (cards.length === 0 && semanticSearch.isPending) ||
       reportedSearchKeyRef.current === searchKey
@@ -449,7 +459,7 @@ export function CardsScreen({
     }
   }, [
     cards.length,
-    cardsStatus,
+    cardsPending,
     isSeekingFirstMatch,
     queryArgs.searchQuery,
     searchController.hasActiveSearch,
@@ -514,7 +524,7 @@ export function CardsScreen({
   const revisit = useRevisitMode({
     archiveOrTrash: showArchivedOnly || showTrashOnly,
     cardOpen: selectedCardId !== null,
-    empty: displayCards.length === 0 && cardsStatus !== "LoadingFirstPage",
+    empty: displayCards.length === 0 && !cardsPending,
     librarySort: searchController.librarySort,
     replaceNextSortChange: urlSync.replaceNextSortChange,
     reshuffle: searchController.reshuffle,
@@ -525,9 +535,12 @@ export function CardsScreen({
   // Adding or removing a tag can take the card out of this list (a hidden
   // tag, a tag filter); read it by id so the dialog never edits a stale list.
   const liveTagManagementCard: Doc<"cards"> | null | undefined = useQuery(
-    api.cards.getCard,
-    tagManagementCardId ? { id: tagManagementCardId as Id<"cards"> } : "skip"
-  );
+    cardQueries.card(
+      tagManagementCardId
+        ? { id: tagManagementCardId as Id<"cards"> }
+        : skipToken
+    )
+  ).data;
   const tagManagementCard = useMemo(
     () =>
       (liveTagManagementCard?._id === tagManagementCardId
@@ -647,7 +660,8 @@ export function CardsScreen({
     foundNothing:
       displayCards.length === 0 &&
       !hasNoSearchFilters &&
-      cardsStatus === "Exhausted" &&
+      cardsLoaded &&
+      !cardsHaveMore &&
       !searchController.isSearchPending &&
       !semanticSearch.isPending,
   });
@@ -681,7 +695,7 @@ export function CardsScreen({
 
     if (
       (isFolderView && folder === undefined) ||
-      cardsStatus === "LoadingFirstPage" ||
+      cardsPending ||
       isSeekingFirstMatch ||
       searchController.isSearchPending ||
       (displayCards.length === 0 && semanticSearch.isPending)
@@ -838,7 +852,7 @@ export function CardsScreen({
     !showVaultSetup &&
     (isSmartFolder || !hasNoSearchFilters) &&
     (displayCards.length > 0 || relatedCount > 0) &&
-    cardsStatus !== "LoadingFirstPage";
+    !cardsPending;
 
   const content = (
     <>
@@ -890,9 +904,7 @@ export function CardsScreen({
       {showsResultCount ? (
         <SearchResultsSummary
           exactCount={exactCount}
-          hasMore={
-            cardsStatus === "CanLoadMore" || cardsStatus === "LoadingMore"
-          }
+          hasMore={cardsHaveMore}
           onShowRelatedChange={setShowRelated}
           relatedCount={relatedCount}
           showRelated={showRelated}
@@ -919,10 +931,8 @@ export function CardsScreen({
           addToFolder={gridAddToFolder}
           filteredCards={displayCards}
           folder={gridFolder}
-          hasMore={
-            cardsStatus === "CanLoadMore" || cardsStatus === "LoadingMore"
-          }
-          isLoadingMore={cardsStatus === "LoadingMore"}
+          hasMore={cardsHaveMore}
+          isLoadingMore={cardsLoadingMore}
           {...gridHandlers}
           ref={gridRef}
           resetKey={resetKey}

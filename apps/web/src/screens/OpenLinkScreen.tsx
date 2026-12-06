@@ -1,3 +1,4 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import type { FunctionResult } from "@teak/shared/appApi";
@@ -14,7 +15,8 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useAction, useQuery } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
+import { cardQueries } from "@/lib/queries/cards";
 import { cn } from "@/lib/utils";
 
 /** A redirect quicker than this shows nothing at all. */
@@ -121,8 +123,10 @@ function UnavailableCard() {
 
 export function OpenLinkScreen({ cardId }: { cardId: string }) {
   const t = useTranslations("screens.openLink");
-  const checkLink = useAction(api.card.linkCheck.checkCardLinkForOpen);
-  const card = useQuery(api.cards.getCardByUrlId, { id: cardId });
+  const checkLink = useMutation(
+    appMutation(api.card.linkCheck.checkCardLinkForOpen)
+  ).mutateAsync;
+  const card = useQuery(cardQueries.byUrlId({ id: cardId })).data;
   const original = sanitizeExternalUrl(card?.url);
   const host = urlHostForDisplay(card?.url);
 

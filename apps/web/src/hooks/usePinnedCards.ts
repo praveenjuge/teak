@@ -1,11 +1,11 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import type { Doc, Id } from "@teak/shared/model";
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { useQuery } from "@/lib/queryHooks";
+import { cardQueries } from "@/lib/queries/cards";
 import type { LibraryView } from "../lib/libraryViews";
 import { showsPinnedStrip } from "../lib/pinnedCards";
 import { useReorderPinnedCards } from "./useCardMutations";
@@ -14,7 +14,7 @@ type PinnedCard = Doc<"cards">;
 
 /** The pinned cards, first to last; undefined while they load. */
 export function usePinnedCards(enabled = true): PinnedCard[] | undefined {
-  return useQuery(api.cards.getPinnedCards, enabled ? {} : "skip");
+  return useQuery(cardQueries.pinned(enabled ? {} : skipToken)).data;
 }
 
 /**

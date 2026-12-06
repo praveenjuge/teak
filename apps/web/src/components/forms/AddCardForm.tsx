@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { api } from "@teak/shared/appApi";
@@ -14,8 +15,8 @@ import { MarkdownTextEditor } from "@/components/text-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
+import { appMutation } from "@/lib/appQueries";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
-import { useMutation } from "@/lib/queryHooks";
 import { cn } from "@/lib/utils";
 import { useCanCreateCard } from "../../hooks/useCanCreateCard";
 import { useCardLinkEditor } from "../../hooks/useCardLinkEditor";
@@ -121,7 +122,9 @@ export function AddCardForm({
   ]);
 
   const { saveNote } = useSaveNote({ onOpenCard, onSuccess });
-  const startLinkPaste = useMutation(api.card.pasteLinks.startLinkPaste);
+  const startLinkPaste = useMutation(
+    appMutation(api.card.pasteLinks.startLinkPaste)
+  ).mutateAsync;
 
   const resetDraft = () => {
     setContent("");

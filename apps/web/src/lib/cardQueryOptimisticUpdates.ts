@@ -1,3 +1,4 @@
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import { combineSearchQueries, filterLocalCards } from "@teak/shared";
 import type { FunctionArgs } from "@teak/shared/appApi";
 import { api } from "@teak/shared/appApi";
@@ -6,8 +7,9 @@ import type { Doc, Id } from "@teak/shared/model";
 import { isHiddenTagList, normalizeTagList } from "@teak/shared/tags";
 import { extractUrlFromContent } from "@teak/shared/utils/linkDetection";
 import { urlKey } from "@teak/shared/utils/urlKey";
+import type { Page, PageParam } from "./appQueries";
+import { APP_QUERY_ROOT } from "./appQueryClient";
 import { findTag, tagsWithAdded, tagsWithout } from "./cardTags";
-import type { OptimisticLocalStore } from "./optimisticStore";
 import { editPaletteColors } from "./paletteColors";
 
 type SearchCardsPaginatedArgs = FunctionArgs<
@@ -55,13 +57,33 @@ export function cardMatchesSearchQuery(
   );
 }
 
+type CardPages = InfiniteData<Page<Doc<"cards">>, PageParam>;
+
+const SEARCH = [APP_QUERY_ROOT, api.cards.searchCardsPaginated] as const;
+
+/** Each cached card search with the filters it was read with. */
+const searchesIn = (client: QueryClient) =>
+  client
+    .getQueriesData<CardPages>({ queryKey: SEARCH })
+    .flatMap(([queryKey, data]) =>
+      Array.isArray(data?.pages)
+        ? [
+            {
+              args: queryKey[2] as SearchFilterArgs,
+              data: data as CardPages,
+              queryKey,
+            },
+          ]
+        : []
+    );
+
 export function updateCardInSearchQueries(
-  localStore: OptimisticLocalStore,
+  client: QueryClient,
   cardId: Id<"cards">,
   updater: (card: Doc<"cards">) => Doc<"cards"> | null
 ) {
   let updatedCard: Doc<"cards"> | null | undefined;
-  updateCardsInSearchQueries(localStore, new Set([cardId]), (card) => {
+  updateCardsInSearchQueries(client, new Set([cardId]), (card) => {
     const nextCard = updater(card);
     updatedCard ??= nextCard;
     return nextCard;
@@ -70,7 +92,7 @@ export function updateCardInSearchQueries(
 }
 
 export function updateCardsInSearchQueries(
-  localStore: OptimisticLocalStore,
+  client: QueryClient,
   cardIds: ReadonlySet<string>,
   updater: (card: Doc<"cards">) => Doc<"cards"> | null
 ) {
@@ -83,22 +105,19 @@ export function updateCardsInSearchQueries(
       .filter((card): card is Doc<"cards"> => card !== null)
       .filter((card) => cardMatchesSearchQuery(card, args));
 
-  // Only the paginated search is ever subscribed to; WebMCP's one-shot
+  // Only the paginated search is ever kept on screen; WebMCP's one-shot
   // `searchCards` reads have no cache here to patch.
-  for (const { args, value } of localStore.getAllQueries(
-    api.cards.searchCardsPaginated
-  )) {
-    if (value === undefined) {
-      continue;
-    }
-
-    localStore.setQuery(api.cards.searchCardsPaginated, args, {
-      ...value,
-      page: updateCards(value.page as Doc<"cards">[], args),
+  for (const { args, data, queryKey } of searchesIn(client)) {
+    client.setQueryData<CardPages>(queryKey, {
+      ...data,
+      pages: data.pages.map((page) => ({
+        ...page,
+        page: updateCards(page.page, args),
+      })),
     });
   }
 
-  updateCardsInDetailQueries(localStore, cardIds, updater);
+  updateCardsInDetailQueries(client, cardIds, updater);
 }
 
 /**
@@ -109,31 +128,21 @@ export function updateCardsInSearchQueries(
  * closes, not a list.
  */
 function updateCardsInDetailQueries(
-  localStore: OptimisticLocalStore,
+  client: QueryClient,
   cardIds: ReadonlySet<string>,
   updater: (card: Doc<"cards">) => Doc<"cards"> | null
 ) {
-  for (const { args, value } of localStore.getAllQueries(
-    api.cards.getCardByUrlId
-  )) {
-    if (!(value && cardIds.has(value._id))) {
-      continue;
-    }
-    const nextCard = updater(value as Doc<"cards">);
-    if (nextCard) {
-      localStore.setQuery(api.cards.getCardByUrlId, args, {
-        ...value,
-        ...nextCard,
-      });
-    }
-  }
-  for (const { args, value } of localStore.getAllQueries(api.cards.getCard)) {
-    if (!(value && cardIds.has(value._id))) {
-      continue;
-    }
-    const nextCard = updater(value);
-    if (nextCard) {
-      localStore.setQuery(api.cards.getCard, args, nextCard);
+  for (const name of [api.cards.getCardByUrlId, api.cards.getCard]) {
+    for (const [queryKey, value] of client.getQueriesData<Doc<"cards">>({
+      queryKey: [APP_QUERY_ROOT, name],
+    })) {
+      if (!(value && cardIds.has(value._id))) {
+        continue;
+      }
+      const nextCard = updater(value);
+      if (nextCard) {
+        client.setQueryData(queryKey, { ...value, ...nextCard });
+      }
     }
   }
 }
@@ -389,23 +398,23 @@ export function applyBulkActionToCard(
  * writes to the local store, so it can be replayed.
  */
 export function applyCardFieldUpdate(
-  localStore: OptimisticLocalStore,
+  client: QueryClient,
   args: UpdateCardFieldArgs,
   now = Date.now()
 ) {
   updateCardsInSearchQueries(
-    localStore,
+    client,
     new Set([args.cardId]),
     (card) => cardAfterFieldUpdate(card, args, now) ?? card
   );
 }
 
 export function applyBulkUpdate(
-  localStore: OptimisticLocalStore,
+  client: QueryClient,
   { action, cardIds, folderId, fromFolderId, tags }: BulkUpdateCardsArgs,
   now = Date.now()
 ) {
-  updateCardsInSearchQueries(localStore, new Set(cardIds), (card) =>
+  updateCardsInSearchQueries(client, new Set(cardIds), (card) =>
     applyBulkActionToCard(
       card,
       action,
@@ -420,24 +429,22 @@ const listsNewestFirst = (sort: SearchFilterArgs["sort"]) =>
   sort === undefined || sort === "newest";
 
 export function addCardToSearchQueries(
-  localStore: OptimisticLocalStore,
+  client: QueryClient,
   newCard: Doc<"cards">
 ) {
   // The grid reads pages; a new card belongs on the first page of a list
   // ordered newest first, not inside a ranked search.
-  for (const { args, value } of localStore.getAllQueries(
-    api.cards.searchCardsPaginated
-  )) {
+  for (const { args, data, queryKey } of searchesIn(client)) {
+    const [first, ...rest] = data.pages;
     if (
-      value !== undefined &&
-      args.paginationOpts.cursor === null &&
+      first &&
       listsNewestFirst(args.sort) &&
       !args.searchQuery?.trim() &&
       cardMatchesSearchQuery(newCard, args)
     ) {
-      localStore.setQuery(api.cards.searchCardsPaginated, args, {
-        ...value,
-        page: [newCard, ...(value.page as Doc<"cards">[])],
+      client.setQueryData<CardPages>(queryKey, {
+        ...data,
+        pages: [{ ...first, page: [newCard, ...first.page] }, ...rest],
       });
     }
   }
@@ -453,17 +460,17 @@ const linkKeyOf = (card: Doc<"cards">) =>
   card.urlKey ?? (card.url ? (urlKey(card.url) ?? card.url) : undefined);
 
 function findSavedLink(
-  localStore: OptimisticLocalStore,
+  client: QueryClient,
   key: string
 ): Doc<"cards"> | undefined {
   const matches = (card: Doc<"cards">) =>
     card.type === "link" && !card.isDeleted && linkKeyOf(card) === key;
-  for (const { value } of localStore.getAllQueries(
-    api.cards.searchCardsPaginated
-  )) {
-    const found = (value?.page as Doc<"cards">[] | undefined)?.find(matches);
-    if (found) {
-      return found;
+  for (const { data } of searchesIn(client)) {
+    for (const page of data.pages) {
+      const found = page.page.find(matches);
+      if (found) {
+        return found;
+      }
     }
   }
   return undefined;
@@ -477,14 +484,14 @@ function findSavedLink(
  * result arrives.
  */
 export function addCaptureToSearchQueries(
-  localStore: OptimisticLocalStore,
+  client: QueryClient,
   capture: { content: string; id: Id<"cards">; now: number }
 ) {
   const { content, id, now } = capture;
   const key = bareLinkKey(content);
-  const saved = key ? findSavedLink(localStore, key) : undefined;
+  const saved = key ? findSavedLink(client, key) : undefined;
   if (!saved) {
-    addCardToSearchQueries(localStore, {
+    addCardToSearchQueries(client, {
       _id: id,
       _creationTime: now,
       userId: "",
@@ -496,8 +503,8 @@ export function addCaptureToSearchQueries(
     });
     return;
   }
-  updateCardInSearchQueries(localStore, saved._id, () => null);
-  addCardToSearchQueries(localStore, {
+  updateCardInSearchQueries(client, saved._id, () => null);
+  addCardToSearchQueries(client, {
     ...saved,
     savedAt: now,
     updatedAt: now,

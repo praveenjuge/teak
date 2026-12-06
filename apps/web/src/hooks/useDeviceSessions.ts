@@ -1,14 +1,19 @@
+import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { api } from "@teak/shared/appApi";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useReadAction } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
 import type { DeviceSession } from "../lib/securitySessions";
 
 // Actions do not subscribe: pages stay local, and a response for a
 // previous account is discarded.
 export function useDeviceSessions(identityKey: string | undefined) {
   const t = useTranslations("hooks.deviceSessions");
-  const list = useReadAction(api.securitySessions.listAuthkitSessions);
+  const list = useMutation(
+    appMutation(api.securitySessions.listAuthkitSessions, {
+      invalidates: "none",
+    })
+  ).mutateAsync;
   const activeIdentity = useRef(identityKey);
   activeIdentity.current = identityKey;
   const generation = useRef(0);

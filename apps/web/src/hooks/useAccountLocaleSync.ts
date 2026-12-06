@@ -1,10 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { isSupportedLocale, PSEUDO_LOCALE } from "@teak/i18n";
-import { api } from "@teak/shared/appApi";
 import { useEffect, useRef } from "react";
 import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";
-import { useQuery } from "@/lib/queryHooks";
+import { accountQueries } from "@/lib/queries/account";
 
 /**
  * Keeps this browser on the account's language. The account is the source of
@@ -13,7 +13,7 @@ import { useQuery } from "@/lib/queryHooks";
  * device), so it never undoes a switch whose save is still in flight.
  */
 export function useAccountLocaleSync() {
-  const preferences = useQuery(api.settings.preferences.getPreferences, {});
+  const preferences = useQuery(accountQueries.preferences()).data;
   const localeSwitch = useLocaleSwitch();
   const router = useRouter();
   const lastSeen = useRef<string | null>(null);

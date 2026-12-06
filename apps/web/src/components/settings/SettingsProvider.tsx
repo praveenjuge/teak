@@ -1,3 +1,4 @@
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
@@ -26,8 +27,9 @@ import {
   deleteAccountAndLeave,
   LEAVE_AFTER_DELETION_URL,
 } from "@/lib/accountDeletion";
+import { appMutation } from "@/lib/appQueries";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
-import { useMutation, useQuery, useReadAction } from "@/lib/queryHooks";
+import { accountQueries } from "@/lib/queries/account";
 import {
   NO_SETTINGS_DATA,
   type SettingsData,
@@ -56,7 +58,9 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
   const t = useTranslations("app.settings");
   const [loadingPlanId, setLoadingPlanId] = useState<string | null>(null);
   const checkoutOpenedRef = useRef(false);
-  const createCheckoutLink = useReadAction(api.billing.createCheckoutLink);
+  const createCheckoutLink = useMutation(
+    appMutation(api.billing.createCheckoutLink, { invalidates: "none" })
+  ).mutateAsync;
 
   useEffect(() => {
     if (!(hasPremium && checkoutOpenedRef.current)) {
@@ -138,14 +142,19 @@ function useSettingsDataToLoad(): SettingsData {
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("app.settings");
-  const deleteMyAccount = useMutation(api.accountDeletion.deleteMyAccount);
+  const deleteMyAccount = useMutation(
+    appMutation(api.accountDeletion.deleteMyAccount)
+  ).mutateAsync;
   const load = useSettingsDataToLoad();
   const inboundEmail = useQuery(
-    api.inbound.settings.getMine,
-    load.inboundEmail ? {} : "skip"
-  );
-  const enableInboundEmail = useMutation(api.inbound.settings.enable);
-  const disableInboundEmail = useMutation(api.inbound.settings.disable);
+    accountQueries.inboundEmail(load.inboundEmail ? {} : skipToken)
+  ).data;
+  const enableInboundEmail = useMutation(
+    appMutation(api.inbound.settings.enable)
+  ).mutateAsync;
+  const disableInboundEmail = useMutation(
+    appMutation(api.inbound.settings.disable)
+  ).mutateAsync;
   const language = useLanguageSetting();
 
   const settings = useSettingsController({

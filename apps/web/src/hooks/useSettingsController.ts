@@ -1,3 +1,4 @@
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { api } from "@teak/shared/appApi";
@@ -6,12 +7,9 @@ import type { Id } from "@teak/shared/model";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  useAction,
-  useMutation,
-  useQuery,
-  useReadAction,
-} from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
+import { accountQueries } from "@/lib/queries/account";
+import { dataQueries } from "@/lib/queries/data";
 import { TOAST_IDS } from "../constants/toast";
 import { reserveCheckoutTab } from "../lib/checkout-tab";
 import type { ConnectionTarget } from "../lib/securitySessions";
@@ -38,30 +36,39 @@ export function useSettingsController({
 }: UseSettingsControllerOptions) {
   const t = useTranslations("hooks.settings");
   const errors = useServerErrors();
-  const user = useQuery(api.auth.getCurrentUser);
+  const user = useQuery(accountQueries.currentUser()).data;
   const [signOutLoading, setSignOutLoading] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const createCustomerPortal = useReadAction(api.billing.createCustomerPortal);
+  const createCustomerPortal = useMutation(
+    appMutation(api.billing.createCustomerPortal, { invalidates: "none" })
+  ).mutateAsync;
   const keys = useQuery(
-    api.apiKeys.listUserApiKeys,
-    load.apiKeys ? {} : "skip"
-  );
-  const createKey = useMutation(api.apiKeys.createUserApiKey);
-  const revokeKey = useMutation(api.apiKeys.revokeUserApiKey);
-  const rotateKey = useMutation(api.apiKeys.rotateUserApiKey);
-  const revokeAllKeys = useMutation(api.apiKeys.revokeAllUserApiKeys);
+    accountQueries.apiKeys(load.apiKeys ? {} : skipToken)
+  ).data;
+  const createKey = useMutation(
+    appMutation(api.apiKeys.createUserApiKey)
+  ).mutateAsync;
+  const revokeKey = useMutation(
+    appMutation(api.apiKeys.revokeUserApiKey)
+  ).mutateAsync;
+  const rotateKey = useMutation(
+    appMutation(api.apiKeys.rotateUserApiKey)
+  ).mutateAsync;
+  const revokeAllKeys = useMutation(
+    appMutation(api.apiKeys.revokeAllUserApiKeys)
+  ).mutateAsync;
   const connectionUserId = user?._id;
   const devices = useDeviceSessions(
     load.sessions ? connectionUserId : undefined
   );
-  const revokeAuthkitSession = useAction(
-    api.securitySessions.revokeAuthkitSession
-  );
-  const revokeOtherAuthkitSessions = useAction(
-    api.securitySessions.revokeOtherAuthkitSessions
-  );
+  const revokeAuthkitSession = useMutation(
+    appMutation(api.securitySessions.revokeAuthkitSession)
+  ).mutateAsync;
+  const revokeOtherAuthkitSessions = useMutation(
+    appMutation(api.securitySessions.revokeOtherAuthkitSessions)
+  ).mutateAsync;
   // Never signs out this device: the server skips the calling session.
   const handleRevokeOtherSessions = async () => {
     const result = await revokeOtherAuthkitSessions({});
@@ -90,17 +97,22 @@ export function useSettingsController({
   );
   const activeConnectionIdentity = useRef(connectionIdentity?.cacheKey);
   activeConnectionIdentity.current = connectionIdentity?.cacheKey;
-  const disconnectConsent = useAction(api.workosConsents.disconnectConnection);
+  const disconnectConsent = useMutation(
+    appMutation(api.workosConsents.disconnectConnection)
+  ).mutateAsync;
 
   const exportState = useQuery(
-    api.dataExport.getLatestExport,
-    load.exportState ? {} : "skip"
-  );
-  const startExportMutation = useMutation(api.dataExport.startExport);
-  const cancelExportMutation = useMutation(api.dataExport.cancelExport);
-  const getExportDownloadUrl = useReadAction(
-    api.dataExport.getExportDownloadUrl
-  );
+    dataQueries.latestExport(load.exportState ? {} : skipToken)
+  ).data;
+  const startExportMutation = useMutation(
+    appMutation(api.dataExport.startExport)
+  ).mutateAsync;
+  const cancelExportMutation = useMutation(
+    appMutation(api.dataExport.cancelExport)
+  ).mutateAsync;
+  const getExportDownloadUrl = useMutation(
+    appMutation(api.dataExport.getExportDownloadUrl, { invalidates: "none" })
+  ).mutateAsync;
 
   const handleStartExport = async () => {
     captureEvent("export_started");

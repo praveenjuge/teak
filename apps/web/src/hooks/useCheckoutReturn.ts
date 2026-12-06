@@ -1,19 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import { CHECKOUT_DONE_PARAM } from "@teak/shared/polarPlans";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { appQueryKey } from "@/lib/appQueryClient";
+import { accountQueries } from "@/lib/queries/account";
 
 /** How often Plan reads the account again while it waits for Pro. */
 const POLL_MS = 2000;
 /** How long Plan waits for Pro before it stops reading. */
 const GIVE_UP_MS = 120_000;
 
-const CURRENT_USER_KEY = appQueryKey(api.auth.getCurrentUser, {});
+const CURRENT_USER_KEY = accountQueries.currentUser().queryKey;
 
 /**
  * Polar sends people back to Settings › Plan with `?checkout=success`, often

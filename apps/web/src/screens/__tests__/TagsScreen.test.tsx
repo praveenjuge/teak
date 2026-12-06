@@ -106,6 +106,8 @@ test("says the tags couldn't load once asking for them keeps failing, and Try ag
     expect(requestSummary).toHaveBeenCalledTimes(3);
   } finally {
     requestSummary.mockImplementation(async () => null);
+    // What the last write set off runs on the fake clock before it goes.
+    await act(settle);
     jest.useRealTimers();
   }
 });

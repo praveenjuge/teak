@@ -1,9 +1,5 @@
 import { jest, mock } from "bun:test";
-import {
-  hashKey,
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query";
+import { hashKey, QueryClientProvider } from "@tanstack/react-query";
 import {
   APP_API_FUNCTIONS,
   type AppApiFunctionName,
@@ -35,15 +31,15 @@ const nameOf = (fn: unknown): string =>
  */
 export async function createAppTransport() {
   const realAppApi = await import("@/lib/appApi");
-  const client = new QueryClient({
-    defaultOptions: {
-      // As the app's cache: an answer is never fresh, so a screen that
-      // mounts reads again.
-      queries: { retry: false, staleTime: 0 },
-      mutations: { retry: false },
-    },
+  const { makeQueryClient } = await import("@/lib/appQueryClient");
+  // The app's own cache and policies, without retries.
+  const client = makeQueryClient();
+  const defaults = client.getDefaultOptions();
+  client.setDefaultOptions({
+    ...defaults,
+    queries: { ...defaults.queries, retry: false },
   });
-  const defaults = new Map<string, unknown>();
+  const seeds = new Map<string, unknown>();
   // A reply is the server's answer from then on (see `reply`): the newest
   // that matches a read wins. An error only fails the reads waiting for it.
   const rules: {
@@ -68,8 +64,8 @@ export async function createAppTransport() {
     }
     requests.push({ path, args });
     const rule = ruleFor(path, args);
-    if (rule || defaults.has(path)) {
-      const value = rule ? rule.result : defaults.get(path);
+    if (rule || seeds.has(path)) {
+      const value = rule ? rule.result : seeds.get(path);
       return value instanceof Error
         ? Promise.reject(value)
         : Promise.resolve(value);
@@ -153,7 +149,7 @@ export async function createAppTransport() {
     /** Forgets every answer, call and waiting read, for the next test. */
     reset: () => {
       client.clear();
-      defaults.clear();
+      seeds.clear();
       rules.length = 0;
       requests.length = 0;
       calls.length = 0;
@@ -161,7 +157,7 @@ export async function createAppTransport() {
       invoke = async () => null;
     },
     seed: (path: string, result: unknown) => {
-      defaults.set(path, result);
+      seeds.set(path, result);
     },
     /**
      * Waits until answered queries, and what they set off (an effect's write,

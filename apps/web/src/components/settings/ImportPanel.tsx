@@ -1,3 +1,4 @@
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import type { englishMessages, TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
@@ -31,12 +32,8 @@ import {
   Upload,
   X,
 } from "vadivam-react";
-import {
-  useAction,
-  useMutation,
-  useQuery,
-  useReadAction,
-} from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
+import { dataQueries } from "@/lib/queries/data";
 import { isAbortError } from "@/lib/upload/transport";
 import { useServerErrors } from "../../hooks/useServerErrors";
 import { cn } from "../../lib/utils";
@@ -371,13 +368,25 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
       error,
       error instanceof Error ? error.message : fallback
     );
-  const createUpload = useAction(api.importUpload.createImportUpload);
-  const resumeUpload = useAction(api.importUpload.resumeImportUpload);
-  const completeUpload = useAction(api.importUpload.completeImportUpload);
-  const recordPart = useMutation(api.dataImport.recordImportPart);
-  const cancelImport = useAction(api.importUpload.cancelImport);
-  const getReportUrl = useReadAction(api.importUpload.getImportReportUrl);
-  const latest = useQuery(api.dataImport.getLatestImport);
+  const createUpload = useMutation(
+    appMutation(api.importUpload.createImportUpload)
+  ).mutateAsync;
+  const resumeUpload = useMutation(
+    appMutation(api.importUpload.resumeImportUpload)
+  ).mutateAsync;
+  const completeUpload = useMutation(
+    appMutation(api.importUpload.completeImportUpload)
+  ).mutateAsync;
+  const recordPart = useMutation(
+    appMutation(api.dataImport.recordImportPart)
+  ).mutateAsync;
+  const cancelImport = useMutation(
+    appMutation(api.importUpload.cancelImport)
+  ).mutateAsync;
+  const getReportUrl = useMutation(
+    appMutation(api.importUpload.getImportReportUrl, { invalidates: "none" })
+  ).mutateAsync;
+  const latest = useQuery(dataQueries.latestImport()).data;
   const [source, setSource] = useState<ImportMode>("bookmarks");
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -395,11 +404,12 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
   const terminalFailure = finishedJob ? describeFailure(finishedJob, t) : null;
 
   const failureSamples = useQuery(
-    api.dataImport.getImportFailureSamples,
-    job && !isActive(job.status) && job.failedCount > 0
-      ? { jobId: job.id }
-      : "skip"
-  );
+    dataQueries.importFailures(
+      job && !isActive(job.status) && job.failedCount > 0
+        ? { jobId: job.id }
+        : skipToken
+    )
+  ).data;
 
   useEffect(() => {
     if (!(latest && latest.id === observedImportIdRef.current)) {

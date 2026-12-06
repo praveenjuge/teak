@@ -1,6 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
 import type { Id } from "@teak/shared/model";
 import {
   createContext,
@@ -18,7 +18,8 @@ import { useCanCreateCard } from "@/hooks/useCanCreateCard";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { readComposerDraft, storeComposerDraft } from "@/lib/composerDraft";
 import { focusNewNoteComposer } from "@/lib/keyboardShortcuts";
-import { useQuery } from "@/lib/queryHooks";
+import { accountQueries } from "@/lib/queries/account";
+import { cardQueries } from "@/lib/queries/cards";
 import { linkPasteToast } from "./linkPasteToast";
 
 export interface PasteJob {
@@ -92,9 +93,11 @@ function LinkPasteProgressToast({
 }) {
   const t = useTranslations("forms.pasteLinks");
   const tLimits = useTranslations("forms.limits");
-  const progress = useQuery(api.card.pasteLinks.getLinkPaste, {
-    jobId: job.jobId,
-  });
+  const progress = useQuery(
+    cardQueries.linkPaste({
+      jobId: job.jobId,
+    })
+  ).data;
   const finishedRef = useRef<boolean>(false);
 
   useEffect(() => {
@@ -135,7 +138,7 @@ function LinkPasteProgressToast({
 }
 
 export function ComposerProvider({ children }: { children: ReactNode }) {
-  const authUser = useQuery(api.auth.getAuthUser);
+  const authUser = useQuery(accountQueries.authUser()).data;
   const accountId = authUser?._id ?? null;
   const accountIdRef = useRef(accountId);
   accountIdRef.current = accountId;

@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { api } from "@teak/shared/appApi";
@@ -5,7 +6,7 @@ import type { Id } from "@teak/shared/model";
 import { toThumbnailMimeType } from "@teak/shared/thumbnails";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useAction, useMutation } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
 import {
   uploadAttemptTimeoutMs,
   uploadWithTransientRetry,
@@ -32,17 +33,17 @@ export function useLinkThumbnail(
   const tc = useTranslations("common");
   const errors = useTranslations("errors");
   const createUploadUrl = useMutation(
-    api.card.thumbnailOverride.createThumbnailUploadUrl
-  );
-  const setLinkThumbnail = useAction(
-    api.card.thumbnailOverride.setLinkThumbnail
-  );
+    appMutation(api.card.thumbnailOverride.createThumbnailUploadUrl)
+  ).mutateAsync;
+  const setLinkThumbnail = useMutation(
+    appMutation(api.card.thumbnailOverride.setLinkThumbnail)
+  ).mutateAsync;
   const resetLinkThumbnail = useMutation(
-    api.card.thumbnailOverride.resetLinkThumbnail
-  );
+    appMutation(api.card.thumbnailOverride.resetLinkThumbnail)
+  ).mutateAsync;
   const undoThumbnailChange = useMutation(
-    api.card.thumbnailOverride.undoThumbnailChange
-  );
+    appMutation(api.card.thumbnailOverride.undoThumbnailChange)
+  ).mutateAsync;
   const [active, setActive] = useState<{
     cardId: string;
     previewUrl?: string;

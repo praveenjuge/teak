@@ -1,5 +1,5 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import type { Id } from "@teak/shared/model";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +22,7 @@ import {
 import { Kbd } from "@/components/ui/kbd";
 import { keyName } from "@/lib/appCommands";
 import { isTypingTarget, REVISIT_KEYS } from "@/lib/keyboardShortcuts";
-import { useQuery } from "@/lib/queryHooks";
+import { cardQueries } from "@/lib/queries/cards";
 import {
   REVISIT_DECK_SIZE,
   type RevisitCard,
@@ -192,9 +192,8 @@ export function RevisitDeck({
   const kbd = (chunks: ReactNode) => <Kbd>{chunks}</Kbd>;
   const snapshot = deck.current;
   const live = useQuery(
-    api.cards.getCard,
-    snapshot ? { id: snapshot._id as Id<"cards"> } : "skip"
-  ) as RevisitCard | null | undefined;
+    cardQueries.card(snapshot ? { id: snapshot._id as Id<"cards"> } : skipToken)
+  ).data as RevisitCard | null | undefined;
   const card = snapshot && live?._id === snapshot._id ? live : snapshot;
 
   const contentRef = useRef<HTMLDivElement>(null);

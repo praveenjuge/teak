@@ -1,3 +1,4 @@
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import type { FunctionResult } from "@teak/shared/appApi";
 import { api } from "@teak/shared/appApi";
@@ -16,9 +17,10 @@ import {
 import { AppLoading } from "@/components/app-shell/AppLoading";
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/useSignOut";
+import { appMutation } from "@/lib/appQueries";
 import { readAuthMethod } from "@/lib/auth-method";
 import { signInPath } from "@/lib/authUrls";
-import { useMutation, useQuery } from "@/lib/queryHooks";
+import { accountQueries } from "@/lib/queries/account";
 import { StatusScreen } from "../StatusScreen";
 import { useAppAuth } from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
@@ -59,8 +61,8 @@ export function WorkosAuthBoundary({
   const { error: tokenError, refresh } = useAccessToken();
   const auth = useAppAuth();
   const ensureWithSignup = useMutation(
-    api.workosBootstrap.ensureUserWithSignup
-  );
+    appMutation(api.workosBootstrap.ensureUserWithSignup)
+  ).mutateAsync;
   const identity = user ? `${user.id}:${sessionId ?? ""}` : null;
   const established = useRef(identity);
   if (established.current === null && identity) {
@@ -76,9 +78,8 @@ export function WorkosAuthBoundary({
   const awaitingToken =
     auth.isLoading && !loading && identity !== null && !changed;
   const profile = useQuery(
-    api.auth.getAuthUser,
-    signedIn || awaitingToken ? {} : "skip"
-  );
+    accountQueries.authUser(signedIn || awaitingToken ? {} : skipToken)
+  ).data;
   const openEarly = awaitingToken && Boolean(profile);
   const [owner, setOwner] = useState<{
     identity: string;

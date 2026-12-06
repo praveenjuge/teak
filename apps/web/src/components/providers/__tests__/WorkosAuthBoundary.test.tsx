@@ -25,7 +25,7 @@ mock.module("@workos/authkit-tanstack-react-start/client", () => ({
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { QuerySeedsProvider } = await import("@/lib/queryHooks");
+const { accountQueries } = await import("@/lib/queries/account");
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { AppAuthProvider } = await import("../AppDataProvider");
 const { WorkosAuthBoundary } = await import("../WorkosAuthBoundary");
@@ -46,7 +46,7 @@ afterEach(async () => {
   container.remove();
   accessToken.error = undefined;
   accessToken.refresh = undefined;
-  seeds = [];
+  transport.client.clear();
 });
 afterAll(async () => {
   await GlobalRegistrator.unregister();
@@ -59,9 +59,11 @@ const useSignedIn = () => ({
   fetchAccessToken,
 });
 
-let seeds: { args: object; name: string; value: unknown }[] = [];
 const serverProfile = (value: unknown) => {
-  seeds = [{ name: "auth:getAuthUser", args: {}, value }];
+  transport.client.setQueryData(
+    accountQueries.authUser().queryKey,
+    value as never
+  );
 };
 
 // The backend answering is the session token arriving: until then the app
@@ -84,11 +86,9 @@ async function mount(authOf = useSignedIn, { backendAnswers = true } = {}) {
 const tree = () => (
   <transport.Provider>
     <AppAuthProvider value={authState}>
-      <QuerySeedsProvider seeds={seeds as never}>
-        <WorkosAuthBoundary loading={<p>App frame</p>}>
-          <p>Vault open</p>
-        </WorkosAuthBoundary>
-      </QuerySeedsProvider>
+      <WorkosAuthBoundary loading={<p>App frame</p>}>
+        <p>Vault open</p>
+      </WorkosAuthBoundary>
     </AppAuthProvider>
   </transport.Provider>
 );

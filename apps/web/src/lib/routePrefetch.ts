@@ -1,100 +1,59 @@
-import { api } from "@teak/shared/appApi";
+import type { QueryClient } from "@tanstack/react-query";
+import { getQueryClient } from "./appQueryClient";
 import {
-  appPagesKey,
-  appQueryKey,
-  getQueryClient,
-  nextPageParam,
-  type PageParam,
-  type PageResult,
-  readAppFunction,
-} from "./appQueryClient";
-import { type FirstLoadQuery, firstLoadQueries } from "./firstLoadQueries";
-import { type FolderSummary, folderIdForPath } from "./folders";
+  type FirstLoadQuery,
+  firstLoadQueries,
+  readsPages,
+} from "./firstLoadQueries";
+import { folderIdForPath } from "./folders";
+import { folderQueries } from "./queries/folders";
 
 // A prefetch skips a query it read this recently: hovering a link, then
 // following it, runs the loader twice.
 const PREFETCH_FRESH_MS = 5000;
 
 /** Starts one query (or a paginated one's first page) in the shared cache. */
-function prefetch({ query, args }: FirstLoadQuery): Promise<void> {
-  const client = getQueryClient();
-  const name = query;
-  const { paginationOpts, ...rest } = args as Record<string, unknown> & {
-    paginationOpts?: PageParam;
-  };
-  if (paginationOpts) {
-    const key = appPagesKey(name, rest);
-    return client
-      .prefetchInfiniteQuery({
-        queryKey: key,
-        queryFn: ({ pageParam }) =>
-          readAppFunction<PageResult>(client, key, name, {
-            ...rest,
-            paginationOpts: pageParam,
-          }),
-        initialPageParam: {
-          cursor: null,
-          numItems: paginationOpts.numItems,
-        } as PageParam,
-        getNextPageParam: nextPageParam(paginationOpts.numItems),
+const prefetch = (client: QueryClient) => (query: FirstLoadQuery) =>
+  readsPages(query)
+    ? client.prefetchInfiniteQuery({
+        ...query,
         staleTime: PREFETCH_FRESH_MS,
-      })
-      .catch(() => undefined);
-  }
-  const key = appQueryKey(name, args);
-  return client
-    .prefetchQuery({
-      queryKey: key,
-      queryFn: () => readAppFunction(client, key, name, args),
-      staleTime: PREFETCH_FRESH_MS,
-    })
-    .catch(() => undefined);
-}
-
-const LIST_FOLDERS = api.folders.listFolders;
+      } as never)
+    : client.prefetchQuery({ ...query, staleTime: PREFETCH_FRESH_MS } as never);
 
 /** Starts a page's first queries in the shared cache, before it renders. */
-export function prefetchFirstQueries(url: URL): Promise<void> {
-  const queries = firstLoadQueries(url, { folders: loadedFolders() });
-  const started = queries.map(prefetch);
-  const foldersAt = queries.findIndex(({ query }) => query === LIST_FOLDERS);
-  if (!folderIdForPath(url.pathname) || loadedFolders().length > 0) {
-    return Promise.all(started).then(() => undefined);
+export async function prefetchFirstQueries(url: URL): Promise<void> {
+  const client = getQueryClient();
+  const folders = client.getQueryData(folderQueries.list().queryKey);
+  const queries = firstLoadQueries(url, { folders });
+  const started = queries.map(prefetch(client));
+  if (!folderIdForPath(url.pathname) || folders) {
+    await Promise.all(started);
+    return;
   }
   // A manual folder's cards are known only once the folders say its kind,
   // as the server's seeds wait for them too.
-  const known = new Set(queries.map(firstLoadKey));
-  const afterFolders = (started[foldersAt] ?? Promise.resolve()).then(() =>
-    Promise.all(
-      firstLoadQueries(url, { folders: loadedFolders() })
-        .filter((next) => !known.has(firstLoadKey(next)))
-        .map(prefetch)
-    )
-  );
-  return Promise.all([...started, afterFolders]).then(() => undefined);
-}
-
-const firstLoadKey = ({ query, args }: FirstLoadQuery) =>
-  JSON.stringify([query, args]);
-
-function loadedFolders(): readonly Pick<FolderSummary, "_id" | "kind">[] {
-  return (
-    getQueryClient().getQueryData<FolderSummary[]>(
-      appQueryKey(api.folders.listFolders, {})
-    ) ?? []
-  );
+  const loaded = await client
+    .ensureQueryData(folderQueries.list())
+    .catch(() => undefined);
+  // The queries already started are fresh, so prefetching them again is a
+  // no-op.
+  await Promise.all([
+    ...started,
+    ...firstLoadQueries(url, { folders: loaded }).map(prefetch(client)),
+  ]);
 }
 
 // The page's own queries start as this module loads, before React renders.
 if (typeof window !== "undefined") {
-  void prefetchFirstQueries(new URL(window.location.href));
+  prefetchFirstQueries(new URL(window.location.href)).catch(() => undefined);
 }
 
 /** Starts the queries a page loads first, before it renders. */
 export function prewarmRouteQueries(href: string) {
   const url = new URL(href, window.location.href);
   if (url.origin === window.location.origin) {
-    void prefetchFirstQueries(url);
+    prefetchFirstQueries(url).catch(() => undefined);
   }
 }
 

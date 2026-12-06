@@ -1,9 +1,10 @@
+import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { api } from "@teak/shared/appApi";
 import type { Id } from "@teak/shared/model";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useMutation } from "@/lib/queryHooks";
+import { appMutation } from "@/lib/appQueries";
 import { getReprocessErrorMessage } from "../lib/reprocessError";
 import { useServerErrors } from "./useServerErrors";
 
@@ -12,7 +13,9 @@ export function useReprocessCard() {
   const tl = useTranslations("lib.reprocess");
   const errors = useTranslations("errors");
   const serverErrors = useServerErrors();
-  const reprocessCard = useMutation(api.cards.reprocessCard);
+  const reprocessCard = useMutation(
+    appMutation(api.cards.reprocessCard)
+  ).mutateAsync;
   const inFlight = useRef(new Set<string>());
   const [pendingCardId, setPendingCardId] = useState<string | null>(null);
 

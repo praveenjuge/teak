@@ -1,5 +1,5 @@
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { api } from "@teak/shared/appApi";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useEffect } from "react";
 import {
@@ -14,7 +14,7 @@ import {
 import { useSettings } from "@/components/settings/SettingsProvider";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { useCheckoutReturn } from "@/hooks/useCheckoutReturn";
-import { useQuery } from "@/lib/queryHooks";
+import { accountQueries } from "@/lib/queries/account";
 
 export function SettingsPage() {
   const { inboundEmail, language, settings } = useSettings();
@@ -48,9 +48,10 @@ export function PlanPage() {
   const billingEnabled = useBillingEnabled();
   const navigate = useNavigate();
   const subscription = useQuery(
-    api.billing.getSubscriptionStatus,
-    billingEnabled && settings.hasPremium ? {} : "skip"
-  );
+    accountQueries.subscription(
+      billingEnabled && settings.hasPremium ? {} : skipToken
+    )
+  ).data;
   const finishingUpgrade = useCheckoutReturn(settings.hasPremium);
   useEffect(() => {
     if (!billingEnabled) {

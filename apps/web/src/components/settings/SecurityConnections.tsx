@@ -1,9 +1,14 @@
+import {
+  type UseInfiniteQueryResult,
+  useInfiniteQuery,
+} from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
+import type { api } from "@teak/shared/appApi";
 import { useState } from "react";
 import { AppWindow, Laptop, Smartphone, type VadivamIcon } from "vadivam-react";
-import { usePaginatedQuery } from "@/lib/queryHooks";
+import { type PageItem, pageItems } from "@/lib/appQueries";
+import { accountQueries } from "@/lib/queries/account";
 import type { ConnectionTarget, DeviceSession } from "@/lib/securitySessions";
 import { RetryableQueryBoundary } from "../feedback/RetryableQueryBoundary";
 import { Button } from "../ui/button";
@@ -426,15 +431,21 @@ function WorkosApps({
 }) {
   const t = useTranslations("settings.connections");
   const locale = useIntlLocale();
-  const connections = usePaginatedQuery(
-    api.workosConsents.listConnections,
-    retryKey ? { retryKey } : {},
-    { initialNumItems: 25 }
-  );
-  if (connections.status === "LoadingFirstPage") {
+  const {
+    data: connections,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  }: UseInfiniteQueryResult<
+    PageItem<typeof api.workosConsents.listConnections>[]
+  > = useInfiniteQuery({
+    ...accountQueries.connections(retryKey ? { retryKey } : {}),
+    select: pageItems,
+  });
+  if (connections === undefined) {
     return <SettingsListSkeleton label={t("loadingApps")} rows={1} />;
   }
-  const rows = connections.results.map((connection) => ({
+  const rows = connections.map((connection) => ({
     id: connection.consentId,
     name: connection.name,
     detail: t("connected", {
@@ -454,23 +465,21 @@ function WorkosApps({
         tone="indigo"
         verb={t("disconnect")}
       />
-      {rows.length === 0 && connections.status === "Exhausted" ? (
+      {rows.length === 0 && !hasNextPage ? (
         <SettingsEmptyState>{t("noApps")}</SettingsEmptyState>
       ) : null}
-      {connections.status === "Exhausted" ? null : (
+      {hasNextPage ? (
         <Button
           className="h-11 w-full rounded-none text-muted-foreground"
-          disabled={connections.status === "LoadingMore"}
-          onClick={() => connections.loadMore(25)}
+          disabled={isFetchingNextPage}
+          onClick={() => {
+            fetchNextPage().catch(() => undefined);
+          }}
           variant="ghost"
         >
-          {connections.status === "LoadingMore" ? (
-            <Spinner />
-          ) : (
-            t("showMoreApps")
-          )}
+          {isFetchingNextPage ? <Spinner /> : t("showMoreApps")}
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }
