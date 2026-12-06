@@ -852,16 +852,16 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: "Set by the auth-runtime Playwright config: its specs route every request to fixtures and need no local stack.",
   }),
-  spec("CONVEX_AGENT_MODE", {
+  spec("TEAK_DEV_CONTAINERS", {
     owners: ["teak-repo"],
     targets: ["repo"],
     profiles: ["local", "e2e"],
     secret: false,
     validation: "enum",
-    allowedValues: ["anonymous"],
-    providers: ["shell", "workflow"],
+    allowedValues: ["0", "1"],
+    providers: ["shell"],
     required: false,
-    note: "Explicit Convex CLI mode for isolated anonymous local development and smoke checks.",
+    note: "The local stack's Containers (scripts/dev/local-stack/stack.ts): 1 runs them where Docker can't report Rosetta (Apple silicon), 0 turns them off. Unset, they run on x86-64 Docker only.",
   }),
   spec("TURBO_TOKEN", {
     owners: ["teak-repo"],
