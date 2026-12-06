@@ -29,6 +29,12 @@ export { MAX_SHUFFLE_SEED } from "./search/shuffle";
 export type PublicApiMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
 
 export interface PublicApiOperationSpec {
+  /**
+   * `session`: only a person signed in to a Teak app (an AuthKit session
+   * token) may call it, never an API key or Connect token. Account changes
+   * such as API keys, sessions, billing and deletion are this kind.
+   */
+  readonly access?: "session";
   /** Whether the operation reads a JSON request body. */
   readonly body?: true;
   readonly method: PublicApiMethod;
@@ -493,6 +499,7 @@ export const CARD_LIST_PARAM_NAMES = Object.keys(
 
 /** Every `code` an API error body can carry. */
 export const PUBLIC_API_ERROR_CODES = [
+  "ACCOUNT_UNAVAILABLE",
   "BAD_REQUEST",
   "CARD_LIMIT_REACHED",
   "CONFLICT",
@@ -521,6 +528,7 @@ export const PUBLIC_API_ERROR_CODES = [
   "RATE_LIMITED",
   "RULE_LIMIT",
   "SERVICE_UNAVAILABLE",
+  "SESSION_REQUIRED",
   "SMART_FOLDER",
   "TYPE_MISMATCH",
   "UNAUTHORIZED",

@@ -29,6 +29,8 @@ export type ReadCall =
       kind: "v1";
       operationId: PublicApiOperationId;
       params: Record<string, string>;
+      /** A Teak app's signed-in caller; null for a key or Connect token. */
+      session: SessionCaller | null;
       teakUserId: string;
       url: string;
     };
@@ -70,7 +72,7 @@ export const serveRead = async (
   const ctx: ReadContext = {
     ...base,
     requestUrl: call.url,
-    session: null,
+    session: call.session,
     teakUserId: call.teakUserId,
   };
   return await runV1Read(read, ctx, {

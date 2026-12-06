@@ -4,12 +4,14 @@ import {
 } from "@teak/shared/appApiContract";
 import {
   matchPublicApiOperation,
+  PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
+  type PublicApiOperationSpec,
 } from "@teak/shared/publicApiContract";
 import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
-import type { JWTPayload } from "jose";
+import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { isBootstrapFunction, serveBootstrap } from "../auth/bootstrap";
 import { serveOAuthDisconnect } from "../auth/oauthDisconnect";
@@ -31,9 +33,9 @@ import { gatewayHeaders, respond } from "./v1/envelope";
 // and GET, and the card writes (src/writes), each answered by its port
 // inside the caller's vault. A function the backend doesn't serve answers 501.
 //
-// `/v1` takes API keys, checked against D1, and WorkOS Connect tokens
-// (src/auth/v1Caller.ts). The MCP server (src/mcp) runs its tool calls
-// through `serveV1Operation`, as its caller.
+// `/v1` takes API keys, checked against D1, WorkOS Connect tokens and the
+// Teak apps' AuthKit session tokens (src/auth/v1Caller.ts). The MCP server
+// (src/mcp) runs its tool calls through `serveV1Operation`, as its caller.
 
 interface ReadEnv {
   Bindings: Env;
@@ -78,7 +80,7 @@ const sessionCaller = async (
       }
     : null;
 
-export const readRoutes = () => {
+export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
   const routes = new Hono<ReadEnv>();
 
   // CORS preflights, answered as `appApi/http.ts` and `v1CorsPreflight` do.
@@ -184,7 +186,9 @@ export const readRoutes = () => {
     if (!servesV1Operation(call)) {
       return v1Answer(501, notServedBody(match.operationId));
     }
-    const caller = await authorizeV1(c.env, c.req.raw);
+    const caller = await authorizeV1(c.env, c.req.raw, "api", {
+      keySet: keySet(c.env),
+    });
     if (!("teakUserId" in caller)) {
       // A credential that didn't check out spends the shared limit.
       const limited =
@@ -192,9 +196,14 @@ export const readRoutes = () => {
       const answer = limited ?? caller;
       return v1Answer(answer.status, answer.body, answer.headers);
     }
-    const limited = await limitApiRequest(c.env, c.req.raw, caller);
-    if (limited) {
-      return v1Answer(limited.status, limited.body, limited.headers);
+    // A Teak app's own calls are limited as the app API's are, by the
+    // vault's write limits; the per-credential request limit is for keys
+    // and Connect clients.
+    if (!caller.session) {
+      const limited = await limitApiRequest(c.env, c.req.raw, caller);
+      if (limited) {
+        return v1Answer(limited.status, limited.body, limited.headers);
+      }
     }
     return await serveV1Operation(c.env, caller, call);
   });
@@ -229,6 +238,17 @@ export const serveV1Operation = async (
   if (!servesV1Operation(call)) {
     return v1Answer(501, notServedBody(call.operationId));
   }
+  if (
+    (PUBLIC_API_OPERATIONS[call.operationId] as PublicApiOperationSpec)
+      .access === "session" &&
+    !caller.session
+  ) {
+    return v1Answer(403, {
+      code: "SESSION_REQUIRED",
+      error:
+        "Sign in to a Teak app to do this; API keys and connected apps can't",
+    });
+  }
   const vault = vaultFor(env, caller.teakUserId);
   if (call.method !== "GET") {
     return fromReadResponse(
@@ -239,6 +259,7 @@ export const serveV1Operation = async (
         idempotencyKey: call.idempotencyKey,
         operationId: call.operationId,
         params: call.params,
+        session: caller.session,
         teakUserId: caller.teakUserId,
         url: call.url,
       })
@@ -249,6 +270,7 @@ export const serveV1Operation = async (
       kind: "v1",
       operationId: call.operationId,
       params: call.params,
+      session: caller.session,
       teakUserId: caller.teakUserId,
       url: call.url,
     })

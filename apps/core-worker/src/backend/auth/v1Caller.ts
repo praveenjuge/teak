@@ -1,6 +1,14 @@
+import type { CardChangeSource } from "@teak/shared/analytics";
 import { bearerCredentialKind, parseBearer } from "@teak/shared/bearer";
+import {
+  TEAK_CLIENT_HEADER,
+  TEAK_CLIENT_SOURCES,
+  type TeakClientSource,
+} from "@teak/shared/publicApiHeaders";
+import { workosIssuer } from "@teak/shared/workosApi";
 import type { WorkosResource } from "@teak/shared/workosConnectTokens";
 import { drizzle } from "drizzle-orm/d1";
+import { decodeJwt, type JWTVerifyGetKey } from "jose";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
@@ -11,18 +19,34 @@ import {
   validateKey,
 } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
-import type { GlobalDb } from "../reads/context";
+import type { GlobalDb, SessionCaller } from "../reads/context";
+import { resolveSessionOwner } from "../reads/session";
 import { checkConnectToken } from "./connect";
+import { verifyWorkosSessionClaims } from "./workosSession";
 
 // Who a `/v1` or `/mcp` request is for (`publicApi/http/auth.ts`). An API
 // key is checked against the hashes in D1 `api_keys` (src/global/apiKeys.ts):
 // a key that is live, a live secret key with full access, of an owner who is
 // live. A WorkOS Connect (OAuth) token is checked for the resource it was
-// asked for, `api` or `mcp` (src/auth/connect.ts). The per-owner and
+// asked for, `api` or `mcp` (src/auth/connect.ts). A Teak app's AuthKit
+// session token (src/auth/workosSession.ts) works on `api` too: it is the
+// one credential the session-only operations take. The per-owner and
 // invalid-credential rate limits are charged by the caller.
 
 /** The client behind a public API call: `cardSourceForCaller`. */
-export type ApiCardSource = "api" | "mcp" | "cli" | "raycast" | "extension";
+export type ApiCardSource =
+  | "api"
+  | "mcp"
+  | "cli"
+  | "raycast"
+  | "extension"
+  | TeakClientSource;
+
+/** How card-change analytics names a caller: the Teak apps are all `app`. */
+export const changeSourceFor = (source: ApiCardSource): CardChangeSource =>
+  (TEAK_CLIENT_SOURCES as readonly string[]).includes(source)
+    ? "app"
+    : (source as CardChangeSource);
 
 export interface V1Caller {
   cardSource: ApiCardSource;
@@ -32,6 +56,8 @@ export interface V1Caller {
    * (`workosRateLimitKey`) for a Connect token.
    */
   rateLimitKey: string;
+  /** A Teak app's signed-in person; null for an API key or Connect token. */
+  session: SessionCaller | null;
   teakUserId: string;
 }
 
@@ -95,14 +121,95 @@ export const usableKeyOwner = async (
     : null;
 };
 
+/** Whether a JWT claims AuthKit's issuer: a Teak app's session token. */
+const claimsSessionIssuer = (token: string, clientId: string): boolean => {
+  try {
+    return decodeJwt(token).iss === workosIssuer(clientId);
+  } catch {
+    return false;
+  }
+};
+
+/** The app a session call names, or `web`. */
+const clientSource = (request: Request): TeakClientSource => {
+  const named = request.headers.get(TEAK_CLIENT_HEADER)?.trim().toLowerCase();
+  return (
+    TEAK_CLIENT_SOURCES.find((source) => source === named) ?? ("web" as const)
+  );
+};
+
+/**
+ * A Teak app's signed-in caller, or its refusal: the session token checks
+ * out and its WorkOS user maps to a live Teak account. WorkOS keys that
+ * can't be read answer 503: not the caller's fault.
+ */
+const authorizeSession = async (
+  env: Env,
+  request: Request,
+  token: string,
+  keySet: JWTVerifyGetKey
+): Promise<V1Caller | V1Refusal> => {
+  let verified: Awaited<ReturnType<typeof verifyWorkosSessionClaims>>;
+  try {
+    verified = await verifyWorkosSessionClaims(token, {
+      clientId: env.WORKOS_CLIENT_ID,
+      keySet,
+    });
+  } catch (error) {
+    console.error("[auth] AuthKit keys unavailable", error);
+    return refusal(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "Sign-in can't be checked right now"
+    );
+  }
+  if (!verified) {
+    return refusal(401, "UNAUTHORIZED", "Invalid or expired access token");
+  }
+  const owner = await resolveSessionOwner(
+    drizzle(env.GLOBAL_DB, { schema: globalSchema }),
+    verified.session.workosUserId,
+    verified.session.emailVerified
+  );
+  const session: SessionCaller = {
+    ...verified.session,
+    claims: verified.claims,
+    owner,
+  };
+  if (owner.status !== "ok") {
+    return {
+      status: 403,
+      body: {
+        code: "ACCOUNT_UNAVAILABLE",
+        error: "This sign-in has no Teak account it can use",
+        reason: owner.reason,
+      },
+      headers: {},
+    };
+  }
+  return {
+    cardSource: clientSource(request),
+    rateLimitKey: `session:${owner.teakUserId}`,
+    session,
+    teakUserId: owner.teakUserId,
+  };
+};
+
+export interface AuthorizeOptions {
+  /** AuthKit's signing keys, for session tokens; tests pass their own. */
+  keySet?: JWTVerifyGetKey;
+}
+
 /**
  * The caller of `request` for `resource` (`withAuthorizedUser`), or its
- * refusal: an API key from D1, or a Connect token.
+ * refusal: an API key from D1, a Connect token, or on `api` a Teak app's
+ * AuthKit session token.
  */
 export const authorizeV1 = async (
   env: Env,
   request: Request,
-  resource: WorkosResource = "api"
+  resource: WorkosResource = "api",
+  { keySet }: AuthorizeOptions = {}
 ): Promise<V1Caller | V1Refusal> => {
   const token = parseBearer(request.headers.get("Authorization"));
   const kind = bearerCredentialKind(token);
@@ -116,6 +223,14 @@ export const authorizeV1 = async (
   if (kind === "malformed") {
     return INVALID_API_KEY();
   }
+  if (
+    kind === "workos_connect" &&
+    resource === "api" &&
+    keySet &&
+    claimsSessionIssuer(token, env.WORKOS_CLIENT_ID)
+  ) {
+    return await authorizeSession(env, request, token, keySet);
+  }
   if (kind === "workos_connect") {
     const checked = await checkConnectToken(
       env,
@@ -127,6 +242,7 @@ export const authorizeV1 = async (
       return {
         cardSource: cardSourceFor(env, checked.clientId, resource),
         rateLimitKey: `workos:${checked.clientId}:${checked.teakUserId}`,
+        session: null,
         teakUserId: checked.teakUserId,
       };
     }
@@ -139,6 +255,7 @@ export const authorizeV1 = async (
     return {
       cardSource: cardSourceFor(env, undefined, resource),
       rateLimitKey: `component:${owner.keyId}`,
+      session: null,
       teakUserId: owner.teakUserId,
     };
   }

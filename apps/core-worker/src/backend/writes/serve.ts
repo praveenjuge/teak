@@ -35,6 +35,8 @@ export type WriteCall =
       kind: "v1";
       operationId: PublicApiOperationId;
       params: Record<string, string>;
+      /** A Teak app's signed-in caller; null for a key or Connect token. */
+      session: SessionCaller | null;
       teakUserId: string;
       url: string;
     }
@@ -112,7 +114,7 @@ export const serveWrite = async (
     read: {
       ...prepare,
       requestUrl: call.url,
-      session: null,
+      session: call.session,
       vault: stores.vault,
     },
     stores,

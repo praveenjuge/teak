@@ -194,7 +194,7 @@ export const createApp = ({
   app.route("/", mcpRoutes());
 
   // Registered last: `/v1/*` would otherwise catch the routes above.
-  app.route("/", readRoutes());
+  app.route("/", readRoutes(keySet));
 
   app.notFound((c) => c.json(errorBody("NOT_FOUND", "No such route"), 404));
   app.onError((error, c) => {

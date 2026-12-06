@@ -19,7 +19,7 @@ import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiLimits";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
 import { eq } from "drizzle-orm";
-import type { ApiCardSource } from "../../auth/v1Caller";
+import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
 import { reprocessCardForUser } from "../../background/processing/reprocess";
 import { createUploadedCardForV1 } from "../../background/uploads/cards";
 import { accountStorageObjects } from "../../global/schema";
@@ -429,7 +429,7 @@ const updateCard: V1Write = async (call) => {
       updateCardField(
         ctx,
         { cardId: card._id, field: patch.isArchived ? "archive" : "unarchive" },
-        { source: call.cardSource }
+        { source: changeSourceFor(call.cardSource) }
       );
     }
     if (patch.folderIds !== undefined) {
@@ -468,7 +468,7 @@ const deleteCard: V1Write = async (call) => {
       updateCardField(
         ctx,
         { cardId: card._id, field: "delete" },
-        { source: call.cardSource }
+        { source: changeSourceFor(call.cardSource) }
       );
     }
   });

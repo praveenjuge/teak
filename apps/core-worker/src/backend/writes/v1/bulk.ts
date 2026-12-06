@@ -12,7 +12,7 @@ import {
 import type { Doc } from "@teak/shared/model";
 import type { BulkCardOperation } from "@teak/shared/publicApiContract";
 import { isSafeExternalUrl, UnsafeUrlError } from "@teak/shared/utils/safeUrl";
-import type { ApiCardSource } from "../../auth/v1Caller";
+import { type ApiCardSource, changeSourceFor } from "../../auth/v1Caller";
 import { documentId, ReadError } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { applyCardAction, normalizeBulkTags } from "../cards/bulk";
@@ -250,7 +250,12 @@ const runItem = (
       if (action !== "delete" && action !== "restore") {
         requireActiveBulkCard(ctx, cardId);
       }
-      applyCardAction(ctx, { cardId, action, tags, source: cardSource });
+      applyCardAction(ctx, {
+        cardId,
+        action,
+        tags,
+        source: changeSourceFor(cardSource),
+      });
       return { index, status: "success", cardId };
     }
   }
