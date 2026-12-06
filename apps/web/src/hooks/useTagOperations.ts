@@ -1,10 +1,9 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import type { TagOperationKind } from "@teak/shared/tags";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { tagQueries } from "@/lib/queries/tags";
 import { appErrorData } from "../lib/serverErrors";
 import {
@@ -31,6 +30,10 @@ export interface UseTagOperationsResult {
 
 const toastId = (operationId: string) => `tag-operation-${operationId}`;
 
+const renameTag = v1Mutation("renameTag");
+const mergeTags = v1Mutation("mergeTags");
+const deleteTag = v1Mutation("deleteTag");
+
 const asStalled = <T extends TagOperationView | null | undefined>(
   operation: T,
   now: number
@@ -44,33 +47,36 @@ export function useTagOperations(): UseTagOperationsResult {
   const tl = useTranslations("lib.tags");
   const tc = useTranslations("common");
   const errors = useServerErrors();
-  const startMutation = useMutation(
-    appMutation(api.tags.startTagOperation)
-  ).mutateAsync;
+  const rename = useMutation(renameTag).mutateAsync;
+  const merge = useMutation(mergeTags).mutateAsync;
+  const remove = useMutation(deleteTag).mutateAsync;
   const latest: TagOperationView | null | undefined = useQuery(
     tagQueries.latestOperation()
   ).data;
   const [followedId, setFollowedId] = useState<string | null>(null);
-  const runningId = latest?.status === "running" ? latest._id : undefined;
+  const runningId = latest?.status === "running" ? latest.id : undefined;
   useEffect(() => {
     if (runningId) {
       setFollowedId(runningId);
     }
   }, [runningId]);
   const operation: TagOperationView | null | undefined = useQuery(
-    tagQueries.operation(
-      followedId ? { operationId: followedId as never } : skipToken
-    )
+    tagQueries.operation(followedId ? { operationId: followedId } : skipToken)
   ).data;
   const settledRef = useRef(new Set<string>());
 
   const start = useCallback(
-    async (input: StartTagOperationInput) => {
-      const started = await startMutation(input);
-      setFollowedId(started._id);
+    async ({ from, kind, to = "" }: StartTagOperationInput) => {
+      const run = {
+        rename: () => rename({ body: { from, to } }),
+        merge: () => merge({ body: { from, into: to } }),
+        delete: () => remove({ body: { tag: from } }),
+      }[kind];
+      const started = await run();
+      setFollowedId(started.id);
       return started;
     },
-    [startMutation]
+    [merge, remove, rename]
   );
 
   const retry = useCallback(
@@ -78,7 +84,7 @@ export function useTagOperations(): UseTagOperationsResult {
       const input = {
         kind: operation.kind,
         from: operation.from,
-        ...(operation.to === undefined ? {} : { to: operation.to }),
+        ...(operation.to === null ? {} : { to: operation.to }),
       };
       try {
         return await start(input);
@@ -98,7 +104,7 @@ export function useTagOperations(): UseTagOperationsResult {
   const isRunning =
     operation?.status === "running" || latest?.status === "running";
   const overlayEndsAt =
-    latest?.status === "completed" && latest.completedAt !== undefined
+    latest?.status === "completed" && latest.completedAt !== null
       ? latest.completedAt + TAG_OPERATION_OVERLAY_MS
       : undefined;
   const now = useNow({
@@ -115,18 +121,18 @@ export function useTagOperations(): UseTagOperationsResult {
   );
 
   useEffect(() => {
-    if (!shown || settledRef.current.has(shown._id)) {
+    if (!shown || settledRef.current.has(shown.id)) {
       return;
     }
     const operation = shown;
-    const id = toastId(operation._id);
+    const id = toastId(operation.id);
     const title = tagOperationTitle(operation, tl);
     const description = tagOperationDescription(operation, tl);
     if (operation.status === "running") {
       toast.loading(title, { id, description });
       return;
     }
-    settledRef.current.add(operation._id);
+    settledRef.current.add(operation.id);
     if (operation.status === "completed") {
       toast.success(title, { id, description });
       return;

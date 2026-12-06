@@ -1,7 +1,6 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
-import { api } from "@teak/shared/appApi";
 import { useEffect, useMemo, useState } from "react";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { cardQueries } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
 import { tagQueries } from "@/lib/queries/tags";
@@ -21,7 +20,7 @@ export function useSearchSuggestionSources(
   // Someone who never opened Tags has no summary yet: ask for it, as Tags
   // does, and the reads that follow a write pick it up once it's built.
   const requestSummary = useMutation(
-    appMutation(api.tags.requestTagSummary)
+    v1Mutation("requestTagSummary")
   ).mutateAsync;
   // A failed request is asked again a little later, a few times at most.
   const [request, setRequest] = useState<{

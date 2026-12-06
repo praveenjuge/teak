@@ -82,8 +82,8 @@ test("fetches the page's first queries with the visitor's token", async () => {
 
   expect(names(seeds).sort()).toEqual([
     "getMe",
+    "getTagSummary",
     "listFolders",
-    "tags:listTagSummary",
   ]);
   expect(seeds.find(({ name }) => name === "getMe")?.value).toEqual({
     data: { id: "teak_A" },
@@ -93,7 +93,7 @@ test("fetches the page's first queries with the visitor's token", async () => {
 
 test("leaves out queries that fail or miss the time budget", async () => {
   answers.set("getMe", () => Promise.reject(new Error("down")));
-  answers.set("tags:listTagSummary", never);
+  answers.set("getTagSummary", never);
   const started = Date.now();
   const seeds = await fetchFirstLoadSeeds("https://app.example/tags", "t", 50);
 

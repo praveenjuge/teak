@@ -39,7 +39,7 @@ const render = async (
   document.body.append(container);
   root = createRoot(container);
   if (summary !== undefined) {
-    transport.seed("tags:listTagSummary", summary);
+    transport.seed("getTagSummary", { summary });
   }
   await act(() =>
     root?.render(

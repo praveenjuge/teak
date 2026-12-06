@@ -31,10 +31,10 @@ function Search() {
 }
 
 const summaryRequests = () =>
-  transport.calls.filter(({ path }) => path === "tags:requestTagSummary");
+  transport.calls.filter(({ path }) => path === "requestTagSummary");
 
 test("someone without a tag summary asks for one, again later if it fails, three times at most", async () => {
-  transport.seed("tags:listTagSummary", null);
+  transport.seed("getTagSummary", { summary: null });
   transport.seed("listFolders", { items: [] });
   transport.seed("cards:listTopSites", []);
   transport.onCall(() => Promise.reject(new Error("Server Error")));

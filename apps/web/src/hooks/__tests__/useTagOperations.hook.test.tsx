@@ -50,7 +50,7 @@ function Harness() {
 const operation = (
   overrides: Partial<TagOperationView> = {}
 ): TagOperationView => ({
-  _id: "op1",
+  id: "op1",
   kind: "rename",
   from: "design",
   to: "Design Systems",
@@ -58,7 +58,10 @@ const operation = (
   total: 300,
   processed: 120,
   changed: 120,
+  error: null,
+  createdAt: Date.now(),
   updatedAt: Date.now(),
+  completedAt: null,
   ...overrides,
 });
 
@@ -80,9 +83,9 @@ const render = async () => {
 
 beforeEach(() => {
   transport.reset();
-  transport.onCall((call) => startMutation(call.args));
-  transport.seed("tags:getLatestTagOperation", null);
-  transport.seed("tags:getTagOperation", null);
+  transport.onCall((call) => startMutation({ [call.path]: call.args }));
+  transport.seed("getLatestTagOperation", { operation: null });
+  transport.seed("getTagOperation", null);
   startMutation.mockReset();
   toastError.mockReset();
 });
@@ -99,15 +102,14 @@ test("a finished change stops adjusting the tag list once its time is up", async
   // can't use up the 40 ms it has left.
   const start = Date.now();
   setSystemTime(start);
-  transport.seed(
-    "tags:getLatestTagOperation",
-    operation({
+  transport.seed("getLatestTagOperation", {
+    operation: operation({
       status: "completed",
       completedAt: start - TAG_OPERATION_OVERLAY_MS + 40,
-    })
-  );
+    }),
+  });
   await render();
-  expect(hook.latest?._id).toBe("op1");
+  expect(hook.latest?.id).toBe("op1");
 
   setSystemTime(start + 41);
   await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
@@ -115,13 +117,13 @@ test("a finished change stops adjusting the tag list once its time is up", async
 });
 
 test("Retry on a rename that got part way merges the rest into the new name", async () => {
-  transport.seed("tags:getLatestTagOperation", operation());
-  transport.seed("tags:getTagOperation", operation({ status: "failed" }));
+  transport.seed("getLatestTagOperation", { operation: operation() });
+  transport.seed("getTagOperation", operation({ status: "failed" }));
   startMutation.mockImplementationOnce(() => {
     throw new AppError({ code: "TAG_EXISTS", message: "exists" });
   });
   startMutation.mockImplementationOnce(async () =>
-    operation({ _id: "op2", kind: "merge" })
+    operation({ id: "op2", kind: "merge" })
   );
   await render();
 
@@ -133,7 +135,7 @@ test("Retry on a rename that got part way merges the rest into the new name", as
   });
 
   expect(startMutation.mock.calls.map(([input]) => input)).toEqual([
-    { kind: "rename", from: "design", to: "Design Systems" },
-    { kind: "merge", from: "design", to: "Design Systems" },
+    { renameTag: { body: { from: "design", to: "Design Systems" } } },
+    { mergeTags: { body: { from: "design", into: "Design Systems" } } },
   ]);
 });

@@ -84,6 +84,7 @@ const OPEN_WEB_PAGE_FUNCTIONS = [
   "inbound/settings:enable",
   "inbound/settings:getMine",
   "securitySessions:revokeOtherAuthkitSessions",
+  "tags:getLatestTagOperation",
   "workosConsents:disconnectConnection",
   "workosConsents:listConnections",
 ];

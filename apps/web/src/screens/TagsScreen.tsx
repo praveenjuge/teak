@@ -1,6 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import { tagKey } from "@teak/shared/tags";
 import {
   memo,
@@ -35,7 +34,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
 import { tagQueries } from "@/lib/queries/tags";
 import { cn } from "@/lib/utils";
@@ -251,7 +250,7 @@ export function TagsScreen({
   const intlLocale = useIntlLocale();
   const summary = useQuery(tagQueries.summary({})).data;
   const requestSummary = useMutation(
-    appMutation(api.tags.requestTagSummary)
+    v1Mutation("requestTagSummary")
   ).mutateAsync;
   const { latest, start } = useTagOperations();
   const [query, setQuery] = useState(initialQuery);

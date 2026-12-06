@@ -1,5 +1,5 @@
 import type { TeakTranslator } from "@teak/i18n";
-import type { api, FunctionResult } from "@teak/shared/appApi";
+import type { V1Result, V1Schema } from "@teak/shared/publicApiOperations";
 import {
   MAX_TAG_NAME_LENGTH,
   TAG_OPERATION_STALL_MS,
@@ -8,22 +8,19 @@ import {
 import { type ErrorsTranslator, translateErrorKey } from "./serverErrors";
 
 export type TagSummaryItem = NonNullable<
-  FunctionResult<typeof api.tags.listTagSummary>
+  V1Result<"getTagSummary">["summary"]
 >["items"][number];
 
 export const tagDisplayName = (item: Pick<TagSummaryItem, "label" | "name">) =>
   item.label ?? item.name;
 
-export type TagOperationView = NonNullable<
-  FunctionResult<typeof api.tags.getLatestTagOperation>
->;
+export type TagOperationView = V1Schema<"TagOperation">;
 
 export const isTagOperationStalled = (
   operation: TagOperationView,
   now = Date.now()
 ) =>
   operation.status === "running" &&
-  operation.updatedAt !== undefined &&
   now - operation.updatedAt > TAG_OPERATION_STALL_MS;
 
 export const TAG_OPERATION_OVERLAY_MS = 2 * 60_000;
@@ -84,7 +81,7 @@ export const applyTagOperationToSummary = (
     return [...items];
   }
   const rest = items.filter((item) => item.name !== fromKey);
-  if (operation.kind === "delete" || operation.to === undefined) {
+  if (operation.kind === "delete" || operation.to === null) {
     return rest;
   }
   const toKey = tagKey(operation.to);
