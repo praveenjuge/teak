@@ -7,8 +7,8 @@ import {
   assertLockstep,
   assertPatchBump,
   npmLockFiles,
-  packageFiles,
   parseVersion,
+  releasedPackageFiles,
   releaseManifestFiles,
 } from "./release-version.ts";
 
@@ -26,14 +26,14 @@ describe("release versions", () => {
     expect(() => assertPatchBump("1.0.59", "1.0.59")).toThrow();
   });
 
-  test("checks every root and workspace package", () => {
+  test("checks every shipped manifest, and no version on internal workspaces", () => {
     const root = fs.mkdtempSync(
       path.join(os.tmpdir(), "teak-release-version-")
     );
     try {
       for (const directory of [
-        "apps/web",
-        "packages/sdk",
+        ...releasedPackageFiles.map((file) => path.dirname(file)),
+        "packages/shared",
         "apps/apple/SafariExtension/Resources",
         "apps/apple/Teak.xcodeproj",
         "plugins/teak/.claude-plugin",
@@ -47,9 +47,12 @@ describe("release versions", () => {
           workspaces: ["apps/*", "packages/*"],
         })}\n`
       );
+      fs.writeFileSync(
+        path.join(root, "packages/shared/package.json"),
+        `${JSON.stringify({ name: "@teak/shared" })}\n`
+      );
       for (const relative of [
-        "apps/web/package.json",
-        "packages/sdk/package.json",
+        ...releasedPackageFiles.filter((file) => file !== "package.json"),
         "apps/apple/SafariExtension/Resources/manifest.json",
         "plugins/teak/.claude-plugin/plugin.json",
         "server.json",
@@ -75,21 +78,28 @@ describe("release versions", () => {
       );
       writeAppleVersion("1.0.60");
 
-      expect(packageFiles(root)).toEqual([
-        "apps/web/package.json",
-        "package.json",
-        "packages/sdk/package.json",
-      ]);
-      expect(releaseManifestFiles(root)).toEqual([
-        "apps/apple/SafariExtension/Resources/manifest.json",
-        "apps/web/package.json",
-        "package.json",
-        "packages/sdk/package.json",
-        "plugins/teak/.claude-plugin/plugin.json",
-        "server.json",
-      ]);
+      expect(releaseManifestFiles()).toEqual(
+        [
+          ...releasedPackageFiles,
+          "apps/apple/SafariExtension/Resources/manifest.json",
+          "plugins/teak/.claude-plugin/plugin.json",
+          "server.json",
+        ].sort()
+      );
       expect(npmLockFiles(root)).toEqual([]);
       expect(() => assertLockstep(root, "1.0.60")).not.toThrow();
+
+      fs.writeFileSync(
+        path.join(root, "packages/shared/package.json"),
+        `${JSON.stringify({ name: "@teak/shared", version: "1.0.60" })}\n`
+      );
+      expect(() => assertLockstep(root, "1.0.60")).toThrow(
+        "packages/shared/package.json: 1.0.60 (internal workspaces carry no version"
+      );
+      fs.writeFileSync(
+        path.join(root, "packages/shared/package.json"),
+        `${JSON.stringify({ name: "@teak/shared" })}\n`
+      );
 
       fs.writeFileSync(
         path.join(root, applePbxproj),

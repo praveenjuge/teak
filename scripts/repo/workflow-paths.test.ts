@@ -89,7 +89,7 @@ const CODE_ENTRIES: Record<string, (() => string[]) | string> = {
   "claude-plugin-sync.yml":
     "mirrors plugins/teak as files; it runs no repository code",
   "version-tag.yml":
-    "tags a version when a manifest's version changes; the release scripts it runs ship nothing",
+    "tags a version when the root version changes; the release scripts it runs ship nothing",
 };
 
 const pathFiltered = readdirSync(WORKFLOWS)

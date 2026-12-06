@@ -1,6 +1,5 @@
 {
   "name": "@teak/tests",
-  "version": "1.0.99",
   "private": true,
   "type": "module",
   "scripts": {

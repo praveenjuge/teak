@@ -1,6 +1,5 @@
 {
   "name": "@teak/mcp-app",
-  "version": "1.0.99",
   "private": true,
   "type": "module",
   "scripts": {

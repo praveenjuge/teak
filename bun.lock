@@ -64,7 +64,6 @@
     },
     "apps/docs": {
       "name": "@teak/docs",
-      "version": "1.0.99",
       "dependencies": {
         "@teak/shared": "workspace:*",
         "blume": "^2.2.1",
@@ -194,14 +193,12 @@
     },
     "packages/files-protocol": {
       "name": "@teak/files-protocol",
-      "version": "1.0.99",
       "devDependencies": {
         "typescript": "catalog:",
       },
     },
     "packages/i18n": {
       "name": "@teak/i18n",
-      "version": "1.0.99",
       "dependencies": {
         "@formatjs/icu-messageformat-parser": "3.5.22",
         "use-intl": "catalog:",
@@ -216,7 +213,6 @@
     },
     "packages/mcp-app": {
       "name": "@teak/mcp-app",
-      "version": "1.0.99",
       "dependencies": {
         "@teak/i18n": "workspace:*",
         "preact": "10.29.8",
@@ -251,7 +247,6 @@
     },
     "packages/shared": {
       "name": "@teak/shared",
-      "version": "1.0.99",
       "dependencies": {
         "@teak/files-protocol": "workspace:*",
         "hast-util-sanitize": "^5.0.2",
@@ -270,7 +265,6 @@
     },
     "packages/tests": {
       "name": "@teak/tests",
-      "version": "1.0.99",
       "dependencies": {
         "@modelcontextprotocol/sdk": "^1.32.1",
         "@teak/files-protocol": "workspace:*",
@@ -294,7 +288,6 @@
     },
     "scripts": {
       "name": "@teak/scripts",
-      "version": "1.0.99",
       "dependencies": {
         "@teak/files-protocol": "workspace:*",
         "@teak/i18n": "workspace:*",

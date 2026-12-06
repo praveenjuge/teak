@@ -8,13 +8,13 @@ Every release starts from one next-patch version change, from the repository roo
 bun run release:prepare <version>
 ```
 
-It updates every versioned file (listed once in `scripts/release/release-version.ts`: `releaseManifestFiles`, every workspace `package.json` plus other manifests, and `appleVersionSources`), syncs `bun.lock` and `apps/raycast/package-lock.json`, then runs a frozen install and the lockstep validator. Commit the version-only diff as one change. After a partial failure, rerun with `--resume`.
+It updates every versioned file (listed once in `scripts/release/release-version.ts`: `releaseManifestFiles`, the `package.json` of each workspace that ships or labels a deployed build (`releasedPackageFiles`) plus the Safari, MCP Registry and Claude plugin manifests, and `appleVersionSources`), syncs `bun.lock` and `apps/raycast/package-lock.json`, then runs a frozen install and the lockstep validator. Commit the version-only diff as one change. After a partial failure, rerun with `--resume`.
 
 Manual fallback:
 
 1. Set `version` in every `releaseManifestFiles` file, and `MARKETING_VERSION` in every `appleVersionSources` file. Leave `CURRENT_PROJECT_VERSION`; the Apple workflow sets it.
 2. `bun install` at the root; in `apps/raycast`, `npm install --package-lock-only --ignore-scripts --workspaces=false`.
-3. At the root, `bun install --frozen-lockfile` and `node scripts/release/release-version.ts lockstep <version>` must pass without changing files.
+3. At the root, `bun install --frozen-lockfile` and `node scripts/release/release-version.ts lockstep <version>` must pass without changing files. The validator also fails if an internal workspace (one not in `releasedPackageFiles`) has a `version`: internal workspaces carry none.
 4. Commit every manifest, Apple version source and both lockfiles together.
 
 Once merged, `Version Tag` creates the tag and its GitHub Release (`node scripts/release/github-release.ts create`); never create or move tags by hand. Product workflows wait up to 10 minutes for the Release (`github-release.ts wait`); one dispatched for an older tag without a Release fails with the command to create it. Release waits share `pollUntil` in `scripts/release/release-cli.ts`.

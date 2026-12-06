@@ -97,7 +97,7 @@ export const updateManifestVersions = (
   version: string
 ): string[] => {
   const updated: string[] = [];
-  for (const relative of releaseManifestFiles(repoRoot)) {
+  for (const relative of releaseManifestFiles()) {
     const absolute = join(repoRoot, relative);
     if (readVersion(absolute) !== version) {
       setManifestVersion(absolute, version);

@@ -8,7 +8,10 @@ import {
   setAppleMarketingVersion,
   updateManifestVersions,
 } from "./release-prepare.ts";
-import { appleVersionSources } from "./release-version.ts";
+import {
+  appleVersionSources,
+  releasedPackageFiles,
+} from "./release-version.ts";
 
 const writeManifest = (path: string, version: string): void => {
   mkdirSync(join(path, ".."), { recursive: true });
@@ -89,7 +92,11 @@ describe("updateManifestVersions", () => {
   test("updates every tracked manifest to the target version", () => {
     const root = mkdtempSync(join(tmpdir(), "teak-release-"));
     writeRootManifest(root, "1.0.65");
-    writeManifest(join(root, "apps/web/package.json"), "1.0.65");
+    for (const relative of releasedPackageFiles.filter(
+      (file) => file !== "package.json"
+    )) {
+      writeManifest(join(root, relative), "1.0.65");
+    }
     writeManifest(join(root, "packages/sdk/package.json"), "1.0.64");
     writeAppleSources(root, "1.0.65");
     const updated = updateManifestVersions(root, "1.0.66");

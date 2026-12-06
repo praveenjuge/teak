@@ -1,6 +1,5 @@
 {
   "name": "@teak/files-protocol",
-  "version": "1.0.99",
   "private": true,
   "type": "module",
   "exports": {

@@ -4,10 +4,9 @@ on:
   push:
     branches:
       - main
+    # The root version is the one that tags a release.
     paths:
       - "package.json"
-      - "apps/*/package.json"
-      - "packages/*/package.json"
 
 concurrency:
   group: version-tag-main
@@ -44,7 +43,7 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
-      - name: Verify every package.json is lockstep
+      - name: Verify every release manifest is lockstep
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |

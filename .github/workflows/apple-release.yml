@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Patch version matching every package.json"
+        description: "Patch version matching every release manifest"
         required: true
         type: string
       platforms:

@@ -42,26 +42,49 @@ export function assertPatchBump(previous: string, next: string) {
   }
 }
 
-export function packageFiles(repoRoot: string): string[] {
-  return [
-    "package.json",
-    ...workspaceDirectories(repoRoot).map(
-      (directory) => `${directory}/package.json`
-    ),
-  ].sort();
+/**
+ * The package.json files whose version ships or labels something that ships.
+ * Every other workspace is internal and carries no version.
+ */
+export const releasedPackageFiles = [
+  // The product version: tags, Android's versionName, Apple's release checks.
+  "package.json",
+  // teak-cli on npm.
+  "apps/cli/package.json",
+  // The deployed Worker's telemetry ($app_version).
+  "apps/core-worker/package.json",
+  // Chrome Web Store and Firefox Add-ons (WXT reads it).
+  "apps/extension/package.json",
+  // The Raycast Store.
+  "apps/raycast/package.json",
+  // The deployed web app's telemetry and sourcemap releases.
+  "apps/web/package.json",
+  // teak-sdk on npm.
+  "packages/sdk/package.json",
+];
+
+/** Workspace package.json files that must carry no version. */
+export function internalPackageFiles(repoRoot: string): string[] {
+  return workspaceDirectories(repoRoot)
+    .map((directory) => `${directory}/package.json`)
+    .filter((relative) => !releasedPackageFiles.includes(relative))
+    .sort();
 }
 
 export function npmLockFiles(repoRoot: string): string[] {
-  return packageFiles(repoRoot)
+  return releasedPackageFiles
     .map((relative) => path.join(path.dirname(relative), "package-lock.json"))
     .filter((relative) => fs.existsSync(path.join(repoRoot, relative)))
     .sort();
 }
 
-export function releaseManifestFiles(repoRoot: string): string[] {
-  const files = packageFiles(repoRoot);
-  files.push(appleSafariManifest, mcpServerManifest, claudePluginManifest);
-  return files.sort();
+export function releaseManifestFiles(): string[] {
+  return [
+    ...releasedPackageFiles,
+    appleSafariManifest,
+    mcpServerManifest,
+    claudePluginManifest,
+  ].sort();
 }
 
 export function appleMarketingVersions(contents: string): string[] {
@@ -83,7 +106,7 @@ export function replaceAppleMarketingVersions(
 export function assertLockstep(repoRoot: string, expectedVersion: string) {
   parseVersion(expectedVersion);
   const mismatches: string[] = [];
-  for (const relative of releaseManifestFiles(repoRoot)) {
+  for (const relative of releaseManifestFiles()) {
     let manifest: { version?: string };
     try {
       manifest = JSON.parse(
@@ -102,6 +125,16 @@ export function assertLockstep(repoRoot: string, expectedVersion: string) {
     }
     if (manifest.version !== expectedVersion) {
       mismatches.push(`${relative}: ${manifest.version ?? "missing"}`);
+    }
+  }
+  for (const relative of internalPackageFiles(repoRoot)) {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, relative), "utf8")
+    );
+    if (manifest.version !== undefined) {
+      mismatches.push(
+        `${relative}: ${manifest.version} (internal workspaces carry no version; remove it, or add the file to releasedPackageFiles if it ships)`
+      );
     }
   }
   for (const relative of npmLockFiles(repoRoot)) {
