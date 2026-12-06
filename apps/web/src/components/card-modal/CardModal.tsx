@@ -987,7 +987,7 @@ export function CardModal({
                             highlightJump={
                               highlightJump?.id &&
                               highlights?.highlights?.some(
-                                (item) => item._id === highlightJump.id
+                                (item) => item.id === highlightJump.id
                               )
                                 ? highlightJump
                                 : null

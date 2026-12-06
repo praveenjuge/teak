@@ -181,13 +181,13 @@ export const textOffsetAtPoint = (
 };
 
 export interface StoredHighlight {
-  _id: string;
-  end?: number;
-  prefix?: string;
+  anchored: boolean;
+  end: number | null;
+  id: string;
+  prefix: string | null;
   quote: string;
-  start?: number;
-  suffix?: string;
-  unanchored?: boolean;
+  start: number | null;
+  suffix: string | null;
 }
 
 export interface PlacedHighlight {
@@ -201,26 +201,24 @@ export const placeHighlights = (
   highlights: readonly StoredHighlight[]
 ): PlacedHighlight[] =>
   highlights.flatMap((highlight) => {
-    if (highlight.unanchored) {
+    if (!highlight.anchored) {
       return [];
     }
     if (
-      highlight.start !== undefined &&
-      highlight.end !== undefined &&
+      highlight.start !== null &&
+      highlight.end !== null &&
       text.slice(highlight.start, highlight.end) === highlight.quote
     ) {
-      return [
-        { id: highlight._id, start: highlight.start, end: highlight.end },
-      ];
+      return [{ id: highlight.id, start: highlight.start, end: highlight.end }];
     }
     const anchor = anchorQuote(text, {
       quote: highlight.quote,
       ...(highlight.prefix ? { prefix: highlight.prefix } : {}),
       ...(highlight.suffix ? { suffix: highlight.suffix } : {}),
-      ...(highlight.start === undefined ? {} : { start: highlight.start }),
+      ...(highlight.start === null ? {} : { start: highlight.start }),
     });
     return anchor
-      ? [{ id: highlight._id, start: anchor.start, end: anchor.end }]
+      ? [{ id: highlight.id, start: anchor.start, end: anchor.end }]
       : [];
   });
 

@@ -17,33 +17,32 @@ const row = (
   start: number,
   end: number,
   fields: Partial<CardHighlight> = {}
-): CardHighlight =>
-  ({
-    _creationTime: 1,
-    _id: id,
-    cardId: "card_1",
-    createdAt: Number(id.slice(1)),
-    end,
-    quote: TEXT.slice(start, end),
-    source: "reader",
-    start,
-    updatedAt: 1,
-    userId: "u",
-    ...fields,
-  }) as CardHighlight;
+): CardHighlight => ({
+  anchored: true,
+  articleKey: null,
+  cardId: "card_1",
+  createdAt: Number(id.slice(1)),
+  end,
+  id,
+  note: null,
+  prefix: null,
+  quote: TEXT.slice(start, end),
+  source: "reader",
+  start,
+  suffix: null,
+  updatedAt: 1,
+  ...fields,
+});
 
 const span = (start: number, end: number, note?: string) => ({
+  articleKey: "article",
   start,
   end,
   quote: TEXT.slice(start, end),
   ...(note ? { note } : {}),
 });
 
-const stamp = {
-  cardId: "card_1" as CardHighlight["cardId"],
-  id: "temp",
-  now: 99,
-};
+const stamp = { cardId: "card_1", id: "temp", now: 99 };
 
 describe("withNewHighlight", () => {
   test("adds a new highlight in article order", () => {
@@ -53,9 +52,9 @@ describe("withNewHighlight", () => {
       stamp
     );
     expect(merged).toBe(false);
-    expect(list.map((item) => [item._id, item.quote, item.note])).toEqual([
+    expect(list.map((item) => [item.id, item.quote, item.note])).toEqual([
       ["temp", "cd", "note"],
-      ["h1", "kl", undefined],
+      ["h1", "kl", null],
     ]);
   });
 
@@ -78,17 +77,17 @@ describe("withNewHighlight", () => {
       stamp
     );
     expect(merged).toBe(true);
-    expect(list.map((item) => [item._id, item.quote, item.note])).toEqual([
+    expect(list.map((item) => [item.id, item.quote, item.note])).toEqual([
       ["h1", "abcdefghi", "older"],
-      ["h3", "uv", undefined],
+      ["h3", "uv", null],
     ]);
   });
 
   test("leaves highlights waiting for the article alone", () => {
     const waiting = row("h1", 0, 0, {
-      end: undefined,
-      start: undefined,
-      unanchored: true,
+      anchored: false,
+      end: null,
+      start: null,
       quote: "abc",
     });
     const { list, merged } = withNewHighlight([waiting], span(0, 3), stamp);
@@ -144,7 +143,7 @@ describe("undoRemovalInput", () => {
 
   test("a highlight waiting for its article, or with no article, can't come back", () => {
     expect(
-      undoRemovalInput(row("h1", 2, 5, { articleKey: "key", unanchored: true }))
+      undoRemovalInput(row("h1", 2, 5, { anchored: false, articleKey: "key" }))
     ).toBeNull();
     expect(undoRemovalInput(row("h2", 2, 5))).toBeNull();
   });
@@ -153,17 +152,17 @@ describe("undoRemovalInput", () => {
 describe("createPendingHighlightIds", () => {
   test("a highlight still being saved gets its real id once the save returns", async () => {
     const ids = createPendingHighlightIds();
-    let finish: (value: { highlight: { _id: string } }) => void = () => {
+    let finish: (value: { id: string }) => void = () => {
       // replaced below
     };
-    const saving = new Promise<{ highlight: { _id: string } }>((resolve) => {
+    const saving = new Promise<{ id: string }>((resolve) => {
       finish = resolve;
     });
     const tempId = optimisticHighlightId({ start: 2, end: 5 });
     ids.track(tempId, saving);
 
     const resolved = ids.resolve(tempId);
-    finish({ highlight: { _id: "real_1" } });
+    finish({ id: "real_1" });
     expect(await resolved).toBe("real_1");
     expect(await ids.resolve("real_2")).toBe("real_2");
   });
@@ -199,20 +198,20 @@ describe("findOpenHighlight", () => {
 
   test("finds the open highlight by its id", () => {
     const list = [row("h1", 10, 12), row("optimistic-2-4", 2, 4)];
-    expect(findOpenHighlight(list, opened)?._id).toBe("optimistic-2-4");
+    expect(findOpenHighlight(list, opened)?.id).toBe("optimistic-2-4");
   });
 
   test("keeps the note open when the server's row replaces the temporary one", () => {
     const list = [row("h1", 10, 12), row("h9", 2, 4)];
-    expect(findOpenHighlight(list, opened)?._id).toBe("h9");
+    expect(findOpenHighlight(list, opened)?.id).toBe("h9");
   });
 
   test("finds the row a save merged the highlight into", () => {
-    expect(findOpenHighlight([row("h9", 0, 6)], opened)?._id).toBe("h9");
+    expect(findOpenHighlight([row("h9", 0, 6)], opened)?.id).toBe("h9");
   });
 
   test("does not select an unanchored row just because its id matches", () => {
-    const list = [row("optimistic-2-4", 2, 4, { unanchored: true })];
+    const list = [row("optimistic-2-4", 2, 4, { anchored: false })];
     expect(findOpenHighlight(list, opened)).toBeUndefined();
   });
 
@@ -220,7 +219,7 @@ describe("findOpenHighlight", () => {
     expect(findOpenHighlight([row("h1", 10, 12)], opened)).toBeUndefined();
     expect(findOpenHighlight([row("h1", 2, 4)], null)).toBeUndefined();
     expect(
-      findOpenHighlight([row("h1", 2, 4, { unanchored: true })], opened)
+      findOpenHighlight([row("h1", 2, 4, { anchored: false })], opened)
     ).toBeUndefined();
   });
 });

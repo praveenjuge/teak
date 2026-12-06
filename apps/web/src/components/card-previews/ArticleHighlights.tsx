@@ -242,7 +242,7 @@ export function ArticleHighlights({
   // A highlight opened while its save is still going keeps its note open
   // when the server's row replaces the temporary one.
   const open = findOpenHighlight(highlights, opened);
-  const openId = open?._id ?? null;
+  const openId = open?.id ?? null;
   // Once its text is no longer highlighted the note is closed for good: a
   // highlight made there later does not open it again. Other article text
   // closes it too, since the span points into the old one.

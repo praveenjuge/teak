@@ -300,17 +300,19 @@ describe("a highlight's open note across the save", () => {
     const end = start + "them".length;
     const row = (id: string, note?: string) =>
       ({
-        _creationTime: 1,
-        _id: id,
+        anchored: true,
+        articleKey: "article",
         cardId: "card_1",
         createdAt: 1,
         end,
-        note,
+        id,
+        note: note ?? null,
+        prefix: null,
         quote: "them",
         source: "reader",
         start,
+        suffix: null,
         updatedAt: 1,
-        userId: "u",
       }) as never;
     const word = (body.querySelectorAll("p")[1] as HTMLElement)
       .firstChild as Text;
@@ -351,7 +353,7 @@ describe("a highlight's open note across the save", () => {
     await act(() => {
       field().blur();
     });
-    expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ _id: "h9" });
+    expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
     expect(updateNote.mock.calls.at(-1)?.[1]).toBe("my note");
   });
 
@@ -363,19 +365,26 @@ describe("a highlight's open note across the save", () => {
     await act(() => {
       field().blur();
     });
-    expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ _id: "h9" });
+    expect(updateNote.mock.calls.at(-1)?.[0]).toMatchObject({ id: "h9" });
     expect(updateNote.mock.calls.at(-1)?.[1]).toBe("kept note");
   });
 });
 
 describe("placeHighlights", () => {
   test("finds a highlight again by its quote when its offsets went stale", () => {
+    const placed = {
+      anchored: true,
+      end: null,
+      prefix: null,
+      start: null,
+      suffix: null,
+    };
     const text = "One two three. Four five six.";
     expect(
       placeHighlights(text, [
-        { _id: "a", quote: "Four five", start: 0, end: 9 },
-        { _id: "b", quote: "Gone", start: 0, end: 4 },
-        { _id: "c", quote: "One", unanchored: true },
+        { ...placed, id: "a", quote: "Four five", start: 0, end: 9 },
+        { ...placed, id: "b", quote: "Gone", start: 0, end: 4 },
+        { ...placed, anchored: false, id: "c", quote: "One" },
       ])
     ).toEqual([{ id: "a", start: 15, end: 24 }]);
   });

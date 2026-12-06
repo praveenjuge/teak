@@ -1,15 +1,13 @@
-import type { api, FunctionResult } from "@teak/shared/appApi";
 import {
   type HighlightSpan,
   spansOverlap,
   unionSpans,
 } from "@teak/shared/highlights/anchor";
 import { cleanHighlightNote } from "@teak/shared/highlights/constants";
+import type { V1Schema } from "@teak/shared/publicApiOperations";
 import { appErrorData } from "@/lib/serverErrors";
 
-export type CardHighlight = FunctionResult<
-  typeof api.highlight.highlights.listForCard
->[number];
+export type CardHighlight = V1Schema<"Highlight">;
 
 export interface NewHighlight extends HighlightSpan {
   /** The article the offsets were measured in (`cards.article.textKey`). */
@@ -17,12 +15,19 @@ export interface NewHighlight extends HighlightSpan {
   note?: string;
 }
 
-const isAnchored = (
+export const isAnchored = (
   highlight: CardHighlight
 ): highlight is CardHighlight & { end: number; start: number } =>
-  highlight.unanchored !== true &&
-  highlight.start !== undefined &&
-  highlight.end !== undefined;
+  highlight.anchored && highlight.start !== null && highlight.end !== null;
+
+/** A highlight's span, with the context `anchor` takes. */
+const spanOf = (row: CardHighlight & { end: number; start: number }) => ({
+  start: row.start,
+  end: row.end,
+  quote: row.quote,
+  ...(row.prefix === null ? {} : { prefix: row.prefix }),
+  ...(row.suffix === null ? {} : { suffix: row.suffix }),
+});
 
 const inArticleOrder = (list: CardHighlight[]): CardHighlight[] =>
   [...list].sort(
@@ -40,7 +45,7 @@ const inArticleOrder = (list: CardHighlight[]): CardHighlight[] =>
 export const withNewHighlight = (
   list: readonly CardHighlight[],
   input: NewHighlight,
-  stamp: { cardId: CardHighlight["cardId"]; id: string; now: number }
+  stamp: { cardId: string; id: string; now: number }
 ): { list: CardHighlight[]; merged: boolean } => {
   if (
     list.some(
@@ -58,34 +63,30 @@ export const withNewHighlight = (
     for (const row of list) {
       if (isAnchored(row) && !group.includes(row) && spansOverlap(union, row)) {
         group.push(row);
-        union = unionSpans(union, {
-          start: row.start,
-          end: row.end,
-          quote: row.quote,
-          prefix: row.prefix,
-          suffix: row.suffix,
-        });
+        union = unionSpans(union, spanOf(row));
         grew = true;
       }
     }
   }
   const fields = {
+    articleKey: input.articleKey,
     quote: union.quote,
     start: union.start,
     end: union.end,
-    prefix: union.prefix,
-    suffix: union.suffix,
+    prefix: union.prefix ?? null,
+    suffix: union.suffix ?? null,
     updatedAt: stamp.now,
   };
   if (group.length === 0) {
-    const created = {
-      _id: stamp.id as CardHighlight["_id"],
-      _creationTime: stamp.now,
-      userId: "",
+    const created: CardHighlight = {
+      id: stamp.id,
       cardId: stamp.cardId,
       ...fields,
-      ...(cleanHighlightNote(input.note) ? { note: input.note?.trim() } : {}),
-      source: "reader" as const,
+      note: cleanHighlightNote(input.note)
+        ? (input.note?.trim() ?? null)
+        : null,
+      anchored: true,
+      source: "reader",
       createdAt: stamp.now,
     };
     return { list: inArticleOrder([...list, created]), merged: false };
@@ -94,7 +95,8 @@ export const withNewHighlight = (
   const keeper = members[0] as CardHighlight;
   const note =
     members.find((row) => cleanHighlightNote(row.note))?.note ??
-    cleanHighlightNote(input.note);
+    cleanHighlightNote(input.note) ??
+    null;
   const kept = { ...keeper, ...fields, note };
   return {
     list: inArticleOrder([...list.filter((row) => !group.includes(row)), kept]),
@@ -135,22 +137,13 @@ export const highlightProblem = (error: unknown): HighlightProblem => {
 export const undoRemovalInput = (
   highlight: CardHighlight
 ): NewHighlight | null => {
-  const { articleKey, end, start } = highlight;
-  if (
-    highlight.unanchored ||
-    start === undefined ||
-    end === undefined ||
-    !articleKey
-  ) {
+  const { articleKey } = highlight;
+  if (!(isAnchored(highlight) && articleKey)) {
     return null;
   }
   return {
     articleKey,
-    quote: highlight.quote,
-    start,
-    end,
-    ...(highlight.prefix === undefined ? {} : { prefix: highlight.prefix }),
-    ...(highlight.suffix === undefined ? {} : { suffix: highlight.suffix }),
+    ...spanOf(highlight),
     ...(highlight.note ? { note: highlight.note } : {}),
   };
 };
@@ -177,7 +170,7 @@ export const findOpenHighlight = (
   }
   return (
     highlights.find(
-      (highlight) => highlight._id === opened.id && isAnchored(highlight)
+      (highlight) => highlight.id === opened.id && isAnchored(highlight)
     ) ??
     highlights.find(
       (highlight) => isAnchored(highlight) && spansOverlap(opened, highlight)
@@ -207,11 +200,11 @@ export const optimisticHighlightId = (span: {
 export const createPendingHighlightIds = () => {
   const pending = new Map<string, Promise<string | null>>();
   return {
-    track(tempId: string, saved: Promise<{ highlight: { _id: string } }>) {
+    track(tempId: string, saved: Promise<{ id: string }>) {
       pending.set(
         tempId,
         saved.then(
-          (result) => result.highlight._id,
+          (result) => result.id,
           () => null
         )
       );

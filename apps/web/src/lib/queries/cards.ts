@@ -1,12 +1,20 @@
-import type { SkipToken } from "@tanstack/react-query";
+import { type SkipToken, skipToken } from "@tanstack/react-query";
 import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
 import { api } from "@teak/shared/appApi";
-import { appPages, type PageQueryArgs, queryFactory } from "../appQueries";
+import type { V1Result } from "@teak/shared/publicApiOperations";
+import {
+  appPages,
+  type PageQueryArgs,
+  queryFactory,
+  v1Query,
+} from "../appQueries";
 
 /** How many cards a page of the library holds. */
 export const LIBRARY_PAGE_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
 
 type SearchArgs = PageQueryArgs<typeof api.cards.searchCardsPaginated>;
+
+const selectHighlights = (answer: V1Result<"listHighlights">) => answer.items;
 
 /** Reads of cards, their links and their processing. */
 export const cardQueries = {
@@ -22,7 +30,14 @@ export const cardQueries = {
   similarAnchor: queryFactory(api.cards.similarAnchorSummary),
   trashCount: queryFactory(api.cards.trashCount),
   viewHasHiddenCards: queryFactory(api.cards.viewHasHiddenCards),
-  highlights: queryFactory(api.highlight.highlights.listForCard),
+  /** A card's highlights; the cache holds the answer's `items`. */
+  highlights: (input: { cardId: string } | SkipToken) => ({
+    ...v1Query(
+      "listHighlights",
+      input === skipToken ? skipToken : { params: input }
+    ),
+    select: selectHighlights,
+  }),
   linkCheck: queryFactory(api.card.linkCheck.getLinkCheck),
   linkPaste: queryFactory(api.card.pasteLinks.getLinkPaste),
   vaultSetup: queryFactory(api.card.vaultSetup.getVaultSetup),

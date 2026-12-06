@@ -5,16 +5,15 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import {
   highlightLength,
   MAX_HIGHLIGHT_QUOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/shared/highlights/constants";
-import type { Id } from "@teak/shared/model";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
 import { cardQueries } from "@/lib/queries/cards";
 import {
@@ -41,51 +40,69 @@ export interface CardHighlightsControl {
 
 const HIGHLIGHT_TOAST_ID = "card-highlight";
 
+type HighlightList = V1Result<"listHighlights">;
+
 /** Changes every cached highlight list that holds the highlight. */
 const updateListsWith = (
   client: QueryClient,
   highlightId: string,
   update: (list: CardHighlight[]) => CardHighlight[]
 ) => {
-  for (const [queryKey, list] of client.getQueriesData<CardHighlight[]>({
-    queryKey: [APP_QUERY_ROOT, api.highlight.highlights.listForCard],
+  for (const [queryKey, answer] of client.getQueriesData<HighlightList>({
+    queryKey: [APP_QUERY_ROOT, "listHighlights"],
   })) {
-    if (list?.some((row) => row._id === highlightId)) {
-      client.setQueryData(queryKey, update(list));
+    if (answer?.items.some((row) => row.id === highlightId)) {
+      client.setQueryData(queryKey, { ...answer, items: update(answer.items) });
     }
   }
 };
 
-const createHighlightMutation = appMutation(api.highlight.highlights.create, {
-  optimistic: (client, input) => {
-    const { queryKey } = cardQueries.highlights({ cardId: input.cardId });
-    client.setQueryData(queryKey, (list) =>
-      list
-        ? withNewHighlight(list, input, {
-            cardId: input.cardId,
-            id: optimisticHighlightId(input),
-            now: Date.now(),
-          }).list
-        : list
+const createHighlightMutation = v1Mutation("createHighlight", {
+  optimistic: (client, { body, params }) => {
+    const { queryKey } = cardQueries.highlights({ cardId: params.cardId });
+    const { articleKey, end, start } = body;
+    if (articleKey === undefined || end === undefined || start === undefined) {
+      return;
+    }
+    client.setQueryData(queryKey, (answer) =>
+      answer
+        ? {
+            ...answer,
+            items: withNewHighlight(
+              answer.items,
+              {
+                ...body,
+                articleKey,
+                end,
+                start,
+              },
+              {
+                cardId: params.cardId,
+                id: optimisticHighlightId({ end, start }),
+                now: Date.now(),
+              }
+            ).list,
+          }
+        : answer
     );
   },
 });
 
-const updateNoteMutation = appMutation(api.highlight.highlights.updateNote, {
-  optimistic: (client, input) =>
-    updateListsWith(client, input.highlightId, (list) =>
+const updateNoteMutation = v1Mutation("updateHighlight", {
+  optimistic: (client, { body, params }) =>
+    updateListsWith(client, params.highlightId, (list) =>
       list.map((row) =>
-        row._id === input.highlightId
-          ? { ...row, note: input.note?.trim() || undefined }
+        row.id === params.highlightId
+          ? { ...row, note: body.note?.trim() || null }
           : row
       )
     ),
 });
 
-const removeHighlightMutation = appMutation(api.highlight.highlights.remove, {
-  optimistic: (client, input) =>
-    updateListsWith(client, input.highlightId, (list) =>
-      list.filter((row) => row._id !== input.highlightId)
+const removeHighlightMutation = v1Mutation("deleteHighlight", {
+  optimistic: (client, { params }) =>
+    updateListsWith(client, params.highlightId, (list) =>
+      list.filter((row) => row.id !== params.highlightId)
     ),
 });
 
@@ -95,10 +112,7 @@ export function useCardHighlights(
 ): CardHighlightsControl {
   const t = useTranslations("cardPreviews.highlights");
   const tc = useTranslations("common");
-  const args = useMemo(
-    () => (cardId ? { cardId: cardId as Id<"cards"> } : null),
-    [cardId]
-  );
+  const args = useMemo(() => (cardId ? { cardId } : null), [cardId]);
   const { data: highlights } = useQuery(
     cardQueries.highlights(enabled && args ? args : skipToken)
   );
@@ -137,14 +151,16 @@ export function useCardHighlights(
       try {
         const tempId = optimisticHighlightId(input);
         const saving = createHighlight({
-          articleKey: input.articleKey,
-          cardId: args.cardId,
-          quote: input.quote,
-          start: input.start,
-          end: input.end,
-          ...(input.prefix === undefined ? {} : { prefix: input.prefix }),
-          ...(input.suffix === undefined ? {} : { suffix: input.suffix }),
-          ...(input.note ? { note: input.note } : {}),
+          params: { cardId: args.cardId },
+          body: {
+            articleKey: input.articleKey,
+            quote: input.quote,
+            start: input.start,
+            end: input.end,
+            ...(input.prefix === undefined ? {} : { prefix: input.prefix }),
+            ...(input.suffix === undefined ? {} : { suffix: input.suffix }),
+            ...(input.note ? { note: input.note } : {}),
+          },
         });
         pendingIds.track(tempId, saving);
         const result = await saving;
@@ -166,14 +182,14 @@ export function useCardHighlights(
       if (next === (highlight.note ?? "")) {
         return;
       }
-      const highlightId = await pendingIds.resolve(highlight._id);
+      const highlightId = await pendingIds.resolve(highlight.id);
       if (!highlightId) {
         return;
       }
       try {
         await updateHighlightNote({
-          highlightId: highlightId as Id<"highlights">,
-          note: next ? next : null,
+          params: { highlightId },
+          body: { note: next ? next : null },
         });
       } catch (error) {
         showProblem(error);
@@ -184,12 +200,12 @@ export function useCardHighlights(
 
   const remove = useCallback(
     async (highlight: CardHighlight) => {
-      const highlightId = await pendingIds.resolve(highlight._id);
+      const highlightId = await pendingIds.resolve(highlight.id);
       if (!highlightId) {
         return;
       }
       try {
-        await removeHighlight({ highlightId: highlightId as Id<"highlights"> });
+        await removeHighlight({ params: { highlightId } });
       } catch (error) {
         showProblem(error);
         return;

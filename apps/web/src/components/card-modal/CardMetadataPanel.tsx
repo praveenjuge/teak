@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
+import { isAnchored } from "@/hooks/cardHighlights";
 import type { CardHighlight } from "@/hooks/useCardHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
@@ -204,11 +205,6 @@ export function LinkedFromSection({
   );
 }
 
-const isAnchored = (highlight: CardHighlight) =>
-  highlight.unanchored !== true &&
-  highlight.start !== undefined &&
-  highlight.end !== undefined;
-
 const articleOnItsWay = (card: ClientCard) => {
   const stage = card.processingStatus?.article?.status;
   return (
@@ -255,12 +251,12 @@ export function HighlightsSection({
     <PanelSection title={t("highlights", { count: control.items.length })}>
       <ul className="-mx-1 space-y-1">
         {control.items.map((highlight) => (
-          <li className="group/highlight relative" key={highlight._id}>
+          <li className="group/highlight relative" key={highlight.id}>
             {isAnchored(highlight) ? (
               <button
                 className="flex w-full min-w-0 flex-col rounded-md py-1.5 pr-7 pl-1 text-left transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
                 disabled={!control.onJump}
-                onClick={() => control.onJump?.(highlight._id)}
+                onClick={() => control.onJump?.(highlight.id)}
                 type="button"
               >
                 <HighlightText highlight={highlight} />
