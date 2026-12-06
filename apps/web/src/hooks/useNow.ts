@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 
+// setTimeout runs a longer delay at once, so a far deadline waits in steps.
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
 export function nextDeadline(
   deadlines: readonly (number | null | undefined)[],
   now: number
@@ -52,7 +55,7 @@ export function useNow({
             wait();
           }
         },
-        Math.max(0, next - Date.now()) + 1
+        Math.min(MAX_TIMEOUT_MS, Math.max(0, next - Date.now()) + 1)
       );
     };
     wait();
