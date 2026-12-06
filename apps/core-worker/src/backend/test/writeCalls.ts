@@ -2,10 +2,13 @@ import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { sql } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import { backgroundContext } from "../background/context";
+import { dispatchSpecFor, runTask } from "../background/dispatch";
+import "../background/kinds";
 import type { ReadEnv, SessionCaller } from "../reads/context";
+import { workflowDispatches } from "../vault/schema";
 import { serveWrite } from "../writes/serve";
 import { VaultDocs } from "../writes/store";
-import { runDueTasks } from "../writes/tasks";
 import { SESSION_ID, USER_ID } from "./authKit";
 import { type Scenario, TEAK_USER } from "./vaultScenario";
 
@@ -103,6 +106,46 @@ export const searchHits = (world: Scenario, match: string): string[] =>
     )
     .map((row) => row.card_id);
 
-/** Runs the vault tasks due by `now`, as the vault's alarm does. */
-export const runTasks = (world: Scenario, now: number = Date.now()) =>
-  runDueTasks(world.writeStores, world.env, TEAK_USER, now);
+/** The vault tasks waiting in the outbox, oldest first. */
+export const queuedTasks = (world: Scenario) =>
+  documents(world, workflowDispatches)
+    .filter((row) => row.kind === "vaultTask" && row.state === "pending")
+    .sort((a, b) => a.notBefore - b.notBefore)
+    .map((row) => ({
+      args: row.params.args,
+      name: row.params.name,
+      runAt: row.notBefore,
+    }));
+
+/**
+ * Runs the vault tasks due by `now` as the outbox flush does, oldest first,
+ * until none is due (a task may queue the next). Other outbox rows stay.
+ */
+export const runTasks = async (world: Scenario, now: number = Date.now()) => {
+  const spec = dispatchSpecFor("vaultTask");
+  if (spec?.delivery !== "task") {
+    throw new Error("vaultTask is not registered");
+  }
+  const bg = backgroundContext(
+    world.writeStores,
+    world.env,
+    TEAK_USER,
+    () => now
+  );
+  for (;;) {
+    const due = documents(world, workflowDispatches)
+      .filter(
+        (row) =>
+          row.kind === "vaultTask" &&
+          row.state === "pending" &&
+          row.notBefore <= now
+      )
+      .sort((a, b) => a.notBefore - b.notBefore);
+    if (due.length === 0) {
+      return;
+    }
+    for (const row of due) {
+      await bg.write((ctx) => runTask(ctx, row, spec));
+    }
+  }
+};

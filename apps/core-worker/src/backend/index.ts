@@ -4,7 +4,7 @@ import type { Env } from "./env";
 import type { InboundAnswer } from "./inbound/ingest";
 import { serveInboundAttachment, serveInboundEmail } from "./inbound/serve";
 
-export { handleSweepBatch, runBackgroundCrons } from "./background/sweeps";
+export { handleSweepBatch, runCrons } from "./background/sweeps";
 export { UserVault } from "./vault/userVault";
 
 // The backend half of the Worker (src/index.ts wires it in): the API, MCP

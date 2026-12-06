@@ -114,17 +114,6 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     kind: "binding",
     note: "The Worker's service binding to itself (`CoreOps` in src/index.ts): the backend runs a file or AI op in a fresh invocation through it, off the vault's thread.",
   }),
-  spec("CORE_BACKGROUND", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
-    profiles: ["local", "production"],
-    secret: false,
-    validation: "string",
-    providers: ["cloudflare"],
-    required: false,
-    kind: "binding",
-    note: "Tests only: a stand-in for the background functions (src/coreBackground.ts) a vault's outbox calls in the same Worker. Unset in every deployment.",
-  }),
   spec("SWEEPS", {
     owners: ["@teak/core-worker"],
     targets: ["core-worker"],

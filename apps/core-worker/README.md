@@ -233,12 +233,14 @@ no vector in the namespace, so no user can search with another's card.
 ## Background work
 
 Workflows (`src/workflows/entrypoints.ts`: card processing, export and
-import) start from each vault's outbox: the vault's alarm calls `dispatch`
-in `src/coreBackground.ts`. Resends are safe (an existing instance ID
-counts as started). Deletions go on `OBJECT_DELETIONS`; backend analytics
-events ride along as `analytics-event` items. The vault also asks `endings`
-how its silent runs ended, and the backend runs account deletion and every
-cleanup itself.
+import) start from each vault's outbox: the vault's alarm calls
+`dispatchVaultItems` in `src/coreBackground.ts`, a plain function on the
+Worker's own bindings. Resends are safe (an existing instance ID counts as
+started). Deletions go on `OBJECT_DELETIONS`; backend analytics events ride
+along as `analytics-event` items. The vault also asks `runEndings` how its
+silent runs ended, and the backend runs account deletion and every cleanup
+itself. A vault's delayed writes (`ctx.later`) are outbox rows too
+(`vaultTask`), run in the write that claims them.
 
 A run's params carry `vault`, the account's Teak user ID. Its steps call
 that vault through `src/workflows/backend.ts`: typed Durable Object RPC on
@@ -269,13 +271,12 @@ without a vault ends at its first call.
 
 ### Cron Triggers
 
-`src/scheduled/cron.ts` runs one task, the weekly
-`sweep-stale-pending-uploads` (`0 4 * * 1` UTC). Its schedule lives in
-`packages/shared/cronSchedules.ts` (`runsOn: "cloudflare"`) and must be in
-`triggers.crons` in each config. Every other background job (cleanups, the
-orphan sweep, the AI backfill, reconciling runs) runs per account from the
-backend's 15-minute trigger (`BACKEND_TICK`,
-`src/backend/background/sweeps.ts`), which development doesn't have. Both
+One handler, `runCrons` (`src/backend/background/sweeps.ts`), runs every
+cron from the 15-minute trigger (`BACKEND_TICK`), each task on the
+quarter-hour nearest its schedule in `packages/shared/cronSchedules.ts`: the
+weekly `sweep-stale-pending-uploads` (`0 4 * * 1` UTC), cleanups, the orphan
+sweep, the AI backfill. Per-account work fans out as `SWEEPS` messages.
+Development runs no backend, so its only trigger is the weekly sweep's. All
 are safe to repeat.
 
 ### R2 events and pending uploads

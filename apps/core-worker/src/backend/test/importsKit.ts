@@ -1,9 +1,7 @@
 import { beforeEach, expect } from "bun:test";
-import type { DispatchItem } from "@teak/files-protocol";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { backgroundContext } from "../background/context";
-import type { CoreBackground } from "../background/core";
 import {
   IMPORT_ACCOUNT_WRITES,
   IMPORT_APP_WRITES,
@@ -31,19 +29,21 @@ import {
 import { documents, testSession } from "./writeCalls";
 // Registers the `import` and `cleanupImport` outbox kinds.
 import "../background/imports/runs";
+import { fakeCoreBindings } from "./coreBindings";
 import { coreOps } from "./coreOps";
 
 // What the import tests (src/background/imports) share: a vault and D1 with the owner signed in, a
-// fake Core Worker (its ops over `CORE`, its `dispatch` over
-// `CORE_BACKGROUND`), and the app functions and workflow ports run as the
+// fake Core Worker (its ops over `CORE`, its Workflows and queues from
+// test/coreBindings.ts), and the app functions and workflow ports run as the
 // routes and the vault run them.
 
 export const NOW = Date.now();
 
 export interface ImportWorld {
+  /** What the outbox handed the Core Worker (test/coreBindings.ts). */
+  bindings: ReturnType<typeof fakeCoreBindings>;
   coreAnswers: Record<string, (params: Record<string, unknown>) => unknown>;
   coreCalls: { op: string; params: Record<string, unknown> }[];
-  dispatched: DispatchItem[];
   world: Scenario;
 }
 
@@ -55,7 +55,7 @@ export const setUpImportWorld = (): ImportWorld => {
     kit.world = await scenario();
     await kit.world.put("users", [userDoc()]);
     kit.coreCalls = [];
-    kit.dispatched = [];
+    kit.bindings = fakeCoreBindings();
     kit.coreAnswers = {
       "create-multipart": ({ key }) => ({ key, uploadId: "upload-1" }),
       "complete-multipart": ({ key, expectedSize }) => ({
@@ -88,27 +88,12 @@ const fakeCore = coreOps({
   },
 });
 
-const fakeBackground: CoreBackground = {
-  aiBackfill: () => Promise.resolve(),
-  dispatch: (_vault, items) => {
-    kit.dispatched.push(...items);
-    return Promise.resolve({
-      results: items.map((_, index) => ({ index, ok: true })),
-    });
-  },
-  endings: () => Promise.resolve([]),
-  events: (items) =>
-    Promise.resolve({
-      results: items.map((_, index) => ({ index, ok: true })),
-    }),
-};
-
 export const env = () =>
   ({
     ...kit.world.env,
+    ...kit.bindings.env,
     CORE: fakeCore,
-    CORE_BACKGROUND: fakeBackground,
-  }) as unknown as ReadEnv & { CORE_BACKGROUND: CoreBackground };
+  }) as unknown as ReadEnv;
 
 const prepare = (now: number) => ({
   env: env(),

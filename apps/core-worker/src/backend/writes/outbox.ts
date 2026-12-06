@@ -62,6 +62,29 @@ export const insertDispatch = (
     state: "pending",
   });
 
+export interface VaultTaskParams {
+  args: unknown;
+  name: string;
+}
+
+/**
+ * `ctx.later`: vault task `name` (src/writes/tasks.ts) runs with `args`
+ * once `delayMs` has passed; one already overdue runs at the next flush.
+ */
+export const queueVaultTask = (
+  ctx: WriteContext,
+  delayMs: number,
+  name: string,
+  args: unknown
+): void => {
+  insertDispatch(ctx, {
+    delayMs,
+    key: `task:${name}`,
+    kind: "vaultTask",
+    params: { args, name } satisfies VaultTaskParams,
+  });
+};
+
 /**
  * `queueObjectDeletion`: queues stored objects to delete, in batches the
  * Core Worker takes. Missing and repeated keys are skipped.

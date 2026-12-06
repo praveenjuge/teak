@@ -205,11 +205,10 @@
   "analytics_engine_datasets": [
     { "binding": "AI_USAGE", "dataset": "teak_ai_usage" }
   ],
-  // The weekly sweep of uploads left pending in R2 (src/scheduled/cron.ts),
-  // and every 15 minutes the backend's crons, each on its own schedule
-  // (src/backend/background/sweeps.ts).
+  // Every 15 minutes, the Worker's crons, each on its own schedule
+  // (`runCrons`, src/backend/background/sweeps.ts).
   "triggers": {
-    "crons": ["0 4 * * 1", "*/15 * * * *"]
+    "crons": ["*/15 * * * *"]
   },
   "limits": {
     "cpu_ms": 300000,

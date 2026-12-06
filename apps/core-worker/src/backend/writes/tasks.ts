@@ -1,18 +1,19 @@
-import { asc, eq, lte, min } from "drizzle-orm";
+import { asc, inArray, min } from "drizzle-orm";
+import { registerDispatchKind } from "../background/dispatch";
 import { LINK_TASKS } from "../background/links/pasteLinks";
 import { UPLOAD_TASKS } from "../background/uploads/registry";
-import type { ReadEnv } from "../reads/context";
 import { vaultTasks } from "../vault/schema";
 import { ACCOUNT_TASKS } from "./account/tasks";
+import type { WriteContext } from "./context";
 import { FOLDER_TASKS } from "./folders/tasks";
-import { runWrite, type WriteStores } from "./run";
+import { queueVaultTask, type VaultTaskParams } from "./outbox";
+import type { WriteStores } from "./run";
 import { TAG_TASKS } from "./tags/tasks";
 import type { VaultTasks } from "./taskTypes";
 
-// The vault's delayed work (`ctx.later`):
-// each task is a row in `vault_tasks`, and the vault's alarm runs the due
-// ones, oldest first, each in a write of its own. A task that throws is
-// logged and dropped.
+// The vault's delayed work (`ctx.later`): each task is an outbox row of kind
+// `vaultTask`, and the dispatcher runs it in the write that claims the row
+// (the `task` delivery, src/background/dispatch.ts), so it runs once.
 
 export const VAULT_TASKS: VaultTasks = {
   ...FOLDER_TASKS,
@@ -22,57 +23,54 @@ export const VAULT_TASKS: VaultTasks = {
   ...UPLOAD_TASKS,
 };
 
-/** How many due tasks one alarm runs before it re-arms. */
-const TASKS_PER_ALARM = 50;
+registerDispatchKind("vaultTask", {
+  delivery: "task",
+  run: (ctx, row) => {
+    const { args, name } = row.params as VaultTaskParams;
+    const run = VAULT_TASKS[name];
+    if (!run) {
+      throw new Error(`unknown vault task ${name}`);
+    }
+    run(ctx, args);
+  },
+});
 
-/** When the next task is due, or null with none waiting. */
-export const nextTaskAt = (stores: Pick<WriteStores, "vault">): number | null =>
+// Tasks recorded in `vault_tasks` before they moved into the outbox: the
+// alarm moves each one over, keeping its due time, and the table stays
+// empty after.
+
+const LEGACY_TASKS_PER_MOVE = 100;
+
+/** When the oldest task left in `vault_tasks` is due, or null with none. */
+export const nextLegacyTaskAt = (
+  stores: Pick<WriteStores, "vault">
+): number | null =>
   stores.vault
     .select({ at: min(vaultTasks.runAt) })
     .from(vaultTasks)
     .get()?.at ?? null;
 
-/**
- * Runs the tasks due at `now` for the vault's owner. Answers when the next
- * one is due, or null with none left.
- */
-export const runDueTasks = async (
-  stores: WriteStores,
-  env: ReadEnv,
-  teakUserId: string,
-  now: number = Date.now()
-): Promise<number | null> => {
-  const due = stores.vault
+/** Moves tasks left in `vault_tasks` into the outbox, in one write. */
+export const moveLegacyTasks = (ctx: WriteContext): number => {
+  const rows = ctx.vault
     .select()
     .from(vaultTasks)
-    .where(lte(vaultTasks.runAt, now))
     .orderBy(asc(vaultTasks.runAt), asc(vaultTasks.id))
-    .limit(TASKS_PER_ALARM)
+    .limit(LEGACY_TASKS_PER_MOVE)
     .all();
-  for (const task of due) {
-    const run = VAULT_TASKS[task.name];
-    try {
-      await runWrite(
-        stores,
-        { env, global: stores.global, now, teakUserId },
-        (ctx) => {
-          stores.vault
-            .delete(vaultTasks)
-            .where(eq(vaultTasks.id, task.id))
-            .run();
-          run?.(ctx, task.args);
-        }
-      );
-    } catch (error) {
-      console.error("[vault] task failed", {
-        task: task.name,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      stores.vault.delete(vaultTasks).where(eq(vaultTasks.id, task.id)).run();
-    }
-    if (!run) {
-      console.error("[vault] unknown task", { task: task.name });
-    }
+  for (const row of rows) {
+    queueVaultTask(ctx, row.runAt - ctx.now, row.name, row.args);
   }
-  return nextTaskAt(stores);
+  if (rows.length > 0) {
+    ctx.vault
+      .delete(vaultTasks)
+      .where(
+        inArray(
+          vaultTasks.id,
+          rows.map((row) => row.id)
+        )
+      )
+      .run();
+  }
+  return rows.length;
 };

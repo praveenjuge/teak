@@ -40,7 +40,7 @@ import { spendLimit } from "../writes/rateLimits";
 import { runWrite, type WriteStores } from "../writes/run";
 import { serveWrite, type WriteCall } from "../writes/serve";
 import { VaultDocs } from "../writes/store";
-import { nextTaskAt, runDueTasks } from "../writes/tasks";
+import { moveLegacyTasks, nextLegacyTaskAt } from "../writes/tasks";
 import {
   BACKUP_FORMAT,
   BACKUP_TASK,
@@ -521,17 +521,18 @@ export class UserVault extends DurableObject<Env> {
   }
 
   /**
-   * Runs the vault tasks that are due (src/writes/tasks.ts), then the
-   * background jobs (src/background/alarm.ts): the outbox flush, and the
-   * rest.
+   * Runs the background jobs (src/background/alarm.ts): the outbox flush,
+   * which runs due vault tasks too, and the rest. Tasks still in the old
+   * `vault_tasks` table move into the outbox first.
    */
   async alarm(): Promise<void> {
     const owner = this.owner();
     if (!owner) {
       return;
     }
-    await runDueTasks(this.writeStores(), this.env, owner);
-    await runAlarmJobs(backgroundContext(this.writeStores(), this.env, owner));
+    const bg = backgroundContext(this.writeStores(), this.env, owner);
+    await bg.write(moveLegacyTasks);
+    await runAlarmJobs(bg);
     let deletionAt: number | null = null;
     if (this.deleting()) {
       await this.backupUpload;
@@ -573,7 +574,7 @@ export class UserVault extends DurableObject<Env> {
   }
 
   /**
-   * Sets the alarm for the next vault task, or for an account deletion
+   * Sets the alarm for the next background job, or for an account deletion
    * running here (now, or at `deletionAt` after a failure), if either waits.
    */
   private async armAlarm(deletionAt?: number | null): Promise<void> {
@@ -590,7 +591,7 @@ export class UserVault extends DurableObject<Env> {
           vault: stores.vault,
         })
       : null;
-    const due = [nextTaskAt(stores), deleting, jobs].filter(
+    const due = [nextLegacyTaskAt(stores), deleting, jobs].filter(
       (at): at is number => at !== null
     );
     if (!due.length) {

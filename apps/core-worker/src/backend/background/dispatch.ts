@@ -17,23 +17,24 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { z } from "zod";
+import { dispatchVaultItems, runEndings } from "../../coreBackground";
 import { workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";
 import type { BackgroundContext } from "./context";
-import { coreBackground } from "./core";
 import { port } from "./ports";
 
 // The vault's outbox dispatcher, run by the vault's alarm. Writes record their
 // outside work as `workflow_dispatches` rows in their own transaction
 // (src/writes/outbox.ts); when a row comes due, the alarm claims it, hands it
-// to the Core Worker's `TeakApiBackground.dispatch`, and settles it from the
+// to the Core Worker (`dispatchVaultItems`), and settles it from the
 // answer. A run reports its end through
 // `completeDispatch`, and runs that stay silent past their kind's
 // limit are looked up (`reconcileStaleRuns`). Each kind declares, beside its
 // domain code, how it is sent and settled (`DispatchKindSpec`); kinds only
 // the backend records (an edge identity to purge, a deleted account's vectors) are
-// `call`s the vault makes itself.
+// `call`s the vault makes itself, and its delayed writes (`ctx.later`) are
+// `task`s it runs in the claim.
 
 export type DispatchRow = Doc<"workflowDispatches">;
 
@@ -76,6 +77,15 @@ export type DispatchKindSpec = {
       /** The backend's own: the vault does the work itself when it is due. */
       delivery: "call";
       run: (bg: BackgroundContext, row: DispatchRow) => Promise<void>;
+    }
+  | {
+      /**
+       * A vault write (`ctx.later`): it runs in the write that claims its
+       * row and removes it, so it runs once. One that throws is rolled
+       * back, logged and dropped.
+       */
+      delivery: "task";
+      run: (ctx: WriteContext, row: DispatchRow) => void;
     }
 );
 
@@ -159,6 +169,29 @@ const readRows = (
       .values()
   );
 
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * Runs a `task` row in the caller's write and removes it. A task that
+ * throws is rolled back, logged and dropped.
+ */
+export const runTask = (
+  ctx: WriteContext,
+  row: DispatchRow,
+  spec: Extract<DispatchKindSpec, { delivery: "task" }>
+) => {
+  ctx.docs.delete(workflowDispatches, row._id);
+  try {
+    ctx.savepoint(() => spec.run(ctx, row));
+  } catch (error) {
+    console.error("[vault] task failed", {
+      error: errorText(error),
+      kind: row.kind,
+    });
+  }
+};
+
 /** A row the claim handed over: a dispatch item, or a call to make. */
 type Claimed =
   | { id: string; item: DispatchItem; kind: "item" }
@@ -195,6 +228,10 @@ const claimRow = (
           kind: "item",
         }
       : null;
+  }
+  if (spec.delivery === "task") {
+    runTask(ctx, row, spec);
+    return null;
   }
   if (spec.delivery === "delete-objects" || spec.delivery === "call") {
     patchRow(ctx, row._id, {
@@ -308,9 +345,6 @@ const markDelivered = (ctx: WriteContext, ids: string[]) => {
   }
 };
 
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
 /** Sends the claimed items in one call and settles each from the answer. */
 const sendItems = async (
   bg: BackgroundContext,
@@ -331,7 +365,8 @@ const sendItems = async (
   let delivered: string[] = [];
   let error = "dispatch_rejected";
   try {
-    const { results } = await coreBackground(bg.env).dispatch(
+    const { results } = await dispatchVaultItems(
+      bg.env,
       bg.teakUserId,
       claimed.map(({ item }) => item)
     );
@@ -509,7 +544,8 @@ export const reconcileStaleRuns = async (bg: BackgroundContext) => {
   if (stale.length === 0) {
     return;
   }
-  const endings = await coreBackground(bg.env).endings(
+  const endings = await runEndings(
+    bg.env,
     stale.map((row) => ({
       instanceId: row.instanceId as string,
       workflow: (workflowSpec(row) as { workflow: string }).workflow,

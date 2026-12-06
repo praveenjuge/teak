@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
+import { fakeCoreBindings } from "../../test/coreBindings";
 import { servePorts } from "../../test/fakeCore";
 import {
   doc,
@@ -12,7 +13,6 @@ import {
 import { documents, writeApp } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { type BackgroundEnv, backgroundContext } from "../context";
-import type { CoreBackground } from "../core";
 import { completeRun, flushOutbox } from "../dispatch";
 import { WORKFLOW_PORTS } from "../registry";
 import { runAiBackfill } from "./backfill";
@@ -32,24 +32,12 @@ beforeEach(async () => {
 
 const PREFIX = filesCardKeyPrefix("", TEAK_USER);
 
-const fakeCore = (
-  aiBackfill: CoreBackground["aiBackfill"] = () => Promise.resolve()
-): CoreBackground => ({
-  aiBackfill,
-  dispatch: (_vault, items) =>
-    Promise.resolve({
-      results: items.map((_, index) => ({ index, ok: true })),
-    }),
-  endings: () => Promise.resolve([]),
-  events: () => Promise.resolve({ results: [] }),
-});
-
 const bg = (env: Partial<BackgroundEnv> = {}) =>
   backgroundContext(
     world.writeStores,
     {
       ...world.env,
-      CORE_BACKGROUND: fakeCore(),
+      ...fakeCoreBindings().env,
       ...env,
     },
     TEAK_USER,
@@ -347,19 +335,15 @@ describe("the AI backfill", () => {
   test("claims cards AI never reached, queues them, and gives back the claim when queueing fails", async () => {
     const id = await putWaiting();
     await putWaiting({ createdAt: now - 60 * 1000 });
-    const queued: { cards: unknown; vault: string }[] = [];
-    const core = fakeCore((vaultName, cards) => {
-      queued.push({ cards, vault: vaultName });
-      return Promise.resolve();
-    });
-    expect(await runAiBackfill(bg({ CORE_BACKGROUND: core }))).toBe(1);
-    expect(queued).toEqual([
-      { cards: [{ cardId: id, rev: 3 }], vault: TEAK_USER },
-    ]);
+    const core = fakeCoreBindings();
+    expect(await runAiBackfill(bg(core.env))).toBe(1);
+    expect(core.backfill).toEqual([{ cardId: id, rev: 3, vault: TEAK_USER }]);
     expect(card(id)?.aiBackfillAttempts).toBe(1);
 
-    const down = fakeCore(() => Promise.reject(new Error("queue down")));
-    await expect(runAiBackfill(bg({ CORE_BACKGROUND: down }))).rejects.toThrow(
+    const down = {
+      sendBatch: () => Promise.reject(new Error("queue down")),
+    } as unknown as BackgroundEnv["AI_BACKFILL"];
+    await expect(runAiBackfill(bg({ AI_BACKFILL: down }))).rejects.toThrow(
       "queue down"
     );
     expect(card(id)?.aiBackfillAttempts).toBe(1);

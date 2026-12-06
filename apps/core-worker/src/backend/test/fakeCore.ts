@@ -1,11 +1,9 @@
 import {
-  type DispatchItem,
   type FilesErrorCode,
   FilesOpError,
   type WorkflowRpcGuard,
 } from "@teak/files-protocol";
 import { backgroundContext } from "../background/context";
-import type { CoreBackground } from "../background/core";
 import {
   type PortOp,
   type PortRunner,
@@ -15,13 +13,14 @@ import {
 } from "../background/ports";
 import { WORKFLOW_PORTS } from "../background/registry";
 import type { ReadEnv } from "../reads/context";
+import { fakeCoreBindings } from "./coreBindings";
 import type { Scenario } from "./vaultScenario";
 import { TEAK_USER } from "./vaultScenario";
 
 // A fake Core Worker for background-work tests: its ops over `CORE` answer
 // what a test sets per op (an answer, or `{ fail: code }` for a declined op),
-// its background stand-in records what the outbox dispatched, and a
-// Workflow's call runs as it does in the vault.
+// its Workflows and queues record what the outbox dispatched
+// (test/coreBindings.ts), and a Workflow's call runs as it does in the vault.
 
 export type CoreAnswer =
   | unknown
@@ -30,10 +29,11 @@ export type CoreAnswer =
 
 export interface FakeCore {
   answers: Record<string, CoreAnswer>;
+  /** What the outbox handed the Core Worker since the last `env()`. */
+  bindings: ReturnType<typeof fakeCoreBindings>;
   calls: { op: string; params: Record<string, any> }[];
-  dispatched: DispatchItem[];
-  /** The scenario's environment with both Core Worker bindings. */
-  env: () => ReadEnv & { CORE_BACKGROUND: CoreBackground };
+  /** The scenario's environment with the Core Worker's bindings. */
+  env: () => ReadEnv;
 }
 
 const isFailure = (answer: unknown): answer is { fail: string } =>
@@ -43,10 +43,12 @@ export const fakeCore = (world: () => Scenario): FakeCore => {
   const core: FakeCore = {
     answers: {},
     calls: [],
-    dispatched: [],
-    env: () =>
-      ({
+    bindings: fakeCoreBindings(),
+    env: () => {
+      core.bindings = fakeCoreBindings();
+      return {
         ...world().env,
+        ...core.bindings.env,
         CORE: {
           run: async (op: string, params: Record<string, any>) => {
             core.calls.push({ op, params });
@@ -69,21 +71,8 @@ export const fakeCore = (world: () => Scenario): FakeCore => {
             return answer;
           },
         },
-        CORE_BACKGROUND: {
-          aiBackfill: () => Promise.resolve(),
-          dispatch: (_vault: string, items: DispatchItem[]) => {
-            core.dispatched.push(...items);
-            return Promise.resolve({
-              results: items.map((_, index) => ({ index, ok: true })),
-            });
-          },
-          endings: () => Promise.resolve([]),
-          events: (items: unknown[]) =>
-            Promise.resolve({
-              results: items.map((_, index) => ({ index, ok: true })),
-            }),
-        },
-      }) as unknown as ReadEnv & { CORE_BACKGROUND: CoreBackground },
+      } as unknown as ReadEnv;
+    },
   };
   return core;
 };

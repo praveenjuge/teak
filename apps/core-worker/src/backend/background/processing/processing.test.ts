@@ -4,6 +4,7 @@ import { articleTextObjectKey } from "@teak/shared/article";
 import { documentTextObjectKey } from "@teak/shared/documentText";
 import { eq } from "drizzle-orm";
 import * as globalSchema from "../../global/schema";
+import { fakeCoreBindings } from "../../test/coreBindings";
 import { bucketServing } from "../../test/coreOps";
 import { type PortRequest, servePorts } from "../../test/fakeCore";
 import {
@@ -16,7 +17,6 @@ import {
 import { documents } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { type BackgroundEnv, backgroundContext } from "../context";
-import type { CoreBackground } from "../core";
 import { flushOutbox } from "../dispatch";
 import { WORKFLOW_PORTS } from "../registry";
 
@@ -96,16 +96,6 @@ const deletedKeys = () =>
   outbox()
     .filter((row) => row.kind === "deleteObjects")
     .flatMap((row) => row.keys);
-
-const fakeCore = (): CoreBackground => ({
-  aiBackfill: () => Promise.resolve(),
-  dispatch: (_vault, items) =>
-    Promise.resolve({
-      results: items.map((_, index) => ({ index, ok: true })),
-    }),
-  endings: () => Promise.resolve([]),
-  events: () => Promise.resolve({ results: [] }),
-});
 
 describe("card processing's vault functions", () => {
   test("refuses a write without its run's guard, from a stale run, or for a card gone", async () => {
@@ -334,7 +324,7 @@ describe("a run's writes", () => {
       outbox().find((row) => row.kind === "anchorPendingHighlights")
     ).toMatchObject({ params: { cardId: id }, state: "pending" });
     const { bucket, read } = bucketServing(markdown);
-    await flushOutbox(bg({ BUCKET: bucket, CORE_BACKGROUND: fakeCore() }));
+    await flushOutbox(bg({ BUCKET: bucket, ...fakeCoreBindings().env }));
     expect(read).toEqual([textKey]);
     const [row] = documents(world, vault.highlights);
     expect(row).toMatchObject({

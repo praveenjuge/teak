@@ -2,13 +2,13 @@ import type { Doc } from "@teak/shared/model";
 import { stageFailed } from "@teak/shared/processingStatus";
 import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
+import { queueAiBackfill } from "../../../coreBackground";
 import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../writes/cards/derived";
 import type { WriteContext } from "../../writes/context";
 import type { BackgroundContext } from "../context";
-import { coreBackground } from "../core";
 import { port } from "../ports";
 
 // The AI backfill (`ai/backfill.ts`, `ai/queries.ts`): cards whose AI output
@@ -163,7 +163,7 @@ export const runAiBackfill = async (bg: BackgroundContext): Promise<number> => {
     return 0;
   }
   try {
-    await coreBackground(bg.env).aiBackfill(bg.teakUserId, claimed);
+    await queueAiBackfill(bg.env, bg.teakUserId, claimed);
   } catch (error) {
     await bg
       .write((ctx) =>

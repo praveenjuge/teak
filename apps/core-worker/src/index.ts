@@ -3,7 +3,7 @@ import {
   backendEdge,
   backendInbound,
   handleSweepBatch,
-  runBackgroundCrons,
+  runCrons,
 } from "./backend";
 import { putObject } from "./backend/background/core";
 import type { Env as BackendEnv } from "./backend/env";
@@ -42,7 +42,6 @@ import {
   SIGNED_REQUEST_HEADERS,
   verifyMultipartPartUrl,
 } from "@teak/files-protocol";
-import { BACKEND_TICK } from "@teak/shared/cronSchedules";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./archive/inline";
 import { handleApiProxyRequest } from "./edge/apiProxy";
 import {
@@ -59,7 +58,6 @@ import {
 import { parseSingleByteRange, verifySignedFileRequest } from "./lib";
 import { runOp } from "./ops";
 import { handleQueueBatch, queueRole } from "./queues";
-import { handleScheduled } from "./scheduled/cron";
 import { handleSignedUpload } from "./storage/upload";
 import { reportUnhandledError } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
@@ -616,9 +614,7 @@ export default {
   },
   async scheduled(controller, env, ctx): Promise<void> {
     try {
-      await (controller.cron === BACKEND_TICK
-        ? runBackgroundCrons(env, controller.scheduledTime)
-        : handleScheduled(controller, gatedEnv(env), ctx));
+      await runCrons(env, controller.scheduledTime, ctx);
     } catch (error) {
       await reportUnhandledError(env, ctx, error);
       throw error;

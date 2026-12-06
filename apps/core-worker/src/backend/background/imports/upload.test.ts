@@ -186,10 +186,7 @@ describe("upload", () => {
     await flushOutbox(background());
     expect(jobs().map((job) => job._id)).toEqual([second]);
     expect(items()).toEqual([]);
-    const deletions = kit.dispatched.filter(
-      (item) => item.type === "delete-objects"
-    );
-    expect(deletions.flatMap((item) => item.keys).sort()).toEqual(
+    expect(kit.bindings.deletions.flatMap((item) => item.keys).sort()).toEqual(
       [source, failedItem.extractedFileKey].sort()
     );
     expect(outbox().find((row) => row.kind === "cleanupImport")?.state).toBe(

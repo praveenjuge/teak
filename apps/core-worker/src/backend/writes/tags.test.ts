@@ -8,7 +8,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, runTasks, writeApp } from "../test/writeCalls";
+import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { insertCard, type NewCard } from "./cards/cardWrites";
 import { ensureCardUsageShards } from "./cards/usage";
@@ -101,14 +101,14 @@ describe("tag operations", () => {
       passChanged: 0,
     });
     expect(operation(started._id)?.cursor).toBeUndefined();
-    expect(documents(world, vault.vaultTasks)).toMatchObject([
+    expect(queuedTasks(world)).toMatchObject([
       { name: "tags.runTagOperationBatch", args: { operationId: started._id } },
     ]);
     expect(tagCounts()).toEqual({ unrelated: 1 });
     expect(summary()).toEqual([{ name: "unrelated", count: 1 }]);
 
     await nextPass();
-    expect(documents(world, vault.vaultTasks)).toEqual([]);
+    expect(queuedTasks(world)).toEqual([]);
     const done = await callApp(world, "tags:getTagOperation", {
       operationId: started._id,
     });

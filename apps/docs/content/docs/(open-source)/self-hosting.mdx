@@ -160,7 +160,7 @@ Copy `apps/core-worker/self-host/example.env` to `self-host/.env` and fill it in
 
 `self-host/wrangler.jsonc` binds `CORE` to the Worker itself by its name, `teak-core-worker`; keep that name.
 
-`triggers.crons` must equal the Cloudflare schedules in `packages/shared/cronSchedules.ts` (tested).
+`triggers.crons` must be the one 15-minute trigger (`BACKEND_TICK` in `packages/shared/cronSchedules.ts`, tested): every scheduled task runs from it.
 
 Put the secrets `self-host/wrangler.jsonc` lists under `secrets.required` in `self-host/.env.secrets`, and run the first deploy with `bun run deploy:self-host -- --with-secrets`. Generate `FILES_SIGNING_SECRET` with `openssl rand -hex 32`, copy `WORKOS_API_KEY` from WorkOS, and delete the file after the deploy. To change one, run `bunx wrangler secret put <NAME> --config self-host/wrangler.jsonc` from `apps/core-worker`.
 

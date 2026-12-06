@@ -2,8 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { accountDeletionStates, users } from "../global/schema";
 import { readCardEntitlement } from "../reads/account/profile";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
-import { vaultTasks } from "../vault/schema";
 import type { WriteAccount, WriteContext } from "./context";
+import { queueVaultTask } from "./outbox";
 import { VaultDocs } from "./store";
 import { refreshTagSummary } from "./tags/tagSummary";
 
@@ -73,15 +73,7 @@ export const runWrite = async <T>(
         followUps.push(fn);
       },
       later: (delayMs, task, args) => {
-        stores.vault
-          .insert(vaultTasks)
-          .values({
-            name: task,
-            args,
-            runAt: prepare.now + Math.max(0, delayMs),
-            createdAt: prepare.now,
-          })
-          .run();
+        queueVaultTask(ctx, Math.max(0, delayMs), task, args);
       },
       savepoint: (fn) => {
         const scheduled = followUps.length;

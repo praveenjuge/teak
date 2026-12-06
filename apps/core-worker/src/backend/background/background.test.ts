@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
-  type DispatchItem,
   filesSuccessEnvelope,
   WORKFLOW_INSTANCE_MISSING,
 } from "@teak/files-protocol";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../env";
+import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
 import { coreOps } from "../test/coreOps";
 import { type PortRequest, servePorts } from "../test/fakeCore";
 import {
@@ -18,21 +18,25 @@ import {
 } from "../test/vaultScenario";
 import { documents, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
-import { insertDispatch } from "../writes/outbox";
+import {
+  insertDispatch,
+  queueBackendEvent,
+  queueVaultTask,
+} from "../writes/outbox";
 import { VaultDocs } from "../writes/store";
+import { moveLegacyTasks } from "../writes/tasks";
 import { nextAlarmJobAt } from "./alarm";
 import { type BackgroundEnv, backgroundContext } from "./context";
-import type { CoreBackground, RunEnding } from "./core";
 import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import { type Ports, port } from "./ports";
-import { dueVaultSweeps, startVaultSweep } from "./sweeps";
+import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
 import { runVaultSweeps } from "./vaultSweeps";
 
 // The background frame in a test vault: the workflow gateway, the outbox
 // dispatcher, the embedding ledger's job and the cron sweeps, with the Core
-// Worker faked at its two doors (the signed ops behind `CORE`, the
-// `TeakApiBackground` entrypoint behind `CORE_BACKGROUND`).
+// Worker faked at its bindings (the ops behind `CORE`; the Workflows, queues
+// and PostHog its background calls reach, test/coreBindings.ts).
 
 let world: Scenario;
 let now: number;
@@ -43,30 +47,6 @@ beforeEach(async () => {
   // A little ahead of the writes the tests make, so their rows are due.
   now = Date.now() + 5000;
 });
-
-/** A Core Worker that records what the backend handed it. */
-const fakeCore = (
-  answer: (items: DispatchItem[]) => { error?: string; ok: boolean }[] = (
-    items
-  ) => items.map(() => ({ ok: true })),
-  endings: RunEnding[] = []
-) => {
-  const sent: DispatchItem[][] = [];
-  const background: CoreBackground = {
-    aiBackfill: () => Promise.resolve(),
-    dispatch: (vault, items) => {
-      expect(vault).toBe(TEAK_USER);
-      sent.push(items);
-      return Promise.resolve({
-        results: answer(items).map((result, index) => ({ ...result, index })),
-      });
-    },
-    endings: () => Promise.resolve(endings),
-    events: () => Promise.resolve({ results: [] }),
-    listVaultObjects: () => Promise.resolve({ cursor: null, objects: [] }),
-  };
-  return { background, sent };
-};
 
 /** Signed ops answered by `answer`, by op name. */
 const fakeOps = (answer: (op: string, params: any) => unknown) => {
@@ -142,28 +122,25 @@ describe("workflow ports", () => {
 describe("outbox dispatcher", () => {
   test("drops analytics events where capture is off, sends them where on", async () => {
     await createCard({ content: "Hello", type: "text" });
-    const off = fakeCore();
-    await flushOutbox(bg({ CORE_BACKGROUND: off.background }));
-    expect(
-      off.sent.flat().some((item) => item.type === "analytics-event")
-    ).toBe(false);
-    expect(outbox().some((row) => row.kind === "analyticsEvent")).toBe(false);
-    await createCard({ content: "Again", type: "text" });
-    const on = fakeCore();
-    await flushOutbox(
-      bg({ CORE_BACKGROUND: on.background, POSTHOG_PROJECT_TOKEN: "phc_test" })
-    );
-    expect(on.sent.flat().some((item) => item.type === "analytics-event")).toBe(
-      true
-    );
+    const posthog = capturePostHog();
+    try {
+      await flushOutbox(bg(fakeCoreBindings().env));
+      expect(posthog.events).toEqual([]);
+      expect(outbox().some((row) => row.kind === "analyticsEvent")).toBe(false);
+      await createCard({ content: "Again", type: "text" });
+      await flushOutbox(
+        bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc_test" })
+      );
+      expect(posthog.events).toContain("card_created");
+    } finally {
+      posthog.restore();
+    }
   });
 
   test("puts a refused run back with a backoff", async () => {
     await createCard({ content: "https://example.com", type: "link" });
-    const core = fakeCore((items) =>
-      items.map(() => ({ error: "busy", ok: false }))
-    );
-    await flushOutbox(bg({ CORE_BACKGROUND: core.background }));
+    const core = fakeCoreBindings({ refuse: () => "busy" });
+    await flushOutbox(bg(core.env));
     const row = outbox().find((entry) => entry.kind === "cardProcessing");
     expect(row).toMatchObject({ attempts: 1, error: "busy", state: "pending" });
     expect(row?.notBefore).toBe(now + 30_000);
@@ -181,11 +158,9 @@ describe("outbox dispatcher", () => {
     await bg().write((ctx) => {
       ctx.docs.patch(vault.cards, id, { processingRev: 99 });
     });
-    const core = fakeCore();
-    await flushOutbox(bg({ CORE_BACKGROUND: core.background }));
-    expect(core.sent.flat().some((item) => item.type === "workflow")).toBe(
-      false
-    );
+    const core = fakeCoreBindings();
+    await flushOutbox(bg(core.env));
+    expect(core.runs).toEqual([]);
     expect(outbox().find((row) => row.kind === "cardProcessing")).toMatchObject(
       {
         error: "superseded",
@@ -196,17 +171,11 @@ describe("outbox dispatcher", () => {
 
   test("looks up silent runs, and resends one Workflows lost", async () => {
     await createCard({ content: "https://example.com", type: "link" });
-    await flushOutbox(bg({ CORE_BACKGROUND: fakeCore().background }));
+    await flushOutbox(bg(fakeCoreBindings().env));
     const row = outbox().find((entry) => entry.kind === "cardProcessing");
     now += 2 * 60 * 60 * 1000;
-    const lost = fakeCore(undefined, [
-      {
-        error: WORKFLOW_INSTANCE_MISSING,
-        instanceId: row?.instanceId as string,
-        status: "errored",
-      },
-    ]);
-    await reconcileStaleRuns(bg({ CORE_BACKGROUND: lost.background }));
+    // Workflows no longer knows the run.
+    await reconcileStaleRuns(bg(fakeCoreBindings().env));
     expect(outbox().find((entry) => entry._id === row?._id)).toMatchObject({
       error: WORKFLOW_INSTANCE_MISSING,
       state: "pending",
@@ -222,9 +191,7 @@ describe("outbox dispatcher", () => {
         kind: "purgeEdgeIdentity",
       })
     );
-    await flushOutbox(
-      bg({ CORE: ops.fetcher, CORE_BACKGROUND: fakeCore().background })
-    );
+    await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
     expect(ops.calls).toEqual([
       { op: "purge-edge-identity", params: { keys: ["token:abc"] } },
     ]);
@@ -253,19 +220,70 @@ describe("outbox dispatcher", () => {
       nextDispatchAt({ docs: new VaultDocs(world.writeStores.vault) })
     ).toBe(now - 60 * 1000);
     const ops = fakeOps(() => ({ purged: 1 }));
-    await flushOutbox(
-      bg({ CORE: ops.fetcher, CORE_BACKGROUND: fakeCore().background })
-    );
+    await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
     expect(outbox().find((row) => row._id === id)).toMatchObject({
       error: "interrupted",
       state: "pending",
     });
     now += 31_000;
-    await flushOutbox(
-      bg({ CORE: ops.fetcher, CORE_BACKGROUND: fakeCore().background })
-    );
+    await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
     expect(ops.calls).toHaveLength(1);
     expect(outbox().find((row) => row._id === id)?.state).toBe("done");
+  });
+});
+
+describe("vault tasks", () => {
+  test("moves a task left in vault_tasks into the outbox, then runs it once when due", async () => {
+    const runAt = now + 60_000;
+    world.writeStores.vault
+      .insert(vault.vaultTasks)
+      .values({
+        args: { folderId: "missing" },
+        createdAt: now,
+        name: "folders.deleteFolderBatch",
+        runAt,
+      })
+      .run();
+    expect(await bg().write(moveLegacyTasks)).toBe(1);
+    expect(documents(world, vault.vaultTasks)).toEqual([]);
+    expect(outbox()).toMatchObject([
+      {
+        kind: "vaultTask",
+        notBefore: runAt,
+        params: {
+          args: { folderId: "missing" },
+          name: "folders.deleteFolderBatch",
+        },
+        state: "pending",
+      },
+    ]);
+    const core = fakeCoreBindings();
+    await flushOutbox(bg(core.env));
+    expect(outbox()).toHaveLength(1);
+    now = runAt;
+    await flushOutbox(bg(core.env));
+    expect(outbox()).toEqual([]);
+    expect(core.runs).toEqual([]);
+  });
+
+  test("drops a task that throws without stopping the rest", async () => {
+    await bg().write((ctx) => {
+      queueVaultTask(ctx, 0, "no.suchTask", {});
+      queueBackendEvent(ctx, "card_created", TEAK_USER, {
+        card_type: "text",
+        source: "test",
+      });
+    });
+    const posthog = capturePostHog();
+    try {
+      await flushOutbox(
+        bg({ ...fakeCoreBindings().env, POSTHOG_PROJECT_TOKEN: "phc" })
+      );
+    } finally {
+      posthog.restore();
+    }
+    expect(outbox()).toEqual([]);
+    expect(posthog.events).toEqual(["card_created"]);
   });
 });
 
@@ -393,6 +411,41 @@ describe("sweeps", () => {
     await startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]);
     expect(sent).toMatchObject([
       { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },
+    ]);
+  });
+
+  test("runs the weekly pending-upload sweep once, on its tick, with or without the backend", async () => {
+    const swept: number[] = [];
+    const deps = {
+      sweepStalePendingUploads: () => {
+        swept.push(1);
+        return Promise.resolve({ complete: true, deleted: 0 });
+      },
+    };
+    const ctx = { waitUntil: () => undefined };
+    const monday04 = Date.UTC(2026, 11, 7, 4, 0, 20);
+    const noBackend = {} as unknown as Parameters<typeof runCrons>[0];
+    await runCrons(noBackend, monday04, ctx, deps);
+    expect(swept).toHaveLength(1);
+    await runCrons(noBackend, Date.UTC(2026, 11, 7, 4, 15), ctx, deps);
+    await runCrons(noBackend, Date.UTC(2026, 11, 8, 4, 0), ctx, deps);
+    expect(swept).toHaveLength(1);
+    const sent: unknown[] = [];
+    const withBackend = {
+      GLOBAL_DB: world.d1,
+      SWEEPS: {
+        sendBatch: (messages: { body: unknown }[]) => {
+          sent.push(...messages.map((message) => message.body));
+          return Promise.resolve();
+        },
+      },
+    } as unknown as Parameters<typeof runCrons>[0];
+    await runCrons(withBackend, monday04, ctx, {
+      sweepStalePendingUploads: () => Promise.reject(new Error("list failed")),
+    });
+    // A failed sweep doesn't stop the backend's jobs.
+    expect(sent).toMatchObject([
+      { tasks: expect.arrayContaining(["sweepOrphanedObjects"]) },
     ]);
   });
 

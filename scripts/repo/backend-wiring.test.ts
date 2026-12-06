@@ -4,7 +4,6 @@ import { join } from "node:path";
 import {
   BACKEND_TICK,
   cronProfile,
-  cronTasksOn,
   scheduleFor,
 } from "@teak/shared/cronSchedules";
 import {
@@ -31,25 +30,21 @@ describe("Core Worker Cron Triggers", () => {
       vars?: { CRON_PROFILE?: string };
     };
 
-  // Development runs no backend, so it has no backend tick.
+  // Every cron runs from the backend tick; development runs no backend, so
+  // it has only the weekly sweep of pending uploads.
   test.each([
-    ["apps/core-worker/wrangler.jsonc", [BACKEND_TICK]],
-    ["apps/core-worker/development/wrangler.jsonc", []],
-    ["apps/core-worker/self-host/wrangler.jsonc", [BACKEND_TICK]],
-  ])(
-    "the Cloudflare tasks' schedules for its profile and the backend tick are exactly the Cron Triggers in %s",
-    (file, backend) => {
-      const { triggers, vars } = config(file);
-      const profile = cronProfile(vars?.CRON_PROFILE);
-      const schedules = new Set([
-        ...cronTasksOn("cloudflare").map((task) => scheduleFor(task, profile)),
-        ...backend,
-      ]);
-      expect([...new Set(triggers?.crons ?? [])].sort()).toEqual(
-        [...schedules].sort()
-      );
-    }
-  );
+    ["apps/core-worker/wrangler.jsonc", true],
+    ["apps/core-worker/development/wrangler.jsonc", false],
+    ["apps/core-worker/self-host/wrangler.jsonc", true],
+  ])("the Cron Triggers in %s fit its profile", (file, backend) => {
+    const { triggers, vars } = config(file);
+    const profile = cronProfile(vars?.CRON_PROFILE);
+    expect(triggers?.crons ?? []).toEqual(
+      backend
+        ? [BACKEND_TICK]
+        : [scheduleFor("sweepStalePendingUploads", profile)]
+    );
+  });
 
   test("only the development Worker runs the development profile", () => {
     expect(

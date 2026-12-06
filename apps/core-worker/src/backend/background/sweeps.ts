@@ -9,17 +9,24 @@ import {
 } from "@teak/shared/workosAuthFailures";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { sendCronEvents } from "../../coreBackground";
+import { gatedEnv } from "../../deletionGate";
+import { errorMessage } from "../../errors";
+import { sweepStalePendingUploads } from "../../queues/r2Events";
+import { reportBackgroundError } from "../../telemetry";
+import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
 import { vaultFor } from "../vault/userVault";
 import { workosRequest } from "../workos/api";
-import { coreBackground } from "./core";
 
-// The backend's crons (the dispatch watchdog, WorkOS's failed sign-ins and
-// the per-account sweeps; `CRONS` in @teak/shared/cronSchedules), run from
-// the Worker's 15-minute Cron Trigger (`BACKEND_TICK`), by the schedule below. Work
+// The Worker's crons (the weekly pending-upload sweep, the dispatch watchdog,
+// WorkOS's failed sign-ins and the per-account sweeps; `CRONS` in
+// @teak/shared/cronSchedules), run from its Cron Trigger (`BACKEND_TICK`
+// every 15 minutes; the weekly one alone on the development Worker), by the
+// schedule below (`runCrons`). Work
 // that spans accounts fans out:
 // each tick that has per-account tasks records a run in D1 `sweep_runs`,
 // queues one `SWEEPS` message per account naming the tasks, and the queue's
@@ -335,37 +342,63 @@ export const reportAuthFailures = async (env: Env, scheduledTime: number) => {
     uuid: crypto.randomUUID(),
   }));
   for (let start = 0; start < items.length; start += 100) {
-    await coreBackground(env).events(items.slice(start, start + 100));
+    await sendCronEvents(env, items.slice(start, start + 100));
   }
   return items.length;
 };
 
-/** Runs one tick of the backend's background crons. */
-export const runBackgroundCrons = async (
-  env: Env,
-  scheduledTime: number
+/** What a scheduled run calls, swapped out in tests. */
+export interface CronDeps {
+  sweepStalePendingUploads?: typeof sweepStalePendingUploads;
+}
+
+/**
+ * The Worker's Cron Triggers, every one: the jobs due at the tick
+ * `scheduledTime` falls in. The weekly sweep of uploads left pending in R2
+ * runs everywhere; the rest need the backend, which the development Worker
+ * doesn't run. A job that fails is logged and reported, and the rest still
+ * run.
+ */
+export const runCrons = async (
+  env: Env & WorkerBackgroundEnv,
+  scheduledTime: number,
+  ctx: Pick<ExecutionContext, "waitUntil">,
+  deps: CronDeps = {}
 ): Promise<void> => {
   const tick = tickOf(scheduledTime);
-  const jobs: [string, () => Promise<unknown>][] = [
-    ["vault sweep", () => startVaultSweep(env, dueVaultSweeps(scheduledTime))],
-  ];
-  if (isDue(HOURLY_45, tick)) {
-    jobs.push(["idempotency cleanup", () => cleanUpIdempotencyKeys(env)]);
-  }
-  if (isDue(HOURLY_30, tick)) {
+  const jobs: [string, () => Promise<unknown>][] = [];
+  if (isDue(MONDAY_04, tick)) {
     jobs.push([
-      "WorkOS auth failures",
-      () => reportAuthFailures(env, scheduledTime),
+      "sweep-stale-pending-uploads",
+      async () => {
+        const summary = await (
+          deps.sweepStalePendingUploads ?? sweepStalePendingUploads
+        )(gatedEnv(env));
+        console.log("[cron] pending uploads swept", summary);
+      },
     ]);
   }
-  for (const [name, job] of jobs) {
+  if ((env as Partial<Env>).GLOBAL_DB) {
+    jobs.push([
+      "vault-sweep",
+      () => startVaultSweep(env, dueVaultSweeps(scheduledTime)),
+    ]);
+    if (isDue(HOURLY_45, tick)) {
+      jobs.push(["idempotency-cleanup", () => cleanUpIdempotencyKeys(env)]);
+    }
+    if (isDue(HOURLY_30, tick)) {
+      jobs.push([
+        "workos-auth-failures",
+        () => reportAuthFailures(env, scheduledTime),
+      ]);
+    }
+  }
+  for (const [task, job] of jobs) {
     try {
       await job();
     } catch (error) {
-      console.error("[cron] failed", {
-        error: error instanceof Error ? error.message : String(error),
-        job: name,
-      });
+      console.error("[cron] failed", { error: errorMessage(error), task });
+      await reportBackgroundError(env, ctx, error, { task });
     }
   }
 };

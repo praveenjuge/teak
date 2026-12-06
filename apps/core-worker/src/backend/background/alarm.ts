@@ -8,9 +8,9 @@ import {
 } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 
-// The background work a vault's alarm runs, beside its vault tasks
-// (src/writes/tasks.ts): each job says when it next needs the alarm and does
-// its work when it fires.
+// The background work a vault's alarm runs (the outbox, which runs its vault
+// tasks too, and the embedding ledger): each job says when it next needs the
+// alarm and does its work when it fires.
 
 /** What a job reads to say when it next needs the alarm. */
 export type AlarmReadContext = Pick<WriteContext, "docs" | "now" | "vault"> & {

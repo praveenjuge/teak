@@ -141,9 +141,8 @@
   "analytics_engine_datasets": [
     { "binding": "AI_USAGE", "dataset": "teak_dev_ai_usage" }
   ],
-  // The development profile's schedule (`devSchedule` in
-  // packages/shared/cronSchedules.ts) for the weekly sweep of uploads left
-  // pending in R2 (src/scheduled/cron.ts).
+  // The weekly sweep of uploads left pending in R2, the one cron without the
+  // backend (`runCrons`, src/backend/background/sweeps.ts).
   "triggers": {
     "crons": ["0 4 * * 1"]
   },

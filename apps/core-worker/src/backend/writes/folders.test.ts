@@ -21,7 +21,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents, runTasks, writeApp } from "../test/writeCalls";
+import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { FOLDER_DELETE_UNDO_MS } from "./folders/folders";
 import { FOLDER_RULE_BATCH_SIZE } from "./folders/rules";
@@ -370,7 +370,7 @@ describe("deleting a folder", () => {
     expect(deleted.body).toBe(folder._id);
     expect(await listed()).toEqual([]);
     expect(cardOf(id)?.folderIds).toEqual([folder._id]);
-    expect(documents(world, vault.vaultTasks)).toMatchObject([
+    expect(queuedTasks(world)).toMatchObject([
       { name: "folders.deleteFolderBatch", args: { folderId: folder._id } },
     ]);
     const restored = await app("folders:restoreFolder", {
@@ -406,7 +406,7 @@ describe("deleting a folder", () => {
     expect(documents(world, vault.folderCards)).toEqual([]);
     expect(documents(world, vault.folderCardCounts)).toEqual([]);
     expect(documents(world, vault.folderRuleApplications)).toEqual([]);
-    expect(documents(world, vault.vaultTasks)).toEqual([]);
+    expect(queuedTasks(world)).toEqual([]);
   });
 
   test("Undo fails once the window has passed or the name was taken", async () => {

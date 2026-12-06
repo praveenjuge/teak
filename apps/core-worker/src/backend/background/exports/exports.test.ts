@@ -25,7 +25,6 @@ beforeEach(async () => {
   world = await scenario();
   world.env = core.env();
   core.calls.length = 0;
-  core.dispatched.length = 0;
   core.answers = {};
   await world.put("users", [userDoc()]);
 });

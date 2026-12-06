@@ -1130,6 +1130,7 @@ export interface Tables {
           timestamp: string;
           uuid: string;
         }
+      | { args: unknown; name: string }
       | undefined;
     sentAt?: number | undefined;
     finishedAt?: number | undefined;
@@ -1142,7 +1143,8 @@ export interface Tables {
       | "import"
       | "accountDeletion"
       | "deleteObjects"
-      | "analyticsEvent";
+      | "analyticsEvent"
+      | "vaultTask";
     createdAt: number;
     key: string;
     state: "pending" | "failed" | "sent" | "done";

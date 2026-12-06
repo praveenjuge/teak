@@ -1,6 +1,7 @@
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { listVaultObjects } from "../../coreBackground";
 import { pruneInboundReceipts } from "../inbound/ingest";
 import {
   cardEmbeddings,
@@ -21,7 +22,6 @@ import {
 } from "../writes/cards/deleteCard";
 import type { WriteContext } from "../writes/context";
 import type { BackgroundContext } from "./context";
-import { coreBackground } from "./core";
 import { cleanupExpiredExports } from "./exports/jobs";
 import { importStagedPartKeys, importUserKeyPrefix } from "./imports/constants";
 import { expireAbandonedImportUploads } from "./imports/runs";
@@ -306,7 +306,8 @@ const sweepOrphanedObjects: VaultSweep = async (bg) => {
   const report = { orphanBytes: 0, orphanCount: 0, scannedObjects: 0 };
   let cursor: string | null = null;
   for (let page = 0; page < MAX_ORPHAN_LIST_PAGES; page += 1) {
-    const listed = await coreBackground(bg.env).listVaultObjects(
+    const listed = await listVaultObjects(
+      bg.env,
       bg.teakUserId,
       bg.env.R2_KEY_PREFIX ?? "",
       cursor

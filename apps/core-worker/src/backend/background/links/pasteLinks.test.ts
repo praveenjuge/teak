@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
-import { asc, eq, lte } from "drizzle-orm";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import {
   doc,
@@ -11,14 +10,13 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
-import { documents } from "../../test/writeCalls";
+import { documents, queuedTasks, runTasks } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { runWrite } from "../../writes/run";
 import {
   LINK_PASTE_APP_WRITES,
   LINK_PASTE_RETENTION_MS,
   LINK_PASTE_TASK,
-  LINK_TASKS,
   sweepFinishedLinkPastes,
 } from "./pasteLinks";
 
@@ -68,34 +66,7 @@ const callApp = async (name: AppApiFunctionName, args: unknown, now = NOW) => {
 const paste = (urls: string[], now = NOW) =>
   callApp("card/pasteLinks:startLinkPaste", { urls }, now);
 
-/** Runs the due link tasks as the vault's alarm does (`runDueTasks`). */
-const runLinkTasks = async (now: number) => {
-  const due = world.writeStores.vault
-    .select()
-    .from(vault.vaultTasks)
-    .where(lte(vault.vaultTasks.runAt, now))
-    .orderBy(asc(vault.vaultTasks.runAt), asc(vault.vaultTasks.id))
-    .all();
-  for (const task of due) {
-    await runWrite(world.writeStores, prepare(now), (ctx) => {
-      ctx.vault
-        .delete(vault.vaultTasks)
-        .where(eq(vault.vaultTasks.id, task.id))
-        .run();
-      LINK_TASKS[task.name]?.(ctx, task.args);
-    });
-  }
-  return due.length;
-};
-
-/** Runs tasks at `now` until none is due. */
-const drainTasks = async (now: number) => {
-  while ((await runLinkTasks(now)) > 0) {
-    // Each batch queues the next one, due at once.
-  }
-};
-
-const tasks = () => documents(world, vault.vaultTasks);
+const tasks = () => queuedTasks(world);
 const jobs = () => documents(world, vault.linkPasteJobs);
 const cards = () => documents(world, vault.cards);
 const events = () =>
@@ -245,7 +216,7 @@ describe("saving batches", () => {
 
   test("waits out the card rate limit and picks up where it stopped", async () => {
     const started = await paste(links(35));
-    await drainTasks(NOW);
+    await runTasks(world, NOW);
     expect(jobs()[0]).toMatchObject({
       nextIndex: 30,
       created: 30,
@@ -260,7 +231,7 @@ describe("saving batches", () => {
         args: { jobId: started.body.jobId },
       },
     ]);
-    await drainTasks(NOW + 60_000);
+    await runTasks(world, NOW + 60_000);
     expect(jobs()[0]).toMatchObject({
       nextIndex: 35,
       created: 35,
@@ -292,7 +263,7 @@ describe("saving batches", () => {
       expect(jobs()[0]).toMatchObject({ attempts, status: "running" });
       at += delay;
       expect(tasks()).toMatchObject([{ runAt: at }]);
-      await runLinkTasks(at);
+      await runTasks(world, at);
     }
     expect(jobs()[0]).toMatchObject({
       attempts: 0,

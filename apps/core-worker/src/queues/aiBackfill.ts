@@ -25,7 +25,7 @@ export type AiBackfillMessage = {
 export const MAX_DELIVERIES = 11;
 
 /**
- * A queued card (`TeakApiBackground.aiBackfill`), or null for a message
+ * A queued card (`queueAiBackfill`, src/coreBackground.ts), or null for a message
  * without a vault, such as one queued for a backend that is gone.
  */
 const readMessage = (body: unknown): AiBackfillMessage | null => {
