@@ -169,32 +169,33 @@ const inboundSettings = async (ctx: ReadContext, userId: string) => {
   };
 };
 
+/** How the apps sign in, which needs no sign-in (`auth:getAuthMode`). */
+export const authConfig = (ctx: Pick<ReadContext, "env">) => {
+  const env = accountEnv(ctx);
+  return {
+    primary: "workos" as const,
+    signupsDisabled: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
+    accountChangesPaused: false,
+    ...(env.WORKOS_CLIENT_ID ? { authKitClientId: env.WORKOS_CLIENT_ID } : {}),
+    minimumAppVersions: {
+      android: minimumVersion(
+        env.MINIMUM_ANDROID_APP_VERSION,
+        DEFAULT_MINIMUM_APP_VERSIONS.android
+      ),
+      apple: minimumVersion(
+        env.MINIMUM_APPLE_APP_VERSION,
+        DEFAULT_MINIMUM_APP_VERSIONS.apple
+      ),
+    },
+  };
+};
+
 export const ACCOUNT_READS: AppReads = {
   // `apiKeys:listUserApiKeys`: the session owner's keys that aren't revoked.
   "apiKeys:listUserApiKeys": appRead(z.strictObject({}), (ctx) =>
     ctx.teakUserId ? listApiKeys(ctx.global, ctx.teakUserId) : []
   ),
-  "auth:getAuthMode": appRead(z.strictObject({}), (ctx) => {
-    const env = accountEnv(ctx);
-    return {
-      primary: "workos",
-      signupsDisabled: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
-      accountChangesPaused: false,
-      ...(env.WORKOS_CLIENT_ID
-        ? { authKitClientId: env.WORKOS_CLIENT_ID }
-        : {}),
-      minimumAppVersions: {
-        android: minimumVersion(
-          env.MINIMUM_ANDROID_APP_VERSION,
-          DEFAULT_MINIMUM_APP_VERSIONS.android
-        ),
-        apple: minimumVersion(
-          env.MINIMUM_APPLE_APP_VERSION,
-          DEFAULT_MINIMUM_APP_VERSIONS.apple
-        ),
-      },
-    };
-  }),
+  "auth:getAuthMode": appRead(z.strictObject({}), (ctx) => authConfig(ctx)),
 
   "auth:getAuthUser": appRead(z.strictObject({}), (ctx) => sessionProfile(ctx)),
 

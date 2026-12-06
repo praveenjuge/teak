@@ -258,6 +258,24 @@ export type BootstrapFunction = keyof typeof BOOTSTRAP_ARGS;
 export const isBootstrapFunction = (name: string): name is BootstrapFunction =>
   Object.hasOwn(BOOTSTRAP_ARGS, name);
 
+/** Links or makes the session's Teak account (`bootstrapUser`). */
+export const runBootstrap = async (
+  env: Env,
+  claims: JWTPayload | null,
+  args: SignupContext
+): Promise<BootstrapResult> =>
+  await bootstrapUser(
+    drizzle(env.GLOBAL_DB, { schema: globalSchema }),
+    claims,
+    args,
+    {
+      now: Date.now(),
+      signupsPaused: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
+      setUpNewAccount: (account) =>
+        vaultFor(env, account.teakUserId).setUpNewAccount(account),
+    }
+  );
+
 /** Answers `ensureUserWithSignup` as the app API does. */
 export const serveBootstrap = async (
   env: Env,
@@ -270,14 +288,7 @@ export const serveBootstrap = async (
     return parsed.answer;
   }
   try {
-    const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
-    const result = await bootstrapUser(db, claims, parsed.args, {
-      now: Date.now(),
-      signupsPaused: env.SIGNUPS_PAUSED?.trim().toLowerCase() === "true",
-      setUpNewAccount: (account) =>
-        vaultFor(env, account.teakUserId).setUpNewAccount(account),
-    });
-    return appAnswer(200, result);
+    return appAnswer(200, await runBootstrap(env, claims, parsed.args));
   } catch (error) {
     return appFailure(error, "write");
   }

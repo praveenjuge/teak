@@ -1,3 +1,4 @@
+import { accountOperations } from "./account";
 import { cardOperations } from "./cards";
 import { components } from "./components";
 import { exportOperations } from "./exports";
@@ -33,5 +34,6 @@ export const buildPublicApiOpenApi = (devApiUrl?: string) => ({
     ...folderOperations,
     ...highlightOperations,
     ...exportOperations,
+    ...accountOperations,
   }),
 });

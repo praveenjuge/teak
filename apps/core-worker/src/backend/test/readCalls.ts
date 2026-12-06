@@ -48,15 +48,24 @@ export const callV1 = async (
   world: Scenario,
   operationId: PublicApiOperationId,
   params: Record<string, string> = {},
-  url = "https://api.teakvault.com/v1"
+  url = "https://api.teakvault.com/v1",
+  {
+    caller = null,
+    env = {},
+  }: { caller?: SessionCaller | null; env?: Partial<ReadEnv> & object } = {}
 ) => {
-  const response = await serveRead(world.stores, world.env, {
-    kind: "v1",
-    operationId,
-    params,
-    teakUserId: TEAK_USER,
-    url,
-  });
+  const response = await serveRead(
+    world.stores,
+    { ...world.env, ...env },
+    {
+      kind: "v1",
+      operationId,
+      params,
+      session: caller,
+      teakUserId: TEAK_USER,
+      url,
+    }
+  );
   return {
     status: response.status,
     body: JSON.parse(response.body) as any,

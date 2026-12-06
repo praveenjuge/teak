@@ -6,6 +6,7 @@ import {
 } from "../../background/uploads/registry";
 import { ReadError, type ReadResponse } from "../../reads/appApi";
 import { gatewayHeaders, respond, V1Error } from "../../reads/v1/envelope";
+import { ACCOUNT_V1_WRITES } from "../account/v1";
 import { FOLDER_V1_FAILURE_MESSAGES, FOLDER_V1_WRITES } from "../folders/v1";
 import {
   HIGHLIGHT_V1_FAILURE_MESSAGES,
@@ -39,6 +40,8 @@ const V1_ERROR_STATUS: Partial<Record<string, number>> = {
   SMART_FOLDER: 409,
   TAG_EXISTS: 409,
   TAG_OPERATION_RUNNING: 409,
+  UNAUTHENTICATED: 401,
+  BILLING_DISABLED: 409,
 };
 
 /** `buildRateLimitHeaders`. */
@@ -111,6 +114,7 @@ const V1_WRITES = new Map(
     ...HIGHLIGHT_V1_WRITES,
     ...EXPORT_V1_WRITES,
     ...UPLOAD_V1_WRITES,
+    ...ACCOUNT_V1_WRITES,
   }) as [PublicApiOperationId, V1Write][]
 );
 

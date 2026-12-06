@@ -44,6 +44,22 @@ const BROWSER_CAPTURE_ONLY: IntentionalGap = {
 const NO_AGENT_EXPORTS: IntentionalGap = {
   none: "a full-account ZIP is for people; agents read cards one page at a time",
 };
+const SESSION_ONLY: IntentionalGap = {
+  none: "only a person signed in to a Teak app may call it, never an API key or connected app",
+};
+const APP_SIGN_IN: IntentionalGap = {
+  none: "part of how a Teak app signs in, before any API key exists",
+};
+const sessionOnly: PublicParityGaps = {
+  mcp: SESSION_ONLY,
+  sdkGap: SESSION_ONLY,
+  cliGap: SESSION_ONLY,
+};
+const appSignIn: PublicParityGaps = {
+  mcp: APP_SIGN_IN,
+  sdkGap: APP_SIGN_IN,
+  cliGap: APP_SIGN_IN,
+};
 
 /**
  * What the surfaces leave out, by operation; an operation every surface
@@ -107,6 +123,25 @@ export const PUBLIC_PARITY: Partial<
   getLatestExport: {
     mcp: NO_AGENT_EXPORTS,
   },
+  getAuthConfig: appSignIn,
+  bootstrapAccount: appSignIn,
+  updateMe: sessionOnly,
+  deleteMe: sessionOnly,
+  listApiKeys: sessionOnly,
+  createApiKey: sessionOnly,
+  revokeAllApiKeys: sessionOnly,
+  rotateApiKey: sessionOnly,
+  revokeApiKey: sessionOnly,
+  listSessions: sessionOnly,
+  revokeOtherSessions: sessionOnly,
+  revokeSession: sessionOnly,
+  listConnections: sessionOnly,
+  disconnectConnection: sessionOnly,
+  getBilling: sessionOnly,
+  createCheckout: sessionOnly,
+  createBillingPortal: sessionOnly,
+  getEmailSaving: sessionOnly,
+  setEmailSaving: sessionOnly,
 };
 
 /** Every public operation with its gaps, in contract order. */
@@ -123,14 +158,7 @@ export interface AppOnlyChange {
   reason: string;
 }
 
-export const APP_ONLY_CHANGES: readonly AppOnlyChange[] = [
-  {
-    feature: "Set the account language",
-    appFunction: "settings/preferences:setLocale",
-    readBy: "getMe",
-    reason: "a display preference set in Settings",
-  },
-];
+export const APP_ONLY_CHANGES: readonly AppOnlyChange[] = [];
 
 type JsonSchema = Record<string, unknown>;
 

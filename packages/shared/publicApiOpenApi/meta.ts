@@ -51,11 +51,21 @@ export const metaOperations = {
                       type: ["number", "null"],
                       description: "Free plan card limit; null on Pro",
                     },
+                    canCreateCard: {
+                      type: "boolean",
+                      description:
+                        "Whether a new card would be saved: always on Pro, under the limit on Free",
+                    },
                     plan: { enum: ["free", "pro"], type: "string" },
                     locale: {
                       type: "string",
                       description:
                         "The account's Teak language, chosen in Settings: a BCP 47 code such as en, de or pt-BR. More languages may be added, so treat an unknown code as English.",
+                    },
+                    setupStartedAt: {
+                      type: ["number", "null"],
+                      description:
+                        "While a new account's sample cards are being added, when that started (Unix ms); null otherwise",
                     },
                     settingsUrl: {
                       type: "string",

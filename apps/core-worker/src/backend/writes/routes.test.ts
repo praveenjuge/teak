@@ -154,3 +154,88 @@ describe("/v1 writes", () => {
     });
   });
 });
+
+describe("/v1 with a Teak app's session", () => {
+  const keyFor = async () =>
+    (
+      await insertKey(drizzle(world.d1, { schema: globalSchema }), {
+        name: "Default API key",
+        now: Date.now(),
+        ownerId: TEAK_USER,
+        scopes: ["full_access"],
+      })
+    ).key;
+
+  test("saves a card in the session's vault", async () => {
+    const created = await app.request(
+      "/v1/cards",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await authKit.sign()}`,
+          "Teak-Client": "android",
+        },
+        body: JSON.stringify({ content: "From the Android app" }),
+      },
+      env()
+    );
+    expect(created.status).toBe(200);
+    expect(vaults).toEqual([TEAK_USER]);
+    expect(documents(world, vault.cards)).toMatchObject([
+      { content: "From the Android app", userId: TEAK_USER },
+    ]);
+  });
+
+  test("account operations take a session and refuse an API key", async () => {
+    const bySession = await app.request(
+      "/v1/api-keys",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await authKit.sign()}` },
+        body: JSON.stringify({ name: "Script" }),
+      },
+      env()
+    );
+    expect(bySession.status).toBe(201);
+    const byKey = await app.request(
+      "/v1/api-keys",
+      { headers: { Authorization: `Bearer ${await keyFor()}` } },
+      env()
+    );
+    expect(byKey.status).toBe(403);
+    expect(((await byKey.json()) as { code: string }).code).toBe(
+      "SESSION_REQUIRED"
+    );
+  });
+
+  test("the sign-in settings need no sign-in", async () => {
+    const config = await app.request("/v1/auth/config", {}, env());
+    expect(config.status).toBe(200);
+    expect(await config.json()).toMatchObject({
+      primary: "workos",
+      minimumAppVersions: {
+        android: expect.any(String),
+        apple: expect.any(String),
+      },
+    });
+  });
+
+  test("bootstrap answers for a session that already has an account", async () => {
+    const answer = await app.request(
+      "/v1/me/bootstrap",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await authKit.sign({ email: "reader@example.com" })}`,
+        },
+        body: JSON.stringify({ platform: "android" }),
+      },
+      env()
+    );
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({
+      status: "ok",
+      teakUserId: TEAK_USER,
+    });
+  });
+});

@@ -33,8 +33,9 @@ export interface PublicApiOperationSpec {
    * `session`: only a person signed in to a Teak app (an AuthKit session
    * token) may call it, never an API key or Connect token. Account changes
    * such as API keys, sessions, billing and deletion are this kind.
+   * `public`: answered with no credential at all.
    */
-  readonly access?: "session";
+  readonly access?: "public" | "session";
   /** Whether the operation reads a JSON request body. */
   readonly body?: true;
   readonly method: PublicApiMethod;
@@ -146,6 +147,85 @@ export const PUBLIC_API_OPERATIONS = {
   deleteHighlight: { method: "DELETE", path: "/v1/highlights/{highlightId}" },
   startExport: { method: "POST", path: "/v1/exports" },
   getLatestExport: { method: "GET", path: "/v1/exports/latest" },
+  getAuthConfig: {
+    method: "GET",
+    path: "/v1/auth/config",
+    access: "public",
+  },
+  bootstrapAccount: {
+    method: "POST",
+    path: "/v1/me/bootstrap",
+    body: true,
+    access: "session",
+  },
+  updateMe: { method: "PATCH", path: "/v1/me", body: true, access: "session" },
+  deleteMe: { method: "DELETE", path: "/v1/me", access: "session" },
+  listApiKeys: { method: "GET", path: "/v1/api-keys", access: "session" },
+  createApiKey: {
+    method: "POST",
+    path: "/v1/api-keys",
+    body: true,
+    access: "session",
+  },
+  revokeAllApiKeys: {
+    method: "DELETE",
+    path: "/v1/api-keys",
+    access: "session",
+  },
+  rotateApiKey: {
+    method: "POST",
+    path: "/v1/api-keys/{keyId}/rotate",
+    access: "session",
+  },
+  revokeApiKey: {
+    method: "DELETE",
+    path: "/v1/api-keys/{keyId}",
+    access: "session",
+  },
+  listSessions: { method: "GET", path: "/v1/sessions", access: "session" },
+  revokeOtherSessions: {
+    method: "DELETE",
+    path: "/v1/sessions",
+    access: "session",
+  },
+  revokeSession: {
+    method: "DELETE",
+    path: "/v1/sessions/{sessionId}",
+    access: "session",
+  },
+  listConnections: {
+    method: "GET",
+    path: "/v1/connections",
+    access: "session",
+  },
+  disconnectConnection: {
+    method: "DELETE",
+    path: "/v1/connections/{consentId}",
+    access: "session",
+  },
+  getBilling: { method: "GET", path: "/v1/billing", access: "session" },
+  createCheckout: {
+    method: "POST",
+    path: "/v1/billing/checkout",
+    body: true,
+    access: "session",
+  },
+  createBillingPortal: {
+    method: "POST",
+    path: "/v1/billing/portal",
+    access: "session",
+  },
+  getEmailSaving: {
+    method: "GET",
+    path: "/v1/email-saving",
+    access: "session",
+  },
+  setEmailSaving: {
+    method: "PUT",
+    path: "/v1/email-saving",
+    body: true,
+    access: "session",
+  },
 } as const satisfies Record<string, PublicApiOperationSpec>;
 
 export type PublicApiOperationId = keyof typeof PUBLIC_API_OPERATIONS;

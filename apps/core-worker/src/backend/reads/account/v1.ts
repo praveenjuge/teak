@@ -1,10 +1,13 @@
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
+import { asc } from "drizzle-orm";
+import { vaultSetups } from "../../vault/schema";
 import type { ReadContext } from "../context";
 import {
   type ExportSummary,
   exportDownloadUrl,
   readLatestExport,
 } from "../jobs/exports";
+import { appBackedRead, pageAnswer, pageArgs } from "../v1/appBacked";
 import { type V1Reads, v1Json } from "../v1/envelope";
 import {
   appBaseUrl,
@@ -18,6 +21,15 @@ import {
 
 const failure = (message: string) =>
   v1Json(500, { code: "INTERNAL_ERROR", error: message });
+
+/** Whether the account's sample cards are still being set up. */
+const vaultSetupStartedAt = (ctx: ReadContext): number | null =>
+  ctx.vault
+    .select({ startedAt: vaultSetups.startedAt })
+    .from(vaultSetups)
+    .orderBy(asc(vaultSetups.creationTime), asc(vaultSetups.id))
+    .limit(1)
+    .get()?.startedAt ?? null;
 
 /** `profileForUser` with usage. */
 const profileFor = async (ctx: ReadContext, teakUserId: string) => {
@@ -37,8 +49,10 @@ const profileFor = async (ctx: ReadContext, teakUserId: string) => {
     ...(owner.name ? { name: owner.name } : {}),
     cardCount: allowance.cardCount,
     cardLimit: allowance.cardLimit,
+    canCreateCard: allowance.canCreateCard,
     plan: allowance.hasPremium ? ("pro" as const) : ("free" as const),
     locale: readAccountLocale(ctx),
+    setupStartedAt: vaultSetupStartedAt(ctx),
   };
 };
 
@@ -64,6 +78,40 @@ export const serializeExport = (
 });
 
 export const ACCOUNT_V1_READS: V1Reads = {
+  listApiKeys: appBackedRead("apiKeys:listUserApiKeys", {
+    output: (keys) =>
+      v1Json(200, {
+        items: (keys as Record<string, unknown>[]).map((key) => ({
+          ...key,
+          lastUsedAt: key.lastUsedAt ?? null,
+        })),
+      }),
+  }),
+
+  listConnections: appBackedRead("workosConsents:listConnections", {
+    input: (call) => pageArgs(call.query),
+    output: pageAnswer,
+  }),
+
+  getBilling: async (ctx, call) => {
+    const enabled = await appBackedRead("billing:getBillingStatus")(ctx, call);
+    const subscription = await appBackedRead("billing:getSubscriptionStatus")(
+      ctx,
+      call
+    );
+    return v1Json(200, {
+      enabled: (enabled.body as { enabled: boolean }).enabled,
+      subscription: subscription.body,
+    });
+  },
+
+  getEmailSaving: appBackedRead("inbound/settings:getMine", {
+    output: (settings) =>
+      settings
+        ? v1Json(200, settings)
+        : v1Json(404, { code: "NOT_FOUND", error: "No account" }),
+  }),
+
   getMe: async (ctx, call) => {
     const { teakUserId } = ctx;
     try {

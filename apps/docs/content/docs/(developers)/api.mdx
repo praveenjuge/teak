@@ -28,7 +28,7 @@ Authorization: Bearer teakapi_...
 Apps with browser sign-in send a short-lived OAuth access token instead, as the [SDK](/docs/sdk#sign-in-with-workos-connect) does:
 
 - Discover the authorization server from `/.well-known/oauth-protected-resource/mcp`, then its `/.well-known/oauth-authorization-server` document. `/.well-known/teak-oauth-clients.json` has Teak's first-party client IDs, issuer, endpoints and MCP resource in one document. These may be cached for five minutes; discovery never sends an access token.
-- Request `https://teakvault.com/api` as the OAuth resource. REST requests need a Connect access token with exactly that audience; AuthKit session tokens and tokens issued for `{{mcp-url}}` are rejected.
+- Request `https://teakvault.com/api` as the OAuth resource. REST requests need a Connect access token with exactly that audience; tokens issued for `{{mcp-url}}` are rejected. Only Teak's own apps send AuthKit session tokens ([Teak's apps](#teaks-apps)).
 - On a development or self-hosted deployment, the API resource is `/api` on the origin of the MCP resource its `/.well-known/oauth-protected-resource/mcp` lists, such as `https://yourdomain.com/api`.
 
 ### Disconnect an OAuth connection
@@ -50,7 +50,9 @@ A new disconnect needs a current access token; an expired one can only retry a c
 | `cardCount` | Cards outside Trash |
 | `cardLimit` | The Free plan's card limit, or `null` on Pro |
 | `plan` | `free` or `pro` |
-| `locale` | The language chosen in Settings, such as `de` or `pt-BR` (`en` until chosen; treat unknown codes as English). Read-only |
+| `locale` | The language chosen in Settings, such as `de` or `pt-BR` (`en` until chosen; treat unknown codes as English). Only a Teak app changes it (`PATCH /v1/me`) |
+| `canCreateCard` | `false` once a Free account reaches its card limit |
+| `setupStartedAt` | When the account's vault started setting up (Unix ms), or `null` once it's ready |
 | `settingsUrl` | Teak's web Settings, for plan, API keys and imports |
 
 ## Create your first card
@@ -162,6 +164,27 @@ Files can be up to 100 MB, in common media, document, code, archive and design f
 | `/v1/oauth/disconnect` | Disconnect an OAuth app (POST) |
 
 Each is also an [MCP](/docs/mcp) tool, [SDK](/docs/sdk) method and [CLI](/docs/cli) command with the same filters and errors, except that MCP has no export and page snapshots are SDK-only.
+
+## Teak's apps
+
+Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit session token instead of a key, and name themselves in a `Teak-Client` header (`web`, `apple`, `android` or `share_intent`). These account operations take only that session; an API key or OAuth token gets `403` `SESSION_REQUIRED`. A session whose account Teak can't use (email not verified, frozen) gets `403` `ACCOUNT_UNAVAILABLE` with a `reason`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /v1/auth/config` | Sign-in settings and the oldest app versions Teak still serves; needs no sign-in |
+| `POST /v1/me/bootstrap` | Create or find the session's Teak account after sign-in |
+| `PATCH /v1/me` | Change the account's language (`{"locale": "de"}`) |
+| `DELETE /v1/me` | Delete the account |
+| `GET /v1/api-keys`, `POST /v1/api-keys`, `DELETE /v1/api-keys` | List, create, or revoke every API key |
+| `POST /v1/api-keys/:keyId/rotate`, `DELETE /v1/api-keys/:keyId` | Rotate or revoke one key |
+| `GET /v1/sessions`, `DELETE /v1/sessions` | List signed-in devices, or sign out every other one |
+| `DELETE /v1/sessions/:sessionId` | Sign out one device |
+| `GET /v1/connections`, `DELETE /v1/connections/:consentId` | List connected apps, or disconnect one |
+| `GET /v1/billing` | Whether billing is on, and when a cancelled Pro plan ends |
+| `POST /v1/billing/checkout`, `POST /v1/billing/portal` | A checkout or billing portal link |
+| `GET /v1/email-saving`, `PUT /v1/email-saving` | Save by email's address and settings, or turn it on or off |
+
+Lists answer `items` and `pageInfo` like cards do. They aren't in the SDK, CLI or MCP.
 
 ## Pinned cards
 

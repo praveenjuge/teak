@@ -9,24 +9,36 @@ import {
   type PublicApiOperationSpec,
 } from "@teak/shared/publicApiContract";
 import { buildPublicApiOpenApi } from "@teak/shared/publicApiOpenApi/document";
+import { BootstrapAccountRequest } from "@teak/shared/publicApiSchemas/account";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
-import { isBootstrapFunction, serveBootstrap } from "../auth/bootstrap";
+import {
+  isBootstrapFunction,
+  runBootstrap,
+  serveBootstrap,
+} from "../auth/bootstrap";
 import { serveOAuthDisconnect } from "../auth/oauthDisconnect";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
-import type { WorkosSession } from "../auth/workosSession";
+import {
+  bearerToken,
+  type VerifiedSession,
+  verifyWorkosSessionClaims,
+  type WorkosSession,
+} from "../auth/workosSession";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { vaultFor } from "../vault/userVault";
 import { servesAppWrite } from "../writes/app";
 import { servesV1Write } from "../writes/v1/serve";
+import { authConfig } from "./account/reads";
 import { appAnswer, appApiHeaders, type ReadResponse } from "./appApi";
 import type { SessionCaller } from "./context";
 import { notServedBody } from "./serve";
 import { resolveSessionOwner, sessionTeakUserId } from "./session";
+import { invalidInput } from "./v1/appBacked";
 import { gatewayHeaders, respond } from "./v1/envelope";
 
 // The app API (`POST /app/<module>/<name>`) and `/v1` routes: every query
@@ -175,6 +187,14 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
     if (match.operationId === "disconnectOAuthConsent") {
       return await serveOAuthDisconnect(c.env, c.req.raw);
     }
+    // Sign-in's settings need no credential and no vault.
+    if (match.operationId === "getAuthConfig") {
+      return v1Answer(200, authConfig({ env: c.env }));
+    }
+    // A new sign-in has no account, so no vault, until this links one.
+    if (match.operationId === "bootstrapAccount") {
+      return await serveV1Bootstrap(c.env, c.req.raw, keySet(c.env));
+    }
     const call: V1OperationCall = {
       body: c.req.method === "GET" ? "" : await c.req.text(),
       idempotencyKey: c.req.header("Idempotency-Key") ?? null,
@@ -211,6 +231,64 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
   return routes;
 };
 
+/** `bootstrapAccount`: the session checks out, with or without an account. */
+const serveV1Bootstrap = async (
+  env: Env,
+  request: Request,
+  keys: JWTVerifyGetKey
+): Promise<Response> => {
+  const token = bearerToken(request.headers.get("Authorization") ?? undefined);
+  let verified: VerifiedSession | null = null;
+  try {
+    verified = token
+      ? await verifyWorkosSessionClaims(token, {
+          clientId: env.WORKOS_CLIENT_ID,
+          keySet: keys,
+        })
+      : null;
+  } catch (error) {
+    console.error("[auth] AuthKit keys unavailable", error);
+    return v1Answer(503, {
+      code: "SERVICE_UNAVAILABLE",
+      error: "Sign-in can't be checked right now",
+    });
+  }
+  if (!verified) {
+    return v1Answer(401, {
+      code: "UNAUTHORIZED",
+      error: "Sign in to a Teak app to do this",
+    });
+  }
+  let body: unknown = {};
+  const text = await request.text();
+  if (text.trim()) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return v1Answer(400, { code: "BAD_REQUEST", error: "Invalid JSON body" });
+    }
+  }
+  const args = BootstrapAccountRequest.safeParse(body);
+  if (!args.success) {
+    const refusal = invalidInput(args.error);
+    return v1Answer(refusal.status, {
+      code: refusal.code,
+      error: refusal.message,
+    });
+  }
+  try {
+    return v1Answer(200, await runBootstrap(env, verified.claims, args.data));
+  } catch (error) {
+    console.error("[auth] bootstrap failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return v1Answer(500, {
+      code: "INTERNAL_ERROR",
+      error: "The account couldn't be set up",
+    });
+  }
+};
+
 /** One `/v1` operation, as a route or an MCP tool call asks for it. */
 export interface V1OperationCall {
   /** The request's JSON body, `""` for a GET. */
@@ -225,6 +303,13 @@ export interface V1OperationCall {
 /** Whether the backend answers the operation: every read, and the writes it has ported. */
 export const servesV1Operation = (call: V1OperationCall): boolean =>
   call.method === "GET" || servesV1Write(call.operationId);
+
+/**
+ * Whether the operation runs as a write: every one but a GET, and the GETs
+ * an account write answers (signed-in devices, which WorkOS lists).
+ */
+const runsAsWrite = (call: V1OperationCall): boolean =>
+  call.method !== "GET" || servesV1Write(call.operationId);
 
 /**
  * Runs one `/v1` operation for a caller already authorized, in its vault:
@@ -250,7 +335,7 @@ export const serveV1Operation = async (
     });
   }
   const vault = vaultFor(env, caller.teakUserId);
-  if (call.method !== "GET") {
+  if (runsAsWrite(call)) {
     return fromReadResponse(
       await vault.serveWrite({
         kind: "v1",

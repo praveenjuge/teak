@@ -64,24 +64,34 @@ export const writeV1 = async (
     body,
     idempotencyKey = null,
     params = {},
+    session = null,
+    env = {},
     url = "https://api.teakvault.com/v1",
   }: {
     body?: unknown;
+    env?: Partial<ReadEnv> & object;
     idempotencyKey?: string | null;
     params?: Record<string, string>;
+    /** A Teak app's session; null for an API key. */
+    session?: SessionCaller | null;
     url?: string;
   } = {}
 ) => {
-  const response = await serveWrite(world.writeStores, world.env, {
-    kind: "v1",
-    body: body === undefined ? "" : JSON.stringify(body),
-    cardSource: "api",
-    idempotencyKey,
-    operationId,
-    params,
-    teakUserId: TEAK_USER,
-    url,
-  });
+  const response = await serveWrite(
+    world.writeStores,
+    { ...world.env, ...env },
+    {
+      kind: "v1",
+      body: body === undefined ? "" : JSON.stringify(body),
+      cardSource: session ? "web" : "api",
+      idempotencyKey,
+      operationId,
+      params,
+      session,
+      teakUserId: TEAK_USER,
+      url,
+    }
+  );
   return {
     status: response.status,
     headers: new Headers(response.headers as [string, string][]),

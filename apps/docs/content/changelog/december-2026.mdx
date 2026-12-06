@@ -2,10 +2,15 @@
 title: "December 2026"
 description: The browser extension's toolbar button speaks your language.
 type: changelog
-date: "2026-12-05"
+date: "2026-12-06"
 changelog:
   category: Product updates
 ---
+
+## For developers
+
+- The API's `/v1/me` now says whether the account can save another card (`canCreateCard`) and when its vault started setting up (`setupStartedAt`).
+- Teak's own apps are moving onto the public API. They call it with their sign-in instead of an API key, and account settings such as API keys, signed-in devices, billing and Save by email now have `/v1` endpoints only those apps can use. Your API keys and OAuth apps work as before. See [Teak's apps](/docs/api#teaks-apps).
 
 ## Fixes
 

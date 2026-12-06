@@ -1074,6 +1074,13 @@ export const components = {
     },
   },
   securitySchemes: {
+    session: {
+      bearerFormat: "AuthKit session access token",
+      description:
+        "A Teak app's own sign-in. The account operations marked session-only take nothing else.",
+      scheme: "bearer",
+      type: "http",
+    },
     connectRevocation: {
       bearerFormat: "WorkOS Connect API access JWT",
       description:

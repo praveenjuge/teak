@@ -154,6 +154,9 @@ const APP_WRITES: AppWrites = {
   ...UPLOAD_APP_WRITES,
 };
 
+/** The vault write that answers an app function, if any. */
+export const appWriteFor = (name: AppApiFunctionName) => APP_WRITES[name];
+
 /** Whether the backend serves this app mutation or action. */
 export const servesAppWrite = (name: AppApiFunctionName) =>
   Object.hasOwn(APP_WRITES, name) || Object.hasOwn(ACCOUNT_WRITES, name);
