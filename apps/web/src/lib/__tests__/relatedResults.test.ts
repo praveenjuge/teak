@@ -59,7 +59,9 @@ describe("relatedOnlyCardIds", () => {
     expect(related([card("plain", "Armchair")], "reading nook")).toBe("");
   });
 
-  test("a marked card whose text the list leaves out counts as a word match", () => {
+  test("a marked card whose text the list leaves out is still related", () => {
+    // An article link or a PDF the server marked: its own text didn't hold
+    // the words, so the client's missing copy of it can't make it a match.
     expect(
       related(
         [
@@ -68,8 +70,45 @@ describe("relatedOnlyCardIds", () => {
             matchedByMeaning: true,
             type: "document",
           }),
+          card("wiki", "https://en.wikipedia.org/wiki/Teak", {
+            hasExtractedText: true,
+            matchedByMeaning: true,
+            type: "link",
+          }),
         ],
-        "net thirty"
+        "zxqvbnm"
+      )
+    ).toBe("pdf,wiki");
+  });
+
+  test("an OR group's meaning match without the words is related", () => {
+    expect(
+      related(
+        [
+          card("apps", "https://teakvault.com/apps", {
+            hasExtractedText: true,
+            matchedByMeaning: true,
+            type: "link",
+          }),
+          card("note", "e2e1206 roadmap", { type: "link" }),
+        ],
+        "(type:link OR type:image) e2e1206"
+      )
+    ).toBe("apps");
+  });
+
+  test("a like: search's cards are matches, not related", () => {
+    expect(
+      related(
+        [
+          card("wiki", "https://en.wikipedia.org/wiki/Teak", {
+            hasExtractedText: true,
+            matchedByMeaning: true,
+            type: "link",
+          }),
+          card("note", "Forest walk", { matchedByMeaning: true }),
+        ],
+        `like:${"k".repeat(32)}`
       )
     ).toBe("");
   });

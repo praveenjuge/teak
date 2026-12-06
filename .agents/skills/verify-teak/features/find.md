@@ -35,7 +35,9 @@ Precondition: a card holding this run's marker ([capture](./capture.md) or the A
 - **Did you mean.** Tag a card `kestrel-<run-id>`; `#zzzz-no-match-<run-id> kestral-<run-id>` + Enter: "Did you mean …kestrel-<run-id>…?" and a "Remove …" per chip.
 - **Save as a note.** `pr8vrf<run-id> qzxwvplm` + Enter → "Save as a note": "Saved", then "1 card matches". Not offered with `?type=image`. Delete the note after.
 - **Search everything.** "soup" on `/archive` + Enter → "Search everything": `/?q=soup` with chip "Remove soup" and the recipe card; Back returns to `/archive?q=soup`.
-- **Closest by meaning.** `/?q=flowers` (wait 10 s): only "Coral lily.webp", "1 related by meaning"; no "Nothing found" while waiting.
+- **Closest by meaning.** `/?q=lilies` (wait 10 s): only "Coral lily.webp", "1 related by meaning"; no "Nothing found" while waiting.
+- **Nonsense.** `/?q=zxqvbnm` (wait 10 s): "Nothing found" in the starter library; never "N cards match". A card whose text Teak reads from its page or file (a Wikipedia link, a PDF) and holds none of the words counts under "related by meaning", not "cards match".
+- **More like this.** A card's "More like this": `?q=like:<id>`, chip "Similar to · <title>", closest cards first (a Teak starter card opens with the other Teak cards), the card itself never listed, not the whole library.
 - **Results.** Marker + Enter: "N cards match" (+ "· M related by meaning"); "Hide related" → "Show related".
 - **Chips.** Marker + Enter: "Remove <marker>" (lowercased), kept on reload. `/?q=<marker>%20-heron`: chips "<marker>", "−heron". From `/?tag=design`, Backspace removes only the last chip. "<marker> last week": `date=Last+Week`. "blue", "this week": `/?color=blue&date=This+Week`, kept on reload and Back.
 - **Tag chip in a card.** Tap tag `verify tag 🎉 with spaces` in a card dialog: dialog closes, chip "Remove tag verify tag 🎉 with spaces", URL `q=tag:"…"` without `card=`.
@@ -56,7 +58,7 @@ Precondition: a card holding this run's marker ([capture](./capture.md) or the A
 ## Gotchas
 
 - Enter acts on color, style, time and command words; keep them out of markers.
-- With real Vectorize nonsense can match by meaning; use `tag:zzzz-no-match-<run-id>`. Empty word searches wait up to 6 s for meaning matches.
+- Nonsense words can still match a bare URL or one-line note by meaning; use `tag:zzzz-no-match-<run-id>` for an empty search. Empty word searches wait up to 6 s for meaning matches.
 - API-made cards reach search after a delay; processing can rename them, so match by marker.
 - Home stays mounted behind folders, so text can appear twice in the DOM; trust `observe`.
 - "secret"/"hidden" cards show only when the search names the tag.

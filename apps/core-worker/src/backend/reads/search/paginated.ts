@@ -256,9 +256,13 @@ export const searchCardsPaginatedHandler = async (
       text: parsed.text,
       readText: readExpressionText,
     });
-    const ordered = shuffle
-      ? shuffleBySeed(similar, seed, (card) => card._id)
-      : similar.sort((a, b) => compareCardsBySavedAt(a, b, sort));
+    // Best match keeps the closest first; the other sorts reorder them.
+    let ordered = similar;
+    if (shuffle) {
+      ordered = shuffleBySeed(similar, seed, (card) => card._id);
+    } else if (sort !== "relevance") {
+      ordered = similar.sort((a, b) => compareCardsBySavedAt(a, b, sort));
+    }
     return offsetPage(ordered, (cards) =>
       cards.map((card) => ({ ...card, matchedByMeaning: true as const }))
     );

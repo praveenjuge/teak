@@ -175,9 +175,33 @@ beforeAll(async () => {
       userId: TEAK_USER,
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\ncold soup`),
       ranking: [
-        { cardId: meaningOnly._id, score: 0.6 },
-        { cardId: soup._id, score: 0.5 },
+        { cardId: meaningOnly._id, score: 0.8 },
+        { cardId: soup._id, score: 0.7 },
         { cardId: trashed._id, score: 0.9 },
+      ],
+      createdAt: 1,
+      expiresAt: 2,
+    }),
+    // Nonsense: EmbeddingGemma 2 still scores cards 0.6 to 0.68.
+    doc("semanticSearchResults", {
+      userId: TEAK_USER,
+      key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nzxqvbnm`),
+      ranking: [
+        { cardId: linkCard._id, score: 0.68 },
+        { cardId: meaningOnly._id, score: 0.67 },
+        { cardId: tomatoes._id, score: 0.66 },
+        { cardId: soup._id, score: 0.61 },
+      ],
+      createdAt: 1,
+      expiresAt: 2,
+    }),
+    // A word no card holds, near one card's meaning.
+    doc("semanticSearchResults", {
+      userId: TEAK_USER,
+      key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nfrosty`),
+      ranking: [
+        { cardId: meaningOnly._id, score: 0.71 },
+        { cardId: tomatoes._id, score: 0.67 },
       ],
       createdAt: 1,
       expiresAt: 2,
@@ -190,9 +214,10 @@ beforeAll(async () => {
       ranking: [
         { cardId: soup._id, score: 0.99 },
         { cardId: trashed._id, score: 0.9 },
-        { cardId: tomatoes._id, score: 0.8 },
-        { cardId: meaningOnly._id, score: 0.7 },
-        { cardId: archived._id, score: 0.6 },
+        { cardId: archived._id, score: 0.86 },
+        { cardId: meaningOnly._id, score: 0.74 },
+        { cardId: tomatoes._id, score: 0.82 },
+        { cardId: bread._id, score: 0.64 },
       ],
       createdAt: 1,
       expiresAt: 2,
@@ -321,13 +346,32 @@ describe("meaning matches", () => {
       ids(await search({ searchQuery: "cold soup", mode: "keyword" }))
     ).toEqual(sorted(soup));
   });
+
+  test("nonsense that only scores like every other card finds nothing", async () => {
+    expect((await search({ searchQuery: "zxqvbnm" })).page).toEqual([]);
+  });
+
+  test("words that match nothing show only the cards close in meaning", async () => {
+    const page = await search({ searchQuery: "frosty" });
+    expect(ids(page)).toEqual(sorted(meaningOnly));
+    expect(page.page[0]?.matchedByMeaning).toBe(true);
+  });
 });
 
 describe("similar cards", () => {
-  test("a like: search leaves out its card and keeps the view", async () => {
+  test("a like: search leaves out its card, the view and distant cards", async () => {
     const page = await search({ searchQuery: `like:${soup._id}` });
     expect(ids(page)).toEqual(sorted(tomatoes, meaningOnly));
     expect(page.page.every((entry) => entry.matchedByMeaning)).toBe(true);
+  });
+
+  test("Best match lists the closest first; newest reorders them", async () => {
+    const order = async (sort: string) =>
+      (await search({ searchQuery: `like:${soup._id}`, sort })).page.map(
+        (entry) => entry._id
+      );
+    expect(await order("relevance")).toEqual([tomatoes._id, meaningOnly._id]);
+    expect(await order("newest")).toEqual([meaningOnly._id, tomatoes._id]);
   });
 
   test("words beside like: must all be in a card", async () => {

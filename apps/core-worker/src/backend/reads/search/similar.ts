@@ -3,6 +3,7 @@ import { buildCardSearchText } from "@teak/shared/search/searchText";
 import {
   SEMANTIC_MIN_SCORE,
   SIMILAR_CARDS_LIMIT,
+  SIMILAR_MIN_SCORE,
 } from "@teak/shared/search/semantic";
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { eq } from "drizzle-orm";
@@ -18,7 +19,10 @@ import { movedTranscriptSearchText } from "./documentSearch";
 // Cards like another card, or matching a mood, from a cached meaning
 // ranking.
 
-/** `loadSimilarCards`: ranked cards that pass `keep`, up to 100. */
+/**
+ * `loadSimilarCards`: cards that pass `keep` and clear the floor, closest
+ * first, up to 100.
+ */
 export const loadSimilarCards = (
   ctx: Pick<ReadContext, "vault">,
   options: {
@@ -35,10 +39,14 @@ export const loadSimilarCards = (
     word.toLowerCase()
   );
   const readTranscript = movedTranscriptSearchText(ctx);
-  const minScore = similarity.kind === "mood" ? SEMANTIC_MIN_SCORE : 0;
+  const minScore =
+    similarity.kind === "mood" ? SEMANTIC_MIN_SCORE : SIMILAR_MIN_SCORE;
   const anchorId = similarity.kind === "like" ? similarity.cardId : null;
   const seen = new Set<string>();
-  const candidates = options.ranking.filter((match) => {
+  const byScore = [...options.ranking].sort(
+    (left, right) => right.score - left.score
+  );
+  const candidates = byScore.filter((match) => {
     if (
       match.score < minScore ||
       match.cardId === anchorId ||
