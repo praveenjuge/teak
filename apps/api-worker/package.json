@@ -19,6 +19,7 @@
     "@teak/i18n": "workspace:*",
     "convex": "catalog:",
     "drizzle-orm": "0.45.4",
+    "fflate": "catalog:",
     "hono": "^4.13.7",
     "jose": "catalog:",
     "zod": "catalog:"

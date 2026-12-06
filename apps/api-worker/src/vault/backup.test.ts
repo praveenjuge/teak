@@ -1,0 +1,262 @@
+import { Database } from "bun:sqlite";
+import { describe, expect, test } from "bun:test";
+import { dueVaultSweeps } from "../background/sweeps";
+import { type ConvexDocument, encodeDocument } from "../copy/codec";
+import { codecFor, copySpec } from "../copy/tables";
+import { fakeBucket } from "../test/bucket";
+import { wakeVault } from "../test/storage";
+import { doc } from "../test/vaultScenario";
+import { BACKUP_TASK, backupKey, backupPrefix, deleteBackups } from "./backup";
+import type { UserVault } from "./userVault";
+
+// A vault's backup taken, changed and restored over bun:sqlite, with an
+// in-memory R2 bucket.
+
+const OWNER = "teak_backup_owner";
+
+const put = (vault: UserVault, table: string, documents: ConvexDocument[]) => {
+  const spec = copySpec(table);
+  if (!spec) {
+    throw new Error(`not a copied table: ${table}`);
+  }
+  const rows = documents.map((document) => {
+    const encoded = encodeDocument(codecFor(spec), document);
+    if ("error" in encoded) {
+      throw new Error(encoded.error);
+    }
+    return encoded.row;
+  });
+  const result = vault.copyWrite(table, rows);
+  if (result.failed.length) {
+    throw new Error(JSON.stringify(result.failed));
+  }
+};
+
+const titles = (db: Database) =>
+  (
+    db.query("SELECT content FROM cards ORDER BY content").all() as {
+      content: string;
+    }[]
+  ).map((row) => row.content);
+
+const searchHits = (db: Database, word: string) =>
+  (
+    db
+      .query(
+        "SELECT count(*) AS n FROM card_text_fts WHERE card_text_fts MATCH ?"
+      )
+      .get(word) as { n: number }
+  ).n;
+
+const meta = (db: Database, key: string, value: string) =>
+  db.run("INSERT INTO vault_meta (key, value) VALUES (?, ?)", [key, value]);
+
+const setUp = async () => {
+  const db = new Database(":memory:");
+  const { bucket, objects, state } = fakeBucket();
+  const vault = await wakeVault(db, { VAULT_BACKUPS: bucket });
+  const first = doc("cards", { content: "First", userId: OWNER });
+  const second = doc("cards", { content: "Second", userId: OWNER });
+  put(vault, "cards", [first, second]);
+  put(vault, "cardTextContents", [
+    doc("cardTextContents", {
+      cardId: first._id,
+      kind: "document",
+      text: "lighthouse keeper",
+      userId: OWNER,
+    }),
+  ]);
+  put(vault, "cardEmbeddings", [
+    doc("cardEmbeddings", {
+      cardId: first._id,
+      hash: "h1",
+      shard: 0,
+      userId: OWNER,
+    }),
+  ]);
+  return { bucket, db, first, objects, state, vault };
+};
+
+const backUp = async (vault: UserVault) => {
+  const backup = await vault.backUp(OWNER);
+  if (!backup) {
+    throw new Error("no backup");
+  }
+  return backup;
+};
+
+describe("vault backups", () => {
+  test("restore puts back every row the backup took, and its search", async () => {
+    const { db, objects, vault } = await setUp();
+    const backup = await backUp(vault);
+    expect(backup.key.startsWith(backupPrefix(OWNER))).toBe(true);
+    expect(backup.rows.cards).toBe(2);
+    expect(objects.size).toBe(1);
+
+    db.run("UPDATE cards SET content = 'Renamed' WHERE content = 'First'");
+    db.run("DELETE FROM card_text_contents");
+    put(vault, "cards", [doc("cards", { content: "Third", userId: OWNER })]);
+    expect(titles(db)).toEqual(["Renamed", "Second", "Third"]);
+    expect(searchHits(db, "lighthouse")).toBe(0);
+
+    const restored = await vault.restoreFromBackup(OWNER, backup.key);
+    if ("refused" in restored) {
+      throw new Error(restored.refused);
+    }
+    expect(restored.rows.cards).toBe(2);
+    expect(restored.skippedTables).toEqual([]);
+    expect(restored.undo).toBeString();
+    expect(titles(db)).toEqual(["First", "Second"]);
+    expect(searchHits(db, "lighthouse")).toBe(1);
+    expect(vault.checkSearchIndexes()).toBeNull();
+  });
+
+  test("a restore keeps the vault's live bookkeeping", async () => {
+    const { db, vault } = await setUp();
+    const backup = await backUp(vault);
+    meta(db, "serves_account", "1");
+    await vault.restoreFromBackup(OWNER, backup.key);
+    expect(
+      db
+        .query("SELECT value FROM vault_meta WHERE key = 'serves_account'")
+        .get()
+    ).toEqual({ value: "1" });
+  });
+
+  test("a restore embeds every card again and deletes the vectors it took away", async () => {
+    const { db, first, vault } = await setUp();
+    const backup = await backUp(vault);
+    const later = doc("cards", { content: "Later", userId: OWNER });
+    put(vault, "cards", [later]);
+    put(vault, "cardEmbeddings", [
+      doc("cardEmbeddings", {
+        cardId: later._id,
+        hash: "h2",
+        shard: 0,
+        userId: OWNER,
+      }),
+    ]);
+
+    const restored = await vault.restoreFromBackup(OWNER, backup.key);
+    if ("refused" in restored) {
+      throw new Error(restored.refused);
+    }
+    expect(restored.embeddings).toEqual({ reembed: 1, vectorsToDelete: 1 });
+    const ledger = db
+      .query(
+        "SELECT card_id, hash, due_at, pending_vector_delete_at FROM card_embeddings ORDER BY card_id"
+      )
+      .all() as {
+      card_id: string;
+      due_at: number | null;
+      hash: string | null;
+      pending_vector_delete_at: number | null;
+    }[];
+    const restoredRow = ledger.find((row) => row.card_id === first._id);
+    expect(restoredRow?.hash).toBeNull();
+    expect(restoredRow?.due_at).toBeNumber();
+    const orphan = ledger.find((row) => row.card_id === later._id);
+    expect(orphan?.pending_vector_delete_at).toBeNumber();
+  });
+
+  test("the nightly task skips a vault with no cards, and fails without a bucket", async () => {
+    const { bucket, objects } = fakeBucket();
+    const vault = await wakeVault(new Database(":memory:"), {
+      VAULT_BACKUPS: bucket,
+    });
+    expect(await vault.backUp(OWNER)).toBeNull();
+    expect((await vault.backUp(OWNER, { always: true }))?.rows.cards).toBe(0);
+    expect(objects.size).toBe(1);
+
+    const unbound = await wakeVault(new Database(":memory:"));
+    await expect(unbound.backUp(OWNER)).rejects.toThrow("No backup bucket");
+  });
+
+  test("refuses another account's backup, a newer one and one cut short", async () => {
+    const { bucket, objects, vault } = await setUp();
+    const { key } = await backUp(vault);
+    expect(await vault.restoreFromBackup("teak_someone_else", key)).toEqual({
+      refused: "That backup isn't this account's",
+    });
+    expect(await vault.restoreFromBackup(OWNER, `${key}.missing`)).toEqual({
+      refused: "No such backup",
+    });
+
+    const whole = objects.get(key)?.bytes ?? new Uint8Array();
+    const lines = new TextDecoder().decode(Bun.gunzipSync(whole)).split("\n");
+    const header = JSON.parse(lines[0] ?? "{}") as { migrations: number };
+    const newer = [
+      JSON.stringify({ ...header, migrations: header.migrations + 1 }),
+      ...lines.slice(1),
+    ].join("\n");
+    await bucket.put(key, Bun.gzipSync(new TextEncoder().encode(newer)));
+    expect(await vault.restoreFromBackup(OWNER, key)).toEqual({
+      refused:
+        "The backup is from a newer vault than this one: deploy that version first",
+    });
+
+    const cut = lines.slice(0, -2).join("\n");
+    await bucket.put(key, Bun.gzipSync(new TextEncoder().encode(cut)));
+    expect(await vault.restoreFromBackup(OWNER, key)).toEqual({
+      refused: "The backup was cut short",
+    });
+  });
+
+  test("a deletion under way stops backups and restores", async () => {
+    const { db, objects, vault } = await setUp();
+    const { key } = await backUp(vault);
+    meta(db, "account_deletion", String(Date.now()));
+    expect(await vault.backUp(OWNER)).toBeNull();
+    expect(objects.size).toBe(1);
+    const refused = await vault.restoreFromBackup(OWNER, key);
+    expect("refused" in refused && refused.refused).toContain("being deleted");
+    expect(titles(db)).toEqual(["First", "Second"]);
+  });
+
+  test("a recovery that didn't apply says so, and one that did catches search up", async () => {
+    const { db, vault } = await setUp();
+    const before = vault.vectorLedger();
+    expect(await vault.restoreToBookmark("a-bookmark")).toEqual({
+      undo: "undo-bookmark",
+    });
+    // The fake storage restores nothing, so the restart left the mark.
+    expect(await vault.reconcileAfterRecovery(before)).toEqual({
+      applied: false,
+    });
+    // A restore that applied takes the mark with it.
+    await vault.restoreToBookmark("a-bookmark");
+    db.run("DELETE FROM vault_meta WHERE key = 'recovery_pending'");
+    expect(await vault.reconcileAfterRecovery(before)).toEqual({
+      applied: true,
+      embeddings: { reembed: 1, vectorsToDelete: 0 },
+    });
+  });
+
+  test("two backups in the same millisecond get their own keys", () => {
+    expect(backupKey(OWNER, 1)).not.toBe(backupKey(OWNER, 1));
+    expect(backupKey(OWNER, 1) < backupKey(OWNER, 2)).toBe(true);
+  });
+
+  test("runs nightly at 01:00 UTC through the vault's sweep, retrying the bucket", async () => {
+    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 1, 0))).toContain(BACKUP_TASK);
+    expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 2, 0))).not.toContain(
+      BACKUP_TASK
+    );
+    const { bucket, db, objects, state, vault } = await setUp();
+    meta(db, "serves_account", "1");
+
+    state.failPuts = 1;
+    expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({
+      failed: [],
+    });
+    expect(state.puts).toBe(2);
+    expect(objects.size).toBe(1);
+
+    state.failPuts = 3;
+    expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({
+      failed: [BACKUP_TASK],
+    });
+    expect(objects.size).toBe(1);
+    expect(await deleteBackups(bucket, OWNER)).toBe(1);
+  });
+});

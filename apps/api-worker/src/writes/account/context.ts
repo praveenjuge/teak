@@ -25,6 +25,8 @@ export interface AccountEnv extends ReadEnv {
   /** `sandbox` or `production`, as Convex's `POLAR_SERVER`. */
   POLAR_SERVER?: string;
   POLAR_WEBHOOK_SECRET?: string;
+  /** Where the vault's backups are, which deletion removes. */
+  VAULT_BACKUPS?: R2Bucket;
   WORKOS_API_BASE_URL?: string;
   WORKOS_API_KEY?: string;
 }

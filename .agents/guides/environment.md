@@ -127,6 +127,11 @@ dropped since that morning's moves. A rotation changes both backends.
 `SITE_URL` and `INBOUND_EMAIL_DOMAIN` stay unset: teak-api's defaults match
 production Convex's values.
 
+Vault backups go to the private R2 bucket `teak-vault-backups` (binding
+`VAULT_BACKUPS`), created Dec 6, 2026 with a lifecycle rule that deletes
+objects under `vaults/` after 30 days. Never give it a public domain or r2.dev
+URL. Checking and restoring them is `.agents/runbooks/vault-backups.md`.
+
 Shadow reads (architecture.mdx, "teak-api") are on while the production Core
 Worker holds two secrets naming the one account they compare,
 `TEAK_API_SHADOW_TEAK_USER_ID` and `TEAK_API_SHADOW_WORKOS_USER_ID`; deleting
