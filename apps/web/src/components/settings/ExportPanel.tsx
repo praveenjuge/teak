@@ -1,8 +1,7 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { api, FunctionResult } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Archive, CircleCheck } from "vadivam-react";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
@@ -11,17 +10,15 @@ import { Spinner } from "../ui/spinner";
 import { formatCountdown } from "./importExportFormat";
 import { SettingsRow, SettingsSection, SettingsTile } from "./SettingsSection";
 
-export type ExportState = NonNullable<
-  FunctionResult<typeof api.dataExport.getLatestExport>
->;
+export type ExportState = V1Result<"getLatestExport">;
 
 type ExportJobStatus = NonNullable<ExportState["job"]>["status"];
 
 interface ExportPanelProps {
   exportState: ExportState | null | undefined;
   isLoading: boolean;
-  onCancelExport: (jobId: Id<"exportJobs">) => Promise<void>;
-  onDownloadExport: (jobId: Id<"exportJobs">) => Promise<void>;
+  onCancelExport: (exportId: string) => Promise<void>;
+  onDownloadExport: (exportId: string) => Promise<void>;
   onStartExport: () => Promise<void>;
 }
 
@@ -57,11 +54,9 @@ export function ExportPanel({
 
   const job = exportState?.job ?? null;
   const isActive = job ? ACTIVE_STATUSES.includes(job.status) : false;
-  const canDownload = Boolean(job?.downloadAvailable);
+  const canDownload = Boolean(job?.downloadUrl);
   const canStartNew = exportState?.canStartNew ?? false;
-  const quotaResetMs = exportState?.quotaResetMs ?? 0;
-
-  const resetAt = useMemo(() => Date.now() + quotaResetMs, [quotaResetMs]);
+  const resetAt = exportState?.nextAvailableAt ?? 0;
   const remainingMs = Math.max(0, resetAt - now);
   const quotaBlocked = !(isLoading || isActive || canDownload || canStartNew);
 
@@ -186,8 +181,8 @@ export function ExportPanel({
     description = (
       <span className="flex flex-wrap gap-x-2 [&>span+span]:before:mr-2 [&>span+span]:before:content-['·']">
         <span>{t("cardCount", { count: job.cardCount ?? 0 })}</span>
-        {typeof job.artifactBytes === "number" ? (
-          <span>{formatBytes(job.artifactBytes, locale)}</span>
+        {typeof job.sizeBytes === "number" ? (
+          <span>{formatBytes(job.sizeBytes, locale)}</span>
         ) : null}
         {job.filesOmitted ? (
           <span title={t("filesOmittedTitle")}>

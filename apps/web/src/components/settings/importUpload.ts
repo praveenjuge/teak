@@ -1,4 +1,4 @@
-import type { api, FunctionResult } from "@teak/shared/appApi";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import {
   getUploadEtag,
   isAbortError,
@@ -9,11 +9,8 @@ import {
 
 const UPLOAD_CONCURRENCY = 3;
 
-/** The parts still to send, as `createImportUpload` plans them. */
-export type UploadPlan = Omit<
-  FunctionResult<typeof api.importUpload.createImportUpload>,
-  "jobId"
->;
+/** The parts still to send, as `POST /v1/imports` plans them. */
+export type UploadPlan = Omit<V1Result<"createImport">, "id">;
 
 export interface UploadedPart {
   etag: string;

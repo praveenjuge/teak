@@ -37,10 +37,9 @@ const { dataQueries } = await import("@/lib/queries/data");
 const { isAbortError } = await import("../../../lib/upload/transport");
 
 function renderImportPanel() {
-  transport.client.setQueryData(
-    dataQueries.latestImport().queryKey,
-    importQueryResult as never
-  );
+  transport.client.setQueryData(dataQueries.latestImport().queryKey, {
+    import: importQueryResult,
+  } as never);
   return renderToStaticMarkup(
     <transport.Provider>
       <ImportPanel />

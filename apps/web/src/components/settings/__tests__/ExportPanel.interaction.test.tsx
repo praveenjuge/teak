@@ -35,17 +35,17 @@ const running: ExportState = {
     status: "running",
     createdAt: 1,
     updatedAt: 1,
-    downloadAvailable: false,
+    downloadUrl: null,
   },
   canStartNew: false,
-  quotaResetMs: 0,
+  nextAvailableAt: null,
 };
 
 function Fixture({ onCancel }: { onCancel: (id: string) => void }) {
   const [state, setState] = useState<ExportState>({
     job: null,
     canStartNew: true,
-    quotaResetMs: 0,
+    nextAvailableAt: null,
   });
   return (
     <ExportPanel
@@ -113,10 +113,10 @@ test("a ready export still says when the next export can start", async () => {
             cardCount: 3,
             createdAt: 1,
             updatedAt: 2,
-            downloadAvailable: true,
+            downloadUrl: "https://files.example/export.zip",
           },
           canStartNew: false,
-          quotaResetMs: 3 * 24 * 60 * 60 * 1000,
+          nextAvailableAt: Date.now() + 3 * 24 * 60 * 60 * 1000,
         }}
         isLoading={false}
         onCancelExport={() => Promise.resolve()}

@@ -53,7 +53,11 @@ async function mount() {
   transport = await createAppTransport();
   transport.seed("getMe", { data: { id: "A", email: "fixture@example.test" } });
   transport.seed("listApiKeys", { items: [] });
-  transport.seed("dataExport:getLatestExport", null);
+  transport.seed("getLatestExport", {
+    job: null,
+    canStartNew: true,
+    nextAvailableAt: null,
+  });
   transport.onCall(async (call) =>
     call.path === "listSessions"
       ? page([

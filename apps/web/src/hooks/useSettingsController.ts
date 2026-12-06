@@ -1,13 +1,11 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import type { Id } from "@teak/shared/model";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { appMutation, v1Mutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { accountQueries } from "@/lib/queries/account";
 import { dataQueries } from "@/lib/queries/data";
 import { TOAST_IDS } from "../constants/toast";
@@ -97,25 +95,20 @@ export function useSettingsController({
     dataQueries.latestExport(load.exportState ? {} : skipToken)
   ).data;
   const startExportMutation = useMutation(
-    appMutation(api.dataExport.startExport)
+    v1Mutation("startExport")
   ).mutateAsync;
   const cancelExportMutation = useMutation(
-    appMutation(api.dataExport.cancelExport)
+    v1Mutation("cancelExport")
   ).mutateAsync;
   const getExportDownloadUrl = useMutation(
-    appMutation(api.dataExport.getExportDownloadUrl, { invalidates: "none" })
+    v1Mutation("getExportDownloadUrl", { invalidates: "none" })
   ).mutateAsync;
 
   const handleStartExport = async () => {
     captureEvent("export_started");
     try {
-      const result = await startExportMutation({});
-      if (!result.started && result.reason === "quota_exceeded") {
-        throw new Error("Weekly export limit reached.");
-      }
-      if (!result.started && result.reason === "already_active") {
-        throw new Error("An export is already in progress.");
-      }
+      // A spent weekly quota (429) or a running export (409) throws.
+      await startExportMutation({});
     } catch (error) {
       captureEvent("export_failed", {
         error_class: normalizeErrorClass(error),
@@ -125,13 +118,13 @@ export function useSettingsController({
     }
   };
 
-  const handleCancelExport = async (jobId: Id<"exportJobs">) => {
-    await cancelExportMutation({ jobId });
+  const handleCancelExport = async (exportId: string) => {
+    await cancelExportMutation({ params: { exportId } });
   };
 
-  const handleDownloadExport = async (jobId: Id<"exportJobs">) => {
-    const result = await getExportDownloadUrl({ jobId });
-    if (!result?.url) {
+  const handleDownloadExport = async (exportId: string) => {
+    const result = await getExportDownloadUrl({ params: { exportId } });
+    if (!result.url) {
       throw new Error("Download is not available.");
     }
     captureEvent("export_completed");

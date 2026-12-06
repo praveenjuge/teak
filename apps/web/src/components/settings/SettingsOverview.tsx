@@ -217,7 +217,7 @@ function useSummaries({
     const job = exportState?.job;
     if (job && ACTIVE_EXPORT.has(job.status)) {
       data = t("exportRunning");
-    } else if (job?.downloadAvailable) {
+    } else if (job?.downloadUrl) {
       data = t("exportReady");
     } else if (job?.completedAt) {
       data = formatDate

@@ -2,8 +2,6 @@ import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import type { englishMessages, TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { captureEvent, resolveSizeBucket } from "@teak/shared/analytics";
-import type { FunctionResult } from "@teak/shared/appApi";
-import { api } from "@teak/shared/appApi";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import {
   IMPORT_FAILURE,
@@ -14,6 +12,7 @@ import {
   importFileMatches,
   importMaxBytes,
 } from "@teak/shared/importSources";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
 import {
@@ -32,7 +31,7 @@ import {
   Upload,
   X,
 } from "vadivam-react";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { dataQueries } from "@/lib/queries/data";
 import { isAbortError } from "@/lib/upload/transport";
 import { useServerErrors } from "../../hooks/useServerErrors";
@@ -59,9 +58,16 @@ import {
 import { putParts } from "./importUpload";
 import { SettingsRow, SettingsSection, SettingsTile } from "./SettingsSection";
 
-type ImportJob = NonNullable<
-  FunctionResult<typeof api.dataImport.getLatestImport>
->;
+type ImportJob = NonNullable<V1Result<"getLatestImport">["import"]>;
+
+const createImport = v1Mutation("createImport");
+const resumeImport = v1Mutation("resumeImport");
+const completeImport = v1Mutation("completeImport");
+const recordImportPart = v1Mutation("recordImportPart");
+const cancelImportJob = v1Mutation("cancelImport");
+const getImportReportUrl = v1Mutation("getImportReportUrl", {
+  invalidates: "none",
+});
 
 /** What the progress shows, all an upload has before its job exists. */
 type ImportProgress = Pick<
@@ -368,24 +374,12 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
       error,
       error instanceof Error ? error.message : fallback
     );
-  const createUpload = useMutation(
-    appMutation(api.importUpload.createImportUpload)
-  ).mutateAsync;
-  const resumeUpload = useMutation(
-    appMutation(api.importUpload.resumeImportUpload)
-  ).mutateAsync;
-  const completeUpload = useMutation(
-    appMutation(api.importUpload.completeImportUpload)
-  ).mutateAsync;
-  const recordPart = useMutation(
-    appMutation(api.dataImport.recordImportPart)
-  ).mutateAsync;
-  const cancelImport = useMutation(
-    appMutation(api.importUpload.cancelImport)
-  ).mutateAsync;
-  const getReportUrl = useMutation(
-    appMutation(api.importUpload.getImportReportUrl, { invalidates: "none" })
-  ).mutateAsync;
+  const createUpload = useMutation(createImport).mutateAsync;
+  const resumeUpload = useMutation(resumeImport).mutateAsync;
+  const completeUpload = useMutation(completeImport).mutateAsync;
+  const recordPart = useMutation(recordImportPart).mutateAsync;
+  const cancelImport = useMutation(cancelImportJob).mutateAsync;
+  const getReportUrl = useMutation(getImportReportUrl).mutateAsync;
   const latest = useQuery(dataQueries.latestImport()).data;
   const [source, setSource] = useState<ImportMode>("bookmarks");
   const [dragging, setDragging] = useState(false);
@@ -406,7 +400,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
   const failureSamples = useQuery(
     dataQueries.importFailures(
       job && !isActive(job.status) && job.failedCount > 0
-        ? { jobId: job.id }
+        ? { importId: job.id }
         : skipToken
     )
   ).data;
@@ -436,21 +430,25 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
       const plan =
         job?.status === "uploading"
           ? await resumeUpload({
-              fileName: file.name,
-              fileSize: file.size,
-              fileLastModified: file.lastModified,
+              body: {
+                fileName: file.name,
+                fileSize: file.size,
+                fileLastModified: file.lastModified,
+              },
             })
           : await createUpload({
-              mode,
-              fileName: file.name,
-              fileSize: file.size,
-              fileLastModified: file.lastModified,
+              body: {
+                mode,
+                fileName: file.name,
+                fileSize: file.size,
+                fileLastModified: file.lastModified,
+              },
             });
-      observedImportIdRef.current = plan.jobId;
+      observedImportIdRef.current = plan.id;
       await putParts(file, plan, setUploadPercent, upload.signal, (part) =>
-        recordPart({ jobId: plan.jobId, ...part })
+        recordPart({ params: { importId: plan.id }, body: part })
       );
-      await completeUpload({ jobId: plan.jobId });
+      await completeUpload({ params: { importId: plan.id } });
       captureEvent("file_upload_completed", {
         bucket: "import",
         size_bucket: resolveSizeBucket(file.size),
@@ -516,7 +514,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
     uploadRef.current = null;
     try {
       if (job) {
-        await cancelImport({ jobId: job.id });
+        await cancelImport({ params: { importId: job.id } });
       }
     } catch (error) {
       toast.error(errorMessage(error, t("cancelFailed")));
@@ -531,7 +529,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
       return;
     }
     try {
-      const url = await getReportUrl({ jobId: job.id });
+      const { url } = await getReportUrl({ params: { importId: job.id } });
       const response = await fetch(url);
       if (!response.ok) {
         throw new Error(t("reportLoadFailed"));
@@ -548,7 +546,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
       return;
     }
     try {
-      const url = await getReportUrl({ jobId: job.id });
+      const { url } = await getReportUrl({ params: { importId: job.id } });
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = "teak-import-report.txt";

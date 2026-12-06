@@ -34,9 +34,7 @@ test("an export started in Settings becomes a downloadable ZIP and uses the week
 
   // The browser keeps the file among the run's artifacts, where a test can't
   // read it; the URL the app asked for is the same one it downloaded.
-  const downloadUrl = browser.waitForResponse(
-    "**/app/dataExport/getExportDownloadUrl"
-  );
+  const downloadUrl = browser.waitForResponse("**/v1/exports/*/download");
   const archive = await browser.waitForDownload(() =>
     panel.getByRole("button", "Download archive").click()
   );
