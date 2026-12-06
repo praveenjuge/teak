@@ -129,7 +129,7 @@ export const BACKEND_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["convex-dashboard", "wrangler-secret"],
     required: false,
-    note: "HMAC secret the Core Worker signs /inbound/email requests with. Generate one value per environment and set it on both sides: Convex dashboard first, then `wrangler secret put` on the matching Core Worker (the Save by email section of apps/core-worker/README.md). Unset in Convex: the route answers 503.",
+    note: "HMAC secret the Core Worker signs /inbound/email requests with. Generate one value per environment and set it on both sides: Convex dashboard first, then `wrangler secret put` on the matching Core Worker (the Save by email section of apps/core-worker/README.md). Unset in Convex: the route answers 503. Teak's production Core Worker sends mail to teak-api over TEAK_API_INBOUND and doesn't hold it.",
   }),
   spec("INBOUND_EMAIL_DOMAIN", {
     owners: ["@teak/convex", "@teak/core-worker"],
