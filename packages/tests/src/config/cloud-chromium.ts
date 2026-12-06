@@ -30,9 +30,37 @@ process.stdin.on("end", () => browser.kill()).resume();
 browser.on("exit", (code) => process.exit(code ?? 1));
 `;
 
-const launch = (executablePath: string, signal: AbortSignal) => {
-  const launching: Promise<string> = new Promise((resolve, reject) => {
-    const profile = mkdtempSync(join(tmpdir(), "teak-cloud-chromium-"));
+export interface ChromiumLaunch {
+  /** Flags beside the ones every launch gets (headless, a fresh profile, a CDP port). */
+  args?: readonly string[];
+  executablePath: string;
+  /** Writes into the fresh profile before Chromium starts. */
+  prepareProfile?: (profile: string) => void;
+  /** Names the profile directory in the system temp directory. */
+  profilePrefix?: string;
+  signal: AbortSignal;
+}
+
+export interface LaunchedChromium {
+  endpoint: string;
+  /** Stops Chromium; its profile is deleted once it exits. */
+  stop: () => void;
+}
+
+/**
+ * Starts a headless Chromium on a fresh profile and answers its CDP endpoint.
+ * A watchdog stops it when this process exits, so no browser outlives a run.
+ */
+export const launchChromium = ({
+  args = [],
+  executablePath,
+  prepareProfile,
+  profilePrefix = "teak-e2e-chromium-",
+  signal,
+}: ChromiumLaunch): Promise<LaunchedChromium> =>
+  new Promise((resolve, reject) => {
+    const profile = mkdtempSync(join(tmpdir(), profilePrefix));
+    prepareProfile?.(profile);
     const browser = spawn(
       process.execPath,
       [
@@ -46,21 +74,17 @@ const launch = (executablePath: string, signal: AbortSignal) => {
         `--user-data-dir=${profile}`,
         "--no-first-run",
         "--no-default-browser-check",
+        ...args,
         "about:blank",
       ],
       { stdio: ["pipe", "ignore", "pipe"] }
     );
+    const stop = () => browser.stdin?.end();
     let output = "";
     const abandon = () => fail(new Error("Chromium launch aborted"));
-    const forget = () => {
-      signal.removeEventListener("abort", abandon);
-      if (running === launching) {
-        running = undefined;
-      }
-    };
     const fail = (error: Error) => {
-      forget();
-      browser.stdin?.end();
+      signal.removeEventListener("abort", abandon);
+      stop();
       reject(error);
     };
     signal.addEventListener("abort", abandon, { once: true });
@@ -69,7 +93,7 @@ const launch = (executablePath: string, signal: AbortSignal) => {
       const endpoint = output.match(/DevTools listening on (ws:\/\/\S+)/)?.[1];
       if (endpoint) {
         signal.removeEventListener("abort", abandon);
-        resolve(endpoint);
+        resolve({ endpoint, stop });
       }
     });
     // A watchdog that never started may emit no exit.
@@ -78,13 +102,11 @@ const launch = (executablePath: string, signal: AbortSignal) => {
       rmSync(profile, { force: true, recursive: true });
     });
     browser.once("exit", (code) => {
-      forget();
+      signal.removeEventListener("abort", abandon);
       rmSync(profile, { force: true, recursive: true });
       reject(new Error(`${executablePath} exited with ${code}:\n${output}`));
     });
   });
-  return launching;
-};
 
 const IMAGE_BROWSERS = "/opt/pw-browsers";
 
@@ -112,7 +134,20 @@ export const cloudChromiumConnect = (
   executablePath: string
 ): WebConnectOptions => ({
   cdpEndpoint: (signal) => {
-    running ??= launch(executablePath, signal);
+    if (!running) {
+      const launching = launchChromium({
+        executablePath,
+        profilePrefix: "teak-cloud-chromium-",
+        signal,
+      }).then(({ endpoint }) => endpoint);
+      running = launching;
+      // A failed launch is forgotten, so the next attempt starts another.
+      launching.catch(() => {
+        if (running === launching) {
+          running = undefined;
+        }
+      });
+    }
     return running;
   },
 });

@@ -30,7 +30,7 @@ test("Settings → Language switches in place, saves to the account and survives
     screen.getByText(de.settings.appearance.languageTitle, { exact: true })
   ).toBeVisible();
   await expect(screen.getByText(de.settings.language.changed)).toBeVisible();
-  expect(await htmlLang(browser)).toBe("de");
+  await expect.poll(() => htmlLang(browser)).toBe("de");
   await expect.poll(savedPreferences).toEqual({ locale: "de" });
 
   await reloadApp(browser);
@@ -51,6 +51,6 @@ test("Settings → Language switches in place, saves to the account and survives
   await expect(
     screen.getByText(en.settings.appearance.languageTitle, { exact: true })
   ).toBeVisible();
-  expect(await htmlLang(browser)).toBe("en");
+  await expect.poll(() => htmlLang(browser)).toBe("en");
   await expect.poll(savedPreferences).toEqual({ locale: "en" });
 });

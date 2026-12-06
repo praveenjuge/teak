@@ -1,0 +1,191 @@
+import { api } from "@teak/convex";
+import { reloadApp } from "../helpers/app";
+import { describe } from "../helpers/test";
+import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
+import { expect, generateTestContent, test } from "./fixtures";
+
+const RESPONSIVE_KEYSTROKE_TIMEOUT_MS = 30_000;
+
+describe("Markdown editor: drafts and saving", {
+  trace: "on",
+  video: "retain-on-failure",
+}, () => {
+  test("fullscreen transitions preserve drafts without saving", async ({
+    browser,
+    screen,
+    library,
+  }) => {
+    const marker = generateTestContent("Fullscreen draft");
+    const composer = screen.getByRole("group", "Markdown content editor");
+    const before = await library.client.query(api.cards.getCards, {});
+    const blocks = await getBlockEditor(composer);
+    await blocks.fill(marker);
+    await blocks.press("ControlOrMeta+e");
+    const dialog = screen.getByRole("dialog");
+    const fullscreen = await getBlockEditor(dialog);
+    await goToEnd(browser, DIALOG_EDITOR);
+    await fullscreen.pressSequentially(" continued");
+    await dialog.getByRole("button", "Close").click();
+    // Focus mode stays in the page, with its own editor, while it animates out.
+    await expect(dialog).toBeHidden();
+    await expect(await getBlockEditor(composer)).toHaveText(
+      `${marker} continued`
+    );
+    const after = await library.client.query(api.cards.getCards, {});
+    expect(after.length).toBe(before.length);
+  });
+
+  test("closing a card preserves the existing save-on-close behavior", async ({
+    browser,
+    library,
+  }) => {
+    const original = generateTestContent("Cancel");
+    const id = await library.create(original);
+    const dialog = await library.open(id);
+    await (await getBlockEditor(dialog)).fill(`${original} edited`);
+    await browser.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => library.read(id)).toBe(`${original} edited`);
+    await expect(
+      (await library.open(id)).getByRole("textbox", "Markdown content", {
+        exact: false,
+      })
+    ).toHaveText(`${original} edited`);
+  });
+
+  test("rejects oversized ASCII and Unicode edits without losing the draft", async ({
+    screen,
+    webAccount: _signedIn,
+  }) => {
+    const composer = screen.getByRole("group", "Markdown content editor");
+    const input = await getBlockEditor(composer);
+    for (const valid of ["a".repeat(512 * 1024), "é".repeat(256 * 1024)]) {
+      await input.fill(valid);
+      await expect(input).toHaveText(valid);
+      await input.press("End");
+      await input.pressSequentially("x", {
+        timeout: RESPONSIVE_KEYSTROKE_TIMEOUT_MS,
+      });
+      await expect(input).toHaveText(valid);
+      await expect(
+        screen
+          .getByText("Notes can be up to 512 KiB of UTF-8 text", {
+            exact: false,
+          })
+          .first()
+      ).toBeVisible();
+    }
+  });
+
+  test("accepts typing up to exactly the UTF-8 limit", async ({
+    screen,
+    webAccount: _signedIn,
+  }) => {
+    const composer = screen.getByRole("group", "Markdown content editor");
+    const input = await getBlockEditor(composer);
+    const draft = `${"é".repeat(256 * 1024 - 1)}a`;
+    await input.fill(draft);
+    await expect(input).toHaveText(draft);
+    await input.press("End");
+    await input.pressSequentially("x");
+    await expect(input).toHaveText(`${draft}x`);
+  });
+
+  test("a failed save keeps the draft and can be retried", async ({
+    browser,
+    library,
+  }) => {
+    const original = generateTestContent("Retry");
+    const id = await library.create(original);
+    let failed = false;
+    await browser.route(/\/app\/cards\/updateCardField$/, async (route) => {
+      if (failed) {
+        await route.fallback();
+        return;
+      }
+      failed = true;
+      await route.fulfill({
+        status: 500,
+        json: { code: "INTERNAL_ERROR", error: "Editor test save failure" },
+      });
+    });
+    await reloadApp(browser);
+    const dialog = await library.open(id);
+    const blocks = await getBlockEditor(dialog);
+    await blocks.fill(`${original} edited`);
+    await expect.poll(() => failed).toBe(true);
+    await expect(dialog.getByText("Couldn't save")).toBeVisible();
+    expect(await library.read(id)).toBe(original);
+    await expect(blocks).toHaveText(`${original} edited`);
+    await blocks.press("ControlOrMeta+Enter");
+    await expect.poll(() => library.read(id)).toBe(`${original} edited`);
+  });
+
+  test("trailing blank lines reach the saved draft", async ({
+    browser,
+    library,
+  }) => {
+    const original = generateTestContent("Blank line");
+    const id = await library.create(original);
+    const dialog = await library.open(id);
+    const editor = await getBlockEditor(dialog);
+    await goToEnd(browser, DIALOG_EDITOR);
+    await editor.press("Enter");
+    await editor.press("ControlOrMeta+Enter");
+    await expect.poll(() => library.read(id)).toBe(`${original}\n\n`);
+  });
+
+  test("a failed save puts the draft back in the composer", async ({
+    browser,
+    screen,
+  }) => {
+    const marker = generateTestContent("Failed save restore");
+    // The app's save is held, then refused for the card limit, and from
+    // then on the account has no card left.
+    let held: (() => void) | undefined;
+    let refused = false;
+    await browser.route(
+      /\/app\/cards\/createCardWithOutcome$/,
+      async (route) => {
+        await new Promise<void>((resolve) => {
+          held = resolve;
+        });
+        refused = true;
+        await route.fulfill({
+          status: 409,
+          json: {
+            code: "CARD_LIMIT_REACHED",
+            error: "Editor test card limit",
+            data: {
+              code: "CARD_LIMIT_REACHED",
+              message: "Editor test card limit",
+            },
+          },
+        });
+      }
+    );
+    await browser.route(
+      /\/app\/auth\/getCardCreationStatus$/,
+      async (route) => {
+        if (refused) {
+          await route.fulfill({
+            json: { canCreateCard: false, hasPremium: false },
+          });
+          return;
+        }
+        await route.fallback();
+      }
+    );
+    await reloadApp(browser);
+    const composer = screen.getByRole("group", "Markdown content editor");
+    const editor = await getBlockEditor(composer);
+    await editor.fill(marker);
+    await screen.getByRole("button", "Save").click();
+    await expect
+      .poll(() => held !== undefined, { message: "Hold the card save" })
+      .toBe(true);
+    await expect(editor).toHaveText("");
+    held?.();
+    await expect(editor).toHaveText(marker);
+  });
+});

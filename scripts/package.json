@@ -20,7 +20,7 @@
     "@workos/emulate": "0.14.0",
     "commander": "catalog:",
     "convex": "catalog:",
-    "playwright-core": "1.63.0",
+    "playwright-core": "catalog:",
     "prettier": "3.8.1",
     "teak-sdk": "workspace:*",
     "wrangler": "catalog:"

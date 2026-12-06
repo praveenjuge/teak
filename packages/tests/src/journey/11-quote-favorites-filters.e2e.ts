@@ -3,6 +3,7 @@ import {
   clickRetryingReplacedNode,
   describe,
   expect,
+  retry,
   type Screen,
   test,
 } from "../helpers/test";
@@ -29,7 +30,14 @@ const clearFilters = async (screen: Screen) => {
   const clear = screen.getByRole("button", /Clear (All|filters)/i, {
     visible: true,
   });
-  await clickRetryingReplacedNode(clear);
+  await retry(async () => {
+    if (await clear.isVisible().catch(() => false)) {
+      await clear.click({ timeout: 2000 });
+    }
+    await expect(
+      screen.getByRole("button", /^Remove type /, { visible: true })
+    ).toHaveCount(0, { timeout: 2000 });
+  });
 };
 
 describe("quote, favorites, and type filters", { serial: true }, () => {
@@ -158,8 +166,13 @@ describe("quote, favorites, and type filters", { serial: true }, () => {
     });
 
     const pickType = async (name: string) => {
-      await clickRetryingReplacedNode(screen.getByRole("button", /^View/));
-      await screen.getByRole("menuitemcheckbox", name).click();
+      const item = screen.getByRole("menuitemcheckbox", name);
+      await retry(async () => {
+        if (!(await item.isVisible().catch(() => false))) {
+          await clickRetryingReplacedNode(screen.getByRole("button", /^View/));
+        }
+        await item.click({ timeout: 2000 });
+      });
       await browser.keyboard.press("Escape");
     };
     await pickType("Quote");

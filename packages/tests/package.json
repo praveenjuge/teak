@@ -6,6 +6,7 @@
   "scripts": {
     "e2e": "bun --no-env-file src/scripts/run-local-suite.ts",
     "e2e:docs": "E2E_TELEMETRY_DISABLED=1 e2e run --config e2e.docs.config.ts",
+    "e2e:extension-build": "bun --no-env-file src/scripts/build-extension.ts",
     "e2e:hermetic": "E2E_TELEMETRY_DISABLED=1 e2e run --config e2e.hermetic.config.ts",
     "e2e:stack": "bun --no-env-file src/scripts/run-local-suite.ts stack",
     "lint": "biome check .",
@@ -30,6 +31,7 @@
     "convex": "catalog:",
     "e2e": "0.19.0",
     "marked": "catalog:",
+    "playwright-core": "catalog:",
     "typescript": "catalog:"
   }
 }

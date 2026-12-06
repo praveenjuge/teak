@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { web } from "@e2e-dev/web";
 import {
   cloudChromiumConnect,
@@ -19,8 +20,8 @@ export default suiteConfig("chromium", {
     "src/matrix/**/*.e2e.ts",
   ],
   retries: 0,
-  // GitHub's standard runner shares 4 cores between the browser, the backend
-  // and the dev server. A second browser starves the backend, whose functions
-  // then hit their time limit; pass --workers to try more on a bigger machine.
-  workers: 1,
+  // The stack serves a prebuilt web app, so browsers no longer queue behind
+  // Vite. Two cores stay with the backend and the server: GitHub's 4-core
+  // runner gets 2 workers, a 10-core laptop 6. --workers overrides it.
+  workers: Math.min(6, Math.max(1, availableParallelism() - 2)),
 });
