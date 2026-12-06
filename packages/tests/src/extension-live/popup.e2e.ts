@@ -2,7 +2,13 @@ import { openExtensionPage, serveHtml } from "../config/extension";
 import { apiFetch } from "../helpers/api";
 import { createApiAccount } from "../helpers/app";
 import { env } from "../helpers/env";
-import { type Browser, describe, expect, test } from "../helpers/test";
+import {
+  type Browser,
+  describe,
+  expect,
+  type Screen,
+  test,
+} from "../helpers/test";
 
 // Runs the development build `src/config/extension.ts` makes for the local
 // stack, loaded into Chromium. The emulator has no WorkOS Connect, so the
@@ -15,7 +21,7 @@ declare const chrome: any;
 
 const openPopup = () => openExtensionPage("popup.html");
 
-const signInExtension = async (browser: Browser) => {
+const signInExtension = async (browser: Browser, screen: Screen) => {
   const { apiKey } = await createApiAccount("extension");
   const me = (await (await apiFetch("/v1/me", apiKey)).json()) as {
     id?: string;
@@ -54,6 +60,13 @@ const signInExtension = async (browser: Browser) => {
       userId,
     }
   );
+  // Every popup load reads the active tab once, shortly after it opens. Let
+  // this one read its own tab, which it can't save, so it can't save a page
+  // a test opens next.
+  await browser.reload();
+  await expect(screen.getByText("Can't save this page")).toBeVisible({
+    timeout: 30_000,
+  });
   return apiKey;
 };
 
@@ -119,7 +132,7 @@ describe("browser extension popup", () => {
     browser,
     screen,
   }) => {
-    const apiKey = await signInExtension(browser);
+    const apiKey = await signInExtension(browser, screen);
     await serveExamplePages();
     const url = pageUrl("save");
 
@@ -148,7 +161,7 @@ describe("browser extension popup", () => {
     browser,
     screen,
   }) => {
-    await signInExtension(browser);
+    await signInExtension(browser, screen);
     await serveExamplePages();
     const url = pageUrl("badge");
     await openPopupOn(browser, url);
@@ -181,7 +194,7 @@ describe("browser extension popup", () => {
     browser,
     screen,
   }) => {
-    await signInExtension(browser);
+    await signInExtension(browser, screen);
     await openPopupOn(browser, "chrome://version");
     await expect(screen.getByText("Can't save this page")).toBeVisible({
       timeout: 30_000,
