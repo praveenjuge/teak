@@ -1,12 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
+import type { V1Body } from "@teak/shared/publicApiOperations";
 import { toThumbnailMimeType } from "@teak/shared/thumbnails";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import {
   uploadAttemptTimeoutMs,
   uploadWithTransientRetry,
@@ -33,16 +32,17 @@ export function useLinkThumbnail(
   const tc = useTranslations("common");
   const errors = useTranslations("errors");
   const createUploadUrl = useMutation(
-    appMutation(api.card.thumbnailOverride.createThumbnailUploadUrl)
+    v1Mutation("createThumbnailUpload")
   ).mutateAsync;
+  // Checking the new image can be slow: it runs at once, not in write order.
   const setLinkThumbnail = useMutation(
-    appMutation(api.card.thumbnailOverride.setLinkThumbnail)
+    v1Mutation("setCardThumbnail", { ordered: false })
   ).mutateAsync;
   const resetLinkThumbnail = useMutation(
-    appMutation(api.card.thumbnailOverride.resetLinkThumbnail)
+    v1Mutation("resetCardThumbnail")
   ).mutateAsync;
   const undoThumbnailChange = useMutation(
-    appMutation(api.card.thumbnailOverride.undoThumbnailChange)
+    v1Mutation("undoCardThumbnail")
   ).mutateAsync;
   const [active, setActive] = useState<{
     cardId: string;
@@ -60,18 +60,22 @@ export function useLinkThumbnail(
 
   const offerUndo = useCallback(
     (
-      id: Id<"cards">,
+      id: string,
       message: string,
-      change: { changeId: string | null; undoUntil: number | null }
+      change: { changeId: string; undoUntil: number } | null
     ) => {
-      const { changeId, undoUntil } = change;
+      const changeId = change?.changeId;
+      const undoUntil = change?.undoUntil;
       toast.success(message, {
         duration: undoUntil ? Math.max(undoUntil - Date.now(), 4000) : 4000,
         action: changeId
           ? {
               label: tc("undo"),
               onClick: () => {
-                undoThumbnailChange({ cardId: id, changeId })
+                undoThumbnailChange({
+                  params: { cardId: id },
+                  body: { changeId },
+                })
                   .then((result) => {
                     if (result.status === "expired") {
                       toast.error(t("undoExpired"));
@@ -120,15 +124,17 @@ export function useLinkThumbnail(
         toast.error(problem);
         return;
       }
-      const id = cardId as Id<"cards">;
+      const id = cardId;
       const mimeType = toThumbnailMimeType(file.type) ?? file.type;
       run(
         id,
         async () => {
           const upload = await createUploadUrl({
-            cardId: id,
-            fileSize: file.size,
-            mimeType,
+            params: { cardId: id },
+            body: {
+              fileSize: file.size,
+              mimeType: mimeType as V1Body<"createThumbnailUpload">["mimeType"],
+            },
           });
           const response = await uploadWithTransientRetry(
             (signal) =>
@@ -144,12 +150,12 @@ export function useLinkThumbnail(
           if (!response.ok) {
             throw new Error(`Upload failed with status ${response.status}`);
           }
-          const change = await setLinkThumbnail({
-            cardId: id,
-            fileKey: upload.fileKey,
+          const changed = await setLinkThumbnail({
+            params: { cardId: id },
+            body: { fileKey: upload.fileKey },
           });
           captureEvent("card_thumbnail_replaced", { source });
-          offerUndo(id, t("replaced"), change);
+          offerUndo(id, t("replaced"), changed.thumbnailChange);
         },
         file
       ).catch(() => undefined);
@@ -161,13 +167,15 @@ export function useLinkThumbnail(
     if (!cardId) {
       return;
     }
-    const id = cardId as Id<"cards">;
+    const id = cardId;
     run(id, async () => {
-      const change = await resetLinkThumbnail({ cardId: id });
-      if (change.changeId) {
+      const { thumbnailChange } = await resetLinkThumbnail({
+        params: { cardId: id },
+      });
+      if (thumbnailChange) {
         captureEvent("card_thumbnail_reset");
       }
-      offerUndo(id, t("reset"), change);
+      offerUndo(id, t("reset"), thumbnailChange);
     }).catch(() => undefined);
   }, [cardId, offerUndo, resetLinkThumbnail, run, t]);
 

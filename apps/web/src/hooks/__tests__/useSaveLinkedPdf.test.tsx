@@ -9,7 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 let save = mock(async (_args: unknown) => ({}) as unknown);
 const { TestRouter } = await import("@/__tests__/helpers/router");
-// The real hooks, over a fake app API: `saveLinkedPdf` answers with `save`.
+// The real hooks, over a fake API: `saveCardPdf` answers with `save`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 transport.onCall((call) => save(call.args));
@@ -103,7 +103,10 @@ test("two cards saving at once each stay saving until their own save ends", asyn
   save = mock(
     (args: unknown) =>
       new Promise((resolve) => {
-        finishers.set((args as { cardId: string }).cardId, resolve);
+        finishers.set(
+          (args as { params: { cardId: string } }).params.cardId,
+          resolve
+        );
       })
   );
   await render();

@@ -1,7 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
 import {
   LINK_PASTE_ACTIVE_CODE,
   LINK_PASTE_LIMIT,
@@ -15,7 +14,7 @@ import { MarkdownTextEditor } from "@/components/text-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
 import { cn } from "@/lib/utils";
 import { useCanCreateCard } from "../../hooks/useCanCreateCard";
@@ -122,9 +121,7 @@ export function AddCardForm({
   ]);
 
   const { saveNote } = useSaveNote({ onOpenCard, onSuccess });
-  const startLinkPaste = useMutation(
-    appMutation(api.card.pasteLinks.startLinkPaste)
-  ).mutateAsync;
+  const startLinkPaste = useMutation(v1Mutation("startLinkPaste")).mutateAsync;
 
   const resetDraft = () => {
     setContent("");
@@ -162,11 +159,11 @@ export function AddCardForm({
 
     setSavingNotes((count) => count + 1);
     try {
-      const { jobId } = await startLinkPaste({ urls });
+      const { id } = await startLinkPaste({ body: { urls } });
       onSuccess?.();
       addPasteJob({
         extraOmitted: links.length - urls.length,
-        jobId,
+        jobId: id,
         toastId,
       });
       return true;

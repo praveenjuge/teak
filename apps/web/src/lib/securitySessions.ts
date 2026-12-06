@@ -1,9 +1,7 @@
-import type { api, FunctionResult } from "@teak/shared/appApi";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 
 /** `name` is the server's English name, shown when `agent` is missing. */
-export type DeviceSession = FunctionResult<
-  typeof api.securitySessions.listAuthkitSessions
->["page"][number];
+export type DeviceSession = V1Result<"listSessions">["items"][number];
 
 export interface ConnectionTarget {
   consentId: string;

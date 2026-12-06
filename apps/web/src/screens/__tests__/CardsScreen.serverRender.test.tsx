@@ -24,7 +24,10 @@ afterAll(async () => {
 test("server-renders an empty Archive's seeded page as empty, not loading", async () => {
   const transport = await createAppTransport();
   const { client } = transport;
-  client.setQueryData(cardQueries.vaultSetup().queryKey, null as never);
+  client.setQueryData(cardQueries.vaultSetup().queryKey, {
+    status: "ready",
+    startedAt: null,
+  });
   client.setQueryData(folderQueries.list().queryKey, []);
   // The Archive's first page, under the key the page loader prefetches.
   const archive = firstLoadQueries(new URL("https://app.example/archive")).find(

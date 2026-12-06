@@ -6,7 +6,9 @@ import {
   appPages,
   type PageQueryArgs,
   queryFactory,
+  v1ErrorData,
   v1Query,
+  v1QueryOrNull,
 } from "../appQueries";
 
 /** How many cards a page of the library holds. */
@@ -15,6 +17,12 @@ export const LIBRARY_PAGE_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
 type SearchArgs = PageQueryArgs<typeof api.cards.searchCardsPaginated>;
 
 const selectHighlights = (answer: V1Result<"listHighlights">) => answer.items;
+
+const notFound = (error: unknown) => v1ErrorData(error)?.code === "NOT_FOUND";
+
+/** A new vault still being set up, or null once it's ready. */
+const selectVaultSetup = ({ startedAt, status }: V1Result<"getVaultSetup">) =>
+  status === "running" && startedAt !== null ? { startedAt } : null;
 
 /** Reads of cards, their links and their processing. */
 export const cardQueries = {
@@ -38,7 +46,24 @@ export const cardQueries = {
     ),
     select: selectHighlights,
   }),
-  linkCheck: queryFactory(api.card.linkCheck.getLinkCheck),
-  linkPaste: queryFactory(api.card.pasteLinks.getLinkPaste),
-  vaultSetup: queryFactory(api.card.vaultSetup.getVaultSetup),
+  /** Whether a link was found dead: the answer's `check`, or null. */
+  linkCheck: (input: { cardId: string } | SkipToken) => ({
+    ...v1Query(
+      "getCardLinkCheck",
+      input === skipToken ? skipToken : { params: input }
+    ),
+    select: (answer: V1Result<"getCardLinkCheck">) => answer.check,
+  }),
+  /** How a paste of many links is going, or null once it's gone. */
+  linkPaste: (input: { pasteId: string } | SkipToken) =>
+    v1QueryOrNull(
+      "getLinkPaste",
+      input === skipToken ? skipToken : { params: input },
+      notFound
+    ),
+  /** A new vault's setup; the cache holds `GET /v1/vault-setup`'s answer. */
+  vaultSetup: (input: Record<string, never> | SkipToken = {}) => ({
+    ...v1Query("getVaultSetup", input === skipToken ? skipToken : {}),
+    select: selectVaultSetup,
+  }),
 };

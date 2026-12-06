@@ -40,7 +40,7 @@ afterAll(async () => {
 });
 
 test("goes from loading to the cards without showing an empty library", async () => {
-  transport.seed("card/vaultSetup:getVaultSetup", null);
+  transport.seed("getVaultSetup", { status: "ready", startedAt: null });
   transport.seed("listFolders", { items: [] });
   transport.seed("getMe", {
     data: { id: "user_a", email: "a@example.com", canCreateCard: true },

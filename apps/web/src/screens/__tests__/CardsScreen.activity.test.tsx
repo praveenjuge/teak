@@ -33,7 +33,7 @@ afterAll(async () => {
 // show that URL, not write back the search it showed before it was hidden.
 test("a library revealed on a new URL never writes its old search back", async () => {
   const transport = await createAppTransport();
-  transport.seed("card/vaultSetup:getVaultSetup", null);
+  transport.seed("getVaultSetup", { status: "ready", startedAt: null });
   transport.seed("listFolders", { items: [] });
   transport.seed("getMe", {
     data: { id: "user_a", email: "a@example.com", canCreateCard: true },

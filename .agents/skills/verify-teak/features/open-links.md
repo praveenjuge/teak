@@ -21,6 +21,7 @@ Preconditions: seed `dead-links` ([README](./README.md), "Seeding a pack"); its 
 
 - **Gone.** "Gone: 404" → "Open link": `/open/<id>` shows "Opening httpbin.org…", then the bar ("Saved Oct 19, 2026 from httpbin.org") and a frame with `sandbox` `allow-popups allow-popups-to-escape-sandbox` (no `allow-scripts`) reading "Scripts are blocked in this copy." Same for "Gone: 410", "Gone: the domain no longer exists" and "Gone, kept as text only" ("Text-only copy").
 - **Cached.** Reopening within 6 hours skips "Opening…".
+- **Over `/v1`.** The network log shows `POST /v1/cards/<id>/link-check` for the open, and the dialog chip reads `GET /v1/cards/<id>/link-check`; no `/app/card/linkCheck/...` call.
 - **Alive or unsure.** "Alive: 200 …", "Refused: 403 …" and "Broken: 500 (opens the original)" go to the original with no `/open` history entry; "Slow: answers after 6 seconds …" offers "Open the original now" at 1.5 s and goes on at 4 s.
 - **No copy.** "Gone, with no copy (opens the original)" opens httpbin directly.
 - **Try the original.** Loads the real 404 in the tab; Back returns. "Open in Teak" opens the card's dialog.

@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { api } from "@teak/shared/appApi";
 import { useMemo } from "react";
-import { appMutation } from "@/lib/appQueries";
+import { appMutation, v1Mutation } from "@/lib/appQueries";
 import {
   type FinalizeUploadedCardArgs,
   type UnifiedFileUploadConfig,
@@ -22,17 +22,22 @@ export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
   ).mutateAsync;
   // A large file goes up in parts; the bookkeeping around them changes
   // nothing on screen, so it doesn't set queries reading again. The card
-  // the upload ends in does (`finalizeUploadedCard`).
-  const prepareMultipartUpload = useMutation(
-    appMutation(api.fileUploads.prepareMultipartUpload, { invalidates: "none" })
-  ).mutateAsync;
-  const completeMultipartUpload = useMutation(
-    appMutation(api.fileUploads.completeMultipartUpload, {
+  // the upload ends in does (`finalizeUploadedCard`). Starting and joining
+  // the parts can be slow, so they run at once instead of in write order.
+  const prepareMultipart = useMutation(
+    v1Mutation("prepareMultipartUpload", {
       invalidates: "none",
+      ordered: false,
     })
   ).mutateAsync;
-  const recordMultipartPart = useMutation(
-    appMutation(api.fileUploads.recordMultipartPart, { invalidates: "none" })
+  const completeMultipart = useMutation(
+    v1Mutation("completeMultipartUpload", {
+      invalidates: "none",
+      ordered: false,
+    })
+  ).mutateAsync;
+  const recordPart = useMutation(
+    v1Mutation("recordMultipartPart", { invalidates: "none" })
   ).mutateAsync;
 
   const uploadAndCreateCard = (args: UploadAndCreateCardArgs) =>
@@ -43,10 +48,12 @@ export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
 
   return useFileUploadCore(
     {
-      completeMultipartUpload,
+      completeMultipartUpload: ({ sessionId }) =>
+        completeMultipart({ params: { sessionId } }),
       finalizeUploadedCard,
-      prepareMultipartUpload,
-      recordMultipartPart,
+      prepareMultipartUpload: (body) => prepareMultipart({ body }),
+      recordMultipartPart: ({ sessionId, ...body }) =>
+        recordPart({ params: { sessionId }, body }),
       uploadAndCreateCard,
     },
     config,

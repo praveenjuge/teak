@@ -11,7 +11,7 @@ Each id's expected results are in the step named after it.
 - `card-notes` (**Notes**, **Leave right after typing**, **Empty note**); `card-tags` (**Tags**, **Quick tag edits**; Teak's tags fold under "N suggested tags" with "Keep tag …" / "Remove Teak tag …").
 - `card-folders` (**Folders section**, **Add to folder and back**, **Remove from this folder**): "Create folder “<name>”" only for a new name; at 500: "You can have up to 500 folders".
 - `card-copy` (**Copy text**, **Copy image**): `cardCopyKind` in `lib/cardCopy.ts`: image → picture (SVG → link), link → link, note/quote → text, Trash → nothing; ⌘C on a Mac, Ctrl+C elsewhere, `c` in the dialog. The dialog's "Copy text" ("Copied text"), "Copy link" ("Copied link") and bulk "Copy links" ("Copied 1 link") don't retry: "Failed to copy to clipboard" / "Couldn't copy the links".
-- `link-image`: "Replace image" ("Replace") in the "Image" row; "Reset to original image" ("Reset").
+- `link-image`: "Replace image" ("Replace") in the "Image" row; "Reset to original image" ("Reset"). Over `/v1`: `POST /v1/cards/<id>/thumbnail/upload`, `PUT` or `DELETE /v1/cards/<id>/thumbnail` (answering `thumbnailChange`), and the toast's Undo `POST /v1/cards/<id>/thumbnail/undo`. "Save PDF" is `POST /v1/cards/<id>/save-pdf`.
 
 ## How to get to it (user POV)
 

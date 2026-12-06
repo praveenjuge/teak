@@ -1,8 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import type { FunctionResult } from "@teak/shared/appApi";
-import { api } from "@teak/shared/appApi";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,7 +14,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { cardQueries } from "@/lib/queries/cards";
 import { cn } from "@/lib/utils";
 
@@ -26,9 +25,7 @@ export const OPEN_LINK_SLOW_MS = 1500;
 /** After this, the original opens whatever the check says. */
 export const OPEN_LINK_LIMIT_MS = 4000;
 
-type LinkOpenTarget = FunctionResult<
-  typeof api.card.linkCheck.checkCardLinkForOpen
->;
+type LinkOpenTarget = V1Result<"checkCardLink">;
 
 type Phase =
   | { kind: "checking" }
@@ -123,8 +120,9 @@ function UnavailableCard() {
 
 export function OpenLinkScreen({ cardId }: { cardId: string }) {
   const t = useTranslations("screens.openLink");
+  // A check changes nothing on screen and may be slow: it runs at once.
   const checkLink = useMutation(
-    appMutation(api.card.linkCheck.checkCardLinkForOpen)
+    v1Mutation("checkCardLink", { ordered: false })
   ).mutateAsync;
   const card = useQuery(cardQueries.byUrlId({ id: cardId })).data;
   const original = sanitizeExternalUrl(card?.url);
@@ -163,7 +161,7 @@ export function OpenLinkScreen({ cardId }: { cardId: string }) {
       return;
     }
     started.current = true;
-    checkLink({ cardId }).then(
+    checkLink({ params: { cardId } }).then(
       (target) => {
         if (leaving.current) {
           return;

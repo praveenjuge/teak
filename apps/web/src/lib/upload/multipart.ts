@@ -1,4 +1,3 @@
-import type { Id } from "@teak/shared/model";
 import {
   getUploadEtag,
   throwIfAborted,
@@ -8,7 +7,7 @@ import {
 
 export interface MultipartUploadDependencies {
   completeMultipartUpload: (args: {
-    sessionId: Id<"fileUploadSessions">;
+    sessionId: string;
   }) => Promise<{ etag: string; size: number; uploadKey: string }>;
   prepareMultipartUpload: (args: {
     fileLastModified: number;
@@ -19,7 +18,7 @@ export interface MultipartUploadDependencies {
   recordMultipartPart: (args: {
     etag: string;
     partNumber: number;
-    sessionId: Id<"fileUploadSessions">;
+    sessionId: string;
     size: number;
   }) => Promise<unknown>;
 }
@@ -27,7 +26,7 @@ export interface MultipartUploadDependencies {
 interface MultipartUploadSession {
   partSize: number;
   partUrls: Array<{ partNumber: number; uploadUrl: string }>;
-  sessionId: Id<"fileUploadSessions">;
+  sessionId: string;
   uploadedParts: number[];
   uploadKey: string;
 }

@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import type { Id } from "@teak/shared/model";
 import {
   createContext,
   type ReactNode,
@@ -24,7 +23,7 @@ import { linkPasteToast } from "./linkPasteToast";
 
 export interface PasteJob {
   extraOmitted: number;
-  jobId: Id<"linkPasteJobs">;
+  jobId: string;
   toastId: string | number;
 }
 
@@ -88,14 +87,14 @@ function LinkPasteProgressToast({
   onUpgrade,
 }: {
   job: PasteJob;
-  onFinished: (jobId: Id<"linkPasteJobs">, reachedLimit: boolean) => void;
+  onFinished: (jobId: string, reachedLimit: boolean) => void;
   onUpgrade: (placement: "paste_toast") => void;
 }) {
   const t = useTranslations("forms.pasteLinks");
   const tLimits = useTranslations("forms.limits");
   const progress = useQuery(
     cardQueries.linkPaste({
-      jobId: job.jobId,
+      pasteId: job.jobId,
     })
   ).data;
   const finishedRef = useRef<boolean>(false);
@@ -205,15 +204,12 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   if (canCreateCard && pasteReachedLimit) {
     setPasteReachedLimit(false);
   }
-  const finishPasteJob = useCallback(
-    (jobId: Id<"linkPasteJobs">, reachedLimit: boolean) => {
-      if (reachedLimit) {
-        setPasteReachedLimit(true);
-      }
-      setPasteJobs((jobs) => jobs.filter((job) => job.jobId !== jobId));
-    },
-    []
-  );
+  const finishPasteJob = useCallback((jobId: string, reachedLimit: boolean) => {
+    if (reachedLimit) {
+      setPasteReachedLimit(true);
+    }
+    setPasteJobs((jobs) => jobs.filter((job) => job.jobId !== jobId));
+  }, []);
   const { handleUpgrade } = useUpgradeAction();
   const requests = useMemo<ComposerRequests>(
     () => ({ addSharedText, requestFocus }),

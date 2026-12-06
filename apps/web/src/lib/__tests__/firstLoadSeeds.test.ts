@@ -22,7 +22,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (!(v1 || url.startsWith(appApiPrefix))) {
     throw new Error(`Must not reach ${url}`);
   }
-  // "/app/card/vaultSetup/getVaultSetup" → "card/vaultSetup:getVaultSetup"
+  // "/app/cards/getCard" → "cards:getCard"
   const route = url.slice(appApiPrefix.length);
   const cut = route.lastIndexOf("/");
   const path = v1

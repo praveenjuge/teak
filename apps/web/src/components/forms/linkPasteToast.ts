@@ -1,10 +1,8 @@
 import type { TeakTranslator } from "@teak/i18n";
-import type { api, FunctionResult } from "@teak/shared/appApi";
 import { FREE_TIER_LIMIT, LINK_PASTE_LIMIT } from "@teak/shared/constants";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 
-export type LinkPasteProgress = NonNullable<
-  FunctionResult<typeof api.card.pasteLinks.getLinkPaste>
->;
+export type LinkPasteProgress = V1Result<"getLinkPaste">;
 
 export interface LinkPasteToast {
   kind: "loading" | "success" | "limit" | "error";

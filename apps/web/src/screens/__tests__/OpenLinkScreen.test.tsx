@@ -38,7 +38,8 @@ const realReplace = window.location.replace;
 
 beforeEach(() => {
   transport.onCall((call) => {
-    checkedIds.push(call.args.cardId as string);
+    expect(call.path).toBe("checkCardLink");
+    checkedIds.push((call.args.params as { cardId: string }).cardId);
     return checkAnswer();
   });
   window.location.replace = ((url: string | URL) => {
