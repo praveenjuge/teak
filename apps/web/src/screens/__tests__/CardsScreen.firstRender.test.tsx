@@ -42,7 +42,9 @@ afterAll(async () => {
 test("goes from loading to the cards without showing an empty library", async () => {
   transport.seed("card/vaultSetup:getVaultSetup", null);
   transport.seed("folders:listFolders", []);
-  transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
+  transport.seed("getMe", {
+    data: { id: "user_a", email: "a@example.com", canCreateCard: true },
+  });
 
   const composersMounted: Element[] = [];
   const container = document.createElement("div");

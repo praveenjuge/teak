@@ -35,7 +35,9 @@ test("a library revealed on a new URL never writes its old search back", async (
   const transport = await createAppTransport();
   transport.seed("card/vaultSetup:getVaultSetup", null);
   transport.seed("folders:listFolders", []);
-  transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
+  transport.seed("getMe", {
+    data: { id: "user_a", email: "a@example.com", canCreateCard: true },
+  });
   const writes: SearchUrlState[] = [];
   const library = (mode: "hidden" | "visible", query: string) => (
     <transport.Provider>

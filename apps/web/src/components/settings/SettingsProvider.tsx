@@ -2,7 +2,6 @@ import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { getPolarPlanIds } from "@teak/shared/polarPlans";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
@@ -27,7 +26,7 @@ import {
   deleteAccountAndLeave,
   LEAVE_AFTER_DELETION_URL,
 } from "@/lib/accountDeletion";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
 import { accountQueries } from "@/lib/queries/account";
 import {
@@ -59,7 +58,7 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
   const [loadingPlanId, setLoadingPlanId] = useState<string | null>(null);
   const checkoutOpenedRef = useRef(false);
   const createCheckoutLink = useMutation(
-    appMutation(api.billing.createCheckoutLink, { invalidates: "none" })
+    v1Mutation("createCheckout", { invalidates: "none" })
   ).mutateAsync;
 
   useEffect(() => {
@@ -85,7 +84,9 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
 
     try {
       const openedIn = await checkoutTab.navigate(() =>
-        createCheckoutLink({ productId: planId })
+        createCheckoutLink({ body: { productId: planId } }).then(
+          ({ url }) => url
+        )
       );
       captureEvent("checkout_opened");
       checkoutOpenedRef.current = true;
@@ -142,19 +143,12 @@ function useSettingsDataToLoad(): SettingsData {
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("app.settings");
-  const deleteMyAccount = useMutation(
-    appMutation(api.accountDeletion.deleteMyAccount)
-  ).mutateAsync;
+  const deleteMyAccount = useMutation(v1Mutation("deleteMe")).mutateAsync;
   const load = useSettingsDataToLoad();
   const inboundEmail = useQuery(
-    accountQueries.inboundEmail(load.inboundEmail ? {} : skipToken)
+    accountQueries.emailSaving(load.inboundEmail ? {} : skipToken)
   ).data;
-  const enableInboundEmail = useMutation(
-    appMutation(api.inbound.settings.enable)
-  ).mutateAsync;
-  const disableInboundEmail = useMutation(
-    appMutation(api.inbound.settings.disable)
-  ).mutateAsync;
+  const setEmailSaving = useMutation(v1Mutation("setEmailSaving")).mutateAsync;
   const language = useLanguageSetting();
 
   const settings = useSettingsController({
@@ -194,8 +188,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       value={{
         checkout,
         inboundEmail: {
-          onDisable: () => disableInboundEmail({}),
-          onEnable: () => enableInboundEmail({}),
+          onDisable: () => setEmailSaving({ body: { enabled: false } }),
+          onEnable: () => setEmailSaving({ body: { enabled: true } }),
           state: inboundEmail,
         },
         language,

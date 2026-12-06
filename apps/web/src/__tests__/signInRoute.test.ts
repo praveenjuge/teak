@@ -148,12 +148,11 @@ describe("WorkOS Initiate login URI", () => {
 });
 
 let authModeReads = 0;
-// The app API, read signed out.
+// `GET /v1/auth/config`, read signed out.
 const authMode = (signupsDisabled: boolean) =>
   ((input: RequestInfo | URL, init?: RequestInit) => {
     if (
-      String(input) !==
-        "https://sign-up-tests.example/api/app/auth/getAuthMode" ||
+      String(input) !== "https://sign-up-tests.example/api/v1/auth/config" ||
       new Headers(init?.headers).has("Authorization")
     ) {
       return offline(input);
@@ -164,6 +163,7 @@ const authMode = (signupsDisabled: boolean) =>
         primary: "workos",
         signupsDisabled,
         accountChangesPaused: false,
+        minimumAppVersions: { android: "1.0.0", apple: "1.0.0" },
       })
     );
   }) as typeof fetch;

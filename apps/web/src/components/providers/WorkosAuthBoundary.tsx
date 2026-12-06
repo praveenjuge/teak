@@ -1,7 +1,6 @@
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
-import type { FunctionResult } from "@teak/shared/appApi";
-import { api } from "@teak/shared/appApi";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import {
   useAccessToken,
   useAuth,
@@ -17,7 +16,7 @@ import {
 import { AppLoading } from "@/components/app-shell/AppLoading";
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/useSignOut";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { readAuthMethod } from "@/lib/auth-method";
 import { signInPath } from "@/lib/authUrls";
 import { accountQueries } from "@/lib/queries/account";
@@ -26,9 +25,7 @@ import { useAppAuth } from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
 import { PostHogIdentify } from "./PostHogIdentify";
 
-type Bootstrap = FunctionResult<
-  typeof api.workosBootstrap.ensureUserWithSignup
->;
+type Bootstrap = V1Result<"bootstrapAccount">;
 
 const BLOCKED_MESSAGE_KEYS = {
   verify_email: "verifyEmail",
@@ -61,7 +58,7 @@ export function WorkosAuthBoundary({
   const { error: tokenError, refresh } = useAccessToken();
   const auth = useAppAuth();
   const ensureWithSignup = useMutation(
-    appMutation(api.workosBootstrap.ensureUserWithSignup)
+    v1Mutation("bootstrapAccount")
   ).mutateAsync;
   const identity = user ? `${user.id}:${sessionId ?? ""}` : null;
   const established = useRef(identity);
@@ -78,7 +75,7 @@ export function WorkosAuthBoundary({
   const awaitingToken =
     auth.isLoading && !loading && identity !== null && !changed;
   const profile = useQuery(
-    accountQueries.authUser(signedIn || awaitingToken ? {} : skipToken)
+    accountQueries.me(signedIn || awaitingToken ? {} : skipToken)
   ).data;
   const openEarly = awaitingToken && Boolean(profile);
   const [owner, setOwner] = useState<{
@@ -86,7 +83,7 @@ export function WorkosAuthBoundary({
     teakUserId: string;
   } | null>(null);
   if (profile && identity && owner?.identity !== identity) {
-    setOwner({ identity, teakUserId: profile._id });
+    setOwner({ identity, teakUserId: profile.id });
   }
   const ownerId = owner?.identity === identity ? owner.teakUserId : null;
   const [bootstrap, setBootstrap] = useState<{
@@ -124,8 +121,7 @@ export function WorkosAuthBoundary({
     (forIdentity: string, isCurrent: () => boolean) => {
       const authMethod = readAuthMethod(document.cookie);
       void ensureWithSignup({
-        platform: "web",
-        ...(authMethod ? { authMethod } : {}),
+        body: { platform: "web", ...(authMethod ? { authMethod } : {}) },
       })
         .then((result) => {
           if (!isCurrent()) {
@@ -196,7 +192,7 @@ export function WorkosAuthBoundary({
   if (profile === undefined) {
     return loadingState;
   }
-  if (ownerId !== null && profile?._id !== ownerId) {
+  if (ownerId !== null && profile?.id !== ownerId) {
     return (
       <AuthUnavailable
         action={t("signIn")}
@@ -207,10 +203,10 @@ export function WorkosAuthBoundary({
   }
   if (profile) {
     return (
-      <Fragment key={profile._id}>
+      <Fragment key={profile.id}>
         <PostHogIdentify
           email={profile.email ?? undefined}
-          teakUserId={profile._id}
+          teakUserId={profile.id}
         />
         {children}
       </Fragment>

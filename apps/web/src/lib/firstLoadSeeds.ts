@@ -6,8 +6,7 @@ import {
   type QueryFunctionContext,
 } from "@tanstack/react-query";
 import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
-import { callAppFunctionAs } from "./appApi";
-import { requestOf } from "./appQueries";
+import { fetchKey, requestOf } from "./appQueries";
 import { makeQueryClient } from "./appQueryClient";
 import {
   type FirstLoadQuery,
@@ -42,10 +41,8 @@ export async function fetchFirstLoadSeeds(
   const client = makeQueryClient();
   // Read once each: the manual folder's second pass asks for most again.
   const once = {
-    queryFn: ({ queryKey, pageParam }: QueryFunctionContext) => {
-      const { name, args } = requestOf(queryKey, pageParam);
-      return callAppFunctionAs(token, name as never, args as never);
-    },
+    queryFn: ({ queryKey, pageParam }: QueryFunctionContext) =>
+      fetchKey(queryKey, pageParam, token),
     staleTime: Number.POSITIVE_INFINITY,
   };
   const seed = (query: FirstLoadQuery): Promise<void> => {

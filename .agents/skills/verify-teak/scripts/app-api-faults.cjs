@@ -1,7 +1,9 @@
 "use strict";
-// Makes chosen app API functions fail, or answer something else, in one
-// Playwright page (or context), by function name, on its
-// `POST <apiOrigin>/app/<module>/<name>` requests:
+// Makes chosen app API functions or `/v1` requests fail, or answer something
+// else, in one Playwright page (or context). An app API call is named by its
+// function (`POST <apiOrigin>/app/<module>/<name>` → `<name>`); a `/v1` call
+// by its method and path, ids and all (`GET /v1/api-keys`,
+// `DELETE /v1/cards/abc123`), and its args are its query and JSON body:
 //
 //   const { injectFaults } = require("./app-api-faults.cjs");
 //   await injectFaults(page, {
@@ -18,26 +20,46 @@
 // once the page mounts. Call it before the page's first navigation.
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
-const isAppApi = (url) =>
-  url.pathname.startsWith("/app/") || url.pathname.startsWith("/api/app/");
+const v1PathOf = (url) => {
+  const at = url.pathname.indexOf("/v1/");
+  const prefix = url.pathname.slice(0, at);
+  return at !== -1 && (prefix === "" || prefix === "/api")
+    ? url.pathname.slice(at)
+    : null;
+};
 
-const nameOf = (url) => new URL(url).pathname.split("/").pop();
+const isAppApi = (url) =>
+  url.pathname.startsWith("/app/") ||
+  url.pathname.startsWith("/api/app/") ||
+  v1PathOf(url) !== null;
+
+const requestOf = (request) => {
+  const url = new URL(request.url());
+  const v1Path = v1PathOf(url);
+  let body = {};
+  try {
+    body = request.postDataJSON() ?? {};
+  } catch {
+    body = {};
+  }
+  if (v1Path === null) {
+    return { name: url.pathname.split("/").pop(), args: body };
+  }
+  return {
+    name: `${request.method()} ${v1Path}`,
+    args: { ...Object.fromEntries(url.searchParams), ...body },
+  };
+};
 
 async function injectFaults(target, rules) {
   const log = [];
   await target.route(isAppApi, async (route) => {
     const request = route.request();
-    if (request.method() !== "POST") {
+    if (request.method() === "OPTIONS") {
       await route.fallback();
       return;
     }
-    const name = nameOf(request.url());
-    let args = {};
-    try {
-      args = request.postDataJSON() ?? {};
-    } catch {
-      args = {};
-    }
+    const { name, args } = requestOf(request);
     if (rules.failQuery?.(name) || rules.failRequest?.(name, args)) {
       log.push(`failed ${name}`);
       await route.fulfill({

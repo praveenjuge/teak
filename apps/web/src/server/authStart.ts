@@ -1,10 +1,9 @@
-import { api } from "@teak/shared/appApi";
 import {
   getAuth,
   getSignInUrl,
   getSignUpUrl,
 } from "@workos/authkit-tanstack-react-start";
-import { callAppFunctionAs } from "@/lib/appApi";
+import { callV1As } from "@/lib/appApi";
 import { workosEntryRedirect } from "@/lib/auth-entry";
 import { NEXT_PARAM, REAUTH_PARAM } from "@/lib/authUrls";
 import { getSafeNextPath } from "@/lib/safe-next-path";
@@ -21,7 +20,7 @@ async function signupsOpen(now = Date.now()): Promise<boolean> {
     return signupsCache.open;
   }
   try {
-    const mode = await callAppFunctionAs(null, api.auth.getAuthMode, {});
+    const mode = await callV1As(null, "getAuthConfig", {});
     signupsCache = {
       open: !mode.signupsDisabled,
       until: now + SIGNUPS_FRESH_MS,

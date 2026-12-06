@@ -6,4 +6,4 @@ import { accountQueries } from "@/lib/queries/account";
  * `undefined` while that is loading. The one place the web app asks.
  */
 export const useCanCreateCard = (): boolean | undefined =>
-  useQuery(accountQueries.cardCreation()).data?.canCreateCard;
+  useQuery(accountQueries.me()).data?.canCreateCard;

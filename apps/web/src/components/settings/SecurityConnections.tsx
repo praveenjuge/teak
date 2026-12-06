@@ -4,10 +4,10 @@ import {
 } from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { api } from "@teak/shared/appApi";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import { useState } from "react";
 import { AppWindow, Laptop, Smartphone, type VadivamIcon } from "vadivam-react";
-import { type PageItem, pageItems } from "@/lib/appQueries";
+import { v1PageItems } from "@/lib/appQueries";
 import { accountQueries } from "@/lib/queries/account";
 import type { ConnectionTarget, DeviceSession } from "@/lib/securitySessions";
 import { RetryableQueryBoundary } from "../feedback/RetryableQueryBoundary";
@@ -437,10 +437,10 @@ function WorkosApps({
     hasNextPage,
     isFetchingNextPage,
   }: UseInfiniteQueryResult<
-    PageItem<typeof api.workosConsents.listConnections>[]
+    V1Result<"listConnections">["items"]
   > = useInfiniteQuery({
     ...accountQueries.connections(retryKey ? { retryKey } : {}),
-    select: pageItems,
+    select: v1PageItems,
   });
   if (connections === undefined) {
     return <SettingsListSkeleton label={t("loadingApps")} rows={1} />;

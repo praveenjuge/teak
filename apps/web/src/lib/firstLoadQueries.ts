@@ -41,11 +41,7 @@ export function firstLoadQueries(
   url: Pick<URL, "pathname" | "searchParams">,
   { folders }: FirstLoadContext = {}
 ): FirstLoadQuery[] {
-  const queries: FirstLoadQuery[] = [
-    accountQueries.authUser(),
-    accountQueries.cardCreation(),
-    folderQueries.list(),
-  ];
+  const queries: FirstLoadQuery[] = [accountQueries.me(), folderQueries.list()];
   if (url.pathname === TAGS_PATH) {
     queries.push(tagQueries.summary());
     return queries;
@@ -53,12 +49,11 @@ export function firstLoadQueries(
   if (settingsSectionForPath(url.pathname)) {
     // Only what the page shows, as SettingsProvider loads it.
     const data = settingsDataForPath(url.pathname);
-    queries.push(accountQueries.currentUser());
     if (data.apiKeys) {
       queries.push(accountQueries.apiKeys());
     }
     if (data.inboundEmail) {
-      queries.push(accountQueries.inboundEmail());
+      queries.push(accountQueries.emailSaving());
     }
     if (data.exportState) {
       queries.push(dataQueries.latestExport());

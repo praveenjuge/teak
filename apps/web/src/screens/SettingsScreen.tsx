@@ -1,4 +1,4 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useEffect } from "react";
@@ -47,11 +47,7 @@ export function PlanPage() {
   const { checkout, settings } = useSettings();
   const billingEnabled = useBillingEnabled();
   const navigate = useNavigate();
-  const subscription = useQuery(
-    accountQueries.subscription(
-      billingEnabled && settings.hasPremium ? {} : skipToken
-    )
-  ).data;
+  const subscription = useQuery(accountQueries.billing()).data?.subscription;
   const finishingUpgrade = useCheckoutReturn(settings.hasPremium);
   useEffect(() => {
     if (!billingEnabled) {

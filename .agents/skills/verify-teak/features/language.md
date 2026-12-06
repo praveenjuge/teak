@@ -47,5 +47,5 @@ Steps:
 - Server-made text stays English: link facts, bylines, prices, import errors, connection names, and the API, MCP and CLI.
 - Signed in, native apps use the account's language (English if never chosen); signed out, the device's.
 - The Mac Debug app shares `com.praveenjuge.teak` with an installed Teak: afterwards `defaults delete com.praveenjuge.teak` `AppleLanguages`, `teak.language.applied` and `teak.language.pending`, and `PlistBuddy -c "Delete :teak.language"` on the `group.com.praveenjuge.teak` container's plist.
-- To set the account's language directly: `POST <apiOrigin>/app/settings/preferences/setLocale` with `{"locale":"de"}` and a session token (`scripts/api-key.ts session`, or Apple's `TEAK_UI_TEST_SESSION`).
+- To set the account's language directly: `PATCH <apiOrigin>/v1/me` with `{"locale":"de"}` and a session token (`scripts/api-key.ts session`, or Apple's `TEAK_UI_TEST_SESSION`).
 - Apple system controls switch only after a relaunch.

@@ -10,7 +10,9 @@ const { TestRouter } = await import("@/__tests__/helpers/router");
 // The real hooks, over a fake app API: the account can save cards.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
+transport.seed("getMe", {
+  data: { id: "user_a", email: "a@example.com", canCreateCard: true },
+});
 mock.module("@/hooks", () => ({
   useGlobalFileDrop: () => ({
     enqueueFiles: mock(),

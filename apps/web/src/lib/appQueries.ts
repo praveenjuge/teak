@@ -18,13 +18,16 @@ import type {
   PaginationOptions,
 } from "@teak/shared/appApi";
 import { APP_API_FUNCTIONS } from "@teak/shared/appApiContract";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import {
+  PUBLIC_API_OPERATIONS,
+  type PublicApiOperationId,
+} from "@teak/shared/publicApiContract";
 import type {
   V1Input,
   V1QueryParams,
   V1Result,
 } from "@teak/shared/publicApiOperations";
-import { callAppFunction, callV1 } from "./appApi";
+import { callAppFunction, callAppFunctionAs, callV1, callV1As } from "./appApi";
 import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";
 
 /**
@@ -78,6 +81,48 @@ export const requestOf = (
   };
 };
 
+/** Whether a key's name is a `/v1` operation rather than an app function. */
+export const isV1Operation = (name: string): name is PublicApiOperationId =>
+  Object.hasOwn(PUBLIC_API_OPERATIONS, name);
+
+/** A `/v1` list's input for one page: `limit`, and `cursor` after the first. */
+export const v1PageInput = <Input extends { query?: object }>(
+  input: Input,
+  { cursor, numItems }: PageParam
+): Input => ({
+  ...input,
+  query: { ...input.query, limit: numItems, ...(cursor ? { cursor } : {}) },
+});
+
+/**
+ * Fetches what a key built here asks for: a `/v1` operation or an app
+ * function, with `token` when one is given (the server's first-load seeds)
+ * and the browser's session otherwise.
+ */
+export const fetchKey = (
+  queryKey: QueryKey,
+  pageParam?: unknown,
+  token?: string | null
+): Promise<unknown> => {
+  const [, name, input] = queryKey as [string, string, Args];
+  if (isV1Operation(name)) {
+    // A request takes only `params`, `query` and `body`: `retryKey` stays
+    // in the key.
+    const v1Input = (
+      pageParam === undefined
+        ? input
+        : v1PageInput(input, pageParam as PageParam)
+    ) as never;
+    return token === undefined
+      ? callV1(name, v1Input)
+      : callV1As(token, name, v1Input);
+  }
+  const { args } = requestOf(queryKey, pageParam);
+  return token === undefined
+    ? callAppFunction(name, args)
+    : callAppFunctionAs(token, name as never, args as never);
+};
+
 /**
  * Reads one key, keeping what's cached when a write overtook the read: an
  * answer that left before a write landed may predate it, and would undo the
@@ -93,10 +138,7 @@ async function readKey(
   client: QueryClient,
   queryKey: QueryKey,
   pageParam: unknown,
-  load: () => Promise<unknown> = () => {
-    const { name, args } = requestOf(queryKey, pageParam);
-    return callAppFunction(name, args);
-  }
+  load: () => Promise<unknown> = () => fetchKey(queryKey, pageParam)
 ) {
   const before = writeState();
   const result = await load();
@@ -292,13 +334,21 @@ export const appMutation = <Name extends WriteName>(
   });
 };
 
+/**
+ * A `/v1` read's input as its key holds it: `retryKey` stays in the key
+ * only, so a retry after an error reads afresh instead of the failed entry.
+ */
+export type V1KeyInput<Id extends PublicApiOperationId> = V1Input<Id> & {
+  retryKey?: string;
+};
+
 // The same reads and writes over the public API (`/v1`), keyed
 // `["app", <operation ID>, <input>]`, which the web app is moving onto.
 
-/** A `/v1` read, or `skipToken` to not run it. */
-export const v1Query = <Id extends PublicApiOperationId>(
+const v1Read = <Id extends PublicApiOperationId, Result>(
   operationId: Id,
-  input: V1Input<Id> | SkipToken = {} as V1Input<Id>
+  input: V1KeyInput<Id> | SkipToken,
+  accepts: (error: unknown) => boolean
 ) =>
   queryOptions({
     queryKey: appQueryKey(operationId, input === skipToken ? SKIPPED : input),
@@ -307,9 +357,30 @@ export const v1Query = <Id extends PublicApiOperationId>(
         ? skipToken
         : ({ client, queryKey }) =>
             readKey(client, queryKey, undefined, () =>
-              callV1(operationId, input)
-            ) as Promise<V1Result<Id>>,
+              fetchKey(queryKey).catch((error: unknown) => {
+                if (accepts(error)) {
+                  return null;
+                }
+                throw error;
+              })
+            ) as Promise<Result>,
   });
+
+/** A `/v1` read, or `skipToken` to not run it. */
+export const v1Query = <Id extends PublicApiOperationId>(
+  operationId: Id,
+  input: V1KeyInput<Id> | SkipToken = {} as V1KeyInput<Id>
+) => v1Read<Id, V1Result<Id>>(operationId, input, () => false);
+
+/**
+ * `v1Query` that answers `null` instead of failing on the errors `accepts`
+ * takes, such as a signed-in person with no account yet.
+ */
+export const v1QueryOrNull = <Id extends PublicApiOperationId>(
+  operationId: Id,
+  input: V1KeyInput<Id> | SkipToken,
+  accepts: (error: unknown) => boolean
+) => v1Read<Id, V1Result<Id> | null>(operationId, input, accepts);
 
 /** A `/v1` list answered a page at a time: `items` and `pageInfo`. */
 export interface V1Page<Item> {
@@ -329,7 +400,7 @@ export type V1PageOperation = {
 /** A `/v1` list read a page at a time, `limit` a page. */
 export const v1Pages = <Id extends V1PageOperation>(
   operationId: Id,
-  input: V1Input<Id> | SkipToken,
+  input: V1KeyInput<Id> | SkipToken,
   limit: number
 ) =>
   infiniteQueryOptions({
@@ -342,19 +413,7 @@ export const v1Pages = <Id extends V1PageOperation>(
       input === skipToken
         ? skipToken
         : ({ client, pageParam, queryKey }) =>
-            readKey(client, queryKey, pageParam, () => {
-              const { query, ...rest } = input as V1Input<Id> & {
-                query?: object;
-              };
-              return callV1(operationId, {
-                ...rest,
-                query: {
-                  ...query,
-                  limit: pageParam.numItems,
-                  ...(pageParam.cursor ? { cursor: pageParam.cursor } : {}),
-                },
-              } as V1Input<Id>);
-            }) as Promise<V1Result<Id>>,
+            readKey(client, queryKey, pageParam) as Promise<V1Result<Id>>,
     initialPageParam: { cursor: null, numItems: limit } as PageParam,
     getNextPageParam: (last: V1Result<Id>): PageParam | undefined => {
       const { pageInfo } = last as V1Page<unknown>;

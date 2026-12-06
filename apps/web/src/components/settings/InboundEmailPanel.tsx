@@ -1,5 +1,5 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { api, FunctionResult } from "@teak/shared/appApi";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import { type ReactNode, useRef, useState } from "react";
 import { Copy, Mail } from "vadivam-react";
 import { isRateLimitError } from "../../lib/cardErrors";
@@ -10,9 +10,7 @@ import { formatRelativeTime } from "./importExportFormat";
 import { SettingsSection, SettingsTile } from "./SettingsSection";
 import { SettingsSwitch } from "./SettingsSwitch";
 
-export type InboundEmailState = NonNullable<
-  FunctionResult<typeof api.inbound.settings.getMine>
->;
+export type InboundEmailState = V1Result<"getEmailSaving">;
 
 export interface InboundEmailPanelProps {
   onDisable: () => Promise<unknown>;

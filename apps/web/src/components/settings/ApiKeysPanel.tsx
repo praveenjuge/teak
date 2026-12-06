@@ -22,7 +22,7 @@ const CREATED_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 export interface ApiKeyListItem {
   createdAt: number;
   id: string;
-  lastUsedAt?: number;
+  lastUsedAt?: number | null;
   maskedKey: string;
   name: string;
   status: "active" | "disabled" | "rotating" | "expired" | "exhausted";

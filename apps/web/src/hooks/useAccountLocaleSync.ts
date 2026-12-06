@@ -13,7 +13,7 @@ import { accountQueries } from "@/lib/queries/account";
  * device), so it never undoes a switch whose save is still in flight.
  */
 export function useAccountLocaleSync() {
-  const preferences = useQuery(accountQueries.preferences()).data;
+  const preferences = useQuery(accountQueries.me()).data;
   const localeSwitch = useLocaleSwitch();
   const router = useRouter();
   const lastSeen = useRef<string | null>(null);

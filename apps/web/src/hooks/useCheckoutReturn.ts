@@ -12,7 +12,7 @@ const POLL_MS = 2000;
 /** How long Plan waits for Pro before it stops reading. */
 const GIVE_UP_MS = 120_000;
 
-const CURRENT_USER_KEY = accountQueries.currentUser().queryKey;
+const CURRENT_USER_KEY = accountQueries.me().queryKey;
 
 /**
  * Polar sends people back to Settings › Plan with `?checkout=success`, often

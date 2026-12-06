@@ -11,13 +11,78 @@ import {
 } from "@teak/shared/appApiContract";
 
 // The app API (packages/shared/appApiContract.ts) must take every function
-// the web, Apple and Android apps call, and only those.
+// the web, Apple and Android apps call, and only those, plus the ones builds
+// already shipped still call.
 
 const REPO = join(import.meta.dir, "../..");
 const WEB_SOURCE = join(REPO, "apps/web/src");
 const NATIVE_FUNCTION_FILES = [
   "apps/apple/Packages/TeakKit/Sources/TeakCore/Backend/AppFunctions.swift",
   "apps/android/core/data/src/main/kotlin/com/praveenjuge/teak/core/data/api/AppFunctions.kt",
+];
+// What the Apple and Android builds in the stores call: the app API stays a
+// compatibility layer for them until new builds ship on /v1 and the forced
+// update floor (`minimumAppVersions`) passes the old ones.
+const SHIPPED_NATIVE_FUNCTIONS = [
+  "accountDeletion:deleteMyAccount",
+  "auth:getAuthMode",
+  "auth:getCurrentUser",
+  "cards:bulkUpdateCards",
+  "cards:createCard",
+  "cards:emptyTrash",
+  "cards:finalizeUploadedCard",
+  "cards:findDuplicateCard",
+  "cards:getCard",
+  "cards:getCardBacklinks",
+  "cards:getCardLinkTargets",
+  "cards:permanentDeleteCard",
+  "cards:reprocessCard",
+  "cards:searchCardLinkSuggestions",
+  "cards:searchMobileCardSummariesPaginated",
+  "cards:similarAnchorSummary",
+  "cards:trashCount",
+  "cards:updateCardField",
+  "cards:uploadAndCreateCard",
+  "cards:viewHasHiddenCards",
+  "folders:addCardsToFolder",
+  "folders:createFolder",
+  "folders:deleteFolder",
+  "folders:getFolder",
+  "folders:listFolders",
+  "folders:removeCardsFromFolder",
+  "folders:restoreFolder",
+  "folders:setCardFolders",
+  "folders:updateFolder",
+  "search/semanticActions:requestSemanticResults",
+  "securitySessions:revokeAuthkitSession",
+  "settings/preferences:getPreferences",
+  "settings/preferences:setLocale",
+  "tags:getTagOperation",
+  "tags:listTagSummary",
+  "tags:requestTagSummary",
+  "tags:startTagOperation",
+  "workosBootstrap:ensureUserWithSignup",
+];
+// What web pages opened before the web moved to /v1 still call, until they
+// reload. They go once that deploy is live.
+const OPEN_WEB_PAGE_FUNCTIONS = [
+  "apiKeys:createUserApiKey",
+  "apiKeys:listUserApiKeys",
+  "apiKeys:revokeAllUserApiKeys",
+  "apiKeys:revokeUserApiKey",
+  "apiKeys:rotateUserApiKey",
+  "auth:getAuthUser",
+  "auth:getCardCreationStatus",
+  "billing:createCheckoutLink",
+  "billing:createCustomerPortal",
+  "billing:getBillingStatus",
+  "billing:getSubscriptionStatus",
+  "inbound/settings:disable",
+  "inbound/settings:enable",
+  "inbound/settings:getMine",
+  "securitySessions:revokeOtherAuthkitSessions",
+  "workosConsents:disconnectConnection",
+  "workosConsents:listConnections",
 ];
 const NATIVE_FUNCTION = /AppFunction[^(\n]*\("([\w/]+:\w+)"/g;
 // `api.card.linkCheck.getLinkCheck` → "card/linkCheck:getLinkCheck". Other
@@ -69,7 +134,13 @@ describe("app API", () => {
     const missing = [...calls]
       .filter(([name]) => !names.includes(name as AppApiFunctionName))
       .map(([name, file]) => `${name} (called in ${file})`);
-    const uncalled = names.filter((name) => !calls.has(name));
+    const kept = new Set([
+      ...SHIPPED_NATIVE_FUNCTIONS,
+      ...OPEN_WEB_PAGE_FUNCTIONS,
+    ]);
+    const uncalled = names.filter(
+      (name) => !(calls.has(name) || kept.has(name))
+    );
     expect({ missing, uncalled }).toEqual({ missing: [], uncalled: [] });
   });
 

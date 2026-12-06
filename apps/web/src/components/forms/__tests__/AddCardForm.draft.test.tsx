@@ -23,8 +23,9 @@ const createCard = mock((args: SaveArgs) => Promise.resolve(nextOutcome(args)));
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const answerAsSignedIn = () => {
-  transport.seed("auth:getAuthUser", { _id: "user_a" });
-  transport.seed("auth:getCardCreationStatus", { canCreateCard: true });
+  transport.seed("getMe", {
+    data: { id: "user_a", email: "a@example.com", canCreateCard: true },
+  });
   transport.onCall((call) =>
     call.kind === "mutation"
       ? createCard(call.args as unknown as SaveArgs)

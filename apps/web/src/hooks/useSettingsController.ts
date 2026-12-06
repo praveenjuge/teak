@@ -7,7 +7,7 @@ import type { Id } from "@teak/shared/model";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { appMutation } from "@/lib/appQueries";
+import { appMutation, v1Mutation } from "@/lib/appQueries";
 import { accountQueries } from "@/lib/queries/account";
 import { dataQueries } from "@/lib/queries/data";
 import { TOAST_IDS } from "../constants/toast";
@@ -36,38 +36,30 @@ export function useSettingsController({
 }: UseSettingsControllerOptions) {
   const t = useTranslations("hooks.settings");
   const errors = useServerErrors();
-  const user = useQuery(accountQueries.currentUser()).data;
+  const user = useQuery(accountQueries.me()).data;
   const [signOutLoading, setSignOutLoading] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const createCustomerPortal = useMutation(
-    appMutation(api.billing.createCustomerPortal, { invalidates: "none" })
+    v1Mutation("createBillingPortal", { invalidates: "none" })
   ).mutateAsync;
   const keys = useQuery(
     accountQueries.apiKeys(load.apiKeys ? {} : skipToken)
   ).data;
-  const createKey = useMutation(
-    appMutation(api.apiKeys.createUserApiKey)
-  ).mutateAsync;
-  const revokeKey = useMutation(
-    appMutation(api.apiKeys.revokeUserApiKey)
-  ).mutateAsync;
-  const rotateKey = useMutation(
-    appMutation(api.apiKeys.rotateUserApiKey)
-  ).mutateAsync;
-  const revokeAllKeys = useMutation(
-    appMutation(api.apiKeys.revokeAllUserApiKeys)
-  ).mutateAsync;
-  const connectionUserId = user?._id;
+  const createKey = useMutation(v1Mutation("createApiKey")).mutateAsync;
+  const revokeKey = useMutation(v1Mutation("revokeApiKey")).mutateAsync;
+  const rotateKey = useMutation(v1Mutation("rotateApiKey")).mutateAsync;
+  const revokeAllKeys = useMutation(v1Mutation("revokeAllApiKeys")).mutateAsync;
+  const connectionUserId = user?.id;
   const devices = useDeviceSessions(
     load.sessions ? connectionUserId : undefined
   );
   const revokeAuthkitSession = useMutation(
-    appMutation(api.securitySessions.revokeAuthkitSession)
+    v1Mutation("revokeSession")
   ).mutateAsync;
   const revokeOtherAuthkitSessions = useMutation(
-    appMutation(api.securitySessions.revokeOtherAuthkitSessions)
+    v1Mutation("revokeOtherSessions")
   ).mutateAsync;
   // Never signs out this device: the server skips the calling session.
   const handleRevokeOtherSessions = async () => {
@@ -78,7 +70,7 @@ export function useSettingsController({
     return result;
   };
   const handleRevokeSession = async (sessionId: string, current: boolean) => {
-    await revokeAuthkitSession({ sessionId });
+    await revokeAuthkitSession({ params: { sessionId } });
     if (!devices.isCurrentIdentity()) {
       return;
     }
@@ -98,7 +90,7 @@ export function useSettingsController({
   const activeConnectionIdentity = useRef(connectionIdentity?.cacheKey);
   activeConnectionIdentity.current = connectionIdentity?.cacheKey;
   const disconnectConsent = useMutation(
-    appMutation(api.workosConsents.disconnectConnection)
+    v1Mutation("disconnectConnection")
   ).mutateAsync;
 
   const exportState = useQuery(
@@ -147,15 +139,16 @@ export function useSettingsController({
   };
 
   const handleCreateApiKey = (name?: string) =>
-    createKey({ name: name?.trim() || "Default API key" });
+    createKey({ body: { name: name?.trim() || "Default API key" } });
 
   const handleRevokeApiKey = async (keyId: string) => {
-    await revokeKey({ keyId });
+    await revokeKey({ params: { keyId } });
   };
 
   const handleRevokeAllApiKeys = () => revokeAllKeys({});
 
-  const handleRotateApiKey = (keyId: string) => rotateKey({ keyId });
+  const handleRotateApiKey = (keyId: string) =>
+    rotateKey({ params: { keyId } });
 
   const handleRevokeOAuthConnection = async (target: ConnectionTarget) => {
     if (
@@ -164,7 +157,7 @@ export function useSettingsController({
     ) {
       throw new Error("This account changed. Please try again.");
     }
-    await disconnectConsent({ consentId: target.consentId });
+    await disconnectConsent({ params: { consentId: target.consentId } });
   };
 
   // Opens Polar's portal in a new tab, as checkout does. The tab is opened
@@ -181,7 +174,9 @@ export function useSettingsController({
     });
 
     try {
-      const openedIn = await portalTab.navigate(() => createCustomerPortal({}));
+      const openedIn = await portalTab.navigate(() =>
+        createCustomerPortal({}).then(({ url }) => url)
+      );
       if (openedIn === "new-tab") {
         toast.success(t("portalOpened"), { id: toastId });
       } else {
@@ -249,7 +244,7 @@ export function useSettingsController({
     handleRotateApiKey,
     handleSignOut,
     handleStartExport,
-    hasPremium: user?.hasPremium,
+    hasPremium: user ? user.plan === "pro" : undefined,
     accountLoading: user === undefined,
     keys,
     connectionIdentity,

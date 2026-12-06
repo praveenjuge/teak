@@ -30,7 +30,9 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const { AppAuthProvider } = await import("../AppDataProvider");
 const { WorkosAuthBoundary } = await import("../WorkosAuthBoundary");
 
-const profile = { _id: "teak_A", email: "a@example.test", emailVerified: true };
+const profile = { id: "teak_A", email: "a@example.test" };
+// `GET /v1/me` as the backend answers it.
+const me = (value: typeof profile) => ({ data: value });
 let root: Root | undefined;
 let container: HTMLDivElement;
 let transport: Awaited<ReturnType<typeof createAppTransport>>;
@@ -61,8 +63,8 @@ const useSignedIn = () => ({
 
 const serverProfile = (value: unknown) => {
   transport.client.setQueryData(
-    accountQueries.authUser().queryKey,
-    value as never
+    accountQueries.me().queryKey,
+    (value === null ? null : me(value as typeof profile)) as never
   );
 };
 
@@ -96,9 +98,7 @@ const tree = () => (
 const render = () => act(() => root?.render(tree()));
 
 const ensureCalls = () =>
-  transport.calls.filter(
-    (call) => call.path === "workosBootstrap:ensureUserWithSignup"
-  );
+  transport.calls.filter((call) => call.path === "bootstrapAccount");
 const text = () => container.textContent ?? "";
 const button = (name: string) => {
   const match = [...container.querySelectorAll("button")].find(
@@ -112,7 +112,7 @@ const button = (name: string) => {
 
 test("opens the vault for a linked owner without running ensureUser", async () => {
   transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", profile);
+  transport.seed("getMe", me(profile));
   await mount();
 
   expect(text()).toContain("Vault open");
@@ -125,7 +125,7 @@ test("shows the app frame, not the vault, until the backend accepts the session"
   expect(text()).toBe("App frame");
 
   await act(() => answerAuth?.(true));
-  await act(() => transport.reply("auth:getAuthUser", profile));
+  await act(() => transport.reply("getMe", me(profile)));
   expect(text()).toBe("Vault open");
 });
 
@@ -136,7 +136,7 @@ test("opens the vault from the server's profile while the backend checks the ses
   expect(text()).toBe("Vault open");
 
   await act(() => answerAuth?.(true));
-  await act(() => transport.reply("auth:getAuthUser", profile));
+  await act(() => transport.reply("getMe", me(profile)));
   expect(text()).toBe("Vault open");
   expect(ensureCalls()).toHaveLength(0);
 });
@@ -187,11 +187,11 @@ test("bootstraps after the backend accepts the session when the server found no 
   transport = await createAppTransport();
   serverProfile(null);
   transport.onCall((call) => {
-    if (call.path !== "workosBootstrap:ensureUserWithSignup") {
+    if (call.path !== "bootstrapAccount") {
       return Promise.resolve(null);
     }
-    transport.reply("auth:getAuthUser", profile);
-    return Promise.resolve({ status: "ok", teakUserId: profile._id });
+    transport.reply("getMe", me(profile));
+    return Promise.resolve({ status: "ok", teakUserId: profile.id });
   });
   await mount(useSignedIn, { backendAnswers: false });
   expect(text()).toBe("App frame");
@@ -201,7 +201,7 @@ test("bootstraps after the backend accepts the session when the server found no 
   document.cookie = "teak_auth_method=GoogleOAuth";
   await act(() => answerAuth?.(true));
   expect(ensureCalls().map((call) => call.args)).toEqual([
-    { authMethod: "GoogleOAuth", platform: "web" },
+    { body: { authMethod: "GoogleOAuth", platform: "web" } },
   ]);
   expect(text()).toBe("Vault open");
   // biome-ignore lint/suspicious/noDocumentCookie: clears the cookie the test set
@@ -225,9 +225,7 @@ test("sends a vault the server opened for another owner to sign-in", async () =>
   await mount(useSignedIn, { backendAnswers: false });
   await act(() => answerAuth?.(true));
 
-  await act(() =>
-    transport.reply("auth:getAuthUser", { ...profile, _id: "teak_B" })
-  );
+  await act(() => transport.reply("getMe", me({ ...profile, id: "teak_B" })));
 
   expect(text()).toContain("Your session changed. Please sign in again.");
   expect(text()).not.toContain("Vault open");
@@ -235,14 +233,14 @@ test("sends a vault the server opened for another owner to sign-in", async () =>
 
 test("bootstraps a new owner once, then opens the vault", async () => {
   transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", null);
+  transport.seed("getMe", null);
   transport.onCall((call) => {
-    if (call.path !== "workosBootstrap:ensureUserWithSignup") {
+    if (call.path !== "bootstrapAccount") {
       return Promise.resolve(null);
     }
     // A mutation resolves only after queries reflect its writes.
-    transport.reply("auth:getAuthUser", profile);
-    return Promise.resolve({ status: "ok", teakUserId: profile._id });
+    transport.reply("getMe", me(profile));
+    return Promise.resolve({ status: "ok", teakUserId: profile.id });
   });
   await mount();
 
@@ -261,7 +259,7 @@ test.each([
   "keeps the vault closed when ensureUser reports %s",
   async (status, message) => {
     transport = await createAppTransport();
-    transport.seed("auth:getAuthUser", null);
+    transport.seed("getMe", null);
     transport.onCall(async () =>
       status === "quarantined"
         ? { status, reason: "invalid_profile" }
@@ -280,7 +278,7 @@ test.each([
 
 test("runs ensureUser once and never waits on a pending profile", async () => {
   transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", null);
+  transport.seed("getMe", null);
   transport.onCall(async () => ({
     status: "quarantined",
     reason: "profile_pending",
@@ -295,18 +293,18 @@ test("runs ensureUser once and never waits on a pending profile", async () => {
 
 test("runs ensureUser again from Try again after it fails", async () => {
   transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", null);
+  transport.seed("getMe", null);
   let attempts = 0;
   transport.onCall((call) => {
-    if (call.path !== "workosBootstrap:ensureUserWithSignup") {
+    if (call.path !== "bootstrapAccount") {
       return Promise.resolve(null);
     }
     attempts += 1;
     if (attempts === 1) {
       return Promise.reject(new Error("Backend unavailable"));
     }
-    transport.reply("auth:getAuthUser", profile);
-    return Promise.resolve({ status: "ok", teakUserId: profile._id });
+    transport.reply("getMe", me(profile));
+    return Promise.resolve({ status: "ok", teakUserId: profile.id });
   });
   await mount();
   await act(async () => undefined);
@@ -320,11 +318,11 @@ test("runs ensureUser again from Try again after it fails", async () => {
 
 test("asks to sign in again when the open vault's owner disappears", async () => {
   transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", profile);
+  transport.seed("getMe", me(profile));
   await mount();
   expect(text()).toContain("Vault open");
 
-  await act(() => transport.reply("auth:getAuthUser", null));
+  await act(() => transport.reply("getMe", null));
 
   expect(text()).toContain("Your session changed. Please sign in again.");
   expect(text()).not.toContain("Vault open");
@@ -339,12 +337,10 @@ test("asks to sign in again when the open vault's owner disappears", async () =>
 
 test("sends a vault whose owner changed to sign-in", async () => {
   transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", profile);
+  transport.seed("getMe", me(profile));
   await mount();
 
-  await act(() =>
-    transport.reply("auth:getAuthUser", { ...profile, _id: "teak_B" })
-  );
+  await act(() => transport.reply("getMe", me({ ...profile, id: "teak_B" })));
 
   expect(text()).toContain("Your session changed. Please sign in again.");
   expect(text()).not.toContain("Vault open");
@@ -368,7 +364,7 @@ test("sends a session the backend rejects to sign-in with its current page", asy
 
 test("keeps the vault open when a token refresh fails on a dropped connection", async () => {
   transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", profile);
+  transport.seed("getMe", me(profile));
   await mount();
   expect(text()).toContain("Vault open");
 
@@ -390,7 +386,7 @@ test("offers a retry when no token arrives before the vault opens", async () => 
 
 test("opens the vault once a token arrives after a failed retry", async () => {
   transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", profile);
+  transport.seed("getMe", me(profile));
   accessToken.error = new TypeError("Failed to fetch");
   accessToken.refresh = () => Promise.reject(new TypeError("Failed to fetch"));
   await mount(useSignedIn, { backendAnswers: false });

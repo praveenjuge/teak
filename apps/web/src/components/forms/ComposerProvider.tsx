@@ -138,8 +138,8 @@ function LinkPasteProgressToast({
 }
 
 export function ComposerProvider({ children }: { children: ReactNode }) {
-  const authUser = useQuery(accountQueries.authUser()).data;
-  const accountId = authUser?._id ?? null;
+  const authUser = useQuery(accountQueries.me()).data;
+  const accountId = authUser?.id ?? null;
   const accountIdRef = useRef(accountId);
   accountIdRef.current = accountId;
   const [content, setContentState] = useState("");

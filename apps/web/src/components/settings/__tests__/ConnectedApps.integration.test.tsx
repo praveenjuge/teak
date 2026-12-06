@@ -15,9 +15,8 @@ let root: Root | undefined;
 let container: HTMLDivElement;
 let latest: ReturnType<typeof useSettingsController>;
 const page = (rows: unknown[]) => ({
-  page: rows,
-  isDone: true,
-  continueCursor: "",
+  items: rows,
+  pageInfo: { hasMore: false, nextCursor: null },
 });
 const grants = [
   {
@@ -52,14 +51,11 @@ afterAll(async () => {
 
 async function mount() {
   transport = await createAppTransport();
-  transport.seed("auth:getCurrentUser", {
-    _id: "A",
-    email: "fixture@example.test",
-  });
-  transport.seed("apiKeys:listUserApiKeys", []);
+  transport.seed("getMe", { data: { id: "A", email: "fixture@example.test" } });
+  transport.seed("listApiKeys", { items: [] });
   transport.seed("dataExport:getLatestExport", null);
   transport.onCall(async (call) =>
-    call.path === "securitySessions:listAuthkitSessions"
+    call.path === "listSessions"
       ? page([
           {
             id: "session_A",
@@ -154,26 +150,23 @@ test("cached app retry retains devices and pages separate same-client grants", a
   await mount();
   expect(region("Connected apps").textContent).toContain("Loading apps");
   await act(() =>
-    transport.reply(
-      "workosConsents:listConnections",
-      new Error("Fixture outage")
-    )
+    transport.reply("listConnections", new Error("Fixture outage"))
   );
   expect(region("Connected apps").textContent).toContain("Could not load apps");
   expect(region("Devices").textContent).toContain("Current device");
   const original = transport.requests.find(
-    (entry) => entry.path === "workosConsents:listConnections"
+    (entry) => entry.path === "listConnections"
   )!;
   await click("Try again");
   const retries = transport.requests.filter(
-    (entry) => entry.path === "workosConsents:listConnections"
+    (entry) => entry.path === "listConnections"
   );
   expect(retries).toHaveLength(2);
   expect(retries[1].args).not.toEqual(original.args);
   await act(() =>
     transport.reply(
-      "workosConsents:listConnections",
-      { page: [], isDone: false, continueCursor: "afterRevoked" },
+      "listConnections",
+      { items: [], pageInfo: { hasMore: true, nextCursor: "afterRevoked" } },
       (args) => args.retryKey === retries[1].args.retryKey
     )
   );
@@ -183,10 +176,10 @@ test("cached app retry retains devices and pages separate same-client grants", a
   await click("Show more apps");
   await act(() =>
     transport.reply(
-      "workosConsents:listConnections",
+      "listConnections",
       page(grants),
       (args) =>
-        (args.paginationOpts as { cursor: string | null }).cursor ===
+        (args.query as { cursor?: string } | undefined)?.cursor ===
         "afterRevoked"
     )
   );
@@ -211,23 +204,22 @@ test("cached app retry retains devices and pages separate same-client grants", a
   expect(region("Connected apps").textContent).toContain("Could not update");
   expect(buttons("Disconnect Raycast")).toHaveLength(2);
   transport.onCall(async (call) =>
-    call.path === "securitySessions:listAuthkitSessions" ? page([]) : null
+    call.path === "listSessions" ? page([]) : null
   );
   // What the server lists once Raycast is gone. The disconnect's refetch
   // reads every page again: the first is still the empty one whose cursor
   // points here, so this answers the second.
   await transport.reply(
-    "workosConsents:listConnections",
+    "listConnections",
     page([{ ...grants[1], clientId: "client_OTHER", name: "Other app" }]),
     (args) =>
-      (args.paginationOpts as { cursor: string | null }).cursor ===
-      "afterRevoked"
+      (args.query as { cursor?: string } | undefined)?.cursor === "afterRevoked"
   );
   await clickAndConfirm("Disconnect Raycast", "Disconnect");
   expect(transport.calls.at(-1)).toEqual({
-    kind: "action",
-    path: "workosConsents:disconnectConnection",
-    args: { consentId: "app_consent_A" },
+    kind: "mutation",
+    path: "disconnectConnection",
+    args: { params: { consentId: "app_consent_A" } },
   });
   await act(transport.settle);
   expect(buttons("Disconnect Raycast")).toHaveLength(0);
@@ -236,28 +228,28 @@ test("cached app retry retains devices and pages separate same-client grants", a
 
 test("an account switch discards pending disconnect UI and rejects a stale callback", async () => {
   await mount();
-  await act(() =>
-    transport.reply("workosConsents:listConnections", page(grants))
-  );
+  await act(() => transport.reply("listConnections", page(grants)));
   const oldRevoke = latest.handleRevokeOAuthConnection;
   let reject!: (error: Error) => void;
   transport.onCall(async (call) =>
-    call.path === "workosConsents:disconnectConnection"
+    call.path === "disconnectConnection"
       ? new Promise((_resolve, fail) => {
           reject = fail;
         })
       : page([])
   );
   await clickAndConfirm("Disconnect Raycast", "Disconnect");
-  await act(() => transport.reply("auth:getCurrentUser", { _id: "B" }));
+  await act(() =>
+    transport.reply("getMe", { data: { id: "B", email: "b@example.test" } })
+  );
   expect(region("Connected apps").textContent).not.toContain("Raycast");
   expect(region("Connected apps").textContent).toContain("Loading apps");
   const request = transport.requests
-    .filter((entry) => entry.path === "workosConsents:listConnections")
+    .filter((entry) => entry.path === "listConnections")
     .at(-1)!;
   await act(() =>
     transport.reply(
-      "workosConsents:listConnections",
+      "listConnections",
       page([{ ...grants[0], name: "B fixture app" }]),
       (args) => args.retryKey === request.args.retryKey
     )
@@ -273,9 +265,11 @@ test("an account switch discards pending disconnect UI and rejects a stale callb
   );
   expect(transport.calls).toHaveLength(before);
   transport.onCall(async (call) =>
-    call.path === "securitySessions:listAuthkitSessions" ? page([]) : null
+    call.path === "listSessions" ? page([]) : null
   );
-  await act(() => transport.reply("auth:getCurrentUser", { _id: "A" }));
+  await act(() =>
+    transport.reply("getMe", { data: { id: "A", email: "a@example.test" } })
+  );
   const returnedAccountCalls = transport.calls.length;
   await expect(oldRevoke({ consentId: "app_consent_A" })).rejects.toThrow(
     "account changed"
@@ -298,9 +292,7 @@ test("devices show their sign-in time, and Sign out asks before it acts", async 
     cancel?.click();
     await Promise.resolve();
   });
-  expect(
-    transport.calls.some(
-      (call) => call.path === "securitySessions:revokeAuthkitSession"
-    )
-  ).toBe(false);
+  expect(transport.calls.some((call) => call.path === "revokeSession")).toBe(
+    false
+  );
 });

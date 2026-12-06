@@ -10,12 +10,11 @@ import {
 } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
 import { TOAST_IDS, UNDO_TOAST_DURATION_MS } from "@/constants/toast";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";
 
 const languageToastId = (count: number) => `${TOAST_IDS.language}-${count}`;
@@ -29,9 +28,7 @@ export interface LanguageSetting {
 export function useLanguageSetting(): LanguageSetting | null {
   const localeSwitch = useLocaleSwitch();
   const t = useTranslations("settings.language");
-  const setLocale = useMutation(
-    appMutation(api.settings.preferences.setLocale)
-  ).mutateAsync;
+  const setLocale = useMutation(v1Mutation("updateMe")).mutateAsync;
   const router = useRouter();
   const [pending, setPending] = useState(false);
   // Undo dismisses its own toast, so each change gets a fresh id; reusing
@@ -46,7 +43,7 @@ export function useLanguageSetting(): LanguageSetting | null {
       setPending(true);
       try {
         await localeSwitch.switchLocale(next);
-        await setLocale({ locale: next });
+        await setLocale({ body: { locale: next } });
       } catch {
         await localeSwitch.switchLocale(from).catch(() => undefined);
         // `t` still speaks the language the person came from.

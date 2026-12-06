@@ -4,6 +4,7 @@ import {
   APP_API_FUNCTIONS,
   type AppApiFunctionName,
 } from "@teak/shared/appApiContract";
+import { PUBLIC_API_OPERATIONS } from "@teak/shared/publicApiContract";
 import type { ReactNode } from "react";
 
 interface Request {
@@ -18,6 +19,9 @@ interface Pending extends Request {
   resolve: (value: unknown) => void;
 }
 
+// `/v1` GETs the app runs as writes, read afresh each time.
+const V1_GET_WRITES = new Set(["listSessions", "getImportReportUrl"]);
+
 // Taken as the helper loads: a test may hold setTimeout to fire it later.
 const realSetTimeout = globalThis.setTimeout.bind(globalThis);
 
@@ -25,9 +29,10 @@ const nameOf = (fn: unknown): string =>
   typeof fn === "string" ? fn : (fn as never);
 
 /**
- * The app API for screens under test: queries answer with a `seed` at once,
- * or wait for the test to `reply`; mutations
- * and actions go to `onCall`. Install it before importing what you test.
+ * The app API and `/v1` for screens under test: queries (and `/v1` GETs,
+ * by operation ID, their args the call's input) answer with a `seed` at
+ * once, or wait for the test to `reply`; mutations, actions and other `/v1`
+ * calls go to `onCall`. Install it before importing what you test.
  */
 export async function createAppTransport() {
   const realAppApi = await import("@/lib/appApi");
@@ -54,9 +59,20 @@ export async function createAppTransport() {
   const pending: Pending[] = [];
   let invoke: (call: Call) => Promise<unknown> = async () => null;
 
+  const kindOf = (path: string) => {
+    const operation =
+      PUBLIC_API_OPERATIONS[path as keyof typeof PUBLIC_API_OPERATIONS];
+    if (operation) {
+      return operation.method === "GET" && !V1_GET_WRITES.has(path)
+        ? "query"
+        : "mutation";
+    }
+    return APP_API_FUNCTIONS[path as AppApiFunctionName];
+  };
+
   const callAppFunction = (fn: unknown, args: Record<string, unknown> = {}) => {
     const path = nameOf(fn);
-    const kind = APP_API_FUNCTIONS[path as AppApiFunctionName];
+    const kind = kindOf(path);
     if (kind !== "query") {
       const call = { kind: kind ?? "mutation", path, args } as Call;
       calls.push(call);
@@ -74,7 +90,12 @@ export async function createAppTransport() {
       pending.push({ path, args, reject, resolve });
     });
   };
-  mock.module("@/lib/appApi", () => ({ ...realAppApi, callAppFunction }));
+  mock.module("@/lib/appApi", () => ({
+    ...realAppApi,
+    callAppFunction,
+    callV1: (operationId: string, input: Record<string, unknown> = {}) =>
+      callAppFunction(operationId, input),
+  }));
 
   // Resolves once the cache has told its readers, so `await act(() =>
   // reply(...))` renders the answer.
