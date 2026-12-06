@@ -11,7 +11,12 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
-import { documents, writeApp, writeV1 } from "../../test/writeCalls";
+import {
+  documents,
+  testSession,
+  writeApp,
+  writeV1,
+} from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { cleanupExpiredUploadSessions, MULTIPART_PART_SIZE } from "./multipart";
 
@@ -367,6 +372,39 @@ describe("an upload in parts", () => {
 });
 
 describe("/v1 uploads", () => {
+  test("a Teak app uploads a large file in parts", async () => {
+    const session = testSession(TEAK_USER);
+    const prepared = await writeV1(world, "prepareMultipartUpload", {
+      session,
+      body: {
+        fileName: "talk.mp4",
+        fileSize: MULTIPART_PART_SIZE + 100,
+        fileType: "video/mp4",
+        fileLastModified: 1_700_000_000_000,
+      },
+    });
+    expect(prepared.status).toBe(200);
+    const { sessionId, uploadKey } = prepared.body;
+    expect(prepared.body.partUrls).toHaveLength(2);
+    for (const [partNumber, size] of [
+      [1, MULTIPART_PART_SIZE],
+      [2, 100],
+    ] as const) {
+      const recorded = await writeV1(world, "recordMultipartPart", {
+        session,
+        params: { sessionId },
+        body: { partNumber, etag: `"e${partNumber}"`, size },
+      });
+      expect(recorded.status).toBe(204);
+    }
+    const completed = await writeV1(world, "completeMultipartUpload", {
+      session,
+      params: { sessionId },
+    });
+    expect(completed.status).toBe(200);
+    expect(completed.body).toMatchObject({ uploadKey });
+  });
+
   test("POST /v1/uploads mints a pending upload", async () => {
     const answer = await writeV1(world, "createUpload", {
       body: { fileName: "notes.md", fileSize: 100, mimeType: "text/markdown" },

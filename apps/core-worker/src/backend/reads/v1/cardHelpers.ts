@@ -1,7 +1,8 @@
 import { appBackedRead } from "./appBacked";
 import { type V1Reads, v1Json } from "./envelope";
 
-// The `/v1` reads behind Teak's app screens (`publicApiSchemas/cardHelpers`),
+// The `/v1` reads behind Teak's app screens (`publicApiSchemas/cardHelpers`
+// and `transfers`),
 // each run by its app read's handler. All are `access: "session"`.
 
 const notFound = (error: string) => v1Json(404, { code: "NOT_FOUND", error });
@@ -65,6 +66,15 @@ export const CARD_HELPER_V1_READS: V1Reads = {
   getCardLinkCheck: appBackedRead("card/linkCheck:getLinkCheck", {
     input: (call) => ({ cardId: call.params.cardId }),
     output: (check) => v1Json(200, { check }),
+  }),
+
+  getLatestImport: appBackedRead("dataImport:getLatestImport", {
+    output: (latest) => v1Json(200, { import: latest }),
+  }),
+
+  listImportFailures: appBackedRead("dataImport:getImportFailureSamples", {
+    input: (call) => ({ jobId: call.params.importId }),
+    output: (items) => v1Json(200, { items }),
   }),
 
   getLinkPaste: appBackedRead("card/pasteLinks:getLinkPaste", {

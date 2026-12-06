@@ -5,6 +5,7 @@ import {
   background,
   call,
   deletedKeys,
+  env,
   items,
   jobs,
   NOW,
@@ -15,7 +16,9 @@ import {
   startUpload,
   write,
 } from "../../test/importsKit";
+import { callV1, session as readSession } from "../../test/readCalls";
 import { doc, TEAK_USER } from "../../test/vaultScenario";
+import { testSession, writeV1 } from "../../test/writeCalls";
 import { flushOutbox } from "../dispatch";
 import { IMPORT_PART_BYTES, importUserKeyPrefix } from "./constants";
 import { markCancelRequested } from "./jobs";
@@ -207,5 +210,36 @@ describe("upload", () => {
     });
     expect(deletedKeys()).toEqual([jobs()[0]?.sourceKey]);
     expect(await expireAbandonedImportUploads(background(later))).toBe(0);
+  });
+});
+
+describe("/v1 imports", () => {
+  test("a Teak app starts an import, follows it and cancels it", async () => {
+    const session = testSession(TEAK_USER);
+    const started = await writeV1(kit.world, "createImport", {
+      session,
+      env: env(),
+      body: ARCHIVE,
+    });
+    expect(started.status).toBe(200);
+    const { id } = started.body;
+    expect(started.body).toMatchObject({ id, uploadedParts: [] });
+    const recorded = await writeV1(kit.world, "recordImportPart", {
+      session,
+      env: env(),
+      params: { importId: id },
+      body: { partNumber: 2, etag: "second", size: 10 },
+    });
+    expect(recorded.status).toBe(204);
+    const latest = await callV1(kit.world, "getLatestImport", {}, undefined, {
+      caller: readSession(),
+    });
+    expect(latest.body.import).toMatchObject({ id, mode: ARCHIVE.mode });
+    const canceled = await writeV1(kit.world, "cancelImport", {
+      session,
+      env: env(),
+      params: { importId: id },
+    });
+    expect(canceled.body).toEqual({ canceled: true });
   });
 });

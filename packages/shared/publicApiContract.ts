@@ -296,6 +296,76 @@ export const PUBLIC_API_OPERATIONS = {
     path: "/v1/link-pastes/{pasteId}",
     access: "session",
   },
+  prepareMultipartUpload: {
+    method: "POST",
+    path: "/v1/uploads/multipart",
+    body: true,
+    access: "session",
+  },
+  recordMultipartPart: {
+    method: "POST",
+    path: "/v1/uploads/multipart/{sessionId}/parts",
+    body: true,
+    access: "session",
+  },
+  completeMultipartUpload: {
+    method: "POST",
+    path: "/v1/uploads/multipart/{sessionId}/complete",
+    access: "session",
+  },
+  getLatestImport: {
+    method: "GET",
+    path: "/v1/imports/latest",
+    access: "session",
+  },
+  createImport: {
+    method: "POST",
+    path: "/v1/imports",
+    body: true,
+    access: "session",
+  },
+  resumeImport: {
+    method: "POST",
+    path: "/v1/imports/resume",
+    body: true,
+    access: "session",
+  },
+  recordImportPart: {
+    method: "POST",
+    path: "/v1/imports/{importId}/parts",
+    body: true,
+    access: "session",
+  },
+  completeImport: {
+    method: "POST",
+    path: "/v1/imports/{importId}/complete",
+    access: "session",
+  },
+  cancelImport: {
+    method: "POST",
+    path: "/v1/imports/{importId}/cancel",
+    access: "session",
+  },
+  getImportReportUrl: {
+    method: "GET",
+    path: "/v1/imports/{importId}/report",
+    access: "session",
+  },
+  listImportFailures: {
+    method: "GET",
+    path: "/v1/imports/{importId}/failures",
+    access: "session",
+  },
+  cancelExport: {
+    method: "POST",
+    path: "/v1/exports/{exportId}/cancel",
+    access: "session",
+  },
+  getExportDownloadUrl: {
+    method: "GET",
+    path: "/v1/exports/{exportId}/download",
+    access: "session",
+  },
 } as const satisfies Record<string, PublicApiOperationSpec>;
 
 export type PublicApiOperationId = keyof typeof PUBLIC_API_OPERATIONS;

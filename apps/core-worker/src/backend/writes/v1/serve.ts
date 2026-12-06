@@ -20,6 +20,7 @@ import {
   type V1Write,
   type V1WriteCall,
 } from "./cards";
+import { TRANSFER_V1_WRITES } from "./transfers";
 
 // How a `/v1` write is answered: a handler's own refusal with its status,
 // an app error (`appError`) by `V1_ERROR_STATUS` (RATE_LIMITED with
@@ -117,6 +118,7 @@ const V1_WRITES = new Map(
     ...UPLOAD_V1_WRITES,
     ...ACCOUNT_V1_WRITES,
     ...CARD_HELPER_V1_WRITES,
+    ...TRANSFER_V1_WRITES,
   }) as [PublicApiOperationId, V1Write][]
 );
 

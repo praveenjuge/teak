@@ -8,7 +8,12 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
-import { documents, writeApp, writeV1 } from "../../test/writeCalls";
+import {
+  documents,
+  testSession,
+  writeApp,
+  writeV1,
+} from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { flushOutbox } from "../dispatch";
 import { cleanupExpiredExports, exportArtifactObjectKeys } from "./jobs";
@@ -214,5 +219,25 @@ describe("the weekly expiry", () => {
         .where(eq(vault.exportJobs.status, "ready"))
         .all()
     ).toHaveLength(1);
+  });
+});
+
+describe("/v1 exports for a Teak app", () => {
+  test("cancel an export, which then has nothing to download", async () => {
+    const session = testSession(TEAK_USER);
+    await start();
+    const exportId = jobs()[0]?._id as string;
+    const canceled = await writeV1(world, "cancelExport", {
+      session,
+      params: { exportId },
+    });
+    expect(canceled.body).toEqual({ canceled: true });
+    expect(jobs()[0]?.status).toBe("canceled");
+    const download = await writeV1(world, "getExportDownloadUrl", {
+      session,
+      params: { exportId },
+    });
+    expect(download.status).toBe(404);
+    expect(download.body.code).toBe("NOT_FOUND");
   });
 });

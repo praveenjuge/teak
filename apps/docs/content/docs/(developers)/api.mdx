@@ -193,6 +193,12 @@ Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit ses
 | `POST /v1/cards/:cardId/thumbnail/undo` | Undo a link's image change |
 | `GET /v1/cards/:cardId/link-check`, `POST /v1/cards/:cardId/link-check` | Whether a link was found dead, or check it before opening |
 | `POST /v1/link-pastes`, `GET /v1/link-pastes/:pasteId` | Save many pasted links, and follow how it goes |
+| `POST /v1/uploads/multipart` | Start or resume a large upload in parts |
+| `POST /v1/uploads/multipart/:sessionId/parts`, `POST /v1/uploads/multipart/:sessionId/complete` | Record a part, or finish the upload and get its key |
+| `GET /v1/imports/latest`, `POST /v1/imports`, `POST /v1/imports/resume` | The latest import, or start or resume one from another app |
+| `POST /v1/imports/:importId/parts`, `POST /v1/imports/:importId/complete`, `POST /v1/imports/:importId/cancel` | Record an uploaded part, start importing, or cancel |
+| `GET /v1/imports/:importId/report`, `GET /v1/imports/:importId/failures` | The import's report link, and items it couldn't save |
+| `POST /v1/exports/:exportId/cancel`, `GET /v1/exports/:exportId/download` | Cancel an export, or get a fresh download link |
 
 Lists answer `items` and `pageInfo` like cards do. They aren't in the SDK, CLI or MCP.
 

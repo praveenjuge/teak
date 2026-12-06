@@ -8,6 +8,7 @@ import { highlightOperations } from "./highlights";
 import { metaOperations } from "./meta";
 import { buildOpenApiPaths } from "./operations";
 import { tagOperations } from "./tags";
+import { transferOperations } from "./transfers";
 
 /**
  * The public API's OpenAPI document, which every backend that serves `/v1`
@@ -37,5 +38,6 @@ export const buildPublicApiOpenApi = (devApiUrl?: string) => ({
     ...exportOperations,
     ...accountOperations,
     ...cardHelperOperations,
+    ...transferOperations,
   }),
 });
