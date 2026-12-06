@@ -1,8 +1,8 @@
 import Foundation
 
 /// Whether an answer shows work that can still change it, so a live view keeps reading: a card with a
-/// processing stage pending or in progress (its saved copy too) or a summary marked `isProcessing`, a job running (on its own or under `job`, as an
-/// export is), or a summary about to be rebuilt (`isRefreshing`). The web's `lib/workInProgress.ts` reads
+/// processing stage pending or in progress (its saved copy too), in a page's `items` or alone, a job running (on
+/// its own or under `job`, as an export is), or a summary about to be rebuilt (`isRefreshing`). The web's `lib/workInProgress.ts` reads
 /// answers the same way.
 enum WorkInProgress {
     static let runningStatuses: Set<String> = [
@@ -29,10 +29,9 @@ enum WorkInProgress {
                 ((stage as? [String: Any])?["status"] as? String).map(runningStages.contains) ?? false
             }
         }
-        // A card summary says so itself.
-        if record["isRefreshing"] as? Bool == true || record["isProcessing"] as? Bool == true { return true }
+        if record["isRefreshing"] as? Bool == true { return true }
         if let status = record["status"] as? String, runningStatuses.contains(status) { return true }
-        return ["page", "pages", "job"].contains { key in
+        return ["items", "job", "summary"].contains { key in
             record[key].map { holds($0, depth: depth + 1) } ?? false
         }
     }

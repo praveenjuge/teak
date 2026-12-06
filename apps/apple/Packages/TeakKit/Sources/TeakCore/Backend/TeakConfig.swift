@@ -1,9 +1,9 @@
 import Foundation
 
 public struct TeakConfig: Sendable {
-    /// Where the app API answers: Teak's edge proxy in release builds, which routes each account to its
-    /// backend, or the local stack in debug builds.
-    public let appAPIURL: URL
+    /// Where the API answers (`/v1` under it): Teak's edge proxy in release builds, which routes each account
+    /// to its backend, or the local stack in debug builds.
+    public let apiURL: URL
     public let webURL: URL
     public let workosURL: URL
     public let appGroup: String
@@ -13,10 +13,10 @@ public struct TeakConfig: Sendable {
     public let version: String
     public let build: String
 
-    public init(appAPIURL: URL, webURL: URL, workosURL: URL = TeakConfig.hostedWorkOS,
+    public init(apiURL: URL, webURL: URL, workosURL: URL = TeakConfig.hostedWorkOS,
                 appGroup: String, keychainAccessGroup: String?, posthogToken: String?, environment: String,
                 version: String = "0", build: String = "0") {
-        self.appAPIURL = appAPIURL
+        self.apiURL = apiURL
         self.webURL = webURL
         self.workosURL = workosURL
         self.appGroup = appGroup
@@ -29,7 +29,7 @@ public struct TeakConfig: Sendable {
 
     public static let current = TeakConfig(bundle: .main)
     public static let hostedWorkOS = URL(string: "https://api.workos.com")!
-    /// Teak's edge proxy: release builds call the app API here (`TEAK_APP_API_URL`), on a domain Teak owns,
+    /// Teak's edge proxy: release builds call the API here (`TEAK_APP_API_URL`), on a domain Teak owns,
     /// so moving an account to another backend needs no app update.
     public static let edgeAPIURL = URL(string: "https://teakvault.com/api")!
     /// Teak on the App Store, for iPhone, iPad and Mac.
@@ -44,10 +44,10 @@ public struct TeakConfig: Sendable {
                   !raw.isEmpty, !raw.hasPrefix("$(") else { return nil }
             return raw
         }
-        guard let api = value("TeakAppAPIURL").flatMap(Self.trustedAppAPIURL) else {
-            fatalError("TeakAppAPIURL is missing or not a trusted app API URL")
+        guard let api = value("TeakAppAPIURL").flatMap(Self.trustedAPIURL) else {
+            fatalError("TeakAppAPIURL is missing or not a trusted API URL")
         }
-        appAPIURL = api
+        apiURL = api
         webURL = value("TeakWebURL").flatMap(URL.init(string:)) ?? URL(string: "https://app.teakvault.com")!
         workosURL = value("TeakWorkOSURL").flatMap(Self.trustedWorkOSOrigin) ?? Self.hostedWorkOS
         appGroup = value("TeakAppGroup") ?? "group.com.praveenjuge.teak"
@@ -78,7 +78,7 @@ public struct TeakConfig: Sendable {
 
     /// Teak's edge proxy, or (debug builds) the local stack's backend or edge proxy (`/api`); anything
     /// else is ignored.
-    static func trustedAppAPIURL(_ value: String) -> URL? {
+    static func trustedAPIURL(_ value: String) -> URL? {
         guard let components = URLComponents(string: value), let host = components.host?.lowercased(),
               let scheme = components.scheme?.lowercased(),
               components.user == nil, components.password == nil, components.query == nil,

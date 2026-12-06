@@ -24,7 +24,7 @@ final class ShareModel {
     var folderIds: [String] = []
     private var savedFolderIds: [String] = []
     private let providers: [NSItemProvider]
-    private var api: AppAPI?
+    private var api: TeakAPI?
 
     init(providers: [NSItemProvider]) {
         self.providers = providers
@@ -48,7 +48,7 @@ final class ShareModel {
         guard folders == nil, let api else { return }
         foldersError = nil
         do {
-            folders = try await api.query(AppFunctions.listFolders)
+            folders = try await api.send(V1.folders)
         } catch {
             foldersError = tr("native.folders.loadFailed")
         }
@@ -71,15 +71,12 @@ final class ShareModel {
             case .none:
                 break
             case let .update(add, remove):
-                let cards = JSONValue.array(cardIds.map(JSONValue.string))
                 for folderId in add {
-                    let result = try await api.mutation(AppFunctions.addCardsToFolder,
-                                                           ["folderId": .string(folderId), "cardIds": cards])
+                    let result = try await api.send(V1.addCards(cardIds, to: folderId))
                     if result.failedIds.isEmpty { savedFolderIds.append(folderId) } else { saved = false }
                 }
                 for folderId in remove {
-                    let result = try await api.mutation(AppFunctions.removeCardsFromFolder,
-                                                           ["folderId": .string(folderId), "cardIds": cards])
+                    let result = try await api.send(V1.removeCards(cardIds, from: folderId))
                     if result.failedIds.isEmpty { savedFolderIds.removeAll { $0 == folderId } } else { saved = false }
                 }
             }
@@ -103,10 +100,10 @@ final class ShareModel {
         defer { isSavingDetails = false }
         do {
             if !tagList.isEmpty {
-                let _: AppVoid = try await api.mutation(AppFunctions.updateCardField, CardFieldChange.tags(tagList).args(cardId: id))
+                _ = try await api.send(CardFieldChange.tags(tagList).request(cardId: id))
             }
             if !note.isEmpty {
-                let _: AppVoid = try await api.mutation(AppFunctions.updateCardField, CardFieldChange.notes(note).args(cardId: id))
+                _ = try await api.send(CardFieldChange.notes(note).request(cardId: id))
             }
             detailsError = nil
             return true
@@ -134,15 +131,15 @@ final class ShareModel {
         }
         let session = TeakServices.session()
         let user = try? await session.restore()
-        let api = TeakServices.http(session: session)
+        let api = TeakServices.http(session: session, client: TeakAPI.shareClient)
         self.api = api
         // Refreshes the cached minimum the imports below and the detail saves check.
         if user != nil { try? await TeakServices.requireCurrentVersion(using: api) }
-        let pipeline = UploadPipeline(api: api, source: CardSource.shareIntent)
+        let pipeline = UploadPipeline(api: api)
         let importer = ShareImporter(
             createText: { text in
                 try TeakServices.requireCurrentVersion()
-                return try await api.mutation(AppFunctions.createCard, LinkDetection.resolve(text).createArgs(source: CardSource.shareIntent))
+                return try await api.send(V1.createCard(LinkDetection.resolve(text).createBody)).cardId
             },
             upload: { item in
                 try TeakServices.requireCurrentVersion()

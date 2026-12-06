@@ -38,7 +38,7 @@ struct CardEntity: IndexedEntity {
         set.contentDescription = card.summary
         set.keywords = card.keywords
         set.kind = card.type.label
-        set.contentCreationDate = Date(timeIntervalSince1970: card.creationTime / 1000)
+        set.contentCreationDate = Date(timeIntervalSince1970: card.createdAt / 1000)
         return set
     }
 }
@@ -61,7 +61,7 @@ struct CardEntityQuery: EntityStringQuery {
         let http = try await IntentSession.http()
         var cards: [CardEntity] = []
         for id in identifiers where TeakLink.isCardId(id) {
-            let card = try await http.query(AppFunctions.getCard, ["id": .string(id)])
+            let card = try await http.send(V1.card(id))
             // Search Teak can return archived cards, so a later action still finds them.
             if let indexed = card.flatMap({ IndexedCard($0, includeArchived: true) }) { cards.append(CardEntity(indexed)) }
         }
@@ -84,11 +84,11 @@ enum CardSearch {
             return []
         }
         let http = try await IntentSession.http()
-        async let active = http.query(AppFunctions.searchCardSummaries, CardIndex.searchArgs(text))
+        async let active = http.send(V1.listCards(CardIndex.searchArgs(text)))
         let archived = includeArchived
-            ? try await http.query(AppFunctions.searchCardSummaries, CardIndex.searchArgs(text, archivedOnly: true)).page.page
+            ? try await http.send(V1.listCards(CardIndex.searchArgs(text, archivedOnly: true))).items
             : []
-        return CardIndex.results(try await active.page.page, archived: archived, includeArchived: includeArchived)
+        return CardIndex.results(try await active.items, archived: archived, includeArchived: includeArchived)
             .map(CardEntity.init)
     }
 }

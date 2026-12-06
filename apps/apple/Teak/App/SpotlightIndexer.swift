@@ -70,7 +70,7 @@ actor SpotlightIndexer {
         work.yield(CardIndex.Changes(remove: [id]))
     }
 
-    func refresh(_ backend: any AppCaller) async {
+    func refresh(_ backend: any TeakCaller) async {
         if let lastRefresh, lastRefresh.duration(to: .now) < Self.refreshInterval { return }
         lastRefresh = .now
         var newest: [IndexedCard] = []
@@ -78,11 +78,11 @@ actor SpotlightIndexer {
         var complete = false
         do {
             while newest.count < CardIndex.refreshCount {
-                let result = try await backend.query(AppFunctions.searchCardSummaries,
-                                                     CardIndex.searchArgs("", limit: CardIndex.maxPageSize, cursor: cursor))
-                newest += result.page.page.compactMap { IndexedCard($0) }
-                cursor = result.page.continueCursor
-                if result.page.isDone || cursor == nil {
+                let page = try await backend.send(V1.listCards(
+                    CardIndex.searchArgs("", limit: CardIndex.maxPageSize, cursor: cursor)))
+                newest += page.items.compactMap { IndexedCard($0) }
+                cursor = page.nextCursor
+                if page.isDone || cursor == nil {
                     complete = true
                     break
                 }
@@ -154,7 +154,7 @@ actor SpotlightIndexer {
         let late = changed.map(\.id).filter(withdrawn.contains)
         if !late.isEmpty { try? await searchIndex.deleteSearchableItems(withIdentifiers: late) }
         for card in changed where !withdrawn.contains(card.id) {
-            loaded?.cards[card.id] = Entry(fingerprint: card.fingerprint, created: card.creationTime)
+            loaded?.cards[card.id] = Entry(fingerprint: card.fingerprint, created: card.createdAt)
         }
         save()
     }

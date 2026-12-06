@@ -38,13 +38,12 @@ final class ScriptedTransport: HTTPTransport, FileUploadTransport, @unchecked Se
     }
 }
 
-/// The app function a request calls: /app/card/vaultSetup/getVaultSetup → "card/vaultSetup:getVaultSetup".
-func appFunction(_ request: URLRequest) -> String {
+/// The `/v1` route a request calls: `GET https://api.example.test/v1/trash/count` → "GET v1/trash/count".
+/// Empty for a request outside `/v1`, such as a file upload.
+func route(_ request: URLRequest) -> String {
     let path = request.url?.path() ?? ""
-    guard path.hasPrefix("/app/") else { return "" }
-    let route = path.dropFirst("/app/".count)
-    guard let cut = route.lastIndex(of: "/") else { return String(route) }
-    return route[..<cut] + ":" + route[route.index(after: cut)...]
+    guard let start = path.range(of: "/v1/") else { return "" }
+    return (request.httpMethod ?? "GET") + " " + path[path.index(after: start.lowerBound)...]
 }
 
 final class MemoryStorage: SessionStorage, @unchecked Sendable {

@@ -1,7 +1,6 @@
 import Foundation
 
-/// An app API argument or result, as JSON. Numbers are always doubles, sent
-/// as plain JSON numbers, never as a tagged `$integer` value.
+/// A request body, as JSON. Numbers are always doubles, sent as plain JSON numbers.
 public enum JSONValue: Sendable, Hashable {
     case null
     case bool(Bool)
@@ -43,5 +42,3 @@ extension JSONValue: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, Ex
     }
     public init(nilLiteral: ()) { self = .null }
 }
-
-public typealias AppArgs = [String: JSONValue]

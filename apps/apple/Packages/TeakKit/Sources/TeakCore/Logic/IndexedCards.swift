@@ -10,8 +10,8 @@ public struct IndexedCard: Hashable, Sendable {
     public let previewText: String?
     public let url: URL?
     public let thumbnailURL: URL?
-    /// Milliseconds since 1970, as the backend writes `_creationTime`.
-    public let creationTime: Double
+    /// When the card was first saved, in milliseconds since 1970.
+    public let createdAt: Double
 
     static let previewLength = 280
 
@@ -27,30 +27,21 @@ public struct IndexedCard: Hashable, Sendable {
         self.url = url
         title = Self.firstOf([summary.title, preview.map(Self.firstLine), SafeURL.hostname(summary.url)]) ?? summary.type.label
         thumbnailURL = SafeURL.sanitize(CardGrid.tileImageURL(summary))
-        creationTime = summary.creationTime
+        createdAt = summary.createdAt
     }
 
-    /// A card read whole, titled as `cardDisplayTitle` titles it
-    /// (`packages/shared/cardTitle.ts`).
+    /// A card read whole, with the title Teak gives it (`cardDisplayTitle` in `packages/shared/cardTitle.ts`).
     public init?(_ card: Card, includeArchived: Bool = false) {
         guard !card.deleted, includeArchived || !card.archived, !HiddenTags.isHiddenTagList(card.tags) else { return nil }
         let text = card.type == .audio ? card.aiTranscript : CardLinks.tokensToText(card.content)
         let preview = text.flatMap(Self.compact)
-        let linkPreview = card.metadata?.linkPreview
         id = card.id
         type = card.type
         previewText = preview
         url = SafeURL.sanitize(card.url)
-        title = Self.firstOf([
-            card.metadataTitleEdited == true ? card.metadataTitle : nil,
-            linkPreview?.status == "success" ? linkPreview?.title : nil,
-            card.metadataTitle,
-            card.fileMetadata?.fileName,
-            card.type == .link ? SafeURL.hostname(card.url) : nil,
-            preview.map(Self.firstLine),
-        ]) ?? card.type.label
+        title = Self.firstOf([card.title, preview.map(Self.firstLine)]) ?? card.type.label
         thumbnailURL = SafeURL.sanitize(Self.thumbnail(card))
-        creationTime = card.creationTime
+        createdAt = card.createdAt
     }
 
     public var host: String? { url.flatMap { SafeURL.hostname($0.absoluteString) } }
@@ -138,17 +129,15 @@ public enum CardIndex {
             || query.filters.folder?.query.map(revealsHidden) == true
     }
 
-    /// Arguments for one page of `searchMobileCardSummariesPaginated`: the
-    /// text as typed, newest first without it. Archived cards come only when
-    /// asked for, since the backend lists either them or the rest.
+    /// The query for one page of `GET /v1/cards`: the text as typed, newest
+    /// first without it. Archived cards come only when asked for.
     public static func searchArgs(_ text: String, archivedOnly: Bool = false, limit: Int = searchLimit,
-                                  cursor: String? = nil) -> AppArgs {
-        var args: AppArgs = [
-            "paginationOpts": ["numItems": .number(Double(limit)), "cursor": cursor.map(JSONValue.string) ?? .null],
-        ]
-        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { args["searchQuery"] = .string(text) }
-        if archivedOnly { args["showArchivedOnly"] = true }
-        return args
+                                  cursor: String? = nil) -> QueryParams {
+        var query: QueryParams = ["limit": String(limit)]
+        query["cursor"] = cursor
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { query["q"] = text }
+        if archivedOnly { query["archived"] = "only" }
+        return query
     }
 
     public static func results(_ cards: [CardSummary], archived: [CardSummary] = [], includeArchived: Bool = false,

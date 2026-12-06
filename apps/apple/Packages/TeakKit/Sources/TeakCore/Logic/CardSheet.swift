@@ -203,11 +203,9 @@ public enum CardSheet {
         return rows + (card.metadata?.linkCategory?.facts ?? []).map { DetailRow($0.label, $0.value) }
     }
 
-    /// A title someone typed first, then the page's own, as the web's `resolveLinkTitle`.
+    /// A title someone typed first, then the page's own, then the site, as the card's `title` says.
     public static func linkTitle(_ card: Card) -> String {
-        (card.metadataTitleEdited == true ? card.metadataTitle?.nonEmpty : nil)
-            ?? card.metadata?.linkPreview?.title?.nonEmpty ?? card.metadataTitle?.nonEmpty
-            ?? SafeURL.hostname(card.url) ?? card.url ?? tr("cards.types.link")
+        card.title.nonEmpty ?? SafeURL.hostname(card.url) ?? card.url ?? tr("cards.types.link")
     }
 
     public static func linkDescription(_ card: Card) -> String? {

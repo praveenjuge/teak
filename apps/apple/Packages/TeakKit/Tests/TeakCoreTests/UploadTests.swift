@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import TeakCore
 
-private let appAPIURL = URL(string: "https://api.example.test")!
+private let apiURL = URL(string: "https://api.example.test")!
 
 private func file(_ name: String, bytes: Int = 1024) -> URL {
     let url = Fixture.tempDirectory().appending(path: name)
@@ -10,21 +10,21 @@ private func file(_ name: String, bytes: Int = 1024) -> URL {
     return url
 }
 
-private func backend(putStatuses: [Int] = [200], finalize: [String: Any] = ["success": true, "cardId": "card_1"])
+private func backend(putStatuses: [Int] = [200], create: (Int, [String: Any]) = (201, ["cardId": "card_1"]))
     -> ScriptedTransport {
     let puts = Counter()
-    nonisolated(unsafe) let finalize = finalize
+    nonisolated(unsafe) let create = create
     return ScriptedTransport { request, body in
         if request.httpMethod == "PUT" {
             let index = puts.next()
             return (putStatuses[min(index, putStatuses.count - 1)], [:])
         }
-        switch appFunction(request) {
-        case "cards:uploadAndCreateCard":
-            return (200, ["success": true, "uploadKey": "users/u/file/a.png",
-                          "uploadUrl": "https://files.example/put?sig=1"])
-        case "cards:finalizeUploadedCard":
-            return (200, finalize)
+        switch route(request) {
+        case "POST v1/uploads":
+            return (201, ["fileKey": "users/u/file/a.png", "uploadUrl": "https://files.example/put?sig=1",
+                          "expiresAt": 0])
+        case "POST v1/cards":
+            return create
         default:
             return (404, [:])
         }
@@ -32,30 +32,29 @@ private func backend(putStatuses: [Int] = [200], finalize: [String: Any] = ["suc
 }
 
 private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
-    UploadPipeline(api: AppAPI(baseURL: appAPIURL, transport: transport) { _ in "token" },
+    UploadPipeline(api: TeakAPI(baseURL: apiURL, transport: transport) { _ in "token" },
                    transport: transport, retryDelays: [.zero, .zero])
 }
 
 @Suite(.english) struct UploadTests {
-    @Test func preparesUploadsThenFinalizesWithTheETag() async throws {
+    @Test func asksWhereToPutTheFileThenMakesTheCardWithItsETag() async throws {
         let transport = backend()
-        let item = UploadItem(fileURL: file("photo.png"), mimeType: "application/octet-stream", width: 800, height: 600)
+        let item = UploadItem(fileURL: file("photo.png"), mimeType: "application/octet-stream")
         #expect(try await pipeline(transport).upload(item) == "card_1")
 
         let steps = transport.requests
-        #expect(steps.map { appFunction($0.0).isEmpty ? $0.0.httpMethod! : appFunction($0.0) }
-            == ["cards:uploadAndCreateCard", "PUT", "cards:finalizeUploadedCard"])
+        #expect(steps.map { route($0.0).isEmpty ? $0.0.httpMethod! : route($0.0) }
+            == ["POST v1/uploads", "PUT", "POST v1/cards"])
         let prepare = steps[0].1
-        #expect(prepare["fileType"] as? String == "image/png")
-        #expect(prepare["cardType"] as? String == "image")
+        #expect(prepare["mimeType"] as? String == "image/png")
+        #expect(prepare["fileName"] as? String == "photo.png")
         #expect(prepare["fileSize"] as? Double == 1024)
-        #expect(prepare["source"] == nil)
-        #expect((prepare["additionalMetadata"] as? [String: Any])?["width"] as? Double == 800)
         #expect(steps[1].0.value(forHTTPHeaderField: "Content-Type") == "image/png")
-        let finalize = steps[2].1
-        #expect(finalize["fileKey"] as? String == "users/u/file/a.png")
-        #expect(finalize["fileEtag"] as? String == "\"etag-1\"")
-        #expect(finalize["source"] as? String == "apple")
+        let create = steps[2].1
+        #expect(create["fileKey"] as? String == "users/u/file/a.png")
+        #expect(create["fileEtag"] as? String == "\"etag-1\"")
+        #expect(create["source"] == nil, "the server credits the app that `Teak-Client` names")
+        #expect(steps[2].0.value(forHTTPHeaderField: "Teak-Client") == "apple")
     }
 
     @Test func retriesTransientUploadFailures() async throws {
@@ -68,7 +67,7 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
         let transport = backend(putStatuses: [403])
         await #expect(throws: TeakError.self) { try await pipeline(transport).upload(UploadItem(fileURL: file("a.png"))) }
         #expect(transport.requests.filter { $0.0.httpMethod == "PUT" }.count == 1)
-        #expect(!transport.requests.contains { appFunction($0.0) == "cards:finalizeUploadedCard" })
+        #expect(!transport.requests.contains { route($0.0) == "POST v1/cards" })
     }
 
     @Test func rejectsUnsupportedAndOversizedFilesBeforeAnyNetworkWork() async throws {
@@ -84,7 +83,7 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
     }
 
     @Test func surfacesTheCardLimit() async throws {
-        let transport = backend(finalize: ["success": false, "errorCode": "CARD_LIMIT_REACHED"])
+        let transport = backend(create: (403, ["code": "CARD_LIMIT_REACHED", "error": "Card limit reached"]))
         do {
             _ = try await pipeline(transport).upload(UploadItem(fileURL: file("a.png")))
             Issue.record("Expected the card limit")
@@ -153,36 +152,65 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
     }
 }
 
-@Suite(.english) struct AppAPITests {
-    private func call(_ status: Int, _ json: Any) async throws -> AppVoid {
+@Suite(.english) struct TeakAPITests {
+    private func call(_ status: Int, _ json: Any) async throws -> NoContent {
         nonisolated(unsafe) let json = json
         let transport = ScriptedTransport { _, _ in (status, json) }
-        return try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in nil }.mutation("cards:createCard", [:])
+        return try await TeakAPI(baseURL: apiURL, transport: transport) { _ in nil }.send(V1.deleteAccount)
     }
 
-    @Test func postsTheArgumentsToTheFunctionsRoute() async throws {
-        let transport = ScriptedTransport { _, _ in (200, NSNull()) }
-        let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in "token" }
-            .query("card/vaultSetup:getVaultSetup", ["probe": .bool(true)])
+    @Test func sendsTheBodyAndTheAppsNameToTheRoute() async throws {
+        let transport = ScriptedTransport { _, _ in (200, ["locale": "fr"]) }
+        _ = try await TeakAPI(baseURL: apiURL, transport: transport, client: TeakAPI.shareClient) { _ in "token" }
+            .send(V1.setLocale("fr"))
         let (request, body) = transport.requests[0]
-        #expect(request.httpMethod == "POST")
-        #expect(request.url?.absoluteString == "https://api.example.test/app/card/vaultSetup/getVaultSetup")
+        #expect(request.httpMethod == "PATCH")
+        #expect(request.url?.absoluteString == "https://api.example.test/v1/me")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer token")
-        #expect(body as? [String: Bool] == ["probe": true])
+        #expect(request.value(forHTTPHeaderField: "Teak-Client") == "share_intent")
+        #expect(body as? [String: String] == ["locale": "fr"])
+    }
+
+    @Test func repeatsAQueryParameterForEachValueAndEscapesIds() async throws {
+        let transport = ScriptedTransport { _, _ in (200, ["items": [], "pageInfo": ["hasMore": false, "nextCursor": NSNull()]]) }
+        let api = TeakAPI(baseURL: apiURL, transport: transport) { _ in nil }
+        var query: QueryParams = ["q": "a+b"]
+        query[all: "type"] = ["image", "link"]
+        _ = try await api.send(V1.listCards(query))
+        #expect(transport.requests[0].0.url?.absoluteString
+            == "https://api.example.test/v1/cards?include=metadata,processing&q=a%2Bb&type=image&type=link")
+        _ = try? await api.send(V1.card("../me"))
+        #expect(transport.requests[1].0.url?.path() == "/v1/cards/%2E%2E%2Fme")
+    }
+
+    @Test func readsAMissingCardAsNone() async throws {
+        let transport = ScriptedTransport { _, _ in (404, ["code": "NOT_FOUND", "error": "Card not found"]) }
+        #expect(try await TeakAPI(baseURL: apiURL, transport: transport) { _ in nil }.send(V1.card("card_1")) == nil)
+    }
+
+    @Test func makesTheAccountOnceWhenItHasNoneYet() async throws {
+        let made = Counter()
+        let transport = ScriptedTransport { _, _ -> (Int, Any) in
+            made.count == 0
+                ? (403, ["code": "ACCOUNT_UNAVAILABLE", "error": "No account", "reason": "missing_mapping"])
+                : (204, NSNull())
+        }
+        _ = try await TeakAPI(baseURL: apiURL, transport: transport, bootstrap: { _ = made.next() }) { _ in "token" }
+            .send(V1.deleteAccount)
+        #expect(made.count == 1)
+        #expect(transport.count == 2)
     }
 
     @Test func keepsTheServersCodeAndMessage() async {
         await #expect(throws: TeakError(code: "RATE_LIMITED", message: "Slow down")) {
-            try await call(429, ["code": "RATE_LIMITED", "error": "Slow down",
-                                 "data": ["code": "RATE_LIMITED", "message": "Slow down"]])
+            try await call(429, ["code": "RATE_LIMITED", "error": "Slow down"])
         }
     }
 
-    /// Android's HttpAppApi test checks the same codes.
+    /// Android's API client test checks the same codes.
     @Test func wordsKnownCodesInTheAppsLanguage() async {
         await #expect(throws: TeakError(code: "DUPLICATE_NAME", message: "A folder with this name already exists")) {
-            try await call(409, ["code": "DUPLICATE_NAME", "error": "Server words",
-                                 "data": ["code": "DUPLICATE_NAME", "message": "Server words"]])
+            try await call(409, ["code": "DUPLICATE_NAME", "error": "Server words"])
         }
         #expect(TeakError.card(code: "TOO_MANY_FILES", message: nil).message
             == "Too many files selected. You can upload up to \(TeakLimits.maxFilesPerUpload) files at a time.")
@@ -198,32 +226,25 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
         #expect(TeakError.localizedFolderMessage("Something else") == nil)
     }
 
-    @Test func showsTheGeneralMessageForAFailureThatIsntTheFunctions() async {
+    @Test func showsTheGeneralMessageForAServerFailure() async {
         await #expect(throws: TeakError(code: "INTERNAL_ERROR", message: TeakMessages.genericFailure)) {
             try await call(500, ["code": "INTERNAL_ERROR", "error": "Something went wrong"])
-        }
-    }
-
-    @Test func tellsAnUnreadableCursorApart() async {
-        await #expect(throws: TeakError(code: TeakError.invalidCursorCode, message: TeakMessages.genericFailure)) {
-            try await call(400, ["code": "INVALID_CURSOR", "error": "The pagination cursor is invalid"])
         }
     }
 
     @Test func asksForAFreshTokenOnceWhenTheFirstIsRefused() async throws {
         let transport = ScriptedTransport { request, _ -> (Int, Any) in
             request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh"
-                ? (200, NSNull()) : (401, ["code": "UNAUTHENTICATED", "error": "Sign in"])
+                ? (200, ["count": 0, "more": false] as [String: Any]) : (401, ["code": "UNAUTHENTICATED", "error": "Sign in"] as [String: Any])
         }
-        let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { forceRefresh in
+        _ = try await TeakAPI(baseURL: apiURL, transport: transport) { forceRefresh in
             forceRefresh ? "fresh" : "stale"
-        }.query("cards:trashCount", [:])
+        }.send(V1.trashCount)
         #expect(transport.requests.map { $0.0.value(forHTTPHeaderField: "Authorization") } == ["Bearer stale", "Bearer fresh"])
 
         let refused = ScriptedTransport { _, _ in (401, ["code": "UNAUTHENTICATED", "error": "Sign in"]) }
         await #expect(throws: TeakError.signedOut) {
-            let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: refused) { _ in "token" }
-                .query("cards:trashCount", [:])
+            _ = try await TeakAPI(baseURL: apiURL, transport: refused) { _ in "token" }.send(V1.trashCount)
         }
         #expect(refused.count == 2)
     }
@@ -231,38 +252,28 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
     @Test func reportsAnOfflineDevice() async {
         let transport = ScriptedTransport { _, _ in throw URLError(.notConnectedToInternet) }
         await #expect(throws: TeakError.offline) {
-            let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in nil }.query("x:y", [:])
+            _ = try await TeakAPI(baseURL: apiURL, transport: transport) { _ in nil }.send(V1.trashCount)
         }
     }
 
-    @Test func sendsNumbersAsDoubles() async throws {
-        let transport = ScriptedTransport { _, _ in (200, NSNull()) }
-        let _: AppVoid = try await AppAPI(baseURL: appAPIURL, transport: transport) { _ in nil }
-            .query("cards:searchMobileCardSummariesPaginated", ["paginationOpts": ["numItems": .number(20), "cursor": nil]])
-        let body = String(data: transport.requests[0].0.httpBody!, encoding: .utf8)!
-        #expect(body.contains("\"numItems\":20"))
-        #expect(!body.contains("$integer"))
-    }
-
     @Test func ignoresOtherOrigins() {
-        #expect(TeakConfig.trustedAppAPIURL("https://happy-otter-123.convex.site") == nil)
-        #expect(TeakConfig.trustedAppAPIURL("https://evil.example.com") == nil)
+        #expect(TeakConfig.trustedAPIURL("https://happy-otter-123.convex.site") == nil)
+        #expect(TeakConfig.trustedAPIURL("https://evil.example.com") == nil)
     }
 
     @Test func trustsTeaksEdgeProxy() {
-        #expect(TeakConfig.trustedAppAPIURL("https://teakvault.com/api") == TeakConfig.edgeAPIURL)
-        #expect(TeakConfig.trustedAppAPIURL("https://teakvault.com/api/") == TeakConfig.edgeAPIURL)
-        #expect(TeakConfig.trustedAppAPIURL("https://evil.example.com/api") == nil)
-        #expect(TeakConfig.trustedAppAPIURL("http://teakvault.com/api") == nil)
-        #expect(TeakConfig.trustedAppAPIURL("https://teakvault.com/api?x=1") == nil)
-        #expect(TeakConfig.trustedAppAPIURL("https://happy-otter-123.convex.site/api") == nil)
-        #expect(TeakConfig.trustedAppAPIURL("http://localhost:4615/api")?.absoluteString == "http://localhost:4615/api")
+        #expect(TeakConfig.trustedAPIURL("https://teakvault.com/api") == TeakConfig.edgeAPIURL)
+        #expect(TeakConfig.trustedAPIURL("https://teakvault.com/api/") == TeakConfig.edgeAPIURL)
+        #expect(TeakConfig.trustedAPIURL("https://evil.example.com/api") == nil)
+        #expect(TeakConfig.trustedAPIURL("http://teakvault.com/api") == nil)
+        #expect(TeakConfig.trustedAPIURL("https://teakvault.com/api?x=1") == nil)
+        #expect(TeakConfig.trustedAPIURL("https://happy-otter-123.convex.site/api") == nil)
+        #expect(TeakConfig.trustedAPIURL("http://localhost:4615/api")?.absoluteString == "http://localhost:4615/api")
     }
 
-    @Test func callsTheAppAPIUnderTheEdgeProxysPath() async throws {
-        let transport = ScriptedTransport { _, _ in (200, NSNull()) }
-        let _: AppVoid = try await AppAPI(baseURL: TeakConfig.edgeAPIURL, transport: transport) { _ in nil }
-            .query("cards:getCards", [:])
-        #expect(transport.requests[0].0.url?.absoluteString == "https://teakvault.com/api/app/cards/getCards")
+    @Test func callsV1UnderTheEdgeProxysPath() async throws {
+        let transport = ScriptedTransport { _, _ in (200, ["count": 0, "more": false]) }
+        _ = try await TeakAPI(baseURL: TeakConfig.edgeAPIURL, transport: transport) { _ in nil }.send(V1.trashCount)
+        #expect(transport.requests[0].0.url?.absoluteString == "https://teakvault.com/api/v1/trash/count")
     }
 }

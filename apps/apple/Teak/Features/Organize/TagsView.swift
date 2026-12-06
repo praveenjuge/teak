@@ -25,10 +25,10 @@ final class TagsModel {
     func start() {
         guard task == nil else { return }
         task = Task {
-            let _: AppVoid? = try? await backend.mutation(AppFunctions.requestTagSummary)
+            _ = try? await backend.send(V1.requestTagSummary)
             while !Task.isCancelled {
                 do {
-                    for try await value in backend.subscribe(AppFunctions.listTagSummary) {
+                    for try await value in backend.subscribe(V1.tagSummary) {
                         summary = value
                         isLoaded = true
                     }
@@ -67,11 +67,10 @@ final class TagsModel {
         if let to, let invalid = TagChangeText.invalidName(to) { return error = invalid }
         error = nil
         notice = nil
-        var args: AppArgs = ["kind": .string(kind.rawValue), "from": .string(from)]
-        if let to { args["to"] = .string(to.trimmingCharacters(in: .whitespacesAndNewlines)) }
         let startedIn = epoch
         do {
-            let started = try await backend.mutation(AppFunctions.startTagOperation, args)
+            let started = try await backend.send(V1.startTagOperation(
+                kind, from: from, to: to?.trimmingCharacters(in: .whitespacesAndNewlines)))
             guard startedIn == epoch else { return }
             follow(started)
         } catch {
@@ -85,7 +84,7 @@ final class TagsModel {
         operationTask?.cancel()
         operationTask = Task {
             do {
-                for try await value in backend.subscribe(AppFunctions.getTagOperation, ["operationId": .string(started.id)]) {
+                for try await value in backend.subscribe(V1.tagOperation(started.id)) {
                     guard let value else { continue }
                     operation = value
                     if value.isRunning { continue }

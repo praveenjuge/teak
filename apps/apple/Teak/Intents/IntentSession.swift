@@ -3,7 +3,7 @@ import TeakCore
 /// Teak's backend for Shortcuts, Siri and controls, signed in as the app is.
 /// It reads only TeakCore, so an extension can run these intents too.
 enum IntentSession {
-    static func http() async throws -> AppAPI {
+    static func http() async throws -> TeakAPI {
         let session = TeakServices.session()
         guard try await session.restore() != nil else { throw signedOut }
         let http = TeakServices.http(session: session)

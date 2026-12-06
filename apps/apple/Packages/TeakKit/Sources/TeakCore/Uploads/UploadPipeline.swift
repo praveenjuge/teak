@@ -5,27 +5,12 @@ public struct UploadItem: Sendable, Hashable {
     public var fileName: String
     public var mimeType: String?
     public var fileSize: Int?
-    public var width: Double?
-    public var height: Double?
-    public var duration: Double?
 
-    public init(fileURL: URL, fileName: String? = nil, mimeType: String? = nil, fileSize: Int? = nil,
-                width: Double? = nil, height: Double? = nil, duration: Double? = nil) {
+    public init(fileURL: URL, fileName: String? = nil, mimeType: String? = nil, fileSize: Int? = nil) {
         self.fileURL = fileURL
         self.fileName = fileName ?? fileURL.lastPathComponent
         self.mimeType = mimeType
         self.fileSize = fileSize
-        self.width = width
-        self.height = height
-        self.duration = duration
-    }
-
-    var additionalMetadata: JSONValue? {
-        var metadata: AppArgs = [:]
-        if let width { metadata["width"] = .number(width) }
-        if let height { metadata["height"] = .number(height) }
-        if let duration { metadata["duration"] = .number(duration) }
-        return metadata.isEmpty ? nil : .object(metadata)
     }
 }
 
@@ -50,31 +35,23 @@ public struct URLSessionFileUpload: FileUploadTransport {
     }
 }
 
+/// Saves a file as a card: `POST /v1/uploads` says where to put it, the file goes there, and `POST /v1/cards`
+/// makes the card from it. Teak reads the file's size, length and pictures itself once it's saved.
 public struct UploadPipeline: Sendable {
-    struct Prepared: Decodable, Sendable {
-        let success: Bool
-        let uploadKey: String?
-        let uploadUrl: String?
-        let error: String?
-        let errorCode: String?
+    /// Where to put the file, and the key that names it once it's there.
+    struct Target: Decodable, Sendable {
+        let fileKey: String
+        let uploadUrl: String
     }
 
-    struct Finalized: Decodable, Sendable {
-        let success: Bool
-        let cardId: String?
-        let error: String?
-        let errorCode: String?
-    }
-
-    let api: any AppCaller
+    let api: any TeakCaller
     let transport: any FileUploadTransport
     let retryDelays: [Duration]
-    let source: JSONValue
 
-    public init(api: any AppCaller, transport: any FileUploadTransport = URLSessionFileUpload(),
-                retryDelays: [Duration] = [.milliseconds(300), .milliseconds(900)], source: JSONValue = CardSource.apple) {
+    /// The card is credited to the app `api` names in its `Teak-Client`.
+    public init(api: any TeakCaller, transport: any FileUploadTransport = URLSessionFileUpload(),
+                retryDelays: [Duration] = [.milliseconds(300), .milliseconds(900)]) {
         self.api = api
-        self.source = source
         self.transport = transport
         self.retryDelays = retryDelays
     }
@@ -91,33 +68,25 @@ public struct UploadPipeline: Sendable {
         return (format, mimeType, size)
     }
 
+    /// Saves the file as a card and returns its id.
     public func upload(_ item: UploadItem) async throws -> String {
-        let (format, mimeType, size) = try Self.validate(item)
-        var prepareArgs: AppArgs = [
-            "fileName": .string(item.fileName),
-            "fileType": .string(mimeType),
-            "fileSize": .number(size),
-            "cardType": .string(format.cardType),
-            "content": .string(item.fileName),
-        ]
-        if let metadata = item.additionalMetadata { prepareArgs["additionalMetadata"] = metadata }
-        let prepared = try await api.mutation(AppFunctions.uploadAndCreateCard, prepareArgs)
-        guard prepared.success, let key = prepared.uploadKey, let rawURL = prepared.uploadUrl,
-              let uploadURL = URL(string: rawURL)
-        else { throw TeakError.card(code: prepared.errorCode, message: prepared.error, fallback: tr("native.errors.prepareUpload")) }
+        let (_, mimeType, size) = try Self.validate(item)
+        let target = try await api.send(V1.createUpload(fileName: item.fileName, fileSize: size, mimeType: mimeType))
+        guard let uploadURL = URL(string: target.uploadUrl), ["https", "http"].contains(uploadURL.scheme ?? "")
+        else { throw TeakError(message: tr("native.errors.prepareUpload")) }
 
         let etag = try await put(item.fileURL, to: uploadURL, contentType: mimeType)
 
-        var finalizeArgs = prepareArgs
-        finalizeArgs["fileKey"] = .string(key)
-        if let etag { finalizeArgs["fileEtag"] = .string(etag) }
-        finalizeArgs["source"] = source
-        let finalized = try await api.action(AppFunctions.finalizeUploadedCard, finalizeArgs)
-        guard finalized.success, let cardId = finalized.cardId else {
-            throw TeakError.card(code: finalized.errorCode, message: finalized.error, fallback: tr("native.errors.createCard"))
-        }
+        var card: JSONObject = [
+            "fileKey": .string(target.fileKey),
+            "fileName": .string(item.fileName),
+            "fileSize": .number(size),
+            "mimeType": .string(mimeType),
+        ]
+        if let etag { card["fileEtag"] = .string(etag) }
+        let created = try await api.send(V1.createCard(card))
         ItemProviders.discard(item)
-        return cardId
+        return created.cardId
     }
 
     func put(_ file: URL, to url: URL, contentType: String) async throws -> String? {

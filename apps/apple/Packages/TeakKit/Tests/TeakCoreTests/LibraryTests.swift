@@ -90,9 +90,9 @@ struct TimeSearchRows: Decodable, Sendable {
     @Test func sendsOnlyTheFiltersThatAreOn() {
         #expect(LibraryQuery().searchArgs(now: tuesdayNoon) == [:])
         let filters = LibraryFilters(favoritesOnly: true, trashOnly: true, types: [.image, .link], hue: ColorHue("blue"))
-        #expect(LibraryQuery(filters: filters).searchArgs(now: tuesdayNoon) == [
-            "favoritesOnly": true, "showTrashOnly": true, "types": ["image", "link"], "hueFilters": ["blue"],
-        ])
+        #expect(LibraryQuery(filters: filters).searchArgs(now: tuesdayNoon) == QueryParams([
+            "favorited": ["true"], "trashed": ["true"], "type": ["image", "link"], "hue": ["blue"],
+        ]))
     }
 
     @Test func togglingATypeAddsThenRemovesIt() {
@@ -155,42 +155,38 @@ struct TimeSearchRows: Decodable, Sendable {
                      SearchTokens.classify("last week", now: tuesdayNoon, timeZone: newYork)],
             filters: LibraryFilters(hue: ColorHue("red")))
         let args = query.searchArgs(now: tuesdayNoon, timeZone: newYork)
-        #expect(args["hueFilters"] == ["red", "purple"])
-        #expect(args["styleFilters"] == ["retro"])
-        #expect(args["hexFilters"] == ["#FFFFFF"])
-        #expect(args["showTrashOnly"] == true)
-        #expect(args["types"] == ["video"])
-        #expect(args["searchQuery"] == "tag:travel poster")
-        guard case let .object(range)? = args["createdAtRange"], case let .number(start)? = range["start"] else {
-            Issue.record("Expected a date range")
-            return
-        }
+        #expect(args[all: "hue"] == ["red", "purple"])
+        #expect(args[all: "style"] == ["retro"])
+        #expect(args[all: "hex"] == ["#FFFFFF"])
+        #expect(args["trashed"] == "true")
+        #expect(args[all: "type"] == ["video"])
+        #expect(args["q"] == "tag:travel poster")
+        let start = try #require(args["createdAfter"].flatMap(Double.init))
+        let end = try #require(args["createdBefore"].flatMap(Double.init))
         #expect(day(start) == "2026-01-25")
+        #expect(end - start == 7 * 24 * 3600 * 1000 - 1, "createdBefore is the range's last moment")
     }
 
     @Test func aTypedDateFiltersByDateInsteadOfText() {
         let args = LibraryQuery(text: "last week").searchArgs(now: tuesdayNoon, timeZone: newYork)
-        #expect(args["searchQuery"] == nil)
-        #expect(args["createdAtRange"] != nil)
+        #expect(args["q"] == nil)
+        #expect(args["createdAfter"] != nil)
     }
 
     @Test func aDateBesideWordsKeepsTheWords() throws {
         let args = LibraryQuery(text: "figma last week").searchArgs(now: tuesdayNoon, timeZone: newYork)
-        #expect(args["searchQuery"] == "figma")
-        guard case let .object(range)? = args["createdAtRange"], case let .number(start)? = range["start"] else {
-            Issue.record("Expected a date range")
-            return
-        }
+        #expect(args["q"] == "figma")
+        let start = try #require(args["createdAfter"].flatMap(Double.init))
         #expect(day(start) == "2026-01-25")
-        #expect(LibraryQuery(text: "iphone 2024").searchArgs(now: tuesdayNoon, timeZone: newYork)["createdAtRange"] == nil)
+        #expect(LibraryQuery(text: "iphone 2024").searchArgs(now: tuesdayNoon, timeZone: newYork)["createdAfter"] == nil)
         let may = LibraryQuery(text: "things i may need").searchArgs(now: tuesdayNoon, timeZone: newYork)
-        #expect(may["createdAtRange"] == nil)
-        #expect(may["searchQuery"] == "things i may need")
+        #expect(may["createdAfter"] == nil)
+        #expect(may["q"] == "things i may need")
         #expect(SearchTokens.parse("things i may need", now: tuesdayNoon, timeZone: newYork).map(\.kind) == [.keyword])
         #expect(SearchTokens.parse("may type:link", now: tuesdayNoon, timeZone: newYork).map(\.kind) == [.keyword, .type])
         #expect(SearchTokens.parse("march", now: tuesdayNoon, timeZone: newYork).map(\.kind) == [.keyword])
         #expect(SearchTokens.parse("top 100 bad sites", now: tuesdayNoon, timeZone: newYork).map(\.kind) == [.keyword])
-        #expect(LibraryQuery(text: "-figma last week").searchArgs(now: tuesdayNoon, timeZone: newYork)["searchQuery"]
+        #expect(LibraryQuery(text: "-figma last week").searchArgs(now: tuesdayNoon, timeZone: newYork)["q"]
             == "-figma last week")
         #expect(LibraryQuery(text: "figma last week").smartFolderDropsFilters)
         #expect(!LibraryQuery(text: "figma").smartFolderDropsFilters)
@@ -201,10 +197,10 @@ struct TimeSearchRows: Decodable, Sendable {
         "-\"exact phrase\" notes", "(a OR b) c",
     ])
     func searchTextIsSentAsTyped(text: String) {
-        #expect(LibraryQuery(text: text).searchArgs(now: tuesdayNoon, timeZone: newYork)["searchQuery"] == .string(text))
+        #expect(LibraryQuery(text: text).searchArgs(now: tuesdayNoon, timeZone: newYork)["q"] == text)
         let tokens = SearchTokens.parse(text, now: tuesdayNoon, timeZone: newYork)
         #expect(tokens.map(\.kind) == [.keyword])
-        #expect(LibraryQuery(tokens: tokens).searchArgs(now: tuesdayNoon, timeZone: newYork)["searchQuery"] == .string(text))
+        #expect(LibraryQuery(tokens: tokens).searchArgs(now: tuesdayNoon, timeZone: newYork)["q"] == text)
     }
 
     @Test func returnLiftsOnlyFiltersWithTheirOwnArgument() {
@@ -218,7 +214,7 @@ struct TimeSearchRows: Decodable, Sendable {
 
     @Test func anOrBesideOtherWordsIsGrouped() {
         let query = LibraryQuery(text: "tag:fonts OR tag:type", tokens: [SearchTokens.parse("design")[0]])
-        #expect(query.searchArgs()["searchQuery"] == "design (tag:fonts OR tag:type)")
+        #expect(query.searchArgs()["q"] == "design (tag:fonts OR tag:type)")
         let folder = LibraryQuery(text: "a OR b", filters: LibraryFilters(types: [.link]))
         #expect(folder.smartFolderQuery == "type:link (a OR b)")
     }
@@ -269,7 +265,7 @@ struct TimeSearchRows: Decodable, Sendable {
     private func summary(_ type: CardType, aspectRatio: Double? = nil, compactUrl: String? = nil,
                          linkPreviewImageUrl: String? = nil, screenshotUrl: String? = nil,
                          thumbnailUrl: String? = nil) -> CardSummary {
-        CardSummary(id: "card", creationTime: 1, type: type, title: "Card", aspectRatio: aspectRatio,
+        CardSummary(id: "card", createdAt: 1, type: type, title: "Card", aspectRatio: aspectRatio,
                     thumbnailUrl: thumbnailUrl, compactUrl: compactUrl, screenshotUrl: screenshotUrl,
                     linkPreviewImageUrl: linkPreviewImageUrl)
     }

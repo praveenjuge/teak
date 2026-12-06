@@ -31,11 +31,11 @@ public enum LibrarySort: Hashable, Sendable {
 
     public var isShuffle: Bool { if case .shuffle = self { true } else { false } }
 
-    var args: AppArgs {
+    var args: QueryParams {
         switch self {
         case .newest: [:]
         case .oldest: ["sort": "oldest"]
-        case let .shuffle(seed): ["sort": "shuffle", "shuffleSeed": .number(seed)]
+        case let .shuffle(seed): ["sort": "shuffle", "shuffleSeed": String(seed)]
         }
     }
 }
@@ -430,15 +430,6 @@ public struct LibraryQuery: Hashable, Sendable {
         return !parsed.text.isEmpty || parsed.likeCardId != nil || parsed.mood != nil
     }
 
-    /// Arguments for `requestSemanticResults`, which warms the results the
-    /// paged search reads.
-    public func semanticArgs(now: Date = Date(), timeZone: TimeZone = .current) -> AppArgs? {
-        guard wantsSemanticResults, let words = searchText(now: now, timeZone: timeZone) else { return nil }
-        var args: AppArgs = ["searchQuery": .string(words)]
-        if let folder = filters.folder { args["folderId"] = .string(folder.id) }
-        return args
-    }
-
     private func searchParts(now: Date, timeZone: TimeZone) -> (words: String?, range: CreatedAtRange?) {
         var words: [String] = []
         var range: CreatedAtRange?
@@ -463,14 +454,15 @@ public struct LibraryQuery: Hashable, Sendable {
         return (joined.isEmpty ? nil : joined, range)
     }
 
-    public func searchArgs(now: Date = Date(), timeZone: TimeZone = .current) -> AppArgs {
+    /// The query `GET /v1/cards` reads this view with.
+    public func searchArgs(now: Date = Date(), timeZone: TimeZone = .current) -> QueryParams {
         let effective = effectiveFilters
         var args = sort.args
-        if effective.favoritesOnly { args["favoritesOnly"] = true }
-        if effective.trashOnly { args["showTrashOnly"] = true }
-        if effective.archivedOnly, !effective.trashOnly { args["showArchivedOnly"] = true }
-        if let folder = effective.folder { args["folderId"] = .string(folder.id) }
-        if !effective.types.isEmpty { args["types"] = .array(effective.types.map { .string($0.rawValue) }) }
+        if effective.favoritesOnly { args["favorited"] = "true" }
+        if effective.trashOnly { args["trashed"] = "true" }
+        if effective.archivedOnly, !effective.trashOnly { args["archived"] = "only" }
+        if let folder = effective.folder { args["folder"] = folder.id }
+        args[all: "type"] = effective.types.map(\.rawValue)
 
         var hues = filters.hue.map { [$0.id] } ?? []
         var styles: [String] = []
@@ -484,12 +476,20 @@ public struct LibraryQuery: Hashable, Sendable {
             }
         }
         let (words, range) = searchParts(now: now, timeZone: timeZone)
-        if !hues.isEmpty { args["hueFilters"] = .array(hues.map { .string($0) }) }
-        if !styles.isEmpty { args["styleFilters"] = .array(styles.map { .string($0) }) }
-        if !hexes.isEmpty { args["hexFilters"] = .array(hexes.map { .string($0) }) }
-        if let range { args["createdAtRange"] = ["start": .number(range.lowerBound), "end": .number(range.upperBound)] }
-        if let words { args["searchQuery"] = .string(words) }
+        args[all: "hue"] = hues
+        args[all: "style"] = styles
+        args[all: "hex"] = hexes
+        if let range {
+            // The range ends before its upper bound; `createdBefore` is the last moment in it.
+            args["createdAfter"] = Self.milliseconds(range.lowerBound)
+            args["createdBefore"] = Self.milliseconds(range.upperBound - 1)
+        }
+        if let words { args["q"] = words }
         return args
+    }
+
+    private static func milliseconds(_ value: Double) -> String {
+        String(Int64(value.rounded(.down)))
     }
 
     public var smartFolderQuery: String? {

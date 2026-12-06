@@ -29,9 +29,8 @@ final class FavoritesWidgetWriter {
             await clearing?.value
             while !Task.isCancelled {
                 do {
-                    for try await result in backend.subscribe(AppFunctions.searchCardSummaries,
-                                                              FavoritesSnapshot.searchArgs) {
-                        if await Self.save(result.page.page, to: container) {
+                    for try await page in backend.subscribe(V1.listCards(FavoritesSnapshot.searchArgs)) {
+                        if await Self.save(page.items, to: container) {
                             WidgetCenter.shared.reloadTimelines(ofKind: FavoritesSnapshot.widgetKind)
                         }
                     }

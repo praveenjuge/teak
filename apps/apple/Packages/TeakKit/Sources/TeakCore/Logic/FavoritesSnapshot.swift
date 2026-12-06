@@ -57,10 +57,10 @@ public struct FavoritesSnapshot: Codable, Equatable, Sendable {
     /// Arguments for the newest favorites, as the library's Favorites filter reads them. A live
     /// page keeps the end it first loaded with, so unfavoriting shrinks it rather than pulling
     /// in the next favorite: a full page leaves room for that, and for cards the snapshot skips.
-    public static var searchArgs: AppArgs {
-        var args = CardIndex.searchArgs("", limit: CardIndex.maxPageSize)
-        args["favoritesOnly"] = true
-        return args
+    public static var searchArgs: QueryParams {
+        var query = CardIndex.searchArgs("", limit: CardIndex.maxPageSize)
+        query["favorited"] = "true"
+        return query
     }
 
     public static func folder(in container: URL) -> URL {

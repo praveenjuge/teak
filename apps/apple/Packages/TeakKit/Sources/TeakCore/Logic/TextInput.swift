@@ -1,25 +1,18 @@
 import Foundation
 
-public enum CardSource {
-    public static let apple: JSONValue = "apple"
-    /// A save from the Share extension.
-    public static let shareIntent: JSONValue = "share_intent"
-}
-
 public struct TextCardInput: Hashable, Sendable {
     public let content: String
     public let type: CardType
     public let url: String?
 
-    public var createArgs: AppArgs { createArgs(source: CardSource.apple) }
-
-    public func createArgs(source: JSONValue) -> AppArgs {
-        var args: AppArgs = ["content": .string(content), "source": source]
+    /// The `POST /v1/cards` body. The app that saves it names itself in `Teak-Client`.
+    public var createBody: JSONObject {
+        var body: JSONObject = ["content": .string(content)]
         if type == .link, let url {
-            args["type"] = "link"
-            args["url"] = .string(url)
+            body["cardType"] = "link"
+            body["url"] = .string(url)
         }
-        return args
+        return body
     }
 }
 

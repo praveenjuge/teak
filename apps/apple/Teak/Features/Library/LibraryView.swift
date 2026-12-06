@@ -314,7 +314,7 @@ struct LibraryView: View {
             edit: { editing = CardRoute(id: $0.id, summary: $0) },
             export: { card in
                 Task {
-                    let full = try? await app.backend.query(AppFunctions.getCard, ["id": .string(card.id)])
+                    let full = try? await app.backend.send(V1.card(card.id))
                     guard let full, case let .file(url, name, _) = CardSheet.shareTarget(full) else {
                         return library.show(tr("native.card.failed.download"), isError: true)
                     }

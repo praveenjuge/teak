@@ -36,7 +36,6 @@ final class LibraryModel {
     private(set) var isEmptyingTrash = false
     private(set) var trashCount: TrashCount?
     private(set) var status: StatusMessage?
-    private(set) var semanticOutcome: String?
     private(set) var hasHiddenCards = false
 
     private var favoriteOverrides: [String: Bool] = [:]
@@ -46,9 +45,7 @@ final class LibraryModel {
     @ObservationIgnored private var typedText = ""
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var statusTask: Task<Void, Never>?
-    @ObservationIgnored private var semanticTask: Task<Void, Never>?
     @ObservationIgnored private var hiddenTask: Task<Void, Never>?
-    @ObservationIgnored private var isSemanticPending = false
     @ObservationIgnored private var reportedSearch: LibraryQuery?
 
     init(backend: TeakBackend, spotlight: SpotlightIndexer) {
@@ -109,7 +106,6 @@ final class LibraryModel {
         hiddenIds = []
         hasHiddenCards = false
         pager.load(query.searchArgs())
-        requestSemanticResults()
     }
 
     private func scheduleSearch() {
@@ -122,36 +118,23 @@ final class LibraryModel {
         }
     }
 
-    /// Asks the backend to rank cards by meaning, 300 ms after the search
-    /// settles. The paged search reads those results when they're ready; a
-    /// failure leaves the keyword results as they are.
-    private func requestSemanticResults() {
-        semanticTask?.cancel()
-        semanticOutcome = nil
-        isSemanticPending = false
-        guard let args = query.semanticArgs() else { return }
-        isSemanticPending = true
-        semanticTask = Task { [backend] in
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            let result = try? await backend.action(AppFunctions.requestSemanticResults, args)
-            guard !Task.isCancelled else { return }
-            semanticOutcome = result?.outcome
-            isSemanticPending = false
-            if !pager.isLoading { reportSearch() }
+    /// With `like:` or `mood:`: `pending` while the card is still being read, `anchor_unavailable` for a card
+    /// in Trash or not found.
+    var semanticOutcome: String? {
+        switch pager.similarity {
+        case "pending": "pending"
+        case "unavailable": "anchor_unavailable"
+        default: nil
         }
     }
 
     /// Sends `search_performed` once per search, as the web does, once its first
-    /// results are in. A keyword search that finds nothing waits for the cards
-    /// ranked by meaning. The search text is never sent.
+    /// results are in. The search text is never sent.
     private func reportSearch() {
         var search = query
         search.sort = .newest
         guard search.hasSearch else { return reportedSearch = nil }
-        guard search != reportedSearch, !pager.isLoading, pager.error == nil,
-              !(cards.isEmpty && isSemanticPending)
-        else { return }
+        guard search != reportedSearch, !pager.isLoading, pager.error == nil else { return }
         reportedSearch = search
         PostHogReporting.capture(event: "search_performed", ["zero_result": cards.isEmpty, "result_count": cards.count])
     }
@@ -160,9 +143,9 @@ final class LibraryModel {
         hiddenTask?.cancel()
         let query = query
         guard !query.hasSearch else { return hasHiddenCards = false }
-        var args: AppArgs = [:]
+        var args: QueryParams = [:]
         if let folder = query.filters.folder {
-            args["folderId"] = .string(folder.id)
+            args["folder"] = folder.id
         } else if query.filters.types.isEmpty, query.filters.hue == nil {
             args["view"] = query.isTrash ? "trash" : query.filters.archivedOnly ? "archive"
                 : query.filters.favoritesOnly ? "favorites" : "all"
@@ -170,7 +153,7 @@ final class LibraryModel {
             return hasHiddenCards = false
         }
         hiddenTask = Task { [backend] in
-            let hidden = (try? await backend.query(AppFunctions.viewHasHiddenCards, args)) ?? false
+            let hidden = (try? await backend.send(V1.hiddenCards(args))) ?? false
             guard !Task.isCancelled else { return }
             hasHiddenCards = hidden
         }
@@ -268,9 +251,7 @@ final class LibraryModel {
     func setFavorite(_ card: CardSummary, _ favorite: Bool) async -> Bool {
         favoriteOverrides[card.id] = favorite
         do {
-            let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, [
-                "cardId": .string(card.id), "field": "isFavorited", "value": .bool(favorite),
-            ])
+            _ = try await backend.send(V1.setFavorite(card.id, favorite))
             return true
         } catch {
             favoriteOverrides[card.id] = card.favorited
@@ -316,15 +297,15 @@ final class LibraryModel {
     }
 
     private func write(_ change: CardFieldChange, _ id: String) async throws {
-        let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, change.args(cardId: id))
+        _ = try await backend.send(change.request(cardId: id))
     }
 
-    /// Follows `cards:trashCount` while this view is Trash; the view runs it in a task keyed by `isTrash`.
+    /// Follows `GET /v1/trash/count` while this view is Trash; the view runs it in a task keyed by `isTrash`.
     func followTrashCount() async {
         trashCount = nil
         guard isTrash else { return }
         do {
-            for try await value in backend.subscribe(AppFunctions.trashCount) { trashCount = value }
+            for try await value in backend.subscribe(V1.trashCount) { trashCount = value }
         } catch {}
     }
 
@@ -338,7 +319,7 @@ final class LibraryModel {
         defer { isEmptyingTrash = false }
         let shown = cards.map(\.id)
         do {
-            let result = try await backend.mutation(AppFunctions.emptyTrash)
+            let result = try await backend.send(V1.emptyTrash)
             hiddenIds.formUnion(shown)
             show(EmptyTrash.done(result))
         } catch {
@@ -348,7 +329,7 @@ final class LibraryModel {
 
     func deleteForever(_ id: String) async -> Bool {
         await hide(id, success: tr("native.library.toast.deletedForever")) {
-            let _: AppVoid = try await self.backend.mutation(AppFunctions.permanentDeleteCard, ["id": .string(id)])
+            _ = try await self.backend.send(V1.deleteCard(id, permanent: true))
         }
     }
 
@@ -381,18 +362,13 @@ final class LibraryModel {
     }
 
     func updateArchive(_ id: String, _ archived: Bool) async throws {
-        let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField,
-                                                       ["cardId": .string(id), "field": archived ? "archive" : "unarchive"])
+        _ = try await backend.send(V1.setArchived(id, archived))
     }
 
     func refreshDetails(_ id: String) async {
         do {
-            let result = try await backend.mutation(AppFunctions.reprocessCard, ["cardId": .string(id)])
-            if result.isQueued {
-                show(tr("native.card.notice.refreshing"))
-            } else {
-                show(result.message ?? tr("native.card.failed.refresh"), isError: true)
-            }
+            _ = try await backend.send(V1.refreshCard(id))
+            show(tr("native.card.notice.refreshing"))
         } catch {
             show(tr("native.card.failed.refresh"), isError: true)
         }
@@ -483,13 +459,10 @@ final class LibraryModel {
         var updated: [String] = []
         var failed: [String] = []
         for chunk in BulkCardAction.chunks(ids) {
-            var args: AppArgs = ["cardIds": .array(chunk.map(JSONValue.string)), "action": .string(action.rawValue)]
-            if !tags.isEmpty { args["tags"] = .array(tags.map(JSONValue.string)) }
-            if let folder { args["folderId"] = .string(folder.id) }
             do {
-                let result = try await backend.mutation(AppFunctions.bulkUpdateCards, args)
-                updated += result.updatedIds
-                failed += result.failedIds
+                let (done, notDone) = try await Self.send(action, chunk, tags: tags, folder: folder, backend: backend)
+                updated += done
+                failed += notDone
             } catch {
                 failed += chunk
             }
@@ -501,6 +474,24 @@ final class LibraryModel {
         return (updated, failed)
     }
 
+    /// One chunk of a bulk change: cards go into a folder through the folder, the rest through `POST /v1/cards/bulk`.
+    private static func send(_ action: BulkCardAction, _ ids: [String], tags: [String], folder: Folder?,
+                             backend: TeakBackend) async throws -> (updated: [String], failed: [String]) {
+        if action == .addToFolder, let folder {
+            let result = try await backend.send(V1.addCards(ids, to: folder.id))
+            return (result.updatedIds, result.failedIds)
+        }
+        let operation = action == .unfavorite ? "favorite" : action.rawValue
+        let items: [JSONObject] = ids.map { id in
+            var item: JSONObject = ["cardId": .string(id)]
+            if action == .favorite || action == .unfavorite { item["isFavorited"] = .bool(action == .favorite) }
+            if !tags.isEmpty { item["tags"] = .array(tags.map(JSONValue.string)) }
+            return item
+        }
+        let result = try await backend.send(V1.bulk(operation, items))
+        return (result.updatedIds, result.failedIds)
+    }
+
     func deleteSelectedForever() async {
         let chosen = selectedCards
         guard !chosen.isEmpty, !isRunningBulkAction else { return }
@@ -510,7 +501,7 @@ final class LibraryModel {
         for card in chosen {
             hiddenIds.insert(card.id)
             do {
-                let _: AppVoid = try await backend.mutation(AppFunctions.permanentDeleteCard, ["id": .string(card.id)])
+                _ = try await backend.send(V1.deleteCard(card.id, permanent: true))
             } catch {
                 failed += 1
                 hiddenIds.remove(card.id)

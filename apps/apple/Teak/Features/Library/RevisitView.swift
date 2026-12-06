@@ -19,7 +19,7 @@ final class RevisitModel {
 
     @ObservationIgnored private let backend: TeakBackend
     @ObservationIgnored private let library: LibraryModel
-    @ObservationIgnored private var args: AppArgs
+    @ObservationIgnored private var args: QueryParams
     @ObservationIgnored private var cursor: String?
     @ObservationIgnored private var seed = ShuffleSeed.next(after: nil)
     @ObservationIgnored private var history: [(id: String, archived: Bool)] = []
@@ -52,17 +52,17 @@ final class RevisitModel {
         failed = false
         var query = args
         query["sort"] = "shuffle"
-        query["shuffleSeed"] = .number(seed)
+        query["shuffleSeed"] = String(seed)
         do {
             var dealt: [CardSummary] = []
             var done = false
             while dealt.count < Self.deckSize, !done {
-                query["paginationOpts"] = ["numItems": .number(Self.deckSize - dealt.count),
-                                           "cursor": cursor.map(JSONValue.string) ?? .null]
-                let result = try await backend.query(AppFunctions.searchCardSummaries, query)
-                dealt += result.page.page.filter { card in !dealt.contains { $0.id == card.id } }
-                cursor = result.page.continueCursor
-                done = result.page.isDone || cursor == nil
+                query["limit"] = String(Self.deckSize - dealt.count)
+                query["cursor"] = cursor
+                let page = try await backend.send(V1.listCards(query))
+                dealt += page.items.filter { card in !dealt.contains { $0.id == card.id } }
+                cursor = page.nextCursor
+                done = page.isDone || cursor == nil
             }
             cards = Array(dealt.prefix(Self.deckSize))
             isExhausted = done
@@ -308,7 +308,7 @@ struct RevisitView: View {
     }
 
     private func caption(_ card: CardSummary) -> some View {
-        let saved = Date(timeIntervalSince1970: card.creationTime / 1000)
+        let saved = Date(timeIntervalSince1970: card.createdAt / 1000)
             .formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppLanguage.locale))
         return Label(tr("native.revisit.caption", card.type.label, saved), systemImage: card.type.symbol)
             .font(.allo(.footnote))

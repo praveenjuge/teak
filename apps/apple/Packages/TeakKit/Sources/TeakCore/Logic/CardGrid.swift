@@ -120,18 +120,19 @@ public enum CardFieldChange: Hashable, Sendable {
     case moveToTrash
     case restore
 
-    public func args(cardId: String) -> AppArgs {
+    /// The `/v1` call that makes the change.
+    public func request(cardId: String) -> APIRequest<NoContent> {
         switch self {
-        case let .content(value): ["cardId": .string(cardId), "field": "content", "value": .string(value)]
-        case let .notes(value): ["cardId": .string(cardId), "field": "notes", "value": value.map(JSONValue.string) ?? .null]
-        case let .tags(value): ["cardId": .string(cardId), "field": "tags", "value": .array(value.map(JSONValue.string))]
-        case let .removeAiTag(tag): ["cardId": .string(cardId), "field": "removeAiTag", "tagToRemove": .string(tag)]
-        case let .metadataTitle(value): ["cardId": .string(cardId), "field": "metadataTitle", "value": .string(value)]
-        case let .url(value): ["cardId": .string(cardId), "field": "url", "value": .string(value)]
-        case let .addColor(hex): ["cardId": .string(cardId), "field": "addColor", "value": .string(hex)]
-        case let .removeColor(hex): ["cardId": .string(cardId), "field": "removeColor", "value": .string(hex)]
-        case .moveToTrash: ["cardId": .string(cardId), "field": "delete"]
-        case .restore: ["cardId": .string(cardId), "field": "restore"]
+        case let .content(value): V1.updateCard(cardId, ["content": .string(value)])
+        case let .notes(value): V1.updateCard(cardId, ["notes": value.map(JSONValue.string) ?? .null])
+        case let .tags(value): V1.updateCard(cardId, ["tags": .array(value.map(JSONValue.string))])
+        case let .removeAiTag(tag): V1.updateCard(cardId, ["removeAiTags": [.string(tag)]])
+        case let .metadataTitle(value): V1.updateCard(cardId, ["metadataTitle": .string(value)])
+        case let .url(value): V1.updateCard(cardId, ["url": .string(value)])
+        case let .addColor(hex): V1.updateCard(cardId, ["addColors": [.string(hex)]])
+        case let .removeColor(hex): V1.updateCard(cardId, ["removeColors": [.string(hex)]])
+        case .moveToTrash: V1.deleteCard(cardId)
+        case .restore: V1.restoreCard(cardId)
         }
     }
 }

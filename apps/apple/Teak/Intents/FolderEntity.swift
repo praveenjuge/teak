@@ -42,7 +42,7 @@ struct FolderEntityQuery: EntityStringQuery {
     }
 
     private func folders() async throws -> [Folder] {
-        try await IntentSession.http().query(AppFunctions.listFolders)
+        try await IntentSession.http().send(V1.folders)
     }
 }
 
@@ -68,9 +68,7 @@ struct AddToFolderIntent: AppIntent {
         var updated = 0
         var failed = 0
         for chunk in BulkCardAction.chunks(ids) {
-            let result = try await http.mutation(AppFunctions.addCardsToFolder, [
-                "folderId": .string(folder.id), "cardIds": .array(chunk.map(JSONValue.string)),
-            ])
+            let result = try await http.send(V1.addCards(chunk, to: folder.id))
             updated += result.updatedIds.count
             failed += result.failedIds.count
         }

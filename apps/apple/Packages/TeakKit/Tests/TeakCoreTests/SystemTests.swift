@@ -7,7 +7,7 @@ private let cardId = "k57a3b9cd0e1f2g3h4j5m6n7p8q9r0s1"
 private func summary(_ id: String = cardId, type: CardType = .link, title: String = "Card", previewText: String? = nil,
                      url: String? = nil, archived: Bool? = nil, created: Double = 1,
                      linkPreviewImageUrl: String? = nil) -> CardSummary {
-    CardSummary(id: id, creationTime: created, type: type, title: title, previewText: previewText, url: url,
+    CardSummary(id: id, createdAt: created, type: type, title: title, previewText: previewText, url: url,
                 linkPreviewImageUrl: linkPreviewImageUrl, isArchived: archived)
 }
 
@@ -81,8 +81,8 @@ private func summary(_ id: String = cardId, type: CardType = .link, title: Strin
     }
 
     @Test func asksForTheNewestFavoritesOnly() {
-        #expect(FavoritesSnapshot.searchArgs["favoritesOnly"] == true)
-        #expect(FavoritesSnapshot.searchArgs["searchQuery"] == nil)
+        #expect(FavoritesSnapshot.searchArgs["favorited"] == "true")
+        #expect(FavoritesSnapshot.searchArgs["q"] == nil)
     }
 }
 
@@ -132,14 +132,10 @@ private func summary(_ id: String = cardId, type: CardType = .link, title: Strin
     }
 
     @Test func titlesWholeCardsAsTheBackendDoes() {
-        let preview = LinkPreview(status: "success", title: "Preview title")
-        #expect(IndexedCard(Card(id: cardId, type: .link, url: "https://example.com", metadataTitle: "Typed",
-                                 metadata: CardMetadata(linkPreview: preview), metadataTitleEdited: true))?.title == "Typed")
-        #expect(IndexedCard(Card(id: cardId, type: .link, url: "https://example.com", metadataTitle: "Fetched",
-                                 metadata: CardMetadata(linkPreview: preview)))?.title == "Preview title")
-        #expect(IndexedCard(Card(id: cardId, type: .link, url: "https://www.example.com/x"))?.title == "example.com")
-        #expect(IndexedCard(Card(id: cardId, type: .text,
-                                 content: "See [[Plan|teak:\(cardId)]] today\nmore"))?.title == "See Plan today")
+        #expect(IndexedCard(Card(id: cardId, type: .link, title: "Typed", url: "https://example.com",
+                                 metadataTitle: "Fetched"))?.title == "Typed")
+        #expect(IndexedCard(Card(id: cardId, type: .text, title: "See Plan today",
+                                 content: "See [[Plan|teak:\(cardId)]] today\nmore"))?.previewText == "See Plan today\nmore")
         #expect(IndexedCard(Card(id: cardId, type: .audio, content: "ignored", aiTranscript: "Spoken words"))?
             .previewText == "Spoken words")
         #expect(IndexedCard(Card(id: cardId, type: .image))?.title == "Image")
@@ -166,11 +162,12 @@ private func summary(_ id: String = cardId, type: CardType = .link, title: Strin
 
     @Test func sendsTheSearchAsTyped() {
         let args = CardIndex.searchArgs("type:link  #design")
-        #expect(args["searchQuery"] == .string("type:link  #design"))
-        #expect(args["showArchivedOnly"] == nil)
-        #expect(args["paginationOpts"] == ["numItems": .number(20), "cursor": .null])
-        #expect(CardIndex.searchArgs("  ")["searchQuery"] == nil)
-        #expect(CardIndex.searchArgs("x", archivedOnly: true)["showArchivedOnly"] == true)
+        #expect(args["q"] == "type:link  #design")
+        #expect(args["archived"] == nil)
+        #expect(args["limit"] == "20")
+        #expect(args["cursor"] == nil)
+        #expect(CardIndex.searchArgs("  ")["q"] == nil)
+        #expect(CardIndex.searchArgs("x", archivedOnly: true)["archived"] == "only")
     }
 
     @Test func searchResultsAddArchivedCardsOnlyWhenAsked() {

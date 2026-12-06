@@ -6,9 +6,9 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
                   tags: [String]? = nil, aiTags: [String]? = nil, colors: [CardColor]? = nil,
                   file: FileMetadata? = nil, fileUrl: String? = nil, thumbnailUrl: String? = nil,
                   detailUrl: String? = nil, metadataTitle: String? = nil, description: String? = nil) -> Card {
-    Card(id: "card1", creationTime: 1_782_000_000_000, type: type, content: content, url: url, notes: notes,
+    Card(id: "card1", type: type, content: content, url: url, notes: notes,
          tags: tags, aiTags: aiTags, metadataTitle: metadataTitle, metadataDescription: description,
-         colors: colors, fileMetadata: file, fileUrl: fileUrl, detailUrl: detailUrl, thumbnailUrl: thumbnailUrl)
+         createdAt: 1_782_000_000_000, colors: colors, fileMetadata: file, fileUrl: fileUrl, detailUrl: detailUrl, thumbnailUrl: thumbnailUrl)
 }
 
 @Suite(.english) struct CardSheetTests {
@@ -154,9 +154,9 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
         let draft = CardEditDraft(editableContent: "Rewritten", notes: "  ", tags: ["keep", "new"], aiTags: ["Design"])
         #expect(CardEdit.changes(from: original, to: draft)
             == [.content("Rewritten"), .notes(nil), .tags(["keep", "new"]), .removeAiTag("Color")])
-        #expect(CardFieldChange.notes(nil).args(cardId: "c") == ["cardId": "c", "field": "notes", "value": nil])
-        #expect(CardFieldChange.removeAiTag("Color").args(cardId: "c")
-            == ["cardId": "c", "field": "removeAiTag", "tagToRemove": "Color"])
+        #expect(CardFieldChange.notes(nil).request(cardId: "c") == V1.updateCard("c", ["notes": nil]))
+        #expect(CardFieldChange.removeAiTag("Color").request(cardId: "c") == V1.updateCard("c", ["removeAiTags": ["Color"]]))
+        #expect(V1.updateCard("c", [:]).method == "PATCH" && V1.updateCard("c", [:]).path == "v1/cards/c")
     }
 
     @Test func teakTagsThatArriveWhileEditingJoinTheDraftKeepingRemovals() {
@@ -204,7 +204,7 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     @Test func keepingASuggestedTagWritesTheTagsPlusIt() {
         let keep = CardEdit.keeping("macro", tags: ["flowers"])
         #expect(keep == .tags(["flowers", "macro"]))
-        #expect(keep?.args(cardId: "c") == ["cardId": "c", "field": "tags", "value": ["flowers", "macro"]])
+        #expect(keep?.request(cardId: "c") == V1.updateCard("c", ["tags": ["flowers", "macro"]]))
         #expect(CardEdit.keeping("Macro", tags: ["macro"]) == nil)
     }
 
@@ -215,24 +215,25 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     }
 
     @Test func undoAfterTrashRestoresTheCard() {
-        #expect(CardFieldChange.moveToTrash.args(cardId: "c") == ["cardId": "c", "field": "delete"])
-        #expect(CardFieldChange.restore.args(cardId: "c") == ["cardId": "c", "field": "restore"])
+        #expect(CardFieldChange.moveToTrash.request(cardId: "c") == APIRequest<NoContent>("DELETE", "v1/cards/c"))
+        #expect(CardFieldChange.restore.request(cardId: "c") == APIRequest<NoContent>("POST", "v1/cards/c/restore"))
     }
 
     @Test func savesATypedLinkTitleUnlessBlankOrUnchanged() {
         let change = CardEdit.titleChange("  Field notes ", current: "Example")
         #expect(change == .metadataTitle("Field notes"))
-        #expect(change?.args(cardId: "c") == ["cardId": "c", "field": "metadataTitle", "value": "Field notes"])
+        #expect(change?.request(cardId: "c") == V1.updateCard("c", ["metadataTitle": "Field notes"]))
         #expect(CardEdit.titleChange("   ", current: "Example") == nil)
         #expect(CardEdit.titleChange("Example ", current: "Example") == nil)
     }
 
-    @Test func showsATypedLinkTitleBeforeThePagesOwn() {
-        var link = card(.link, url: "https://example.com", metadataTitle: "Typed")
-        link.metadata = CardMetadata(linkPreview: LinkPreview(status: "success", title: "From the page"))
-        #expect(CardSheet.linkTitle(link) == "From the page")
-        link.metadataTitleEdited = true
+    @Test func showsTheTitleTheServerGaveTheLink() {
+        var link = card(.link, url: "https://www.example.com/a", metadataTitle: "Fetched")
+        #expect(CardSheet.linkTitle(link) == "Fetched")
+        link.title = "Typed"
         #expect(CardSheet.linkTitle(link) == "Typed")
+        link.title = " "
+        #expect(CardSheet.linkTitle(link) == "example.com")
     }
 }
 
@@ -293,10 +294,9 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     }
 
     @Test func sendsOneHexCodePerEdit() {
-        #expect(CardFieldChange.addColor("#FF5500").args(cardId: "c")
-            == ["cardId": "c", "field": "addColor", "value": "#FF5500"])
-        #expect(CardFieldChange.removeColor("#FF5500").args(cardId: "c")
-            == ["cardId": "c", "field": "removeColor", "value": "#FF5500"])
+        #expect(CardFieldChange.addColor("#FF5500").request(cardId: "c") == V1.updateCard("c", ["addColors": ["#FF5500"]]))
+        #expect(CardFieldChange.removeColor("#FF5500").request(cardId: "c")
+            == V1.updateCard("c", ["removeColors": ["#FF5500"]]))
     }
 }
 
@@ -319,7 +319,7 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     @Test func savesANewAddressTrimmed() {
         let change = LinkEdit.change("  https://example.org/new ", current: "https://example.com")
         #expect(change == .url("https://example.org/new"))
-        #expect(change?.args(cardId: "c") == ["cardId": "c", "field": "url", "value": "https://example.org/new"])
+        #expect(change?.request(cardId: "c") == V1.updateCard("c", ["url": "https://example.org/new"]))
         #expect(LinkEdit.change("https://example.com", current: "https://example.com") == nil)
     }
 }
@@ -378,13 +378,12 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
         let content = "\u{FEFF}  # Mobile\r\n\r\n- [ ] task  \n"
         let resolved = LinkDetection.resolve(content)
         #expect(resolved == TextCardInput(content: content, type: .text, url: nil))
-        #expect(resolved.createArgs == ["content": .string(content), "source": "apple"])
+        #expect(resolved.createBody == ["content": .string(content)])
     }
 
     @Test func savesAURLAsALinkCard() {
         let resolved = LinkDetection.resolve("https://example.com")
-        #expect(resolved.createArgs == ["content": "https://example.com", "type": "link", "url": "https://example.com",
-                                        "source": "apple"])
+        #expect(resolved.createBody == ["content": "https://example.com", "cardType": "link", "url": "https://example.com"])
         #expect(LinkDetection.resolve("see https://example.com/a?b=1 later").url == "https://example.com/a?b=1")
         #expect(LinkDetection.resolve("ftp://example.com").type == .text)
         #expect(LinkDetection.resolve("Read this: https://example.com/post.").url == "https://example.com/post")
@@ -433,23 +432,20 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
     @Test func decodesACardMarkedDoneInACategoryItDoesNotKnow() throws {
         let json = """
         {
-          "_id": "card_1",
-          "_creationTime": 1782000000000,
+          "id": "card_1",
+          "createdAt": 1782000000000,
           "type": "link",
+          "title": "Game",
           "content": "https://example.com/game",
           "url": "https://example.com/game",
           "completedAt": 1782000500000,
-          "metadata": {
-            "linkCategory": {
-              "category": "a-category-from-the-future",
-              "fetchedAt": 1,
-              "sourceUrl": "https://example.com/game"
-            }
-          }
+          "linkCategory": "a-category-from-the-future"
         }
         """
         let card = try JSONDecoder().decode(Card.self, from: Data(json.utf8))
         #expect(card.id == "card_1")
+        #expect(card.createdAt == 1782000000000)
+        #expect(card.title == "Game")
         #expect(card.metadata?.linkCategory?.category == "a-category-from-the-future")
     }
 }

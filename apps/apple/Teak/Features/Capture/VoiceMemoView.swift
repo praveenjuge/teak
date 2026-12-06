@@ -54,7 +54,6 @@ final class VoiceRecorder {
 
     func stop() -> UploadItem? {
         timer?.cancel()
-        let duration = recorder?.isRecording == true ? recorder?.currentTime ?? elapsed : elapsed
         recorder?.stop()
         recorder = nil
         isRecording = false
@@ -67,7 +66,6 @@ final class VoiceRecorder {
         self.fileURL = nil
         var item = ItemProviders.item(for: fileURL)
         item.mimeType = "audio/mp4"
-        item.duration = duration > 0 ? duration : nil
         return item
     }
 

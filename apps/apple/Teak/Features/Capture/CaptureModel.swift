@@ -1,12 +1,9 @@
-import AVFoundation
 import CoreTransferable
 import Foundation
-import ImageIO
 import Observation
 import PhotosUI
 import SwiftUI
 import TeakCore
-import UniformTypeIdentifiers
 
 @MainActor @Observable
 final class CaptureModel {
@@ -61,7 +58,7 @@ final class CaptureModel {
         defer { isSavingText = false }
         do {
             let input = LinkDetection.resolve(raw)
-            let id = try await backend.mutation(AppFunctions.createCard, input.createArgs)
+            let id = try await backend.send(V1.createCard(input.createBody)).cardId
             saved(input.type == .link ? tr("native.capture.linkSaved") : tr("native.capture.noteSaved"))
             return .success(id)
         } catch let error as TeakError where error.isCardLimit {
@@ -212,24 +209,6 @@ final class CaptureModel {
     static func describe(_ url: URL, mimeType: String? = nil) async -> UploadItem {
         var item = ItemProviders.item(for: url)
         if let mimeType { item.mimeType = mimeType }
-        let type = UTType(filenameExtension: url.pathExtension)
-        if type?.conforms(to: .image) == true,
-           let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
-            item.width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue
-            item.height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue
-        } else if type?.conforms(to: .audiovisualContent) == true {
-            let asset = AVURLAsset(url: url)
-            if let duration = try? await asset.load(.duration), duration.seconds.isFinite {
-                item.duration = duration.seconds
-            }
-            if let track = try? await asset.loadTracks(withMediaType: .video).first,
-               let size = try? await track.load(.naturalSize), let transform = try? await track.load(.preferredTransform) {
-                let rect = CGRect(origin: .zero, size: size).applying(transform)
-                item.width = abs(rect.width)
-                item.height = abs(rect.height)
-            }
-        }
         return item
     }
 }

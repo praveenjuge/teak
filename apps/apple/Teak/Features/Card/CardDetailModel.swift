@@ -44,7 +44,7 @@ final class CardDetailModel {
             var failures = 0
             while !Task.isCancelled {
                 do {
-                    for try await value in backend.subscribe(AppFunctions.getCard, ["id": .string(id)]) {
+                    for try await value in backend.subscribe(V1.card(id)) {
                         card = value
                         isLoading = false
                         if reportsOpen, let value {
@@ -97,7 +97,7 @@ final class CardDetailModel {
         taskSaves += 1
         defer { taskSaves -= 1 }
         do {
-            try await update(["field": "content", "value": .string(next)])
+            try await write(.content(next))
             if taskSaves == 1, self.card?.content == contentOverride { contentOverride = nil }
         } catch {
             contentOverride = nil
@@ -109,7 +109,7 @@ final class CardDetailModel {
         if backlinksTask == nil, card != nil {
             backlinksTask = Task {
                 do {
-                    for try await value in backend.subscribe(AppFunctions.getCardBacklinks, ["cardId": .string(id)]) {
+                    for try await value in backend.subscribe(V1.backlinks(id)) {
                         backlinks = value
                     }
                 } catch {}
@@ -122,8 +122,7 @@ final class CardDetailModel {
         guard !ids.isEmpty else { return linkTargets = [:] }
         linksTask = Task {
             do {
-                for try await targets in backend.subscribe(AppFunctions.getCardLinkTargets,
-                                                           ["cardIds": .array(ids.map(JSONValue.string))]) {
+                for try await targets in backend.subscribe(V1.linkTargets(ids)) {
                     linkTargets = Dictionary(targets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 }
             } catch {}
@@ -150,7 +149,7 @@ final class CardDetailModel {
         doneOverride = next
         message = nil
         do {
-            try await update(["field": next ? "done" : "undone"])
+            _ = try await backend.send(V1.setDone(id, next))
             show(LinkDone.toast(card?.linkCategoryName, done: next))
             return true
         } catch {
@@ -162,7 +161,7 @@ final class CardDetailModel {
 
     func setArchived(_ archived: Bool) async -> Bool {
         await perform(archived ? tr("native.card.failed.archive") : tr("native.card.failed.unarchive")) {
-            try await self.update(["field": archived ? "archive" : "unarchive"])
+            _ = try await self.backend.send(V1.setArchived(self.id, archived))
         }
     }
 
@@ -171,26 +170,18 @@ final class CardDetailModel {
         defer { isRefreshing = false }
         message = nil
         do {
-            let result = try await backend.mutation(AppFunctions.reprocessCard, ["cardId": .string(id)])
-            if result.isQueued {
-                show(tr("native.card.notice.refreshing"))
-            } else {
-                message = result.message ?? tr("native.card.failed.refresh")
-            }
+            _ = try await backend.send(V1.refreshCard(id))
+            show(tr("native.card.notice.refreshing"))
         } catch {
             message = tr("native.card.failed.refresh")
         }
-    }
-
-    private func update(_ args: AppArgs) async throws {
-        let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, args.merging(["cardId": .string(id)]) { $1 })
     }
 
     func toggleFavorite() async -> Bool {
         let next = !isFavorited
         favoriteOverride = next
         do {
-            try await update(["field": "isFavorited", "value": .bool(next)])
+            _ = try await backend.send(V1.setFavorite(id, next))
             return true
         } catch {
             favoriteOverride = !next
@@ -208,7 +199,7 @@ final class CardDetailModel {
     }
 
     private func write(_ change: CardFieldChange) async throws {
-        let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, change.args(cardId: id))
+        _ = try await backend.send(change.request(cardId: id))
     }
 
     func saveTitle(_ input: String) async {
@@ -297,7 +288,7 @@ final class CardDetailModel {
 
     func deleteForever() async -> Bool {
         await perform(tr("native.card.failed.delete")) {
-            let _: AppVoid = try await self.backend.mutation(AppFunctions.permanentDeleteCard, ["id": .string(self.id)])
+            _ = try await self.backend.send(V1.deleteCard(self.id, permanent: true))
         }
     }
 
@@ -305,7 +296,7 @@ final class CardDetailModel {
         isSaving = true
         defer { isSaving = false }
         for change in changes {
-            let _: AppVoid = try await backend.mutation(AppFunctions.updateCardField, change.args(cardId: id))
+            _ = try await backend.send(change.request(cardId: id))
         }
     }
 

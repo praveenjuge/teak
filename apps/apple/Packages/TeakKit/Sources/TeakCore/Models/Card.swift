@@ -60,9 +60,11 @@ public enum CardType: String, CaseIterable, Codable, Sendable, Identifiable, Has
     }
 }
 
+/// A card as a library page lists it (`GET /v1/cards` with `include=metadata,processing`): what its tile shows.
 public struct CardSummary: Decodable, Sendable, Identifiable, Hashable {
     public let id: String
-    public let creationTime: Double
+    /// When the card was first saved, in milliseconds since 1970.
+    public let createdAt: Double
     public let type: CardType
     public var title: String
     public var previewText: String?
@@ -82,19 +84,19 @@ public struct CardSummary: Decodable, Sendable, Identifiable, Hashable {
     public var linkPrice: LinkPrice?
 
     enum CodingKeys: String, CodingKey {
-        case id = "_id", creationTime = "_creationTime", type, title, previewText, url, fileName,
-             isFavorited, colors, aspectRatio, thumbnailUrl, compactUrl, placeholderUrl,
-             screenshotUrl, linkPreviewImageUrl, isArchived, completedAt, linkCategory, linkPrice
+        case id, createdAt, type, title, previewText, url, fileName, isFavorited, colors, aspectRatio, thumbnailUrl,
+             compactUrl, placeholderUrl, screenshotUrl, linkPreviewImageUrl, isArchived, completedAt, linkCategory,
+             linkPrice
     }
 
-    public init(id: String, creationTime: Double, type: CardType, title: String, previewText: String? = nil,
+    public init(id: String, createdAt: Double, type: CardType, title: String, previewText: String? = nil,
                 url: String? = nil, fileName: String? = nil, isFavorited: Bool? = nil, colors: [String]? = nil,
                 aspectRatio: Double? = nil, thumbnailUrl: String? = nil, compactUrl: String? = nil,
                 placeholderUrl: String? = nil, screenshotUrl: String? = nil, linkPreviewImageUrl: String? = nil,
                 isArchived: Bool? = nil, completedAt: Double? = nil, linkCategory: String? = nil,
                 linkPrice: LinkPrice? = nil) {
         self.id = id
-        self.creationTime = creationTime
+        self.createdAt = createdAt
         self.type = type
         self.title = title
         self.previewText = previewText
@@ -114,36 +116,59 @@ public struct CardSummary: Decodable, Sendable, Identifiable, Hashable {
         self.linkPrice = linkPrice
     }
 
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        createdAt = try c.decode(Double.self, forKey: .createdAt)
+        type = try c.decode(CardType.self, forKey: .type)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? type.label
+        previewText = try c.decodeIfPresent(String.self, forKey: .previewText)
+        url = try c.decodeIfPresent(String.self, forKey: .url)
+        fileName = try c.decodeIfPresent(String.self, forKey: .fileName)
+        isFavorited = try c.decodeIfPresent(Bool.self, forKey: .isFavorited)
+        let swatches = try c.decodeIfPresent([CardColor].self, forKey: .colors)?.map(\.hex)
+        colors = swatches?.isEmpty == false ? swatches : nil
+        aspectRatio = try c.decodeIfPresent(Double.self, forKey: .aspectRatio)
+        thumbnailUrl = try c.decodeIfPresent(String.self, forKey: .thumbnailUrl)
+        compactUrl = try c.decodeIfPresent(String.self, forKey: .compactUrl)
+        placeholderUrl = try c.decodeIfPresent(String.self, forKey: .placeholderUrl)
+        screenshotUrl = try c.decodeIfPresent(String.self, forKey: .screenshotUrl)
+        linkPreviewImageUrl = try c.decodeIfPresent(String.self, forKey: .linkPreviewImageUrl)
+        isArchived = try c.decodeIfPresent(Bool.self, forKey: .isArchived)
+        completedAt = try c.decodeIfPresent(Double.self, forKey: .completedAt)
+        linkCategory = try c.decodeIfPresent(String.self, forKey: .linkCategory)
+        linkPrice = try c.decodeIfPresent(LinkPrice.self, forKey: .linkPrice)
+    }
+
     public var favorited: Bool { isFavorited == true }
     public var archived: Bool { isArchived == true }
     public var isDone: Bool { completedAt != nil }
 }
 
-public struct CardSummaryPage: Decodable, Sendable {
-    public let page: [CardSummary]
-    public let isDone: Bool
-    public let continueCursor: String?
+/// One page of `GET /v1/cards`: its cards, and the cursor that continues after them.
+public struct CardPage: Decodable, Sendable {
+    public let items: [CardSummary]
+    public let nextCursor: String?
+    /// With `like:` or `mood:`: `ok`, `pending` while the card is still being read, or `unavailable`.
+    public let similarity: String?
 
-    public init(page: [CardSummary], isDone: Bool, continueCursor: String?) {
-        self.page = page
-        self.isDone = isDone
-        self.continueCursor = continueCursor
+    public init(items: [CardSummary], nextCursor: String?, similarity: String? = nil) {
+        self.items = items
+        self.nextCursor = nextCursor
+        self.similarity = similarity
     }
-}
 
-public struct CardSummaryPageResult: Decodable, Sendable {
-    public let page: CardSummaryPage
-    public let splitCursor: String?
-    public let pageStatus: String?
-
-    enum CodingKeys: String, CodingKey { case splitCursor, pageStatus }
+    enum CodingKeys: String, CodingKey { case items, pageInfo, similarity }
+    struct PageInfo: Decodable { let nextCursor: String? }
 
     public init(from decoder: any Decoder) throws {
-        page = try CardSummaryPage(from: decoder)
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        splitCursor = try container.decodeIfPresent(String.self, forKey: .splitCursor)
-        pageStatus = try container.decodeIfPresent(String.self, forKey: .pageStatus)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        items = try c.decode([CardSummary].self, forKey: .items)
+        nextCursor = try c.decodeIfPresent(PageInfo.self, forKey: .pageInfo)?.nextCursor
+        similarity = try c.decodeIfPresent(String.self, forKey: .similarity)
     }
+
+    public var isDone: Bool { nextCursor == nil }
 }
 
 public struct CardColor: Codable, Sendable, Hashable {
@@ -279,10 +304,13 @@ public struct LinkPreviewMedia: Codable, Sendable, Hashable {
     }
 }
 
+/// A card read whole (`GET /v1/cards/{cardId}`). Its file and link facts come flat in the answer
+/// (`fileName`, `linkPreviewTitle`…) and are kept here as the file's and the link's own.
 public struct Card: Decodable, Sendable, Identifiable, Hashable {
     public let id: String
-    public let creationTime: Double
     public let type: CardType
+    /// The title Teak shows: yours, the page's, the file name, the site, then the first line of text.
+    public var title: String
     public var content: String
     public var url: String?
     public var notes: String?
@@ -291,7 +319,6 @@ public struct Card: Decodable, Sendable, Identifiable, Hashable {
     public var aiSummary: String?
     public var aiTranscript: String?
     public var metadataTitle: String?
-    public var metadataTitleEdited: Bool?
     public var metadataDescription: String?
     public var isFavorited: Bool?
     public var isDeleted: Bool?
@@ -315,26 +342,29 @@ public struct Card: Decodable, Sendable, Identifiable, Hashable {
     public var folderIds: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case id = "_id", creationTime = "_creationTime", type, content, url, notes, tags, aiTags, aiSummary,
-             aiTranscript, metadataTitle, metadataTitleEdited, metadataDescription, isFavorited, isDeleted, createdAt,
-             updatedAt, colors, fileMetadata, metadata, fileUrl, detailUrl, thumbnailUrl, compactUrl, placeholderUrl,
-             screenshotUrl, linkPreviewImageUrl, linkPreviewMedia, isArchived, completedAt, sourceUrl, sourceTitle,
-             folderIds
+        case id, type, title, content, url, notes, tags, aiTags, aiSummary, aiTranscript, metadataTitle,
+             metadataDescription, isFavorited, isDeleted, createdAt, updatedAt, colors, fileUrl, detailUrl,
+             thumbnailUrl, compactUrl, placeholderUrl, screenshotUrl, linkPreviewImageUrl, linkPreviewMedia,
+             isArchived, completedAt, sourceUrl, sourceTitle, folderIds
+        case fileSize, fileName, mimeType, fileExtension, fileKind, fileLanguage, fileDuration, fileWidth,
+             fileHeight, filePreview, imageExif
+        case linkPreviewTitle, linkPreviewDescription, linkFaviconUrl, linkSiteName, linkAuthor, linkPublisher,
+             linkPublishedAt, linkCategory, linkFacts, linkPrice
     }
 
-    public init(id: String, creationTime: Double = 0, type: CardType, content: String = "", url: String? = nil,
+    public init(id: String, type: CardType, title: String? = nil, content: String = "", url: String? = nil,
                 notes: String? = nil, tags: [String]? = nil, aiTags: [String]? = nil, aiSummary: String? = nil,
                 aiTranscript: String? = nil, metadataTitle: String? = nil, metadataDescription: String? = nil,
-                isFavorited: Bool? = nil, isDeleted: Bool? = nil, createdAt: Double? = nil, updatedAt: Double? = nil,
+                isFavorited: Bool? = nil, isDeleted: Bool? = nil, createdAt: Double = 0, updatedAt: Double? = nil,
                 colors: [CardColor]? = nil, fileMetadata: FileMetadata? = nil, metadata: CardMetadata? = nil,
                 fileUrl: String? = nil, detailUrl: String? = nil, thumbnailUrl: String? = nil,
                 compactUrl: String? = nil, placeholderUrl: String? = nil, screenshotUrl: String? = nil,
                 linkPreviewImageUrl: String? = nil, linkPreviewMedia: [LinkPreviewMedia]? = nil,
                 isArchived: Bool? = nil, completedAt: Double? = nil, sourceUrl: String? = nil,
-                sourceTitle: String? = nil, folderIds: [String]? = nil, metadataTitleEdited: Bool? = nil) {
+                sourceTitle: String? = nil, folderIds: [String]? = nil) {
         self.id = id
-        self.creationTime = creationTime
         self.type = type
+        self.title = title ?? metadataTitle ?? metadata?.linkPreview?.title ?? fileMetadata?.fileName ?? type.label
         self.content = content
         self.url = url
         self.notes = notes
@@ -343,12 +373,11 @@ public struct Card: Decodable, Sendable, Identifiable, Hashable {
         self.aiSummary = aiSummary
         self.aiTranscript = aiTranscript
         self.metadataTitle = metadataTitle
-        self.metadataTitleEdited = metadataTitleEdited
         self.metadataDescription = metadataDescription
         self.isFavorited = isFavorited
         self.isDeleted = isDeleted
-        self.createdAt = createdAt ?? creationTime
-        self.updatedAt = updatedAt ?? creationTime
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt ?? createdAt
         self.colors = colors
         self.fileMetadata = fileMetadata
         self.metadata = metadata
@@ -369,38 +398,58 @@ public struct Card: Decodable, Sendable, Identifiable, Hashable {
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        func text(_ key: CodingKeys) throws -> String? { try c.decodeIfPresent(String.self, forKey: key) }
+        func number(_ key: CodingKeys) throws -> Double? { try c.decodeIfPresent(Double.self, forKey: key) }
         id = try c.decode(String.self, forKey: .id)
-        creationTime = try c.decode(Double.self, forKey: .creationTime)
         type = try c.decode(CardType.self, forKey: .type)
-        content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
-        url = try c.decodeIfPresent(String.self, forKey: .url)
-        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        content = try text(.content) ?? ""
+        url = try text(.url)
+        notes = try text(.notes)
         tags = try c.decodeIfPresent([String].self, forKey: .tags)
         aiTags = try c.decodeIfPresent([String].self, forKey: .aiTags)
-        aiSummary = try c.decodeIfPresent(String.self, forKey: .aiSummary)
-        aiTranscript = try c.decodeIfPresent(String.self, forKey: .aiTranscript)
-        metadataTitle = try c.decodeIfPresent(String.self, forKey: .metadataTitle)
-        metadataTitleEdited = try c.decodeIfPresent(Bool.self, forKey: .metadataTitleEdited)
-        metadataDescription = try c.decodeIfPresent(String.self, forKey: .metadataDescription)
+        aiSummary = try text(.aiSummary)
+        aiTranscript = try text(.aiTranscript)
+        metadataTitle = try text(.metadataTitle)
+        metadataDescription = try text(.metadataDescription)
         isFavorited = try c.decodeIfPresent(Bool.self, forKey: .isFavorited)
         isDeleted = try c.decodeIfPresent(Bool.self, forKey: .isDeleted)
-        createdAt = try c.decodeIfPresent(Double.self, forKey: .createdAt) ?? creationTime
-        updatedAt = try c.decodeIfPresent(Double.self, forKey: .updatedAt) ?? creationTime
-        colors = try c.decodeIfPresent([CardColor].self, forKey: .colors)
-        fileMetadata = try c.decodeIfPresent(FileMetadata.self, forKey: .fileMetadata)
-        metadata = try c.decodeIfPresent(CardMetadata.self, forKey: .metadata)
-        fileUrl = try c.decodeIfPresent(String.self, forKey: .fileUrl)
-        detailUrl = try c.decodeIfPresent(String.self, forKey: .detailUrl)
-        thumbnailUrl = try c.decodeIfPresent(String.self, forKey: .thumbnailUrl)
-        compactUrl = try c.decodeIfPresent(String.self, forKey: .compactUrl)
-        placeholderUrl = try c.decodeIfPresent(String.self, forKey: .placeholderUrl)
-        screenshotUrl = try c.decodeIfPresent(String.self, forKey: .screenshotUrl)
-        linkPreviewImageUrl = try c.decodeIfPresent(String.self, forKey: .linkPreviewImageUrl)
-        linkPreviewMedia = try c.decodeIfPresent([LinkPreviewMedia].self, forKey: .linkPreviewMedia)
+        createdAt = try c.decode(Double.self, forKey: .createdAt)
+        updatedAt = try number(.updatedAt) ?? createdAt
+        let swatches = try c.decodeIfPresent([CardColor].self, forKey: .colors)
+        colors = swatches?.isEmpty == false ? swatches : nil
+        let file = FileMetadata(
+            fileSize: try number(.fileSize), fileName: try text(.fileName), mimeType: try text(.mimeType),
+            extension: try text(.fileExtension), kind: try text(.fileKind), language: try text(.fileLanguage),
+            duration: try number(.fileDuration), width: try number(.fileWidth), height: try number(.fileHeight),
+            preview: try c.decodeIfPresent(FilePreviewFacts.self, forKey: .filePreview),
+            exif: try c.decodeIfPresent(ImageExif.self, forKey: .imageExif))
+        fileMetadata = file == FileMetadata() ? nil : file
+        let previewTitle = try text(.linkPreviewTitle)
+        let preview = LinkPreview(
+            status: previewTitle == nil ? nil : "success", title: previewTitle,
+            description: try text(.linkPreviewDescription), faviconUrl: try text(.linkFaviconUrl),
+            siteName: try text(.linkSiteName), author: try text(.linkAuthor), publisher: try text(.linkPublisher),
+            publishedAt: try text(.linkPublishedAt))
+        let facts = try c.decodeIfPresent([LinkFact].self, forKey: .linkFacts)
+        let category = LinkCategory(category: try text(.linkCategory), facts: facts?.isEmpty == false ? facts : nil,
+                                    price: try c.decodeIfPresent(LinkPrice.self, forKey: .linkPrice))
+        let linkMetadata = CardMetadata(linkPreview: preview == LinkPreview() ? nil : preview,
+                                        linkCategory: category == LinkCategory() ? nil : category)
+        metadata = linkMetadata == CardMetadata() ? nil : linkMetadata
+        title = try text(.title) ?? metadataTitle ?? previewTitle ?? file.fileName ?? type.label
+        fileUrl = try text(.fileUrl)
+        detailUrl = try text(.detailUrl)
+        thumbnailUrl = try text(.thumbnailUrl)
+        compactUrl = try text(.compactUrl)
+        placeholderUrl = try text(.placeholderUrl)
+        screenshotUrl = try text(.screenshotUrl)
+        linkPreviewImageUrl = try text(.linkPreviewImageUrl)
+        let media = try c.decodeIfPresent([LinkPreviewMedia].self, forKey: .linkPreviewMedia)
+        linkPreviewMedia = media?.isEmpty == false ? media : nil
         isArchived = try c.decodeIfPresent(Bool.self, forKey: .isArchived)
-        completedAt = try c.decodeIfPresent(Double.self, forKey: .completedAt)
-        sourceUrl = try c.decodeIfPresent(String.self, forKey: .sourceUrl)
-        sourceTitle = try c.decodeIfPresent(String.self, forKey: .sourceTitle)
+        completedAt = try number(.completedAt)
+        sourceUrl = try text(.sourceUrl)
+        sourceTitle = try text(.sourceTitle)
         folderIds = try c.decodeIfPresent([String].self, forKey: .folderIds)
     }
 
@@ -418,23 +467,12 @@ public struct CurrentUser: Decodable, Sendable, Hashable {
     public var cardCount: Double
     public var canCreateCard: Bool
 
-    enum CodingKeys: String, CodingKey { case id = "_id", email, hasPremium, cardCount, canCreateCard }
-
     public init(id: String, email: String, hasPremium: Bool = false, cardCount: Double = 0, canCreateCard: Bool = true) {
         self.id = id
         self.email = email
         self.hasPremium = hasPremium
         self.cardCount = cardCount
         self.canCreateCard = canCreateCard
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        email = try c.decodeIfPresent(String.self, forKey: .email) ?? ""
-        hasPremium = try c.decodeIfPresent(Bool.self, forKey: .hasPremium) ?? false
-        cardCount = try c.decodeIfPresent(Double.self, forKey: .cardCount) ?? 0
-        canCreateCard = try c.decodeIfPresent(Bool.self, forKey: .canCreateCard) ?? true
     }
 
     public var plan: String { hasPremium ? "Pro" : tr("native.card.plan.free") }

@@ -21,8 +21,7 @@ struct SaveToTeakIntent: AppIntent {
         guard !text.isEmpty else {
             throw TeakError(message: tr("native.app.saveRequest.emptyMessage"))
         }
-        let _: String = try await IntentSession.http()
-            .mutation(AppFunctions.createCard, LinkDetection.resolve(content).createArgs)
+        _ = try await IntentSession.http().send(V1.createCard(LinkDetection.resolve(content).createBody))
         return .result(dialog: IntentDialog(stringLiteral: tr("native.capture.savedToTeak")))
     }
 }

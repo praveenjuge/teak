@@ -10,7 +10,7 @@ func signedInBackend(_ transport: ScriptedTransport, pollInterval: Duration = .s
                               lock: FileCredentialLock(directory: Fixture.tempDirectory(), environment: "test"),
                               transport: ScriptedTransport { _, _ in (400, ["error": "invalid_grant"]) })
     _ = try await session.restore()
-    return TeakBackend(appAPIURL: URL(string: "https://api.example.test")!, session: session, transport: transport,
+    return TeakBackend(apiURL: URL(string: "https://api.example.test")!, session: session, transport: transport,
                        pollInterval: pollInterval)
 }
 
@@ -25,13 +25,15 @@ private struct Count: Decodable, Equatable {
     let count: Int
 }
 
-private struct Summaries: Decodable, Equatable {
-    struct Summary: Decodable, Equatable {
-        let _id: String
-        let isProcessing: Bool?
+private let trashCount = APIRequest<Count>("GET", "v1/trash/count")
+
+private struct Page: Decodable, Equatable {
+    struct Item: Decodable, Equatable {
+        let id: String
+        let processingStatus: [String: [String: String]]?
     }
 
-    let page: [Summary]
+    let items: [Item]
 }
 
 @Suite(.english) struct BackendTests {
@@ -41,7 +43,7 @@ private struct Summaries: Decodable, Equatable {
             (200, ["count": [1, 1, 2][min(reads.next(), 2)]])
         }
         let backend = try await signedInBackend(transport)
-        var view = backend.subscribe("cards:trashCount", [:], as: Count.self).makeAsyncIterator()
+        var view = backend.subscribe(trashCount).makeAsyncIterator()
 
         #expect(try await view.next() == Count(count: 1))
         backend.refresh()
@@ -56,15 +58,14 @@ private struct Summaries: Decodable, Equatable {
         let reads = Counter()
         let transport = ScriptedTransport { _, _ -> (Int, Any) in
             reads.next() == 0
-                ? (200, ["page": [["_id": "card_1", "isProcessing": true]]])
-                : (200, ["page": [["_id": "card_1"]]])
+                ? (200, ["items": [["id": "card_1", "processingStatus": ["ai": ["status": "pending"]]]]])
+                : (200, ["items": [["id": "card_1"]]])
         }
         let backend = try await signedInBackend(transport, pollInterval: .milliseconds(20))
-        var view = backend.subscribe("cards:searchMobileCardSummariesPaginated", [:], as: Summaries.self)
-            .makeAsyncIterator()
+        var view = backend.subscribe(APIRequest<Page>("GET", "v1/cards")).makeAsyncIterator()
 
         _ = try await view.next()
-        #expect(try await view.next() == Summaries(page: [.init(_id: "card_1", isProcessing: nil)]))
+        #expect(try await view.next() == Page(items: [.init(id: "card_1", processingStatus: nil)]))
         let settled = transport.count
         try await Task.sleep(for: .milliseconds(150))
         #expect(transport.count == settled, "nothing left to watch, so it waits to be asked")
@@ -74,13 +75,13 @@ private struct Summaries: Decodable, Equatable {
         let firstAnswered = Hold()
         let transport = ScriptedTransport { _, body in
             if body["name"] as? String == "first" { await firstAnswered.wait() }
-            return (200, NSNull())
+            return (200, ["id": "f", "name": "x", "kind": "manual", "cardCount": 0])
         }
         let backend = try await signedInBackend(transport)
 
-        let first = Task { let _: AppVoid = try await backend.mutation("folders:updateFolder", ["name": "first"]) }
+        let first = Task { _ = try await backend.send(V1.updateFolder("f", ["name": "first"])) }
         await eventually { transport.count == 1 }
-        let second = Task { let _: AppVoid = try await backend.mutation("folders:updateFolder", ["name": "second"]) }
+        let second = Task { _ = try await backend.send(V1.updateFolder("f", ["name": "second"])) }
         try await Task.sleep(for: .milliseconds(50))
         #expect(transport.count == 1, "the second waits for the first's answer")
 
@@ -93,35 +94,36 @@ private struct Summaries: Decodable, Equatable {
     @Test func aWriteMakesLiveViewsReadAgain() async throws {
         let reads = Counter()
         let transport = ScriptedTransport { request, _ -> (Int, Any) in
-            appFunction(request) == "cards:trashCount" ? (200, ["count": reads.next()]) : (200, NSNull())
+            route(request) == "GET v1/trash/count" ? (200, ["count": reads.next()] as [String: Any])
+                : (200, ["count": 0, "more": false] as [String: Any])
         }
         let backend = try await signedInBackend(transport)
-        var view = backend.subscribe("cards:trashCount", [:], as: Count.self).makeAsyncIterator()
+        var view = backend.subscribe(trashCount).makeAsyncIterator()
 
         #expect(try await view.next() == Count(count: 0))
-        let _: AppVoid = try await backend.mutation("cards:emptyTrash", [:])
+        _ = try await backend.send(V1.emptyTrash)
         #expect(try await view.next() == Count(count: 1))
     }
 
     @Test func aSignedOutReadEndsTheView() async throws {
         let transport = ScriptedTransport { _, _ in (401, ["code": "UNAUTHENTICATED", "error": "Sign in"]) }
         let backend = try await signedInBackend(transport)
-        var view = backend.subscribe("cards:trashCount", [:], as: Count.self).makeAsyncIterator()
+        var view = backend.subscribe(trashCount).makeAsyncIterator()
         await #expect(throws: TeakError.signedOut) { _ = try await view.next() }
     }
 
-    @Test func signedOutCallsGoWithoutATokenSoTheAuthModeStillReads() async throws {
+    @Test func signedOutCallsGoWithoutATokenSoTheAuthConfigStillReads() async throws {
         let session = TeakSession(storage: MemoryStorage(),
                                   lock: FileCredentialLock(directory: Fixture.tempDirectory(), environment: "test"))
         _ = try await session.restore()
         let transport = ScriptedTransport { request, _ in
             if request.value(forHTTPHeaderField: "Authorization") != nil { return (401, ["code": "UNAUTHENTICATED"]) }
-            return appFunction(request) == "auth:getAuthMode" ? (200, ["count": 1]) : (401, ["code": "UNAUTHENTICATED"])
+            return route(request) == "GET v1/auth/config" ? (200, ["count": 1]) : (401, ["code": "UNAUTHENTICATED"])
         }
-        let backend = TeakBackend(appAPIURL: URL(string: "https://api.example.test")!, session: session, transport: transport)
-        var authMode = backend.subscribe("auth:getAuthMode", [:], as: Count.self).makeAsyncIterator()
-        #expect(try await authMode.next() == Count(count: 1))
-        var trash = backend.subscribe("cards:trashCount", [:], as: Count.self).makeAsyncIterator()
+        let backend = TeakBackend(apiURL: URL(string: "https://api.example.test")!, session: session, transport: transport)
+        var authConfig = backend.subscribe(APIRequest<Count>("GET", "v1/auth/config")).makeAsyncIterator()
+        #expect(try await authConfig.next() == Count(count: 1))
+        var trash = backend.subscribe(trashCount).makeAsyncIterator()
         await #expect(throws: TeakError.signedOut) { _ = try await trash.next() }
     }
 
@@ -130,10 +132,11 @@ private struct Summaries: Decodable, Equatable {
         #expect(holds(#"{"processingStatus":{"ai":{"status":"pending"}}}"#))
         #expect(holds(#"{"processingStatus":{"archive":{"status":"in_progress"}}}"#))
         #expect(!holds(#"{"processingStatus":{"ai":{"status":"completed"}}}"#))
-        #expect(holds(#"{"page":[{"_id":"a"},{"_id":"b","isProcessing":true}]}"#))
+        #expect(holds(#"{"items":[{"id":"a"},{"id":"b","processingStatus":{"ai":{"status":"pending"}}}]}"#))
+        #expect(holds(#"[{"items":[]},{"items":[{"processingStatus":{"ai":{"status":"in_progress"}}}]}]"#))
         #expect(holds(#"{"job":{"status":"running"},"canStartNew":false}"#))
-        #expect(holds(#"{"items":[],"isRefreshing":true}"#))
-        #expect(!holds(#"{"items":[],"isRefreshing":false}"#))
+        #expect(holds(#"{"summary":{"items":[],"isRefreshing":true}}"#))
+        #expect(!holds(#"{"summary":{"items":[],"isRefreshing":false}}"#))
         #expect(!holds("null"))
     }
 }

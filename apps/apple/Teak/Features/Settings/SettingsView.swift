@@ -166,7 +166,7 @@ final class AccountModel {
     func watch(_ backend: TeakBackend) async {
         while !Task.isCancelled {
             do {
-                for try await value in backend.subscribe(AppFunctions.getCurrentUser) {
+                for try await value in backend.subscribe(V1.currentUser) {
                     user = value
                     isLoading = false
                 }

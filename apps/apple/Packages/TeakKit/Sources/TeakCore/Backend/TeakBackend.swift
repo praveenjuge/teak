@@ -5,21 +5,17 @@ public enum AuthOutcome: Sendable {
     case noSession
 }
 
-/// The signed-in app's backend, over the app API. Nothing is pushed: a live view (`subscribe`) reads when it
-/// starts, again whenever the app comes back (`refresh`) and after every call, every few seconds for a while
-/// after a write, and every few seconds while what it shows is still being worked on (a card being processed,
-/// a job running, a summary being rebuilt). Writes go out one at a time, in the order they were made.
-public final class TeakBackend: AppCaller, @unchecked Sendable {
+/// The signed-in app's backend, over `/v1`. Nothing is pushed: a live view (`subscribe`) reads when it starts,
+/// again whenever the app comes back (`refresh`) and after every write, every few seconds for a while after a
+/// write, and every few seconds while what it shows is still being worked on (a card being processed, a job
+/// running, a summary being rebuilt). Writes go out one at a time, in the order they were made.
+public final class TeakBackend: TeakCaller, @unchecked Sendable {
     /// How often a live view reads while there's work to watch.
     public static let pollInterval: Duration = .milliseconds(2500)
     /// How long after a write every live view keeps reading.
     public static let afterWriteWindow: TimeInterval = 20
 
-    // Calls that only read: they make live views read once more (a search ranking they stored), but start no
-    // window of reading after them.
-    static let readOnlyCalls: Set<String> = ["search/semanticActions:requestSemanticResults"]
-
-    let api: AppAPI
+    let api: TeakAPI
     let session: TeakSession
     private let pollInterval: Duration
     private let signal = RefreshSignal()
@@ -27,15 +23,17 @@ public final class TeakBackend: AppCaller, @unchecked Sendable {
     private let auth = AuthBroadcast()
 
     public convenience init(config: TeakConfig, session: TeakSession) {
-        self.init(appAPIURL: config.appAPIURL, session: session)
+        self.init(apiURL: config.apiURL, session: session, bootstrap: TeakServices.bootstrap(config: config, session: session))
     }
 
-    public init(appAPIURL: URL, session: TeakSession, transport: any HTTPTransport = URLSessionTransport(),
-                pollInterval: Duration = TeakBackend.pollInterval) {
+    public init(apiURL: URL, session: TeakSession, transport: any HTTPTransport = URLSessionTransport(),
+                pollInterval: Duration = TeakBackend.pollInterval, bootstrap: TeakAPI.Bootstrap? = nil) {
         self.session = session
         self.pollInterval = pollInterval
-        // Signed out, calls go without a token: the auth mode answers anyone, and the rest answer 401 (signed out).
-        api = AppAPI(baseURL: appAPIURL, transport: transport) { try await session.accessToken(forceRefresh: $0) }
+        // Signed out, calls go without a token: the sign-in settings answer anyone, and the rest answer 401.
+        api = TeakAPI(baseURL: apiURL, transport: transport, bootstrap: bootstrap) {
+            try await session.accessToken(forceRefresh: $0)
+        }
     }
 
     /// Whether the stored session can sign calls in.
@@ -91,19 +89,25 @@ public final class TeakBackend: AppCaller, @unchecked Sendable {
 
     /// A live view: the current result, then each change. A first read that fails, or a signed-out read, ends
     /// it with that error; a later failure (a dropped connection) keeps what it showed and reads again.
-    public func subscribe<T: Decodable & Sendable>(_ name: String, _ args: AppArgs = [:],
-                                                   as type: T.Type = T.self) -> AsyncThrowingStream<T, any Error> {
+    public func subscribe<T>(_ request: APIRequest<T>) -> AsyncThrowingStream<T, any Error> {
+        subscribe { [api] in (try await api.raw(request), request.decode) }
+    }
+
+    /// A live view over any read: `read` answers the JSON it got, which the view compares with the last, and how
+    /// to read it.
+    func subscribe<T: Sendable>(_ read: @escaping @Sendable () async throws -> (Data, @Sendable (Data) throws -> T))
+        -> AsyncThrowingStream<T, any Error> {
         AsyncThrowingStream { continuation in
-            let task = Task { [api, signal, writes, pollInterval] in
+            let task = Task { [signal, writes, pollInterval] in
                 var last: Data?
                 while !Task.isCancelled {
                     let seen = await signal.generation
                     var working = false
                     do {
-                        let data = try await api.raw(name, args)
+                        let (data, decode) = try await read()
                         working = WorkInProgress.holds(data)
                         if data != last {
-                            continuation.yield(try JSONDecoder().decode(T.self, from: data))
+                            continuation.yield(try decode(data))
                             last = data
                         }
                     } catch {
@@ -121,30 +125,11 @@ public final class TeakBackend: AppCaller, @unchecked Sendable {
         }
     }
 
-    public func subscribe<T: Decodable & Sendable>(_ function: AppFunction<T>, _ args: AppArgs = [:]) -> AsyncThrowingStream<T, any Error> {
-        subscribe(function.name, args, as: T.self)
-    }
-
-    public func query<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T {
-        try await api.query(name, args)
-    }
-
-    public func mutation<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T {
-        try await call(name, args)
-    }
-
-    public func action<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T {
-        if Self.readOnlyCalls.contains(name) {
-            defer { refresh() }
-            return try await api.action(name, args)
-        }
-        return try await call(name, args)
-    }
-
-    /// A write: after the ones before it, then every live view reads again.
-    private func call<T: Decodable & Sendable>(_ name: String, _ args: AppArgs) async throws -> T {
+    /// A read goes straight out. A write waits for the ones before it, then every live view reads again.
+    public func send<Value>(_ request: APIRequest<Value>) async throws -> Value {
+        guard !request.isRead else { return try await api.send(request) }
         defer { refresh() }
-        return try await writes.run { [api] in try await api.mutation(name, args) }
+        return try await writes.run { [api] in try await api.send(request) }
     }
 }
 

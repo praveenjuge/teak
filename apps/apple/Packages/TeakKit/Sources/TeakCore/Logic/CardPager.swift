@@ -1,28 +1,12 @@
 import Foundation
 import Observation
 
-/// Infinite scroll over `AppFunctions.searchCardSummaries`: each page is its
-/// own live view keyed by its cursors.
-/// Once the next page starts, a page reads up to that page's start
-/// (`endCursor`), so a card added or removed grows or shrinks the page instead
-/// of moving where the next one begins; a page that grows too big is split.
+/// Infinite scroll over `GET /v1/cards`. The pages shown are one live view: each read fetches them in order,
+/// every page from the cursor the one before it just gave, so a card added or removed moves the cards after it
+/// along instead of being skipped or shown twice. Loading more reads one page further.
 @MainActor @Observable
 public final class CardPager {
-    public static let pageSize = 20
-
-    private final class Slot {
-        let cursor: String?
-        let endCursor: String?
-        var task: Task<Void, Never>?
-        var page: CardSummaryPage?
-        var error: (any Error)?
-
-        init(cursor: String?, endCursor: String? = nil, page: CardSummaryPage? = nil) {
-            self.cursor = cursor
-            self.endCursor = endCursor
-            self.page = page
-        }
-    }
+    nonisolated public static let pageSize = 20
 
     public private(set) var cards: [CardSummary] = []
     public private(set) var isLoading = true
@@ -30,137 +14,134 @@ public final class CardPager {
     public private(set) var isDone = false
     public private(set) var error: (any Error)?
     public private(set) var isStale = false
+    /// With `like:` or `mood:`: `pending` while the card is still being read, `unavailable` for a card in
+    /// Trash or not found.
+    public private(set) var similarity: String?
     @ObservationIgnored public var onLoad: (@MainActor (_ cards: [CardSummary], _ left: [String]) -> Void)?
 
     @ObservationIgnored private let backend: TeakBackend
-    @ObservationIgnored private var slots: [Slot] = []
-    @ObservationIgnored private var args: AppArgs = [:]
+    @ObservationIgnored private var query: QueryParams = [:]
+    @ObservationIgnored private var pageCount = 1
+    @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
+    /// Bumps when the query starts over, not when it reads one page further.
+    @ObservationIgnored private var queryGeneration = 0
     @ObservationIgnored private var loadedIds: (generation: Int, ids: Set<String>)?
-    @ObservationIgnored private var kept: [CardSummary]?
+    @ObservationIgnored private var keepsCards = false
 
     public init(backend: TeakBackend) {
         self.backend = backend
     }
 
-    public func load(_ args: AppArgs, force: Bool = false) {
-        guard force || args != self.args || slots.isEmpty else { return }
-        self.args = args
+    public func load(_ query: QueryParams, force: Bool = false) {
+        guard force || query != self.query || task == nil else { return }
+        self.query = query
         restart()
     }
 
     public func refresh() async {
         restart(keepingCards: true)
         let generation = generation
-        while !Task.isCancelled, generation == self.generation, let first = slots.first, first.page == nil, first.error == nil {
+        while !Task.isCancelled, generation == self.generation, isLoading || isStale && error == nil {
             try? await Task.sleep(for: .milliseconds(50))
         }
     }
 
     public func loadMore() {
-        guard let last = slots.last, let page = last.page, !page.isDone, let cursor = page.continueCursor else { return }
-        if last.endCursor == nil {
-            // Pin the page where the next one starts, keeping what it shows while that read comes, so nothing blinks.
-            let pinned = Slot(cursor: last.cursor, endCursor: cursor, page: page)
-            last.task?.cancel()
-            slots[slots.count - 1] = pinned
-            start(pinned)
-        }
-        subscribe(Slot(cursor: cursor))
+        guard task != nil, !isLoading, !isLoadingMore, !isDone, error == nil else { return }
+        pageCount += 1
+        isLoadingMore = true
+        start()
     }
 
     public func retry() {
-        guard let index = slots.firstIndex(where: { $0.error != nil }) else { return }
-        guard index > 0 else { return restart(keepingCards: !cards.isEmpty) }
-        let failed = slots.remove(at: index)
-        subscribe(Slot(cursor: failed.cursor, endCursor: failed.endCursor), at: index)
+        guard error != nil else { return }
+        error = nil
+        if cards.isEmpty { isLoading = true } else if !isStale { isLoadingMore = true }
+        start()
     }
 
     public func stop() {
-        slots.forEach { $0.task?.cancel() }
-        slots.removeAll()
+        task?.cancel()
+        task = nil
     }
 
     private func restart(keepingCards: Bool = false) {
+        queryGeneration += 1
+        pageCount = 1
+        keepsCards = keepingCards && !cards.isEmpty
+        if !keepsCards {
+            cards = []
+            isDone = false
+            similarity = nil
+        }
+        isLoading = !keepsCards
+        isStale = keepsCards
+        isLoadingMore = false
+        error = nil
+        start()
+    }
+
+    private func start() {
         generation += 1
-        kept = keepingCards && !cards.isEmpty ? cards : nil
-        stop()
-        subscribe(Slot(cursor: nil))
-    }
-
-    private func subscribe(_ slot: Slot, at index: Int? = nil) {
-        if let index { slots.insert(slot, at: index) } else { slots.append(slot) }
-        publish()
-        start(slot)
-    }
-
-    private func start(_ slot: Slot) {
-        var options: AppArgs = ["numItems": .number(Self.pageSize), "cursor": slot.cursor.map(JSONValue.string) ?? .null]
-        if let end = slot.endCursor { options["endCursor"] = .string(end) }
-        var query = args
-        query["paginationOpts"] = .object(options)
         let generation = generation
-        slot.task = Task { [weak self, backend] in
+        task?.cancel()
+        let read = Self.read(query, pages: pageCount, api: backend.api)
+        task = Task { [weak self, backend] in
             do {
-                for try await page in backend.subscribe(AppFunctions.searchCardSummaries, query) {
+                for try await pages in backend.subscribe(read) {
                     guard let self, generation == self.generation else { return }
-                    slot.page = page.page
-                    slot.error = nil
-                    self.splitIfNeeded(slot, splitCursor: page.splitCursor, pageStatus: page.pageStatus)
-                    self.publish()
+                    self.show(pages)
                 }
             } catch is CancellationError {
             } catch {
                 guard let self, generation == self.generation else { return }
-                if (error as? TeakError)?.isInvalidCursor == true {
-                    self.restart()
-                    return
-                }
-                slot.error = error
-                self.publish()
+                self.fail(error)
             }
         }
     }
 
-    private func splitIfNeeded(_ slot: Slot, splitCursor: String?, pageStatus: String?) {
-        guard let splitCursor, let page = slot.page,
-              pageStatus == "SplitRecommended" || pageStatus == "SplitRequired" || page.page.count > Self.pageSize * 2,
-              let index = slots.firstIndex(where: { $0 === slot })
-        else { return }
-        slot.task?.cancel()
-        slots.remove(at: index)
-        subscribe(Slot(cursor: slot.cursor, endCursor: splitCursor), at: index)
-        subscribe(Slot(cursor: splitCursor, endCursor: page.continueCursor), at: index + 1)
+    /// Reads the first `pages` pages, each from the cursor the one before it gave, as one answer.
+    nonisolated static func read(_ query: QueryParams, pages: Int, api: TeakAPI)
+        -> @Sendable () async throws -> (Data, @Sendable (Data) throws -> [CardPage]) {
+        {
+            var answers: [Data] = []
+            var cursor: String?
+            for _ in 0..<pages {
+                var page = query
+                page["limit"] = String(pageSize)
+                page["cursor"] = cursor
+                let request = V1.listCards(page)
+                let data = try await api.raw(request)
+                answers.append(data)
+                cursor = try request.decode(data).nextCursor
+                if cursor == nil { break }
+            }
+            let joined = Data("[".utf8) + Data(answers.joined(separator: Data(",".utf8))) + Data("]".utf8)
+            return (joined, { try JSONDecoder().decode([CardPage].self, from: $0) })
+        }
     }
 
-    private func publish() {
-        if let kept, let first = slots.first, first.page == nil {
-            guard let failure = first.error else { return }
-            cards = kept
-            isLoading = false
-            isLoadingMore = false
-            isStale = true
-            error = failure
-            return
-        }
-        kept = nil
-        isStale = false
+    private func show(_ pages: [CardPage]) {
         var seen = Set<String>()
-        var merged: [CardSummary] = []
-        for slot in slots {
-            guard let page = slot.page else { break }
-            for card in page.page where seen.insert(card.id).inserted { merged.append(card) }
-        }
-        cards = merged
-        let first = slots.first
-        isLoading = first != nil && first?.page == nil && first?.error == nil
-        isLoadingMore = slots.count > 1 && slots.last?.page == nil && slots.last?.error == nil
-        isDone = slots.last?.page?.isDone == true
-        error = slots.lazy.compactMap(\.error).first
-        guard !slots.isEmpty, slots.allSatisfy({ $0.page != nil }) else { return }
-        let ids = Set(merged.map(\.id))
-        let left = loadedIds?.generation == generation ? loadedIds?.ids.subtracting(ids) ?? [] : []
-        loadedIds = (generation, ids)
-        onLoad?(merged, Array(left))
+        cards = pages.flatMap(\.items).filter { seen.insert($0.id).inserted }
+        isLoading = false
+        isLoadingMore = false
+        isStale = false
+        keepsCards = false
+        error = nil
+        isDone = pages.last?.isDone ?? true
+        pageCount = max(1, pages.count)
+        similarity = pages.first?.similarity
+        let ids = Set(cards.map(\.id))
+        let left = loadedIds?.generation == queryGeneration ? loadedIds?.ids.subtracting(ids) ?? [] : []
+        loadedIds = (queryGeneration, ids)
+        onLoad?(cards, Array(left))
+    }
+
+    private func fail(_ failure: any Error) {
+        isLoading = false
+        isLoadingMore = false
+        error = failure
     }
 }

@@ -309,12 +309,12 @@ private let bootstrapURL = URL(string: "https://api.example.test")!
 @Suite(.english) struct BootstrapTests {
     @Test func opensTheVaultWithOneCallThatSaysWhereTheSignupCameFrom() async throws {
         let transport = ScriptedTransport { request, body in
-            #expect(request.url?.path() == "/app/workosBootstrap/ensureUserWithSignup")
+            #expect(route(request) == "POST v1/me/bootstrap")
             #expect(body as? [String: String] == ["platform": "apple", "authMethod": "GoogleOAuth"])
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer token")
             return (200, ["status": "ok", "teakUserId": "v"])
         }
-        try await UserBootstrap(appAPIURL: bootstrapURL, transport: transport)
+        try await UserBootstrap(apiURL: bootstrapURL, transport: transport)
             .ensureUser(accessToken: "token", authMethod: "GoogleOAuth")
         #expect(transport.count == 1)
     }
@@ -329,7 +329,7 @@ private let bootstrapURL = URL(string: "https://api.example.test")!
             (500, ["code": "INTERNAL_ERROR", "error": "Something went wrong"])
         }
         await #expect(throws: TeakError(code: "INTERNAL_ERROR", message: TeakMessages.genericFailure)) {
-            try await UserBootstrap(appAPIURL: bootstrapURL, transport: transport)
+            try await UserBootstrap(apiURL: bootstrapURL, transport: transport)
                 .ensureUser(accessToken: "token")
         }
         #expect(transport.count == 1)
@@ -342,7 +342,7 @@ private let bootstrapURL = URL(string: "https://api.example.test")!
     func explainsWhyAVaultWontOpen(status: String, message: @Sendable () -> String) async throws {
         let transport = ScriptedTransport { _, _ in (200, ["status": status, "reason": "x"]) }
         await #expect(throws: TeakError(message: message())) {
-            try await UserBootstrap(appAPIURL: bootstrapURL, transport: transport)
+            try await UserBootstrap(apiURL: bootstrapURL, transport: transport)
                 .ensureUser(accessToken: "token")
         }
         #expect(transport.count == 1)
@@ -353,6 +353,7 @@ final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var value = 0
     func next() -> Int { lock.withLock { defer { value += 1 }; return value } }
+    var count: Int { lock.withLock { value } }
 }
 
 @Suite(.english) struct ServicesTests {
@@ -362,16 +363,16 @@ final class Counter: @unchecked Sendable {
             return (500, [String: Any]())
         }
         let session = makeSession(MemoryStorage(), transport)
-        let config = TeakConfig(appAPIURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
+        let config = TeakConfig(apiURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
                                 appGroup: "group.test", keychainAccessGroup: nil, posthogToken: nil, environment: "test")
         let http = TeakServices.http(config: config, session: session)
         await #expect(throws: TeakError.signedOut) {
-            let _: AppVoid = try await http.query("cards:get")
+            _ = try await http.send(V1.trashCount)
         }
     }
 
     @Test func upgradeAndManageOpenThePlanPage() {
-        let config = TeakConfig(appAPIURL: URL(string: "https://api.invalid")!,
+        let config = TeakConfig(apiURL: URL(string: "https://api.invalid")!,
                                 webURL: URL(string: "https://app.teakvault.com")!,
                                 appGroup: "group.test", keychainAccessGroup: nil, posthogToken: nil, environment: "test")
         #expect(config.planURL.absoluteString == "https://app.teakvault.com/settings/plan")
@@ -379,7 +380,7 @@ final class Counter: @unchecked Sendable {
 
     @Test func shortcutsReadTheMinimumVersionTheAppCached() throws {
         let group = "group.test.min-version.\(UUID().uuidString)"
-        let config = TeakConfig(appAPIURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
+        let config = TeakConfig(apiURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
                                 appGroup: group, keychainAccessGroup: nil, posthogToken: nil, environment: "test",
                                 version: "1.0.97")
         defer { UserDefaults().removePersistentDomain(forName: group) }
@@ -395,7 +396,7 @@ final class Counter: @unchecked Sendable {
 
     @Test func shortcutsAndExtensionsAskTheServerForItsMinimum() async throws {
         let group = "group.test.min-version-live.\(UUID().uuidString)"
-        let config = TeakConfig(appAPIURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
+        let config = TeakConfig(apiURL: URL(string: "https://api.invalid")!, webURL: URL(string: "https://web.invalid")!,
                                 appGroup: group, keychainAccessGroup: nil, posthogToken: nil, environment: "test",
                                 version: "1.0.97")
         defer { UserDefaults().removePersistentDomain(forName: group) }
@@ -404,7 +405,7 @@ final class Counter: @unchecked Sendable {
             (200, ["primary": "workos", "signupsDisabled": false, "authKitClientId": Fixture.clientId,
                    "minimumAppVersions": ["android": "1.0.0", "apple": minimum]])
         }
-        let api = AppAPI(baseURL: config.appAPIURL, transport: transport) { _ in nil }
+        let api = TeakAPI(baseURL: config.apiURL, transport: transport) { _ in nil }
         // Nothing cached yet, so only the server's answer can stop the save.
         await #expect(throws: TeakError.self) { try await TeakServices.requireCurrentVersion(using: api, config: config) }
         #expect(TeakServices.requiresUpdate(config: config), "the answer is cached for the app and the extensions")

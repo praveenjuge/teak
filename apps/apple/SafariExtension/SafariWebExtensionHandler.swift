@@ -71,11 +71,10 @@ struct SafariRequests {
             guard try await session.restore() != nil else { return ["status": "unauthenticated"] }
             let api = TeakServices.http(session: session)
             try await TeakServices.requireCurrentVersion(using: api)
-            // No duplicate check first: a page already in Teak moves to the top. `createCard`
-            // returns only the id, so the popup says "Saved" either way.
-            let id = try await api.mutation(AppFunctions.createCard,
-                                                       ["content": .string(url), "type": "link", "url": .string(url),
-                                                        "source": CardSource.apple])
+            // No duplicate check first: a page already in Teak moves to the top, and the popup says
+            // "Saved" either way.
+            let id = try await api.send(V1.createCard(["content": .string(url), "cardType": "link", "url": .string(url)]))
+                .cardId
             return ["status": "saved", "cardId": id]
         } catch let error as TeakError where error.code == TeakError.unauthenticatedCode {
             return ["status": "unauthenticated"]
@@ -92,8 +91,7 @@ struct SafariRequests {
                 await session.clear()
                 return ["status": "signed-out"]
             }
-            let _: AppVoid = try await TeakServices.http(session: session)
-                .action(AppFunctions.revokeAuthkitSession, ["sessionId": .string(sessionId)])
+            _ = try await TeakServices.http(session: session).send(V1.revokeSession(sessionId))
             await session.clear()
             return ["status": "signed-out"]
         } catch {

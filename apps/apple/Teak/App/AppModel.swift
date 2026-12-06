@@ -165,8 +165,7 @@ final class AppModel {
     private func identifyAnalyticsUser() async {
         while !Task.isCancelled {
             do {
-                for try await current in backend.subscribe(AppFunctions.getCurrentUser) {
-                    guard let current else { continue }
+                for try await current in backend.subscribe(V1.currentUser) {
                     PostHogReporting.identify(teakUserId: current.id, email: current.email)
                     return
                 }
@@ -182,7 +181,7 @@ final class AppModel {
     private func watchAuthMode() async {
         while !Task.isCancelled {
             do {
-                for try await mode in backend.subscribe(AppFunctions.getAuthMode) {
+                for try await mode in backend.subscribe(V1.authConfig) {
                     try await accept(JSONEncoder().encode(mode))
                 }
             } catch {
@@ -270,10 +269,9 @@ final class AppModel {
     func signOut() async throws {
         let token = await firstOrNil(within: .seconds(4)) { [session] in try? await session.accessToken() }
         guard let sessionId = await session.clear(), let token else { return }
-        let api = AppAPI(baseURL: config.appAPIURL, timeout: 10) { _ in token }
+        let api = TeakAPI(baseURL: config.apiURL, timeout: 10) { _ in token }
         Task.detached {
-            let _: AppVoid? = try? await api.action(AppFunctions.revokeAuthkitSession,
-                                                          ["sessionId": .string(sessionId)])
+            _ = try? await api.send(V1.revokeSession(sessionId))
         }
     }
 
@@ -292,7 +290,7 @@ final class AppModel {
     }
 
     func deleteAccount() async throws {
-        let _: AppVoid = try await backend.mutation(AppFunctions.deleteMyAccount)
+        _ = try await backend.send(V1.deleteAccount)
         await session.clear()
     }
 }
