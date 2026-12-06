@@ -15,6 +15,7 @@ import {
   type ShadowReadInput,
   shadowSummary,
 } from "./shadow/shadowReads";
+import { listBackups } from "./vault/backup";
 import { vaultFor } from "./vault/userVault";
 
 // Operator routes: not part of the API, not in its OpenAPI document. They
@@ -48,6 +49,23 @@ const requireAdmin: MiddlewareHandler<InternalEnv> = async (c, next) => {
  * leading `__` is a probe vault (`__healthz__`), never a user's.
  */
 const TEAK_USER_ID = /^(?!__)[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * A time to recover to, as ms or an ISO date: undefined when none is given,
+ * null when it isn't a time.
+ */
+const recoveryTime = (value: unknown): number | undefined | null => {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+  let at = Number.NaN;
+  if (typeof value === "number") {
+    at = value;
+  } else if (typeof value === "string") {
+    at = /^\d+$/.test(value) ? Number(value) : Date.parse(value);
+  }
+  return Number.isFinite(at) ? at : null;
+};
 
 /** A shadow read as the edge hands it over (`ShadowReadInput`). */
 const ShadowReadBody = z.object({
@@ -176,6 +194,99 @@ export const internalRoutes = (
       ms: report.finishedAt - report.startedAt,
     });
     return c.json(report, 200);
+  });
+
+  /** The account's vault backups in `VAULT_BACKUPS`, oldest first. */
+  routes.get("/accounts/:userId/backups", async (c) => {
+    const userId = c.req.param("userId");
+    if (!TEAK_USER_ID.test(userId)) {
+      return c.json({ code: "INVALID", error: "Not a Teak user ID" }, 400);
+    }
+    if (!c.env.VAULT_BACKUPS) {
+      return c.json({ code: "UNAVAILABLE", error: "No backup bucket" }, 503);
+    }
+    return c.json(
+      { backups: await listBackups(c.env.VAULT_BACKUPS, userId) },
+      200
+    );
+  });
+
+  /** Backs up the account's vault now, as the nightly sweep does. */
+  routes.post("/accounts/:userId/backups", async (c) => {
+    const userId = c.req.param("userId");
+    if (!TEAK_USER_ID.test(userId)) {
+      return c.json({ code: "INVALID", error: "Not a Teak user ID" }, 400);
+    }
+    const backup = await vaultFor(c.env, userId).backUp(userId, {
+      always: true,
+    });
+    return backup
+      ? c.json(backup, 201)
+      : c.json({ code: "UNAVAILABLE", error: "No backup bucket" }, 503);
+  });
+
+  /**
+   * Puts the account's vault back as one of its backups has it. Answers
+   * what went back and `undo`, the recovery bookmark from just before.
+   */
+  routes.post("/accounts/:userId/backups/restore", async (c) => {
+    const userId = c.req.param("userId");
+    const body = (await c.req.json().catch(() => null)) as {
+      key?: unknown;
+    } | null;
+    if (!(TEAK_USER_ID.test(userId) && typeof body?.key === "string")) {
+      return c.json({ code: "INVALID", error: "Name the backup's key" }, 400);
+    }
+    try {
+      return c.json(
+        await vaultFor(c.env, userId).restoreFromBackup(userId, body.key),
+        200
+      );
+    } catch (error) {
+      return c.json({ code: "REFUSED", error: (error as Error).message }, 409);
+    }
+  });
+
+  /** A recovery bookmark for the vault: now, or at `?at=` (ms or ISO). */
+  routes.get("/accounts/:userId/bookmark", async (c) => {
+    const userId = c.req.param("userId");
+    const at = recoveryTime(c.req.query("at"));
+    if (!TEAK_USER_ID.test(userId) || at === null) {
+      return c.json({ code: "INVALID", error: "Not a user and time" }, 400);
+    }
+    const bookmark = await vaultFor(c.env, userId).bookmark(at);
+    return c.json({ bookmark }, 200);
+  });
+
+  /**
+   * Point-in-time recovery: restores the account's vault to `bookmark`, or
+   * to `at` (ms or ISO, the last 30 days), and restarts it. Answers the
+   * bookmark it went to and `undo`, which puts it back.
+   */
+  routes.post("/accounts/:userId/restore", async (c) => {
+    const userId = c.req.param("userId");
+    const body = (await c.req.json().catch(() => null)) as {
+      at?: unknown;
+      bookmark?: unknown;
+    } | null;
+    const at = recoveryTime(body?.at);
+    const named = typeof body?.bookmark === "string" ? body.bookmark : null;
+    if (!TEAK_USER_ID.test(userId) || (named === null && at === undefined)) {
+      return c.json(
+        { code: "INVALID", error: "Name a bookmark or a time to restore to" },
+        400
+      );
+    }
+    if (at === null) {
+      return c.json({ code: "INVALID", error: "Not a time" }, 400);
+    }
+    const vault = vaultFor(c.env, userId);
+    const bookmark = named ?? (await vault.bookmark(at));
+    const { undo } = await vault.restoreToBookmark(bookmark);
+    // The restart ends the vault's current run, so the call itself fails.
+    await vault.restart().catch(() => undefined);
+    console.log("[restore] vault restored to a bookmark");
+    return c.json({ bookmark, undo }, 200);
   });
 
   routes.route("/dev", devSeedRoutes());

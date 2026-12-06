@@ -23,7 +23,12 @@ export const fakeState = (db: Database) => {
     >[];
     return {
       toArray: () => rows,
-      raw: () => ({ toArray: () => rows.map((row) => Object.values(row)) }),
+      raw: () => {
+        const values = rows.map((row) => Object.values(row));
+        return Object.assign(values[Symbol.iterator](), {
+          toArray: () => values,
+        });
+      },
       one: () => rows[0],
       next: () => ({ value: rows[0], done: rows.length === 0 }),
     };

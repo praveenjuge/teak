@@ -11,6 +11,7 @@ export type Env = Omit<
   | "CORE_BACKGROUND"
   | "INVALID_AUTH_LIMITER"
   | "SWEEPS"
+  | "VAULT_BACKUPS"
   | "WORKOS_CLIENT_ID"
 > & {
   /**
@@ -18,6 +19,11 @@ export type Env = Omit<
    * teak-api runs without it; the crons then queue nothing.
    */
   SWEEPS?: Queue<unknown>;
+  /**
+   * The private bucket vault backups go to (src/vault/backup.ts). Absent,
+   * none are written.
+   */
+  VAULT_BACKUPS?: R2Bucket;
   /** The shared invalid-credential limit (src/auth/rateLimits.ts). */
   INVALID_AUTH_LIMITER?: RateLimit;
   /**

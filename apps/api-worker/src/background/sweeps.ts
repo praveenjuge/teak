@@ -13,6 +13,7 @@ import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { cloudflareAccountIds } from "../router/accounts";
+import { BACKUP_TASK } from "../vault/backup";
 import { vaultFor } from "../vault/userVault";
 import { workosRequest } from "../workos/api";
 import {
@@ -51,6 +52,7 @@ interface Schedule {
 const HOURLY_15: Schedule = { minute: 15 };
 const HOURLY_30: Schedule = { minute: 30 };
 const HOURLY_45: Schedule = { minute: 45 };
+const DAILY_01: Schedule = { hours: (hour) => hour === 1, minute: 0 };
 const DAILY_02: Schedule = { hours: (hour) => hour === 2, minute: 0 };
 const DAILY_03: Schedule = { hours: (hour) => hour === 3, minute: 0 };
 const EVERY_6H: Schedule = { hours: (hour) => hour % 6 === 0, minute: 0 };
@@ -66,6 +68,8 @@ const MONDAY_04: Schedule = {
  */
 export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   aiMetadataBackfill: EVERY_6H,
+  // The nightly backup, which the vault writes itself (src/vault/backup.ts).
+  [BACKUP_TASK]: DAILY_01,
   cleanupAbandonedImportUploads: HOURLY_45,
   cleanupExpiredExports: DAILY_03,
   cleanupExpiredFolderRuleRuns: HOURLY_15,

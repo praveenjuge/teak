@@ -50,6 +50,20 @@ import { runWrite, type WriteStores } from "../writes/run";
 import { serveWrite, type WriteCall } from "../writes/serve";
 import { VaultDocs } from "../writes/store";
 import { nextTaskAt, runDueTasks } from "../writes/tasks";
+import {
+  BACKUP_FORMAT,
+  BACKUP_TASK,
+  BACKUP_VERSION,
+  type BackupHeader,
+  type BackupSummary,
+  backupKey,
+  backupLines,
+  backupPrefix,
+  parseBackup,
+  type RestoreSummary,
+  restoreBackup,
+  storeBackup,
+} from "./backup";
 import * as schema from "./schema";
 
 /** The migrations the vault bundles; a woken vault has applied all of them. */
@@ -271,10 +285,132 @@ export class UserVault extends DurableObject<Env> {
     this.rememberOwner(teakUserId);
     const result = await runVaultSweeps(
       backgroundContext(this.writeStores(), this.env, teakUserId),
-      tasks
+      tasks.filter((task) => task !== BACKUP_TASK)
     );
+    if (tasks.includes(BACKUP_TASK)) {
+      try {
+        const backup = await this.backUp(teakUserId);
+        if (backup) {
+          console.log("[backup] stored", {
+            bytes: backup.bytes,
+            tables: Object.keys(backup.rows).length,
+          });
+        }
+      } catch (error) {
+        console.error("[backup] failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        result.failed.push(BACKUP_TASK);
+      }
+    }
     await this.armAlarm();
     return result;
+  }
+
+  // Backups and point-in-time recovery (src/vault/backup.ts, and the
+  // `/internal/accounts/<id>/backups` and `/restore` routes).
+
+  /**
+   * Writes the vault's backup to `VAULT_BACKUPS` and answers where it went:
+   * null without the bucket, or, unless `always`, with no card to keep.
+   */
+  async backUp(
+    teakUserId: string,
+    options: { always?: boolean } = {}
+  ): Promise<BackupSummary | null> {
+    const bucket = this.env.VAULT_BACKUPS;
+    if (!bucket) {
+      return null;
+    }
+    this.rememberOwner(teakUserId);
+    if (!(options.always || this.hasCards())) {
+      return null;
+    }
+    const header: BackupHeader = {
+      format: BACKUP_FORMAT,
+      migrations: this.appliedMigrations(),
+      takenAt: Date.now(),
+      teakUserId: this.owner() ?? teakUserId,
+      version: BACKUP_VERSION,
+    };
+    const { lines, rows } = backupLines(this.ctx.storage.sql, header);
+    const key = backupKey(header.teakUserId, header.takenAt);
+    const bytes = await storeBackup(bucket, key, lines, header);
+    return { bytes, key, rows, takenAt: header.takenAt };
+  }
+
+  /**
+   * Puts the vault back as one of its account's backups has it, and answers
+   * what went back, with the bookmark that undoes it (null where there is
+   * no point-in-time recovery: local runs).
+   */
+  async restoreFromBackup(
+    teakUserId: string,
+    key: string
+  ): Promise<RestoreSummary & { undo: string | null }> {
+    const bucket = this.env.VAULT_BACKUPS;
+    if (!bucket) {
+      throw new Error("No backup bucket is bound");
+    }
+    if (!key.startsWith(backupPrefix(teakUserId))) {
+      throw new Error("That backup isn't this account's");
+    }
+    const object = await bucket.get(key);
+    if (!object) {
+      throw new Error("No such backup");
+    }
+    const backup = await parseBackup(object.body);
+    if (backup.header.teakUserId !== teakUserId) {
+      throw new Error("That backup isn't this account's");
+    }
+    const undo = await this.undoBookmark();
+    const summary = restoreBackup(
+      this.ctx.storage.sql,
+      (fn) => this.ctx.storage.transactionSync(fn),
+      backup,
+      this.appliedMigrations()
+    );
+    await this.armAlarm();
+    return { ...summary, undo };
+  }
+
+  /** A recovery bookmark: now, or for a time in the last 30 days. */
+  async bookmark(at?: number): Promise<string> {
+    return at === undefined
+      ? await this.ctx.storage.getCurrentBookmark()
+      : await this.ctx.storage.getBookmarkForTime(at);
+  }
+
+  /**
+   * Sets the vault to come back as it was at `bookmark` when it next starts,
+   * and answers the bookmark that undoes that; `restart` finishes it.
+   */
+  async restoreToBookmark(bookmark: string): Promise<{ undo: string }> {
+    return {
+      undo: await this.ctx.storage.onNextSessionRestoreBookmark(bookmark),
+    };
+  }
+
+  /** Restarts the vault, which applies a pending restore. */
+  restart(): void {
+    this.ctx.abort("Restarting to restore the vault");
+  }
+
+  /** The bookmark that undoes a restore; null without recovery (local). */
+  private async undoBookmark(): Promise<string | null> {
+    try {
+      return await this.ctx.storage.getCurrentBookmark();
+    } catch {
+      return null;
+    }
+  }
+
+  private hasCards(): boolean {
+    return (
+      this.ctx.storage.sql
+        .exec<{ found: number }>("SELECT EXISTS (SELECT 1 FROM cards) AS found")
+        .one().found === 1
+    );
   }
 
   /**

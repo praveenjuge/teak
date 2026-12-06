@@ -28,6 +28,11 @@
       "migrations_dir": "migrations/global"
     }
   ],
+  // Each vault's nightly backup (src/vault/backup.ts): private, written and
+  // read only by teak-api, kept 30 days by the bucket's lifecycle rule.
+  "r2_buckets": [
+    { "binding": "VAULT_BACKUPS", "bucket_name": "teak-vault-backups" }
+  ],
   // The public API's shared limit on credentials that don't check out
   // (`invalidApiAuth`, src/auth/rateLimits.ts): coarse, per location. Each
   // caller's own limit is an exact bucket in their vault.
