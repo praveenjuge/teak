@@ -855,13 +855,13 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
   spec("TEAK_DEV_CONTAINERS", {
     owners: ["teak-repo"],
     targets: ["repo"],
-    profiles: ["local"],
+    profiles: ["local", "e2e"],
     secret: false,
     validation: "enum",
     allowedValues: ["0", "1"],
     providers: ["shell"],
     required: false,
-    note: "Whether bun run dev runs the Core Worker's Containers: 1 turns them on (Apple silicon with Rosetta), 0 turns them off. Unset, they run where Docker runs linux/amd64 natively. The E2E stack never runs them.",
+    note: "The local stack's Containers (scripts/dev/local-stack/stack.ts): 1 runs them where Docker can't report Rosetta (Apple silicon), 0 turns them off. Unset, they run on x86-64 Docker only.",
   }),
   spec("TURBO_TOKEN", {
     owners: ["teak-repo"],
