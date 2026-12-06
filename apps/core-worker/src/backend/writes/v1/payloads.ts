@@ -120,6 +120,11 @@ export interface CreateContentCardPayload extends CreateCardFields {
   pageSnapshotKey?: string;
   sourceTitle?: string;
   sourceUrl?: string;
+  /**
+   * When the link's card is in Trash: `report` saves nothing and answers
+   * `inTrash`; `restore` brings that card back.
+   */
+  trashedDuplicate?: "report" | "restore";
   url?: string;
 }
 
@@ -143,6 +148,7 @@ const CREATE_KEYS = new Set([
   "sourceTitle",
   "sourceUrl",
   "tags",
+  "trashedDuplicate",
   "url",
 ]);
 
@@ -177,6 +183,14 @@ export const parseCreatePayload = (
   );
   if (wrongTypeKey !== undefined) {
     return { error: `\`${wrongTypeKey}\` must be a string` };
+  }
+  const { trashedDuplicate } = source;
+  if (
+    trashedDuplicate !== undefined &&
+    trashedDuplicate !== "report" &&
+    trashedDuplicate !== "restore"
+  ) {
+    return { error: "`trashedDuplicate` must be `report` or `restore`" };
   }
 
   const content =
@@ -250,6 +264,11 @@ export const parseCreatePayload = (
         error: "`pageSnapshotKey` can't be sent with an uploaded `fileKey`",
       };
     }
+    if (trashedDuplicate !== undefined) {
+      return {
+        error: "`trashedDuplicate` can't be sent with an uploaded `fileKey`",
+      };
+    }
     return {
       payload: {
         cardType: cardType as CardType | undefined,
@@ -288,6 +307,7 @@ export const parseCreatePayload = (
       source: sourceValue,
       ...normalizeCardSource(cardSource),
       tags,
+      ...(trashedDuplicate ? { trashedDuplicate } : {}),
       url,
     },
   };

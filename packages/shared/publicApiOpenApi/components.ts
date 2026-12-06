@@ -9,7 +9,11 @@ import {
 } from "../highlights/constants";
 import { MAX_PINNED_CARDS } from "../pins";
 import { THUMBNAIL_TYPES_DESCRIPTION } from "../publicApiBodies";
-import { PUBLIC_API_CARD_TYPES, SEARCH_MODES } from "../publicApiContract";
+import {
+  BULK_CARD_OPERATIONS,
+  PUBLIC_API_CARD_TYPES,
+  SEARCH_MODES,
+} from "../publicApiContract";
 import { PUBLIC_API_MAX_BULK_ITEMS } from "../publicApiLimits";
 import { MAX_TAG_NAME_LENGTH, TAG_OPERATION_COUNT_LIMIT } from "../tags";
 import { MAX_PALETTE_COLORS } from "../utils/colorUtils";
@@ -93,11 +97,18 @@ const cardProperties = {
   },
   article: {
     description:
-      "A link's article, taken from its saved copy: its length in words and minutes to read. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`.",
+      "A link's article, taken from its saved copy: its length in words and minutes to read, and its own title, byline and language when the page gave them. `truncated` is true when the article was cut short, and `extractedAt` is when Teak read it. Single-card responses add `textUrl`, a signed link to the article as Markdown, and `imageUrls`, signed links to its images in order. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`.",
     oneOf: [
       {
         properties: {
+          byline: { type: ["string", "null"] },
+          extractedAt: { type: "number" },
+          imageUrls: { items: { type: "string" }, type: "array" },
+          lang: { type: ["string", "null"] },
           readingMinutes: { type: "number" },
+          textUrl: { type: "string" },
+          title: { type: ["string", "null"] },
+          truncated: { type: "boolean" },
           wordCount: { type: "number" },
         },
         required: ["wordCount", "readingMinutes"],
@@ -139,6 +150,73 @@ const cardProperties = {
     },
   },
   linkPreviewTitle: { type: ["string", "null"] },
+  linkPreviewStatus: {
+    description:
+      "Whether Teak could read the link's page: `success` or `error`, or null before it tried. The `linkPreview*` fields hold what a page gave when it last worked.",
+    type: ["string", "null"],
+  },
+  linkPreviewImageSize: {
+    description:
+      "The width and height of the image `linkPreviewImageUrl` shows (the chosen image's when `thumbnailOverridden`), or null when Teak doesn't know them.",
+    properties: { height: { type: "number" }, width: { type: "number" } },
+    required: ["width", "height"],
+    type: ["object", "null"],
+  },
+  linkPdfUrl: {
+    description:
+      "A PDF the link's page offers, such as a paper's full text, or null.",
+    type: ["string", "null"],
+  },
+  screenshotSize: {
+    description:
+      "The width and height of the link's screenshot (`screenshotUrl`), or null.",
+    properties: { height: { type: "number" }, width: { type: "number" } },
+    required: ["width", "height"],
+    type: ["object", "null"],
+  },
+  screenshotLowDetail: {
+    description:
+      "True when the screenshot shows next to nothing, such as a blank page, so the apps show the link's text instead.",
+    type: "boolean",
+  },
+  visualStyles: {
+    description:
+      "The styles Teak saw in an image or a link's picture, as the `style` filter names them.",
+    items: { type: "string" },
+    type: "array",
+  },
+  colorHues: {
+    description:
+      "The color families a card's colors fall in, as the `hue` filter names them.",
+    items: { type: "string" },
+    type: "array",
+  },
+  colorHexes: {
+    description:
+      "The card's colors as `#rrggbb`, as the `hex` filter matches them.",
+    items: { type: "string" },
+    type: "array",
+  },
+  hasFileText: {
+    description:
+      "True when Teak read text from the card's file, such as a PDF's pages. Search matches it; read it with `GET /v1/cards/{cardId}/content?kind=document`.",
+    type: "boolean",
+  },
+  fileTextLength: {
+    description:
+      "How many characters of text Teak read from the card's file, or null.",
+    type: ["number", "null"],
+  },
+  hasOcrText: {
+    description:
+      "True when Teak read text in the card's image, which `text:` in `q` matches.",
+    type: "boolean",
+  },
+  hasTranscript: {
+    description:
+      "True when the card has a transcript (`aiTranscript`), which lists leave out unless they ask for it.",
+    type: "boolean",
+  },
   linkCategory: {
     description:
       "What a link is, such as `article`, `movie`, `product` or `game`, or null before Teak has read it. A plain string: new categories are added over time, so accept values you don't know.",
@@ -190,8 +268,7 @@ const cardProperties = {
   createdAt: { type: "number" },
   detailUrl: { type: ["string", "null"] },
   fileDuration: {
-    description:
-      "An audio or video file's length in seconds, or null. Only on single-card responses.",
+    description: "An audio or video file's length in seconds, or null.",
     type: ["number", "null"],
   },
   fileExtension: { type: ["string", "null"] },
@@ -362,8 +439,13 @@ const LIST_CARD_FIELDS = [
   "colors",
   "createdAt",
   "detailUrl",
+  "fileDuration",
   "fileName",
   "fileSize",
+  "fileTextLength",
+  "hasFileText",
+  "hasOcrText",
+  "hasTranscript",
   "mimeType",
   "fileExtension",
   "fileKind",
@@ -383,9 +465,12 @@ const LIST_CARD_FIELDS = [
   "isPinned",
   "isHidden",
   "linkPreviewImageUrl",
+  "linkPreviewImageSize",
   "linkPreviewDescription",
   "linkFacts",
   "linkFaviconUrl",
+  "linkPdfUrl",
+  "linkPreviewStatus",
   "linkPreviewTitle",
   "linkCategory",
   "linkPrice",
@@ -403,6 +488,8 @@ const LIST_CARD_FIELDS = [
   "metadataStatus",
   "processingStatus",
   "savedAt",
+  "screenshotLowDetail",
+  "screenshotSize",
   "screenshotUrl",
   "sourceTitle",
   "sourceUrl",
@@ -413,11 +500,21 @@ const LIST_CARD_FIELDS = [
   "type",
   "updatedAt",
   "url",
+  "colorHexes",
+  "colorHues",
+  "visualStyles",
 ] as const satisfies readonly (keyof typeof cardProperties)[];
 
-const listCardProperties = Object.fromEntries(
-  LIST_CARD_FIELDS.map((field) => [field, cardProperties[field]])
-) as Pick<typeof cardProperties, (typeof LIST_CARD_FIELDS)[number]>;
+const listCardProperties = {
+  ...(Object.fromEntries(
+    LIST_CARD_FIELDS.map((field) => [field, cardProperties[field]])
+  ) as Pick<typeof cardProperties, (typeof LIST_CARD_FIELDS)[number]>),
+  matchedByMeaning: {
+    description:
+      "True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it.",
+    type: "boolean",
+  },
+} as const;
 
 export const components = {
   schemas: {
@@ -536,6 +633,12 @@ export const components = {
           type: "string",
         },
         tags: tagListSchema,
+        trashedDuplicate: {
+          description:
+            "For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`.",
+          enum: ["report", "restore"],
+          type: "string",
+        },
         url: { type: "string" },
       },
       type: "object",
@@ -552,13 +655,20 @@ export const components = {
           type: "boolean",
         },
         status: {
-          description: "Always `created`, also for a re-save: check `resaved`.",
-          enum: ["created"],
+          description:
+            "`created`, also for a re-save: check `resaved`. `inTrash` only with `trashedDuplicate: report`: nothing was saved, `cardId` is the card in Trash, and there is no `card`.",
+          enum: ["created", "inTrash"],
           type: "string",
         },
         wasArchived: {
           description:
             "Present and true when the re-saved card was archived; it is back in the library.",
+          enum: [true],
+          type: "boolean",
+        },
+        wasTrashed: {
+          description:
+            "Present and true with `trashedDuplicate: restore` when the link's card came back from Trash.",
           enum: [true],
           type: "boolean",
         },
@@ -586,23 +696,13 @@ export const components = {
         "Bulk operations do not accept `permanent`; permanently delete cards in Trash one at a time with DELETE /v1/cards/{cardId}?permanent=true.",
       properties: {
         items: {
-          description: `Up to ${PUBLIC_API_MAX_BULK_ITEMS} items. \`create\` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; \`update\` items take cardId plus content, url, notes or tags; \`favorite\` items take cardId and isFavorited. \`delete\`, \`restore\`, \`archive\` and \`unarchive\` items take cardId. \`addTags\` and \`removeTags\` items take cardId and tags (up to 20, each at most ${MAX_TAG_NAME_LENGTH} characters); tags are matched ignoring case, and removeTags also clears tags Teak added. Repeating an operation on a card already in that state succeeds without changing it.`,
+          description: `Up to ${PUBLIC_API_MAX_BULK_ITEMS} items. \`create\` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; \`update\` items take cardId plus content, url, notes or tags; \`favorite\` items take cardId and isFavorited. \`delete\`, \`restore\`, \`archive\` and \`unarchive\` items take cardId. \`addTags\` and \`removeTags\` items take cardId and tags (up to 20, each at most ${MAX_TAG_NAME_LENGTH} characters); tags are matched ignoring case, and removeTags also clears tags Teak added. \`addToFolder\` and \`removeFromFolder\` items take cardId and folderId, a manual folder's ID; \`moveToFolder\` items take cardId, folderId and an optional fromFolderId, and leave the card in that folder and out of fromFolderId, or out of every other folder when fromFolderId is left out. Repeating an operation on a card already in that state succeeds without changing it.`,
           items: { additionalProperties: true, type: "object" },
           maxItems: PUBLIC_API_MAX_BULK_ITEMS,
           type: "array",
         },
         operation: {
-          enum: [
-            "create",
-            "update",
-            "favorite",
-            "delete",
-            "archive",
-            "unarchive",
-            "addTags",
-            "removeTags",
-            "restore",
-          ],
+          enum: [...BULK_CARD_OPERATIONS],
           type: "string",
         },
       },
@@ -612,17 +712,7 @@ export const components = {
     BulkCardsResponse: {
       properties: {
         operation: {
-          enum: [
-            "create",
-            "update",
-            "favorite",
-            "delete",
-            "archive",
-            "unarchive",
-            "addTags",
-            "removeTags",
-            "restore",
-          ],
+          enum: [...BULK_CARD_OPERATIONS],
           type: "string",
         },
         results: {

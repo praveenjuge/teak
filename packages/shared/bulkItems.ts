@@ -23,7 +23,16 @@ const ITEM_FIELDS: Partial<Record<BulkCardOperation, ReadonlySet<string>>> = {
     "sourceTitle",
   ]),
   update: new Set(["cardId", "content", "url", "notes", "tags"]),
+  addToFolder: new Set(["cardId", "folderId"]),
+  removeFromFolder: new Set(["cardId", "folderId"]),
+  moveToFolder: new Set(["cardId", "folderId", "fromFolderId"]),
 };
+
+const FOLDER_OPERATIONS: ReadonlySet<BulkCardOperation> = new Set([
+  "addToFolder",
+  "removeFromFolder",
+  "moveToFolder",
+]);
 
 /** The problem with one bulk item, or null when its shape is right. */
 export const bulkItemProblem = (
@@ -105,6 +114,17 @@ export const bulkItemProblem = (
     !(Array.isArray(payload.tags) && payload.tags.some(nonEmptyString))
   ) {
     return "Name at least one tag";
+  }
+  if (FOLDER_OPERATIONS.has(operation)) {
+    if (!nonEmptyString(payload.folderId)) {
+      return "Each folder item must include a valid `folderId`";
+    }
+    if (
+      payload.fromFolderId !== undefined &&
+      !(operation === "moveToFolder" && nonEmptyString(payload.fromFolderId))
+    ) {
+      return "Only a `moveToFolder` item takes `fromFolderId`, a folder ID";
+    }
   }
   return null;
 };

@@ -3,6 +3,9 @@ import {
   CardLinkSuggestions,
   CardLinkTargets,
   HiddenCards,
+  LibraryMeaningRequest,
+  LibrarySearch,
+  LibrarySearchOutcome,
   LinkCheck,
   LinkOpenTarget,
   LinkPaste,
@@ -16,10 +19,26 @@ import {
   UndoThumbnail,
   UndoThumbnailRequest,
 } from "../publicApiSchemas/cardHelpers";
-import { pathParameter, queryParameter, zodOperation } from "./fromZod";
+import {
+  jsonSchema,
+  pathParameter,
+  queryParameter,
+  zodOperation,
+} from "./fromZod";
 import type { OpenApiOperations } from "./operations";
 
 const cardId = [pathParameter("cardId")];
+
+/** `LibrarySearch` as query parameters: repeat an array's name per value. */
+const libraryParameters = Object.entries(
+  jsonSchema(LibrarySearch).properties as Record<
+    string,
+    Record<string, unknown>
+  >
+).map(([name, { description, ...schema }]) => ({
+  ...queryParameter(name, String(description ?? ""), schema),
+  ...(schema.type === "array" ? { explode: true, style: "form" } : {}),
+}));
 const notFound = { 404: "NOT_FOUND: no such card" };
 
 /** The card helpers behind Teak's app screens. */
@@ -59,6 +78,43 @@ export const cardHelperOperations = {
       queryParameter("folder", "A folder ID"),
     ],
     response: HiddenCards,
+  }),
+  listLibraryCards: zodOperation({
+    summary: "A page of the library grid",
+    description:
+      "The search Teak's apps run for the library grid, with each card as `listCards` lists it with every `include`, and images sized for the grid. Words match at once; matches by meaning and Best match order join once `requestLibraryMeaning` or `requestLibraryRelevance` answer `ok`. `cursor` only works with the search that issued it.",
+    security: "session",
+    parameters: [
+      ...libraryParameters,
+      queryParameter(
+        "cachedRelevance",
+        "With `sort=relevance`: order the best matches by the scores `requestLibraryRelevance` saved",
+        { type: "boolean" }
+      ),
+      queryParameter("cursor", "The `nextCursor` of the page before"),
+      queryParameter("limit", "Cards per page", {
+        type: "integer",
+        minimum: 1,
+      }),
+    ],
+    response: { $ref: "#/components/schemas/CardsPageResponse" },
+    errors: { 400: "INVALID_INPUT: a parameter or cursor is not valid" },
+  }),
+  requestLibraryMeaning: zodOperation({
+    summary: "Look up the library grid's search by meaning",
+    description:
+      "Waits up to about 5 seconds for Teak to find the cards that match the search box by meaning, so the next `listLibraryCards` read includes them.",
+    security: "session",
+    body: LibraryMeaningRequest,
+    response: LibrarySearchOutcome,
+  }),
+  requestLibraryRelevance: zodOperation({
+    summary: "Score the library grid's best matches",
+    description:
+      "For `sort=relevance`: scores the search's top matches by how well they match its words, so `listLibraryCards` with `cachedRelevance=true` orders them.",
+    security: "session",
+    body: LibrarySearch,
+    response: LibrarySearchOutcome,
   }),
   listCardLinkSuggestions: zodOperation({
     summary: "Cards to link to as someone types",

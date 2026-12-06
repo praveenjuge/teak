@@ -85,6 +85,13 @@ const notFound = () => new V1Error(404, "NOT_FOUND", "Card not found");
 const invalid = (message: string, code = "INVALID_INPUT") =>
   new V1Error(400, code, message);
 
+/**
+ * Whether the backend records a pin, done or pin order change for
+ * analytics: the web app captures those itself, with where it happened
+ * (`useCardActions`, `usePinnedCards`).
+ */
+const recordsChangeEvents = (call: V1WriteCall) => call.cardSource !== "web";
+
 const write = <T>(call: V1WriteCall, work: (ctx: WriteContext) => T) =>
   runWrite(call.stores, call.prepare, work);
 
@@ -260,17 +267,28 @@ const createCard: V1Write = async (call) => {
             type: payload.cardType ?? (normalizedUrl ? "link" : undefined),
             url: normalizedUrl,
           },
-          { source: call.cardSource }
+          {
+            source: call.cardSource,
+            trashedDuplicate: payload.trashedDuplicate,
+          }
         );
       });
       committed();
+      const appUrl = cardAppUrl(
+        appBaseUrl(call.read.env, call.url),
+        outcome.cardId
+      );
+      if (outcome.outcome === "inTrash") {
+        return { appUrl, cardId: outcome.cardId, status: "inTrash" as const };
+      }
       return {
-        appUrl: cardAppUrl(appBaseUrl(call.read.env, call.url), outcome.cardId),
+        appUrl,
         card: (await serializedCard(call, outcome.cardId)) ?? undefined,
         cardId: outcome.cardId,
         status: "created" as const,
         ...(outcome.outcome === "resaved" ? { resaved: true as const } : {}),
         ...(outcome.wasArchived ? { wasArchived: true as const } : {}),
+        ...(outcome.wasTrashed ? { wasTrashed: true as const } : {}),
       };
     }
   );
@@ -362,10 +380,12 @@ const reorderPins: V1Write = async (call) => {
     const kept = readPinnedCards(ctx).filter(
       (card) => !isCardHidden(card) || named.has(card._id)
     );
-    queueBackendEvent(ctx, "card_pins_reordered", ctx.teakUserId, {
-      count: kept.length,
-      source: "api",
-    });
+    if (recordsChangeEvents(call)) {
+      queueBackendEvent(ctx, "card_pins_reordered", ctx.teakUserId, {
+        count: kept.length,
+        source: "api",
+      });
+    }
     return kept;
   });
   const items: ReturnType<typeof serializeListCard>[] = [];
@@ -496,7 +516,10 @@ const setDone =
         cardId: card._id,
         field: done ? "done" : "undone",
       });
-      if ((card.completedAt !== undefined) !== done) {
+      if (
+        recordsChangeEvents(call) &&
+        (card.completedAt !== undefined) !== done
+      ) {
         const after = ctx.docs.get<Doc<"cards">>(cards, card._id);
         queueBackendEvent(ctx, "card_done_toggled", ctx.teakUserId, {
           category:
@@ -539,7 +562,7 @@ const setPinned: V1Write = async (call) => {
   }
   await write(call, (ctx) => {
     const { changed } = setCardPinned(ctx, card._id, parsed.body.isPinned);
-    if (changed) {
+    if (changed && recordsChangeEvents(call)) {
       queueBackendEvent(ctx, "card_pin_toggled", ctx.teakUserId, {
         pinned: parsed.body.isPinned,
         source: "api",

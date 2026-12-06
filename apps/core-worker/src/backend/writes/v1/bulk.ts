@@ -17,6 +17,11 @@ import { documentId, ReadError } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { applyCardAction, normalizeBulkTags } from "../cards/bulk";
 import { createCardForUser } from "../cards/createCard";
+import {
+  onlyAddsToTarget,
+  requireFolderForUser,
+  smartFolderMembership,
+} from "../cards/folderMembership";
 import { type CardFieldEdit, updateCardFields } from "../cards/updateCard";
 import { refuse, type WriteContext } from "../context";
 import { queueBackendEvent, queueCardProcessing } from "../outbox";
@@ -129,6 +134,35 @@ const assertBulkUpdatePayload = (
   if (oversized) {
     throw refuse("CONTENT_TOO_LARGE", oversized);
   }
+};
+
+/**
+ * The folders of an `addToFolder`, `removeFromFolder` or `moveToFolder`
+ * item, resolved as `applyBulkCardAction` does: a smart folder can't be the
+ * target, and moving out of one only adds the card to the target.
+ */
+const bulkItemFolders = (
+  ctx: WriteContext,
+  operation: BulkCardOperation,
+  payload: Record<string, unknown>
+) => {
+  if (
+    operation !== "addToFolder" &&
+    operation !== "removeFromFolder" &&
+    operation !== "moveToFolder"
+  ) {
+    return null;
+  }
+  const folder = requireFolderForUser(ctx, String(payload.folderId));
+  if (folder.kind === "smart") {
+    throw smartFolderMembership();
+  }
+  const fromFolder =
+    operation === "moveToFolder" && typeof payload.fromFolderId === "string"
+      ? requireFolderForUser(ctx, payload.fromFolderId)
+      : undefined;
+  const addOnly = operation === "moveToFolder" && onlyAddsToTarget(fromFolder);
+  return { addOnly, folder, fromFolder: addOnly ? undefined : fromFolder };
 };
 
 interface BulkArgs {
@@ -250,10 +284,16 @@ const runItem = (
       if (action !== "delete" && action !== "restore") {
         requireActiveBulkCard(ctx, cardId);
       }
+      const folders = bulkItemFolders(ctx, operation, payload);
+      if (folders?.addOnly) {
+        action = "addToFolder";
+      }
       applyCardAction(ctx, {
         cardId,
         action,
         tags,
+        folder: folders?.folder,
+        fromFolder: folders?.fromFolder,
         source: changeSourceFor(cardSource),
       });
       return { index, status: "success", cardId };

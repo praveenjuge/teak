@@ -1032,6 +1032,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/cards/library": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * A page of the library grid
+     * @description The search Teak's apps run for the library grid, with each card as `listCards` lists it with every `include`, and images sized for the grid. Words match at once; matches by meaning and Best match order join once `requestLibraryMeaning` or `requestLibraryRelevance` answer `ok`. `cursor` only works with the search that issued it.
+     */
+    get: operations["listLibraryCards"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/cards/library/meaning": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Look up the library grid's search by meaning
+     * @description Waits up to about 5 seconds for Teak to find the cards that match the search box by meaning, so the next `listLibraryCards` read includes them.
+     */
+    post: operations["requestLibraryMeaning"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/cards/library/relevance": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Score the library grid's best matches
+     * @description For `sort=relevance`: scores the search's top matches by how well they match its words, so `listLibraryCards` with `cachedRelevance=true` orders them.
+     */
+    post: operations["requestLibraryRelevance"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/cards/link-suggestions": {
     parameters: {
       query?: never;
@@ -1549,9 +1609,16 @@ export interface components {
         /** @enum {string} */
         kind: "full" | "text_only";
       } | null;
-      /** @description A link's article, taken from its saved copy: its length in words and minutes to read. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`. */
+      /** @description A link's article, taken from its saved copy: its length in words and minutes to read, and its own title, byline and language when the page gave them. `truncated` is true when the article was cut short, and `extractedAt` is when Teak read it. Single-card responses add `textUrl`, a signed link to the article as Markdown, and `imageUrls`, signed links to its images in order. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`. */
       article?: {
+        byline?: string | null;
+        extractedAt?: number;
+        imageUrls?: string[];
+        lang?: string | null;
         readingMinutes: number;
+        textUrl?: string;
+        title?: string | null;
+        truncated?: boolean;
         wordCount: number;
       } | null;
       /** @description The width over height of the image the card shows (a link's image or screenshot, or an image or video file), or null when Teak doesn't know it. */
@@ -1573,6 +1640,36 @@ export interface components {
         value: string;
       }[];
       linkPreviewTitle?: string | null;
+      /** @description Whether Teak could read the link's page: `success` or `error`, or null before it tried. The `linkPreview*` fields hold what a page gave when it last worked. */
+      linkPreviewStatus?: string | null;
+      /** @description The width and height of the image `linkPreviewImageUrl` shows (the chosen image's when `thumbnailOverridden`), or null when Teak doesn't know them. */
+      linkPreviewImageSize?: {
+        height: number;
+        width: number;
+      } | null;
+      /** @description A PDF the link's page offers, such as a paper's full text, or null. */
+      linkPdfUrl?: string | null;
+      /** @description The width and height of the link's screenshot (`screenshotUrl`), or null. */
+      screenshotSize?: {
+        height: number;
+        width: number;
+      } | null;
+      /** @description True when the screenshot shows next to nothing, such as a blank page, so the apps show the link's text instead. */
+      screenshotLowDetail?: boolean;
+      /** @description The styles Teak saw in an image or a link's picture, as the `style` filter names them. */
+      visualStyles?: string[];
+      /** @description The color families a card's colors fall in, as the `hue` filter names them. */
+      colorHues?: string[];
+      /** @description The card's colors as `#rrggbb`, as the `hex` filter matches them. */
+      colorHexes?: string[];
+      /** @description True when Teak read text from the card's file, such as a PDF's pages. Search matches it; read it with `GET /v1/cards/{cardId}/content?kind=document`. */
+      hasFileText?: boolean;
+      /** @description How many characters of text Teak read from the card's file, or null. */
+      fileTextLength?: number | null;
+      /** @description True when Teak read text in the card's image, which `text:` in `q` matches. */
+      hasOcrText?: boolean;
+      /** @description True when the card has a transcript (`aiTranscript`), which lists leave out unless they ask for it. */
+      hasTranscript?: boolean;
       /** @description What a link is, such as `article`, `movie`, `product` or `game`, or null before Teak has read it. A plain string: new categories are added over time, so accept values you don't know. */
       linkCategory?: string | null;
       /** @description A product link's price, read from the page: `amount` in the page's currency and `currency` as an ISO 4217 code, or null when the page didn't say which. Null for cards without a price. `price:` in `q` compares `amount`. */
@@ -1601,7 +1698,7 @@ export interface components {
       }[];
       createdAt: number;
       detailUrl?: string | null;
-      /** @description An audio or video file's length in seconds, or null. Only on single-card responses. */
+      /** @description An audio or video file's length in seconds, or null. */
       fileDuration?: number | null;
       fileExtension?: string | null;
       fileKind?: string | null;
@@ -1705,9 +1802,16 @@ export interface components {
         /** @enum {string} */
         kind: "full" | "text_only";
       } | null;
-      /** @description A link's article, taken from its saved copy: its length in words and minutes to read. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`. */
+      /** @description A link's article, taken from its saved copy: its length in words and minutes to read, and its own title, byline and language when the page gave them. `truncated` is true when the article was cut short, and `extractedAt` is when Teak read it. Single-card responses add `textUrl`, a signed link to the article as Markdown, and `imageUrls`, signed links to its images in order. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`. */
       article?: {
+        byline?: string | null;
+        extractedAt?: number;
+        imageUrls?: string[];
+        lang?: string | null;
         readingMinutes: number;
+        textUrl?: string;
+        title?: string | null;
+        truncated?: boolean;
         wordCount: number;
       } | null;
       /** @description The width over height of the image the card shows (a link's image or screenshot, or an image or video file), or null when Teak doesn't know it. */
@@ -1723,8 +1827,18 @@ export interface components {
       }[];
       createdAt: number;
       detailUrl?: string | null;
+      /** @description An audio or video file's length in seconds, or null. */
+      fileDuration?: number | null;
       fileName?: string | null;
       fileSize?: number | null;
+      /** @description How many characters of text Teak read from the card's file, or null. */
+      fileTextLength?: number | null;
+      /** @description True when Teak read text from the card's file, such as a PDF's pages. Search matches it; read it with `GET /v1/cards/{cardId}/content?kind=document`. */
+      hasFileText?: boolean;
+      /** @description True when Teak read text in the card's image, which `text:` in `q` matches. */
+      hasOcrText?: boolean;
+      /** @description True when the card has a transcript (`aiTranscript`), which lists leave out unless they ask for it. */
+      hasTranscript?: boolean;
       mimeType?: string | null;
       fileExtension?: string | null;
       fileKind?: string | null;
@@ -1761,12 +1875,21 @@ export interface components {
       /** @description True when one of the card's tags is `secret` or `hidden` (any case). Hidden cards are left out of every list and search unless the search names one of those tags, as `q=#secret`, `q=tag:hidden` or `tag=secret`. Getting the card by id, `/v1/cards/changes` and exports still include it. Read-only: change the tags to change it. */
       isHidden?: boolean;
       linkPreviewImageUrl?: string | null;
+      /** @description The width and height of the image `linkPreviewImageUrl` shows (the chosen image's when `thumbnailOverridden`), or null when Teak doesn't know them. */
+      linkPreviewImageSize?: {
+        height: number;
+        width: number;
+      } | null;
       linkPreviewDescription?: string | null;
       linkFacts?: {
         label: string;
         value: string;
       }[];
       linkFaviconUrl?: string | null;
+      /** @description A PDF the link's page offers, such as a paper's full text, or null. */
+      linkPdfUrl?: string | null;
+      /** @description Whether Teak could read the link's page: `success` or `error`, or null before it tried. The `linkPreview*` fields hold what a page gave when it last worked. */
+      linkPreviewStatus?: string | null;
       linkPreviewTitle?: string | null;
       /** @description What a link is, such as `article`, `movie`, `product` or `game`, or null before Teak has read it. A plain string: new categories are added over time, so accept values you don't know. */
       linkCategory?: string | null;
@@ -1807,6 +1930,13 @@ export interface components {
       } | null;
       /** @description When the card was last saved. It starts equal to `createdAt` and moves to the time of the save when you save the same link again (POST /v1/cards answers `resaved: true`). `sort=newest` and `sort=oldest` order by it. `createdAt` stays the date the card was first saved. */
       savedAt?: number;
+      /** @description True when the screenshot shows next to nothing, such as a blank page, so the apps show the link's text instead. */
+      screenshotLowDetail?: boolean;
+      /** @description The width and height of the link's screenshot (`screenshotUrl`), or null. */
+      screenshotSize?: {
+        height: number;
+        width: number;
+      } | null;
       screenshotUrl?: string | null;
       /** @description The title of the page the card was saved from, beside `sourceUrl`. */
       sourceTitle?: string | null;
@@ -1821,6 +1951,14 @@ export interface components {
       type: string;
       updatedAt: number;
       url?: string | null;
+      /** @description The card's colors as `#rrggbb`, as the `hex` filter matches them. */
+      colorHexes?: string[];
+      /** @description The color families a card's colors fall in, as the `hue` filter names them. */
+      colorHues?: string[];
+      /** @description The styles Teak saw in an image or a link's picture, as the `style` filter names them. */
+      visualStyles?: string[];
+      /** @description True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it. */
+      matchedByMeaning?: boolean;
     };
     CardPageInfo: {
       hasMore: boolean;
@@ -1870,6 +2008,11 @@ export interface components {
        */
       sourceUrl?: string;
       tags?: string[];
+      /**
+       * @description For a link whose card is in Trash: `report` saves nothing and answers `status: inTrash` with that card's `cardId`; `restore` brings that card back to the top, answering `wasTrashed: true`. Left out, the link is saved as a new card. Not allowed with `fileKey`.
+       * @enum {string}
+       */
+      trashedDuplicate?: "report" | "restore";
       url?: string;
     };
     CreateCardResponse: {
@@ -1883,15 +2026,20 @@ export interface components {
        */
       resaved?: true;
       /**
-       * @description Always `created`, also for a re-save: check `resaved`.
+       * @description `created`, also for a re-save: check `resaved`. `inTrash` only with `trashedDuplicate: report`: nothing was saved, `cardId` is the card in Trash, and there is no `card`.
        * @enum {string}
        */
-      status: "created";
+      status: "created" | "inTrash";
       /**
        * @description Present and true when the re-saved card was archived; it is back in the library.
        * @enum {boolean}
        */
       wasArchived?: true;
+      /**
+       * @description Present and true with `trashedDuplicate: restore` when the link's card came back from Trash.
+       * @enum {boolean}
+       */
+      wasTrashed?: true;
     };
     CreateUploadRequest: {
       fileName: string;
@@ -1913,7 +2061,7 @@ export interface components {
     };
     /** @description Bulk operations do not accept `permanent`; permanently delete cards in Trash one at a time with DELETE /v1/cards/{cardId}?permanent=true. */
     BulkCardsRequest: {
-      /** @description Up to 100 items. `create` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; `update` items take cardId plus content, url, notes or tags; `favorite` items take cardId and isFavorited. `delete`, `restore`, `archive` and `unarchive` items take cardId. `addTags` and `removeTags` items take cardId and tags (up to 20, each at most 64 characters); tags are matched ignoring case, and removeTags also clears tags Teak added. Repeating an operation on a card already in that state succeeds without changing it. */
+      /** @description Up to 100 items. `create` items take content, url, notes, tags, cardType, pageSnapshotKey, sourceUrl and sourceTitle; `update` items take cardId plus content, url, notes or tags; `favorite` items take cardId and isFavorited. `delete`, `restore`, `archive` and `unarchive` items take cardId. `addTags` and `removeTags` items take cardId and tags (up to 20, each at most 64 characters); tags are matched ignoring case, and removeTags also clears tags Teak added. `addToFolder` and `removeFromFolder` items take cardId and folderId, a manual folder's ID; `moveToFolder` items take cardId, folderId and an optional fromFolderId, and leave the card in that folder and out of fromFolderId, or out of every other folder when fromFolderId is left out. Repeating an operation on a card already in that state succeeds without changing it. */
       items: {
         [key: string]: unknown;
       }[];
@@ -1927,7 +2075,10 @@ export interface components {
         | "unarchive"
         | "addTags"
         | "removeTags"
-        | "restore";
+        | "restore"
+        | "addToFolder"
+        | "removeFromFolder"
+        | "moveToFolder";
     };
     BulkCardsResponse: {
       /** @enum {string} */
@@ -1940,7 +2091,10 @@ export interface components {
         | "unarchive"
         | "addTags"
         | "removeTags"
-        | "restore";
+        | "restore"
+        | "addToFolder"
+        | "removeFromFolder"
+        | "moveToFolder";
       /** @description One result per item, in order: { index, status: "success", cardId } or { index, status: "error", code, error }. A `create` item whose link was already in Teak adds `resaved: true` (and `wasArchived: true` when that card was archived): no card was made, and `cardId` is the existing card, moved to the top. The same link twice in one request makes one card, and the second item re-saves it. An item that fails changes nothing. */
       results: {
         [key: string]: unknown;
@@ -5154,6 +5308,244 @@ export interface operations {
       };
     };
   };
+  listLibraryCards: {
+    parameters: {
+      query?: {
+        /** @description The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands */
+        q?: string;
+        /** @description Card types to match; any of them */
+        type?: (
+          | "text"
+          | "link"
+          | "image"
+          | "video"
+          | "audio"
+          | "document"
+          | "palette"
+          | "quote"
+        )[];
+        /** @description Only favorites when true */
+        favorited?: boolean;
+        /** @description Only cards in Trash when true */
+        trashed?: boolean;
+        /** @description Archived cards: left out (default) or only them */
+        archived?: "exclude" | "only";
+        /** @description Visual styles; any of them */
+        style?: string[];
+        /** @description Color hues; any of them */
+        hue?: string[];
+        /** @description Colors by hex; any of them */
+        hex?: string[];
+        /** @description With `savedTo`: only cards saved at or after this (Unix ms) */
+        savedFrom?: number;
+        /** @description With `savedFrom`: only cards saved before this (Unix ms) */
+        savedTo?: number;
+        /** @description As `listCards` sorts */
+        sort?: "newest" | "oldest" | "relevance" | "shuffle";
+        /** @description With `sort=shuffle`: the order to shuffle in */
+        shuffleSeed?: number;
+        /** @description A folder ID: only its cards */
+        folder?: string;
+        /** @description With a smart `folder`: the folder's search as the grid has it, combined with `q` */
+        folderQuery?: string;
+        /** @description Only cards with this tag */
+        tag?: string;
+        /** @description How `q` finds cards, as on `listCards` */
+        mode?: "hybrid" | "keyword" | "semantic";
+        /** @description Leave out pinned cards, which the grid shows above itself */
+        excludePinned?: boolean;
+        /** @description With `sort=relevance`: order the best matches by the scores `requestLibraryRelevance` saved */
+        cachedRelevance?: boolean;
+        /** @description The `nextCursor` of the page before */
+        cursor?: string;
+        /** @description Cards per page */
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CardsPageResponse"];
+        };
+      };
+      /** @description INVALID_INPUT: a parameter or cursor is not valid */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+      /** @description SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  requestLibraryMeaning: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @description The search box */
+          q: string;
+          /** @description A folder ID */
+          folder?: string;
+          /** @description A smart folder's search */
+          folderQuery?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /**
+             * @description `ok` when the results are ready for the next read of `listLibraryCards`; `skipped` when there was nothing to look up
+             * @enum {string}
+             */
+            outcome:
+              | "ok"
+              | "skipped"
+              | "pending"
+              | "rate_limited"
+              | "unavailable"
+              | "anchor_unavailable";
+          };
+        };
+      };
+      /** @description SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
+  requestLibraryRelevance: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @description The search box: words, `#tags`, qualifiers like `is:pinned`, and the commands Teak's search box understands */
+          q?: string;
+          /** @description Card types to match; any of them */
+          type?: (
+            | "text"
+            | "link"
+            | "image"
+            | "video"
+            | "audio"
+            | "document"
+            | "palette"
+            | "quote"
+          )[];
+          /** @description Only favorites when true */
+          favorited?: boolean;
+          /** @description Only cards in Trash when true */
+          trashed?: boolean;
+          /**
+           * @description Archived cards: left out (default) or only them
+           * @enum {string}
+           */
+          archived?: "exclude" | "only";
+          /** @description Visual styles; any of them */
+          style?: string[];
+          /** @description Color hues; any of them */
+          hue?: string[];
+          /** @description Colors by hex; any of them */
+          hex?: string[];
+          /** @description With `savedTo`: only cards saved at or after this (Unix ms) */
+          savedFrom?: number;
+          /** @description With `savedFrom`: only cards saved before this (Unix ms) */
+          savedTo?: number;
+          /**
+           * @description As `listCards` sorts
+           * @enum {string}
+           */
+          sort?: "newest" | "oldest" | "relevance" | "shuffle";
+          /** @description With `sort=shuffle`: the order to shuffle in */
+          shuffleSeed?: number;
+          /** @description A folder ID: only its cards */
+          folder?: string;
+          /** @description With a smart `folder`: the folder's search as the grid has it, combined with `q` */
+          folderQuery?: string;
+          /** @description Only cards with this tag */
+          tag?: string;
+          /**
+           * @description How `q` finds cards, as on `listCards`
+           * @enum {string}
+           */
+          mode?: "hybrid" | "keyword" | "semantic";
+          /** @description Leave out pinned cards, which the grid shows above itself */
+          excludePinned?: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /**
+             * @description `ok` when the results are ready for the next read of `listLibraryCards`; `skipped` when there was nothing to look up
+             * @enum {string}
+             */
+            outcome:
+              | "ok"
+              | "skipped"
+              | "pending"
+              | "rate_limited"
+              | "unavailable"
+              | "anchor_unavailable";
+          };
+        };
+      };
+      /** @description SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
   listCardLinkSuggestions: {
     parameters: {
       query?: {
@@ -5298,7 +5690,10 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": {
-          key: string;
+          /** @description The storage key of the file */
+          key?: string;
+          /** @description Instead of `key`: the card's link that stopped working, such as an expired `thumbnailUrl`. An image link's size is kept unless `rendition` says otherwise. */
+          url?: string;
           /** @enum {string} */
           rendition?: "tiny" | "compact" | "grid" | "detail";
         };

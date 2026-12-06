@@ -238,6 +238,23 @@ export const PUBLIC_API_OPERATIONS = {
     path: "/v1/cards/hidden",
     access: "session",
   },
+  listLibraryCards: {
+    method: "GET",
+    path: "/v1/cards/library",
+    access: "session",
+  },
+  requestLibraryMeaning: {
+    method: "POST",
+    path: "/v1/cards/library/meaning",
+    body: true,
+    access: "session",
+  },
+  requestLibraryRelevance: {
+    method: "POST",
+    path: "/v1/cards/library/relevance",
+    body: true,
+    access: "session",
+  },
   listCardLinkSuggestions: {
     method: "GET",
     path: "/v1/cards/link-suggestions",
@@ -609,6 +626,9 @@ export const BULK_CARD_OPERATIONS = [
   "addTags",
   "removeTags",
   "restore",
+  "addToFolder",
+  "removeFromFolder",
+  "moveToFolder",
 ] as const;
 export type BulkCardOperation = (typeof BULK_CARD_OPERATIONS)[number];
 /** How a search finds cards: words and meaning, words only, meaning only. */

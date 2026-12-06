@@ -3,6 +3,7 @@ import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
 import type { Doc } from "@teak/shared/model";
 import { isLinkPrice } from "@teak/shared/price";
 import type { CardListInclude } from "@teak/shared/publicApiContract";
+import { isLowDetailScreenshot } from "@teak/shared/screenshotDetail";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
 import { and, desc, eq } from "drizzle-orm";
@@ -38,18 +39,66 @@ const serializeArchive = (card: CardWithUrls) =>
 const serializeArticle = (card: CardWithUrls) =>
   card.article?.status === "ready"
     ? {
+        byline: card.article.byline ?? null,
+        extractedAt: card.article.extractedAt,
+        lang: card.article.lang ?? null,
         readingMinutes: card.article.readingMinutes,
+        title: card.article.title ?? null,
+        truncated: card.article.truncated === true,
         wordCount: card.article.wordCount,
+        // Signed links, which only a single card's answer carries.
+        ...(card.articleUrl
+          ? {
+              imageUrls: card.articleImageUrls ?? [],
+              textUrl: card.articleUrl,
+            }
+          : {}),
       }
     : null;
+
+const sizeOf = (width?: number, height?: number) =>
+  width && height ? { height, width } : null;
+
+/**
+ * The size of the image `linkPreviewImageUrl` shows (the chosen image's,
+ * when the link has one) and of the screenshot, from a preview that worked.
+ */
+const serializeLinkImageSizes = (card: CardWithUrls) => {
+  const preview = card.metadata?.linkPreview;
+  const found = preview?.status === "success" ? preview : undefined;
+  const override = card.hasThumbnailOverride
+    ? card.thumbnailOverride
+    : undefined;
+  return {
+    linkPreviewImageSize: override
+      ? sizeOf(override.width, override.height)
+      : sizeOf(found?.imageWidth, found?.imageHeight),
+    screenshotLowDetail: isLowDetailScreenshot(preview),
+    screenshotSize: sizeOf(found?.screenshotWidth, found?.screenshotHeight),
+  };
+};
+
+/** What the apps' search on the device matches a card on, beside its text. */
+const serializeSearchFacets = (card: CardWithUrls) => ({
+  colorHexes: card.colorHexes ?? [],
+  colorHues: card.colorHues ?? [],
+  fileTextLength: card.extractedTextCharCount ?? null,
+  hasFileText: card.hasExtractedText === true,
+  hasOcrText: card.hasOcrText === true || Boolean(card.aiOcrText?.trim()),
+  hasTranscript: card.aiTranscriptCharCount !== undefined,
+  visualStyles: card.visualStyles ?? [],
+});
 
 const serializeDisplayMetadata = (card: CardWithUrls) => {
   const preview = card.metadata?.linkPreview;
   const category = card.metadata?.linkCategory;
   return {
     audioWaveform: card.fileMetadata?.waveform ?? null,
+    fileDuration: card.fileMetadata?.duration ?? null,
     isDeleted: Boolean(card.isDeleted),
+    linkPdfUrl: category?.pdfUrl ?? null,
     linkPreviewDescription: preview?.description ?? null,
+    linkPreviewStatus: preview?.status ?? null,
     linkFacts:
       category?.facts?.map((fact) => ({
         label: fact.label,
@@ -71,6 +120,8 @@ const serializeDisplayMetadata = (card: CardWithUrls) => {
     linkPublishedAt: preview?.publishedAt ?? null,
     linkPublisher: preview?.publisher ?? null,
     linkSiteName: preview?.siteName ?? null,
+    ...serializeLinkImageSizes(card),
+    ...serializeSearchFacets(card),
     videoScrub:
       card.scrubUrl && card.fileMetadata?.scrub
         ? {
@@ -137,7 +188,6 @@ export const serializeCard = (
   createdAt: card.createdAt,
   detailUrl: card.detailUrl ?? null,
   fileUrl: card.fileUrl ?? null,
-  fileDuration: card.fileMetadata?.duration ?? null,
   fileExtension: card.fileMetadata?.extension ?? null,
   fileKind: card.fileMetadata?.kind ?? null,
   fileLanguage: card.fileMetadata?.language ?? null,
@@ -194,6 +244,7 @@ export const serializeListCard = (
   isFavorited: Boolean(card.isFavorited),
   isHidden: isCardHidden(card),
   isPinned: card.pinPosition !== undefined,
+  ...(card.matchedByMeaning ? { matchedByMeaning: true } : {}),
   metadataDescription: card.metadataDescription ?? null,
   metadataTitle: card.metadataTitle ?? null,
   savedAt: card.savedAt ?? card.createdAt,

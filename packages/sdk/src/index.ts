@@ -125,7 +125,18 @@ export interface CardArchive {
 
 /** A link's article, from its saved copy; read it with `cards.content(id, { kind: "article" })`. */
 export interface CardArticle {
+  byline?: string | null;
+  /** When the article was read from the page. */
+  extractedAt?: number;
+  /** Signed links to its images; only on single-card responses. */
+  imageUrls?: string[];
+  lang?: string | null;
   readingMinutes: number;
+  /** A signed link to its text; only on single-card responses. */
+  textUrl?: string;
+  title?: string | null;
+  /** True when the article was longer than Teak keeps. */
+  truncated?: boolean;
   wordCount: number;
 }
 
@@ -172,6 +183,10 @@ export interface Card {
   /** Your cards that link to this one, most recently updated first. */
   backlinks?: CardLinkRef[];
   backlinksTruncated?: boolean;
+  /** The card's colors as `#rrggbb`, as the `hex` filter matches them. */
+  colorHexes?: string[];
+  /** The color families the card's colors fall in (the `hue` filter). */
+  colorHues?: string[];
   colors: Array<{ hex: string; name?: string }>;
   compactUrl: string | null;
   /**
@@ -183,8 +198,8 @@ export interface Card {
   createdAt: number;
   detailUrl: string | null;
   /**
-   * An audio or video file's length in seconds, or null. Only on
-   * single-card responses; servers that predate it leave it out.
+   * An audio or video file's length in seconds, or null. Servers that
+   * predate it leave it out.
    */
   fileDuration?: number | null;
   fileExtension: string | null;
@@ -198,11 +213,19 @@ export interface Card {
   fileName: string | null;
   filePreview: FilePreviewFacts | null;
   fileSize: number | null;
+  /** Characters of text Teak read from the card's file, or null. */
+  fileTextLength?: number | null;
   fileUrl: string | null;
   /** An image or video file's width in pixels, or null. */
   fileWidth?: number | null;
   /** Ids of the folders the card is in. */
   folderIds: string[];
+  /** True when Teak read text from the card's file, such as a PDF's pages. */
+  hasFileText?: boolean;
+  /** True when Teak read text in the card's image (`text:` matches it). */
+  hasOcrText?: boolean;
+  /** True when the card has a transcript (`aiTranscript`). */
+  hasTranscript?: boolean;
   /**
    * Passages highlighted in a link's article; 0 for other cards. Servers
    * that predate highlights leave it out.
@@ -238,8 +261,12 @@ export interface Card {
   linkFacts: Array<{ label: string; value: string }>;
   /** The link's favicon, or null. Servers that predate it leave it out. */
   linkFaviconUrl?: string | null;
+  /** A PDF the link's page offers, such as a paper's full text, or null. */
+  linkPdfUrl?: string | null;
   /** The page's own description, or null. */
   linkPreviewDescription?: string | null;
+  /** The size of the image `linkPreviewImageUrl` shows, or null. */
+  linkPreviewImageSize?: { height: number; width: number } | null;
   linkPreviewImageUrl: string | null;
   linkPreviewMedia: Array<{
     type: "image" | "video";
@@ -252,6 +279,11 @@ export interface Card {
     posterWidth?: number;
     posterHeight?: number;
   }>;
+  /**
+   * Whether Teak could read the link's page (`success` or `error`), or null
+   * before it tried.
+   */
+  linkPreviewStatus?: string | null;
   /** The page's own title, or null. */
   linkPreviewTitle?: string | null;
   /**
@@ -290,6 +322,10 @@ export interface Card {
    * was saved again. Lists order by it. Servers that predate it leave it out.
    */
   savedAt?: number;
+  /** True when the screenshot shows next to nothing, such as a blank page. */
+  screenshotLowDetail?: boolean;
+  /** The size of the link's screenshot, or null. */
+  screenshotSize?: { height: number; width: number } | null;
   screenshotUrl: string | null;
   /**
    * The title of the page in `sourceUrl`. Servers that predate sources
@@ -320,6 +356,8 @@ export interface Card {
     frames: number;
     url: string;
   } | null;
+  /** The styles Teak saw in an image, as the `style` filter names them. */
+  visualStyles?: string[];
 }
 /** A linked card; `missing` when it's in Trash, deleted or not yours. */
 export interface CardLinkRef {
@@ -534,6 +572,12 @@ export interface CreateCardInput {
   /** Tags to apply on create. */
   tags?: string[];
   /**
+   * For a link whose card is in Trash: `report` saves nothing and answers
+   * `status: "inTrash"`; `restore` brings that card back (`wasTrashed`).
+   * Left out, the link makes a new card.
+   */
+  trashedDuplicate?: "report" | "restore";
+  /**
    * URL to save as a link card. Teak may classify the type automatically when
    * `cardType` is omitted.
    */
@@ -655,10 +699,16 @@ export interface CreateCardResponse {
    * applied; update the card to add them.
    */
   resaved?: true;
-  /** `status` stays `created` for a re-save too. */
-  status: "created";
+  /**
+   * `created`, also for a re-save. `inTrash` only with
+   * `trashedDuplicate: "report"`: nothing was saved and `cardId` is the card
+   * in Trash.
+   */
+  status: "created" | "inTrash";
   /** True when the re-saved card was archived; it is back in the library. */
   wasArchived?: true;
+  /** True when `trashedDuplicate: "restore"` brought the card back. */
+  wasTrashed?: true;
 }
 export interface RefreshCardResponse {
   cardId: string;

@@ -398,7 +398,7 @@ export const TEAK_TOOLS = [
   tool({
     name: "teak_v1_bulk_cards",
     title: "Bulk card operation",
-    description: `Run a bulk card operation for up to ${PUBLIC_API_MAX_BULK_ITEMS} items. Items for favorite take { cardId, isFavorited }; delete, restore, archive and unarchive take { cardId }; addTags and removeTags take { cardId, tags }. Delete batches move cards to Trash and require confirm: true. failedIds lists the cards to retry.`,
+    description: `Run a bulk card operation for up to ${PUBLIC_API_MAX_BULK_ITEMS} items. Items for favorite take { cardId, isFavorited }; delete, restore, archive and unarchive take { cardId }; addTags and removeTags take { cardId, tags }; addToFolder and removeFromFolder take { cardId, folderId }, and moveToFolder also takes an optional fromFolderId. Delete batches move cards to Trash and require confirm: true. failedIds lists the cards to retry.`,
     annotations: DESTRUCTIVE,
     schema: bulkCardsSchema,
     call: (input) => ({

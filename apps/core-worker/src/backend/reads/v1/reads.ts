@@ -1,6 +1,7 @@
 import { ACCOUNT_V1_READS } from "../account/v1";
 import { LIBRARY_V1_READS } from "../library/v1";
 import { CARD_HELPER_V1_READS } from "./cardHelpers";
+import { CARD_LIBRARY_V1_READS } from "./cardLibrary";
 import { CARD_V1_READS } from "./cards";
 import type { V1Reads } from "./envelope";
 
@@ -10,4 +11,5 @@ export const V1_READS: V1Reads = {
   ...LIBRARY_V1_READS,
   ...ACCOUNT_V1_READS,
   ...CARD_HELPER_V1_READS,
+  ...CARD_LIBRARY_V1_READS,
 };
