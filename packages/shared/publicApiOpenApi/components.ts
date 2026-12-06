@@ -276,6 +276,11 @@ const cardProperties = {
   linkPublishedAt: { type: ["string", "null"] },
   metadataDescription: { type: ["string", "null"] },
   metadataTitle: { type: ["string", "null"] },
+  metadataTitleEdited: {
+    description:
+      "True when `metadataTitle` was typed by someone, so a refreshed link preview keeps it.",
+    type: "boolean",
+  },
   mimeType: { type: ["string", "null"] },
   notes: { type: ["string", "null"] },
   placeholderUrl: {
@@ -391,6 +396,7 @@ const LIST_CARD_FIELDS = [
   "linkPublishedAt",
   "metadataDescription",
   "metadataTitle",
+  "metadataTitleEdited",
   "notes",
   "placeholderUrl",
   "previewText",

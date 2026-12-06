@@ -271,6 +271,11 @@ export interface Card {
   metadataDescription: string | null;
   metadataStatus: string | null;
   metadataTitle: string | null;
+  /**
+   * True when someone typed `metadataTitle`. Servers that predate it leave
+   * it out.
+   */
+  metadataTitleEdited?: boolean;
   mimeType: string | null;
   notes: string | null;
   placeholderUrl: string | null;

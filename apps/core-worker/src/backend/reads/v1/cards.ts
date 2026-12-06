@@ -71,9 +71,13 @@ const emptyList = (extras: Record<string, unknown> = {}) =>
   });
 
 /** The caller's card for `{cardId}`, outside Trash, or the API's 404. */
-const loadCard = (ctx: ReadContext, call: V1Call): CardDoc => {
+const loadCard = (
+  ctx: ReadContext,
+  call: V1Call,
+  { includeTrashed = false } = {}
+): CardDoc => {
   const card = readOwnCard(ctx, call.params.cardId);
-  if (!card || card.isDeleted) {
+  if (!card || (card.isDeleted && !includeTrashed)) {
     throw notFound();
   }
   return card;
@@ -623,7 +627,15 @@ const findDuplicateCard = (ctx: ReadContext, call: V1Call) => {
 };
 
 const getCard = async (ctx: ReadContext, call: V1Call) => {
-  const card = loadCard(ctx, call);
+  const includeTrashed = call.query.get("includeTrashed");
+  if (includeTrashed !== null && !["true", "false"].includes(includeTrashed)) {
+    throw invalidInput(
+      "Query parameter `includeTrashed` must be `true` or `false`"
+    );
+  }
+  const card = loadCard(ctx, call, {
+    includeTrashed: includeTrashed === "true",
+  });
   return v1Json(
     200,
     serializeCard(

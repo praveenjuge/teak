@@ -207,7 +207,7 @@ Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit ses
 
 Lists answer `items` and `pageInfo` like cards do. They aren't in the SDK, CLI or MCP.
 
-Every card, in lists too, has the `title` the apps show (the one you gave it, the page's title, the file name, the link's site, then its first line), `previewText` (the start of its text, up to 280 characters) and `aspectRatio` (its image's width over height, or null). One card read by itself adds `fileDuration` (an audio or video file's seconds) and `imageExif` (what an image's camera recorded).
+Every card, in lists too, has the `title` the apps show (the one you gave it, the page's title, the file name, the link's site, then its first line), `previewText` (the start of its text, up to 280 characters) and `aspectRatio` (its image's width over height, or null), and `metadataTitleEdited` says whether someone typed `metadataTitle`. One card read by itself adds `fileDuration` (an audio or video file's seconds) and `imageExif` (what an image's camera recorded).
 
 ## Pinned cards
 
@@ -488,7 +488,7 @@ An item with any other field fails with `INVALID_INPUT`. Each item succeeds or f
 
 ## Delete and restore cards
 
-`DELETE /v1/cards/:cardId` moves a card to Trash, and `POST /v1/cards/:cardId/restore` brings it back; both return `204`. Trash empties after 30 days.
+`DELETE /v1/cards/:cardId` moves a card to Trash, and `POST /v1/cards/:cardId/restore` brings it back; both return `204`. Trash empties after 30 days. `GET /v1/cards/:cardId` answers `404` for a card in Trash unless you add `?includeTrashed=true`, which returns it with `isDeleted: true`.
 
 :::danger[Permanent deletes can't be undone]
 `DELETE /v1/cards/:cardId?permanent=true` removes a card that is already in Trash, and its files, immediately. Outside Trash it returns `409 NOT_IN_TRASH`.

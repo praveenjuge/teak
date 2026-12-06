@@ -88,6 +88,7 @@ const serializeDisplay = (card: CardWithUrls) => {
   const previewText = cardPreviewText(card as unknown as CardDoc);
   return {
     aspectRatio: mediaAspectRatio(card) ?? null,
+    metadataTitleEdited: Boolean(card.metadataTitleEdited),
     previewText: previewText ?? null,
     title: cardDisplayTitle(card as unknown as CardDoc, previewText),
   };

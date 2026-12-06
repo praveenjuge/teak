@@ -11,7 +11,7 @@ changelog:
 
 - The API's `/v1/me` now says whether the account can save another card (`canCreateCard`) and when its vault started setting up (`setupStartedAt`).
 - Teak's own apps are moving onto the public API. They call it with their sign-in instead of an API key, and account settings such as API keys, signed-in devices, billing and Save by email now have `/v1` endpoints only those apps can use. Your API keys and OAuth apps work as before. See [Teak's apps](/docs/api#teaks-apps).
-- Every card now carries the `title` Teak shows for it, the start of its text (`previewText`) and its image's shape (`aspectRatio`), in lists too. A single card also has an audio or video file's length (`fileDuration`) and an image's camera details (`imageExif`).
+- Every card now carries the `title` Teak shows for it, the start of its text (`previewText`) and its image's shape (`aspectRatio`), in lists too. A single card also has an audio or video file's length (`fileDuration`) and an image's camera details (`imageExif`). Cards also say whether their title was typed by hand (`metadataTitleEdited`), and `GET /v1/cards/:cardId?includeTrashed=true` reads a card that's in Trash.
 
 ## Fixes
 

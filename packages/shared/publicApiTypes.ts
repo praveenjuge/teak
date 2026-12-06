@@ -1658,6 +1658,8 @@ export interface components {
       linkPublishedAt?: string | null;
       metadataDescription?: string | null;
       metadataTitle?: string | null;
+      /** @description True when `metadataTitle` was typed by someone, so a refreshed link preview keeps it. */
+      metadataTitleEdited?: boolean;
       mimeType?: string | null;
       notes?: string | null;
       /** @description 48px loading-placeholder rendition URL; present for image uploads. */
@@ -1791,6 +1793,8 @@ export interface components {
       linkPublishedAt?: string | null;
       metadataDescription?: string | null;
       metadataTitle?: string | null;
+      /** @description True when `metadataTitle` was typed by someone, so a refreshed link preview keeps it. */
+      metadataTitleEdited?: boolean;
       notes?: string | null;
       /** @description 48px loading-placeholder rendition URL; present for image uploads. */
       placeholderUrl?: string | null;
@@ -2781,7 +2785,10 @@ export interface operations {
   };
   getCard: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Return the card even when it is in Trash (with `isDeleted: true`) when true; otherwise a card in Trash is 404. */
+        includeTrashed?: boolean;
+      };
       header?: never;
       path: {
         cardId: string;

@@ -361,6 +361,13 @@ export const cardOperations = {
   getCard: {
     parameters: [
       {
+        in: "query",
+        name: "includeTrashed",
+        schema: { type: "boolean" },
+        description:
+          "Return the card even when it is in Trash (with `isDeleted: true`) when true; otherwise a card in Trash is 404.",
+      },
+      {
         in: "path",
         name: "cardId",
         required: true,

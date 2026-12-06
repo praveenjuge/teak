@@ -58,6 +58,8 @@ const soup = card({ content: "Tomato soup with basil", tags: ["recipes"] });
 const bread = card({
   content: "Sourdough bread notes",
   tags: ["recipes"],
+  metadataTitle: "Bread log",
+  metadataTitleEdited: true,
   isFavorited: true,
 });
 const link = card({
@@ -193,6 +195,20 @@ describe("GET /v1/cards", () => {
     });
   });
 
+  test("says when a title was typed", async () => {
+    const listed = (await v1("/v1/cards")).body.items as Record<
+      string,
+      unknown
+    >[];
+    expect(listed.find((item) => item.id === bread._id)).toMatchObject({
+      title: "Bread log",
+      metadataTitleEdited: true,
+    });
+    expect((await v1(`/v1/cards/${soup._id}`)).body.metadataTitleEdited).toBe(
+      false
+    );
+  });
+
   test("refuses bad parameters as the API does", async () => {
     const cases: [string, string][] = [
       [
@@ -216,6 +232,25 @@ describe("GET /v1/cards", () => {
       });
     }
     expect((await v1("/v1/cards?folder=nope")).status).toBe(404);
+  });
+});
+
+describe("GET /v1/cards/{cardId}?includeTrashed", () => {
+  test("finds a card in Trash only when asked", async () => {
+    expect((await v1(`/v1/cards/${trashed._id}`)).status).toBe(404);
+    expect(
+      (await v1(`/v1/cards/${trashed._id}?includeTrashed=false`)).status
+    ).toBe(404);
+    const found = await v1(`/v1/cards/${trashed._id}?includeTrashed=true`);
+    expect(found.status).toBe(200);
+    expect(found.body).toMatchObject({ id: trashed._id, isDeleted: true });
+    expect(await v1(`/v1/cards/${trashed._id}?includeTrashed=yes`)).toEqual({
+      status: 400,
+      body: {
+        code: "INVALID_INPUT",
+        error: "Query parameter `includeTrashed` must be `true` or `false`",
+      },
+    });
   });
 });
 
