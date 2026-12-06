@@ -1491,15 +1491,6 @@ export interface AppFunctions {
       _id: Id<"tagOperations">;
     };
   };
-  "workosBootstrap:ensureUser": {
-    kind: "mutation";
-    args: {};
-    returns:
-      | { teakUserId: string; status: "ok" }
-      | { status: "verify_email" }
-      | { status: "frozen" }
-      | { status: "quarantined"; reason: string };
-  };
   "workosBootstrap:ensureUserWithSignup": {
     kind: "mutation";
     args: {

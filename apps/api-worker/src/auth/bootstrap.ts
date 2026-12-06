@@ -250,7 +250,6 @@ export const bootstrapUser = async (
 };
 
 const BOOTSTRAP_ARGS = {
-  "workosBootstrap:ensureUser": z.strictObject({}),
   "workosBootstrap:ensureUserWithSignup": signupArgs,
 } as const;
 
@@ -259,7 +258,7 @@ export type BootstrapFunction = keyof typeof BOOTSTRAP_ARGS;
 export const isBootstrapFunction = (name: string): name is BootstrapFunction =>
   Object.hasOwn(BOOTSTRAP_ARGS, name);
 
-/** Answers `ensureUser` or `ensureUserWithSignup` as the app API does. */
+/** Answers `ensureUserWithSignup` as the app API does. */
 export const serveBootstrap = async (
   env: Env,
   name: BootstrapFunction,

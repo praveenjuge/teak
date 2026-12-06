@@ -324,20 +324,7 @@ private let bootstrapURL = URL(string: "https://api.example.test")!
         #expect(SessionParser.authMethod(Data(#"{"access_token":"a"}"#.utf8)) == nil)
     }
 
-    @Test func fallsBackToEnsureUserOnABackendThatPredatesTheSignupCall() async throws {
-        let transport = ScriptedTransport { request, body in
-            if appFunction(request) == "workosBootstrap:ensureUserWithSignup" {
-                return (404, ["code": "NOT_FOUND", "error": "No app function at this path"])
-            }
-            #expect(body as? [String: String] == [:])
-            return (200, ["status": "ok", "teakUserId": "v"])
-        }
-        try await UserBootstrap(appAPIURL: bootstrapURL, transport: transport)
-            .ensureUser(accessToken: "token", authMethod: "Password")
-        #expect(transport.requests.map { appFunction($0.0) } == ["workosBootstrap:ensureUserWithSignup", "workosBootstrap:ensureUser"])
-    }
-
-    @Test func anyOtherFailureStopsTheSignInWithoutFallingBack() async throws {
+    @Test func aServerErrorStopsTheSignIn() async throws {
         let transport = ScriptedTransport { _, _ in
             (500, ["code": "INTERNAL_ERROR", "error": "Something went wrong"])
         }

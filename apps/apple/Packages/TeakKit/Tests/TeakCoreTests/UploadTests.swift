@@ -210,12 +210,6 @@ private func pipeline(_ transport: ScriptedTransport) -> UploadPipeline {
         }
     }
 
-    @Test func tellsAFunctionThisBackendLacksApart() async {
-        await #expect(throws: TeakError(code: TeakError.missingFunctionCode, message: TeakMessages.genericFailure)) {
-            try await call(404, ["code": "NOT_FOUND", "error": "No app function at this path"])
-        }
-    }
-
     @Test func asksForAFreshTokenOnceWhenTheFirstIsRefused() async throws {
         let transport = ScriptedTransport { request, _ -> (Int, Any) in
             request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh"

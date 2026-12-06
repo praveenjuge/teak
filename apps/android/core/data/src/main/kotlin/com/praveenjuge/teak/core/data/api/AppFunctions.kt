@@ -56,7 +56,6 @@ object AppFunctions {
     val getTagOperation = AppFunction("tags:getTagOperation", TagOperation.serializer().nullable)
     val getCurrentUser = AppFunction("auth:getCurrentUser", CurrentUser.serializer().nullable)
     val getAuthMode = AppFunction("auth:getAuthMode", AuthMode.serializer())
-    val ensureUser = AppFunction("workosBootstrap:ensureUser", JsonObject.serializer())
     val ensureUserWithSignup = AppFunction("workosBootstrap:ensureUserWithSignup", JsonObject.serializer())
     val revokeAuthkitSession = AppFunction("securitySessions:revokeAuthkitSession", JsonElement.serializer())
     val deleteMyAccount = AppFunction("accountDeletion:deleteMyAccount", JsonElement.serializer())

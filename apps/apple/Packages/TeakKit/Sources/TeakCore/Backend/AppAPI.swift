@@ -108,9 +108,6 @@ public struct AppAPI: AppCaller {
         if let message = object?["data"] as? String { return TeakError(message: message) }
         switch (status, code) {
         case (401, _): return TeakError.signedOut
-        // A function this backend doesn't have yet, so a caller can fall back to an older one.
-        case (404, .some("NOT_FOUND")):
-            return TeakError(code: TeakError.missingFunctionCode, message: TeakMessages.genericFailure)
         case (_, .some(TeakError.invalidCursorCode)):
             return TeakError(code: TeakError.invalidCursorCode, message: TeakMessages.genericFailure)
         case (_, .some(TeakError.rateLimited)):

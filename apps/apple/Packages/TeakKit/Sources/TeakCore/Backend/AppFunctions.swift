@@ -40,7 +40,6 @@ public enum AppFunctions {
     static let finalizeUploadedCard = AppFunction<UploadPipeline.Finalized>("cards:finalizeUploadedCard")
     public static let getCurrentUser = AppFunction<CurrentUser?>("auth:getCurrentUser")
     public static let getAuthMode = AppFunction<AuthMode>("auth:getAuthMode")
-    static let ensureUser = AppFunction<UserBootstrap.Result>("workosBootstrap:ensureUser")
     static let ensureUserWithSignup = AppFunction<UserBootstrap.Result>("workosBootstrap:ensureUserWithSignup")
     public static let revokeAuthkitSession = AppFunction<AppVoid>("securitySessions:revokeAuthkitSession")
     public static let deleteMyAccount = AppFunction<AppVoid>("accountDeletion:deleteMyAccount")

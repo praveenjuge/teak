@@ -12,7 +12,7 @@ import { EMULATOR_API_KEY, EMULATOR_CLIENT_ID } from "./config.ts";
 // and kept in .agents/.state, so the emulator, which keeps everything in
 // memory, comes back with the same user and keys on every start: the local
 // vault stays this user's, and a session the browser holds still verifies.
-// Once the stack answers, a first sign-in opens the vault (`ensureUser`) and
+// Once the stack answers, a first sign-in opens the vault (`ensureUserWithSignup`) and
 // teak-api's dev seed adds the sample cards to a vault that has only its
 // onboarding ones.
 

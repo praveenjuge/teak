@@ -8,7 +8,7 @@ teak-api (`apps/api-worker`) is Teak's backend for every account and the local s
 - `teak-api-public-healthz`: public `GET /healthz`, also through the edge.
 - `teak-api-session`: `/app/session` names an AuthKit token's user.
 - `teak-api-local`: one per checkout in workerd, at `urls.apiOrigin`.
-- `teak-api-web`: every web screen goes through its app API; `ensureUser` makes accounts.
+- `teak-api-web`: every web screen goes through its app API; `ensureUserWithSignup` makes accounts.
 - `teak-api-writes`: every app API mutation, action and `/v1` write.
 - `teak-api-keys`: `/v1` keys checked by SHA-256 in D1 `api_keys`.
 - `teak-api-deletion`: Delete account empties the vault and removes the WorkOS user, objects, vectors and PostHog person.

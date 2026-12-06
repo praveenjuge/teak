@@ -63,30 +63,29 @@ exists but serves nothing; delete it only with the owner's OK.
 Secrets go on each Worker (add `--config development/wrangler.jsonc` for
 development) with `bunx wrangler secret put <NAME>`:
 
-- `FILES_SIGNING_SECRET`, shared with teak-api.
-- `WORKFLOW_RPC_ROOT_SECRET` and (development only)
-  `EMAIL_INBOUND_SIGNING_SECRET` signed the Core Worker's traffic with Convex
-  deployments. No Wrangler config requires them and nothing reads them.
-  Delete them only with the owner's OK.
+- `FILES_SIGNING_SECRET`, shared with teak-api, is the only one.
 
-The production Worker's `ANALYTICS_API_TOKEN`, `EMAIL_INBOUND_SIGNING_SECRET`
-and both `TEAK_API_SHADOW_*` secrets were deleted on Dec 6, 2026.
+On Dec 6, 2026 the production Worker's `ANALYTICS_API_TOKEN`,
+`EMAIL_INBOUND_SIGNING_SECRET`, `WORKFLOW_RPC_ROOT_SECRET` and both
+`TEAK_API_SHADOW_*` secrets were deleted, and so were the development
+Worker's `WORKFLOW_RPC_ROOT_SECRET` and `EMAIL_INBOUND_SIGNING_SECRET`. The
+`teak-account-deletion` and `teak-maintenance` Workflows (and their `-dev`
+twins) were deleted the same day, once no deployed version bound them.
 
-### Convex values pending removal
+### Convex values left
 
 The production Convex deployment still runs, untouched: it serves no
 accounts and tells builds before 1.0.98 to update. Nothing in the repo
 deploys to it, reads it or watches it, and deleting it is a separate step on
-the owner's OK. Until then these stay where they are, unused by the repo and
-pending removal on the owner's OK:
+the owner's OK. Until then its own env stays as it is
+(`OLD_BUILDS_MUST_UPDATE`, `NEW_ACCOUNT_BACKEND`, the app minimums,
+`WORKFLOW_RPC_SECRET`, `FILES_SIGNING_SECRET`, WorkOS and Polar values):
+old builds still read the minimums there. A `CONVEX_DEPLOY_KEY` copy may
+remain in cloud agent environments; remove it there on the owner's OK.
 
-- `CONVEX_DEPLOY_KEY`, the GitHub environment secret the old Backend Deploy
-  workflow used, and any copy in cloud agent environments.
-- The Convex deployments' own env (`OLD_BUILDS_MUST_UPDATE`,
-  `NEW_ACCOUNT_BACKEND`, the app minimums, `WORKFLOW_RPC_SECRET`,
-  `FILES_SIGNING_SECRET`, WorkOS and Polar values). Don't change them: old
-  builds still read the minimums there.
-- The Core Worker secrets named above.
+The GitHub `CONVEX_DEPLOY_KEY` secret and the `VITE_PUBLIC_CONVEX_URL` and
+`VITE_PUBLIC_CONVEX_SITE_URL` repository variables were deleted on Dec 6,
+2026.
 
 The app minimums that count now are teak-api's `MINIMUM_APPLE_APP_VERSION`
 and `MINIMUM_ANDROID_APP_VERSION` vars.
