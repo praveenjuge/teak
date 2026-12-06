@@ -352,7 +352,9 @@ describe("with teak-api bound", () => {
         }
         const credential =
           "apiKey" in lookup ? lookup.apiKey : lookup.workosUserId;
-        return Promise.resolve(owners[credential] ?? null);
+        return Promise.resolve(
+          new Map(Object.entries(owners)).get(credential) ?? null
+        );
       },
     };
     return { edge, lookups };

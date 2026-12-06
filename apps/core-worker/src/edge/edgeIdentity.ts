@@ -121,12 +121,13 @@ const ownerFrom = (userId: unknown): OwnerLookup =>
 const withinLookupTimeout = <T>(promise: Promise<T>): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error("edge identity lookup timed out")),
-      LOOKUP_TIMEOUT_MS
-    );
+    timer = setTimeout(() => {
+      reject(new Error("edge identity lookup timed out"));
+    }, LOOKUP_TIMEOUT_MS);
   });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  return Promise.race([promise, timeout]).finally(() => {
+    clearTimeout(timer);
+  });
 };
 
 /**
