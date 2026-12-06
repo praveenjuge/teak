@@ -29,8 +29,9 @@ const workerFiles = (directory: string): string[] =>
 
 // `internal.workflows.steps.archive.mutations.recordPageArchive` is the
 // function "workflows/steps/archive/mutations:recordPageArchive".
-// A reference may break across lines before a dot.
-const INTERNAL_REFERENCE = /\binternal((?:\s*\.[A-Za-z_$][\w$]*)+)/g;
+// A reference may break across lines before a dot, and names at least a
+// module and a function, so a file name such as `internal.ts` is not one.
+const INTERNAL_REFERENCE = /\binternal((?:\s*\.[A-Za-z_$][\w$]*){2,})/g;
 
 const functionName = (reference: string) => {
   const parts = reference.replace(/\s/g, "").slice(1).split(".");
