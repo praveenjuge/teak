@@ -102,7 +102,7 @@ install_node() {
   if [[ ! -x "$install_dir/bin/node" ]] || [[ "$("$install_dir/bin/node" --version)" != "v$version" ]]; then
     local temp_dir
     temp_dir="$(mktemp -d)"
-    curl --fail --location --retry 3 --silent --show-error \
+    curl --fail --location --compressed --retry 3 --silent --show-error \
       "https://nodejs.org/dist/v${version}/${archive}" \
       --output "$temp_dir/$archive"
     tar -xJf "$temp_dir/$archive" -C "$temp_dir"
@@ -130,7 +130,7 @@ install_bun() {
   if [[ ! -x "$install_dir/bin/bun" ]] || [[ "$("$install_dir/bin/bun" --version)" != "$version" ]]; then
     local temp_dir
     temp_dir="$(mktemp -d)"
-    curl --fail --location --retry 3 --silent --show-error \
+    curl --fail --location --compressed --retry 3 --silent --show-error \
       "https://github.com/oven-sh/bun/releases/download/bun-v${version}/${archive}" \
       --output "$temp_dir/$archive"
     unzip -q "$temp_dir/$archive" -d "$temp_dir"
@@ -173,7 +173,7 @@ install_jdk() {
   fi
   local temp_dir
   temp_dir="$(mktemp -d)"
-  curl --fail --location --retry 3 --silent --show-error \
+  curl --fail --location --compressed --retry 3 --silent --show-error \
     "https://api.adoptium.net/v3/binary/latest/21/ga/linux/${arch/arm64/aarch64}/jdk/hotspot/normal/eclipse" \
     --output "$temp_dir/jdk.tar.gz"
   mkdir -p "$temp_dir/jdk"
@@ -196,7 +196,7 @@ install_android_sdk() {
   if [[ ! -x "$sdkmanager" ]]; then
     local temp_dir
     temp_dir="$(mktemp -d)"
-    curl --fail --location --retry 3 --silent --show-error \
+    curl --fail --location --compressed --retry 3 --silent --show-error \
       "https://dl.google.com/android/repository/commandlinetools-linux-${android_cmdline_tools}_latest.zip" \
       --output "$temp_dir/tools.zip"
     unzip -q "$temp_dir/tools.zip" -d "$temp_dir"
@@ -303,11 +303,21 @@ install_dependencies() {
 # the browser matrix. The SessionStart hook points PLAYWRIGHT_BROWSERS_PATH
 # here. Installing into the image's /opt/pw-browsers instead would let
 # Playwright prune the image's own builds.
+#
+# --with-deps runs apt-get update and resolves every browser library, about
+# 3s even when all are present, so it runs only when bun.lock (and with it the
+# pinned Playwright) changed since the last install that included them.
 install_e2e_browsers() {
   link_image_browsers
+  local browsers="$HOME/.cache/ms-playwright"
+  local deps_stamp="$browsers/.teak-deps"
+  local -a with_deps=(--with-deps)
+  [[ -f "$deps_stamp" && "$(cat "$deps_stamp")" == "$(lock_hash)" ]] && with_deps=()
   env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD \
-    PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" \
-    bun --cwd=packages/tests x e2e-web install --with-deps chromium webkit
+    PLAYWRIGHT_BROWSERS_PATH="$browsers" \
+    bun --cwd=packages/tests x e2e-web install "${with_deps[@]}" chromium webkit
+  mkdir -p "$browsers"
+  lock_hash | tr -d '\n' >"$deps_stamp"
 }
 
 # The image usually ships the same Chromium, headless shell and ffmpeg builds
