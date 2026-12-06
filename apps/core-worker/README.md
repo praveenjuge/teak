@@ -989,11 +989,13 @@ Logs (`wrangler tail`) carry outcomes, reasons and counts only: never an
 | --- | --- | --- | --- |
 | `INBOUND_EMAIL_DOMAIN` | var | `in.teakvault.com` | `in-dev.teakvault.com` |
 | `MAX_BODY_BYTES` | var | `1048576` | `1048576` |
-| `EMAIL_INBOUND_SIGNING_SECRET` | secret | its own value | its own value |
+| `EMAIL_INBOUND_SIGNING_SECRET` | secret | not set | its own value |
 
-The handler posts to the first deployment in `CONVEX_SITE_URLS`. The secret
-is one value per environment, set on both sides: in the Convex dashboard of
-the deployment, and on the Worker that posts to it
+Production hands mail to teak-api over `TEAK_API_INBOUND` and needs no
+secret. Without that binding (development, self-host) the handler posts to
+the first deployment in `CONVEX_SITE_URLS`, signed with the secret: one value
+per environment, set on both sides, in the Convex dashboard of the deployment
+and on the Worker that posts to it
 (`bunx wrangler secret put EMAIL_INBOUND_SIGNING_SECRET`, with
 `--config development/wrangler.jsonc` for development).
 
@@ -1078,15 +1080,17 @@ proves the key and every binding with a signed `capabilities` request, and
 
 ## Secrets and local vars
 
-Both Wrangler configs list `EMAIL_INBOUND_SIGNING_SECRET`,
-`FILES_SIGNING_SECRET` and `WORKFLOW_RPC_ROOT_SECRET` under
-`secrets.required`: `wrangler deploy` (and Workers Builds) fails while any of
-them is missing on that Worker, `wrangler types` types them, and `wrangler dev`
-loads only those three from `.dev.vars` and warns when one is absent.
-The optional `AI_PAUSED` and `LINK_FETCH_PAUSED` switches are not listed.
+Every Wrangler config lists `FILES_SIGNING_SECRET` and
+`WORKFLOW_RPC_ROOT_SECRET` under `secrets.required`, and the development and
+self-host configs list `EMAIL_INBOUND_SIGNING_SECRET` too: `wrangler deploy`
+(and Workers Builds) fails while any listed secret is missing on that Worker,
+`wrangler types` types them, and `wrangler dev` loads only those from
+`.dev.vars` and warns when one is absent. The optional `AI_PAUSED` and
+`LINK_FETCH_PAUSED` switches are not listed.
 
 - `EMAIL_INBOUND_SIGNING_SECRET` — signs what Save by email posts to Convex;
-  must match that deployment's value (see "Save by email").
+  must match that deployment's value (see "Save by email"). Production sends
+  mail to teak-api over `TEAK_API_INBOUND` instead, and doesn't hold it.
 - `FILES_SIGNING_SECRET` — must match its corresponding Convex deployment.
   Set production with `bunx wrangler secret put FILES_SIGNING_SECRET`.
 - `WORKFLOW_RPC_ROOT_SECRET` — Worker-only root of each Convex deployment's

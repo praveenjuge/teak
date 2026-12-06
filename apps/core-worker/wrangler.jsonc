@@ -248,13 +248,11 @@
   ],
   // Put with `wrangler secret put` (README, "Secrets and local vars"). A
   // deploy fails while any of them is missing. The optional AI_PAUSED and
-  // LINK_FETCH_PAUSED switches aren't listed.
+  // LINK_FETCH_PAUSED switches aren't listed, and neither is
+  // EMAIL_INBOUND_SIGNING_SECRET: Save by email goes to teak-api over
+  // TEAK_API_INBOUND here, so nothing signs for Convex.
   "secrets": {
-    "required": [
-      "EMAIL_INBOUND_SIGNING_SECRET",
-      "FILES_SIGNING_SECRET",
-      "WORKFLOW_RPC_ROOT_SECRET"
-    ]
+    "required": ["FILES_SIGNING_SECRET", "WORKFLOW_RPC_ROOT_SECRET"]
   },
   "observability": {
     "enabled": true,

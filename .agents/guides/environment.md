@@ -33,11 +33,10 @@ Worker with `--config development/wrangler.jsonc`) with
 `bunx wrangler secret put <NAME>`: `FILES_SIGNING_SECRET`, shared with its
 Convex deployment and teak-api, and `WORKFLOW_RPC_ROOT_SECRET`, for the
 Convex background work it still runs (`CONVEX_SITE_URLS`). The production
-Worker also still holds `ANALYTICS_API_TOKEN`, which nothing has read since
-the AI usage rollup left with the admin console (#1106), and
-`EMAIL_INBOUND_SIGNING_SECRET`, which Save by email doesn't read while
-`TEAK_API_INBOUND` is bound (below); both can be deleted with the owner's
-OK (checked Dec 6, 2026). Each Convex deployment the Worker serves holds
+Worker's `ANALYTICS_API_TOKEN` (unread since #1106) was deleted on Dec 6,
+2026; its `EMAIL_INBOUND_SIGNING_SECRET`, unread while `TEAK_API_INBOUND` is
+bound (below), is no longer in its `secrets.required` and is deleted once
+that change has deployed. Each Convex deployment the Worker serves holds
 only its own `WORKFLOW_RPC_SECRET`, derived from that root and its origin
 with `bun scripts/cloudflare/workflow-rpc-secret.ts`; unlike `FILES_SIGNING_SECRET` it is
 never shared between development and production (see the Core Worker
@@ -51,8 +50,8 @@ are the public `VITE_PUBLIC_*` values, `TEAK_ANALYTICS_ENABLED=true` and the
 values. At runtime it holds `WORKOS_CLIENT_ID` and `WORKOS_COOKIE_PASSWORD`
 as secrets (`bunx wrangler secret put <NAME>` from `apps/web`), and reads
 `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its environment too (the analytics
-switch is build-time only; the old `TEAK_ANALYTICS_ENABLED` Worker secret,
-still set on Dec 6, 2026, is no longer read and can be deleted). Its config
+switch is build-time only; the old `TEAK_ANALYTICS_ENABLED` Worker secret
+was deleted on Dec 6, 2026). Its config
 has no `vars` and no `keep_vars`, and `wrangler deploy` deletes plain
 variables set in the dashboard, so keep runtime values as secrets. The Vercel
 `teak` project, kept as a fallback after the Nov 21 move, still exists on
