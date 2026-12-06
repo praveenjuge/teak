@@ -3,7 +3,6 @@ import {
   parseWorkosApiBase,
 } from "@teak/convex/shared/workosApi";
 import type { BackgroundContext } from "../background/context";
-import { servesAllWrites } from "../writeAccess";
 import type { SeedOptions, SeedPack, SeedResult } from "./cards";
 import { deadLinksPack } from "./deadLinks";
 import { orderingPack } from "./ordering";
@@ -33,16 +32,15 @@ export const unknownPackMessage = () =>
   ].join("\n");
 
 /**
- * Seeding runs only on a Worker that is clearly local: one taking every
- * account's writes (`TEAK_API_SERVES_WRITES`, which the deployed Worker
- * never sets) and signing in against a WorkOS emulator, as Convex's seeds
- * refuse a deployment on production WorkOS.
+ * Seeding runs only on a Worker that is clearly local: one signing in
+ * against a WorkOS emulator (`WORKOS_API_BASE_URL`, which the deployed
+ * Worker never sets), as Convex's seeds refuse a deployment on production
+ * WorkOS.
  */
 export const isLocalDevWorker = (env: {
-  TEAK_API_SERVES_WRITES?: string;
   WORKOS_API_BASE_URL?: string;
 }): boolean => {
-  if (!(servesAllWrites(env) && env.WORKOS_API_BASE_URL)) {
+  if (!env.WORKOS_API_BASE_URL) {
     return false;
   }
   try {

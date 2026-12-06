@@ -1,10 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
-import type {
-  AccountBackend,
-  AccountRouteKey,
-  AccountRouterService,
-} from "@teak/files-protocol";
-import { clearAccountRoutes } from "../edge/accountRouteCache";
+import { describe, expect, test } from "bun:test";
 import {
   fakeDeps,
   fixture,
@@ -13,12 +7,12 @@ import {
   TEST_ENV,
 } from "../test/emailSupport";
 import { handleEmail, REJECT_CANT_SAVE } from "./index";
-import { AccountMovingError, inboundTarget } from "./target";
+import { inboundTarget } from "./target";
 import type { InboundAnswer, TeakApiInbound } from "./types";
 
-// Save by email goes to teak-api only where the local stack binds its
-// `InboundEmail` entrypoint and asks for it; everywhere else it goes to
-// Convex exactly as before.
+// Save by email goes to teak-api wherever the deployment binds its
+// `InboundEmail` entrypoint (production, the local stack); a deployment
+// without it (self-host, development) posts to Convex.
 
 /** teak-api's entrypoint, answering what each call is given. */
 const fakeTeakApi = (
@@ -54,116 +48,28 @@ const fakeTeakApi = (
 
 describe("inboundTarget", () => {
   const teakApi = fakeTeakApi().inbound;
-  const SENDER = "someone@example.com";
-  const routerSaying = (backend: AccountBackend) => {
-    const keys: AccountRouteKey[] = [];
-    const router: AccountRouterService = {
-      fetch: () => Promise.reject(new Error("not used")),
-      route: (key) => {
-        keys.push(key);
-        return Promise.resolve({ backend, known: true, teakUserId: "teak_x" });
-      },
-    };
-    return { keys, router };
-  };
-  beforeEach(() => clearAccountRoutes());
 
-  test("is Convex by default, and with only one of the two settings", async () => {
-    expect((await inboundTarget(TEST_ENV, SENDER))?.kind).toBe("convex");
+  test("is teak-api with its binding, needing no Convex settings", () => {
     expect(
-      (await inboundTarget({ ...TEST_ENV, TEAK_API_INBOUND: teakApi }, SENDER))
-        ?.kind
-    ).toBe("convex");
-    expect(
-      (
-        await inboundTarget(
-          { ...TEST_ENV, INBOUND_BACKEND: "teak-api" },
-          SENDER
-        )
-      )?.kind
-    ).toBe("convex");
+      inboundTarget({ ...TEST_ENV, TEAK_API_INBOUND: teakApi })?.kind
+    ).toBe("teak-api");
+    expect(inboundTarget({ TEAK_API_INBOUND: teakApi })?.kind).toBe("teak-api");
   });
 
-  test("is teak-api with its binding and INBOUND_BACKEND=teak-api", async () => {
-    expect(
-      (
-        await inboundTarget(
-          {
-            ...TEST_ENV,
-            INBOUND_BACKEND: "teak-api",
-            TEAK_API_INBOUND: teakApi,
-          },
-          SENDER
-        )
-      )?.kind
-    ).toBe("teak-api");
-    // teak-api needs no Convex settings.
-    expect(
-      (
-        await inboundTarget(
-          { INBOUND_BACKEND: "teak-api", TEAK_API_INBOUND: teakApi },
-          SENDER
-        )
-      )?.kind
-    ).toBe("teak-api");
+  test("is Convex without the binding", () => {
+    expect(inboundTarget(TEST_ENV)?.kind).toBe("convex");
   });
 
-  test("follows the sender's account through the routing table", async () => {
-    const onCloudflare = routerSaying("cloudflare");
-    expect(
-      (
-        await inboundTarget(
-          {
-            ...TEST_ENV,
-            TEAK_API_EDGE: onCloudflare.router,
-            TEAK_API_INBOUND: teakApi,
-          },
-          SENDER
-        )
-      )?.kind
-    ).toBe("teak-api");
-    expect(onCloudflare.keys).toEqual([{ sender: SENDER }]);
-
-    clearAccountRoutes();
-    const onConvex = routerSaying("convex");
-    expect(
-      (
-        await inboundTarget(
-          {
-            ...TEST_ENV,
-            TEAK_API_EDGE: onConvex.router,
-            TEAK_API_INBOUND: teakApi,
-          },
-          SENDER
-        )
-      )?.kind
-    ).toBe("convex");
-
-    clearAccountRoutes();
-    const moving = routerSaying("moving");
-    await expect(
-      inboundTarget(
-        {
-          ...TEST_ENV,
-          TEAK_API_EDGE: moving.router,
-          TEAK_API_INBOUND: teakApi,
-        },
-        SENDER
-      )
-    ).rejects.toBeInstanceOf(AccountMovingError);
-  });
-
-  test("is none without either backend", async () => {
-    expect(
-      await inboundTarget({ INBOUND_EMAIL_DOMAIN: "in.teakvault.com" }, SENDER)
-    ).toBe(null);
+  test("is none without either backend", () => {
+    expect(inboundTarget({ INBOUND_EMAIL_DOMAIN: "in.teakvault.com" })).toBe(
+      null
+    );
   });
 });
 
 describe("handleEmail on teak-api", () => {
   const env = (inbound: TeakApiInbound) => ({
     ...TEST_ENV,
-    INBOUND_BACKEND: "teak-api",
     TEAK_API_INBOUND: inbound,
   });
 

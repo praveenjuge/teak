@@ -613,10 +613,8 @@ export default {
         {
           CONVEX_SITE_URL: convexSiteUrls(env)[0],
           EMAIL_INBOUND_SIGNING_SECRET: env.EMAIL_INBOUND_SIGNING_SECRET,
-          INBOUND_BACKEND: env.INBOUND_BACKEND,
           INBOUND_EMAIL_DOMAIN: env.INBOUND_EMAIL_DOMAIN,
           MAX_BODY_BYTES: env.MAX_BODY_BYTES,
-          TEAK_API_EDGE: env.TEAK_API_EDGE,
           TEAK_API_INBOUND: env.TEAK_API_INBOUND,
         },
         emailDeps(ownFetch)

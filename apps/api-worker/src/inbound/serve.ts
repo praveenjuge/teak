@@ -8,14 +8,10 @@ import {
   isVaultName,
 } from "@teak/files-protocol";
 import { drizzle } from "drizzle-orm/d1";
-import {
-  type BackgroundContext,
-  servesBackgroundWork,
-} from "../background/context";
+import type { BackgroundContext } from "../background/context";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { vaultFor } from "../vault/userVault";
-import { servesAnyWrites, servesWritesFor } from "../writeAccess";
 import {
   type FinalizeAttachmentArgs,
   finalizeAttachmentAnswer,
@@ -31,9 +27,7 @@ import {
 // binding (the `InboundEmail` entrypoint, src/index.ts) instead of signed
 // HTTP, and answered with the status and body Convex's routes give, so the
 // handler reads them the same way. The email is checked here, its sender
-// found in D1, and the rest runs in the sender's vault. Where teak-api takes
-// no writes (`TEAK_API_SERVES_WRITES`), every call answers 501 and nothing
-// is saved; the handler then retries, as it does for any 5xx.
+// found in D1, and the rest runs in the sender's vault.
 
 const MAX_ATTACHMENT_REQUEST_BYTES = 8 * 1024;
 /** A user ID, a colon and a receipt ID: longer than Convex's 64. */
@@ -48,12 +42,6 @@ const json = (status: number, body: unknown): InboundAnswer => ({
   body,
 });
 
-const NOT_SERVED = json(501, { error: "not_served" });
-
-// Only for an account teak-api takes writes for (src/writeAccess.ts): the
-// sender's, once it is found.
-const writesOn = (env: Env) => servesAnyWrites(env);
-
 const byteLength = (value: unknown) =>
   new TextEncoder().encode(JSON.stringify(value ?? null)).byteLength;
 
@@ -62,9 +50,6 @@ export const serveInboundEmail = async (
   env: Env,
   payload: unknown
 ): Promise<InboundAnswer> => {
-  if (!(await writesOn(env))) {
-    return NOT_SERVED;
-  }
   if (byteLength(payload) > INBOUND_EMAIL_MAX_REQUEST_BYTES) {
     return json(413, { error: "too_large" });
   }
@@ -79,9 +64,6 @@ export const serveInboundEmail = async (
   if (!teakUserId) {
     return json(404, { error: "unknown_sender" });
   }
-  if (!(await servesWritesFor(env, teakUserId))) {
-    return NOT_SERVED;
-  }
   return await vaultFor(env, teakUserId).serveInbound({
     email,
     kind: "email",
@@ -94,9 +76,6 @@ export const serveInboundAttachment = async (
   env: Env,
   body: unknown
 ): Promise<InboundAnswer> => {
-  if (!(await writesOn(env))) {
-    return NOT_SERVED;
-  }
   if (byteLength(body) > MAX_ATTACHMENT_REQUEST_BYTES) {
     return json(413, { error: "too_large" });
   }
@@ -118,9 +97,6 @@ export const serveInboundAttachment = async (
   if (!(receipt && isVaultName(receipt.teakUserId))) {
     return json(404, { error: "unknown_attachment" });
   }
-  if (!(await servesWritesFor(env, receipt.teakUserId))) {
-    return NOT_SERVED;
-  }
   return await vaultFor(env, receipt.teakUserId).serveInbound({
     args: {
       fileKey: body.fileKey,
@@ -137,11 +113,7 @@ export const serveInboundAttachment = async (
 export const serveInboundInVault = async (
   bg: BackgroundContext,
   call: InboundCall
-): Promise<InboundAnswer> => {
-  if (!servesBackgroundWork(bg.env, bg.stores.vault)) {
-    return NOT_SERVED;
-  }
-  return call.kind === "email"
+): Promise<InboundAnswer> =>
+  call.kind === "email"
     ? await ingestEmail(bg, call.email)
     : await finalizeAttachmentAnswer(bg, call.args);
-};

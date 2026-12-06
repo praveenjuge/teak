@@ -39,7 +39,7 @@ export const devSeedRoutes = () => {
         {
           code: "FORBIDDEN",
           error:
-            "Dev seeding runs only on a local teak-api: TEAK_API_SERVES_WRITES=true and WORKOS_API_BASE_URL on a WorkOS emulator.",
+            "Dev seeding runs only on a local teak-api: WORKOS_API_BASE_URL on a WorkOS emulator.",
         },
         403
       );

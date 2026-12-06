@@ -22,7 +22,6 @@ import { TEAK_V1_TOOLS } from "@teak/convex/shared/mcp/catalog";
 import { buildInitializeResult } from "@teak/convex/shared/mcp/protocol";
 import { drizzle } from "drizzle-orm/d1";
 import { createApp } from "../app";
-import { clearV1Callers } from "../auth/v1Caller";
 import type { Env } from "../env";
 import { insertKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
@@ -92,7 +91,6 @@ afterAll(() => {
 beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
-  clearV1Callers();
   ({ key: apiKey } = await insertKey(
     drizzle(world.d1, { schema: globalSchema }),
     {
@@ -111,7 +109,6 @@ const env = (extra: Partial<Env> = {}) =>
   ({
     WORKOS_CLIENT_ID: CLIENT_ID,
     GLOBAL_DB: world.d1,
-    TEAK_API_SERVES_WRITES: "true",
     ...CONVEX_SETTINGS,
     USER_VAULT: {
       getByName: () => ({
@@ -302,18 +299,6 @@ describe("POST /mcp", () => {
     expect(
       listed.body.result.structuredContent.items.map((card: any) => card.id)
     ).toEqual([cardId]);
-  });
-
-  test("a write tool answers 501 where teak-api takes no writes", async () => {
-    const created = await mcp(
-      callTool("teak_v1_create_card", { content: "Not saved" }),
-      { extra: { TEAK_API_SERVES_WRITES: undefined } }
-    );
-    expect(created.body.result).toMatchObject({
-      isError: true,
-      structuredContent: { status: 501, code: "NOT_SERVED" },
-    });
-    expect(documents(world, vault.cards)).toEqual([]);
   });
 
   test("a batch checks the credential for each tool call", async () => {

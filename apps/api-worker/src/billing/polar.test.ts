@@ -27,7 +27,6 @@ const env = (extra: Partial<Env> = {}) =>
   ({
     WORKOS_CLIENT_ID: CLIENT_ID,
     GLOBAL_DB: world.d1,
-    TEAK_API_SERVES_WRITES: "true",
     POLAR_WEBHOOK_SECRET: SECRET,
     USER_VAULT: {
       getByName: () => ({
@@ -216,7 +215,7 @@ describe("POST /polar/events", () => {
     expect(await readCardEntitlement(ctx, TEAK_USER)).toBe(true);
   });
 
-  test("refuses a signature it can't verify, and serves nothing where writes are off", async () => {
+  test("refuses a signature it can't verify", async () => {
     const forged = await deliver(
       {
         type: "product.created",
@@ -226,15 +225,6 @@ describe("POST /polar/events", () => {
       { secret: "someone-else" }
     );
     expect(forged.status).toBe(403);
-    const off = await deliver(
-      {
-        type: "product.created",
-        timestamp: "2026-12-02T00:00:00Z",
-        data: product,
-      },
-      { extra: { TEAK_API_SERVES_WRITES: undefined } }
-    );
-    expect(off.status).toBe(501);
     expect(await subscriptions()).toEqual([]);
   });
 });

@@ -24,13 +24,11 @@ export type ReadCall =
       name: AppApiFunctionName;
       requestUrl: string;
       session: SessionCaller | null;
-      shadow: boolean;
     }
   | {
       kind: "v1";
       operationId: PublicApiOperationId;
       params: Record<string, string>;
-      shadow: boolean;
       teakUserId: string;
       url: string;
     };
@@ -51,7 +49,7 @@ export const serveRead = async (
   env: ReadEnv,
   call: ReadCall
 ): Promise<ReadResponse> => {
-  const base = { ...stores, env, now: Date.now(), shadow: call.shadow };
+  const base = { ...stores, env, now: Date.now() };
   if (call.kind === "app") {
     const read = APP_READS[call.name];
     if (!read) {

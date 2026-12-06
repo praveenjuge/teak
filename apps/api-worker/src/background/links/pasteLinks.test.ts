@@ -181,7 +181,6 @@ describe("starting a paste", () => {
             now: NOW,
             requestUrl: "https://api.teakvault.com/app",
             session: null,
-            shadow: false,
             teakUserId: TEAK_USER,
             vault: world.writeStores.vault,
           },

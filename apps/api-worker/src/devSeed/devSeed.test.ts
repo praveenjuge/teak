@@ -26,7 +26,6 @@ import { DEV_SEED_CARDS } from "./sample";
 
 const TOKEN = "admin-token-for-tests";
 const LOCAL = {
-  TEAK_API_SERVES_WRITES: "true",
   WORKOS_API_BASE_URL: "http://localhost:8085",
 };
 
@@ -79,27 +78,17 @@ const signUp = async () => {
 
 describe("isLocalDevWorker", () => {
   test.each([
-    ["no writes", { WORKOS_API_BASE_URL: LOCAL.WORKOS_API_BASE_URL }],
-    ["no WorkOS origin", { TEAK_API_SERVES_WRITES: "true" }],
-    [
-      "production WorkOS",
-      {
-        TEAK_API_SERVES_WRITES: "true",
-        WORKOS_API_BASE_URL: "https://api.workos.com",
-      },
-    ],
+    ["no WorkOS origin", {}],
+    ["production WorkOS", { WORKOS_API_BASE_URL: "https://api.workos.com" }],
     [
       "a WorkOS origin that isn't loopback",
-      {
-        TEAK_API_SERVES_WRITES: "true",
-        WORKOS_API_BASE_URL: "https://workos.example.com",
-      },
+      { WORKOS_API_BASE_URL: "https://workos.example.com" },
     ],
   ])("refuses %s", (_, env) => {
     expect(isLocalDevWorker(env)).toBe(false);
   });
 
-  test("takes a Worker on writes and the emulator", () => {
+  test("takes a Worker on the emulator", () => {
     expect(isLocalDevWorker(LOCAL)).toBe(true);
   });
 });

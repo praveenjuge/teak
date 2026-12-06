@@ -154,7 +154,6 @@ const executeOperation = async (
     method: spec.method,
     operationId: call.operationId,
     params: { ...(call.params ?? {}) },
-    shadow: false,
     url: url.href,
   });
 };

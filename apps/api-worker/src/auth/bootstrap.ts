@@ -2,19 +2,16 @@ import {
   SIGNUP_PLATFORMS,
   signupMethodFromWorkos,
 } from "@teak/convex/shared/analytics";
-import { appApiPath } from "@teak/convex/shared/appApiContract";
 import {
   isStorableEmail,
   normalizeIdentityEmail,
   WORKOS_USER_ID,
   workosDisplayName,
 } from "@teak/convex/shared/workosIds";
-import { ACCOUNT_RETRY_AFTER_SECONDS } from "@teak/files-protocol";
 import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { JWTPayload } from "jose";
 import { z } from "zod";
-import { copySourceConfig } from "../copy/run";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { accounts, users } from "../global/schema";
@@ -25,14 +22,9 @@ import {
   type ReadResponse,
 } from "../reads/appApi";
 import type { GlobalDb } from "../reads/context";
-import { notServedBody } from "../reads/serve";
 import { resolveSessionOwner } from "../reads/session";
-import { registerAccount, routeAccount } from "../router/accounts";
-import { findConvexAccount } from "../router/convex";
 import { vaultFor } from "../vault/userVault";
-import { servesAllWrites } from "../writeAccess";
 import { newDocumentId } from "../writes/store";
-import { copyFirstVisit, takesV1CredentialsViaConvex } from "./v1Caller";
 
 // Sign-in's `workosBootstrap:ensureUser` and `ensureUserWithSignup`
 // (`workosBootstrap.ts`, `workos/users.ts`): link the signed-in WorkOS user
@@ -175,7 +167,7 @@ const linkWorkosUser = async (
     throw new Error("Permanent Teak owner collision");
   }
   // The owner and its routing row land together: an account born here is
-  // teak-api's from its first request (src/router/accounts.ts).
+  // teak-api's from its first request.
   await db.batch([
     db.insert(users).values({
       id,
@@ -267,67 +259,11 @@ export type BootstrapFunction = keyof typeof BOOTSTRAP_ARGS;
 export const isBootstrapFunction = (name: string): name is BootstrapFunction =>
   Object.hasOwn(BOOTSTRAP_ARGS, name);
 
-/** Asks again in a moment: the account's backend is changing. */
-const retryShortly = (message: string): ReadResponse => {
-  const answer = appAnswer(503, {
-    code: "SERVICE_UNAVAILABLE",
-    error: message,
-  });
-  answer.headers.push(["Retry-After", String(ACCOUNT_RETRY_AFTER_SECONDS)]);
-  return answer;
-};
-
-/**
- * Whether sign-in runs here for this WorkOS user, where writes aren't on
- * for everyone: an account on teak-api, or a new one while new accounts are
- * born here (`NEW_ACCOUNT_BACKEND`). Null when it does, else the answer.
- * Before it makes an account it asks Convex, so someone Convex serves (whom
- * the backfill missed) never gets a second, empty one.
- */
-export const bootstrapRefusal = async (
-  env: Env,
-  claims: JWTPayload | null
-): Promise<ReadResponse | null> => {
-  if (!(claims && typeof claims.sub === "string")) {
-    return null;
-  }
-  const route = await routeAccount(env, { workosUserId: claims.sub });
-  if (route.known) {
-    return route.backend === "cloudflare"
-      ? null
-      : retryShortly("Your account is moving. Try again in a moment.");
-  }
-  if (route.backend !== "cloudflare") {
-    return appAnswer(501, notServedBody("workosBootstrap:ensureUser"));
-  }
-  const source = copySourceConfig(env);
-  const onConvex = source ? await findConvexAccount(source, claims.sub) : null;
-  if (onConvex) {
-    await registerAccount(env.GLOBAL_DB, {
-      backend: "convex",
-      teakUserId: onConvex.teakUserId,
-      workosUserId: claims.sub,
-    });
-    console.warn("[router] registered an account the backfill missed", {
-      teakUserId: onConvex.teakUserId,
-    });
-    return retryShortly("Your account is on its way. Try again in a moment.");
-  }
-  return null;
-};
-
-/**
- * Answers `ensureUser` or `ensureUserWithSignup` as the app API does. Where
- * teak-api stands beside a Convex deployment and takes writes (local
- * stacks), Convex links the owner and teak-api copies the account it hasn't
- * seen, as `/v1` credentials do (src/auth/v1Caller.ts): accounts start in
- * Convex until they move, and the E2E seeds write there.
- */
+/** Answers `ensureUser` or `ensureUserWithSignup` as the app API does. */
 export const serveBootstrap = async (
   env: Env,
   name: BootstrapFunction,
   claims: JWTPayload | null,
-  request: Request,
   body: string
 ): Promise<ReadResponse> => {
   const parsed = parseAppArgs(BOOTSTRAP_ARGS[name], body);
@@ -335,38 +271,6 @@ export const serveBootstrap = async (
     return parsed.answer;
   }
   try {
-    if (takesV1CredentialsViaConvex(env)) {
-      const authorization = request.headers.get("Authorization");
-      // The deployment's own Convex origin and a path from the fixed list.
-      // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-      const response = await fetch(
-        new URL(appApiPath(name), env.CONVEX_SITE_URL),
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(authorization ? { Authorization: authorization } : {}),
-          },
-          body: body || "{}",
-        }
-      );
-      const answer = (await response.json()) as unknown;
-      const linked = answer as { status?: unknown; teakUserId?: unknown };
-      if (
-        response.ok &&
-        linked.status === "ok" &&
-        typeof linked.teakUserId === "string"
-      ) {
-        await copyFirstVisit(env, linked.teakUserId);
-      }
-      return appAnswer(response.status, answer);
-    }
-    if (!servesAllWrites(env)) {
-      const refusal = await bootstrapRefusal(env, claims);
-      if (refusal) {
-        return refusal;
-      }
-    }
     const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
     const result = await bootstrapUser(db, claims, parsed.args, {
       now: Date.now(),

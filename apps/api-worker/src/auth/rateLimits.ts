@@ -10,7 +10,6 @@ import {
 } from "@teak/files-protocol";
 import type { Env } from "../env";
 import { vaultFor } from "../vault/userVault";
-import { servesAnyWrites, servesWritesFor } from "../writeAccess";
 
 // The public API's request limits on teak-api, as `publicApi/http/auth.ts`
 // and `rateLimiter.ts` keep them on Convex. Each caller's own limit
@@ -21,8 +20,7 @@ import { servesAnyWrites, servesWritesFor } from "../writeAccess";
 // every request would contend on. The edge proxy charges its own limits
 // first and says so in a signed header; an owner charge covers the caller's
 // limit, and any charge covers the invalid-credential one, so neither is
-// charged twice. Shadow reads and a teak-api that takes no writes charge
-// nothing.
+// charged twice.
 
 export interface RateLimitRefusal {
   body: unknown;
@@ -101,7 +99,7 @@ export const limitInvalidAuth = async (
   request: Request
 ): Promise<RateLimitRefusal | null> => {
   const limiter = env.INVALID_AUTH_LIMITER;
-  if (!(limiter && (await servesAnyWrites(env)))) {
+  if (!limiter) {
     return null;
   }
   if ((await edgeRateLimitCharge(env, request)) !== null) {
@@ -122,9 +120,6 @@ export const limitApiRequest = async (
   request: Request,
   caller: { rateLimitKey: string; teakUserId: string }
 ): Promise<RateLimitRefusal | null> => {
-  if (!(await servesWritesFor(env, caller.teakUserId))) {
-    return null;
-  }
   if ((await edgeRateLimitCharge(env, request)) === "owner") {
     return null;
   }

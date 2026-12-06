@@ -57,8 +57,8 @@ A restore replaces that account's whole vault. Only restore with Praveen's OK,
 for the account that asked or that an incident hit, and tell him what you
 will restore to.
 
-1. Put an admin token on the deployed teak-api, as in `account-moves.md` step 1
-   (a random value in a file outside the repository):
+1. Put an admin token on the deployed teak-api (a random value in a file
+   outside the repository):
 
    ```bash
    cf workers secrets update TEAK_API_ADMIN_TOKEN --worker teak-api --type secret_text --text "$(cat <file>)"
