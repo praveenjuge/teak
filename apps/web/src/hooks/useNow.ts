@@ -39,10 +39,23 @@ export function useNow({
     if (next === null) {
       return;
     }
-    const timer = setTimeout(
-      () => setNow(Date.now()),
-      Math.max(0, next - Date.now()) + 1
-    );
+    // A timer can fire before the clock reaches the deadline (it ran early,
+    // or the clock was set back), so wait again until it really has passed.
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      timer = setTimeout(
+        () => {
+          const current = Date.now();
+          if (current > next) {
+            setNow(current);
+          } else {
+            wait();
+          }
+        },
+        Math.max(0, next - Date.now()) + 1
+      );
+    };
+    wait();
     return () => clearTimeout(timer);
   }, [next]);
 
