@@ -873,6 +873,30 @@ export const components = {
         },
         createdAt: { type: "number" },
         updatedAt: { type: "number" },
+        articleKey: {
+          description:
+            "The saved article `start` and `end` count in; null until the highlight is anchored. A highlight made with offsets sends it back.",
+          type: ["string", "null"],
+        },
+        start: {
+          description:
+            "Where the quote starts in the article's reader text, in UTF-16 code units; null while unanchored.",
+          type: ["integer", "null"],
+        },
+        end: {
+          description:
+            "Where the quote ends (exclusive); null while unanchored.",
+          type: ["integer", "null"],
+        },
+        prefix: {
+          description:
+            "A few characters just before the quote, to find it again in a changed article.",
+          type: ["string", "null"],
+        },
+        suffix: {
+          description: "A few characters just after the quote.",
+          type: ["string", "null"],
+        },
       },
       required: [
         "id",
@@ -883,8 +907,29 @@ export const components = {
         "source",
         "createdAt",
         "updatedAt",
+        "articleKey",
+        "start",
+        "end",
+        "prefix",
+        "suffix",
       ],
       type: "object",
+    },
+    HighlightCreated: {
+      allOf: [
+        { $ref: "#/components/schemas/Highlight" },
+        {
+          properties: {
+            merged: {
+              description:
+                "True when the passage overlapped highlights and merged with them into this one.",
+              type: "boolean",
+            },
+          },
+          required: ["merged"],
+          type: "object",
+        },
+      ],
     },
     HighlightCreateRequest: {
       properties: {
@@ -904,6 +949,21 @@ export const components = {
         suffix: {
           description: "Text just after the quote, to pick one of its repeats.",
           type: "string",
+        },
+        articleKey: {
+          description:
+            "With `start` and `end`: the saved article the offsets count in, as an anchored highlight's `articleKey` names it. Send all three to highlight exactly that span instead of searching for the quote; a card whose article changed since answers CONFLICT.",
+          type: "string",
+        },
+        start: {
+          description:
+            "Where the quote starts in the article's reader text, in UTF-16 code units. `end - start` must be the quote's length.",
+          minimum: 0,
+          type: "integer",
+        },
+        end: {
+          description: "Where the quote ends (exclusive).",
+          type: "integer",
         },
       },
       required: ["quote"],

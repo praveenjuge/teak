@@ -42,11 +42,13 @@ export type ApiCardSource =
   | "extension"
   | TeakClientSource;
 
+/** Whether a caller is one of Teak's own apps, signed in with a session. */
+export const isTeakApp = (source: ApiCardSource): source is TeakClientSource =>
+  (TEAK_CLIENT_SOURCES as readonly string[]).includes(source);
+
 /** How card-change analytics names a caller: the Teak apps are all `app`. */
 export const changeSourceFor = (source: ApiCardSource): CardChangeSource =>
-  (TEAK_CLIENT_SOURCES as readonly string[]).includes(source)
-    ? "app"
-    : (source as CardChangeSource);
+  isTeakApp(source) ? "app" : (source as CardChangeSource);
 
 export interface V1Caller {
   cardSource: ApiCardSource;

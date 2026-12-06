@@ -627,7 +627,7 @@ export interface paths {
     put?: never;
     /**
      * Highlight a passage
-     * @description Finds the quote in the card's saved article and highlights it: the first match, unless `prefix` or `suffix` points at another. A passage that overlaps a highlight merges with it, keeping the older note. A card holds up to 200 highlights, and a highlighted link keeps its saved copy and article: Refresh details and saving it again no longer replace them.
+     * @description Finds the quote in the card's saved article and highlights it: the first match, unless `prefix` or `suffix` points at another. With `articleKey`, `start` and `end`, it highlights exactly that span instead. A passage that overlaps a highlight merges with it, keeping the older note. A card holds up to 200 highlights, and a highlighted link keeps its saved copy and article: Refresh details and saving it again no longer replace them.
      */
     post: operations["createHighlight"];
     delete?: never;
@@ -2175,6 +2175,20 @@ export interface components {
       source: "reader" | "api" | "import";
       createdAt: number;
       updatedAt: number;
+      /** @description The saved article `start` and `end` count in; null until the highlight is anchored. A highlight made with offsets sends it back. */
+      articleKey: string | null;
+      /** @description Where the quote starts in the article's reader text, in UTF-16 code units; null while unanchored. */
+      start: number | null;
+      /** @description Where the quote ends (exclusive); null while unanchored. */
+      end: number | null;
+      /** @description A few characters just before the quote, to find it again in a changed article. */
+      prefix: string | null;
+      /** @description A few characters just after the quote. */
+      suffix: string | null;
+    };
+    HighlightCreated: components["schemas"]["Highlight"] & {
+      /** @description True when the passage overlapped highlights and merged with them into this one. */
+      merged: boolean;
     };
     HighlightCreateRequest: {
       /** @description Text from the card's article, at most 5,000 characters. Whitespace, curly quotes, dash styles and case don't need to match. */
@@ -2185,6 +2199,12 @@ export interface components {
       prefix?: string;
       /** @description Text just after the quote, to pick one of its repeats. */
       suffix?: string;
+      /** @description With `start` and `end`: the saved article the offsets count in, as an anchored highlight's `articleKey` names it. Send all three to highlight exactly that span instead of searching for the quote; a card whose article changed since answers CONFLICT. */
+      articleKey?: string;
+      /** @description Where the quote starts in the article's reader text, in UTF-16 code units. `end - start` must be the quote's length. */
+      start?: number;
+      /** @description Where the quote ends (exclusive). */
+      end?: number;
     };
     HighlightUpdateRequest: {
       /** @description The new note, at most 2,000 characters, or null to clear it. */
@@ -4229,7 +4249,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Highlight"];
+          "application/json": components["schemas"]["HighlightCreated"];
         };
       };
       /** @description Highlight created */
@@ -4238,10 +4258,10 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Highlight"];
+          "application/json": components["schemas"]["HighlightCreated"];
         };
       };
-      /** @description INVALID_INPUT: no quote, or a quote or note too long */
+      /** @description INVALID_INPUT: no quote, a quote or note too long, or offsets that don't fit the quote */
       400: {
         headers: {
           [name: string]: unknown;

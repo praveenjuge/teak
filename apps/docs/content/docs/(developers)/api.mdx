@@ -421,20 +421,25 @@ Highlights mark passages of a link's article. Cards include `highlightCount`. A 
   "anchored": true,
   "source": "reader",
   "createdAt": 1760284800000,
-  "updatedAt": 1760284800000
+  "updatedAt": 1760284800000,
+  "articleKey": "...",
+  "start": 9,
+  "end": 45,
+  "prefix": "Gardens ",
+  "suffix": " Water in"
 }
 ```
 
-`anchored` is `false` while the quote isn't found in the saved article. `source` is `reader`, `api` or `import`; accept unknown values.
+`anchored` is `false` while the quote isn't found in the saved article. `source` is `reader`, `api` or `import`; accept unknown values. An anchored highlight also says where it sits: `start` and `end` count UTF-16 code units in the article's reader text, `articleKey` names that saved article, and `prefix` and `suffix` hold a few characters around the quote. They're `null` while it's unanchored.
 
 - `GET /v1/cards/:cardId/highlights` returns `{ items }` in article order, unfound ones last.
-- `POST /v1/cards/:cardId/highlights` with `{ "quote": "...", "note": "..." }` highlights the first match (ignoring whitespace, quote style, dashes and case) and returns `201`; `prefix` or `suffix` picks a later one. An already highlighted or overlapping passage returns `200`, merging and keeping the older note. Quotes are up to 5,000 characters, notes 2,000, and a card holds 200 highlights.
+- `POST /v1/cards/:cardId/highlights` with `{ "quote": "...", "note": "..." }` highlights the first match (ignoring whitespace, quote style, dashes and case) and returns `201`; `prefix` or `suffix` picks a later one. An already highlighted or overlapping passage returns `200`, merging and keeping the older note; the answer's `merged` is `true` when it merged. To highlight an exact span instead of searching, send `articleKey`, `start` and `end` with the quote: `end - start` must be the quote's length. Quotes are up to 5,000 characters, notes 2,000, and a card holds 200 highlights.
 - `PATCH /v1/highlights/:highlightId` with `{ "note": "..." }` changes the note; `null` clears it.
 - `DELETE /v1/highlights/:highlightId` removes it and returns `204`.
 
 A link with highlights keeps its saved copy, and its `url` can't change. Highlight writes are limited to 120 a minute.
 
-Errors: `400 INVALID_INPUT` (no quote, or a quote or note too long), `409 NO_ARTICLE` (not a link with a saved article, or in Trash), `409 HIGHLIGHT_LIMIT` (200 highlights), `409 CONFLICT` (the saved article changed meanwhile; try again), `422 QUOTE_NOT_FOUND` and `429 RATE_LIMITED`.
+Errors: `400 INVALID_INPUT` (no quote, a quote or note too long, or offsets that don't fit the quote), `409 NO_ARTICLE` (not a link with a saved article, or in Trash), `409 HIGHLIGHT_LIMIT` (200 highlights), `409 CONFLICT` (the saved article changed meanwhile; try again), `422 QUOTE_NOT_FOUND` and `429 RATE_LIMITED`.
 
 ## Archive cards
 

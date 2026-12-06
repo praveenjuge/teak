@@ -15,6 +15,12 @@ const highlightContent = {
   "application/json": { schema: { $ref: "#/components/schemas/Highlight" } },
 } as const;
 
+const createdContent = {
+  "application/json": {
+    schema: { $ref: "#/components/schemas/HighlightCreated" },
+  },
+} as const;
+
 export const highlightOperations = {
   listHighlights: {
     parameters: [cardIdParameter],
@@ -46,7 +52,7 @@ export const highlightOperations = {
   createHighlight: {
     parameters: [cardIdParameter],
     summary: "Highlight a passage",
-    description: `Finds the quote in the card's saved article and highlights it: the first match, unless \`prefix\` or \`suffix\` points at another. A passage that overlaps a highlight merges with it, keeping the older note. A card holds up to ${MAX_HIGHLIGHTS_PER_CARD} highlights, and a highlighted link keeps its saved copy and article: Refresh details and saving it again no longer replace them.`,
+    description: `Finds the quote in the card's saved article and highlights it: the first match, unless \`prefix\` or \`suffix\` points at another. With \`articleKey\`, \`start\` and \`end\`, it highlights exactly that span instead. A passage that overlaps a highlight merges with it, keeping the older note. A card holds up to ${MAX_HIGHLIGHTS_PER_CARD} highlights, and a highlighted link keeps its saved copy and article: Refresh details and saving it again no longer replace them.`,
     security: apiKeySecurity,
     requestBody: {
       required: true,
@@ -58,14 +64,15 @@ export const highlightOperations = {
     },
     responses: {
       200: {
-        content: highlightContent,
+        content: createdContent,
         description:
           "The passage was highlighted already, or the new highlight merged with one it overlapped",
       },
-      201: { content: highlightContent, description: "Highlight created" },
+      201: { content: createdContent, description: "Highlight created" },
       400: {
         content: apiErrorContent,
-        description: "INVALID_INPUT: no quote, or a quote or note too long",
+        description:
+          "INVALID_INPUT: no quote, a quote or note too long, or offsets that don't fit the quote",
       },
       404: { content: apiErrorContent, description: "Card not found" },
       409: {

@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { anchorContext } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { bucketServing } from "../test/coreOps";
+import { session } from "../test/readCalls";
 import {
   doc,
   OTHER_USER,
@@ -427,5 +428,47 @@ describe("/v1 highlights", () => {
       warn.mockRestore();
     }
     expect(rows()).toEqual([]);
+  });
+
+  test("a Teak app highlights the span it measured, in the reader", async () => {
+    const id = await insert({});
+    const post = (body: Record<string, unknown>) =>
+      writeV1(world, "createHighlight", {
+        params: { cardId: id },
+        body,
+        session: session(),
+      });
+    const marigolds = span("marigolds around");
+    expect(await post({ ...marigolds, articleKey: TEXT_KEY })).toMatchObject({
+      status: 201,
+      body: {
+        articleKey: TEXT_KEY,
+        start: marigolds.start,
+        end: marigolds.end,
+        prefix: marigolds.prefix,
+        suffix: marigolds.suffix,
+        anchored: true,
+        merged: false,
+        source: "reader",
+      },
+    });
+    expect(events("highlight_created")).toEqual([
+      { merged: false, source: "reader", surface: "backend" },
+    ]);
+    const wider = span("Plant marigolds");
+    expect(await post({ ...wider, articleKey: TEXT_KEY })).toMatchObject({
+      status: 200,
+      body: { merged: true, quote: "Plant marigolds around" },
+    });
+    expect(
+      await post({ ...span("Mulch"), articleKey: "users/x/old.md" })
+    ).toMatchObject({ status: 409, body: { code: "CONFLICT" } });
+    expect(
+      await post({ quote: "Mulch", articleKey: TEXT_KEY, start: 3 })
+    ).toMatchObject({
+      status: 400,
+      body: { error: "Send `articleKey`, `start` and `end` together" },
+    });
+    expect(rows()).toHaveLength(1);
   });
 });

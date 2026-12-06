@@ -6,6 +6,7 @@ import {
 } from "@teak/shared/highlights/constants";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import { isTeakApp } from "../../auth/v1Caller";
 import { readOwnCard } from "../../reads/cards/reads";
 import { serializeHighlight } from "../../reads/library/v1";
 import { readStoredText } from "../../reads/v1/cardContent";
@@ -14,6 +15,7 @@ import { refuse } from "../context";
 import { runWrite } from "../run";
 import type { V1Write, V1WriteCall } from "../v1/cards";
 import {
+  type CreateHighlightResult,
   createHighlight,
   HIGHLIGHT_ERROR_MESSAGES,
   highlightableArticle,
@@ -23,7 +25,12 @@ import {
 
 // The `/v1` highlights writes in the backend (`publicApi/http/highlights.ts`).
 // A new highlight is found by its quote in the card's article as the reader
-// shows it, read from storage before the write starts.
+// shows it, read from storage before the write starts, unless it comes with
+// the offsets the reader measured. Teak's own apps make highlights in the
+// reader; every other caller through the API.
+
+const sourceOf = (call: V1WriteCall) =>
+  isTeakApp(call.cardSource) ? "reader" : "api";
 
 const invalid = (message: string) => new V1Error(400, "INVALID_INPUT", message);
 
@@ -57,6 +64,12 @@ const assertNoteLength = (note: string | undefined) => {
   }
 };
 
+/** A create's answer: the highlight, and whether it merged with others. */
+const createdAnswer = (result: CreateHighlightResult) => ({
+  status: result.created ? 201 : 200,
+  body: { ...serializeHighlight(result.highlight), merged: result.merged },
+});
+
 /**
  * `getHighlightArticleForUser`: the card's article to find a quote in, or
  * NOT_FOUND / NO_ARTICLE.
@@ -81,10 +94,29 @@ const highlightArticle = (call: V1WriteCall, cardId: string) => {
 };
 
 /**
+ * `articleKey`, `start` and `end` when the body has them: all three, or
+ * none.
+ */
+const measuredSpan = (payload: Record<string, unknown>) => {
+  const articleKey = optionalText(payload, "articleKey");
+  const { end, start } = payload;
+  if (articleKey === undefined && start === undefined && end === undefined) {
+    return null;
+  }
+  if (
+    !(articleKey && Number.isSafeInteger(start) && Number.isSafeInteger(end))
+  ) {
+    throw invalid("Send `articleKey`, `start` and `end` together");
+  }
+  return { articleKey, end: end as number, start: start as number };
+};
+
+/**
  * POST /v1/cards/{cardId}/highlights: finds the quote in the card's saved
  * article (the first match, unless `prefix` or `suffix` points at another)
- * and highlights it. 201 for a new highlight; 200 when the passage was
- * highlighted already, or the new one merged into one it overlapped.
+ * and highlights it, or highlights the span `articleKey`, `start` and `end`
+ * name. 201 for a new highlight; 200 when the passage was highlighted
+ * already, or the new one merged into one it overlapped.
  */
 const createCardHighlight: V1Write = async (call) => {
   const payload = objectBody(call.body);
@@ -99,6 +131,25 @@ const createCardHighlight: V1Write = async (call) => {
   const prefix = optionalText(payload, "prefix");
   const suffix = optionalText(payload, "suffix");
   assertNoteLength(note);
+  const span = measuredSpan(payload);
+  if (span) {
+    return createdAnswer(
+      await runWrite(call.stores, call.prepare, (ctx) =>
+        createHighlight(
+          ctx,
+          {
+            cardId: call.params.cardId ?? "",
+            ...span,
+            quote,
+            ...(prefix === undefined ? {} : { prefix }),
+            ...(suffix === undefined ? {} : { suffix }),
+            ...(note?.trim() ? { note } : {}),
+          },
+          sourceOf(call)
+        )
+      )
+    );
+  }
   const source = highlightArticle(call, call.params.cardId ?? "");
   let text: string;
   try {
@@ -140,13 +191,10 @@ const createCardHighlight: V1Write = async (call) => {
         end: anchor.end,
         ...(note?.trim() ? { note } : {}),
       },
-      "api"
+      sourceOf(call)
     )
   );
-  return {
-    status: result.created ? 201 : 200,
-    body: serializeHighlight(result.highlight),
-  };
+  return createdAnswer(result);
 };
 
 /** PATCH /v1/highlights/{highlightId}: a note, or null to clear it. */
@@ -158,7 +206,12 @@ const updateHighlight: V1Write = async (call) => {
   }
   assertNoteLength(note ?? undefined);
   const highlight = await runWrite(call.stores, call.prepare, (ctx) =>
-    updateHighlightNote(ctx, call.params.highlightId ?? "", note, "api")
+    updateHighlightNote(
+      ctx,
+      call.params.highlightId ?? "",
+      note,
+      sourceOf(call)
+    )
   );
   return { status: 200, body: serializeHighlight(highlight) };
 };
@@ -166,7 +219,7 @@ const updateHighlight: V1Write = async (call) => {
 /** DELETE /v1/highlights/{highlightId}. */
 const deleteHighlight: V1Write = async (call) => {
   await runWrite(call.stores, call.prepare, (ctx) =>
-    removeHighlight(ctx, call.params.highlightId ?? "", "api")
+    removeHighlight(ctx, call.params.highlightId ?? "", sourceOf(call))
   );
   return { status: 204, body: null };
 };

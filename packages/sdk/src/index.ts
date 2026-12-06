@@ -499,22 +499,50 @@ export interface TagOperation {
 export interface Highlight {
   /** False until the quote is found in the card's saved article. */
   anchored: boolean;
+  /**
+   * The saved article `start` and `end` count in; null while unanchored.
+   * Servers that predate it leave it out, as they do the offsets.
+   */
+  articleKey?: string | null;
   cardId: string;
   createdAt: number;
+  /** Where the quote ends in the article's reader text (exclusive). */
+  end?: number | null;
   id: string;
   note: string | null;
+  /** A few characters just before the quote. */
+  prefix?: string | null;
   quote: string;
   /** `reader`, `api` or `import`; accept values this SDK doesn't know. */
   source: string;
+  /** Where the quote starts in the article's reader text, in UTF-16 units. */
+  start?: number | null;
+  /** A few characters just after the quote. */
+  suffix?: string | null;
   updatedAt: number;
 }
 
+/** A highlight just made, and whether it merged with ones it overlapped. */
+export interface CreatedHighlight extends Highlight {
+  /** Servers that predate it leave it out. */
+  merged?: boolean;
+}
+
 export interface CreateHighlightInput {
+  /**
+   * With `start` and `end`: the article they count in, as an anchored
+   * highlight's `articleKey` names it. All three highlight that exact span.
+   */
+  articleKey?: string;
+  /** Where the quote ends (exclusive). */
+  end?: number;
   note?: string;
   /** Text just before the quote, to pick one of its repeats. */
   prefix?: string;
   /** Text from the article; whitespace, curly quotes and case needn't match. */
   quote: string;
+  /** Where the quote starts in the article's reader text, in UTF-16 units. */
+  start?: number;
   /** Text just after the quote, to pick one of its repeats. */
   suffix?: string;
 }
@@ -1786,11 +1814,16 @@ export const createTeakClient = (options: {
       /**
        * Highlights a passage of a link's saved article, found by its text:
        * the first match unless `prefix` or `suffix` points at another. An
-       * overlapping highlight merges with it. 409 NO_ARTICLE without a saved
+       * overlapping highlight merges with it. `articleKey`, `start` and
+       * `end` highlight an exact span instead. 409 NO_ARTICLE without a saved
        * article, 422 QUOTE_NOT_FOUND, 409 HIGHLIGHT_LIMIT past 200.
        */
       create: (cardId: string, input: CreateHighlightInput) =>
-        call("createHighlight", { ...card(cardId), body: input }, asHighlight),
+        call(
+          "createHighlight",
+          { ...card(cardId), body: input },
+          (value) => asHighlight(value) as CreatedHighlight
+        ),
       /** Removes a highlight and its note. */
       delete: (id: string) =>
         call("deleteHighlight", { params: { highlightId: id } }, () => null),
