@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
 import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/shared/thumbnails";
 import { fakeCore } from "../../test/fakeCore";
+import { session } from "../../test/readCalls";
 import {
   doc,
   type Scenario,
@@ -226,18 +227,48 @@ describe("a link's own image", () => {
     });
     expect(set.status).toBe(200);
     expect(set.body.id).toBe(link._id);
+    expect(set.body.thumbnailChange).toEqual({
+      changeId: expect.any(String),
+      undoUntil: expect.any(Number),
+    });
     const reset = await writeV1(world, "resetCardThumbnail", {
       params: { cardId: link._id },
     });
     expect(reset.status).toBe(200);
+    expect(reset.body.thumbnailChange?.changeId).toEqual(expect.any(String));
     expect(events()).toEqual([
       "card_thumbnail_replaced",
       "card_thumbnail_reset",
     ]);
+    const unchanged = await writeV1(world, "resetCardThumbnail", {
+      params: { cardId: link._id },
+    });
+    expect(unchanged.body.thumbnailChange).toBeNull();
     const missing = await writeV1(world, "resetCardThumbnail", {
       params: { cardId: "k0000000000000000000000000000zzz" },
     });
     expect(missing.status).toBe(404);
+  });
+
+  test("/v1 from a Teak app: undo takes the change it answers; the app sends its own events", async () => {
+    const upload = await writeV1(world, "createThumbnailUpload", {
+      params: { cardId: link._id },
+      body: { fileSize: 1000, mimeType: "image/png" },
+      session: session(),
+    });
+    const set = await writeV1(world, "setCardThumbnail", {
+      params: { cardId: link._id },
+      body: { fileKey: upload.body.fileKey },
+      session: session(),
+    });
+    const undo = await writeV1(world, "undoCardThumbnail", {
+      params: { cardId: link._id },
+      body: { changeId: set.body.thumbnailChange.changeId },
+      session: session(),
+    });
+    expect(undo.body).toEqual({ status: "restored" });
+    expect(card(link._id)?.thumbnailOverride).toBeUndefined();
+    expect(events()).toEqual([]);
   });
 });
 
@@ -266,6 +297,19 @@ describe("Save PDF", () => {
       cardId: link._id,
     });
     expect(again.body).toEqual({ cardId: saved.body.cardId, created: false });
+  });
+
+  test("/v1 from a Teak app makes the app's card, and the app sends its event", async () => {
+    const saved = await writeV1(world, "saveCardPdf", {
+      params: { cardId: link._id },
+      session: session(),
+    });
+    expect(saved.status).toBe(201);
+    expect(
+      outbox()
+        .filter((row) => row.kind === "analyticsEvent")
+        .map((row) => row.params)
+    ).toMatchObject([{ event: "card_created", properties: { source: "web" } }]);
   });
 
   test("a failed download frees the claim and answers its reason", async () => {

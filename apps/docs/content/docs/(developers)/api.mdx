@@ -184,6 +184,7 @@ Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit ses
 | `GET /v1/billing` | Whether billing is on, and when a cancelled Pro plan ends |
 | `POST /v1/billing/checkout`, `POST /v1/billing/portal` | A checkout or billing portal link |
 | `GET /v1/email-saving`, `PUT /v1/email-saving` | Save by email's address and settings, or turn it on or off |
+| `GET /v1/vault-setup` | Whether a new account's sample cards are still being added (`status`, `startedAt`) |
 | `GET /v1/trash/count`, `DELETE /v1/trash` | Count the cards in Trash, or delete them for good, a batch at a time |
 | `GET /v1/cards/top-sites` | The sites the newest links come from most |
 | `GET /v1/cards/hidden` | Whether an empty view (`?view=`, `?folder=`) hides cards |
@@ -390,7 +391,7 @@ Errors: `400 INVALID_INPUT` (not an arXiv link with a PDF), `400 CARD_LIMIT_REAC
 2. `PUT` the bytes to `uploadUrl` with the same `Content-Type` within `expiresIn` seconds.
 3. `PUT /v1/cards/:cardId/thumbnail` with `{ "fileKey": "..." }` checks the image and returns the card, with `linkPreviewImageUrl` showing it and `thumbnailOverridden: true`.
 
-JPEG, PNG, WebP, GIF (first frame in the grid) and AVIF work, under 20 MB and at most 10,000 pixels a side; SVG and HEIC are refused. The image survives a refresh. `DELETE /v1/cards/:cardId/thumbnail` goes back to Teak's image and deletes the upload.
+JPEG, PNG, WebP, GIF (first frame in the grid) and AVIF work, under 20 MB and at most 10,000 pixels a side; SVG and HEIC are refused. The image survives a refresh. `DELETE /v1/cards/:cardId/thumbnail` goes back to Teak's image and deletes the upload. Both answers also carry `thumbnailChange`, `{ changeId, undoUntil }` for the change Teak's apps can undo, or `null` when nothing changed.
 
 Errors: `400 TYPE_MISMATCH` (not a link), `400 UNSUPPORTED_TYPE`, `400 INVALID_INPUT` (unreadable or too many pixels), `404 NOT_FOUND` (also a `fileKey` that isn't this card's upload), `413 FILE_TOO_LARGE` (20 MB or more) and `429 RATE_LIMITED` (over 20 image changes a minute).
 

@@ -1223,6 +1223,35 @@ export const components = {
       type: "object",
     },
     FavoriteRequest: requestBodySchema("setCardFavorite"),
+    ThumbnailChanged: {
+      allOf: [
+        { $ref: "#/components/schemas/Card" },
+        {
+          properties: {
+            thumbnailChange: {
+              description:
+                "The image change, for Teak's apps to undo with POST /v1/cards/{cardId}/thumbnail/undo until `undoUntil`; null when nothing changed.",
+              oneOf: [
+                {
+                  properties: {
+                    changeId: { type: "string" },
+                    undoUntil: {
+                      description: "Unix ms",
+                      type: "number",
+                    },
+                  },
+                  required: ["changeId", "undoUntil"],
+                  type: "object",
+                },
+                { type: "null" },
+              ],
+            },
+          },
+          required: ["thumbnailChange"],
+          type: "object",
+        },
+      ],
+    },
     SavedPdf: {
       properties: {
         cardId: {

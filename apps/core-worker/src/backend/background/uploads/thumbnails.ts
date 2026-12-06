@@ -17,8 +17,9 @@ import {
 } from "@teak/shared/thumbnails";
 import type { Value } from "@teak/shared/wireValue";
 import { z } from "zod";
+import { isTeakApp } from "../../auth/v1Caller";
 import { documentId, ReadError } from "../../reads/appApi";
-import { V1Error } from "../../reads/v1/envelope";
+import { type V1Answer, V1Error } from "../../reads/v1/envelope";
 import { cards } from "../../vault/schema";
 import { type AccountWrites, accountWrite } from "../../writes/account/context";
 import { type AppWrites, appWrite } from "../../writes/appWrite";
@@ -33,7 +34,12 @@ import { queueBackendEvent, queueObjectDeletion } from "../../writes/outbox";
 import { checkLimit, spendLimit } from "../../writes/rateLimits";
 import type { VaultTasks } from "../../writes/taskTypes";
 import { registerPendingUpload } from "../../writes/uploads/mint";
-import { cardAnswer, loadCard, type V1Write } from "../../writes/v1/cards";
+import {
+  cardAnswer,
+  loadCard,
+  type V1Write,
+  type V1WriteCall,
+} from "../../writes/v1/cards";
 import type { BackgroundContext } from "../context";
 import { callCoreOp, isCoreConfigured, signedUploadUrl } from "../core";
 import { ownerBackground, v1Background } from "./owner";
@@ -434,7 +440,33 @@ const createThumbnailUpload: V1Write = async (call) => {
   };
 };
 
-/** PUT /v1/cards/{cardId}/thumbnail. */
+/**
+ * `thumbnailCardResponse`: the card, Trash included, with the change to
+ * undo (POST /v1/cards/{cardId}/thumbnail/undo), or null when nothing
+ * changed.
+ */
+const changedCardAnswer = async (
+  call: V1WriteCall,
+  cardId: string,
+  change: { changeId: string | null; undoUntil: number | null }
+): Promise<V1Answer> => {
+  const answer = await cardAnswer(call, cardId);
+  return {
+    ...answer,
+    body: {
+      ...answer.body,
+      thumbnailChange:
+        change.changeId === null || change.undoUntil === null
+          ? null
+          : { changeId: change.changeId, undoUntil: change.undoUntil },
+    },
+  };
+};
+
+/**
+ * PUT /v1/cards/{cardId}/thumbnail. Teak's apps send their own analytics
+ * events; the backend's are for API callers.
+ */
 const setCardThumbnail: V1Write = async (call) => {
   const card = loadCard(call, { includeDeleted: true });
   const parsed = parsePublicApiBody("setCardThumbnail", call.body);
@@ -442,31 +474,33 @@ const setCardThumbnail: V1Write = async (call) => {
     throw invalid(parsed.error);
   }
   const bg = v1Background(call);
-  await thumbnailAnswer(() =>
+  const change = await thumbnailAnswer(() =>
     setThumbnail(bg, { cardId: card._id, fileKey: parsed.body.fileKey })
   );
-  await bg.write((ctx) =>
-    queueBackendEvent(ctx, "card_thumbnail_replaced", ctx.teakUserId, {
-      source: "api",
-    })
-  );
-  // `thumbnailCardResponse`: the card, Trash included.
-  return await cardAnswer(call, card._id);
+  if (!isTeakApp(call.cardSource)) {
+    await bg.write((ctx) =>
+      queueBackendEvent(ctx, "card_thumbnail_replaced", ctx.teakUserId, {
+        source: "api",
+      })
+    );
+  }
+  return await changedCardAnswer(call, card._id, change);
 };
 
 /** DELETE /v1/cards/{cardId}/thumbnail. */
 const resetCardThumbnail: V1Write = async (call) => {
   const card = loadCard(call, { includeDeleted: true });
   const bg = v1Background(call);
-  await thumbnailAnswer(() =>
+  const change = await thumbnailAnswer(() =>
     bg.write((ctx) => {
       const result = resetThumbnail(ctx, card._id);
-      if (result.changeId) {
+      if (result.changeId && !isTeakApp(call.cardSource)) {
         queueBackendEvent(ctx, "card_thumbnail_reset", ctx.teakUserId, {});
       }
+      return result;
     })
   );
-  return await cardAnswer(call, card._id);
+  return await changedCardAnswer(call, card._id, change);
 };
 
 export const THUMBNAIL_V1_WRITES: Partial<

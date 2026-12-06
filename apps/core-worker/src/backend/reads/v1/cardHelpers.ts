@@ -8,6 +8,19 @@ import { type V1Reads, v1Json } from "./envelope";
 const notFound = (error: string) => v1Json(404, { code: "NOT_FOUND", error });
 
 export const CARD_HELPER_V1_READS: V1Reads = {
+  getVaultSetup: appBackedRead("card/vaultSetup:getVaultSetup", {
+    output: (setup) =>
+      v1Json(
+        200,
+        setup === null
+          ? { status: "ready", startedAt: null }
+          : {
+              status: "running",
+              startedAt: (setup as { startedAt: number }).startedAt,
+            }
+      ),
+  }),
+
   getTrashCount: appBackedRead("cards:trashCount"),
 
   listTopSites: appBackedRead("cards:listTopSites", {

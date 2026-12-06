@@ -18,6 +18,7 @@ import {
   TrashCount,
   UndoThumbnail,
   UndoThumbnailRequest,
+  VaultSetup,
 } from "../publicApiSchemas/cardHelpers";
 import {
   jsonSchema,
@@ -43,6 +44,13 @@ const notFound = { 404: "NOT_FOUND: no such card" };
 
 /** The card helpers behind Teak's app screens. */
 export const cardHelperOperations = {
+  getVaultSetup: zodOperation({
+    summary: "Whether a new vault is still being set up",
+    description:
+      "A new account gets sample cards; poll while `status` is `running`.",
+    security: "session",
+    response: VaultSetup,
+  }),
   getTrashCount: zodOperation({
     summary: "Count the cards in Trash",
     security: "session",

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { callV1, session } from "../../test/readCalls";
 import {
+  doc,
   newId,
   type Scenario,
   scenario,
@@ -35,6 +36,20 @@ const create = async (body: Record<string, unknown>) => {
   expect(answer.status).toBe(200);
   return answer.body.cardId as string;
 };
+
+describe("Vault setup", () => {
+  test("running while a new vault's sample cards go in, then ready", async () => {
+    expect((await read("getVaultSetup")).body).toEqual({
+      status: "ready",
+      startedAt: null,
+    });
+    await world.put("vaultSetups", [doc("vaultSetups", { startedAt: 1234 })]);
+    expect((await read("getVaultSetup")).body).toEqual({
+      status: "running",
+      startedAt: 1234,
+    });
+  });
+});
 
 describe("Trash", () => {
   test("counts trashed cards and empties them", async () => {

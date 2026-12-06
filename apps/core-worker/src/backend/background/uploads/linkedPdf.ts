@@ -11,6 +11,7 @@ import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import type { Value } from "@teak/shared/wireValue";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { isTeakApp } from "../../auth/v1Caller";
 import { documentId, ReadError } from "../../reads/appApi";
 import { V1Error } from "../../reads/v1/envelope";
 import { cards, linkedPdfs } from "../../vault/schema";
@@ -312,13 +313,17 @@ const SAVE_PDF_ERROR_STATUS: Partial<Record<string, number>> = {
   UNSUPPORTED_TYPE: 415,
 };
 
-/** POST /v1/cards/{cardId}/save-pdf (`handleSavePdfRequest`). */
+/**
+ * POST /v1/cards/{cardId}/save-pdf (`handleSavePdfRequest`). A Teak app's
+ * save makes a `web` card and sends its own analytics event.
+ */
 const saveCardPdf: V1Write = async (call) => {
   const card = loadCard(call, { includeDeleted: true });
   const bg = v1Background(call);
+  const fromApp = isTeakApp(call.cardSource);
   let result: { cardId: string; created: boolean };
   try {
-    result = await saveLinkedPdf(bg, card._id, "api");
+    result = await saveLinkedPdf(bg, card._id, fromApp ? "web" : "api");
   } catch (error) {
     const code = errorCode(error);
     const status = code ? SAVE_PDF_ERROR_STATUS[code] : undefined;
@@ -328,7 +333,7 @@ const saveCardPdf: V1Write = async (call) => {
     }
     throw error;
   }
-  if (result.created) {
+  if (result.created && !fromApp) {
     await bg.write((ctx) =>
       queueBackendEvent(ctx, "link_pdf_saved", ctx.teakUserId, {
         source: "api",

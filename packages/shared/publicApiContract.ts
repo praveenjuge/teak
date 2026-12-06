@@ -226,6 +226,11 @@ export const PUBLIC_API_OPERATIONS = {
     body: true,
     access: "session",
   },
+  getVaultSetup: {
+    method: "GET",
+    path: "/v1/vault-setup",
+    access: "session",
+  },
   getTrashCount: { method: "GET", path: "/v1/trash/count", access: "session" },
   emptyTrash: { method: "DELETE", path: "/v1/trash", access: "session" },
   listTopSites: {

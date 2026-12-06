@@ -3,11 +3,21 @@ import { cardTypes } from "../constants";
 import { SEARCH_MODES } from "../publicApiContract";
 import { CARD_LIST_SORTS } from "../search/sort";
 
-// What the card helpers Teak's apps call take and answer: Trash, top
-// sites, card links, media links, link checks and pasting many links. All
+// What the card helpers Teak's apps call take and answer: a new vault's
+// setup, Trash, top sites, card links, media links, link checks and pasting many links. All
 // are `access: "session"`.
 
 const cardType = z.enum(cardTypes);
+
+export const VaultSetup = z.object({
+  status: z
+    .enum(["running", "ready"])
+    .describe("`running` while a new account's sample cards are added"),
+  startedAt: z
+    .number()
+    .nullable()
+    .describe("When the setup started (Unix ms); null once it's ready"),
+});
 
 export const TrashCount = z.object({
   count: z.number().int(),
@@ -163,11 +173,37 @@ export const LinkCheck = z.object({
     .nullable(),
 });
 
-export const LinkOpenTarget = z.looseObject({
-  target: z.enum(["original", "archive", "unavailable"]),
-  url: z.string().optional(),
-  archiveUrl: z.string().optional(),
-});
+const linkOutcome = z
+  .enum(["alive", "dead", "unsure", "cached_alive", "cached_dead"])
+  .describe("What the check found; `cached_` ones reused a recent check");
+
+const checkReason = z
+  .string()
+  .optional()
+  .describe("A short code for why the link looked dead or unsure");
+
+export const LinkOpenTarget = z.discriminatedUnion("target", [
+  z.object({ target: z.literal("unavailable") }),
+  z.object({
+    target: z.literal("original"),
+    url: z.string(),
+    outcome: linkOutcome.optional(),
+    reason: checkReason,
+  }),
+  z.object({
+    target: z.literal("archive"),
+    url: z.string().describe("The original link"),
+    archiveUrl: z
+      .string()
+      .optional()
+      .describe("The saved copy, when the archive has a page to open"),
+    capturedAt: z.number().describe("When the copy was saved (Unix ms)"),
+    kind: z.enum(["full", "text_only"]),
+    outcome: linkOutcome,
+    reason: checkReason,
+    sourceHost: z.string().optional(),
+  }),
+]);
 
 export const StartLinkPasteRequest = z.strictObject({
   urls: z.array(z.string()),
@@ -175,11 +211,19 @@ export const StartLinkPasteRequest = z.strictObject({
 
 export const LinkPasteStarted = z.object({ id: z.string() });
 
-export const LinkPaste = z.looseObject({
-  status: z.string(),
+export const LinkPaste = z.object({
+  status: z.enum(["running", "done", "failed", "stopped_at_limit"]),
   total: z.number().int(),
   processed: z.number().int(),
   created: z.number().int(),
   resaved: z.number().int(),
   failed: z.number().int(),
+  omittedOverLimit: z
+    .number()
+    .int()
+    .describe("Links left out past the most one paste takes"),
+  omittedRepeats: z
+    .number()
+    .int()
+    .describe("Links left out because the paste had them already"),
 });

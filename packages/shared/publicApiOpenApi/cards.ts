@@ -606,7 +606,7 @@ export const cardOperations = {
       200: {
         content: {
           "application/json": {
-            schema: { $ref: "#/components/schemas/Card" },
+            schema: { $ref: "#/components/schemas/ThumbnailChanged" },
           },
         },
         description:
@@ -625,7 +625,7 @@ export const cardOperations = {
       200: {
         content: {
           "application/json": {
-            schema: { $ref: "#/components/schemas/Card" },
+            schema: { $ref: "#/components/schemas/ThumbnailChanged" },
           },
         },
         description:

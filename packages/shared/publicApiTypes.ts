@@ -961,6 +961,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v1/vault-setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Whether a new vault is still being set up
+     * @description A new account gets sample cards; poll while `status` is `running`.
+     */
+    get: operations["getVaultSetup"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v1/trash/count": {
     parameters: {
       query?: never;
@@ -2399,6 +2419,14 @@ export interface components {
     FavoriteRequest: {
       isFavorited: boolean;
     };
+    ThumbnailChanged: components["schemas"]["Card"] & {
+      /** @description The image change, for Teak's apps to undo with POST /v1/cards/{cardId}/thumbnail/undo until `undoUntil`; null when nothing changed. */
+      thumbnailChange: {
+        changeId: string;
+        /** @description Unix ms */
+        undoUntil: number;
+      } | null;
+    };
     SavedPdf: {
       /** @description The document card holding the PDF */
       cardId: string;
@@ -3289,7 +3317,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Card"];
+          "application/json": components["schemas"]["ThumbnailChanged"];
         };
       };
       /** @description TYPE_MISMATCH: not a link card. UNSUPPORTED_TYPE: not an accepted image type (JPEG, PNG, WebP, GIF (its first frame) or AVIF. SVG and HEIC are refused.). INVALID_INPUT: the image couldn't be read, or is over 10,000 pixels on a side */
@@ -3356,7 +3384,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Card"];
+          "application/json": components["schemas"]["ThumbnailChanged"];
         };
       };
       /** @description TYPE_MISMATCH: not a link card. UNSUPPORTED_TYPE: not an accepted image type (JPEG, PNG, WebP, GIF (its first frame) or AVIF. SVG and HEIC are refused.). INVALID_INPUT: the image couldn't be read, or is over 10,000 pixels on a side */
@@ -5178,6 +5206,43 @@ export interface operations {
       };
     };
   };
+  getVaultSetup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /**
+             * @description `running` while a new account's sample cards are added
+             * @enum {string}
+             */
+            status: "running" | "ready";
+            /** @description When the setup started (Unix ms); null once it's ready */
+            startedAt: number | null;
+          };
+        };
+      };
+      /** @description SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ApiError"];
+        };
+      };
+    };
+  };
   getTrashCount: {
     parameters: {
       query?: never;
@@ -5929,14 +5994,53 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": {
-            /** @enum {string} */
-            target: "original" | "archive" | "unavailable";
-            url?: string;
-            archiveUrl?: string;
-          } & {
-            [key: string]: unknown;
-          };
+          "application/json":
+            | {
+                /** @constant */
+                target: "unavailable";
+              }
+            | {
+                /** @constant */
+                target: "original";
+                url: string;
+                /**
+                 * @description What the check found; `cached_` ones reused a recent check
+                 * @enum {string}
+                 */
+                outcome?:
+                  | "alive"
+                  | "dead"
+                  | "unsure"
+                  | "cached_alive"
+                  | "cached_dead";
+                /** @description A short code for why the link looked dead or unsure */
+                reason?: string;
+              }
+            | {
+                /** @constant */
+                target: "archive";
+                /** @description The original link */
+                url: string;
+                /** @description The saved copy, when the archive has a page to open */
+                archiveUrl?: string;
+                /** @description When the copy was saved (Unix ms) */
+                capturedAt: number;
+                /** @enum {string} */
+                kind: "full" | "text_only";
+                /**
+                 * @description What the check found; `cached_` ones reused a recent check
+                 * @enum {string}
+                 */
+                outcome:
+                  | "alive"
+                  | "dead"
+                  | "unsure"
+                  | "cached_alive"
+                  | "cached_dead";
+                /** @description A short code for why the link looked dead or unsure */
+                reason?: string;
+                sourceHost?: string;
+              };
         };
       };
       /** @description SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app */
@@ -6005,14 +6109,17 @@ export interface operations {
         };
         content: {
           "application/json": {
-            status: string;
+            /** @enum {string} */
+            status: "running" | "done" | "failed" | "stopped_at_limit";
             total: number;
             processed: number;
             created: number;
             resaved: number;
             failed: number;
-          } & {
-            [key: string]: unknown;
+            /** @description Links left out past the most one paste takes */
+            omittedOverLimit: number;
+            /** @description Links left out because the paste had them already */
+            omittedRepeats: number;
           };
         };
       };
