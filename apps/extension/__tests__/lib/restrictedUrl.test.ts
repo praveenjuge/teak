@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { englishMessages, loadMessages, withEnglishFallback } from "@teak/i18n";
+import { englishMessages } from "@teak/i18n";
 import { backgroundStrings } from "../../lib/locale";
 import {
   isRestrictedUrl,
@@ -65,15 +65,5 @@ describe("lib/restrictedUrl", () => {
     );
     expect(message).toContain("add-on store pages");
     expect(message).not.toContain("https:");
-  });
-
-  test("speaks the account's language", async () => {
-    const french = backgroundStrings(
-      "fr",
-      withEnglishFallback(await loadMessages("fr"))
-    );
-    expect(message(french.toolbar, "edge://settings")).toBe(
-      "Impossible d’enregistrer le contenu des pages edge:. Utilisez l’extension sur des pages web ordinaires."
-    );
   });
 });

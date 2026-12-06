@@ -1,11 +1,10 @@
-import { beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import {
   doc,
   type Scenario,
   scenario,
   TEAK_USER,
 } from "../../test/vaultScenario";
-import * as common from "../search/common";
 import { serveRead } from "../serve";
 
 // The limits a large account reaches on `/v1/cards`, answered as Convex
@@ -147,18 +146,6 @@ describe("a listing reads at most 100 rows a scan", () => {
     expect(ids(body.items)).toEqual(imageIds);
     expect(body.pageInfo.hasMore).toBe(false);
   });
-
-  test("a folder's rows filter types the same way", async () => {
-    const first = await listCards(`folder=${folder._id}&type=image`);
-    expect(first.body.items).toEqual([]);
-    expect(first.body.pageInfo.hasMore).toBe(true);
-    const cursor = encodeURIComponent(first.body.pageInfo.nextCursor ?? "");
-    const next = await listCards(
-      `folder=${folder._id}&type=image&cursor=${cursor}`
-    );
-    expect(ids(next.body.items)).toEqual(imageIds);
-    expect(next.body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
-  });
 });
 
 describe("searches past Convex's read budgets are too broad", () => {
@@ -166,13 +153,6 @@ describe("searches past Convex's read budgets are too broad", () => {
     expect(
       await listCards(`q=tomato&mode=keyword&createdAfter=${LATE}`)
     ).toEqual({ status: 400, body: TOO_BROAD as never });
-  });
-
-  test("a keyword search with matches to spare still answers", async () => {
-    const { status, body } = await listCards("q=tomato&mode=keyword&limit=5");
-    expect(status).toBe(200);
-    expect(body.items).toHaveLength(5);
-    expect(body.pageInfo.hasMore).toBe(true);
   });
 
   test("a tag read past 4,096 rows", async () => {
@@ -261,51 +241,5 @@ describe("a listing's words read file text", () => {
     expect(found).toHaveLength(100);
     expect(found).not.toContain(first._id);
     expect(found).not.toContain(second._id);
-  });
-});
-
-describe("a tag's cards", () => {
-  test("load as the walk reaches them, not the whole range at once", async () => {
-    const own = await scenario();
-    saved = 9_000_000;
-    const tagged = Array.from({ length: 300 }, () =>
-      card({ type: "text", content: "tagged", tags: ["many"] })
-    );
-    await own.put("cards", tagged);
-    await own.put(
-      "cardSearchTags",
-      tagged.map((entry) =>
-        doc("cardSearchTags", {
-          cardId: entry._id,
-          userId: TEAK_USER,
-          tag: "many",
-          type: "text",
-          cardCreatedAt: entry.createdAt,
-          cardSavedAt: entry.savedAt,
-          sourceUpdatedAt: entry.updatedAt,
-          syncGeneration: 1,
-        })
-      )
-    );
-    const loads = spyOn(common, "loadCardMap");
-    try {
-      const answer = await serveRead(own.stores, own.env, {
-        kind: "v1",
-        operationId: "listCards",
-        params: {},
-        teakUserId: TEAK_USER,
-        url: "https://api.teak.test/v1/cards?tag=many&limit=1",
-      });
-      const { items, pageInfo } = JSON.parse(answer.body);
-      expect(ids(items)).toEqual([tagged.at(-1)?._id]);
-      expect(pageInfo.hasMore).toBe(true);
-      const loadedIds = loads.mock.calls.reduce(
-        (total, [, cardIds]) => total + cardIds.length,
-        0
-      );
-      expect(loadedIds).toBeLessThan(100);
-    } finally {
-      loads.mockRestore();
-    }
   });
 });

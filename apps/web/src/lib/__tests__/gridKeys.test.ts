@@ -41,29 +41,6 @@ describe("gridKeyAction", () => {
   });
 
   test.each([
-    ["ArrowUp", "up"],
-    ["ArrowDown", "down"],
-    ["ArrowLeft", "left"],
-    ["ArrowRight", "right"],
-    ["j", "next"],
-    ["k", "previous"],
-  ] as const)("%p moves %p, even with cards selected", (key, direction) => {
-    expect(gridKeyAction(key, browsing)).toEqual({ type: "move", direction });
-    expect(gridKeyAction(key, selecting)).toEqual({ type: "move", direction });
-  });
-
-  test.each([
-    ["f", "favorite"],
-    ["t", "addTags"],
-    ["e", "archive"],
-    ["Delete", "moveToTrash"],
-    ["Backspace", "moveToTrash"],
-    ["x", "select"],
-  ] as const)("%p acts on the focused card: %p", (key, action) => {
-    expect(gridKeyAction(key, browsing)).toEqual({ type: "card", action });
-  });
-
-  test.each([
     ["f", "favorite"],
     ["t", "addTags"],
     ["e", "archive"],

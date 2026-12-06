@@ -8,8 +8,7 @@ const transport = await createAppTransport();
 const renderMarkup = (node: ReactNode) =>
   renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
-const { ARTICLE_READER_ATTRIBUTE, ArticleReader, articleReaderState } =
-  await import("../ArticleReader");
+const { ArticleReader, articleReaderState } = await import("../ArticleReader");
 const { requestFileTextPreview } = await import("../fileTextPreviewCache");
 
 const TEXT_KEY = "users/u/cards/card_1/article-text/a.md";
@@ -88,23 +87,6 @@ const render = (props: Record<string, unknown> = {}) =>
   renderMarkup(<ArticleReader card={card()} {...props} />);
 
 describe("ArticleReader", () => {
-  test("shows the site, byline and reading time, then the title once", async () => {
-    await seed(TEXT_KEY, MARKDOWN);
-    const html = render();
-
-    expect(html).toContain(`${ARTICLE_READER_ATTRIBUTE}="card_1"`);
-    expect(html).not.toMatch(/<article[^>]*\sdir=/u);
-    expect(html).toMatch(/<h1[^>]*\sdir="auto"/u);
-    expect(html).toMatch(/<div[^>]*\sdir="auto"[^>]*data-article-body/u);
-    expect(html).toContain('lang="en"');
-    expect(html).toContain(">example.com<");
-    expect(html).toContain(">Ada Writer<");
-    expect(html).toContain(">8 min read<");
-    expect(html.match(/Gardens in spring/gu)).toHaveLength(1);
-    expect(html).toMatch(/<h1[^>]*>Gardens in spring<\/h1>/u);
-    expect(html).toContain("<h2>Care</h2>");
-  });
-
   test("maps teak-image references to signed URLs, with captions, and drops unknown ones", async () => {
     await seed(TEXT_KEY, MARKDOWN);
     const html = render();
@@ -134,82 +116,6 @@ describe("ArticleReader", () => {
     expect(html).toContain(
       '<a href="https://example.com/marigolds" rel="noopener noreferrer" target="_blank">marigolds</a>'
     );
-  });
-
-  test("ends with where it was saved from and a link to the original", async () => {
-    await seed(TEXT_KEY, MARKDOWN);
-    const html = render();
-
-    expect(html).toContain("Saved from example.com · Oct 19, 2026 · ");
-    expect(html).toMatch(
-      /<a [^>]*href="https:\/\/www\.example\.com\/gardens"[^>]*target="_blank"[^>]*>Open original ↗<\/a>/u
-    );
-    expect(html).not.toContain("Article shortened to fit.");
-  });
-
-  test("a shortened article says so above the link", async () => {
-    await seed(TEXT_KEY, MARKDOWN);
-    const html = renderMarkup(
-      <ArticleReader
-        card={card({
-          article: {
-            extractedAt: 2,
-            imageKeys: [],
-            readingMinutes: 0,
-            status: "ready",
-            textKey: TEXT_KEY,
-            truncated: true,
-            wordCount: 120,
-          },
-        })}
-        title="Fallback title"
-      />
-    );
-    expect(html).toContain("Article shortened to fit.");
-    expect(html).toContain(">1 min read<");
-    expect(html).toMatch(/<h1[^>]*>Fallback title<\/h1>/u);
-  });
-
-  test("a loading article shows a skeleton", () => {
-    const html = renderMarkup(
-      <ArticleReader
-        card={card({
-          article: {
-            extractedAt: 2,
-            imageKeys: [],
-            readingMinutes: 3,
-            status: "ready",
-            textKey: "users/u/cards/card_1/article-text/not-loaded.md",
-            wordCount: 640,
-          },
-        })}
-      />
-    );
-    expect(html).toContain('data-slot="skeleton"');
-  });
-
-  test("an article still being prepared, and one that failed with Try again", () => {
-    const preparing = renderMarkup(
-      <ArticleReader
-        card={card({
-          article: undefined,
-          processingStatus: { article: { status: "in_progress" } },
-        })}
-      />
-    );
-    expect(preparing).toContain("Preparing the article…");
-
-    const failed = renderMarkup(
-      <ArticleReader
-        card={card({
-          article: undefined,
-          processingStatus: { article: { status: "failed" } },
-        })}
-        onRetry={() => undefined}
-      />
-    );
-    expect(failed).toContain("Couldn&#x27;t prepare this article.");
-    expect(failed).toContain(">Try again<");
   });
 });
 

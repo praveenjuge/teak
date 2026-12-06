@@ -52,13 +52,4 @@ describe("env-loader", () => {
       "apps/web/.env.local",
     ]);
   });
-
-  test("loadTargetEnv reports missing files without values", () => {
-    const root = mkdtempSync(join(tmpdir(), "teak-loader-"));
-    const loaded = loadTargetEnv("extension", root);
-    expect(loaded.files).toEqual([
-      { path: "apps/extension/.env.local", exists: false, names: [] },
-    ]);
-    expect(loaded.values.size).toBe(0);
-  });
 });

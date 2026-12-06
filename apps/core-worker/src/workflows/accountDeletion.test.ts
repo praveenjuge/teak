@@ -202,22 +202,6 @@ const keys = (count: number) =>
   );
 
 describe("runAccountDeletion", () => {
-  test("resumes from the stage its state records and finalizes", async () => {
-    const backend = deletionBackend({ stage: 4 });
-    const test = setup(backend);
-
-    await runAccountDeletion(test.run, { convex: test.convex, ops: test.ops });
-
-    expect(backend.events).toEqual([
-      "stage 4",
-      "advance 4",
-      "stage 5",
-      "advance 5",
-      "finalize",
-    ]);
-    expect(completionReports(test.callsTo)).toEqual(["complete"]);
-  });
-
   test("drains storage three fenced keys at a time before its rows go", async () => {
     const backend = deletionBackend({
       stage: ACCOUNT_DATA,
@@ -331,140 +315,43 @@ describe("runAccountDeletion", () => {
     expect(completionReports(test.callsTo)).toEqual(["errored"]);
   });
 
-  test("a failing stage retries with a capped backoff, then records the failure", async () => {
-    const backend = deletionBackend();
-    backend.handlers["accountDeletionActions:runStage"] = () => {
-      throw new FakeConvexError(
-        "deletion_posthog_failed:unreachable",
-        "deletion_posthog_failed:unreachable"
-      );
-    };
-    const test = setup(backend);
+  test.each(["running", "unknown"])(
+    "waits while Workflows reports the account's export as %s",
+    async (state) => {
+      const backend = deletionBackend({
+        stage: ACCOUNT_DATA,
+        workflowIds: ["export-job-1"],
+      });
+      let polls = 0;
+      const exports = {
+        get: () =>
+          Promise.resolve({
+            status: () => {
+              polls += 1;
+              return Promise.resolve({
+                status: polls < 3 ? state : "complete",
+              });
+            },
+          }),
+      };
+      const test = setup(backend, { env: { EXPORTS: exports } });
 
-    await expect(
-      runAccountDeletion(test.run, { convex: test.convex, ops: test.ops })
-    ).rejects.toThrow("deletion_posthog_failed:unreachable");
+      await runAccountDeletion(test.run, {
+        convex: test.convex,
+        ops: test.ops,
+      });
 
-    expect(
-      test.steps.delays
-        .filter((delay) => delay.name === "stage 0 1")
-        .map((delay) => delay.delay)
-    ).toEqual([
-      10_000, 20_000, 40_000, 80_000, 160_000, 300_000, 300_000, 300_000,
-      300_000, 300_000,
-    ]);
-    expect(backend.failures).toEqual([
-      {
-        generation: 1,
-        reason: "analytics_deletion_failed",
-        stage: 0,
-        stateId: STATE_ID,
-      },
-    ]);
-    expect(backend.state.stage).toBe(0);
-  });
-
-  test("waits while the account's export is still running", async () => {
-    const backend = deletionBackend({
-      stage: ACCOUNT_DATA,
-      workflowIds: ["export-job-1"],
-    });
-    let polls = 0;
-    const exports = {
-      get: () =>
-        Promise.resolve({
-          status: () => {
-            polls += 1;
-            return Promise.resolve({
-              status: polls < 3 ? "running" : "complete",
-            });
-          },
-        }),
-    };
-    const test = setup(backend, { env: { EXPORTS: exports } });
-
-    await runAccountDeletion(test.run, { convex: test.convex, ops: test.ops });
-
-    expect(
-      test.steps.records.find((record) => record.name === "prepare writers 2")
-    ).toMatchObject({ attempts: 3, outcome: "ok" });
-    expect(backend.state.writersPrepared).toBe(true);
-    expect(backend.events.slice(0, 3)).toEqual([
-      "writers importJobs",
-      "writers exportJobs",
-      "begin",
-    ]);
-  });
-
-  test("waits while Workflows reports an export's state as unknown", async () => {
-    const backend = deletionBackend({
-      stage: ACCOUNT_DATA,
-      workflowIds: ["export-job-1"],
-    });
-    let polls = 0;
-    const exports = {
-      get: () =>
-        Promise.resolve({
-          status: () => {
-            polls += 1;
-            return Promise.resolve({
-              status: polls < 2 ? "unknown" : "complete",
-            });
-          },
-        }),
-    };
-    const test = setup(backend, { env: { EXPORTS: exports } });
-
-    await runAccountDeletion(test.run, { convex: test.convex, ops: test.ops });
-
-    expect(
-      test.steps.records.find((record) => record.name === "prepare writers 2")
-    ).toMatchObject({ attempts: 2, outcome: "ok" });
-  });
-
-  test("retries the writers step when Workflows can't say whether an export is running", async () => {
-    const backend = deletionBackend({
-      stage: ACCOUNT_DATA,
-      workflowIds: ["export-job-1"],
-    });
-    let lookups = 0;
-    const exports = {
-      get: () => {
-        lookups += 1;
-        if (lookups < 3) {
-          return Promise.reject(new Error("internal error"));
-        }
-        return Promise.resolve({
-          status: () => Promise.resolve({ status: "complete" }),
-        });
-      },
-    };
-    const test = setup(backend, { env: { EXPORTS: exports } });
-
-    await runAccountDeletion(test.run, { convex: test.convex, ops: test.ops });
-
-    expect(
-      test.steps.records.find((record) => record.name === "prepare writers 2")
-    ).toMatchObject({ attempts: 3, outcome: "ok" });
-  });
-
-  test("treats an export with no Workflows instance as stopped", async () => {
-    const backend = deletionBackend({
-      stage: ACCOUNT_DATA,
-      workflowIds: ["export-job-1"],
-    });
-    const exports = {
-      get: () => Promise.reject(new Error("instance.not_found")),
-    };
-    const test = setup(backend, { env: { EXPORTS: exports } });
-
-    await runAccountDeletion(test.run, { convex: test.convex, ops: test.ops });
-
-    expect(
-      test.steps.records.find((record) => record.name === "prepare writers 2")
-    ).toMatchObject({ attempts: 1, outcome: "ok" });
-    expect(backend.state.writersPrepared).toBe(true);
-  });
+      expect(
+        test.steps.records.find((record) => record.name === "prepare writers 2")
+      ).toMatchObject({ attempts: 3, outcome: "ok" });
+      expect(backend.state.writersPrepared).toBe(true);
+      expect(backend.events.slice(0, 3)).toEqual([
+        "writers importJobs",
+        "writers exportJobs",
+        "begin",
+      ]);
+    }
+  );
 
   test("a stale generation ends the run without retrying", async () => {
     const backend = deletionBackend({ stage: 4 });

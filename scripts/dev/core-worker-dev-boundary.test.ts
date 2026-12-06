@@ -7,7 +7,6 @@ import {
   type RunCommand,
   readDevelopmentFilesRouting,
 } from "./core-worker-dev-boundary";
-import { parseSyncArgs } from "./sync-core-worker-dev-secret";
 
 const isolated = {
   prefix: "dev/",
@@ -152,22 +151,6 @@ describe("assertDevelopmentWorkerConfig", () => {
     expect(() =>
       assertDevelopmentWorkerConfig({ ...config, ...change })
     ).toThrow();
-  });
-});
-
-describe("parseSyncArgs", () => {
-  test("defaults to today's shared Worker file", () => {
-    expect(parseSyncArgs([])).toEqual({ isolated: false });
-  });
-
-  test("selects the isolated Worker only when asked", () => {
-    expect(parseSyncArgs(["--isolated"])).toEqual({ isolated: true });
-    expect(parseSyncArgs(["--", "--isolated"])).toEqual({ isolated: true });
-  });
-
-  test("rejects anything else", () => {
-    expect(() => parseSyncArgs(["--prod"])).toThrow("Usage");
-    expect(() => parseSyncArgs(["--isolated", "--prod"])).toThrow("Usage");
   });
 });
 

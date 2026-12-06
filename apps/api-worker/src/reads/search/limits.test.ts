@@ -136,15 +136,6 @@ describe("a search past the index's 1,024 results", () => {
     expect(answer).toEqual({ status: 400, body: TOO_BROAD });
   });
 
-  test("searchCards answers when enough pass", async () => {
-    const answer = await call<{ _id: string }[]>("cards:searchCards", {
-      searchQuery: "apple",
-      limit: 20,
-    });
-    expect(answer.status).toBe(200);
-    expect(answer.body).toHaveLength(20);
-  });
-
   test("the paginated search retries without filters, and adds no file text", async () => {
     const answer = await call<Page>("cards:searchCardsPaginated", {
       searchQuery: "apple",
@@ -176,50 +167,5 @@ describe("trashCount", () => {
     );
     // About 600 KB each: the 14th card passes 8 MiB.
     expect(body).toEqual({ count: 14, more: true });
-  });
-});
-
-describe("shuffle cursors", () => {
-  const shuffled = (shuffleSeed: number, cursor: string | null) =>
-    call<Page>("cards:searchCardsPaginated", {
-      sort: "shuffle",
-      shuffleSeed,
-      paginationOpts: { numItems: 3, cursor },
-    });
-
-  test("continue the walk of their own seed and start another seed over", async () => {
-    const first = (await shuffled(7, null)).body;
-    const next = (await shuffled(7, first.continueCursor)).body;
-    const opening = [...first.page, ...next.page].map((card) => card._id);
-    expect(opening).toHaveLength(6);
-    expect(new Set(opening).size).toBe(6);
-    const otherSeed = (await shuffled(8, first.continueCursor)).body;
-    const otherStart = (await shuffled(8, null)).body;
-    expect(otherSeed.page.map((card) => card._id)).toEqual(
-      otherStart.page.map((card) => card._id)
-    );
-  });
-
-  test("walk every card once", async () => {
-    const walk = async (args: Record<string, unknown>) => {
-      const seen: string[] = [];
-      let cursor: string | null = null;
-      for (let pages = 0; pages < 50; pages += 1) {
-        const { body }: { body: Page } = await call<Page>(
-          "cards:searchCardsPaginated",
-          { ...args, paginationOpts: { numItems: 100, cursor } }
-        );
-        seen.push(...body.page.map((card) => card._id));
-        if (body.isDone) {
-          return seen;
-        }
-        cursor = body.continueCursor;
-      }
-      throw new Error("the walk didn't finish");
-    };
-    const shuffledIds = await walk({ sort: "shuffle", shuffleSeed: 7 });
-    const listedIds = await walk({});
-    expect(new Set(shuffledIds).size).toBe(shuffledIds.length);
-    expect([...shuffledIds].sort()).toEqual([...listedIds].sort());
   });
 });

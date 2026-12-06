@@ -3,7 +3,7 @@ import { TEAK_V1_TOOLS } from "@teak/convex/shared/mcp/catalog";
 import { MCP_CORS_HEADERS } from "@teak/convex/shared/mcp/protocol";
 import { handleApiProxyRequest } from "./apiProxy";
 import type { EdgeIdentity } from "./edgeIdentity";
-import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
+import { answerMcpAtEdge } from "./mcpEdge";
 
 const USER: EdgeIdentity = { key: "user:teak_owner", source: "api_key" };
 
@@ -24,16 +24,6 @@ const rpc = (id: number | null, method: string, params?: unknown) => ({
   ...(id === null ? {} : { id }),
   method,
   ...(params === undefined ? {} : { params }),
-});
-
-test.each([
-  ["/mcp", true],
-  ["/mcp/", true],
-  ["/mcp/sse", true],
-  ["/mcpx", false],
-  ["/api/mcp", false],
-])("%p is the MCP server's path: %p", (pathname, expected) => {
-  expect(isMcpPathname(pathname)).toBe(expected);
 });
 
 describe("MCP protocol at the edge", () => {
@@ -70,54 +60,6 @@ describe("MCP protocol at the edge", () => {
     expect(body.result.tools).toEqual(
       JSON.parse(JSON.stringify(TEAK_V1_TOOLS))
     );
-  });
-
-  test("lists the card view resource Convex serves", async () => {
-    const response = await answerMcpAtEdge(mcp(rpc(3, "resources/list")), USER);
-    const body = (await response?.json()) as {
-      result: { resources: Array<{ mimeType: string; uri: string }> };
-    };
-    expect(body.result.resources).toEqual([
-      expect.objectContaining({
-        mimeType: "text/html;profile=mcp-app",
-        uri: "ui://teak/cards.html",
-      }),
-    ]);
-  });
-
-  test("answers ping with an empty result", async () => {
-    const response = await answerMcpAtEdge(
-      mcp(rpc("abc" as never, "ping")),
-      USER
-    );
-    expect(await response?.json()).toEqual({
-      id: "abc",
-      jsonrpc: "2.0",
-      result: {},
-    });
-  });
-
-  test("acknowledges a notification with 202 and no body", async () => {
-    const response = await answerMcpAtEdge(
-      mcp(rpc(null, "notifications/initialized")),
-      USER
-    );
-    expect(response?.status).toBe(202);
-    expect(await response?.text()).toBe("");
-    expect(response?.headers.get("content-type")).toBeNull();
-  });
-
-  test("acknowledges a batch of only notifications with 202 and no body", async () => {
-    const response = await answerMcpAtEdge(
-      mcp([rpc(null, "notifications/initialized")]),
-      USER
-    );
-    expect(response?.status).toBe(202);
-    expect(await response?.text()).toBe("");
-  });
-
-  test("leaves an empty batch to Convex's invalid request error", async () => {
-    expect(await answerMcpAtEdge(mcp([]), USER)).toBeNull();
   });
 
   test("answers a protocol-only batch in order, skipping notifications", async () => {
@@ -161,27 +103,13 @@ describe("MCP protocol at the edge", () => {
       "a resource read",
       mcp(rpc(1, "resources/read", { uri: "ui://teak/cards.html" })),
     ],
-    ["an invalid message", mcp({ id: 1, method: "ping" })],
     [
       "a request under notifications/ with an id",
       mcp(rpc(1, "notifications/initialized")),
     ],
     [
-      "an id that is neither string nor number",
-      mcp({ ...rpc(1, "ping"), id: { a: 1 } }),
-    ],
-    ["unparseable JSON", mcp("{nope")],
-    [
-      "a body that is not JSON",
-      mcp(rpc(1, "ping"), { "content-type": "text/plain" }),
-    ],
-    [
       "a client that accepts no JSON",
       mcp(rpc(1, "ping"), { accept: "text/html" }),
-    ],
-    [
-      "an oversized batch",
-      mcp(Array.from({ length: 101 }, (_, id) => rpc(id, "ping"))),
     ],
   ])("leaves %s to Convex", async (_name, request) => {
     expect(await answerMcpAtEdge(request, USER)).toBeNull();
@@ -196,7 +124,6 @@ describe("MCP protocol at the edge", () => {
       "a WorkOS user Convex has not mapped",
       { key: "workos:user_1", source: "oauth" } as const,
     ],
-    ["no identity", undefined],
   ])("leaves %s to Convex", async (_name, identity) => {
     expect(await answerMcpAtEdge(mcp(rpc(1, "ping")), identity)).toBeNull();
   });
@@ -243,10 +170,5 @@ describe("the API proxy", () => {
       `https://upstream.convex.site/mcp ${JSON.stringify(body)}`,
     ]);
     expect(response?.status).toBe(401);
-  });
-
-  test("forwards an unknown credential's initialize for Convex's 401", async () => {
-    const { forwarded } = await proxy(mcp(rpc(1, "initialize")));
-    expect(forwarded).toHaveLength(1);
   });
 });

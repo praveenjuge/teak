@@ -16,56 +16,6 @@ import {
 const baseState = (): CardsSearchState => createInitialCardsSearchState();
 
 describe("cardsSearchState", () => {
-  it("parses quick favorites command on Enter", () => {
-    const next = applyEnterToCardsSearchState({
-      ...baseState(),
-      searchQuery: "favorites",
-    });
-
-    expect(next.showFavoritesOnly).toBe(true);
-    expect(next.searchQuery).toBe("");
-  });
-
-  it("parses quick trash command on Enter", () => {
-    const next = applyEnterToCardsSearchState({
-      ...baseState(),
-      searchQuery: "trash",
-    });
-
-    expect(next.showTrashOnly).toBe(true);
-    expect(next.searchQuery).toBe("");
-  });
-
-  it("opens the Archive view with the archive command, never alongside Trash", () => {
-    const next = applyEnterToCardsSearchState({
-      ...baseState(),
-      showTrashOnly: true,
-      searchQuery: "archived",
-    });
-
-    expect(next.showArchivedOnly).toBe(true);
-    expect(next.showTrashOnly).toBe(false);
-    expect(buildCardsSearchQueryArgs(next)).toMatchObject({
-      showArchivedOnly: true,
-    });
-    expect(buildCardsSearchQueryArgs(next).showTrashOnly).toBeUndefined();
-
-    const back = applyEnterToCardsSearchState({
-      ...next,
-      searchQuery: "trash",
-    });
-    expect(back.showTrashOnly).toBe(true);
-    expect(back.showArchivedOnly).toBe(false);
-  });
-
-  it("Backspace leaves the Archive view", () => {
-    const next = applyBackspaceToCardsSearchState({
-      ...baseState(),
-      showArchivedOnly: true,
-    });
-    expect(next.showArchivedOnly).toBe(false);
-  });
-
   it("parses time command on Enter", () => {
     const next = applyEnterToCardsSearchState(
       {

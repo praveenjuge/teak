@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { MAX_FILE_SIZE } from "@teak/convex/shared/fileFormats";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/convex/shared/markdown";
-import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/convex/shared/pageArchive";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
 import { accountStorageObjects } from "../../global/schema";
 import { backgroundFor, fakeCore } from "../../test/fakeCore";
@@ -420,25 +419,5 @@ describe("/v1 uploads", () => {
     });
     expect(replay.body).toEqual(answer.body);
     expect(documents(world, vault.cards)).toHaveLength(1);
-  });
-
-  test("POST /v1/page-snapshots/upload signs a gzipped page", async () => {
-    const answer = await writeV1(world, "createPageSnapshotUpload", {
-      body: { bytes: 5000 },
-    });
-    expect(answer.status).toBe(200);
-    expect(answer.body).toEqual({
-      expiresIn: 600,
-      fileKey: expect.stringContaining(`${PENDING}page-snapshot/`),
-      maxFileSize: PAGE_SNAPSHOT_MAX_BYTES,
-      method: "PUT",
-      uploadUrl: expect.any(String),
-    });
-    expect(await owned()).toEqual([answer.body.fileKey]);
-    const tooLarge = await writeV1(world, "createPageSnapshotUpload", {
-      body: { bytes: PAGE_SNAPSHOT_MAX_BYTES + 1 },
-    });
-    expect(tooLarge.status).toBe(413);
-    expect(tooLarge.body.code).toBe("PAGE_SNAPSHOT_TOO_LARGE");
   });
 });

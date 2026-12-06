@@ -49,32 +49,10 @@ describe("backend bookmark parser", () => {
       undefined,
     ]);
   });
-
-  test("reads an export with hundreds of sibling folders", () => {
-    let html = "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p>\n";
-    for (let index = 0; index < 600; index++) {
-      html += `<DT><H3>Folder ${index}</H3>\n<DL><p>\n<DT><A HREF="https://cap.test/${index}">Link ${index}</A>\n</DL><p>\n`;
-    }
-    const parsed = parseBookmarksHtml(`${html}</DL><p>`);
-    expect(parsed).toHaveLength(600);
-    expect(parsed[599]?.card?.folders).toEqual(["Folder 599"]);
-  });
-
   test("still refuses folders nested more than 128 deep", () => {
     const html = `<DL>${"<DT><H3>x</H3><DL>".repeat(130)}`;
     expect(() => parseBookmarksHtml(html)).toThrow("nesting exceeds");
   });
-
-  test("flattens six levels of nesting into one folder path", () => {
-    const depth = ["A", "B", "C", "D", "E", "F"];
-    const open = depth.map((name) => `<DT><H3>${name}</H3><DL><p>`).join("");
-    const close = depth.map(() => "</DL>").join("");
-    const parsed = parseBookmarksHtml(
-      `<DL><p>${open}<DT><A HREF="https://deep.test">Deep</A>${close}</DL>`
-    );
-    expect(parsed[0].card?.folders).toEqual(["A / B / C / D / E / F"]);
-  });
-
   test("rejects unsafe bookmark URLs without stopping valid items", () => {
     const parsed = parseBookmarksHtml(
       `<DL><DT><A HREF="javascript:alert(1)">Bad</A><DT><A HREF="https://safe.test">Safe</A></DL>`

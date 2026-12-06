@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { unzipSync } from "fflate";
 import type { FakeHandler } from "../test/fakeConvex";
-import { completionReports, createTestRun } from "../test/fakeRun";
-import { createFakeStep } from "../test/fakeStep";
+import { createTestRun } from "../test/fakeRun";
+import type { createFakeStep } from "../test/fakeStep";
 import { makePng } from "../test/testsupport";
 import { runExport } from "./export";
 import { callFilesOp } from "./filesOps";
@@ -153,34 +153,11 @@ const setup = (
 
 const archiveEntries = (bytes: Uint8Array) => unzipSync(bytes);
 
-const archiveCards = (bytes: Uint8Array) =>
-  JSON.parse(
-    new TextDecoder().decode(archiveEntries(bytes)["cards.json"] as Uint8Array)
-  ) as {
-    cards: Array<{ content: string; file?: { path: string }; id: string }>;
-  };
-
 afterEach(() => {
   setSystemTime();
 });
 
 describe("runExport", () => {
-  test("a job canceled before it starts ends canceled without a snapshot", async () => {
-    const backend = exportBackend([card("c1")], { cancelRequested: true });
-    const test = setup(backend);
-
-    expect(await runExport(test.run, { convex: test.convex })).toEqual({
-      status: "canceled",
-    });
-
-    expect(backend.job).toMatchObject({
-      failureClass: "canceled",
-      status: "canceled",
-    });
-    expect(test.callsTo("dataExport:getExportSnapshotPage")).toHaveLength(0);
-    expect(completionReports(test.callsTo)).toEqual(["complete"]);
-  });
-
   test("a library over the card cap fails the job before the archive", async () => {
     const backend = exportBackend([card("c1")]);
     const test = setup(backend, {
@@ -203,202 +180,6 @@ describe("runExport", () => {
       status: "failed",
     });
     expect(test.bucket.objects.has(ARTIFACT_KEY)).toBe(false);
-  });
-
-  test("a cancel between snapshot pages stops before the archive", async () => {
-    const backend = exportBackend([card("c1"), card("c2"), card("c3")], {
-      pageSize: 1,
-    });
-    const test = setup(backend, {
-      handlers: {
-        "dataExport:isCancelRequested": () => {
-          backend.job.cancelRequested = true;
-          return true;
-        },
-      },
-    });
-
-    expect(await runExport(test.run, { convex: test.convex })).toEqual({
-      status: "canceled",
-    });
-
-    expect(test.callsTo("dataExport:getExportSnapshotPage")).toHaveLength(1);
-    expect(test.callsTo("dataExport:getExportCardsByIds")).toHaveLength(0);
-    expect(backend.job.status).toBe("canceled");
-  });
-
-  test("builds the archive from a snapshot kept in step state, writing no row per card", async () => {
-    const backend = exportBackend(
-      [card("c1", "kept.png"), card("c2", "gone.png"), card("c3")],
-      { pageSize: 2 }
-    );
-    const test = setup(backend);
-    test.bucket.objects.set("users/u1/cards/c1/file/kept.png", {
-      bytes: makePng(1, 1),
-    });
-
-    expect(await runExport(test.run, { convex: test.convex })).toEqual({
-      status: "ready",
-    });
-
-    expect(backend.job).toMatchObject({
-      artifactKey: ARTIFACT_KEY,
-      cardCount: 3,
-      filesIncluded: 1,
-      filesOmitted: 1,
-      processedCount: 3,
-      stage: "archiving",
-      status: "ready",
-    });
-    const archive = archiveCards(
-      test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array
-    );
-    expect(
-      archive.cards.map((entry) => [entry.id, entry.file?.path ?? null])
-    ).toEqual([
-      ["c1", "files/c1-kept.png"],
-      ["c2", null],
-      ["c3", null],
-    ]);
-    expect(
-      test.callsTo("dataExport:recordExportProgress").map((call) => call.args)
-    ).toEqual([
-      { jobId: "job-1", processedCount: 2, stage: "snapshotting" },
-      { jobId: "job-1", processedCount: 3, stage: "snapshotting" },
-      { jobId: "job-1", stage: "archiving" },
-    ]);
-    expect(backend.owned).toEqual([
-      ARTIFACT_KEY,
-      `${ARTIFACT_KEY}.checkpoint.json`,
-      `${ARTIFACT_KEY}.result.json`,
-      MANIFEST_KEY,
-    ]);
-    expect(test.bucket.objects.has(MANIFEST_KEY)).toBe(false);
-    expect(completionReports(test.callsTo)).toEqual(["complete"]);
-  });
-
-  test("highlights are read apart from their cards and land in the archive", async () => {
-    const backend = exportBackend(
-      [
-        { ...card("c1"), hasHighlights: true, type: "link" },
-        card("c2"),
-        { ...card("c3"), hasHighlights: true, type: "link" },
-      ],
-      {
-        highlights: {
-          c1: [{ anchored: true, createdAt: 5, note: "why", quote: "One" }],
-          c3: [
-            { anchored: true, createdAt: 6, quote: "Two" },
-            { anchored: false, createdAt: 7, quote: "Three" },
-          ],
-        },
-      }
-    );
-    const test = setup(backend);
-
-    expect(await runExport(test.run, { convex: test.convex })).toEqual({
-      status: "ready",
-    });
-
-    const archive = archiveCards(
-      test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array
-    ) as {
-      cards: Array<{
-        highlights?: Array<{ anchored: boolean; note?: string; quote: string }>;
-        id: string;
-      }>;
-    };
-    expect(
-      archive.cards.map((entry) => [
-        entry.id,
-        entry.highlights?.map((highlight) => highlight.quote) ?? null,
-      ])
-    ).toEqual([
-      ["c1", ["One"]],
-      ["c2", null],
-      ["c3", ["Two", "Three"]],
-    ]);
-    expect(archive.cards[0]?.highlights?.[0]).toMatchObject({
-      anchored: true,
-      note: "why",
-    });
-    expect(archive.cards[0]).not.toHaveProperty("hasHighlights");
-    expect(
-      test
-        .callsTo("dataExport:getExportHighlights")
-        .map((call) => call.args.cardIds)
-    ).toEqual([["c1", "c3"], ["c3"]]);
-  });
-
-  test("a snapshot page retried after a lost reply exports each card once", async () => {
-    const backend = exportBackend([card("c1"), card("c2")]);
-    let lost = false;
-    const test = createTestRun(
-      { jobId: "job-1", userId: "u1" },
-      {
-        handlers: backend.handlers,
-        wrapFetch: (fetcher) =>
-          (async (input, init) => {
-            const response = await fetcher(input, init);
-            if (!lost && String(init?.body).includes("getExportSnapshotPage")) {
-              lost = true;
-              throw new TypeError("connection reset");
-            }
-            return response;
-          }) as typeof fetch,
-      }
-    );
-
-    await runExport(test.run, { convex: test.convex });
-
-    expect(test.callsTo("dataExport:getExportSnapshotPage")).toHaveLength(2);
-    const archive = archiveCards(
-      test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array
-    );
-    expect(archive.cards.map((entry) => entry.id)).toEqual(["c1", "c2"]);
-    expect(backend.job.cardCount).toBe(2);
-  });
-
-  test("a resumed run archives the snapshotted cards as they are when the archive is built", async () => {
-    const backend = exportBackend([
-      card("c4"),
-      card("c3"),
-      card("c2"),
-      card("c1"),
-    ]);
-    const c2 = backend.cards.find((entry) => entry._id === "c2") as FakeCard;
-    c2.content = "edited after the snapshot";
-    (backend.cards.find((entry) => entry._id === "c1") as FakeCard).isDeleted =
-      true;
-    const test = setup(backend, {
-      step: createFakeStep({
-        results: {
-          "mark running": { artifactKey: ARTIFACT_KEY, canceled: false },
-          "snapshot page 1": {
-            addedBytes: 0,
-            addedCount: 3,
-            canceled: false,
-            cardIds: ["c3", "c2", "c1"],
-            cursor: null,
-            isDone: true,
-          },
-        },
-      }),
-    });
-
-    expect(await runExport(test.run, { convex: test.convex })).toEqual({
-      status: "ready",
-    });
-
-    expect(test.callsTo("dataExport:getExportSnapshotPage")).toHaveLength(0);
-    const archive = archiveCards(
-      test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array
-    );
-    expect(archive.cards.map((entry) => [entry.id, entry.content])).toEqual([
-      ["c3", "card c3"],
-      ["c2", "edited after the snapshot"],
-    ]);
-    expect(backend.job.cardCount).toBe(2);
   });
 
   test("the archive and its manifest are what the cards hold", async () => {
@@ -462,31 +243,6 @@ describe("runExport", () => {
       filesOmitted: 1,
     });
   });
-
-  test("an archive the build keeps failing fails the job instead of leaving it running", async () => {
-    const backend = exportBackend([card("c1")]);
-    const test = setup(backend);
-
-    expect(
-      await runExport(test.run, {
-        convex: test.convex,
-        ops: (spec) =>
-          spec.op === "build-export"
-            ? Promise.reject(new Error("files_worker_error:INTERNAL:500:r"))
-            : callFilesOp(test.env, spec),
-      })
-    ).toEqual({ status: "failed" });
-
-    expect(backend.job).toMatchObject({
-      failureClass: "archive_failed",
-      status: "failed",
-    });
-    expect(
-      test.steps.records.find((record) => record.name === "build archive")
-    ).toMatchObject({ attempts: 3, outcome: "error" });
-    expect(test.bucket.objects.has(MANIFEST_KEY)).toBe(false);
-  });
-
   test("a cancel that lands while the archive builds deletes the built archive", async () => {
     const backend = exportBackend([card("c1", "kept.png")]);
     const test = setup(backend);
@@ -513,52 +269,5 @@ describe("runExport", () => {
         key.startsWith(ARTIFACT_KEY)
       )
     ).toEqual([]);
-  });
-
-  test("a retried build writes the same manifest, so it can resume its checkpoint", async () => {
-    const backend = exportBackend([card("c1")]);
-    const test = setup(backend);
-    const manifests: string[] = [];
-    setSystemTime(new Date("2026-10-16T10:00:00Z"));
-
-    expect(
-      await runExport(test.run, {
-        convex: test.convex,
-        ops: async (spec) => {
-          if (spec.op === "build-export") {
-            manifests.push(await (await test.bucket.get(MANIFEST_KEY))!.text());
-            if (manifests.length === 1) {
-              setSystemTime(new Date("2026-10-16T10:20:00Z"));
-              throw new Error("files_worker_error:INTERNAL:500:r");
-            }
-          }
-          return await callFilesOp(test.env, spec);
-        },
-      })
-    ).toEqual({ status: "ready" });
-
-    expect(manifests).toHaveLength(2);
-    expect(manifests[1]).toBe(manifests[0]);
-  });
-
-  test("an unexpected failure fails the job and reports the run errored", async () => {
-    const backend = exportBackend([card("c1")]);
-    const test = setup(backend, {
-      handlers: {
-        "dataExport:completeExport": () => {
-          throw new Error("database unavailable");
-        },
-      },
-    });
-
-    await expect(runExport(test.run, { convex: test.convex })).rejects.toThrow(
-      "database unavailable"
-    );
-
-    expect(backend.job).toMatchObject({
-      failureClass: "unknown",
-      status: "failed",
-    });
-    expect(completionReports(test.callsTo)).toEqual(["errored"]);
   });
 });

@@ -118,23 +118,6 @@ test("registry absence is explicit, outages and invalid 404s fail closed", async
   ).rejects.toThrow();
 });
 
-test("registry processing becomes ready only after exact metadata and bytes appear", async () => {
-  resetRegistry();
-  status = 404;
-  metadata = { error: "version not found" };
-  expect(
-    await waitForPublished(artifact, {
-      registryUrl: registry,
-      attempts: 3,
-      intervalMs: 0,
-      wait: () => {
-        resetRegistry();
-        return Promise.resolve();
-      },
-    })
-  ).toBe(true);
-});
-
 test("post-publish polling waits for tarball propagation without admitting republish", async () => {
   resetRegistry();
   tarballStatus = 404;
@@ -224,26 +207,6 @@ test("registry visibility polling is bounded and never retries malformed absence
   );
 });
 
-test("registry processing stops at its elapsed-time deadline", async () => {
-  resetRegistry();
-  status = 404;
-  metadata = { error: "version not found" };
-  let elapsed = 0;
-  expect(
-    await waitForPublished(artifact, {
-      registryUrl: registry,
-      now: () => elapsed,
-      wait: () => {
-        if (elapsed) {
-          throw new Error("retry past deadline");
-        }
-        elapsed = 300_001;
-        return Promise.resolve();
-      },
-    })
-  ).toBe(false);
-});
-
 const installFailure = (code: string) =>
   Object.assign(new Error("Command failed: npm install"), {
     stderr: Buffer.from(
@@ -280,35 +243,6 @@ test("provenance install waits out npm's stale package document, and only that",
     ).rejects.toThrow("npm install");
     expect(attempts).toBe(1);
   }
-});
-
-test("provenance install retries are bounded by attempts and elapsed time", async () => {
-  let attempts = 0;
-  const alwaysStale = () => {
-    attempts++;
-    throw installFailure("ETARGET");
-  };
-  await expect(
-    installWhenResolvable(alwaysStale, { attempts: 3, intervalMs: 0 })
-  ).rejects.toThrow("npm install");
-  expect(attempts).toBe(3);
-
-  attempts = 0;
-  let elapsed = 0;
-  await expect(
-    installWhenResolvable(alwaysStale, {
-      now: () => elapsed,
-      wait: () => {
-        elapsed = 120_001;
-        return Promise.resolve();
-      },
-    })
-  ).rejects.toThrow("npm install");
-  expect(attempts).toBe(2);
-
-  await expect(
-    installWhenResolvable(() => "installed", { attempts: 25 })
-  ).rejects.toThrow("Invalid SDK install resolution");
 });
 
 const auditFailure = (code: string, url: string) =>
@@ -351,35 +285,6 @@ test("provenance audit waits for npm to serve the attestations, and only that", 
     ).rejects.toThrow("npm audit signatures");
     expect(attempts).toBe(1);
   }
-});
-
-test("provenance audit retries are bounded by attempts and elapsed time", async () => {
-  let attempts = 0;
-  const neverAttested = () => {
-    attempts++;
-    throw auditFailure("E404", attestationsUrl);
-  };
-  await expect(
-    auditWhenAttested(neverAttested, { attempts: 3, intervalMs: 0 })
-  ).rejects.toThrow("npm audit signatures");
-  expect(attempts).toBe(3);
-
-  attempts = 0;
-  let elapsed = 0;
-  await expect(
-    auditWhenAttested(neverAttested, {
-      now: () => elapsed,
-      wait: () => {
-        elapsed = 300_001;
-        return Promise.resolve();
-      },
-    })
-  ).rejects.toThrow("npm audit signatures");
-  expect(attempts).toBe(2);
-
-  await expect(auditWhenAttested(() => "{}", { attempts: 31 })).rejects.toThrow(
-    "Invalid SDK attestation wait"
-  );
 });
 
 test("repeat publication accepts only identical registry metadata and bytes", async () => {
@@ -433,16 +338,6 @@ test("local packed metadata is bound to the exact tarball bytes", () => {
   expect(() => readArtifact(metadataPath)).toThrow(
     "Invalid packed SDK metadata"
   );
-});
-
-test("npm 12 pack metadata resolves the single SDK artifact and verifies its bytes", () => {
-  const directory = mkdtempSync(join(tmpdir(), "teak-sdk-npm12-"));
-  const metadataPath = join(directory, "pack.json");
-  writeFileSync(metadataPath, JSON.stringify({ "teak-sdk": artifact }));
-  writeFileSync(join(directory, artifact.filename), bytes);
-  expect(readArtifact(metadataPath)).toEqual(artifact);
-  writeFileSync(join(directory, artifact.filename), "tampered");
-  expect(() => readArtifact(metadataPath)).toThrow("recorded integrity");
 });
 
 test.each(

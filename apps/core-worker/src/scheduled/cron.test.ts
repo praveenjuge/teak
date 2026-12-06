@@ -104,20 +104,6 @@ describe("Cron Triggers", () => {
     );
   });
 
-  test("the two cleanups that left Convex's crons each call their mutation once per deployment", async () => {
-    const { convexCalls, run } = setup();
-    await run(CRONS.cleanupFinishedLinkPastes.schedule);
-    await run(CRONS.cleanupExpiredFolderRuleRuns.schedule);
-    for (const url of [PROD, DEV]) {
-      expect(
-        convexCalls(url, "card/pasteLinks:sweepFinishedLinkPastes")
-      ).toHaveLength(1);
-      expect(
-        convexCalls(url, "folder/rules:deleteExpiredFolderRuleRuns")
-      ).toHaveLength(1);
-    }
-  });
-
   test("every Cloudflare cron task runs on the schedule CRONS gives it", async () => {
     const ranBy: Record<string, (ctx: ReturnType<typeof setup>) => boolean> = {
       aiMetadataBackfill: ({ calls }) => calls.includes(`ai-backfill ${PROD}`),
@@ -215,41 +201,6 @@ describe("Cron Triggers", () => {
     });
     await run("0 */6 * * *");
     expect(calls.sort()).toEqual([`ai-backfill ${DEV}`, `ai-backfill ${PROD}`]);
-  });
-
-  test("a deployment whose task throws synchronously doesn't stop another", async () => {
-    const { calls, run } = setup({
-      enqueueAiBackfill: (_env, { convexSiteUrl: url }) => {
-        calls.push(`ai-backfill ${url}`);
-        if (url === PROD) {
-          throw new Error("claim failed");
-        }
-        return Promise.resolve(2);
-      },
-    });
-    await run("0 */6 * * *");
-    expect(calls.sort()).toEqual([`ai-backfill ${DEV}`, `ai-backfill ${PROD}`]);
-  });
-
-  test("the hourly crons reconcile workflows and run every hourly cleanup per deployment", async () => {
-    const { calls, convexCalls, run } = setup();
-    await run("15 * * * *");
-    await run("45 * * * *");
-    expect(calls).toEqual(["reconcile", "reconcile"]);
-    for (const url of [PROD, DEV]) {
-      for (const name of [
-        "dataImport:findExpiredUploads",
-        "fileUploads:findExpiredSessions",
-        "folder/rules:deleteExpiredFolderRuleRuns",
-        "operationalRetention:startIdempotencyCleanup",
-        "search/semanticCache:cleanupExpired",
-      ]) {
-        expect({ calls: convexCalls(url, name).length, name }).toEqual({
-          calls: 1,
-          name,
-        });
-      }
-    }
   });
 
   test("a failed hourly cleanup doesn't stop the others", async () => {

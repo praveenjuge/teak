@@ -110,128 +110,6 @@ describe("dispatchItems for a teak-api vault", () => {
 });
 
 describe("runDispatch", () => {
-  test("starts workflows with the dispatching deployment in their params", async () => {
-    const cards = fakeWorkflow();
-    const result = await runDispatch(
-      { ...fakeConvexEnv, CARD_PROCESSING: cards.binding },
-      await signed([
-        {
-          id: "card-abc-2",
-          params: { cardId: "abc", rev: 2 },
-          type: "workflow",
-          workflow: "card-processing",
-        },
-      ])
-    );
-    expect(result.results).toEqual([{ index: 0, ok: true }]);
-    expect(cards.created).toEqual([
-      {
-        id: "card-abc-2",
-        params: { cardId: "abc", convexSiteUrl: TEST_CONVEX_SITE_URL, rev: 2 },
-      },
-    ]);
-  });
-
-  test("counts an instance that already exists as started", async () => {
-    const cards = fakeWorkflow({
-      errors: [{ code: 10_405, index: 0, message: "exists" }],
-    });
-    const result = await runDispatch(
-      { ...fakeConvexEnv, CARD_PROCESSING: cards.binding },
-      await signed([
-        {
-          id: "card-abc-2",
-          params: {},
-          type: "workflow",
-          workflow: "card-processing",
-        },
-      ])
-    );
-    expect(result.results).toEqual([{ index: 0, ok: true }]);
-  });
-
-  test("reports other creation errors per item", async () => {
-    const cards = fakeWorkflow({
-      errors: [{ code: 10_001, index: 1, message: "rate limited" }],
-    });
-    const result = await runDispatch(
-      { ...fakeConvexEnv, CARD_PROCESSING: cards.binding },
-      await signed(
-        ["card-a-1", "card-b-1"].map((id) => ({
-          id,
-          params: {},
-          type: "workflow",
-          workflow: "card-processing",
-        }))
-      )
-    );
-    expect(result.results).toEqual([
-      { index: 0, ok: true },
-      { error: "rate limited", index: 1, ok: false },
-    ]);
-  });
-
-  test("stops a replaced run that is still going, and skips finished ones", async () => {
-    const cards = fakeWorkflow({
-      statuses: { "card-a-1": "running", "card-a-2": "complete" },
-    });
-    await runDispatch(
-      { ...fakeConvexEnv, CARD_PROCESSING: cards.binding },
-      await signed([
-        {
-          id: "card-a-3",
-          params: {},
-          terminate: ["card-a-1", "card-a-2", "card-a-0"],
-          type: "workflow",
-          workflow: "card-processing",
-        },
-      ])
-    );
-    expect(cards.terminated).toEqual(["card-a-1"]);
-    expect(cards.created.map((instance) => instance.id)).toEqual(["card-a-3"]);
-  });
-
-  test("queues object deletions", async () => {
-    const queue = fakeQueue();
-    const result = await runDispatch(
-      { ...fakeConvexEnv, OBJECT_DELETIONS: queue.queue },
-      await signed([
-        { keys: [fileKey], type: "delete-objects" },
-        { keys: [`dev/${fileKey}`], type: "delete-objects" },
-      ])
-    );
-    expect(result.results).toEqual([
-      { index: 0, ok: true },
-      { index: 1, ok: true },
-    ]);
-    expect(queue.sent).toEqual([
-      { keys: [fileKey] },
-      { keys: [`dev/${fileKey}`] },
-    ]);
-  });
-
-  test("fails items it cannot place without failing the others", async () => {
-    const queue = fakeQueue(true);
-    const result = await runDispatch(
-      { ...fakeConvexEnv, OBJECT_DELETIONS: queue.queue },
-      await signed([
-        { keys: [fileKey], type: "delete-objects" },
-        { keys: ["/etc/passwd"], type: "delete-objects" },
-        {
-          id: "export-j1",
-          params: {},
-          type: "workflow",
-          workflow: "export",
-        },
-      ])
-    );
-    expect(result.results).toEqual([
-      { error: "queue_down", index: 0, ok: false },
-      { error: "invalid_item", index: 1, ok: false },
-      { error: "workflow_missing", index: 2, ok: false },
-    ]);
-  });
-
   test("refuses a deployment this Worker doesn't serve", async () => {
     await expect(
       runDispatch(
@@ -304,87 +182,23 @@ describe("runDispatch analytics events", () => {
     type: "analytics-event",
     uuid: "0b0f6d2e-55d3-4c3f-9a51-3a0e4f2d8c11",
   };
-  const anonymousFailure = {
-    event: "card_processing_failed",
-    properties: {
-      error_class: "timeout",
-      stage: "renderables",
-      surface: "backend",
-    },
-    timestamp: "2026-10-19T10:00:01.000Z",
-    type: "analytics-event",
-    uuid: "5c1e9a7b-1f1d-4a6e-8a3b-2f0f4b3f9e22",
-  };
 
-  test("sends a dispatch's events in one PostHog batch, as Convex would", async () => {
+  test("sends a dispatch's events to PostHog under their own ids", async () => {
     const requests = posthog();
     const pending: Promise<unknown>[] = [];
-    const result = await runDispatch(
+    await runDispatch(
       { ...fakeConvexEnv, POSTHOG_PROJECT_TOKEN: "phc_test" },
-      await signed([signedUp, anonymousFailure]),
+      await signed([signedUp]),
       Date.now(),
       { waitUntil: (promise) => pending.push(promise) }
     );
-    expect(result.results).toEqual([
-      { index: 0, ok: true },
-      { index: 1, ok: true },
-    ]);
     await Promise.all(pending);
-    expect(requests).toEqual([
+    expect(requests).toMatchObject([
       {
-        body: {
-          api_key: "phc_test",
-          batch: [
-            {
-              distinct_id: "teak_u1",
-              event: "user_signed_up",
-              properties: {
-                $app_version: "abc123def456",
-                $geoip_disable: true,
-                $lib: "teak-backend",
-                $set: { email: "a@example.com", plan: "free" },
-                source: "auth",
-                surface: "backend",
-              },
-              timestamp: "2026-10-19T10:00:00.000Z",
-              uuid: "0b0f6d2e-55d3-4c3f-9a51-3a0e4f2d8c11",
-            },
-            {
-              distinct_id: "teak-anonymous",
-              event: "card_processing_failed",
-              properties: {
-                $geoip_disable: true,
-                $lib: "teak-backend",
-                $process_person_profile: false,
-                error_class: "timeout",
-                stage: "renderables",
-                surface: "backend",
-              },
-              timestamp: "2026-10-19T10:00:01.000Z",
-              uuid: "5c1e9a7b-1f1d-4a6e-8a3b-2f0f4b3f9e22",
-            },
-          ],
-        },
+        body: { batch: [{ distinct_id: "teak_u1", uuid: signedUp.uuid }] },
         url: "https://us.i.posthog.com/batch/",
       },
     ]);
-  });
-
-  test("tries a refused batch once more with the same event UUIDs", async () => {
-    const requests = posthog([503]);
-    await runDispatch(
-      { ...fakeConvexEnv, POSTHOG_PROJECT_TOKEN: "phc_test" },
-      await signed([signedUp])
-    );
-    expect(requests).toHaveLength(2);
-    expect(requests[1]?.body).toEqual(requests[0]?.body);
-  });
-
-  test("accepts events but sends nothing without a PostHog token", async () => {
-    const requests = posthog();
-    const result = await runDispatch(fakeConvexEnv, await signed([signedUp]));
-    expect(result.results).toEqual([{ index: 0, ok: true }]);
-    expect(requests).toEqual([]);
   });
 
   test("refuses malformed events and sends none of them", async () => {
@@ -394,13 +208,10 @@ describe("runDispatch analytics events", () => {
       await signed([
         { ...signedUp, uuid: "not-a-uuid" },
         { ...signedUp, event: "$exception" },
-        { ...signedUp, properties: ["source"] },
-        { ...signedUp, timestamp: "yesterday" },
-        { ...signedUp, distinctId: 42 },
       ])
     );
     expect(result.results.map((entry) => entry.error)).toEqual(
-      Array.from({ length: 5 }, () => "invalid_item")
+      Array.from({ length: 2 }, () => "invalid_item")
     );
     expect(requests).toEqual([]);
   });

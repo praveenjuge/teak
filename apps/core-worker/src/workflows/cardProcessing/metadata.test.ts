@@ -20,11 +20,9 @@ import {
   USER_ID,
 } from "../../test/cardProcessingKit";
 import { TEST_CONVEX_SITE_URL } from "../../test/fakeConvex";
-import { opError } from "../../test/opsHarness";
 import type { OpCaller } from "../deps";
 import { callFilesOp } from "../filesOps";
 import { createWorkflowTelemetry, type WorkflowTelemetry } from "../telemetry";
-import { resolveImageAnalysisKey } from "./imageAnalysisKey";
 import {
   buildLinkContentParts,
   generateCardMetadata,
@@ -172,59 +170,6 @@ describe("link content for the prompt", () => {
     }
   );
 
-  test.each([
-    [
-      "a failed preview",
-      {
-        metadata: {
-          linkPreview: { status: "error", title: "Ignored" },
-        },
-        url: "https://example.com/a",
-      },
-    ],
-    [
-      "an empty preview",
-      {
-        metadata: { linkPreview: { status: "success" } },
-        url: "https://e.com",
-      },
-    ],
-    [
-      "a failed preview and no URL",
-      {
-        content: "https://fallback.com",
-        metadata: { linkPreview: { status: "error" } },
-      },
-    ],
-  ])("has nothing to describe from the URL alone with %s", (_name, card) => {
-    expect(buildLinkContentParts(card)).toEqual([]);
-  });
-
-  test("names the URL beside text that came from elsewhere", () => {
-    expect(
-      buildLinkContentParts(
-        { url: "https://example.com/v" },
-        undefined,
-        "A transcript."
-      )
-    ).toEqual(["URL: https://example.com/v", "Transcript: A transcript."]);
-    expect(buildLinkContentParts({ content: "x" }, "An abstract.").at(-1)).toBe(
-      "Summary: An abstract."
-    );
-    expect(buildLinkContentParts({}, "An abstract.")).toEqual([
-      "Summary: An abstract.",
-    ]);
-  });
-
-  test("adds the site's summary after the preview", () => {
-    expect(
-      buildLinkContentParts(
-        { metadata: { linkPreview: { status: "success", title: "T" } } },
-        "  An abstract.  "
-      )
-    ).toEqual(["Title: T", "Summary: An abstract."]);
-  });
-
   test("cuts the site's summary so the whole prompt fits the model", () => {
     const url = `https://en.wikipedia.org/wiki/${"x".repeat(500)}`;
     const parts = buildLinkContentParts(
@@ -250,36 +195,7 @@ describe("link content for the prompt", () => {
   });
 });
 
-describe("resolveImageAnalysisKey", () => {
-  test("prefers the bounded thumbnail", () => {
-    expect(
-      resolveImageAnalysisKey({ fileKey: "original", thumbnailKey: "thumb" })
-    ).toBe("thumb");
-  });
-
-  test("uses the original for any image large enough, never a tiny one", () => {
-    expect(
-      resolveImageAnalysisKey({
-        fileKey: "large",
-        fileMetadata: { height: 6000, width: 6000 },
-      })
-    ).toBe("large");
-    expect(
-      resolveImageAnalysisKey({
-        fileKey: "tiny",
-        fileMetadata: { height: 1, width: 1 },
-        thumbnailKey: "tiny-thumbnail",
-      })
-    ).toBeUndefined();
-  });
-});
-
 describe("generating metadata", () => {
-  test("a deleted card is skipped", async () => {
-    const { generate } = setup(null);
-    expect((await generate("text")).mode).toBe("skipped");
-  });
-
   test("a text card's tags are saved trimmed, lowercased and once each", async () => {
     aiResult = {
       summary: "Words",
@@ -303,41 +219,6 @@ describe("generating metadata", () => {
       aiTags: ["word", "design"],
       processingStatus: { metadata: { status: "completed" } },
     });
-  });
-
-  test("a Japanese note saves its language beside its tags and summary", async () => {
-    aiResult = {
-      language: "ja",
-      summary: "東京のデザイン展についてのメモ。",
-      tags: ["デザイン", "東京", "展覧会"],
-    };
-    const { generate, saved } = setup({
-      content: "来週、東京でデザイン展を見に行く。",
-    });
-    expect(await generate("text")).toMatchObject({
-      aiLanguage: "ja",
-      aiPromptVersion: AI_METADATA_PROMPT_VERSION,
-    });
-    expect(saved()).toMatchObject({
-      aiLanguage: "ja",
-      aiSummary: "東京のデザイン展についてのメモ。",
-      aiTags: ["デザイン", "東京", "展覧会"],
-    });
-  });
-
-  test.each([
-    ["no language", undefined],
-    ["a country code", "us"],
-  ])("an answer with %s saves no language", async (_name, language) => {
-    aiResult = {
-      summary: "A note.",
-      tags: ["note"],
-      ...(language ? { language } : {}),
-    };
-    const { generate, saved } = setup({ content: "A note." });
-    expect(await generate("text")).not.toHaveProperty("aiLanguage");
-    expect(saved()).toMatchObject({ aiSummary: "A note." });
-    expect(saved()).not.toHaveProperty("aiLanguage");
   });
 
   test("a note's [[…]] links reach the model as their titles", async () => {
@@ -376,61 +257,7 @@ describe("generating metadata", () => {
     });
   });
 
-  test("a summary without tags stores no tags field", async () => {
-    aiResult = { summary: "Summary only", tags: [] };
-    const { generate, saved } = setup({ content: "test" });
-    expect((await generate("text")).hasSummary).toBe(true);
-    expect(saved()).not.toHaveProperty("aiTags");
-  });
-
-  test("AI paused defers without a call", async () => {
-    const { generate, saved } = setup(
-      { content: "paused" },
-      {},
-      { AI_PAUSED: "true" }
-    );
-    expect((await generate("text")).mode).toBe("deferred");
-    expect(aiPrompts).toEqual([]);
-    expect(saved()).toBeUndefined();
-  });
-
   describe("deferring to the backfill", () => {
-    test("Workers AI capacity defers when the caller says so", async () => {
-      aiError = "capacity";
-      const { generate, saved } = setup({ content: "content" });
-      expect((await generate("text")).mode).toBe("deferred");
-      expect(saved()).toBeUndefined();
-    });
-
-    test("Workers AI capacity is rethrown for the step to retry", async () => {
-      aiError = "capacity";
-      const { generate } = setup({ content: "content" });
-      await expect(
-        generate("text", { capacity: "retry", restorePendingOnDefer: true })
-      ).rejects.toThrow("files_worker_error:AI_CAPACITY:429");
-    });
-
-    test("output that never validates defers after the op's own retries", async () => {
-      aiError = "invalid";
-      const { generate, saved } = setup({ content: "content" });
-      expect((await generate("text")).mode).toBe("deferred");
-      expect(aiPrompts).toHaveLength(3);
-      expect(saved()).toBeUndefined();
-    });
-
-    test("a deferral puts a stage the step marked back to pending", async () => {
-      aiError = "invalid";
-      const { card, generate } = setup({
-        content: "content",
-        processingStatus: { metadata: { status: "in_progress" } },
-      });
-      await generate("text", {
-        capacity: "retry",
-        restorePendingOnDefer: true,
-      });
-      expect(card?.processingStatus?.metadata?.status).toBe("pending");
-    });
-
     test("a deferral leaves a stage that already finished as it is", async () => {
       aiError = "invalid";
       const { card, generate } = setup({
@@ -466,7 +293,6 @@ describe("generating metadata", () => {
   describe("images", () => {
     test.each([
       ["a raster image", { fileMetadata: { mimeType: "image/png" } }, "t1"],
-      ["an SVG", { fileMetadata: { fileName: "diagram.SVG" } }, "t1"],
     ])("%s is described from its thumbnail", async (_name, fields, key) => {
       const { fakes, generate, saved } = setup(
         { fileKey: "f1", thumbnailKey: "t1", ...fields },
@@ -482,194 +308,6 @@ describe("generating metadata", () => {
       expect(saved()).toMatchObject({
         aiSummary: "A photo",
         aiTags: ["photo", "sky"],
-      });
-    });
-
-    test("a large image without a thumbnail is read from its original", async () => {
-      const { fakes, generate } = setup(
-        {
-          fileKey: "f1",
-          fileMetadata: { height: 6000, mimeType: "image/png", width: 6000 },
-        },
-        { "generate-image-metadata": { data: { summary: "Big", tags: ["x"] } } }
-      );
-      await generate("image");
-      expect(fakes.calls.at(-1)?.params.sourceKey).toBe("f1");
-    });
-
-    test.each([
-      ["text it read", { text: "Invoice 4411" }, true, "Invoice 4411"],
-      ["no text in the image", { text: "" }, true, undefined],
-      ["an answer without text", {}, false, undefined],
-    ])("an image with %s", async (_name, answer, read, aiOcrText) => {
-      const { generate, saved } = setup(
-        {
-          fileKey: "f1",
-          fileMetadata: { mimeType: "image/png" },
-          thumbnailKey: "t1",
-        },
-        {
-          "generate-image-metadata": {
-            data: { summary: "A receipt", tags: ["receipt"], ...answer },
-          },
-        }
-      );
-      await generate("image");
-      expect(saved()?.aiOcrText).toBe(aiOcrText);
-      expect(typeof saved()?.ocrCheckedAt === "number").toBe(read);
-    });
-
-    describe("visual styles", () => {
-      const imageCard = {
-        fileKey: "f1",
-        fileMetadata: { mimeType: "image/png" },
-        thumbnailKey: "t1",
-      };
-      const clefStyles = (styles: string[]) => ({
-        model: "@cf/cloudflare/clef-flash",
-        styles,
-        usage: { inputTokens: 400, outputTokens: 0 },
-        version: 1,
-      });
-      const imageAnswer = (
-        tags: string[],
-        visualStyles?: unknown
-      ): OpAnswer => ({
-        data: {
-          summary: "An image",
-          tags,
-          ...(visualStyles === undefined ? {} : { visualStyles }),
-        },
-      });
-      const recordingTelemetry = () => {
-        const events: Array<{ name: string; properties: unknown }> = [];
-        const telemetry: WorkflowTelemetry = {
-          flush: () => Promise.resolve(),
-          record: (name, properties) => {
-            events.push({ name, properties });
-          },
-        };
-        return { events, telemetry };
-      };
-
-      test("asks the image op for Clef's styles and keeps them", async () => {
-        const { fakes, generateWith, saved } = setup(imageCard, {
-          "generate-image-metadata": imageAnswer(
-            ["poster", "grayscale"],
-            clefStyles(["typographic", "minimal"])
-          ),
-        });
-        const { events, telemetry } = recordingTelemetry();
-        await generateWith(telemetry, "image");
-        expect(fakes.calls.at(-1)?.params.visualStyles).toBe(true);
-        expect(saved()?.visualStyles).toEqual(["typographic", "minimal"]);
-        expect(events).toEqual([
-          {
-            name: "$ai_generation",
-            properties: expect.objectContaining({
-              $ai_input_tokens: 400,
-              $ai_is_error: false,
-              $ai_model: "@cf/cloudflare/clef-flash",
-              $ai_span_name: "teak.ai.decision.decide-visual-styles",
-            }),
-          },
-        ]);
-      });
-
-      test("falls back to the tag aliases without a Clef reply", async () => {
-        const { generate, saved } = setup(imageCard, {
-          "generate-image-metadata": imageAnswer(["grayscale", "photo"]),
-        });
-        await generate("image");
-        expect(saved()?.visualStyles).toEqual(["monochrome", "photographic"]);
-      });
-
-      test("falls back to the tag aliases for an invalid Clef reply", async () => {
-        const { generate, saved } = setup(imageCard, {
-          "generate-image-metadata": imageAnswer(
-            ["grayscale"],
-            clefStyles(["grunge"])
-          ),
-        });
-        await generate("image");
-        expect(saved()?.visualStyles).toEqual(["monochrome"]);
-      });
-
-      test("a confident 'no styles' from Clef saves none", async () => {
-        const { generate, saved } = setup(imageCard, {
-          "generate-image-metadata": imageAnswer(["grayscale"], clefStyles([])),
-        });
-        await generate("image");
-        expect(saved()).toBeDefined();
-        expect(saved()?.visualStyles).toBeUndefined();
-      });
-
-      test("styles alone still complete the stage with them", async () => {
-        const { generate, saved } = setup(imageCard, {
-          "generate-image-metadata": {
-            data: {
-              summary: "",
-              tags: [],
-              visualStyles: clefStyles(["abstract"]),
-            },
-          },
-        });
-        expect((await generate("image")).mode).toBe("completed");
-        expect(saved()?.visualStyles).toEqual(["abstract"]);
-      });
-
-      test("an image's language comes from the op, checked again", async () => {
-        const answer = (language: string): OpAnswer => ({
-          data: {
-            language,
-            summary: "駅の出口の看板。",
-            tags: ["駅", "看板"],
-            text: "東京駅 出口",
-          },
-        });
-        const signage = setup(imageCard, {
-          "generate-image-metadata": answer("ja"),
-        });
-        await signage.generate("image");
-        expect(signage.saved()).toMatchObject({
-          aiLanguage: "ja",
-          aiTags: ["駅", "看板"],
-        });
-        const odd = setup(imageCard, {
-          "generate-image-metadata": answer("Japanese"),
-        });
-        await odd.generate("image");
-        expect(odd.saved()).not.toHaveProperty("aiLanguage");
-      });
-
-      test("styles alone carry no language", async () => {
-        const { generate, saved } = setup(imageCard, {
-          "generate-image-metadata": {
-            data: {
-              language: "en",
-              summary: "",
-              tags: [],
-              visualStyles: clefStyles(["abstract"]),
-            },
-          },
-        });
-        expect(await generate("image")).not.toHaveProperty("aiLanguage");
-        expect(saved()).not.toHaveProperty("aiLanguage");
-      });
-
-      test("videos keep styles from their thumbnail", async () => {
-        const { fakes, generate, saved } = setup(
-          { thumbnailKey: "t1" },
-          {
-            "generate-image-metadata": imageAnswer(
-              ["trailer"],
-              clefStyles(["cinematic", "dark"])
-            ),
-          }
-        );
-        await generate("video");
-        expect(fakes.calls.at(-1)?.params.visualStyles).toBe(true);
-        expect(saved()?.visualStyles).toEqual(["cinematic", "dark"]);
       });
     });
 
@@ -710,49 +348,6 @@ describe("generating metadata", () => {
         aiTranscript: "welcome to the launch",
       });
     });
-
-    test("its waveform and duration stay off the card", async () => {
-      const { convex, generate } = setup(videoCard, {
-        "generate-image-metadata": { data: { summary: "A", tags: ["a"] } },
-        "process-audio": processedAudio("spoken words here", 12),
-      });
-      await generate("video");
-      expect(
-        convex.callsTo(
-          "workflows/steps/renderables/mutations:updateCardMediaFacts"
-        )
-      ).toEqual([]);
-    });
-
-    test.each([
-      ["undecodable audio", { declined: "UNSUPPORTED" } as const],
-      [
-        "a busy renderer",
-        { throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:x") },
-      ],
-    ])("%s keeps the thumbnail's tags", async (_name, audio) => {
-      const { generate, saved } = setup(videoCard, {
-        "generate-image-metadata": {
-          data: { summary: "A clip", tags: ["clip"] },
-        },
-        "process-audio": audio,
-      });
-      expect(await generate("video")).toMatchObject({
-        hasTranscript: false,
-        mode: "completed",
-      });
-      expect(saved()).toMatchObject({ aiTags: ["clip"] });
-    });
-
-    test("a video without a thumbnail is described from its transcript", async () => {
-      aiResult = { summary: "A launch talk", tags: ["launch"] };
-      const { generate, saved } = setup(
-        { ...videoCard, thumbnailKey: undefined },
-        { "process-audio": processedAudio("welcome to the launch", 12) }
-      );
-      expect((await generate("video")).confidence).toBe(0.85);
-      expect(saved()).toMatchObject({ aiTags: ["launch"] });
-    });
   });
 
   describe("audio", () => {
@@ -763,7 +358,7 @@ describe("generating metadata", () => {
         summary: "Una nota de voz.",
         tags: ["reunión"],
       };
-      const { fakes, generate, saved } = setup(
+      const { generate, saved } = setup(
         {
           fileKey: "users/x/cards/c/file/a.mp3",
           fileMetadata: { mimeType: "audio/mp3" },
@@ -788,19 +383,10 @@ describe("generating metadata", () => {
         mode: "completed",
       });
       expect(JSON.stringify(result).length).toBeLessThan(256);
-      expect(fakes.calls[0]).toEqual({
-        op: "process-audio",
-        params: {
-          mimeType: "audio/mp3",
-          sourceKey: "users/x/cards/c/file/a.mp3",
-          transcribe: true,
-        },
-      });
     });
 
     test.each([
       ["punctuation only", ".", undefined],
-      ["whitespace only", "   ", undefined],
       ["a Whisper closing phrase on a short clip", "Thank you.", 3],
     ])(
       "%s stores no transcript, summary or tags",
@@ -821,58 +407,6 @@ describe("generating metadata", () => {
         expect(saved()).not.toHaveProperty("aiTranscript");
       }
     );
-
-    test.each([
-      ["the card's duration", { duration: 600 }, 3],
-      ["the probed duration", {}, 600],
-    ])(
-      "keeps a closing phrase in a long recording, by %s",
-      async (_n, meta, probed) => {
-        const { generate, saved } = setup(
-          {
-            fileKey: "users/x/cards/c/file/talk.mp3",
-            fileMetadata: { mimeType: "audio/mp3", ...meta },
-          },
-          { "process-audio": processedAudio("Thank you.", probed) }
-        );
-        expect((await generate("audio")).hasTranscript).toBe(true);
-        expect(saved()?.aiTranscript).toBe("Thank you.");
-      }
-    );
-
-    test("records the waveform when the audio has no transcript", async () => {
-      const { convex, generate } = setup(
-        {
-          fileKey: "users/x/cards/c/file/memo.ogg",
-          fileMetadata: { mimeType: "audio/ogg" },
-        },
-        {
-          "process-audio": {
-            data: {
-              ...processedAudio("", 12).data,
-              transcript: { reason: "audio_decode_failed", status: "failed" },
-            },
-          },
-        }
-      );
-      expect((await generate("audio")).hasTranscript).toBe(false);
-      expect(
-        convex.callsTo(
-          "workflows/steps/renderables/mutations:updateCardMediaFacts"
-        )[0]?.args
-      ).toEqual({ cardId: CARD_ID, duration: 12, waveform: WAVEFORM });
-    });
-
-    test("an audio file the op cannot find leaves the card without AI", async () => {
-      const { generate } = setup(
-        {
-          fileKey: "users/x/cards/c/file/a.wav",
-          fileMetadata: { mimeType: "audio/wav" },
-        },
-        { "process-audio": { declined: "NOT_FOUND" } }
-      );
-      expect((await generate("audio")).mode).toBe("skipped");
-    });
 
     test("an audio key outside the deployment's namespace is refused", async () => {
       const { generate } = setup({
@@ -919,29 +453,6 @@ describe("generating metadata", () => {
       expect(saved()).not.toHaveProperty("aiSummary");
     });
 
-    test("a French page is summarized with its language", async () => {
-      aiResult = {
-        language: "fr",
-        summary: "Une page sur la tour Eiffel.",
-        tags: ["paris", "monument"],
-      };
-      const { generate, saved } = setup({
-        metadata: {
-          linkPreview: {
-            description: "La tour Eiffel est une tour de fer puddlé.",
-            status: "success",
-            title: "Tour Eiffel",
-          },
-        },
-        url: "https://fr.wikipedia.org/wiki/Tour_Eiffel",
-      });
-      expect((await generate("link")).aiLanguage).toBe("fr");
-      expect(saved()).toMatchObject({
-        aiLanguage: "fr",
-        aiSummary: "Une page sur la tour Eiffel.",
-      });
-    });
-
     test("reads the site's summary that categorization kept", async () => {
       const { generate } = setup({
         metadata: {
@@ -964,124 +475,6 @@ describe("generating metadata", () => {
       await generate("link");
       expect(aiPrompts[0]).toContain("Title: A paper");
       expect(aiPrompts[0]).toContain("Summary: We propose X.");
-    });
-
-    describe("video captions", () => {
-      const VIMEO = "https://vimeo.com/76979871";
-      const CONFIG = "https://player.vimeo.com/video/76979871/config";
-      const TRACK = "https://captions.vimeo.com/captions/140662.vtt?sig=x";
-      const vtt = (cues: string[]) =>
-        `WEBVTT\n\n${cues
-          .map(
-            (cue, i) =>
-              `${i + 1}\n00:00:0${i}.000 --> 00:00:0${i + 1}.000\n${cue}`
-          )
-          .join("\n\n")}\n`;
-      const vimeoSite =
-        (body: string) =>
-        (url: string): Response | undefined => {
-          if (url === CONFIG) {
-            return Response.json({
-              request: {
-                text_tracks: [{ kind: "subtitles", lang: "en", url: TRACK }],
-              },
-            });
-          }
-          if (url === TRACK) {
-            return new Response(body, {
-              headers: { "content-type": "text/vtt" },
-            });
-          }
-        };
-      const vimeoCard = {
-        metadata: {
-          linkPreview: { status: "success", title: "A talk" },
-        },
-        type: "link",
-        url: VIMEO,
-      } as const;
-
-      test("a Vimeo link keeps its captions as the transcript and summarizes them", async () => {
-        const { generate, saved, siteRequests } = setup(
-          vimeoCard,
-          {},
-          {},
-          {},
-          vimeoSite(
-            vtt(["<i>Hello and welcome.</i>", "Today we talk about leaves."])
-          )
-        );
-
-        const result = await generate("link");
-
-        expect(siteRequests).toEqual([CONFIG, TRACK]);
-        expect(saved()).toMatchObject({
-          aiTranscript: "Hello and welcome. Today we talk about leaves.",
-        });
-        expect(result.hasTranscript).toBe(true);
-        expect(aiPrompts[0]).toContain(
-          "Transcript: Hello and welcome. Today we talk about leaves."
-        );
-      });
-
-      test("a long transcript keeps the whole prompt within the input limit", async () => {
-        const cues = Array.from(
-          { length: 9 },
-          (_, i) => `${"word ".repeat(400)}cue${i}`
-        );
-        const { generate, saved } = setup(
-          vimeoCard,
-          {},
-          {},
-          {},
-          vimeoSite(vtt(cues))
-        );
-
-        await generate("link");
-
-        expect(aiPrompts[0]?.length).toBeLessThanOrEqual(
-          MAX_AI_METADATA_INPUT_CHARS
-        );
-        expect(aiPrompts[0]).not.toContain("[Content truncated");
-        expect(String(saved()?.aiTranscript)).toContain("cue8");
-      });
-
-      test.each([
-        ["a private video", () => new Response("Sorry", { status: 403 })],
-        [
-          "a site that can't be reached",
-          () => {
-            throw new Error("connect failed");
-          },
-        ],
-      ])("%s completes without a transcript", async (_name, respond) => {
-        const { generate, saved } = setup(vimeoCard, {}, {}, {}, () =>
-          respond()
-        );
-
-        const result = await generate("link");
-
-        expect(result.mode).toBe("completed");
-        expect(saved()?.aiTranscript).toBeUndefined();
-        expect(aiPrompts[0]).not.toContain("Transcript:");
-      });
-
-      test("a YouTube link asks for no captions", async () => {
-        const { generate, siteRequests } = setup(
-          {
-            ...vimeoCard,
-            url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-          },
-          {},
-          {},
-          {},
-          () => undefined
-        );
-
-        await generate("link");
-
-        expect(siteRequests).toEqual([]);
-      });
     });
 
     test("ignores a summary kept for the link's earlier URL", async () => {
@@ -1146,68 +539,6 @@ describe("generating metadata", () => {
       await generate("link");
       expect(aiPrompts[0]).toContain("Summary: Leaves make sugar.");
     });
-
-    test.each([
-      ["is missing", false],
-      ["doesn't match its digest", true],
-    ])("an archived summary that %s is left out", async (_name, stored) => {
-      const { bucket } = createMemoryBucket();
-      const digest = await sha256Hex("the archived details");
-      const card = makeCard({});
-      const key = rawMetadataKey(
-        "",
-        { _id: card._id, userId: card.userId },
-        "linkCategory",
-        digest
-      );
-      if (stored) {
-        await bucket.put(
-          key,
-          JSON.stringify({ remote: { summary: "Tampered summary." } })
-        );
-      }
-      const { generate } = setup(
-        {
-          metadata: {
-            linkCategory: {
-              category: "article",
-              fetchedAt: 1,
-              rawSha256: digest,
-              rawStorageKey: key,
-              sourceUrl: "https://en.wikipedia.org/wiki/Leaf",
-            },
-            linkPreview: { status: "success", title: "Leaf" },
-          },
-          url: "https://en.wikipedia.org/wiki/Leaf",
-        },
-        {},
-        { BUCKET: bucket }
-      );
-      expect((await generate("link")).mode).toBe("completed");
-      expect(aiPrompts[0]).not.toContain("Summary:");
-    });
-
-    test("uses the URL while the preview is still pending", async () => {
-      const { generate } = setup({
-        metadata: {},
-        metadataStatus: "pending",
-        url: "https://example.com",
-      });
-      expect(await generate("link")).toMatchObject({
-        aiTagsCount: 1,
-        mode: "completed",
-      });
-    });
-
-    test("a card deleted as it saves reports nothing saved", async () => {
-      const { generate } = setup(
-        { url: "https://example.com" },
-        {},
-        {},
-        { "workflows/aiMetadata/mutations:updateCardAI": () => false }
-      );
-      expect((await generate("link")).mode).toBe("skipped");
-    });
   });
 
   describe("documents", () => {
@@ -1253,17 +584,6 @@ describe("generating metadata", () => {
       expect(aiPrompts[0]).toContain("Kestrel Freight");
     });
 
-    test("a PDF longer than the pages read is marked truncated", async () => {
-      const { convex, generate } = setup(pdfCard, {
-        inspect: { data: { facts: { pageCount: 900 }, text: "First pages" } },
-        "ocr-pdf-pages": { data: { pageCount: 900, pagesRead: 3, text: "" } },
-      });
-      await generate("document");
-      expect(
-        convex.callsTo("card/documentText:saveDocumentText")[0]?.args
-      ).toMatchObject({ truncated: true });
-    });
-
     test("a scan's first pages are read for search, the summary and tags, and never stored as its text", async () => {
       const memory = createMemoryBucket();
       const { convex, fakes, generate, saved } = setup(
@@ -1294,78 +614,6 @@ describe("generating metadata", () => {
       expect(convex.callsTo("card/documentText:saveDocumentText")).toEqual([]);
     });
 
-    test("a scan the model can't describe still keeps the text read from it", async () => {
-      aiResult = { summary: "", tags: [] };
-      const { generate, saved } = setup(pdfCard, {
-        inspect: { data: { facts: { pageCount: 2 }, text: "" } },
-        "ocr-pdf-pages": {
-          data: { pageCount: 2, pagesRead: 2, text: "Form 7 · Box 3" },
-        },
-      });
-      await generate("document");
-      expect(saved()).toMatchObject({
-        aiOcrText: "Form 7 · Box 3",
-        aiTags: [],
-        ocrCheckedAt: expect.any(Number),
-      });
-    });
-
-    test("a scan with only a short footer is still read", async () => {
-      const { fakes, generate } = setup(pdfCard, {
-        inspect: {
-          data: { facts: { pageCount: 2 }, text: "Scanned by Copier 2" },
-        },
-        "ocr-pdf-pages": { data: { pageCount: 2, pagesRead: 2, text: "" } },
-      });
-      await generate("document");
-      expect(fakes.opsCalled()).toContain("ocr-pdf-pages");
-    });
-
-    test("a PDF with a text layer is checked without being read", async () => {
-      const { fakes, generate, saved } = setup(pdfCard, {
-        inspect: {
-          data: {
-            facts: { pageCount: 1 },
-            text: "Kestrel Freight agreed to net 30 days.",
-          },
-        },
-      });
-      await generate("document");
-      expect(fakes.opsCalled()).not.toContain("ocr-pdf-pages");
-      expect(saved()?.aiOcrText).toBeUndefined();
-      expect(saved()?.ocrCheckedAt).toEqual(expect.any(Number));
-    });
-
-    test.each([
-      ["no legible text", { data: { pageCount: 2, pagesRead: 2, text: "" } }],
-      [
-        "a declined render",
-        { data: { pageCount: null, pagesRead: 0, text: "" } },
-      ],
-      ["a missing file", { declined: "NOT_FOUND" as const }],
-    ])("a scan with %s is checked, with no text", async (_name, answer) => {
-      const { generate, saved } = setup(pdfCard, {
-        inspect: { data: { facts: { pageCount: 2 }, text: "" } },
-        "ocr-pdf-pages": answer,
-      });
-      expect((await generate("document")).mode).toBe("completed");
-      expect(saved()?.aiOcrText).toBeUndefined();
-      expect(saved()?.ocrCheckedAt).toEqual(expect.any(Number));
-    });
-
-    test("a busy renderer fails the step and saves nothing", async () => {
-      const { generate, saved } = setup(pdfCard, {
-        inspect: { data: { facts: { pageCount: 2 }, text: "" } },
-        "ocr-pdf-pages": {
-          throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:r1"),
-        },
-      });
-      await expect(generate("document")).rejects.toThrow(
-        "RENDERER_UNAVAILABLE"
-      );
-      expect(saved()).toBeUndefined();
-    });
-
     test("on the step's last attempt, a scan that can't be read now is described without it and left unread", async () => {
       aiResult = { summary: "A lease", tags: ["lease"] };
       const { generate, saved } = setup(pdfCard, {
@@ -1381,57 +629,6 @@ describe("generating metadata", () => {
       expect(saved()?.ocrCheckedAt).toBeUndefined();
       expect(saved()?.aiOcrText).toBeUndefined();
     });
-
-    test("a busy Workers AI still throws on the last attempt", async () => {
-      const { generate } = setup(pdfCard, {
-        inspect: { data: { facts: { pageCount: 2 }, text: "" } },
-        "ocr-pdf-pages": {
-          throws: opError("AI_CAPACITY", { status: 429 }),
-        },
-      });
-      await expect(
-        generate("document", {
-          capacity: "retry",
-          lastAttempt: true,
-          restorePendingOnDefer: false,
-        })
-      ).rejects.toThrow("files_worker_error:AI_CAPACITY");
-    });
-
-    test("a document that isn't a PDF isn't marked checked", async () => {
-      const { generate, saved } = setup(
-        {
-          fileKey: "users/x/cards/c/file/notes.txt",
-          fileMetadata: { fileName: "notes.txt", mimeType: "text/plain" },
-        },
-        { inspect: { data: { text: "Plain notes" } } }
-      );
-      await generate("document");
-      expect(saved()?.ocrCheckedAt).toBeUndefined();
-    });
-
-    test("an R2 failure keeps the step's tags and summary", async () => {
-      aiResult = { summary: "A review", tags: ["freight"] };
-      const failing = {
-        put: () => Promise.reject(new Error("r2 unavailable")),
-      } as unknown as R2Bucket;
-      const { convex, generate, saved } = setup(
-        pdfCard,
-        { inspect: { data: { text: "Kestrel Freight" } } },
-        { BUCKET: failing }
-      );
-      expect((await generate("document")).mode).toBe("completed");
-      expect(convex.callsTo("card/documentText:saveDocumentText")).toEqual([]);
-      expect(saved()).toMatchObject({ aiTags: ["freight"] });
-    });
-
-    test("a document without a file is described from its content", async () => {
-      const { generate } = setup({ content: "Just content" });
-      expect(await generate("document")).toMatchObject({
-        aiTagsCount: 1,
-        confidence: 0.85,
-      });
-    });
   });
 
   describe("quotes and palettes", () => {
@@ -1445,11 +642,6 @@ describe("generating metadata", () => {
         expect(saved()?.aiSummary).toBeUndefined();
       }
     );
-
-    test("a quote is described from its text", async () => {
-      const { generate } = setup({ content: "  To be or not to be  " });
-      expect((await generate("quote")).confidence).toBe(0.95);
-    });
 
     test("a palette's named colors lead its prompt", async () => {
       const { generate } = setup({

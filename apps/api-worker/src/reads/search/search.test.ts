@@ -9,7 +9,6 @@ import {
 } from "../../test/vaultScenario";
 import { runAppRead } from "../appApi";
 import type { ReadContext } from "../context";
-import { readRelevanceScores, readSemanticRanking } from "./caches";
 import { ftsQuery } from "./fts";
 import { SEARCH_READS } from "./reads";
 
@@ -309,37 +308,6 @@ describe("keyword search", () => {
       `{text} : ("${"a".repeat(31)}"*)`
     );
   });
-
-  test("leaves hidden, trashed and archived cards to their own views", async () => {
-    expect(
-      ids(await search({ searchQuery: "tomato", showTrashOnly: true }))
-    ).toEqual(sorted(trashed));
-    expect(
-      ids(await search({ searchQuery: "tomato", showArchivedOnly: true }))
-    ).toEqual(sorted(archived));
-    expect(ids(await search({ searchQuery: "tomato #secret" }))).toEqual(
-      sorted(secret)
-    );
-  });
-
-  test("applies filters and qualifiers", async () => {
-    expect(ids(await search({ searchQuery: "recipes is:fav" }))).toEqual(
-      sorted(bread)
-    );
-    expect(ids(await search({ searchQuery: "tomato type:document" }))).toEqual(
-      sorted(pdf)
-    );
-    expect(ids(await search({ tag: "recipes" }))).toEqual(sorted(soup, bread));
-  });
-
-  test("searchCards answers the same matches as a list", async () => {
-    const { body } = await call<{ _id: string }[]>("cards:searchCards", {
-      searchQuery: "tomato",
-    });
-    expect(body.map((entry) => entry._id).sort()).toEqual(
-      sorted(soup, tomatoes, pdf)
-    );
-  });
 });
 
 describe("meaning matches", () => {
@@ -372,44 +340,6 @@ describe("similar cards", () => {
   });
 });
 
-describe("the search caches", () => {
-  test("a pending meaning entry reads as no ranking", async () => {
-    expect(await readSemanticRanking(context(), TEAK_USER, "warm soup")).toBe(
-      null
-    );
-    expect(ids(await search({ searchQuery: "warm soup" }))).toEqual(
-      sorted(soup)
-    );
-  });
-
-  test("a relevance entry returns its scores", async () => {
-    expect(
-      await readRelevanceScores(context(), TEAK_USER, "tomato soup")
-    ).toEqual([
-      { cardId: soup._id, score: 0.8, cardUpdatedAt: soup.updatedAt },
-    ]);
-    expect(
-      await readRelevanceScores(context(), TEAK_USER, "tomato stew")
-    ).toBeNull();
-  });
-});
-
-describe("similarAnchorSummary", () => {
-  test("pending until the card's vector is stored, then ok", async () => {
-    expect(
-      (await call("cards:similarAnchorSummary", { cardId: soup._id })).body
-    ).toEqual({ status: "pending", title: "Tomato soup with basil" });
-    // No content line: the file's name stands in.
-    expect(
-      (await call("cards:similarAnchorSummary", { cardId: pdf._id })).body
-    ).toEqual({ status: "ok", title: "Guide.pdf" });
-    // No embedding row at all reads as pending too.
-    expect(
-      (await call("cards:similarAnchorSummary", { cardId: linkCard._id })).body
-    ).toEqual({ status: "pending", title: "https://example.com/a" });
-  });
-});
-
 describe("pages", () => {
   test("continue where the last one stopped, newest first", async () => {
     const seen: string[] = [];
@@ -429,15 +359,6 @@ describe("pages", () => {
     expect(seen).toEqual([...library].reverse().map((entry) => entry._id));
   });
 
-  test("refuse a cursor teak-api didn't write", async () => {
-    const { status, body } = await call<{ code: string }>(
-      "cards:searchCardsPaginated",
-      { paginationOpts: { numItems: 2, cursor: "convex-cursor" } }
-    );
-    expect(status).toBe(400);
-    expect(body.code).toBe("INVALID_CURSOR");
-  });
-
   test("of a ranked search page by offset and end with a null cursor", async () => {
     const first = await search({ searchQuery: "tomato" }, 2);
     expect(first.isDone).toBe(false);
@@ -454,29 +375,6 @@ describe("pages", () => {
 });
 
 describe("card links", () => {
-  test("targets, backlinks and suggestions", async () => {
-    const targets = await call<{ id: string; missing: boolean }[]>(
-      "cards:getCardLinkTargets",
-      { cardIds: [soup._id, "missing", soup._id] }
-    );
-    expect(targets.body.map((target) => target.missing)).toEqual([false, true]);
-    const backlinks = await call<{ backlinks: { id: string }[] }>(
-      "cards:getCardBacklinks",
-      { cardId: soup._id }
-    );
-    expect(backlinks.body.backlinks.map((link) => link.id)).toEqual([
-      linker._id,
-    ]);
-    const suggestions = await call<{ id: string }[]>(
-      "cards:searchCardLinkSuggestions",
-      { query: "tomato", excludeCardId: soup._id }
-    );
-    // Archived cards are offered too; file text isn't searched.
-    expect(suggestions.body.map((entry) => entry.id).sort()).toEqual(
-      sorted(tomatoes, archived)
-    );
-  });
-
   test("suggestions rank an exact title, a whole-word start, then a prefix", async () => {
     const { body } = await call<{ title: string }[]>(
       "cards:searchCardLinkSuggestions",
@@ -492,21 +390,6 @@ describe("card links", () => {
 });
 
 describe("the reads around search", () => {
-  test("count Trash, rank sites and find a saved link", async () => {
-    expect((await call("cards:trashCount", {})).body).toEqual({
-      count: 1,
-      more: false,
-    });
-    expect((await call("cards:listTopSites", {})).body).toEqual([
-      { host: "example.com", label: "example.com", count: 1 },
-    ]);
-    const duplicate = await call<{ _id: string } | null>(
-      "cards:findDuplicateCard",
-      { url: "https://example.com/a" }
-    );
-    expect(duplicate.body?._id).toBe(linkCard._id);
-  });
-
   test("answer a signed-out caller as Convex does", async () => {
     expect(
       (

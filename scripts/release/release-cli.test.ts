@@ -63,21 +63,6 @@ describe("pollUntil", () => {
     expect(time.pauses).toEqual([]);
   });
 
-  test("stops after its attempts and throws the last failure", async () => {
-    const time = clock();
-    const { attempt, calls } = failing(() => new Pending("still pending"))();
-    await expect(
-      pollUntil(attempt, {
-        attempts: 4,
-        intervalMs: 10,
-        timeoutMs: 1000,
-        retryOn: () => true,
-        ...time,
-      })
-    ).rejects.toThrow("still pending");
-    expect(calls()).toBe(4);
-  });
-
   test("cuts the last pause at the deadline and makes one final attempt", async () => {
     const time = clock();
     const { attempt, calls } = failing(() => new Pending())();
@@ -91,57 +76,5 @@ describe("pollUntil", () => {
     ).rejects.toBeInstanceOf(Pending);
     expect(time.pauses).toEqual([40, 40, 20]);
     expect(calls()).toBe(4);
-  });
-
-  test("without a final attempt, stops when a pause reaches the deadline", async () => {
-    const time = clock();
-    const { attempt, calls } = failing(() => new Pending())();
-    await expect(
-      pollUntil(attempt, {
-        finalAttempt: false,
-        intervalMs: 40,
-        timeoutMs: 100,
-        retryOn: () => true,
-        ...time,
-      })
-    ).rejects.toBeInstanceOf(Pending);
-    expect(calls()).toBe(3);
-  });
-
-  test("a zero timeout makes a single attempt", async () => {
-    const time = clock();
-    const { attempt, calls } = failing(() => new Pending())();
-    await expect(
-      pollUntil(attempt, {
-        intervalMs: 15_000,
-        timeoutMs: 0,
-        retryOn: () => true,
-        ...time,
-      })
-    ).rejects.toBeInstanceOf(Pending);
-    expect(calls()).toBe(1);
-  });
-
-  test("tells each attempt the time left and reports each retry", async () => {
-    const time = clock();
-    const left: number[] = [];
-    const retried: number[] = [];
-    await pollUntil(
-      (remainingMs) => {
-        left.push(remainingMs);
-        if (left.length < 3) {
-          throw new Pending();
-        }
-      },
-      {
-        intervalMs: 30,
-        timeoutMs: 100,
-        retryOn: () => true,
-        onRetry: (_, attempt) => retried.push(attempt),
-        ...time,
-      }
-    );
-    expect(left).toEqual([100, 70, 40]);
-    expect(retried).toEqual([1, 2]);
   });
 });

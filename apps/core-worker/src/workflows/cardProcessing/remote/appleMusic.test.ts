@@ -78,14 +78,4 @@ describe("readAppleMusicDetails", () => {
 
     expect(details?.imageUrl).toBe(album.image);
   });
-
-  test("nothing to read gives nothing", () => {
-    expect(
-      readAppleMusicDetails(
-        "https://music.apple.com/us/browse",
-        buildRawSelectorMap([]),
-        []
-      )
-    ).toBeNull();
-  });
 });

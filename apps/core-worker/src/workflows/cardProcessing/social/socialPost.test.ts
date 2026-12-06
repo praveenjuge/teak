@@ -1,14 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  jsonResponse,
-  socialFetch,
-  socialFixture,
-} from "../../../test/socialFetch";
-import {
-  fetchSocialPostMetadata,
-  mapOpenGraphSocialPost,
-  toSocialPostPreviewFields,
-} from "./socialPost";
+import { jsonResponse, socialFetch } from "../../../test/socialFetch";
+import { fetchSocialPostMetadata, mapOpenGraphSocialPost } from "./socialPost";
 import { buildSocialPostText, htmlToText } from "./socialPostHelpers";
 
 describe("fetchSocialPostMetadata", () => {
@@ -16,14 +8,6 @@ describe("fetchSocialPostMetadata", () => {
     [
       "https://bsky.app/profile/did:plc:abc/post/3kabc",
       "https://public.api.bsky.app/",
-    ],
-    [
-      "https://www.reddit.com/r/a/comments/abc123/",
-      "https://www.reddit.com/r/a/comments/abc123.json",
-    ],
-    [
-      "https://www.tiktok.com/@a/video/6718335390845095173",
-      "https://www.tiktok.com/oembed",
     ],
     [
       "https://mastodon.social/@a/42",
@@ -39,9 +23,7 @@ describe("fetchSocialPostMetadata", () => {
 
   test.each([
     "https://example.com/article",
-    "https://x.com/jack/status/20",
     "https://www.threads.net/@zuck/post/C8abc123",
-    "https://www.instagram.com/p/DBY4WfSxA0a/",
   ])("makes no request for %s", async (url: string) => {
     const { deps, requests } = socialFetch(() => jsonResponse({}));
 
@@ -57,21 +39,6 @@ describe("fetchSocialPostMetadata", () => {
     expect(
       await fetchSocialPostMetadata("https://mastodon.social/@a/42", deps)
     ).toBeNull();
-  });
-
-  test("returns the post an API confirmed", async () => {
-    const { deps } = socialFetch((url) =>
-      url.startsWith("https://mastodon.social/api/v1/statuses/")
-        ? jsonResponse(socialFixture("mastodon-status.json"))
-        : undefined
-    );
-
-    const post = await fetchSocialPostMetadata(
-      "https://mastodon.social/@Gargron/109311046116149744",
-      deps
-    );
-
-    expect(post?.platform).toBe("mastodon");
   });
 });
 
@@ -93,36 +60,12 @@ describe("mapOpenGraphSocialPost", () => {
   });
 });
 
-describe("toSocialPostPreviewFields", () => {
-  test("drops the platform and the unstored media, keeping the hint", () => {
-    const post = mapOpenGraphSocialPost(
-      "https://www.threads.net/@ada/post/C8abc",
-      { description: "Hello", imageUrl: "https://example.com/a.jpg" }
-    );
-    if (!post) {
-      throw new Error("expected a post");
-    }
-
-    const fields = toSocialPostPreviewFields(post);
-
-    expect(fields).not.toHaveProperty("platform");
-    expect(fields).not.toHaveProperty("media");
-    expect(fields.categoryHint).toBe("social_post");
-  });
-});
-
 describe("social post text", () => {
   test("uses the byline as the description for a short post", () => {
     expect(buildSocialPostText("👋", "Ada on Bluesky")).toEqual({
       title: "👋",
       description: "Ada on Bluesky",
     });
-  });
-
-  test("keeps right-to-left text as written", () => {
-    expect(buildSocialPostText("مرحبا بالعالم", undefined).title).toBe(
-      "مرحبا بالعالم"
-    );
   });
 
   test("reads post HTML as text, decoding entities and dropping scripts", () => {

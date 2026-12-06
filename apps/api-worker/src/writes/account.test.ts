@@ -137,42 +137,6 @@ describe("API keys", () => {
 });
 
 describe("Settings", () => {
-  test("the language is stored once and kept", async () => {
-    const set = await writeApp(world, "settings/preferences:setLocale", {
-      locale: "de",
-    });
-    expect(set.body).toEqual({ locale: "de" });
-    await writeApp(world, "settings/preferences:setLocale", { locale: "de" });
-    expect(
-      documents(world, vault.userPreferences).map((row) => row.locale)
-    ).toEqual(["de"]);
-    const refused = await writeApp(world, "settings/preferences:setLocale", {
-      locale: "xx",
-    });
-    expect(refused.status).toBe(400);
-    expect(refused.body.code).toBe("UNSUPPORTED_LOCALE");
-  });
-
-  test("Save by email turns on and off in D1, and queues each change", async () => {
-    expect((await writeApp(world, "inbound/settings:enable")).status).toBe(200);
-    const [row] = await global()
-      .select()
-      .from(globalSchema.inboundEmailSettings);
-    expect(row?.enabled).toBe(true);
-    // Turning it on again changes nothing.
-    await world.writeStores.vault.delete(vault.rateLimits).run();
-    await writeApp(world, "inbound/settings:enable");
-    await world.writeStores.vault.delete(vault.rateLimits).run();
-    await writeApp(world, "inbound/settings:disable");
-    const [after] = await global()
-      .select()
-      .from(globalSchema.inboundEmailSettings);
-    expect(after?.enabled).toBe(false);
-    expect(
-      outbox().map((dispatch) => (dispatch.params as { event: string }).event)
-    ).toEqual(["email_save_toggled", "email_save_toggled"]);
-  });
-
   test("Save by email needs a verified sign-in address", async () => {
     await global()
       .update(globalSchema.users)

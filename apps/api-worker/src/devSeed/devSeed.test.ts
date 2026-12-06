@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesSuccessEnvelope } from "@teak/files-protocol";
 import { createApp } from "../app";
 import { type BackgroundEnv, backgroundContext } from "../background/context";
 import { insertOnboardingCards } from "../background/onboarding";
@@ -14,15 +13,12 @@ import {
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { setUpNewAccount } from "../writes/account/signup";
-import { DEAD_LINK_CASES } from "./deadLinks";
-import { ORDERING_SCENARIO_PAGE_SIZE } from "./ordering";
 import { type DevSeedInput, isLocalDevWorker, runDevSeed } from "./packs";
-import { READER_MIX } from "./readerMix";
 import { DEV_SEED_CARDS } from "./sample";
 
-// The dev seed packs in a test vault, with the Core Worker faked behind
-// `CORE` (its signed ops, and the upload route objects are stored through),
-// and `POST /internal/dev/seed` with the vault faked by those same stores.
+// The dev seed's local-only guard, `POST /internal/dev/seed`'s refusals with
+// the vault faked by a test vault's stores, and the sample pack. The e2e suite
+// seeds the ordering, reader-mix and dead-links packs and checks what they make.
 
 const TOKEN = "admin-token-for-tests";
 const LOCAL = {
@@ -35,25 +31,6 @@ beforeEach(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
 });
-
-/** The Core Worker: takes every upload and op, recording the uploads. */
-const fakeCore = () => {
-  const puts: string[] = [];
-  const fetcher = {
-    fetch: (_url: string, init: RequestInit) => {
-      if (init.method === "PUT") {
-        puts.push(new Headers(init.headers).get("content-type") ?? "");
-        return Promise.resolve(
-          Response.json(
-            filesSuccessEnvelope("test", { etag: "e", key: "k", size: 1 })
-          )
-        );
-      }
-      return Promise.resolve(Response.json(filesSuccessEnvelope("test", {})));
-    },
-  } as unknown as Fetcher;
-  return { fetcher, puts };
-};
 
 const localEnv = (extra: Partial<BackgroundEnv> = {}) =>
   ({ ...world.env, ...LOCAL, ...extra }) as BackgroundEnv;
@@ -134,18 +111,6 @@ describe("POST /internal/dev/seed", () => {
     expect(cards()).toEqual([]);
   });
 
-  test("seeds a pack into the WorkOS user's account", async () => {
-    const response = await post(
-      { workosUserId: USER_ID, pack: "ordering", page: 1 },
-      LOCAL
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      status: "seeded",
-      cards: ORDERING_SCENARIO_PAGE_SIZE,
-    });
-  });
-
   test("answers a user with no account, an unknown pack and a bad body", async () => {
     const missing = await post(
       { workosUserId: "user_01NOBODY", pack: "sample" },
@@ -199,148 +164,5 @@ describe("sample", () => {
       cards: 0,
     });
     expect(cards()).toHaveLength(onboarding + DEV_SEED_CARDS.length);
-  });
-});
-
-// Two of the pack's real 200-card pages are 400 full card writes (search
-// index, tags, usage and the embedding ledger for each): about 0.5 s on a
-// laptop, but 3 to 5 s on GitHub's runners, past bun's 5 s default.
-const ORDERING_TIMEOUT_MS = 20_000;
-
-describe("ordering", () => {
-  test(
-    "seeds 200 cards a page, each page once, and nothing past the last",
-    async () => {
-      expect(await seed({ pack: "ordering", page: 0 })).toEqual({
-        status: "seeded",
-        cards: ORDERING_SCENARIO_PAGE_SIZE,
-      });
-      expect(await seed({ pack: "ordering", page: 0 })).toEqual({
-        status: "already_seeded",
-        cards: 0,
-      });
-      expect(await seed({ pack: "ordering", page: 1 })).toEqual({
-        status: "seeded",
-        cards: ORDERING_SCENARIO_PAGE_SIZE,
-      });
-      expect(await seed({ pack: "ordering", page: 5 })).toEqual({
-        status: "already_seeded",
-        cards: 0,
-      });
-      const seeded = cards();
-      expect(seeded).toHaveLength(2 * ORDERING_SCENARIO_PAGE_SIZE);
-      // Index 0 is a note saved on the first day, in Trash and a favorite.
-      const first = seeded.find(
-        (card) => card.content === "Note #0000 saved 2016-01-01"
-      );
-      expect(first?.isDeleted).toBe(true);
-      expect(first?.isFavorited).toBe(true);
-      expect(first?.createdAt).toBe(Date.UTC(2016, 0, 1));
-    },
-    ORDERING_TIMEOUT_MS
-  );
-});
-
-describe("reader-mix", () => {
-  test("stores the copies and articles, and records the ready ones", async () => {
-    const core = fakeCore();
-    expect(
-      await seed(
-        { pack: "reader-mix", page: 0 },
-        localEnv({ CORE: core.fetcher })
-      )
-    ).toEqual({
-      status: "seeded",
-      cards: READER_MIX.length,
-    });
-    const bySlug = new Map(
-      cards().map((card) => [
-        new URL(card.url).pathname.replace("/reader/", ""),
-        card,
-      ])
-    );
-    const ready = READER_MIX.filter(({ setup }) => "ready" in setup);
-    expect(core.puts.filter((type) => type === "text/html")).toHaveLength(
-      READER_MIX.length
-    );
-    expect(core.puts.filter((type) => type === "image/svg+xml")).toHaveLength(
-      3
-    );
-    expect(
-      core.puts.filter((type) => type.startsWith("text/markdown"))
-    ).toHaveLength(ready.length);
-
-    const longForm = bySlug.get("long-form");
-    expect(longForm?.article).toMatchObject({
-      status: "ready",
-      byline: "Ada Gardener",
-      title: "The patient garden: a long read",
-    });
-    expect(longForm?.article.imageKeys).toHaveLength(3);
-    expect(longForm?.pageArchive.kind).toBe("full");
-    expect(longForm?.processingStatus.archive.status).toBe("completed");
-    expect(bySlug.get("text-only")?.pageArchive.kind).toBe("text_only");
-    expect(bySlug.get("truncated")?.article.truncated).toBe(true);
-    expect(bySlug.get("arabic")?.article.lang).toBe("ar");
-    expect(bySlug.get("product")?.article.status).toBe("none");
-    expect(bySlug.get("pending")?.processingStatus.article.status).toBe(
-      "pending"
-    );
-    expect(bySlug.get("failed")?.processingStatus.article.status).toBe(
-      "failed"
-    );
-    expect(bySlug.get("podcast")?.aiTranscriptCharCount).toBeGreaterThan(0);
-    // Each ready article is found by its text.
-    expect(
-      documents(world, vault.cardTextContents).filter(
-        (row) => row.kind === "article"
-      )
-    ).toHaveLength(ready.length);
-
-    expect(
-      await seed(
-        { pack: "reader-mix", page: 0 },
-        localEnv({ CORE: core.fetcher })
-      )
-    ).toEqual({
-      status: "already_seeded",
-      cards: 0,
-    });
-    expect(cards()).toHaveLength(READER_MIX.length);
-  });
-});
-
-describe("dead-links", () => {
-  test("points the links at the origin and stores their copies once", async () => {
-    const core = fakeCore();
-    const env = localEnv({ CORE: core.fetcher });
-    const origin = "http://127.0.0.1:4321/";
-    expect(await seed({ pack: "dead-links", page: 0, origin }, env)).toEqual({
-      status: "seeded",
-      cards: DEAD_LINK_CASES.length,
-    });
-    const seeded = cards();
-    const gone = seeded.find((card) => card.metadataTitle === "Gone: 404");
-    expect(gone?.url).toBe("http://127.0.0.1:4321/status/404");
-    expect(gone?.pageArchive.source).toBe("server");
-    expect(
-      seeded.find(
-        (card) => card.url === "https://teak-dead-links.invalid/article"
-      )
-    ).toBeDefined();
-    expect(
-      seeded.find((card) => card.metadataTitle === "Gone, in Trash")?.isDeleted
-    ).toBe(true);
-    const copies = DEAD_LINK_CASES.filter((item) => item.archive).length;
-    expect(core.puts).toHaveLength(copies);
-    const owned =
-      await world.stores.global.query.accountStorageObjects.findMany();
-    expect(owned).toHaveLength(copies);
-
-    expect(await seed({ pack: "dead-links", page: 0, origin }, env)).toEqual({
-      status: "already_seeded",
-      cards: 0,
-    });
-    expect(core.puts).toHaveLength(copies);
   });
 });

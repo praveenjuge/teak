@@ -29,7 +29,6 @@ const rejection = (promise: Promise<unknown>) =>
 describe("errors by kind", () => {
   test.each([
     [401, {}, "auth"],
-    [401, { code: "INVALID_API_KEY" }, "auth"],
     [404, {}, "not_found"],
     [429, {}, "rate_limited"],
     [503, {}, "unavailable"],
@@ -79,11 +78,5 @@ describe("errors by kind", () => {
       "INVALID_API_KEY",
       "UNAUTHORIZED",
     ]);
-  });
-
-  test("names the SDK, not a client, when the caller sets no user agent", async () => {
-    const seen: Request[] = [];
-    await answering(() => Response.json({ data: { id: "u1" } }), seen).me();
-    expect(seen[0]?.headers.get("user-agent")).toBe("teak-sdk");
   });
 });

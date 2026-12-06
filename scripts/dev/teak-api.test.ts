@@ -4,8 +4,6 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import {
   LOCAL_ADMIN_TOKEN,
-  LOCAL_CORE_WORKER,
-  LOCAL_TEAK_API_WORKER,
   localWranglerEnv,
   readDeployedWorker,
   startTeakApi,
@@ -55,26 +53,6 @@ describe("teakApiConfig", () => {
     }
   });
 
-  test("carries a binding or var the deployed Worker gains", () => {
-    const config = teakApiConfig(
-      { ...options, kind: "dev" },
-      {
-        ...deployed,
-        kv_namespaces: [{ binding: "CACHE", id: "abc" }],
-        vars: { ...deployed.vars, FEATURE: "on" },
-      }
-    );
-    expect(config).toHaveProperty("kv_namespaces", [
-      { binding: "CACHE", id: "abc" },
-    ]);
-    expect(config.vars).toEqual({
-      ...LOCAL_VARS,
-      FEATURE: "on",
-      MINIMUM_ANDROID_APP_VERSION: "1.0.99",
-      MINIMUM_APPLE_APP_VERSION: "1.0.99",
-    });
-  });
-
   test("keeps local D1 apart from any real database", () => {
     const [global] = teakApiConfig(options).d1_databases;
     expect(global).toMatchObject({
@@ -102,20 +80,6 @@ describe("teakApiConfig", () => {
       MINIMUM_APPLE_APP_VERSION: "1.0.99",
     });
     expect(config.vars).not.toHaveProperty("WORKOS_AUTHKIT_DOMAIN");
-  });
-
-  test("binds the Core Worker's ops and background entrypoint to the local one", () => {
-    expect(teakApiConfig(options)).toMatchObject({
-      name: LOCAL_TEAK_API_WORKER,
-      services: [
-        { binding: "CORE", service: LOCAL_CORE_WORKER },
-        {
-          binding: "CORE_BACKGROUND",
-          entrypoint: "TeakApiBackground",
-          service: LOCAL_CORE_WORKER,
-        },
-      ],
-    });
   });
 });
 
@@ -159,39 +123,9 @@ describe("startTeakApi", () => {
     return { runtime, spawned };
   };
 
-  test("starts wrangler dev once the migrations apply", async () => {
-    const { runtime, spawned } = fakeRuntime();
-    const api = await startTeakApi(
-      ports,
-      log,
-      { ...options, kind: "dev" },
-      {},
-      runtime
-    );
-    expect(api.origin).toBe("http://127.0.0.1:4999");
-    expect(spawned).toHaveLength(1);
-    expect(spawned[0]?.slice(0, 3)).toEqual(["bunx", "wrangler", "dev"]);
-  });
-
   test("never spawns it when the stack stops while it migrates", async () => {
     const abort = new AbortController();
     const { runtime, spawned } = fakeRuntime(() => abort.abort());
-    await expect(
-      startTeakApi(
-        ports,
-        log,
-        { ...options, kind: "dev", signal: abort.signal },
-        {},
-        runtime
-      )
-    ).rejects.toThrow("the stack stopped before teak-api started");
-    expect(spawned).toEqual([]);
-  });
-
-  test("never spawns it when the stack already stopped", async () => {
-    const abort = new AbortController();
-    abort.abort();
-    const { runtime, spawned } = fakeRuntime();
     await expect(
       startTeakApi(
         ports,

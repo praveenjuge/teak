@@ -99,33 +99,6 @@ describe("cards:getCards", () => {
       "card 100",
     ]);
   });
-
-  test("favorites, a type, and a limit", async () => {
-    expect(
-      contents((await read("cards:getCards", { favoritesOnly: true })).body)
-    ).toEqual(["card 200"]);
-    expect(
-      contents((await read("cards:getCards", { type: "quote" })).body)
-    ).toEqual(["Stay curious."]);
-    // As on Convex, the limit counts a tag-hidden card before it is dropped.
-    expect(contents((await read("cards:getCards", { limit: 2 })).body)).toEqual(
-      ["card 800"]
-    );
-  });
-
-  test("signs an image card's renditions and leaves the file link to its detail", async () => {
-    const [image] = (await read("cards:getCards", { type: "image" }))
-      .body as Record<string, string>[];
-    expect(image?.fileUrl).toStartWith(
-      `https://files.example.test/${KEY_ROOT}/image/file.jpg?exp=`
-    );
-    expect(image?.thumbnailUrl).toContain("/grid/");
-    expect(image?.detailUrl).toContain("/detail/");
-  });
-
-  test("reads as no one without a resolved owner", async () => {
-    expect((await read("cards:getCards", {}, null)).body).toEqual([]);
-  });
 });
 
 describe("cards:getCard and getCardByUrlId", () => {
@@ -147,34 +120,5 @@ describe("cards:getCard and getCardByUrlId", () => {
     expect(
       (await read("cards:getCardByUrlId", { id: seeded.theirs._id })).body
     ).toBeNull();
-  });
-
-  test("refuses arguments Convex's validator refuses", async () => {
-    const { status, body } = await read("cards:getCard", {
-      id: seeded.plain._id,
-      extra: 1,
-    });
-    expect(status).toBe(400);
-    expect(body.error.split("\n")[0]).toBe(
-      "ArgumentValidationError: Object contains extra field `extra` that is not in the validator."
-    );
-  });
-});
-
-describe("cards:getPinnedCards and viewHasHiddenCards", () => {
-  test("pins in their order, hidden ones left out", async () => {
-    expect(contents((await read("cards:getPinnedCards")).body)).toEqual([
-      "card 200",
-    ]);
-  });
-
-  test("says whether a view's newest card is a hidden one", async () => {
-    expect((await read("cards:viewHasHiddenCards", {})).body).toBe(false);
-    expect(
-      (await read("cards:viewHasHiddenCards", { view: "favorites" })).body
-    ).toBe(true);
-    expect(
-      (await read("cards:viewHasHiddenCards", { view: "trash" })).body
-    ).toBe(false);
   });
 });

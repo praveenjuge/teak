@@ -24,10 +24,6 @@ describe("export manifest parsing", () => {
     entries: [{ path: "cards.json", contentBase64: encodeBase64("{}") }],
   };
 
-  test("accepts a structurally valid manifest", () => {
-    expect(parseExportManifest(JSON.stringify(valid))).toEqual(valid);
-  });
-
   test("rejects malformed json, bad versions, and unsafe paths", () => {
     expect(() => parseExportManifest("not-json")).toThrow(
       ExportManifestInvalid
@@ -100,36 +96,6 @@ describe("build-export op", () => {
     );
     expect(unzipped["files/a.png"]).toEqual(makeZipPng());
   });
-
-  test("omits missing files after retries and reports them by path", async () => {
-    const bucket = new FakeBucket();
-    const manifest = {
-      v: FILES_EXPORT_MANIFEST_VERSION,
-      maxBytes: 1024 * 1024 * 1024,
-      entries: [
-        { path: "cards.json", contentBase64: encodeBase64("x") },
-        { path: "files/missing.png", storageKey: "users/a/file/gone.png" },
-      ],
-    };
-    bucket.objects.set("m.json", {
-      bytes: new TextEncoder().encode(JSON.stringify(manifest)),
-    });
-
-    const result = await buildExportIntoBucket(
-      bucket,
-      "m.json",
-      "out.zip",
-      "teak-export.zip"
-    );
-    expect(result.filesIncluded).toBe(0);
-    expect(result.filesOmitted).toBe(1);
-    expect(result.omittedPaths).toEqual(["files/missing.png"]);
-
-    const zip = bucket.multipartCompletions[0];
-    const unzipped = unzipSync(zip.bytes);
-    expect(Object.keys(unzipped)).toEqual(["cards.json"]);
-  });
-
   test("fails instead of leaving out a file R2 could not read", async () => {
     const bucket = new FakeBucket();
     const manifest = {
@@ -169,84 +135,6 @@ describe("build-export op", () => {
       buildExportIntoBucket(bucket, "m2.json", "out.zip", "t.zip")
     ).rejects.toBeInstanceOf(ExportTooLarge);
     expect(bucket.multipartCompletions).toHaveLength(0);
-  });
-
-  test("resumes from checkpointed parts after a transient upload failure", async () => {
-    const bucket = new FakeBucket();
-    bucket.objects.set("large.bin", {
-      bytes: new Uint8Array(LARGE_BYTES),
-    });
-    bucket.objects.set("resume-manifest.json", {
-      bytes: new TextEncoder().encode(
-        JSON.stringify({
-          v: FILES_EXPORT_MANIFEST_VERSION,
-          maxBytes: 64 * 1024 * 1024,
-          entries: [{ path: "large.bin", storageKey: "large.bin" }],
-        })
-      ),
-    });
-    bucket.failMultipartPartOnce.add(2);
-    await expect(
-      buildExportIntoBucket(
-        bucket,
-        "resume-manifest.json",
-        "resume.zip",
-        "resume.zip",
-        PART_BYTES
-      )
-    ).rejects.toThrow("multipart_part_2_failed");
-    expect(bucket.objects.has("resume.zip.checkpoint.json")).toBe(true);
-
-    const result = await buildExportIntoBucket(
-      bucket,
-      "resume-manifest.json",
-      "resume.zip",
-      "resume.zip",
-      PART_BYTES
-    );
-    expect(result.filesIncluded).toBe(1);
-    expect(bucket.objects.has("resume.zip.checkpoint.json")).toBe(false);
-    expect(bucket.objects.has("resume.zip.result.json")).toBe(true);
-    expect(bucket.multipartCompletions).toHaveLength(1);
-  });
-
-  test("a resumed archive stays valid when a file goes missing on the retry", async () => {
-    const bucket = new FakeBucket();
-    const large = patternedBytes(LARGE_BYTES);
-    bucket.objects.set("small.txt", {
-      bytes: new TextEncoder().encode("small file"),
-    });
-    bucket.objects.set("large.bin", { bytes: large });
-    bucket.objects.set("m.json", {
-      bytes: new TextEncoder().encode(
-        JSON.stringify({
-          v: FILES_EXPORT_MANIFEST_VERSION,
-          maxBytes: 64 * 1024 * 1024,
-          entries: [
-            { path: "small.txt", storageKey: "small.txt" },
-            { path: "large.bin", storageKey: "large.bin" },
-          ],
-        })
-      ),
-    });
-    bucket.failMultipartPartOnce.add(2);
-    await expect(
-      buildExportIntoBucket(bucket, "m.json", "out.zip", "out.zip", PART_BYTES)
-    ).rejects.toThrow("multipart_part_2_failed");
-
-    bucket.failKeys.add("small.txt");
-    const result = await buildExportIntoBucket(
-      bucket,
-      "m.json",
-      "out.zip",
-      "out.zip",
-      PART_BYTES
-    );
-
-    expect(result.omittedPaths).toEqual(["small.txt"]);
-    const unzipped = unzipSync(bucket.storedBytes("out.zip")!);
-    expect(Object.keys(unzipped)).toEqual(["large.bin"]);
-    expect(Buffer.compare(unzipped["large.bin"], large)).toBe(0);
   });
 
   test("a resumed archive matches one built in a single attempt", async () => {

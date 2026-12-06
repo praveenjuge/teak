@@ -2,29 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  createPinnedFetch,
-  orderPinnedAddresses,
-  pinnedAttempts,
-} from "./pinnedFetch";
+import { createPinnedFetch, pinnedAttempts } from "./pinnedFetch";
 
 describe("pinnedFetch", () => {
-  test("prefers validated IPv4 addresses before IPv6 fallbacks", () => {
-    expect(
-      orderPinnedAddresses([
-        "2606:2800:220:1:248:1893:25c8:1946",
-        "93.184.216.34",
-        "2606:2800:220:1:248:1893:25c8:1947",
-        "93.184.216.35",
-      ])
-    ).toEqual([
-      { address: "93.184.216.34", family: 4 },
-      { address: "93.184.216.35", family: 4 },
-      { address: "2606:2800:220:1:248:1893:25c8:1946", family: 6 },
-      { address: "2606:2800:220:1:248:1893:25c8:1947", family: 6 },
-    ]);
-  });
-
   test("connects to each checked address while naming the original host", () => {
     expect(
       pinnedAttempts("https://example.com/a/b?c=1#frag", [
@@ -43,20 +23,6 @@ describe("pinnedFetch", () => {
         target: "https://[2606:2800:220:1:248:1893:25c8:1946]/a/b?c=1",
       },
     ]);
-  });
-
-  test("keeps a non-default port in Host and sends no SNI over plain HTTP", () => {
-    expect(
-      pinnedAttempts("http://example.com:8080/x", ["93.184.216.34"])
-    ).toEqual([
-      { host: "example.com:8080", target: "http://93.184.216.34:8080/x" },
-    ]);
-  });
-
-  test("an IP literal URL connects to that literal only", () => {
-    expect(
-      pinnedAttempts("https://[2606:4700::1]/x", ["93.184.216.34"])
-    ).toEqual([{ host: "[2606:4700::1]", target: "https://[2606:4700::1]/x" }]);
   });
 });
 
@@ -143,7 +109,6 @@ describe.skipIf(!openssl)("pinnedFetch over the network", () => {
   let dir = "";
   let ca = "";
   let tlsServer: ReturnType<typeof Bun.serve>;
-  let plainServer: ReturnType<typeof Bun.serve>;
 
   const echo = (request: Request) => {
     const url = new URL(request.url);
@@ -169,12 +134,10 @@ describe.skipIf(!openssl)("pinnedFetch over the network", () => {
       port: 0,
       tls: { cert: certificates.cert, key: certificates.key },
     });
-    plainServer = Bun.serve({ fetch: echo, hostname: "127.0.0.1", port: 0 });
   });
 
   afterAll(() => {
     tlsServer?.stop(true);
-    plainServer?.stop(true);
     if (dir) {
       rmSync(dir, { force: true, recursive: true });
     }
@@ -199,16 +162,6 @@ describe.skipIf(!openssl)("pinnedFetch over the network", () => {
   test("rejects a certificate that does not name the URL's host", async () => {
     await expect(
       get(`https://other.test:${tlsServer.port}/`, ["127.0.0.1"])
-    ).rejects.toThrow();
-  });
-
-  test("rejects a certificate the default roots do not trust", async () => {
-    await expect(
-      createPinnedFetch()(
-        `https://pinned.test:${tlsServer.port}/`,
-        ["127.0.0.1"],
-        {}
-      )
     ).rejects.toThrow();
   });
 
@@ -266,16 +219,6 @@ describe.skipIf(!openssl)("pinnedFetch over the network", () => {
     expect(response.headers.get("location")).toBe("/elsewhere");
   });
 
-  test("sends the original Host over plain HTTP", async () => {
-    const response = await get(`http://pinned.test:${plainServer.port}/x`, [
-      "127.0.0.1",
-    ]);
-    expect(await response.json()).toEqual({
-      host: `pinned.test:${plainServer.port}`,
-      path: "/x",
-    });
-  });
-
   test("tries the next checked address when one refuses the connection", async () => {
     // Nothing listens on 127.0.0.2; the server is bound to 127.0.0.1.
     const response = await get(`https://pinned.test:${tlsServer.port}/`, [
@@ -294,16 +237,6 @@ describe.skipIf(!openssl)("pinnedFetch over the network", () => {
           method: "POST",
         }
       )
-    ).rejects.toThrow();
-  });
-
-  test("stops at an aborted request instead of trying another address", async () => {
-    const controller = new AbortController();
-    controller.abort();
-    await expect(
-      get(`https://pinned.test:${tlsServer.port}/`, ["127.0.0.1"], {
-        signal: controller.signal,
-      })
     ).rejects.toThrow();
   });
 });

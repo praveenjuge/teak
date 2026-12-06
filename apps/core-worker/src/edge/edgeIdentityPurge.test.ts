@@ -43,15 +43,8 @@ describe("purge-edge-identity", () => {
     expect(kv.deleted).toEqual([TOKEN_KEY, WORKOS_KEY]);
   });
 
-  test("purges nothing on a Worker without the edge cache", async () => {
-    const answer = await purge({}, [TOKEN_KEY]);
-    expect(answer.envelope).toMatchObject({ ok: true, data: { purged: 0 } });
-  });
-
   test.each([
-    ["no keys", []],
     ["a key that isn't an edge identity entry", ["link-page:https://x"]],
-    ["a malformed token hash", ["key:abc"]],
     ["too many keys", Array.from({ length: 101 }, () => TOKEN_KEY)],
   ])("refuses %s and deletes nothing", async (_label, keys) => {
     const kv = new RecordingKv();

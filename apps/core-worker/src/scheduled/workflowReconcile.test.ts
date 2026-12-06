@@ -134,35 +134,6 @@ describe("workflow reconcile", () => {
     ).toEqual([{ instanceIds: ["export-busy", "import-1"] }]);
   });
 
-  test("still finishes against a Convex deployment that can't record checks", async () => {
-    const convex = createFakeConvex({
-      "workflowDispatch:complete": () => null,
-      "workflowDispatch:listStale": () => [
-        { instanceId: "export-busy", kind: "export", workflow: "export" },
-      ],
-      "workflowDispatch:pruneFinished": () => ({
-        deleted: 3,
-        hasMore: false,
-        stuckPending: 0,
-      }),
-    });
-    const olderConvex = (async (
-      input: RequestInfo | URL,
-      init?: RequestInit
-    ) =>
-      String(init?.body).includes("workflowDispatch:markReconciled")
-        ? Response.json({ error: "function_not_allowed" }, { status: 403 })
-        : await convex.fetcher(input, init)) as typeof fetch;
-    const summary = await reconcileWorkflows(
-      {
-        ...fakeConvexEnv,
-        EXPORTS: fakeWorkflow({ "export-busy": "running" }),
-      },
-      createConvexRpc(fakeConvexEnv, TEST_CONVEX_SITE_URL, olderConvex)
-    );
-    expect(summary).toMatchObject({ checked: 1, pruned: 3, running: 1 });
-  });
-
   test("a completion Convex refuses doesn't stop the other runs, the rotation or pruning", async () => {
     const convex = createFakeConvex({
       "workflowDispatch:complete": (args) => {

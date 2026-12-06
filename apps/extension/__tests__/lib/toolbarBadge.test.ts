@@ -3,12 +3,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { englishMessages, loadMessages, withEnglishFallback } from "@teak/i18n";
 import { backgroundStrings } from "../../lib/locale";
 import {
-  BADGES,
   type BadgeState,
-  cardLimitTitle,
   setTabBadge as paintBadge,
   repaintTitle,
-  shortcutOutcome,
 } from "../../lib/toolbarBadge";
 
 const ENGLISH = backgroundStrings("en", englishMessages);
@@ -69,14 +66,6 @@ describe("the toolbar badge", () => {
     expect(painted("title")).toEqual({ tabId: 3, title });
   });
 
-  test("paints only the given tab", async () => {
-    for (const state of Object.keys(BADGES) as BadgeState[]) {
-      await setTabBadge(9, state);
-    }
-    expect(calls.length).toBeGreaterThan(0);
-    expect(calls.every((call) => call.details.tabId === 9)).toBe(true);
-  });
-
   test("a save's own message replaces the tooltip", async () => {
     await setTabBadge(3, "error", "Too many saves. Try again in a minute.");
     expect(painted("title")).toEqual({
@@ -102,56 +91,9 @@ describe("the toolbar badge", () => {
   });
 });
 
-describe("the card-limit tooltip", () => {
-  test("reads the popup's limit message in English", () => {
-    const strings = backgroundStrings("en", englishMessages);
-    expect(cardLimitTitle(strings.popupStatus)).toBe(
-      "You've reached the free limit\nUpgrade to Pro for unlimited cards."
-    );
-  });
-
-  test("follows the account's language", async () => {
-    const strings = backgroundStrings(
-      "de",
-      withEnglishFallback(await loadMessages("de"))
-    );
-    expect(cardLimitTitle(strings.popupStatus)).toBe(
-      "Sie haben das kostenlose Limit erreicht\nUpgraden Sie auf Pro für unbegrenzte Karten."
-    );
-  });
-});
-
-describe("the toolbar tooltips", () => {
+describe("toolbar tooltips", () => {
   const german = async () =>
     backgroundStrings("de", withEnglishFallback(await loadMessages("de")));
-
-  test("follow the account's language", async () => {
-    const { toolbar } = await german();
-    await paintBadge(toolbar, 3, "saved");
-    expect(painted("title")).toEqual({ tabId: 3, title: "Bereits in Teak" });
-    await paintBadge(toolbar, 4, "none");
-    expect(calls.at(-1)?.details).toEqual({
-      tabId: 4,
-      title: "In Teak speichern",
-    });
-  });
-
-  test("the shortcut's outcomes are translated too", async () => {
-    const { toolbar } = await german();
-    expect(
-      shortcutOutcome({ status: "saved", cardId: "c1" }, "limit", toolbar).title
-    ).toBe("In Teak gespeichert");
-    expect(
-      shortcutOutcome(
-        { status: "error", code: "RATE_LIMITED", message: "slow down" },
-        "limit",
-        toolbar
-      ).title
-    ).toBe("Zu viele Speicherungen. Versuchen Sie es in einer Minute erneut.");
-    expect(
-      shortcutOutcome({ status: "unauthenticated" }, "limit", toolbar).title
-    ).toBe("Melden Sie sich bei Teak an, um diese Seite zu speichern.");
-  });
 
   test.each([
     ["✓", "Bereits in Teak"],

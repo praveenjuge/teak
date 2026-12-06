@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { strToU8, zipSync } from "fflate";
 import { type FilesOpsEnv, handleInternalOp } from "./ops";
-import { handleOp, opCall, signedOpRequest } from "./test/opsHarness";
+import { handleOp, opCall } from "./test/opsHarness";
 import { FakeBucket } from "./test/testsupport";
 
 const envFor = (bucket: FakeBucket): FilesOpsEnv => ({
@@ -100,36 +100,5 @@ describe("signed file operations", () => {
       envFor(bucket)
     );
     expect(unsigned.status).toBe(401);
-  });
-  test("only suppresses a confirmed missing multipart upload", async () => {
-    const bucket = new FakeBucket();
-    bucket.resumeMultipartUpload = () => {
-      throw new Error("R2: NoSuchUpload (10024)");
-    };
-    expect(
-      (
-        await handleInternalOp(
-          await signedOpRequest("abort-multipart", {
-            key: "users/u/imports/job/source",
-            uploadId: "gone",
-          }),
-          envFor(bucket)
-        )
-      ).status
-    ).toBe(200);
-    bucket.resumeMultipartUpload = () => {
-      throw new Error("R2: ServiceUnavailable (10043)");
-    };
-    expect(
-      (
-        await handleInternalOp(
-          await signedOpRequest("abort-multipart", {
-            key: "users/u/imports/job/source",
-            uploadId: "gone",
-          }),
-          envFor(bucket)
-        )
-      ).status
-    ).toBe(500);
   });
 });

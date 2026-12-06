@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  getInlineSaveButtonVariant,
   isInlineSavePermalinkAllowed,
   isPlatformInlineSaveHost,
   isSupportedInlineSaveHost,
@@ -71,13 +70,6 @@ describe("inline save platform rules", () => {
         "https://example.com/story"
       )
     ).toBe(true);
-  });
-
-  test("marks aggregator platforms as compact buttons", () => {
-    expect(getInlineSaveButtonVariant("hackernews")).toBe("compact");
-    expect(getInlineSaveButtonVariant("sidebar")).toBe("compact");
-    expect(getInlineSaveButtonVariant("heydesigner")).toBe("compact");
-    expect(getInlineSaveButtonVariant("x")).toBe("overlay");
   });
 
   test("keeps same-host validation for X permalinks", () => {

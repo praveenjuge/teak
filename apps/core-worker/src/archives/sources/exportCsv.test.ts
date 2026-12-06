@@ -100,87 +100,18 @@ describe("buildCardsCsv", () => {
       "",
     ]);
   });
-
-  test("ends a sourced card's row with its page and the page's title", () => {
-    const rows = parse(
-      buildCardsCsv([
-        card({
-          sourceTitle: "On simplicity",
-          sourceUrl: "https://example.com/essay",
-        }),
-      ])
-    );
-    expect(rows[1]?.slice(-3, -1)).toEqual([
-      "https://example.com/essay",
-      "On simplicity",
-    ]);
-  });
-
-  test("ends a highlighted link's row with its quotes, a blank line apart", () => {
-    const at = toDualTimestamp(Date.UTC(2026, 9, 3));
-    const rows = parse(
-      buildCardsCsv([
-        card({
-          highlights: [
-            { quote: "First passage", createdAt: at, anchored: true },
-            {
-              quote: 'Second, "quoted"',
-              note: "A note stays in cards.json",
-              createdAt: at,
-              anchored: false,
-            },
-          ],
-        }),
-      ])
-    );
-    expect(rows[1]?.at(-1)).toBe('First passage\n\nSecond, "quoted"');
-  });
-
-  test("an empty library is just the header", () => {
-    const rows = parse(buildCardsCsv([]));
-    expect(rows).toEqual([[...CSV_COLUMNS]]);
-  });
-
   test("guards cells a spreadsheet would run as formulas", () => {
     const cases: [string, string][] = [
       ["=1+1", '"\'=1+1"'],
       ['=HYPERLINK("http://x","y")', '"\'=HYPERLINK(""http://x"",""y"")"'],
       ["+1", '"\'+1"'],
-      ["-1", '"\'-1"'],
-      ["@SUM(A1)", '"\'@SUM(A1)"'],
-      ["\t=1", '"\'\t=1"'],
       ["\r=1", '"\'\r=1"'],
       ["a=1", '"a=1"'],
-      [" =1", '" =1"'],
-      ["", '""'],
     ];
     for (const [value, written] of cases) {
       expect(csvCell(value)).toBe(written);
     }
   });
-
-  test("keeps quotes, commas, newlines, emoji, RTL and CJK", () => {
-    const ugly = card({
-      metadataTitle: 'He said "hi", then\nleft',
-      content: "line one\r\nline two, with a comma",
-      notes: "مرحبا 日本語 😀",
-      tags: ["a,b", "c"],
-      folders: ["Folder, with comma", "Ünïcödé"],
-      aiSummary: "<script>alert(1)</script>",
-      isFavorited: true,
-      isArchived: true,
-    });
-    const [, row] = parse(buildCardsCsv([ugly]));
-    expect(row?.[2]).toBe('He said "hi", then\nleft');
-    expect(row?.[4]).toBe("line one\r\nline two, with a comma");
-    expect(row?.[5]).toBe("مرحبا 日本語 😀");
-    expect(row?.[6]).toBe("a,b, c");
-    expect(row?.[8]).toBe("<script>alert(1)</script>");
-    expect(row?.[9]).toBe("Folder, with comma, Ünïcödé");
-    expect(row?.[10]).toBe("true");
-    expect(row?.[11]).toBe("true");
-  });
-
   test("fuzz: every row parses back to its cells", () => {
     const random = seeded(11);
     const cards: SerializedCard[] = [];

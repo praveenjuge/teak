@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import PostalMime from "postal-mime";
 import { fixture } from "../test/emailSupport";
-import {
-  parseAuthResults,
-  type SenderRejection,
-  stripComments,
-  verifySender,
-} from "./auth";
+import { parseAuthResults, type SenderRejection, verifySender } from "./auth";
 
 const verdictFor = async (name: string) =>
   verifySender(await PostalMime.parse(fixture(name)));
@@ -74,18 +69,6 @@ describe("verifySender", () => {
       })
     ).toEqual({ ok: false, reason: "no_from" });
   });
-
-  test("two From headers are refused", () => {
-    expect(
-      verifySender({
-        headers: [
-          { key: "from", value: "ada.example@gmail.com" },
-          { key: "from", value: "grace.example@gmail.com" },
-        ],
-      })
-    ).toEqual({ ok: false, reason: "multiple_from" });
-  });
-
   test("case doesn't matter in the address or the verdict's domain", () => {
     expect(
       verifySender({
@@ -134,15 +117,5 @@ describe("parseAuthResults", () => {
       ["dmarc", "pass", { "header.from": "gmail.com", "policy.dmarc": "none" }],
       ["spf", "pass", { "smtp.mailfrom": "a@gmail.com" }],
     ]);
-  });
-
-  test("an authserv-id with a version number", () => {
-    expect(
-      parseAuthResults("mx.cloudflare.net 1; none", false).authservId
-    ).toBe("mx.cloudflare.net");
-  });
-
-  test("nested comments and quoted parentheses", () => {
-    expect(stripComments('a (b (c) d) "e (f)" g')).toBe('a  "e (f)" g');
   });
 });

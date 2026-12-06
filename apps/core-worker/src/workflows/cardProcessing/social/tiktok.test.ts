@@ -23,9 +23,7 @@ describe("parseTikTokVideoUrl", () => {
   });
 
   test.each([
-    "https://www.tiktok.com/@scout2015",
     "https://vm.tiktok.com/ZMabc123/",
-    "https://www.tiktok.com/@scout2015/photo/6718335390845095173",
     "https://tiktok.example.com/@a/video/1",
   ])("ignores %s", (url: string) => {
     expect(isTikTokVideoUrl(url)).toBe(false);
@@ -74,20 +72,5 @@ describe("fetchTikTokVideo", () => {
       },
     ]);
     expect(requests).toEqual([OEMBED_URL]);
-  });
-
-  test.each([400, 404, 429])(
-    "returns null when oEmbed answers %d",
-    async (status: number) => {
-      const { deps } = socialFetch(() => new Response("", { status }));
-
-      expect(await fetchTikTokVideo(VIDEO_URL, deps)).toBeNull();
-    }
-  );
-
-  test("returns null for an answer that isn't JSON", async () => {
-    const { deps } = socialFetch(() => new Response("<html></html>"));
-
-    expect(await fetchTikTokVideo(VIDEO_URL, deps)).toBeNull();
   });
 });

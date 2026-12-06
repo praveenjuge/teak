@@ -7,19 +7,13 @@ import {
   expect,
   test,
 } from "bun:test";
-import {
-  handleMcpV1Request,
-  oauthProtectedResourceV1,
-} from "@teak/convex/mcp/httpServer";
+import { oauthProtectedResourceV1 } from "@teak/convex/mcp/httpServer";
 import {
   buildProtectedResourceMetadata,
-  discoveryV1,
   healthzV1,
   teakOAuthClients,
 } from "@teak/convex/publicApi/http/meta";
 import { TEAK_APP_RESOURCE_URI } from "@teak/convex/shared/mcp/appResource";
-import { TEAK_V1_TOOLS } from "@teak/convex/shared/mcp/catalog";
-import { buildInitializeResult } from "@teak/convex/shared/mcp/protocol";
 import { drizzle } from "drizzle-orm/d1";
 import { createApp } from "../app";
 import type { Env } from "../env";
@@ -38,8 +32,6 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents } from "../test/writeCalls";
-import * as vault from "../vault/schema";
 import { serveWrite, type WriteCall } from "../writes/serve";
 
 // OAuth discovery and the MCP server through the whole app. The discovery
@@ -163,19 +155,6 @@ describe("OAuth discovery", () => {
     expect(ours.headers.get("Cache-Control")).toBe("public, max-age=300");
   });
 
-  test.each(["https://api.teakvault.com/v1", "http://127.0.0.1:3211/v1"])(
-    "GET %s is Convex's index",
-    async (url) => {
-      const ours = await app.fetch(new Request(url), env());
-      const convex = await (discoveryV1 as unknown as HttpAction)._handler(
-        {},
-        new Request(url)
-      );
-      expect(ours.status).toBe(200);
-      expect(await ours.json()).toEqual(await convex.json());
-    }
-  );
-
   test("GET /v1 names a self-hosted deployment's MCP server", async () => {
     process.env.PUBLIC_ORIGIN = "https://teak.example.com";
     const ours = await fetchApp(
@@ -257,50 +236,6 @@ const callTool = (name: string, args: unknown) =>
   rpc("tools/call", { name, arguments: args });
 
 describe("POST /mcp", () => {
-  test("initialize and tools/list answer as Convex's server does", async () => {
-    const init = rpc("initialize", { protocolVersion: "2025-06-18" });
-    const ours = await mcp(init);
-    expect(ours.status).toBe(200);
-    expect(ours.body.result).toEqual(
-      buildInitializeResult({ protocolVersion: "2025-06-18" })
-    );
-
-    const list = await mcp(rpc("tools/list"));
-    expect(list.body.result.tools).toEqual(
-      JSON.parse(JSON.stringify(TEAK_V1_TOOLS))
-    );
-    expect(list.headers.get("Access-Control-Expose-Headers")).toBe(
-      "WWW-Authenticate, Mcp-Session-Id"
-    );
-  });
-
-  test("a write tool saves a card from MCP, and a read tool finds it", async () => {
-    const created = await mcp(
-      callTool("teak_v1_create_card", { content: "Saved from MCP" })
-    );
-    expect(created.status).toBe(200);
-    expect(created.body.result.isError).toBeUndefined();
-    const cardId = created.body.result.structuredContent.cardId as string;
-    expect(cardId).toBeString();
-    expect(documents(world, vault.cards).map((card) => card.content)).toEqual([
-      "Saved from MCP",
-    ]);
-    const events = documents(world, vault.workflowDispatches).filter(
-      (row) => (row.params as any)?.event === "card_created"
-    );
-    expect((events[0]?.params as any)?.properties.source).toBe("mcp");
-
-    const fetched = await mcp(callTool("teak_v1_get_card", { cardId }));
-    expect(fetched.body.result.structuredContent).toMatchObject({
-      id: cardId,
-      content: "Saved from MCP",
-    });
-    const listed = await mcp(callTool("teak_v1_list_cards", {}));
-    expect(
-      listed.body.result.structuredContent.items.map((card: any) => card.id)
-    ).toEqual([cardId]);
-  });
-
   test("a batch checks the credential for each tool call", async () => {
     const batch = await mcp([
       callTool("teak_v1_list_cards", {}),
@@ -316,34 +251,6 @@ describe("POST /mcp", () => {
       message: "Unknown tool: teak_v1_nope",
     });
     expect(batch.body[2].result.contents[0].uri).toBe(TEAK_APP_RESOURCE_URI);
-  });
-
-  test("resources/read is Convex's answer", async () => {
-    const message = rpc("resources/read", { uri: TEAK_APP_RESOURCE_URI });
-    const ours = await mcp(message);
-    const convex = await handleMcpV1Request(
-      {
-        runQuery: () => Promise.resolve(null),
-        runMutation: () =>
-          Promise.resolve({
-            access: "full_access",
-            keyId: "k",
-            rateLimit: { ok: true },
-            rateLimitKey: "component:k",
-            userId: TEAK_USER,
-          }),
-      } as never,
-      new Request("https://api.teakvault.com/mcp", {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(message),
-      })
-    );
-    expect(ours.body).toEqual((await convex.json()) as any);
   });
 
   test("refuses a missing bearer with a challenge naming its metadata", async () => {

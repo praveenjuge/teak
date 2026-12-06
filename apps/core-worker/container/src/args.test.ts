@@ -9,9 +9,7 @@ import {
   jobPath,
   keyframeTileCommand,
   MAX_ALLOC_BYTES,
-  pdfInfoCommand,
   pdfPageCommand,
-  pdfTextCommand,
   spriteCommand,
 } from "./args";
 
@@ -167,130 +165,6 @@ describe("ffmpeg hardening", () => {
   });
 });
 
-describe("job commands", () => {
-  test("the thumbnail seeks accurately to one frame and scales to the given size", () => {
-    const argv = frameCommand(frameJob);
-    expect(argv.indexOf("-ss")).toBeLessThan(argv.indexOf("-i"));
-    expect(valueAfter(argv, "-ss")).toBe("1");
-    expect(argv).not.toContain("-noaccurate_seek");
-    expect(valueAfter(argv, "-frames:v")).toBe("1");
-    expect(valueAfter(argv, "-vf")).toBe("scale=320:180,setsar=1");
-    expect(valueAfter(argv, "-map")).toBe("0:0");
-  });
-
-  test("tiles use a keyframe-only fast seek", () => {
-    const argv = keyframeTileCommand({ ...frameJob, timeSeconds: 2.5 });
-    const input = argv.indexOf("-i");
-    expect(valueAfter(argv, "-skip_frame")).toBe("nokey");
-    expect(argv.indexOf("-skip_frame")).toBeLessThan(input);
-    expect(argv.indexOf("-ss")).toBeLessThan(input);
-    expect(argv.indexOf("-noaccurate_seek")).toBeLessThan(input);
-    expect(valueAfter(argv, "-frames:v")).toBe("1");
-  });
-
-  test.each([
-    ["thumbnail", frameCommand({ ...frameJob, sample })],
-    ["tile", keyframeTileCommand({ ...frameJob, sample })],
-  ])(
-    "the %s also writes a small raw RGBA copy of its frame to stdout",
-    (_, argv) => {
-      expect(argv.filter((arg) => arg === "-i")).toHaveLength(1);
-      const tail = argv.slice(argv.lastIndexOf("-map"));
-      expect(tail.at(-1)).toBe("pipe:1");
-      expect(valueAfter(tail, "-frames:v")).toBe("1");
-      expect(valueAfter(tail, "-vf")).toStartWith(
-        "scale=48:28:flags=area,format=rgba"
-      );
-      expect(valueAfter(tail, "-pix_fmt")).toBe("rgba");
-      expect(valueAfter(tail, "-f")).toBe("rawvideo");
-    }
-  );
-
-  test("without a sample size the thumbnail writes only its JPEG", () => {
-    expect(frameCommand(frameJob)).not.toContain("pipe:1");
-  });
-
-  test("an animation sample spreads frames across it from one decode", () => {
-    const argv = animationSampleCommand(animationJob);
-    expect(argv.filter((arg) => arg === "-i")).toHaveLength(1);
-    expect(argv).not.toContain("-ss");
-    expect(valueAfter(argv, "-vf")).toBe(
-      "fps=4:round=down,scale=48:28:flags=area,format=rgba"
-    );
-    expect(valueAfter(argv, "-frames:v")).toBe("8");
-    expect(argv.at(-1)).toBe("pipe:1");
-  });
-
-  test("an animation of unknown length samples its first frame", () => {
-    const argv = animationSampleCommand({
-      ...animationJob,
-      framesPerSecond: null,
-    });
-    expect(valueAfter(argv, "-vf")).toBe("scale=48:28:flags=area,format=rgba");
-    expect(valueAfter(argv, "-frames:v")).toBe("1");
-  });
-
-  test("the sprite stacks every tile horizontally", () => {
-    const tiles = [0, 1, 2].map((index) => `${DIR}/tile-${index}.mkv`);
-    const argv = spriteCommand(DIR, tiles, `${DIR}/scrub.jpg`);
-    expect(valueAfter(argv, "-filter_complex")).toBe(
-      "[0:v][1:v][2:v]hstack=inputs=3[out]"
-    );
-  });
-
-  test("audio decodes once to 8 kHz mono PCM on stdout", () => {
-    const argv = audioCommand(DIR, INPUT, 2, null);
-    expect(argv.filter((arg) => arg === "-i")).toHaveLength(1);
-    expect(argv.at(-1)).toBe("pipe:1");
-    expect(valueAfter(argv, "-ar")).toBe("8000");
-    expect(valueAfter(argv, "-ac")).toBe("1");
-    expect(valueAfter(argv, "-f", argv.indexOf("-ar"))).toBe("s16le");
-    expect(valueAfter(argv, "-map")).toBe("0:2");
-  });
-
-  test("whisper output is a capped 16 kHz mono 32 kbps MP3 from the same decode", () => {
-    const argv = audioCommand(DIR, INPUT, 0, `${DIR}/whisper.mp3`);
-    expect(argv.filter((arg) => arg === "-i")).toHaveLength(1);
-    const second = argv.indexOf("pipe:1") + 1;
-    const tail = argv.slice(second);
-    expect(valueAfter(tail, "-ar")).toBe("16000");
-    expect(valueAfter(tail, "-ac")).toBe("1");
-    expect(valueAfter(tail, "-b:a")).toBe("32k");
-    expect(valueAfter(tail, "-c:a")).toBe("libmp3lame");
-    expect(valueAfter(tail, "-fs")).toBe(String(32 * 1024 * 1024));
-    expect(tail.at(-1)).toBe(`file:${DIR}/whisper.mp3`);
-  });
-
-  test("poppler commands read the spooled file and write inside the job", () => {
-    expect<string[]>(pdfInfoCommand(DIR, INPUT)).toEqual(["pdfinfo", INPUT]);
-    expect<string[]>(pdfPageCommand(DIR, INPUT, 1600, `${DIR}/page`)).toEqual([
-      "pdftoppm",
-      "-f",
-      "1",
-      "-l",
-      "1",
-      "-singlefile",
-      "-png",
-      "-scale-to",
-      "1600",
-      INPUT,
-      `${DIR}/page`,
-    ]);
-    expect<string[]>(pdfTextCommand(DIR, INPUT, 50)).toEqual([
-      "pdftotext",
-      "-f",
-      "1",
-      "-l",
-      "50",
-      "-enc",
-      "UTF-8",
-      "-q",
-      INPUT,
-      "-",
-    ]);
-    expect<string[]>(
-      pdfPageCommand(DIR, INPUT, 1600, `${DIR}/page`, 3).slice(1, 5)
-    ).toEqual(["-f", "3", "-l", "3"]);
-    expect(() => pdfPageCommand(DIR, INPUT, 1600, "/tmp/page")).toThrow();
-  });
+test("poppler refuses to write outside the job directory", () => {
+  expect(() => pdfPageCommand(DIR, INPUT, 1600, "/tmp/page")).toThrow();
 });

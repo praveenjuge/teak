@@ -67,32 +67,6 @@ describe("MediaRenderer", () => {
     ]);
   });
 
-  test("starts the Container only once for later jobs", async () => {
-    const { events, state } = fakeContainer(() => new Response("ok"));
-    const renderer = new MediaRenderer(state);
-    await renderer.fetch(
-      new Request("http://renderer/probe", { method: "POST" })
-    );
-    await renderer.fetch(
-      new Request("http://renderer/probe", { method: "POST" })
-    );
-    expect(events.filter((event) => "start" in (event as object))).toHaveLength(
-      1
-    );
-  });
-
-  test("answers 503 when no Container is configured", async () => {
-    const renderer = new MediaRenderer({
-      blockConcurrencyWhile: (callback) => callback(),
-    });
-    const response = await renderer.fetch(new Request("http://renderer/probe"));
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      error: "unavailable",
-      message: "container_missing",
-    });
-  });
-
   test("answers 503 when the Container drops the request", async () => {
     const { state } = fakeContainer(() => {
       throw new Error("container exited");

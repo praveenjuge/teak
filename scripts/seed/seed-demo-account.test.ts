@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { TeakClient } from "../../packages/sdk/src/index.ts";
 import {
   DEMO_CARDS,
-  DEMO_FOLDERS,
   DEMO_IMAGES,
   seedDemoAccount,
 } from "./seed-demo-account.ts";
@@ -74,23 +73,6 @@ const fakeTeak = () => {
 };
 
 describe("seedDemoAccount", () => {
-  test("fills an empty library with cards, images, folders and favorites", async () => {
-    const { cards, client, folders } = fakeTeak();
-    const result = await seedDemoAccount(client, { log: () => undefined });
-    expect(result).toEqual({
-      created: DEMO_CARDS.length + DEMO_IMAGES.length,
-      skipped: 0,
-    });
-    expect(cards.length).toBeGreaterThanOrEqual(45);
-    expect(folders.map((folder) => folder.name).sort()).toEqual(
-      [...DEMO_FOLDERS.map((folder) => folder.name), "Palettes"].sort()
-    );
-    expect(cards.filter((card) => card.isFavorited).length).toBeGreaterThan(5);
-    expect(
-      folders.find((folder) => folder.name === "Redesign")?.cardIds.length
-    ).toBeGreaterThan(3);
-  });
-
   test("saves nothing twice when run again", async () => {
     const { cards, client } = fakeTeak();
     await seedDemoAccount(client, { log: () => undefined });

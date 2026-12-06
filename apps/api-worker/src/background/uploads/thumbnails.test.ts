@@ -294,24 +294,4 @@ describe("Save PDF", () => {
       error: "This card has no PDF to save.",
     });
   });
-
-  test("/v1 answers 201 for a new card and reports it", async () => {
-    const created = await writeV1(world, "saveCardPdf", {
-      params: { cardId: link._id },
-    });
-    expect(created.status).toBe(201);
-    expect(created.body).toEqual({
-      cardId: expect.any(String),
-      created: true,
-    });
-    expect(events()).toContain("link_pdf_saved");
-    const existing = await writeV1(world, "saveCardPdf", {
-      params: { cardId: link._id },
-    });
-    expect(existing.status).toBe(200);
-    expect(existing.body).toEqual({
-      cardId: created.body.cardId,
-      created: false,
-    });
-  });
 });

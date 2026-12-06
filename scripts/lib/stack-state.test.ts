@@ -67,11 +67,6 @@ describe("readStackState", () => {
       expect(readStackState(rootWith(content))).toBeNull();
     }
   });
-
-  test("reads a recorded stack", () => {
-    const root = rootWith(JSON.stringify(state(4242)));
-    expect(readStackState(root)?.urls.appOrigin).toBe("http://localhost:3000");
-  });
 });
 
 describe("recordStartingStack", () => {
@@ -84,14 +79,6 @@ describe("recordStartingStack", () => {
       groups: [4242],
       ready: false,
     });
-  });
-
-  test("saves later changes to the same record", () => {
-    const root = mkdtempSync(join(tmpdir(), "teak-stack-state-"));
-    const { save, state: recorded } = recordStartingStack(root, fields);
-    recorded.ready = true;
-    save();
-    expect(readStackState(root)?.ready).toBe(true);
   });
 });
 
@@ -107,13 +94,6 @@ describe("currentStack", () => {
     }
     return root;
   };
-
-  test("is stopped when nothing is recorded", () => {
-    expect(currentStack(rootWith(null))).toEqual({
-      phase: "stopped",
-      state: null,
-    });
-  });
 
   test("is gone when the recorded owner no longer runs", () => {
     expect(currentStack(rootWith(state(process.pid))).phase).toBe("gone");

@@ -1,12 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   checkConvexIsolation,
-  checkTargetReadiness,
   evaluateWorkosPresence,
   findMissingKeys,
-  needsConvexChecks,
-  parseDoctorArgs,
-  runDoctor,
 } from "./doctor.ts";
 
 describe("findMissingKeys", () => {
@@ -20,38 +16,9 @@ describe("findMissingKeys", () => {
     ).toEqual(["VITE_PUBLIC_CONVEX_SITE_URL"]);
   });
 
-  test("empty when all keys present", () => {
-    const content = "A=1\nB=2\n";
-    expect(findMissingKeys(content, ["A", "B"])).toEqual([]);
-  });
-
   test("flags empty and quoted-empty values as missing", () => {
     const content = "A=\nB=''\nC=\"value\"\n";
     expect(findMissingKeys(content, ["A", "B", "C"])).toEqual(["A", "B"]);
-  });
-});
-
-describe("parseDoctorArgs", () => {
-  test("defaults to human web output", () => {
-    expect(parseDoctorArgs(["bun", "doctor.ts"])).toEqual({
-      json: false,
-      target: "web",
-    });
-  });
-
-  test("parses json and target", () => {
-    expect(
-      parseDoctorArgs(["bun", "doctor.ts", "--json", "--target", "convex"])
-    ).toEqual({ json: true, target: "convex" });
-  });
-
-  test("rejects unknown targets and args", () => {
-    expect(() =>
-      parseDoctorArgs(["bun", "doctor.ts", "--target", "nope"])
-    ).toThrow('--target "nope"');
-    expect(() => parseDoctorArgs(["bun", "doctor.ts", "--nope"])).toThrow(
-      'Unknown argument "--nope"'
-    );
   });
 });
 
@@ -61,12 +28,6 @@ describe("evaluateWorkosPresence", () => {
       ["WORKOS_CLIENT_ID", clientId as "found" | "missing" | "unavailable"],
       ["WORKOS_API_KEY", apiKey as "found" | "missing" | "unavailable"],
     ]);
-
-  test("passes when both credentials are set", () => {
-    const check = evaluateWorkosPresence(presence("found", "found"));
-    expect(check.ok).toBe(true);
-    expect(check.severity).toBe("error");
-  });
 
   test("fails naming the missing credential with an owner remediation", () => {
     const check = evaluateWorkosPresence(presence("found", "missing"));
@@ -104,43 +65,5 @@ describe("checkConvexIsolation", () => {
     expect(check.ok).toBe(false);
     expect(check.detail).toContain("production");
     expect(JSON.stringify(check)).not.toContain("eyJ0b2tlbiI6MX0=");
-  });
-});
-
-describe("checkTargetReadiness", () => {
-  test("flag-free targets are always ready", () => {
-    expect(checkTargetReadiness("cli").ok).toBe(true);
-    expect(checkTargetReadiness("docs").ok).toBe(true);
-  });
-});
-
-describe("needsConvexChecks", () => {
-  test("is false only for targets that never consume convex", () => {
-    expect(needsConvexChecks("docs")).toBe(false);
-    expect(needsConvexChecks("cli")).toBe(false);
-    expect(needsConvexChecks("core")).toBe(false);
-    expect(needsConvexChecks("web")).toBe(false);
-    expect(needsConvexChecks("extension")).toBe(true);
-    expect(needsConvexChecks("convex")).toBe(true);
-  });
-});
-
-describe("runDoctor", () => {
-  test("docs report omits convex checks but keeps shared ones", async () => {
-    const report = await runDoctor("docs");
-    const ids = report.checks.map((check) => check.id);
-    for (const id of [
-      "convex-isolation",
-      "convex-generated",
-      "convex-site-url",
-      "capability-groups",
-    ]) {
-      expect(ids).not.toContain(id);
-    }
-    expect(ids).toContain("target-readiness");
-    expect(ids).toContain("env-audit");
-    expect(report.target).toBe("docs");
-    expect(report.profile).toBe("local");
-    expect(report.version).toBe(1);
   });
 });

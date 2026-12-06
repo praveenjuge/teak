@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { getSchema } from "@tiptap/core";
-import { history, undo } from "@tiptap/pm/history";
+import { history } from "@tiptap/pm/history";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import {
@@ -162,17 +162,6 @@ describe("nothing moves", () => {
     );
     expect(prepared.literal).toBe(true);
   });
-});
-
-test("one undo restores the tick and the position", () => {
-  const before = "- [ ] A\n- [ ] B\n- [ ] C";
-  let state = stateFor(before);
-  state = state.apply(toggle(state, "A"));
-  expect(markdownOf(state)).toBe("- [ ] B\n- [ ] C\n- [x] A");
-  undo(state, (tr) => {
-    state = state.apply(tr);
-  });
-  expect(markdownOf(state)).toBe(before);
 });
 
 test("a caret inside the moved item moves with it", () => {

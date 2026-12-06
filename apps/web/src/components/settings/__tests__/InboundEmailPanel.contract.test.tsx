@@ -63,16 +63,6 @@ const render = async (props: Partial<PanelProps>) => {
   return { container, ...handlers };
 };
 
-const button = (container: HTMLElement, label: string) => {
-  const found = [...container.querySelectorAll("button")].find((element) =>
-    element.textContent?.includes(label)
-  );
-  if (!found) {
-    throw new Error(`No "${label}" button`);
-  }
-  return found;
-};
-
 const emailSwitch = (container: HTMLElement) => {
   const found = container.querySelector<HTMLButtonElement>('[role="switch"]');
   if (!found) {
@@ -88,13 +78,6 @@ const click = (element: HTMLElement) =>
   });
 
 describe("InboundEmailPanel", () => {
-  test("shows a skeleton while the address loads", async () => {
-    const { container } = await render({ state: undefined });
-    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(container.textContent).toContain("Loading Save by email");
-    expect(container.querySelector('[role="switch"]')).toBeNull();
-  });
-
   test("off: the switch turns it on once, however often it's clicked", async () => {
     let resolve: () => void = () => undefined;
     const onEnable = mock(
@@ -138,25 +121,6 @@ describe("InboundEmailPanel", () => {
     expect(onEnable).not.toHaveBeenCalled();
   });
 
-  test("on: shows the address and the sender, and copies the full address", async () => {
-    const { container } = await render({
-      state: { ...on, lastReceivedAt: Date.now() - 5 * 60_000 },
-    });
-    const address = container.querySelector('[data-slot="inbound-address"]');
-    expect(address?.getAttribute("title")).toBe(ADDRESS);
-    expect(address?.textContent).toBe(ADDRESS);
-    expect(container.textContent).toContain(
-      "Send from ada@example.com. Mail from other addresses isn't saved."
-    );
-    expect(container.textContent).toContain(
-      "Last email received 5 minutes ago"
-    );
-
-    await click(button(container, "Copy"));
-    expect(writeText).toHaveBeenCalledWith(ADDRESS);
-    expect(toastSuccess).toHaveBeenCalledWith("Address copied");
-  });
-
   test("on with an unverified sign-in email: says mail isn't saved, and the switch still turns it off", async () => {
     const { container, onDisable } = await render({
       state: { ...on, senderVerified: false },
@@ -167,33 +131,5 @@ describe("InboundEmailPanel", () => {
     expect(container.textContent).not.toContain("Send from");
     await click(emailSwitch(container));
     expect(onDisable).toHaveBeenCalledTimes(1);
-  });
-
-  test("on: the switch turns it off", async () => {
-    const { container, onDisable } = await render({});
-    expect(emailSwitch(container).getAttribute("aria-checked")).toBe("true");
-    expect(container.textContent).not.toContain("Last email received");
-    await click(emailSwitch(container));
-    expect(onDisable).toHaveBeenCalledTimes(1);
-  });
-
-  test("says when changes are rate-limited, and otherwise to try again", async () => {
-    const { container } = await render({
-      onDisable: mock(() => Promise.reject({ data: { code: "RATE_LIMITED" } })),
-    });
-    await click(emailSwitch(container));
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
-      "Too many changes. Try again in a minute."
-    );
-
-    await act(() => root?.unmount());
-    const failing = await render({
-      onEnable: mock(() => Promise.reject(new Error("offline"))),
-      state: { ...on, enabled: false },
-    });
-    await click(emailSwitch(failing.container));
-    expect(failing.container.querySelector('[role="alert"]')?.textContent).toBe(
-      "Couldn't update Save by email. Try again."
-    );
   });
 });

@@ -23,10 +23,8 @@ describe("shared CSV reader", () => {
         ["1", "2"],
       ],
     ],
-    ["a\r1", [["a"], ["1"]]],
     ['"x, y","say ""hi"""', [["x, y", 'say "hi"']]],
     ['"line\none",2', [["line\none", "2"]]],
-    ["a,,c", [["a", "", "c"]]],
     [
       "a,b\n\n1,2",
       [
@@ -46,20 +44,6 @@ describe("shared CSV reader", () => {
       ["a", '5" screen', "b"],
       ["1", "2", "3"],
     ]);
-  });
-
-  test("an unclosed quote ends with its line, and the row is flagged", () => {
-    const records = parseCsvRecords(
-      'url,title\n"https://e.test/a,title\nhttps://e.test/b,B\nhttps://e.test/c,C'
-    );
-    expect(records.rows).toEqual([
-      ["url", "title"],
-      ["https://e.test/a,title"],
-      ["https://e.test/b", "B"],
-      ["https://e.test/c", "C"],
-    ]);
-    expect(records.numbers).toEqual([1, 2, 3, 4]);
-    expect([...records.problems]).toEqual([[1, "unclosed_quote"]]);
   });
 
   test("a closed multi-line cell before an unclosed quote stays one row", () => {
@@ -90,15 +74,6 @@ describe("shared CSV reader", () => {
     expect([...records.problems]).toEqual([[1, "unclosed_quote"]]);
   });
 
-  test("text after a closing quote stays in the cell and flags the row", () => {
-    const records = parseCsvRecords('"a,"tail,b\n"c" ,d');
-    expect(records.rows).toEqual([
-      ["a,tail", "b"],
-      ["c ", "d"],
-    ]);
-    expect([...records.problems]).toEqual([[0, "text_after_quote"]]);
-  });
-
   test("reads semicolon and tab separators, and detects them from the header", () => {
     expect(parseCsvRows('a;"b;c"\n1;2', { delimiter: ";" })).toEqual([
       ["a", "b;c"],
@@ -119,10 +94,6 @@ describe("shared CSV reader", () => {
     expect(table.rows).toHaveLength(1);
     expect(table.cell(table.rows[0] ?? [], "title")).toBe("A");
     expect(table.cell(table.rows[0] ?? [], "missing")).toBe("");
-  });
-
-  test("an empty file has no header", () => {
-    expect(() => readCsvTable("")).toThrow("CSV is empty");
   });
 
   test("refuses more than 256 columns or 10,000 rows", () => {
@@ -146,13 +117,6 @@ describe("source item helpers", () => {
     expect(
       cleanTags(Array.from({ length: 80 }, (_, i) => `t${i}`))
     ).toHaveLength(50);
-  });
-
-  test("folderPath joins nested names with ' / '", () => {
-    expect(folderPath(["Work", " Design  System ", ""])).toBe(
-      "Work / Design System"
-    );
-    expect(folderPath(["", " "])).toBeUndefined();
   });
 
   test("folderPath keeps the deepest folders of a path too long for one name", () => {

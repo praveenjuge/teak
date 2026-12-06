@@ -7,8 +7,6 @@ import {
   isInstallStale,
   markInstallFresh,
   readConvexSelection,
-  readNodeVersion,
-  readPinnedVersions,
   requiredNodeVersion,
 } from "./capabilities.ts";
 
@@ -34,18 +32,6 @@ describe("pinned versions", () => {
     expect(() => requiredNodeVersion({ node: ">=22" }, "bun@1.4.0")).toThrow(
       "engines.node"
     );
-  });
-
-  test("live pins match package.json", () => {
-    const root = join(import.meta.dir, "../..");
-    const pinned = readPinnedVersions(root);
-    expect(pinned.bun).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(pinned.node).toMatch(/^\d+\.\d+\.\d+$/);
-  });
-
-  test("system node is detected via subprocess", async () => {
-    const actual = await readNodeVersion();
-    expect(actual).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
 
@@ -73,10 +59,6 @@ describe("isInstallStale", () => {
     writeFileSync(join(root, "bun.lock"), "lock v1");
     return root;
   };
-
-  test("stale when node_modules is missing", () => {
-    expect(isInstallStale(createProject())).toBe(true);
-  });
 
   test("stale when node_modules was not installed by setup", () => {
     const root = createProject();

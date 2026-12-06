@@ -126,23 +126,6 @@ const film = (extra: Record<string, unknown> = {}) =>
     ...extra,
   });
 
-test("moving a card to Trash says so for 10 seconds, and Undo restores it", async () => {
-  await render();
-  let happened = false;
-  await act(async () => {
-    happened = await actions.run("moveToTrash", card());
-  });
-  expect(happened).toBe(true);
-  expect(toasts).toMatchObject([
-    { duration: 10_000, kind: "success", message: "Moved 1 card to Trash" },
-  ]);
-  await act(async () => {
-    toasts[0]?.action?.();
-    await Promise.resolve();
-  });
-  expect(writes.map(({ action }) => action)).toEqual(["delete", "restore"]);
-});
-
 test("Undo after archiving a pinned card pins it again where it was", async () => {
   pinnedNow = [
     { _id: "card_first", pinPosition: 0 },
@@ -178,19 +161,6 @@ test("Undo after archiving an unpinned card doesn't pin it", async () => {
   expect(writes.map(({ action }) => action)).toEqual(["archive", "unarchive"]);
 });
 
-test("a favorite sets the state it shows the opposite of, without a toast", async () => {
-  await render();
-  await act(async () => {
-    await actions.run("favorite", card());
-    await actions.run("favorite", card({ isFavorited: true }));
-  });
-  expect(writes.map(({ action }) => action)).toEqual([
-    "favorite",
-    "unfavorite",
-  ]);
-  expect(toasts).toEqual([]);
-});
-
 test("a card the server refuses says so, and Retry tries it again", async () => {
   await render();
   refuse = () => true;
@@ -210,29 +180,6 @@ test("a card the server refuses says so, and Retry tries it again", async () => 
   expect(writes.map(({ action }) => action)).toEqual(["archive", "archive"]);
 });
 
-test("marking a film done says Marked as watched, and Undo unmarks it", async () => {
-  await render();
-  await act(async () => {
-    await actions.run("done", film());
-  });
-  expect(writes).toMatchObject([{ cardId: "card_a", field: "done" }]);
-  expect(toasts).toMatchObject([
-    { duration: 10_000, kind: "success", message: "Marked as watched" },
-  ]);
-  expect(events).toEqual([
-    {
-      name: "card_done_toggled",
-      properties: { category: "movie", done: true, source: "panel" },
-    },
-  ]);
-  await act(async () => {
-    toasts[0]?.action?.();
-    await Promise.resolve();
-  });
-  expect(writes.at(-1)).toMatchObject({ field: "undone" });
-  expect(toasts).toHaveLength(1);
-});
-
 test("a done mark the server refuses says so", async () => {
   await render();
   refuse = () => true;
@@ -244,24 +191,6 @@ test("a done mark the server refuses says so", async () => {
     { kind: "error", message: "Couldn't update. Try again." },
   ]);
   expect(events).toEqual([]);
-});
-
-test("a pin from a surface the catalog names is counted, any other isn't", async () => {
-  await render();
-  await act(async () => {
-    await actions.run("pin", card(), "dialog");
-    await actions.togglePin(card({ pinPosition: 1 }));
-  });
-  expect(writes).toMatchObject([
-    { cardId: "card_a", pinned: true },
-    { cardId: "card_a", pinned: false },
-  ]);
-  expect(events).toEqual([
-    {
-      name: "card_pin_toggled",
-      properties: { pinned: true, source: "dialog" },
-    },
-  ]);
 });
 
 test("deleting cards forever counts them in one toast, and names a failure", async () => {

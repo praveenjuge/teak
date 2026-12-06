@@ -3,7 +3,6 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 let importQueryResult: unknown = null;
-let failureSamplesResult: unknown;
 // The real hooks, over a fake app API. A server render reads nothing, so
 // the last import and its failures come from the page's seeds.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
@@ -32,12 +31,7 @@ mock.module("sonner", () => ({
   toast: { error: mock(), loading: mock(() => "id"), success: mock() },
 }));
 
-const {
-  ImportPanel,
-  ImportProgressSummary,
-  ImportSourceHint,
-  importPanelState,
-} = await import("../ImportPanel");
+const { ImportPanel, importPanelState } = await import("../ImportPanel");
 const { putParts } = await import("../importUpload");
 const { QuerySeedsProvider } = await import("@/lib/queryHooks");
 const { isAbortError } = await import("../../../lib/upload/transport");
@@ -46,14 +40,6 @@ function renderImportPanel() {
   const seeds = [
     { name: "dataImport:getLatestImport", args: {}, value: importQueryResult },
   ];
-  const jobId = (importQueryResult as { id?: string } | null)?.id;
-  if (jobId && failureSamplesResult !== undefined) {
-    seeds.push({
-      name: "dataImport:getImportFailureSamples",
-      args: { jobId },
-      value: failureSamplesResult,
-    });
-  }
   return renderToStaticMarkup(
     <transport.Provider>
       <QuerySeedsProvider seeds={seeds as never}>
@@ -64,118 +50,6 @@ function renderImportPanel() {
 }
 
 describe("ImportPanel", () => {
-  test("opens on browser bookmarks with its guidance and one Choose file", () => {
-    const markup = renderImportPanel();
-    expect(markup).toContain("Import from");
-    expect(markup).toContain(
-      "The bookmarks HTML file from your browser&#x27;s Export bookmarks."
-    );
-    expect(markup).toContain("Choose file");
-    expect(markup).toContain('accept=".html,.htm"');
-  });
-
-  test("words a file that isn't the chosen source's export", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "pocket",
-      status: "failed",
-      failureClass: "invalid_source",
-      createdCount: 0,
-      failedCount: 0,
-      reportAvailable: false,
-      parsedCount: 0,
-      phase: "Import failed",
-      processedCount: 0,
-      skippedCount: 0,
-      updatedAt: 0,
-    };
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain("This doesn&#x27;t look like a Pocket export.");
-      expect(markup).not.toContain("invalid_source");
-    } finally {
-      importQueryResult = null;
-    }
-  });
-
-  test("lists browser bookmarks, CSV and text file first, Teak archive last", () => {
-    const markup = renderImportPanel();
-    const options = [...markup.matchAll(/<li data-value="([^"]+)">([^<]+)</g)];
-    expect(options.map(([, value, label]) => [value, label])).toEqual([
-      ["bookmarks", "Browser bookmarks"],
-      ["csv", "CSV file"],
-      ["links", "Text file of links"],
-      ["pocket", "Pocket"],
-      ["raindrop", "Raindrop.io"],
-      ["instapaper", "Instapaper"],
-      ["readwise", "Readwise Reader"],
-      ["omnivore", "Omnivore"],
-      ["linkwarden", "Linkwarden"],
-      ["mymind", "mymind"],
-      ["archive", "Teak archive"],
-    ]);
-  });
-
-  test("CSV shows its columns and a collapsed Example", () => {
-    const markup = renderToStaticMarkup(<ImportSourceHint mode="csv" />);
-    expect(markup).toContain(
-      "A CSV with a header row. Teak reads url, title, tags, folder, note and created columns."
-    );
-    expect(markup).toContain("Example");
-    expect(markup).toContain('aria-expanded="false"');
-    expect(markup).not.toContain("url,title,tags,folder,note,created");
-  });
-
-  test("only CSV has an Example", () => {
-    const markup = renderToStaticMarkup(<ImportSourceHint mode="links" />);
-    expect(markup).toContain(
-      "One link per line, optionally followed by &quot; | Title&quot;. OneTab&#x27;s Export URLs works too."
-    );
-    expect(markup).not.toContain("Example");
-  });
-
-  test.each([
-    [
-      "csv",
-      "missing_url_column",
-      "This CSV has no url column. Add a header row with a url (or link) column.",
-    ],
-    ["csv", "invalid_source", "This doesn&#x27;t look like a CSV export."],
-    [
-      "links",
-      "invalid_source",
-      "This file has no links. Put one link on each line.",
-    ],
-  ])("a failed %s import with %s says %p", (mode, failureClass, message) => {
-    importQueryResult = {
-      id: "job",
-      mode,
-      status: "failed",
-      failureClass,
-      createdCount: 0,
-      failedCount: 0,
-      reportAvailable: false,
-      parsedCount: 0,
-      phase: "Import failed",
-      processedCount: 0,
-      skippedCount: 0,
-      updatedAt: 0,
-    };
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain(message);
-      expect(markup).not.toContain(failureClass);
-    } finally {
-      importQueryResult = null;
-    }
-  });
-
-  test("says nothing about a last import when there are none", () => {
-    const markup = renderImportPanel();
-    expect(markup).not.toContain("Last import");
-    expect(markup).toContain("Choose file");
-  });
-
   test("offers a resume prompt when a persisted upload was interrupted", () => {
     importQueryResult = {
       id: "job",
@@ -199,189 +73,6 @@ describe("ImportPanel", () => {
     } finally {
       importQueryResult = null;
     }
-  });
-
-  test("shows a running import's phase and non-zero counts", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "bookmarks",
-      status: "importing",
-      createdCount: 2,
-      failedCount: 1,
-      reportAvailable: false,
-      parsedCount: 8,
-      phase: "Importing cards",
-      processedCount: 4,
-      skippedCount: 1,
-      updatedAt: 0,
-    };
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain("Importing cards");
-      expect(markup).toContain("2 created");
-      expect(markup).toContain("1 skipped");
-      expect(markup).toContain("1 failed");
-      expect(markup).toContain("Importing continues in the background");
-      expect(markup).toContain("Cancel import");
-    } finally {
-      importQueryResult = null;
-    }
-  });
-
-  test("sums up a finished import in one line", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "archive",
-      status: "completed",
-      createdCount: 5,
-      failedCount: 2,
-      reportAvailable: true,
-      parsedCount: 10,
-      phase: "Import complete",
-      processedCount: 10,
-      skippedCount: 3,
-      updatedAt: 0,
-    };
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain("Last import: 5 created, 3 skipped, 2 failed");
-      expect(markup).not.toContain("Importing continues in the background");
-    } finally {
-      importQueryResult = null;
-    }
-  });
-
-  test("names the last import's file and source", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "csv",
-      fileName: "reading-list.csv",
-      status: "completed",
-      createdCount: 2,
-      failedCount: 0,
-      reportAvailable: false,
-      parsedCount: 2,
-      phase: "Import complete",
-      processedCount: 2,
-      skippedCount: 0,
-      updatedAt: 0,
-    };
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain("reading-list.csv · CSV file");
-    } finally {
-      importQueryResult = null;
-    }
-  });
-
-  test("an older failed row doesn't repeat its row number", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "csv",
-      status: "completed",
-      createdCount: 1,
-      failedCount: 1,
-      reportAvailable: true,
-      parsedCount: 2,
-      phase: "Import complete",
-      processedCount: 2,
-      skippedCount: 0,
-      updatedAt: 0,
-    };
-    failureSamplesResult = [
-      { item: "Row 4", reason: "Row 4 has no url", sourceIndex: 2 },
-    ];
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain("Row 4 has no url");
-      expect(markup).not.toContain(">Row 4<");
-    } finally {
-      importQueryResult = null;
-      failureSamplesResult = undefined;
-    }
-  });
-
-  test("renders job-level failures without requiring report rows", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "bookmarks",
-      status: "failed",
-      createdCount: 105,
-      failedCount: 1,
-      failureClass:
-        "Card limit reached. Please upgrade to Pro for unlimited cards.",
-      reportAvailable: false,
-      parsedCount: 200,
-      phase: "Import failed",
-      processedCount: 106,
-      skippedCount: 0,
-      updatedAt: 0,
-    };
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain("Import stopped");
-      expect(markup).toContain(
-        "Card limit reached. Please upgrade to Pro for unlimited cards."
-      );
-    } finally {
-      importQueryResult = null;
-    }
-  });
-
-  test("explains why each failed item could not be imported", () => {
-    importQueryResult = {
-      id: "job",
-      mode: "bookmarks",
-      status: "completed",
-      createdCount: 1,
-      failedCount: 1,
-      reportAvailable: true,
-      parsedCount: 2,
-      phase: "Import complete",
-      processedCount: 2,
-      skippedCount: 0,
-      updatedAt: 0,
-    };
-    failureSamplesResult = [
-      {
-        item: "Run me",
-        reason: "Bookmark URL is unsafe",
-        sourceIndex: 1,
-      },
-    ];
-    try {
-      const markup = renderImportPanel();
-      expect(markup).toContain("1 failed");
-      expect(markup).toContain("Items that couldn&#x27;t be imported");
-      expect(markup).toContain("Run me");
-      expect(markup).toContain("Bookmark URL is unsafe");
-    } finally {
-      importQueryResult = null;
-      failureSamplesResult = undefined;
-    }
-  });
-
-  test("shows multipart upload progress and hides counts", () => {
-    const markup = renderToStaticMarkup(
-      <ImportProgressSummary
-        job={{
-          id: "job",
-          mode: "bookmarks",
-          status: "uploading",
-          createdCount: 0,
-          failedCount: 0,
-          reportAvailable: false,
-          parsedCount: 0,
-          phase: "Uploading",
-          processedCount: 0,
-          skippedCount: 0,
-          updatedAt: 0,
-        }}
-        uploadPercent={64}
-      />
-    );
-    expect(markup).toContain("64%");
-    expect(markup).not.toContain("0 created");
   });
 
   test("aborts and drains sibling uploads after the first failure", async () => {

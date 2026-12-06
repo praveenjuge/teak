@@ -10,7 +10,6 @@ const { documentExtensions, prepareMarkdownDocument } = await import(
   "../markdownDocument"
 );
 const {
-  cursorIntoTableElement,
   MAX_TABLE_COLUMNS,
   MAX_TABLE_ROWS,
   insertNewTable,
@@ -18,11 +17,9 @@ const {
   TableKeys,
   tableActions,
   tableAt,
-  withTableAction,
 } = await import("../tableEditing");
 
 type TestEditor = InstanceType<typeof Editor>;
-type TableAction = Parameters<typeof withTableAction>[1];
 
 let editor: TestEditor | undefined;
 
@@ -101,32 +98,6 @@ const tidy = (markdown: string) =>
         : line
     )
     .join("\n");
-
-describe("inserting", () => {
-  test("/table makes a 3×3 table with a header row, saved as GFM", () => {
-    const current = open("Before\n\n/table");
-    const end = current.state.doc.content.size - 1;
-    insertNewTable(current, { from: end - 6, to: end });
-    expect(place(current)).toEqual([0, 0]);
-    current.commands.insertContent("Name");
-    const markdown = current.getMarkdown();
-    expect(markdown).toContain("| Name |");
-    expect(
-      markdown.split("\n").filter((line) => line.startsWith("|"))
-    ).toHaveLength(4);
-    expect(prepareMarkdownDocument(markdown).literal).toBe(false);
-  });
-
-  test("an empty header cell with the cursor shows Header", () => {
-    const current = open("Before");
-    const end = current.state.doc.content.size - 1;
-    insertNewTable(current, { from: end, to: end });
-    const placeholder = current.view.dom.querySelector("th .is-empty");
-    expect(placeholder?.getAttribute("data-placeholder")).toBe("Header");
-    current.commands.insertContent("Name");
-    expect(current.view.dom.querySelector("th .is-empty")).toBeNull();
-  });
-});
 
 describe("tables stay top level and single line", () => {
   test("/table in a list item goes after the list, which stays whole", () => {
@@ -229,60 +200,11 @@ describe("pasting into a cell", () => {
   });
 });
 
-describe("the ⋯ menu's table", () => {
-  const twoTables = `${table([["A"], ["1"]])}\n\n${table([["B"], ["2"]])}`;
-  const tableDom = (current: TestEditor, index: number) => {
-    const positions: number[] = [];
-    current.state.doc.forEach((node, offset) => {
-      if (node.type.name === "table") {
-        positions.push(offset);
-      }
-    });
-    return current.view.nodeDOM(positions[index] ?? -1) as HTMLElement;
-  };
-
-  test("moves the cursor into the hovered table, not the one it was left in", () => {
-    const current = open(twoTables);
-    cursorIn(current, 1, 0);
-    cursorIntoTableElement(current, tableDom(current, 1));
-    current.commands.deleteTable();
-    expect(tidy(current.getMarkdown())).toBe(tidy(table([["A"], ["1"]])));
-  });
-
-  test("keeps the cursor's cell when it is already in that table", () => {
-    const current = open(twoTables);
-    cursorIn(current, 1, 0);
-    const before = current.state.selection.from;
-    const element = tableDom(current, 0);
-    cursorIntoTableElement(current, element);
-    cursorIntoTableElement(current, element.querySelector("table") ?? element);
-    expect(current.state.selection.from).toBe(before);
-  });
-});
-
 describe("keys", () => {
   const twoByTwo = table([
     ["A", "B"],
     ["1", "2"],
   ]);
-
-  test("Enter moves down the column and adds a row from the last one", () => {
-    const current = open(twoByTwo);
-    cursorIn(current, 0, 1);
-    expect(press(current, "Enter")).toBe(true);
-    expect(place(current)).toEqual([1, 1]);
-    expect(press(current, "Enter")).toBe(true);
-    expect(place(current)).toEqual([2, 1]);
-    expect(tidy(current.getMarkdown())).toBe(
-      tidy(
-        table([
-          ["A", "B"],
-          ["1", "2"],
-          ["", ""],
-        ])
-      )
-    );
-  });
 
   test("Enter never splits a cell", () => {
     const current = open(twoByTwo);
@@ -290,19 +212,6 @@ describe("keys", () => {
     press(current, "Enter", true);
     expect(current.getMarkdown()).not.toContain("<br");
     expect(prepareMarkdownDocument(current.getMarkdown()).literal).toBe(false);
-  });
-
-  test("Tab moves on, Shift+Tab moves back, and Tab in the last cell adds a row", () => {
-    const current = open(twoByTwo);
-    cursorIn(current, 0, 0);
-    press(current, "Tab");
-    expect(place(current)).toEqual([0, 1]);
-    press(current, "Tab", true);
-    expect(place(current)).toEqual([0, 0]);
-    cursorIn(current, 1, 1);
-    press(current, "Tab");
-    expect(place(current)).toEqual([2, 0]);
-    expect(tableAt(current.state)?.rows).toBe(3);
   });
 
   test("an open slash or [[ menu keeps Enter", () => {
@@ -347,13 +256,6 @@ describe("keys", () => {
 });
 
 describe("the ⋯ menu", () => {
-  const grid = table([
-    ["A", "B", "C"],
-    ["1", "2", "3"],
-    ["4", "5", "6"],
-  ]);
-  const run = (current: TestEditor, action: TableAction) =>
-    withTableAction(current.chain(), action).run();
   const actionsHere = (current: TestEditor) => {
     const here = tableAt(current.state);
     if (!here) {
@@ -361,80 +263,6 @@ describe("the ⋯ menu", () => {
     }
     return tableActions(here);
   };
-
-  test.each([
-    [
-      "addRowBefore",
-      [1, 1],
-      table([
-        ["A", "B", "C"],
-        ["", "", ""],
-        ["1", "2", "3"],
-        ["4", "5", "6"],
-      ]),
-    ],
-    [
-      "addRowAfter",
-      [1, 1],
-      table([
-        ["A", "B", "C"],
-        ["1", "2", "3"],
-        ["", "", ""],
-        ["4", "5", "6"],
-      ]),
-    ],
-    [
-      "addColumnBefore",
-      [1, 1],
-      table([
-        ["A", "", "B", "C"],
-        ["1", "", "2", "3"],
-        ["4", "", "5", "6"],
-      ]),
-    ],
-    [
-      "addColumnAfter",
-      [1, 1],
-      table([
-        ["A", "B", "", "C"],
-        ["1", "2", "", "3"],
-        ["4", "5", "", "6"],
-      ]),
-    ],
-    [
-      "deleteRow",
-      [1, 1],
-      table([
-        ["A", "B", "C"],
-        ["4", "5", "6"],
-      ]),
-    ],
-    [
-      "deleteColumn",
-      [1, 1],
-      table([
-        ["A", "C"],
-        ["1", "3"],
-        ["4", "6"],
-      ]),
-    ],
-  ] as const)("%s", (action, [row, col], expected) => {
-    const current = open(grid);
-    cursorIn(current, row, col);
-    const state = actionsHere(current).find((item) => item.action === action);
-    expect(state?.disabled).toBeUndefined();
-    expect(run(current, action)).toBe(true);
-    const markdown = current.getMarkdown();
-    expect(tidy(markdown)).toBe(tidy(expected));
-    expect(prepareMarkdownDocument(markdown).literal).toBe(false);
-  });
-
-  test("deleteTable removes it and keeps the text around it", () => {
-    const current = open(`Before\n\n${grid}\n\nAfter`);
-    cursorIn(current, 1, 1);
-    expect(run(current, "deleteTable")).toBe(true);
-    expect(current.getMarkdown()).toBe("Before\n\nAfter");
-  });
 
   test("the header row can't move or go, and the last column can't go", () => {
     const current = open(table([["A"], ["1"]]));

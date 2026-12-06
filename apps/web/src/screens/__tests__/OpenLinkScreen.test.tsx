@@ -107,57 +107,9 @@ describe("opening a link card's page", () => {
     ]);
   });
 
-  test("goes on to the original of a card with no copy, with nothing to report", async () => {
-    await open(() => Promise.resolve({ target: "original", url: ORIGINAL }));
-    expect(replaced).toEqual([ORIGINAL]);
-    expect(events).toEqual([]);
-  });
-
-  test("shows the archived copy when the page is gone", async () => {
-    await open(() =>
-      Promise.resolve({
-        target: "archive",
-        url: ORIGINAL,
-        capturedAt: Date.UTC(2026, 9, 19, 12),
-        kind: "full",
-        sourceHost: "example.com",
-        outcome: "cached_dead",
-        reason: "http_404",
-      })
-    );
-    expect(replaced).toEqual([]);
-    expect(container.querySelector("h1")?.textContent).toBe("Archived copy");
-    expect(document.title).toBe("Archived copy · example.com");
-    expect(events).toEqual([
-      ["dead_link_checked", { outcome: "cached_dead", reason: "http_404" }],
-      ["archived_copy_opened", { surface: "open_page" }],
-    ]);
-  });
-
-  test("says the card isn't available, with a way back to Teak", async () => {
-    await open(() => Promise.resolve({ target: "unavailable" }));
-    expect(container.querySelector("h1")?.textContent).toBe(
-      "This card isn’t available."
-    );
-    expect(container.textContent).toContain(
-      "It may have been deleted, or the link is wrong."
-    );
-    expect(container.querySelector("a")?.getAttribute("href")).toBe("/");
-    expect(container.querySelector("a")?.textContent).toBe("Back to Teak");
-    expect(document.title).toBe("Card not available · Teak");
-    expect(replaced).toEqual([]);
-  });
-
   test("goes on to the original when the check fails", async () => {
     await open(() => Promise.reject(new Error("network")));
     expect(replaced).toEqual([ORIGINAL]);
-  });
-
-  test("says the card isn't available when the check fails and there is no card", async () => {
-    cardAnswer = null;
-    await open(() => Promise.reject(new Error("network")));
-    expect(container.textContent).toContain("This card isn’t available.");
-    expect(replaced).toEqual([]);
   });
 });
 

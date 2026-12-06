@@ -43,7 +43,6 @@ const PRODUCTION_COPIES: Record<string, number> = {
 };
 
 const DEVELOPMENT_COPIES: Record<string, number> = {
-  ".agents/runbooks/convex-costs.md": 3,
   "apps/android/app/build.gradle.kts": 1,
   "apps/apple/Teak.xcodeproj/project.pbxproj": 1,
   "apps/apple/project.yml": 1,

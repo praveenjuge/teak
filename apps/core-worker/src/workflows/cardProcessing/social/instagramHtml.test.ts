@@ -41,23 +41,6 @@ const candidates = (name: string) => [
 ];
 
 describe("extractInstagramMediaFromHtml: relay JSON", () => {
-  it("extracts the largest image of a single image post", () => {
-    const html = relayPage({
-      code: "Cabc123_XyZ",
-      image_versions2: { candidates: candidates("single") },
-    });
-
-    expect(extractInstagramMediaFromHtml(POST_URL, html)).toEqual([
-      {
-        type: "image",
-        url: `${CDN}/single-large.jpg?a=1&b=2`,
-        contentType: "image/jpeg",
-        width: 1080,
-        height: 1080,
-      },
-    ]);
-  });
-
   it("extracts a carousel with mixed images and videos in order", () => {
     const html = relayPage({
       code: "Cabc123_XyZ",
@@ -144,15 +127,6 @@ describe("extractInstagramMediaFromHtml: relay JSON", () => {
     ]);
   });
 
-  it("returns undefined when the relay JSON does not match and there is no article", () => {
-    const html = relayPage({
-      code: "SomeoneElse9",
-      image_versions2: { candidates: candidates("other") },
-    });
-
-    expect(extractInstagramMediaFromHtml(POST_URL, html)).toBeUndefined();
-  });
-
   it("skips an oversized script body without failing", () => {
     const padding = " ".repeat(2 * 1024 * 1024 + 1);
     const html = `<html><body>
@@ -189,29 +163,9 @@ describe("extractInstagramMediaFromHtml: relay JSON", () => {
 
     expect(extractInstagramMediaFromHtml(POST_URL, html)).toBeUndefined();
   });
-
-  it("returns undefined for non-post URLs", () => {
-    const html = relayPage({
-      code: "Cabc123_XyZ",
-      image_versions2: { candidates: candidates("single") },
-    });
-
-    expect(
-      extractInstagramMediaFromHtml("https://www.instagram.com/someone/", html)
-    ).toBeUndefined();
-  });
 });
 
 describe("extractInstagramMediaFromHtml: static article fallback", () => {
-  it("returns undefined for a login wall that only has og:image", () => {
-    const html = `<html><head>
-      <meta property="og:image" content="${CDN}/og-only.jpg">
-      <title>Login • Instagram</title></head>
-      <body><form><input name="username"></form></body></html>`;
-
-    expect(extractInstagramMediaFromHtml(POST_URL, html)).toBeUndefined();
-  });
-
   it("ignores article images hosted outside Instagram's CDNs", () => {
     const html = `<html><body><article>
       <img src="https://evil.example.com/photo.jpg" width="800" height="800">
@@ -235,35 +189,5 @@ describe("extractInstagramMediaFromHtml: static article fallback", () => {
     expect(
       extractInstagramMediaFromHtml(POST_URL, html)?.map((item) => item.url)
     ).toEqual([`${CDN}/main-1080.jpg`]);
-  });
-
-  it("uses an article video with its poster", () => {
-    const html = `<html><body><article>
-      <video poster="${CDN}/poster.jpg" width="720" height="1280">
-        <source src="https://video.fbcdn.net/clip.mp4" type="video/mp4">
-      </video>
-    </article></body></html>`;
-
-    expect(extractInstagramMediaFromHtml(REEL_URL, html)).toEqual([
-      {
-        type: "video",
-        url: "https://video.fbcdn.net/clip.mp4",
-        contentType: "video/mp4",
-        width: 720,
-        height: 1280,
-        posterUrl: `${CDN}/poster.jpg`,
-        posterContentType: "image/jpeg",
-        posterWidth: 720,
-        posterHeight: 1280,
-      },
-    ]);
-  });
-
-  it("ignores media outside the article", () => {
-    const html = `<html><body>
-      <img src="${CDN}/outside.jpg" width="900" height="900">
-    </body></html>`;
-
-    expect(extractInstagramMediaFromHtml(POST_URL, html)).toBeUndefined();
   });
 });

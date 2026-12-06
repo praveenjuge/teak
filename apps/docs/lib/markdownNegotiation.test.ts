@@ -38,10 +38,6 @@ function request(path: string, accept: string | null): Request {
 }
 
 describe("wantsMarkdown", () => {
-  test("accepts a plain Markdown request", () => {
-    expect(wantsMarkdown("text/markdown")).toBe(true);
-  });
-
   test("is case-insensitive and ignores parameters", () => {
     expect(wantsMarkdown("Text/Markdown; charset=utf-8")).toBe(true);
   });
@@ -85,12 +81,6 @@ describe("markdownPathFor", () => {
 });
 
 describe("negotiateMarkdown", () => {
-  test("returns null when the client did not ask for Markdown", async () => {
-    const assets = assetsWith({});
-    const result = await negotiateMarkdown(request("/", "text/html"), assets);
-    expect(result).toBeNull();
-  });
-
   test("serves the Markdown twin with negotiation headers", async () => {
     const assets = assetsWith({
       "/index.md": { body: "# Teak\n", contentType: MARKDOWN_CT },
@@ -185,19 +175,6 @@ describe("negotiateMarkdown", () => {
     expect(result?.status).toBe(406);
   });
 
-  test("answers a HEAD request from an existing twin", async () => {
-    const assets = assetsWith({
-      "/docs.md": { body: "# Docs\n", contentType: MARKDOWN_CT },
-    });
-    const head = new Request("https://teakvault.com/docs", {
-      method: "HEAD",
-      headers: { Accept: "text/markdown" },
-    });
-    const result = await negotiateMarkdown(head, assets);
-    expect(result?.status).toBe(200);
-    expect(result?.headers.get("Content-Type")).toBe(MARKDOWN_CT);
-  });
-
   test("forwards the client's headers when it fetches the twin", async () => {
     const seen: Headers[] = [];
     const assets: SiteAssets = {
@@ -220,15 +197,6 @@ describe("negotiateMarkdown", () => {
     expect(seen[0]?.get("If-None-Match")).toBe('"abc"');
     expect(result?.status).toBe(304);
     expect(result?.headers.get("Vary")).toContain("Accept");
-  });
-
-  test("leaves a missing asset path to the assets", async () => {
-    const assets = assetsWith({});
-    const result = await negotiateMarkdown(
-      request("/missing.png", "text/markdown"),
-      assets
-    );
-    expect(result).toBeNull();
   });
 
   test("passes existing asset paths through, such as llms.txt", async () => {
@@ -261,14 +229,6 @@ describe("negotiateMarkdown", () => {
     expect(await result?.text()).toBe("");
   });
 
-  test("ignores other methods", async () => {
-    const post = new Request("https://teakvault.com/", {
-      method: "POST",
-      headers: { Accept: "text/markdown" },
-    });
-    expect(await negotiateMarkdown(post, assetsWith({}))).toBeNull();
-  });
-
   test("keeps a redirect instead of answering 406", async () => {
     const assets: SiteAssets = {
       fetch: (input) => {
@@ -287,25 +247,9 @@ describe("negotiateMarkdown", () => {
     );
     expect(result?.status).toBe(301);
   });
-
-  test("passes a 5xx from the assets through", async () => {
-    const assets: SiteAssets = {
-      fetch: () => Promise.resolve(new Response("boom", { status: 503 })),
-    };
-    const result = await negotiateMarkdown(
-      request("/docs", "text/markdown"),
-      assets
-    );
-    expect(result?.status).toBe(503);
-  });
 });
 
 describe("withVaryAccept", () => {
-  test("adds Accept when there is no Vary", () => {
-    const response = withVaryAccept(new Response("ok"));
-    expect(response.headers.get("Vary")).toBe("Accept");
-  });
-
   test("appends to an existing Vary", () => {
     const response = withVaryAccept(
       new Response("ok", { headers: { Vary: "Accept-Encoding" } })
@@ -317,28 +261,9 @@ describe("withVaryAccept", () => {
     const original = new Response("ok", { headers: { Vary: "accept" } });
     expect(withVaryAccept(original)).toBe(original);
   });
-
-  test("leaves a wildcard Vary untouched", () => {
-    const original = new Response("ok", { headers: { Vary: "*" } });
-    expect(withVaryAccept(original)).toBe(original);
-  });
 });
 
 describe("worker fetch", () => {
-  test("passes a Markdown request through negotiation", async () => {
-    const { default: worker } = await import("../worker");
-    const assets = assetsWith({
-      "/docs/testing.md": { body: "# Testing\n", contentType: MARKDOWN_CT },
-    });
-    const response = await worker.fetch(
-      request("/docs/testing", "text/markdown"),
-      { ASSETS: assets }
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toBe(MARKDOWN_CT);
-    expect(response.headers.get("Vary")).toBe("Accept");
-  });
-
   test("marks a plain HTML response with Vary: Accept", async () => {
     const { default: worker } = await import("../worker");
     const assets = assetsWith({

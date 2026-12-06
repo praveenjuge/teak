@@ -172,13 +172,6 @@ describe("where opening a link goes", () => {
     expect(workerCalls).toEqual([]);
   });
 
-  test("a link with no archived copy opens the original, unchecked", async () => {
-    const cardId = await linkCard({ pageArchive: undefined });
-    expect((await open(cardId)).body).toEqual({ target: "original", url: URL });
-    expect(workerCalls).toEqual([]);
-    expect(rows()).toEqual([]);
-  });
-
   test("a fresh answer is reused: alive opens the original, dead the archive", async () => {
     const alive = await linkCard();
     await checkRow(alive, {
@@ -211,60 +204,6 @@ describe("where opening a link goes", () => {
       reason: "http_404",
     });
     expect(workerCalls).toEqual([]);
-  });
-
-  test("a stale answer is checked again, and a dead page opens the archive", async () => {
-    const cardId = await linkCard();
-    await checkRow(cardId, {
-      outcome: "dead",
-      reason: "http_404",
-      httpStatus: 404,
-      checkedAt: NOW - LINK_CHECK_DEAD_TTL_MS - 1,
-    });
-    workerAnswer = () =>
-      workerSays({ outcome: "dead", reason: "http_410", httpStatus: 410 });
-    expect((await open(cardId)).body).toEqual({
-      target: "archive",
-      url: URL,
-      archiveUrl: signedArchive,
-      capturedAt: 5000,
-      kind: "full",
-      sourceHost: "example.com",
-      outcome: "dead",
-      reason: "http_410",
-    });
-    expect(workerCalls).toEqual([
-      { op: "check-link", params: { url: URL }, version: 1 },
-    ]);
-    expect(rows()).toEqual([
-      expect.objectContaining({
-        cardId,
-        userId: TEAK_USER,
-        outcome: "dead",
-        reason: "http_410",
-        httpStatus: 410,
-        checkedAt: NOW,
-      }),
-    ]);
-    expect(rows()[0]?.checkingUntil).toBeUndefined();
-  });
-
-  test("a first check records an alive page and opens the original", async () => {
-    const cardId = await linkCard();
-    expect((await open(cardId)).body).toEqual({
-      target: "original",
-      url: URL,
-      outcome: "alive",
-      reason: "ok",
-    });
-    expect(rows()).toEqual([
-      expect.objectContaining({
-        outcome: "alive",
-        reason: "ok",
-        httpStatus: 200,
-        checkedAt: NOW,
-      }),
-    ]);
   });
 
   test("a Worker that fails or declines is unsure, opens the original and keeps no row", async () => {

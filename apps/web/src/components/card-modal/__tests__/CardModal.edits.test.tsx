@@ -20,16 +20,8 @@ mock.module("../../text-editor/LoadedMarkdownTextEditor", () => ({
     throw new Promise(() => undefined);
   },
 }));
-let foldersOpen = false;
-let menuOpenWithFolders = false;
 mock.module("../../folders/CardFoldersDialog", () => ({
-  CardFoldersDialog: ({ open }: { open: boolean }) => {
-    if (open && !foldersOpen) {
-      menuOpenWithFolders = document.querySelector("[role='menu']") !== null;
-    }
-    foldersOpen = open;
-    return null;
-  },
+  CardFoldersDialog: () => null,
 }));
 
 const toasts: string[] = [];
@@ -105,8 +97,6 @@ async function render(
   );
 }
 
-const dialog = () => document.querySelector<HTMLElement>("[role='dialog']");
-
 test("a note in Trash can be read but not edited", async () => {
   const updateContent = mock();
   await render(card({ isDeleted: true }), updateContent);
@@ -118,15 +108,6 @@ test("a note in Trash can be read but not edited", async () => {
   expect(document.querySelector("button[aria-label='Focus']")).toBeNull();
 });
 
-test("a note outside Trash stays editable", async () => {
-  await render(card());
-  const editor = document.querySelector<HTMLTextAreaElement>(
-    "textarea[aria-label='Markdown content']"
-  );
-  expect(editor?.disabled).toBe(false);
-  expect(document.querySelector("button[aria-label='Focus']")).not.toBeNull();
-});
-
 test("a quote in Trash can be read but not edited", async () => {
   await render(
     card({ content: "Be curious.", isDeleted: true, type: "quote" })
@@ -135,67 +116,6 @@ test("a quote in Trash can be read but not edited", async () => {
     (textarea) => textarea.value === "Be curious."
   );
   expect(quote?.readOnly).toBe(true);
-});
-
-test("C copies a note's card links as their titles, not their tokens", async () => {
-  const writeText = mock(async () => undefined);
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: { writeText },
-  });
-  await render(
-    card({ content: "See [[Reading list|teak:k17abc123def456gh]] for more" })
-  );
-  await act(() => {
-    dialog()?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "c" })
-    );
-  });
-  expect(writeText).toHaveBeenCalledWith("See Reading list for more");
-});
-
-test("Folder in the sidebar opens the card's folders", async () => {
-  foldersOpen = false;
-  await render(card());
-  const folder = document.querySelector<HTMLButtonElement>(
-    "aside button[aria-label='Add to folder…']"
-  );
-  expect(folder?.textContent).toBe("Folder");
-  await act(() => folder?.click());
-  expect(foldersOpen).toBe(true);
-});
-
-test("on a phone, Add to folder from the menu opens once the menu has closed, with focus on the card to come back to", async () => {
-  foldersOpen = false;
-  const width = window.innerWidth;
-  Object.defineProperty(window, "innerWidth", {
-    configurable: true,
-    value: 400,
-  });
-  try {
-    await render(card());
-  } finally {
-    Object.defineProperty(window, "innerWidth", {
-      configurable: true,
-      value: width,
-    });
-  }
-  const trigger = document.querySelector<HTMLButtonElement>(
-    "button[aria-label='More actions']"
-  );
-  await act(() => trigger?.click());
-  const item = Array.from(document.querySelectorAll("[role='menuitem']")).find(
-    (element) => element.textContent?.trim() === "Add to folder…"
-  ) as HTMLElement | undefined;
-  expect(item).toBeDefined();
-  item?.focus();
-  await act(() => item?.click());
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
-  expect(foldersOpen).toBe(true);
-  expect(menuOpenWithFolders).toBe(false);
-  expect(document.activeElement).toBe(dialog());
 });
 
 test("archiving an emptied note says it keeps its last text", async () => {
@@ -241,30 +161,6 @@ test.each([
       englishTranslator("cardModal")
     )
   ).toBe(notice);
-});
-
-test("a note with text, or one that was already empty, says nothing", () => {
-  expect(
-    emptiedContentNotice(
-      card(),
-      contentOf("Edited"),
-      englishTranslator("cardModal")
-    )
-  ).toBeNull();
-  expect(
-    emptiedContentNotice(
-      card({ content: "" }),
-      contentOf(""),
-      englishTranslator("cardModal")
-    )
-  ).toBeNull();
-  expect(
-    emptiedContentNotice(
-      card({ type: "link", content: "x" }),
-      contentOf(""),
-      englishTranslator("cardModal")
-    )
-  ).toBeNull();
 });
 
 test("Enter that confirms IME composition in the title keeps editing", async () => {

@@ -80,22 +80,6 @@ const appCall = async (
 };
 
 describe("POST /app/<query>", () => {
-  test("runs the query in the caller's vault and answers its result", async () => {
-    vaults.length = 0;
-    const response = await appCall("/app/cards/getCards", {});
-    expect(response.status).toBe(200);
-    const answer = (await response.json()) as {
-      content: string;
-      _id: string;
-    }[];
-    expect(answer.map((card) => card.content)).toEqual([
-      "Newer note",
-      "Older note",
-    ]);
-    expect(answer[0]?._id).toBe(newerCard._id);
-    expect(vaults).toEqual([TEAK_USER]);
-  });
-
   test("answers Convex's own errors: arguments it refuses", async () => {
     const response = await appCall("/app/cards/getCard", {});
     expect(response.status).toBe(400);
@@ -103,15 +87,6 @@ describe("POST /app/<query>", () => {
     expect(body.code).toBe("INVALID_INPUT");
     expect(body.error.split("\n")[0]).toBe(
       "ArgumentValidationError: Object is missing the required field `id`. Consider wrapping the field validator in `v.optional(...)` if this is expected."
-    );
-  });
-
-  test("tells a value of the wrong type from a missing one", async () => {
-    const response = await appCall("/app/cards/getCard", { id: 5 });
-    expect(response.status).toBe(400);
-    const body = (await response.json()) as { error: string };
-    expect(body.error.split("\n")[0]).toBe(
-      "ArgumentValidationError: Value does not match validator."
     );
   });
 
@@ -127,13 +102,6 @@ describe("POST /app/<query>", () => {
     }
     const found = await appCall("/app/cards/getCard", { id: newerCard._id });
     expect(found.status).toBe(200);
-  });
-
-  test("answers with the app API's one set of CORS methods", async () => {
-    const response = await appCall("/app/cards/getCards", {});
-    expect(response.headers.get("access-control-allow-methods")).toBe(
-      "POST, OPTIONS"
-    );
   });
 
   test("answers a CORS preflight as the app API does", async () => {

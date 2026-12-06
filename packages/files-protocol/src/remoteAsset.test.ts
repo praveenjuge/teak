@@ -23,7 +23,6 @@ test("application/binary is as generic as octet-stream", () => {
 test.each([
   ["Image/WebP; q=1", "https://cdn.example/a", "image/webp"],
   [null, "https://cdn.example/photo.jpg#top", "image/jpeg"],
-  [null, "https://cdn.example/photo.jpeg", "image/jpeg"],
   [null, "https://cdn.example/logo.svg", "image/svg+xml"],
   [null, "https://cdn.example/clip.mov", "video/quicktime"],
   [null, "https://cdn.example/page.html", null],

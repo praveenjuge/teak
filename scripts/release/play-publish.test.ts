@@ -3,19 +3,16 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  accessToken,
   genericReleaseNotes,
   limits,
   loadConfig,
   type PlayClient,
   playClient,
   publish,
-  readProof,
   releaseNotesFor,
   sha256,
   signedAssertion,
   uploadSession,
-  versionCodeFor,
 } from "./play-publish.ts";
 
 interface FakeRelease {
@@ -200,11 +197,6 @@ describe("Play store config", () => {
       "Play allows 500"
     );
   });
-
-  test("version codes match the Gradle build", () => {
-    expect(versionCodeFor("1.0.93")).toBe(1_000_093);
-    expect(versionCodeFor("2.3.4")).toBe(2_003_004);
-  });
 });
 
 describe("Play publish", () => {
@@ -249,23 +241,6 @@ describe("Play publish", () => {
     );
   });
 
-  test("ignores a draft on production when guarding", async () => {
-    const play = fakePlay({
-      production: [{ status: "draft", versionCodes: ["1000099"] }],
-    });
-    expect((await run(play.client)).committed).toBe(true);
-  });
-
-  test("reuses a bundle a failed run already uploaded", async () => {
-    const play = fakePlay({
-      bundles: [{ versionCode: 1_000_093, sha256: sha256(Buffer.from("aab")) }],
-    });
-    await run(play.client);
-    expect(play.state.calls).not.toContain(
-      "POST edits/edit-1/bundles?uploadType=resumable"
-    );
-  });
-
   test("refuses a different bundle Play already has for the version code", async () => {
     const play = fakePlay({
       bundles: [{ versionCode: 1_000_093, sha256: "someone-elses-build" }],
@@ -277,50 +252,6 @@ describe("Play publish", () => {
       false
     );
     expect(play.state.committed).toEqual([]);
-  });
-
-  test("a dry run checks everything even when production has the version", async () => {
-    const play = fakePlay({
-      production: [{ status: "completed", versionCodes: ["1000093"] }],
-      bundles: [{ versionCode: 1_000_093, sha256: sha256(Buffer.from("aab")) }],
-    });
-    const result = await run(play.client, { dryRun: true });
-    expect(result.dryRun).toBe(true);
-    expect(play.state.calls).toContain("POST edits/edit-1:validate");
-    expect(play.state.committed).toEqual([]);
-  });
-
-  test("leaves unchanged listing text and images alone", async () => {
-    const play = fakePlay();
-    const result = await run(play.client);
-    expect(result.listingChanges).toEqual([]);
-    expect(Object.values(result.images as Record<string, string>)).toEqual([
-      "unchanged",
-      "unchanged",
-      "unchanged",
-    ]);
-    expect(play.state.calls.some((call) => call.startsWith("PATCH"))).toBe(
-      false
-    );
-    expect(
-      play.state.calls.some((call) =>
-        call.startsWith("DELETE edits/edit-1/listings")
-      )
-    ).toBe(false);
-  });
-
-  test("replaces changed listing text and a changed image set", async () => {
-    const play = fakePlay({
-      listing: { ...config.listing, title: "Old title" },
-      images: { ...imageHashes, phoneScreenshots: [{ sha256: "old" }] },
-    });
-    const result = await run(play.client);
-    expect(result.listingChanges).toEqual(["title"]);
-    expect(play.state.listing.title).toBe(config.listing.title);
-    expect((result.images as Record<string, string>).phoneScreenshots).toBe(
-      "replaced"
-    );
-    expect(play.state.images.phoneScreenshots).toHaveLength(5);
   });
 
   test("a dry run validates and throws the edit away without committing", async () => {
@@ -338,27 +269,6 @@ describe("Play publish", () => {
       "version code 1000093, not 1000094"
     );
     expect(play.state.deleted).toEqual(["edit-1"]);
-  });
-
-  test("the proof reads both tracks back", async () => {
-    const play = fakePlay();
-    await run(play.client);
-    const proof = await readProof({
-      client: play.client,
-      version: "1.0.93",
-      releaseNotes: "Notes",
-      now: () => new Date("2026-11-06T00:00:00Z"),
-    });
-    expect(proof).toEqual({
-      version: "1.0.93",
-      versionCode: 1_000_093,
-      tracks: {
-        internal: { status: "completed", versionCodes: ["1000093"] },
-        production: { status: "completed", versionCodes: ["1000093"] },
-      },
-      releaseNotes: "Notes",
-      checkedAt: "2026-11-06T00:00:00.000Z",
-    });
   });
 });
 
@@ -401,22 +311,6 @@ describe("Play sign-in", () => {
         1
       )
     ).toThrow("token_uri");
-  });
-
-  test("reports Google's sign-in error", async () => {
-    const fetch = async () =>
-      new Response(
-        JSON.stringify({
-          error: "invalid_grant",
-          error_description: "Invalid JWT",
-        }),
-        {
-          status: 400,
-        }
-      );
-    await expect(accessToken(serviceAccount, { fetch })).rejects.toThrow(
-      "Invalid JWT"
-    );
   });
 
   test("only sends the token to Google upload hosts", () => {

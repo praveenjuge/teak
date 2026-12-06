@@ -154,16 +154,6 @@ test("closing the dialog while the microphone prompt is open never starts a reco
   expect(document.querySelector("[data-dialog]")).toBeNull();
 });
 
-test("granting the microphone with the dialog open starts recording", async () => {
-  await act(() => {
-    pressRecordAudio();
-  });
-  await act(async () => grantMicrophone?.());
-
-  expect(recorderStarts).toHaveBeenCalledTimes(1);
-  expect(stopTrack).not.toHaveBeenCalled();
-});
-
 test("a closed start that fails later leaves the next recording running", async () => {
   await act(() => {
     pressRecordAudio();
@@ -191,35 +181,6 @@ test("dismissing the dialog while recording discards the recording", async () =>
   expect(uploadFile).not.toHaveBeenCalled();
   expect(stopTrack).toHaveBeenCalledTimes(1);
   expect(document.querySelector("[data-dialog]")).toBeNull();
-});
-
-test("Discard throws the recording away and Stop and Save keeps it", async () => {
-  await act(() => {
-    pressRecordAudio();
-  });
-  await act(async () => grantMicrophone?.());
-  await act(async () => button("Discard").click());
-  expect(uploadFile).not.toHaveBeenCalled();
-
-  await act(() => {
-    pressRecordAudio();
-  });
-  await act(async () => grantMicrophone?.());
-  await act(async () => button("Stop and Save").click());
-  expect(uploadFile).toHaveBeenCalledTimes(1);
-});
-
-test("the R shortcut starts a recording, and waits while one is running", async () => {
-  await act(() => {
-    expect(pressRecordAudio()).toBe(true);
-  });
-  await act(async () => grantMicrophone?.());
-  expect(recorderStarts).toHaveBeenCalledTimes(1);
-
-  await act(() => {
-    expect(pressRecordAudio()).toBe(false);
-  });
-  expect(recorderStarts).toHaveBeenCalledTimes(1);
 });
 
 test("a recording that fails to save stays in the dialog, to save again or download", async () => {

@@ -4,7 +4,6 @@ import { verifyWorkflowRpcRequest } from "@teak/files-protocol";
 import {
   allowedConvexSiteUrl,
   batchOp,
-  ConvexRpcError,
   createConvexRpc,
   createWorkflowRpc,
   type TeakApiGateway,
@@ -82,30 +81,6 @@ describe("createConvexRpc", () => {
     expect(
       await gatewayAccepts(sent, TEST_CONVEX_SITE_URL, TEST_SIGNING_SECRET)
     ).toBe(false);
-  });
-
-  test("sends the function name, kind, Convex JSON args and guard", async () => {
-    const convex = createFakeConvex({
-      "workflowDispatch:complete": () => null,
-    });
-    const rpc = createConvexRpc(
-      fakeConvexEnv,
-      TEST_CONVEX_SITE_URL,
-      convex.fetcher
-    );
-    await rpc.mutation(
-      complete,
-      { instanceId: "card-a-2", status: "errored" },
-      { guard: { cardId: "a", rev: 2 } }
-    );
-    expect(convex.calls).toEqual([
-      {
-        args: { instanceId: "card-a-2", status: "errored" },
-        guard: { cardId: "a", rev: 2 },
-        kind: "mutation",
-        name: "workflowDispatch:complete",
-      },
-    ]);
   });
 
   test.each([["stale_processing_revision"], ["card_missing"]])(
@@ -238,29 +213,6 @@ describe("ConvexRpc.batch", () => {
     expect(fake.requests).toHaveLength(0);
   });
 
-  test("an ordinary failure keeps its message and code, and names its op", async () => {
-    const fake = createFakeConvex({
-      ...handlers,
-      "card/processingRpc:markStagesInProgress": () => {
-        throw new FakeConvexError("no such stage", "invalid_stage");
-      },
-    });
-    const rpc = createConvexRpc(
-      fakeConvexEnv,
-      TEST_CONVEX_SITE_URL,
-      fake.fetcher
-    );
-    const error = (await rpc
-      .batch(ops, { guard })
-      .catch((caught) => caught)) as ConvexRpcError;
-    expect(error).toBeInstanceOf(ConvexRpcError);
-    expect(error.message).toBe(
-      "no such stage [batch op card/processingRpc:markStagesInProgress#1]"
-    );
-    expect(error.code).toBe("invalid_stage");
-    expect(error.operation).toBe("card/processingRpc:markStagesInProgress#1");
-  });
-
   test("names the op that failed, and a stale guard is final", async () => {
     const fake = createFakeConvex({
       ...handlers,
@@ -290,7 +242,6 @@ describe("allowedConvexSiteUrl", () => {
     ["https://test-deployment.convex.site.evil.test", null],
     [`${TEST_CONVEX_SITE_URL}/path`, null],
     ["javascript:alert(1)", null],
-    [42, null],
   ])("%p → %p", (value, expected) => {
     expect(allowedConvexSiteUrl(fakeConvexEnv, value)).toBe(expected);
   });

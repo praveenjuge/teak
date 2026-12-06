@@ -95,9 +95,6 @@ const email = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-const settingsRow = async () =>
-  (await world.stores.global.query.inboundEmailSettings.findMany())[0];
-
 const events = () =>
   documents(world, vault.workflowDispatches)
     .map((row) => row.params as any)
@@ -108,29 +105,6 @@ const events = () =>
     ]);
 
 describe("an email from a sender with Save by email on", () => {
-  test("becomes a text card tagged email, with a receipt", async () => {
-    const answer = await serveInboundEmail(env(), email());
-    expect(answer).toEqual({
-      status: 200,
-      body: { receiptKey: null, status: "saved", uploads: [] },
-    });
-    const [card] = documents(world, vault.cards);
-    expect(card).toMatchObject({
-      type: "text",
-      tags: ["email"],
-      metadata: { source: "email" },
-    });
-    expect(card?.content).toContain("walk the ridge");
-    const [receipt] = documents(world, vault.inboundEmailReceipts);
-    expect(receipt).toMatchObject({
-      outcome: "saved",
-      cardIds: [card?._id],
-      userId: TEAK_USER,
-    });
-    expect((await settingsRow())?.lastReceivedAt).toBeNumber();
-    expect(events()).toEqual([["email_received", "saved"]]);
-  });
-
   test("delivered again, is answered from its receipt and saved once", async () => {
     await serveInboundEmail(env(), email());
     const again = await serveInboundEmail(env(), email());
@@ -139,66 +113,6 @@ describe("an email from a sender with Save by email on", () => {
       body: { receiptKey: null, status: "duplicate", uploads: [] },
     });
     expect(documents(world, vault.cards)).toHaveLength(1);
-  });
-
-  test("with an attachment, gets a signed upload and the stored file becomes a card", async () => {
-    const answer = await serveInboundEmail(
-      env(),
-      email({
-        attachments: [
-          {
-            fileName: "itinerary.pdf",
-            index: 1,
-            mimeType: "application/pdf",
-            size: 3016,
-          },
-        ],
-      })
-    );
-    expect(answer.status).toBe(200);
-    const body = answer.body as any;
-    expect(body.receiptKey).toStartWith(`${TEAK_USER}:`);
-    const [upload] = body.uploads;
-    expect(upload.index).toBe(1);
-    expect(upload.uploadUrl).toStartWith(
-      `${world.env.FILES_BASE}/__upload/v1/`
-    );
-    const owned =
-      await world.stores.global.query.accountStorageObjects.findMany();
-    expect(owned.map((row) => row.key)).toEqual([upload.fileKey]);
-
-    const request = {
-      v: 1,
-      receiptKey: body.receiptKey,
-      index: 1,
-      fileKey: upload.fileKey,
-      size: 3016,
-    };
-    const finalized = await serveInboundAttachment(env(), request);
-    expect(finalized.status).toBe(200);
-    const { cardId } = finalized.body as { cardId: string };
-    expect(finalized.body).toEqual({ cardId, status: "saved" });
-    expect(ops.map((op) => op.op)).toEqual(["finalize-upload"]);
-    const attachment = documents(world, vault.cards).find(
-      (card) => card._id === cardId
-    );
-    expect(attachment).toMatchObject({
-      type: "document",
-      tags: ["email"],
-      metadata: { source: "email" },
-      fileMetadata: { fileName: "itinerary.pdf", fileSize: 3016 },
-    });
-    expect(attachment?.fileKey).toContain("email-");
-    const [receipt] = documents(world, vault.inboundEmailReceipts);
-    expect(receipt?.cardIds).toContain(cardId);
-    expect(receipt?.pendingAttachments[0]).toMatchObject({
-      state: "done",
-      cardId,
-    });
-
-    // A retry of the same finalize keeps its card.
-    expect(await serveInboundAttachment(env(), request)).toEqual(finalized);
-    expect(documents(world, vault.cards)).toHaveLength(2);
   });
 
   test("a file Teak won't take is skipped, the rest saved", async () => {

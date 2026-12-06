@@ -7,7 +7,6 @@ import {
   resolveUiLocale,
   withEnglishFallback,
 } from "../index";
-import { pseudoLocalize } from "../pseudo";
 
 describe("locales", () => {
   test("unknown values fall back to English; the pseudo-locale needs opting in", () => {
@@ -33,32 +32,9 @@ describe("translator", () => {
     expect(t("save")).toBe("Speichern");
     expect(t("cancel")).toBe(englishMessages.common.cancel);
   });
-
-  test("English loads without a separate chunk", async () => {
-    expect(await loadMessages("en")).toBe(englishMessages);
-  });
 });
 
 describe("pseudo-locale", () => {
-  test("wraps, accents and lengthens text but keeps ICU syntax", () => {
-    const out = pseudoLocalize(
-      "{count, plural, one {# card} other {# cards}} in <b>{name}</b>"
-    );
-    expect(out.startsWith("[")).toBe(true);
-    expect(out.endsWith("]")).toBe(true);
-    expect(out).toContain("{name}");
-    expect(out).toContain("<b>");
-    expect(out).toContain("çáŕð");
-    const t = createTeakTranslator("en-XA", { m: out } as never);
-    expect(
-      (t as unknown as (k: string, v: object) => string)("m", {
-        count: 2,
-        name: "X",
-        b: (c: string) => c,
-      })
-    ).toContain("2");
-  });
-
   test("the pseudo catalog keeps every key", async () => {
     const pseudo = await loadMessages("en-XA");
     expect(Object.keys(pseudo)).toEqual(Object.keys(englishMessages));

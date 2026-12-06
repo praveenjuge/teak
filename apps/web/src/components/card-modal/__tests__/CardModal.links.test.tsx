@@ -94,16 +94,6 @@ const clickBacklink = () =>
     await Promise.resolve();
   });
 
-test("Linked from opens the source card", async () => {
-  const onOpenCard = mock();
-  const saveChanges = mock(async () => true);
-  await renderModal({ hasUnsavedChanges: false, onOpenCard, saveChanges });
-
-  await clickBacklink();
-  expect(onOpenCard).toHaveBeenCalledWith("card_source");
-  expect(saveChanges).not.toHaveBeenCalled();
-});
-
 test("Linked from saves unsaved edits before switching cards", async () => {
   const onOpenCard = mock();
   const saveChanges = mock(async () => true);

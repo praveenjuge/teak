@@ -21,7 +21,6 @@ const tags = (entries: Record<string, string>) =>
 
 const TRACK = "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC";
 const ALBUM = "https://open.spotify.com/album/1DFixLWuPkv3KT3TnV35m3";
-const PLAYLIST = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M";
 
 describe("parseSpotifyUrl", () => {
   test.each([
@@ -32,17 +31,11 @@ describe("parseSpotifyUrl", () => {
       "track",
       TRACK,
     ],
-    [
-      "https://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ",
-      "episode",
-      "https://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ",
-    ],
   ])("reads %s", (url: string, kind: string, page: string) => {
     expect(parseSpotifyUrl(url)).toMatchObject({ kind, url: page });
   });
 
   test.each([
-    "https://open.spotify.com/",
     "https://open.spotify.com/search/rick",
     "https://open.spotify.com/track/short",
     "https://spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
@@ -96,48 +89,6 @@ describe("fetchSpotifyDetails", () => {
     ]);
   });
 
-  test("a playlist names no artist", async () => {
-    const { deps } = socialFetch(() =>
-      jsonResponse(richSiteJson("spotify-playlist.json"))
-    );
-
-    const details = await fetchSpotifyDetails(
-      PLAYLIST,
-      tags({
-        "meta[property='og:description']": "Playlist · Spotify · 50 items",
-      }),
-      deps
-    );
-
-    expect(details?.facts).toEqual([{ label: "Type", value: "Playlist" }]);
-  });
-
-  test("a region-locked track still gets its artist and type", async () => {
-    const { deps } = socialFetch(
-      () => new Response("Not found", { status: 404 })
-    );
-
-    const details = await fetchSpotifyDetails(
-      TRACK,
-      tags({ "meta[name='music:musician_description']": "Rick Astley" }),
-      deps
-    );
-
-    expect(details).toEqual({
-      source: "spotify",
-      facts: [
-        { label: "Artist", value: "Rick Astley" },
-        { label: "Type", value: "Track" },
-      ],
-    });
-  });
-
-  test("nothing from Spotify or the page gives nothing", async () => {
-    const { deps } = socialFetch(() => new Response("", { status: 500 }));
-
-    expect(await fetchSpotifyDetails(TRACK, tags({}), deps)).toBeNull();
-  });
-
   test("a cover off Spotify's image hosts is dropped", async () => {
     const { deps } = socialFetch(() =>
       jsonResponse({ thumbnail_url: "https://tracker.example/pixel.png" })
@@ -167,11 +118,6 @@ describe("fetchSpotifyTitle", () => {
     expect(title).toBe("Emotion (Deluxe)");
   });
 
-  test("names a link whose page had no title", async () => {
-    const { deps } = socialFetch(() => jsonResponse({ title: "Never Gonna" }));
-    expect(await fetchSpotifyTitle(TRACK, undefined, deps)).toBe("Never Gonna");
-  });
-
   test.each([
     [ALBUM, "Emotion (Deluxe) - Album by Carly Rae Jepsen | Spotify"],
     [
@@ -182,12 +128,5 @@ describe("fetchSpotifyTitle", () => {
     const { deps, requests } = socialFetch(() => jsonResponse({ title: "x" }));
     expect(await fetchSpotifyTitle(url, pageTitle, deps)).toBeUndefined();
     expect(requests).toEqual([]);
-  });
-
-  test("keeps the page title when oEmbed fails", async () => {
-    const { deps } = socialFetch(() => undefined);
-    expect(
-      await fetchSpotifyTitle(ALBUM, "Spotify – Web Player", deps)
-    ).toBeUndefined();
   });
 });

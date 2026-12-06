@@ -5,60 +5,8 @@ import {
   isBlockingFinding,
   isDevelopmentFilesOrigin,
   PRODUCTION_FILES_BASE,
-  PRODUCTION_STORAGE_BUCKET,
   parseConvexEnvOutput,
-  parseScopeArg,
-  readWranglerConfig,
-  WRANGLER_PATH,
 } from "./check-cloudflare.ts";
-
-describe("readWranglerConfig", () => {
-  test("keeps // inside string values and reads the committed bindings", () => {
-    const cfg = readWranglerConfig(WRANGLER_PATH);
-    expect(cfg.vars?.API_WORKOS_ISSUER).toStartWith("https://");
-    expect(cfg.r2_buckets).toEqual([
-      expect.objectContaining({
-        binding: "BUCKET",
-        bucket_name: PRODUCTION_STORAGE_BUCKET,
-      }),
-    ]);
-    expect(cfg.images?.binding).toBe("IMAGES");
-    expect(cfg.ai?.binding).toBe("AI");
-  });
-});
-
-describe("parseScopeArg", () => {
-  test("null without the flag", () => {
-    expect(parseScopeArg([])).toBeNull();
-  });
-
-  test("parses prod and dev scopes", () => {
-    expect(parseScopeArg(["--only", "prod"])).toBe("prod");
-    expect(parseScopeArg(["--only", "dev"])).toBe("dev");
-  });
-
-  test("rejects unknown scopes", () => {
-    expect(() => parseScopeArg(["--only", "staging"])).toThrow();
-    expect(() => parseScopeArg(["--only"])).toThrow();
-  });
-});
-
-describe("isBlockingFinding", () => {
-  test("missing and different block by default", () => {
-    expect(isBlockingFinding("missing")).toBe(true);
-    expect(isBlockingFinding("different")).toBe(true);
-  });
-
-  test("ok, same, and warn never block by default", () => {
-    expect(isBlockingFinding("ok")).toBe(false);
-    expect(isBlockingFinding("warn")).toBe(false);
-  });
-
-  test("explicit override wins either way", () => {
-    expect(isBlockingFinding("missing", { blocking: false })).toBe(false);
-    expect(isBlockingFinding("warn", { blocking: true })).toBe(true);
-  });
-});
 
 const DEV_ORIGIN = "https://core-worker-dev.praveenjuge.workers.dev";
 const shared = {

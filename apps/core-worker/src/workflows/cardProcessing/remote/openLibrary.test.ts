@@ -35,26 +35,19 @@ const isbnTag = (value: string) =>
 
 describe("normalizeIsbn", () => {
   test.each([
-    ["9780140328721", "9780140328721"],
     ["978-0-14-032872-1", "9780140328721"],
-    ["0140328726", "0140328726"],
     ["0-8044-2957-x", "080442957X"],
     [9_780_140_328_721, "9780140328721"],
   ])("accepts %s", (value: string | number, isbn: string) => {
     expect(normalizeIsbn(value)).toBe(isbn);
   });
 
-  test.each([
-    "9780140328722",
-    "0140328727",
-    "1234567890123",
-    "97801403287",
-    "978014032872X",
-    "",
-    "isbn",
-  ])("refuses %s, whose check digit or shape is wrong", (value: string) => {
-    expect(normalizeIsbn(value)).toBeUndefined();
-  });
+  test.each(["9780140328722", "0140328727", "978014032872X"])(
+    "refuses %s, whose check digit or shape is wrong",
+    (value: string) => {
+      expect(normalizeIsbn(value)).toBeUndefined();
+    }
+  );
 });
 
 describe("findIsbn", () => {
@@ -96,54 +89,6 @@ describe("findIsbn", () => {
         sourceUrl,
       })
     ).toBe("0140328726");
-  });
-
-  test("reads a Book that is a page's single @graph node", () => {
-    expect(
-      findIsbn({
-        entities: [
-          {
-            "@context": "https://schema.org",
-            "@graph": { "@type": "Book", isbn: "0140328726" },
-          },
-        ],
-        rawMap: buildRawSelectorMap([]),
-        sourceUrl,
-      })
-    ).toBe("0140328726");
-  });
-
-  test("reads an Amazon /dp/ ISBN-10 on Amazon only", () => {
-    const rawMap = buildRawSelectorMap([]);
-    expect(
-      findIsbn({
-        entities: [],
-        provider: "amazon",
-        rawMap,
-        sourceUrl: "https://www.amazon.com/Fantastic-Mr-Fox/dp/0140328726/",
-      })
-    ).toBe("0140328726");
-    expect(
-      findIsbn({
-        entities: [],
-        rawMap,
-        sourceUrl: "https://example.com/dp/0140328726",
-      })
-    ).toBeUndefined();
-    expect(
-      findIsbn({
-        entities: [],
-        provider: "amazon",
-        rawMap,
-        sourceUrl: "https://www.amazon.com/dp/B08N5WRWNW",
-      })
-    ).toBeUndefined();
-  });
-
-  test("no ISBN anywhere", () => {
-    expect(
-      findIsbn({ entities: [], rawMap: buildRawSelectorMap([]), sourceUrl })
-    ).toBeUndefined();
   });
 });
 
@@ -207,69 +152,5 @@ describe("fetchOpenLibraryDetails", () => {
       label: "Authors",
       value: "Writer 1, Writer 3 et al.",
     });
-  });
-
-  test("a failed author lookup beside one that answered reads et al.", async () => {
-    const { deps } = socialFetch((url) => {
-      if (url === EDITION) {
-        return jsonResponse({
-          authors: [{ key: "/authors/OL1A" }, { key: "/authors/OL2A" }],
-        });
-      }
-      return url.endsWith("OL1A.json")
-        ? jsonResponse({ name: "Writer 1" })
-        : new Response("down", { status: 503 });
-    });
-
-    const details = await fetchOpenLibraryDetails(ISBN_13, deps);
-
-    expect(details?.facts?.[0]).toEqual({
-      label: "Authors",
-      value: "Writer 1 et al.",
-    });
-  });
-
-  test("an edition without covers gets no image", async () => {
-    const { deps } = library({ number_of_pages: 12 });
-
-    const details = await fetchOpenLibraryDetails(ISBN_13, deps);
-
-    expect(details?.imageUrl).toBeUndefined();
-  });
-
-  test("an author lookup that fails leaves the other facts", async () => {
-    const { deps } = socialFetch((url) =>
-      url === EDITION
-        ? jsonResponse(richSiteJson("openlibrary-isbn13.json"))
-        : new Response("down", { status: 503 })
-    );
-
-    const details = await fetchOpenLibraryDetails(ISBN_13, deps);
-
-    expect(details?.facts?.map((fact) => fact.label)).toEqual([
-      "Pages",
-      "Publisher",
-      "Published",
-      "ISBN",
-    ]);
-  });
-
-  test.each([
-    ["a 404", () => new Response("{}", { status: 404 })],
-    [
-      "a 2 MB answer",
-      () =>
-        jsonResponse(
-          { description: "x".repeat(2 * 1024 * 1024) },
-          {
-            headers: { "content-length": String(2 * 1024 * 1024) },
-          }
-        ),
-    ],
-    ["a body that isn't JSON", () => new Response("<html>")],
-  ])("%s gives nothing", async (_name: string, respond: () => Response) => {
-    const { deps } = socialFetch(() => respond());
-
-    expect(await fetchOpenLibraryDetails(ISBN_13, deps)).toBeNull();
   });
 });

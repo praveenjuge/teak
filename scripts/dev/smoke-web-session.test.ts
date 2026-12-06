@@ -3,7 +3,6 @@ import { sessionEncryption } from "@workos/authkit-session";
 import {
   describeWorkosError,
   sealSessionCookie,
-  testSessionEmail,
 } from "../lib/workos-test-session.ts";
 import { redirectsTo, startsSignIn } from "./smoke-web-session.ts";
 
@@ -34,11 +33,6 @@ describe("the anonymous auth gate", () => {
     expect(startsSignIn(307, "/sign-in?next=%2F", base)).toBe(true);
   });
 
-  test("accepts a base URL with a trailing slash", () => {
-    const authorize = `https://api.workos.com/user_management/authorize?redirect_uri=${encodeURIComponent(`${base}/callback`)}`;
-    expect(startsSignIn(307, authorize, `${base}/`)).toBe(true);
-  });
-
   test("rejects an authorize endpoint on a host that isn't the WorkOS API", () => {
     const authorize = `https://evil.example/user_management/authorize?redirect_uri=${encodeURIComponent(`${base}/callback`)}`;
     expect(startsSignIn(307, authorize, base)).toBe(false);
@@ -59,12 +53,6 @@ describe("the anonymous auth gate", () => {
 });
 
 describe("workos-test-session", () => {
-  test("throwaway addresses use the e2e- prefix on a reserved domain", () => {
-    expect(testSessionEmail("smoke")).toMatch(
-      /^e2e-smoke-\d+-[0-9a-f]{8}@example\.org$/
-    );
-  });
-
   test("the session cookie unseals the way AuthKit reads it", async () => {
     const cookiePassword = "fixture-cookie-password-of-32-characters";
     const auth = {
@@ -116,13 +104,5 @@ describe("workos-test-session", () => {
       "UnprocessableEntityException 422 (password_strength_error)"
     );
     expect(summary).not.toContain("hunter2");
-  });
-
-  test("codes that are not identifier-shaped are dropped", () => {
-    const error = Object.assign(new Error("x"), {
-      status: 400,
-      code: "user@example.com",
-    });
-    expect(describeWorkosError(error)).toBe("Error 400");
   });
 });

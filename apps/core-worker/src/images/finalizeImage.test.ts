@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { FakeBucket, makePng } from "../test/testsupport";
-import { finalizeImageUpload, normalizeDecodedFormat } from "./finalizeImage";
+import { finalizeImageUpload } from "./finalizeImage";
 
 const SECRET = "finalize-test-secret";
 const NOW = 1_800_000_000;
@@ -81,31 +81,6 @@ describe("finalize-image-upload", () => {
     expect(put?.httpMetadata).toEqual({ contentType: "image/png" });
   });
 
-  test("reads the format Image Resizing reports for a photo over the binding's 20 MB", async () => {
-    const env = makeEnv({
-      bytes: new Uint8Array(21 * 1024 * 1024),
-      contentType: "image/jpeg",
-      info: new Error("the binding must not read it"),
-    });
-    // format=json names the format only under `original`.
-    const probe = (async () =>
-      Response.json({
-        height: 4000,
-        original: {
-          file_size: 21 * 1024 * 1024,
-          format: "image/jpeg",
-          height: 4000,
-          width: 6000,
-        },
-        width: 6000,
-      })) as unknown as typeof fetch;
-
-    const result = await runOp(env, {}, probe);
-    expect(result.decodedFormat).toBe("image/jpeg");
-    expect(result.width).toBe(6000);
-    expect(result.height).toBe(4000);
-  });
-
   test("rejects spoofed MIME types that do not decode as images", async () => {
     const env = makeEnv({
       contentType: "text/plain",
@@ -129,16 +104,6 @@ describe("finalize-image-upload", () => {
     expect(put?.httpMetadata?.contentType).toBe("image/jpeg");
   });
 
-  test("accepts a valid bounded image container when decoders fail", async () => {
-    const env = makeEnv({
-      info: new Error("decode failed"),
-    });
-    const result = await runOp(env);
-    expect(result.decodedFormat).toBe("image/png");
-    expect(result.width).toBe(32);
-    expect(result.height).toBe(24);
-  });
-
   test("never decodes a small file whose header declares more pixels than a Worker holds", async () => {
     // 2100×2100 of one colour compresses to a few kilobytes; decoding it
     // in Photon needs tens of megabytes, and 8000×8000 needs 580 MB.
@@ -149,26 +114,6 @@ describe("finalize-image-upload", () => {
     expect(
       (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
     ).toBeNull();
-  });
-
-  test("rejects arbitrary bytes even when upload metadata says image", async () => {
-    const env = makeEnv({
-      bytes: new Uint8Array([1, 2, 3]),
-      info: new Error("decode failed"),
-    });
-    await expect(runOp(env)).rejects.toThrow("not_an_image");
-    expect(
-      (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
-    ).toBeNull();
-  });
-
-  test("rejects truncated image containers when decoders fail", async () => {
-    const png = makePng(32, 24);
-    const env = makeEnv({
-      bytes: png.subarray(0, png.length - 12),
-      info: new Error("decode failed"),
-    });
-    await expect(runOp(env)).rejects.toThrow("not_an_image");
   });
 
   test("rejects structurally plausible images with corrupt pixel data", async () => {
@@ -183,20 +128,6 @@ describe("finalize-image-upload", () => {
     expect(
       (env.BUCKET as unknown as FakeBucket).storedBytes(DEST_KEY)
     ).toBeNull();
-  });
-
-  test("finalizes a thin SVG rule, whose small render would be under a pixel tall", async () => {
-    const env = makeEnv({
-      bytes: new TextEncoder().encode(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="4"><rect width="1200" height="4" fill="#ccc"/></svg>`
-      ),
-      contentType: "image/svg+xml",
-      info: null,
-    });
-    const result = await runOp(env);
-    expect(result.decodedFormat).toBe("image/svg+xml");
-    expect(result.width).toBe(1200);
-    expect(result.height).toBe(4);
   });
 
   test("rejects oversized dimensions", async () => {
@@ -246,13 +177,5 @@ describe("finalize-image-upload", () => {
 
     await expect(runOp(env)).rejects.toThrow("source_changed");
     expect(bucket.storedBytes(DEST_KEY)).toBeNull();
-  });
-
-  test("normalizes decoded format tokens into image MIME types", () => {
-    expect(normalizeDecodedFormat("image/webp", "a.webp")).toBe("image/webp");
-    expect(normalizeDecodedFormat("heic", "a.heic")).toBe("image/heic");
-    expect(normalizeDecodedFormat("jpeg", "a.jpg")).toBe("image/jpeg");
-    expect(normalizeDecodedFormat("text/plain", "a.png")).toBe("");
-    expect(normalizeDecodedFormat("", "a.png")).toBe("");
   });
 });

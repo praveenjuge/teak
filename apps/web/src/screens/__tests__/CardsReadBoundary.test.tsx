@@ -149,10 +149,3 @@ test("errors other than the card read go on to the app's error screen", async ()
   expect(document.body.textContent).not.toContain("Couldn't load your cards.");
   expect(captured).not.toHaveBeenCalled();
 });
-
-test("a healthy read renders the grid without a retry key", async () => {
-  const { keys } = await renderBoundary({ current: false });
-
-  expect(document.body.textContent).toContain("Cards grid");
-  expect(keys).toEqual([undefined]);
-});

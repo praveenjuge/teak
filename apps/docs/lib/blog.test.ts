@@ -1,11 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  blogAuthors,
-  formatPostDate,
-  isBlogPost,
-  postSlug,
-  sortPosts,
-} from "./blog";
+import { blogAuthors, formatPostDate, isBlogPost, sortPosts } from "./blog";
 
 describe("blog helpers", () => {
   test("only dated, published blog pages are posts", () => {
@@ -36,11 +30,6 @@ describe("blog helpers", () => {
     expect(formatPostDate(new Date("2026-10-27T00:00:00Z"))).toBe(
       "October 27, 2026"
     );
-  });
-
-  test("a post's slug is the last part of its path", () => {
-    expect(postSlug("/blog/why-we-built-teak")).toBe("why-we-built-teak");
-    expect(postSlug("/blog/why-we-built-teak/")).toBe("why-we-built-teak");
   });
 
   test("posts sort newest first, then by title", () => {

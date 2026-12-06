@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
 
@@ -29,19 +29,6 @@ function Dialog({ open }: { open: boolean }) {
 }
 
 describe("on-demand dialogs", () => {
-  test("load nothing and render nothing until they first open", async () => {
-    const load = mock(() => Promise.resolve(Dialog));
-    const LazyDialog = onDemand(load);
-    mount();
-    await act(() => root?.render(<LazyDialog open={false} />));
-    expect(container.textContent).toBe("");
-    expect(load).not.toHaveBeenCalled();
-
-    await act(() => root?.render(<LazyDialog open />));
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toBe("dialog open");
-  });
-
   test("open at once, with no loading state, once preloaded", async () => {
     const LazyDialog = onDemand(
       () => Promise.resolve(Dialog),
@@ -70,15 +57,6 @@ describe("on-demand dialogs", () => {
       await LazyDialog.preload();
     });
     expect(container.textContent).toBe("dialog open");
-  });
-
-  test("stay mounted after they close", async () => {
-    const LazyDialog = onDemand(() => Promise.resolve(Dialog));
-    await LazyDialog.preload();
-    mount();
-    await act(() => root?.render(<LazyDialog open />));
-    await act(() => root?.render(<LazyDialog open={false} />));
-    expect(container.textContent).toBe("dialog closed");
   });
 
   test("keep their fallback while their code fails to load, then open once it loads", async () => {

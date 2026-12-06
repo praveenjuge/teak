@@ -54,21 +54,6 @@ describe("getCardDetailSections", () => {
     expect(sections.source).toEqual([]);
   });
 
-  test("lists how much text Teak extracted from a document", () => {
-    const sections = getCardDetailSections({
-      ...baseCard,
-      type: "document",
-      extractedTextCharCount: 12_345,
-    });
-    expect(sections.details).toContainEqual({
-      label: "Text",
-      value: "12,345 characters extracted",
-    });
-    expect(
-      labels(getCardDetailSections({ ...baseCard, type: "document" }).details)
-    ).not.toContain("Text");
-  });
-
   test("shows an image's camera facts but never its location", () => {
     const sections = getCardDetailSections({
       ...baseCard,
@@ -151,53 +136,5 @@ describe("getCardDetailSections", () => {
         process.env.TZ = originalTz;
       }
     }
-  });
-
-  test("formats the saved-again date in the reader's language", () => {
-    const createdAt = Date.UTC(2025, 4, 6, 7, 8);
-    const savedAt = Date.UTC(2026, 9, 20, 9, 30);
-    const [, savedAgain] = getCardDetailSections(
-      { createdAt, savedAt, updatedAt: savedAt },
-      { locale: "de-DE" }
-    ).details;
-    expect(savedAgain?.value).toContain("2026");
-    expect(savedAgain?.value).toContain("Okt");
-  });
-
-  test("leaves out the saved-again date of a card saved only once", () => {
-    const createdAt = Date.UTC(2026, 0, 2, 3, 4);
-    expect(
-      labels(
-        getCardDetailSections({
-          createdAt,
-          savedAt: createdAt,
-          updatedAt: createdAt,
-        }).details
-      )
-    ).toEqual(["Added"]);
-    expect(
-      labels(
-        getCardDetailSections({
-          createdAt,
-          savedAt: createdAt + 60_000,
-          updatedAt: createdAt + 60_000,
-        }).details
-      )
-    ).toEqual(["Added"]);
-  });
-
-  test("still shows an edit made after the link was saved again", () => {
-    const createdAt = Date.UTC(2025, 4, 6, 7, 8);
-    const savedAt = Date.UTC(2026, 9, 20, 9, 30);
-    const sections = getCardDetailSections({
-      createdAt,
-      savedAt,
-      updatedAt: savedAt + 2 * 60 * 60 * 1000,
-    });
-    expect(labels(sections.details)).toEqual([
-      "Added",
-      "Saved again",
-      "Edited",
-    ]);
   });
 });

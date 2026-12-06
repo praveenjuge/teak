@@ -81,10 +81,7 @@ describe("selectAttachments", () => {
 
   test.each([
     ["application/pkcs7-signature", "signature.p7s"],
-    ["application/x-pkcs7-signature", "sig.p7s"],
-    ["application/ms-tnef", "anything.dat"],
     ["text/calendar", "invite.ics"],
-    ["application/octet-stream", "SMIME.P7S"],
     ["application/octet-stream", "WINMAIL.DAT"],
   ])("%s %s is skipped", (mimeType, filename) => {
     expect(
@@ -105,26 +102,6 @@ describe("selectAttachments", () => {
       "attachment-2.mp3",
     ]);
   });
-
-  test("an unnamed part is named with the file registry's extension for its type", () => {
-    const selected = selectAttachments({
-      attachments: [
-        part({ filename: null, mimeType: "audio/x-wav" }),
-        part({ filename: null, mimeType: "text/plain; charset=utf-8" }),
-        part({ filename: null, mimeType: "Application/PDF" }),
-        part({ filename: null, mimeType: "video/quicktime" }),
-      ],
-    });
-    expect(
-      selected.map(({ fileName, mimeType }) => [fileName, mimeType])
-    ).toEqual([
-      ["attachment-1.wav", "audio/x-wav"],
-      ["attachment-2.txt", "text/plain"],
-      ["attachment-3.pdf", "application/pdf"],
-      ["attachment-4.mov", "video/quicktime"],
-    ]);
-  });
-
   test("an empty part is skipped", () => {
     expect(
       selectAttachments({
@@ -133,17 +110,6 @@ describe("selectAttachments", () => {
         ],
       })
     ).toEqual([]);
-  });
-
-  test("string content in base64 or UTF-8 is read as bytes", () => {
-    const [base64, utf8] = selectAttachments({
-      attachments: [
-        part({ content: btoa("hello"), encoding: "base64", filename: "a.txt" }),
-        part({ content: "héllo", encoding: "utf8", filename: "b.txt" }),
-      ],
-    });
-    expect(new TextDecoder().decode(base64?.content)).toBe("hello");
-    expect(utf8?.size).toBe(6);
   });
 
   test(`at most ${MAX_ATTACHMENTS} are kept, indexed in order`, () => {

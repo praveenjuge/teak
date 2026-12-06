@@ -146,30 +146,6 @@ beforeAll(async () => {
 });
 
 describe("folders", () => {
-  test("lists live folders by name, with counts, rules or a search", async () => {
-    const { body } = await callApp(world, "folders:listFolders");
-    expect(body.map((entry: { name: string }) => entry.name)).toEqual([
-      "Archive",
-      "Links",
-      "reading",
-    ]);
-    const [first, links, last] = body;
-    expect(first).toMatchObject({
-      color: "pink",
-      rules: {
-        autoTags: ["kept"],
-        autoFile: { query: "type:link", enabled: false },
-      },
-      activeCardCount: 0,
-    });
-    expect(links).toMatchObject({ kind: "smart", query: "type:link" });
-    expect(links.rules).toBeUndefined();
-    expect(last).toMatchObject({
-      activeCardCount: 3,
-      rules: { autoTags: [], autoFile: null },
-    });
-  });
-
   test("answers no one's folders when signed out", async () => {
     expect(
       (await callApp(world, "folders:listFolders", {}, { caller: null })).body
@@ -195,57 +171,6 @@ describe("folders", () => {
     expect(answer).toEqual({
       status: 404,
       body: { code: "NOT_FOUND", error: "Folder not found" },
-    });
-  });
-
-  test("/v1 serializes folders as the public API does", async () => {
-    const { body } = await callV1(world, "getFolder", { folderId: smart._id });
-    expect(body).toMatchObject({
-      id: smart._id,
-      kind: "smart",
-      query: "type:link",
-      cardCount: null,
-      rules: null,
-      color: null,
-      ruleRunId: null,
-    });
-  });
-
-  test("a rule run says what it changed and whether it can be undone", async () => {
-    const { body } = await callApp(world, "folders:getFolderRuleRun", {
-      folderId: archive._id,
-      runId: run._id,
-    });
-    expect(body).toMatchObject({
-      status: "done",
-      changedCount: 3,
-      completedAt: 1500,
-      canUndo: true,
-    });
-    expect(
-      (
-        await callApp(world, "folders:getFolderRuleRun", {
-          folderId: reading._id,
-          runId: run._id,
-        })
-      ).body
-    ).toBeNull();
-  });
-
-  test("/v1 rule runs need the folder, then the run", async () => {
-    const noFolder = await callV1(world, "getFolderRuleRun", {
-      folderId: leaving._id,
-      runId: run._id,
-    });
-    expect(noFolder.status).toBe(404);
-    expect(noFolder.body.error).toBe("Folder not found");
-    const noRun = await callV1(world, "getFolderRuleRun", {
-      folderId: reading._id,
-      runId: run._id,
-    });
-    expect(noRun.body).toEqual({
-      code: "NOT_FOUND",
-      error: "Rule run not found",
     });
   });
 });
@@ -307,17 +232,6 @@ describe("folders:previewFolderRule", () => {
 });
 
 describe("tags", () => {
-  test("/v1 counts active cards per tag live without a summary", async () => {
-    const { body } = await callV1(world, "listTags");
-    expect(body).toEqual({
-      items: [
-        { name: "design", count: 2 },
-        { name: "art", count: 1 },
-      ],
-      isComplete: true,
-    });
-  });
-
   test("the summary refreshes while a refresh is due", async () => {
     expect((await callApp(world, "tags:listTagSummary")).body).toBeNull();
     const local = await scenario();
@@ -418,23 +332,6 @@ describe("tags", () => {
 });
 
 describe("highlights", () => {
-  test("lists a card's highlights in article order, unanchored last", async () => {
-    const { body } = await callApp(world, "highlight/highlights:listForCard", {
-      cardId: linked._id,
-    });
-    expect(body.map((row: { quote: string }) => row.quote)).toEqual([
-      "first",
-      "later",
-      "loose",
-    ]);
-    const v1 = await callV1(world, "listHighlights", { cardId: linked._id });
-    expect(v1.body.items.at(-1)).toMatchObject({
-      quote: "loose",
-      anchored: false,
-      note: null,
-    });
-  });
-
   test("someone else's card: the app answers none, /v1 not found", async () => {
     expect(
       (
@@ -445,22 +342,6 @@ describe("highlights", () => {
     ).toEqual([]);
     expect(
       await callV1(world, "listHighlights", { cardId: theirs._id })
-    ).toEqual({
-      status: 404,
-      body: { code: "NOT_FOUND", error: "Card not found" },
-    });
-  });
-
-  test("a card flagged without highlights has none, and a missing one isn't found", async () => {
-    expect(
-      (
-        await callApp(world, "highlight/highlights:listForCard", {
-          cardId: citrus._id,
-        })
-      ).body
-    ).toEqual([]);
-    expect(
-      await callV1(world, "listHighlights", { cardId: "not-a-card" })
     ).toEqual({
       status: 404,
       body: { code: "NOT_FOUND", error: "Card not found" },

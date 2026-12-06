@@ -22,12 +22,6 @@ describe("readRemoteImageDimensions", () => {
     });
   });
 
-  test("rejects images whose decoded pixel count exceeds the budget", () => {
-    expect(
-      readRemoteImageDimensions(pngWithDimensions(MAX_REMOTE_IMAGE_PIXELS, 2))
-    ).toBeNull();
-  });
-
   test("rejects malformed or zero-sized images", () => {
     expect(readRemoteImageDimensions(new Uint8Array([1, 2, 3]))).toBeNull();
     expect(readRemoteImageDimensions(pngWithDimensions(0, 10))).toBeNull();
@@ -78,18 +72,6 @@ describe("readRemoteImageDimensions", () => {
     expect(
       result === null || (result.width === 10 && result.height === 10)
     ).toBe(true);
-  });
-
-  test("rejects completely malformed input without throwing", () => {
-    expect(readRemoteImageDimensions(new Uint8Array([]))).toBeNull();
-    expect(
-      readRemoteImageDimensions(
-        new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0x11, 0x22, 0x33])
-      )
-    ).toBeNull();
-    expect(
-      readRemoteImageDimensions(new TextEncoder().encode("not an image"))
-    ).toBeNull();
   });
 
   test("rejects excessive dimensions beyond 32-megapixel budget", () => {

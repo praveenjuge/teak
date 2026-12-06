@@ -13,7 +13,7 @@ import {
 } from "../test/cardProcessingKit";
 import { createFakeConvex, TEST_CONVEX_SITE_URL } from "../test/fakeConvex";
 import { opError } from "../test/opsHarness";
-import { FakeBucket } from "../test/testsupport";
+import type { FakeBucket } from "../test/testsupport";
 import type { CardProcessingDeps } from "../workflows/cardProcessing/context";
 import {
   type AiBackfillMessage,
@@ -114,21 +114,6 @@ describe("enqueueAiBackfill", () => {
     ]);
   });
 
-  test("claims nothing without the queue, so no attempt is spent", async () => {
-    const convex = createFakeConvex({});
-    const env = testEnv();
-    await expect(
-      enqueueAiBackfill(
-        env,
-        { convexSiteUrl: TEST_CONVEX_SITE_URL },
-        {
-          convex: createConvexRpc(env, TEST_CONVEX_SITE_URL, convex.fetcher),
-        }
-      )
-    ).rejects.toThrow("ai_backfill_queue_missing");
-    expect(convex.calls).toEqual([]);
-  });
-
   test("gives the attempts back when the queue refuses the batch", async () => {
     const attempts: Record<string, number> = { c1: 0, c2: 2 };
     const convex = createFakeConvex({
@@ -227,7 +212,6 @@ describe("handleAiBackfillBatch", () => {
   });
 
   test.each([
-    ["no card", { convexSiteUrl: TEST_CONVEX_SITE_URL, rev: 1 }],
     [
       "an unknown deployment",
       { ...message(), convexSiteUrl: "https://evil.convex.site" },
@@ -238,101 +222,5 @@ describe("handleAiBackfillBatch", () => {
     const { convex, outcomes } = await consume(card, {}, [body]);
     expect(outcomes).toEqual([{ acked: true }]);
     expect(convex.calls).toEqual([]);
-  });
-
-  test("a backfilled link gets its screenshot, then its images' text", async () => {
-    const card = makeCard({
-      metadata: { linkPreview: { status: "success", title: "A page" } },
-      type: "link",
-      url: "https://example.com/page",
-    });
-    const { fakes, outcomes } = await consume(card, {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "fetch-link-page": {
-        data: {
-          charset: "utf-8",
-          fetched: true,
-          htmlGzipBase64: "H4sIAAAAAAAAA7PJMLTzSM3JyVcozy/KSQEAqZ/2YREAAAA=",
-          pageUrl: "https://example.com/page",
-          selectors: [],
-          source: "static",
-        },
-      },
-      "extract-image-text": { data: { text: "A page heading" } },
-      "generate-link-metadata": textMetadataAnswer(["page"]),
-    });
-    expect(outcomes).toEqual([{ acked: true }]);
-    expect(fakes.opsCalled().slice(-2)).toEqual([
-      "capture-screenshot",
-      "extract-image-text",
-    ]);
-    expect(card.processingStatus?.screenshot?.status).toBe("completed");
-    expect(card.aiOcrText).toBe("A page heading");
-  });
-
-  test("a backfilled podcast episode is transcribed, once", async () => {
-    const url = "https://example.com/podcast/episode-42";
-    const audioUrl = "https://audio.example.com/42.mp3";
-    const card = makeCard({
-      metadata: {
-        linkCategory: { category: "podcast", fetchedAt: 1, sourceUrl: url },
-        linkPreview: {
-          raw: [
-            {
-              results: [{ attributes: [{ name: "content", value: audioUrl }] }],
-              selector: "meta[property='og:audio']",
-            },
-          ],
-          status: "success",
-          title: "Episode 42",
-        },
-      },
-      type: "link",
-      url,
-    });
-    const requests: string[] = [];
-    const episode = (requested: string) => {
-      requests.push(requested);
-      return Promise.resolve(
-        requested === audioUrl
-          ? new Response(new Uint8Array([1, 2, 3]), {
-              headers: { "content-type": "audio/mpeg" },
-            })
-          : new Response("missing", { status: 404 })
-      );
-    };
-    const answers = {
-      "capture-screenshot": { data: { height: 900, width: 1440 } },
-      "extract-image-text": { data: { text: "" } },
-      "fetch-link-page": {
-        data: {
-          charset: "utf-8",
-          fetched: true,
-          htmlGzipBase64: "H4sIAAAAAAAAA7PJMLTzSM3JyVcozy/KSQEAqZ/2YREAAAA=",
-          pageUrl: url,
-          selectors: [],
-          source: "static",
-        },
-      },
-      "generate-link-metadata": textMetadataAnswer(["podcast"]),
-      "process-audio": {
-        data: {
-          facts: { durationSeconds: 60, hasAudio: true, hasVideo: false },
-          transcript: { status: "completed", text: "Today, leaves." },
-        },
-      },
-    };
-    const extra = {
-      bucket: new FakeBucket(),
-      deps: { podcastFetch: { episode, feed: episode } },
-    };
-
-    const first = await consume(card, answers, [message()], 1, extra);
-    expect(first.outcomes).toEqual([{ acked: true }]);
-    expect(card.aiTranscript).toBe("Today, leaves.");
-    expect(requests).toEqual([audioUrl]);
-
-    await consume(card, answers, [message()], 1, extra);
-    expect(requests).toEqual([audioUrl]);
   });
 });

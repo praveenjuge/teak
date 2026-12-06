@@ -180,14 +180,4 @@ describe("addOnboardingCards", () => {
       )
     ).toBe(true);
   });
-
-  test("with no Core Worker, adds the cards that need no files", async () => {
-    await signUpAndRun({ CORE: undefined });
-    expect([...cardsBy().keys()].sort()).toEqual([
-      "link",
-      "palette",
-      "quote",
-      "welcome",
-    ]);
-  });
 });

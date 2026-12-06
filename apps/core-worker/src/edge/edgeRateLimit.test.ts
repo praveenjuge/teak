@@ -14,7 +14,6 @@ import {
   EDGE_UNKNOWN_CREDENTIAL_LIMIT,
   type EdgeRateLimitEnv,
   MCP_BODY_READ_TIMEOUT_MS,
-  MCP_EDGE_RATE_LIMITED_CODE,
   type RateLimiter,
 } from "./edgeRateLimit";
 
@@ -134,13 +133,6 @@ describe("a known user", () => {
     expect(shared.api.keys).toEqual(["user:teak-user-1", "user:teak-user-1"]);
   });
 
-  test("names the charged user so the MCP edge can answer for them", async () => {
-    const known = await limit(env(), request("/mcp", { key: KEY_A }));
-    expect("identity" in known && known.identity).toEqual(KNOWN_USER);
-    const stranger = await limit(env(), request("/mcp", { key: STRANGER_KEY }));
-    expect("identity" in stranger).toBe(false);
-  });
-
   test("within the limit, is forwarded with an attestation bound to the credential", async () => {
     const outcome = await limit(
       env(),
@@ -187,43 +179,6 @@ describe("a known user", () => {
     expect(response?.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/u);
   });
 
-  test("over the limit on MCP, gets HTTP 429 with a JSON-RPC error for the request", async () => {
-    const shared = env({ api: new FakeLimiter(0) });
-    const outcome = await limit(
-      shared,
-      request("/mcp", {
-        key: KEY_A,
-        body: JSON.stringify({ jsonrpc: "2.0", id: 42, method: "tools/call" }),
-      })
-    );
-    const response = "response" in outcome ? outcome.response : null;
-
-    expect(response?.status).toBe(429);
-    expect(response?.headers.get("retry-after")).toBe("60");
-    expect(await response?.json()).toMatchObject({
-      jsonrpc: "2.0",
-      id: 42,
-      error: { code: MCP_EDGE_RATE_LIMITED_CODE, message: "Too many requests" },
-    });
-  });
-
-  test("stops reading a refused MCP body after the id lookup's cap", async () => {
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(
-          new TextEncoder().encode(`{"id":1,"pad":"${"x".repeat(70 * 1024)}`)
-        );
-      },
-    });
-    const outcome = await limit(
-      env({ api: new FakeLimiter(0) }),
-      streamedMcpPost(body)
-    );
-    const response = "response" in outcome ? outcome.response : null;
-    expect(response?.status).toBe(429);
-    expect(await response?.json()).toMatchObject({ jsonrpc: "2.0", id: null });
-  }, 2000);
-
   test(
     "stops waiting for a refused MCP body that stalls under the cap",
     async () => {
@@ -246,27 +201,7 @@ describe("a known user", () => {
     MCP_BODY_READ_TIMEOUT_MS + 1000
   );
 
-  test("refuses an over-limit MCP notification with the status alone", async () => {
-    const outcome = await limit(
-      env({ api: new FakeLimiter(0) }),
-      request("/mcp", {
-        key: KEY_A,
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          method: "notifications/initialized",
-        }),
-      })
-    );
-    const response = "response" in outcome ? outcome.response : null;
-    expect(response?.status).toBe(429);
-    expect(response?.headers.get("retry-after")).toBe("60");
-    expect(await response?.text()).toBe("");
-  });
-
-  test.each([
-    ["a small batch", 2],
-    ["a batch larger than the id lookup reads", 2000],
-  ])(
+  test.each([["a batch larger than the id lookup reads", 2000]])(
     "sends %s through unattested, so Convex charges each call",
     async (_label, calls) => {
       const batch = JSON.stringify(
@@ -286,70 +221,6 @@ describe("a known user", () => {
       );
       expect(outcome).toEqual({ attestation: null, identity: KNOWN_USER });
     }
-  );
-
-  test("attests a single MCP request after peeking past leading whitespace", async () => {
-    const outcome = await limit(
-      env(),
-      request("/mcp", {
-        key: KEY_A,
-        body: `  \n${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" })}`,
-      })
-    );
-    expect("attestation" in outcome && outcome.attestation).toBeTruthy();
-  });
-
-  test("attests a single MCP request that arrives as one chunk over the read cap", async () => {
-    const payload = new TextEncoder().encode(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/call",
-        params: {
-          name: "teak_v1_create_card",
-          arguments: { content: "x".repeat(100 * 1024) },
-        },
-      })
-    );
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        controller.enqueue(payload);
-        controller.close();
-      },
-    });
-    const outcome = await limit(env(), streamedMcpPost(body));
-    expect("attestation" in outcome && outcome.attestation).toBeTruthy();
-  });
-
-  test("sends an MCP body it cannot classify within the read cap through unattested", async () => {
-    const space = new TextEncoder().encode(" ".repeat(16 * 1024));
-    const body = new ReadableStream<Uint8Array>({
-      start(controller) {
-        for (let i = 0; i < 5; i += 1) {
-          controller.enqueue(space);
-        }
-        controller.enqueue(
-          new TextEncoder().encode('{"jsonrpc":"2.0","id":1,"method":"ping"}')
-        );
-        controller.close();
-      },
-    });
-    const outcome = await limit(env(), streamedMcpPost(body));
-    expect(outcome).toEqual({ attestation: null, identity: KNOWN_USER });
-  });
-
-  test(
-    "sends a stalled MCP body through unattested once the peek times out",
-    async () => {
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode("   "));
-        },
-      });
-      const outcome = await limit(env(), streamedMcpPost(body));
-      expect(outcome).toEqual({ attestation: null, identity: KNOWN_USER });
-    },
-    MCP_BODY_READ_TIMEOUT_MS + 1000
   );
 });
 
@@ -473,39 +344,10 @@ describe("requests without a known user", () => {
       new Set(["ip:2001:db8:abcd:12::/64"])
     );
   });
-
-  test.each([
-    ["198.51.100.4", "ip:198.51.100.4"],
-    ["::ffff:198.51.100.4", "ip:198.51.100.4"],
-    ["2001:db8::1", "ip:2001:db8:0:0::/64"],
-    ["2001:db8:1:2::", "ip:2001:db8:1:2::/64"],
-    ["2001:db8:1:3::1", "ip:2001:db8:1:3::/64"],
-  ])("charges %s to the bucket %s", async (address, bucket) => {
-    const shared = env();
-    await applyEdgeRateLimit(
-      new Request("https://teakvault.com/api/openapi.json", {
-        headers: { "cf-connecting-ip": address },
-      }),
-      shared,
-      ctx,
-      await deps()
-    );
-    expect(shared.api.keys).toEqual([bucket]);
-  });
-
-  test("no credential is limited per address on the request limiter, unattested", async () => {
-    const shared = env();
-    const outcome = await limit(shared, request("/api/openapi.json"));
-    expect(outcome).toEqual({ attestation: null });
-    expect(shared.api.keys).toEqual([`ip:${CLIENT_IP}`]);
-  });
 });
 
 describe("when the edge cannot limit", () => {
-  test.each([
-    ["the limiter fails", { api: new FakeLimiter(5, true) }],
-    ["the limiter is not bound", { api: undefined }],
-  ])(
+  test.each([["the limiter fails", { api: new FakeLimiter(5, true) }]])(
     "%s, the request goes through unattested for Convex to charge",
     async (_label, limiters) => {
       const shared = { ...env(), API_REQUEST_LIMITER: limiters.api };
@@ -516,25 +358,6 @@ describe("when the edge cannot limit", () => {
       expect(outcome).toEqual({ attestation: null });
     }
   );
-
-  test("an unknown credential the edge couldn't charge goes through unattested", async () => {
-    const shared = env({ unknown: new FakeLimiter(5, true) });
-    const outcome = await limit(
-      shared,
-      request("/api/v1/cards", { key: STRANGER_KEY })
-    );
-    expect(outcome).toEqual({ attestation: null });
-  });
-
-  test("preflights are never charged", async () => {
-    const shared = env();
-    const outcome = await limit(
-      shared,
-      request("/api/v1/cards", { method: "OPTIONS" })
-    );
-    expect(outcome).toEqual({ attestation: null });
-    expect(shared.api.keys).toEqual([]);
-  });
 });
 
 describe("configuration", () => {

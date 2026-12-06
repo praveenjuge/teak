@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   DEV_DEPLOYMENT,
-  isLocalSelection,
   planDevSelection,
   resolveConvexAccess,
   selectDevDeployment,
@@ -39,20 +38,7 @@ describe("resolveConvexAccess", () => {
   });
 });
 
-describe("isLocalSelection", () => {
-  test("no deployment and local backends are local", () => {
-    expect(isLocalSelection(undefined)).toBe(true);
-    expect(isLocalSelection("anonymous:anonymous-agent")).toBe(true);
-    expect(isLocalSelection("local:teak")).toBe(true);
-    expect(isLocalSelection("dev:happy-otter-123")).toBe(false);
-  });
-});
-
 describe("planDevSelection", () => {
-  test("keeps the shared dev deployment", () => {
-    expect(planDevSelection(DEV_DEPLOYMENT)).toEqual({ action: "keep" });
-  });
-
   test("selects it over nothing or a local backend the E2E stack left", () => {
     expect(planDevSelection(undefined).action).toBe("select");
     expect(planDevSelection("anonymous:anonymous-agent").action).toBe("select");

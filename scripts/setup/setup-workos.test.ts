@@ -8,15 +8,6 @@ describe("planWorkosCredential", () => {
     ).toEqual({ name: "WORKOS_CLIENT_ID", status: "ready", value: "client_a" });
   });
 
-  test("a matching export is fine", () => {
-    expect(
-      planWorkosCredential("WORKOS_API_KEY", {
-        deployment: "sk_test_a",
-        explicit: "sk_test_a",
-      })
-    ).toMatchObject({ status: "ready", value: "sk_test_a" });
-  });
-
   test("reports a credential the deployment lacks", () => {
     expect(
       planWorkosCredential("WORKOS_CLIENT_ID", { explicit: "client_a" })

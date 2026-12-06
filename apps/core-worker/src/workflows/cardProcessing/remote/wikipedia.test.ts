@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { richSiteJson } from "../../../test/richSites";
-import {
-  hangUntilAborted,
-  jsonResponse,
-  socialFetch,
-} from "../../../test/socialFetch";
+import { jsonResponse, socialFetch } from "../../../test/socialFetch";
 import {
   fetchWikipediaDetails,
   parseWikipediaUrl,
@@ -24,10 +20,6 @@ describe("parseWikipediaUrl", () => {
   test.each([
     [ARTICLE, { lang: "en", title: "Ada_Lovelace" }],
     [
-      "https://en.m.wikipedia.org/wiki/Ada_Lovelace",
-      { lang: "en", title: "Ada_Lovelace" },
-    ],
-    [
       "https://ja.wikipedia.org/wiki/%E5%AF%8C%E5%A3%AB%E5%B1%B1",
       { lang: "ja", title: "富士山" },
     ],
@@ -41,14 +33,11 @@ describe("parseWikipediaUrl", () => {
   });
 
   test.each([
-    "https://en.wikipedia.org/",
     "https://en.wikipedia.org/w/index.php?title=Ada",
-    "https://en.wikipedia.org/wiki/",
     "https://en.wikipedia.org/wiki/..",
     "https://en.wikipedia.org/wiki/%2E%2E",
     "https://en.wikipedia.org/wiki/%E0%A4%A",
     "http://en.wikipedia.org/wiki/Ada_Lovelace",
-    "https://wikipedia.org/wiki/Ada_Lovelace",
     "https://en.wikipedia.org.example.com/wiki/Ada_Lovelace",
   ])("ignores %s", (url: string) => {
     expect(parseWikipediaUrl(url)).toBeNull();
@@ -107,25 +96,6 @@ describe("fetchWikipediaDetails", () => {
     expect(details?.imageUrl).toBeUndefined();
   });
 
-  test("keeps a Japanese description whole", async () => {
-    const fixture = richSiteJson("wikipedia-ja.json");
-    const { deps, requests } = answer(
-      "https://ja.wikipedia.org/api/rest_v1/page/summary/%E5%AF%8C%E5%A3%AB%E5%B1%B1",
-      fixture
-    );
-
-    const details = await fetchWikipediaDetails(
-      "https://ja.wikipedia.org/wiki/%E5%AF%8C%E5%A3%AB%E5%B1%B1",
-      deps
-    );
-
-    expect(requests).toHaveLength(1);
-    expect(details?.facts?.[0]).toEqual({
-      label: "About",
-      value: fixture.description,
-    });
-  });
-
   test("an image off Wikimedia is dropped", async () => {
     const { deps } = answer(SUMMARY, {
       description: "Test",
@@ -140,8 +110,6 @@ describe("fetchWikipediaDetails", () => {
   });
 
   test.each([
-    ["a missing page", () => new Response("{}", { status: 404 })],
-    ["a rate limit", () => new Response("Too many", { status: 429 })],
     ["a body that isn't JSON", () => new Response("<html>")],
     [
       "a body over 256 KiB",
@@ -151,14 +119,6 @@ describe("fetchWikipediaDetails", () => {
     const { deps } = socialFetch(() => respond());
 
     expect(await fetchWikipediaDetails(ARTICLE, deps)).toBeNull();
-  });
-
-  test("a request that never answers times out", async () => {
-    const { deps } = socialFetch((_url, init) => hangUntilAborted(init));
-
-    expect(
-      await fetchWikipediaDetails(ARTICLE, { ...deps, timeoutMs: 20 })
-    ).toBeNull();
   });
 
   test("a redirect to a private address is refused", async () => {

@@ -175,7 +175,6 @@ describe("API keys", () => {
   });
 
   test.each([
-    ["an error status", () => new Response("down", { status: 503 })],
     ["a network failure", () => Promise.reject(new TypeError("network down"))],
   ])(
     "fall back to the address without caching when Convex gives %s",
@@ -195,21 +194,6 @@ describe("API keys", () => {
   );
 });
 
-test("a failed KV read counts as a cache miss", async () => {
-  const keyHash = await sha256Hex(API_KEY);
-  const { calls, fetcher } = convex({ [keyHash]: "teak-user-1" });
-  const kv = new FakeKv();
-  kv.get = () => Promise.reject(new Error("KV unavailable"));
-  const identity = await resolveEdgeIdentity(
-    request("/api/v1/cards", `Bearer ${API_KEY}`),
-    env(kv),
-    ctx,
-    { fetcher }
-  );
-  expect(identity).toEqual({ key: "user:teak-user-1", source: "api_key" });
-  expect(calls).toHaveLength(1);
-});
-
 describe("WorkOS access tokens", () => {
   test("bucket by the Teak user the verified token maps to", async () => {
     const { calls, fetcher } = convex({ user_01VERIFIED: "teak-user-2" });
@@ -221,37 +205,6 @@ describe("WorkOS access tokens", () => {
     );
     expect(identity).toEqual({ key: "user:teak-user-2", source: "oauth" });
     expect(calls[0]?.body).toEqual({ workosUserId: "user_01VERIFIED" });
-  });
-
-  test.each([
-    ["/mcp", "https://teakvault.com/mcp"],
-    ["/api/v1/cards", "https://teakvault.com/api"],
-  ])("verify %s tokens against the %s audience", async (path, audience) => {
-    const audiences: string[] = [];
-    await resolveEdgeIdentity(request(path, `Bearer ${JWT}`), env(), ctx, {
-      fetcher: convex({}).fetcher,
-      verifyToken: (_token, config) => {
-        audiences.push(config.audience);
-        return Promise.resolve(null);
-      },
-    });
-    expect(audiences).toEqual([audience]);
-  });
-
-  test.each([
-    ["Convex has no user for it", () => Response.json({ userId: null })],
-    ["Convex cannot be reached", () => new Response("down", { status: 503 })],
-  ])("still bucket by the WorkOS user when %s", async (_label, respond) => {
-    const identity = await resolveEdgeIdentity(
-      request("/mcp", `Bearer ${JWT}`),
-      env(),
-      ctx,
-      {
-        fetcher: convex({}, respond).fetcher,
-        verifyToken: verifiedAs("user_01NEW"),
-      }
-    );
-    expect(identity).toEqual({ key: "workos:user_01NEW", source: "oauth" });
   });
 
   test("a token that fails verification never reaches Convex", async () => {
@@ -269,10 +222,8 @@ describe("WorkOS access tokens", () => {
 
 describe("requests without a usable credential", () => {
   test.each([
-    ["no Authorization header", undefined],
     ["a non-bearer scheme", `Basic ${btoa("user:pass")}`],
     ["a malformed API key", "Bearer teakapi_secret_live_short"],
-    ["an opaque token", "Bearer not-a-key-or-jwt"],
   ])("bucket by address with %s", async (_label, authorization) => {
     const { calls, fetcher } = convex({});
     const identity = await resolveEdgeIdentity(

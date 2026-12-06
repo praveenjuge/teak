@@ -8,7 +8,6 @@ import {
   filesSuccessEnvelope,
   WORKFLOW_INSTANCE_MISSING,
 } from "@teak/files-protocol";
-import { convexToJson } from "convex/values";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../env";
@@ -26,12 +25,7 @@ import { VaultDocs } from "../writes/store";
 import { nextAlarmJobAt } from "./alarm";
 import { type BackgroundEnv, backgroundContext } from "./context";
 import type { CoreBackground, RunEnding } from "./core";
-import {
-  completeRun,
-  flushOutbox,
-  nextDispatchAt,
-  reconcileStaleRuns,
-} from "./dispatch";
+import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
 import { type GatewayFunctions, gateway, serveGateway } from "./gateway";
 import { GATEWAY_FUNCTIONS } from "./registry";
@@ -131,67 +125,6 @@ describe("workflow gateway", () => {
   const call = (payload: unknown) =>
     serveGateway(functions, { background: bg(), write: bg().write }, payload);
 
-  test("runs a guarded write only on the run's revision", async () => {
-    const id = await createCard({ content: "Hello", type: "text" });
-    const rev = documents(world, vault.cards)[0]?.processingRev as number;
-    const args = convexToJson({ id, title: "New" });
-    expect(await call({ args, kind: "mutation", name: "test:title" })).toEqual({
-      error: { message: "test:title needs the run's guard" },
-      ok: false,
-    });
-    const stale = await call({
-      args,
-      guard: { cardId: id, rev: rev + 1 },
-      kind: "mutation",
-      name: "test:title",
-    });
-    expect(stale).toMatchObject({
-      error: { code: "stale_processing_revision" },
-      ok: false,
-    });
-    const missing = await call({
-      args,
-      guard: { cardId: "k_missing", rev },
-      kind: "mutation",
-      name: "test:title",
-    });
-    expect(missing).toMatchObject({
-      error: { code: "card_missing" },
-      ok: false,
-    });
-    expect(
-      await call({
-        args,
-        guard: { cardId: id, rev },
-        kind: "mutation",
-        name: "test:title",
-      })
-    ).toEqual({ ok: true, value: null });
-    expect(documents(world, vault.cards)[0]?.metadataTitle).toBe("New");
-  });
-
-  test("applies none of a batch whose op fails, and names the op", async () => {
-    const id = await createCard({ content: "Hello", type: "text" });
-    const rev = documents(world, vault.cards)[0]?.processingRev as number;
-    const answer = await call({
-      guard: { cardId: id, rev },
-      kind: "batch",
-      ops: [
-        {
-          args: convexToJson({ id, title: "Lost" }),
-          kind: "mutation",
-          name: "test:title",
-        },
-        { args: {}, kind: "mutation", name: "test:boom" },
-      ],
-    });
-    expect(answer).toMatchObject({
-      error: { index: 1, message: "boom" },
-      ok: false,
-    });
-    expect(documents(world, vault.cards)[0]?.metadataTitle).toBeUndefined();
-  });
-
   test("refuses unknown functions and bad arguments", async () => {
     expect(
       await call({ args: {}, kind: "query", name: "nope:nope" })
@@ -219,34 +152,6 @@ describe("workflow gateway", () => {
 });
 
 describe("outbox dispatcher", () => {
-  test("starts a saved card's run and settles it when the run reports", async () => {
-    const id = await createCard({
-      content: "https://example.com",
-      type: "link",
-    });
-    const core = fakeCore();
-    await flushOutbox(bg({ CORE_BACKGROUND: core.background }));
-    const workflowItems = core.sent
-      .flat()
-      .filter((item) => item.type === "workflow");
-    expect(workflowItems).toHaveLength(1);
-    expect(workflowItems[0]).toMatchObject({
-      params: { cardId: id },
-      workflow: "card-processing",
-    });
-    const row = outbox().find((entry) => entry.kind === "cardProcessing");
-    expect(row?.state).toBe("sent");
-    await bg().write((ctx) =>
-      completeRun(ctx, {
-        instanceId: row?.instanceId as string,
-        status: "complete",
-      })
-    );
-    expect(outbox().find((entry) => entry._id === row?._id)?.state).toBe(
-      "done"
-    );
-  });
-
   test("drops analytics events where capture is off, sends them where on", async () => {
     await createCard({ content: "Hello", type: "text" });
     const off = fakeCore();

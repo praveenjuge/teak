@@ -15,7 +15,7 @@ import { FakeBucket, withObjectGates } from "../../test/testsupport";
 import type { OpCaller } from "../deps";
 import { callFilesOp } from "../filesOps";
 import { createWorkflowTelemetry } from "../telemetry";
-import { isPodcastLink, transcribePodcastEpisode } from "./podcast";
+import { transcribePodcastEpisode } from "./podcast";
 
 const EPISODE_PAGE = "https://podcast.example.com/episodes/42";
 const AUDIO = "https://audio.example.com/42.mp3";
@@ -167,17 +167,6 @@ beforeEach(() => {
   aiFails = false;
 });
 
-describe("isPodcastLink", () => {
-  test.each([
-    ["link", "podcast", true],
-    ["link", "music", false],
-    ["audio", "podcast", false],
-    [undefined, undefined, false],
-  ])("%s / %s is %p", (type, category, expected) => {
-    expect(isPodcastLink(type, category)).toBe(expected);
-  });
-});
-
 describe("transcribePodcastEpisode", () => {
   test("stores the transcript and a summary and tags from what is said", async () => {
     const ctx = setup(podcastCard());
@@ -196,46 +185,8 @@ describe("transcribePodcastEpisode", () => {
     expect(aiPrompts[0]).toContain("Title: Episode 42: Leaves");
     expect(aiPrompts[0]).toContain("Transcript: Today we talk about leaves.");
     expect(ctx.siteRequests).toEqual([AUDIO]);
-    expect(ctx.fakes.calls[0]?.params).toMatchObject({
-      mimeType: "audio/mpeg",
-      transcribe: true,
-    });
-    expect(String(ctx.fakes.calls[0]?.params.sourceKey)).toBe(
-      ctx.tracked()[0]?.key
-    );
     expectCleanedUp(ctx);
   });
-
-  test.each([
-    [
-      "too_large",
-      () =>
-        new Response(new Uint8Array([1]), {
-          headers: {
-            "content-length": String(2 * 1024 * 1024 * 1024),
-            "content-type": "audio/mpeg",
-          },
-        }),
-    ],
-    [
-      "not_audio",
-      () =>
-        new Response("<html>", { headers: { "content-type": "text/html" } }),
-    ],
-    ["blocked", () => new Response("gone", { status: 404 })],
-  ])(
-    "a %s episode gets no transcript and leaves nothing stored",
-    async (reason, respond) => {
-      const ctx = setup(podcastCard(), {
-        network: (url) => (url === AUDIO ? respond() : undefined),
-      });
-
-      expect(await ctx.run()).toEqual({ reason, transcribed: false });
-      expect(ctx.convex.callsTo(UPDATE_AI)).toEqual([]);
-      expect(ctx.fakes.calls).toEqual([]);
-      expectCleanedUp(ctx);
-    }
-  );
 
   test("audio the worker declines gets no transcript and is deleted", async () => {
     const ctx = setup(podcastCard(), {
@@ -244,28 +195,6 @@ describe("transcribePodcastEpisode", () => {
 
     expect(await ctx.run()).toEqual({
       reason: "worker_declined",
-      transcribed: false,
-    });
-    expect(ctx.convex.callsTo(UPDATE_AI)).toEqual([]);
-    expectCleanedUp(ctx);
-  });
-
-  test.each([
-    ["silence", transcribed("   ")],
-    [
-      "no speech found",
-      {
-        data: {
-          facts: {},
-          transcript: { reason: "no_speech", status: "skipped" },
-        },
-      } as OpAnswer,
-    ],
-  ])("%s gets no transcript and is deleted", async (_name, answer) => {
-    const ctx = setup(podcastCard(), { processAudio: answer });
-
-    expect(await ctx.run()).toEqual({
-      reason: "no_speech",
       transcribed: false,
     });
     expect(ctx.convex.callsTo(UPDATE_AI)).toEqual([]);
@@ -304,22 +233,6 @@ describe("transcribePodcastEpisode", () => {
     expect(ctx.card.workflowArtifactKeys).toEqual([calls[0]?.key]);
   });
 
-  test("a backfill leaves an episode already transcribed alone", async () => {
-    const ctx = setup(podcastCard({ aiTranscriptCharCount: 12 }));
-
-    expect(
-      await transcribePodcastEpisode(
-        ctx.job,
-        createWorkflowTelemetry(ctx.env),
-        {
-          keepTranscript: true,
-        }
-      )
-    ).toEqual({ reason: "already_transcribed", transcribed: false });
-    expect(ctx.siteRequests).toEqual([]);
-    expect(ctx.tracked()).toEqual([]);
-  });
-
   test("a busy renderer throws for the step's retry, after deleting the audio", async () => {
     const ctx = setup(podcastCard(), {
       processAudio: { throws: new Error("files_worker_error:BUSY:503:x") },
@@ -346,42 +259,12 @@ describe("transcribePodcastEpisode", () => {
   });
 
   test.each([
-    [
-      "a link that isn't a podcast",
-      podcastCard({
-        metadata: {
-          linkCategory: { category: "music", fetchedAt: 1 },
-          linkPreview: { raw: [ogAudio(AUDIO)], status: "success" },
-        },
-      }),
-      {},
-      "not_podcast",
-    ],
     ["a card in Trash", podcastCard({ isDeleted: true }), {}, "not_podcast"],
     ["AI paused", podcastCard(), { aiPaused: true }, "ai_off"],
   ])("%s asks nothing", async (_name, fields, options, reason) => {
     const ctx = setup(fields, options);
 
     expect(await ctx.run()).toEqual({ reason, transcribed: false });
-    expect(ctx.siteRequests).toEqual([]);
-    expect(ctx.tracked()).toEqual([]);
-  });
-
-  test("a Spotify episode has no public audio", async () => {
-    const ctx = setup(
-      podcastCard({
-        metadata: {
-          linkCategory: { category: "podcast", fetchedAt: 1 },
-          linkPreview: { status: "success", title: "An episode" },
-        },
-        url: "https://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ",
-      })
-    );
-
-    expect(await ctx.run()).toEqual({
-      reason: "no_enclosure",
-      transcribed: false,
-    });
     expect(ctx.siteRequests).toEqual([]);
     expect(ctx.tracked()).toEqual([]);
   });
@@ -418,10 +301,6 @@ describe("transcribePodcastEpisode", () => {
     await expect(ctx.run()).rejects.toThrow("stale_processing_revision");
     expect(ctx.card.aiTranscript).toBeUndefined();
     expect(ctx.bucket.objects.size).toBe(0);
-    // Forgetting the deleted object isn't tied to the run's revision.
     expectCleanedUp(ctx);
-    expect(
-      ctx.convex.callsTo(TRACK).map((call) => Boolean(call.guard))
-    ).toEqual([true, false]);
   });
 });

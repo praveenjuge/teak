@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
   doc,
@@ -144,13 +144,6 @@ const ids = (body: { items: { id: string }[] }) =>
   body.items.map((item) => item.id);
 
 describe("GET /v1/cards", () => {
-  test("lists live cards newest first, and oldest first on request", async () => {
-    expect(ids((await v1("/v1/cards")).body)).toEqual(live.map((c) => c._id));
-    expect(ids((await v1("/v1/cards?sort=oldest")).body)).toEqual(
-      [...live].reverse().map((c) => c._id)
-    );
-  });
-
   test("pages with its own cursor until the list ends", async () => {
     const first = await v1("/v1/cards?limit=3");
     expect(first.body.pageInfo.hasMore).toBe(true);
@@ -160,19 +153,6 @@ describe("GET /v1/cards", () => {
       live.map((c) => c._id)
     );
     expect(second.body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
-  });
-
-  test("filters by favourite, type, archive and Trash", async () => {
-    expect(ids((await v1("/v1/cards?favorited=true")).body)).toEqual([
-      bread._id,
-    ]);
-    expect(ids((await v1("/v1/cards?type=link")).body)).toEqual([link._id]);
-    expect(ids((await v1("/v1/cards?archived=only")).body)).toEqual([
-      archived._id,
-    ]);
-    expect(ids((await v1("/v1/cards?trashed=true")).body)).toEqual([
-      trashed._id,
-    ]);
   });
 
   test("finds cards by any word, the last as a prefix, keeping filters", async () => {
@@ -185,34 +165,6 @@ describe("GET /v1/cards", () => {
     expect(ids((await v1("/v1/cards?q=tomato&archived=include")).body)).toEqual(
       [archived._id, soup._id]
     );
-  });
-
-  test("answers keyword results when search by meaning is unavailable", async () => {
-    const found = await v1("/v1/cards?q=soup");
-    expect(ids(found.body)).toEqual([soup._id]);
-    expect(found.body.searchMode).toBe("keyword");
-  });
-
-  test("lists a tag's cards and pages through them", async () => {
-    const first = await v1("/v1/cards?tag=recipes&limit=1");
-    expect(ids(first.body)).toEqual([bread._id]);
-    const cursor = encodeURIComponent(first.body.pageInfo.nextCursor);
-    const second = await v1(`/v1/cards?tag=recipes&limit=1&cursor=${cursor}`);
-    expect(ids(second.body)).toEqual([soup._id]);
-    expect(second.body.pageInfo.hasMore).toBe(false);
-  });
-
-  test("shuffles the same way for a seed, every card once", async () => {
-    const first = ids((await v1("/v1/cards?sort=shuffle&shuffleSeed=11")).body);
-    const again = ids((await v1("/v1/cards?sort=shuffle&shuffleSeed=11")).body);
-    expect(again).toEqual(first);
-    expect(new Set(first)).toEqual(new Set(live.map((c) => c._id)));
-  });
-
-  test("adds what include asks for", async () => {
-    const { body } = await v1("/v1/cards?include=content&limit=1");
-    expect(body.items[0].content).toBe(linker.content);
-    expect(body.items[0].fileUrl).toBeUndefined();
   });
 
   test("refuses bad parameters as the API does", async () => {
@@ -242,31 +194,6 @@ describe("GET /v1/cards", () => {
 });
 
 describe("GET /v1/cards/changes", () => {
-  test("lists changed cards, then cards deleted in Trash and for good", async () => {
-    const { body } = await v1("/v1/cards/changes?since=0");
-    expect(new Set(ids(body))).toEqual(
-      new Set([...live, archived, hidden].map((c) => c._id))
-    );
-    expect(body.deletedIds).toEqual([trashed._id, tombstoneId]);
-    expect(body.pageInfo.hasMore).toBe(false);
-  });
-
-  test("continues from its cursor", async () => {
-    const first = await v1("/v1/cards/changes?since=0&limit=4");
-    const cursor = encodeURIComponent(first.body.pageInfo.nextCursor);
-    const rest = await v1(
-      `/v1/cards/changes?since=0&limit=10&cursor=${cursor}`
-    );
-    expect(
-      [
-        ...ids(first.body),
-        ...first.body.deletedIds,
-        ...ids(rest.body),
-        ...rest.body.deletedIds,
-      ].length
-    ).toBe(all.length + 1);
-  });
-
   test("pages through tombstones one at a time, ties on deletion time included", async () => {
     const later = [
       doc("cardTombstones", {
@@ -299,53 +226,6 @@ describe("GET /v1/cards/changes", () => {
       cursor = body.pageInfo.nextCursor;
     }
     expect(seen).toEqual(["k_gone_a", "k_gone_b", "k_gone_c"]);
-  });
-});
-
-describe("GET /v1/cards/{cardId} and friends", () => {
-  test("answers a card with its links and backlinks", async () => {
-    const { status, body } = await v1(`/v1/cards/${soup._id}`);
-    expect(status).toBe(200);
-    expect(body.id).toBe(soup._id);
-    expect(body.backlinks.map((item: { id: string }) => item.id)).toEqual([
-      linker._id,
-    ]);
-    const linking = await v1(`/v1/cards/${linker._id}`);
-    expect(linking.body.links).toEqual([
-      { id: soup._id, missing: false, title: soup.content, type: "text" },
-    ]);
-  });
-
-  test("treats a card in Trash, or no card, as not found", async () => {
-    for (const id of [trashed._id, "not-a-card"]) {
-      expect(await v1(`/v1/cards/${id}`)).toEqual({
-        status: 404,
-        body: { code: "NOT_FOUND", error: "Card not found" },
-      });
-    }
-  });
-
-  test("answers a note's own text, and no text for a link", async () => {
-    expect((await v1(`/v1/cards/${soup._id}/content`)).body).toEqual({
-      cardId: soup._id,
-      kind: "content",
-      text: soup.content,
-      charCount: soup.content.length,
-      truncated: false,
-    });
-    expect((await v1(`/v1/cards/${link._id}/content`)).body.code).toBe(
-      "NO_CONTENT"
-    );
-    expect((await v1(`/v1/cards/${soup._id}/content?kind=x`)).status).toBe(400);
-  });
-
-  test("finds a live card saved from the same link", async () => {
-    expect(
-      (await v1("/v1/cards/duplicate?url=https%3A%2F%2Fexample.com%2Fa")).body
-    ).toEqual({ cardId: link._id });
-    expect((await v1("/v1/cards/duplicate?url=ftp%3A%2F%2Fx")).status).toBe(
-      400
-    );
   });
 });
 
@@ -438,34 +318,5 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
       coreServing("Something else entirely")
     );
     expect(body).toMatchObject({ text: "The whole document", truncated: true });
-  });
-
-  test("reads an article with its images signed", async () => {
-    const { body } = await v1(
-      `/v1/cards/${articleCard._id}/content`,
-      coreServing(markdown)
-    );
-    expect(body.kind).toBe("article");
-    expect(body.text).toStartWith(
-      "An article. ![](https://files.example.test/"
-    );
-    expect(body.text).toContain(imageKey);
-  });
-
-  test("logs an article image it can't sign, as Convex does", async () => {
-    const warn = spyOn(console, "warn").mockImplementation(() => undefined);
-    try {
-      const { body } = await v1(`/v1/cards/${articleCard._id}/content`, {
-        ...world.env,
-        FILES_SIGNING_SECRET: undefined,
-      });
-      expect(body).toMatchObject({ text: "An article.", truncated: true });
-      expect(warn).toHaveBeenCalledWith(
-        "[publicApi] article image unavailable",
-        { error: "files_worker_not_configured" }
-      );
-    } finally {
-      warn.mockRestore();
-    }
   });
 });

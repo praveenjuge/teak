@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { buildFileSigningPayload, hmacSha256Hex } from "@teak/files-protocol";
 import {
   ARCHIVE,
   action,
@@ -16,7 +15,6 @@ import {
   startUpload,
   write,
 } from "../../test/importsKit";
-import { callApp as callRead } from "../../test/readCalls";
 import { doc, TEAK_USER } from "../../test/vaultScenario";
 import { flushOutbox } from "../dispatch";
 import { IMPORT_PART_BYTES, importUserKeyPrefix } from "./constants";
@@ -24,119 +22,13 @@ import { markCancelRequested } from "./jobs";
 import { expireAbandonedImportUploads } from "./runs";
 
 // An import's upload on teak-api (`importUpload.ts`, `recordImportPart`):
-// create, record parts, resume, complete, cancel and the report link, each
-// answered as Convex answers it, and the outbox work around a job (its
-// Workflow, the cleanup of the job before it, the hourly expiry).
+// resume, refusals, failed setup and completion, and cancel, each answered as
+// Convex answers it, and the outbox work around a job (the cleanup of the job
+// before it, the hourly expiry). The e2e suite runs a whole CSV import.
 
 const kit = setUpImportWorld();
 
 describe("upload", () => {
-  test("create, record the parts and complete: the job waits for its Workflow", async () => {
-    const created = await startUpload();
-    expect(created.status).toBe(200);
-    const { jobId } = created.body;
-    expect(created.body).toEqual({
-      jobId,
-      partSize: IMPORT_PART_BYTES,
-      uploadedParts: [],
-      parts: [
-        { partNumber: 1, url: expect.any(String) },
-        { partNumber: 2, url: expect.any(String) },
-      ],
-    });
-    const [job] = jobs();
-    expect(job).toMatchObject({
-      _id: jobId,
-      userId: TEAK_USER,
-      mode: "archive",
-      status: "uploading",
-      phase: "Uploading",
-      uploadId: "upload-1",
-      cancelRequested: false,
-      parsedCount: 0,
-      uploadExpiresAt: NOW + 24 * 60 * 60 * 1000,
-    });
-    expect(job?.sourceKey).toStartWith(
-      `${importUserKeyPrefix(kit.world.env, TEAK_USER)}/pending/import-source/`
-    );
-    expect(kit.coreCalls[0]).toEqual({
-      op: "create-multipart",
-      params: { key: job?.sourceKey, contentType: "application/zip" },
-    });
-
-    const badSize = await recordPart({
-      jobId,
-      partNumber: 1,
-      etag: "x",
-      size: 5,
-    });
-    expect(badSize).toMatchObject({
-      status: 400,
-      body: {
-        code: "INVALID_INPUT",
-        error: "Uploaded part metadata is invalid",
-      },
-    });
-    await recordPart({
-      jobId,
-      partNumber: 1,
-      etag: '"first"',
-      size: IMPORT_PART_BYTES,
-    });
-    const early = await action("importUpload:completeImportUpload", { jobId });
-    expect(early.body).toMatchObject({
-      code: "INCOMPLETE_UPLOAD",
-      error: "Not all upload parts are present",
-    });
-
-    await recordBothParts(jobId);
-    expect(jobs()[0]?.uploadedParts).toEqual([
-      { partNumber: 1, etag: "first", size: IMPORT_PART_BYTES },
-      { partNumber: 2, etag: "second", size: 10 },
-    ]);
-    const completed = await action("importUpload:completeImportUpload", {
-      jobId,
-    });
-    expect(completed).toEqual({ status: 200, body: null });
-    expect(kit.coreCalls.at(-1)).toEqual({
-      op: "complete-multipart",
-      params: {
-        key: job?.sourceKey,
-        uploadId: "upload-1",
-        expectedSize: ARCHIVE.fileSize,
-        parts: [
-          { partNumber: 1, etag: "first" },
-          { partNumber: 2, etag: "second" },
-        ],
-      },
-    });
-    const queued = jobs()[0];
-    expect(queued).toMatchObject({
-      status: "queued",
-      phase: "Waiting to parse",
-      stagedItems: { pages: 0, parts: 0, cursor: 0, part: 1, offset: 0 },
-      workflowId: `import-${jobId}`,
-    });
-    expect(queued?.uploadId).toBeUndefined();
-    expect(queued?.uploadedParts).toBeUndefined();
-    expect(queued?.completionClaim).toBeUndefined();
-    expect(outbox()).toEqual([
-      expect.objectContaining({
-        instanceId: `import-${jobId}`,
-        key: `import:${jobId}`,
-        kind: "import",
-        params: { jobId },
-        state: "pending",
-      }),
-    ]);
-
-    const again = await startUpload();
-    expect(again.body).toMatchObject({
-      code: "IMPORT_ACTIVE",
-      error: "An import is already active",
-    });
-  });
-
   test("resume signs the parts still missing, for the same file only", async () => {
     const { jobId } = (await startUpload()).body;
     await recordPart({ jobId, partNumber: 2, etag: "second", size: 10 });
@@ -261,54 +153,6 @@ describe("upload", () => {
     expect(deletedKeys()).toEqual([jobs()[0]?.sourceKey]);
     expect(jobs()[0]).toMatchObject({ status: "uploading" });
     expect(jobs()[0]?.completionClaim).toBeUndefined();
-  });
-
-  test("the report link downloads the report as text", async () => {
-    const { jobId } = (await startUpload()).body;
-    const none = await action("importUpload:getImportReportUrl", { jobId });
-    expect(none).toMatchObject({
-      status: 500,
-      body: { code: "INTERNAL_ERROR" },
-    });
-    const reportKey = `${importUserKeyPrefix(kit.world.env, TEAK_USER)}/imports/${jobId}/error-report.txt`;
-    expect(
-      (
-        await call("mutation", "dataImport:finishJob", {
-          jobId,
-          status: "completed",
-          reportKey,
-        })
-      ).ok
-    ).toBe(true);
-    const link = await action("importUpload:getImportReportUrl", { jobId });
-    expect(link.status).toBe(200);
-    const url = new URL(link.body);
-    expect(`${url.origin}${url.pathname}`).toBe(
-      `${kit.world.env.FILES_BASE}/${reportKey}`
-    );
-    const exp = url.searchParams.get("exp") as string;
-    expect(url.searchParams.get("ct")).toBe("text/plain; charset=utf-8");
-    expect(url.searchParams.get("cd")).toBe(
-      'attachment; filename="teak-import-report.txt"'
-    );
-    expect(url.searchParams.get("sig")).toBe(
-      await hmacSha256Hex(
-        kit.world.env.FILES_SIGNING_SECRET as string,
-        buildFileSigningPayload({
-          key: reportKey,
-          exp,
-          contentType: "text/plain; charset=utf-8",
-          contentDisposition: 'attachment; filename="teak-import-report.txt"',
-        })
-      )
-    );
-    const latest = await callRead(kit.world, "dataImport:getLatestImport");
-    expect(latest.body).toMatchObject({
-      id: jobId,
-      status: "completed",
-      phase: "Import complete",
-      reportAvailable: true,
-    });
   });
 
   test("a finished job is cleaned up once the next import starts", async () => {

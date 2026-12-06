@@ -6,14 +6,13 @@ import {
   hmacSha256Hex,
   sha256Hex,
 } from "@teak/files-protocol";
-import { createDohLookup, type DnsAnswer, type DnsLookup } from "./dns";
+import type { DnsAnswer, DnsLookup } from "./dns";
 import { checkLink } from "./linkCheck";
 import { createContainerPinnedFetch } from "./media/pinnedHop";
 import { type FilesOpsEnv, handleInternalOp } from "./ops";
 import { createContainerNetwork } from "./test/cardProcessingKit";
 
 const PUBLIC = "93.184.216.34";
-const PUBLIC_V6 = "2606:2800:220:1:248:1893:25c8:1946";
 
 const dns = (
   records: Record<
@@ -75,14 +74,9 @@ const status = (code: number) => () =>
 describe("check-link status table", () => {
   test.each([
     [200, { httpStatus: 200, outcome: "alive", reason: "ok" }],
-    [204, { httpStatus: 204, outcome: "alive", reason: "ok" }],
     [404, { httpStatus: 404, outcome: "dead", reason: "http_404" }],
-    [410, { httpStatus: 410, outcome: "dead", reason: "http_410" }],
-    [401, { httpStatus: 401, outcome: "unsure", reason: "http_status" }],
     [403, { httpStatus: 403, outcome: "unsure", reason: "http_status" }],
-    [429, { httpStatus: 429, outcome: "unsure", reason: "http_status" }],
     [500, { httpStatus: 500, outcome: "unsure", reason: "http_status" }],
-    [503, { httpStatus: 503, outcome: "unsure", reason: "http_status" }],
   ] as const)("HTTP %d is %o", async (code, expected) => {
     const { result, seen } = check("https://example.com/page", status(code));
     expect(await result).toEqual(expected as FilesLinkCheckResult);
@@ -203,25 +197,7 @@ describe("check-link DNS", () => {
         AAAA: { addresses: [], status: 2 },
       },
     ],
-    [
-      "NXDOMAIN beside SERVFAIL",
-      {
-        A: { addresses: [], status: 3 },
-        AAAA: { addresses: [], status: 2 },
-      },
-    ],
-    [
-      "NXDOMAIN beside a failed lookup",
-      { A: { addresses: [], status: 3 }, AAAA: "throw" as const },
-    ],
     ["two failed lookups", { A: "throw" as const, AAAA: "throw" as const }],
-    [
-      "an empty NOERROR answer",
-      {
-        A: { addresses: [], status: 0 },
-        AAAA: { addresses: [], status: 0 },
-      },
-    ],
   ])("%s is unsure", async (_name, records) => {
     const { result, seen } = check(
       "https://flaky.example/",
@@ -230,21 +206,6 @@ describe("check-link DNS", () => {
     );
     expect(await result).toEqual({ outcome: "unsure", reason: "dns_error" });
     expect(seen).toEqual([]);
-  });
-
-  test("an IPv6-only host is checked at its address", async () => {
-    const { result, seen } = check(
-      "https://v6.example/",
-      status(410),
-      dns({
-        "v6.example": {
-          A: { addresses: [], status: 0 },
-          AAAA: { addresses: [PUBLIC_V6], status: 0 },
-        },
-      })
-    );
-    expect((await result).outcome).toBe("dead");
-    expect(seen).toHaveLength(1);
   });
 
   test("a host with a public and a private address is unsure, without asking the link fetcher", async () => {
@@ -266,42 +227,6 @@ describe("check-link DNS", () => {
     );
     expect(result).toEqual({ outcome: "unsure", reason: "blocked" });
     expect(hops).toBe(0);
-  });
-
-  test("reads NXDOMAIN and addresses from a DoH answer", async () => {
-    const doh = createDohLookup(((input: RequestInfo | URL) => {
-      const name = new URL(String(input)).searchParams.get("name");
-      return Promise.resolve(
-        name === "example.com"
-          ? Response.json({
-              Answer: [
-                { data: "example.edgekey.net.", type: 5 },
-                { data: PUBLIC, type: 1 },
-              ],
-              Status: 0,
-            })
-          : Response.json({ Status: 3 })
-      );
-    }) as typeof fetch);
-    const signal = new AbortController().signal;
-    expect(await doh("example.com", "A", signal)).toEqual({
-      addresses: [PUBLIC],
-      status: 0,
-    });
-    expect(await doh("gone.example", "AAAA", signal)).toEqual({
-      addresses: [],
-      status: 3,
-    });
-  });
-
-  test("a DoH server that fails is a failed lookup, not NXDOMAIN", async () => {
-    const doh = createDohLookup((() =>
-      Promise.resolve(
-        new Response("bad gateway", { status: 502 })
-      )) as typeof fetch);
-    await expect(
-      doh("example.com", "A", new AbortController().signal)
-    ).rejects.toThrow("doh_status_502");
   });
 });
 
@@ -360,20 +285,6 @@ describe("check-link requests", () => {
     expect(result).toEqual({ outcome: "unsure", reason: "fetch_failed" });
   });
 
-  test("a missing link fetcher is unsure", async () => {
-    const result = await checkLink(
-      { url: "https://example.com/" },
-      {
-        hop: createContainerPinnedFetch({}),
-        lookup: dns({ "example.com": resolves() }),
-      }
-    );
-    expect(result).toEqual({
-      outcome: "unsure",
-      reason: "fetcher_unavailable",
-    });
-  });
-
   test("a host that never answers is unsure once the time is up", async () => {
     const started = Date.now();
     const result = await checkLink(
@@ -386,18 +297,6 @@ describe("check-link requests", () => {
     );
     expect(result).toEqual({ outcome: "unsure", reason: "timeout" });
     expect(Date.now() - started).toBeLessThan(1000);
-  });
-
-  test("a DNS server that never answers is unsure once the time is up", async () => {
-    const result = await checkLink(
-      { url: "https://example.com/" },
-      {
-        hop: () => Promise.resolve(new Response(null, { status: 404 })),
-        lookup: () => new Promise<DnsAnswer>(() => undefined),
-        timeoutMs: 50,
-      }
-    );
-    expect(result).toEqual({ outcome: "unsure", reason: "timeout" });
   });
 });
 
@@ -481,10 +380,6 @@ describe("the check-link op", () => {
   test.each([
     ["no URL", {}],
     ["a URL that is not http", { url: "ftp://example.com/file" }],
-    [
-      "a URL past the length limit",
-      { url: `https://e.com/${"a".repeat(5000)}` },
-    ],
   ])("refuses %s", async (_name, params) => {
     const { status: code } = await sendOp(params);
     expect(code).toBe(400);

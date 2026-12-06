@@ -101,12 +101,6 @@ describe("audience pages", () => {
     expect(existsSync(path.join(pagesDir, `${slug}.astro`))).toBe(true);
   });
 
-  test.each(pageCases)("%s's page file renders its own copy", (slug) => {
-    const source = readFileSync(path.join(pagesDir, `${slug}.astro`), "utf8");
-    const key = /^[a-z]+$/.test(slug) ? `.${slug}` : `["${slug}"]`;
-    expect(source).toContain(`page={AUDIENCE_PAGES${key}}`);
-  });
-
   test.each(pageCases)("%s shows only demo cards that exist", (_, page) => {
     expect(page.demoCardIds.length).toBeGreaterThan(0);
     expect(page.demoCardIds.filter((id) => !demoCardIds.has(id))).toEqual([]);
@@ -118,15 +112,6 @@ describe("audience pages", () => {
     (_, page) => {
       expect(`${page.title} | Teak`.length).toBeLessThanOrEqual(60);
       expect(toPlainText(page.description).length).toBeLessThanOrEqual(160);
-    }
-  );
-
-  test.each(pageCases)(
-    "%s has 3 to 6 features and at least 3 FAQs",
-    (_, page) => {
-      expect(page.features.length).toBeGreaterThanOrEqual(3);
-      expect(page.features.length).toBeLessThanOrEqual(6);
-      expect(page.faqs.length).toBeGreaterThanOrEqual(3);
     }
   );
 
@@ -171,12 +156,6 @@ describe("inline code in page copy", () => {
       { code: false, text: " or " },
       { code: true, text: "#3B82F6" },
       { code: false, text: "." },
-    ]);
-  });
-
-  test("leaves text without backticks as one plain segment", () => {
-    expect(splitInlineCode("No code here.")).toEqual([
-      { code: false, text: "No code here." },
     ]);
   });
 

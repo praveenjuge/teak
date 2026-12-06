@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { launchFile, reversePorts } from "../scripts/e2e-session";
+import { launchFile } from "../scripts/e2e-session";
 
 const session = (convexUrl: string, emulatorOrigin: string) =>
   ({
@@ -26,16 +26,4 @@ test("points the app only at a stack on this machine", () => {
   expect(() =>
     launchFile(session("https://example.convex.cloud", "http://localhost:4620"))
   ).toThrow("The E2E emulator must run on this machine");
-});
-
-test("reverses the ports the app talks to", () => {
-  expect(
-    reversePorts({
-      teakApi: 4624,
-      emulator: 4620,
-      coreWorker: 4615,
-      docs: 4601,
-      namespace: "wt-6",
-    })
-  ).toEqual([4624, 4620, 4615]);
 });

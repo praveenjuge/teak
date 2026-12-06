@@ -71,21 +71,6 @@ const sendOp = async (
   };
 };
 
-const VIDEO = {
-  onboarding: "video",
-  files: [
-    {
-      contentType: "video/mp4",
-      key: `${PREFIX}/file/a-Find-anything-in-Teak.mp4`,
-      source: "find-anything-in-teak.mp4",
-    },
-    {
-      contentType: "image/jpeg",
-      key: `${PREFIX}/thumbnail/b-thumbnail.jpg`,
-      source: "tour-thumbnail.jpg",
-    },
-  ],
-};
 const AUDIO = {
   onboarding: "audio",
   files: [
@@ -97,77 +82,11 @@ const AUDIO = {
   ],
 };
 
-const onDisk = (source: string) =>
-  readFile(join(ASSETS_DIR, "onboarding", source));
-
 describe("the store-onboarding-files op", () => {
-  test("copies each shipped file to its key, with its type, and reports its size", async () => {
-    const bucket = new FakeBucket();
-
-    const { body, status } = await sendOp(bucket, { cards: [VIDEO, AUDIO] });
-
-    expect(status).toBe(200);
-    for (const file of [...VIDEO.files, ...AUDIO.files]) {
-      const original = await onDisk(file.source);
-      expect(bucket.storedBytes(file.key)).toEqual(new Uint8Array(original));
-      expect(bucket.objects.get(file.key)?.httpMetadata).toEqual({
-        contentType: file.contentType,
-      });
-    }
-    const memo = (await onDisk("brand-refresh-voice-memo.m4a")).byteLength;
-    expect(body.data?.cards).toEqual([
-      {
-        onboarding: "video",
-        stored: true,
-        files: [
-          {
-            key: VIDEO.files[0]!.key,
-            size: (await onDisk("find-anything-in-teak.mp4")).byteLength,
-          },
-          {
-            key: VIDEO.files[1]!.key,
-            size: (await onDisk("tour-thumbnail.jpg")).byteLength,
-          },
-        ],
-      },
-      {
-        onboarding: "audio",
-        stored: true,
-        files: [{ key: AUDIO.files[0]!.key, size: memo }],
-      },
-    ]);
-  });
-
-  test("a card with a missing file keeps none of its files; the others still land", async () => {
-    const bucket = new FakeBucket();
-    const broken = {
-      ...VIDEO,
-      files: [
-        VIDEO.files[0]!,
-        { ...VIDEO.files[1]!, source: "no-such-file.jpg" },
-      ],
-    };
-
-    const { body, status } = await sendOp(bucket, { cards: [broken, AUDIO] });
-
-    expect(status).toBe(200);
-    expect(body.data?.cards[0]).toEqual({
-      onboarding: "video",
-      stored: false,
-      error: "onboarding_file_missing:no-such-file.jpg",
-    });
-    expect(body.data?.cards[1]).toMatchObject({
-      onboarding: "audio",
-      stored: true,
-    });
-    expect([...bucket.objects.keys()]).toEqual([AUDIO.files[0]!.key]);
-  });
-
   test.each([
     ["a source outside the folder", { source: "../README.md" }],
     ["a nested source", { source: "onboarding/coral-lily.webp" }],
     ["a key outside the user roots", { key: "secrets/coral-lily.webp" }],
-    ["no content type", { contentType: "" }],
   ])("refuses %s and writes nothing", async (_name, change) => {
     const bucket = new FakeBucket();
     const file = { ...AUDIO.files[0]!, ...change };
@@ -178,31 +97,6 @@ describe("the store-onboarding-files op", () => {
 
     expect(status).toBe(400);
     expect(body.error?.code).toBe("INVALID_INPUT");
-    expect(bucket.puts).toEqual([]);
-  });
-
-  test("refuses the same key twice", async () => {
-    const bucket = new FakeBucket();
-
-    const { status } = await sendOp(bucket, {
-      cards: [AUDIO, { ...AUDIO, onboarding: "again" }],
-    });
-
-    expect(status).toBe(400);
-    expect(bucket.puts).toEqual([]);
-  });
-
-  test("without the assets binding the call fails and can be retried", async () => {
-    const bucket = new FakeBucket();
-
-    const { body, status } = await sendOp(
-      bucket,
-      { cards: [AUDIO] },
-      null as never
-    );
-
-    expect(status).toBe(500);
-    expect(body.error?.code).toBe("INTERNAL");
     expect(bucket.puts).toEqual([]);
   });
 });

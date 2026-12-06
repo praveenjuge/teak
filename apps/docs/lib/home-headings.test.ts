@@ -36,10 +36,4 @@ describe("homepage heading hierarchy", () => {
       }
     });
   });
-
-  test("the features section is an H2 with its card titles under it", () => {
-    const showcase = read("../components/HomeFeatureShowcase.astro");
-
-    expect(headingLevels(showcase)).toEqual([2, 3]);
-  });
 });

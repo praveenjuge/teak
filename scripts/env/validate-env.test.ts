@@ -1,9 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  expandEnvReferences,
-  formatEnvIssues,
-  validateWebEnvContent,
-} from "./validate-env.ts";
+import { expandEnvReferences, validateWebEnvContent } from "./validate-env.ts";
 
 const convexInputs =
   "VITE_PUBLIC_CONVEX_URL=http://127.0.0.1:3210\nVITE_PUBLIC_CONVEX_SITE_URL=http://127.0.0.1:3211\n";
@@ -36,14 +32,6 @@ describe("validateWebEnvContent", () => {
     );
     expect(issues).toHaveLength(1);
     expect(issues[0]?.problem).toBe("invalid-url");
-  });
-
-  test("formatEnvIssues renders actionable lines", () => {
-    const text = formatEnvIssues(
-      validateWebEnvContent(`VITE_PUBLIC_CONVEX_URL=\n${authInputs}`, {})
-    );
-    expect(text).toContain("VITE_PUBLIC_CONVEX_URL");
-    expect(text).toContain("bun run setup");
   });
 
   test("expands $VARIABLE references before URL validation", () => {

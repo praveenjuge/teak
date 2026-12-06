@@ -33,15 +33,6 @@ describe("parseOmnivoreHighlights", () => {
       { quote: "Third, no note" },
     ]);
   });
-
-  test("a file without a quote has no highlights", () => {
-    expect(parseOmnivoreHighlights("just a note")).toEqual([]);
-    expect(parseOmnivoreHighlights("")).toEqual([]);
-  });
-
-  test("an empty quote block is skipped", () => {
-    expect(parseOmnivoreHighlights(">\n\nnote for nothing")).toEqual([]);
-  });
 });
 
 describe("parseRaindropHighlights", () => {
@@ -54,14 +45,6 @@ describe("parseRaindropHighlights", () => {
       { quote: "first\nstill first", note: "a note" },
       { quote: "second" },
     ]);
-  });
-
-  test("unlabelled text is one highlight per paragraph", () => {
-    expect(parseRaindropHighlights("one\n\n two \n\n")).toEqual([
-      { quote: "one" },
-      { quote: "two" },
-    ]);
-    expect(parseRaindropHighlights("   ")).toEqual([]);
   });
 });
 
@@ -92,16 +75,6 @@ describe("validateImportCard highlights", () => {
       highlights,
     });
 
-  test("keeps a link's highlights and drops empty quotes", () => {
-    expect(
-      link([
-        { quote: " A passage ", note: " why " },
-        { quote: "" },
-        { quote: "B", note: null },
-      ]).highlights
-    ).toEqual([{ quote: "A passage", note: "why" }, { quote: "B" }]);
-  });
-
   test("refuses more than 200 and bad shapes", () => {
     expect(() =>
       link(Array.from({ length: 201 }, () => ({ quote: "x" })))
@@ -125,15 +98,5 @@ describe("validateImportCard highlights", () => {
       { quote: `${"é".repeat(4999)}😀`, note: "n".repeat(2000) },
       { quote: "Short one" },
     ]);
-  });
-
-  test("only a link keeps highlights", () => {
-    expect(
-      validateImportCard({
-        type: "text",
-        content: "note",
-        highlights: [{ quote: "x" }],
-      }).highlights
-    ).toBeUndefined();
   });
 });

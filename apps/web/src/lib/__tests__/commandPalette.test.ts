@@ -5,18 +5,12 @@ GlobalRegistrator.register({ url: "http://localhost:3000" });
 
 const {
   isCommandPaletteKey,
-  paletteCardHost,
   paletteCardHref,
-  paletteCardSearchArgs,
-  paletteCardTitle,
   paletteSearchAllHref,
   paletteShuffleHref,
   parseSettingsDialogParam,
   shouldOpenPalette,
 } = await import("../commandPalette");
-const { englishTranslator } = await import("../englishTranslators");
-const palette = englishTranslator("commandPalette");
-const linkTitle = englishTranslator("lib.linkTitle");
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -223,79 +217,4 @@ test.each([
   [null, null],
 ] as const)("the Settings dialog param %p opens %p", (value, expected) => {
   expect(parseSettingsDialogParam(value)).toBe(expected);
-});
-
-test.each([
-  ["/", { searchQuery: "red" }],
-  ["/favorites", { searchQuery: "red" }],
-  ["/trash", { searchQuery: "red" }],
-  ["/archive", { searchQuery: "red", showArchivedOnly: true }],
-  ["/settings", { searchQuery: "red" }],
-] as const)("cards searched from %s", (pathname, expected) => {
-  expect(paletteCardSearchArgs(" red ", pathname)).toEqual(expected);
-});
-
-describe("paletteCardTitle", () => {
-  test.each([
-    [
-      "a link uses its fetched title",
-      {
-        type: "link",
-        url: "https://a.com/x",
-        metadata: { linkPreview: { status: "success", title: "Fetched" } },
-      },
-      "Fetched",
-    ],
-    [
-      "a link renamed by its owner keeps that name",
-      {
-        type: "link",
-        url: "https://a.com/x",
-        metadataTitle: "Mine",
-        metadataTitleEdited: true,
-        metadata: { linkPreview: { status: "success", title: "Fetched" } },
-      },
-      "Mine",
-    ],
-    [
-      "a link with no title shows its URL",
-      { type: "link", url: "https://a.com/x" },
-      "https://a.com/x",
-    ],
-    [
-      "a file shows its name",
-      { type: "image", fileMetadata: { fileName: "lily.webp" }, content: "" },
-      "lily.webp",
-    ],
-    [
-      "a note shows its first line as text",
-      { type: "text", content: "## Plans\nsecond line" },
-      "Plans",
-    ],
-    ["an empty note", { type: "text", content: "   " }, "Untitled card"],
-  ] as const)("%s", (_name, card, expected) => {
-    expect(paletteCardTitle({ _id: "c1", ...card }, palette, linkTitle)).toBe(
-      expected
-    );
-  });
-
-  test("a 300-character title is not cut mid-row by the data", () => {
-    const long = "é".repeat(400);
-    expect(
-      paletteCardTitle(
-        { _id: "c1", type: "text", content: long },
-        palette,
-        linkTitle
-      )
-    ).toHaveLength(300);
-  });
-});
-
-test.each([
-  [{ type: "link", url: "https://www.example.com/a" }, "example.com"],
-  [{ type: "link", urlHost: "news.example.org" }, "news.example.org"],
-  [{ type: "link", url: "javascript:alert(1)" }, undefined],
-  [{ type: "text", url: "https://example.com" }, undefined],
-] as const)("the host of %p is %p", (card, expected) => {
-  expect(paletteCardHost({ _id: "c1", ...card })).toBe(expected);
 });

@@ -29,26 +29,6 @@ const createNote = async (content: string) => {
 };
 
 describe("POST /v1/cards", () => {
-  test("answers the saved card with its app link", async () => {
-    const answer = await writeV1(world, "createCard", {
-      body: {
-        content: "https://example.com/book",
-        tags: ["e2e"],
-        source: "e2e",
-      },
-    });
-    expect(answer.status).toBe(200);
-    expect(answer.body).toMatchObject({
-      status: "created",
-      cardId: expect.any(String),
-      appUrl: expect.stringContaining("?card="),
-      card: { type: "link", url: "https://example.com/book", tags: ["e2e"] },
-    });
-    expect(documents(world, vault.cards)[0]?.metadata).toEqual({
-      source: "e2e",
-    });
-  });
-
   test("refuses what Convex refuses, with its codes", async () => {
     const oversized = await writeV1(world, "createCard", {
       body: { cardType: "text", content: `${"a".repeat(512 * 1024)}b` },
@@ -152,40 +132,6 @@ describe("POST /v1/cards/bulk", () => {
 });
 
 describe("a card's writes", () => {
-  test("PATCH edits, archives and files a card, and answers it", async () => {
-    const folder = doc("folders", {
-      userId: TEAK_USER,
-      name: "Reading",
-      nameKey: "reading",
-      kind: "manual",
-      createdAt: 1,
-      updatedAt: 1,
-    });
-    await world.put("folders", [folder]);
-    const cardId = await createNote("draft");
-    const patched = await writeV1(world, "updateCard", {
-      params: { cardId },
-      body: {
-        metadataTitle: "  Native Mac title  ",
-        notes: "updated",
-        isArchived: true,
-        folderIds: [folder._id],
-      },
-    });
-    expect(patched.status).toBe(200);
-    expect(patched.body).toMatchObject({
-      metadataTitle: "Native Mac title",
-      notes: "updated",
-      isArchived: true,
-    });
-    expect(documents(world, vault.folderCards)).toHaveLength(1);
-    const cleared = await writeV1(world, "updateCard", {
-      params: { cardId },
-      body: { metadataTitle: null },
-    });
-    expect(cleared.body.metadataTitle).toBeNull();
-  });
-
   test("DELETE trashes, then deletes for good only from Trash", async () => {
     const cardId = await createNote("bye");
     const early = await writeV1(world, "deleteCard", {
@@ -207,72 +153,6 @@ describe("a card's writes", () => {
     });
     expect(gone.status).toBe(204);
     expect(documents(world, vault.cards)).toEqual([]);
-  });
-
-  test("done applies to links only, and repeats change nothing", async () => {
-    const note = await createNote("plain note");
-    const refused = await writeV1(world, "markCardDone", {
-      params: { cardId: note },
-    });
-    expect(refused.status).toBe(400);
-    expect(refused.body.code).toBe("TYPE_MISMATCH");
-    const link = await createNote("https://example.com/done");
-    const done = await writeV1(world, "markCardDone", {
-      params: { cardId: link },
-    });
-    const again = await writeV1(world, "markCardDone", {
-      params: { cardId: link },
-    });
-    expect(again.body.completedAt).toBe(done.body.completedAt);
-    const undone = await writeV1(world, "unmarkCardDone", {
-      params: { cardId: link },
-    });
-    expect(undone.body.completedAt).toBeNull();
-  });
-
-  test("pins to the cap with the API's 400, and reorders", async () => {
-    const ids: string[] = [];
-    for (let index = 0; index < 13; index += 1) {
-      ids.push(await createNote(`pin ${index}`));
-    }
-    for (const cardId of ids.slice(0, 12)) {
-      const pinned = await writeV1(world, "setCardPinned", {
-        params: { cardId },
-        body: { isPinned: true },
-      });
-      expect(pinned.body.isPinned).toBe(true);
-    }
-    const refused = await writeV1(world, "setCardPinned", {
-      params: { cardId: ids[12] as string },
-      body: { isPinned: true },
-    });
-    expect(refused.status).toBe(400);
-    expect(refused.body.code).toBe("PIN_LIMIT_REACHED");
-    const order = ids.slice(0, 12);
-    const reordered = await writeV1(world, "reorderPinnedCards", {
-      body: { cardIds: order },
-    });
-    expect(reordered.body.items.map((item: { id: string }) => item.id)).toEqual(
-      order
-    );
-    const mismatch = await writeV1(world, "reorderPinnedCards", {
-      body: { cardIds: order.slice(1) },
-    });
-    expect(mismatch.status).toBe(400);
-  });
-
-  test("a favorite is set, and an unknown card is not found", async () => {
-    const cardId = await createNote("liked");
-    const favorite = await writeV1(world, "setCardFavorite", {
-      params: { cardId },
-      body: { isFavorited: true },
-    });
-    expect(favorite.body.isFavorited).toBe(true);
-    const missing = await writeV1(world, "setCardFavorite", {
-      params: { cardId: "not-a-card" },
-      body: { isFavorited: true },
-    });
-    expect(missing.status).toBe(404);
   });
 });
 

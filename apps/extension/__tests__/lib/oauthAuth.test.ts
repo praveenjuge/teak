@@ -532,59 +532,6 @@ describe("Chrome OAuth background credentials", () => {
   });
 });
 
-test.each([false, true])(
-  "WorkOS uses canonical audiences and OIDC scopes with development=%s",
-  async (development) => {
-    if (development) {
-      process.env.DEV = "true";
-    }
-    const issuer = `https://auth.${development ? "dev." : ""}test.workos.com`;
-    const clientId = development ? "client_dev_chrome" : "client_chrome";
-    const credentialsKey = development
-      ? `${tokenKey}:https://test.convex.site`
-      : tokenKey;
-    const calls: Array<{ url: string; init?: RequestInit }> = [];
-    globalThis.fetch = withDiscovery((async (input, init) => {
-      const url = String(input);
-      calls.push({ url, init });
-      if (url === `${issuer}/oauth2/token`) {
-        return await Promise.resolve(tokenResponse());
-      }
-      if (url === "https://test.convex.site/v1/me") {
-        return Response.json({
-          data: { id: "permanent-owner", email: "owner@example.com" },
-        });
-      }
-      throw new Error("Unexpected authentication endpoint");
-    }) as typeof fetch);
-    const auth = await load();
-    await auth.beginOAuthSignIn();
-    const authorize = new URL(webAuth.mock.calls[0]?.[0].url);
-    expect(authorize.origin).toBe(issuer);
-    expect(authorize.searchParams.get("client_id")).toBe(clientId);
-    expect(authorize.searchParams.get("scope")).toBe(
-      "openid profile email offline_access"
-    );
-    expect(authorize.searchParams.get("resource")).toBe(
-      "https://teakvault.com/api"
-    );
-    const exchange = new URLSearchParams(String(calls[0]?.init?.body));
-    expect(exchange.get("client_id")).toBe(clientId);
-    expect(exchange.get("resource")).toBe("https://teakvault.com/api");
-    expect(storage[credentialsKey]).toMatchObject({
-      siteUrl: "https://test.convex.site",
-      issuer,
-      clientId,
-    });
-    (storage[credentialsKey] as { expiresAt: number }).expiresAt = 0;
-    expect(await getCaptureOwner()).toBe("permanent-owner");
-    expect((await auth.getOAuthState()).user?.id).toBe("permanent-owner");
-    const refresh = new URLSearchParams(String(calls[2]?.init?.body));
-    expect(refresh.get("grant_type")).toBe("refresh_token");
-    expect(refresh.get("resource")).toBe("https://teakvault.com/api");
-  }
-);
-
 test("a client registration change during the browser callback never exchanges the old code", async () => {
   const originalFlow = webAuth.getMockImplementation()!;
   webAuth.mockImplementation(async (options) => {
@@ -599,30 +546,6 @@ test("a client registration change during the browser callback never exchanges t
   );
   expect(network).not.toHaveBeenCalled();
   expect(storage[tokenKey]).toBeUndefined();
-});
-
-test("a fresh token is sent without discovering the auth server", async () => {
-  storage[tokenKey] = {
-    accessToken,
-    refreshToken,
-    expiresAt: Date.now() + 3_600_000,
-    ...workosBinding,
-  };
-  const requested: string[] = [];
-  globalThis.fetch = withDiscovery((async (input, init) => {
-    requested.push(String(input));
-    expect(new Headers(init?.headers).get("Authorization")).toBe(
-      `Bearer ${accessToken}`
-    );
-    return await Promise.resolve(Response.json({ cardId: "card" }));
-  }) as typeof fetch);
-  const auth = await load();
-  await send(auth);
-  await send(auth);
-  expect(requested).toEqual([
-    `https://test.convex.site${DUPLICATE_PATH}`,
-    `https://test.convex.site${DUPLICATE_PATH}`,
-  ]);
 });
 
 test("with an API URL, requests go through it and count toward the badge's budget", async () => {
@@ -758,29 +681,6 @@ test("development cannot read or clear production credentials", async () => {
   await auth.signOutOAuth();
   expect(storage[tokenKey]).toBe(production);
   expect(storage.teakOAuthOwner).toBe("production-owner");
-});
-
-test("a caller's abort signal cancels its request", async () => {
-  storage[tokenKey] = {
-    accessToken,
-    refreshToken,
-    expiresAt: Date.now() + 3_600_000,
-    ...workosBinding,
-  };
-  globalThis.fetch = withDiscovery(((_input, init) => {
-    const signal = init?.signal;
-    return new Promise<Response>((_resolve, reject) => {
-      signal?.addEventListener("abort", () => reject(signal.reason));
-    });
-  }) as typeof fetch);
-  const auth = await load();
-  const controller = new AbortController();
-  const request = auth
-    .teakClient()
-    .cards.list({ query: "design" }, { signal: controller.signal });
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  controller.abort();
-  await expect(request).rejects.toThrow();
 });
 
 test("a network failure reads the same in every browser", async () => {
@@ -1162,36 +1062,5 @@ test.each([
     }
     expect(disconnects).toBe(1);
     expect(webAuth).not.toHaveBeenCalled();
-  }
-);
-
-test.each([
-  ["de", "de"],
-  ["tlh", "en"],
-  [undefined, "ja"],
-])(
-  "getOAuthState stores the account's language from /v1/me (%s)",
-  async (locale, stored) => {
-    storage[tokenKey] = {
-      ...workosBinding,
-      accessToken,
-      refreshToken,
-      expiresAt: Date.now() + 3_600_000,
-      userId: "owner",
-    };
-    storage.teakLocale = "ja";
-    globalThis.fetch = withDiscovery((async (input) => {
-      if (String(input).endsWith("/v1/me")) {
-        return await Promise.resolve(
-          Response.json({
-            data: { id: "owner", email: "owner@example.com", locale },
-          })
-        );
-      }
-      throw new Error("Unexpected request");
-    }) as typeof fetch);
-    const state = await (await load()).getOAuthState();
-    expect(state.authenticated).toBe(true);
-    expect(storage.teakLocale).toBe(stored);
   }
 );

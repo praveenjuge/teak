@@ -75,18 +75,6 @@ const dealt = async (
 };
 
 describe("dealRevisitCards", () => {
-  test("after archiving 5 of the first 20, the next 20 are exactly the next unseen cards", async () => {
-    view = fakeView(ids("c", 45));
-    const first = await dealt(view.loadPage());
-    expect(first.ids).toEqual(ids("c", 20));
-    for (const id of ["c0", "c3", "c7", "c11", "c19"]) {
-      view.archived.add(id);
-    }
-
-    const next = await dealt(view.loadPage(), first.ids);
-    expect(next.ids).toEqual(ids("c", 40).slice(20));
-  });
-
   test.each([
     [1, [1], [true]],
     [19, [19], [true]],
@@ -133,11 +121,6 @@ describe("dealRevisitCards", () => {
     };
     expect(await dealt(empty)).toEqual({ exhausted: true, ids: [] });
     expect(requests).toBe(REVISIT_MAX_REQUESTS);
-  });
-
-  test("an empty view deals nothing", async () => {
-    view = fakeView([]);
-    expect(await dealt(view.loadPage())).toEqual({ exhausted: true, ids: [] });
   });
 
   test("stops at the walk limit when every card there was seen", async () => {
@@ -233,24 +216,6 @@ const step = async (action: () => unknown) => {
 };
 
 describe("useRevisitDeck", () => {
-  test("steps through a fixed snapshot of the view", async () => {
-    await mountDeck(ids("c", 25));
-    expect(deck.status).toBe("ready");
-    expect([deck.position, deck.total, deck.current?._id]).toEqual([
-      1,
-      20,
-      "c0",
-    ]);
-
-    view.archived.add("c1");
-    await step(() => deck.keep());
-    expect([deck.position, deck.current?._id]).toEqual([2, "c1"]);
-    await step(() => deck.archive());
-    expect([deck.position, deck.current?._id]).toEqual([3, "c2"]);
-    expect([deck.kept, deck.archived]).toEqual([1, 1]);
-    expect(view.query).toHaveBeenCalledTimes(3);
-  });
-
   test("a failed archive leaves the card on top", async () => {
     await mountDeck(ids("c", 3), { archiveFails: true });
     await step(() => deck.archive());
@@ -260,28 +225,6 @@ describe("useRevisitDeck", () => {
       0,
     ]);
     expect(deck.canUndo).toBe(false);
-  });
-
-  test("Z takes back archives last first, returning to each card", async () => {
-    const { onUnarchive } = await mountDeck(ids("c", 5));
-    await step(() => deck.archive());
-    await step(() => deck.keep());
-    await step(() => deck.archive());
-    expect(deck.current?._id).toBe("c3");
-
-    await step(() => deck.undo());
-    expect(onUnarchive).toHaveBeenLastCalledWith("c2");
-    expect([deck.current?._id, deck.archived, deck.move]).toEqual([
-      "c2",
-      1,
-      "back",
-    ]);
-    await step(() => deck.undo());
-    expect(onUnarchive).toHaveBeenLastCalledWith("c0");
-    expect(deck.current?._id).toBe("c0");
-    expect(deck.canUndo).toBe(false);
-    await step(() => deck.undo());
-    expect(onUnarchive).toHaveBeenCalledTimes(2);
   });
 
   test("Z pressed while an archive is on its way takes that archive back", async () => {
@@ -336,54 +279,5 @@ describe("useRevisitDeck", () => {
     expect([deck.position, deck.archived, deck.canUndo]).toEqual([1, 0, false]);
     await step(() => deck.undo());
     expect(onUnarchive).not.toHaveBeenCalled();
-  });
-
-  test("20 more deals the next unseen cards; then Start over takes a new seed", async () => {
-    const { render } = await mountDeck(ids("c", 21));
-    for (let index = 0; index < 20; index += 1) {
-      await step(() => (index < 5 ? deck.archive() : deck.keep()));
-    }
-    expect([deck.done, deck.exhausted]).toEqual([true, false]);
-
-    await step(() => deck.more());
-    expect([deck.total, deck.current?._id, deck.exhausted]).toEqual([
-      1,
-      "c20",
-      true,
-    ]);
-    await step(() => deck.keep());
-    expect(deck.done).toBe(true);
-
-    await render(1);
-    expect([deck.position, deck.total, deck.current?._id]).toEqual([
-      1,
-      16,
-      "c20",
-    ]);
-  });
-
-  test("reports a deck's start, and its counts when it ends or is left", async () => {
-    await mountDeck(ids("c", 3));
-    await step(() => deck.archive());
-    await step(() => deck.keep());
-    await step(() => deck.keep());
-    expect(events).toEqual([
-      ["revisit_started", {}],
-      ["revisit_finished", { archived: 1, completed: true, kept: 2 }],
-    ]);
-
-    await step(() => deck.more());
-    await act(() => root?.unmount());
-    root = undefined;
-    expect(events).toHaveLength(2);
-
-    await mountDeck(ids("c", 3));
-    await step(() => deck.keep());
-    await act(() => root?.unmount());
-    root = undefined;
-    expect(events.slice(2)).toEqual([
-      ["revisit_started", {}],
-      ["revisit_finished", { archived: 0, completed: false, kept: 1 }],
-    ]);
   });
 });

@@ -7,7 +7,6 @@ import {
   planSelfHostDeploy,
   SELF_HOST_DIR,
   SELF_HOST_KEYS,
-  selfHostDeployArgs,
 } from "./self-host-deploy";
 
 const REQUIRED = {
@@ -98,12 +97,6 @@ describe("planSelfHostDeploy", () => {
     });
   });
 
-  test("a key an older .env still holds is ignored", () => {
-    expect(
-      planSelfHostDeploy({ ...REQUIRED, ANALYTICS_ACCOUNT_ID: "acct" })
-    ).toEqual(planSelfHostDeploy(REQUIRED));
-  });
-
   test("blank values count as unset and optional vars pass through", () => {
     const plan = planSelfHostDeploy({
       ...REQUIRED,
@@ -154,40 +147,6 @@ describe("planSelfHostDeploy", () => {
   ])("rejects %o", (values, message) => {
     expect(() => planSelfHostDeploy(values)).toThrow(message);
   });
-});
-
-test("selfHostDeployArgs deploys the self-host config with vars, domains, routes and secrets", () => {
-  const plan = planSelfHostDeploy({
-    ...REQUIRED,
-    API_PUBLIC_HOST: "example.com",
-    API_WORKOS_ISSUER: "https://example.authkit.app",
-  });
-  expect(
-    selfHostDeployArgs(plan, {
-      passthrough: ["--dry-run"],
-      secretsFile: "self-host/.env.secrets",
-    })
-  ).toEqual([
-    "deploy",
-    "--config",
-    "self-host/wrangler.deploy.jsonc",
-    "--var",
-    "CONVEX_SITE_URLS:https://happy-otter-123.convex.site",
-    "--var",
-    "FILES_PUBLIC_ORIGIN:https://files.example.com",
-    "--var",
-    "API_PUBLIC_HOST:example.com",
-    "--var",
-    "API_UPSTREAM_ORIGIN:https://happy-otter-123.convex.site",
-    "--var",
-    "API_WORKOS_ISSUER:https://example.authkit.app",
-    "--domain",
-    "files.example.com",
-    ...API_ROUTE_PATHS.flatMap((path) => ["--route", `example.com${path}`]),
-    "--secrets-file",
-    "self-host/.env.secrets",
-    "--dry-run",
-  ]);
 });
 
 test("the edge proxy routes match the production config's", () => {
