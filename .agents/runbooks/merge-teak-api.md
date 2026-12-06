@@ -35,8 +35,11 @@ first deploy, which can't be undone: a rollback keeps `exports`.
    `WORKOS_API_KEY`, `POSTHOG_PERSON_DELETION_API_KEY` and the four
    `WORKOS_CONNECT_*_CLIENT_ID`. `FILES_SIGNING_SECRET` is already there.
    Skip `POSTHOG_PROJECT_TOKEN`: it's a plain var on the Core Worker.
-3. Pause Workers Builds for `core-worker` and `teak-api` (dashboard →
-   Worker → Settings → Build), so a push to `main` can't deploy over a step.
+3. Pause Workers Builds for `core-worker` and `teak-api`, so a push to
+   `main` can't deploy over a step: point each build at a branch that doesn't
+   exist (`cf builds workers edit <script tag> --git-repository-branch
+   cutover-paused-2026-12-06`; `cf workers scripts search --name <worker>`
+   gives the tag).
 
 ## The window
 
@@ -45,9 +48,11 @@ branch (the merged Core Worker). Check `bunx wrangler deployments list`
 after each deploy.
 
 1. **teak-api lets go of the cron and the queue.** In the `origin/main`
-   checkout's `apps/api-worker/wrangler.jsonc`, set `"triggers": { "crons": [] }`
-   and drop `queues.consumers`; `bunx wrangler deploy`. Sweeps stop for a few
-   minutes; nothing else changes.
+   checkout, set teak-api's `"triggers": { "crons": [] }` and drop
+   `queues.consumers`; `bunx wrangler deploy`. Wrangler doesn't remove a
+   consumer missing from the config, so also run
+   `bunx wrangler queues consumer remove teak-api-sweeps teak-api`. Sweeps
+   stop for a few minutes; nothing else changes.
 2. **The Core Worker takes over, reading teak-api's vaults.** On the PR
    branch, change `exports.UserVault` to
    `{ "type": "durable-object", "state": "expecting-transfer", "storage": "sqlite", "transfer_from": "teak-api" }`
@@ -72,8 +77,28 @@ after each deploy.
    `global`, `vault` and `core` ok; sign in at app.teakvault.com and open a
    card; `/v1/me` with an API key; MCP `tools/list`; a Save by email; the next
    quarter-hour's `sweep_runs` row finishes.
-6. **Merge the PR, then reconnect Workers Builds** for `core-worker` only.
-   The first build deploys the same code.
+6. **Merge the PR, then reconnect Workers Builds** for `core-worker` only:
+   branch back to `main`, and deploy command `bun run deploy` (it was
+   `npx wrangler deploy`, which skips the D1 migrations). The first build
+   deploys the same code.
+
+## How it went on Dec 6
+
+- Backups at 10:30 UTC: 356 vaults (every answer 201), the D1 bookmark
+  `000001e9-000000f0-00005139-e42770401e25a02b5666a71e4f2de963`, a JSON
+  export of every D1 table at `d1/teak-global-2026-12-06T1030Z.tar.gz` in
+  `teak-vault-backups` (`cf` has no D1 export, so it was read table by table),
+  and Praveen's encrypted copy.
+- Step 1 at 11:34 UTC. Step 2's first try hung: the default Colima VM runs
+  amd64 images under qemu, where `bun install` never finishes. The
+  `teak-amd64` profile (`colima start teak-amd64`, Rosetta, with
+  `/proc/sys/fs/binfmt_misc/qemu-x86_64` set to 0) built the images in
+  minutes. Step 2 went live at 11:47; its deploy failed only to attach the
+  sweeps consumer, which teak-api still held, and
+  `bunx wrangler triggers deploy` attached it after the remove above.
+- Step 3 at 11:50:10, step 4 at 11:51:09: vault calls failed for about a
+  minute. The 11:45 sweep tick was skipped; the 12:00 tick ran on the Core
+  Worker.
 
 ## After
 

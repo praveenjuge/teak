@@ -142,7 +142,7 @@ export const planSelfHostDeploy = (
     const apiHost = hostname("API_PUBLIC_HOST", values.API_PUBLIC_HOST);
     if (!values.WORKOS_AUTHKIT_DOMAIN) {
       throw new Error(
-        "API_PUBLIC_HOST needs WORKOS_AUTHKIT_DOMAIN, your WORKOS_AUTHKIT_DOMAIN"
+        "API_PUBLIC_HOST needs WORKOS_AUTHKIT_DOMAIN, the https origin of your WorkOS AuthKit domain"
       );
     }
     vars.API_PUBLIC_HOST = apiHost;
