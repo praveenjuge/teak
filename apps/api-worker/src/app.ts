@@ -11,12 +11,11 @@ import {
 import { handlePolarWebhook } from "./billing/polar";
 import type { Env } from "./env";
 import { checkHealth } from "./health";
-import { internalRoutes, type RunCopy } from "./internal";
+import { internalRoutes } from "./internal";
 import { discoveryRoutes } from "./mcp/discovery";
 import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
 import { vaultFor } from "./vault/userVault";
-import { servesAnyWrites, servesWritesFor } from "./writeAccess";
 
 interface AppEnv {
   Bindings: Env;
@@ -98,8 +97,6 @@ const sessionRoute = createRoute({
 export interface AppOptions {
   /** The AuthKit signing keys; tests pass their own. */
   keySet?: (env: Env) => JWTVerifyGetKey;
-  /** The account copy behind `/internal`; tests pass their own. */
-  runCopy?: RunCopy;
 }
 
 /**
@@ -146,7 +143,6 @@ const checkSession =
 
 export const createApp = ({
   keySet = (env) => workosKeySet(env.WORKOS_CLIENT_ID, env.WORKOS_API_BASE_URL),
-  runCopy,
 }: AppOptions = {}) => {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -171,31 +167,17 @@ export const createApp = ({
   app.use("/app/*", checkSession(keySet, { required: false }));
   app.openapi(sessionRoute, (c) => c.json(c.get("session"), 200));
 
-  // Polar's webhooks, verified here (src/billing/polar.ts). The edge sends an
-  // account's events to the backend that serves it and the rest (products)
-  // to both, so teak-api keeps D1's billing rows where any writes are on and
-  // records an account's event only once the account is on teak-api.
-  app.post("/polar/events", async (c) => {
-    if (!(await servesAnyWrites(c.env))) {
-      return c.json(
-        errorBody("NOT_SERVED", "teak-api doesn't take writes here yet"),
-        501
-      );
-    }
-    return await handlePolarWebhook(c.req.raw, c.env, async (event) => {
-      if (await servesWritesFor(c.env, event.teakUserId)) {
+  // Polar's webhooks, verified here (src/billing/polar.ts). An event about
+  // an account is also kept in that account's vault.
+  app.post(
+    "/polar/events",
+    async (c) =>
+      await handlePolarWebhook(c.req.raw, c.env, async (event) => {
         await vaultFor(c.env, event.teakUserId).recordAccountEvent(event);
-      }
-    });
-  });
-
-  app.route(
-    "/internal",
-    internalRoutes(
-      runCopy,
-      async (request, env) => await app.fetch(request, env)
-    )
+      })
   );
+
+  app.route("/internal", internalRoutes());
 
   app.openAPIRegistry.registerComponent("securitySchemes", "session", {
     type: "http",

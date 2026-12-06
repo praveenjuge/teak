@@ -1,34 +1,25 @@
 import { bearerCredentialKind, parseBearer } from "@teak/convex/shared/bearer";
 import type { WorkosResource } from "@teak/convex/shared/workosConnectTokens";
-import { sha256Hex } from "@teak/files-protocol";
 import { drizzle } from "drizzle-orm/d1";
-import { copySourceConfig, runAccountCopy } from "../copy/run";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
+  findKey,
+  keyRefusal,
   storedOwnerIsLive,
+  type ValidatedKey,
   validateKey,
 } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
-import { servesWritesFor } from "../writeAccess";
+import type { GlobalDb } from "../reads/context";
 import { checkConnectToken } from "./connect";
 
 // Who a `/v1` or `/mcp` request is for (`publicApi/http/auth.ts`). An API
 // key is checked against the hashes in D1 `api_keys` (src/global/apiKeys.ts):
 // a key that is live, a live secret key with full access, of an owner who is
 // live. A WorkOS Connect (OAuth) token is checked for the resource it was
-// asked for, `api` or `mcp` (src/auth/connect.ts). For a key D1 doesn't hold
-// yet, a teak-api that takes writes (local stacks only,
-// `TEAK_API_SERVES_WRITES`) asks the Convex deployment it shadows: `GET
-// /v1/me` with the caller's own bearer answers the Teak user it belongs to,
-// and a refusal is passed on as Convex answered it. That answer is kept a
-// minute per credential, as the edge keeps its identity lookups.
-//
-// An account teak-api meets for the first time that way (no D1 `users` row,
-// so its vault is still empty) is copied from that Convex deployment first,
-// as an account's move will copy it, so its vault starts where Convex is,
-// its key hashes included. The per-owner and invalid-credential rate limits
-// are charged by the caller.
+// asked for, `api` or `mcp` (src/auth/connect.ts). The per-owner and
+// invalid-credential rate limits are charged by the caller.
 
 /** The client behind a public API call: `cardSourceForCaller`. */
 export type ApiCardSource = "api" | "mcp" | "cli" | "raycast" | "extension";
@@ -38,8 +29,7 @@ export interface V1Caller {
   /**
    * The `publicApiRequests` key the call is charged to, as Convex keys it:
    * `component:<keyId>` for an API key, `workos:<clientId>:<teakUserId>`
-   * (`workosRateLimitKey`) for a Connect token. A key Convex vouched for
-   * (`resolveV1Caller`) has no key ID here, so it is keyed by its hash.
+   * (`workosRateLimitKey`) for a Connect token.
    */
   rateLimitKey: string;
   teakUserId: string;
@@ -51,9 +41,6 @@ export interface V1Refusal {
   status: number;
 }
 
-const CACHE_MS = 60_000;
-const cache = new Map<string, { caller: V1Caller; until: number }>();
-
 const refusal = (status: number, code: string, error: string): V1Refusal => ({
   status,
   body: { code, error },
@@ -63,6 +50,16 @@ const refusal = (status: number, code: string, error: string): V1Refusal => ({
 const INVALID_API_KEY = () =>
   refusal(401, "INVALID_API_KEY", "Invalid or revoked API key");
 
+/** A key `/v1` accepts: a live secret key with full access, of a live owner. */
+const keyIsUsable = async (
+  db: GlobalDb,
+  key: Pick<ValidatedKey, "env" | "ownerId" | "scopes" | "type">
+): Promise<boolean> =>
+  key.type === "secret" &&
+  key.env === "live" &&
+  key.scopes.includes(API_KEY_ACCESS) &&
+  (await storedOwnerIsLive(db, key.ownerId));
+
 /**
  * `validateComponentApiKey`: the owner of a live API key, or null for a key
  * D1 doesn't hold or won't accept.
@@ -70,28 +67,37 @@ const INVALID_API_KEY = () =>
 const keyOwner = async (
   env: Env,
   token: string
-): Promise<{ keyId?: string; known: boolean; teakUserId: string | null }> => {
+): Promise<{ keyId?: string; teakUserId: string | null }> => {
   const db = drizzle(env.GLOBAL_DB, { schema: globalSchema });
   const key = await validateKey(db, token, Date.now());
   if (!key) {
-    return { known: key === false, teakUserId: null };
+    return { teakUserId: null };
   }
-  const usable =
-    key.type === "secret" &&
-    key.env === "live" &&
-    key.scopes.includes(API_KEY_ACCESS) &&
-    (await storedOwnerIsLive(db, key.ownerId));
   return {
     keyId: key.keyId,
-    known: true,
-    teakUserId: usable ? key.ownerId : null,
+    teakUserId: (await keyIsUsable(db, key)) ? key.ownerId : null,
   };
 };
 
 /**
+ * The owner `/v1` would take an API key for, read-only: the edge proxy's
+ * rate-limit identity (src/auth/edgeIdentity.ts). It writes nothing, so a
+ * lookup neither stamps the key's use nor spends what it has left.
+ */
+export const usableKeyOwner = async (
+  db: GlobalDb,
+  token: string,
+  now: number
+): Promise<string | null> => {
+  const key = await findKey(db, token);
+  return key && !keyRefusal(key, now) && (await keyIsUsable(db, key))
+    ? key.ownerId
+    : null;
+};
+
+/**
  * The caller of `request` for `resource` (`withAuthorizedUser`), or its
- * refusal: an API key from D1, else (where `takesV1CredentialsViaConvex`)
- * what Convex says; a Connect token, checked here.
+ * refusal: an API key from D1, or a Connect token.
  */
 export const authorizeV1 = async (
   env: Env,
@@ -115,12 +121,7 @@ export const authorizeV1 = async (
       env,
       drizzle(env.GLOBAL_DB, { schema: globalSchema }),
       token,
-      {
-        // An account on teak-api keeps its consents here, as Settings lists
-        // and disconnects them from D1.
-        record: (teakUserId) => servesWritesFor(env, teakUserId),
-        resource,
-      }
+      { resource }
     );
     if (checked.status === "ok") {
       return {
@@ -141,15 +142,8 @@ export const authorizeV1 = async (
       teakUserId: owner.teakUserId,
     };
   }
-  if (owner.known || !takesV1CredentialsViaConvex(env)) {
-    return INVALID_API_KEY();
-  }
-  return await resolveV1Caller(env, request, resource);
+  return INVALID_API_KEY();
 };
-
-/** Whether this teak-api takes `/v1` credentials through Convex. */
-export const takesV1CredentialsViaConvex = (env: Env) =>
-  env.TEAK_API_SERVES_WRITES === "true" && Boolean(env.CONVEX_SITE_URL);
 
 /**
  * `cardSourceForCaller`: `mcp` on the MCP server, Teak's own OAuth clients by
@@ -170,91 +164,4 @@ const cardSourceFor = (
     [env.WORKOS_CONNECT_FIREFOX_CLIENT_ID, "extension"],
   ];
   return surfaces.find(([id]) => Boolean(id) && id === clientId)?.[1] ?? "api";
-};
-
-/** The `/v1` caller of `request`, or Convex's refusal. */
-export const resolveV1Caller = async (
-  env: Env,
-  request: Request,
-  resource: WorkosResource = "api",
-  fetcher: typeof fetch = fetch
-): Promise<V1Caller | V1Refusal> => {
-  const authorization = request.headers.get("Authorization") ?? "";
-  const hash = await sha256Hex(authorization);
-  const key = `${resource}:${hash}`;
-  const cached = cache.get(key);
-  if (cached && cached.until > Date.now()) {
-    return cached.caller;
-  }
-  const response = await fetcher(
-    `${new URL(env.CONVEX_SITE_URL as string).origin}/v1/me`,
-    { headers: authorization ? { Authorization: authorization } : {} }
-  );
-  const body: unknown = await response.json().catch(() => null);
-  // `/v1/me` answers `{ data: { id, ... } }`.
-  const id = (body as { data?: { id?: unknown } } | null)?.data?.id;
-  if (response.ok && typeof id === "string") {
-    const caller: V1Caller = {
-      cardSource: cardSourceFor(env, undefined, resource),
-      rateLimitKey: `convex:${hash}`,
-      teakUserId: id,
-    };
-    await copyFirstVisit(env, id);
-    cache.set(key, { caller, until: Date.now() + CACHE_MS });
-    return caller;
-  }
-  const headers: Record<string, string> = {};
-  for (const name of ["Retry-After", "RateLimit-Reset", "WWW-Authenticate"]) {
-    const value = response.headers.get(name);
-    if (value) {
-      headers[name] = value;
-    }
-  }
-  return {
-    status: response.ok ? 502 : response.status,
-    body: response.ok
-      ? { code: "INTERNAL_ERROR", error: "The caller couldn't be checked" }
-      : body,
-    headers,
-  };
-};
-
-const copies = new Map<string, Promise<void>>();
-
-/** Copies an account teak-api has never seen, once. */
-export const copyFirstVisit = (env: Env, teakUserId: string): Promise<void> => {
-  let copy = copies.get(teakUserId);
-  if (!copy) {
-    copy = (async () => {
-      const source = copySourceConfig(env);
-      const known = await env.GLOBAL_DB.prepare(
-        "SELECT 1 FROM users WHERE teak_user_id = ? LIMIT 1"
-      )
-        .bind(teakUserId)
-        .first();
-      if (known || !source) {
-        return;
-      }
-      const report = await runAccountCopy(env, source, teakUserId);
-      console.log("[v1Caller] copied a new account", {
-        teakUserId,
-        ok: report.ok,
-      });
-      if (!report.ok) {
-        // The next request tries the copy again.
-        copies.delete(teakUserId);
-      }
-    })().catch((error) => {
-      copies.delete(teakUserId);
-      throw error;
-    });
-    copies.set(teakUserId, copy);
-  }
-  return copy;
-};
-
-/** Forgets cached callers (tests). */
-export const clearV1Callers = () => {
-  cache.clear();
-  copies.clear();
 };

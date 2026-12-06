@@ -20,6 +20,7 @@ import {
   workosConsents,
 } from "../../global/schema";
 import type { GlobalDb } from "../../reads/context";
+import { deleteBackups } from "../../vault/backup";
 import {
   cardEmbeddings,
   cards,
@@ -371,8 +372,8 @@ const queueVectorPurge = (ctx: WriteContext) => {
 
 /**
  * The account's data: the vault emptied (its stored objects and vectors
- * queued for deletion), then its D1 rows other than the owner's own and the
- * deletion's state.
+ * queued for deletion), its backups deleted, then its D1 rows other than the
+ * owner's own and the deletion's state.
  */
 const accountData = async (deps: DeletionDeps) => {
   while (await vaultWrite(deps, deleteStoredRows)) {
@@ -397,6 +398,11 @@ const accountData = async (deps: DeletionDeps) => {
       )
     );
   }
+  // Unbound, the stage fails and retries rather than leave backups behind.
+  if (!deps.env.VAULT_BACKUPS) {
+    throw new Error("No backup bucket is bound: the backups can't be deleted");
+  }
+  await deleteBackups(deps.env.VAULT_BACKUPS, teakUserId);
   await global.batch([
     global
       .delete(accountStorageObjects)

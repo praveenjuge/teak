@@ -25,8 +25,6 @@ export interface ReadEnv {
   AI_PAUSED?: string;
   /** `"true"` where a self-hosted deployment runs without Polar. */
   BILLING_DISABLED?: string;
-  /** The Convex deployment this teak-api shadows, which AI usage is attributed to. */
-  CONVEX_SITE_URL?: string;
   /** The Core Worker (Vectorize, signed links it serves). */
   CORE?: Fetcher;
   /** The files Worker's origin, which signed file links point at. */
@@ -86,12 +84,6 @@ export interface ReadContext {
   requestUrl: string;
   /** The app API's caller; null for `/v1` and signed-out calls. */
   session: SessionCaller | null;
-  /**
-   * A shadow read (src/shadow): Convex already answered it, so it must
-   * leave no trace a real read would, such as AI usage attributed to the
-   * account.
-   */
-  shadow: boolean;
   /**
    * The Teak user the read is for: a session's owner when it resolves (as
    * Convex's `getSessionUser`), or the `/v1` caller. Null reads as no one.

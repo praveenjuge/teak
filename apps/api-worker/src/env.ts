@@ -11,6 +11,7 @@ export type Env = Omit<
   | "CORE_BACKGROUND"
   | "INVALID_AUTH_LIMITER"
   | "SWEEPS"
+  | "VAULT_BACKUPS"
   | "WORKOS_CLIENT_ID"
 > & {
   /**
@@ -18,6 +19,11 @@ export type Env = Omit<
    * teak-api runs without it; the crons then queue nothing.
    */
   SWEEPS?: Queue<unknown>;
+  /**
+   * The private bucket vault backups go to (src/vault/backup.ts). Absent,
+   * none are written.
+   */
+  VAULT_BACKUPS?: R2Bucket;
   /** The shared invalid-credential limit (src/auth/rateLimits.ts). */
   INVALID_AUTH_LIMITER?: RateLimit;
   /**
@@ -36,26 +42,6 @@ export type Env = Omit<
   WORKOS_CLIENT_ID: string;
   /** Local runs only: the WorkOS emulator's origin. */
   WORKOS_API_BASE_URL?: string;
-  /**
-   * The Convex deployment's HTTP origin (`https://<name>.convex.site`) the
-   * account copy reads. Unset, `/internal` routes answer 404.
-   */
-  CONVEX_SITE_URL?: string;
-  /** That deployment's own WORKFLOW_RPC_SECRET, which signs the copy's reads. */
-  WORKFLOW_RPC_SECRET?: string;
-  /**
-   * `"true"` where teak-api takes writes: local stacks only
-   * (scripts/dev/teak-api.ts sets it). The deployed Worker has it unset, so
-   * a vault takes writes only once its account moves (src/writeAccess.ts).
-   */
-  TEAK_API_SERVES_WRITES?: string;
-  /**
-   * Where an account the routing table doesn't know goes, `convex` or
-   * `cloudflare` (src/router/accounts.ts): a new account. `convex` until new
-   * sign-ups move to teak-api, set together with Convex's own
-   * `NEW_ACCOUNT_BACKEND`.
-   */
-  NEW_ACCOUNT_BACKEND?: string;
   /**
    * Polar (src/billing/polar.ts), named as Convex names them: the API token
    * checkout and the portal use, its server (`sandbox` or `production`), and

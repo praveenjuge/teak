@@ -28,10 +28,7 @@ describe("coreWorkerConfigs", () => {
   test("sends the API and Save by email to teak-api", () => {
     const ports = slotPorts(3);
     const { services, vars } = coreWorkerConfigs(ports).worker;
-    expect(vars).toMatchObject({
-      API_UPSTREAM_ORIGIN: teakApiOrigin(ports),
-      INBOUND_BACKEND: "teak-api",
-    });
+    expect(vars).toMatchObject({ API_UPSTREAM_ORIGIN: teakApiOrigin(ports) });
     expect(services).toContainEqual({
       binding: "TEAK_API_EDGE",
       entrypoint: "EdgeRouter",
@@ -117,8 +114,6 @@ const bindingNames = (config: Record<string, unknown>): string[] => {
 const LEFT_OUT: Record<string, string> = {
   BROWSER:
     "Browser Run needs a Cloudflare account; without it screenshots fail as they do when the service is down",
-  TEAK_API:
-    "Shadow reads compare production's Convex with teak-api; no local stack runs Convex",
 };
 
 describe("coreWorkerConfigs matches the deployed Worker", () => {

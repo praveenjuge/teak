@@ -12,7 +12,6 @@ import { convexToJson } from "convex/values";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../env";
-import { registerAccount } from "../router/accounts";
 import {
   doc,
   type Scenario,
@@ -98,7 +97,7 @@ const fakeOps = (answer: (op: string, params: any) => unknown) => {
 const bg = (env: Partial<BackgroundEnv> = {}) =>
   backgroundContext(
     world.writeStores,
-    { ...world.env, TEAK_API_SERVES_WRITES: "true", ...env },
+    { ...world.env, ...env },
     TEAK_USER,
     () => now
   );
@@ -482,7 +481,7 @@ describe("sweeps", () => {
     ]);
   });
 
-  test("fans out to the accounts on teak-api alone while writes are off", async () => {
+  test("fans out to every live account", async () => {
     const sent: unknown[] = [];
     const sweeps = {
       sendBatch: (messages: { body: unknown }[]) => {
@@ -490,19 +489,14 @@ describe("sweeps", () => {
         return Promise.resolve();
       },
     };
+    await world.put("users", [
+      userDoc({
+        teakUserId: "teak_gone",
+        deletedAt: 1,
+        workosUserId: "user_01TEAKAPIGONE",
+      }),
+    ]);
     const sweepEnv = { GLOBAL_DB: world.d1, SWEEPS: sweeps } as unknown as Env;
-    await startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]);
-    expect(sent).toEqual([]);
-    await registerAccount(world.d1, {
-      backend: "convex",
-      teakUserId: "teak_someone",
-      workosUserId: null,
-    });
-    await registerAccount(world.d1, {
-      backend: "cloudflare",
-      teakUserId: TEAK_USER,
-      workosUserId: null,
-    });
     await startVaultSweep(sweepEnv, ["cleanupOldDeletedCards"]);
     expect(sent).toMatchObject([
       { tasks: ["cleanupOldDeletedCards"], teakUserId: TEAK_USER },

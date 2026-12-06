@@ -3,19 +3,27 @@ import { parseBearer } from "@teak/convex/shared/bearer";
 import { WELL_KNOWN_PATHS } from "@teak/convex/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/convex/shared/publicApiHeaders";
 import {
-  ACCOUNT_RETRY_AFTER_SECONDS,
   EDGE_RATE_LIMIT_HEADER,
+  TEAK_API_EDGE_ORIGIN,
+  type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
-import { type AccountRoutingEnv, routeAccount } from "./accountRouteCache";
-import { accountRouteKey } from "./accountRouting";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
-import { isPolarEvent, polarEventOwner } from "./polarRouting";
-import { planShadow, type ShadowReadsEnv } from "./shadowReads";
 
-export interface ApiProxyEnv extends ShadowReadsEnv, AccountRoutingEnv {
+/** teak-api's `EdgeRouter` entrypoint, over a service binding. */
+export interface TeakApiEdge {
+  fetch: (request: Request) => Promise<Response>;
+  /** The Teak user ID a credential belongs to, for the edge's rate limits. */
+  identity: (lookup: TeakApiEdgeIdentityLookup) => Promise<string | null>;
+}
+
+// The deployment picks the backend: Teak's own deployment and the local
+// stack bind teak-api (`TEAK_API_EDGE`) and every request goes there;
+// self-host binds nothing and sends it to `API_UPSTREAM_ORIGIN` (Convex).
+export interface ApiProxyEnv {
   API_PUBLIC_HOST?: string;
   API_UPSTREAM_ORIGIN?: string;
+  TEAK_API_EDGE?: TeakApiEdge;
 }
 
 /**
@@ -32,8 +40,8 @@ const WELL_KNOWN = new Set<string>(WELL_KNOWN_PATHS);
 
 /**
  * Public, identical-for-everyone documents. The edge answers them for a few
- * minutes; clients get the lifetime Convex chose (five minutes for the OAuth
- * discovery documents, `no-store` for the OpenAPI spec).
+ * minutes; clients get the lifetime the backend chose (five minutes for the
+ * OAuth discovery documents, `no-store` for the OpenAPI spec).
  */
 const EDGE_CACHED_PATHS = new Set([...WELL_KNOWN, "/api/openapi.json"]);
 
@@ -186,34 +194,31 @@ const cacheableCopy = (response: Response): Response => {
 };
 
 /**
- * Sends a request to teak-api over its `EdgeRouter` entrypoint: the same
- * path, query and headers Convex would get. The host is never looked at.
+ * Where the request goes: teak-api over its binding (the host is never
+ * looked at), else the pinned upstream origin. Null for a path that would
+ * leave that origin.
  */
-const forwardToTeakApi = async (
-  service: NonNullable<AccountRoutingEnv["TEAK_API_EDGE"]>,
-  request: Request,
-  pathAndQuery: string,
-  headers: Headers
-): Promise<Response> => {
-  const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  try {
-    return withSecurityHeaders(
-      await service.fetch(
-        new Request(`https://teak-api.internal${pathAndQuery}`, {
-          method: request.method,
-          headers,
-          body: hasBody ? request.body : undefined,
-          redirect: "manual",
-        })
-      )
-    );
-  } catch {
-    return errorResponse(
-      502,
-      "SERVICE_UNAVAILABLE",
-      "The service is unreachable. Retry the request."
-    );
+const upstreamTarget = (
+  env: ApiProxyEnv,
+  upstreamPath: string,
+  search: string
+): string | null => {
+  if (env.TEAK_API_EDGE) {
+    return `${TEAK_API_EDGE_ORIGIN}${upstreamPath}${search}`;
   }
+  // Append the path to the origin rather than resolving it against the
+  // origin: resolved, a path like "//evil.example/x" (from "/api//evil...")
+  // is protocol-relative and would point the proxy at another host.
+  if (!env.API_UPSTREAM_ORIGIN) {
+    return null;
+  }
+  const pinnedOrigin = new URL(env.API_UPSTREAM_ORIGIN).origin;
+  const upstreamUrl = new URL(`${pinnedOrigin}${upstreamPath}`);
+  if (upstreamUrl.origin !== pinnedOrigin) {
+    return null;
+  }
+  upstreamUrl.search = search;
+  return upstreamUrl.toString();
 };
 
 export const handleApiProxyRequest = async (
@@ -227,8 +232,7 @@ export const handleApiProxyRequest = async (
   } = {}
 ): Promise<Response | null> => {
   const publicHost = env.API_PUBLIC_HOST;
-  const upstreamOrigin = env.API_UPSTREAM_ORIGIN;
-  if (!(publicHost && upstreamOrigin)) {
+  if (!(publicHost && (env.TEAK_API_EDGE || env.API_UPSTREAM_ORIGIN))) {
     return null;
   }
   const url = new URL(incoming.url);
@@ -296,94 +300,28 @@ export const handleApiProxyRequest = async (
     }
   }
 
-  // The account's backend (src/edge/accountRouteCache.ts): teak-api once it
-  // moved, Convex before. While it moves, every request waits (503, retry):
-  // Convex refuses the account once the move fences it, and teak-api serves
-  // it only after the commit.
-  // Polar's webhooks name the account in their body (src/edge/polarRouting.ts);
-  // one about no account goes to both backends.
-  const polar = isPolarEvent(request, upstreamPath);
-  const polarOwner = polar ? await polarEventOwner(request) : null;
-  const route = cacheable
-    ? null
-    : await routeAccount(
-        env,
-        polarOwner
-          ? { teakUserId: polarOwner }
-          : await accountRouteKey(request, upstreamPath, identity)
-      );
-  if (route?.backend === "moving") {
-    const moving = errorResponse(
-      503,
-      "SERVICE_UNAVAILABLE",
-      "Your account is moving. Try again in a moment."
-    );
-    moving.headers.set("Retry-After", String(ACCOUNT_RETRY_AFTER_SECONDS));
-    return moving;
-  }
-  // An event about no account (the product catalog) goes to both backends,
-  // and Polar is told it arrived only once both took it: otherwise it
-  // retries, and each backend takes a repeat as a no-op. teak-api's 501
-  // means it takes no writes yet, so it has nothing to keep.
-  let catalogOnTeakApi: Promise<boolean> | null = null;
-  if (polar && !polarOwner && env.TEAK_API_EDGE) {
-    catalogOnTeakApi = forwardToTeakApi(
-      env.TEAK_API_EDGE,
-      request.clone(),
-      upstreamPath,
-      upstreamHeaders(request, publicHost, attestation)
-    ).then(async (answer) => {
-      await answer.body?.cancel();
-      return answer.ok || answer.status === 501;
-    });
-  } else if (route?.backend === "cloudflare" && env.TEAK_API_EDGE) {
-    return await forwardToTeakApi(
-      env.TEAK_API_EDGE,
-      request,
-      `${upstreamPath}${url.search}`,
-      upstreamHeaders(request, publicHost, attestation)
-    );
-  }
-
-  // Append the path to the origin rather than resolving it against the
-  // origin: resolved, a path like "//evil.example/x" (from "/api//evil...")
-  // is protocol-relative and would point the proxy at another host.
-  const pinnedOrigin = new URL(upstreamOrigin).origin;
-  const upstreamUrl = new URL(`${pinnedOrigin}${upstreamPath}`);
-  if (upstreamUrl.origin !== pinnedOrigin) {
+  const target = upstreamTarget(env, upstreamPath, url.search);
+  if (target === null) {
     return errorResponse(404, "NOT_FOUND", "Not found");
   }
-  upstreamUrl.search = url.search;
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  // Planned before the body goes upstream: a shadowed read keeps a copy.
-  // Only for an account Convex serves: a moving or moved one has no copy.
-  const shadow =
-    route === null || route.backend === "convex"
-      ? planShadow(env, ctx, request, upstreamPath, identity)
-      : null;
+  const init: RequestInit = {
+    method: request.method,
+    headers: upstreamHeaders(request, publicHost, attestation),
+    body: hasBody ? request.body : undefined,
+    redirect: "manual",
+  };
 
   let upstream: Response;
   try {
-    upstream = await fetcher(upstreamUrl.toString(), {
-      method: request.method,
-      headers: upstreamHeaders(request, publicHost, attestation),
-      body: hasBody ? request.body : undefined,
-      redirect: "manual",
-    });
+    upstream = env.TEAK_API_EDGE
+      ? await env.TEAK_API_EDGE.fetch(new Request(target, init))
+      : await fetcher(target, init);
   } catch {
     return errorResponse(
       502,
       "SERVICE_UNAVAILABLE",
       "The service is unreachable. Retry the request."
-    );
-  }
-
-  if (catalogOnTeakApi && !(await catalogOnTeakApi) && upstream.ok) {
-    await upstream.body?.cancel();
-    return errorResponse(
-      502,
-      "SERVICE_UNAVAILABLE",
-      "teak-api didn't take the event. Retry the request."
     );
   }
 
@@ -397,5 +335,5 @@ export const handleApiProxyRequest = async (
     return withSecurityHeaders(new Response(forClient, upstream));
   }
 
-  return withSecurityHeaders(shadow ? shadow.afterAnswer(upstream) : upstream);
+  return withSecurityHeaders(upstream);
 };

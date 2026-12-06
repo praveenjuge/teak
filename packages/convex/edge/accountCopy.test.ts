@@ -2,7 +2,6 @@ import polarTest from "@convex-dev/polar/test";
 import {
   signWorkflowRpcRequest,
   WORKFLOW_RPC_PATH,
-  type WorkflowRpcResponse,
 } from "@teak/files-protocol";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { components, internal } from "../_generated/api";
@@ -229,7 +228,7 @@ describe("accountCopy:readPage through the workflow RPC gateway", () => {
     vi.unstubAllEnvs();
   });
 
-  test("answers a signed read", async () => {
+  test("refuses it now that teak-api no longer copies accounts", async () => {
     const { t } = await setup();
     const body = JSON.stringify({
       kind: "query",
@@ -246,10 +245,7 @@ describe("accountCopy:readPage through the workflow RPC gateway", () => {
       headers,
       method: "POST",
     });
-    expect(response.status).toBe(200);
-    const envelope = (await response.json()) as WorkflowRpcResponse;
-    expect(envelope.ok).toBe(true);
-    const value = (envelope as { value: { docs: { email: string }[] } }).value;
-    expect(value.docs.map((doc) => doc.email)).toEqual(["owner@example.org"]);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "function_not_allowed" });
   });
 });

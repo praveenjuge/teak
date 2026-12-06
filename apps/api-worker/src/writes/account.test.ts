@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { validateKey } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
+import { fakeBucket } from "../test/bucket";
 import { callApp } from "../test/readCalls";
 import {
   doc,
@@ -13,6 +14,7 @@ import {
   userDoc,
 } from "../test/vaultScenario";
 import { documents, writeApp } from "../test/writeCalls";
+import { backupKey } from "../vault/backup";
 import * as vault from "../vault/schema";
 import { continueAccountDeletion, vaultIsDeleting } from "./account/deletion";
 
@@ -234,8 +236,12 @@ describe("Signed-in devices", () => {
 });
 
 describe("Account deletion", () => {
+  let backups: ReturnType<typeof fakeBucket>;
+  beforeEach(() => {
+    backups = fakeBucket();
+  });
   const deps = () => ({
-    env: { ...world.env, ...workosEnv },
+    env: { ...world.env, ...workosEnv, VAULT_BACKUPS: backups.bucket },
     global: global(),
     now: Date.now,
     stores: world.writeStores,
@@ -281,10 +287,23 @@ describe("Account deletion", () => {
         userId: TEAK_USER,
       }),
     ]);
+    await backups.bucket.put(
+      backupKey(TEAK_USER, Date.now()),
+      new Uint8Array(1)
+    );
+    await backups.bucket.put(
+      backupKey("teak_someone_else", 1),
+      new Uint8Array(1)
+    );
     await writeApp(world, "accountDeletion:deleteMyAccount");
     const calls = fakeWorkos(() => new Response(null, { status: 202 }));
 
     expect(await continueAccountDeletion(deps())).toBeNull();
+
+    // Its backups went with it; another account's stayed.
+    expect([...backups.objects.keys()]).toEqual([
+      expect.stringContaining("teak_someone_else"),
+    ]);
 
     expect(calls).toEqual([`DELETE /user_management/users/${USER_ID}`]);
     expect(await validateKey(global(), key.body.key, Date.now())).toBe(false);

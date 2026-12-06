@@ -26,7 +26,6 @@ import { DEV_SEED_CARDS } from "./sample";
 
 const TOKEN = "admin-token-for-tests";
 const LOCAL = {
-  TEAK_API_SERVES_WRITES: "true",
   WORKOS_API_BASE_URL: "http://localhost:8085",
 };
 
@@ -79,27 +78,17 @@ const signUp = async () => {
 
 describe("isLocalDevWorker", () => {
   test.each([
-    ["no writes", { WORKOS_API_BASE_URL: LOCAL.WORKOS_API_BASE_URL }],
-    ["no WorkOS origin", { TEAK_API_SERVES_WRITES: "true" }],
-    [
-      "production WorkOS",
-      {
-        TEAK_API_SERVES_WRITES: "true",
-        WORKOS_API_BASE_URL: "https://api.workos.com",
-      },
-    ],
+    ["no WorkOS origin", {}],
+    ["production WorkOS", { WORKOS_API_BASE_URL: "https://api.workos.com" }],
     [
       "a WorkOS origin that isn't loopback",
-      {
-        TEAK_API_SERVES_WRITES: "true",
-        WORKOS_API_BASE_URL: "https://workos.example.com",
-      },
+      { WORKOS_API_BASE_URL: "https://workos.example.com" },
     ],
   ])("refuses %s", (_, env) => {
     expect(isLocalDevWorker(env)).toBe(false);
   });
 
-  test("takes a Worker on writes and the emulator", () => {
+  test("takes a Worker on the emulator", () => {
     expect(isLocalDevWorker(LOCAL)).toBe(true);
   });
 });
@@ -213,36 +202,43 @@ describe("sample", () => {
   });
 });
 
+// Two of the pack's real 200-card pages are 400 full card writes (search
+// index, tags, usage and the embedding ledger for each): about 0.5 s on a
+// laptop, but 3 to 5 s on GitHub's runners, past bun's 5 s default.
+const ORDERING_TIMEOUT_MS = 20_000;
+
 describe("ordering", () => {
-  // Two pages are 400 real card writes, which can outlast bun's 5 s default
-  // on a busy CI runner.
-  test("seeds 200 cards a page, each page once, and nothing past the last", async () => {
-    expect(await seed({ pack: "ordering", page: 0 })).toEqual({
-      status: "seeded",
-      cards: ORDERING_SCENARIO_PAGE_SIZE,
-    });
-    expect(await seed({ pack: "ordering", page: 0 })).toEqual({
-      status: "already_seeded",
-      cards: 0,
-    });
-    expect(await seed({ pack: "ordering", page: 1 })).toEqual({
-      status: "seeded",
-      cards: ORDERING_SCENARIO_PAGE_SIZE,
-    });
-    expect(await seed({ pack: "ordering", page: 5 })).toEqual({
-      status: "already_seeded",
-      cards: 0,
-    });
-    const seeded = cards();
-    expect(seeded).toHaveLength(2 * ORDERING_SCENARIO_PAGE_SIZE);
-    // Index 0 is a note saved on the first day, in Trash and a favorite.
-    const first = seeded.find(
-      (card) => card.content === "Note #0000 saved 2016-01-01"
-    );
-    expect(first?.isDeleted).toBe(true);
-    expect(first?.isFavorited).toBe(true);
-    expect(first?.createdAt).toBe(Date.UTC(2016, 0, 1));
-  }, 30_000);
+  test(
+    "seeds 200 cards a page, each page once, and nothing past the last",
+    async () => {
+      expect(await seed({ pack: "ordering", page: 0 })).toEqual({
+        status: "seeded",
+        cards: ORDERING_SCENARIO_PAGE_SIZE,
+      });
+      expect(await seed({ pack: "ordering", page: 0 })).toEqual({
+        status: "already_seeded",
+        cards: 0,
+      });
+      expect(await seed({ pack: "ordering", page: 1 })).toEqual({
+        status: "seeded",
+        cards: ORDERING_SCENARIO_PAGE_SIZE,
+      });
+      expect(await seed({ pack: "ordering", page: 5 })).toEqual({
+        status: "already_seeded",
+        cards: 0,
+      });
+      const seeded = cards();
+      expect(seeded).toHaveLength(2 * ORDERING_SCENARIO_PAGE_SIZE);
+      // Index 0 is a note saved on the first day, in Trash and a favorite.
+      const first = seeded.find(
+        (card) => card.content === "Note #0000 saved 2016-01-01"
+      );
+      expect(first?.isDeleted).toBe(true);
+      expect(first?.isFavorited).toBe(true);
+      expect(first?.createdAt).toBe(Date.UTC(2016, 0, 1));
+    },
+    ORDERING_TIMEOUT_MS
+  );
 });
 
 describe("reader-mix", () => {

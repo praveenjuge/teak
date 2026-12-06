@@ -12,7 +12,7 @@ import * as vaultSchema from "../vault/schema";
 import type { WriteStores } from "../writes/run";
 import { CLIENT_ID, USER_ID } from "./authKit";
 import { convexDocument } from "./convexDocuments";
-import { fakeD1, migratedGlobalDb, wakeVault } from "./storage";
+import { fakeD1, migratedGlobalDb, putVaultRows, wakeVault } from "./storage";
 
 // One account's data in teak-api's storage, as the account copy leaves it:
 // Convex documents written into a bun:sqlite vault and D1, ready for the
@@ -78,7 +78,7 @@ export const scenario = async (): Promise<Scenario> => {
     WORKOS_CONNECT_FIREFOX_CLIENT_ID: "client_01TEAKAPIFIREFOXCONNECT",
   };
   const vaultDb = new Database(":memory:");
-  const vault = await wakeVault(vaultDb);
+  await wakeVault(vaultDb);
   const d1 = fakeD1(migratedGlobalDb());
   const stores: ReadStores = {
     vault: drizzleSqlite(vaultDb, {
@@ -99,10 +99,7 @@ export const scenario = async (): Promise<Scenario> => {
       return encoded.row;
     });
     if (spec.home === "vault") {
-      const result = vault.copyWrite(table, rows);
-      if (result.failed.length) {
-        throw new Error(JSON.stringify(result.failed));
-      }
+      putVaultRows(vaultDb, table, rows);
       return;
     }
     const result = await globalStore.write(

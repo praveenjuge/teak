@@ -5,7 +5,6 @@ import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { vaultFor } from "../vault/userVault";
-import { servesWritesFor } from "../writeAccess";
 import { checkConsent } from "../writes/account/workos";
 import { connectIssuer, connectResources } from "./connect";
 
@@ -59,10 +58,6 @@ export const serveOAuthDisconnect = async (
   }
   if (checked.status === "revoked") {
     return answer(204);
-  }
-  // An account Convex still serves disconnects there; the edge sends it.
-  if (!(await servesWritesFor(env, checked.userId))) {
-    return answer(503);
   }
   const done = await vaultFor(env, checked.userId).serveWrite({
     kind: "oauthDisconnect",

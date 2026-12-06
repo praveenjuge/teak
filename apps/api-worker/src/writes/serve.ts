@@ -113,7 +113,6 @@ export const serveWrite = async (
       ...prepare,
       requestUrl: call.url,
       session: null,
-      shadow: false,
       vault: stores.vault,
     },
     stores,

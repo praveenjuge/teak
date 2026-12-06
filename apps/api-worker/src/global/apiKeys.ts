@@ -135,6 +135,59 @@ export interface ValidatedKey {
 }
 
 /**
+ * The stored key a token names, read-only: false for a token that isn't
+ * shaped like a key, null for one D1 holds no key for.
+ */
+export const findKey = async (
+  db: GlobalDb,
+  token: string
+): Promise<ApiKeyRow | false | null> => {
+  const parts = token.split("_");
+  const lookupPrefix = parts[3];
+  if (parts.length !== 5 || lookupPrefix?.length !== 8) {
+    return false;
+  }
+  const candidates = await db
+    .select()
+    .from(apiKeys)
+    .where(eq(apiKeys.lookupPrefix, lookupPrefix));
+  const hash = await sha256Hex(token);
+  return candidates.find((candidate) => sameHash(candidate.hash, hash)) ?? null;
+};
+
+/**
+ * Why the component's `validate` refuses a stored key at `now`, or null when
+ * it accepts it: `expired` and `exhausted` are statuses `validate` then
+ * writes, `inactive` a status the key already has.
+ */
+export const keyRefusal = (
+  key: ApiKeyRow,
+  now: number
+): "expired" | "exhausted" | "inactive" | null => {
+  if (
+    key.status === "revoked" ||
+    key.status === "disabled" ||
+    key.status === "exhausted"
+  ) {
+    return "inactive";
+  }
+  if (key.expiresAt && key.expiresAt <= now) {
+    return "expired";
+  }
+  if (
+    key.status === "rotating" &&
+    key.gracePeriodEnd &&
+    key.gracePeriodEnd <= now
+  ) {
+    return "expired";
+  }
+  if (key.remaining !== null && key.remaining <= 0) {
+    return "exhausted";
+  }
+  return null;
+};
+
+/**
  * The component's `validate`: the stored key whose hash matches the token,
  * when it is still usable. Like the component, it marks a key whose time ran
  * out `expired`, counts down `remaining`, and stamps `lastUsedAt` at most
@@ -146,50 +199,22 @@ export const validateKey = async (
   token: string,
   now: number
 ): Promise<ValidatedKey | false | null> => {
-  const parts = token.split("_");
-  const lookupPrefix = parts[3];
-  if (parts.length !== 5 || lookupPrefix?.length !== 8) {
-    return false;
-  }
-  const candidates = await db
-    .select()
-    .from(apiKeys)
-    .where(eq(apiKeys.lookupPrefix, lookupPrefix));
-  const hash = await sha256Hex(token);
-  const key = candidates.find((candidate) => sameHash(candidate.hash, hash));
+  const key = await findKey(db, token);
   if (!key) {
-    return null;
+    return key;
   }
-  if (
-    key.status === "revoked" ||
-    key.status === "disabled" ||
-    key.status === "exhausted"
-  ) {
-    return false;
-  }
-  const expire = () =>
-    db.update(apiKeys).set({ status: "expired" }).where(eq(apiKeys.id, key.id));
-  if (key.expiresAt && key.expiresAt <= now) {
-    await expire();
-    return false;
-  }
-  if (
-    key.status === "rotating" &&
-    key.gracePeriodEnd &&
-    key.gracePeriodEnd <= now
-  ) {
-    await expire();
+  const refusal = keyRefusal(key, now);
+  if (refusal) {
+    if (refusal !== "inactive") {
+      await db
+        .update(apiKeys)
+        .set({ status: refusal })
+        .where(eq(apiKeys.id, key.id));
+    }
     return false;
   }
   const patch: Partial<ApiKeyRow> = {};
   if (key.remaining !== null) {
-    if (key.remaining <= 0) {
-      await db
-        .update(apiKeys)
-        .set({ status: "exhausted" })
-        .where(eq(apiKeys.id, key.id));
-      return false;
-    }
     patch.remaining = key.remaining - 1;
     if (patch.remaining === 0) {
       patch.status = "exhausted";

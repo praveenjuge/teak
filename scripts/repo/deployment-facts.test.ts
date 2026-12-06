@@ -23,7 +23,7 @@ const ROOT = join(import.meta.dir, "../..");
 // Each copy and how many times it names the deployment, so one URL in a file
 // switched to another deployment fails even when the file still names it.
 const PRODUCTION_COPIES: Record<string, number> = {
-  ".agents/runbooks/account-moves.md": 1,
+  ".agents/runbooks/watching-convex.md": 1,
   ".github/workflows/apple-release.yml": 1,
   ".github/workflows/extension-release.yml": 4,
   ".github/workflows/unit-tests.yml": 2,
@@ -31,9 +31,8 @@ const PRODUCTION_COPIES: Record<string, number> = {
   "apps/apple/Packages/TeakKit/Tests/TeakCoreTests/UploadTests.swift": 1,
   "apps/apple/Teak.xcodeproj/project.pbxproj": 1,
   "apps/apple/project.yml": 1,
-  "apps/core-worker/src/edge/apiProxy.test.ts": 1,
-  "apps/core-worker/worker-configuration.d.ts": 2,
-  "apps/core-worker/wrangler.jsonc": 2,
+  "apps/core-worker/worker-configuration.d.ts": 1,
+  "apps/core-worker/wrangler.jsonc": 1,
   "apps/docs/content/docs/(apps)/extension.mdx": 2,
   "apps/extension/release.md": 4,
   "apps/web/src/lib/__tests__/securityHeaders.test.ts": 1,

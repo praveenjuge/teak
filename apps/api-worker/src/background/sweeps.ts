@@ -12,14 +12,9 @@ import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
-import { cloudflareAccountIds } from "../router/accounts";
+import { BACKUP_TASK } from "../vault/backup";
 import { vaultFor } from "../vault/userVault";
 import { workosRequest } from "../workos/api";
-import {
-  servesAllWrites,
-  servesAnyWrites,
-  servesWritesFor,
-} from "../writeAccess";
 
 // teak-api's crons: Convex's two (the dispatch watchdog, WorkOS's failed
 // sign-ins) and the Core Worker's that call Convex today
@@ -29,8 +24,7 @@ import {
 // queues one `SWEEPS` message per account naming the tasks, and the queue's
 // consumer runs them in that account's vault (src/background/vaultSweeps.ts)
 // and counts it done. Work outside any vault (expired idempotency keys,
-// WorkOS's events) runs in the cron itself. Nothing runs where teak-api
-// takes no writes.
+// WorkOS's events) runs in the cron itself.
 
 /** One sweep message: an account and the tasks it runs. */
 export interface SweepMessage {
@@ -51,6 +45,7 @@ interface Schedule {
 const HOURLY_15: Schedule = { minute: 15 };
 const HOURLY_30: Schedule = { minute: 30 };
 const HOURLY_45: Schedule = { minute: 45 };
+const DAILY_01: Schedule = { hours: (hour) => hour === 1, minute: 0 };
 const DAILY_02: Schedule = { hours: (hour) => hour === 2, minute: 0 };
 const DAILY_03: Schedule = { hours: (hour) => hour === 3, minute: 0 };
 const EVERY_6H: Schedule = { hours: (hour) => hour % 6 === 0, minute: 0 };
@@ -66,6 +61,8 @@ const MONDAY_04: Schedule = {
  */
 export const VAULT_SWEEP_SCHEDULE: Record<string, Schedule> = {
   aiMetadataBackfill: EVERY_6H,
+  // The nightly backup, which the vault writes itself (src/vault/backup.ts).
+  [BACKUP_TASK]: DAILY_01,
   cleanupAbandonedImportUploads: HOURLY_45,
   cleanupExpiredExports: DAILY_03,
   cleanupExpiredFolderRuleRuns: HOURLY_15,
@@ -98,21 +95,12 @@ export const dueVaultSweeps = (scheduledTime: number): string[] => {
 
 const SEND_BATCH = 100;
 
-/**
- * The accounts a sweep visits: every live owner D1 knows where writes are on
- * for everyone (the local stacks), else the accounts on teak-api
- * (`accounts.backend = cloudflare`, src/router/accounts.ts).
- */
+/** The accounts a sweep visits: every live owner D1 knows. */
 const sweepAccounts = async (
-  env: Env,
   db: ReturnType<typeof drizzle<typeof globalSchema>>,
   after: string | null
-) => {
-  if (!servesAllWrites(env)) {
-    const ids = await cloudflareAccountIds(env.GLOBAL_DB, after, SEND_BATCH);
-    return ids.map((teakUserId) => ({ teakUserId }));
-  }
-  return await db
+) =>
+  await db
     .select({ teakUserId: users.teakUserId })
     .from(users)
     .where(
@@ -123,7 +111,6 @@ const sweepAccounts = async (
     )
     .orderBy(users.teakUserId)
     .limit(SEND_BATCH);
-};
 
 /** Queues the tick's per-account tasks, one message per account. */
 export const startVaultSweep = async (
@@ -147,7 +134,7 @@ export const startVaultSweep = async (
   let enqueued = 0;
   let after: string | null = null;
   for (;;) {
-    const accounts = await sweepAccounts(env, db, after);
+    const accounts = await sweepAccounts(db, after);
     if (accounts.length === 0) {
       break;
     }
@@ -211,12 +198,7 @@ export const handleSweepBatch = async (
   env: Env
 ): Promise<void> => {
   for (const message of batch.messages) {
-    if (
-      !(
-        isSweepMessage(message.body) &&
-        (await servesWritesFor(env, message.body.teakUserId))
-      )
-    ) {
+    if (!isSweepMessage(message.body)) {
       message.ack();
       continue;
     }
@@ -369,19 +351,14 @@ export const runBackgroundCrons = async (
   env: Env,
   scheduledTime: number
 ): Promise<void> => {
-  if (!(await servesAnyWrites(env))) {
-    return;
-  }
   const tick = tickOf(scheduledTime);
   const jobs: [string, () => Promise<unknown>][] = [
     ["vault sweep", () => startVaultSweep(env, dueVaultSweeps(scheduledTime))],
   ];
-  // Work that belongs to no one account runs only where every account's
-  // writes do: elsewhere Convex still runs it for everyone.
-  if (servesAllWrites(env) && isDue(HOURLY_45, tick)) {
+  if (isDue(HOURLY_45, tick)) {
     jobs.push(["idempotency cleanup", () => cleanUpIdempotencyKeys(env)]);
   }
-  if (servesAllWrites(env) && isDue(HOURLY_30, tick)) {
+  if (isDue(HOURLY_30, tick)) {
     jobs.push([
       "WorkOS auth failures",
       () => reportAuthFailures(env, scheduledTime),

@@ -2,17 +2,55 @@ export const EDGE_IDENTITY_PATH = "/edge/v1/identity" as const;
 
 export const EDGE_IDENTITY_MAX_TTL_SECONDS = 60;
 
+const SHA256_HEX = /^[0-9a-f]{64}$/u;
+const WORKOS_USER_ID = /^user_[0-9A-Za-z]{1,64}$/u;
+
 export type EdgeIdentityLookup =
   | { tokenHash: string }
   | { workosUserId: string };
+
+/**
+ * What the edge asks teak-api's `EdgeRouter.identity` about, over the
+ * `TEAK_API_EDGE` service binding: the API key itself (teak-api checks it as
+ * `/v1` does, and the proxied request hands it over anyway) or a verified
+ * WorkOS token's user. teak-api answers the owner's Teak user ID, or null.
+ */
+export type TeakApiEdgeIdentityLookup =
+  | { apiKey: string }
+  | { workosUserId: string };
+
+const API_KEY_MAX_LENGTH = 256;
+
+export const parseTeakApiEdgeIdentityLookup = (
+  value: unknown
+): TeakApiEdgeIdentityLookup | null => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  if (Object.keys(value).length !== 1) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.apiKey === "string" &&
+    record.apiKey.length > 0 &&
+    record.apiKey.length <= API_KEY_MAX_LENGTH
+  ) {
+    return { apiKey: record.apiKey };
+  }
+  if (
+    typeof record.workosUserId === "string" &&
+    WORKOS_USER_ID.test(record.workosUserId)
+  ) {
+    return { workosUserId: record.workosUserId };
+  }
+  return null;
+};
 
 export interface EdgeIdentityResult {
   /** The credential owner's Teak user ID, or null when Convex does not know it. */
   userId: string | null;
 }
-
-const SHA256_HEX = /^[0-9a-f]{64}$/u;
-const WORKOS_USER_ID = /^user_[0-9A-Za-z]{1,64}$/u;
 
 export const parseEdgeIdentityLookup = (
   value: unknown

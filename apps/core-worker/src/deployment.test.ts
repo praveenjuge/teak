@@ -179,13 +179,11 @@ test("dev:local sends nothing to PostHog", () => {
 const readWorkerConfig = (path: string) =>
   unstable_readConfig({ config: resolve(import.meta.dir, path) });
 
-// Production alone binds teak-api while Teak moves off Convex: for shadow
-// reads (src/edge/shadowReads.ts), the workflow gateway runs started for its
-// accounts call back (src/convexRpc.ts), the routing table
-// (src/edge/accountRouteCache.ts) and Save by email for its accounts
-// (src/email/target.ts). No other deployment runs teak-api.
+// Production alone binds teak-api: for the workflow gateway runs call back
+// (src/convexRpc.ts), the edge proxy (src/edge/apiProxy.ts) and Save by
+// email (src/email/target.ts). No other deployment runs teak-api, so self-host
+// and development stay on Convex.
 const PRODUCTION_ONLY_SERVICES = new Set([
-  "TEAK_API",
   "TEAK_API_EDGE",
   "TEAK_API_GATEWAY",
   "TEAK_API_INBOUND",
@@ -367,18 +365,4 @@ test.each([
     config: resolve(import.meta.dir, path),
   });
   expect(config.vars.FILES_PUBLIC_ORIGIN).toBe(origin);
-});
-
-test("production binds teak-api's shadow reads, off until its secrets are put", () => {
-  const config = readWorkerConfig("../wrangler.jsonc");
-  expect(
-    config.services?.find((service) => service.binding === "TEAK_API")
-  ).toEqual({
-    binding: "TEAK_API",
-    service: "teak-api",
-    entrypoint: "ShadowReads",
-  });
-  // The shadowed account is a secret, put and deleted outside a deploy.
-  expect(config.vars.TEAK_API_SHADOW_TEAK_USER_ID).toBeUndefined();
-  expect(config.vars.TEAK_API_SHADOW_WORKOS_USER_ID).toBeUndefined();
 });

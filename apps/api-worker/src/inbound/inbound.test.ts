@@ -54,7 +54,6 @@ const env = (extra: Partial<Env> = {}) => {
     ...world.env,
     CORE: core,
     GLOBAL_DB: world.d1,
-    TEAK_API_SERVES_WRITES: "true",
     USER_VAULT: {
       getByName: (teakUserId: string) => ({
         serveInbound: (call: InboundCall) =>
@@ -248,24 +247,6 @@ describe("an email Teak won't save", () => {
       status: 400,
       body: { error: "invalid_payload" },
     });
-  });
-
-  test("creates nothing where teak-api takes no writes", async () => {
-    const off = env({ TEAK_API_SERVES_WRITES: undefined });
-    expect(await serveInboundEmail(off, email())).toEqual({
-      status: 501,
-      body: { error: "not_served" },
-    });
-    expect(
-      await serveInboundAttachment(off, {
-        v: 1,
-        receiptKey: `${TEAK_USER}:k`,
-        index: 0,
-        fileKey: "k",
-      })
-    ).toEqual({ status: 501, body: { error: "not_served" } });
-    expect(documents(world, vault.cards)).toEqual([]);
-    expect(documents(world, vault.inboundEmailReceipts)).toEqual([]);
   });
 
   test("an attachment no receipt holds is unknown", async () => {

@@ -43,7 +43,6 @@ const envWith = (fields: Partial<Env>) =>
   ({
     FILES_SIGNING_SECRET: SECRET,
     GLOBAL_DB: fakeD1(migratedGlobalDb()),
-    TEAK_API_SERVES_WRITES: "true",
     ...fields,
   }) as Env;
 
@@ -100,21 +99,12 @@ describe("limitInvalidAuth", () => {
     });
   });
 
-  test("charges nothing the edge charged, or where teak-api takes no writes", async () => {
+  test("charges nothing the edge charged", async () => {
     const spent = limiter(false);
     expect(
       await limitInvalidAuth(
         envWith({ INVALID_AUTH_LIMITER: spent.binding }),
         await attested("unknown_credential")
-      )
-    ).toBeNull();
-    expect(
-      await limitInvalidAuth(
-        envWith({
-          INVALID_AUTH_LIMITER: spent.binding,
-          TEAK_API_SERVES_WRITES: undefined,
-        }),
-        await attested()
       )
     ).toBeNull();
     expect(spent.keys).toEqual([]);
