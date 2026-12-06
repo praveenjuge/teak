@@ -29,6 +29,19 @@ export function successfulLinkPreview(
     : undefined;
 }
 
+/**
+ * The link's screenshot, unless it shows next to nothing: a near-blank page
+ * reads as an empty grey image, and the tile's text layout or the side
+ * panel's details say more. Tiles and the side panel both use this.
+ */
+export function shownScreenshotUrl(
+  card: Pick<CardWithUrls, "metadata" | "screenshotUrl">
+): string | undefined {
+  return isLowDetailScreenshot(card.metadata?.linkPreview)
+    ? undefined
+    : stringOrUndefined(card.screenshotUrl);
+}
+
 export function resolveLinkCardImage(
   card: CardWithUrls,
   useScreenshot: boolean
@@ -81,11 +94,7 @@ export function resolveLinkCardImage(
         storageKey: stringOrUndefined(primaryKey),
       }
     : undefined;
-  // A screenshot of a near-blank page reads as an empty grey tile; the text
-  // layout says more.
-  const screenshotUrl = isLowDetailScreenshot(storedPreview)
-    ? undefined
-    : stringOrUndefined(card.screenshotUrl);
+  const screenshotUrl = shownScreenshotUrl(card);
   const screenshot: LinkCardImage | undefined = screenshotUrl
     ? {
         size: sizeOf(

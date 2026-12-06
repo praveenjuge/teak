@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
+import { PhotonImage } from "@cf-wasm/photon";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/files-protocol";
 import {
   captureHtmlScreenshot,
@@ -64,6 +65,26 @@ describe("browser rendering against a real Chrome", () => {
     expect(jpeg[1]).toBe(0xd8);
     expect(jpegSize(jpeg)).toEqual({ height: 720, width: 1280 });
     expect(hits).toEqual([]);
+  }, 60_000);
+
+  test("keeps a page's own body margin and padding, so centered content stays centered", async () => {
+    // Like example.com: a narrow body centered with `margin: auto`, pushed
+    // down by its padding.
+    const html = `<!doctype html><html style="background:#1e40af"><body
+      style="width:400px;height:100px;margin:0 auto;padding-top:200px;background:#dc2626">
+    </body></html>`;
+    const image = PhotonImage.new_from_byteslice(
+      await captureHtmlScreenshot(localChromeLease, html)
+    );
+    const pixels = image.get_raw_pixels();
+    const width = image.get_width();
+    image.free();
+    const isRed = (x: number, y: number) => {
+      const at = (y * width + x) * 4;
+      return (pixels[at] as number) > 180 && (pixels[at + 2] as number) < 90;
+    };
+    expect(isRed(20, 20)).toBe(false);
+    expect(isRed(640, 250)).toBe(true);
   }, 60_000);
 
   test("scrapes selectors after inline scripts run, with sockets and network disabled", async () => {

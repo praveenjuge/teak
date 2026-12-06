@@ -19,6 +19,7 @@ import { firstFile } from "../../lib/linkThumbnail";
 import { resolveLinkTitle } from "../../lib/linkTitle";
 import { linkNoteText } from "../../lib/markdownToPlainText";
 import { cn } from "../../lib/utils";
+import { shownScreenshotUrl } from "../cards/linkCardImage";
 import { ResilientMediaImage, SiteFavicon } from "../media";
 
 function formatFactValue(value: string, locale: string | undefined) {
@@ -208,7 +209,7 @@ export function LinkPreview({
     tByline,
     bylineLocale
   );
-  const screenshotUrl = showScreenshot ? card.screenshotUrl : undefined;
+  const screenshotUrl = showScreenshot ? shownScreenshotUrl(card) : undefined;
   const previewImages = [
     {
       alt: t("openGraphAlt"),

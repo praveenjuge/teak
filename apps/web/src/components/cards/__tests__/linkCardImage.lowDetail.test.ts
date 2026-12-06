@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveLinkCardImage } from "../linkCardImage";
+import { resolveLinkCardImage, shownScreenshotUrl } from "../linkCardImage";
 
 const SCREENSHOT = "https://files.teakvault.com/cards/screenshot.jpg";
 const IMAGE = "https://files.teakvault.com/cards/og.jpg";
@@ -47,5 +47,14 @@ describe("a link whose screenshot shows next to nothing", () => {
     expect(resolveLinkCardImage(card, false)?.src).toBe(IMAGE);
     // useScreenshot: the page's image failed to load.
     expect(resolveLinkCardImage(card, true)).toBeUndefined();
+  });
+
+  test("is left out of the side panel too", () => {
+    expect(shownScreenshotUrl(link({ screenshotBytes: 9 * 1024 }))).toBe(
+      undefined
+    );
+    expect(shownScreenshotUrl(link({ screenshotBytes: 110 * 1024 }))).toBe(
+      SCREENSHOT
+    );
   });
 });
