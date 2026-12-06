@@ -22,7 +22,9 @@ const wait = (ms: number) =>
 
 afterEach(async () => {
   setSystemTime();
-  await act(() => root?.unmount());
+  await act(() => {
+    root?.unmount();
+  });
   root = undefined;
   document.body.innerHTML = "";
 });
@@ -32,7 +34,9 @@ test("a deadline still ahead when its timer fires is waited for again", async ()
   const start = Date.now();
   setSystemTime(start);
   root = createRoot(document.createElement("div"));
-  await act(() => root?.render(<Harness until={start + 10} />));
+  await act(() => {
+    root?.render(<Harness until={start + 10} />);
+  });
   expect(now).toBe(start);
 
   await wait(40);
