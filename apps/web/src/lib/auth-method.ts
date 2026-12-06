@@ -3,7 +3,7 @@ import type { CookieInit } from "./cookie";
 /**
  * How the last sign-in authenticated (WorkOS's `authenticationMethod`, such
  * as `GoogleOAuth`), from the AuthKit callback to the app's first
- * `ensureUser`, which reports it on a new account's `user_signed_up`. It
+ * `ensureUserWithSignup`, which reports it on a new account's `user_signed_up`. It
  * names a sign-in method, not a credential, so script reads it.
  */
 const AUTH_METHOD_COOKIE = "teak_auth_method";

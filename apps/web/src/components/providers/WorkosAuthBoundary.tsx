@@ -24,11 +24,9 @@ import { useAppAuth } from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
 import { PostHogIdentify } from "./PostHogIdentify";
 
-type Bootstrap = FunctionResult<typeof api.workosBootstrap.ensureUser>;
-
-const isMissingFunction = (error: unknown) =>
-  error instanceof Error &&
-  error.message.includes("Could not find public function");
+type Bootstrap = FunctionResult<
+  typeof api.workosBootstrap.ensureUserWithSignup
+>;
 
 const BLOCKED_MESSAGE_KEYS = {
   verify_email: "verifyEmail",
@@ -63,7 +61,6 @@ export function WorkosAuthBoundary({
   const ensureWithSignup = useMutation(
     api.workosBootstrap.ensureUserWithSignup
   );
-  const ensureOnly = useMutation(api.workosBootstrap.ensureUser);
   const identity = user ? `${user.id}:${sessionId ?? ""}` : null;
   const established = useRef(identity);
   if (established.current === null && identity) {
@@ -125,19 +122,10 @@ export function WorkosAuthBoundary({
   const runBootstrap = useCallback(
     (forIdentity: string, isCurrent: () => boolean) => {
       const authMethod = readAuthMethod(document.cookie);
-      // A backend deployed before `ensureUserWithSignup` doesn't have it, so
-      // the sign-in carries on through `ensureUser`, without the signup's
-      // platform and method.
       void ensureWithSignup({
         platform: "web",
         ...(authMethod ? { authMethod } : {}),
       })
-        .catch((error: unknown) => {
-          if (isMissingFunction(error)) {
-            return ensureOnly({});
-          }
-          throw error;
-        })
         .then((result) => {
           if (!isCurrent()) {
             return;
@@ -157,7 +145,7 @@ export function WorkosAuthBoundary({
           }
         });
     },
-    [ensureOnly, ensureWithSignup]
+    [ensureWithSignup]
   );
   useEffect(() => {
     if (!(needsBootstrap && identity)) {

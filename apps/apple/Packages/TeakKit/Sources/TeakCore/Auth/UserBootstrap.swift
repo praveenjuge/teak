@@ -14,18 +14,12 @@ public struct UserBootstrap: Sendable {
     }
 
     /// Links or creates the account. `authMethod` is WorkOS's `authentication_method` from the code exchange,
-    /// for a new account's `user_signed_up`. A backend deployed before `ensureUserWithSignup` doesn't have it,
-    /// so the sign-in carries on through `ensureUser`, as on the web.
+    /// for a new account's `user_signed_up`.
     public func ensureUser(accessToken: String, authMethod: String? = nil) async throws {
         let api = AppAPI(baseURL: appAPIURL, transport: transport, timeout: 10) { _ in accessToken }
         var signup: AppArgs = ["platform": "apple"]
         if let authMethod { signup["authMethod"] = .string(authMethod) }
-        let result: Result
-        do {
-            result = try await api.mutation(AppFunctions.ensureUserWithSignup, signup)
-        } catch let error as TeakError where error.code == TeakError.missingFunctionCode {
-            result = try await api.mutation(AppFunctions.ensureUser)
-        }
+        let result = try await api.mutation(AppFunctions.ensureUserWithSignup, signup)
         switch result.status {
         case "ok": return
         case "verify_email": throw TeakError(message: TeakMessages.verifyEmail)

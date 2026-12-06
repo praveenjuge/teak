@@ -32,19 +32,7 @@ class DefaultUserBootstrapTest {
     }
 
     @Test
-    fun `falls back to ensureUser on a backend that predates the signup call`() = runTest {
-        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"code":"NOT_FOUND","error":"Not found"}"""))
-        respond("""{"status":"ok","teakUserId":"teak_1"}""")
-        bootstrap.ensureUser("token", "Password")
-        server.takeRequest()
-        val fallback = server.takeRequest()
-        assertEquals("/app/workosBootstrap/ensureUser", fallback.path)
-        assertEquals("{}", fallback.body.readUtf8())
-        assertEquals(2, server.requestCount)
-    }
-
-    @Test
-    fun `any other server error fails the sign-in without falling back`() = runTest {
+    fun `a server error fails the sign-in`() = runTest {
         server.enqueue(MockResponse().setResponseCode(500).setBody("""{"code":"INTERNAL_ERROR","error":"Something went wrong"}"""))
         assertEquals(
             DefaultUserBootstrap.UNABLE_TO_OPEN_VAULT,

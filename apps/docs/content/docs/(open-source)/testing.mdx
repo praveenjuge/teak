@@ -161,7 +161,7 @@ A small proxy in front of the emulator adds hosted AuthKit's 30-second refresh-t
 
 ### Accounts
 
-Accounts are real WorkOS users in the emulator, and their first sign-in gives them a Teak vault; specs that skip the browser call `ensureUser` with the session token (`waitForTeakAccount` in `scripts/lib/teak-account.ts`). Browser specs sign in through the hosted login page (`signIn` and `createAccount` in `src/helpers/app.ts`); the sign-up journey's account starts unverified, so it goes through the emailed code. The emulator sends no email: codes and reset tokens come from its `/events` API (`src/helpers/emulator.ts`). API keys come from Settings, except in the API, CLI and MCP specs: `createApiAccount` calls the same mutation, signed in with the emulator's password grant. Tests sign in fresh rather than reuse saved cookies, which go stale.
+Accounts are real WorkOS users in the emulator, and their first sign-in gives them a Teak vault; specs that skip the browser call `ensureUserWithSignup` with the session token (`waitForTeakAccount` in `scripts/lib/teak-account.ts`). Browser specs sign in through the hosted login page (`signIn` and `createAccount` in `src/helpers/app.ts`); the sign-up journey's account starts unverified, so it goes through the emailed code. The emulator sends no email: codes and reset tokens come from its `/events` API (`src/helpers/emulator.ts`). API keys come from Settings, except in the API, CLI and MCP specs: `createApiAccount` calls the same mutation, signed in with the emulator's password grant. Tests sign in fresh rather than reuse saved cookies, which go stale.
 
 ### What e2e doesn't do, and the stand-ins
 

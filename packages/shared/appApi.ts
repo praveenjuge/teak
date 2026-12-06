@@ -213,7 +213,6 @@ export const api = {
     startTagOperation: ref("tags:startTagOperation"),
   },
   workosBootstrap: {
-    ensureUser: ref("workosBootstrap:ensureUser"),
     ensureUserWithSignup: ref("workosBootstrap:ensureUserWithSignup"),
   },
   workosConsents: {

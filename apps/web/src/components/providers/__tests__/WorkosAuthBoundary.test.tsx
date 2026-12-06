@@ -250,52 +250,6 @@ test("bootstraps a new owner once, then opens the vault", async () => {
   expect(ensureCalls()).toHaveLength(1);
 });
 
-test("falls back to ensureUser on a backend that predates ensureUserWithSignup", async () => {
-  transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", null);
-  transport.onCall((call) => {
-    if (call.path === "workosBootstrap:ensureUserWithSignup") {
-      return Promise.reject(
-        new Error(
-          "[CONVEX M(workosBootstrap:ensureUserWithSignup)] [Request ID: 1] Server Error\nCould not find public function for 'workosBootstrap:ensureUserWithSignup'."
-        )
-      );
-    }
-    if (call.path !== "workosBootstrap:ensureUser") {
-      return Promise.resolve(null);
-    }
-    transport.reply("auth:getAuthUser", profile);
-    return Promise.resolve({ status: "ok", teakUserId: profile._id });
-  });
-  await mount();
-
-  expect(text()).toContain("Vault open");
-  expect(
-    transport.calls
-      .filter((call) => call.path.startsWith("workosBootstrap:"))
-      .map((call) => [call.path, call.args])
-  ).toEqual([
-    ["workosBootstrap:ensureUserWithSignup", { platform: "web" }],
-    ["workosBootstrap:ensureUser", {}],
-  ]);
-});
-
-test("does not fall back when ensureUserWithSignup fails for another reason", async () => {
-  transport = await createAppTransport();
-  transport.seed("auth:getAuthUser", null);
-  transport.onCall((call) =>
-    call.path === "workosBootstrap:ensureUserWithSignup"
-      ? Promise.reject(new Error("Server Error"))
-      : Promise.resolve(null)
-  );
-  await mount();
-
-  expect(text()).toContain("We couldn't check your session.");
-  expect(
-    transport.calls.filter((call) => call.path === "workosBootstrap:ensureUser")
-  ).toHaveLength(0);
-});
-
 test.each([
   ["verify_email", "Verify your email to open Teak."],
   ["frozen", "Signups are paused. Your account hasn't been created."],

@@ -132,8 +132,6 @@ class HttpAppApiTest {
         assertEquals(UiText.of("errors.folders.DUPLICATE_NAME"), duplicate.text)
         assertEquals("Tag not found", failure(404, """{"code":"NOT_FOUND","error":"x","data":{"code":"NOT_FOUND","message":"Tag not found"}}""").message)
         assertEquals("Plain words", failure(400, """{"code":"BAD_REQUEST","error":"x","data":"Plain words"}""").message)
-        // A function the backend doesn't have answers 404 with nothing of its own.
-        assertEquals(HttpAppApi.MISSING_FUNCTION, failure(404, """{"code":"NOT_FOUND","error":"Not found"}""").code)
         assertEquals(HttpAppApi.INVALID_CURSOR, failure(400, """{"code":"INVALID_CURSOR","error":"The pagination cursor is invalid"}""").code)
         assertEquals(UiText.verbatim("Slow down"), failure(429, """{"code":"RATE_LIMITED","error":"Slow down"}""").text)
         assertEquals(UiText.of("native.errors.generic"), failure(500, """{"code":"INTERNAL_ERROR","error":"Something went wrong"}""").text)

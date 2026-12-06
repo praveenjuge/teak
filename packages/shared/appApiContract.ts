@@ -111,7 +111,6 @@ export const APP_API_FUNCTIONS = {
   "tags:listTagSummary": "query",
   "tags:requestTagSummary": "mutation",
   "tags:startTagOperation": "mutation",
-  "workosBootstrap:ensureUser": "mutation",
   "workosBootstrap:ensureUserWithSignup": "mutation",
   "workosConsents:disconnectConnection": "action",
   "workosConsents:listConnections": "query",

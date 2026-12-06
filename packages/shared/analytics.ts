@@ -90,7 +90,7 @@ export type CardChangeSource =
   | "extension"
   | "mcp";
 
-/** The app a new account signed up in (`workosBootstrap:ensureUser`). */
+/** The app a new account signed up in (`workosBootstrap:ensureUserWithSignup`). */
 export const SIGNUP_PLATFORMS = ["web", "apple", "android"] as const;
 export type SignupPlatform = (typeof SIGNUP_PLATFORMS)[number] | "unknown";
 

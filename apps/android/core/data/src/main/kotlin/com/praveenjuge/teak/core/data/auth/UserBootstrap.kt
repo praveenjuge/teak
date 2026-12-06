@@ -1,7 +1,6 @@
 package com.praveenjuge.teak.core.data.auth
 
 import com.praveenjuge.teak.core.data.TeakConfig
-import com.praveenjuge.teak.core.data.api.HttpAppApi
 import com.praveenjuge.teak.core.data.api.AppFunctions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,11 +36,7 @@ class DefaultUserBootstrap @Inject constructor(
             put("platform", "android")
             authMethod?.let { put("authMethod", it) }
         }
-        // A backend deployed before `ensureUserWithSignup` doesn't have it, so the sign-in carries on through
-        // `ensureUser`, as on the web.
         val result = call(accessToken, AppFunctions.ensureUserWithSignup.name, signup)
-            ?: call(accessToken, AppFunctions.ensureUser.name, JsonObject(emptyMap()))
-            ?: throw SignInException.vaultUnavailable()
         when (result["status"]?.jsonPrimitive?.content) {
             "ok" -> return
             "verify_email" -> throw SignInException.verifyEmail()
@@ -50,8 +45,8 @@ class DefaultUserBootstrap @Inject constructor(
         }
     }
 
-    /** The mutation's result over the app API, or null when the backend has no such function yet. */
-    private suspend fun call(accessToken: String, name: String, args: JsonObject): JsonObject? = withContext(Dispatchers.IO) {
+    /** The mutation's result over the app API. */
+    private suspend fun call(accessToken: String, name: String, args: JsonObject): JsonObject = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("${config.appApiUrl.trimEnd('/')}/app/${name.replace(':', '/')}")
             .header("Authorization", "Bearer $accessToken")
@@ -60,10 +55,7 @@ class DefaultUserBootstrap @Inject constructor(
         try {
             httpClient.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    if (HttpAppApi.failure(response.code, text).code == HttpAppApi.MISSING_FUNCTION) return@use null
-                    throw SignInException.vaultUnavailable()
-                }
+                if (!response.isSuccessful) throw SignInException.vaultUnavailable()
                 Json.parseToJsonElement(text).jsonObject
             }
         } catch (e: IOException) {

@@ -236,8 +236,6 @@ class HttpAppApi(
             if (data is JsonPrimitive && data.isString) return TeakException(code, data.content)
             return when {
                 status == 401 -> TeakException(UNAUTHENTICATED, error ?: "User must be authenticated")
-                // A function this backend doesn't have yet, so a caller can fall back to an older one.
-                status == 404 && code == "NOT_FOUND" -> TeakException(MISSING_FUNCTION, GENERIC_FAILURE, text = UiText.of("native.errors.generic"))
                 code == TeakException.RATE_LIMITED -> TeakException(code, error ?: GENERIC_FAILURE)
                 // The server's own words for a request it refused (a bad cursor, invalid arguments) aren't for people.
                 else -> TeakException(code, GENERIC_FAILURE, text = UiText.of("native.errors.generic"))
@@ -245,7 +243,6 @@ class HttpAppApi(
         }
 
         const val UNAUTHENTICATED = "UNAUTHENTICATED"
-        const val MISSING_FUNCTION = "MISSING_FUNCTION"
         const val INVALID_CURSOR = "INVALID_CURSOR"
     }
 }
