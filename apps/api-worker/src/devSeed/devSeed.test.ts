@@ -214,6 +214,8 @@ describe("sample", () => {
 });
 
 describe("ordering", () => {
+  // Two pages are 400 real card writes, which can outlast bun's 5 s default
+  // on a busy CI runner.
   test("seeds 200 cards a page, each page once, and nothing past the last", async () => {
     expect(await seed({ pack: "ordering", page: 0 })).toEqual({
       status: "seeded",
@@ -240,7 +242,7 @@ describe("ordering", () => {
     expect(first?.isDeleted).toBe(true);
     expect(first?.isFavorited).toBe(true);
     expect(first?.createdAt).toBe(Date.UTC(2016, 0, 1));
-  });
+  }, 30_000);
 });
 
 describe("reader-mix", () => {
