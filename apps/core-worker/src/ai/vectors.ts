@@ -28,7 +28,7 @@ import { runWorkersAi } from "./workersAi";
 
 // Vectorize answers a burst of writes with 429 (`VECTOR_UPSERT_ERROR (code =
 // 40041): Too Many Requests`). It is load, not a fault: answer RATE_LIMITED
-// so teak-api backs off, instead of logging and reporting an internal error.
+// so the backend backs off, instead of logging and reporting an internal error.
 const VECTORIZE_RATE_LIMIT = /\b40041\b|too many requests/iu;
 
 const isVectorizeRateLimit = (error: unknown) =>
@@ -37,7 +37,7 @@ const isVectorizeRateLimit = (error: unknown) =>
 // Vectorize also fails a write now and then with a 5xx of its own
 // (`VECTOR_UPSERT_ERROR (code = 50139): Internal Server Error`). Upserts and
 // deletes by id are idempotent, so those are retried briefly here; one that
-// keeps failing is still reported, and teak-api retries the card later.
+// keeps failing is still reported, and the backend retries the card later.
 const VECTORIZE_SERVER_ERROR = /\(code = 5\d{4}\)/u;
 const VECTORIZE_WRITE_ATTEMPTS = 3;
 const VECTORIZE_RETRY_DELAY_MS = 100;

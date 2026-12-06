@@ -28,10 +28,10 @@ export const API_ROUTE_PATHS = [
   "/.well-known/teak-oauth-clients.json*",
 ] as const;
 
-const REQUIRED_KEYS = ["FILES_PUBLIC_ORIGIN"] as const;
+const REQUIRED_KEYS = ["FILES_BASE"] as const;
 const OPTIONAL_KEYS = [
   "API_PUBLIC_HOST",
-  "API_WORKOS_ISSUER",
+  "WORKOS_AUTHKIT_DOMAIN",
   "INBOUND_EMAIL_DOMAIN",
   "POSTHOG_PROJECT_TOKEN",
   "AI_GATEWAY_ID",
@@ -129,12 +129,9 @@ export const planSelfHostDeploy = (
     throw new Error(`self-host/.env is missing ${missing.join(", ")}`);
   }
 
-  const filesOrigin = httpsOrigin(
-    "FILES_PUBLIC_ORIGIN",
-    values.FILES_PUBLIC_ORIGIN ?? ""
-  );
+  const filesOrigin = httpsOrigin("FILES_BASE", values.FILES_BASE ?? "");
   const vars: Record<string, string> = {
-    FILES_PUBLIC_ORIGIN: filesOrigin,
+    FILES_BASE: filesOrigin,
   };
 
   const filesHost = new URL(filesOrigin).hostname;
@@ -143,19 +140,21 @@ export const planSelfHostDeploy = (
   const routes: string[] = [];
   if (values.API_PUBLIC_HOST) {
     const apiHost = hostname("API_PUBLIC_HOST", values.API_PUBLIC_HOST);
-    if (!values.API_WORKOS_ISSUER) {
+    if (!values.WORKOS_AUTHKIT_DOMAIN) {
       throw new Error(
-        "API_PUBLIC_HOST needs API_WORKOS_ISSUER, your WORKOS_AUTHKIT_DOMAIN"
+        "API_PUBLIC_HOST needs WORKOS_AUTHKIT_DOMAIN, the https origin of your WorkOS AuthKit domain"
       );
     }
     vars.API_PUBLIC_HOST = apiHost;
-    vars.API_WORKOS_ISSUER = httpsOrigin(
-      "API_WORKOS_ISSUER",
-      values.API_WORKOS_ISSUER
+    vars.WORKOS_AUTHKIT_DOMAIN = httpsOrigin(
+      "WORKOS_AUTHKIT_DOMAIN",
+      values.WORKOS_AUTHKIT_DOMAIN
     );
     routes.push(...API_ROUTE_PATHS.map((path) => `${apiHost}${path}`));
-  } else if (values.API_WORKOS_ISSUER) {
-    throw new Error("API_WORKOS_ISSUER takes effect only with API_PUBLIC_HOST");
+  } else if (values.WORKOS_AUTHKIT_DOMAIN) {
+    throw new Error(
+      "WORKOS_AUTHKIT_DOMAIN takes effect only with API_PUBLIC_HOST"
+    );
   }
 
   if (values.INBOUND_EMAIL_DOMAIN) {

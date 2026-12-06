@@ -51,9 +51,9 @@ interface ArchivablePart {
 }
 
 /**
- * The archivable JSON of `raw` as teak-api would store it: the RPC drops
+ * The archivable JSON of `raw` as the backend would store it: the RPC drops
  * undefined fields (a selector result without attributes), so the digest
- * matches the one teak-api's own archive would compute.
+ * matches the one the backend's own archive would compute.
  */
 const storedRawJson = (raw: unknown): string | null => {
   if (raw === undefined) {
@@ -67,13 +67,13 @@ const storedRawJson = (raw: unknown): string | null => {
 };
 
 /**
- * Moves a part's raw provider payload to R2 before the part reaches teak-api,
- * so the card stores only the reference and teak-api never schedules its own
+ * Moves a part's raw provider payload to R2 before the part reaches the backend,
+ * so the card stores only the reference and the backend never schedules its own
  * archive. Same rules as `storage/rawMetadataMaintenance:archiveCard`: tiny or
  * non-lossless JSON stays inline, and the object is read back and its hash
  * and JSON checked first. A superseded run (a `NonRetryableError` from the
  * guarded ownership write) ends the step; any other failure keeps the payload
- * inline, which teak-api then archives as before.
+ * inline, which the backend then archives as before.
  */
 export const archiveRawMetadata = async <T extends ArchivablePart>(
   job: CardJob,

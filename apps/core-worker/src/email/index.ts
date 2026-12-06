@@ -11,15 +11,15 @@ import {
 } from "./delivery";
 import { buildPayload, maxBodyBytes } from "./payload";
 import type {
+  BackendInbound,
   Deps,
   InboundEmailEnv,
   InboundMessage,
-  TeakApiInbound,
 } from "./types";
 
 // Save by email. Mail to save@<INBOUND_EMAIL_DOMAIN> from a Teak account's
-// sign-in address, proven by DMARC, becomes cards: teak-api (over the
-// `TEAK_API_INBOUND` service binding) plans the body card and hands back
+// sign-in address, proven by DMARC, becomes cards: the backend (over the
+// `BACKEND_INBOUND` service binding) plans the body card and hands back
 // upload URLs for the attachments, which this Worker's own upload route
 // stores. Anything that can't be saved is refused while the
 // sender's server is still connected; this Worker never sends mail. Logs carry
@@ -95,15 +95,15 @@ export const isIncomplete = (counts: Record<string, number>): boolean =>
   Object.keys(counts).some((outcome) => INCOMPLETE_OUTCOME_REGEX.test(outcome));
 
 /**
- * PUTs each attachment teak-api asked for (two at a time), then asks teak-api
+ * PUTs each attachment the backend asked for (two at a time), then asks the backend
  * to turn it into a card. A part the Core Worker refuses is skipped and its
  * pending object swept later; one that failed for a passing reason makes the
- * delivery fail once the rest are done, so the sender retries and teak-api
+ * delivery fail once the rest are done, so the sender retries and the backend
  * re-signs only what isn't saved yet.
  */
 export const uploadAttachments = async (
   deps: Deps,
-  inbound: TeakApiInbound,
+  inbound: BackendInbound,
   receiptKey: string,
   uploads: PlannedUpload[],
   attachments: SelectedAttachment[]
@@ -169,7 +169,7 @@ export const handleEmail = async (
     reject("too_big", REJECT_TOO_BIG);
     return;
   }
-  const inbound = env.TEAK_API_INBOUND;
+  const inbound = env.BACKEND_INBOUND;
   if (!inbound) {
     // Thrown, so the sender retries once the Worker is configured.
     throw new Error("email_worker_not_configured");

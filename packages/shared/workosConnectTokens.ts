@@ -1,6 +1,6 @@
 // WorkOS Connect (OAuth) access tokens, checked against the issuer's keys
-// with every claim Teak requires, so teak-api (apps/api-worker) and the Core
-// Worker's edge check them alike.
+// with every claim Teak requires, so the backend and the Core Worker's edge
+// (both in apps/core-worker) check them alike.
 import { createRemoteJWKSet, customFetch, errors, jwtVerify } from "jose";
 import { looksLikeAccessToken } from "./bearer";
 import { isWorkosIssuer } from "./oauthUrl";

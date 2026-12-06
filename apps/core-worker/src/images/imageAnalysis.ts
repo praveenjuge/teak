@@ -1,4 +1,4 @@
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { OpFailure } from "../opFailure";
 import { type ExifFacts, readExifFacts } from "./exif";
 import { imageInfoFromBinding, imageInfoFromUrlProbe } from "./imageFacts";

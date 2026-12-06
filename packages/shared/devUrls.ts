@@ -8,7 +8,11 @@ export interface DevUrlEnv {
   [key: string]: unknown;
 }
 
-const normalizeBaseUrl = (label: string, rawUrl: string): string => {
+const normalizeBaseUrl = (
+  label: string,
+  rawUrl: string,
+  { keepPath = false } = {}
+): string => {
   let parsedUrl: URL;
 
   try {
@@ -17,7 +21,9 @@ const normalizeBaseUrl = (label: string, rawUrl: string): string => {
     throw new Error(`Invalid ${label}`);
   }
 
-  parsedUrl.pathname = "";
+  if (!keepPath) {
+    parsedUrl.pathname = "";
+  }
   parsedUrl.search = "";
   parsedUrl.hash = "";
 
@@ -42,14 +48,17 @@ export const resolveTeakDevAppUrl = (env: DevUrlEnv = {}): string =>
   );
 
 /**
- * A development API origin set in `TEAK_DEV_API_URL`, if any. There is no
- * default: each checkout's local teak-api has its own port.
+ * A development API base set in `TEAK_DEV_API_URL`, if any, path included,
+ * like `http://localhost:4102/api`. There is no default: each checkout's
+ * local Core Worker has its own port.
  */
 export const resolveTeakDevApiUrl = (
   env: DevUrlEnv = {}
 ): string | undefined =>
   typeof env.TEAK_DEV_API_URL === "string" && env.TEAK_DEV_API_URL.trim()
-    ? normalizeBaseUrl("TEAK_DEV_API_URL", env.TEAK_DEV_API_URL.trim())
+    ? normalizeBaseUrl("TEAK_DEV_API_URL", env.TEAK_DEV_API_URL.trim(), {
+        keepPath: true,
+      })
     : undefined;
 
 export const resolveTeakDevDocsUrl = (env: DevUrlEnv = {}): string =>

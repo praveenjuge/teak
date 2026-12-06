@@ -10,13 +10,13 @@ import type { FilesOpsEnv } from "../ops";
 import type { TelemetryEnvVars } from "../telemetry";
 import {
   createWorkflowRpc,
-  type TeakApiGatewayEnv,
+  type VaultGatewayEnv,
   type WorkflowRpc,
 } from "../workflowRpc";
 
 export interface BackgroundEnv
   extends FilesOpsEnv,
-    TeakApiGatewayEnv,
+    VaultGatewayEnv,
     TelemetryEnvVars {
   AI_BACKFILL?: Queue<unknown>;
   AI_USAGE?: AnalyticsEngineDataset;

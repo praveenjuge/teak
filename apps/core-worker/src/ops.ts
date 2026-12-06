@@ -3,7 +3,6 @@ import {
   DISPATCH_ITEM_TYPES,
   FILES_IMPORT_MODES,
   FILES_NETWORK_OPS,
-  FILES_OP_MAX_BODY_BYTES,
   FILES_PDF_OCR_MAX_PAGES,
   FILES_PROTOCOL_VERSION,
   FILES_SCREENSHOT_SIZE,
@@ -15,14 +14,10 @@ import {
   filesErrorEnvelope,
   filesSuccessEnvelope,
   isFilesInspectMode,
-  isFilesNetworkOp,
   PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES,
   parseEdgeIdentityPurgeKeys,
-  SIGNED_REQUEST_HEADERS,
   VECTOR_DELETE_MAX_IDS,
-  verifyFilesOpRequest,
 } from "@teak/files-protocol";
-import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
 import { CRONS } from "@teak/shared/cronSchedules";
 import type { AiGatewayEnv, WorkersAiBinding } from "./ai/aiGateway";
 import { type AiUsageContext, runWithAiUsage } from "./ai/aiUsage";
@@ -117,7 +112,7 @@ import {
   storeOnboardingFiles,
 } from "./storage/onboardingFiles";
 import { reportInternalOpError } from "./telemetry";
-import type { TeakApiGatewayEnv } from "./workflowRpc";
+import type { VaultGatewayEnv } from "./workflowRpc";
 import type { WorkflowBindingsEnv } from "./workflows/dispatch";
 
 export const getFilesOpObjectKey = (params: unknown): string => {
@@ -145,7 +140,7 @@ export const getFilesOpObjectKey = (params: unknown): string => {
 
 export interface FilesOpsEnv
   extends AiGatewayEnv,
-    TeakApiGatewayEnv,
+    VaultGatewayEnv,
     WorkflowBindingsEnv {
   AI?: WorkersAiBinding;
   /** `true` pauses every AI step (see `ai/aiGate.ts`). A secret. */
@@ -155,7 +150,7 @@ export interface FilesOpsEnv
   BUCKET: R2Bucket;
   CARD_VECTORS_0?: Vectorize;
   EDGE_IDENTITY?: KVNamespace;
-  FILES_PUBLIC_ORIGIN?: string;
+  FILES_BASE?: string;
   FILES_SIGNING_SECRET: string;
   IMAGES?: ImagesBinding;
   /** `true` stops fetching link pages for previews. A secret. */
@@ -202,7 +197,7 @@ interface OpContext {
   env: FilesOpsEnv;
   /**
    * The Worker's own origin, for its signed image URLs. Reading it without
-   * one (an in-process call on a Worker without FILES_PUBLIC_ORIGIN) throws.
+   * one (an in-process call on a Worker without FILES_BASE) throws.
    */
   readonly origin: string;
   requestId: string;
@@ -387,7 +382,7 @@ const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
     renderer: Boolean(env.MEDIA_RENDERER),
     fetcher: Boolean(env.LINK_FETCHER),
     vectors: Boolean(env.CARD_VECTORS_0),
-    workflows: Boolean(env.TEAK_API_GATEWAY && env.CARD_PROCESSING),
+    workflows: Boolean(env.USER_VAULT && env.CARD_PROCESSING),
     vectorTypes: true,
     onboardingFiles: Boolean(env.ASSETS),
     ...(params.checkRenderer === true ? await checkRendererHealth(env) : {}),
@@ -524,69 +519,6 @@ const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
     renderPdfPage(env, derivedKeyParams(params)),
   "store-remote-asset": (params, { env }) =>
     storeRemoteAsset(env, parseRemoteAssetParams(params)),
-};
-
-/** The network route: a signed op from teak-api, one of the network ops. */
-export const handleInternalOp = async (
-  request: Request,
-  env: FilesOpsEnv,
-  ctx?: Pick<ExecutionContext, "waitUntil">
-): Promise<Response> => {
-  const requestId =
-    request.headers.get(SIGNED_REQUEST_HEADERS.requestId) ?? "unknown";
-  const rawBody = await readResponseTextWithinLimit(
-    new Response(request.body),
-    FILES_OP_MAX_BODY_BYTES
-  );
-  if (rawBody === null) {
-    return answerResponse(
-      fail(
-        requestId,
-        "PAYLOAD_TOO_LARGE",
-        "Operation request exceeds 1 MiB",
-        413
-      )
-    );
-  }
-  const verification = await verifyFilesOpRequest(
-    env.FILES_SIGNING_SECRET,
-    request.headers,
-    rawBody
-  );
-  if (!verification.ok) {
-    return answerResponse(
-      fail(
-        requestId,
-        verification.code,
-        "Request authentication failed",
-        verification.status
-      )
-    );
-  }
-  let body: unknown;
-  try {
-    body = JSON.parse(rawBody);
-  } catch {
-    return answerResponse(
-      fail(requestId, "INVALID_INPUT", "Invalid JSON body", 400)
-    );
-  }
-  const op =
-    body && typeof body === "object" ? (body as { op?: unknown }).op : null;
-  if (!isFilesNetworkOp(op)) {
-    return answerResponse(
-      fail(requestId, "UNSUPPORTED", "Unsupported operation", 400)
-    );
-  }
-  return answerResponse(
-    await runFilesOp(
-      env,
-      requestId,
-      body as FilesOpRequest,
-      new URL(request.url).origin,
-      ctx
-    )
-  );
 };
 
 const aiUsageParam = (value: unknown): AiUsageContext | null => {

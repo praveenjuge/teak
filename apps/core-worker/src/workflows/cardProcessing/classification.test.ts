@@ -149,7 +149,7 @@ describe("classification step", () => {
   ])(
     "a link saved as %p, a form of its PDF URL, stays a link",
     async (content) => {
-      // teak-api saved it as a bare link (isBareLinkContent), so classification
+      // The backend saved it as a bare link (isBareLinkContent), so classification
       // must not turn it into a document.
       expect(
         await typeOf({

@@ -4,7 +4,7 @@ import {
   buildImageSourceSigningPayload,
   hmacSha256Hex,
 } from "@teak/files-protocol";
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { FakeBucket, makePng, withObjectGates } from "../test/testsupport";
 import { handleImageRequest, handleImageSourceRequest } from "./imageTransform";
 

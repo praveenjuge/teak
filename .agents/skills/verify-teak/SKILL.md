@@ -13,13 +13,13 @@ Prove a change in the running app: launch, doctor, drive the touched features th
 bun run dev --detach
 ```
 
-It starts teak-api and the Core Worker in workerd, the WorkOS emulator and the web app ("The local stack" in `apps/docs/content/docs/(open-source)/development.mdx`). The first signed-in load can show "Loading cards" for up to a minute.
+It starts the Core Worker (backend included) in workerd, the WorkOS emulator and the web app ("The local stack" in `apps/docs/content/docs/(open-source)/development.mdx`). The first signed-in load can show "Loading cards" for up to a minute.
 
 - The account is in `.agents/.state/stack.json` (`account.email`, `account.password`; kept in `.agents/.state/local-dev-account.json`), seeded once with about 30 sample cards.
 - Both Workers reload on save.
 - Don't background plain `bun run dev`: the agent tool stops it after 30 minutes. `--local`, `--push` and `--teak-api` are gone.
 - Without `bunx wrangler login`, Workers AI, Browser Rendering and Vectorize are fakes (no search by meaning). Containers (link fetching, screenshots) run only on x86-64 Docker or with `TEAK_DEV_CONTAINERS=1`; on Apple silicon a saved link gets no title or picture. `--status` says which are real.
-- Data persists. To start over: `bun run dev --stop`, then trash `.agents/.state/teak-api/dev`, `.agents/.state/core-worker/dev` and `.agents/.state/local-dev-account.json`.
+- Data persists. To start over: `bun run dev --stop`, then trash `.agents/.state/core-worker/dev` and `.agents/.state/local-dev-account.json`.
 
 ## Doctor
 
@@ -29,7 +29,7 @@ Run before the first drive and after anything surprising:
 bun .agents/skills/verify-teak/scripts/doctor.ts
 ```
 
-Read-only: the stack is alive, anonymous `/` redirects to sign-in, teak-api answers `/v1/healthz`, the Core Worker `/__health`. Exit 1 means don't drive. If it passes but the UI is stuck ("We couldn't check your session"), reload or sign in again.
+Read-only: the stack is alive, anonymous `/` redirects to sign-in, the backend answers `/api/v1/healthz`, the Core Worker `/__health`. Exit 1 means don't drive. If it passes but the UI is stuck ("We couldn't check your session"), reload or sign in again.
 
 ## Drive
 
@@ -47,7 +47,7 @@ bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # in cleanup
 bun .agents/skills/verify-teak/scripts/api-key.ts session  # a 15-minute AuthKit session token, for the app API
 ```
 
-teak-api serves `/v1/...` and `/mcp` at `urls.apiOrigin`; run the CLI from this checkout ([api-cli-mcp](features/api-cli-mcp.md)). Never copy a key off the screen.
+The backend serves `/v1/...` and `/mcp` at `urls.apiOrigin` (the Core Worker's `/api`); run the CLI from this checkout ([api-cli-mcp](features/api-cli-mcp.md)). Never copy a key off the screen.
 
 **Data:** mark everything a run creates with `verify-<run-id>` (e.g. `verify-20261018-0427`) so cleanup finds exactly this run's data. Change seeded cards only through a recipe that restores them.
 

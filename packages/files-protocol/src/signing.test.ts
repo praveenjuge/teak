@@ -5,7 +5,6 @@ import {
   FILES_MULTIPART_PART_PATH,
   FILES_MULTIPART_SIZED_URL_MAX_TTL_SECONDS,
   FILES_MULTIPART_URL_MAX_TTL_SECONDS,
-  FILES_OP_MAX_TTL_SECONDS,
   FilesOpError,
   filesErrorEnvelope,
   filesOpErrorCode,
@@ -16,11 +15,8 @@ import {
   MULTIPART_PART_ROUTE,
   parseFilesKeyPrefix,
   readFilesOpOutcome,
-  SIGNED_REQUEST_HEADERS,
-  signFilesOpRequest,
   signMultipartPartUrl,
   signUploadUrl,
-  verifyFilesOpRequest,
   verifyMultipartPartUrl,
   verifyUploadUrl,
 } from "./index";
@@ -48,55 +44,6 @@ describe("signature primitives", () => {
     ["soon", 300, "malformed"],
   ] as const)("expiry %s within %p is %s", (expiresAt, ttl, expected) => {
     expect(checkSignedExpiry(expiresAt, ttl, NOW)).toBe(expected);
-  });
-});
-
-describe("op requests", () => {
-  const sign = () =>
-    signFilesOpRequest(
-      {
-        base: `${BASE}/`,
-        op: "inspect",
-        params: { mode: "text" },
-        secret: SECRET,
-      },
-      NOW
-    );
-
-  test("the Worker accepts what teak-api signs", async () => {
-    const signed = await sign();
-    expect(signed.url).toBe(`${BASE}/__ops/v1`);
-    expect(
-      await verifyFilesOpRequest(
-        SECRET,
-        new Headers(signed.headers),
-        signed.body,
-        NOW
-      )
-    ).toEqual({ ok: true });
-  });
-
-  test("refuses a changed body, another secret, a stale or missing signature", async () => {
-    const signed = await sign();
-    const headers = new Headers(signed.headers);
-    expect(
-      await verifyFilesOpRequest(SECRET, headers, `${signed.body} `, NOW)
-    ).toMatchObject({ code: "AUTH_INVALID", status: 403 });
-    expect(
-      await verifyFilesOpRequest("other", headers, signed.body, NOW)
-    ).toMatchObject({ code: "AUTH_INVALID", status: 403 });
-    expect(
-      await verifyFilesOpRequest(
-        SECRET,
-        headers,
-        signed.body,
-        NOW + FILES_OP_MAX_TTL_SECONDS
-      )
-    ).toMatchObject({ code: "AUTH_EXPIRED", status: 410 });
-    headers.delete(SIGNED_REQUEST_HEADERS.signature);
-    expect(
-      await verifyFilesOpRequest(SECRET, headers, signed.body, NOW)
-    ).toMatchObject({ code: "AUTH_INVALID", status: 401 });
   });
 });
 

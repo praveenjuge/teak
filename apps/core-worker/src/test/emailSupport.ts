@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import type {
+  BackendInbound,
   Deps,
   InboundAnswer,
   InboundEmailEnv,
   InboundMessage,
-  TeakApiInbound,
 } from "../email/types";
 
 export const fixture = (name: string): string =>
@@ -40,7 +40,7 @@ export const messageOf = (
   return { message, rejections };
 };
 
-/** teak-api's `InboundEmail` entrypoint, answering what each call is given. */
+/** The backend's `InboundEmail` entrypoint, answering what each call is given. */
 export const fakeTeakApi = (
   answers: {
     attachment?: (request: unknown) => InboundAnswer;
@@ -49,7 +49,7 @@ export const fakeTeakApi = (
 ) => {
   const ingested: unknown[] = [];
   const finalized: unknown[] = [];
-  const inbound: TeakApiInbound = {
+  const inbound: BackendInbound = {
     ingest: (payload) => {
       ingested.push(payload);
       return Promise.resolve(
@@ -73,11 +73,11 @@ export const fakeTeakApi = (
 };
 
 export const testEnv = (
-  inbound: TeakApiInbound = fakeTeakApi().inbound
+  inbound: BackendInbound = fakeTeakApi().inbound
 ): InboundEmailEnv => ({
   INBOUND_EMAIL_DOMAIN: "in.teakvault.com",
   MAX_BODY_BYTES: "1048576",
-  TEAK_API_INBOUND: inbound,
+  BACKEND_INBOUND: inbound,
 });
 
 export interface RecordedRequest {

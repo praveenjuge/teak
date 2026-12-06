@@ -178,7 +178,7 @@ describe("rendering operations", () => {
       { destinationKey: destination, htmlGzipBase64: gzipBase64("<p>x</p>") },
     ],
   ])(
-    "%s answers RENDERER_UNAVAILABLE when its binding is missing, so teak-api retries",
+    "%s answers RENDERER_UNAVAILABLE when its binding is missing, so the backend retries",
     async (op, params) => {
       const bucket = new FakeBucket();
       const { body, status } = await runOp(

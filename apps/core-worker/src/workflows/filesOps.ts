@@ -23,10 +23,10 @@ export type OpCaller = <Op extends FilesOp>(
 
 /**
  * Runs an op in process, as the network route would, and reads its answer
- * the way teak-api does (`readFilesOpOutcome`). Its writes go through the
+ * the way the backend does (`readFilesOpOutcome`). Its writes go through the
  * deletion gate: the Worker's entry points gate the env once, and `gatedEnv`
  * returns that env unchanged, so this covers only a caller that built its
- * own env (tests that drive a workflow's functions). The Worker's own origin is FILES_PUBLIC_ORIGIN; without it an op
+ * own env (tests that drive a workflow's functions). The Worker's own origin is FILES_BASE; without it an op
  * that signs image URLs fails rather than sign them for another deployment.
  */
 export const callFilesOp = async <Op extends FilesOp>(
@@ -37,7 +37,7 @@ export const callFilesOp = async <Op extends FilesOp>(
     gatedEnv(env),
     `wf-${crypto.randomUUID()}`,
     { op: spec.op, params: spec.params, version: FILES_PROTOCOL_VERSION },
-    env.FILES_PUBLIC_ORIGIN
+    env.FILES_BASE
   );
   return readFilesOpOutcome(
     envelope as FilesEnvelope<never>,

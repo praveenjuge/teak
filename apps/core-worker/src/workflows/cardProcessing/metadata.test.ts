@@ -546,7 +546,7 @@ describe("generating metadata", () => {
       fileMetadata: { fileName: "report.pdf", mimeType: "application/pdf" },
     };
 
-    test("a PDF's text is stored in R2 and its searchable prefix in teak-api", async () => {
+    test("a PDF's text is stored in R2 and its searchable prefix in the backend", async () => {
       const memory = createMemoryBucket();
       const { gateway, generate } = setup(
         pdfCard,

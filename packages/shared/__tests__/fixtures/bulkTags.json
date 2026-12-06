@@ -1,5 +1,5 @@
 {
-  "$comment": "Tags typed for many cards at once, split at commas and lowercased as the apps send them: normalizeBulkTags (apps/api-worker/src/writes/cards/bulk.ts) on the backend, BulkTags on Apple and Android. `error` is null, EMPTY, NAME_TOO_LONG or TOO_MANY_TAGS.",
+  "$comment": "Tags typed for many cards at once, split at commas and lowercased as the apps send them: normalizeBulkTags (apps/core-worker/src/backend/writes/cards/bulk.ts) on the backend, BulkTags on Apple and Android. `error` is null, EMPTY, NAME_TOO_LONG or TOO_MANY_TAGS.",
   "rows": [
     {
       "text": "design, Inspiration ,design",

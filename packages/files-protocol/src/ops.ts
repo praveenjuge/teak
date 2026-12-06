@@ -2,7 +2,6 @@ import type { FilesAiGenerationFacts } from "./metadata";
 
 export const FILES_PROTOCOL_VERSION = 1 as const;
 export const FILES_PROCESSOR_VERSION = "2026-08-26.1" as const;
-export const FILES_OP_PATH = "/__ops/v1" as const;
 export const FILES_IMAGE_PATH = "/__images/v1" as const;
 export const FILES_IMAGE_SOURCE_PATH = "/__image-source/v1" as const;
 
@@ -60,12 +59,7 @@ export const FILES_UPLOAD_PATH = "/__upload/v1" as const;
 
 export const FILES_UPLOAD_MAX_TTL_SECONDS = 15 * 60;
 
-/** Upper bound for a signed op request's validity, enforced by the worker. */
-export const FILES_OP_MAX_TTL_SECONDS = 15 * 60;
-/** Validity teak-api gives each signed op request it mints. */
-export const FILES_OP_TTL_SECONDS = 10 * 60;
-
-/** What the `capabilities` op reports; the deploy readiness check reads it. */
+/** What the `capabilities` op reports. */
 export interface FilesCapabilities {
   ai: boolean;
   browser: boolean;
@@ -150,23 +144,6 @@ export interface FilesOpRequest<T = unknown> {
   params: T;
   version: typeof FILES_PROTOCOL_VERSION;
 }
-
-export const buildFilesOpSigningPayload = ({
-  bodySha256,
-  expiresAt,
-  requestId,
-}: {
-  bodySha256: string;
-  expiresAt: string;
-  requestId: string;
-}): string =>
-  [
-    "files-op",
-    String(FILES_PROTOCOL_VERSION),
-    requestId,
-    expiresAt,
-    bodySha256,
-  ].join("\n");
 
 export const buildMultipartPartSigningPayload = ({
   expiresAt,

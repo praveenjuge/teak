@@ -1,4 +1,4 @@
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { OpFailure } from "../opFailure";
 import { throughImagesBinding } from "./imagesBinding";
 import { fetchPrivateImageSource } from "./imageTransform";

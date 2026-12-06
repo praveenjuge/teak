@@ -18,7 +18,7 @@ export const extensionPage = (page: string) =>
   `chrome-extension://${EXTENSION_ID}/${page}`;
 
 /**
- * Builds the extension in development mode against a stack's teak-api, as
+ * Builds the extension in development mode against a stack's API, as
  * `bun run dev extension` does. A development build accepts the stack's
  * plain-HTTP origin and keys its storage by it.
  */

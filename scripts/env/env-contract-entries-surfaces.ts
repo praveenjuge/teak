@@ -2,19 +2,19 @@ import { type EnvVarSpec, spec } from "./env-contract-types.ts";
 
 export const SURFACE_ENTRIES: EnvVarSpec[] = [
   spec("TEAK_DEV_DEPLOYMENT", {
-    owners: ["@teak/api-worker"],
-    targets: ["api-worker"],
+    owners: ["@teak/core-worker"],
+    targets: ["core-worker"],
     profiles: ["local"],
     secret: false,
     validation: "enum",
     allowedValues: ["true", "false"],
     providers: ["shell"],
     required: false,
-    note: "true only on a development teak-api (the local stack sets it): links point at TEAK_DEV_APP_URL and billing uses the sandbox. Never set in production.",
+    note: "true only on a development Core Worker (the local stack sets it): links point at TEAK_DEV_APP_URL and billing uses the sandbox. Never set in production.",
   }),
   spec("TEAK_DEV_APP_URL", {
-    owners: ["@teak/api-worker", "@teak/web", "@teak/extension", "@teak/docs"],
-    targets: ["api-worker", "web", "extension", "docs"],
+    owners: ["@teak/core-worker", "@teak/web", "@teak/extension", "@teak/docs"],
+    targets: ["core-worker", "web", "extension", "docs"],
     profiles: ["local"],
     secret: false,
     validation: "url",
@@ -206,7 +206,7 @@ export const SURFACE_ENTRIES: EnvVarSpec[] = [
     providers: ["dotenv-local", "cloudflare", "workflow"],
     required: true,
     requiredIn: ["local", "preview", "production"],
-    note: "Where the web app and extension call the Teak API: the edge proxy, https://teakvault.com/api for Teak's own builds (a teak-app Workers Builds variable and the Extension Release workflow). The local stack sets this checkout's teak-api.",
+    note: "Where the web app and extension call the Teak API: the edge proxy, https://teakvault.com/api for Teak's own builds (a teak-app Workers Builds variable and the Extension Release workflow). The local stack sets this checkout's local Core Worker API.",
   }),
   spec("WXT_POSTHOG_PROJECT_TOKEN", {
     classification: "public-config",

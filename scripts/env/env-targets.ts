@@ -22,7 +22,7 @@ export const TARGET_SPECS: Record<SupportedTarget, TargetSpec> = {
     target: "web",
     profiles: ["local", "preview", "production"],
     dotenvFiles: ["apps/web/.env.local"],
-    note: "TanStack Start app. `bun run dev` runs it on this checkout's local teak-api and signs in through the WorkOS emulator; no dotenv needed.",
+    note: "TanStack Start app. `bun run dev` runs it on this checkout's local Core Worker and signs in through the WorkOS emulator; no dotenv needed.",
   },
   docs: {
     target: "docs",
@@ -40,7 +40,7 @@ export const TARGET_SPECS: Record<SupportedTarget, TargetSpec> = {
     target: "extension",
     profiles: ["local", "preview", "production"],
     dotenvFiles: ["apps/extension/.env.local"],
-    note: "Chrome extension. `bun run dev extension` points it at this checkout's local teak-api; a standalone build reads VITE_PUBLIC_API_URL from the shell or .env.local.",
+    note: "Chrome extension. `bun run dev extension` points it at this checkout's local Core Worker API; a standalone build reads VITE_PUBLIC_API_URL from the shell or .env.local.",
   },
   "core-worker": {
     target: "core-worker",

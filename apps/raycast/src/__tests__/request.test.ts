@@ -210,7 +210,7 @@ describe("raycast request handling", () => {
     }
   });
 
-  test("uses the local teak-api for development requests", async () => {
+  test("uses the local Core Worker for development requests", async () => {
     mockRaycastApi(true);
     const { searchCards: searchCardsInDev } = await import(
       `../lib/api?dev-fallback=${crypto.randomUUID()}`
@@ -235,7 +235,7 @@ describe("raycast request handling", () => {
     }
 
     expect([...new Set(capturedUrls)]).toEqual([
-      "http://127.0.0.1:4104/v1/cards?include=content%2Cmetadata%2Cprocessing&limit=1",
+      "http://127.0.0.1:4102/api/v1/cards?include=content%2Cmetadata%2Cprocessing&limit=1",
     ]);
   });
 

@@ -319,7 +319,7 @@ export const runImport = (
   };
 
   /**
-   * Indexes source page `page` into staged R2 parts. teak-api records the
+   * Indexes source page `page` into staged R2 parts. The backend records the
    * page's counts and its failed items, and the number of parts, before the
    * parts are written; a retry after that writes the same parts again.
    */

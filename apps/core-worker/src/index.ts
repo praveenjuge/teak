@@ -1,12 +1,20 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
+import {
+  backendEdge,
+  backendInbound,
+  handleSweepBatch,
+  runBackgroundCrons,
+} from "./backend";
+import type { Env as BackendEnv } from "./backend/env";
 import {
   gatedEnv,
   ObjectWriteBlockedError,
   objectIsFrozen,
 } from "./deletionGate";
 
+export { UserVault } from "./backend";
 export { ObjectDeletionGate } from "./deletionGate";
 export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
-export { TeakApiBackground } from "./teakApiBackground";
 export {
   CardProcessingWorkflow,
   ExportWorkflow,
@@ -18,10 +26,10 @@ import {
   FILES_IMAGE_PATH,
   FILES_IMAGE_SOURCE_PATH,
   FILES_MULTIPART_PART_PATH,
-  FILES_OP_PATH,
   FILES_PRIVATE_CACHE_CONTROL,
   FILES_UPLOAD_PATH,
   type FilesErrorCode,
+  type FilesOpRequest,
   filesErrorEnvelope,
   multipartPartLimit,
   PAGE_ARCHIVE_ROLE,
@@ -29,6 +37,7 @@ import {
   SIGNED_REQUEST_HEADERS,
   verifyMultipartPartUrl,
 } from "@teak/files-protocol";
+import { BACKEND_TICK } from "@teak/shared/cronSchedules";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./archive/inline";
 import { handleApiProxyRequest } from "./edge/apiProxy";
 import {
@@ -43,14 +52,17 @@ import {
   handleImageSourceRequest,
 } from "./images/imageTransform";
 import { parseSingleByteRange, verifySignedFileRequest } from "./lib";
-import { handleInternalOp } from "./ops";
-import { handleQueueBatch } from "./queues";
+import { type FilesOpAnswer, runFilesOp } from "./ops";
+import { handleQueueBatch, queueRole } from "./queues";
 import { handleScheduled } from "./scheduled/cron";
 import { handleSignedUpload } from "./storage/upload";
 import { reportUnhandledError } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
 
-export type Env = BackgroundEnv & EdgeRateLimitEnv & InboundEmailEnv;
+// One Worker, two halves: the Core Worker's files, processing, email and edge
+// (this folder), and the backend every account lives on (src/backend).
+export type CoreEnv = BackgroundEnv & EdgeRateLimitEnv & InboundEmailEnv;
+export type Env = CoreEnv & BackendEnv;
 
 const decodeObjectKey = (pathname: string): string => {
   try {
@@ -126,7 +138,7 @@ const EDGE_CACHE_MAX_BYTES = 512 * 1024 * 1024;
 
 const handleMultipartPart = async (
   request: Request,
-  env: Env,
+  env: CoreEnv,
   url: URL
 ): Promise<Response> => {
   const requestId = requestIdOf(request);
@@ -327,13 +339,6 @@ const handler = {
       return json({ error: "object_gate_not_configured" }, 503);
     }
     const env = gatedEnv(bindings);
-
-    if (url.pathname === FILES_OP_PATH) {
-      if (requestMethod !== "POST") {
-        return methodNotAllowed(request, "POST");
-      }
-      return await handleInternalOp(request, env, ctx);
-    }
 
     if (url.pathname.startsWith(`${FILES_MULTIPART_PART_PATH}/`)) {
       if (requestMethod !== "PUT") {
@@ -550,7 +555,7 @@ const handler = {
 
     return new Response(object.body, { status: 206, headers });
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<CoreEnv>;
 
 /**
  * A request the fetch handler can take in-process. Sent over the network, a
@@ -571,10 +576,39 @@ const inProcessRequest = (
   >[0];
 };
 
+/**
+ * The backend's ops, uploads and file reads (src/backend/background/core.ts),
+ * over the `CORE` self-binding: a fresh invocation, so heavy work never runs
+ * on a vault Durable Object's thread. Never on the internet.
+ */
+export class CoreOps extends WorkerEntrypoint<Env> {
+  override async fetch(request: Request): Promise<Response> {
+    return await handler.fetch(
+      request as Parameters<typeof handler.fetch>[0],
+      this.env,
+      this.ctx
+    );
+  }
+
+  async run(body: FilesOpRequest): Promise<FilesOpAnswer> {
+    return await runFilesOp(
+      gatedEnv(this.env),
+      crypto.randomUUID(),
+      body,
+      this.env.FILES_BASE,
+      this.ctx
+    );
+  }
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     try {
-      return await handler.fetch(request, env, ctx);
+      return await handler.fetch(
+        request,
+        { ...env, BACKEND: backendEdge(env, ctx) },
+        ctx
+      );
     } catch (error) {
       await reportUnhandledError(env, ctx, error, request);
       throw error;
@@ -582,7 +616,9 @@ export default {
   },
   async queue(batch, env, ctx): Promise<void> {
     try {
-      await handleQueueBatch(batch, gatedEnv(env), ctx);
+      await (queueRole(batch.queue) === "api-sweeps"
+        ? handleSweepBatch(batch, env)
+        : handleQueueBatch(batch, gatedEnv(env), ctx));
     } catch (error) {
       await reportUnhandledError(env, ctx, error);
       throw error;
@@ -590,7 +626,9 @@ export default {
   },
   async scheduled(controller, env, ctx): Promise<void> {
     try {
-      await handleScheduled(controller, gatedEnv(env), ctx);
+      await (controller.cron === BACKEND_TICK
+        ? runBackgroundCrons(env, controller.scheduledTime)
+        : handleScheduled(controller, gatedEnv(env), ctx));
     } catch (error) {
       await reportUnhandledError(env, ctx, error);
       throw error;
@@ -600,8 +638,7 @@ export default {
   // route, so a PUT to its own origin runs the fetch handler in-process.
   async email(message, env, ctx): Promise<void> {
     const ownFetch: Deps["fetch"] = (input, init) =>
-      env.FILES_PUBLIC_ORIGIN &&
-      new URL(input).origin === env.FILES_PUBLIC_ORIGIN
+      env.FILES_BASE && new URL(input).origin === env.FILES_BASE
         ? handler.fetch(inProcessRequest(input, init), env, ctx)
         : fetch(input, init);
     try {
@@ -610,7 +647,7 @@ export default {
         {
           INBOUND_EMAIL_DOMAIN: env.INBOUND_EMAIL_DOMAIN,
           MAX_BODY_BYTES: env.MAX_BODY_BYTES,
-          TEAK_API_INBOUND: env.TEAK_API_INBOUND,
+          BACKEND_INBOUND: backendInbound(env),
         },
         emailDeps(ownFetch)
       );

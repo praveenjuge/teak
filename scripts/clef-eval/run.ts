@@ -19,7 +19,6 @@ import { VISUAL_STYLE_TAXONOMY } from "@teak/shared/constants";
 import { CLEF_REVIEWED_REASONS } from "@teak/shared/linkCategory/rules";
 import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
 import { resolveLinkCategory } from "@teak/shared/utils/linkCategoryResolver";
-import { resolveCreatedCardType } from "../../apps/api-worker/src/writes/cards/createCard";
 import {
   buildCardTypeRequest,
   buildLinkCategoryRequest,
@@ -30,6 +29,7 @@ import {
   runClef,
   VISUAL_STYLE_QUESTION_PREFIX,
 } from "../../apps/core-worker/src/ai/decisions";
+import { resolveCreatedCardType } from "../../apps/core-worker/src/backend/writes/cards/createCard";
 import type { FilesOpsEnv } from "../../apps/core-worker/src/ops";
 import { textCardRulesType } from "../../apps/core-worker/src/workflows/cardProcessing/classificationRules";
 import {

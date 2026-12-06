@@ -9,7 +9,7 @@ Analytics, errors, web replays, feedback and AI cost all go to one PostHog proje
 - PostHog project **Teak** (id `660923`), US Cloud: <https://us.posthog.com/project/660923>
 - Public project token: `phc_nMZjok7SyRwAJVbk34ifkYukb3vzhLBx89WQLju89yBn`, used only by production builds. `scripts/repo/teak-posthog-token.test.ts` keeps it out of every file but the production `wrangler.jsonc`, its types and this guide.
 - People are identified by `teakUserId` (`teak_…` or older `k97…`), never the WorkOS `external_id`; ownerless events go to `teak-anonymous`.
-- Person property `is_internal` (boolean; filter on `true`, not the string) is set at signup for `e2e-…` accounts and teak-api's `POSTHOG_INTERNAL_ACCOUNTS` (unset today), with no backfill. Insights exclude the "Internal / Test users" cohort and `e2e-` emails by default.
+- Person property `is_internal` (boolean; filter on `true`, not the string) is set at signup for `e2e-…` accounts and the Core Worker's `POSTHOG_INTERNAL_ACCOUNTS` (unset today), with no backfill. Insights exclude the "Internal / Test users" cohort and `e2e-` emails by default.
 
 ## Surfaces
 
@@ -19,13 +19,13 @@ Split any insight by `$lib`.
 | --- | --- | --- | --- |
 | Web app | `web` | Pageviews, vitals, exceptions, client events, replay, survey | `apps/web/src/lib/posthog-client.ts`, `posthog-config.ts` |
 | Web server | `teak-web-server` | Requests the Worker failed to answer | `apps/web/src/server.ts` |
-| teak-api | `teak-backend` | Server events (no exceptions) | `apps/api-worker/src/writes/outbox.ts` |
+| Core Worker backend | `teak-backend` | Server events (no exceptions) | `apps/core-worker/src/backend/writes/outbox.ts` |
 | Core Worker | `teak-files-worker` | Errors, non-retryable workflow failures, `$ai_generation` | `apps/core-worker/src/telemetry.ts`, `src/workflows/telemetry.ts` |
 | Browser extension | `teak-extension` | Errors, extension events | `apps/extension/lib/telemetry.ts` |
 | Apple app | `posthog-ios` | Lifecycle, crashes, a few client events, survey (iPhone, iPad); extensions send nothing | `apps/apple/Teak/App/PostHogReporting.swift` |
 | Android app | `posthog-android` | As Apple, through `core/data/.../Analytics.kt` | `apps/android/.../TeakApplication.kt` |
 
-Clients send the release as `$app_version` (web adds `commit_sha`); teak-api's events carry neither. Web source maps upload as `teak-web` `<version>+<commit>` (`apps/web/scripts/posthog-sourcemaps.ts`) and are then deleted. Server-side batches send `$geoip_disable: true`, except the extension's.
+Clients send the release as `$app_version` (web adds `commit_sha`); the backend's events carry neither. Web source maps upload as `teak-web` `<version>+<commit>` (`apps/web/scripts/posthog-sourcemaps.ts`) and are then deleted. Server-side batches send `$geoip_disable: true`, except the extension's.
 
 ## Event catalog
 
@@ -45,11 +45,11 @@ Not obvious from the names:
 - A refusal inside the apps' own save rolls back what it queued, so the apps send `card_limit_reached` as a client event; `card_create_failed` likewise only arrives from code that catches the error.
 - `search_performed` counts at most the first page; the apps send it without `qualifiers`.
 - Android keeps a closed Revisit deck, so reopening sends `revisit_started` again.
-- `auth_failed` comes from an hourly sweep of WorkOS's Events API (`apps/api-worker/src/background/sweeps.ts`), sent to `teak-anonymous` with addresses scrubbed.
+- `auth_failed` comes from an hourly sweep of WorkOS's Events API (`apps/core-worker/src/backend/background/sweeps.ts`), sent to `teak-anonymous` with addresses scrubbed.
 - `page_archive_failed`: 408, 425, 429 and 5xx count only after three retries. Archive and article events never fail the card.
 - Mail refused at delivery and failed attachment uploads have no event (the Worker logs `upload_refused`).
 - `$ai_generation` (Core Worker) uses PostHog's `$ai_*` properties; cost comes from `apps/core-worker/src/ai/aiPricing.ts`. Never prompts or outputs.
-- `api_request` and `mcp_tool_called` are in the catalog, but teak-api doesn't send them (`apps/api-worker/src/mcp/server.ts`).
+- `api_request` and `mcp_tool_called` are in the catalog, but the backend doesn't send them (`apps/core-worker/src/backend/mcp/server.ts`).
 
 `$exception` events are built and scrubbed in `packages/shared/posthog.ts`. Retryable backend errors aren't reported.
 
@@ -59,7 +59,7 @@ Not obvious from the names:
 - Everything loads through the same-origin `/ingest` proxy (`src/server/analyticsProxy.ts`), so CSP needs no third-party hosts.
 - Keep the feedback tab on the right; `lowerFeedbackTab` only works there.
 - No click autocapture, heatmaps, dead clicks, console logs or network capture. No feature flags, but `/flags` loads for survey targeting.
-- Server-side capture sends one `/batch/` per unit of work (`createPostHogBatch`). teak-api's events reach the Core Worker through the vault outbox (`apps/api-worker/src/background/dispatch.ts`), best effort.
+- Server-side capture sends one `/batch/` per unit of work (`createPostHogBatch`). The backend's events reach PostHog through the vault outbox (`apps/core-worker/src/backend/background/dispatch.ts`), best effort.
 - Native SDKs flush in the background (`flushAt` 20, every 30 s); screen views, replay and flag preloading off.
 
 ## Env vars
@@ -68,14 +68,14 @@ Not obvious from the names:
 | --- | --- | --- |
 | `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN` | `teak-app` production build | Inlined only with `TEAK_ANALYTICS_ENABLED=true` (`apps/web/src/lib/analyticsGate.ts`) |
 | `TEAK_ANALYTICS_ENABLED` | `teak-app` production build; opted-in self-hosted web builds | Unset, a web build sends nothing |
-| `POSTHOG_PROJECT_TOKEN` | GitHub secret, teak-api secret, Core Worker var | Also feeds Apple and extension release builds |
+| `POSTHOG_PROJECT_TOKEN` | GitHub secret, Core Worker var | Also feeds Apple and extension release builds |
 | `WXT_POSTHOG_PROJECT_TOKEN` | Extension Release workflow | From `POSTHOG_PROJECT_TOKEN` |
 | `POSTHOG_ANDROID_TOKEN` | Local Android release env or Gradle property | Release builds only |
 | `POSTHOG_CLI_API_KEY`, `POSTHOG_CLI_PROJECT_ID` | `teak-app` build, GitHub secrets, local Android env | Symbol uploads; skipped when unset |
 | `POSTHOG_CLI_HOST` | Workflows | `https://us.posthog.com` |
 | `POSTHOG_PROJECT_ID` | Self-hosted only | Unset is `660923` |
-| `POSTHOG_INTERNAL_ACCOUNTS` | teak-api (optional, unset) | Addresses and `@domain`s for `is_internal` |
-| `POSTHOG_PERSON_DELETION_API_KEY` | teak-api secret | `person:write` key for account deletion (`apps/api-worker/src/background/purges.ts`); required wherever the token is set |
+| `POSTHOG_INTERNAL_ACCOUNTS` | Core Worker (optional, unset) | Addresses and `@domain`s for `is_internal` |
+| `POSTHOG_PERSON_DELETION_API_KEY` | Core Worker secret | `person:write` key for account deletion (`apps/core-worker/src/backend/background/purges.ts`); required wherever the token is set |
 
 ## Dashboards, alerts and survey
 

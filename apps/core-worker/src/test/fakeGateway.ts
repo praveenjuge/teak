@@ -9,13 +9,22 @@ import {
   requiresWorkflowRpcGuard,
 } from "@teak/shared/workflows/rpcAllowlist";
 import { errorMessage } from "../errors";
-import type { TeakApiGateway } from "../workflowRpc";
+
+/** What a vault's `serveGateway` does, faked. */
+export interface GatewayBinding {
+  call: (vault: string, payload: unknown) => Promise<WorkflowRpcResponse>;
+}
+
+/** A fake `USER_VAULT` whose every vault answers gateway calls with `call`. */
+export const fakeVaults = (call: GatewayBinding["call"]) => ({
+  getByName: () => ({ serveGateway: call }),
+});
 
 export const TEST_VAULT = "teak_test_user";
 export const TEST_SIGNING_SECRET = "test-files-signing-secret";
 
 export const fakeGatewayEnv = {
-  FILES_PUBLIC_ORIGIN: "https://files.teakvault.com",
+  FILES_BASE: "https://files.teakvault.com",
   FILES_SIGNING_SECRET: TEST_SIGNING_SECRET,
 };
 
@@ -45,10 +54,11 @@ const refusal = (error: unknown, index?: number): WorkflowRpcResponse => ({
 });
 
 /**
- * teak-api's workflow gateway for tests: answers single calls and batches
+ * The backend's workflow gateway for tests: answers single calls and batches
  * from `handlers`, keeps every op it ran in `calls` (a batch's guard on each
  * of its mutations, as the real gateway checks it for them), and counts the
- * gateway calls in `requests`. `binding` is what `TEAK_API_GATEWAY` holds.
+ * gateway calls in `requests`. `binding.call` answers what a vault's
+ * `serveGateway` would (`fakeVaults` turns it into a `USER_VAULT`).
  */
 export const createFakeGateway = (handlers: Record<string, FakeHandler>) => {
   const calls: Array<{
@@ -137,7 +147,7 @@ export const createFakeGateway = (handlers: Record<string, FakeHandler>) => {
       return refusal(error);
     }
   };
-  const binding: TeakApiGateway = { call };
+  const binding: GatewayBinding = { call };
   return {
     binding,
     calls,

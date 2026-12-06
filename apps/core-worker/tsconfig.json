@@ -7,13 +7,18 @@
     "strict": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "noEmit": true
+    "allowJs": true,
+    "noEmit": true,
+    // node:crypto, which nodejs_compat provides; the vault's document codec
+    // hashes with it.
+    "types": ["node"]
   },
   "include": [
     "src/**/*.ts",
     "e2e/**/*.ts",
     "waf/**/*.ts",
+    "migrations/vault/migrations.js",
     "worker-configuration.d.ts"
   ],
-  "exclude": ["src/**/*.test.ts", "src/test/**"]
+  "exclude": ["src/**/*.test.ts", "src/test/**", "src/backend/test/**"]
 }

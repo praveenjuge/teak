@@ -55,7 +55,7 @@ export const DEV_USAGE =
 export const describeTargets = (): string =>
   [
     "Available dev targets:",
-    "  web (default) — the local stack: the web app on teak-api, the Core Worker and the WorkOS emulator, with a seeded account",
+    "  web (default) — the local stack: the web app on the Core Worker and the WorkOS emulator, with a seeded account",
     "  docs — Docs site, against the local stack",
     "  extension — Chrome extension, against the local stack",
     "  cli — CLI, against the local stack",
@@ -284,13 +284,13 @@ export const describeStatus = (
   running: StackState | null
 ): string =>
   [
-    `Teak dev stack for this checkout (${ports.namespace}): the web app on a local teak-api, Core Worker and WorkOS emulator.`,
+    `Teak dev stack for this checkout (${ports.namespace}): the web app on a local Core Worker and WorkOS emulator.`,
     ...(running
       ? describeRunning(running)
       : [
           "  Not running. Start it with `bun run dev --detach` (it returns once the app is ready and stays up until `bun run dev --stop`).",
         ]),
-    `  Ports: web ${ports.web}, teak-api ${ports.teakApi}, Core Worker ${ports.coreWorker}, docs ${ports.docs}, extension ${ports.extension}.`,
+    `  Ports: web ${ports.web}, Core Worker ${ports.coreWorker} (the API at /api), docs ${ports.docs}, extension ${ports.extension}.`,
     "  A running stack records its URLs and sign-in in .agents/.state/stack.json and logs to .agents/.state/stack.log.",
   ].join("\n");
 
@@ -404,7 +404,7 @@ const runDetached = async (): Promise<number> => {
 
 const describeCheck = (args: DevArgs): string => {
   if (usesWebStack(args)) {
-    return `Would run the web app on a local teak-api, Core Worker and WorkOS emulator, with a seeded account${args.detach ? ", in the background" : ""}`;
+    return `Would run the web app on a local Core Worker and WorkOS emulator, with a seeded account${args.detach ? ", in the background" : ""}`;
   }
   const command = buildDevCommand(args.target, {
     all: args.all,

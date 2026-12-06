@@ -7,9 +7,9 @@ related:
   - /docs/development
 ---
 
-Teak is a Turborepo monorepo. Every account lives on [teak-api](#teak-api-appsapi-worker), a Cloudflare Worker; the Core Worker handles files, background work, email and the edge proxy in front of it.
+Teak is a Turborepo monorepo. Every account lives on the [Core Worker](#core-worker-appscore-worker), one Cloudflare Worker that is Teak's backend and also handles files, background work, email and the edge proxy in front of the API.
 
-![Teak's apps talk to teak-api; the Core Worker processes cards, serves files from R2 and handles save by email](../images/architecture.webp)
+![Teak's apps talk to the Core Worker, which keeps every account, processes cards, serves files from R2 and handles save by email](../images/architecture.webp)
 
 ## Apps
 
@@ -22,15 +22,14 @@ Teak is a Turborepo monorepo. Every account lives on [teak-api](#teak-api-appsap
 | `apps/extension` | The Chrome and Firefox extension | WXT | Chrome Web Store, Firefox Add-ons |
 | `apps/raycast` | The Raycast extension | Raycast API | Raycast Store |
 | `apps/cli` | The `teak` command line, published as `teak-cli` | Bun, TypeScript | npm |
-| `apps/core-worker` | File delivery, uploads, card processing, imports, exports, save by email and the API edge proxy | Cloudflare Workers | Cloudflare |
-| `apps/api-worker` | `teak-api`, the backend every account is on | Hono, Drizzle, D1, Durable Objects | Cloudflare |
+| `apps/core-worker` | The backend every account is on, with the public API and MCP server, file delivery, uploads, card processing, imports, exports, save by email and the API edge proxy | Cloudflare Workers, Hono, Drizzle, D1, Durable Objects | Cloudflare |
 
 ## Packages
 
 | Path | What it is |
 | --- | --- |
 | `packages/shared` | `@teak/shared`: the plain TypeScript every surface imports (constants, search, Markdown, the public API contract, the MCP catalog), the app API and workflow RPC contract, and the wire codec |
-| `packages/files-protocol` | teak-api's contract with the Core Worker: op shapes, request signing, outcomes, storage keys, limits, and card-processing stages and params |
+| `packages/files-protocol` | The contract between the backend and the Core Worker's file, AI and workflow code: op shapes, request signing, outcomes, storage keys, limits, and card-processing stages and params |
 | `packages/sdk` | `teak-sdk`, the public TypeScript client ([SDK](/docs/sdk)). The CLI and the browser extension build it from source; Raycast pins the published version |
 | `packages/i18n` | The message catalogs ([Translating](/docs/translating)) |
 | `packages/mcp-app` | The MCP card view ([Card views](/docs/mcp#card-views)). `bun run build` writes it into `packages/shared/mcp/appHtml.generated.ts`; a test fails when they differ |
@@ -42,7 +41,7 @@ Teak is a Turborepo monorepo. Every account lives on [teak-api](#teak-api-appsap
 
 1. **Save.** A client calls the app API (the web, Apple and Android apps) or the public API (the CLI, Raycast, MCP and scripts). WorkOS is the only sign-in provider in every environment.
 2. **Queue.** The write commits the card and an outbox row, the vault's `workflow_dispatches`, together. The outbox hands due rows to the Core Worker, which starts a Cloudflare Workflow for each; a resend is safe.
-3. **Process.** The card-processing Workflow (`apps/core-worker/src/workflows/cardProcessing/run.ts`) fetches link pages, renders thumbnails and previews, transcribes audio, reads text in images and asks Workers AI for tags and a summary. Each step reads and writes the card's vault through teak-api's workflow gateway.
+3. **Process.** The card-processing Workflow (`apps/core-worker/src/workflows/cardProcessing/run.ts`) fetches link pages, renders thumbnails and previews, transcribes audio, reads text in images and asks Workers AI for tags and a summary. Each step reads and writes the card's vault through the workflow gateway, a Durable Object call to that vault.
 4. **Show.** The apps read the card again while it's processing; its `processingStatus` records each stage (listed per card type in `packages/files-protocol/src/cardProcessing.ts`).
 
 Every write a run makes carries the card's processing revision. Editing a card bumps it, so a stale run's writes are refused and it ends as skipped.
@@ -52,7 +51,7 @@ Every write a run makes carries the card's processing revision. Editing a card b
 - **Files** live in a private R2 bucket. The backend mints signed URLs; the Core Worker checks them and streams the object. Every byte and AI call goes through the Worker.
 - **Media** runs in two Containers: a renderer (ffmpeg and poppler) and a link fetcher under the Worker's SSRF rules (`@teak/files-protocol/ssrf`); the backend never fetches a user-supplied URL. Screenshots run on Browser Run.
 - **Search by meaning** uses Workers AI embeddings stored in Vectorize, one namespace per user, beside keyword search.
-- **Scheduled work** runs on Cron Triggers: the Core Worker's schedules are in `packages/shared/cronSchedules.ts`, teak-api's in `apps/api-worker/src/background/sweeps.ts`.
+- **Scheduled work** runs on Cron Triggers. Every schedule is in `packages/shared/cronSchedules.ts`; the backend's tasks run from one 15-minute trigger (`apps/core-worker/src/backend/background/sweeps.ts`).
 
 <Visibility for="agents">
 
@@ -62,7 +61,7 @@ Every write a run makes carries the card's processing revision. Editing a card b
 
 **Index.** Each shard is one Vectorize index, `teak-cards-<shard>` (one string metadata index `type`), bound in the Core Worker as `CARD_VECTORS_<shard>`. A new shard needs the metadata index before its first vector: `npx wrangler vectorize create-metadata-index teak-cards-<shard> --property-name=type --type=string`. Each user is one namespace, their Teak user ID with the deployment's R2 key prefix (`dev/<userId>` in dev); an index holds 50,000 namespaces and 20 million vectors. Every user is on `CURRENT_VECTOR_SHARD` (0); the ledger records each card's shard.
 
-**Keeping vectors in step.** The embedding ledger has one row per card that has or is due for a vector (`apps/api-worker/src/background/embeddings.ts`).
+**Keeping vectors in step.** The embedding ledger has one row per card that has or is due for a vector (`apps/core-worker/src/backend/background/embeddings.ts`).
 
 - `buildEmbeddingText` joins the title, description, summary, tags, notes, styles and the body's first 2,000 characters.
 - A card write that changes searchable text or type sets `dueAt` 30 seconds out, so a burst of edits costs one embedding.
@@ -70,9 +69,9 @@ Every write a run makes carries the card's processing revision. Editing a card b
 - A SHA-256 of the version, type and text skips unchanged cards. A job records its result only if `dueAt` is unchanged.
 - Failures retry five times (30 s, doubling), then keep `attempts` and `lastError`. A deleted card's row is tombstoned (`pendingVectorDeleteAt`) until its vector is deleted. Without `FILES_BASE` (the end-to-end stack) nothing is marked.
 
-**Ledger sweep.** The Monday `sweepVectorLedger` sweep (`apps/api-worker/src/background/vaultSweeps.ts`) only reports what's out of step (`vectors.ledger_*` logs). teak-api has no bulk re-embed or embedding backfill: build one before bumping `CARD_EMBEDDING_VERSION`.
+**Ledger sweep.** The Monday `sweepVectorLedger` sweep (`apps/core-worker/src/backend/background/vaultSweeps.ts`) only reports what's out of step (`vectors.ledger_*` logs). The backend has no bulk re-embed or embedding backfill: build one before bumping `CARD_EMBEDDING_VERSION`.
 
-**Hybrid search.** Every search blends keyword and meaning matches. Pure parts are in `packages/shared/search/` (`semantic.ts`, `searchText.ts`); teak-api's planner, caches and reads in `apps/api-worker/src/reads/search/`, and the ranking request in `src/writes/search/actions.ts`. Card writes reach search only through `src/writes/cards/onCardChanged.ts`.
+**Hybrid search.** Every search blends keyword and meaning matches. Pure parts are in `packages/shared/search/` (`semantic.ts`, `searchText.ts`); the backend's planner, caches and reads in `apps/core-worker/src/backend/reads/search/`, and the ranking request in `src/backend/writes/search/actions.ts`. Card writes reach search only through `src/backend/writes/cards/onCardChanged.ts`.
 
 - Only free words of 2+ characters make a vector call (`semanticQueryText`, at most 500 characters).
 - Rankings (up to 100 cards) are cached 10 minutes under a hash of the version and text (`semanticSearchResults`), so search text is never stored.
@@ -80,7 +79,7 @@ Every write a run makes carries the card's processing revision. Editing a card b
 - Fusion is reciprocal rank (`1 / (60 + rank)` per side); meaning-only matches below `SEMANTIC_MIN_SCORE` (0.35) are dropped.
 - No Core Worker, an error, a timeout, or over 60 uncached searches a minute per user leaves the search keyword-only (`[search/semantic]` logs).
 
-**Similar cards and mood.** `like:<card id>` (the API's `similarTo`) searches with the card's stored vector (`vector-similar` op); `mood:"…"` embeds its text and reads image vectors only (a `type` metadata filter, plus an unfiltered query for older vectors). Both live in `src/reads/search/similar.ts`, allow one anchor per search, and return at most 100 cards.
+**Similar cards and mood.** `like:<card id>` (the API's `similarTo`) searches with the card's stored vector (`vector-similar` op); `mood:"…"` embeds its text and reads image vectors only (a `type` metadata filter, plus an unfiltered query for older vectors). Both live in `src/backend/reads/search/similar.ts`, allow one anchor per search, and return at most 100 cards.
 
 </Visibility>
 
@@ -88,11 +87,11 @@ Every write a run makes carries the card's processing revision. Editing a card b
 
 The REST API, MCP server, OpenAPI spec and OAuth discovery documents are backend routes. In production, `teakvault.com/api`, `/mcp` and the discovery documents reach the backend only through the Core Worker's edge proxy (`apps/core-worker/src/edge/apiProxy.ts`), which rate-limits them and runs before the docs site. The [API](/docs/api), [MCP](/docs/mcp), [SDK](/docs/sdk) and [CLI](/docs/cli) offer the same operations ([Adding a Feature](/docs/adding-a-feature#one-feature-every-surface)).
 
-The apps call a private app API beside it: `POST /app/<module>/<name>` (`teakvault.com/api/app/<module>/<name>` through the edge proxy) runs one function, signed in with the app's AuthKit session; a request carrying a session skips the edge rate limits. Clients without an edge proxy call teak-api's origin directly; locally the Core Worker is also an edge proxy (`http://localhost:<coreWorker port>/api`). `packages/shared/appApiContract.ts` lists every app API function, and `packages/shared/appFunctions.ts` gives each one's arguments and result.
+The apps call a private app API beside it: `POST /app/<module>/<name>` (`teakvault.com/api/app/<module>/<name>` through the edge proxy) runs one function, signed in with the app's AuthKit session; a request carrying a session skips the edge rate limits. Locally the Core Worker answers the same paths at `http://localhost:<coreWorker port>/api`. `packages/shared/appApiContract.ts` lists every app API function, and `packages/shared/appFunctions.ts` gives each one's arguments and result.
 
 ## Save by email
 
-Mail to `save@in.teakvault.com` arrives through Cloudflare Email Routing at the Core Worker (`apps/core-worker/src/email`), which checks DMARC and hands the message to teak-api to make the cards; attachments go to the Core Worker's signed upload URLs.
+Mail to `save@in.teakvault.com` arrives through Cloudflare Email Routing at the Core Worker (`apps/core-worker/src/email`), which checks DMARC and hands the message to the backend in the same Worker to make the cards; attachments go to the Core Worker's signed upload URLs.
 
 ## Card types
 
@@ -134,7 +133,7 @@ Import with `@/` across feature folders. Tests go in `__tests__` beside the code
 
 ### Shared code (`packages/shared`)
 
-`@teak/shared` is plain TypeScript every app, Worker, the SDK and the CLI import, with no Worker or runtime dependencies. It also holds the app API and workflow RPC contract: `appApiContract.ts` lists the functions the apps call, and `appFunctions.ts`, `rpcFunctions.ts`, `model.ts` (`Doc`, `Id`) and `appTypes.ts` give their arguments, results and documents. Edit these by hand, with the teak-api port that answers the function. `wireValue.ts` is the JSON the app API and RPC carry; the native apps read the same form, so it doesn't change.
+`@teak/shared` is plain TypeScript every app, Worker, the SDK and the CLI import, with no Worker or runtime dependencies. It also holds the app API and workflow RPC contract: `appApiContract.ts` lists the functions the apps call, and `appFunctions.ts`, `rpcFunctions.ts`, `model.ts` (`Doc`, `Id`) and `appTypes.ts` give their arguments, results and documents. Edit these by hand, with the backend code that answers the function (`apps/core-worker/src/backend`). `wireValue.ts` is the JSON the app API and RPC carry; the native apps read the same form, so it doesn't change.
 
 ### Apple app (`apps/apple`)
 
@@ -170,27 +169,30 @@ Import with `@/` across feature folders. Tests go in `__tests__` beside the code
 ### CLI (`apps/cli`) and SDK (`packages/sdk`)
 
 - `bun run dev cli` watch-builds `apps/cli/dist`; run it with `bun dist/index.js <args>`. `bun run build` is the executable build.
-- `packages/sdk/src/index.ts` is the SDK's only entry; tests sit beside the code (`bun run --cwd packages/sdk test`). Import shared values from `@teak/shared/*`, never teak-api or Worker code. `build.ts` writes the published manifest into `dist/`; after changing it or the public types, run `scripts/repo/sdk-package.test.ts`, which installs and type-checks it outside the monorepo.
+- `packages/sdk/src/index.ts` is the SDK's only entry; tests sit beside the code (`bun run --cwd packages/sdk test`). Import shared values from `@teak/shared/*`, never Worker code. `build.ts` writes the published manifest into `dist/`; after changing it or the public types, run `scripts/repo/sdk-package.test.ts`, which installs and type-checks it outside the monorepo.
 
-### teak-api (`apps/api-worker`)
+### Core Worker (`apps/core-worker`)
 
-Every account is on `teak-api`: the edge proxy sends it every API, MCP, app API and Polar request, and Save by email every message. It's Hono with `@hono/zod-openapi`: every route declares zod schemas, and `GET /v1/openapi.json` is generated from them.
+One Worker, `core-worker`, is both Teak's backend and its file and background service; `src/index.ts` wires them together. The backend lives in `src/backend`; files, Workflows, Queues, Containers, Save by email (`src/email`) and the edge proxy (`src/edge`) sit beside it. `apps/core-worker/README.md` covers operating it. Paths below are relative to `apps/core-worker`.
 
-- **Data.** Each user's data lives in their `UserVault`, a SQLite Durable Object named by their Teak user ID (`vaultFor` in `src/vault/userVault.ts`); cross-user tables live in D1 `teak-global` (`GLOBAL_DB`). Both use Drizzle (`src/global/schema.ts`, `src/vault/schema.ts`). Rows keep the field names the apps know (`_id` and `_creationTime` as `id` and `creation_time`) and store objects and arrays as JSON text (`src/schema/columns.ts`), so a row reads back as the document `packages/shared/model.ts` describes.
-- **Reads.** Every app API query and `/v1` GET is answered in `src/reads`, one folder per domain (`registry.ts` and `v1/reads.ts` list them). Reads decode rows with the codec (`documents.ts`) and may use `packages/shared`. App reads check arguments with strict zod and answer the app API's envelope (`appApi.ts`); `/v1` reads the public API's (`v1/envelope.ts`). `/v1` checks API keys by SHA-256 in D1 `api_keys` (`src/auth/v1Caller.ts`) and Connect tokens against D1 `workos_consents` (`src/auth/connect.ts`). The MCP server and OAuth discovery documents live in `src/mcp`; a tool call runs its `/v1` route code.
-- **Writes.** Every app and `/v1` write lives in `src/writes` (`app.ts` and `v1/cards.ts` list card writes; other domains have folders). A write runs in the caller's vault in one `transactionSync`: the row and everything `src/writes/cards/onCardChanged.ts` keeps in step (search rows and FTS5, tags, folders, card links, the embedding ledger, the free plan's count) commit together, written with the codec (`store.ts`). Work leaving the vault goes in the outbox, `workflow_dispatches`; later work is a `vault_tasks` row the alarm runs (`src/writes/tasks.ts`).
-- **Account writes.** Writes whose truth is in D1 or another service (API keys, Save by email, Polar, WorkOS devices and connected apps, account deletion) live in `src/writes/account` and write D1 themselves. Account deletion keeps its state in D1 `account_deletion_states` and runs on the vault's alarm. Polar webhooks arrive at `POST /polar/events`, signed with `POLAR_WEBHOOK_SECRET` (`src/billing/polar.ts`). Sign-in's `ensureUserWithSignup` links or makes the D1 owner (`src/auth/bootstrap.ts`).
-- **Background work.** The Core Worker runs teak-api's Workflows. A run's params carry `vault`, the Teak user ID, and its steps reach that vault through teak-api's `WorkflowGateway` entrypoint over `TEAK_API_GATEWAY`. The gateway (`src/background/gateway.ts`) runs each function (`GATEWAY_FUNCTIONS` in `src/background/registry.ts`) in the vault; `packages/shared/workflows/rpcAllowlist.ts` lists what a run may call. The vault's alarm sends its outbox (`src/background/dispatch.ts`) to the Core Worker's `TeakApiBackground` over `CORE_BACKGROUND` (each row kind registers with `registerDispatchKind`) and keeps the embedding ledger (`src/background/embeddings.ts`).
-- **Crons and sweeps.** One 15-minute Cron Trigger runs each scheduled task (`src/background/sweeps.ts`). Per-account work fans out as `SWEEPS` messages (queue `teak-api-sweeps`, runs in D1 `sweep_runs`) run in each vault (`src/background/vaultSweeps.ts`).
-- **Backups.** Point-in-time recovery (30 days) is always on. Nightly at 01:00 UTC, `backupVault` writes each vault with cards as gzipped NDJSON to R2 `VAULT_BACKUPS` (`teak-vault-backups`) at `vaults/<teakUserId>/<time>.ndjson.gz` (`src/vault/backup.ts`), kept 30 days. `.agents/runbooks/vault-backups.md` covers restoring.
-- **Rate limits.** Write and `/v1` request limits are token buckets in the vault (`src/writes/rateLimits.ts`); bad credentials share `INVALID_AUTH_LIMITER` (`src/auth/rateLimits.ts`). The edge proxy charges its limits to the owner teak-api's `EdgeRouter.identity` names (`src/auth/edgeIdentity.ts`, a read-only D1 check by the code `/v1` uses) and signs which it charged, so none is charged twice.
+The backend is Hono with `@hono/zod-openapi`: every route declares zod schemas, and `GET /v1/openapi.json` is generated from them. The edge proxy hands it every API, MCP, app API and Polar request, and Save by email every message, as in-process calls.
+
+- **Data.** Each user's data lives in their `UserVault`, a SQLite Durable Object named by their Teak user ID (`vaultFor` in `src/backend/vault/userVault.ts`); cross-user tables live in D1 `teak-global` (`GLOBAL_DB`), with a row per account in `accounts`. Both use Drizzle (`src/backend/global/schema.ts`, `src/backend/vault/schema.ts`). Rows keep the field names the apps know (`_id` and `_creationTime` as `id` and `creation_time`) and store objects and arrays as JSON text (`src/backend/schema/columns.ts`), so a row reads back as the document `packages/shared/model.ts` describes.
+- **Reads.** Every app API query and `/v1` GET is answered in `src/backend/reads`, one folder per domain (`registry.ts` and `v1/reads.ts` list them). Reads decode rows with the codec (`documents.ts`) and may use `packages/shared`. App reads check arguments with strict zod and answer the app API's envelope (`appApi.ts`); `/v1` reads the public API's (`v1/envelope.ts`). `/v1` checks API keys by SHA-256 in D1 `api_keys` (`src/backend/auth/v1Caller.ts`) and Connect tokens against D1 `workos_consents` (`src/backend/auth/connect.ts`). The MCP server and OAuth discovery documents live in `src/backend/mcp`; a tool call runs its `/v1` route code.
+- **Writes.** Every app and `/v1` write lives in `src/backend/writes` (`app.ts` and `v1/cards.ts` list card writes; other domains have folders). A write runs in the caller's vault in one `transactionSync`: the row and everything `src/backend/writes/cards/onCardChanged.ts` keeps in step (search rows and FTS5, tags, folders, card links, the embedding ledger, the free plan's count) commit together, written with the codec (`store.ts`). Work leaving the vault goes in the outbox, `workflow_dispatches`; later work is a `vault_tasks` row the alarm runs (`src/backend/writes/tasks.ts`).
+- **Account writes.** Writes whose truth is in D1 or another service (API keys, Save by email, Polar, WorkOS devices and connected apps, account deletion) live in `src/backend/writes/account` and write D1 themselves. Account deletion keeps its state in D1 `account_deletion_states` and runs on the vault's alarm. Polar webhooks arrive at `POST /polar/events`, signed with `POLAR_WEBHOOK_SECRET` (`src/backend/billing/polar.ts`). Sign-in's `ensureUserWithSignup` links or makes the D1 owner (`src/backend/auth/bootstrap.ts`).
+- **Background work.** A Workflow run's params carry `vault`, the Teak user ID, and its steps reach that vault by Durable Object RPC on `USER_VAULT` (`src/workflowRpc.ts` calls the vault's `serveGateway`). The gateway (`src/backend/background/gateway.ts`) runs each function (`GATEWAY_FUNCTIONS` in `src/backend/background/registry.ts`) in the vault; `packages/shared/workflows/rpcAllowlist.ts` lists what a run may call. The vault's alarm sends its outbox (`src/backend/background/dispatch.ts`; each row kind registers with `registerDispatchKind`) to the background functions in `src/coreBackground.ts`, as plain calls, and keeps the embedding ledger (`src/backend/background/embeddings.ts`).
+- **File and AI ops.** The backend runs them over `CORE`, a service binding to the Worker's own `CoreOps` entrypoint (`src/backend/background/core.ts`), so heavy work runs in a fresh invocation instead of on a vault's thread.
+- **Crons and sweeps.** The 15-minute Cron Trigger (`BACKEND_TICK`) runs each backend task (`src/backend/background/sweeps.ts`). Per-account work fans out as `SWEEPS` messages (queue `teak-api-sweeps`, runs in D1 `sweep_runs`) run in each vault (`src/backend/background/vaultSweeps.ts`).
+- **Backups.** Point-in-time recovery (30 days) is always on. Nightly at 01:00 UTC, `backupVault` writes each vault with cards as gzipped NDJSON to R2 `VAULT_BACKUPS` (`teak-vault-backups`) at `vaults/<teakUserId>/<time>.ndjson.gz` (`src/backend/vault/backup.ts`), kept 30 days. `.agents/runbooks/vault-backups.md` covers restoring.
+- **Rate limits.** Write and `/v1` request limits are token buckets in the vault (`src/backend/writes/rateLimits.ts`); bad credentials share `INVALID_AUTH_LIMITER` (`src/backend/auth/rateLimits.ts`). The edge proxy charges its limits to the owner `src/backend/auth/edgeIdentity.ts` names (a read-only D1 check by the code `/v1` uses) and signs which it charged, so none is charged twice.
 - **Keyword search.** Two FTS5 indexes per vault, over `card_search_documents` and `card_text_contents`, kept by triggers (`migrations/vault/0002_card_search_fts.sql`): any term, the last as a prefix, BM25-ranked, at most 1,024 matches, accents folded. Meaning search and the blend use `packages/shared/search`.
-- **Routing.** The Core Worker sends every API, MCP, app API and Polar request to teak-api over `TEAK_API_EDGE`, and every Save by email message over `TEAK_API_INBOUND`. D1 `accounts` has a row per account.
-- **Migrations.** After a schema change, run `bun run db:generate` from `apps/api-worker` and commit `migrations/` (`src/migrations.test.ts` checks). Workers Builds deploys `main` with `bun run deploy`, applying D1 migrations first (`bun run deploy:dry-run` touches no database); a vault migrates when it wakes. Never edit a shipped migration.
-- **Sign-in.** `/app` routes take an AuthKit session token as a bearer (`src/auth/workosSession.ts`): RS256, issued by `https://api.workos.com/user_management/<client>`. `GET /app/session` says whose token it is.
-- **Core Worker.** teak-api calls it over the `CORE` binding. `GET /v1/healthz` checks D1, a vault and the Core Worker's `/__health`; the public `GET /healthz` answers `"status":"ok"` without them.
-- **Running it.** `bun run dev` and the end-to-end stack run teak-api in workerd on local D1 and vaults, with `CORE` bound to the local Core Worker ([The local stack](/docs/development#the-local-stack)); `urls.apiOrigin` in `.agents/.state/stack.json` is its URL. `POST /internal/dev/seed` (`src/devSeed`) seeds sample cards, only against the WorkOS emulator (`WORKOS_API_BASE_URL`). `scripts/dev/teak-api.ts` writes local configs from `wrangler.jsonc`; don't run that file with `wrangler dev`.
-- **Checks.** `bun run --cwd apps/api-worker test` and `typecheck`; after changing `wrangler.jsonc`, `bun run --cwd apps/api-worker cf-typegen`. Then drive the change on `bun run dev` and run the end-to-end specs that cover it.
+- **Migrations.** After a schema change, run `bun run db:generate` from `apps/core-worker` and commit `migrations/` (`src/backend/migrations.test.ts` checks). Workers Builds deploys `main` with `bun run deploy`, applying D1 migrations first (`bun run deploy:dry-run` touches no database); a vault migrates when it wakes. Never edit a shipped migration.
+- **Sign-in.** `/app` routes take an AuthKit session token as a bearer (`src/backend/auth/workosSession.ts`): RS256, issued by `https://api.workos.com/user_management/<client>`. `GET /app/session` says whose token it is.
+- **Health.** `GET /v1/healthz` checks D1, a vault and the file ops over `CORE`; the public `GET /healthz` answers `"status":"ok"` without them.
+- **Development Worker.** `core-worker-dev` (`development/wrangler.jsonc`) serves files only: no D1, vaults, API or Save by email.
+- **Running it.** `bun run dev` and the end-to-end stack run the Worker in workerd on local D1 and vaults ([The local stack](/docs/development#the-local-stack)); `scripts/dev/local-stack/coreWorker.ts` writes its local config from `wrangler.jsonc`. `urls.apiOrigin` in `.agents/.state/stack.json` is its `/api` URL. `POST /internal/dev/seed` (`src/backend/devSeed`, `/api/internal/dev/seed` through the edge) seeds sample cards, only against the WorkOS emulator (`WORKOS_API_BASE_URL`).
+- **Checks.** `bun run --cwd apps/core-worker test` and `typecheck`; after changing `wrangler.jsonc`, `bun run --cwd apps/core-worker cf-typegen`. Then drive the change on `bun run dev` and run the end-to-end specs that cover it.
 
 ### Repository scripts (`scripts`)
 

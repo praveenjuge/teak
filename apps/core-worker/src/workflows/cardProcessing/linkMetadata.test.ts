@@ -207,7 +207,7 @@ describe("link metadata", () => {
     expect(saved()?.linkPreview.imageStorageKey).toBe(key);
   });
 
-  test("a teak-api outage while saving retries instead of saving a failed preview", async () => {
+  test("a backend outage while saving retries instead of saving a failed preview", async () => {
     let refusals = 1;
     const { gateway, fetch } = setup(
       linkCard(),
@@ -220,7 +220,7 @@ describe("link metadata", () => {
           const { name } = payload as { name?: string };
           if (name === "linkMetadata:updateCardMetadata" && refusals > 0) {
             refusals -= 1;
-            throw new Error("teak-api unavailable");
+            throw new Error("the backend unavailable");
           }
           return await call(vault, payload);
         },
@@ -239,7 +239,7 @@ describe("link metadata", () => {
     const scrapeOf = (html: string) =>
       buildDebugRaw(buildSelectorResultsFromHtml(html, SCRAPE_ELEMENTS));
 
-    test("archives a large scrape in R2 and sends teak-api only its reference", async () => {
+    test("archives a large scrape in R2 and sends the backend only its reference", async () => {
       const { gateway, fetch, objects, saved } = setup(linkCard(), {
         "fetch-link-page": await page(LONG_PAGE),
       });

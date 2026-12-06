@@ -8,10 +8,13 @@ import { defineConfig } from "blume";
 import { openapi } from "blume/reference";
 import { legacyReferenceRedirects } from "./lib/referenceRedirects";
 
-// The checkout's local teak-api, which `bun run dev` names.
+// The checkout's local Core Worker, whose `/api`, `/mcp` and
+// `/.well-known` paths answer as teakvault.com's do; `bun run dev` names its
+// API in TEAK_DEV_API_URL.
 const devApi = resolveTeakDevApiUrl(process.env);
 
-function teakDevProxy(target: string) {
+function teakDevProxy(api: string) {
+  const target = new URL(api).origin;
   return {
     name: "teak-dev-proxy",
     hooks: {
@@ -27,8 +30,6 @@ function teakDevProxy(target: string) {
                 "/api": {
                   target,
                   changeOrigin: true,
-                  rewrite: (path: string) =>
-                    path === "/api" ? "/v1" : path.replace(/^\/api/, ""),
                 },
                 "/mcp": {
                   target,

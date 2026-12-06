@@ -2,12 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   buildFileSigningPayload,
   buildMultipartPartSigningPayload,
-  FILES_PROTOCOL_VERSION,
   hmacSha256Hex,
-  TEAK_API_EDGE_ORIGIN,
 } from "@teak/files-protocol";
 import worker, { type Env } from "./index";
-import { handleOp, opCall, signedOpRequest } from "./test/opsHarness";
+import { handleOp, opCall } from "./test/opsHarness";
 import {
   FakeBucket,
   fakeHttpEtag,
@@ -135,13 +133,12 @@ describe("core worker handler", () => {
       { waitUntil: () => undefined } as never
     );
     expect(legacyHead.status).toBe(401);
-    const post = await worker.fetch(
-      await signedOpRequest("create-multipart", {
+    const post = await handleOp(
+      opCall("create-multipart", {
         contentType: "image/png",
         key: "users/u1/cards/upload/file.png",
       }),
-      env_,
-      { waitUntil: () => undefined } as never
+      env_
     );
     expect(post.status).toBe(200);
     expect(await post.json()).toMatchObject({
@@ -156,50 +153,6 @@ describe("core worker handler", () => {
       env()
     );
     expect(response.status).toBe(400);
-  });
-
-  test("the network route runs only the ops teak-api calls", async () => {
-    const internalOnly = await worker.fetch(
-      await signedOpRequest("fetch-link-page", {
-        selectors: ["title"],
-        url: "https://site.example/",
-      }),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(internalOnly.status).toBe(400);
-    expect(await internalOnly.json()).toMatchObject({
-      error: { code: "UNSUPPORTED" },
-      ok: false,
-    });
-    const network = await worker.fetch(
-      await signedOpRequest("capabilities", {}),
-      env(),
-      { waitUntil: () => undefined } as never
-    );
-    expect(network.status).toBe(200);
-    const { data } = (await network.json()) as {
-      data: { operations: string[] };
-    };
-    expect(data.operations).toContain("delete-objects");
-    expect(data.operations).not.toContain("fetch-link-page");
-  });
-
-  test("rejects a signed operation when its body is modified", async () => {
-    const request = await signedOpRequest("create-multipart", {
-      key: "users/u1/cards/upload/file.png",
-    });
-    const tampered = new Request(request, {
-      body: JSON.stringify({
-        op: "create-multipart",
-        params: { key: "users/other/cards/upload/file.png" },
-        version: FILES_PROTOCOL_VERSION,
-      }),
-    });
-    const response = await worker.fetch(tampered, env(), {
-      waitUntil: () => undefined,
-    } as never);
-    expect(response.status).toBe(403);
   });
 
   test("uploads and idempotently completes a signed multipart upload", async () => {
@@ -244,10 +197,9 @@ describe("core worker handler", () => {
       parts: [{ etag: "etag-1", partNumber }],
       uploadId: multipart.uploadId,
     };
-    const completed = await worker.fetch(
-      await signedOpRequest("complete-multipart", completionParams),
-      env_,
-      { waitUntil: () => undefined } as never
+    const completed = await handleOp(
+      opCall("complete-multipart", completionParams),
+      env_
     );
     expect(completed.status).toBe(200);
     expect(await completed.json()).toMatchObject({
@@ -255,10 +207,9 @@ describe("core worker handler", () => {
       ok: true,
     });
 
-    const retried = await worker.fetch(
-      await signedOpRequest("complete-multipart", completionParams),
-      env_,
-      { waitUntil: () => undefined } as never
+    const retried = await handleOp(
+      opCall("complete-multipart", completionParams),
+      env_
     );
     expect(retried.status).toBe(200);
     expect(await retried.json()).toMatchObject({
@@ -583,30 +534,21 @@ describe("core worker handler", () => {
 
 describe("API paths on the marketing host", () => {
   const originalFetch = globalThis.fetch;
-  const forwardedUrls: string[] = [];
   const apiEnv = (): Env => ({
     ...env(),
     API_PUBLIC_HOST: "teakvault.com",
     OBJECT_GATES: undefined,
-    TEAK_API_EDGE: {
-      fetch: (request) => {
-        forwardedUrls.push(request.url);
-        return Promise.resolve(new Response("teak-api", { status: 200 }));
-      },
-      identity: () => Promise.resolve(null),
-    },
   });
   const fetchedUrls: string[] = [];
   const stubFetch = () => {
     fetchedUrls.length = 0;
-    forwardedUrls.length = 0;
     globalThis.fetch = ((input: RequestInfo | URL) => {
       fetchedUrls.push(input instanceof Request ? input.url : String(input));
       return Promise.resolve(new Response("origin", { status: 200 }));
     }) as typeof fetch;
   };
 
-  test("go to teak-api", async () => {
+  test("go to the backend in the same Worker", async () => {
     stubFetch();
     try {
       const response = await worker.fetch(
@@ -614,15 +556,16 @@ describe("API paths on the marketing host", () => {
         apiEnv(),
         {} as ExecutionContext
       );
-      expect(await response.text()).toBe("teak-api");
-      expect(forwardedUrls).toEqual([`${TEAK_API_EDGE_ORIGIN}/v1/me`]);
+      // The backend's own answer to a call without credentials.
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({ code: "UNAUTHORIZED" });
       expect(fetchedUrls).toEqual([]);
     } finally {
       globalThis.fetch = originalFetch;
     }
   });
 
-  test("paths teak-api does not serve fall through to the site's origin", async () => {
+  test("paths the backend does not serve fall through to the site's origin", async () => {
     stubFetch();
     try {
       const response = await worker.fetch(
@@ -632,7 +575,6 @@ describe("API paths on the marketing host", () => {
       );
       expect(await response.text()).toBe("origin");
       expect(fetchedUrls).toEqual(["https://teakvault.com/apis"]);
-      expect(forwardedUrls).toEqual([]);
     } finally {
       globalThis.fetch = originalFetch;
     }

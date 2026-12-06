@@ -1,0 +1,118 @@
+import {
+  INBOUND_EMAIL_MAX_REQUEST_BYTES,
+  isVaultName,
+} from "@teak/files-protocol";
+import {
+  type InboundEmail,
+  isRecord,
+  parseInboundEmail,
+} from "@teak/shared/inboundEmail";
+import { drizzle } from "drizzle-orm/d1";
+import type { BackgroundContext } from "../background/context";
+import type { Env } from "../env";
+import * as globalSchema from "../global/schema";
+import { vaultFor } from "../vault/userVault";
+import {
+  type FinalizeAttachmentArgs,
+  finalizeAttachmentAnswer,
+  findSender,
+  type InboundAnswer,
+  ingestEmail,
+  parseReceiptKey,
+} from "./ingest";
+
+// Save by email's way into the backend: the Core Worker's email handler
+// (apps/core-worker/src/email) hands over an email or a stored attachment
+// through the `BACKEND_INBOUND` service binding (the `InboundEmail`
+// entrypoint, src/index.ts) and gets an HTTP status and body back. The email
+// is checked here, its sender found in D1, and the rest runs in the sender's
+// vault.
+
+const MAX_ATTACHMENT_REQUEST_BYTES = 8 * 1024;
+/** A user ID, a colon and a receipt ID. */
+const MAX_RECEIPT_KEY_LENGTH = 256;
+
+export type InboundCall =
+  | { email: InboundEmail; kind: "email"; teakUserId: string }
+  | { args: FinalizeAttachmentArgs; kind: "attachment"; teakUserId: string };
+
+const json = (status: number, body: unknown): InboundAnswer => ({
+  status,
+  body,
+});
+
+const byteLength = (value: unknown) =>
+  new TextEncoder().encode(JSON.stringify(value ?? null)).byteLength;
+
+/** `POST /inbound/email`: one verified email the Core Worker read. */
+export const serveInboundEmail = async (
+  env: Env,
+  payload: unknown
+): Promise<InboundAnswer> => {
+  if (byteLength(payload) > INBOUND_EMAIL_MAX_REQUEST_BYTES) {
+    return json(413, { error: "too_large" });
+  }
+  const email = parseInboundEmail(payload);
+  if (!email) {
+    return json(400, { error: "invalid_payload" });
+  }
+  const teakUserId = await findSender(
+    drizzle(env.GLOBAL_DB, { schema: globalSchema }),
+    email.from
+  );
+  if (!teakUserId) {
+    return json(404, { error: "unknown_sender" });
+  }
+  return await vaultFor(env, teakUserId).serveInbound({
+    email,
+    kind: "email",
+    teakUserId,
+  });
+};
+
+/** `POST /inbound/email/attachments`: one attachment the Core Worker stored. */
+export const serveInboundAttachment = async (
+  env: Env,
+  body: unknown
+): Promise<InboundAnswer> => {
+  if (byteLength(body) > MAX_ATTACHMENT_REQUEST_BYTES) {
+    return json(413, { error: "too_large" });
+  }
+  if (
+    !(
+      isRecord(body) &&
+      body.v === 1 &&
+      typeof body.receiptKey === "string" &&
+      body.receiptKey.length <= MAX_RECEIPT_KEY_LENGTH &&
+      Number.isSafeInteger(body.index) &&
+      typeof body.fileKey === "string" &&
+      body.fileKey.length <= 1024 &&
+      (body.size === undefined || Number.isSafeInteger(body.size))
+    )
+  ) {
+    return json(400, { error: "invalid_payload" });
+  }
+  const receipt = parseReceiptKey(body.receiptKey);
+  if (!(receipt && isVaultName(receipt.teakUserId))) {
+    return json(404, { error: "unknown_attachment" });
+  }
+  return await vaultFor(env, receipt.teakUserId).serveInbound({
+    args: {
+      fileKey: body.fileKey,
+      index: body.index as number,
+      receiptId: receipt.receiptId,
+      ...(typeof body.size === "number" ? { size: body.size } : {}),
+    },
+    kind: "attachment",
+    teakUserId: receipt.teakUserId,
+  });
+};
+
+/** The vault's half of a call (`UserVault.serveInbound`). */
+export const serveInboundInVault = async (
+  bg: BackgroundContext,
+  call: InboundCall
+): Promise<InboundAnswer> =>
+  call.kind === "email"
+    ? await ingestEmail(bg, call.email)
+    : await finalizeAttachmentAnswer(bg, call.args);

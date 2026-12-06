@@ -1,16 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildFilesOpSigningPayload,
-  FILES_PROTOCOL_VERSION,
-  type FilesLinkCheckResult,
-  hmacSha256Hex,
-  sha256Hex,
-} from "@teak/files-protocol";
+import type { FilesLinkCheckResult } from "@teak/files-protocol";
 import type { DnsAnswer, DnsLookup } from "./dns";
 import { checkLink } from "./linkCheck";
 import { createContainerPinnedFetch } from "./media/pinnedHop";
-import { type FilesOpsEnv, handleInternalOp } from "./ops";
+import type { FilesOpsEnv } from "./ops";
 import { createContainerNetwork } from "./test/cardProcessingKit";
+import { runOp } from "./test/opsHarness";
 
 const PUBLIC = "93.184.216.34";
 
@@ -313,40 +308,16 @@ describe("the check-link op", () => {
   );
 
   const sendOp = async (params: unknown, env: Partial<FilesOpsEnv> = {}) => {
-    const body = JSON.stringify({
-      op: "check-link",
-      params,
-      version: FILES_PROTOCOL_VERSION,
-    });
-    const requestId = crypto.randomUUID();
-    const expiresAt = String(Math.floor(Date.now() / 1000) + 600);
-    const response = await handleInternalOp(
-      new Request("https://files.teakvault.com/__ops/v1", {
-        body,
-        headers: {
-          "x-teak-expires-at": expiresAt,
-          "x-teak-request-id": requestId,
-          "x-teak-signature": await hmacSha256Hex(
-            SECRET,
-            buildFilesOpSigningPayload({
-              bodySha256: await sha256Hex(body),
-              expiresAt,
-              requestId,
-            })
-          ),
-        },
-        method: "POST",
-      }),
+    const { body, status } = await runOp(
       {
         BUCKET: untouchableBucket as never,
         FILES_SIGNING_SECRET: SECRET,
         ...env,
-      } as FilesOpsEnv
+      },
+      "check-link",
+      params as Record<string, unknown>
     );
-    return {
-      body: (await response.json()) as { data?: unknown },
-      status: response.status,
-    };
+    return { body: body as { data?: unknown }, status };
   };
 
   test("checks a link at an address through the link fetcher", async () => {

@@ -1,12 +1,12 @@
 import type { InboundEmailPayload } from "@teak/files-protocol";
-import type { Deps, InboundAnswer, TeakApiInbound } from "./types";
+import type { BackendInbound, Deps, InboundAnswer } from "./types";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-// Calls to teak-api's `InboundEmail` entrypoint over the `TEAK_API_INBOUND`
-// service binding. A message is retried a few times here; when teak-api still
+// Calls to the backend's `InboundEmail` entrypoint over the `BACKEND_INBOUND`
+// service binding. A message is retried a few times here; when the backend still
 // can't take it, the handler throws so the sending server tries again later
-// (Email Routing tells it to). teak-api keeps a receipt per message, so a
+// (Email Routing tells it to). The backend keeps a receipt per message, so a
 // retry never saves it twice.
 
 export const INGEST_RETRY_DELAYS_MS = [1000, 3000];
@@ -62,7 +62,7 @@ const isUpload = (value: unknown): value is PlannedUpload => {
 const recordOf = (body: unknown): Record<string, unknown> =>
   (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
 
-/** teak-api's answer for a saved message. */
+/** The backend's answer for a saved message. */
 const acceptedResult = (body: unknown): IngestResult => {
   const record = recordOf(body);
   const receiptKey =
@@ -92,7 +92,7 @@ const tryCall = async (
 
 export const ingestEmail = async (
   deps: Deps,
-  inbound: TeakApiInbound,
+  inbound: BackendInbound,
   payload: InboundEmailPayload
 ): Promise<IngestResult> => {
   let lastProblem = "inbound_unreachable";
@@ -125,7 +125,7 @@ export const ingestEmail = async (
 
 export const finalizeAttachment = async (
   deps: Deps,
-  inbound: TeakApiInbound,
+  inbound: BackendInbound,
   request: { fileKey: string; index: number; receiptKey: string; size: number }
 ): Promise<string> => {
   const body = { v: 1, ...request };

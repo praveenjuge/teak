@@ -1,27 +1,32 @@
 # @teak/core-worker
 
-The Cloudflare Worker for file delivery, uploads, card processing, imports,
-exports, Save by email, background work and the API/MCP edge proxy. How it
-fits with teak-api and the apps: `apps/docs/content/docs/(open-source)/architecture.mdx`.
+Teak's one Cloudflare Worker: the backend (app API, public API, MCP, D1 and
+each account's vault, in `src/backend`), file delivery, uploads, card
+processing, imports, exports, Save by email, background work and the API/MCP
+edge proxy. How it fits with the apps, and the backend's layout and rules:
+`apps/docs/content/docs/(open-source)/architecture.mdx`.
 Self-hosting it: `apps/docs/content/docs/(open-source)/self-hosting.mdx`,
-"Core Worker". This file covers operating Teak's own Workers.
+"Core Worker". This file covers operating Teak's own deployments.
 
 | Worker | Config | Notes |
 | --- | --- | --- |
-| `core-worker` (production) | `wrangler.jsonc` | Serves `files.teakvault.com` from `teak-files-prod`. Container apps keep their `teak-files-proxy-*` names; renaming would create new apps. |
-| `core-worker-dev` (development) | `development/wrangler.jsonc` | workers.dev only; container apps `teak-files-dev-*`. See "Development Worker and storage isolation". |
+| `core-worker` (production) | `wrangler.jsonc` | Serves `files.teakvault.com` from `teak-files-prod`, and `teakvault.com/api` and `/mcp`. Container apps keep their `teak-files-proxy-*` names; renaming would create new apps. |
+| `core-worker-dev` (development) | `development/wrangler.jsonc` | workers.dev only, files only (no D1, vaults, API or Save by email); container apps `teak-files-dev-*`. See "Development Worker and storage isolation". |
 | self-hosted | `self-host/wrangler.jsonc` | `bun run deploy:self-host` deploys an ignored copy, `self-host/wrangler.deploy.jsonc`, because Wrangler writes resource IDs back into the config it deployed. |
 
 `src/deployment.test.ts` keeps the self-host config equal to `wrangler.jsonc`
 apart from account, routes and resource IDs: a binding, queue, cron or limit
 added to production goes there in the same change.
 
-**Backend.** The Worker talks to teak-api over service bindings
-(`TEAK_API_EDGE`, `TEAK_API_GATEWAY`, `TEAK_API_INBOUND`); teak-api calls in
-over `CORE` (signed ops) and `CORE_BACKGROUND` (`src/teakApiBackground.ts`).
-Production and self-host bind a Worker named `teak-api`. No teak-api
-deployment serves development, so `core-worker-dev` binds none: it runs no
-Workflows and serves no API or Save by email.
+**Backend.** The edge proxy and Save by email call the backend in process
+(`backendEdge` and `backendInbound` in `src/backend/index.ts`). Workflow
+steps reach an account's vault by Durable Object RPC on `USER_VAULT`
+(`src/workflowRpc.ts`). The backend runs file and AI ops over `CORE`, a
+service binding to this Worker's own `CoreOps` entrypoint (`src/index.ts`),
+so heavy work runs in a fresh invocation instead of on a vault's thread; its
+outbox's background calls are plain function calls (`src/coreBackground.ts`).
+`core-worker-dev` binds no D1 or vaults, so it serves no API, starts no
+Workflow runs and saves no email.
 
 **Gotchas.**
 
@@ -40,19 +45,20 @@ Workflows and serves no API or Save by email.
 
 `src/index.ts` is the entry; the root of `src/` holds only shared plumbing
 (`ops.ts`, `lib.ts`, `telemetry.ts`, `workflowRpc.ts`, `opFailure.ts`,
-`deletionGate.ts`, `teakApiBackground.ts`). Everything else sits in its
-area's folder (`edge/`, `ai/`, `images/`, `media/`, `archives/`, `storage/`,
+`deletionGate.ts`, `coreBackground.ts`). Everything else sits in its
+area's folder (`backend/`, `edge/`, `ai/`, `images/`, `media/`, `archives/`, `storage/`,
 `scheduled/`, `workflows/`, `queues/`, `email/`), with tests beside each
-module and shared doubles in `test/` and `fixtures/`.
+module and shared doubles in `test/` and `fixtures/`. D1 and vault
+migrations are in `migrations/global` and `migrations/vault`.
 
 ## Public API and MCP proxy
 
 `src/edge/apiProxy.ts` is the only way `teakvault.com/api`, `/mcp` and the
 OAuth discovery documents reach the backend (architecture.mdx, "Public API
 and MCP"). Zone routes in `wrangler.jsonc` catch them ahead of `teak-site`;
-without them these paths 404. Requests go to teak-api over `TEAK_API_EDGE`
-(`/api` → `/v1`). No `API_PUBLIC_HOST` or no `TEAK_API_EDGE` means no
-proxying (development sets neither).
+without them these paths 404. Requests go to the backend in process
+(`/api/<path>` → `/<path>`, bare `/api` → `/v1`). No `API_PUBLIC_HOST` means
+no API (development sets none).
 
 Bodies over `API_PROXY_MAX_BODY_BYTES` (20,000,000) get 413.
 `src/edge/apiProxy.test.ts` checks every proxied path's upstream URL.
@@ -67,33 +73,35 @@ drift, `--apply` applies; it only touches rules whose `ref` starts with
 
 **Edge identity** (`src/edge/edgeIdentity.ts`) picks a rate-limit bucket
 (`user:`, `workos:` or `ip:`) for limiting only; the backend still
-authenticates. Key owners come from teak-api's `EdgeRouter.identity` over
-`TEAK_API_EDGE` (a read-only D1 lookup); answers are cached in the `EDGE_IDENTITY` KV
+authenticates. Key owners come from the backend's
+`src/backend/auth/edgeIdentity.ts` (a read-only D1 lookup); answers are cached in the `EDGE_IDENTITY` KV
 namespace (five minutes, a minute for an unknown credential). Revoking a key, deleting an
 account or disconnecting an OAuth app calls the `purge-edge-identity` op.
 
 **Edge rate limits** (`src/edge/edgeRateLimit.ts`): `API_REQUEST_LIMITER`
 (120/min) and `UNKNOWN_CREDENTIAL_LIMITER` (60/min), matching the backend's
 `publicApiRequests` and `invalidApiAuth` (a test checks). A charged request is forwarded with `x-teak-edge-rate-limit`,
-signed with `FILES_SIGNING_SECRET`, so teak-api
-(`apps/api-worker/src/auth/rateLimits.ts`) skips its own charge; a client's
+signed with `FILES_SIGNING_SECRET`, so the backend
+(`src/backend/auth/rateLimits.ts`) skips its own charge; a client's
 own copy of that header is always dropped. Card creation, reprocess and API
 key creation limits stay in the backend.
 
 **MCP at the edge** (`src/edge/mcpEdge.ts`): for a request charged to a
 `user:` identity, the Worker answers notifications, `tools/list`,
 `resources/list`, `resources/templates/list` and `ping` itself from
-`packages/shared/mcp/protocol.ts`, which teak-api uses too.
+`packages/shared/mcp/protocol.ts`, which the backend uses too.
 `initialize`, `resources/read`, tool calls and every request without a known
 user are forwarded.
 
 ## Internal ops
 
-Signed `POST /__ops/v1` (≤1 MiB, `FILES_OP_MAX_BODY_BYTES`); `HEAD` and `GET`
-never run an op. `@teak/files-protocol` holds the boundary for both sides:
+Ops have no HTTP route. The backend runs them through `CoreOps.run` over the
+`CORE` self-binding (`callCoreOp`), so heavy work leaves the vault's thread;
+Workflows and queues run them in process via `callFilesOp`.
+`@teak/files-protocol` holds the shared types:
 
-- `FILES_NETWORK_OP_SPECS` are the ops teak-api may call; the Worker's own
-  ops (`src/opSpecs.ts`) run only in process via `callFilesOp`.
+- `FILES_NETWORK_OP_SPECS` are the ops the backend may call; `src/opSpecs.ts`
+  adds the Worker's own.
 - `readFilesOpOutcome` (`src/outcome.ts`) reads answers. Tell AI failures by
   code (`AI_CAPACITY`, `AI_INVALID_OUTPUT`), never by provider text.
 - Bad parameters throw `InvalidOpInput` (`src/opFailure.ts`) →
@@ -217,17 +225,17 @@ no vector in the namespace, so no user can search with another's card.
 ## Background work
 
 Workflows (`src/workflows/entrypoints.ts`: card processing, export and
-import) start from each vault's outbox: teak-api calls
-`TeakApiBackground.dispatch`. Resends are safe (an existing instance ID
+import) start from each vault's outbox: the vault's alarm calls `dispatch`
+in `src/coreBackground.ts`. Resends are safe (an existing instance ID
 counts as started). Deletions go on `OBJECT_DELETIONS`; backend analytics
-events ride along as `analytics-event` items. teak-api also asks
-`TeakApiBackground.endings` how its silent runs ended, and runs account
-deletion and every cleanup itself.
+events ride along as `analytics-event` items. The vault also asks `endings`
+how its silent runs ended, and the backend runs account deletion and every
+cleanup itself.
 
 A run's params carry `vault`, the account's Teak user ID. Its steps call
-teak-api through `src/workflowRpc.ts`, over `TEAK_API_GATEWAY` to its
-`WorkflowGateway` (`apps/api-worker/src/background/gateway.ts`, allow-list
-`packages/shared/workflows/rpcAllowlist.ts`). A run without a vault ends at
+that vault through `src/workflowRpc.ts`, by Durable Object RPC on
+`USER_VAULT` to its `serveGateway` (`src/backend/background/gateway.ts`,
+allow-list `packages/shared/workflows/rpcAllowlist.ts`). A run without a vault ends at
 its first call.
 
 - Every card-processing write carries the run's processing revision; a write
@@ -246,19 +254,20 @@ its first call.
 **Kill switches** (secrets, no deploy needed):
 
 - `AI_PAUSED=true` (`bunx wrangler secret put AI_PAUSED`) pauses every AI step
-  (`src/ai/aiGate.ts`). Set it on teak-api too, so search skips relevance.
-  Delete the secret to resume.
+  (`src/ai/aiGate.ts`) and search's relevance ranking. Delete the secret to
+  resume.
 - `LINK_FETCH_PAUSED=true` stops link page fetches.
 
-### Cron Trigger
+### Cron Triggers
 
 `src/scheduled/cron.ts` runs one task, the weekly
 `sweep-stale-pending-uploads` (`0 4 * * 1` UTC). Its schedule lives in
-`packages/shared/cronSchedules.ts` (`runsOn: "cloudflare"`) and must equal
+`packages/shared/cronSchedules.ts` (`runsOn: "cloudflare"`) and must be in
 `triggers.crons` in each config. Every other background job (cleanups, the
-orphan sweep, the AI backfill, reconciling runs) runs per account in
-teak-api (`apps/api-worker/src/background/sweeps.ts`). The task is safe to
-repeat.
+orphan sweep, the AI backfill, reconciling runs) runs per account from the
+backend's 15-minute trigger (`BACKEND_TICK`,
+`src/backend/background/sweeps.ts`), which development doesn't have. Both
+are safe to repeat.
 
 ### R2 events and pending uploads
 
@@ -308,8 +317,8 @@ mail is accepted: architecture.mdx, "Save by email"; setup: self-hosting.mdx,
 2. The **topmost** authentication header must be Cloudflare's
    (`mx.cloudflare.net`) with `dmarc=pass` for the From domain
    (`src/email/auth.ts`).
-3. `src/email/delivery.ts` hands it to teak-api's `InboundEmail` over
-   `TEAK_API_INBOUND` (payloads in
+3. `src/email/delivery.ts` hands it to the backend in process
+   (`src/backend/inbound`; payloads in
    `packages/files-protocol/src/inboundEmail.ts`). `404 unknown_sender` is
    refused; `5xx` is tried three times, then the handler throws so the sender
    retries. A per-message receipt makes retries safe.
@@ -322,8 +331,8 @@ mail is accepted: architecture.mdx, "Save by email"; setup: self-hosting.mdx,
 | `INBOUND_EMAIL_DOMAIN` | var | `in.teakvault.com` | `in-dev.teakvault.com` |
 | `MAX_BODY_BYTES` | var | `1048576` | `1048576` |
 
-Development binds no `TEAK_API_INBOUND`, so mail to `in-dev.teakvault.com`
-reaches no backend.
+Development has no D1 or vaults, so mail to `in-dev.teakvault.com` reaches
+no account.
 
 **Rollback:** disable the subdomain's `save@` rule (or Email Routing on the
 subdomain). The backend can stay deployed.
@@ -347,14 +356,15 @@ Spans don't carry step names: match a run's `do` spans by order against
 
 ```bash
 bun install
-bun test            # unit + handler tests, plus container/src
+bun run test        # unit and handler tests (the backend's too), container/src and fetcher/src
+bun run db:generate # after a D1 or vault schema change; commit migrations/
 bun run cf-typegen  # refresh worker-configuration.d.ts after a Wrangler config change
 bun run cf-typegen:check  # fail if it is stale (Unit Tests runs it)
 bun run typecheck   # the Worker and the Containers
 bunx wrangler deploy --dry-run --outdir /tmp/out   # bundle size check; builds the
                     # renderer image, so it needs Docker (add
                     # --containers-rollout=none to check the Worker alone)
-bun run deploy      # wrangler deploy (creates the files.teakvault.com custom domain)
+bun run deploy      # D1 migrations to teak-global, then wrangler deploy (creates the files.teakvault.com custom domain)
 
 # Local development
 bun run dev:local        # wrangler dev (isolated Miniflare, low-fidelity Images)
@@ -368,26 +378,26 @@ bun run check:cloudflare     # production bucket and bindings
 bun run deploy:development   # workers.dev only, no route; builds the containers, so needs Docker
 ```
 
-- The repo-root local stack, which runs teak-api and this Worker together,
-  is in `development.mdx`.
+- The repo-root local stack, which runs this Worker with the WorkOS emulator
+  and the web app, is in `development.mdx`.
 - `wrangler dev` needs a running Docker daemon for the renderer. Without it,
   set `"dev": { "enable_containers": false }` in your local copy of the
   config; media jobs then answer `RENDERER_UNAVAILABLE`.
-- Workers Builds deploys both Workers from `main`; run `deploy:development`
+- Workers Builds deploys this Worker from `main`; run `deploy:development`
   by hand only to bootstrap or test a branch.
-
-**Deploy order.** Deploy Worker ops before the teak-api code that calls
-them.
 
 ## Secrets and local vars
 
-`FILES_SIGNING_SECRET` is under `secrets.required` in every config: a deploy
-fails while it is missing, and `wrangler dev` loads only it from
-`.dev.vars`.
+Each config lists its secrets under `secrets.required`: a deploy fails while
+one is missing, and `wrangler dev` loads only those from `.dev.vars`.
+Production's are `FILES_SIGNING_SECRET`, the `POLAR_*` values,
+`POSTHOG_PERSON_DELETION_API_KEY`, `WORKOS_API_KEY` and the four
+`WORKOS_CONNECT_*_CLIENT_ID`s.
 
-- `FILES_SIGNING_SECRET`: must match teak-api's
-  (`bunx wrangler secret put FILES_SIGNING_SECRET`). It signs file links, ops
-  and the edge rate-limit attestation.
+- `FILES_SIGNING_SECRET` (`bunx wrangler secret put FILES_SIGNING_SECRET`)
+  signs file links, ops and the edge rate-limit attestation.
+- `TEAK_API_ADMIN_TOKEN`: optional; without it the `/internal` admin routes
+  answer 404. With it they answer at `https://teakvault.com/api/internal/...`.
 - `AI_PAUSED`, `LINK_FETCH_PAUSED`: optional kill switches ("Background
   work"); delete to resume.
 - `POSTHOG_PROJECT_TOKEN`: a plain var in production's `wrangler.jsonc`;
@@ -408,7 +418,7 @@ with bucket `teak-files-development-20261006` (keys under `dev/`), vector
 index `teak-dev-cards-0` and its own `FILES_SIGNING_SECRET`.
 
 - The development config binds only development resources, no route, no
-  teak-api and no production secret (`src/deployment.test.ts`). It must never
+  D1 or vaults and no production secret (`src/deployment.test.ts`). It must never
   reuse a production credential.
 - Dev builds allow this origin in the web CSP and media recovery; production
   builds never do. If it changes, update `TEAK_FILES_ORIGINS.development` in
@@ -416,6 +426,7 @@ index `teak-dev-cards-0` and its own `FILES_SIGNING_SECRET`.
 
 ## Rollback
 
-Workers Builds deploys both Workers from `main`. teak-api needs `FILES_BASE`
-and `FILES_SIGNING_SECRET` for ops. Section rollbacks: "Imports" (staging),
+Workers Builds deploys this Worker from `main`. The backend needs
+`FILES_BASE` and `FILES_SIGNING_SECRET` for ops. D1 migrations aren't rolled
+back, so a rolled-back Worker runs against a database a newer one migrated. Section rollbacks: "Imports" (staging),
 "Save by email".

@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   buildCardObjectKey,
   buildFileSigningPayload,
-  buildFilesOpSigningPayload,
   buildImageSigningPayload,
   buildImageSourceSigningPayload,
   buildMultipartPartSigningPayload,
@@ -23,16 +22,6 @@ import {
 } from "./index";
 
 describe("files protocol", () => {
-  test("builds an unambiguous body-bound signing payload", () => {
-    expect(
-      buildFilesOpSigningPayload({
-        bodySha256: "abc",
-        expiresAt: "123",
-        requestId: "req-1",
-      })
-    ).toBe("files-op\n1\nreq-1\n123\nabc");
-  });
-
   test("binds upload signatures to method, key, type, size, and expiry", () => {
     expect(
       buildUploadSigningPayload({

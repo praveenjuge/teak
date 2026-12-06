@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { buildUploadSigningPayload, hmacSha256Hex } from "@teak/files-protocol";
 import { freezeObject } from "../deletionGate";
 import worker, { type Env } from "../index";
-import { handleOp, opCall, signedOpRequest } from "../test/opsHarness";
+import { handleOp, opCall } from "../test/opsHarness";
 import { FakeBucket, withObjectGates } from "../test/testsupport";
 
 const SECRET = "test-secret";
@@ -216,22 +216,20 @@ describe("additive files ops", () => {
   test.each(["exportsx/h1/job.zip", "exports/../users/u1/a.txt"])(
     "delete-objects rejects %s",
     async (key) => {
-      const response = await worker.fetch(
-        await signedOpRequest("delete-objects", { keys: [key] }),
-        env(),
-        { waitUntil: () => undefined } as never
+      const response = await handleOp(
+        opCall("delete-objects", { keys: [key] }),
+        env()
       );
       expect(response.status).toBe(400);
     }
   );
 
   test("delete-objects rejects an oversized batch", async () => {
-    const response = await worker.fetch(
-      await signedOpRequest("delete-objects", {
+    const response = await handleOp(
+      opCall("delete-objects", {
         keys: Array.from({ length: 101 }, (_, index) => `users/u1/${index}`),
       }),
-      env(),
-      { waitUntil: () => undefined } as never
+      env()
     );
     expect(response.status).toBe(400);
   });

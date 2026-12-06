@@ -12,7 +12,7 @@ import {
   type Value,
 } from "@teak/shared/wireValue";
 
-// teak-api's app API (`POST <apiOrigin>/app/<module>/<name>`), called as a
+// The backend's app API (`POST <apiOrigin>/app/<module>/<name>`), called as a
 // signed-in user: the same function references the web app calls
 // (apps/web/src/lib/appApi.ts), the wire JSON encoding, and an AppError for
 // an app error with data. Scripts and the

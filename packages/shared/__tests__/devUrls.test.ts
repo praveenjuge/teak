@@ -26,9 +26,9 @@ describe("dev URL config", () => {
     ).toBe("http://custom.teak.localhost:2468");
     expect(
       resolveTeakDevApiUrl({
-        TEAK_DEV_API_URL: "http://api.custom.localhost:7777/v1",
+        TEAK_DEV_API_URL: "http://api.custom.localhost:7777/api/?tab=1#hash",
       })
-    ).toBe("http://api.custom.localhost:7777");
+    ).toBe("http://api.custom.localhost:7777/api");
   });
 
   test("recognizes localhost and .localhost development hosts", () => {

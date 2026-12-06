@@ -25,7 +25,7 @@ import {
   type LinkCategory,
 } from "@teak/shared/linkCategories";
 import { loadImageForAi } from "../images/imageMetadata";
-import type { Env } from "../index";
+import type { CoreEnv as Env } from "../index";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";
 import { isAiPaused } from "./aiGate";

@@ -1,7 +1,29 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { isAbsolute, join } from "node:path";
 import deployed from "../../../apps/core-worker/wrangler.jsonc";
+import { LOCAL_ADMIN_TOKEN } from "../../lib/local-backend.ts";
 import { slotPorts } from "../worktree-env.ts";
-import { coreWorkerConfigs } from "./coreWorker.ts";
+import {
+  type BackendOptions,
+  type CoreWorkerRuntime,
+  coreWorkerConfigs,
+  E2E_FILES_SIGNING_SECRET,
+  localWranglerEnv,
+  startCoreWorker,
+  WRANGLER_REGISTRY,
+} from "./coreWorker.ts";
+
+const ROOT = join(import.meta.dir, "../../..");
+const backend: BackendOptions = {
+  appOrigin: "http://localhost:4000",
+  workos: {
+    apiBaseUrl: "http://localhost:4100",
+    apiKey: "sk_test_default",
+    clientId: "client_01LOCAL",
+  },
+};
 
 interface Named {
   binding?: string;
@@ -43,7 +65,7 @@ const LEFT_OUT: Record<string, string> = {
 };
 
 describe("coreWorkerConfigs matches the deployed Worker", () => {
-  const { worker } = coreWorkerConfigs(slotPorts(3));
+  const { worker } = coreWorkerConfigs(slotPorts(3), backend);
 
   test("binds everything the deployed Worker binds", () => {
     const local = new Set(bindingNames(worker));
@@ -83,4 +105,93 @@ describe("coreWorkerConfigs matches the deployed Worker", () => {
       }
     }
   });
+});
+
+describe("coreWorkerConfigs keeps the local Worker local", () => {
+  const ports = slotPorts(3);
+  const { worker } = coreWorkerConfigs(ports, backend);
+
+  test("keeps local D1 apart from any real database", () => {
+    const [global] = worker.d1_databases;
+    expect(global).toMatchObject({
+      binding: "GLOBAL_DB",
+      database_name: "teak-global",
+      database_id: "teak-global-local",
+    });
+    expect(isAbsolute(global?.migrations_dir ?? "")).toBe(true);
+  });
+
+  test("binds itself for the backend's ops", () => {
+    expect(worker.services).toContainEqual({
+      binding: "CORE",
+      entrypoint: "CoreOps",
+      service: worker.name,
+    });
+  });
+
+  test("names no account, routes or production WorkOS", () => {
+    for (const key of ["account_id", "routes", "workers_dev", "exports"]) {
+      expect(worker).not.toHaveProperty(key);
+    }
+    expect(worker.vars).toMatchObject({
+      FILES_BASE: `http://127.0.0.1:${ports.coreWorker}`,
+      FILES_SIGNING_SECRET: E2E_FILES_SIGNING_SECRET,
+      // nosemgrep: codacy.yaml.security.hard-coded-tokens
+      TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
+      TEAK_DEV_APP_URL: backend.appOrigin,
+      WORKOS_API_BASE_URL: backend.workos.apiBaseUrl,
+      WORKOS_API_KEY: backend.workos.apiKey,
+      WORKOS_CLIENT_ID: backend.workos.clientId,
+    });
+    expect(worker.vars).not.toHaveProperty("WORKOS_AUTHKIT_DOMAIN");
+    expect(worker.vars).not.toHaveProperty("POSTHOG_PROJECT_TOKEN");
+  });
+});
+
+test("local Wrangler runs use no account and this checkout's registry", () => {
+  expect(
+    localWranglerEnv({ CLOUDFLARE_API_TOKEN: "token", PATH: "/bin" })
+  ).toEqual({
+    CLOUDFLARE_API_TOKEN: "",
+    PATH: "/bin",
+    WRANGLER_REGISTRY_PATH: WRANGLER_REGISTRY,
+    WRANGLER_SEND_METRICS: "false",
+  });
+  expect(WRANGLER_REGISTRY).toBe(
+    join(ROOT, ".agents/.state/wrangler-registry")
+  );
+});
+
+test("startCoreWorker never spawns it when the stack stops while it migrates", async () => {
+  const abort = new AbortController();
+  const spawned: string[][] = [];
+  const runtime: CoreWorkerRuntime = {
+    stateRoot: mkdtempSync(join(tmpdir(), "teak-core-worker-test-")),
+    runCommand: () => {
+      abort.abort();
+      return Promise.resolve({
+        exitCode: 0,
+        pid: 1,
+        stderr: "",
+        stdout: "",
+        timedOut: false,
+      });
+    },
+    spawn: ((command: string, args: string[]) => {
+      spawned.push([command, ...args]);
+      return { pid: 2, stdout: null, stderr: null };
+    }) as unknown as CoreWorkerRuntime["spawn"],
+  };
+  const log = { write: () => true } as unknown as NodeJS.WritableStream;
+  await expect(
+    startCoreWorker(
+      slotPorts(3),
+      log,
+      { containers: false, kind: "dev", remote: false },
+      { ...backend, signal: abort.signal },
+      {},
+      runtime
+    )
+  ).rejects.toThrow("the stack stopped before the Core Worker started");
+  expect(spawned).toEqual([]);
 });

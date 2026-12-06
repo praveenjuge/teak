@@ -24,6 +24,7 @@ self-hoster wouldn't need it too.
 | `runbooks/self-driving.md` | run the daily production check or the weekly guide audit |
 | `runbooks/claude-directory.md` | submit or update Teak's listing in Claude's directory (connector and plugin) |
 | `runbooks/vault-backups.md` | check the nightly vault backups, or restore an account's vault |
+| `runbooks/merge-teak-api.md` | run or roll back the Dec 2026 move of teak-api into the Core Worker |
 
 Every guide and runbook starts with `Last reviewed: YYYY-MM-DD`; update it
 when you check the file against the code.

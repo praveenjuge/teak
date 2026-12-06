@@ -24,7 +24,7 @@ Precondition: the docs dev server answers `200` at `/docs`.
 
 - **Sidebar.** `<docsOrigin>/docs/architecture`: "Welcome to Teak", "Features", "Support", then "Apps" (Mac, iPhone and iPad, Android, Browser Extensions, Raycast, CLI), "Data" (Import, Export), "Developers" (API, API Quickstart, TypeScript SDK, MCP, WebMCP, AI Agents), "Open Source" (Development, Architecture, Testing, Adding a Feature, Translating, Self-Hosting), "Legal", each with an icon; the current page highlighted, breadcrumb names the group, headings keep full titles ("Mac App", "Command Line").
 - **Page.** Heading = `title`, description shown, "On this page" lists the H2s. Dark (`colorScheme: "dark"`) and 390px: `document.documentElement.scrollWidth` ≤ window width; wide tables scroll in their box.
-- **Images.** `/docs/architecture`: an `img` in `article.prose` under the first paragraph whose alt starts "Teak's apps talk to teak-api"; `tap` enlarges it. `/docs/features`: the open card image has markers 1 to 3, and the list names Tags, Summary, Colors.
+- **Images.** `/docs/architecture`: an `img` in `article.prose` under the first paragraph whose alt starts "Teak's apps talk to the Core Worker"; `tap` enlarges it. `/docs/features`: the open card image has markers 1 to 3, and the list names Tags, Summary, Colors.
 - **Agent text.** `/docs/testing` has no "Notes for agents"; `curl -s <docsOrigin>/docs/testing.md | grep "Notes for agents"` finds it.
 - **Header.** `/docs/testing` and `/`: "Login", "Register", no visible "Open Teak". With cookie `teak_session_hint=1`, after reload only "Open Teak". Never all three.
 - **Blog.** `<docsOrigin>/blog`: heading "Blog", **Subscribe with RSS** → `/blog/rss.xml`, cards (cover, "October 27, 2026", title, description) newest first. A post: cover, "<date> · Praveen Juge" above the title, no sidebar or previous/next, two **Related pages**. `curl -s <docsOrigin>/blog/rss.xml` (build or preview) lists posts. 390px: one column. Footers (not the header) link **Blog**.
@@ -39,4 +39,4 @@ Precondition: the docs dev server answers `200` at `/docs`.
 - The dev server doesn't serve `llms.txt` or `llms-full.txt`; use a build (`apps/docs/dist`) or preview.
 - Group folders like `(open-source)` add no URL segment; renaming a file changes its URL, so add a redirect in `blume.config.ts`.
 - `bun run dev` answers `Accept: text/markdown` itself, `blume preview` returns HTML, and neither runs `worker.ts`: check 404 and 406 against `wrangler dev`.
-- `/api` and `/mcp` on the docs dev server proxy to `TEAK_DEV_API_URL` (teak-api; [api-cli-mcp](./api-cli-mcp.md)).
+- `/api` and `/mcp` on the docs dev server proxy to `TEAK_DEV_API_URL` (the Core Worker's `/api`; [api-cli-mcp](./api-cli-mcp.md)).

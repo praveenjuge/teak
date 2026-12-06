@@ -3,7 +3,7 @@ import { type AppApiClient, appApiClient } from "./app-api.ts";
 
 /**
  * Opens the Teak vault for this WorkOS session the way the web app's first
- * sign-in does, retrying `workosBootstrap.ensureUserWithSignup` on teak-api's app API
+ * sign-in does, retrying `workosBootstrap.ensureUserWithSignup` on the backend's app API
  * until it answers `ok` (a cold Worker can refuse the first calls). Throws
  * with the bootstrap's last answer when the deadline passes. Runs under Bun
  * and under the e2e CLI's Node.

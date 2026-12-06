@@ -52,7 +52,7 @@ const markStage = (
 
 /**
  * The stage failed for good: the step ran out of retries. A step that never
- * got as far as marking the stage in progress (teak-api unreachable while it
+ * got as far as marking the stage in progress (the backend unreachable while it
  * read the card) leaves it pending, and the run still reports complete, so
  * nothing else would ever close it.
  */

@@ -7,7 +7,7 @@ import {
 import { MAX_FILE_NAME_LENGTH } from "./fileFormats";
 
 // Save by email: the message the Core Worker posts (apps/core-worker,
-// src/email/payload.ts), as teak-api (`apps/api-worker/src/inbound`) reads it.
+// src/email/payload.ts), as teak-api (`apps/core-worker/src/backend/inbound`) reads it.
 
 const SUBJECT_FIELD = "subject";
 

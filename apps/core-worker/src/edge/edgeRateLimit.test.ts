@@ -8,7 +8,7 @@ import {
 } from "@teak/files-protocol";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { unstable_readConfig } from "wrangler";
-import type { TeakApiEdge } from "./apiProxy";
+import type { BackendEdge } from "./apiProxy";
 import {
   applyEdgeRateLimit,
   EDGE_API_REQUEST_LIMIT,
@@ -57,7 +57,7 @@ class FakeLimiter implements RateLimiter {
   }
 }
 
-/** teak-api's identity lookup: both keys belong to one user. */
+/** The backend's identity lookup: both keys belong to one user. */
 const teakApi = (
   answer: (lookup: TeakApiEdgeIdentityLookup) => string | null = (lookup) =>
     "apiKey" in lookup && [KEY_A, KEY_B].includes(lookup.apiKey)
@@ -65,7 +65,7 @@ const teakApi = (
       : null
 ) => {
   const lookups: TeakApiEdgeIdentityLookup[] = [];
-  const edge: TeakApiEdge = {
+  const edge: BackendEdge = {
     fetch: () => Promise.reject(new Error("not proxied here")),
     identity: (lookup) => {
       lookups.push(lookup);
@@ -77,7 +77,7 @@ const teakApi = (
 
 const env = (
   limits: { api?: RateLimiter; unknown?: RateLimiter } = {},
-  edge: TeakApiEdge = teakApi().edge
+  edge: BackendEdge = teakApi().edge
 ): EdgeRateLimitEnv & { api: FakeLimiter; unknown: FakeLimiter } => {
   const api = (limits.api as FakeLimiter | undefined) ?? new FakeLimiter(2);
   const unknown =
@@ -87,7 +87,7 @@ const env = (
     API_REQUEST_LIMITER: api,
     EDGE_IDENTITY: new MemoryKv() as unknown as KVNamespace,
     FILES_SIGNING_SECRET: SECRET,
-    TEAK_API_EDGE: edge,
+    BACKEND: edge,
     UNKNOWN_CREDENTIAL_LIMITER: unknown,
     api,
     unknown,
@@ -205,7 +205,7 @@ describe("a known user", () => {
   );
 
   test.each([["a batch larger than the id lookup reads", 2000]])(
-    "sends %s through unattested, so teak-api charges each call",
+    "sends %s through unattested, so the backend charges each call",
     async (_label, calls) => {
       const batch = JSON.stringify(
         Array.from({ length: calls }, (_, id) => ({
@@ -239,7 +239,7 @@ describe("requests without a known user", () => {
       request("/api/v1/cards", { key: STRANGER_KEY })
     );
 
-    // Charged here, so teak-api skips its shared invalid-credential bucket; it
+    // Charged here, so the backend skips its shared invalid-credential bucket; it
     // is signed as an unknown-credential charge, never as the owner's limit.
     expect(first).toEqual({ attestation: expect.any(String) });
     const [expiresAt = "", signature] = (
@@ -265,7 +265,7 @@ describe("requests without a known user", () => {
     );
   });
 
-  test("rotating made-up keys cannot make the edge ask teak-api past the address limit", async () => {
+  test("rotating made-up keys cannot make the edge ask the backend past the address limit", async () => {
     const { edge, lookups } = teakApi(() => null);
     const shared = env({ unknown: new FakeLimiter(2) }, edge);
     const outcomes: Awaited<ReturnType<typeof applyEdgeRateLimit>>[] = [];
@@ -291,7 +291,7 @@ describe("requests without a known user", () => {
     const shared = env({ unknown: new FakeLimiter(0) }, edge);
     const outcome = await applyEdgeRateLimit(
       request("/mcp", { key: "header.payload.signature" }),
-      { ...shared, API_WORKOS_ISSUER: "https://auth.example.com" },
+      { ...shared, WORKOS_AUTHKIT_DOMAIN: "https://auth.example.com" },
       ctx,
       {
         verifyToken: () =>
@@ -340,7 +340,7 @@ describe("requests without a known user", () => {
 
 describe("when the edge cannot limit", () => {
   test.each([["the limiter fails", { api: new FakeLimiter(5, true) }]])(
-    "%s, the request goes through unattested for teak-api to charge",
+    "%s, the request goes through unattested for the backend to charge",
     async (_label, limiters) => {
       const shared = { ...env(), API_REQUEST_LIMITER: limiters.api };
       const outcome = await limit(
@@ -371,7 +371,7 @@ describe("configuration", () => {
     });
   });
 
-  test("the edge limits match the teak-api limits they stand in for", () => {
+  test("the edge limits match the backend limits they stand in for", () => {
     expect(EDGE_API_REQUEST_LIMIT).toBe(
       RATE_LIMIT_CONFIG.publicApiRequests.capacity
     );

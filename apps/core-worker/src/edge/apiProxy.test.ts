@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { TEAK_API_EDGE_ORIGIN } from "@teak/files-protocol";
+import { BACKEND_ORIGIN } from "@teak/files-protocol";
 import { unstable_readConfig } from "wrangler";
 import {
   API_PROXY_MAX_BODY_BYTES,
   type ApiProxyEnv,
+  type BackendEdge,
   handleApiProxyRequest,
-  type TeakApiEdge,
 } from "./apiProxy";
 
 const prodConfig = unstable_readConfig({
@@ -33,7 +33,7 @@ const upstream = (
     })
 ) => {
   const calls: UpstreamCall[] = [];
-  const edge: TeakApiEdge = {
+  const edge: BackendEdge = {
     fetch: async (request) => {
       const call = {
         body: await request.text(),
@@ -49,9 +49,9 @@ const upstream = (
   return { calls, edge };
 };
 
-const envWith = (edge: TeakApiEdge): ApiProxyEnv => ({
+const envWith = (edge: BackendEdge): ApiProxyEnv => ({
   API_PUBLIC_HOST: PUBLIC_HOST,
-  TEAK_API_EDGE: edge,
+  BACKEND: edge,
 });
 
 class FakeCache {
@@ -79,7 +79,7 @@ const settle = async () => {
 
 const proxy = (
   request: Request,
-  options: { cache?: FakeCache; edge?: TeakApiEdge } = {}
+  options: { cache?: FakeCache; edge?: BackendEdge } = {}
 ) =>
   handleApiProxyRequest(
     request,
@@ -106,32 +106,28 @@ describe("parity with the docs site's former rewrites", () => {
     destination: rewrite.destination.replace(":path*", "v1/cards"),
   }));
 
-  test("the production Worker sends them to teak-api", () => {
-    expect(prodConfig.services).toContainEqual(
-      expect.objectContaining({
-        binding: "TEAK_API_EDGE",
-        service: "teak-api",
-        entrypoint: "EdgeRouter",
-      })
-    );
+  test("the production Worker answers them", () => {
     expect(prodConfig.vars.API_PUBLIC_HOST).toBe("teakvault.com");
+    expect(prodConfig.routes).toContainEqual(
+      expect.objectContaining({ pattern: "teakvault.com/api*" })
+    );
   });
 
   test.each(rewrites)(
-    "$source reaches teak-api at $destination",
+    "$source reaches the backend at $destination",
     async (rewrite) => {
       const { calls, edge } = upstream();
       const response = await handleApiProxyRequest(
         new Request(`https://teakvault.com${rewrite.source}?limit=5`),
         {
           API_PUBLIC_HOST: String(prodConfig.vars.API_PUBLIC_HOST),
-          TEAK_API_EDGE: edge,
+          BACKEND: edge,
         },
         ctx
       );
       expect(response?.status).toBe(200);
       expect(calls.map((call) => call.url)).toEqual([
-        `${TEAK_API_EDGE_ORIGIN}${rewrite.destination}?limit=5`,
+        `${BACKEND_ORIGIN}${rewrite.destination}?limit=5`,
       ]);
     }
   );
@@ -152,7 +148,7 @@ describe("parity with the docs site's former rewrites", () => {
 });
 
 describe("forwarding", () => {
-  test("sends the method, body and credentials to teak-api and returns its answer", async () => {
+  test("sends the method, body and credentials to the backend and returns its answer", async () => {
     const { calls, edge } = upstream(
       () => new Response('{"id":"card_1"}', { status: 201 })
     );
@@ -174,7 +170,7 @@ describe("forwarding", () => {
     expect(response?.status).toBe(201);
     expect(await response?.text()).toBe('{"id":"card_1"}');
     const [call] = calls;
-    expect(call?.url).toBe(`${TEAK_API_EDGE_ORIGIN}/v1/cards`);
+    expect(call?.url).toBe(`${BACKEND_ORIGIN}/v1/cards`);
     expect(call?.method).toBe("POST");
     expect(call?.body).toBe('{"content":"hello"}');
     expect(call?.headers.get("authorization")).toBe("Bearer teak_sk_test");
@@ -185,7 +181,7 @@ describe("forwarding", () => {
     expect(call?.headers.get("x-forwarded-host")).toBe("teakvault.com");
   });
 
-  test("adds the site's security headers to teak-api's response", async () => {
+  test("adds the site's security headers to the backend's response", async () => {
     const { edge } = upstream(
       () =>
         new Response("{}", {
@@ -300,12 +296,12 @@ describe("edge rate limits", () => {
 
 describe("upstream origin pinning", () => {
   test.each(["/api//evil.example/x", "/api/\\evil.example/x"])(
-    "%s still goes to teak-api",
+    "%s still goes to the backend",
     async (path) => {
       const { calls, edge } = upstream();
       await proxy(new Request(`https://teakvault.com${path}`), { edge });
       expect(calls).toHaveLength(1);
-      expect(new URL(calls[0]?.url ?? "").origin).toBe(TEAK_API_EDGE_ORIGIN);
+      expect(new URL(calls[0]?.url ?? "").origin).toBe(BACKEND_ORIGIN);
     }
   );
 });
@@ -350,7 +346,7 @@ describe("edge-cached discovery documents", () => {
 });
 
 describe("every API surface", () => {
-  test("goes to teak-api with its path, query, body and credentials", async () => {
+  test("goes to the backend with its path, query, body and credentials", async () => {
     const { calls, edge } = upstream(() => Response.json({ from: "teak-api" }));
     const requests = [
       new Request("https://teakvault.com/api/app/cards/getCards", {
@@ -385,26 +381,26 @@ describe("every API surface", () => {
         body: "{}",
         forwardedHost: "teakvault.com",
         method: "POST",
-        url: `${TEAK_API_EDGE_ORIGIN}/app/cards/getCards`,
+        url: `${BACKEND_ORIGIN}/app/cards/getCards`,
       },
       {
         auth: "Bearer teak_sk_test",
         body: "",
         forwardedHost: "teakvault.com",
         method: "GET",
-        url: `${TEAK_API_EDGE_ORIGIN}/v1/cards?limit=5`,
+        url: `${BACKEND_ORIGIN}/v1/cards?limit=5`,
       },
       {
         auth: null,
         body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
         forwardedHost: "teakvault.com",
         method: "POST",
-        url: `${TEAK_API_EDGE_ORIGIN}/mcp`,
+        url: `${BACKEND_ORIGIN}/mcp`,
       },
     ]);
   });
 
-  test("a deployment without teak-api bound serves no API", async () => {
+  test("a deployment without the backend bound serves no API", async () => {
     expect(
       await handleApiProxyRequest(
         new Request("https://teakvault.com/api/v1/cards"),

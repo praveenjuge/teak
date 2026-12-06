@@ -102,7 +102,7 @@ export const expectVault = async ({ browser, screen }: Surface) => {
 };
 
 /**
- * Signs the account in on teak-api (`ensureUserWithSignup`), as the web app's first
+ * Signs the account in on the backend (`ensureUserWithSignup`), as the web app's first
  * sign-in does, and answers an app API client for it.
  */
 const waitForAccount = async (

@@ -10,11 +10,6 @@ import {
   waitFor,
 } from "../../lib/stack-state.ts";
 import { runCommand } from "../proc.ts";
-import {
-  localWranglerEnv,
-  type RunningTeakApi,
-  startTeakApi,
-} from "../teak-api.ts";
 import { isPortInUse, type WorktreePorts } from "../worktree-env.ts";
 import {
   EMULATOR_API_KEY,
@@ -23,19 +18,21 @@ import {
   stackUrls,
 } from "./config.ts";
 import {
+  type BackendOptions,
   type CoreWorkerOptions,
   E2E_CORE_WORKER_OPTIONS,
-  localFiles,
+  localWranglerEnv,
+  type RunningCoreWorker,
   startCoreWorker,
 } from "./coreWorker.ts";
 import type { emulatorDevIdentity } from "./devAccount.ts";
 import { startEmulator } from "./emulator.ts";
 
 // The local stack, one per checkout: the WorkOS emulator, the Core Worker
-// and teak-api under `wrangler dev`, and the web app under Vite (its dev
-// server for `bun run dev`; a production build under `vite preview` for E2E,
-// which serves pages without compiling them on demand). Every client calls
-// teak-api.
+// under `wrangler dev`, and the web app under Vite (its dev server for
+// `bun run dev`; a production build under `vite preview` for E2E, which
+// serves pages without compiling them on demand). Every client calls the
+// Core Worker's API at `localhost:<port>/api`.
 
 const ROOT = join(import.meta.dir, "../../..");
 const WEB_DIR = join(ROOT, "apps/web");
@@ -176,8 +173,6 @@ export const startStack = async (
     ports.emulatorUpstream,
     ports.coreWorker,
     ports.coreWorkerInspector,
-    ports.teakApi,
-    ports.teakApiInspector,
   ]) {
     if (await isPortInUse(port)) {
       busy.push(port);
@@ -216,8 +211,17 @@ export const startStack = async (
       stdio: ["ignore", "pipe", "pipe"],
     }
   );
-  let coreWorker = startCoreWorker(ports, log, coreWorkerOptions, env);
-  let teakApi: RunningTeakApi | null = null;
+  const startAbort = new AbortController();
+  const backend: BackendOptions = {
+    appOrigin: urls.appOrigin,
+    signal: startAbort.signal,
+    workos: {
+      apiBaseUrl: urls.emulatorOrigin,
+      apiKey: EMULATOR_API_KEY,
+      clientId: EMULATOR_CLIENT_ID,
+    },
+  };
+  let coreWorker: RunningCoreWorker | null = null;
   for (const stream of [web.stdout, web.stderr]) {
     stream?.pipe(log, { end: false });
     if (options.echo) {
@@ -226,9 +230,7 @@ export const startStack = async (
   }
 
   const { save: saveState, state } = recordStartingStack(ROOT, {
-    groups: [web.pid, coreWorker.child.pid].filter(
-      (pid): pid is number => pid !== undefined
-    ),
+    groups: [web.pid].filter((pid): pid is number => pid !== undefined),
     pid: process.pid,
     mode: options.kind,
     ports,
@@ -238,18 +240,16 @@ export const startStack = async (
 
   let stopping = false;
   let containersFailed = false;
-  const teakApiAbort = new AbortController();
   let stopped: Promise<void> | null = null;
-  // Once only: a signal and a failed start can both ask. A teak-api start
+  // Once only: a signal and a failed start can both ask. A Core Worker start
   // still migrating ends without spawning it.
   const stop = () => {
     stopped ??= (async () => {
       stopping = true;
-      teakApiAbort.abort();
+      startAbort.abort();
       await Promise.all([
         stopGroup(web),
-        stopGroup(coreWorker.child),
-        ...(teakApi ? [stopGroup(teakApi.child)] : []),
+        ...(coreWorker ? [stopGroup(coreWorker.child)] : []),
       ]);
       await emulator.close();
       rmSync(STATE_PATH, { force: true });
@@ -261,7 +261,7 @@ export const startStack = async (
   };
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
-  // The stack ends when the web app or teak-api exits.
+  // The stack ends when the web app or the Core Worker exits.
   let finish: () => void = () => undefined;
   const exited = new Promise<void>((resolve) => {
     finish = resolve;
@@ -273,26 +273,21 @@ export const startStack = async (
   };
   web.once("exit", memberExited);
 
-  try {
-    teakApi = await startTeakApi(
+  const startWorker = async () => {
+    const started = await startCoreWorker(
       ports,
       log,
-      {
-        appOrigin: urls.appOrigin,
-        files: localFiles(ports),
-        kind: options.kind,
-        signal: teakApiAbort.signal,
-        workos: {
-          apiBaseUrl: urls.emulatorOrigin,
-          apiKey: EMULATOR_API_KEY,
-          clientId: EMULATOR_CLIENT_ID,
-        },
-      },
+      coreWorkerOptions,
+      backend,
       env
     );
-    teakApi.child.once("exit", memberExited);
-    state.groups.push(...(teakApi.child.pid ? [teakApi.child.pid] : []));
+    state.groups.push(...(started.child.pid ? [started.child.pid] : []));
     saveState();
+    return started;
+  };
+
+  try {
+    coreWorker = await startWorker();
     // A first dev run with Docker builds both Container images first. Where
     // they don't build in time (a Docker that can't run linux/amd64 images,
     // say), the Core Worker runs again without them.
@@ -313,14 +308,11 @@ export const startStack = async (
       );
       coreWorkerOptions.containers = false;
       containersFailed = true;
-      coreWorker = startCoreWorker(ports, log, coreWorkerOptions, env);
-      state.groups.push(
-        ...(coreWorker.child.pid ? [coreWorker.child.pid] : [])
-      );
-      saveState();
+      coreWorker = await startWorker();
       await waitFor(`${coreWorker.origin}/__health`, coreWorker.child, 180_000);
     }
-    await waitFor(`${teakApi.origin}/v1/healthz`, teakApi.child, 180_000);
+    coreWorker.child.once("exit", memberExited);
+    await waitFor(`${urls.apiOrigin}/v1/healthz`, coreWorker.child, 180_000);
     await waitFor(urls.appOrigin, web, 180_000);
     const ready = await options.beforeReady?.(urls);
     Object.assign(state, ready, {

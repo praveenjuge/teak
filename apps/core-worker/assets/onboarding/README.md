@@ -1,6 +1,6 @@
 # Getting-started files
 
-New accounts get one card of each type (`ONBOARDING_CARDS` in `packages/shared/onboarding/cards.ts`). teak-api (`apps/api-worker/src/background/onboarding.ts`) asks this Worker to store every file below in the new account at once (the `store-onboarding-files` op, `apps/core-worker/src/storage/onboardingFiles.ts`), then writes all the cards already processed, so sign-up runs no AI or rendering work and the grid never reflows.
+New accounts get one card of each type (`ONBOARDING_CARDS` in `packages/shared/onboarding/cards.ts`). The backend (`apps/core-worker/src/backend/background/onboarding.ts`) asks the Worker's file ops to store every file below in the new account at once (the `store-onboarding-files` op, `apps/core-worker/src/storage/onboardingFiles.ts`), then writes all the cards already processed, so sign-up runs no AI or rendering work and the grid never reflows.
 
 The files ship as Worker [static assets](https://developers.cloudflare.com/workers/static-assets/) (`assets` in `apps/core-worker/wrangler.jsonc`, read through `env.ASSETS`), never served at a public path. `.assetsignore` keeps this README and the cheat sheet's HTML out of the upload. Every file a card names must exist here.
 

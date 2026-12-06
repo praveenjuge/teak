@@ -221,19 +221,19 @@ export const SHOTS: Shot[] = [
     name: "architecture",
     kind: "mock",
     mock: "architecture",
-    alt: "Teak's apps talk to teak-api; the Core Worker processes cards, serves files from R2 and handles save by email",
+    alt: "Teak's apps talk to the Core Worker, which keeps every account, processes cards, serves files from R2 and handles save by email",
   },
   {
     name: "adding-a-feature",
     kind: "mock",
     mock: "adding-a-feature",
-    alt: "A public API feature moves from the operation to its teak-api handler, OpenAPI, MCP tool, SDK method, CLI command and the parity row",
+    alt: "A public API feature moves from the operation to its backend handler, OpenAPI, MCP tool, SDK method, CLI command and the parity row",
   },
   {
     name: "self-hosting",
     kind: "mock",
     mock: "self-hosting",
-    alt: "A self-hosted Teak: the web app, teak-api, WorkOS AuthKit, the Core Worker with R2 and Workers AI, and optional Polar and save by email",
+    alt: "A self-hosted Teak: the web app, WorkOS AuthKit, the Core Worker with its backend, R2 and Workers AI, and optional Polar and save by email",
   },
   {
     name: "development",

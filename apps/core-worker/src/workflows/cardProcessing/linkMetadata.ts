@@ -753,7 +753,7 @@ const fetchAndSave = async (
     return { status: "success" };
   } catch (error) {
     const { message, name } = errorFields(error);
-    // A gateway call that didn't reach teak-api says nothing about the link.
+    // A gateway call that didn't reach the backend says nothing about the link.
     if (
       isWorkflowRpcUnavailable(error) ||
       message?.startsWith(LINK_METADATA_RETRYABLE_PREFIX) ||

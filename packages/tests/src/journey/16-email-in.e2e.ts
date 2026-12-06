@@ -50,7 +50,7 @@ const message = (from: string, marker: string, dmarc = "pass") => {
 
 /**
  * Hands a message to the local Core Worker's email handler (wrangler's local
- * email route), which reaches teak-api over its service binding, as Email
+ * email route), which hands it to the backend in the same Worker, as Email
  * Routing reaches it deployed.
  */
 const deliver = async (inbound: InboundMessage) => {

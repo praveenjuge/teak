@@ -3,7 +3,7 @@
  * Mints or revokes an API key for the running dev stack's seeded account, so
  * the API, CLI and MCP recipes run without a browser. It signs in to the
  * stack's WorkOS emulator with the account in .agents/.state/stack.json and
- * calls the mutations Settings → Security → API keys does on teak-api. The key goes to the ignored
+ * calls the mutations Settings → Security → API keys does on the backend. The key goes to the ignored
  * .agents/.state/verify/api-key.json (owner-only); stdout shows only its
  * masked prefix. Creating keys through Settings is itself a feature to
  * verify: use the browser recipe for that, and this helper for everything
@@ -77,7 +77,7 @@ const emulatorToken = async (
   return String(accessToken);
 };
 
-/** The dev stack's seeded account, signed in on its teak-api. */
+/** The dev stack's seeded account, signed in on its backend. */
 const signIn = async () => {
   const { phase, state } = currentStack(ROOT);
   if (!(state && phase === "ready")) {

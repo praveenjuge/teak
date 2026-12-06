@@ -74,7 +74,7 @@ export const answerMcpAtEdge = async (
   } catch {
     return null;
   }
-  // teak-api answers an empty or oversized batch with its error.
+  // The backend answers an empty or oversized batch with its error.
   if (
     Array.isArray(body) &&
     (body.length === 0 || body.length > MAX_MCP_JSON_RPC_BATCH)
@@ -84,7 +84,7 @@ export const answerMcpAtEdge = async (
   const messages = Array.isArray(body) ? body : [body];
   const replies: JsonObject[] = [];
   for (const message of messages) {
-    // A session starts with teak-api checking its key, so a key revoked in the
+    // A session starts with the backend checking its key, so a key revoked in the
     // last few minutes (still cached here as its owner) fails at initialize.
     if ((message as { method?: unknown } | null)?.method === "initialize") {
       return null;

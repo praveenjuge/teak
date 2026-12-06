@@ -10,7 +10,7 @@ The run's log is the PostHog notebook "Teak self-driving log": read the last few
 
 - Don't run `bun run dev` in the routine; rely on unit tests, typecheck and CI.
 - Order: inbox (`inbox-reports-list`) → error tracking (`query-error-tracking-issues-list`, `-24h`, by users, then by `first_seen`) → product events → web vitals → surveys → Cloudflare.
-- Check the latest `Unit Tests` and `E2E` runs on `main`, and the Workers Builds deploys of teak-api and the Core Worker.
+- Check the latest `Unit Tests` and `E2E` runs on `main`, and the Workers Builds deploys of the Core Worker.
 - A fail event (`card_create_failed`, `export_failed`, …) is "not found in taxonomy" until it first fires: that means zero, not a typo.
 - Before counting "users" on an error, check `$lib` and `distinct_id`: one crash-looping device inflates it.
 - Never auto-merge changes touching schema, auth/WorkOS, billing/Polar, secrets/env, user-data deletion, release/version files or major dependency bumps.

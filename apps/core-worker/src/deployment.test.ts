@@ -159,7 +159,7 @@ test("the development worker resolves to its own bucket, gates and telemetry", (
   expect(config.images?.binding).toBe("IMAGES");
   expect(config.vars.POSTHOG_PROJECT_TOKEN).toBeUndefined();
   expect(config.vars.API_PUBLIC_HOST).toBeUndefined();
-  expect(config.vars.API_WORKOS_ISSUER).toBeUndefined();
+  expect(config.vars.WORKOS_AUTHKIT_DOMAIN).toBeUndefined();
   expect(config.kv_namespaces).toEqual([]);
   expect(config.ratelimits).toEqual([]);
 });
@@ -179,14 +179,15 @@ const readWorkerConfig = (path: string) =>
   unstable_readConfig({ config: resolve(import.meta.dir, path) });
 
 // What a self-hosted deployment may change: its name, where it answers,
-// resource IDs Wrangler provisions, container app names and per-deployment
-// vars. Everything else must match production, so a binding, queue, cron or
-// limit added to one config is added to both.
+// resource IDs Wrangler provisions, container app names, per-deployment vars
+// and its required secrets. Everything else must match production, so a
+// binding, queue, cron or limit added to one config is added to both.
 const deploymentNeutral = (path: string) => {
   const {
     services,
-    secrets,
-    name: _name,
+    secrets: _secrets,
+    d1_databases,
+    name,
     account_id: _accountId,
     routes: _routes,
     workers_dev: _workersDev,
@@ -201,13 +202,18 @@ const deploymentNeutral = (path: string) => {
     ...rest
   } = readWorkerConfig(path) as ReturnType<typeof readWorkerConfig> &
     Record<string, unknown>;
+  const dir = resolve(String(configPath), "..");
   return {
     ...rest,
-    secrets: secrets && {
-      ...secrets,
-      required: [...(secrets.required ?? [])].sort(),
-    },
-    services,
+    d1Bindings: d1_databases.map((database) => ({
+      binding: database.binding,
+      migrations:
+        database.migrations_dir && resolve(dir, database.migrations_dir),
+    })),
+    // The Worker's binding to itself names the Worker.
+    services: services?.map((service) =>
+      service.service === name ? { ...service, service: "<self>" } : service
+    ),
     assets: assets && {
       ...assets,
       directory:
@@ -229,20 +235,49 @@ test("the self-host config matches production apart from deployment values", () 
 
 // Development is a hand copy of production with renamed resources. What it
 // may change: names and IDs (each resource keeps its binding), where it
-// answers, migration tag prefixes, its schedules (`devSchedule` in
-// cronSchedules.ts), its container pool sizes and vars. It deliberately has no KV, rate limits or routes, so the
-// edge proxy and its caches never run there, and no service bindings: no
-// teak-api deployment serves development. Anything else added to production
-// must be added to development too.
-const DEVELOPMENT_DROPS = ["kv_namespaces", "ratelimits", "services"] as const;
+// answers, its schedules (`devSchedule` in cronSchedules.ts), its container
+// pool sizes, vars and secrets. It deliberately has no KV, rate limits or
+// routes, so the edge proxy and its caches never run there, and none of the
+// backend's resources (BACKEND_ONLY): no API, vaults or Save by email run
+// there. Anything else added to production must be added to development too.
+const DEVELOPMENT_DROPS = [
+  "d1_databases",
+  "kv_namespaces",
+  "ratelimits",
+  "services",
+] as const;
+const BACKEND_ONLY = {
+  durableObjects: ["UserVault"],
+  queues: ["SWEEPS", "teak-api-sweeps"],
+  r2: ["VAULT_BACKUPS"],
+};
+
+// The Durable Object classes a config declares, from `exports` or the
+// older `migrations` list (development still has one).
+const durableObjectClasses = (
+  config: ReturnType<typeof readWorkerConfig> & Record<string, unknown>
+) =>
+  [
+    ...Object.keys(config.exports as Record<string, unknown>),
+    ...config.migrations.flatMap(
+      (migration) => migration.new_sqlite_classes ?? []
+    ),
+  ]
+    .filter((name) => !BACKEND_ONLY.durableObjects.includes(name))
+    .sort();
 
 const developmentNeutral = (path: string) => {
   const {
     analytics_engine_datasets,
     containers,
+    d1Bindings: _d1Bindings,
+    durable_objects,
+    exports: _exports,
     kvBindings: _kvBindings,
-    migrations,
+    migrations: _migrations,
     queues,
+    r2Bindings,
+    rules: _rules,
     ratelimits: _ratelimits,
     services: _services,
     triggers: _triggers,
@@ -255,13 +290,23 @@ const developmentNeutral = (path: string) => {
   const byBinding = (queue: string) =>
     queues.producers?.find((producer) => producer.queue === queue)?.binding ??
     queue.replace(/-dev$/u, "");
+  const consumers = queues.consumers?.filter(
+    ({ queue }) => !BACKEND_ONLY.queues.includes(queue)
+  );
   return {
     ...rest,
+    durableObjectBindings: durable_objects.bindings.filter(
+      ({ class_name }) => !BACKEND_ONLY.durableObjects.includes(class_name)
+    ),
+    durableObjectClasses: durableObjectClasses(readWorkerConfig(path)),
+    r2Bindings: r2Bindings.filter(
+      (binding) => !BACKEND_ONLY.r2.includes(binding)
+    ),
     analyticsBindings: analytics_engine_datasets.map(({ binding }) => binding),
     containers: containers?.map(
       ({ max_instances: _maxInstances, ...container }) => container
     ),
-    queueConsumers: queues.consumers?.map(
+    queueConsumers: consumers?.map(
       ({ dead_letter_queue, queue, ...consumer }) => ({
         ...consumer,
         queue: byBinding(queue),
@@ -270,11 +315,9 @@ const developmentNeutral = (path: string) => {
           : {}),
       })
     ),
-    migrations: migrations.map(({ tag, ...migration }) => ({
-      ...migration,
-      tag: tag.replace(/^development-/u, ""),
-    })),
-    queueProducers: queues.producers?.map(({ binding }) => binding),
+    queueProducers: queues.producers
+      ?.map(({ binding }) => binding)
+      .filter((binding) => !BACKEND_ONLY.queues.includes(binding)),
     vectorBindings: vectorize.map(({ binding }) => binding),
     workflows: workflows.map(({ name: _name, ...workflow }) => workflow),
   };
@@ -353,5 +396,5 @@ test.each([
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, path),
   });
-  expect(config.vars.FILES_PUBLIC_ORIGIN).toBe(origin);
+  expect(config.vars.FILES_BASE).toBe(origin);
 });

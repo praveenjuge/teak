@@ -210,8 +210,8 @@ const networkOp = <Params, Result>(
 export const DEFAULT_OP_TIMEOUT_MS = 120_000;
 
 /**
- * Every op teak-api sends to the Worker over HTTPS, at `FILES_OP_PATH`,
- * declared once: its params, its result and how long teak-api waits for it.
+ * Every op the backend sends over the `CORE` self-binding (`CoreOps.run`),
+ * declared once: its params, its result and how long the backend waits for it.
  * The Worker adds the ops only it runs (`apps/core-worker/src/opSpecs.ts`)
  * and registers one handler per op (`apps/core-worker/src/ops.ts`).
  */

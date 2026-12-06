@@ -10,7 +10,7 @@ import {
   testEnv,
   textMetadataAnswer,
 } from "../test/cardProcessingKit";
-import { TEST_VAULT } from "../test/fakeGateway";
+import { fakeVaults, TEST_VAULT } from "../test/fakeGateway";
 import { opError } from "../test/opsHarness";
 import type { FakeBucket } from "../test/testsupport";
 import { createWorkflowRpc } from "../workflowRpc";
@@ -63,7 +63,7 @@ const consume = async (
   const { batch, outcomes } = batchOf(bodies, attempts);
   await handleAiBackfillBatch(batch, env, {
     gateway: createWorkflowRpc(
-      { TEAK_API_GATEWAY: gateway.binding },
+      { USER_VAULT: fakeVaults(gateway.binding.call) },
       { vault: TEST_VAULT }
     ),
     filesOp: fakes.ops,
