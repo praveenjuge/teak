@@ -2,8 +2,8 @@
 /**
  * Writes every file Teak copies from one workspace into another that can't
  * import it: the extension's theme tokens and manifest strings, Raycast's
- * tables and card link reader (Raycast builds outside the monorepo), and the
- * self-host Wrangler config. generated-copies.test.ts fails when a committed
+ * tables and card link reader (Raycast builds outside the monorepo), the
+ * public API's types for the web app, and the self-host Wrangler config. generated-copies.test.ts fails when a committed
  * copy drifts from its source.
  *
  *   bun run generate                  # write every copy
@@ -18,6 +18,10 @@ import {
 } from "../cloudflare/self-host-wrangler";
 import { renderExtensionLocales } from "./extension-locales";
 import { EXTENSION_THEME_PATH, renderExtensionTheme } from "./extension-theme";
+import {
+  PUBLIC_API_TYPES_PATH,
+  renderPublicApiTypes,
+} from "./public-api-types";
 import {
   renderTeakCardLinks,
   TEAK_CARD_LINKS_PATH,
@@ -51,6 +55,8 @@ const GROUPS = {
       [TEAK_CARD_LINKS_PATH, await renderTeakCardLinks()],
       [RAYCAST_TABLES_PATH, await renderRaycastTables()],
     ]),
+  "api-types": async () =>
+    new Map([[PUBLIC_API_TYPES_PATH, await renderPublicApiTypes()]]),
   "self-host": async () =>
     new Map([[SELF_HOST_WRANGLER_PATH, await renderSelfHostWrangler()]]),
 } satisfies Record<string, () => Promise<Map<string, string>>>;

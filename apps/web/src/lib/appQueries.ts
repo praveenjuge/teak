@@ -18,7 +18,13 @@ import type {
   PaginationOptions,
 } from "@teak/shared/appApi";
 import { APP_API_FUNCTIONS } from "@teak/shared/appApiContract";
-import { callAppFunction } from "./appApi";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type {
+  V1Input,
+  V1QueryParams,
+  V1Result,
+} from "@teak/shared/publicApiOperations";
+import { callAppFunction, callV1 } from "./appApi";
 import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";
 
 /**
@@ -86,11 +92,14 @@ export const requestOf = (
 async function readKey(
   client: QueryClient,
   queryKey: QueryKey,
-  pageParam: unknown
+  pageParam: unknown,
+  load: () => Promise<unknown> = () => {
+    const { name, args } = requestOf(queryKey, pageParam);
+    return callAppFunction(name, args);
+  }
 ) {
   const before = writeState();
-  const { name, args } = requestOf(queryKey, pageParam);
-  const result = await callAppFunction(name, args);
+  const result = await load();
   const after = writeState();
   if (before.running === 0 && before.epoch === after.epoch) {
     return result;
@@ -282,6 +291,128 @@ export const appMutation = <Name extends WriteName>(
     onError: (_error, _args, undo) => undo?.(),
   });
 };
+
+// The same reads and writes over the public API (`/v1`), keyed
+// `["app", <operation ID>, <input>]`, which the web app is moving onto.
+
+/** A `/v1` read, or `skipToken` to not run it. */
+export const v1Query = <Id extends PublicApiOperationId>(
+  operationId: Id,
+  input: V1Input<Id> | SkipToken = {} as V1Input<Id>
+) =>
+  queryOptions({
+    queryKey: appQueryKey(operationId, input === skipToken ? SKIPPED : input),
+    queryFn:
+      input === skipToken
+        ? skipToken
+        : ({ client, queryKey }) =>
+            readKey(client, queryKey, undefined, () =>
+              callV1(operationId, input)
+            ) as Promise<V1Result<Id>>,
+  });
+
+/** A `/v1` list answered a page at a time: `items` and `pageInfo`. */
+export interface V1Page<Item> {
+  items: Item[];
+  pageInfo: { hasMore: boolean; nextCursor: string | null };
+}
+
+/** The `/v1` operations that answer pages, read with `cursor` and `limit`. */
+export type V1PageOperation = {
+  [Id in PublicApiOperationId]: V1Result<Id> extends V1Page<unknown>
+    ? V1QueryParams<Id> extends { cursor?: unknown }
+      ? Id
+      : never
+    : never;
+}[PublicApiOperationId];
+
+/** A `/v1` list read a page at a time, `limit` a page. */
+export const v1Pages = <Id extends V1PageOperation>(
+  operationId: Id,
+  input: V1Input<Id> | SkipToken,
+  limit: number
+) =>
+  infiniteQueryOptions({
+    queryKey: appPagesKey(
+      operationId,
+      input === skipToken ? SKIPPED : input,
+      limit
+    ),
+    queryFn:
+      input === skipToken
+        ? skipToken
+        : ({ client, pageParam, queryKey }) =>
+            readKey(client, queryKey, pageParam, () => {
+              const { query, ...rest } = input as V1Input<Id> & {
+                query?: object;
+              };
+              return callV1(operationId, {
+                ...rest,
+                query: {
+                  ...query,
+                  limit: pageParam.numItems,
+                  ...(pageParam.cursor ? { cursor: pageParam.cursor } : {}),
+                },
+              } as V1Input<Id>);
+            }) as Promise<V1Result<Id>>,
+    initialPageParam: { cursor: null, numItems: limit } as PageParam,
+    getNextPageParam: (last: V1Result<Id>): PageParam | undefined => {
+      const { pageInfo } = last as V1Page<unknown>;
+      return pageInfo.hasMore && pageInfo.nextCursor
+        ? { cursor: pageInfo.nextCursor, numItems: limit }
+        : undefined;
+    },
+  });
+
+/** Every page's items in order, for `select` on `v1Pages`. */
+export const v1PageItems = <Item>(
+  data: InfiniteData<V1Page<Item>, unknown>
+): Item[] => data.pages.flatMap((page) => page.items);
+
+/**
+ * A `/v1` write, for `useMutation`. Writes go out in call order
+ * (`WRITES_SCOPE`), each with `WRITE_TIMEOUT_MS`, unless `ordered` is
+ * false: a slow call that changes nothing on screen, such as checking a
+ * link, runs at once. `invalidates` and `optimistic` work as for
+ * `appMutation`.
+ */
+export const v1Mutation = <Id extends PublicApiOperationId>(
+  operationId: Id,
+  {
+    invalidates = "all",
+    optimistic,
+    ordered = true,
+  }: {
+    invalidates?: Invalidates;
+    optimistic?: OptimisticUpdate<V1Input<Id>>;
+    ordered?: boolean;
+  } = {}
+) =>
+  mutationOptions<V1Result<Id>, Error, V1Input<Id>, (() => void) | undefined>({
+    mutationKey: [APP_QUERY_ROOT, operationId],
+    mutationFn: async (input) => {
+      if (!ordered) {
+        return await callV1(operationId, input);
+      }
+      try {
+        return await callV1(operationId, input, {
+          signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        });
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "TimeoutError") {
+          throw new WriteTimeoutError(operationId);
+        }
+        throw error;
+      }
+    },
+    ...(ordered ? { scope: WRITES_SCOPE } : {}),
+    meta: { invalidates },
+    onMutate: optimistic
+      ? (input, { client }) =>
+          applyOptimistically(client, () => optimistic(client, input))
+      : undefined,
+    onError: (_error, _input, undo) => undo?.(),
+  });
 
 /** A factory for one query's options, for the per-module `lib/queries/`. */
 export const queryFactory =

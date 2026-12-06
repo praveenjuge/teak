@@ -166,6 +166,13 @@
       "assist": { "enabled": false }
     },
     {
+      // Written by scripts/repo/public-api-types.ts and formatted on the way
+      // out; its keys keep the OpenAPI document's order.
+      "includes": ["packages/shared/publicApiTypes.ts"],
+      "linter": { "enabled": false },
+      "assist": { "enabled": false }
+    },
+    {
       "includes": ["apps/raycast/raycast-env.d.ts"],
       "linter": {
         "rules": {
