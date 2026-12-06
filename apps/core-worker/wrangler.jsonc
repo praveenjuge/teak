@@ -208,7 +208,6 @@
     "MEDIA_RENDERER_INSTANCES": "4",
     "LINK_FETCHER_INSTANCES": "4",
     "API_PUBLIC_HOST": "teakvault.com",
-    "API_UPSTREAM_ORIGIN": "https://uncommon-ladybug-882.convex.site",
     "API_WORKOS_ISSUER": "https://teak.authkit.app",
     // The Convex deployments whose background work this Worker runs; the
     // first is primary. Development has its own Worker

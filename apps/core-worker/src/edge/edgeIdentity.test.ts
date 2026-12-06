@@ -4,7 +4,9 @@ import {
   EDGE_IDENTITY_PATH,
   hmacSha256Hex,
   sha256Hex,
+  type TeakApiEdgeIdentityLookup,
 } from "@teak/files-protocol";
+import type { TeakApiEdge } from "./apiProxy";
 import {
   EDGE_IDENTITY_KNOWN_TTL_SECONDS,
   EDGE_IDENTITY_UNKNOWN_TTL_SECONDS,
@@ -332,5 +334,103 @@ describe("with the real WorkOS token verifier", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+});
+
+describe("with teak-api bound", () => {
+  const teakApi = (
+    owners: Record<string, string>,
+    answer?: () => Promise<string | null>
+  ) => {
+    const lookups: TeakApiEdgeIdentityLookup[] = [];
+    const edge: TeakApiEdge = {
+      fetch: () => Promise.reject(new Error("not proxied here")),
+      identity: (lookup) => {
+        lookups.push(lookup);
+        if (answer) {
+          return answer();
+        }
+        const credential =
+          "apiKey" in lookup ? lookup.apiKey : lookup.workosUserId;
+        return Promise.resolve(
+          new Map(Object.entries(owners)).get(credential) ?? null
+        );
+      },
+    };
+    return { edge, lookups };
+  };
+
+  const boundEnv = (edge: TeakApiEdge, kv = new FakeKv()) => ({
+    ...env(kv),
+    API_UPSTREAM_ORIGIN: undefined,
+    TEAK_API_EDGE: edge,
+  });
+
+  test("asks teak-api about the key, never Convex", async () => {
+    const { edge, lookups } = teakApi({ [API_KEY]: "teak-user-1" });
+    const { calls, fetcher } = convex({});
+    const shared = boundEnv(edge);
+    const req = () => request("/api/v1/cards", `Bearer ${API_KEY}`);
+
+    const first = await resolveEdgeIdentity(req(), shared, ctx, { fetcher });
+    await settle();
+    const second = await resolveEdgeIdentity(req(), shared, ctx, { fetcher });
+
+    expect(first).toEqual({ key: "user:teak-user-1", source: "api_key" });
+    expect(second).toEqual(first);
+    expect(lookups).toEqual([{ apiKey: API_KEY }]);
+    expect(calls).toHaveLength(0);
+    expect(shared.kv.ttls.get(`key:${await sha256Hex(API_KEY)}`)).toBe(
+      EDGE_IDENTITY_KNOWN_TTL_SECONDS
+    );
+  });
+
+  test("asks teak-api about a verified token's WorkOS user", async () => {
+    const { edge, lookups } = teakApi({ user_abc: "teak-user-2" });
+    const { calls, fetcher } = convex({});
+
+    const identity = await resolveEdgeIdentity(
+      request("/mcp", `Bearer ${JWT}`),
+      boundEnv(edge),
+      ctx,
+      { fetcher, verifyToken: verifiedAs("user_abc") }
+    );
+
+    expect(identity).toEqual({ key: "user:teak-user-2", source: "oauth" });
+    expect(lookups).toEqual([{ workosUserId: "user_abc" }]);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("an unknown key falls back to the address, remembered for a minute", async () => {
+    const { edge } = teakApi({});
+    const shared = boundEnv(edge);
+
+    const identity = await resolveEdgeIdentity(
+      request("/api/v1/cards", `Bearer ${API_KEY}`),
+      shared,
+      ctx
+    );
+    await settle();
+
+    expect(identity).toEqual({ key: `ip:${CLIENT_IP}`, source: "address" });
+    expect(shared.kv.ttls.get(`key:${await sha256Hex(API_KEY)}`)).toBe(
+      EDGE_IDENTITY_UNKNOWN_TTL_SECONDS
+    );
+  });
+
+  test("falls back to the address without caching when teak-api fails", async () => {
+    const { edge, lookups } = teakApi({}, () =>
+      Promise.reject(new Error("teak-api down"))
+    );
+    const shared = boundEnv(edge);
+    const req = () => request("/api/v1/cards", `Bearer ${API_KEY}`);
+
+    const first = await resolveEdgeIdentity(req(), shared, ctx);
+    await settle();
+    await resolveEdgeIdentity(req(), shared, ctx);
+
+    expect(first.key).toBe(`ip:${CLIENT_IP}`);
+    expect(shared.kv.values.size).toBe(0);
+    expect(lookups).toHaveLength(2);
   });
 });

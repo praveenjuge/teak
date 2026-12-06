@@ -71,7 +71,7 @@ type ConsentDoc = Doc<"workosConsents">;
  * `resolveOwner` for a Connect token, which carries no verification of its
  * own: the one owner of the WorkOS user, whose stored address is verified.
  */
-const resolveConnectOwner = async (
+export const resolveConnectOwner = async (
   db: GlobalDb,
   workosUserId: string
 ): Promise<ConsentAuthorization> => {

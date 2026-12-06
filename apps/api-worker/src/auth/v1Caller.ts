@@ -4,10 +4,14 @@ import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
+  findKey,
+  keyRefusal,
   storedOwnerIsLive,
+  type ValidatedKey,
   validateKey,
 } from "../global/apiKeys";
 import * as globalSchema from "../global/schema";
+import type { GlobalDb } from "../reads/context";
 import { checkConnectToken } from "./connect";
 
 // Who a `/v1` or `/mcp` request is for (`publicApi/http/auth.ts`). An API
@@ -46,6 +50,16 @@ const refusal = (status: number, code: string, error: string): V1Refusal => ({
 const INVALID_API_KEY = () =>
   refusal(401, "INVALID_API_KEY", "Invalid or revoked API key");
 
+/** A key `/v1` accepts: a live secret key with full access, of a live owner. */
+const keyIsUsable = async (
+  db: GlobalDb,
+  key: Pick<ValidatedKey, "env" | "ownerId" | "scopes" | "type">
+): Promise<boolean> =>
+  key.type === "secret" &&
+  key.env === "live" &&
+  key.scopes.includes(API_KEY_ACCESS) &&
+  (await storedOwnerIsLive(db, key.ownerId));
+
 /**
  * `validateComponentApiKey`: the owner of a live API key, or null for a key
  * D1 doesn't hold or won't accept.
@@ -59,12 +73,26 @@ const keyOwner = async (
   if (!key) {
     return { teakUserId: null };
   }
-  const usable =
-    key.type === "secret" &&
-    key.env === "live" &&
-    key.scopes.includes(API_KEY_ACCESS) &&
-    (await storedOwnerIsLive(db, key.ownerId));
-  return { keyId: key.keyId, teakUserId: usable ? key.ownerId : null };
+  return {
+    keyId: key.keyId,
+    teakUserId: (await keyIsUsable(db, key)) ? key.ownerId : null,
+  };
+};
+
+/**
+ * The owner `/v1` would take an API key for, read-only: the edge proxy's
+ * rate-limit identity (src/auth/edgeIdentity.ts). It writes nothing, so a
+ * lookup neither stamps the key's use nor spends what it has left.
+ */
+export const usableKeyOwner = async (
+  db: GlobalDb,
+  token: string,
+  now: number
+): Promise<string | null> => {
+  const key = await findKey(db, token);
+  return key && !keyRefusal(key, now) && (await keyIsUsable(db, key))
+    ? key.ownerId
+    : null;
 };
 
 /**

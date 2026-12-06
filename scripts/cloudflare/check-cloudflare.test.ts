@@ -15,7 +15,7 @@ import {
 describe("readWranglerConfig", () => {
   test("keeps // inside string values and reads the committed bindings", () => {
     const cfg = readWranglerConfig(WRANGLER_PATH);
-    expect(cfg.vars?.API_UPSTREAM_ORIGIN).toStartWith("https://");
+    expect(cfg.vars?.API_WORKOS_ISSUER).toStartWith("https://");
     expect(cfg.r2_buckets).toEqual([
       expect.objectContaining({
         binding: "BUCKET",
