@@ -44,7 +44,7 @@ const workerCalls = () =>
       [...readFileSync(file, "utf8").matchAll(INTERNAL_REFERENCE)]
         // A file path such as `src/internal.ts` is not a call.
         .filter((match) => match.input[match.index - 1] !== "/")
-        .map(([, reference]) => functionName(reference ?? ""))
+        .map(([, reference]) => functionName(reference))
     )
   );
 
