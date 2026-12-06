@@ -33,10 +33,10 @@ Worker with `--config development/wrangler.jsonc`) with
 `bunx wrangler secret put <NAME>`: `FILES_SIGNING_SECRET`, shared with its
 Convex deployment and teak-api, and `WORKFLOW_RPC_ROOT_SECRET`, for the
 Convex background work it still runs (`CONVEX_SITE_URLS`). The production
-Worker's `ANALYTICS_API_TOKEN` (unread since #1106) was deleted on Dec 6,
-2026; its `EMAIL_INBOUND_SIGNING_SECRET`, unread while `TEAK_API_INBOUND` is
-bound (below), is no longer in its `secrets.required` and is deleted once
-that change has deployed. Each Convex deployment the Worker serves holds
+Worker's `ANALYTICS_API_TOKEN` (unread since #1106) and
+`EMAIL_INBOUND_SIGNING_SECRET` (unread while `TEAK_API_INBOUND` is bound,
+below, and off its `secrets.required` since #1166) were deleted on Dec 6,
+2026. Each Convex deployment the Worker serves holds
 only its own `WORKFLOW_RPC_SECRET`, derived from that root and its origin
 with `bun scripts/cloudflare/workflow-rpc-secret.ts`; unlike `FILES_SIGNING_SECRET` it is
 never shared between development and production (see the Core Worker
