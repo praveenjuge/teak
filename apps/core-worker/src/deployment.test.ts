@@ -189,6 +189,10 @@ const PRODUCTION_ONLY_SERVICES = new Set([
   "TEAK_API_INBOUND",
 ]);
 
+// Secrets only a deployment without teak-api needs: Save by email signs for
+// Convex there, and production sends mail over TEAK_API_INBOUND instead.
+const CONVEX_ONLY_SECRETS = ["EMAIL_INBOUND_SIGNING_SECRET"];
+
 // What a self-hosted deployment may change: its name, where it answers,
 // resource IDs Wrangler provisions, container app names and per-deployment
 // vars. Everything else must match production, so a binding, queue, cron or
@@ -196,6 +200,7 @@ const PRODUCTION_ONLY_SERVICES = new Set([
 const deploymentNeutral = (path: string) => {
   const {
     services,
+    secrets,
     name: _name,
     account_id: _accountId,
     routes: _routes,
@@ -211,16 +216,25 @@ const deploymentNeutral = (path: string) => {
     ...rest
   } = readWorkerConfig(path) as ReturnType<typeof readWorkerConfig> &
     Record<string, unknown>;
+  const production = path === "../wrangler.jsonc";
   return {
     ...rest,
+    // Added on production's side only: production listing one again, or
+    // another config dropping one, differs and fails.
+    secrets: secrets && {
+      ...secrets,
+      required: [
+        ...(secrets.required ?? []),
+        ...(production ? CONVEX_ONLY_SECRETS : []),
+      ].sort(),
+    },
     // Left out of production's side only: another config that gains one
     // differs from production and fails.
-    services:
-      path === "../wrangler.jsonc"
-        ? services?.filter(
-            (service) => !PRODUCTION_ONLY_SERVICES.has(service.binding)
-          )
-        : services,
+    services: production
+      ? services?.filter(
+          (service) => !PRODUCTION_ONLY_SERVICES.has(service.binding)
+        )
+      : services,
     assets: assets && {
       ...assets,
       directory:
