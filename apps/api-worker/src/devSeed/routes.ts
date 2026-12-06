@@ -6,7 +6,7 @@ import { findSeedPack, isLocalDevWorker, unknownPackMessage } from "./packs";
 
 // `POST /internal/dev/seed`: seeds a dev pack into the account of a WorkOS
 // user, on a local teak-api only (`isLocalDevWorker`). Mounted under the
-// admin-token-gated `/internal` routes (src/internal.ts).
+// admin-token-gated `/internal` routes.
 
 const SeedBody = z.strictObject({
   workosUserId: z.string().min(1).max(128),
