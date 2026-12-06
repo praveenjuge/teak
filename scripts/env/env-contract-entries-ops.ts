@@ -140,6 +140,18 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     kind: "binding",
     note: "Queue `teak-api-sweeps`: the crons queue one message per account naming its tasks, and teak-api's consumer runs them in that account's vault, counting each in D1 `sweep_runs`.",
   }),
+  spec("VAULT_BACKUPS", {
+    owners: ["@teak/api-worker"],
+    targets: ["api-worker"],
+    profiles: ["local", "production"],
+    secret: false,
+    validation: "string",
+    providers: ["cloudflare"],
+    required: true,
+    requiredIn: ["local", "production"],
+    kind: "binding",
+    note: "Private R2 bucket `teak-vault-backups`: each vault's nightly backup (src/vault/backup.ts), kept 30 days. Account deletion deletes an account's backups, and fails without the binding.",
+  }),
   spec("INVALID_AUTH_LIMITER", {
     owners: ["@teak/api-worker"],
     targets: ["api-worker"],

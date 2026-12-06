@@ -11,9 +11,12 @@ are two ways to get a vault back, and both restore only that one account:
 - **The nightly backup.** At 01:00 UTC the sweep runs `backupVault` in every
   vault with at least one card (`src/vault/backup.ts`). The vault writes all its
   rows as gzipped NDJSON to the private R2 bucket `teak-vault-backups`, at
-  `vaults/<teakUserId>/<time>.ndjson.gz`. A lifecycle rule deletes each one
-  after 30 days, and account deletion deletes the account's backups in its
-  `accountData` stage. This is the copy that lives outside the Durable Object.
+  `vaults/<teakUserId>/<time>-<random>.ndjson.gz`. A lifecycle rule deletes
+  each one after 30 days, and account deletion deletes the account's backups in
+  its `accountData` stage (it waits for an upload under way, and no backup
+  starts once a deletion has). A store that fails is tried twice more; a
+  backup past 64 MiB compressed fails loudly as `[backup] failed`. This is the
+  copy that lives outside the Durable Object.
 
 Neither covers D1 `teak-global` (owners, API keys, billing, routing), which
 has D1 Time Travel (30 days), or the files in `teak-files-prod`, which aren't
@@ -72,8 +75,9 @@ will restore to.
    curl -sS -X POST "$ORIGIN/internal/accounts/<teakUserId>/restore" -H "$AUTH" -H "Content-Type: application/json" -d '{"at":"2026-12-06T09:30:00Z"}'
    ```
 
-   It answers `bookmark` (where it went) and `undo`. The vault restarts, and
-   its next request sees the old state.
+   It answers `bookmark` (where it went), `undo` and `embeddings` (below). The
+   vault restarts, and its next request sees the old state. A time outside the
+   last 30 days answers 400.
 
    **From a nightly backup.** List them, then restore one by its key:
 
@@ -83,8 +87,15 @@ will restore to.
    ```
 
    It answers the rows it put back per table, any table or column the vault no
-   longer has (`skippedTables`, `droppedColumns`), and `undo`. A backup taken
-   by a newer teak-api than the one deployed is refused.
+   longer has (`skippedTables`, `droppedColumns`), `embeddings` and `undo`. A
+   backup it won't use answers 409 `REFUSED` with the reason: another
+   account's, missing, cut short, or taken by a newer teak-api than the one
+   deployed. A 500 is the bucket failing; try again.
+
+   Both ways refuse (409) an account that is deleted or being deleted. Both
+   keep search by meaning right: every restored card embeds again
+   (`embeddings.reembed`), and the vectors of cards the restore took away are
+   queued for deletion (`embeddings.vectorsToDelete`).
 
    Before a risky operation on an account, take a backup on demand:
    `curl -sS -X POST "$ORIGIN/internal/accounts/<teakUserId>/backups" -H "$AUTH"`.
@@ -106,6 +117,9 @@ will restore to.
 
 ## What a restore doesn't change
 
+- The vault's own bookkeeping (`vault_meta`: its owner, whether it serves the
+  account, a deletion under way) stays as it is live for a backup restore.
+  PITR brings the whole vault back, bookkeeping included.
 - The vault's outbox comes back as it was, so background work that was waiting
   then runs again (a card's processing, an object's deletion). Cards that were
   mid-processing may process twice.

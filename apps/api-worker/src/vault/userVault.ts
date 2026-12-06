@@ -55,14 +55,18 @@ import {
   BACKUP_TASK,
   BACKUP_VERSION,
   type BackupHeader,
+  BackupRefused,
   type BackupSummary,
   backupKey,
-  backupLines,
   backupPrefix,
-  parseBackup,
+  type EmbeddingReconcile,
   type RestoreSummary,
+  readBackup,
+  reconcileEmbeddings,
   restoreBackup,
   storeBackup,
+  vectorLedger,
+  writeBackup,
 } from "./backup";
 import * as schema from "./schema";
 
@@ -310,9 +314,13 @@ export class UserVault extends DurableObject<Env> {
   // Backups and point-in-time recovery (src/vault/backup.ts, and the
   // `/internal/accounts/<id>/backups` and `/restore` routes).
 
+  /** The backup upload under way, which a deletion waits for. */
+  private backupUpload: Promise<unknown> | null = null;
+
   /**
    * Writes the vault's backup to `VAULT_BACKUPS` and answers where it went:
-   * null without the bucket, or, unless `always`, with no card to keep.
+   * null while the account is being deleted or, unless `always`, with no
+   * card to keep. Throws without the bucket.
    */
   async backUp(
     teakUserId: string,
@@ -320,10 +328,10 @@ export class UserVault extends DurableObject<Env> {
   ): Promise<BackupSummary | null> {
     const bucket = this.env.VAULT_BACKUPS;
     if (!bucket) {
-      return null;
+      throw new Error("No backup bucket is bound");
     }
     this.rememberOwner(teakUserId);
-    if (!(options.always || this.hasCards())) {
+    if (this.deleting() || !(options.always || this.hasCards())) {
       return null;
     }
     const header: BackupHeader = {
@@ -333,45 +341,102 @@ export class UserVault extends DurableObject<Env> {
       teakUserId: this.owner() ?? teakUserId,
       version: BACKUP_VERSION,
     };
-    const { lines, rows } = backupLines(this.ctx.storage.sql, header);
+    const { bytes, rows } = writeBackup(this.ctx.storage.sql, header);
     const key = backupKey(header.teakUserId, header.takenAt);
-    const bytes = await storeBackup(bucket, key, lines, header);
-    return { bytes, key, rows, takenAt: header.takenAt };
+    // The deletion's last stage deletes the account's backups: it waits for
+    // this upload (`alarm`), so none lands after it.
+    const upload = storeBackup(bucket, key, bytes, header);
+    this.backupUpload = upload.catch(() => undefined);
+    try {
+      await upload;
+    } finally {
+      this.backupUpload = null;
+    }
+    return { bytes: bytes.length, key, rows, takenAt: header.takenAt };
   }
 
   /**
    * Puts the vault back as one of its account's backups has it, and answers
    * what went back, with the bookmark that undoes it (null where there is
-   * no point-in-time recovery: local runs).
+   * no point-in-time recovery: local runs). A backup it won't use answers
+   * `refused`; one it can't fetch throws.
    */
   async restoreFromBackup(
     teakUserId: string,
     key: string
-  ): Promise<RestoreSummary & { undo: string | null }> {
+  ): Promise<(RestoreSummary & { undo: string | null }) | { refused: string }> {
     const bucket = this.env.VAULT_BACKUPS;
     if (!bucket) {
       throw new Error("No backup bucket is bound");
     }
     if (!key.startsWith(backupPrefix(teakUserId))) {
-      throw new Error("That backup isn't this account's");
+      return { refused: "That backup isn't this account's" };
+    }
+    const refusal = this.restoreRefusal();
+    if (refusal) {
+      return { refused: refusal };
     }
     const object = await bucket.get(key);
     if (!object) {
-      throw new Error("No such backup");
+      return { refused: "No such backup" };
     }
-    const backup = await parseBackup(object.body);
-    if (backup.header.teakUserId !== teakUserId) {
-      throw new Error("That backup isn't this account's");
+    const bytes = new Uint8Array(await object.arrayBuffer());
+    let summary: RestoreSummary;
+    let undo: string | null;
+    try {
+      const contents = readBackup(bytes);
+      if (contents.header.teakUserId !== teakUserId) {
+        return { refused: "That backup isn't this account's" };
+      }
+      if (contents.header.migrations > this.appliedMigrations()) {
+        return {
+          refused:
+            "The backup is from a newer vault than this one: deploy that version first",
+        };
+      }
+      // Nothing else runs in the vault from the undo bookmark to the end of
+      // the restore, so the bookmark undoes exactly the restore.
+      const restored = await this.ctx.blockConcurrencyWhile(
+        async (): Promise<
+          { refused: string } | { summary: RestoreSummary; undo: string | null }
+        > => {
+          const late = this.restoreRefusal();
+          if (late) {
+            return { refused: late };
+          }
+          const bookmark = await this.undoBookmark();
+          return {
+            summary: restoreBackup(
+              this.ctx.storage.sql,
+              (fn) => this.ctx.storage.transactionSync(fn),
+              bytes,
+              contents,
+              this.appliedMigrations(),
+              Date.now()
+            ),
+            undo: bookmark,
+          };
+        }
+      );
+      if ("refused" in restored) {
+        return restored;
+      }
+      ({ summary, undo } = restored);
+    } catch (error) {
+      if (error instanceof BackupRefused) {
+        return { refused: error.message };
+      }
+      throw error;
     }
-    const undo = await this.undoBookmark();
-    const summary = restoreBackup(
-      this.ctx.storage.sql,
-      (fn) => this.ctx.storage.transactionSync(fn),
-      backup,
-      this.appliedMigrations()
-    );
     await this.armAlarm();
     return { ...summary, undo };
+  }
+
+  /** Why the vault can't be restored now, or null. */
+  restoreRefusal(): string | null {
+    return this.deleting()
+      ? "The account is being deleted: restoring would bring its data back"
+      : null;
   }
 
   /** A recovery bookmark: now, or for a time in the last 30 days. */
@@ -391,9 +456,36 @@ export class UserVault extends DurableObject<Env> {
     };
   }
 
-  /** Restarts the vault, which applies a pending restore. */
+  /**
+   * Restarts the vault, which applies a pending restore. The caller's call
+   * fails as the vault's run ends; its next call reaches the restored vault.
+   */
   restart(): void {
     this.ctx.abort("Restarting to restore the vault");
+  }
+
+  /** The vectors search by meaning holds now: a recovery's `before`. */
+  vectorLedger() {
+    return vectorLedger(this.ctx.storage.sql);
+  }
+
+  /**
+   * Brings search by meaning up to a point-in-time recovery, given the
+   * vectors it held `before` (`reconcileEmbeddings`).
+   */
+  async reconcileAfterRecovery(
+    before: ReturnType<typeof vectorLedger>
+  ): Promise<EmbeddingReconcile> {
+    let reconciled: EmbeddingReconcile = { reembed: 0, vectorsToDelete: 0 };
+    this.ctx.storage.transactionSync(() => {
+      reconciled = reconcileEmbeddings(
+        this.ctx.storage.sql,
+        before,
+        Date.now()
+      );
+    });
+    await this.armAlarm();
+    return reconciled;
   }
 
   /** The bookmark that undoes a restore; null without recovery (local). */
@@ -403,6 +495,10 @@ export class UserVault extends DurableObject<Env> {
     } catch {
       return null;
     }
+  }
+
+  private deleting(): boolean {
+    return vaultIsDeleting(this.writeStores());
   }
 
   private hasCards(): boolean {
@@ -430,7 +526,8 @@ export class UserVault extends DurableObject<Env> {
       );
     }
     let deletionAt: number | null = null;
-    if (vaultIsDeleting(this.writeStores())) {
+    if (this.deleting()) {
+      await this.backupUpload;
       deletionAt = await continueAccountDeletion({
         env: this.env,
         global: this.writeStores().global,

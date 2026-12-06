@@ -398,9 +398,11 @@ const accountData = async (deps: DeletionDeps) => {
       )
     );
   }
-  if (deps.env.VAULT_BACKUPS) {
-    await deleteBackups(deps.env.VAULT_BACKUPS, teakUserId);
+  // Unbound, the stage fails and retries rather than leave backups behind.
+  if (!deps.env.VAULT_BACKUPS) {
+    throw new Error("No backup bucket is bound: the backups can't be deleted");
   }
+  await deleteBackups(deps.env.VAULT_BACKUPS, teakUserId);
   await global.batch([
     global
       .delete(accountStorageObjects)

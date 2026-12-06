@@ -3,50 +3,16 @@ import { describe, expect, test } from "bun:test";
 import { dueVaultSweeps } from "../background/sweeps";
 import { type ConvexDocument, encodeDocument } from "../copy/codec";
 import { codecFor, copySpec } from "../copy/tables";
+import { fakeBucket } from "../test/bucket";
 import { wakeVault } from "../test/storage";
 import { doc } from "../test/vaultScenario";
-import { BACKUP_TASK, backupPrefix, deleteBackups } from "./backup";
+import { BACKUP_TASK, backupKey, backupPrefix, deleteBackups } from "./backup";
 import type { UserVault } from "./userVault";
 
 // A vault's backup taken, changed and restored over bun:sqlite, with an
 // in-memory R2 bucket.
 
 const OWNER = "teak_backup_owner";
-
-const fakeBucket = () => {
-  const objects = new Map<string, { bytes: Uint8Array; uploaded: Date }>();
-  const bucket = {
-    put: (key: string, value: ArrayBuffer) => {
-      objects.set(key, { bytes: new Uint8Array(value), uploaded: new Date() });
-      return Promise.resolve({});
-    },
-    get: (key: string) => {
-      const object = objects.get(key);
-      return Promise.resolve(
-        object ? { body: new Response(object.bytes).body } : null
-      );
-    },
-    list: ({ prefix }: { prefix: string }) =>
-      Promise.resolve({
-        objects: [...objects.entries()]
-          .filter(([key]) => key.startsWith(prefix))
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([key, object]) => ({
-            key,
-            size: object.bytes.byteLength,
-            uploaded: object.uploaded,
-          })),
-        truncated: false,
-      }),
-    delete: (keys: string[]) => {
-      for (const key of keys) {
-        objects.delete(key);
-      }
-      return Promise.resolve();
-    },
-  };
-  return { bucket: bucket as unknown as R2Bucket, objects };
-};
 
 const put = (vault: UserVault, table: string, documents: ConvexDocument[]) => {
   const spec = copySpec(table);
@@ -82,9 +48,12 @@ const searchHits = (db: Database, word: string) =>
       .get(word) as { n: number }
   ).n;
 
+const meta = (db: Database, key: string, value: string) =>
+  db.run("INSERT INTO vault_meta (key, value) VALUES (?, ?)", [key, value]);
+
 const setUp = async () => {
   const db = new Database(":memory:");
-  const { bucket, objects } = fakeBucket();
+  const { bucket, objects, state } = fakeBucket();
   const vault = await wakeVault(db, { VAULT_BACKUPS: bucket });
   const first = doc("cards", { content: "First", userId: OWNER });
   const second = doc("cards", { content: "Second", userId: OWNER });
@@ -97,15 +66,31 @@ const setUp = async () => {
       userId: OWNER,
     }),
   ]);
-  return { bucket, db, objects, vault };
+  put(vault, "cardEmbeddings", [
+    doc("cardEmbeddings", {
+      cardId: first._id,
+      hash: "h1",
+      shard: 0,
+      userId: OWNER,
+    }),
+  ]);
+  return { bucket, db, first, objects, state, vault };
+};
+
+const backUp = async (vault: UserVault) => {
+  const backup = await vault.backUp(OWNER);
+  if (!backup) {
+    throw new Error("no backup");
+  }
+  return backup;
 };
 
 describe("vault backups", () => {
   test("restore puts back every row the backup took, and its search", async () => {
     const { db, objects, vault } = await setUp();
-    const backup = await vault.backUp(OWNER);
-    expect(backup?.key.startsWith(backupPrefix(OWNER))).toBe(true);
-    expect(backup?.rows.cards).toBe(2);
+    const backup = await backUp(vault);
+    expect(backup.key.startsWith(backupPrefix(OWNER))).toBe(true);
+    expect(backup.rows.cards).toBe(2);
     expect(objects.size).toBe(1);
 
     db.run("UPDATE cards SET content = 'Renamed' WHERE content = 'First'");
@@ -114,7 +99,10 @@ describe("vault backups", () => {
     expect(titles(db)).toEqual(["Renamed", "Second", "Third"]);
     expect(searchHits(db, "lighthouse")).toBe(0);
 
-    const restored = await vault.restoreFromBackup(OWNER, backup?.key ?? "");
+    const restored = await vault.restoreFromBackup(OWNER, backup.key);
+    if ("refused" in restored) {
+      throw new Error(restored.refused);
+    }
     expect(restored.rows.cards).toBe(2);
     expect(restored.skippedTables).toEqual([]);
     expect(restored.undo).toBeNull();
@@ -123,7 +111,55 @@ describe("vault backups", () => {
     expect(vault.checkSearchIndexes()).toBeNull();
   });
 
-  test("the nightly task skips a vault with no cards", async () => {
+  test("a restore keeps the vault's live bookkeeping", async () => {
+    const { db, vault } = await setUp();
+    const backup = await backUp(vault);
+    meta(db, "serves_account", "1");
+    await vault.restoreFromBackup(OWNER, backup.key);
+    expect(
+      db
+        .query("SELECT value FROM vault_meta WHERE key = 'serves_account'")
+        .get()
+    ).toEqual({ value: "1" });
+  });
+
+  test("a restore embeds every card again and deletes the vectors it took away", async () => {
+    const { db, first, vault } = await setUp();
+    const backup = await backUp(vault);
+    const later = doc("cards", { content: "Later", userId: OWNER });
+    put(vault, "cards", [later]);
+    put(vault, "cardEmbeddings", [
+      doc("cardEmbeddings", {
+        cardId: later._id,
+        hash: "h2",
+        shard: 0,
+        userId: OWNER,
+      }),
+    ]);
+
+    const restored = await vault.restoreFromBackup(OWNER, backup.key);
+    if ("refused" in restored) {
+      throw new Error(restored.refused);
+    }
+    expect(restored.embeddings).toEqual({ reembed: 1, vectorsToDelete: 1 });
+    const ledger = db
+      .query(
+        "SELECT card_id, hash, due_at, pending_vector_delete_at FROM card_embeddings ORDER BY card_id"
+      )
+      .all() as {
+      card_id: string;
+      due_at: number | null;
+      hash: string | null;
+      pending_vector_delete_at: number | null;
+    }[];
+    const restoredRow = ledger.find((row) => row.card_id === first._id);
+    expect(restoredRow?.hash).toBeNull();
+    expect(restoredRow?.due_at).toBeNumber();
+    const orphan = ledger.find((row) => row.card_id === later._id);
+    expect(orphan?.pending_vector_delete_at).toBeNumber();
+  });
+
+  test("the nightly task skips a vault with no cards, and fails without a bucket", async () => {
     const { bucket, objects } = fakeBucket();
     const vault = await wakeVault(new Database(":memory:"), {
       VAULT_BACKUPS: bucket,
@@ -131,36 +167,77 @@ describe("vault backups", () => {
     expect(await vault.backUp(OWNER)).toBeNull();
     expect((await vault.backUp(OWNER, { always: true }))?.rows.cards).toBe(0);
     expect(objects.size).toBe(1);
+
+    const unbound = await wakeVault(new Database(":memory:"));
+    await expect(unbound.backUp(OWNER)).rejects.toThrow("No backup bucket");
   });
 
-  test("refuses another account's backup and one cut short", async () => {
+  test("refuses another account's backup, a newer one and one cut short", async () => {
     const { bucket, objects, vault } = await setUp();
-    const backup = await vault.backUp(OWNER);
-    const key = backup?.key ?? "";
-    await expect(
-      vault.restoreFromBackup("teak_someone_else", key)
-    ).rejects.toThrow("isn't this account's");
+    const { key } = await backUp(vault);
+    expect(await vault.restoreFromBackup("teak_someone_else", key)).toEqual({
+      refused: "That backup isn't this account's",
+    });
+    expect(await vault.restoreFromBackup(OWNER, `${key}.missing`)).toEqual({
+      refused: "No such backup",
+    });
 
     const whole = objects.get(key)?.bytes ?? new Uint8Array();
-    const text = new TextDecoder().decode(Bun.gunzipSync(whole));
-    const cut = text.split("\n").slice(0, -2).join("\n");
-    await bucket.put(key, Bun.gzipSync(new TextEncoder().encode(cut)).buffer);
-    await expect(vault.restoreFromBackup(OWNER, key)).rejects.toThrow(
-      "cut short"
-    );
+    const lines = new TextDecoder().decode(Bun.gunzipSync(whole)).split("\n");
+    const header = JSON.parse(lines[0] ?? "{}") as { migrations: number };
+    const newer = [
+      JSON.stringify({ ...header, migrations: header.migrations + 1 }),
+      ...lines.slice(1),
+    ].join("\n");
+    await bucket.put(key, Bun.gzipSync(new TextEncoder().encode(newer)));
+    expect(await vault.restoreFromBackup(OWNER, key)).toEqual({
+      refused:
+        "The backup is from a newer vault than this one: deploy that version first",
+    });
+
+    const cut = lines.slice(0, -2).join("\n");
+    await bucket.put(key, Bun.gzipSync(new TextEncoder().encode(cut)));
+    expect(await vault.restoreFromBackup(OWNER, key)).toEqual({
+      refused: "The backup was cut short",
+    });
   });
 
-  test("runs nightly at 01:00 UTC, and goes with the account", async () => {
+  test("a deletion under way stops backups and restores", async () => {
+    const { db, objects, vault } = await setUp();
+    const { key } = await backUp(vault);
+    meta(db, "account_deletion", String(Date.now()));
+    expect(await vault.backUp(OWNER)).toBeNull();
+    expect(objects.size).toBe(1);
+    const refused = await vault.restoreFromBackup(OWNER, key);
+    expect("refused" in refused && refused.refused).toContain("being deleted");
+    expect(titles(db)).toEqual(["First", "Second"]);
+  });
+
+  test("two backups in the same millisecond get their own keys", () => {
+    expect(backupKey(OWNER, 1)).not.toBe(backupKey(OWNER, 1));
+    expect(backupKey(OWNER, 1) < backupKey(OWNER, 2)).toBe(true);
+  });
+
+  test("runs nightly at 01:00 UTC through the vault's sweep, retrying the bucket", async () => {
     expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 1, 0))).toContain(BACKUP_TASK);
     expect(dueVaultSweeps(Date.UTC(2026, 11, 8, 2, 0))).not.toContain(
       BACKUP_TASK
     );
-    const { bucket, objects, vault } = await setUp();
-    await vault.backUp(OWNER);
-    await vault.backUp(OWNER);
-    const stored = objects.size;
-    expect(stored).toBeGreaterThanOrEqual(1);
-    expect(await deleteBackups(bucket, OWNER)).toBe(stored);
-    expect(objects.size).toBe(0);
+    const { bucket, db, objects, state, vault } = await setUp();
+    meta(db, "serves_account", "1");
+
+    state.failPuts = 1;
+    expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({
+      failed: [],
+    });
+    expect(state.puts).toBe(2);
+    expect(objects.size).toBe(1);
+
+    state.failPuts = 3;
+    expect(await vault.runSweeps(OWNER, [BACKUP_TASK])).toEqual({
+      failed: [BACKUP_TASK],
+    });
+    expect(objects.size).toBe(1);
+    expect(await deleteBackups(bucket, OWNER)).toBe(1);
   });
 });
