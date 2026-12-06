@@ -1,23 +1,19 @@
-import type {
-  WorkflowRpcBatchRequest,
-  WorkflowRpcRequest,
-  WorkflowRpcResponse,
-} from "@teak/files-protocol";
-import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
+import type { WorkflowRpcGuard } from "@teak/files-protocol";
 import {
-  isWorkflowRpcFunction,
-  requiresWorkflowRpcGuard,
-} from "@teak/shared/workflows/rpcAllowlist";
+  type MutationPort,
+  type PortOp,
+  VaultCallError,
+} from "../backend/background/ports";
+import { WORKFLOW_PORTS } from "../backend/background/registry";
 import { errorMessage } from "../errors";
+import type { VaultWorkflowCalls } from "../workflows/backend";
 
-/** What a vault's `serveGateway` does, faked. */
-export interface GatewayBinding {
-  call: (vault: string, payload: unknown) => Promise<WorkflowRpcResponse>;
-}
+/** What a vault's workflow calls do, faked. */
+export type GatewayBinding = VaultWorkflowCalls;
 
-/** A fake `USER_VAULT` whose every vault answers gateway calls with `call`. */
-export const fakeVaults = (call: GatewayBinding["call"]) => ({
-  getByName: () => ({ serveGateway: call }),
+/** A fake `USER_VAULT` whose every vault answers workflow calls. */
+export const fakeVaults = (binding: GatewayBinding) => ({
+  getByName: () => binding,
 });
 
 export const TEST_VAULT = "teak_test_user";
@@ -28,12 +24,21 @@ export const fakeGatewayEnv = {
   FILES_SIGNING_SECRET: TEST_SIGNING_SECRET,
 };
 
+export interface FakeCall {
+  args: Record<string, unknown>;
+  /** The batch the call ran in, counted from 1. */
+  batch?: number;
+  guard?: WorkflowRpcGuard;
+  kind: string;
+  name: string;
+}
+
 export type FakeHandler = (
   args: Record<string, unknown>,
-  request: WorkflowRpcRequest
+  call: FakeCall
 ) => unknown | Promise<unknown>;
 
-/** A function's refusal, carrying a code as an `AppError` does. */
+/** A function's refusal, carrying a code as a `ReadError` does. */
 export class FakeGatewayError extends Error {
   readonly code: string | undefined;
   constructor(message: string, code?: string) {
@@ -42,112 +47,108 @@ export class FakeGatewayError extends Error {
   }
 }
 
-const refusal = (error: unknown, index?: number): WorkflowRpcResponse => ({
-  error: {
-    ...(error instanceof FakeGatewayError && error.code
-      ? { code: error.code }
-      : {}),
-    ...(index === undefined ? {} : { index }),
-    message: errorMessage(error),
-  },
-  ok: false,
-});
+/** What the vault throws for a refusal, as it crosses RPC. */
+const refusal = (error: unknown, index?: number) =>
+  error instanceof VaultCallError
+    ? error
+    : new VaultCallError(errorMessage(error), {
+        ...(error instanceof FakeGatewayError && error.code
+          ? { code: error.code }
+          : {}),
+        index,
+      });
+
+const ports = WORKFLOW_PORTS as Record<
+  string,
+  { guarded?: MutationPort["guarded"]; kind: string }
+>;
+
+/** The real ports' refusals that come before any handler runs. */
+const refused = (
+  name: string,
+  guard: WorkflowRpcGuard | undefined,
+  args: unknown
+) => {
+  const fn = ports[name];
+  if (!fn) {
+    return new VaultCallError(`Unknown workflow function ${name}`, {});
+  }
+  const guarded =
+    typeof fn.guarded === "function" ? fn.guarded(args) : fn.guarded === true;
+  if (fn.kind === "mutation" && !guard && guarded) {
+    return new VaultCallError(`${name} needs the run's guard`, {});
+  }
+  return null;
+};
 
 /**
- * The backend's workflow gateway for tests: answers single calls and batches
+ * The vault's workflow calls for tests: answers single calls and batches
  * from `handlers`, keeps every op it ran in `calls` (a batch's guard on each
- * of its mutations, as the real gateway checks it for them), and counts the
- * gateway calls in `requests`. `binding.call` answers what a vault's
- * `serveGateway` would (`fakeVaults` turns it into a `USER_VAULT`).
+ * of its mutations, as the real vault checks it for them), and counts the
+ * vault calls in `requests`. `binding` is what a vault's stub answers
+ * (`fakeVaults` turns it into a `USER_VAULT`).
  */
 export const createFakeGateway = (handlers: Record<string, FakeHandler>) => {
-  const calls: Array<{
-    args: Record<string, unknown>;
-    batch?: number;
-    guard?: WorkflowRpcRequest["guard"];
-    kind: string;
-    name: string;
-  }> = [];
+  const calls: FakeCall[] = [];
   const requests: string[] = [];
   const vaults: string[] = [];
-  const refused = (name: string, guarded: boolean, rawArgs: unknown) => {
-    if (!isWorkflowRpcFunction(name)) {
-      return refusal(new Error(`Unknown workflow function ${name}`));
-    }
-    if (!guarded && requiresWorkflowRpcGuard(name, rawArgs)) {
-      return refusal(new Error(`${name} needs the run's guard`));
-    }
-    return null;
-  };
-  const run = async (
-    request: WorkflowRpcRequest,
-    batch?: number
-  ): Promise<unknown> => {
-    const args = fromWireJson(request.args as never) as Record<string, unknown>;
-    calls.push({
-      args,
-      ...(batch === undefined ? {} : { batch }),
-      ...(request.guard ? { guard: request.guard } : {}),
-      kind: request.kind,
-      name: request.name,
-    });
-    const handler = handlers[request.name];
+  const run = async (call: FakeCall): Promise<unknown> => {
+    calls.push(call);
+    const handler = handlers[call.name];
     if (!handler) {
-      throw new Error(`fake gateway: no handler for ${request.name}`);
+      throw new Error(`fake gateway: no handler for ${call.name}`);
     }
-    return await handler(args, request);
+    return (await handler(call.args, call)) ?? null;
   };
-  const call = async (
-    vault: string,
-    payload: unknown
-  ): Promise<WorkflowRpcResponse> => {
-    vaults.push(vault);
-    const body = payload as WorkflowRpcBatchRequest | WorkflowRpcRequest;
-    if (body.kind === "batch") {
-      for (const op of body.ops) {
-        const refusedOp = refused(op.name, Boolean(body.guard), op.args);
+  const binding: GatewayBinding = {
+    workflowCall: async (vault, name, args, guard) => {
+      vaults.push(vault);
+      const refusedCall = refused(name, guard, args);
+      if (refusedCall) {
+        throw refusedCall;
+      }
+      requests.push(name);
+      try {
+        return await run({
+          args: args as Record<string, unknown>,
+          ...(guard ? { guard } : {}),
+          kind: ports[name]?.kind ?? "unknown",
+          name,
+        });
+      } catch (error) {
+        throw refusal(error);
+      }
+    },
+    workflowBatch: async (vault, ops: PortOp[], guard) => {
+      vaults.push(vault);
+      for (const [index, op] of ops.entries()) {
+        const refusedOp = refused(op.name, guard, op.args);
         if (refusedOp) {
-          return refusedOp;
+          throw refusal(refusedOp, index);
         }
       }
-      requests.push(`batch(${body.ops.map((op) => op.name).join(",")})`);
+      requests.push(`batch(${ops.map((op) => op.name).join(",")})`);
       const batch = requests.length;
       const values: unknown[] = [];
-      for (const [index, op] of body.ops.entries()) {
+      for (const [index, op] of ops.entries()) {
+        const kind = ports[op.name]?.kind ?? "unknown";
         try {
           values.push(
-            await run(
-              {
-                ...op,
-                ...(body.guard && op.kind === "mutation"
-                  ? { guard: body.guard }
-                  : {}),
-              },
-              batch
-            )
+            await run({
+              args: op.args as Record<string, unknown>,
+              batch,
+              ...(guard && kind === "mutation" ? { guard } : {}),
+              kind,
+              name: op.name,
+            })
           );
         } catch (error) {
-          return refusal(error, index);
+          throw refusal(error, index);
         }
       }
-      return {
-        ok: true,
-        value: values.map((value) => toWireJson((value ?? null) as Value)),
-      };
-    }
-    const refusedCall = refused(body.name, Boolean(body.guard), body.args);
-    if (refusedCall) {
-      return refusedCall;
-    }
-    requests.push(body.name);
-    try {
-      const value = await run(body);
-      return { ok: true, value: toWireJson((value ?? null) as Value) };
-    } catch (error) {
-      return refusal(error);
-    }
+      return values;
+    },
   };
-  const binding: GatewayBinding = { call };
   return {
     binding,
     calls,

@@ -17,7 +17,7 @@ import {
 // `import/workflowRun.ts`, `import/sourceVersion.ts`): reserving it, its
 // upload's parts and completion, queueing its Workflow, its phases and its
 // end, and the reads the Workflow and the cleanups make. The app functions
-// (src/background/imports/app.ts) and gateway ports (gateway.ts) call these
+// (src/background/imports/app.ts) and workflow ports (ports.ts) call these
 // inside a vault write.
 
 export type ImportJobDoc = Doc<"importJobs">;

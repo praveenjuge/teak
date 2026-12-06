@@ -43,28 +43,28 @@ const importBackend = (job: Record<string, unknown> = {}) => {
   const owned: string[] = [];
   const created: string[] = [];
   const handlers: Record<string, FakeHandler> = {
-    "dataImport:finishJob": (args) => {
+    finishImportJob: (args) => {
       Object.assign(state, args);
       return null;
     },
-    "dataImport:getFailureReportRows": () => ({
+    getFailureReportRows: () => ({
       continueCursor: "",
       isDone: true,
       page: items.filter((item) => item.status === "failed"),
     }),
-    "dataImport:getWorkflowJob": () => ({ ...state }),
-    "dataImport:setPhase": ({ status }) => {
+    getImportJob: () => ({ ...state }),
+    setImportPhase: ({ status }) => {
       if (state.cancelRequested) {
         return { canceled: true };
       }
       state.status = status;
       return { canceled: false };
     },
-    "import/sourceVersion:bind": ({ sourceEtag }) => {
+    bindImportSource: ({ sourceEtag }) => {
       state.sourceEtag = sourceEtag;
       return sourceEtag;
     },
-    "storage/ownership:registerObject": ({ key }) => {
+    registerObject: ({ key }) => {
       owned.push(key as string);
       return true;
     },
@@ -135,7 +135,7 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
     consumed: batch.length,
     result: { limitReached: false } as Record<string, unknown>,
   });
-  handlers["import/staging:recordFailures"] = ({ items: failed }) => {
+  handlers.recordImportFailures = ({ items: failed }) => {
     for (const item of failed as Item[]) {
       if (!items.some((entry) => entry.sourceIndex === item.sourceIndex)) {
         items.push({
@@ -147,7 +147,7 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
     }
     return null;
   };
-  handlers["import/staging:recordPage"] = (args) => {
+  handlers.recordImportPage = (args) => {
     const current = state.stagedItems as Staged;
     const page = args.page as number;
     if (current.pages >= page) {
@@ -170,7 +170,7 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
     };
     return null;
   };
-  handlers["import/staging:createBatch"] = (args) => {
+  handlers.createImportBatch = (args) => {
     const current = state.stagedItems as Staged;
     const from = args.from as { offset: number; part: number };
     if (
@@ -213,15 +213,18 @@ const stagedBackend = (job: Record<string, unknown> = {}) => {
 /** Runs the call, then loses the backend's answer to the first `name` call. */
 const loseResponseOnce =
   (name: string): WrapGateway =>
-  (call) => {
+  (binding) => {
     let lost = false;
-    return async (vault, payload) => {
-      const answer = await call(vault, payload);
-      if (!lost && (payload as { name?: string }).name === name) {
-        lost = true;
-        throw new Error("the backend answer lost");
-      }
-      return answer;
+    return {
+      ...binding,
+      workflowCall: async (vault, called, args, guard) => {
+        const answer = await binding.workflowCall(vault, called, args, guard);
+        if (!lost && called === name) {
+          lost = true;
+          throw new Error("the backend answer lost");
+        }
+        return answer;
+      },
     };
   };
 
@@ -265,10 +268,10 @@ describe("runImport", () => {
         { content: "Broken", type: "not-a-type" },
         { content: "Second", type: "text" },
       ]),
-      loseResponseOnce("import/staging:recordPage")
+      loseResponseOnce("recordImportPage")
     );
 
-    expect(await runImport(test.run, { gateway: test.gateway })).toEqual({
+    expect(await runImport(test.run, { backend: test.backend })).toEqual({
       status: "completed",
     });
 
@@ -296,11 +299,11 @@ describe("runImport", () => {
     const test = setup(
       backend,
       undefined,
-      loseResponseOnce("import/staging:createBatch")
+      loseResponseOnce("createImportBatch")
     );
     stageParts(test, [Array.from({ length: 7 }, (_, index) => note(index))]);
 
-    expect(await runImport(test.run, { gateway: test.gateway })).toEqual({
+    expect(await runImport(test.run, { backend: test.backend })).toEqual({
       status: "completed",
     });
 
@@ -323,7 +326,7 @@ describe("runImport", () => {
       [note(8)],
     ]);
 
-    expect(await runImport(test.run, { gateway: test.gateway })).toEqual({
+    expect(await runImport(test.run, { backend: test.backend })).toEqual({
       status: "canceled",
     });
 
@@ -347,7 +350,7 @@ describe("runImport", () => {
     const test = setup(backend);
     stageParts(test, [[note(0), note(1)]]);
 
-    expect(await runImport(test.run, { gateway: test.gateway })).toEqual({
+    expect(await runImport(test.run, { backend: test.backend })).toEqual({
       status: "failed",
     });
 

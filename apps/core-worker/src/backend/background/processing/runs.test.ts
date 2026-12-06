@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix } from "@teak/files-protocol";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
+import { servePorts } from "../../test/fakeCore";
 import {
   doc,
   OTHER_USER,
@@ -14,8 +14,7 @@ import * as vault from "../../vault/schema";
 import { type BackgroundEnv, backgroundContext } from "../context";
 import type { CoreBackground } from "../core";
 import { completeRun, flushOutbox } from "../dispatch";
-import { serveGateway } from "../gateway";
-import { GATEWAY_FUNCTIONS } from "../registry";
+import { WORKFLOW_PORTS } from "../registry";
 import { runAiBackfill } from "./backfill";
 
 // A card's processing run from the vault's side: what happens as it is sent
@@ -63,20 +62,15 @@ const mutate = async (
   guard?: { cardId: string; rev: number }
 ) => {
   const context = bg();
-  const answer = await serveGateway(
-    GATEWAY_FUNCTIONS,
+  const answer = await servePorts(
+    WORKFLOW_PORTS,
     { background: context, write: context.write },
-    {
-      args: toWireJson(args as Value),
-      kind: "mutation",
-      name,
-      ...(guard && { guard }),
-    }
+    { args, name, ...(guard && { guard }) }
   );
   if (!answer.ok) {
     throw new Error(JSON.stringify(answer.error));
   }
-  return answer.value as any;
+  return answer.value;
 };
 
 const app = (name: string, args: Record<string, unknown>) =>
@@ -250,7 +244,7 @@ describe("filing by folder rules", () => {
     const id = await createCard({ content: "Lemon curd", type: "text" });
     const guard = { cardId: id, rev: 1 };
     await mutate(
-      "workflows/aiMetadata/mutations:updateCardAI",
+      "updateCardAI",
       { cardId: id, aiTags: ["recipes"], aiSummary: "Curd" },
       guard
     );
@@ -265,7 +259,7 @@ describe("filing by folder rules", () => {
     // Taken out by hand, it stays out when AI writes again.
     await app("folders:setCardFolders", { cardId: id, folderIds: [] });
     await mutate(
-      "workflows/aiMetadata/mutations:updateCardAI",
+      "updateCardAI",
       { cardId: id, aiTags: ["recipes", "lemon"] },
       guard
     );
@@ -280,7 +274,7 @@ describe("filing by folder rules", () => {
     const failed = await createCard({ content: "One", tags: ["later"] });
     const waiting = await createCard({ content: "Two", tags: ["later"] });
     await mutate(
-      "ai/mutations:updateCardProcessing",
+      "updateCardProcessing",
       {
         cardId: failed,
         processingStatus: { metadata: { status: "failed", error: "ai" } },
@@ -373,7 +367,7 @@ describe("the AI backfill", () => {
 
   test("gives up on a card after a day of attempts", async () => {
     const id = await putWaiting({ aiBackfillAttempts: 4 });
-    expect(await mutate("ai/backfill:claimAiBackfillCards", {})).toEqual({
+    expect(await mutate("claimAiBackfillCards", {})).toEqual({
       cards: [],
       exhausted: 1,
     });
@@ -385,7 +379,7 @@ describe("the AI backfill", () => {
     });
     expect(card(id)?.aiPending).toBeUndefined();
     const other = await putWaiting({ aiBackfillAttempts: 2 });
-    await mutate("ai/backfill:releaseAiBackfillCards", { cardIds: [other] });
+    await mutate("releaseAiBackfillCards", { cardIds: [other] });
     expect(card(other)?.aiBackfillAttempts).toBe(1);
   });
 });

@@ -9,7 +9,7 @@ import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import { queueCardProcessingFailed } from "./lifecycle";
 import { filePreviewFacts, imageExif } from "./validators";
 
@@ -126,102 +126,98 @@ const updateCardThumbnail = (
   return null;
 };
 
-export const RENDERABLES_GATEWAY: GatewayFunctions = {
-  "workflows/steps/renderables/mutations:markCardRenderablesFailed":
-    gateway.mutation(
-      z.strictObject({ cardId: documentId(), error: z.string() }),
-      (ctx, { cardId, error }) => {
-        const card = cardOf(ctx, cardId);
-        if (!card) {
-          return null;
-        }
-        patchCard(ctx, cardId, {
-          processingStatus: mergeProcessingStages(card.processingStatus, {
-            renderables: stageFailed(
-              ctx.now,
-              error,
-              card.processingStatus?.renderables
-            ),
-          }),
-          updatedAt: ctx.now,
-        });
-        queueCardProcessingFailed(ctx, {
-          cardType: card.type,
-          errorClass: error,
-          stage: "renderables",
-          userId: card.userId,
-        });
+export const RENDERABLES_PORTS = {
+  markCardRenderablesFailed: port.mutation(
+    z.strictObject({ cardId: documentId(), error: z.string() }),
+    (ctx, { cardId, error }) => {
+      const card = cardOf(ctx, cardId);
+      if (!card) {
         return null;
-      },
-      { guarded: true }
-    ),
+      }
+      patchCard(ctx, cardId, {
+        processingStatus: mergeProcessingStages(card.processingStatus, {
+          renderables: stageFailed(
+            ctx.now,
+            error,
+            card.processingStatus?.renderables
+          ),
+        }),
+        updatedAt: ctx.now,
+      });
+      queueCardProcessingFailed(ctx, {
+        cardType: card.type,
+        errorClass: error,
+        stage: "renderables",
+        userId: card.userId,
+      });
+      return null;
+    },
+    { guarded: true }
+  ),
 
-  "workflows/steps/renderables/mutations:updateCardFileMetadata":
-    gateway.mutation(
-      z.strictObject({
-        cardId: documentId(),
-        width: z.number(),
-        height: z.number(),
-        exif: imageExif.optional(),
-      }),
-      (ctx, { cardId, exif, height, width }) => {
-        const card = cardOf(ctx, cardId);
-        if (!card) {
-          return null;
-        }
-        patchCard(ctx, cardId, {
-          fileMetadata: {
-            ...(card.fileMetadata || {}),
-            width,
-            height,
-            ...(exif ? { exif } : {}),
-          },
-          updatedAt: ctx.now,
-        });
+  updateCardFileMetadata: port.mutation(
+    z.strictObject({
+      cardId: documentId(),
+      width: z.number(),
+      height: z.number(),
+      exif: imageExif.optional(),
+    }),
+    (ctx, { cardId, exif, height, width }) => {
+      const card = cardOf(ctx, cardId);
+      if (!card) {
         return null;
-      },
-      { guarded: true }
-    ),
+      }
+      patchCard(ctx, cardId, {
+        fileMetadata: {
+          ...(card.fileMetadata || {}),
+          width,
+          height,
+          ...(exif ? { exif } : {}),
+        },
+        updatedAt: ctx.now,
+      });
+      return null;
+    },
+    { guarded: true }
+  ),
 
-  "workflows/steps/renderables/mutations:updateCardMediaFacts":
-    gateway.mutation(
-      z.strictObject({
-        cardId: documentId(),
-        duration: z.number().optional(),
-        width: z.number().optional(),
-        height: z.number().optional(),
-        waveform: z
-          .strictObject({
-            grid: z.array(z.number()),
-            detail: z.array(z.number()),
-          })
-          .optional(),
-      }),
-      updateCardMediaFacts,
-      { guarded: true }
-    ),
+  updateCardMediaFacts: port.mutation(
+    z.strictObject({
+      cardId: documentId(),
+      duration: z.number().optional(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+      waveform: z
+        .strictObject({
+          grid: z.array(z.number()),
+          detail: z.array(z.number()),
+        })
+        .optional(),
+    }),
+    updateCardMediaFacts,
+    { guarded: true }
+  ),
 
-  "workflows/steps/renderables/mutations:updateCardFilePreview":
-    gateway.mutation(
-      z.strictObject({ cardId: documentId(), preview: filePreviewFacts }),
-      (ctx, { cardId, preview }) => {
-        const card = cardOf(ctx, cardId);
-        if (!card) {
-          return null;
-        }
-        patchCard(ctx, cardId, {
-          fileMetadata: {
-            ...(card.fileMetadata || {}),
-            preview: { ...(card.fileMetadata?.preview || {}), ...preview },
-          },
-          updatedAt: ctx.now,
-        });
+  updateCardFilePreview: port.mutation(
+    z.strictObject({ cardId: documentId(), preview: filePreviewFacts }),
+    (ctx, { cardId, preview }) => {
+      const card = cardOf(ctx, cardId);
+      if (!card) {
         return null;
-      },
-      { guarded: true }
-    ),
+      }
+      patchCard(ctx, cardId, {
+        fileMetadata: {
+          ...(card.fileMetadata || {}),
+          preview: { ...(card.fileMetadata?.preview || {}), ...preview },
+        },
+        updatedAt: ctx.now,
+      });
+      return null;
+    },
+    { guarded: true }
+  ),
 
-  "workflows/steps/renderables/mutations:updateCardThumbnail": gateway.mutation(
+  updateCardThumbnail: port.mutation(
     z.strictObject({
       cardId: documentId(),
       thumbnailKey: z.string(),

@@ -9,13 +9,13 @@ import { documentId } from "../../reads/appApi";
 import { newDocumentId } from "../../writes/store";
 import type { BackgroundContext } from "../context";
 import { assertKeyInNamespace } from "../core";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 
 // The stored objects an account owns (`storage/ownership.ts`): a run
 // registers each key before it uploads, so an account being deleted refuses
 // them and its deletion finds every one. Ownership lives in D1
 // (`account_storage_objects`), so it is registered before the vault's
-// transaction opens (the gateway's `prepare`); the transaction answers.
+// transaction opens (the port's `prepare`); the transaction answers.
 
 /** `accountClosedOrClosing`. */
 const accountClosedOrClosing = async (
@@ -80,8 +80,8 @@ export const registerOwnedObject = async (
   return true;
 };
 
-export const OWNERSHIP_GATEWAY: GatewayFunctions = {
-  "storage/ownership:registerObject": gateway.mutation(
+export const OWNERSHIP_PORTS = {
+  registerObject: port.mutation(
     z.strictObject({
       userId: z.string(),
       key: z.string(),

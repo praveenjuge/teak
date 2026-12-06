@@ -25,7 +25,7 @@ import {
   queueObjectDeletion,
 } from "../../writes/outbox";
 import { spendLimit } from "../../writes/rateLimits";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import { assertArchivedRawReference, ownerKeyPrefix } from "./linkMetadata";
 import { pageArchive } from "./validators";
 
@@ -304,8 +304,8 @@ const recordClassification = (
   return null;
 };
 
-export const STEPS_GATEWAY: GatewayFunctions = {
-  "workflows/steps/archive/mutations:recordPageArchive": gateway.mutation(
+export const STEPS_PORTS = {
+  recordPageArchive: port.mutation(
     z.strictObject({
       archive: pageArchive,
       cardId: documentId(),
@@ -315,7 +315,7 @@ export const STEPS_GATEWAY: GatewayFunctions = {
     recordPageArchive,
     { guarded: true }
   ),
-  "workflows/steps/archive/mutations:markPageArchiveStage": gateway.mutation(
+  markPageArchiveStage: port.mutation(
     z.strictObject({
       cardId: documentId(),
       httpStatus: z.number().optional(),
@@ -326,39 +326,34 @@ export const STEPS_GATEWAY: GatewayFunctions = {
     markPageArchiveStage,
     { guarded: true }
   ),
-  "workflows/steps/categorization/mutations:updateCategorization":
-    gateway.mutation(
-      z.strictObject({
-        cardId: documentId(),
-        metadata: z.any(),
-        previewImage: z
-          .strictObject({
-            imageHeight: z.number(),
-            imageStorageKey: z.string(),
-            imageUpdatedAt: z.number(),
-            imageWidth: z.number(),
-          })
-          .optional(),
-      }),
-      updateCategorization,
-      { guarded: true }
-    ),
-  // arXiv allows one API request every 3 seconds.
-  "workflows/steps/categorization/mutations:takeArxivSlot": gateway.mutation(
-    z.strictObject({}),
-    (ctx) => {
-      const status = spendLimit(ctx, "arxivApi", { reserve: true });
-      return status.ok ? { retryAfter: status.retryAfter ?? 0 } : null;
-    }
+  updateCategorization: port.mutation(
+    z.strictObject({
+      cardId: documentId(),
+      metadata: z.any(),
+      previewImage: z
+        .strictObject({
+          imageHeight: z.number(),
+          imageStorageKey: z.string(),
+          imageUpdatedAt: z.number(),
+          imageWidth: z.number(),
+        })
+        .optional(),
+    }),
+    updateCategorization,
+    { guarded: true }
   ),
+  // arXiv allows one API request every 3 seconds.
+  takeArxivSlot: port.mutation(z.strictObject({}), (ctx) => {
+    const status = spendLimit(ctx, "arxivApi", { reserve: true });
+    return status.ok ? { retryAfter: status.retryAfter ?? 0 } : null;
+  }),
   // One of the owner's podcast transcriptions this hour; false past the limit.
-  "workflows/steps/podcast/mutations:takePodcastTranscriptSlot":
-    gateway.mutation(
-      z.strictObject({ userId: z.string() }),
-      (ctx, { userId }) =>
-        spendLimit(ctx, "podcastTranscription", { key: userId }).ok
-    ),
-  "workflows/steps/podcast/mutations:trackPodcastAudio": gateway.mutation(
+  takePodcastTranscriptSlot: port.mutation(
+    z.strictObject({ userId: z.string() }),
+    (ctx, { userId }) =>
+      spendLimit(ctx, "podcastTranscription", { key: userId }).ok
+  ),
+  trackPodcastAudio: port.mutation(
     z.strictObject({
       cardId: documentId(),
       key: z.string(),
@@ -368,14 +363,13 @@ export const STEPS_GATEWAY: GatewayFunctions = {
     // Forgetting a deleted file is right whichever run owns the card.
     { guarded: ({ stored }) => stored !== false }
   ),
-  "workflows/steps/classificationMutations:recordClassification":
-    gateway.mutation(
-      z.strictObject({
-        cardId: documentId(),
-        type: z.string().optional(),
-        confidence: z.number(),
-      }),
-      recordClassification,
-      { guarded: true }
-    ),
+  recordClassification: port.mutation(
+    z.strictObject({
+      cardId: documentId(),
+      type: z.string().optional(),
+      confidence: z.number(),
+    }),
+    recordClassification,
+    { guarded: true }
+  ),
 };

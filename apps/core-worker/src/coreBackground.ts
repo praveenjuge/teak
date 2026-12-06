@@ -24,7 +24,7 @@ import { type Ending, endingOf } from "./workflows/instanceStatus";
 // each account's vault hands its due outbox rows here (`dispatch`), asks how
 // its silent runs ended (`endings`), and queues cards for the AI backfill.
 // Runs it starts carry `vault`, and reach that vault through
-// src/workflowRpc.ts.
+// src/workflows/backend.ts.
 
 const vaultOf = (value: unknown): string => {
   if (!isVaultName(value)) {

@@ -2,7 +2,6 @@ import {
   LINK_CATEGORY_DEFAULT_CONFIDENCE,
   type LinkCategoryMetadata,
 } from "@teak/shared";
-import { rpc } from "@teak/shared/appApi";
 import {
   applyLinkCategoryDecision,
   type CategorizationContextCard,
@@ -98,10 +97,7 @@ const MAX_ARXIV_WAIT_MS = 10_000;
  * whole deployment); false when the queue is full.
  */
 const takeArxivSlot = async (job: CardJob): Promise<boolean> => {
-  const slot = await job.deps.gateway.mutation(
-    rpc.workflows.steps.categorization.mutations.takeArxivSlot,
-    {}
-  );
+  const slot = await job.deps.backend.call("takeArxivSlot", {});
   if (!slot || slot.retryAfter > MAX_ARXIV_WAIT_MS) {
     return false;
   }
@@ -219,8 +215,8 @@ export const categorizeLink = async (
     };
     const held = options.hold === true && fitsHeld(write);
     if (!held) {
-      await job.deps.gateway.mutation(
-        rpc.workflows.steps.categorization.mutations.updateCategorization,
+      await job.deps.backend.call(
+        "updateCategorization",
         write.args,
         guardOf(job)
       );

@@ -90,7 +90,7 @@ const setup = (
     step?: Parameters<typeof createFakeStep>[0];
   } = {}
 ) => {
-  const gateway = createCardGateway(card, options.handlers);
+  const backend = createCardGateway(card, options.handlers);
   const ops = createFakeOps({ ...NO_DECISIONS, ...answers });
   const fakeStep = createFakeStep(options.step);
   const env = testEnv({
@@ -115,9 +115,9 @@ const setup = (
         },
         step: fakeStep.step,
       },
-      testDeps(env, gateway.binding, ops.ops, options.deps)
+      testDeps(env, backend.binding, ops.ops, options.deps)
     );
-  return { gateway, fakeStep, ops, run };
+  return { backend, fakeStep, ops, run };
 };
 
 const stageHistory = (
@@ -125,8 +125,8 @@ const stageHistory = (
   stage: string
 ) => writes.filter((write) => write.stage === stage).map((w) => w.status);
 
-const reported = (gateway: ReturnType<typeof createCardGateway>) =>
-  gateway.callsTo("workflowDispatch:complete").map((call) => call.args.status);
+const reported = (backend: ReturnType<typeof createCardGateway>) =>
+  backend.callsTo("completeDispatch").map((call) => call.args.status);
 
 const linkCard = (url = "https://example.com/article") =>
   makeCard({
@@ -145,7 +145,7 @@ const linkCard = (url = "https://example.com/article") =>
 describe("card processing", () => {
   test("a text card: classify, then metadata, each marked in progress first", async () => {
     const card = makeCard({ content: "Notes about typography" });
-    const { gateway, fakeStep, ops, run } = setup(card, {
+    const { backend, fakeStep, ops, run } = setup(card, {
       "generate-text-metadata": textMetadataAnswer(["type", "fonts"]),
     });
 
@@ -158,11 +158,11 @@ describe("card processing", () => {
       "emit completion",
       "report complete",
     ]);
-    expect(stageHistory(gateway.stageWrites, "classify")).toEqual([
+    expect(stageHistory(backend.stageWrites, "classify")).toEqual([
       "in_progress",
       "completed",
     ]);
-    expect(stageHistory(gateway.stageWrites, "metadata")).toEqual([
+    expect(stageHistory(backend.stageWrites, "metadata")).toEqual([
       "in_progress",
       "completed",
     ]);
@@ -176,17 +176,16 @@ describe("card processing", () => {
       metadata: { aiTagsCount: 2, mode: "completed" },
       mode: "completed",
     });
-    expect(reported(gateway)).toEqual(["complete"]);
+    expect(reported(backend)).toEqual(["complete"]);
   });
 
   test("every card-processing write carries the run's revision", async () => {
-    const { gateway, run } = setup(makeCard({ content: "Some text" }), {
+    const { backend, run } = setup(makeCard({ content: "Some text" }), {
       "generate-text-metadata": textMetadataAnswer(),
     });
     await run();
-    const writes = gateway.calls.filter(
-      (call) =>
-        call.kind === "mutation" && call.name !== "workflowDispatch:complete"
+    const writes = backend.calls.filter(
+      (call) => call.kind === "mutation" && call.name !== "completeDispatch"
     );
     expect(writes.length).toBeGreaterThan(0);
     for (const write of writes) {
@@ -197,7 +196,7 @@ describe("card processing", () => {
   test("a link card: metadata, categorization, AI metadata, then its screenshot", async () => {
     const card = linkCard();
     const page = await linkPage();
-    const { gateway, fakeStep, ops, run } = setup(card, {
+    const { backend, fakeStep, ops, run } = setup(card, {
       "capture-screenshot": { data: { height: 900, width: 1440 } },
       "extract-image-text": { data: { text: "A good article\nRead more" } },
       "fetch-link-page": page,
@@ -232,11 +231,11 @@ describe("card processing", () => {
     expect(
       (card.metadata as { linkPreview: { title: string } }).linkPreview.title
     ).toBe("A good article");
-    expect(stageHistory(gateway.stageWrites, "categorize")).toEqual([
+    expect(stageHistory(backend.stageWrites, "categorize")).toEqual([
       "in_progress",
       "completed",
     ]);
-    expect(stageHistory(gateway.stageWrites, "screenshot")).toEqual([
+    expect(stageHistory(backend.stageWrites, "screenshot")).toEqual([
       "in_progress",
       "completed",
     ]);
@@ -249,9 +248,7 @@ describe("card processing", () => {
       archiveKey: (card.pageArchive as { storageKey: string }).storageKey,
       destinationKey: expect.stringContaining("/screenshot/"),
     });
-    expect(gateway.callsTo("linkMetadata:updateCardScreenshot")).toHaveLength(
-      1
-    );
+    expect(backend.callsTo("updateCardScreenshot")).toHaveLength(1);
   });
 
   const EPISODE_HTML = `<html><head>
@@ -311,7 +308,7 @@ describe("card processing", () => {
   };
 
   test("a podcast link's transcript comes after the run has completed", async () => {
-    const { card, gateway, fakeStep, run } = await podcastRun();
+    const { card, backend, fakeStep, run } = await podcastRun();
 
     const result = await run();
 
@@ -343,7 +340,7 @@ describe("card processing", () => {
     expect(card.aiTranscript).toBe("Today, leaves.");
     expect(card.workflowArtifactKeys).toEqual([]);
     expect(result).toMatchObject({ mode: "completed" });
-    expect(reported(gateway)).toEqual(["complete"]);
+    expect(reported(backend)).toEqual(["complete"]);
   });
 
   const finalError = (message: string) =>
@@ -351,7 +348,7 @@ describe("card processing", () => {
 
   test("a screenshot that fails for good is recorded failed and the run completes", async () => {
     const card = linkCard();
-    const { gateway, run } = setup(card, {
+    const { backend, run } = setup(card, {
       "capture-screenshot": { throws: finalError("renderer_refused") },
       "fetch-link-page": await linkPage(),
       "generate-link-metadata": textMetadataAnswer(["article"]),
@@ -364,7 +361,7 @@ describe("card processing", () => {
       error: "screenshot_error",
       status: "failed",
     });
-    expect(reported(gateway)).toEqual(["complete"]);
+    expect(reported(backend)).toEqual(["complete"]);
   });
 
   const refreshedLink = () =>
@@ -381,7 +378,7 @@ describe("card processing", () => {
 
   test("a refresh that can't read the page keeps the stored preview and finishes", async () => {
     const card = refreshedLink();
-    const { gateway, fakeStep, ops, run } = setup(
+    const { backend, fakeStep, ops, run } = setup(
       card,
       {
         "capture-screenshot": { data: { height: 900, width: 1440 } },
@@ -401,7 +398,7 @@ describe("card processing", () => {
       (card.metadata as { linkPreview: { title: string } }).linkPreview.title
     ).toBe("Stored title");
     expect(card.processingStatus?.categorize?.status).toBe("completed");
-    expect(reported(gateway)).toEqual(["complete"]);
+    expect(reported(backend)).toEqual(["complete"]);
   });
 
   test("a metadata-only run regenerates the AI metadata and nothing else", async () => {
@@ -418,7 +415,7 @@ describe("card processing", () => {
       type: "link",
       url: "https://example.com/article",
     });
-    const { gateway, fakeStep, ops, run } = setup(
+    const { backend, fakeStep, ops, run } = setup(
       card,
       { "generate-link-metadata": textMetadataAnswer(["article"]) },
       { metadataOnly: true }
@@ -434,7 +431,7 @@ describe("card processing", () => {
     expect(ops.opsCalled()).toEqual(["generate-link-metadata"]);
     expect(card.aiTags).toEqual(["article"]);
     expect(
-      gateway.stageWrites.filter((write) => write.stage !== "metadata")
+      backend.stageWrites.filter((write) => write.stage !== "metadata")
     ).toEqual([]);
   });
 
@@ -455,7 +452,7 @@ describe("card processing", () => {
       },
       type: "image",
     });
-    const { gateway, fakeStep, run } = setup(card, {
+    const { backend, fakeStep, run } = setup(card, {
       "analyze-image": {
         data: { height: 600, palette: ["#112233"], width: 800 },
       },
@@ -474,7 +471,7 @@ describe("card processing", () => {
       "emit completion",
       "report complete",
     ]);
-    expect(stageHistory(gateway.stageWrites, "renderables")).toEqual([
+    expect(stageHistory(backend.stageWrites, "renderables")).toEqual([
       "in_progress",
       "completed",
     ]);
@@ -604,7 +601,7 @@ describe("card processing", () => {
       }
       return await answers.ops(spec);
     };
-    const gateway = createCardGateway(card);
+    const backend = createCardGateway(card);
     const fakeStep = createFakeStep();
     const env = testEnv();
     await runCardProcessing(
@@ -618,16 +615,14 @@ describe("card processing", () => {
         },
         step: fakeStep.step,
       },
-      testDeps(env, gateway.binding, gatedOps)
+      testDeps(env, backend.binding, gatedOps)
     );
 
     expect(fakeStep.names()).toContain("generate metadata");
     expect(fakeStep.names()).toContain("generate renderables");
     expect(card.thumbnailKey).toBeString();
     expect(card.aiTags).toEqual(["report"]);
-    expect(gateway.callsTo("card/documentText:saveDocumentText")).toHaveLength(
-      1
-    );
+    expect(backend.callsTo("saveDocumentText")).toHaveLength(1);
   });
 
   test("a failed metadata step waits for the renderables beside it before the run reports", async () => {
@@ -661,7 +656,7 @@ describe("card processing", () => {
     const fakeStep = createFakeStep({
       failures: { "generate metadata": { error: broken, times: 1 } },
     });
-    const gateway = createCardGateway(card);
+    const backend = createCardGateway(card);
     const env = testEnv();
     const running = runCardProcessing(
       {
@@ -674,7 +669,7 @@ describe("card processing", () => {
         },
         step: fakeStep.step,
       },
-      testDeps(env, gateway.binding, gatedOps)
+      testDeps(env, backend.binding, gatedOps)
     );
     setTimeout(release, 20);
 
@@ -686,7 +681,7 @@ describe("card processing", () => {
     );
     expect(card.thumbnailKey).toBeString();
     expect(card.processingStatus?.renderables?.status).toBe("completed");
-    expect(reported(gateway)).toEqual(["errored"]);
+    expect(reported(backend)).toEqual(["errored"]);
   });
 
   test("Workers AI capacity retries the metadata step 30 s longer each time", async () => {
@@ -740,21 +735,20 @@ describe("card processing", () => {
 
   test("a run whose revision was replaced before it started writes nothing", async () => {
     const card = makeCard({ content: "Edited", processingRev: 2 });
-    const { gateway, fakeStep, run } = setup(card, {}, { rev: 1 });
+    const { backend, fakeStep, run } = setup(card, {}, { rev: 1 });
 
     expect(await run()).toEqual({ mode: "skipped", reason: "superseded" });
     expect(fakeStep.names()).toEqual(["load card", "report complete"]);
     expect(
-      gateway.calls.filter(
-        (call) =>
-          call.kind === "mutation" && call.name !== "workflowDispatch:complete"
+      backend.calls.filter(
+        (call) => call.kind === "mutation" && call.name !== "completeDispatch"
       )
     ).toEqual([]);
   });
 
   test("an edit during the run stops it before its next write", async () => {
     const card = makeCard({ content: "Being edited" });
-    const { gateway, run } = setup(card, {
+    const { backend, run } = setup(card, {
       "generate-text-metadata": () => {
         card.processingRev = 2;
         return textMetadataAnswer();
@@ -763,26 +757,24 @@ describe("card processing", () => {
 
     expect(await run()).toEqual({ mode: "skipped", reason: "superseded" });
     expect(card.aiTags).toBeUndefined();
-    expect(
-      gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI")
-    ).toHaveLength(1);
-    expect(reported(gateway)).toEqual(["complete"]);
+    expect(backend.callsTo("updateCardAI")).toHaveLength(1);
+    expect(reported(backend)).toEqual(["complete"]);
   });
 
   test("a card deleted before the run starts is skipped", async () => {
-    const { gateway, run } = setup(null, {});
+    const { backend, run } = setup(null, {});
     expect(await run()).toEqual({ mode: "skipped", reason: "card_missing" });
-    expect(reported(gateway)).toEqual(["complete"]);
+    expect(reported(backend)).toEqual(["complete"]);
   });
 
   test("a failing stage reports the run errored", async () => {
     const card = makeCard({ content: "Notes about typography" });
-    const { gateway, run } = setup(card, {
+    const { backend, run } = setup(card, {
       "generate-text-metadata": { throws: new Error("model down") },
     });
 
     await expect(run()).rejects.toThrow("model down");
-    expect(reported(gateway)).toEqual(["errored"]);
+    expect(reported(backend)).toEqual(["errored"]);
   });
 });
 
@@ -830,7 +822,7 @@ describe("archive page", () => {
       type: "link",
       url: "https://example.com/article",
     });
-    const { gateway, fakeStep, ops, run } = setup(card, {
+    const { backend, fakeStep, ops, run } = setup(card, {
       "capture-screenshot": { data: { height: 900, width: 1440 } },
       "extract-image-text": { data: { text: "" } },
       "fetch-link-page": await linkPage(),
@@ -852,9 +844,7 @@ describe("archive page", () => {
     expect(call?.params).toMatchObject({ url: "https://example.com/article" });
     expect(call?.params.snapshotKey).toBeUndefined();
     expect(
-      gateway
-        .callsTo("storage/ownership:registerObject")
-        .map((registered) => registered.args.key)
+      backend.callsTo("registerObject").map((registered) => registered.args.key)
     ).toContain(key);
     expect(card.pageArchive).toMatchObject({
       bytes: 2048,
@@ -863,7 +853,7 @@ describe("archive page", () => {
       sourceUrl: "https://example.com/article",
       storageKey: key,
     });
-    expect(stageHistory(gateway.stageWrites, "archive")).toEqual([
+    expect(stageHistory(backend.stageWrites, "archive")).toEqual([
       "in_progress",
       "completed",
     ]);
@@ -885,7 +875,7 @@ describe("archive page", () => {
 
   test("a page the fetcher can't have fails the stage at once, and the run completes", async () => {
     const card = processedLink();
-    const { gateway, ops, run } = setup(
+    const { backend, ops, run } = setup(
       card,
       { "archive-page": { data: { reason: "blocked_url", stored: false } } },
       { archiveOnly: true }
@@ -899,7 +889,7 @@ describe("archive page", () => {
       status: "failed",
     });
     expect(card.pageArchive).toBeUndefined();
-    expect(reported(gateway)).toEqual(["complete"]);
+    expect(reported(backend)).toEqual(["complete"]);
   });
 
   test("a site that is briefly down is asked again 30 seconds later, and its page saved", async () => {
@@ -944,7 +934,7 @@ describe("archive page", () => {
       type: "link",
       url: "https://example.com/article",
     });
-    const { gateway, fakeStep, ops, run } = setup(card, {
+    const { backend, fakeStep, ops, run } = setup(card, {
       "archive-page": {
         throws: new Error("files_worker_error:RENDERER_UNAVAILABLE:503:wf"),
       },
@@ -976,7 +966,7 @@ describe("archive page", () => {
     });
     expect(card.processingStatus?.metadata?.status).toBe("completed");
     expect(result).toMatchObject({ mode: "completed" });
-    expect(reported(gateway)).toEqual(["complete"]);
+    expect(reported(backend)).toEqual(["complete"]);
   });
 
   test("a card edited while it archives: the copy is deleted and the run ends as replaced", async () => {
@@ -1068,7 +1058,7 @@ describe("article steps", () => {
   test("an article-only run extracts the article, stores it by content and summarizes it", async () => {
     const card = archivedLink();
     const bucket = new FakeBucket();
-    const { gateway, fakeStep, ops, run } = setup(
+    const { backend, fakeStep, ops, run } = setup(
       card,
       {
         "extract-article": anArticle(640),
@@ -1089,7 +1079,7 @@ describe("article steps", () => {
       "report complete",
     ]);
     expect(result).toEqual({ article: "article", mode: "article_only" });
-    const [saved] = gateway.callsTo("card/articleText:saveArticleText");
+    const [saved] = backend.callsTo("saveArticleText");
     const textKey = saved?.args.textKey as string;
     expect(textKey).toMatch(
       /\/k57card0+1\/article-text\/r1-[a-f0-9]{64}\.md$/u
@@ -1104,8 +1094,8 @@ describe("article steps", () => {
       searchText: "Gardens\n\nPlant in spring. A rose",
       truncated: false,
     });
-    const registered = gateway
-      .callsTo("storage/ownership:registerObject")
+    const registered = backend
+      .callsTo("registerObject")
       .map((call) => call.args.key);
     expect(registered).toEqual([imageKeys[0], textKey]);
     expect(new TextDecoder().decode(bucket.objects.get(textKey)?.bytes)).toBe(
@@ -1118,7 +1108,7 @@ describe("article steps", () => {
         .prompt
     );
     expect(prompt).toContain("Article: Gardens");
-    expect(stageHistory(gateway.stageWrites, "article")).toEqual([
+    expect(stageHistory(backend.stageWrites, "article")).toEqual([
       "in_progress",
       "completed",
     ]);

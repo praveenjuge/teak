@@ -31,12 +31,11 @@ const setup = (
   >,
   envFields: Parameters<typeof testEnv>[0] = {}
 ) => {
-  const gateway = createCardGateway(card);
+  const backend = createCardGateway(card);
   const fakes = createFakeOps(answers);
   const env = testEnv(envFields);
-  const job = testJob(env, testDeps(env, gateway.binding, fakes.ops));
-  const saved = () =>
-    gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI").at(-1);
+  const job = testJob(env, testDeps(env, backend.binding, fakes.ops));
+  const saved = () => backend.callsTo("updateCardAI").at(-1);
   return { fakes, read: () => readLinkImageText(job), saved };
 };
 

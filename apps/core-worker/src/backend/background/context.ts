@@ -3,7 +3,7 @@ import type { WriteContext } from "../writes/context";
 import { runWrite, type WriteStores } from "../writes/run";
 import type { CoreEnv } from "./core";
 
-// What background work runs with in a vault: a Workflow's gateway call, the
+// What background work runs with in a vault: a Workflow's call, the
 // alarm's jobs (the outbox flush, embeddings, reconcile) and a sweep a cron
 // fans out. Unlike a write, it may await: it reaches the Core Worker, D1 and
 // other services, and changes the vault only through `write`, each call one

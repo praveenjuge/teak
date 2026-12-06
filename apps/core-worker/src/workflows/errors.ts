@@ -12,9 +12,9 @@ const messageOf = (error: unknown): string =>
   errorMessage(error).replace(ERROR_NAME_PREFIX, "");
 
 /**
- * Why the backend refused a guarded write (`workflowRpc` throws the code first in
- * the message): the card is gone, or newer work replaced the run. Null for
- * any other error.
+ * Why the vault refused a guarded write (src/workflows/backend.ts throws
+ * the code first in the message): the card is gone, or newer work replaced
+ * the run. Null for any other error.
  */
 export const supersededReason = (
   error: unknown

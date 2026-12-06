@@ -7,8 +7,8 @@ import {
   test,
 } from "bun:test";
 import { join } from "node:path";
-import type { WorkflowRpcResponse } from "@teak/files-protocol";
 import { createTestHarness } from "wrangler";
+import { WORKFLOW_PORTS } from "../../backend/background/registry";
 
 // Card processing on Cloudflare's real Workflows engine (Miniflare, through
 // Wrangler's test harness), not the fake step runner the other tests use. It
@@ -21,9 +21,9 @@ import { createTestHarness } from "wrangler";
 const WORKER_DIR = join(import.meta.dir, "../../..");
 const VAULT = "teak_engine_vault";
 const CARD_ID = "jd7f2kz9m8w6y1v3h4n5q0r8s2t6u4x1";
-const LOAD_CARD = "card/processingRpc:getCardForProcessing";
-const MARK_IN_PROGRESS = "card/processingRpc:markStagesInProgress";
-const COMPLETE = "workflowDispatch:complete";
+const LOAD_CARD = "getCardForProcessing";
+const MARK_IN_PROGRESS = "markStagesInProgress";
+const COMPLETE = "completeDispatch";
 
 interface RpcCall {
   args: Record<string, unknown>;
@@ -36,35 +36,44 @@ const calls: RpcCall[] = [];
 const vaults: string[] = [];
 let answer: (call: RpcCall) => Response = () => ok(null);
 
+type Reply =
+  | { ok: true; value: unknown }
+  | { error: { code?: string; index?: number; message: string }; ok: false };
+
 function ok(value: unknown): Response {
-  return Response.json({ ok: true, value } satisfies WorkflowRpcResponse);
+  return Response.json({ ok: true, value } satisfies Reply);
 }
 
 const refuse = (code: string): Response =>
   Response.json({
     error: { code, message: code },
     ok: false,
-  } satisfies WorkflowRpcResponse);
+  } satisfies Reply);
+
+const kindOf = (name: string) =>
+  (WORKFLOW_PORTS as Record<string, { kind: string }>)[name]?.kind ?? "unknown";
 
 // A batch is answered op by op, each op seen by `answer` as its own call
-// (with the batch's guard on its mutations), as the real gateway runs them.
+// (with the batch's guard on its mutations), as the real vault runs them.
 const answerBatch = async (batch: {
   guard?: RpcCall["guard"];
-  ops: RpcCall[];
+  ops: Pick<RpcCall, "args" | "name">[];
 }): Promise<Response> => {
   const values: unknown[] = [];
   for (const [index, op] of batch.ops.entries()) {
-    const call = {
+    const kind = kindOf(op.name);
+    const call: RpcCall = {
       ...op,
-      ...(batch.guard && op.kind === "mutation" ? { guard: batch.guard } : {}),
+      ...(batch.guard && kind === "mutation" ? { guard: batch.guard } : {}),
+      kind,
     };
     calls.push(call);
-    const reply = (await answer(call).json()) as WorkflowRpcResponse;
+    const reply = (await answer(call).json()) as Reply;
     if (!reply.ok) {
       return Response.json({
         error: { ...reply.error, index },
         ok: false,
-      } satisfies WorkflowRpcResponse);
+      } satisfies Reply);
     }
     values.push(reply.value);
   }
@@ -75,17 +84,25 @@ const recorder = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   async fetch(request) {
-    const { payload: body, vault } = (await request.json()) as {
-      payload:
-        | RpcCall
-        | { guard?: RpcCall["guard"]; kind: "batch"; ops: RpcCall[] };
+    const body = (await request.json()) as {
+      batch?: {
+        guard?: RpcCall["guard"];
+        ops: Pick<RpcCall, "args" | "name">[];
+      };
+      call?: Pick<RpcCall, "args" | "guard" | "name">;
       vault: string;
     };
-    vaults.push(vault);
-    if (body.kind === "batch" && "ops" in body) {
-      return await answerBatch(body);
+    vaults.push(body.vault);
+    if (body.batch) {
+      return await answerBatch(body.batch);
     }
-    const call = body as RpcCall;
+    const { args, guard, name } = body.call as RpcCall;
+    const call: RpcCall = {
+      args,
+      ...(guard ? { guard } : {}),
+      kind: kindOf(name),
+      name,
+    };
     calls.push(call);
     return answer(call);
   },
@@ -255,7 +272,7 @@ describe("card processing on the Workflows engine", () => {
     const error = await process("errored", { cardId: CARD_ID, rev: 1 });
 
     // The engine reports only that a step threw a NonRetryableError
-    // (`workflow_rpc_no_vault`, from src/workflowRpc.ts), with no retry.
+    // (`workflow_rpc_no_vault`, from src/workflows/backend.ts), with no retry.
     expect(error).toMatchObject({ name: "WorkflowFatalError" });
     expect(String(error.message)).toContain("NonRetryableError");
     expect(calls).toEqual([]);

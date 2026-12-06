@@ -3,7 +3,6 @@ import type {
   FilesCaptureScreenshotResult,
   FilesOpOutcome,
 } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import {
   type ProcessingStageStatus,
   stageCompleted,
@@ -11,7 +10,7 @@ import {
 } from "@teak/shared/processingStatus";
 import { errorMessage } from "../../errors";
 import { normalizeUrl } from "../../linkPreview/url";
-import { batchOp } from "../../workflowRpc";
+import { op } from "../backend";
 import { decodeStepError, encodeStepError } from "../errors";
 import { computedBackoff } from "../runtime";
 import {
@@ -65,8 +64,8 @@ export type ScreenshotOutcome =
   | { reason: string; status: "failed" };
 
 const recordStage = (job: CardJob, screenshot: ProcessingStageStatus) =>
-  job.deps.gateway.mutation(
-    rpc.ai.mutations.updateCardProcessing,
+  job.deps.backend.call(
+    "updateCardProcessing",
     { cardId: job.cardId, processingStatus: { screenshot } },
     guardOf(job)
   );
@@ -101,9 +100,9 @@ const save = async (
   { height, storedBytes, width }: FilesCaptureScreenshotResult
 ): Promise<ScreenshotOutcome> => {
   // The screenshot and its stage's completion land in one write.
-  await job.deps.gateway.batch(
+  await job.deps.backend.batch(
     [
-      batchOp.mutation(rpc.linkMetadata.updateCardScreenshot, {
+      op("updateCardScreenshot", {
         cardId: job.cardId,
         // How much the page shows: a near-blank page's JPEG is tiny, and its
         // tile uses the text layout instead (`isLowDetailScreenshot`).
@@ -113,7 +112,7 @@ const save = async (
         screenshotUpdatedAt: Date.now(),
         screenshotWidth: width,
       }),
-      batchOp.mutation(rpc.ai.mutations.updateCardProcessing, {
+      op("updateCardProcessing", {
         cardId: job.cardId,
         processingStatus: { screenshot: stageCompleted(Date.now()) },
       }),
@@ -141,16 +140,16 @@ const screenshotTarget = async (
  * call: the screenshot facts and the card, for its object key.
  */
 const markAndRead = async (job: CardJob) => {
-  const [, card, loaded] = await job.deps.gateway.batch(
+  const [, card, loaded] = await job.deps.backend.batch(
     [
-      batchOp.mutation(rpc.card.processingRpc.markStagesInProgress, {
+      op("markStagesInProgress", {
         cardId: job.cardId,
         stages: ["screenshot"],
       }),
-      batchOp.query(rpc.linkMetadata.getCardForScreenshot, {
+      op("getCardForScreenshot", {
         cardId: job.cardId,
       }),
-      batchOp.query(rpc.card.processingRpc.getCardForProcessing, {
+      op("getCardForProcessing", {
         cardId: job.cardId,
       }),
     ],

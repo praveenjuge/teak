@@ -4,19 +4,14 @@ import type {
   WorkflowCompletionStatus,
   WorkflowOriginParams,
 } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import { errorMessage } from "../errors";
 import type { FilesOpsEnv } from "../ops";
 import type { TelemetryEnvVars } from "../telemetry";
-import {
-  createWorkflowRpc,
-  type VaultGatewayEnv,
-  type WorkflowRpc,
-} from "../workflowRpc";
+import { type Backend, createBackend, type VaultCallsEnv } from "./backend";
 
 export interface BackgroundEnv
   extends FilesOpsEnv,
-    VaultGatewayEnv,
+    VaultCallsEnv,
     TelemetryEnvVars {
   AI_BACKFILL?: Queue<unknown>;
   AI_USAGE?: AnalyticsEngineDataset;
@@ -53,12 +48,12 @@ export const workflowOrigin = (
   params: WorkflowOriginParams
 ): WorkflowOriginParams => ({ vault: params.vault });
 
-export const gatewayFor = (
+export const backendFor = (
   env: BackgroundEnv,
   params: WorkflowOriginParams
-): WorkflowRpc => createWorkflowRpc(env, workflowOrigin(params));
+): Backend => createBackend(env, workflowOrigin(params));
 
-export const GATEWAY_STEP: StepConfig = {
+export const BACKEND_STEP: StepConfig = {
   retries: { backoff: "exponential", delay: "5 seconds", limit: 8 },
   timeout: "2 minutes",
 };
@@ -121,7 +116,7 @@ export const NO_RETRY = (
 export const runReported = async <T>(
   run: WorkflowRun<unknown>,
   body: () => Promise<T>,
-  gateway: WorkflowRpc = gatewayFor(run.env, run.params)
+  backend: Backend = backendFor(run.env, run.params)
 ): Promise<T> => {
   const report = async (status: WorkflowCompletionStatus, error?: string) => {
     try {
@@ -129,7 +124,7 @@ export const runReported = async <T>(
         `report ${status}`,
         { retries: { backoff: "exponential", delay: "10 seconds", limit: 6 } },
         async () => {
-          await gateway.mutation(rpc.workflowDispatch.complete, {
+          await backend.call("completeDispatch", {
             instanceId: run.instanceId,
             status,
             ...(error ? { error: error.slice(0, 300) } : {}),

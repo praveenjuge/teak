@@ -23,7 +23,7 @@ checks).
 **Backend.** The edge proxy and Save by email call the backend in process
 (`backendEdge` and `backendInbound` in `src/backend/index.ts`). Workflow
 steps reach an account's vault by Durable Object RPC on `USER_VAULT`
-(`src/workflowRpc.ts`). The backend runs file and AI ops over `CORE`, an RPC
+(`src/workflows/backend.ts`). The backend runs file and AI ops over `CORE`, an RPC
 service binding to this Worker's own `CoreOps` entrypoint (`src/index.ts`),
 so heavy work runs in a fresh invocation instead of on a vault's thread, and
 writes bytes it already holds (`putObject`) straight to R2; its
@@ -47,7 +47,7 @@ Workflow runs and saves no email.
 ## Source layout
 
 `src/index.ts` is the entry; the root of `src/` holds only shared plumbing
-(`ops.ts`, `lib.ts`, `telemetry.ts`, `workflowRpc.ts`, `opFailure.ts`,
+(`ops.ts`, `lib.ts`, `telemetry.ts`, `opFailure.ts`,
 `deletionGate.ts`, `coreBackground.ts`). Everything else sits in its
 area's folder (`backend/`, `edge/`, `ai/`, `images/`, `media/`, `archives/`, `storage/`,
 `scheduled/`, `workflows/`, `queues/`, `email/`), with tests beside each
@@ -241,15 +241,16 @@ how its silent runs ended, and the backend runs account deletion and every
 cleanup itself.
 
 A run's params carry `vault`, the account's Teak user ID. Its steps call
-that vault through `src/workflowRpc.ts`, by Durable Object RPC on
-`USER_VAULT` to its `serveGateway` (`src/backend/background/gateway.ts`,
-allow-list `packages/shared/workflows/rpcAllowlist.ts`). A run without a vault ends at
-its first call.
+that vault through `src/workflows/backend.ts`: typed Durable Object RPC on
+`USER_VAULT` to `workflowCall` and `workflowBatch`, which run the functions
+in `WORKFLOW_PORTS` (`src/backend/background/registry.ts`; runner and
+`VaultCallError` in `ports.ts`). Each call's types come from its port. A run
+without a vault ends at its first call.
 
 - Every card-processing write carries the run's processing revision; a write
   for an older revision ends the run as skipped.
-- `WorkflowRpc.batch` runs up to 16 ops (`WORKFLOW_RPC_MAX_BATCH_OPS`) in
-  one vault transaction, checking the guard once before the first.
+- `Backend.batch` runs up to 16 ops (`MAX_BATCH_OPS`) in one vault
+  transaction, checking the guard once before the first.
 - Raw provider data goes to R2 (`src/workflows/cardProcessing/rawMetadata.ts`).
 - A `NonRetryableError` reaches the workflow as a plain `Error` whose message
   starts with `NonRetryableError: `.

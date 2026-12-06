@@ -9,11 +9,10 @@ import {
   TEXT_METADATA_MODEL_ID,
   validateTextMetadata,
 } from "@teak/files-protocol";
-import type { FunctionArgs } from "@teak/shared/appApi";
-import { rpc } from "@teak/shared/appApi";
 import { isVisualStyle, type VisualStyle } from "@teak/shared/constants";
 import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
 import { errorMessage } from "../../errors";
+import type { PortArgs } from "../backend";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { type CardJob, guardOf } from "./context";
 
@@ -64,17 +63,11 @@ const languageOf = (value: unknown): Pick<GeneratedMetadata, "aiLanguage"> => {
   return aiLanguage ? { aiLanguage } : {};
 };
 
-type CardAiWrite = FunctionArgs<
-  typeof rpc.workflows.aiMetadata.mutations.updateCardAI
->;
+type CardAiWrite = PortArgs<"updateCardAI">;
 
 /** Saves AI output to the card under the run's revision. */
 export const saveCardAi = (job: CardJob, args: CardAiWrite): Promise<boolean> =>
-  job.deps.gateway.mutation(
-    rpc.workflows.aiMetadata.mutations.updateCardAI,
-    args,
-    guardOf(job)
-  );
+  job.deps.backend.call("updateCardAI", args, guardOf(job));
 
 const generateWorkerMetadata = async (
   job: CardJob,

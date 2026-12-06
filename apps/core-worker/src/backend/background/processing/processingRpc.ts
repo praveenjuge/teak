@@ -10,7 +10,7 @@ import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import { cardType, processingStatusObject } from "./validators";
 
 // A run's own reads and its stage marks (`card/processingRpc.ts`) and the
@@ -25,8 +25,8 @@ const cardOf = (ctx: WriteContext, cardId: string) =>
 export const keyPrefixOf = (ctx: WriteContext) =>
   parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX);
 
-export const PROCESSING_RPC_GATEWAY: GatewayFunctions = {
-  "card/processingRpc:getCardForProcessing": gateway.query(
+export const PROCESSING_RPC_PORTS = {
+  getCardForProcessing: port.query(
     z.strictObject({ cardId: documentId() }),
     (ctx, { cardId }) => {
       const card = cardOf(ctx, cardId);
@@ -34,7 +34,7 @@ export const PROCESSING_RPC_GATEWAY: GatewayFunctions = {
     }
   ),
 
-  "card/processingRpc:markStagesInProgress": gateway.mutation(
+  markStagesInProgress: port.mutation(
     z.strictObject({
       cardId: documentId(),
       stages: z.array(z.enum(CARD_RUN_STAGES)),
@@ -56,7 +56,7 @@ export const PROCESSING_RPC_GATEWAY: GatewayFunctions = {
     { guarded: true }
   ),
 
-  "ai/mutations:updateCardProcessing": gateway.mutation(
+  updateCardProcessing: port.mutation(
     z.strictObject({
       cardId: documentId(),
       processingStatus: processingStatusObject,

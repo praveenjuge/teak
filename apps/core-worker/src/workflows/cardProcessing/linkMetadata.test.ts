@@ -89,7 +89,7 @@ const setup = (
     route?: (url: string) => Response | undefined;
   } = {}
 ) => {
-  const gateway = createCardGateway(card, options.handlers);
+  const backend = createCardGateway(card, options.handlers);
   const fakes = createFakeOps(answers);
   const network = createContainerNetwork(options.route ?? (() => undefined));
   const memory = createMemoryBucket();
@@ -103,8 +103,8 @@ const setup = (
     testDeps(
       env,
       options.wrapGateway
-        ? { call: options.wrapGateway(gateway.binding.call) }
-        : gateway.binding,
+        ? options.wrapGateway(backend.binding)
+        : backend.binding,
       fakes.ops,
       {
         pinnedFetch: createContainerPinnedFetch(env),
@@ -115,14 +115,14 @@ const setup = (
     )
   );
   const saved = () =>
-    gateway.callsTo("linkMetadata:updateCardMetadata").at(-1)?.args as
+    backend.callsTo("updateCardMetadata").at(-1)?.args as
       | {
           linkPreview: Record<string, any>;
           status: string;
         }
       | undefined;
   return {
-    gateway,
+    backend,
     fakes,
     fetch: () => fetchLinkMetadata(job),
     network,
@@ -186,7 +186,7 @@ describe("link metadata", () => {
   });
 
   test("registers the preview image's owner before storing it", async () => {
-    const { gateway, fakes, fetch, saved } = setup(linkCard(), {
+    const { backend, fakes, fetch, saved } = setup(linkCard(), {
       "fetch-link-page": await page(ARTICLE),
       "store-remote-asset": {
         data: { contentType: "image/jpeg", height: 1, stored: true, width: 1 },
@@ -201,34 +201,37 @@ describe("link metadata", () => {
       pageUrl: URL_,
       url: "https://cdn.example/cover.jpg",
     });
-    expect(
-      gateway.callsTo("storage/ownership:registerObject")[0]?.args
-    ).toEqual({ key, userId: USER_ID });
+    expect(backend.callsTo("registerObject")[0]?.args).toEqual({
+      key,
+      userId: USER_ID,
+    });
     expect(saved()?.linkPreview.imageStorageKey).toBe(key);
   });
 
   test("a backend outage while saving retries instead of saving a failed preview", async () => {
     let refusals = 1;
-    const { gateway, fetch } = setup(
+    const { backend, fetch } = setup(
       linkCard(),
       {
         "fetch-link-page": await page(ARTICLE),
         "store-remote-asset": { data: { reason: "too_large", stored: false } },
       },
       {
-        wrapGateway: (call) => async (vault, payload) => {
-          const { name } = payload as { name?: string };
-          if (name === "linkMetadata:updateCardMetadata" && refusals > 0) {
-            refusals -= 1;
-            throw new Error("the backend unavailable");
-          }
-          return await call(vault, payload);
-        },
+        wrapGateway: (binding) => ({
+          ...binding,
+          workflowCall: async (vault, name, args, guard) => {
+            if (name === "updateCardMetadata" && refusals > 0) {
+              refusals -= 1;
+              throw new Error("the backend unavailable");
+            }
+            return await binding.workflowCall(vault, name, args, guard);
+          },
+        }),
       }
     );
 
     await expect(fetch()).rejects.toThrow("workflow_rpc_unavailable");
-    expect(gateway.callsTo("linkMetadata:updateCardMetadata")).toHaveLength(0);
+    expect(backend.callsTo("updateCardMetadata")).toHaveLength(0);
   });
 
   describe("raw scrape", () => {
@@ -240,7 +243,7 @@ describe("link metadata", () => {
       buildDebugRaw(buildSelectorResultsFromHtml(html, SCRAPE_ELEMENTS));
 
     test("archives a large scrape in R2 and sends the backend only its reference", async () => {
-      const { gateway, fetch, objects, saved } = setup(linkCard(), {
+      const { backend, fetch, objects, saved } = setup(linkCard(), {
         "fetch-link-page": await page(LONG_PAGE),
       });
 
@@ -266,9 +269,7 @@ describe("link metadata", () => {
         title: "A long read",
       });
       expect(saved()?.linkPreview).not.toHaveProperty("raw");
-      const [registration] = gateway.callsTo(
-        "storage/ownership:registerObject"
-      );
+      const [registration] = backend.callsTo("registerObject");
       expect(registration).toMatchObject({
         args: { key, userId: USER_ID },
         guard: { cardId: CARD_ID, rev: 1 },
@@ -276,14 +277,14 @@ describe("link metadata", () => {
     });
 
     test("a run an edit replaced writes neither the archive nor the preview", async () => {
-      const { gateway, fetch, objects } = setup(
+      const { backend, fetch, objects } = setup(
         linkCard(URL_, { processingRev: 2 }),
         { "fetch-link-page": await page(LONG_PAGE) }
       );
 
       await expect(fetch()).rejects.toThrow("stale_processing_revision");
       expect(objects.size).toBe(0);
-      expect(gateway.callsTo("linkMetadata:updateCardMetadata")).toEqual([]);
+      expect(backend.callsTo("updateCardMetadata")).toEqual([]);
     });
   });
 
@@ -374,11 +375,11 @@ describe("link metadata", () => {
       ["a 429", { reason: "http_error", status: 429 }, /"type":"rate_limit"/],
       ["a failed connection", { reason: "fetch_failed" }, /fetch_failed/],
     ])("retries %s", async (_name, data, message) => {
-      const { gateway, fetch } = setup(linkCard(), {
+      const { backend, fetch } = setup(linkCard(), {
         "fetch-link-page": { data: { fetched: false, ...data } },
       });
       await expect(fetch()).rejects.toThrow(message);
-      expect(gateway.callsTo("linkMetadata:updateCardMetadata")).toEqual([]);
+      expect(backend.callsTo("updateCardMetadata")).toEqual([]);
     });
   });
 
@@ -454,8 +455,8 @@ describe("link page cache on refresh", () => {
         : fakes.ops(spec);
     const process = async (refresh: boolean) => {
       const card = linkCard();
-      const gateway = createCardGateway(card);
-      const deps = testDeps(env, gateway.binding, ops, {
+      const backend = createCardGateway(card);
+      const deps = testDeps(env, backend.binding, ops, {
         pinnedFetch: createContainerPinnedFetch(env),
         resolveDns: () => Promise.resolve([PUBLIC]),
       });
@@ -464,8 +465,9 @@ describe("link page cache on refresh", () => {
         ...(refresh ? { refresh: true } : {}),
       };
       expect(await fetchLinkMetadata(job)).toEqual({ status: "success" });
-      const saved = gateway.callsTo("linkMetadata:updateCardMetadata").at(-1)
-        ?.args as { linkPreview: { title?: string } };
+      const saved = backend.callsTo("updateCardMetadata").at(-1)?.args as {
+        linkPreview: { title?: string };
+      };
       return saved.linkPreview.title;
     };
     return { network, process, site };

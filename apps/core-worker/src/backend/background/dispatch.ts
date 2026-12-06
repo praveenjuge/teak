@@ -22,14 +22,14 @@ import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";
 import type { BackgroundContext } from "./context";
 import { coreBackground } from "./core";
-import { type GatewayFunctions, gateway } from "./gateway";
+import { port } from "./ports";
 
 // The vault's outbox dispatcher, run by the vault's alarm. Writes record their
 // outside work as `workflow_dispatches` rows in their own transaction
 // (src/writes/outbox.ts); when a row comes due, the alarm claims it, hands it
 // to the Core Worker's `TeakApiBackground.dispatch`, and settles it from the
-// answer. A run reports its end through the gateway
-// (`workflowDispatch:complete`), and runs that stay silent past their kind's
+// answer. A run reports its end through
+// `completeDispatch`, and runs that stay silent past their kind's
 // limit are looked up (`reconcileStaleRuns`). Each kind declares, beside its
 // domain code, how it is sent and settled (`DispatchKindSpec`); kinds only
 // the backend records (an edge identity to purge, a deleted account's vectors) are
@@ -604,9 +604,9 @@ export const nextDispatchAt = (
   return times.length > 0 ? Math.min(...times) : null;
 };
 
-/** The dispatcher's gateway functions, called by runs and their reports. */
-export const DISPATCH_GATEWAY: GatewayFunctions = {
-  "workflowDispatch:complete": gateway.mutation(
+/** The dispatcher's vault functions, called by runs and their reports. */
+export const DISPATCH_PORTS = {
+  completeDispatch: port.mutation(
     z.strictObject({
       error: z.string().optional(),
       instanceId: z.string(),

@@ -4,7 +4,6 @@ import {
   isScannedPdf,
   MAX_AI_METADATA_INPUT_CHARS,
 } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import { cardLinkTokensToText } from "@teak/shared/cardLinks";
 import {
   extractVisualStylesFromTags,
@@ -459,8 +458,8 @@ const completeWithoutAi = async (
   job: CardJob,
   read: Pick<Generated, "aiOcrText" | "ocrChecked"> = {}
 ): Promise<MetadataResult> => {
-  await job.deps.gateway.mutation(
-    rpc.workflows.aiMetadata.mutations.updateCardAI,
+  await job.deps.backend.call(
+    "updateCardAI",
     {
       aiTags: [],
       cardId: job.cardId,
@@ -478,8 +477,8 @@ const deferToBackfill = async (
   options: MetadataOptions
 ): Promise<MetadataResult> => {
   if (options.restorePendingOnDefer) {
-    await job.deps.gateway.mutation(
-      rpc.ai.mutations.updateCardProcessing,
+    await job.deps.backend.call(
+      "updateCardProcessing",
       {
         cardId: job.cardId,
         onlyIfInProgress: true,

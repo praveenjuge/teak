@@ -23,20 +23,18 @@ const setup = (
         ...fields,
       })
     : null;
-  const gateway = createCardGateway(card, handlers);
+  const backend = createCardGateway(card, handlers);
   const fakes = createFakeOps(answers);
   const env = testEnv();
-  const job = testJob(env, testDeps(env, gateway.binding, fakes.ops));
+  const job = testJob(env, testDeps(env, backend.binding, fakes.ops));
   const lastCall = (name: string) =>
-    gateway.callsTo(`workflows/steps/renderables/mutations:${name}`).at(-1)
+    backend.callsTo(`workflows/steps/renderables/mutations:${name}`).at(-1)
       ?.args;
   return {
     card,
     colors: () =>
-      gateway
-        .callsTo("workflows/aiMetadata/mutations:updateCardColors")
-        .map((call) => call.args.colors),
-    gateway,
+      backend.callsTo("updateCardColors").map((call) => call.args.colors),
+    backend,
     fakes,
     lastCall,
     run: (cardType: string) => generateRenderables(job, cardType),
@@ -47,9 +45,9 @@ const setup = (
 describe("renderables", () => {
   describe("the stage", () => {
     test("is sent alone, so a parallel metadata write survives", async () => {
-      const { gateway, run } = setup({ type: "text" });
+      const { backend, run } = setup({ type: "text" });
       await run("text");
-      const sent = gateway.callsTo("ai/mutations:updateCardProcessing").at(-1)
+      const sent = backend.callsTo("updateCardProcessing").at(-1)
         ?.args.processingStatus;
       expect(Object.keys(sent as object)).toEqual(["renderables"]);
     });

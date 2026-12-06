@@ -1,10 +1,9 @@
-import { rpc } from "@teak/shared/appApi";
 import { stageFailed } from "@teak/shared/processingStatus";
 import { errorMessage } from "../../errors";
 import { rethrowSuperseded } from "../errors";
 import {
+  BACKEND_STEP,
   exponentialStep,
-  GATEWAY_STEP,
   type StepContext,
   type Steps,
   stepAttempts,
@@ -76,14 +75,14 @@ export const linkScreenshotSteps = async (
         cardId: job.cardId,
         error: errorMessage(error),
       });
-      await step.do("mark screenshot failed", GATEWAY_STEP, async () => {
+      await step.do("mark screenshot failed", BACKEND_STEP, async () => {
         const loaded = await loadCard(job);
         const status = loaded?.card.processingStatus?.screenshot?.status;
         if (!loaded || status === "completed" || status === "failed") {
           return null;
         }
-        await job.deps.gateway.mutation(
-          rpc.ai.mutations.updateCardProcessing,
+        await job.deps.backend.call(
+          "updateCardProcessing",
           {
             cardId: job.cardId,
             processingStatus: {

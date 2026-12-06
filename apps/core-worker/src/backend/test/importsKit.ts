@@ -4,7 +4,6 @@ import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { backgroundContext } from "../background/context";
 import type { CoreBackground } from "../background/core";
-import { serveGateway } from "../background/gateway";
 import {
   IMPORT_ACCOUNT_WRITES,
   IMPORT_APP_WRITES,
@@ -13,13 +12,15 @@ import {
   IMPORT_PART_BYTES,
   importUserKeyPrefix,
 } from "../background/imports/constants";
-import { IMPORT_GATEWAY } from "../background/imports/gateway";
+import { IMPORT_PORTS } from "../background/imports/ports";
+import { runPort } from "../background/ports";
 import { appAnswer, appFailure, parseAppArgs } from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
 import * as vault from "../vault/schema";
 import type { AccountContext } from "../writes/account/context";
 import type { WriteContext } from "../writes/context";
 import { runWrite } from "../writes/run";
+import { type Settled, settle } from "./fakeCore";
 import {
   doc,
   type Scenario,
@@ -34,8 +35,8 @@ import { coreOps } from "./coreOps";
 
 // What the import tests (src/background/imports) share: a vault and D1 with the owner signed in, a
 // fake Core Worker (its ops over `CORE`, its `dispatch` over
-// `CORE_BACKGROUND`), and the app functions and gateway ports run as the
-// routes and the gateway run them.
+// `CORE_BACKGROUND`), and the app functions and workflow ports run as the
+// routes and the vault run them.
 
 export const NOW = Date.now();
 
@@ -179,23 +180,20 @@ export const recordPart = async (args: unknown, now = NOW) => {
 export const background = (now = NOW) =>
   backgroundContext(kit.world.writeStores, env(), TEAK_USER, () => now);
 
-/** A Workflow's call through the gateway, with wire JSON both ways. */
-export const call = async (
-  kind: "mutation" | "query",
+/** A Workflow's call to one of the import ports, settled. */
+export const call = (
   name: string,
   args: Record<string, unknown>,
   now = NOW
 ) => {
   const bg = background(now);
-  return await serveGateway(
-    IMPORT_GATEWAY,
-    { background: bg, write: bg.write },
-    { args: toWireJson(args as Value), kind, name }
+  return settle(() =>
+    runPort(IMPORT_PORTS, { background: bg, write: bg.write }, name, args)
   );
 };
 
-/** A gateway answer's value; throws its message when it was refused. */
-export const value = <T = any>(answer: Awaited<ReturnType<typeof call>>): T => {
+/** A call's value; throws its message when it was refused. */
+export const value = <T = any>(answer: Settled): T => {
   if (!answer.ok) {
     throw new Error(answer.error.message);
   }

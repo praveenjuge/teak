@@ -3,12 +3,9 @@ import {
   type CardRunStage,
   FILES_UPLOAD_MAX_BYTES,
   filesUserKeyRoot,
-  WORKFLOW_RPC_MAX_BATCH_OPS,
   type WorkflowOriginParams,
 } from "@teak/files-protocol";
 import type { DnsResolver, PinnedFetch } from "@teak/files-protocol/ssrf";
-import type { FunctionArgs } from "@teak/shared/appApi";
-import { rpc } from "@teak/shared/appApi";
 import type { Doc, Id } from "@teak/shared/model";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
 import { createDohResolver } from "../../dns";
@@ -17,10 +14,12 @@ import {
   createContainerStreamingFetch,
 } from "../../media/pinnedHop";
 import {
-  batchOp,
-  createWorkflowRpc,
-  type WorkflowRpc,
-} from "../../workflowRpc";
+  type Backend,
+  createBackend,
+  MAX_BATCH_OPS,
+  op,
+  type PortArgs,
+} from "../backend";
 import type { OpCaller } from "../deps";
 import { supersededReason } from "../errors";
 import { callFilesOp } from "../filesOps";
@@ -30,8 +29,8 @@ import { PODCAST_LOOKUP_MAX_BYTES } from "./podcastFeed/resolveEnclosure";
 
 export interface CardProcessingDeps {
   aiGate: AiGateReader;
+  backend: Backend;
   filesOp: OpCaller;
-  gateway: WorkflowRpc;
   pinnedFetch: PinnedFetch;
   podcastFetch: { episode: PinnedFetch; feed: PinnedFetch };
   resolveDns: DnsResolver;
@@ -42,10 +41,10 @@ export const createCardProcessingDeps = (
   origin: WorkflowOriginParams,
   overrides: Partial<CardProcessingDeps> = {}
 ): CardProcessingDeps => {
-  const gateway = overrides.gateway ?? createWorkflowRpc(env, origin);
+  const backend = overrides.backend ?? createBackend(env, origin);
   return {
     aiGate: overrides.aiGate ?? createAiGateReader(env),
-    gateway,
+    backend,
     filesOp: overrides.filesOp ?? ((spec) => callFilesOp(env, spec)),
     pinnedFetch: overrides.pinnedFetch ?? createContainerPinnedFetch(env),
     podcastFetch: overrides.podcastFetch ?? {
@@ -83,7 +82,7 @@ export const guardOf = (job: CardJob) => ({
 });
 
 export const loadCard = (job: CardJob): Promise<LoadedCard | null> =>
-  job.deps.gateway.query(rpc.card.processingRpc.getCardForProcessing, {
+  job.deps.backend.call("getCardForProcessing", {
     cardId: job.cardId,
   }) as Promise<LoadedCard | null>;
 
@@ -94,13 +93,11 @@ export const loadCard = (job: CardJob): Promise<LoadedCard | null> =>
  */
 export type HeldWrite =
   | {
-      args: FunctionArgs<typeof rpc.linkMetadata.updateCardMetadata>;
+      args: PortArgs<"updateCardMetadata">;
       kind: "link_metadata";
     }
   | {
-      args: FunctionArgs<
-        typeof rpc.workflows.steps.categorization.mutations.updateCategorization
-      >;
+      args: PortArgs<"updateCategorization">;
       kind: "categorization";
     };
 
@@ -113,11 +110,8 @@ export const fitsHeld = (write: HeldWrite) =>
 
 const heldOp = (write: HeldWrite) =>
   write.kind === "link_metadata"
-    ? batchOp.mutation(rpc.linkMetadata.updateCardMetadata, write.args)
-    : batchOp.mutation(
-        rpc.workflows.steps.categorization.mutations.updateCategorization,
-        write.args
-      );
+    ? op("updateCardMetadata", write.args)
+    : op("updateCategorization", write.args);
 
 /**
  * The card, with `stages` marked in progress in the same call and
@@ -130,15 +124,15 @@ export const loadAndMark = async (
   held: readonly HeldWrite[] = []
 ): Promise<LoadedCard | null> => {
   try {
-    const results = await job.deps.gateway.batch(
+    const results = await job.deps.backend.batch(
       [
         ...held.map(heldOp),
-        batchOp.query(rpc.card.processingRpc.getCardForProcessing, {
+        op("getCardForProcessing", {
           cardId: job.cardId,
         }),
         ...(stages.length > 0
           ? [
-              batchOp.mutation(rpc.card.processingRpc.markStagesInProgress, {
+              op("markStagesInProgress", {
                 cardId: job.cardId,
                 stages,
               }),
@@ -160,8 +154,8 @@ export const markInProgress = async (
   job: CardJob,
   stages: CardRunStage[]
 ): Promise<void> => {
-  await job.deps.gateway.mutation(
-    rpc.card.processingRpc.markStagesInProgress,
+  await job.deps.backend.call(
+    "markStagesInProgress",
     { cardId: job.cardId, stages },
     guardOf(job)
   );
@@ -202,24 +196,20 @@ export const ensureObjectsOwnership = async (
     return;
   }
   const unique = [...new Set(keys)];
-  for (
-    let start = 0;
-    start < unique.length;
-    start += WORKFLOW_RPC_MAX_BATCH_OPS
-  ) {
-    const chunk = unique.slice(start, start + WORKFLOW_RPC_MAX_BATCH_OPS);
+  for (let start = 0; start < unique.length; start += MAX_BATCH_OPS) {
+    const chunk = unique.slice(start, start + MAX_BATCH_OPS);
     const registered =
       chunk.length === 1
         ? [
-            await job.deps.gateway.mutation(
-              rpc.storage.ownership.registerObject,
+            await job.deps.backend.call(
+              "registerObject",
               { key: chunk[0] as string, userId },
               guardOf(job)
             ),
           ]
-        : await job.deps.gateway.batch(
+        : await job.deps.backend.batch(
             chunk.map((key) =>
-              batchOp.mutation(rpc.storage.ownership.registerObject, {
+              op("registerObject", {
                 key,
                 userId,
               })

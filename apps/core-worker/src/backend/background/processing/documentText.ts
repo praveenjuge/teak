@@ -6,7 +6,7 @@ import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
 import { queueObjectDeletion } from "../../writes/outbox";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import { ownerKeyPrefix } from "./linkMetadata";
 import { textRowOf, writeTextRow } from "./textContents";
 
@@ -71,8 +71,8 @@ export const saveDocumentText = (
   });
 };
 
-export const DOCUMENT_TEXT_GATEWAY: GatewayFunctions = {
-  "card/documentText:saveDocumentText": gateway.mutation(
+export const DOCUMENT_TEXT_PORTS = {
+  saveDocumentText: port.mutation(
     z.strictObject({
       cardId: documentId(),
       key: z.string(),

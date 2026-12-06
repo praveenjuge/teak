@@ -1,7 +1,7 @@
 import { cardTypes } from "@teak/shared/constants";
 import { z } from "zod";
 import { documentId } from "../../reads/appApi";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import {
   bindSourceVersion,
   finishImportJob,
@@ -16,9 +16,8 @@ import {
   recordPage,
 } from "./staging";
 
-// The import Workflow's calls through the backend's gateway, by their RPC
-// names (`dataImport:*`, `import/sourceVersion:*`, `import/staging:*`),
-// each with a strict schema for its arguments.
+// The vault functions the import Workflow calls, each with a strict schema
+// for its arguments.
 
 /** `colorValidator`. */
 const color = z.strictObject({
@@ -74,8 +73,8 @@ const stagedItem = z.strictObject({
   extractedFileKey: z.string().optional(),
 });
 
-export const IMPORT_GATEWAY: GatewayFunctions = {
-  "dataImport:finishJob": gateway.mutation(
+export const IMPORT_PORTS = {
+  finishImportJob: port.mutation(
     z.strictObject({
       jobId: documentId(),
       status: z.enum(["completed", "failed", "canceled"]),
@@ -87,7 +86,7 @@ export const IMPORT_GATEWAY: GatewayFunctions = {
       return null;
     }
   ),
-  "dataImport:getFailureReportRows": gateway.query(
+  getFailureReportRows: port.query(
     z.strictObject({
       jobId: documentId(),
       cursor: z.string().nullable(),
@@ -95,11 +94,11 @@ export const IMPORT_GATEWAY: GatewayFunctions = {
     }),
     getFailureReportRows
   ),
-  "dataImport:getWorkflowJob": gateway.query(
+  getImportJob: port.query(
     z.strictObject({ jobId: documentId() }),
     (ctx, { jobId }) => getWorkflowJob(ctx, jobId)
   ),
-  "dataImport:setPhase": gateway.mutation(
+  setImportPhase: port.mutation(
     z.strictObject({
       jobId: documentId(),
       status: z.enum(["parsing", "importing"]),
@@ -107,11 +106,11 @@ export const IMPORT_GATEWAY: GatewayFunctions = {
     }),
     setPhase
   ),
-  "import/sourceVersion:bind": gateway.mutation(
+  bindImportSource: port.mutation(
     z.strictObject({ jobId: documentId(), sourceEtag: z.string() }),
     bindSourceVersion
   ),
-  "import/staging:recordFailures": gateway.mutation(
+  recordImportFailures: port.mutation(
     z.strictObject({ jobId: documentId(), items: z.array(failedItem) }),
     (ctx, args) =>
       recordFailures(ctx, {
@@ -122,7 +121,7 @@ export const IMPORT_GATEWAY: GatewayFunctions = {
         })[],
       })
   ),
-  "import/staging:recordPage": gateway.mutation(
+  recordImportPage: port.mutation(
     z.strictObject({
       jobId: documentId(),
       page: z.number(),
@@ -135,7 +134,7 @@ export const IMPORT_GATEWAY: GatewayFunctions = {
     }),
     recordPage
   ),
-  "import/staging:createBatch": gateway.mutation(
+  createImportBatch: port.mutation(
     z.strictObject({
       jobId: documentId(),
       from: z.strictObject({ part: z.number(), offset: z.number() }),

@@ -2,20 +2,26 @@ import {
   type DispatchItem,
   type FilesErrorCode,
   FilesOpError,
+  type WorkflowRpcGuard,
 } from "@teak/files-protocol";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { backgroundContext } from "../background/context";
 import type { CoreBackground } from "../background/core";
-import { serveGateway } from "../background/gateway";
-import { GATEWAY_FUNCTIONS } from "../background/registry";
+import {
+  type PortOp,
+  type PortRunner,
+  type Ports,
+  runPort,
+  runPortBatch,
+} from "../background/ports";
+import { WORKFLOW_PORTS } from "../background/registry";
 import type { ReadEnv } from "../reads/context";
 import type { Scenario } from "./vaultScenario";
 import { TEAK_USER } from "./vaultScenario";
 
 // A fake Core Worker for background-work tests: its ops over `CORE` answer
 // what a test sets per op (an answer, or `{ fail: code }` for a declined op),
-// its background stand-in records what the outbox dispatched, and a gateway
-// call runs as a Workflow's call does.
+// its background stand-in records what the outbox dispatched, and a
+// Workflow's call runs as it does in the vault.
 
 export type CoreAnswer =
   | unknown
@@ -82,29 +88,67 @@ export const fakeCore = (world: () => Scenario): FakeCore => {
   return core;
 };
 
-/** The background context a gateway call or a sweep runs with. */
+/** The background context a Workflow's call or a sweep runs with. */
 export const backgroundFor = (
   world: Scenario,
   core: FakeCore,
   now: () => number = Date.now
 ) => backgroundContext(world.writeStores, core.env(), TEAK_USER, now);
 
-/** A Workflow's call through the vault's gateway; throws when refused. */
-export const gatewayCall = async <T = any>(
+/** A Workflow's call to one of the vault's functions; throws when refused. */
+export const portCall = async <T = any>(
   world: Scenario,
   core: FakeCore,
-  kind: "mutation" | "query",
   name: string,
   args: Record<string, unknown>
 ): Promise<T> => {
   const bg = backgroundFor(world, core);
-  const answer = await serveGateway(
-    GATEWAY_FUNCTIONS,
+  return (await runPort(
+    WORKFLOW_PORTS,
     { background: bg, write: bg.write },
-    { args: toWireJson(args as Value), kind, name }
-  );
-  if (!answer.ok) {
-    throw new Error(answer.error.message);
-  }
-  return answer.value as T;
+    name,
+    args
+  )) as T;
 };
+
+/** A refusal's code, index and message, as a test reads them. */
+export type Settled =
+  | { ok: true; value: any }
+  | { error: { code?: string; index?: number; message: string }; ok: false };
+
+export const settle = async (run: () => Promise<unknown>): Promise<Settled> => {
+  try {
+    return { ok: true, value: await run() };
+  } catch (error) {
+    const { code, index, message } = error as {
+      code?: string;
+      index?: number;
+      message: string;
+    };
+    return {
+      error: {
+        ...(code === undefined ? {} : { code }),
+        ...(index === undefined ? {} : { index }),
+        message,
+      },
+      ok: false,
+    };
+  }
+};
+
+/** A workflow request in a test: one call, or a batch. */
+export type PortRequest =
+  | { args: unknown; guard?: WorkflowRpcGuard; name: string }
+  | { guard?: WorkflowRpcGuard; ops: PortOp[] };
+
+/** Runs a request against `ports`, settled as `Settled`. */
+export const servePorts = (
+  ports: Ports,
+  runner: PortRunner,
+  request: PortRequest
+): Promise<Settled> =>
+  settle(() =>
+    "ops" in request
+      ? runPortBatch(ports, runner, request.ops, request.guard)
+      : runPort(ports, runner, request.name, request.args, request.guard)
+  );

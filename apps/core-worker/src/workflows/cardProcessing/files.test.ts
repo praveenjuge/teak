@@ -28,10 +28,10 @@ describe("document text", () => {
     const bucket = new FakeBucket();
     const env = gatedEnv(withObjectGates(testEnv({ BUCKET: bucket as never })));
     const card = makeCard({});
-    const gateway = createCardGateway(card);
+    const backend = createCardGateway(card);
     const job = testJob(
       env,
-      testDeps(env, gateway.binding, createFakeOps({}).ops)
+      testDeps(env, backend.binding, createFakeOps({}).ops)
     );
     const text = "Quarterly plan";
     const key = documentTextObjectKey(

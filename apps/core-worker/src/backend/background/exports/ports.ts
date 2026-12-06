@@ -7,7 +7,7 @@ import { readLiveFolders } from "../../reads/library/folders";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import { cards, exportJobs, highlights } from "../../vault/schema";
 import type { WriteContext } from "../../writes/context";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import {
   buildArtifactKey,
   completeExportJob,
@@ -18,7 +18,7 @@ import {
 } from "./jobs";
 
 // What the export Workflow calls while it runs (`dataExport.ts`'s internal
-// functions in `WORKFLOW_RPC_FUNCTIONS`): marking the job running, a page
+// functions): marking the job running, a page
 // of its cards at a time, the cards and their highlights in batches, the
 // folder names, progress, a cancel check, and the end.
 
@@ -237,8 +237,8 @@ const exportHighlights = (
 
 const jobArgs = z.strictObject({ jobId: documentId() });
 
-export const EXPORT_GATEWAY: GatewayFunctions = {
-  "dataExport:markRunning": gateway.mutation(
+export const EXPORT_PORTS = {
+  markExportRunning: port.mutation(
     z.strictObject({ jobId: documentId(), workflowId: z.string().optional() }),
     (ctx, { jobId, workflowId }, artifactKey: string) => {
       const job = readExportJob(ctx, jobId);
@@ -264,7 +264,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
     }
   ),
 
-  "dataExport:recordExportProgress": gateway.mutation(
+  recordExportProgress: port.mutation(
     z.strictObject({
       jobId: documentId(),
       processedCount: z.number().optional(),
@@ -283,7 +283,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
     }
   ),
 
-  "dataExport:getExportSnapshotPage": gateway.query(
+  getExportSnapshotPage: port.query(
     z.strictObject({
       jobId: documentId(),
       cursor: z.string().nullable(),
@@ -292,28 +292,25 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
     snapshotPage
   ),
 
-  "dataExport:getExportCardsByIds": gateway.query(
-    cardBatch,
-    (ctx, { cardIds, jobId }) => {
-      if (cardIds.length > MAX_EXPORT_CARDS_PER_READ) {
-        throw new Error("Too many cards in one read");
-      }
-      const job = readExportJob(ctx, jobId);
-      if (!job) {
-        return [];
-      }
-      return cardIds.flatMap((cardId) => {
-        const card = readCard(ctx, cardId);
-        return card && card.userId === job.userId && isActiveCard(card)
-          ? [exportCardRow(card)]
-          : [];
-      });
+  getExportCardsByIds: port.query(cardBatch, (ctx, { cardIds, jobId }) => {
+    if (cardIds.length > MAX_EXPORT_CARDS_PER_READ) {
+      throw new Error("Too many cards in one read");
     }
-  ),
+    const job = readExportJob(ctx, jobId);
+    if (!job) {
+      return [];
+    }
+    return cardIds.flatMap((cardId) => {
+      const card = readCard(ctx, cardId);
+      return card && card.userId === job.userId && isActiveCard(card)
+        ? [exportCardRow(card)]
+        : [];
+    });
+  }),
 
-  "dataExport:getExportHighlights": gateway.query(cardBatch, exportHighlights),
+  getExportHighlights: port.query(cardBatch, exportHighlights),
 
-  "dataExport:getExportFolderNames": gateway.query(jobArgs, (ctx, { jobId }) =>
+  getExportFolderNames: port.query(jobArgs, (ctx, { jobId }) =>
     readExportJob(ctx, jobId)
       ? readLiveFolders(ctx).map((folder) => ({
           id: folder._id,
@@ -322,7 +319,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
       : []
   ),
 
-  "dataExport:completeExport": gateway.mutation(
+  completeExport: port.mutation(
     z.strictObject({
       jobId: documentId(),
       artifactKey: z.string(),
@@ -334,7 +331,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
     completeExportJob
   ),
 
-  "dataExport:failExport": gateway.mutation(
+  failExport: port.mutation(
     z.strictObject({
       jobId: documentId(),
       failureClass: z.enum(EXPORT_FAILURE_CLASSES),
@@ -345,7 +342,7 @@ export const EXPORT_GATEWAY: GatewayFunctions = {
     }
   ),
 
-  "dataExport:isCancelRequested": gateway.query(jobArgs, (ctx, { jobId }) => {
+  isCancelRequested: port.query(jobArgs, (ctx, { jobId }) => {
     const job = readExportJob(ctx, jobId);
     return Boolean(
       !job || job.cancelRequested || job.status === EXPORT_STATUS.CANCELED

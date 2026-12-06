@@ -20,19 +20,19 @@ const NO_DECISION = {
   version: 1,
 };
 
-const RECORD = "workflows/steps/classificationMutations:recordClassification";
+const RECORD = "recordClassification";
 
 const classify = async (fields: Record<string, unknown> | null) => {
   const card = fields
     ? ({ _id: "c1", userId: USER_ID, ...fields } as unknown as FakeCard)
     : null;
-  const gateway = createCardGateway(card);
+  const backend = createCardGateway(card);
   const env = testEnv();
   const job: CardJob = {
     cardId: (card?._id ?? "c1") as CardJob["cardId"],
     deps: testDeps(
       env,
-      gateway.binding,
+      backend.binding,
       createFakeOps({ "decide-card-type": { data: NO_DECISION } }).ops
     ),
     env,
@@ -40,8 +40,8 @@ const classify = async (fields: Record<string, unknown> | null) => {
     rev: 0,
   };
   const result = await classifyCard(job);
-  const recorded = gateway.callsTo(RECORD).map((call) => call.args);
-  const writes = gateway.calls
+  const recorded = backend.callsTo(RECORD).map((call) => call.args);
+  const writes = backend.calls
     .filter((call) => call.kind === "mutation")
     .map((call) => call.args);
   return { recorded, result, writes };
@@ -223,7 +223,7 @@ describe("card type review by Clef", () => {
     } = {}
   ) => {
     const card = makeCard({ ...fields, type: fields.type ?? "text" });
-    const gateway = createCardGateway(card);
+    const backend = createCardGateway(card);
     const aiCalls: Record<string, unknown>[] = [];
     const points: AnalyticsEngineDataPoint[] = [];
     const env = testEnv({
@@ -264,13 +264,13 @@ describe("card type review by Clef", () => {
     });
     const job = testJob(
       env,
-      testDeps(env, gateway.binding, (spec) => callFilesOp(env, spec))
+      testDeps(env, backend.binding, (spec) => callFilesOp(env, spec))
     );
     const result = await classifyCard(job);
     if (result.mode !== "completed") {
       throw new Error("expected a completed classification");
     }
-    const recorded = gateway.callsTo(RECORD).map((call) => call.args);
+    const recorded = backend.callsTo(RECORD).map((call) => call.args);
     return { aiCalls, points, recorded, result };
   };
 

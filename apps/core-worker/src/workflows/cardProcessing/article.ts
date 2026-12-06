@@ -1,5 +1,4 @@
 import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import {
   ARTICLE_SUMMARY_INPUT_CHARS,
   ARTICLE_SUMMARY_MIN_WORDS,
@@ -47,8 +46,8 @@ const markStage = (
   status: "completed" | "failed" | "in_progress",
   reason?: ArticleFailureReason
 ) =>
-  job.deps.gateway.mutation(
-    rpc.card.articleText.markArticleStage,
+  job.deps.backend.call(
+    "markArticleStage",
     { cardId: job.cardId, status, ...(reason ? { reason } : {}) },
     guardOf(job)
   );
@@ -104,8 +103,8 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
     return { reason: "archive_missing", status: "failed" };
   }
   if (result.kind === "none") {
-    await job.deps.gateway.mutation(
-      rpc.card.articleText.recordNoArticle,
+    await job.deps.backend.call(
+      "recordNoArticle",
       { cardId: job.cardId, wordCount: result.wordCount },
       guardOf(job)
     );
@@ -159,8 +158,8 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
     });
   }
   const plainText = articlePlainText(result.markdown);
-  await job.deps.gateway.mutation(
-    rpc.card.articleText.saveArticleText,
+  await job.deps.backend.call(
+    "saveArticleText",
     {
       article: {
         imageKeys: images.map((image) => image.key),
@@ -235,8 +234,8 @@ export const summarizeArticle = async (
       if (!generated.aiSummary.trim()) {
         return { reason: "empty", status: "skipped" };
       }
-      await job.deps.gateway.mutation(
-        rpc.card.articleText.saveArticleSummary,
+      await job.deps.backend.call(
+        "saveArticleSummary",
         { aiSummary: generated.aiSummary, cardId: job.cardId },
         guardOf(job)
       );

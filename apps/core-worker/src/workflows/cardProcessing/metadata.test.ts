@@ -97,7 +97,7 @@ const setup = (
         },
       }
     : {};
-  const gateway = createCardGateway(card, handlers);
+  const backend = createCardGateway(card, handlers);
   const fakes = createFakeOps(answers);
   const env = testEnv({
     AI: workersAi as never,
@@ -112,7 +112,7 @@ const setup = (
     spec.op === "generate-text-metadata" || spec.op === "generate-link-metadata"
       ? callFilesOp(env, spec)
       : fakes.ops(spec);
-  const job = testJob(env, testDeps(env, gateway.binding, ops, pinned));
+  const job = testJob(env, testDeps(env, backend.binding, ops, pinned));
   const generateWith = (
     telemetry: WorkflowTelemetry,
     cardType: string,
@@ -120,9 +120,8 @@ const setup = (
   ) => generateCardMetadata(job, telemetry, cardType, options);
   const generate = (cardType: string, options: MetadataOptions = DEFER) =>
     generateWith(createWorkflowTelemetry(env), cardType, options);
-  const saved = () =>
-    gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI").at(-1)?.args;
-  return { card, gateway, fakes, generate, generateWith, saved, siteRequests };
+  const saved = () => backend.callsTo("updateCardAI").at(-1)?.args;
+  return { card, backend, fakes, generate, generateWith, saved, siteRequests };
 };
 
 beforeEach(() => {
@@ -548,7 +547,7 @@ describe("generating metadata", () => {
 
     test("a PDF's text is stored in R2 and its searchable prefix in the backend", async () => {
       const memory = createMemoryBucket();
-      const { gateway, generate } = setup(
+      const { backend, generate } = setup(
         pdfCard,
         {
           inspect: {
@@ -568,12 +567,11 @@ describe("generating metadata", () => {
       expect(memory.objects.get(key as string)).toBe(
         "Kestrel Freight agreed to net 30 days."
       );
-      expect(
-        gateway.callsTo("storage/ownership:registerObject")[0]?.args
-      ).toEqual({ key, userId: USER_ID });
-      expect(
-        gateway.callsTo("card/documentText:saveDocumentText")[0]?.args
-      ).toMatchObject({
+      expect(backend.callsTo("registerObject")[0]?.args).toEqual({
+        key,
+        userId: USER_ID,
+      });
+      expect(backend.callsTo("saveDocumentText")[0]?.args).toMatchObject({
         charCount: 38,
         key,
         text: "Kestrel Freight agreed to net 30 days.",
@@ -585,7 +583,7 @@ describe("generating metadata", () => {
 
     test("a scan's first pages are read for search, the summary and tags, and never stored as its text", async () => {
       const memory = createMemoryBucket();
-      const { gateway, fakes, generate, saved } = setup(
+      const { backend, fakes, generate, saved } = setup(
         pdfCard,
         {
           inspect: { data: { facts: { pageCount: 12 }, text: "" } },
@@ -610,7 +608,7 @@ describe("generating metadata", () => {
       });
       expect(aiPrompts[0]).toContain("Tenant: Dana Reyes");
       expect(memory.objects.size).toBe(0);
-      expect(gateway.callsTo("card/documentText:saveDocumentText")).toEqual([]);
+      expect(backend.callsTo("saveDocumentText")).toEqual([]);
     });
 
     test("on the step's last attempt, a scan that can't be read now is described without it and left unread", async () => {

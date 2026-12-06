@@ -4,14 +4,11 @@ import {
   filesSuccessEnvelope,
   WORKFLOW_INSTANCE_MISSING,
 } from "@teak/files-protocol";
-import {
-  GUARDED_WORKFLOW_RPC_FUNCTIONS,
-  WORKFLOW_RPC_FUNCTIONS,
-} from "@teak/shared/workflows/rpcAllowlist";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Env } from "../env";
 import { coreOps } from "../test/coreOps";
+import { type PortRequest, servePorts } from "../test/fakeCore";
 import {
   doc,
   type Scenario,
@@ -28,8 +25,7 @@ import { type BackgroundEnv, backgroundContext } from "./context";
 import type { CoreBackground, RunEnding } from "./core";
 import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
-import { type GatewayFunctions, gateway, serveGateway } from "./gateway";
-import { GATEWAY_FUNCTIONS } from "./registry";
+import { type Ports, port } from "./ports";
 import { dueVaultSweeps, startVaultSweep } from "./sweeps";
 import { runVaultSweeps } from "./vaultSweeps";
 
@@ -105,13 +101,12 @@ const createCard = async (args: Record<string, unknown>) => {
 
 const outbox = () => documents(world, vault.workflowDispatches);
 
-describe("workflow gateway", () => {
-  const functions: GatewayFunctions = {
-    "test:read": gateway.query(
-      z.strictObject({ id: z.string() }),
-      (ctx, { id }) => ctx.docs.get(vault.cards, id)
+describe("workflow ports", () => {
+  const functions = {
+    read: port.query(z.strictObject({ id: z.string() }), (ctx, { id }) =>
+      ctx.docs.get(vault.cards, id)
     ),
-    "test:title": gateway.mutation(
+    title: port.mutation(
       z.strictObject({ id: z.string(), title: z.string() }),
       (ctx, { id, title }) => {
         ctx.docs.patch(vault.cards, id, { metadataTitle: title });
@@ -119,36 +114,28 @@ describe("workflow gateway", () => {
       },
       { guarded: true }
     ),
-    "test:boom": gateway.mutation(z.strictObject({}), () => {
-      throw new Error("boom");
-    }),
-  };
-  const call = (payload: unknown) =>
-    serveGateway(functions, { background: bg(), write: bg().write }, payload);
+  } satisfies Ports;
+  const call = (request: PortRequest) =>
+    servePorts(functions, { background: bg(), write: bg().write }, request);
 
-  test("refuses unknown functions and bad arguments", async () => {
-    expect(
-      await call({ args: {}, kind: "query", name: "nope:nope" })
-    ).toMatchObject({
+  test("refuses unknown functions, bad arguments and a guarded write without its guard", async () => {
+    expect(await call({ args: {}, name: "nope" })).toMatchObject({
+      error: { message: "Unknown workflow function nope" },
       ok: false,
     });
-    expect(
-      await call({ args: { id: 1 }, kind: "query", name: "test:read" })
-    ).toMatchObject({
+    expect(await call({ args: {}, name: "toString" })).toMatchObject({
+      ok: false,
+    });
+    expect(await call({ args: { id: 1 }, name: "read" })).toMatchObject({
       error: { message: expect.stringContaining("ArgumentValidationError") },
       ok: false,
     });
-  });
-
-  test("serves only allowed workflow RPC functions, each guarded where it must be", () => {
-    for (const name of Object.keys(GATEWAY_FUNCTIONS)) {
-      expect(WORKFLOW_RPC_FUNCTIONS.has(name)).toBe(true);
-    }
-    for (const [name, fn] of Object.entries(GATEWAY_FUNCTIONS)) {
-      if (fn.kind === "mutation" && GUARDED_WORKFLOW_RPC_FUNCTIONS.has(name)) {
-        expect(fn.guarded).toBeTruthy();
-      }
-    }
+    expect(
+      await call({ args: { id: "k1", title: "New" }, name: "title" })
+    ).toMatchObject({
+      error: { message: "title needs the run's guard" },
+      ok: false,
+    });
   });
 });
 

@@ -2,7 +2,7 @@ import type { FilesErrorCode, FilesOpOutcome } from "@teak/files-protocol";
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
 import type { FilesOp } from "../opSpecs";
-import { createWorkflowRpc } from "../workflowRpc";
+import { createBackend } from "../workflows/backend";
 import type {
   CardJob,
   CardProcessingDeps,
@@ -82,27 +82,22 @@ export const createCardGateway = (
       return fn(args, request);
     };
   const base: Record<string, FakeHandler> = {
-    "ai/mutations:updateCardProcessing": write(
-      "updateCardProcessing",
-      (args) => {
-        const stages = Object.fromEntries(
-          Object.entries(
-            args.processingStatus as Record<string, unknown>
-          ).filter(
-            ([stage]) =>
-              !args.onlyIfInProgress ||
-              card?.processingStatus?.[stage]?.status === "in_progress"
-          )
-        );
-        if (args.onlyIfInProgress && Object.keys(stages).length === 0) {
-          return false;
-        }
-        record(stages);
-        merge(card as FakeCard, stages);
-        return true;
+    updateCardProcessing: write("updateCardProcessing", (args) => {
+      const stages = Object.fromEntries(
+        Object.entries(args.processingStatus as Record<string, unknown>).filter(
+          ([stage]) =>
+            !args.onlyIfInProgress ||
+            card?.processingStatus?.[stage]?.status === "in_progress"
+        )
+      );
+      if (args.onlyIfInProgress && Object.keys(stages).length === 0) {
+        return false;
       }
-    ),
-    "card/articleText:markArticleStage": write("markArticleStage", (args) => {
+      record(stages);
+      merge(card as FakeCard, stages);
+      return true;
+    }),
+    markArticleStage: write("markArticleStage", (args) => {
       const stages = {
         article: {
           status: args.status,
@@ -113,7 +108,7 @@ export const createCardGateway = (
       merge(card as FakeCard, stages);
       return true;
     }),
-    "card/articleText:recordNoArticle": write("recordNoArticle", () => {
+    recordNoArticle: write("recordNoArticle", () => {
       const stages = { article: { status: "completed" } };
       record(stages);
       merge(card as FakeCard, stages);
@@ -122,14 +117,11 @@ export const createCardGateway = (
       });
       return true;
     }),
-    "card/articleText:saveArticleSummary": write(
-      "saveArticleSummary",
-      (args) => {
-        Object.assign(card as FakeCard, { aiSummary: args.aiSummary });
-        return true;
-      }
-    ),
-    "card/articleText:saveArticleText": write("saveArticleText", (args) => {
+    saveArticleSummary: write("saveArticleSummary", (args) => {
+      Object.assign(card as FakeCard, { aiSummary: args.aiSummary });
+      return true;
+    }),
+    saveArticleText: write("saveArticleText", (args) => {
       const stages = { article: { status: "completed" } };
       record(stages);
       merge(card as FakeCard, stages);
@@ -147,30 +139,26 @@ export const createCardGateway = (
       });
       return true;
     }),
-    "card/documentText:saveDocumentText": write("saveDocumentText", (args) => {
+    saveDocumentText: write("saveDocumentText", (args) => {
       Object.assign(card as FakeCard, {
         documentTextKey: args.key,
         hasExtractedText: true,
       });
       return true;
     }),
-    "card/processingRpc:getCardForProcessing": () =>
-      card ? { card, keyPrefix: "" } : null,
-    "card/processingRpc:markStagesInProgress": write(
-      "markStagesInProgress",
-      (args) => {
-        const stages = Object.fromEntries(
-          (args.stages as string[]).map((stage) => [
-            stage,
-            { status: "in_progress" },
-          ])
-        );
-        record(stages);
-        merge(card as FakeCard, stages);
-        return true;
-      }
-    ),
-    "linkMetadata:getCardForLinkFetch": () =>
+    getCardForProcessing: () => (card ? { card, keyPrefix: "" } : null),
+    markStagesInProgress: write("markStagesInProgress", (args) => {
+      const stages = Object.fromEntries(
+        (args.stages as string[]).map((stage) => [
+          stage,
+          { status: "in_progress" },
+        ])
+      );
+      record(stages);
+      merge(card as FakeCard, stages);
+      return true;
+    }),
+    getCardForLinkFetch: () =>
       card
         ? {
             keyPrefix: "",
@@ -182,7 +170,7 @@ export const createCardGateway = (
             userId: card.userId,
           }
         : null,
-    "linkMetadata:getCardForScreenshot": () =>
+    getCardForScreenshot: () =>
       card
         ? {
             ...((card.pageArchive as { kind?: string } | undefined)?.kind ===
@@ -204,7 +192,7 @@ export const createCardGateway = (
             userId: card.userId,
           }
         : null,
-    "linkMetadata:updateCardMetadata": write("updateCardMetadata", (args) => {
+    updateCardMetadata: write("updateCardMetadata", (args) => {
       const previous = (
         (card as FakeCard).metadata as
           | { linkPreview?: { status?: string } }
@@ -227,192 +215,149 @@ export const createCardGateway = (
       });
       return null;
     }),
-    "linkMetadata:updateCardScreenshot": write(
-      "updateCardScreenshot",
-      (args) => {
-        const metadata = (card as FakeCard).metadata as
-          | { linkPreview?: object }
-          | undefined;
-        Object.assign(card as FakeCard, {
-          metadata: {
-            ...metadata,
-            linkPreview: {
-              ...metadata?.linkPreview,
-              screenshotStorageKey: args.screenshotStorageKey,
-            },
+    updateCardScreenshot: write("updateCardScreenshot", (args) => {
+      const metadata = (card as FakeCard).metadata as
+        | { linkPreview?: object }
+        | undefined;
+      Object.assign(card as FakeCard, {
+        metadata: {
+          ...metadata,
+          linkPreview: {
+            ...metadata?.linkPreview,
+            screenshotStorageKey: args.screenshotStorageKey,
           },
-        });
-        return null;
-      }
-    ),
-    "linkMetadata:updateCardPreviewImage": write(
-      "updateCardPreviewImage",
-      (args) => {
-        const metadata = (card as FakeCard).metadata as
-          | {
-              linkPreview?: {
-                imageStorageKey?: string;
-                imageUrl?: string;
-                status?: string;
-              };
-            }
-          | undefined;
-        const preview = metadata?.linkPreview;
-        if (
-          preview?.status !== "success" ||
-          preview.imageUrl !== args.imageUrl ||
-          preview.imageStorageKey
-        ) {
-          return false;
-        }
-        const { cardId: _cardId, imageUrl: _imageUrl, ...image } = args;
-        Object.assign(card as FakeCard, {
-          metadata: { ...metadata, linkPreview: { ...preview, ...image } },
-        });
-        return true;
-      }
-    ),
-    "storage/ownership:registerObject": write("registerObject", () => true),
-    "workflows/steps/archive/mutations:markPageArchiveStage": write(
-      "markPageArchiveStage",
-      (args) => {
-        const stages = {
-          archive: {
-            status: args.status,
-            ...(args.reason ? { error: args.reason } : {}),
-          },
-        };
-        record(stages);
-        merge(card as FakeCard, stages);
-        return true;
-      }
-    ),
-    "workflows/steps/archive/mutations:recordPageArchive": write(
-      "recordPageArchive",
-      (args) => {
-        const stages = { archive: { status: "completed" } };
-        record(stages);
-        merge(card as FakeCard, stages);
-        const target = card as FakeCard;
-        target.pageArchive = args.archive;
-        if (
-          args.snapshotKey !== undefined &&
-          target.pendingPageSnapshotKey === args.snapshotKey
-        ) {
-          target.pendingPageSnapshotKey = undefined;
-          target.pendingPageSnapshotAt = undefined;
-        }
-        return true;
-      }
-    ),
-    "workflowDispatch:complete": () => null,
-    "workflows/aiMetadata/mutations:updateCardAI": write(
-      "updateCardAI",
-      (args) => {
-        const { cardId: _cardId, processingStatus, ...fields } = args;
-        record(processingStatus as Record<string, unknown>);
-        merge(card as FakeCard, processingStatus as Record<string, unknown>);
-        Object.assign(card as FakeCard, fields);
-        // The backend keeps the transcript in its text rows and its length on the card.
-        if (typeof fields.aiTranscript === "string") {
-          Object.assign(card as FakeCard, {
-            aiTranscriptCharCount: fields.aiTranscript.length,
-          });
-        }
-        return true;
-      }
-    ),
-    "workflows/aiMetadata/mutations:updateCardColors": write(
-      "updateCardColors",
-      (args) => {
-        Object.assign(card as FakeCard, { colors: args.colors });
-        return null;
-      }
-    ),
-    "workflows/steps/categorization/mutations:updateCategorization": write(
-      "updateCategorization",
-      (args) => {
-        record({ categorize: { status: "completed" } });
-        merge(card as FakeCard, { categorize: { status: "completed" } });
-        Object.assign(card as FakeCard, {
-          metadata: {
-            ...((card as FakeCard).metadata as object),
-            linkCategory: args.metadata,
-          },
-        });
-        return null;
-      }
-    ),
-    "workflows/steps/classificationMutations:recordClassification": write(
-      "recordClassification",
-      (args) => {
-        const stages: Record<string, unknown> = {
-          classify: { confidence: args.confidence, status: "completed" },
-        };
-        if (typeof args.type === "string") {
-          (card as FakeCard).type = args.type;
-          stages.categorize = {
-            status: args.type === "link" ? "pending" : "completed",
-          };
-          stages.metadata = { status: "pending" };
-          stages.renderables = {
-            status: ["image", "video", "document"].includes(args.type)
-              ? "pending"
-              : "completed",
-          };
-          if (args.type === "link") {
-            (card as FakeCard).metadataStatus = "pending";
+        },
+      });
+      return null;
+    }),
+    updateCardPreviewImage: write("updateCardPreviewImage", (args) => {
+      const metadata = (card as FakeCard).metadata as
+        | {
+            linkPreview?: {
+              imageStorageKey?: string;
+              imageUrl?: string;
+              status?: string;
+            };
           }
-        }
-        record(stages);
-        merge(card as FakeCard, stages);
-        return null;
+        | undefined;
+      const preview = metadata?.linkPreview;
+      if (
+        preview?.status !== "success" ||
+        preview.imageUrl !== args.imageUrl ||
+        preview.imageStorageKey
+      ) {
+        return false;
       }
-    ),
-    "workflows/steps/podcast/mutations:takePodcastTranscriptSlot": () => true,
-    "workflows/steps/podcast/mutations:trackPodcastAudio": write(
-      "trackPodcastAudio",
-      (args) => {
-        const keys = (
-          ((card as FakeCard).workflowArtifactKeys as string[] | undefined) ??
-          []
-        ).filter((key) => key !== args.key);
-        (card as FakeCard).workflowArtifactKeys = args.stored
-          ? [...keys, args.key as string]
-          : keys;
-        return true;
+      const { cardId: _cardId, imageUrl: _imageUrl, ...image } = args;
+      Object.assign(card as FakeCard, {
+        metadata: { ...metadata, linkPreview: { ...preview, ...image } },
+      });
+      return true;
+    }),
+    registerObject: write("registerObject", () => true),
+    markPageArchiveStage: write("markPageArchiveStage", (args) => {
+      const stages = {
+        archive: {
+          status: args.status,
+          ...(args.reason ? { error: args.reason } : {}),
+        },
+      };
+      record(stages);
+      merge(card as FakeCard, stages);
+      return true;
+    }),
+    recordPageArchive: write("recordPageArchive", (args) => {
+      const stages = { archive: { status: "completed" } };
+      record(stages);
+      merge(card as FakeCard, stages);
+      const target = card as FakeCard;
+      target.pageArchive = args.archive;
+      if (
+        args.snapshotKey !== undefined &&
+        target.pendingPageSnapshotKey === args.snapshotKey
+      ) {
+        target.pendingPageSnapshotKey = undefined;
+        target.pendingPageSnapshotAt = undefined;
       }
-    ),
-    "workflows/steps/renderables/mutations:markCardRenderablesFailed": write(
-      "markCardRenderablesFailed",
-      (args) => {
-        const stages = {
-          renderables: { error: args.error, status: "failed" },
+      return true;
+    }),
+    completeDispatch: () => null,
+    updateCardAI: write("updateCardAI", (args) => {
+      const { cardId: _cardId, processingStatus, ...fields } = args;
+      record(processingStatus as Record<string, unknown>);
+      merge(card as FakeCard, processingStatus as Record<string, unknown>);
+      Object.assign(card as FakeCard, fields);
+      // The backend keeps the transcript in its text rows and its length on the card.
+      if (typeof fields.aiTranscript === "string") {
+        Object.assign(card as FakeCard, {
+          aiTranscriptCharCount: fields.aiTranscript.length,
+        });
+      }
+      return true;
+    }),
+    updateCardColors: write("updateCardColors", (args) => {
+      Object.assign(card as FakeCard, { colors: args.colors });
+      return null;
+    }),
+    updateCategorization: write("updateCategorization", (args) => {
+      record({ categorize: { status: "completed" } });
+      merge(card as FakeCard, { categorize: { status: "completed" } });
+      Object.assign(card as FakeCard, {
+        metadata: {
+          ...((card as FakeCard).metadata as object),
+          linkCategory: args.metadata,
+        },
+      });
+      return null;
+    }),
+    recordClassification: write("recordClassification", (args) => {
+      const stages: Record<string, unknown> = {
+        classify: { confidence: args.confidence, status: "completed" },
+      };
+      if (typeof args.type === "string") {
+        (card as FakeCard).type = args.type;
+        stages.categorize = {
+          status: args.type === "link" ? "pending" : "completed",
         };
-        record(stages);
-        merge(card as FakeCard, stages);
-        return null;
+        stages.metadata = { status: "pending" };
+        stages.renderables = {
+          status: ["image", "video", "document"].includes(args.type)
+            ? "pending"
+            : "completed",
+        };
+        if (args.type === "link") {
+          (card as FakeCard).metadataStatus = "pending";
+        }
       }
-    ),
-    "workflows/steps/renderables/mutations:updateCardFileMetadata": write(
-      "updateCardFileMetadata",
-      () => null
-    ),
-    "workflows/steps/renderables/mutations:updateCardFilePreview": write(
-      "updateCardFilePreview",
-      () => null
-    ),
-    "workflows/steps/renderables/mutations:updateCardMediaFacts": write(
-      "updateCardMediaFacts",
-      () => null
-    ),
-    "workflows/steps/renderables/mutations:updateCardThumbnail": write(
-      "updateCardThumbnail",
-      (args) => {
-        Object.assign(card as FakeCard, { thumbnailKey: args.thumbnailKey });
-        return null;
-      }
-    ),
+      record(stages);
+      merge(card as FakeCard, stages);
+      return null;
+    }),
+    takePodcastTranscriptSlot: () => true,
+    trackPodcastAudio: write("trackPodcastAudio", (args) => {
+      const keys = (
+        ((card as FakeCard).workflowArtifactKeys as string[] | undefined) ?? []
+      ).filter((key) => key !== args.key);
+      (card as FakeCard).workflowArtifactKeys = args.stored
+        ? [...keys, args.key as string]
+        : keys;
+      return true;
+    }),
+    markCardRenderablesFailed: write("markCardRenderablesFailed", (args) => {
+      const stages = {
+        renderables: { error: args.error, status: "failed" },
+      };
+      record(stages);
+      merge(card as FakeCard, stages);
+      return null;
+    }),
+    updateCardFileMetadata: write("updateCardFileMetadata", () => null),
+    updateCardFilePreview: write("updateCardFilePreview", () => null),
+    updateCardMediaFacts: write("updateCardMediaFacts", () => null),
+    updateCardThumbnail: write("updateCardThumbnail", (args) => {
+      Object.assign(card as FakeCard, { thumbnailKey: args.thumbnailKey });
+      return null;
+    }),
   };
   const fake = createFakeGateway({ ...base, ...handlers });
   return { ...fake, stageWrites };
@@ -514,15 +459,12 @@ export const testDeps = (
   ops: OpCaller,
   extra: Partial<CardProcessingDeps> = {}
 ): CardProcessingDeps => {
-  const gateway =
-    extra.gateway ??
-    createWorkflowRpc(
-      { USER_VAULT: fakeVaults(binding.call) },
-      { vault: TEST_VAULT }
-    );
+  const backend =
+    extra.backend ??
+    createBackend({ USER_VAULT: fakeVaults(binding) }, { vault: TEST_VAULT });
   return {
     aiGate: createAiGateReader(env),
-    gateway,
+    backend,
     filesOp: ops,
     ...noNetwork,
     ...extra,

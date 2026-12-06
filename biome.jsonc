@@ -201,8 +201,7 @@
       "includes": [
         "packages/shared/appFunctions.ts",
         "packages/shared/appTypes.ts",
-        "packages/shared/model.ts",
-        "packages/shared/rpcFunctions.ts"
+        "packages/shared/model.ts"
       ],
       "linter": {
         "rules": {

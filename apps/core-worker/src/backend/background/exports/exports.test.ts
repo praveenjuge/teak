@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { backgroundFor, fakeCore, gatewayCall } from "../../test/fakeCore";
+import { backgroundFor, fakeCore, portCall } from "../../test/fakeCore";
 import {
   doc,
   type Scenario,
@@ -30,11 +30,8 @@ beforeEach(async () => {
   await world.put("users", [userDoc()]);
 });
 
-const call = (
-  kind: "mutation" | "query",
-  name: string,
-  args: Record<string, unknown>
-) => gatewayCall(world, core, kind, name, args);
+const call = (name: string, args: Record<string, unknown>) =>
+  portCall(world, core, name, args);
 
 const jobs = () => documents(world, vault.exportJobs);
 const outbox = () => documents(world, vault.workflowDispatches);
@@ -58,13 +55,11 @@ describe("the export Workflow's calls", () => {
       failureClass: "canceled",
       cancelRequested: true,
     });
-    expect(await call("query", "dataExport:isCancelRequested", { jobId })).toBe(
-      true
-    );
-    expect(await call("mutation", "dataExport:markRunning", { jobId })).toEqual(
-      { canceled: true }
-    );
-    await call("mutation", "dataExport:completeExport", {
+    expect(await call("isCancelRequested", { jobId })).toBe(true);
+    expect(await call("markExportRunning", { jobId })).toEqual({
+      canceled: true,
+    });
+    await call("completeExport", {
       jobId,
       artifactKey: "exports/abc/late.zip",
       artifactBytes: 1,
@@ -92,7 +87,7 @@ describe("the export Workflow's calls", () => {
     await start();
     const jobId = jobs()[0]?._id as string;
     await flushOutbox(backgroundFor(world, core));
-    await call("mutation", "workflowDispatch:complete", {
+    await call("completeDispatch", {
       instanceId: `export-${jobId}`,
       status: "errored",
       error: "boom",
@@ -111,7 +106,7 @@ describe("the export Workflow's calls", () => {
       }),
     ]);
     const running = jobs().find((job) => job.status === "running");
-    await call("mutation", "dataExport:failExport", {
+    await call("failExport", {
       jobId: running?._id,
       failureClass: "cap_exceeded",
     });
@@ -152,7 +147,7 @@ describe("POST /v1/exports", () => {
       job: started.body.job,
     });
 
-    await call("mutation", "dataExport:completeExport", {
+    await call("completeExport", {
       jobId,
       artifactKey: "exports/abc/done.zip",
       artifactBytes: 1,

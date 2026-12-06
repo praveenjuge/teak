@@ -26,8 +26,8 @@ const setup = (answer: OpAnswer) => {
     "generate-text-metadata": answer,
   });
   const env = testEnv({ POSTHOG_PROJECT_TOKEN: "phc_test" });
-  const gateway = createCardGateway(makeCard());
-  const job = testJob(env, testDeps(env, gateway.binding, fakes.ops));
+  const backend = createCardGateway(makeCard());
+  const job = testJob(env, testDeps(env, backend.binding, fakes.ops));
   const events: Record<string, unknown>[] = [];
   const telemetry = createWorkflowTelemetry(env, {
     fetch: ((_url: RequestInfo | URL, init?: RequestInit) => {

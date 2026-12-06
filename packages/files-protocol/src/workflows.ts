@@ -1,5 +1,3 @@
-export type WorkflowRpcKind = "action" | "mutation" | "query";
-
 /**
  * A card-processing write only lands while the card is still on the
  * processing revision the workflow started for. Editing a card bumps the
@@ -10,17 +8,8 @@ export interface WorkflowRpcGuard {
   rev: number;
 }
 
-export interface WorkflowRpcRequest {
-  /** Wire JSON (`toWireJson` in @teak/shared/wireValue) of the arguments. */
-  args: unknown;
-  guard?: WorkflowRpcGuard;
-  kind: WorkflowRpcKind;
-  /** `path/to/module:export`, a name in `@teak/shared/appApi`. */
-  name: string;
-}
-
 /**
- * Why teak-api refused a guarded write: the card is gone, or a newer run
+ * Why the vault refused a guarded write: the card is gone, or a newer run
  * replaced this one. Another try can't land either.
  */
 export const WORKFLOW_RPC_ERROR_CODES = [
@@ -34,139 +23,6 @@ export const isWorkflowRpcErrorCode = (
 ): value is WorkflowRpcErrorCode =>
   typeof value === "string" &&
   (WORKFLOW_RPC_ERROR_CODES as readonly string[]).includes(value);
-
-export type WorkflowRpcResponse =
-  | { ok: true; value: unknown }
-  | {
-      /**
-       * An `AppError`'s code: a `WorkflowRpcErrorCode` or the function's
-       * own. In a batch, `index` names the op that failed.
-       */
-      error: { code?: string; data?: unknown; index?: number; message: string };
-      ok: false;
-    };
-
-const RPC_KINDS = new Set<string>(["action", "mutation", "query"]);
-const FUNCTION_NAME = /^[A-Za-z0-9_/.-]{1,200}:[A-Za-z0-9_]{1,100}$/u;
-
-export const parseWorkflowRpcRequest = (
-  value: unknown
-): WorkflowRpcRequest | null => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return null;
-  }
-  const { args, guard, kind, name } = value as Record<string, unknown>;
-  if (
-    typeof kind !== "string" ||
-    !RPC_KINDS.has(kind) ||
-    typeof name !== "string" ||
-    !FUNCTION_NAME.test(name) ||
-    args === undefined
-  ) {
-    return null;
-  }
-  if (guard !== undefined) {
-    if (!guard || typeof guard !== "object" || Array.isArray(guard)) {
-      return null;
-    }
-    const { cardId, rev } = guard as Record<string, unknown>;
-    if (
-      kind !== "mutation" ||
-      typeof cardId !== "string" ||
-      !cardId ||
-      typeof rev !== "number" ||
-      !Number.isSafeInteger(rev) ||
-      rev < 0
-    ) {
-      return null;
-    }
-    return {
-      args,
-      guard: { cardId, rev },
-      kind: kind as WorkflowRpcKind,
-      name,
-    };
-  }
-  return { args, kind: kind as WorkflowRpcKind, name };
-};
-
-/** One query or mutation in a batch. */
-export interface WorkflowRpcBatchOp {
-  /** Wire JSON (`toWireJson` in @teak/shared/wireValue) of the arguments. */
-  args: unknown;
-  kind: "mutation" | "query";
-  /** `path/to/module:export`, a name in `@teak/shared/appApi`. */
-  name: string;
-}
-
-/**
- * Several queries and mutations in one call: teak-api runs them in
- * order in one transaction (a mutation when any op writes or a guard is
- * given, else a query), checking the guard once before the first. One that
- * fails rolls the earlier writes back and refuses the whole batch, naming its
- * index. The value is an array with each op's result.
- */
-export interface WorkflowRpcBatchRequest {
-  guard?: WorkflowRpcGuard;
-  kind: "batch";
-  ops: WorkflowRpcBatchOp[];
-}
-
-export const WORKFLOW_RPC_MAX_BATCH_OPS = 16;
-
-const parseGuard = (guard: unknown): WorkflowRpcGuard | null => {
-  if (!guard || typeof guard !== "object" || Array.isArray(guard)) {
-    return null;
-  }
-  const { cardId, rev } = guard as Record<string, unknown>;
-  return typeof cardId === "string" &&
-    cardId &&
-    typeof rev === "number" &&
-    Number.isSafeInteger(rev) &&
-    rev >= 0
-    ? { cardId, rev }
-    : null;
-};
-
-export const parseWorkflowRpcBatchRequest = (
-  value: unknown
-): WorkflowRpcBatchRequest | null => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return null;
-  }
-  const { guard, kind, ops } = value as Record<string, unknown>;
-  if (
-    kind !== "batch" ||
-    !Array.isArray(ops) ||
-    ops.length === 0 ||
-    ops.length > WORKFLOW_RPC_MAX_BATCH_OPS
-  ) {
-    return null;
-  }
-  const parsedOps: WorkflowRpcBatchOp[] = [];
-  for (const op of ops) {
-    if (!op || typeof op !== "object" || Array.isArray(op)) {
-      return null;
-    }
-    const { args, kind: opKind, name } = op as Record<string, unknown>;
-    if (
-      (opKind !== "query" && opKind !== "mutation") ||
-      typeof name !== "string" ||
-      !FUNCTION_NAME.test(name) ||
-      args === undefined
-    ) {
-      return null;
-    }
-    parsedOps.push({ args, kind: opKind, name });
-  }
-  if (guard === undefined) {
-    return { kind: "batch", ops: parsedOps };
-  }
-  const parsedGuard = parseGuard(guard);
-  return parsedGuard
-    ? { guard: parsedGuard, kind: "batch", ops: parsedOps }
-    : null;
-};
 
 export const WORKFLOW_NAMES = ["card-processing", "export", "import"] as const;
 export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
@@ -242,7 +98,7 @@ export const DISPATCH_ITEM_TYPES = [
 
 /**
  * Where a run reads and writes: the account's vault (its Teak user ID),
- * through teak-api's `WorkflowGateway` over a service binding.
+ * through the vault's Durable Object RPC (`UserVault.workflowCall`).
  */
 export interface WorkflowOriginParams {
   vault: string;

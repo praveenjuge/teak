@@ -6,7 +6,7 @@ import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import { autoFileCard } from "../../writes/folders/autoFile";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import { storeCardTranscript } from "./textContents";
 import { color, processingStatusObject } from "./validators";
 
@@ -16,8 +16,8 @@ import { color, processingStatusObject } from "./validators";
 
 type CardDoc = Doc<"cards">;
 
-export const AI_METADATA_GATEWAY: GatewayFunctions = {
-  "workflows/aiMetadata/mutations:updateCardAI": gateway.mutation(
+export const AI_METADATA_PORTS = {
+  updateCardAI: port.mutation(
     z.strictObject({
       cardId: documentId(),
       aiTags: z.array(z.string()).optional(),
@@ -91,7 +91,7 @@ export const AI_METADATA_GATEWAY: GatewayFunctions = {
     { guarded: true }
   ),
 
-  "workflows/aiMetadata/mutations:updateCardColors": gateway.mutation(
+  updateCardColors: port.mutation(
     z.strictObject({
       cardId: documentId(),
       colors: z.array(color).optional(),

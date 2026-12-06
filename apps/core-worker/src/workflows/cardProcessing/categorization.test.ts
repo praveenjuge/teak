@@ -64,8 +64,8 @@ const categorize = (
         ...fields,
       })
     : null;
-  const gateway = createCardGateway(card, {
-    "workflows/steps/categorization/mutations:takeArxivSlot": () =>
+  const backend = createCardGateway(card, {
+    takeArxivSlot: () =>
       options.arxivSlot === undefined ? { retryAfter: 0 } : options.arxivSlot,
   });
   const fakes = createFakeOps(answers);
@@ -86,14 +86,14 @@ const categorize = (
     : {};
   const run = () =>
     categorizeLink({
-      ...testJob(env, testDeps(env, gateway.binding, fakes.ops, network)),
+      ...testJob(env, testDeps(env, backend.binding, fakes.ops, network)),
       ...(options.refresh ? { refresh: true } : {}),
     });
   const saved = () =>
-    gateway
-      .callsTo("workflows/steps/categorization/mutations:updateCategorization")
-      .at(-1)?.args.metadata as LinkCategoryMetadata | undefined;
-  return { card, gateway, fakes, run, saved, siteRequests };
+    backend.callsTo("updateCategorization").at(-1)?.args.metadata as
+      | LinkCategoryMetadata
+      | undefined;
+  return { card, backend, fakes, run, saved, siteRequests };
 };
 
 const json = (body: unknown) => Response.json(body);
@@ -198,7 +198,7 @@ describe("categorization", () => {
         });
 
       test("adds Wikipedia's facts and stores its lead image for a page with none", async () => {
-        const { gateway, fakes, run, saved, siteRequests } = categorize(
+        const { backend, fakes, run, saved, siteRequests } = categorize(
           {
             metadata: { linkPreview: { status: "success", title: "Leaf" } },
             url: WIKIPEDIA_ARTICLE,
@@ -232,11 +232,7 @@ describe("categorization", () => {
           (call) => call.op === "store-remote-asset"
         );
         expect(store?.params).toMatchObject({ kind: "image", url: LEAD_IMAGE });
-        const write = gateway
-          .callsTo(
-            "workflows/steps/categorization/mutations:updateCategorization"
-          )
-          .at(-1)?.args;
+        const write = backend.callsTo("updateCategorization").at(-1)?.args;
         expect(write?.previewImage).toMatchObject({
           imageHeight: 600,
           imageWidth: 800,
@@ -244,7 +240,7 @@ describe("categorization", () => {
       });
 
       test("never replaces the page's own image", async () => {
-        const { gateway, fakes, run } = categorize(
+        const { backend, fakes, run } = categorize(
           {
             metadata: {
               linkPreview: {
@@ -263,11 +259,7 @@ describe("categorization", () => {
 
         expect(fakes.opsCalled()).not.toContain("store-remote-asset");
         expect(
-          gateway
-            .callsTo(
-              "workflows/steps/categorization/mutations:updateCategorization"
-            )
-            .at(-1)?.args.previewImage
+          backend.callsTo("updateCategorization").at(-1)?.args.previewImage
         ).toBeUndefined();
       });
     });
@@ -375,7 +367,7 @@ describe("categorization", () => {
         structured: { "@type": "Article", headline: "Keep ".repeat(300) },
         structuredMeta: { fetchedAt: 120 },
       };
-      const { gateway, run, saved } = categorize(
+      const { backend, run, saved } = categorize(
         {
           metadata: {
             linkCategory: {
@@ -414,9 +406,7 @@ describe("categorization", () => {
         rawStructuredFetchedAt: 120,
       });
       expect(saved()).not.toHaveProperty("raw");
-      expect(
-        gateway.callsTo("storage/ownership:registerObject")[0]
-      ).toMatchObject({
+      expect(backend.callsTo("registerObject")[0]).toMatchObject({
         args: { key, userId: USER_ID },
         guard: { cardId: CARD_ID, rev: 1 },
       });

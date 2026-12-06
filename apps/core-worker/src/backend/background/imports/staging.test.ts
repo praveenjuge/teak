@@ -29,7 +29,7 @@ describe("the Workflow's gateway calls", () => {
   test("source pages are counted in order, and a replay changes nothing", async () => {
     const jobId = await stagedJob();
     const page = (page: number, cursor: number, nextCursor: number | null) =>
-      call("mutation", "import/staging:recordPage", {
+      call("recordImportPage", {
         jobId,
         page,
         cursor,
@@ -72,7 +72,7 @@ describe("the Workflow's gateway calls", () => {
       failureReason: "Bad link",
     });
     const record = () =>
-      call("mutation", "import/staging:recordFailures", {
+      call("recordImportFailures", {
         jobId,
         items: [failure(4), failure(1), failure(2)],
       });
@@ -88,7 +88,7 @@ describe("the Workflow's gateway calls", () => {
     expect(items()[0]?.highlights).toBeUndefined();
 
     const read = (cursor: string | null) =>
-      call("query", "dataImport:getFailureReportRows", {
+      call("getFailureReportRows", {
         jobId,
         cursor,
         limit: 2,
@@ -117,7 +117,7 @@ describe("the Workflow's gateway calls", () => {
       })
     );
     const result = value(
-      await call("mutation", "import/staging:createBatch", {
+      await call("createImportBatch", {
         jobId,
         from: { part: 1, offset: 0 },
         part: 1,
@@ -149,7 +149,7 @@ describe("the Workflow's gateway calls", () => {
       }),
     ]);
     const result = value(
-      await call("mutation", "import/staging:createBatch", {
+      await call("createImportBatch", {
         jobId,
         from: { part: 1, offset: 0 },
         part: 2,
@@ -189,7 +189,7 @@ describe("the Workflow's gateway calls", () => {
     });
     expect(
       value(
-        await call("mutation", "dataImport:finishJob", {
+        await call("finishImportJob", {
           jobId,
           status: "failed",
           failureClass: "Bad file",

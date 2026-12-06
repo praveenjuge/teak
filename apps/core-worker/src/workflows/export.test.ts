@@ -85,22 +85,22 @@ const exportBackend = (
     };
   };
   const handlers: Record<string, FakeHandler> = {
-    "dataExport:completeExport": (args) => {
+    completeExport: (args) => {
       Object.assign(job, args, { status: "ready" });
       return null;
     },
-    "dataExport:failExport": ({ failureClass }) => {
+    failExport: ({ failureClass }) => {
       job.status = failureClass === "canceled" ? "canceled" : "failed";
       job.failureClass = failureClass;
       return null;
     },
-    "dataExport:getExportCardsByIds": ({ cardIds }) =>
+    getExportCardsByIds: ({ cardIds }) =>
       (cardIds as string[]).flatMap((id) => {
         const found = active(id);
         return found ? [found] : [];
       }),
-    "dataExport:getExportFolderNames": () => options.folders ?? [],
-    "dataExport:getExportHighlights": ({ cardIds }) => {
+    getExportFolderNames: () => options.folders ?? [],
+    getExportHighlights: ({ cardIds }) => {
       const [first] = cardIds as string[];
       const highlights = first ? options.highlights?.[first] : undefined;
       return {
@@ -108,26 +108,26 @@ const exportBackend = (
         read: first ? 1 : 0,
       };
     },
-    "dataExport:getExportSnapshotPage": ({ cursor, numItems }) => {
+    getExportSnapshotPage: ({ cursor, numItems }) => {
       const { page, ...rest } = pageOf(cursor, numItems);
       return { ...rest, cardIds: page.map((entry) => entry._id) };
     },
-    "dataExport:isCancelRequested": () => job.cancelRequested,
-    "dataExport:markRunning": () => {
+    isCancelRequested: () => job.cancelRequested,
+    markExportRunning: () => {
       if (job.cancelRequested) {
         return { canceled: true };
       }
       job.status = "running";
       return { artifactKey: ARTIFACT_KEY, canceled: false };
     },
-    "dataExport:recordExportProgress": ({ processedCount, stage }) => {
+    recordExportProgress: ({ processedCount, stage }) => {
       Object.assign(job, {
         ...(processedCount === undefined ? {} : { processedCount }),
         ...(stage === undefined ? {} : { stage }),
       });
       return null;
     },
-    "storage/ownership:registerObject": ({ key }) => {
+    registerObject: ({ key }) => {
       owned.push(key as string);
       return true;
     },
@@ -162,7 +162,7 @@ describe("runExport", () => {
     const backend = exportBackend([card("c1")]);
     const test = setup(backend, {
       handlers: {
-        "dataExport:getExportSnapshotPage": () => ({
+        getExportSnapshotPage: () => ({
           addedBytes: 0,
           cardIds: Array.from({ length: 10_001 }, (_, index) => `c${index}`),
           cursor: null,
@@ -171,7 +171,7 @@ describe("runExport", () => {
       },
     });
 
-    expect(await runExport(test.run, { gateway: test.gateway })).toEqual({
+    expect(await runExport(test.run, { backend: test.backend })).toEqual({
       status: "failed",
     });
 
@@ -214,7 +214,7 @@ describe("runExport", () => {
       test.bucket.objects.set("users/u1/cards/c5/file/photo one.png", {
         bytes: makePng(2, 2),
       });
-      await runExport(test.run, { gateway: test.gateway });
+      await runExport(test.run, { backend: test.backend });
       return {
         artifact: test.bucket.storedBytes(ARTIFACT_KEY) as Uint8Array,
         job: backend.job,
@@ -252,7 +252,7 @@ describe("runExport", () => {
 
     expect(
       await runExport(test.run, {
-        gateway: test.gateway,
+        backend: test.backend,
         ops: async (spec) => {
           const outcome = await callFilesOp(test.env, spec);
           if (spec.op === "build-export") {

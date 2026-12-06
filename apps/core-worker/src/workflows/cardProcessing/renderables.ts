@@ -3,12 +3,11 @@ import type {
   FilesPdfThumbnailResult,
   FilesVideoFrameResult,
 } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { stageCompleted, stageFailed } from "@teak/shared/processingStatus";
 import { errorMessage } from "../../errors";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "../../opSpecs";
-import { batchOp, isWorkflowRpcUnavailable } from "../../workflowRpc";
+import { isBackendUnavailable, op } from "../backend";
 import { isRetryableFilesError } from "../filesOps";
 import {
   type CardJob,
@@ -57,8 +56,8 @@ interface PartResult {
 }
 
 const updateColors = (job: CardJob, palette: string[]) =>
-  job.deps.gateway.mutation(
-    rpc.workflows.aiMetadata.mutations.updateCardColors,
+  job.deps.backend.call(
+    "updateCardColors",
     { cardId: job.cardId, colors: palette.map((hex) => ({ hex })) },
     guardOf(job)
   );
@@ -92,26 +91,20 @@ const analyzeImage = async (
     const withColors =
       outcome.data.palette.length > 0 &&
       !hasKnownTinyImageDimensions(outcome.data);
-    await job.deps.gateway.batch(
+    await job.deps.backend.batch(
       [
-        batchOp.mutation(
-          rpc.workflows.steps.renderables.mutations.updateCardFileMetadata,
-          {
-            cardId: job.cardId,
-            height: outcome.data.height,
-            width: outcome.data.width,
-            ...(outcome.data.exif ? { exif: outcome.data.exif } : {}),
-          }
-        ),
+        op("updateCardFileMetadata", {
+          cardId: job.cardId,
+          height: outcome.data.height,
+          width: outcome.data.width,
+          ...(outcome.data.exif ? { exif: outcome.data.exif } : {}),
+        }),
         ...(withColors
           ? [
-              batchOp.mutation(
-                rpc.workflows.aiMetadata.mutations.updateCardColors,
-                {
-                  cardId: job.cardId,
-                  colors: outcome.data.palette.map((hex) => ({ hex })),
-                }
-              ),
+              op("updateCardColors", {
+                cardId: job.cardId,
+                colors: outcome.data.palette.map((hex) => ({ hex })),
+              }),
             ]
           : []),
       ],
@@ -120,13 +113,12 @@ const analyzeImage = async (
     return { generated: false, success: true };
   } catch (error) {
     rethrowStale(error);
-    // An R2 or Images hiccup, or a gateway call that never arrived, says
+    // An R2 or Images hiccup, or a backend call that never arrived, says
     // nothing about the image: the step retries it rather than fail the stage.
     return {
       error: "files_worker_image_analysis_failed",
       generated: false,
-      retryable:
-        isRetryableFilesError(error) || isWorkflowRpcUnavailable(error),
+      retryable: isRetryableFilesError(error) || isBackendUnavailable(error),
       success: false,
     };
   }
@@ -191,8 +183,8 @@ const generateVideoThumbnail = async (
   const duration = roundedSeconds(
     frame.durationSeconds ?? frame.facts?.durationSeconds
   );
-  await job.deps.gateway.mutation(
-    rpc.workflows.steps.renderables.mutations.updateCardThumbnail,
+  await job.deps.backend.call(
+    "updateCardThumbnail",
     {
       cardId: job.cardId,
       thumbnailKey,
@@ -278,8 +270,8 @@ const generateFilePreview = async (
       format
     );
     if (preview) {
-      await job.deps.gateway.mutation(
-        rpc.workflows.steps.renderables.mutations.updateCardFilePreview,
+      await job.deps.backend.call(
+        "updateCardFilePreview",
         { cardId: job.cardId, preview },
         guardOf(job)
       );
@@ -340,8 +332,8 @@ const generatePdfThumbnail = async (
       success: false,
     };
   }
-  await job.deps.gateway.mutation(
-    rpc.workflows.steps.renderables.mutations.updateCardThumbnail,
+  await job.deps.backend.call(
+    "updateCardThumbnail",
     {
       cardId: job.cardId,
       originalHeight: outcome.data.height,
@@ -429,8 +421,8 @@ export const generateRenderables = async (
   }
 
   const now = Date.now();
-  const saved = await job.deps.gateway.mutation(
-    rpc.ai.mutations.updateCardProcessing,
+  const saved = await job.deps.backend.call(
+    "updateCardProcessing",
     {
       cardId: job.cardId,
       processingStatus: {
@@ -480,8 +472,8 @@ export const extractPaletteFromImage = async (job: CardJob): Promise<void> => {
     ) {
       return;
     }
-    await job.deps.gateway.mutation(
-      rpc.workflows.steps.renderables.mutations.updateCardFileMetadata,
+    await job.deps.backend.call(
+      "updateCardFileMetadata",
       { cardId: job.cardId, height, width, ...(exif ? { exif } : {}) },
       guardOf(job)
     );

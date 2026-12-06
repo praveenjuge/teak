@@ -4,7 +4,6 @@ import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
 } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import { exportArtifactObjectKeys } from "@teak/shared/export/artifactKey";
 import { buildBookmarksHtml } from "@teak/shared/export/bookmarks";
 import {
@@ -29,11 +28,11 @@ import type { Id } from "@teak/shared/model";
 import type { BuildExportResult } from "../archives/export";
 import { errorMessage } from "../errors";
 import { queueObjectDeletions } from "../queues/objectDeletions";
-import type { WorkflowRpc } from "../workflowRpc";
-import { type OpDeps, resolveOpDeps, settleGatewayErrors } from "./deps";
+import type { Backend } from "./backend";
+import { type OpDeps, resolveOpDeps, settleBackendErrors } from "./deps";
 import {
+  BACKEND_STEP,
   exponentialStep,
-  GATEWAY_STEP,
   runReported,
   stepPages,
   type WorkflowRun,
@@ -71,7 +70,7 @@ interface SnapshotPage {
   addedBytes: number;
   addedCount: number;
   canceled: boolean;
-  cardIds: Id<"cards">[];
+  cardIds: string[];
   cursor: string | null;
   isDone: boolean;
 }
@@ -79,7 +78,7 @@ interface SnapshotPage {
 const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
 
 const readArchiveCards = async (
-  gateway: WorkflowRpc,
+  backend: Backend,
   jobId: Id<"exportJobs">,
   pages: readonly SnapshotPage[]
 ): Promise<ArchiveCard[]> => {
@@ -96,18 +95,18 @@ const readArchiveCards = async (
   const cardIds = pages.flatMap((page) => page.cardIds);
   for (let start = 0; start < cardIds.length; start += CARDS_PAGE_SIZE) {
     add(
-      await gateway.query(rpc.dataExport.getExportCardsByIds, {
+      await backend.call("getExportCardsByIds", {
         cardIds: cardIds.slice(start, start + CARDS_PAGE_SIZE),
         jobId,
       })
     );
   }
-  await readHighlights(gateway, jobId, inputs);
+  await readHighlights(backend, jobId, inputs);
   return inputs;
 };
 
 const readHighlights = async (
-  gateway: WorkflowRpc,
+  backend: Backend,
   jobId: Id<"exportJobs">,
   inputs: ArchiveCard[]
 ) => {
@@ -121,7 +120,7 @@ const readHighlights = async (
         highlights: NonNullable<ExportableCard["highlights"]>;
       }>;
       read: number;
-    } = await gateway.query(rpc.dataExport.getExportHighlights, {
+    } = await backend.call("getExportHighlights", {
       cardIds: batch.map((input) => input.card._id as Id<"cards">),
       jobId,
     });
@@ -204,7 +203,7 @@ export const runExport = (
   run: WorkflowRun<ExportParams>,
   deps: OpDeps = {}
 ): Promise<{ status: ExportOutcome }> => {
-  const { gateway, ops } = resolveOpDeps(run, deps);
+  const { backend, ops } = resolveOpDeps(run, deps);
   const { env, instanceId, step } = run;
   const jobId = run.params.jobId as Id<"exportJobs">;
   const { userId } = run.params;
@@ -212,7 +211,7 @@ export const runExport = (
   const takeSnapshotPage = async (
     cursor: string | null
   ): Promise<Omit<SnapshotPage, "canceled">> => {
-    const page = await gateway.query(rpc.dataExport.getExportSnapshotPage, {
+    const page = await backend.call("getExportSnapshotPage", {
       cursor,
       jobId,
       numItems: SNAPSHOT_PAGE_SIZE,
@@ -231,9 +230,9 @@ export const runExport = (
   // in R2, and nothing else ever deletes a job's artifact unless it is ready.
   let archiveStarted: string | undefined;
   const fail = (failureClass: ExportFailureClass) =>
-    step.do(`fail export (${failureClass})`, GATEWAY_STEP, () =>
-      settleGatewayErrors(async () => {
-        await gateway.mutation(rpc.dataExport.failExport, {
+    step.do(`fail export (${failureClass})`, BACKEND_STEP, () =>
+      settleBackendErrors(async () => {
+        await backend.call("failExport", {
           failureClass,
           jobId,
         });
@@ -250,7 +249,7 @@ export const runExport = (
 
   const ensureOwned = async (key: string) => {
     if (
-      !(await gateway.mutation(rpc.storage.ownership.registerObject, {
+      !(await backend.call("registerObject", {
         exportJobId: jobId,
         key,
         userId,
@@ -264,16 +263,16 @@ export const runExport = (
     artifactKey: string,
     createdAtMs: number
   ): Promise<ArchiveResult> => {
-    await gateway.mutation(rpc.dataExport.recordExportProgress, {
+    await backend.call("recordExportProgress", {
       jobId,
       stage: "archiving",
     });
-    if (await gateway.query(rpc.dataExport.isCancelRequested, { jobId })) {
+    if (await backend.call("isCancelRequested", { jobId })) {
       return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
     }
-    const inputs = await readArchiveCards(gateway, jobId, pages);
-    const folders: Array<{ id: string; name: string }> = await gateway.query(
-      rpc.dataExport.getExportFolderNames,
+    const inputs = await readArchiveCards(backend, jobId, pages);
+    const folders: Array<{ id: string; name: string }> = await backend.call(
+      "getExportFolderNames",
       { jobId }
     );
     const folderNames = new Map(
@@ -343,7 +342,7 @@ export const runExport = (
       return { failureClass: EXPORT_FAILURE_CLASS.ARCHIVE_FAILED, ok: false };
     }
     const built = outcome.data;
-    if (await gateway.query(rpc.dataExport.isCancelRequested, { jobId })) {
+    if (await backend.call("isCancelRequested", { jobId })) {
       return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
     }
     return {
@@ -369,9 +368,9 @@ export const runExport = (
   };
 
   const body = async (): Promise<{ status: ExportOutcome }> => {
-    const running = await step.do("mark running", GATEWAY_STEP, () =>
-      settleGatewayErrors(() =>
-        gateway.mutation(rpc.dataExport.markRunning, {
+    const running = await step.do("mark running", BACKEND_STEP, () =>
+      settleBackendErrors(() =>
+        backend.call("markExportRunning", {
           jobId,
           workflowId: instanceId,
         })
@@ -388,18 +387,18 @@ export const runExport = (
     for await (const recorded of stepPages<SnapshotPage>(
       step,
       "snapshot page",
-      GATEWAY_STEP,
+      BACKEND_STEP,
       () =>
-        settleGatewayErrors(async () => {
+        settleBackendErrors(async () => {
           const snapshot = await takeSnapshotPage(cursor);
-          await gateway.mutation(rpc.dataExport.recordExportProgress, {
+          await backend.call("recordExportProgress", {
             jobId,
             processedCount: totalCount + snapshot.addedCount,
             stage: "snapshotting",
           });
           const canceled =
             !snapshot.isDone &&
-            (await gateway.query(rpc.dataExport.isCancelRequested, {
+            (await backend.call("isCancelRequested", {
               jobId,
             }));
           return { ...snapshot, canceled };
@@ -426,7 +425,7 @@ export const runExport = (
 
     // A retried build must write the same manifest, or its checkpoint (keyed
     // by the manifest's ETag) never matches and every attempt starts over.
-    const createdAtMs = await step.do("archive clock", GATEWAY_STEP, () =>
+    const createdAtMs = await step.do("archive clock", BACKEND_STEP, () =>
       Promise.resolve(Date.now())
     );
     let archive: ArchiveResult;
@@ -449,9 +448,9 @@ export const runExport = (
       return finish(archive.failureClass);
     }
     const { ok: _ok, ...completed } = archive;
-    await step.do("complete export", GATEWAY_STEP, () =>
-      settleGatewayErrors(async () => {
-        await gateway.mutation(rpc.dataExport.completeExport, {
+    await step.do("complete export", BACKEND_STEP, () =>
+      settleBackendErrors(async () => {
+        await backend.call("completeExport", {
           ...completed,
           jobId,
         });
@@ -479,6 +478,6 @@ export const runExport = (
         throw error;
       }
     },
-    gateway
+    backend
   );
 };

@@ -111,7 +111,7 @@ import {
   storeOnboardingFiles,
 } from "./storage/onboardingFiles";
 import { reportInternalOpError } from "./telemetry";
-import type { VaultGatewayEnv } from "./workflowRpc";
+import type { VaultCallsEnv } from "./workflows/backend";
 import type { WorkflowBindingsEnv } from "./workflows/dispatch";
 
 export const getFilesOpObjectKey = (params: unknown): string => {
@@ -139,7 +139,7 @@ export const getFilesOpObjectKey = (params: unknown): string => {
 
 export interface FilesOpsEnv
   extends AiGatewayEnv,
-    VaultGatewayEnv,
+    VaultCallsEnv,
     WorkflowBindingsEnv {
   AI?: WorkersAiBinding;
   /** `true` pauses every AI step (see `ai/aiGate.ts`). A secret. */

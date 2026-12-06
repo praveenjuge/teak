@@ -9,7 +9,7 @@ import { cardNeedsAiMetadata } from "../../writes/cards/derived";
 import type { WriteContext } from "../../writes/context";
 import type { BackgroundContext } from "../context";
 import { coreBackground } from "../core";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 
 // The AI backfill (`ai/backfill.ts`, `ai/queries.ts`): cards whose AI output
 // never came are claimed a batch at a time, each attempt counted, and handed
@@ -185,12 +185,9 @@ export const runAiBackfill = async (bg: BackgroundContext): Promise<number> => {
   return claimed.length;
 };
 
-export const BACKFILL_GATEWAY: GatewayFunctions = {
-  "ai/backfill:claimAiBackfillCards": gateway.mutation(
-    z.strictObject({}),
-    claimAiBackfillCards
-  ),
-  "ai/backfill:releaseAiBackfillCards": gateway.mutation(
+export const BACKFILL_PORTS = {
+  claimAiBackfillCards: port.mutation(z.strictObject({}), claimAiBackfillCards),
+  releaseAiBackfillCards: port.mutation(
     z.strictObject({ cardIds: z.array(documentId()) }),
     (ctx, { cardIds }) => releaseAiBackfillCards(ctx, cardIds)
   ),

@@ -2,14 +2,10 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
 import { articleTextObjectKey } from "@teak/shared/article";
 import { documentTextObjectKey } from "@teak/shared/documentText";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
-import {
-  requiresWorkflowRpcGuard,
-  WORKFLOW_RPC_FUNCTIONS,
-} from "@teak/shared/workflows/rpcAllowlist";
 import { eq } from "drizzle-orm";
 import * as globalSchema from "../../global/schema";
 import { bucketServing } from "../../test/coreOps";
+import { type PortRequest, servePorts } from "../../test/fakeCore";
 import {
   doc,
   type Scenario,
@@ -22,13 +18,10 @@ import * as vault from "../../vault/schema";
 import { type BackgroundEnv, backgroundContext } from "../context";
 import type { CoreBackground } from "../core";
 import { flushOutbox } from "../dispatch";
-import { serveGateway } from "../gateway";
-import { GATEWAY_FUNCTIONS } from "../registry";
-import { PROCESSING_GATEWAY } from "./gateway";
+import { WORKFLOW_PORTS } from "../registry";
 
-// Card processing's gateway functions in a test vault, called as a Core
-// Worker run calls them: by RPC name, with wire JSON arguments and the
-// run's guard, alone or in a batch.
+// Card processing's vault functions in a test vault, called as a run calls
+// them: by name, with the run's guard, alone or in a batch.
 
 let world: Scenario;
 let now: number;
@@ -49,12 +42,12 @@ const bg = (env: Partial<BackgroundEnv> = {}) =>
     () => now
   );
 
-const rpc = (payload: unknown, env: Partial<BackgroundEnv> = {}) => {
+const rpc = (request: PortRequest, env: Partial<BackgroundEnv> = {}) => {
   const context = bg(env);
-  return serveGateway(
-    GATEWAY_FUNCTIONS,
+  return servePorts(
+    WORKFLOW_PORTS,
     { background: context, write: context.write },
-    payload
+    request
   );
 };
 
@@ -63,18 +56,8 @@ interface Guard {
   rev: number;
 }
 
-const call = (
-  kind: "mutation" | "query",
-  name: string,
-  args: Record<string, unknown>,
-  guard?: Guard
-) =>
-  rpc({
-    args: toWireJson(args as Value),
-    kind,
-    name,
-    ...(guard && { guard }),
-  });
+const call = (name: string, args: Record<string, unknown>, guard?: Guard) =>
+  rpc({ args, name, ...(guard && { guard }) });
 
 /** The value of a call that must succeed. */
 const ok = async (answer: ReturnType<typeof rpc>): Promise<any> => {
@@ -86,7 +69,7 @@ const ok = async (answer: ReturnType<typeof rpc>): Promise<any> => {
 };
 
 const mutate = (name: string, args: Record<string, unknown>, guard?: Guard) =>
-  ok(call("mutation", name, args, guard));
+  ok(call(name, args, guard));
 
 const putCard = async (fields: Record<string, unknown> = {}) => {
   const row = doc("cards", {
@@ -124,50 +107,22 @@ const fakeCore = (): CoreBackground => ({
   events: () => Promise.resolve({ results: [] }),
 });
 
-describe("the gateway's card-processing functions", () => {
-  test("serves every card-processing RPC function, each guarded where it must be", () => {
-    const processing =
-      /^(card\/processingRpc|card\/articleText|card\/documentText|linkMetadata|ai\/mutations|ai\/backfill|storage\/ownership|workflows\/aiMetadata\/[^:]+|workflows\/steps\/[^:]+):/u;
-    const names = [...WORKFLOW_RPC_FUNCTIONS].filter((name) =>
-      processing.test(name)
-    );
-    expect(names).toHaveLength(30);
-    expect(Object.keys(PROCESSING_GATEWAY).sort()).toEqual(names.sort());
-    for (const name of names) {
-      const fn = PROCESSING_GATEWAY[name];
-      expect(GATEWAY_FUNCTIONS[name]).toBe(fn as never);
-      for (const args of [{}, { stored: true }, { stored: false }]) {
-        const guarded =
-          fn?.kind !== "action" &&
-          (typeof fn?.guarded === "function"
-            ? fn.guarded(args)
-            : fn?.guarded === true);
-        expect([name, guarded]).toEqual([
-          name,
-          requiresWorkflowRpcGuard(name, args),
-        ]);
-      }
-    }
-  });
-
+describe("card processing's vault functions", () => {
   test("refuses a write without its run's guard, from a stale run, or for a card gone", async () => {
     const id = await putCard({ processingStatus: {} });
     const stages = { cardId: id, stages: ["metadata"] };
-    const name = "card/processingRpc:markStagesInProgress";
-    expect(await call("mutation", name, stages)).toMatchObject({
+    const name = "markStagesInProgress";
+    expect(await call(name, stages)).toMatchObject({
       ok: false,
       error: { message: `${name} needs the run's guard` },
     });
-    expect(
-      await call("mutation", name, stages, { cardId: id, rev: 0 })
-    ).toMatchObject({
+    expect(await call(name, stages, { cardId: id, rev: 0 })).toMatchObject({
       ok: false,
       error: { code: "stale_processing_revision" },
     });
     const gone = "k0000000000000000000000000000zzz";
     expect(
       await call(
-        "mutation",
         name,
         { cardId: gone, stages: ["metadata"] },
         {
@@ -191,18 +146,12 @@ describe("the gateway's card-processing functions", () => {
     const batch = (key: string) =>
       rpc({
         guard,
-        kind: "batch",
         ops: [
           {
             args: { cardId: id, status: "in_progress" },
-            kind: "mutation",
-            name: "workflows/steps/archive/mutations:markPageArchiveStage",
+            name: "markPageArchiveStage",
           },
-          {
-            args: { key, userId: TEAK_USER },
-            kind: "mutation",
-            name: "storage/ownership:registerObject",
-          },
+          { args: { key, userId: TEAK_USER }, name: "registerObject" },
         ],
       });
     expect(await batch("elsewhere/archive.html")).toMatchObject({
@@ -225,7 +174,7 @@ describe("the gateway's card-processing functions", () => {
     ]);
     const key = `${PREFIX}/k1/thumbnail/a.webp`;
     expect(
-      await mutate("storage/ownership:registerObject", {
+      await mutate("registerObject", {
         key,
         userId: TEAK_USER,
       })
@@ -246,8 +195,7 @@ describe("a run's writes", () => {
     const key = documentTextObjectKey(PREFIX, id, digest);
     const save = (textKey: string) =>
       call(
-        "mutation",
-        "card/documentText:saveDocumentText",
+        "saveDocumentText",
         {
           cardId: id,
           key: textKey,
@@ -276,7 +224,7 @@ describe("a run's writes", () => {
     ).toEqual([["document", "Quarterly figures", key]]);
 
     await mutate(
-      "workflows/aiMetadata/mutations:updateCardAI",
+      "updateCardAI",
       { cardId: id, aiTranscript: "Hello and welcome to the show" },
       guard
     );
@@ -293,12 +241,7 @@ describe("a run's writes", () => {
     // Forgetting a deleted file needs no guard; recording one does.
     const audio = `${PREFIX}/${id}/podcast-audio/a.mp3`;
     const track = (stored: boolean, withGuard?: Guard) =>
-      call(
-        "mutation",
-        "workflows/steps/podcast/mutations:trackPodcastAudio",
-        { cardId: id, key: audio, stored },
-        withGuard
-      );
+      call("trackPodcastAudio", { cardId: id, key: audio, stored }, withGuard);
     expect((await track(true)).ok).toBe(false);
     expect(await ok(track(true, guard))).toBe(true);
     expect(card(id)?.workflowArtifactKeys).toEqual([audio]);
@@ -323,7 +266,7 @@ describe("a run's writes", () => {
     const save = async (markdown: string) => {
       const textKey = await articleKey(markdown);
       await mutate(
-        "card/articleText:saveArticleText",
+        "saveArticleText",
         {
           cardId: id,
           textKey,
@@ -348,11 +291,7 @@ describe("a run's writes", () => {
     expect(
       documents(world, vault.cardTextContents).map((row) => row.sourceKey)
     ).toEqual([second]);
-    await mutate(
-      "card/articleText:recordNoArticle",
-      { cardId: id, wordCount: 12 },
-      guard
-    );
+    await mutate("recordNoArticle", { cardId: id, wordCount: 12 }, guard);
     expect(card(id)?.article).toEqual({ status: "none", extractedAt: now });
     expect(card(id)?.documentTextKey).toBeUndefined();
     expect(documents(world, vault.cardTextContents)).toEqual([]);
@@ -380,7 +319,7 @@ describe("a run's writes", () => {
       await sha256Hex(markdown)
     );
     await mutate(
-      "card/articleText:saveArticleText",
+      "saveArticleText",
       {
         cardId: id,
         textKey,
@@ -412,8 +351,7 @@ describe("a run's writes", () => {
   });
 
   test("keep arXiv and transcription within their slots", async () => {
-    const arxiv = () =>
-      mutate("workflows/steps/categorization/mutations:takeArxivSlot", {});
+    const arxiv = () => mutate("takeArxivSlot", {});
     expect(await arxiv()).toEqual({ retryAfter: 0 });
     // One request every three seconds, three of them queued at most.
     for (const wait of [3000, 6000, 9000]) {
@@ -422,7 +360,7 @@ describe("a run's writes", () => {
     expect(await arxiv()).toBeNull();
 
     const transcript = () =>
-      mutate("workflows/steps/podcast/mutations:takePodcastTranscriptSlot", {
+      mutate("takePodcastTranscriptSlot", {
         userId: TEAK_USER,
       });
     for (let slot = 0; slot < 20; slot += 1) {
@@ -438,7 +376,7 @@ describe("a run's writes", () => {
       content: "> e2e a quote\n>\n> second line",
     });
     await mutate(
-      "workflows/steps/classificationMutations:recordClassification",
+      "recordClassification",
       { cardId: id, confidence: 0.9, type: "quote" },
       { cardId: id, rev: 1 }
     );

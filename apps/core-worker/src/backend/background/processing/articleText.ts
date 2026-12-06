@@ -24,7 +24,7 @@ import { deleteArticleTextRow } from "../../writes/cards/cardRows";
 import { patchCard } from "../../writes/cards/cardWrites";
 import { refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent, queueObjectDeletion } from "../../writes/outbox";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import { queueHighlightAnchoring } from "./anchors";
 import { ownerKeyPrefix } from "./linkMetadata";
 import { textRowOf, writeTextRow } from "./textContents";
@@ -282,8 +282,8 @@ const saveArticleSummary = (
   return patchCard(ctx, cardId, { aiSummary: summary, updatedAt: ctx.now });
 };
 
-export const ARTICLE_TEXT_GATEWAY: GatewayFunctions = {
-  "card/articleText:saveArticleText": gateway.mutation(
+export const ARTICLE_TEXT_PORTS = {
+  saveArticleText: port.mutation(
     z.strictObject({
       cardId: documentId(),
       textKey: z.string(),
@@ -302,12 +302,12 @@ export const ARTICLE_TEXT_GATEWAY: GatewayFunctions = {
     saveArticleText,
     { guarded: true }
   ),
-  "card/articleText:recordNoArticle": gateway.mutation(
+  recordNoArticle: port.mutation(
     z.strictObject({ cardId: documentId(), wordCount: z.number().optional() }),
     recordNoArticle,
     { guarded: true }
   ),
-  "card/articleText:markArticleStage": gateway.mutation(
+  markArticleStage: port.mutation(
     z.strictObject({
       cardId: documentId(),
       reason: z.enum(ARTICLE_FAILURE_REASONS).optional(),
@@ -316,7 +316,7 @@ export const ARTICLE_TEXT_GATEWAY: GatewayFunctions = {
     markArticleStage,
     { guarded: true }
   ),
-  "card/articleText:saveArticleSummary": gateway.mutation(
+  saveArticleSummary: port.mutation(
     z.strictObject({ cardId: documentId(), aiSummary: z.string() }),
     saveArticleSummary,
     { guarded: true }

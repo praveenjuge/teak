@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import type { WorkflowRpcResponse } from "@teak/files-protocol";
+import type { WorkflowRpcGuard } from "@teak/files-protocol";
 import { eq } from "drizzle-orm";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
@@ -8,8 +8,13 @@ import migrations from "../../../migrations/vault/migrations.js";
 import type { NewAccount } from "../auth/bootstrap";
 import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
 import { backgroundContext } from "../background/context";
-import { serveGateway } from "../background/gateway";
-import { GATEWAY_FUNCTIONS } from "../background/registry";
+import {
+  type PortOp,
+  type PortRunner,
+  runPort,
+  runPortBatch,
+} from "../background/ports";
+import { WORKFLOW_PORTS } from "../background/registry";
 import { runVaultSweeps } from "../background/vaultSweeps";
 import type { PolarAccountEvent } from "../billing/polar";
 import type { SeedResult } from "../devSeed/cards";
@@ -179,22 +184,54 @@ export class UserVault extends DurableObject<Env> {
   }
 
   /**
-   * A Workflow's call through the backend's gateway (src/background/gateway.ts),
-   * for the run of an account whose vault this is.
+   * A Workflow's call to one of the vault's functions (`WORKFLOW_PORTS`),
+   * for the run of an account whose vault this is. A refusal throws a
+   * `VaultCallError` (src/backend/background/ports.ts).
    */
-  async serveGateway(
+  async workflowCall(
     teakUserId: string,
-    payload: unknown
-  ): Promise<WorkflowRpcResponse> {
+    name: string,
+    args: unknown,
+    guard?: WorkflowRpcGuard
+  ): Promise<unknown> {
+    try {
+      return await runPort(
+        WORKFLOW_PORTS,
+        this.portRunner(teakUserId),
+        name,
+        args,
+        guard
+      );
+    } finally {
+      await this.armAlarm();
+    }
+  }
+
+  /**
+   * A Workflow's queries and mutations in one vault transaction, the guard
+   * checked once before the first.
+   */
+  async workflowBatch(
+    teakUserId: string,
+    ops: PortOp[],
+    guard?: WorkflowRpcGuard
+  ): Promise<unknown[]> {
+    try {
+      return await runPortBatch(
+        WORKFLOW_PORTS,
+        this.portRunner(teakUserId),
+        ops,
+        guard
+      );
+    } finally {
+      await this.armAlarm();
+    }
+  }
+
+  private portRunner(teakUserId: string): PortRunner {
     this.rememberOwner(teakUserId);
     const bg = backgroundContext(this.writeStores(), this.env, teakUserId);
-    const answer = await serveGateway(
-      GATEWAY_FUNCTIONS,
-      { background: bg, write: bg.write },
-      payload
-    );
-    await this.armAlarm();
-    return answer;
+    return { background: bg, write: bg.write };
   }
 
   /**

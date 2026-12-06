@@ -19,8 +19,8 @@ import { transcribePodcastEpisode } from "./podcast";
 
 const EPISODE_PAGE = "https://podcast.example.com/episodes/42";
 const AUDIO = "https://audio.example.com/42.mp3";
-const TRACK = "workflows/steps/podcast/mutations:trackPodcastAudio";
-const UPDATE_AI = "workflows/aiMetadata/mutations:updateCardAI";
+const TRACK = "trackPodcastAudio";
+const UPDATE_AI = "updateCardAI";
 
 let aiPrompts: string[];
 let aiFails: boolean;
@@ -99,7 +99,7 @@ const setup = (
   } = {}
 ) => {
   const card = makeCard(fields);
-  const gateway = createCardGateway(card, handlers);
+  const backend = createCardGateway(card, handlers);
   const fakes = createFakeOps({ "process-audio": processAudio });
   const bucket = new FakeBucket();
   // Gated as a workflow run's env is (`workflows/entrypoints.ts`).
@@ -127,20 +127,20 @@ const setup = (
   };
   const job = testJob(
     env,
-    testDeps(env, gateway.binding, ops, {
+    testDeps(env, backend.binding, ops, {
       podcastFetch: { episode: site, feed: site },
     })
   );
   const run = () => transcribePodcastEpisode(job, createWorkflowTelemetry(env));
   const tracked = () =>
-    gateway.callsTo(TRACK).map((call) => ({
+    backend.callsTo(TRACK).map((call) => ({
       key: String(call.args.key),
       stored: call.args.stored,
     }));
   return {
     bucket,
     card,
-    gateway,
+    backend,
     env,
     fakes,
     job,
@@ -173,7 +173,7 @@ describe("transcribePodcastEpisode", () => {
 
     expect(await ctx.run()).toEqual({ transcribed: true });
 
-    const saved = ctx.gateway.callsTo(UPDATE_AI).at(-1);
+    const saved = ctx.backend.callsTo(UPDATE_AI).at(-1);
     expect(saved?.args).toMatchObject({
       aiLanguage: "en",
       aiSummary: "An episode about leaves",
@@ -197,7 +197,7 @@ describe("transcribePodcastEpisode", () => {
       reason: "worker_declined",
       transcribed: false,
     });
-    expect(ctx.gateway.callsTo(UPDATE_AI)).toEqual([]);
+    expect(ctx.backend.callsTo(UPDATE_AI)).toEqual([]);
     expectCleanedUp(ctx);
   });
 
@@ -208,7 +208,7 @@ describe("transcribePodcastEpisode", () => {
     );
 
     expect(await ctx.run()).toEqual({ transcribed: true });
-    const saved = ctx.gateway.callsTo(UPDATE_AI).at(-1)?.args;
+    const saved = ctx.backend.callsTo(UPDATE_AI).at(-1)?.args;
     expect(saved?.aiTranscript).toBe("Today we talk about leaves.");
     expect(saved?.aiSummary).toBeUndefined();
     expect(saved?.aiTags).toBeUndefined();
@@ -245,8 +245,7 @@ describe("transcribePodcastEpisode", () => {
   test("past the owner's hourly limit nothing is downloaded", async () => {
     const ctx = setup(podcastCard(), {
       handlers: {
-        "workflows/steps/podcast/mutations:takePodcastTranscriptSlot": () =>
-          false,
+        takePodcastTranscriptSlot: () => false,
       },
     });
 
@@ -273,7 +272,7 @@ describe("transcribePodcastEpisode", () => {
     let env: ReturnType<typeof setup>["env"] | undefined;
     const ctx = setup(podcastCard(), {
       handlers: {
-        "storage/ownership:registerObject": async (args) => {
+        registerObject: async (args) => {
           if (env) {
             await freezeObject(env, String(args.key));
           }
@@ -287,7 +286,7 @@ describe("transcribePodcastEpisode", () => {
     expect(ctx.bucket.multipartUploads.size).toBe(0);
     expect(ctx.bucket.multipartCompletions).toEqual([]);
     expect(ctx.fakes.calls).toEqual([]);
-    expect(ctx.gateway.callsTo(UPDATE_AI)).toEqual([]);
+    expect(ctx.backend.callsTo(UPDATE_AI)).toEqual([]);
   });
 
   test("an edit during transcription refuses the write and still deletes the audio", async () => {

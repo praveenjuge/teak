@@ -1,4 +1,3 @@
-import { rpc } from "@teak/shared/appApi";
 import {
   PAGE_ARCHIVE_ROLE,
   type PageArchiveFailureReason,
@@ -6,7 +5,7 @@ import {
   pageArchiveSkipReason,
 } from "@teak/shared/pageArchive";
 import { normalizeUrl } from "../../linkPreview/url";
-import { batchOp } from "../../workflowRpc";
+import { op } from "../backend";
 import { isSuperseded } from "../errors";
 import type { StepConfig } from "../runtime";
 import { type CardJob, guardOf, loadCard, objectKey } from "./context";
@@ -44,8 +43,8 @@ const markStage = (
     status: "failed" | "in_progress";
   }
 ) =>
-  job.deps.gateway.mutation(
-    rpc.workflows.steps.archive.mutations.markPageArchiveStage,
+  job.deps.backend.call(
+    "markPageArchiveStage",
     { cardId: job.cardId, ...args },
     guardOf(job)
   );
@@ -100,13 +99,13 @@ export const archivePage = async (
     role: PAGE_ARCHIVE_ROLE,
   });
   // The stage's in-progress mark and the copy's registration, in one call.
-  const [, registered] = await job.deps.gateway.batch(
+  const [, registered] = await job.deps.backend.batch(
     [
-      batchOp.mutation(
-        rpc.workflows.steps.archive.mutations.markPageArchiveStage,
-        { cardId: job.cardId, status: "in_progress" }
-      ),
-      batchOp.mutation(rpc.storage.ownership.registerObject, {
+      op("markPageArchiveStage", {
+        cardId: job.cardId,
+        status: "in_progress",
+      }),
+      op("registerObject", {
         key: destinationKey,
         userId: card.userId,
       }),
@@ -153,8 +152,8 @@ export const archivePage = async (
     return { reason, status: "failed" };
   }
   try {
-    await job.deps.gateway.mutation(
-      rpc.workflows.steps.archive.mutations.recordPageArchive,
+    await job.deps.backend.call(
+      "recordPageArchive",
       {
         archive: {
           bytes: result.bytes,

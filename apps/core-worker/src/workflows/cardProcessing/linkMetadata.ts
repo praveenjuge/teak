@@ -5,7 +5,6 @@ import {
   isRemoteAssetPageUrl,
 } from "@teak/files-protocol";
 import { assertUrlIsSafe, SsrfError } from "@teak/files-protocol/ssrf";
-import { rpc } from "@teak/shared/appApi";
 import { errorMessage } from "../../errors";
 import {
   buildErrorPreview,
@@ -19,7 +18,7 @@ import type {
   ScrapeResponse,
 } from "../../linkPreview/types";
 import { normalizeUrl } from "../../linkPreview/url";
-import { batchOp, isWorkflowRpcUnavailable } from "../../workflowRpc";
+import { isBackendUnavailable, op } from "../backend";
 import { decodeStepError, encodeStepError } from "../errors";
 import {
   type CardJob,
@@ -81,8 +80,8 @@ export const saveFailedLinkPreview = async (
   job: CardJob,
   failure: LinkMetadataRetryableError
 ): Promise<void> => {
-  await job.deps.gateway.mutation(
-    rpc.linkMetadata.updateCardMetadata,
+  await job.deps.backend.call(
+    "updateCardMetadata",
     {
       cardId: job.cardId,
       linkPreview: buildErrorPreview(failure.normalizedUrl ?? "", {
@@ -269,8 +268,8 @@ export const retryLinkPreviewImage = async (
   if (!stored) {
     return { status: "skipped" };
   }
-  await job.deps.gateway.mutation(
-    rpc.linkMetadata.updateCardPreviewImage,
+  await job.deps.backend.call(
+    "updateCardPreviewImage",
     { cardId: job.cardId, imageUrl: preview.imageUrl, ...stored },
     guardOf(job)
   );
@@ -429,11 +428,11 @@ const isLinkFetchPaused = (env: { LINK_FETCH_PAUSED?: string }): boolean =>
 
 /** What the link fetch reads before it starts, in one call and snapshot. */
 export const readLinkFetch = async (job: CardJob) => {
-  const [loaded, card] = await job.deps.gateway.batch([
-    batchOp.query(rpc.card.processingRpc.getCardForProcessing, {
+  const [loaded, card] = await job.deps.backend.batch([
+    op("getCardForProcessing", {
       cardId: job.cardId,
     }),
-    batchOp.query(rpc.linkMetadata.getCardForLinkFetch, {
+    op("getCardForLinkFetch", {
       cardId: job.cardId,
     }),
   ]);
@@ -487,7 +486,7 @@ const fetchAndSave = async (
   reads: LinkFetchReads | undefined,
   hold: HeldWrite[] | null
 ): Promise<LinkMetadataResult> => {
-  const { gateway } = job.deps;
+  const { backend } = job.deps;
   const { card, paused, ...read } = reads ?? (await readLinkFetch(job));
   let loaded: LoadedCard | null = read.loaded;
   const owner = async (): Promise<LoadedCard> => {
@@ -530,11 +529,7 @@ const fetchAndSave = async (
       hold.push(write);
       return;
     }
-    await gateway.mutation(
-      rpc.linkMetadata.updateCardMetadata,
-      write.args,
-      guardOf(job)
-    );
+    await backend.call("updateCardMetadata", write.args, guardOf(job));
   };
   const fail = async (
     url: string,
@@ -753,9 +748,9 @@ const fetchAndSave = async (
     return { status: "success" };
   } catch (error) {
     const { message, name } = errorFields(error);
-    // A gateway call that didn't reach the backend says nothing about the link.
+    // A backend call that didn't reach the backend says nothing about the link.
     if (
-      isWorkflowRpcUnavailable(error) ||
+      isBackendUnavailable(error) ||
       message?.startsWith(LINK_METADATA_RETRYABLE_PREFIX) ||
       name === "NonRetryableError"
     ) {

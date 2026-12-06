@@ -171,7 +171,7 @@ describe("upload", () => {
       updatedAt: 1,
     });
     await kit.world.put("importJobItems", [failedItem]);
-    await call("mutation", "dataImport:finishJob", {
+    await call("finishImportJob", {
       jobId: first,
       status: "completed",
     });

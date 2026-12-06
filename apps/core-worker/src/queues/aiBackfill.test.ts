@@ -13,7 +13,7 @@ import {
 import { fakeVaults, TEST_VAULT } from "../test/fakeGateway";
 import { opError } from "../test/opsHarness";
 import type { FakeBucket } from "../test/testsupport";
-import { createWorkflowRpc } from "../workflowRpc";
+import { createBackend } from "../workflows/backend";
 import type { CardProcessingDeps } from "../workflows/cardProcessing/context";
 import { type AiBackfillMessage, handleAiBackfillBatch } from "./aiBackfill";
 
@@ -55,38 +55,36 @@ const consume = async (
   attempts = 1,
   extra: { bucket?: FakeBucket; deps?: Partial<CardProcessingDeps> } = {}
 ) => {
-  const gateway = createCardGateway(card);
+  const backend = createCardGateway(card);
   const fakes = createFakeOps(answers);
   const env = testEnv(
     extra.bucket ? { BUCKET: extra.bucket as unknown as R2Bucket } : {}
   );
   const { batch, outcomes } = batchOf(bodies, attempts);
   await handleAiBackfillBatch(batch, env, {
-    gateway: createWorkflowRpc(
-      { USER_VAULT: fakeVaults(gateway.binding.call) },
+    backend: createBackend(
+      { USER_VAULT: fakeVaults(backend.binding) },
       { vault: TEST_VAULT }
     ),
     filesOp: fakes.ops,
     ...noNetwork,
     ...extra.deps,
   });
-  return { gateway, fakes, outcomes };
+  return { backend, fakes, outcomes };
 };
 
 describe("handleAiBackfillBatch", () => {
   test("generates the card's metadata, guarded by the claimed revision", async () => {
     const card = makeCard({ content: "Backfilled note", type: "text" });
-    const { gateway, outcomes } = await consume(card, {
+    const { backend, outcomes } = await consume(card, {
       "generate-text-metadata": textMetadataAnswer(["note"]),
     });
 
     expect(outcomes).toEqual([{ acked: true }]);
     expect(card.aiTags).toEqual(["note"]);
-    const save = gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI");
+    const save = backend.callsTo("updateCardAI");
     expect(save[0]?.guard).toEqual({ cardId: CARD_ID, rev: 1 });
-    expect(gateway.callsTo("card/processingRpc:markStagesInProgress")).toEqual(
-      []
-    );
+    expect(backend.callsTo("markStagesInProgress")).toEqual([]);
   });
 
   test("Workers AI capacity retries the message a minute later per attempt", async () => {
@@ -108,16 +106,14 @@ describe("handleAiBackfillBatch", () => {
 
   test("a card edited since its claim is dropped without a write", async () => {
     const card = makeCard({ content: "Edited", processingRev: 2 });
-    const { gateway, outcomes } = await consume(
+    const { backend, outcomes } = await consume(
       card,
       { "generate-text-metadata": textMetadataAnswer() },
       [message(1)]
     );
     expect(outcomes).toEqual([{ acked: true }]);
     expect(card.aiTags).toBeUndefined();
-    expect(
-      gateway.callsTo("workflows/aiMetadata/mutations:updateCardAI")
-    ).toHaveLength(1);
+    expect(backend.callsTo("updateCardAI")).toHaveLength(1);
   });
 
   test("other failures retry on the queue's schedule", async () => {
@@ -139,8 +135,8 @@ describe("handleAiBackfillBatch", () => {
     ["no revision", { cardId: CARD_ID, vault: TEST_VAULT }],
   ])("drops a message with %s", async (_name, body) => {
     const card = makeCard({ content: "x" });
-    const { gateway, outcomes } = await consume(card, {}, [body]);
+    const { backend, outcomes } = await consume(card, {}, [body]);
     expect(outcomes).toEqual([{ acked: true }]);
-    expect(gateway.calls).toEqual([]);
+    expect(backend.calls).toEqual([]);
   });
 });

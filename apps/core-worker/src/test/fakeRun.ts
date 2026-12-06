@@ -1,5 +1,4 @@
-import type { WorkflowRpcResponse } from "@teak/files-protocol";
-import { createWorkflowRpc } from "../workflowRpc";
+import { createBackend } from "../workflows/backend";
 import type { BackgroundEnv, Steps, WorkflowRun } from "../workflows/runtime";
 import {
   createFakeGateway,
@@ -12,10 +11,8 @@ import {
 import { createFakeStep } from "./fakeStep";
 import { FakeBucket } from "./testsupport";
 
-/** Wraps the fake gateway's `call`, to fail or delay some of them. */
-export type WrapGateway = (
-  call: GatewayBinding["call"]
-) => (vault: string, payload: unknown) => Promise<WorkflowRpcResponse>;
+/** Wraps the fake vault's calls, to fail or delay some of them. */
+export type WrapGateway = (binding: GatewayBinding) => GatewayBinding;
 
 export const createTestRun = <Params>(
   params: Params,
@@ -29,16 +26,16 @@ export const createTestRun = <Params>(
 ) => {
   const bucket = new FakeBucket();
   const fake = createFakeGateway({
-    "workflowDispatch:complete": () => null,
+    completeDispatch: () => null,
     ...options.handlers,
   });
   const binding: GatewayBinding = options.wrapGateway
-    ? { call: options.wrapGateway(fake.binding.call) }
+    ? options.wrapGateway(fake.binding)
     : fake.binding;
   const env = {
     ...fakeGatewayEnv,
     BUCKET: bucket as unknown as R2Bucket,
-    USER_VAULT: fakeVaults(binding.call),
+    USER_VAULT: fakeVaults(binding),
     ...options.env,
   } as BackgroundEnv;
   const steps = options.step ?? createFakeStep();
@@ -53,8 +50,8 @@ export const createTestRun = <Params>(
     calls: fake.calls,
     callsTo: fake.callsTo,
     env,
-    gateway: createWorkflowRpc(
-      { USER_VAULT: fakeVaults(binding.call) },
+    backend: createBackend(
+      { USER_VAULT: fakeVaults(binding) },
       { vault: TEST_VAULT }
     ),
     run,
@@ -64,7 +61,4 @@ export const createTestRun = <Params>(
 
 export const completionReports = (
   callsTo: ReturnType<typeof createTestRun>["callsTo"]
-) =>
-  callsTo("workflowDispatch:complete").map(
-    (call) => call.args.status as string
-  );
+) => callsTo("completeDispatch").map((call) => call.args.status as string);

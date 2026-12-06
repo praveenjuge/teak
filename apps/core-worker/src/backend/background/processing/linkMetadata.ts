@@ -6,7 +6,7 @@ import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
 import { queueObjectDeletion } from "../../writes/outbox";
-import { type GatewayFunctions, gateway } from "../gateway";
+import { port } from "../ports";
 import { keyPrefixOf } from "./processingRpc";
 
 // A link's preview, screenshot and preview image (`linkMetadata.ts`). A
@@ -335,55 +335,49 @@ const updateCardPreviewImage = (
 
 const cardIdArgs = z.strictObject({ cardId: documentId() });
 
-export const LINK_METADATA_GATEWAY: GatewayFunctions = {
-  "linkMetadata:getCardForLinkFetch": gateway.query(
-    cardIdArgs,
-    (ctx, { cardId }) => {
-      const card = cardOf(ctx, cardId);
-      if (!card) {
-        return null;
-      }
-      return {
-        type: card.type,
-        url: card.url,
-        userId: card.userId,
-        keyPrefix: keyPrefixOf(ctx),
-        processingStatus: card.processingStatus?.classify
-          ? { classify: { status: card.processingStatus.classify.status } }
-          : undefined,
-      };
+export const LINK_METADATA_PORTS = {
+  getCardForLinkFetch: port.query(cardIdArgs, (ctx, { cardId }) => {
+    const card = cardOf(ctx, cardId);
+    if (!card) {
+      return null;
     }
-  ),
+    return {
+      type: card.type,
+      url: card.url,
+      userId: card.userId,
+      keyPrefix: keyPrefixOf(ctx),
+      processingStatus: card.processingStatus?.classify
+        ? { classify: { status: card.processingStatus.classify.status } }
+        : undefined,
+    };
+  }),
 
-  "linkMetadata:getCardForScreenshot": gateway.query(
-    cardIdArgs,
-    (ctx, { cardId }) => {
-      const card = cardOf(ctx, cardId);
-      if (!card) {
-        return null;
-      }
-      const preview = card.metadata?.linkPreview;
-      return {
-        type: card.type,
-        url: card.url,
-        userId: card.userId,
-        // A text-only copy has no styles left to show; the page is better.
-        ...(card.pageArchive?.kind === "full"
-          ? { archiveKey: card.pageArchive.storageKey }
-          : {}),
-        metadata: preview
-          ? {
-              linkPreview: {
-                status: preview.status,
-                screenshotStorageKey: preview.screenshotStorageKey,
-              },
-            }
-          : undefined,
-      };
+  getCardForScreenshot: port.query(cardIdArgs, (ctx, { cardId }) => {
+    const card = cardOf(ctx, cardId);
+    if (!card) {
+      return null;
     }
-  ),
+    const preview = card.metadata?.linkPreview;
+    return {
+      type: card.type,
+      url: card.url,
+      userId: card.userId,
+      // A text-only copy has no styles left to show; the page is better.
+      ...(card.pageArchive?.kind === "full"
+        ? { archiveKey: card.pageArchive.storageKey }
+        : {}),
+      metadata: preview
+        ? {
+            linkPreview: {
+              status: preview.status,
+              screenshotStorageKey: preview.screenshotStorageKey,
+            },
+          }
+        : undefined,
+    };
+  }),
 
-  "linkMetadata:updateCardMetadata": gateway.mutation(
+  updateCardMetadata: port.mutation(
     z.strictObject({
       cardId: documentId(),
       linkPreview: z.any().optional(),
@@ -398,7 +392,7 @@ export const LINK_METADATA_GATEWAY: GatewayFunctions = {
     { guarded: true }
   ),
 
-  "linkMetadata:updateCardScreenshot": gateway.mutation(
+  updateCardScreenshot: port.mutation(
     z.strictObject({
       cardId: documentId(),
       screenshotStorageKey: z.string(),
@@ -411,7 +405,7 @@ export const LINK_METADATA_GATEWAY: GatewayFunctions = {
     { guarded: true }
   ),
 
-  "linkMetadata:updateCardPreviewImage": gateway.mutation(
+  updateCardPreviewImage: port.mutation(
     z.strictObject({
       cardId: documentId(),
       imageHeight: z.number(),

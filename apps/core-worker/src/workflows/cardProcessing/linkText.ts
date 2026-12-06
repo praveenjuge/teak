@@ -1,5 +1,4 @@
 import { linkOcrSourceKeys, normalizeImageOcrText } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { type CardJob, guardOf, loadCard } from "./context";
 
@@ -39,8 +38,8 @@ export const readLinkImageText = async (
         }
       }
       const aiOcrText = normalizeImageOcrText(texts.join("\n\n")) ?? "";
-      await job.deps.gateway.mutation(
-        rpc.workflows.aiMetadata.mutations.updateCardAI,
+      await job.deps.backend.call(
+        "updateCardAI",
         { aiOcrText, cardId: job.cardId, ocrCheckedAt: Date.now() },
         guardOf(job)
       );

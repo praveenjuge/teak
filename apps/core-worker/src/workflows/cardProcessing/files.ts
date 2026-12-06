@@ -9,7 +9,6 @@ import {
   normalizeImageOcrText,
   sha256Hex,
 } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import {
   documentTextObjectKey,
   isExtractedTextTruncated,
@@ -67,8 +66,8 @@ export const recordMediaFacts = async (
     if (duration === null && width === null && height === null) {
       return known.duration;
     }
-    await job.deps.gateway.mutation(
-      rpc.workflows.steps.renderables.mutations.updateCardMediaFacts,
+    await job.deps.backend.call(
+      "updateCardMediaFacts",
       {
         cardId: job.cardId,
         ...(recordedDuration !== undefined && { duration: recordedDuration }),
@@ -199,8 +198,8 @@ export const processAudioCard = async (
     known.duration ??
     (duration === null ? undefined : roundedSeconds(duration));
   if (recordFacts && (recordedDuration !== known.duration || result.peaks)) {
-    await job.deps.gateway.mutation(
-      rpc.workflows.steps.renderables.mutations.updateCardMediaFacts,
+    await job.deps.backend.call(
+      "updateCardMediaFacts",
       {
         cardId: job.cardId,
         ...(recordedDuration !== undefined && { duration: recordedDuration }),
@@ -301,8 +300,8 @@ export const storeDocumentText = async (
       httpMetadata: { contentType: "text/plain; charset=utf-8" },
     });
   }
-  await job.deps.gateway.mutation(
-    rpc.card.documentText.saveDocumentText,
+  await job.deps.backend.call(
+    "saveDocumentText",
     {
       cardId: job.cardId,
       charCount,

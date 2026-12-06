@@ -3,15 +3,14 @@ import {
   type CardProcessingParams,
   cardTypeStages,
 } from "@teak/files-protocol";
-import { rpc } from "@teak/shared/appApi";
 import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/shared/article";
 import type { Id } from "@teak/shared/model";
 import { errorMessage } from "../../errors";
 import { isSuperseded, rethrowSuperseded, supersededReason } from "../errors";
 import {
+  BACKEND_STEP,
   computedBackoff,
   exponentialStep,
-  GATEWAY_STEP,
   NO_RETRY,
   runReported,
   stepAttempts,
@@ -162,7 +161,7 @@ export const runCardProcessing = (
         throw error;
       }
     },
-    job.deps.gateway
+    job.deps.backend
   );
 };
 
@@ -185,7 +184,7 @@ const processCard = async (
 ): Promise<CardProcessingResult> => {
   const initial = await step.do(
     "load card",
-    GATEWAY_STEP,
+    BACKEND_STEP,
     async (): Promise<InitialFacts | null> => {
       const loaded = await loadCard(job);
       if (!loaded) {
@@ -235,11 +234,11 @@ const processCard = async (
     initial.classification ??
     (await step.do(
       "classify",
-      GATEWAY_STEP,
+      BACKEND_STEP,
       reported(
         "card.classification",
         "classification",
-        stepAttempts(GATEWAY_STEP),
+        stepAttempts(BACKEND_STEP),
         () => classifyCard(job)
       )
     ));
@@ -302,7 +301,7 @@ const processCard = async (
         job.refresh
           ? "keep link preview after refresh"
           : "save failed link preview",
-        GATEWAY_STEP,
+        BACKEND_STEP,
         () => saveFailedLinkPreview(job, failure)
       );
     }
@@ -348,9 +347,9 @@ const processCard = async (
         cardId: job.cardId,
         error: errorMessage(error),
       });
-      await step.do("mark renderables failed", GATEWAY_STEP, async () => {
-        await job.deps.gateway.mutation(
-          rpc.workflows.steps.renderables.mutations.markCardRenderablesFailed,
+      await step.do("mark renderables failed", BACKEND_STEP, async () => {
+        await job.deps.backend.call(
+          "markCardRenderablesFailed",
           { cardId: job.cardId, error: "thumbnail_generation_failed" },
           guardOf(job)
         );
@@ -509,7 +508,7 @@ const archivePageStep = async (
       error: errorMessage(error),
     });
     await step
-      .do("mark archive failed", GATEWAY_STEP, () => markArchiveFailed(job))
+      .do("mark archive failed", BACKEND_STEP, () => markArchiveFailed(job))
       .catch((markError: unknown) => {
         rethrowSuperseded(markError);
         return null;
@@ -540,7 +539,7 @@ const articleSteps = async (
       error: errorMessage(error),
     });
     await step
-      .do("mark article failed", GATEWAY_STEP, () => markArticleFailed(job))
+      .do("mark article failed", BACKEND_STEP, () => markArticleFailed(job))
       .catch((markError: unknown) => {
         rethrowSuperseded(markError);
         return null;
