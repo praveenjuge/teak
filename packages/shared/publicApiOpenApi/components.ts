@@ -749,6 +749,19 @@ export const components = {
         },
       ],
     },
+    LatestTagOperation: {
+      properties: {
+        operation: {
+          description: "null before the first tag change",
+          oneOf: [
+            { $ref: "#/components/schemas/TagOperation" },
+            { type: "null" },
+          ],
+        },
+      },
+      required: ["operation"],
+      type: "object",
+    },
     Highlight: {
       description:
         "A passage highlighted in a link's article, with an optional note.",

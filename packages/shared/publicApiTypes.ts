@@ -2001,6 +2001,10 @@ export interface components {
       /** @description Poll GET /v1/tags/operations/{operationId}. */
       operationId: string;
     };
+    LatestTagOperation: {
+      /** @description null before the first tag change */
+      operation: components["schemas"]["TagOperation"] | null;
+    };
     /** @description A passage highlighted in a link's article, with an optional note. */
     Highlight: {
       id: string;
@@ -6276,6 +6280,8 @@ export interface operations {
               items: {
                 name: string;
                 count: number;
+                /** @description How the tag was last typed, when that differs from `name` */
+                label?: string;
               }[];
               isComplete: boolean;
               computedAt: number;
@@ -6337,15 +6343,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": {
-            operation:
-              | ({
-                  id: string;
-                } & {
-                  [key: string]: unknown;
-                })
-              | null;
-          };
+          "application/json": components["schemas"]["LatestTagOperation"];
         };
       };
       /** @description SESSION_REQUIRED: only a person signed in to a Teak app may do this, not an API key or connected app */

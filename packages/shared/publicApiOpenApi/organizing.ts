@@ -1,6 +1,5 @@
 import {
   CardFolders,
-  LatestTagOperation,
   RulePreview,
   SetCardFoldersRequest,
   TagSummary,
@@ -43,6 +42,6 @@ export const organizingOperations = {
   getLatestTagOperation: zodOperation({
     summary: "The latest tag change and how it's going",
     security: "session",
-    response: LatestTagOperation,
+    response: { $ref: "#/components/schemas/LatestTagOperation" },
   }),
 } satisfies OpenApiOperations;

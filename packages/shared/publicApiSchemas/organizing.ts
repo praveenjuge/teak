@@ -21,15 +21,22 @@ export const CardFolders = z.object({ folderIds: z.array(z.string()) });
 export const TagSummary = z.object({
   summary: z
     .object({
-      items: z.array(z.object({ name: z.string(), count: z.number().int() })),
+      items: z.array(
+        z.object({
+          name: z.string(),
+          count: z.number().int(),
+          label: z
+            .string()
+            .optional()
+            .describe(
+              "How the tag was last typed, when that differs from `name`"
+            ),
+        })
+      ),
       isComplete: z.boolean(),
       computedAt: z.number(),
       isRefreshing: z.boolean(),
     })
     .nullable()
     .describe("null until Teak has counted the tags once"),
-});
-
-export const LatestTagOperation = z.object({
-  operation: z.looseObject({ id: z.string() }).nullable(),
 });

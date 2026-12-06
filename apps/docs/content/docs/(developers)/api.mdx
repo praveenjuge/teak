@@ -202,7 +202,7 @@ Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit ses
 | `GET /v1/folders/rule-preview` | How many cards a smart folder's search (`?q=`) would hold |
 | `POST /v1/folders/:folderId/restore` | Bring back a deleted folder |
 | `PUT /v1/cards/:cardId/folders` | Set the folders a card is in (`{"folderIds": [...]}`) |
-| `GET /v1/tags/summary`, `POST /v1/tags/summary` | Every tag with its count, or ask Teak to count them again |
+| `GET /v1/tags/summary`, `POST /v1/tags/summary` | Every tag with its count and, when it differs, how it was last typed (`label`), or ask Teak to count them again |
 | `GET /v1/tags/operations/latest` | The latest tag change and how it's going |
 
 Lists answer `items` and `pageInfo` like cards do. They aren't in the SDK, CLI or MCP.
