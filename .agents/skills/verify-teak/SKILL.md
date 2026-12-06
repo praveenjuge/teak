@@ -17,7 +17,7 @@ It starts the Core Worker (backend included) in workerd, the WorkOS emulator and
 
 - The account is in `.agents/.state/stack.json` (`account.email`, `account.password`; kept in `.agents/.state/local-dev-account.json`), seeded once with about 30 sample cards.
 - Both Workers reload on save.
-- Don't background plain `bun run dev`: the agent tool stops it after 30 minutes. `--local`, `--push` and `--teak-api` are gone.
+- Don't background plain `bun run dev`: the agent tool stops it after 30 minutes.
 - Without `bunx wrangler login`, Workers AI, Browser Rendering and Vectorize are fakes (no search by meaning). Containers (link fetching, screenshots) run only on x86-64 Docker or with `TEAK_DEV_CONTAINERS=1`; on Apple silicon a saved link gets no title or picture. `--status` says which are real.
 - Data persists. To start over: `bun run dev --stop`, then trash `.agents/.state/core-worker/dev` and `.agents/.state/local-dev-account.json`.
 

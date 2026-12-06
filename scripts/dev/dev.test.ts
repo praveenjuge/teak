@@ -17,11 +17,8 @@ describe("parseDevArgs", () => {
     expect(() => parseDevArgs(["--detach", "--wait"])).toThrow("--status");
   });
 
-  test("explains the flags the local stack replaced", () => {
-    expect(() => parseDevArgs(["--local"])).toThrow("drop --local");
-    expect(() => parseDevArgs(["--detach", "--teak-api"])).toThrow(
-      "drop --teak-api"
-    );
+  test("rejects unknown targets and flags", () => {
+    expect(() => parseDevArgs(["--local"])).toThrow("Unknown dev target");
     expect(() => parseDevArgs(["core"])).toThrow("Unknown dev target");
   });
 

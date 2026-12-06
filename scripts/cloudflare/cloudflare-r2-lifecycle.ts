@@ -3,9 +3,9 @@
 /**
  * Applies Teak's R2 bucket configuration through the Cloudflare API:
  *
- * - lifecycle rules: export archives expire after 8 days (teak-api deletes them
- *   after 7; this is the backstop for anything it misses), and incomplete
- *   multipart uploads are aborted after a day;
+ * - lifecycle rules: export archives expire after 8 days (the Core Worker
+ *   deletes them after 7; this is the backstop for anything it misses), and
+ *   incomplete multipart uploads are aborted after a day;
  * - event notifications: every object written under `users/` or `dev/users/`
  *   goes to the bucket's R2 events queue, whose consumer deletes pending
  *   uploads nobody finalized (apps/core-worker/src/queues/r2Events.ts).

@@ -4,7 +4,7 @@
  * put. Kept apart from `dev/local-stack/coreWorker.ts` so E2E specs, which
  * load under Node, can read it.
  */
-export const LOCAL_ADMIN_TOKEN = "teak-api-local-admin-token-0001";
+export const LOCAL_ADMIN_TOKEN = "teak-local-admin-token-0001";
 
 export interface DevSeedRequest {
   /** An http(s) origin some packs point their links at (`dead-links`). */

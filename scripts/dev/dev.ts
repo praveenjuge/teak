@@ -42,13 +42,6 @@ export const TARGET_ALIASES: Record<string, string> = {
 const resolveTarget = (target: string): string =>
   TARGET_ALIASES[target] ?? target;
 
-/** Flags `bun run dev` had before it always ran the local stack. */
-const RETIRED_FLAGS: Record<string, string> = {
-  "--local": "`bun run dev` always runs the local stack now; drop --local.",
-  "--teak-api":
-    "`bun run dev` always runs teak-api as the backend now; drop --teak-api.",
-};
-
 export const DEV_USAGE =
   "Usage: bun run dev [target] [--detach] [--status [--json] [--wait]] [--stop] [--all] [--check] [--headless]";
 
@@ -85,10 +78,6 @@ export const parseDevArgs = (argv: string[]): DevArgs => {
       target: "web",
       wait: false,
     };
-  }
-  const retired = argv.find((arg) => RETIRED_FLAGS[arg]);
-  if (retired) {
-    throw new Error(RETIRED_FLAGS[retired]);
   }
   const flags = new Set([
     "--all",

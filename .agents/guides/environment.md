@@ -25,7 +25,7 @@ direction in the contract note.
 
 `apps/core-worker/wrangler.jsonc`, deployed by Workers Builds from `main`
 (D1 migrations first). It holds the backend too since Dec 6, 2026, when the
-teak-api Worker merged into it (`.agents/runbooks/merge-teak-api.md`). Vars:
+teak-api Worker merged into it (`.agents/records/merge-teak-api.md`). Vars:
 `FILES_BASE`, `WORKOS_CLIENT_ID`, `WORKOS_AUTHKIT_DOMAIN` (without it every
 Connect token gets a 500), `POSTHOG_PROJECT_TOKEN` and the app minimums.
 Secrets, put with the owner's OK (`secrets.required` lists them):
@@ -50,13 +50,6 @@ Vault backups go to the private R2 bucket `teak-vault-backups`
 (`VAULT_BACKUPS`, 30-day expiry); never give it a public domain or r2.dev
 URL (`.agents/runbooks/vault-backups.md`).
 
-On Dec 6, 2026 the production Worker's `ANALYTICS_API_TOKEN`,
-`EMAIL_INBOUND_SIGNING_SECRET`, `WORKFLOW_RPC_ROOT_SECRET` and both
-`TEAK_API_SHADOW_*` secrets were deleted, and so were the development
-Worker's `WORKFLOW_RPC_ROOT_SECRET` and `EMAIL_INBOUND_SIGNING_SECRET`. The
-`teak-account-deletion` and `teak-maintenance` Workflows (and their `-dev`
-twins) were deleted the same day, once no deployed version bound them.
-
 ### Web app
 
 `teak-app` (`apps/web/wrangler.jsonc`), built by Workers Builds from
@@ -64,27 +57,16 @@ twins) were deleted the same day, once no deployed version bound them.
 `POSTHOG_CLI_*` pair. Runtime secrets (`bunx wrangler secret put <NAME>` in
 `apps/web`): `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`,
 `VITE_PUBLIC_WORKOS_REDIRECT_URI`. `wrangler deploy` deletes dashboard
-variables, so keep runtime values as secrets. The old `TEAK_ANALYTICS_ENABLED`
-Worker secret was deleted on Dec 6, 2026. The Vercel `teak` project still
+variables, so keep runtime values as secrets. The Vercel `teak` project still
 exists but serves nothing; delete it only with the owner's OK.
 
-### Convex values left
+### Convex
 
-The production Convex deployment still runs, untouched: it serves no
-accounts and tells builds before 1.0.98 to update. Nothing in the repo
-deploys to it, reads it or watches it, and deleting it is a separate step on
-the owner's OK. Until then its own env stays as it is
-(`OLD_BUILDS_MUST_UPDATE`, `NEW_ACCOUNT_BACKEND`, the app minimums,
-`WORKFLOW_RPC_SECRET`, `FILES_SIGNING_SECRET`, WorkOS and Polar values):
-old builds still read the minimums there. A `CONVEX_DEPLOY_KEY` copy may
-remain in cloud agent environments; remove it there on the owner's OK.
-
-The GitHub `CONVEX_DEPLOY_KEY` secret and the `VITE_PUBLIC_CONVEX_URL` and
-`VITE_PUBLIC_CONVEX_SITE_URL` repository variables were deleted on Dec 6,
-2026.
-
-The app minimums that count now are the Core Worker's
-`MINIMUM_APPLE_APP_VERSION` and `MINIMUM_ANDROID_APP_VERSION` vars.
+The old production Convex deployment still runs only to tell builds before
+1.0.98 to update; leave its env as it is. Nothing in the repo deploys to it or
+reads it. Deleting it, and any `CONVEX_DEPLOY_KEY` left in cloud agent
+environments, waits for the owner's OK. The app minimums that count are the
+Core Worker's `MINIMUM_APPLE_APP_VERSION` and `MINIMUM_ANDROID_APP_VERSION`.
 
 ## Rules set outside the repository
 

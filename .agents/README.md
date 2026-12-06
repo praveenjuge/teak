@@ -24,12 +24,15 @@ self-hoster wouldn't need it too.
 | `runbooks/self-driving.md` | run the daily production check or the weekly guide audit |
 | `runbooks/claude-directory.md` | submit or update Teak's listing in Claude's directory (connector and plugin) |
 | `runbooks/vault-backups.md` | check the nightly vault backups, or restore an account's vault |
-| `runbooks/merge-teak-api.md` | run or roll back the Dec 2026 move of teak-api into the Core Worker |
 
 Every guide and runbook starts with `Last reviewed: YYYY-MM-DD`; update it
 when you check the file against the code.
 `scripts/repo/agent-guide-paths.test.ts` fails when the line is missing or a
 path in a guide no longer exists.
+
+`records/` keeps finished one-off procedures for reference, not to run:
+`records/merge-teak-api.md` is how teak-api moved into the Core Worker on
+Dec 6, 2026, and how to roll that back.
 
 Plans for unshipped work go in their pull request or issue, not here.
 

@@ -52,7 +52,7 @@ export const documentedPacks = (markdown: string): string[] => {
 };
 
 describe("the seed pack list in adding-a-feature.mdx", () => {
-  test("names every pack teak-api seeds, once each", () => {
+  test("names every pack the backend seeds, once each", () => {
     const documented = documentedPacks(readFileSync(GUIDE, "utf8"));
     expect([...documented].sort()).toEqual(
       DEV_SEED_PACKS.map((pack) => pack.name).sort()
