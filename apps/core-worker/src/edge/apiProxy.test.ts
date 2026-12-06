@@ -260,6 +260,38 @@ describe("edge rate limits", () => {
     ).toBeNull();
   });
 
+  test("leaves a Teak app's session on /v1 to the backend's limits", async () => {
+    const jwt = (payload: object) =>
+      [{ alg: "RS256" }, payload, "sig"]
+        .map((part) =>
+          typeof part === "string"
+            ? part
+            : Buffer.from(JSON.stringify(part)).toString("base64url")
+        )
+        .join(".");
+    const limited = (token: string) =>
+      handleApiProxyRequest(
+        new Request("https://teakvault.com/api/v1/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        { ...envWith(upstream().edge), WORKOS_CLIENT_ID: "client_TEAK" },
+        ctx,
+        {
+          rateLimit: () =>
+            Promise.resolve({ response: new Response("{}", { status: 429 }) }),
+        }
+      ).then((response) => response?.status);
+    const session = jwt({
+      iss: "https://api.workos.com/user_management/client_TEAK",
+    });
+    expect(await limited(session)).toBe(200);
+    // A Connect token or API key is limited here as before.
+    expect(await limited(jwt({ iss: "https://auth.example/connect" }))).toBe(
+      429
+    );
+    expect(await limited("teakapi_secret_live_abc_def")).toBe(429);
+  });
+
   test("refuses a streamed body before reading it", async () => {
     const { calls, edge } = upstream();
     let pulls = 0;

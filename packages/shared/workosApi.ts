@@ -1,3 +1,5 @@
+import { decodeJwt } from "jose";
+
 const PRODUCTION_ORIGIN = "https://api.workos.com";
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -46,3 +48,15 @@ export const isWorkosProductionApi = (base: URL) =>
 // AuthKit tokens always name api.workos.com as their issuer.
 export const workosIssuer = (clientId: string) =>
   `${PRODUCTION_ORIGIN}/user_management/${clientId}`;
+
+/**
+ * Whether a token says it's an AuthKit session for `clientId`, unverified:
+ * enough to route it, never to trust it.
+ */
+export const claimsSessionIssuer = (token: string, clientId: string) => {
+  try {
+    return decodeJwt(token).iss === workosIssuer(clientId);
+  } catch {
+    return false;
+  }
+};

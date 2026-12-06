@@ -5,10 +5,10 @@ import {
   TEAK_CLIENT_SOURCES,
   type TeakClientSource,
 } from "@teak/shared/publicApiHeaders";
-import { workosIssuer } from "@teak/shared/workosApi";
+import { claimsSessionIssuer } from "@teak/shared/workosApi";
 import type { WorkosResource } from "@teak/shared/workosConnectTokens";
 import { drizzle } from "drizzle-orm/d1";
-import { decodeJwt, type JWTVerifyGetKey } from "jose";
+import type { JWTVerifyGetKey } from "jose";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
@@ -119,15 +119,6 @@ export const usableKeyOwner = async (
   return key && !keyRefusal(key, now) && (await keyIsUsable(db, key))
     ? key.ownerId
     : null;
-};
-
-/** Whether a JWT claims AuthKit's issuer: a Teak app's session token. */
-const claimsSessionIssuer = (token: string, clientId: string): boolean => {
-  try {
-    return decodeJwt(token).iss === workosIssuer(clientId);
-  } catch {
-    return false;
-  }
 };
 
 /** The app a session call names, or `web`. */

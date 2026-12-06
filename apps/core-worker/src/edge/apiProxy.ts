@@ -3,6 +3,7 @@ import { APP_API_PATH_PREFIX } from "@teak/shared/appApiContract";
 import { parseBearer } from "@teak/shared/bearer";
 import { WELL_KNOWN_PATHS } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
+import { claimsSessionIssuer } from "@teak/shared/workosApi";
 import type { EdgeIdentityLookup } from "./edgeIdentity";
 import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
 import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
@@ -22,6 +23,8 @@ export interface BackendEdge {
 export interface ApiProxyEnv {
   API_PUBLIC_HOST?: string;
   BACKEND?: BackendEdge;
+  /** AuthKit's client, whose session tokens the Teak apps send to `/v1`. */
+  WORKOS_CLIENT_ID?: string;
 }
 
 /**
@@ -222,13 +225,17 @@ export const handleApiProxyRequest = async (
   }
 
   // Rate-limit first, so a refused caller never makes the Worker buffer a body.
-  // The apps' routes are signed in with an AuthKit session, which these
-  // limits can't tell from a made-up token; their functions keep the limits
-  // they have when the apps call the backend directly. A request without one is
+  // The apps sign in with an AuthKit session, on their app API routes and on
+  // `/v1`, which these limits can't tell from a made-up token; the backend
+  // keeps their limits as it does when the apps call it directly, and limits
+  // a token that isn't a session as any other. A request without one is
   // limited like any other.
+  const bearer = parseBearer(incoming.headers.get("authorization"));
   const isAppSession =
-    upstreamPath.startsWith(APP_API_PATH_PREFIX) &&
-    parseBearer(incoming.headers.get("authorization")) !== null;
+    bearer !== null &&
+    (upstreamPath.startsWith(APP_API_PATH_PREFIX) ||
+      (env.WORKOS_CLIENT_ID !== undefined &&
+        claimsSessionIssuer(bearer, env.WORKOS_CLIENT_ID)));
   const rateLimit = isAppSession ? undefined : options.rateLimit;
   let attestation: string | null = null;
   let identity: Parameters<typeof answerMcpAtEdge>[1];
