@@ -168,6 +168,31 @@ describe("GET /v1/cards", () => {
     );
   });
 
+  test("titles each card as the apps show it, with its text's start", async () => {
+    const listed = (await v1("/v1/cards")).body.items as Record<
+      string,
+      unknown
+    >[];
+    const byId = new Map(listed.map((item) => [item.id, item]));
+    expect(byId.get(soup._id)).toMatchObject({
+      title: "Tomato soup with basil",
+      previewText: "Tomato soup with basil",
+      aspectRatio: null,
+    });
+    expect(byId.get(link._id)).toMatchObject({ title: "example.com" });
+    expect(byId.get(linker._id)).toMatchObject({
+      title: "See Broth",
+      previewText: "See Broth",
+    });
+    const one = await v1(`/v1/cards/${soup._id}`);
+    expect(one.body).toMatchObject({
+      title: "Tomato soup with basil",
+      previewText: "Tomato soup with basil",
+      fileDuration: null,
+      imageExif: null,
+    });
+  });
+
   test("refuses bad parameters as the API does", async () => {
     const cases: [string, string][] = [
       [

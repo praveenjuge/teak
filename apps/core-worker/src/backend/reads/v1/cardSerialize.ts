@@ -11,6 +11,7 @@ import { appBaseUrl } from "../appUrl";
 import {
   type CardDoc,
   type CardWithUrls,
+  mediaAspectRatio,
   readCardTranscript,
 } from "../cards/finish";
 import type { ReadContext, ReadEnv } from "../context";
@@ -82,6 +83,16 @@ const serializeDisplayMetadata = (card: CardWithUrls) => {
   };
 };
 
+/** How the apps title and size a card: the title Teak shows, the start of its text and its image's shape. */
+const serializeDisplay = (card: CardWithUrls) => {
+  const previewText = cardPreviewText(card as unknown as CardDoc);
+  return {
+    aspectRatio: mediaAspectRatio(card) ?? null,
+    previewText: previewText ?? null,
+    title: cardDisplayTitle(card as unknown as CardDoc, previewText),
+  };
+};
+
 const fileFields = (card: CardWithUrls) => ({
   fileExtension: card.fileMetadata?.extension ?? null,
   fileKind: card.fileMetadata?.kind ?? null,
@@ -121,9 +132,11 @@ export const serializeCard = (
   compactUrl: card.compactUrl ?? null,
   content: card.content,
   ...serializeDisplayMetadata(card),
+  ...serializeDisplay(card),
   createdAt: card.createdAt,
   detailUrl: card.detailUrl ?? null,
   fileUrl: card.fileUrl ?? null,
+  fileDuration: card.fileMetadata?.duration ?? null,
   fileExtension: card.fileMetadata?.extension ?? null,
   fileKind: card.fileMetadata?.kind ?? null,
   fileLanguage: card.fileMetadata?.language ?? null,
@@ -131,6 +144,7 @@ export const serializeCard = (
   filePreview: card.fileMetadata?.preview ?? null,
   fileSize: card.fileMetadata?.fileSize ?? null,
   id: card._id,
+  imageExif: card.fileMetadata?.exif ?? null,
   archivedAt: card.archivedAt ?? null,
   highlightCount: card.highlightCount ?? 0,
   completedAt: card.completedAt ?? null,
@@ -169,6 +183,7 @@ export const serializeListCard = (
 ) => ({
   aiTags: card.aiTags ?? [],
   appUrl: cardAppUrl(appBaseUrl(env, requestUrl), card._id),
+  ...serializeDisplay(card),
   completedAt: card.completedAt ?? null,
   createdAt: card.createdAt,
   folderIds: card.folderIds ?? [],

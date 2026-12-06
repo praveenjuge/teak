@@ -129,6 +129,24 @@ export interface CardArticle {
   wordCount: number;
 }
 
+/** What an image's camera recorded; each field only when it did. */
+export interface ImageExif {
+  /** Seconds. */
+  exposureTime?: number;
+  fNumber?: number;
+  /** Millimeters. */
+  focalLength?: number;
+  iso?: number;
+  latitude?: number;
+  longitude?: number;
+  make?: string;
+  model?: string;
+  /** The camera's clock as Unix ms, read as if it were UTC. */
+  takenAtClock?: number;
+  /** Minutes east of UTC the camera recorded. */
+  takenAtOffset?: number;
+}
+
 export interface Card {
   aiSummary: string | null;
   aiTags: string[];
@@ -144,6 +162,11 @@ export interface Card {
   archivedAt: number | null;
   /** A link's article; null when it has none or it isn't ready. */
   article?: CardArticle | null;
+  /**
+   * The width over height of the image the card shows, or null when it
+   * isn't known. Servers that predate it leave it out.
+   */
+  aspectRatio?: number | null;
   /** Bar heights 0-100: 45 for a grid card, 200 for a player. */
   audioWaveform: { detail: number[]; grid: number[] } | null;
   /** Your cards that link to this one, most recently updated first. */
@@ -159,6 +182,11 @@ export interface Card {
   content: string;
   createdAt: number;
   detailUrl: string | null;
+  /**
+   * An audio or video file's length in seconds, or null. Only on
+   * single-card responses; servers that predate it leave it out.
+   */
+  fileDuration?: number | null;
   fileExtension: string | null;
   /**
    * An image or video file's height in pixels, or null. Servers that
@@ -181,6 +209,11 @@ export interface Card {
    */
   highlightCount?: number;
   id: string;
+  /**
+   * What an image's camera recorded, or null. Only on single-card
+   * responses; servers that predate it leave it out.
+   */
+  imageExif?: ImageExif | null;
   /** Archived cards are hidden from the library but still count. */
   isArchived: boolean;
   isDeleted: boolean;
@@ -241,6 +274,11 @@ export interface Card {
   mimeType: string | null;
   notes: string | null;
   placeholderUrl: string | null;
+  /**
+   * The start of the card's text, up to 280 characters, or null. Servers
+   * that predate it leave it out.
+   */
+  previewText?: string | null;
   processingStatus: Record<string, unknown> | null;
   /**
    * When the card was last saved: `createdAt`, or later when the same link
@@ -262,6 +300,11 @@ export interface Card {
   /** True when linkPreviewImageUrl is an image chosen for the link. */
   thumbnailOverridden: boolean;
   thumbnailUrl: string | null;
+  /**
+   * The title Teak shows: yours, the page's, the file name, the site, then
+   * the first line of text. Servers that predate it leave it out.
+   */
+  title?: string;
   type: CardType | string;
   updatedAt: number;
   url: string | null;

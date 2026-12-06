@@ -1554,6 +1554,8 @@ export interface components {
         readingMinutes: number;
         wordCount: number;
       } | null;
+      /** @description The width over height of the image the card shows (a link's image or screenshot, or an image or video file), or null when Teak doesn't know it. */
+      aspectRatio?: number | null;
       /** @description 256px rendition URL for small cards; present for image uploads. */
       compactUrl: string | null;
       content: string;
@@ -1599,6 +1601,8 @@ export interface components {
       }[];
       createdAt: number;
       detailUrl?: string | null;
+      /** @description An audio or video file's length in seconds, or null. Only on single-card responses. */
+      fileDuration?: number | null;
       fileExtension?: string | null;
       fileKind?: string | null;
       fileLanguage?: string | null;
@@ -1609,6 +1613,19 @@ export interface components {
       fileSize?: number | null;
       fileUrl?: string | null;
       id: string;
+      /** @description What an image's camera recorded: `make`, `model`, `exposureTime` (seconds), `fNumber`, `focalLength` (mm), `iso`, `latitude` and `longitude`, `takenAtClock` (the camera's clock as Unix ms, read as UTC) and `takenAtOffset` (minutes east of UTC), each when present; null for other cards. Only on single-card responses. */
+      imageExif?: {
+        exposureTime?: number;
+        fNumber?: number;
+        focalLength?: number;
+        iso?: number;
+        latitude?: number;
+        longitude?: number;
+        make?: string;
+        model?: string;
+        takenAtClock?: number;
+        takenAtOffset?: number;
+      } | null;
       /** @description When the card was archived, or null when it isn't. */
       archivedAt?: number | null;
       /** @description When the link was marked read, watched, bought or otherwise done (POST /v1/cards/{cardId}/done), or null when it isn't. `is:done` and `is:todo` in `q` filter on it. */
@@ -1645,6 +1662,8 @@ export interface components {
       notes?: string | null;
       /** @description 48px loading-placeholder rendition URL; present for image uploads. */
       placeholderUrl: string | null;
+      /** @description The start of the card's text (an audio card's transcript), up to 280 characters, or null when it has none. */
+      previewText?: string | null;
       /** @description When the card was last saved. It starts equal to `createdAt` and moves to the time of the save when you save the same link again (POST /v1/cards answers `resaved: true`). `sort=newest` and `sort=oldest` order by it. `createdAt` stays the date the card was first saved. */
       savedAt?: number;
       screenshotUrl?: string | null;
@@ -1656,6 +1675,8 @@ export interface components {
       /** @description True when linkPreviewImageUrl is an image chosen for this link (PUT /v1/cards/{cardId}/thumbnail) rather than the one Teak found. */
       thumbnailOverridden?: boolean;
       thumbnailUrl?: string | null;
+      /** @description The title Teak shows for the card: the one you gave it, the link's page title, the file name, the link's site, then the first line of its text. */
+      title: string;
       type: string;
       updatedAt: number;
       url?: string | null;
@@ -1687,6 +1708,8 @@ export interface components {
         readingMinutes: number;
         wordCount: number;
       } | null;
+      /** @description The width over height of the image the card shows (a link's image or screenshot, or an image or video file), or null when Teak doesn't know it. */
+      aspectRatio?: number | null;
       /** @description Passages highlighted in a link's article, up to 200; 0 for other cards. List them with `GET /v1/cards/{cardId}/highlights`. */
       highlightCount?: number;
       /** @description 256px rendition URL for small cards; present for image uploads. */
@@ -1771,6 +1794,8 @@ export interface components {
       notes?: string | null;
       /** @description 48px loading-placeholder rendition URL; present for image uploads. */
       placeholderUrl?: string | null;
+      /** @description The start of the card's text (an audio card's transcript), up to 280 characters, or null when it has none. */
+      previewText?: string | null;
       metadataStatus?: string | null;
       /** @description Per-stage processing state (classify, categorize, metadata, renderables, screenshot, archive, article), or null once nothing is tracked. */
       processingStatus?: {
@@ -1787,6 +1812,8 @@ export interface components {
       /** @description True when linkPreviewImageUrl is an image chosen for this link (PUT /v1/cards/{cardId}/thumbnail) rather than the one Teak found. */
       thumbnailOverridden?: boolean;
       thumbnailUrl?: string | null;
+      /** @description The title Teak shows for the card: the one you gave it, the link's page title, the file name, the link's site, then the first line of its text. */
+      title: string;
       type: string;
       updatedAt: number;
       url?: string | null;

@@ -60,6 +60,26 @@ export const withoutUndefined = <T extends Record<string, unknown>>(
     Object.entries(value).filter(([, inner]) => inner !== undefined)
   ) as T;
 
+const ratio = (width?: number, height?: number) =>
+  width && height && width > 0 && height > 0 ? width / height : undefined;
+
+/** The width over height of the image a card shows: a link's chosen or found image, or its screenshot, or a file's own size. */
+export const mediaAspectRatio = (card: CardWithUrls) => {
+  if (card.type === "link") {
+    const override = card.hasThumbnailOverride
+      ? card.thumbnailOverride
+      : undefined;
+    if (override) {
+      return ratio(override.width, override.height);
+    }
+    const preview = card.metadata?.linkPreview;
+    return card.linkPreviewImageUrl
+      ? ratio(preview?.imageWidth, preview?.imageHeight)
+      : ratio(preview?.screenshotWidth, preview?.screenshotHeight);
+  }
+  return ratio(card.fileMetadata?.width, card.fileMetadata?.height);
+};
+
 /**
  * A card without its image text, which only its detail shows;
  * `hasOcrText` says it has some.

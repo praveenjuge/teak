@@ -106,6 +106,11 @@ const cardProperties = {
       { type: "null" },
     ],
   },
+  aspectRatio: {
+    description:
+      "The width over height of the image the card shows (a link's image or screenshot, or an image or video file), or null when Teak doesn't know it.",
+    type: ["number", "null"],
+  },
   compactUrl: {
     description:
       "256px rendition URL for small cards; present for image uploads.",
@@ -184,6 +189,11 @@ const cardProperties = {
   },
   createdAt: { type: "number" },
   detailUrl: { type: ["string", "null"] },
+  fileDuration: {
+    description:
+      "An audio or video file's length in seconds, or null. Only on single-card responses.",
+    type: ["number", "null"],
+  },
   fileExtension: { type: ["string", "null"] },
   fileKind: { type: ["string", "null"] },
   fileLanguage: { type: ["string", "null"] },
@@ -195,6 +205,23 @@ const cardProperties = {
   fileSize: { type: ["number", "null"] },
   fileUrl: { type: ["string", "null"] },
   id: { type: "string" },
+  imageExif: {
+    description:
+      "What an image's camera recorded: `make`, `model`, `exposureTime` (seconds), `fNumber`, `focalLength` (mm), `iso`, `latitude` and `longitude`, `takenAtClock` (the camera's clock as Unix ms, read as UTC) and `takenAtOffset` (minutes east of UTC), each when present; null for other cards. Only on single-card responses.",
+    properties: {
+      exposureTime: { type: "number" },
+      fNumber: { type: "number" },
+      focalLength: { type: "number" },
+      iso: { type: "number" },
+      latitude: { type: "number" },
+      longitude: { type: "number" },
+      make: { type: "string" },
+      model: { type: "string" },
+      takenAtClock: { type: "number" },
+      takenAtOffset: { type: "number" },
+    },
+    type: ["object", "null"],
+  },
   archivedAt: {
     description: "When the card was archived, or null when it isn't.",
     type: ["number", "null"],
@@ -256,6 +283,11 @@ const cardProperties = {
       "48px loading-placeholder rendition URL; present for image uploads.",
     type: ["string", "null"],
   },
+  previewText: {
+    description:
+      "The start of the card's text (an audio card's transcript), up to 280 characters, or null when it has none.",
+    type: ["string", "null"],
+  },
   savedAt: {
     description:
       "When the card was last saved. It starts equal to `createdAt` and moves to the time of the save when you save the same link again (POST /v1/cards answers `resaved: true`). `sort=newest` and `sort=oldest` order by it. `createdAt` stays the date the card was first saved.",
@@ -279,6 +311,11 @@ const cardProperties = {
     type: "boolean",
   },
   thumbnailUrl: { type: ["string", "null"] },
+  title: {
+    description:
+      "The title Teak shows for the card: the one you gave it, the link's page title, the file name, the link's site, then the first line of its text.",
+    type: "string",
+  },
   type: { type: "string" },
   updatedAt: { type: "number" },
   url: { type: ["string", "null"] },
@@ -313,6 +350,7 @@ const LIST_CARD_FIELDS = [
   "appUrl",
   "archive",
   "article",
+  "aspectRatio",
   "highlightCount",
   "compactUrl",
   "content",
@@ -355,6 +393,7 @@ const LIST_CARD_FIELDS = [
   "metadataTitle",
   "notes",
   "placeholderUrl",
+  "previewText",
   "metadataStatus",
   "processingStatus",
   "savedAt",
@@ -364,6 +403,7 @@ const LIST_CARD_FIELDS = [
   "tags",
   "thumbnailOverridden",
   "thumbnailUrl",
+  "title",
   "type",
   "updatedAt",
   "url",
@@ -411,6 +451,7 @@ export const components = {
         "isFavorited",
         "placeholderUrl",
         "tags",
+        "title",
         "type",
         "updatedAt",
       ],
@@ -426,6 +467,7 @@ export const components = {
         "isArchived",
         "isFavorited",
         "tags",
+        "title",
         "type",
         "updatedAt",
       ],

@@ -207,6 +207,8 @@ Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit ses
 
 Lists answer `items` and `pageInfo` like cards do. They aren't in the SDK, CLI or MCP.
 
+Every card, in lists too, has the `title` the apps show (the one you gave it, the page's title, the file name, the link's site, then its first line), `previewText` (the start of its text, up to 280 characters) and `aspectRatio` (its image's width over height, or null). One card read by itself adds `fileDuration` (an audio or video file's seconds) and `imageExif` (what an image's camera recorded).
+
 ## Pinned cards
 
 Up to 12 cards can be pinned to the top of the library; every card has `isPinned`.

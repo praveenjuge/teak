@@ -23,6 +23,7 @@ import {
   type CardWithUrls,
   finishCardDetail,
   finishCards,
+  mediaAspectRatio,
   withoutUndefined,
 } from "../cards/finish";
 import { keepVisible, takeCardList } from "../cards/list";
@@ -162,25 +163,6 @@ const searchCards = appRead(
     );
   }
 );
-
-const ratio = (width?: number, height?: number) =>
-  width && height && width > 0 && height > 0 ? width / height : undefined;
-
-const mediaAspectRatio = (card: CardWithUrls) => {
-  if (card.type === "link") {
-    const override = card.hasThumbnailOverride
-      ? card.thumbnailOverride
-      : undefined;
-    if (override) {
-      return ratio(override.width, override.height);
-    }
-    const preview = card.metadata?.linkPreview;
-    return card.linkPreviewImageUrl
-      ? ratio(preview?.imageWidth, preview?.imageHeight)
-      : ratio(preview?.screenshotWidth, preview?.screenshotHeight);
-  }
-  return ratio(card.fileMetadata?.width, card.fileMetadata?.height);
-};
 
 const RUNNING_STAGES = new Set(["pending", "in_progress"]);
 
