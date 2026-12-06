@@ -29,9 +29,8 @@ const workerFiles = (directory: string): string[] =>
 
 // `internal.workflows.steps.archive.mutations.recordPageArchive` is the
 // function "workflows/steps/archive/mutations:recordPageArchive".
-// A reference may break across lines before a dot, and names at least a
-// module and a function, so a file name such as `internal.ts` is not one.
-const INTERNAL_REFERENCE = /\binternal((?:\s*\.[A-Za-z_$][\w$]*){2,})/g;
+// A reference may break across lines before a dot.
+const INTERNAL_REFERENCE = /\binternal((?:\s*\.[A-Za-z_$][\w$]*)+)/g;
 
 const functionName = (reference: string) => {
   const parts = reference.replace(/\s/g, "").slice(1).split(".");
@@ -42,9 +41,11 @@ const functionName = (reference: string) => {
 const workerCalls = () =>
   new Set(
     WORKER_SOURCES.flatMap(workerFiles).flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(INTERNAL_REFERENCE)].map(
-        ([, reference]) => functionName(reference ?? "")
-      )
+      [...readFileSync(file, "utf8").matchAll(INTERNAL_REFERENCE)]
+        .map(([, reference]) => functionName(reference ?? ""))
+        // A call names a module and a function; a lone segment is a file
+        // name in a comment, such as `src/internal.ts`.
+        .filter((name) => !name.startsWith(":"))
     )
   );
 
