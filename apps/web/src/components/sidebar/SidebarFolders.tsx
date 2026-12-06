@@ -115,7 +115,7 @@ export function SidebarFolders({
   const dropCard = async (folder: FolderSummary, cardId: string) => {
     try {
       const result = await addCardsToFolder({
-        folderId: folder._id as Id<"folders">,
+        folderId: folder.id as Id<"folders">,
         cardIds: [cardId as Id<"cards">],
       });
       if (result.folderLimitIds.length > 0) {
@@ -142,20 +142,20 @@ export function SidebarFolders({
   };
 
   const setColor = (folder: FolderSummary, color: FolderColor | null) => {
-    updateFolder({ folderId: folder._id, color }).catch((error) =>
+    updateFolder({ folderId: folder.id, color }).catch((error) =>
       toast.error(errors.message(error, t("colorFailed")))
     );
   };
 
   const restore = (folder: FolderSummary) => {
-    restoreFolder({ folderId: folder._id as Id<"folders"> }).catch((error) =>
+    restoreFolder({ folderId: folder.id as Id<"folders"> }).catch((error) =>
       toast.error(errors.message(error, t("restoreFailed")))
     );
   };
 
   const deleteNow = async (folder: FolderSummary) => {
     try {
-      await deleteFolder({ folderId: folder._id });
+      await deleteFolder({ folderId: folder.id });
     } catch (error) {
       toast.error(errors.message(error, t("deleteFailed")));
       return;
@@ -163,7 +163,7 @@ export function SidebarFolders({
     toast.success(t("deleted", { name: clipFolderName(folder.name) }), {
       description: t("deletedDescription"),
       duration: UNDO_TOAST_DURATION_MS,
-      id: `folder-delete-${folder._id}`,
+      id: `folder-delete-${folder.id}`,
       action: { label: tc("undo"), onClick: () => restore(folder) },
     });
   };
@@ -173,14 +173,14 @@ export function SidebarFolders({
   const leftFolderRef = useRef<FolderSummary | null>(null);
   useEffect(() => {
     const leftFolder = leftFolderRef.current;
-    if (leftFolder && leftFolder._id !== activeFolderId) {
+    if (leftFolder && leftFolder.id !== activeFolderId) {
       leftFolderRef.current = null;
       void deleteNow(leftFolder);
     }
   });
 
   const remove = async (folder: FolderSummary) => {
-    if (folder._id === activeFolderId && onActiveFolderDeleted) {
+    if (folder.id === activeFolderId && onActiveFolderDeleted) {
       leftFolderRef.current = folder;
       onActiveFolderDeleted();
       return;
@@ -238,16 +238,16 @@ export function SidebarFolders({
           </SidebarMenuItem>
         )}
         {folders?.map((folder) => {
-          const isActive = folder._id === activeFolderId;
+          const isActive = folder.id === activeFolderId;
           const isSmart = folder.kind === "smart";
           const FolderIcon = isSmart ? FolderSearch : Folder;
-          const isDropTarget = dropFolderId === folder._id;
+          const isDropTarget = dropFolderId === folder.id;
           return (
             <SidebarMenuItem
-              key={folder._id}
+              key={folder.id}
               onContextMenu={(event) => {
                 event.preventDefault();
-                setMenuFolderId(folder._id);
+                setMenuFolderId(folder.id);
               }}
               onDragLeave={(event) => {
                 if (
@@ -262,7 +262,7 @@ export function SidebarFolders({
                 }
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "copy";
-                setDropFolderId(folder._id);
+                setDropFolderId(folder.id);
               }}
               onDrop={(event) => {
                 setDropFolderId(null);
@@ -283,7 +283,7 @@ export function SidebarFolders({
                 render={
                   <AppLink
                     aria-current={isActive ? "page" : undefined}
-                    href={folderPath(folder._id)}
+                    href={folderPath(folder.id)}
                     onClick={navigate}
                   >
                     {/* Wrapped, so the folder's color wins over the menu's icon style. */}
@@ -306,14 +306,14 @@ export function SidebarFolders({
                   </AppLink>
                 }
                 tooltip={
-                  !isSmart && folder.activeCardCount > 0
+                  !isSmart && (folder.cardCount ?? 0) > 0
                     ? {
                         className: "flex items-center gap-2",
                         children: (
                           <>
                             <span dir="auto">{folder.name}</span>
                             <span className="tabular-nums opacity-60">
-                              {folder.activeCardCount.toLocaleString(
+                              {(folder.cardCount ?? 0).toLocaleString(
                                 intlLocale
                               )}
                             </span>
@@ -323,16 +323,16 @@ export function SidebarFolders({
                     : folder.name
                 }
               />
-              {!isSmart && folder.activeCardCount > 0 && (
+              {!isSmart && (folder.cardCount ?? 0) > 0 && (
                 <SidebarMenuBadge className="not-pointer-fine:right-8 transition-opacity group-has-data-popup-open/menu-item:opacity-0 max-md:right-8 md:group-hover/menu-item:opacity-0 md:group-focus-within/menu-item:opacity-0">
-                  {folder.activeCardCount}
+                  {folder.cardCount ?? 0}
                 </SidebarMenuBadge>
               )}
               <DropdownMenu
                 onOpenChange={(open) =>
-                  setMenuFolderId(open ? folder._id : null)
+                  setMenuFolderId(open ? folder.id : null)
                 }
-                open={menuFolderId === folder._id}
+                open={menuFolderId === folder.id}
               >
                 <DropdownMenuTrigger
                   render={

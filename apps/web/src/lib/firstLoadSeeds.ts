@@ -5,6 +5,7 @@ import {
   type QueryClient,
   type QueryFunctionContext,
 } from "@tanstack/react-query";
+import type { V1Result } from "@teak/shared/publicApiOperations";
 import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
 import { fetchKey, requestOf } from "./appQueries";
 import { makeQueryClient } from "./appQueryClient";
@@ -62,9 +63,10 @@ export async function fetchFirstLoadSeeds(
     pending.push(
       client
         .fetchQuery({ ...folderQueries.list(), ...once } as never)
-        .then(async (folders) => {
+        .then(async (answer) => {
+          const { items } = answer as V1Result<"listFolders">;
           await Promise.all(
-            firstLoadQueries(url, { folders: folders as never }).map(seed)
+            firstLoadQueries(url, { folders: items }).map(seed)
           );
         })
         .catch(() => undefined)

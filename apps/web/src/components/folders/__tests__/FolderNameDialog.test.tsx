@@ -29,12 +29,12 @@ const { FolderNameDialog } = await import("../FolderNameDialog");
 let root: Root | undefined;
 
 beforeEach(() => {
-  transport.seed("folders:listFolders", []);
-  transport.seed("folders:getFolderRuleRun", null);
+  transport.seed("listFolders", { items: [] });
+  transport.seed("getFolderRuleRun", null);
   transport.onCall((call) => {
     writes.push({ name: call.path, args: call.args });
     return Promise.resolve({
-      _id: "folder_1",
+      id: "folder_1",
       name: "Fonts",
       ruleRunId: "run_2",
     });
@@ -56,14 +56,16 @@ interface Rules {
 }
 
 const folder = (rules?: Rules, kind: "manual" | "smart" = "manual") => ({
-  _id: "folder_1" as never,
-  activeCardCount: 2,
+  id: "folder_1",
+  cardCount: kind === "smart" ? null : 2,
+  color: null,
   createdAt: 1,
   kind,
   name: "Fonts",
   updatedAt: 1,
-  ...(kind === "smart" ? { query: "tag:fonts" } : {}),
-  ...(rules ? { rules, ruleRunId: "run_1" as never } : {}),
+  query: kind === "smart" ? "tag:fonts" : null,
+  rules: rules ?? null,
+  ruleRunId: rules ? "run_1" : null,
 });
 
 async function render(target: ReturnType<typeof folder> | null = folder()) {
@@ -131,14 +133,17 @@ describe("FolderNameDialog rules", () => {
     await save();
     expect(writes).toEqual([
       {
-        name: "folders:updateFolder",
-        args: { folderId: "folder_1", name: "Type", color: null },
+        name: "updateFolder",
+        args: {
+          params: { folderId: "folder_1" },
+          body: { name: "Type", color: null },
+        },
       },
     ]);
   });
 
   test("shows why a search can't be a rule and won't save it", async () => {
-    transport.seed("folders:previewFolderRule", {
+    transport.seed("previewFolderRule", {
       error:
         "Folder rules can't use like: or mood:. Search by words, tags, type or site instead",
     });

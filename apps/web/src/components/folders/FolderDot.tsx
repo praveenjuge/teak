@@ -7,7 +7,7 @@ export function FolderDot({
   className,
 }: {
   className?: string;
-  color?: FolderColor;
+  color?: FolderColor | null;
 }) {
   return (
     <span

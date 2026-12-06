@@ -7,7 +7,6 @@ import {
   parsePriceBound,
   parseSearchQuery,
 } from "@teak/shared";
-import type { api, FunctionResult } from "@teak/shared/appApi";
 import type { CardType } from "@teak/shared/constants";
 import {
   explainInvalidFolderName,
@@ -17,12 +16,12 @@ import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
+import type { V1Schema } from "@teak/shared/publicApiOperations";
 
 export type FoldersTranslator = TeakTranslator<"lib.folders">;
 
-export type FolderSummary = FunctionResult<
-  typeof api.folders.listFolders
->[number];
+/** A folder as `/v1` answers it. */
+export type FolderSummary = V1Schema<"Folder">;
 
 export const manualFolders = <T extends Pick<FolderSummary, "kind">>(
   folders: readonly T[]
@@ -104,7 +103,7 @@ export const hasFolderNamed = (
 ) => {
   const key = folderNameKey(name);
   return folders.some(
-    (folder) => folder._id !== exceptId && folderNameKey(folder.name) === key
+    (folder) => folder.id !== exceptId && folderNameKey(folder.name) === key
   );
 };
 

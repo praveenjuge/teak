@@ -4,7 +4,6 @@ import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
-import type { Id } from "@teak/shared/model";
 import { englishTranslator } from "../englishTranslators";
 import {
   buildSmartFolderQuery,
@@ -23,11 +22,15 @@ import {
 const foldersT = englishTranslator("lib.folders");
 
 const folder = (id: string, name: string): FolderSummary => ({
-  _id: id as Id<"folders">,
-  activeCardCount: 0,
+  id,
+  cardCount: 0,
+  color: null,
   createdAt: 0,
   kind: "manual",
   name,
+  query: null,
+  rules: null,
+  ruleRunId: null,
   updatedAt: 0,
 });
 
@@ -58,10 +61,8 @@ describe("folder paths", () => {
 
 describe("filterFolders", () => {
   test("matches part of a name ignoring case, and keeps all for no query", () => {
-    expect(filterFolders(FOLDERS, " READ ").map((f) => f._id)).toEqual(["f1"]);
-    expect(filterFolders(FOLDERS, "アイデア").map((f) => f._id)).toEqual([
-      "f3",
-    ]);
+    expect(filterFolders(FOLDERS, " READ ").map((f) => f.id)).toEqual(["f1"]);
+    expect(filterFolders(FOLDERS, "アイデア").map((f) => f.id)).toEqual(["f3"]);
     expect(filterFolders(FOLDERS, "")).toHaveLength(3);
   });
 });

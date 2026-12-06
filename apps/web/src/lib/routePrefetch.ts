@@ -24,7 +24,7 @@ const prefetch = (client: QueryClient) => (query: FirstLoadQuery) =>
 /** Starts a page's first queries in the shared cache, before it renders. */
 export async function prefetchFirstQueries(url: URL): Promise<void> {
   const client = getQueryClient();
-  const folders = client.getQueryData(folderQueries.list().queryKey);
+  const folders = client.getQueryData(folderQueries.list().queryKey)?.items;
   const queries = firstLoadQueries(url, { folders });
   const started = queries.map(prefetch(client));
   if (!folderIdForPath(url.pathname) || folders) {
@@ -35,6 +35,7 @@ export async function prefetchFirstQueries(url: URL): Promise<void> {
   // as the server's seeds wait for them too.
   const loaded = await client
     .ensureQueryData(folderQueries.list())
+    .then(({ items }) => items)
     .catch(() => undefined);
   // The queries already started are fresh, so prefetching them again is a
   // no-op.

@@ -18,6 +18,7 @@ import type {
   PaginationOptions,
 } from "@teak/shared/appApi";
 import { APP_API_FUNCTIONS } from "@teak/shared/appApiContract";
+import { AppError } from "@teak/shared/appError";
 import {
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
@@ -80,6 +81,17 @@ export const requestOf = (
       pageParam === undefined ? args : { ...args, paginationOpts: pageParam },
   };
 };
+
+/** A `/v1` refusal's body (`code`, `message` and the rest), or null. */
+export const v1ErrorData = (
+  error: unknown
+): Readonly<Record<string, unknown>> | null =>
+  error instanceof AppError &&
+  typeof error.data === "object" &&
+  error.data !== null &&
+  !Array.isArray(error.data)
+    ? error.data
+    : null;
 
 /** Whether a key's name is a `/v1` operation rather than an app function. */
 export const isV1Operation = (name: string): name is PublicApiOperationId =>

@@ -210,16 +210,16 @@ export function CommandPaletteResults({
         <CommandGroup heading={t("groups.folders")}>
           {folders.map((folder) => (
             <CommandItem
-              key={folder._id}
+              key={folder.id}
               keywords={[
                 folder.name,
                 folder.kind === "smart" ? "smart folder" : "folder",
               ]}
               onSelect={() =>
-                onSelect({ kind: "navigate", href: folderPath(folder._id) })
+                onSelect({ kind: "navigate", href: folderPath(folder.id) })
               }
               title={folder.name}
-              value={`folder:${folder._id}`}
+              value={`folder:${folder.id}`}
             >
               {folder.kind === "smart" ? (
                 <FolderSearch

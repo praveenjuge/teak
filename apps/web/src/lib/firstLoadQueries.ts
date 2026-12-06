@@ -30,7 +30,7 @@ export interface FirstLoadQuery {
 }
 
 export interface FirstLoadContext {
-  folders?: readonly Pick<FolderSummary, "_id" | "kind">[];
+  folders?: readonly Pick<FolderSummary, "id" | "kind">[];
 }
 
 /** Whether a first query reads pages, so it's prefetched as one. */
@@ -70,11 +70,11 @@ export function firstLoadQueries(
   }
   queries.push(cardQueries.vaultSetup());
   if (folderId) {
-    queries.push(folderQueries.folder({ folderId: folderId as Id<"folders"> }));
+    queries.push(folderQueries.folder({ folderId }));
   }
   const manualFolder =
     folderId !== null &&
-    folders?.some(({ _id, kind }) => _id === folderId && kind !== "smart");
+    folders?.some(({ id, kind }) => id === folderId && kind !== "smart");
   const cardsArgs =
     folderId && !manualFolder
       ? null

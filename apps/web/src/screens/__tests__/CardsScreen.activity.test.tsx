@@ -34,7 +34,7 @@ afterAll(async () => {
 test("a library revealed on a new URL never writes its old search back", async () => {
   const transport = await createAppTransport();
   transport.seed("card/vaultSetup:getVaultSetup", null);
-  transport.seed("folders:listFolders", []);
+  transport.seed("listFolders", { items: [] });
   transport.seed("getMe", {
     data: { id: "user_a", email: "a@example.com", canCreateCard: true },
   });

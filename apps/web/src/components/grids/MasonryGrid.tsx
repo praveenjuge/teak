@@ -618,7 +618,7 @@ export const MasonryGrid = memo(function MasonryGrid({
       if (folderPickerMode === "move") {
         void runBulk("moveToFolder", {
           folder: {
-            folderId: picked._id,
+            folderId: picked.id,
             folderName: picked.name,
             ...(folder
               ? { fromFolderId: folder.id, fromFolderName: folder.name }
@@ -628,7 +628,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         return;
       }
       void runBulk("addToFolder", {
-        folder: { folderId: picked._id, folderName: picked.name },
+        folder: { folderId: picked.id, folderName: picked.name },
       });
     },
     [folder, folderPickerMode, runBulk]

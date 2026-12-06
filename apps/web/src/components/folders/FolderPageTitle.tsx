@@ -58,10 +58,10 @@ export function FolderPageTitle({
       <PageTitle
         count={
           <>
-            {folder.activeCardCount.toLocaleString(intlLocale)}
+            {(folder.cardCount ?? 0).toLocaleString(intlLocale)}
             <span className="sr-only">
               {t("folderCardCountSuffix", {
-                count: folder.activeCardCount,
+                count: folder.cardCount ?? 0,
               })}
             </span>
           </>

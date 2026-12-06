@@ -35,7 +35,7 @@ const summaryRequests = () =>
 
 test("someone without a tag summary asks for one, again later if it fails, three times at most", async () => {
   transport.seed("tags:listTagSummary", null);
-  transport.seed("folders:listFolders", []);
+  transport.seed("listFolders", { items: [] });
   transport.seed("cards:listTopSites", []);
   transport.onCall(() => Promise.reject(new Error("Server Error")));
   jest.useFakeTimers();

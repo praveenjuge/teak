@@ -1,10 +1,37 @@
-import { api } from "@teak/shared/appApi";
-import { queryFactory } from "../appQueries";
+import { type SkipToken, skipToken } from "@tanstack/react-query";
+import type { V1Result } from "@teak/shared/publicApiOperations";
+import { v1ErrorData, v1Query, v1QueryOrNull } from "../appQueries";
+
+const notFound = (error: unknown) => v1ErrorData(error)?.code === "NOT_FOUND";
+
+/** Every folder from `GET /v1/folders`'s answer, for `select`. */
+export const selectFolders = (answer: V1Result<"listFolders">) => answer.items;
 
 /** Reads of folders and their rules. */
 export const folderQueries = {
-  list: queryFactory(api.folders.listFolders),
-  folder: queryFactory(api.folders.getFolder),
-  rulePreview: queryFactory(api.folders.previewFolderRule),
-  ruleRun: queryFactory(api.folders.getFolderRuleRun),
+  /** Every folder; the cache holds `GET /v1/folders`'s answer (`items`). */
+  list: (input: Record<string, never> | SkipToken = {}) => ({
+    ...v1Query("listFolders", input === skipToken ? skipToken : {}),
+    select: selectFolders,
+  }),
+  /** One folder, or `null` once it's gone. */
+  folder: (input: { folderId: string } | SkipToken) =>
+    v1QueryOrNull(
+      "getFolder",
+      input === skipToken ? skipToken : { params: input },
+      notFound
+    ),
+  /** How many cards a smart folder's search would hold. */
+  rulePreview: (input: { query: string } | SkipToken) =>
+    v1Query(
+      "previewFolderRule",
+      input === skipToken ? skipToken : { query: { q: input.query } }
+    ),
+  /** One rule run, or `null` once it's gone. */
+  ruleRun: (input: { folderId: string; runId: string } | SkipToken) =>
+    v1QueryOrNull(
+      "getFolderRuleRun",
+      input === skipToken ? skipToken : { params: input },
+      notFound
+    ),
 };

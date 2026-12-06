@@ -120,7 +120,7 @@ function CardFoldersChecklist({
     try {
       const folder = await createFolder({ name: trimmed });
       setQuery("");
-      await save([...checkedRef.current, folder._id]);
+      await save([...checkedRef.current, folder.id]);
     } catch (caught) {
       setError(errors.message(caught, tList("createFailed")));
     }
@@ -156,7 +156,7 @@ function CardFoldersChecklist({
             }
             event.preventDefault();
             if (visible.length === 1) {
-              toggle(visible[0]._id);
+              toggle(visible[0].id);
             } else if (canCreate) {
               void create();
             }
@@ -180,13 +180,13 @@ function CardFoldersChecklist({
           </li>
         )}
         {visible.map((folder) => {
-          const isChecked = checked.includes(folder._id);
+          const isChecked = checked.includes(folder.id);
           return (
-            <li key={folder._id}>
+            <li key={folder.id}>
               <button
                 aria-pressed={isChecked}
                 className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
-                onClick={() => toggle(folder._id)}
+                onClick={() => toggle(folder.id)}
                 type="button"
               >
                 <span

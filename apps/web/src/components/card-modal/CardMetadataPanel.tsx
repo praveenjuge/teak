@@ -414,8 +414,7 @@ export function CardMetadataPanel({
     [card.folderIds]
   );
   const cardFolders = useMemo(
-    () =>
-      (folders ?? []).filter((folder) => cardFolderIds.includes(folder._id)),
+    () => (folders ?? []).filter((folder) => cardFolderIds.includes(folder.id)),
     [cardFolderIds, folders]
   );
 
@@ -530,7 +529,7 @@ export function CardMetadataPanel({
             >
               <span className="flex shrink-0 -space-x-0.5">
                 {cardFolders.slice(0, 3).map((folder) => (
-                  <FolderDot color={folder.color} key={folder._id} />
+                  <FolderDot color={folder.color} key={folder.id} />
                 ))}
               </span>
               <span className="truncate" dir="auto">

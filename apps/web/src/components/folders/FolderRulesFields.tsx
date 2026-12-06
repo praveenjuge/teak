@@ -1,8 +1,7 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { parseSearchQuery } from "@teak/shared";
-import { api } from "@teak/shared/appApi";
 import {
   MAX_FOLDER_AUTO_TAGS,
   MAX_SMART_FOLDER_QUERY_LENGTH,
@@ -19,9 +18,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useUndoFolderRuleRun } from "@/hooks/useFolderMutations";
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { useSingleFlight } from "@/hooks/useSingleFlight";
-import { appMutation } from "@/lib/appQueries";
 import type { FolderSummary } from "@/lib/folders";
 import { isImeComposing } from "@/lib/keyboardShortcuts";
 import { folderQueries } from "@/lib/queries/folders";
@@ -90,7 +89,7 @@ export function useFolderRulesForm(
   const lastRun = useQuery(
     folderQueries.ruleRun(
       active && folder.ruleRunId
-        ? { folderId: folder._id, runId: folder.ruleRunId }
+        ? { folderId: folder.id, runId: folder.ruleRunId }
         : skipToken
     )
   ).data;
@@ -164,16 +163,14 @@ export function FolderRulesFields({
   /** Any edit, so the dialog can clear a stale save error. */
   onChange: () => void;
   /** Undo of the last run started; the dialog closes and follows it. */
-  onUndone: (runId: NonNullable<FolderRulesForm["lastRun"]>["_id"]) => void;
+  onUndone: (runId: NonNullable<FolderRulesForm["lastRun"]>["id"]) => void;
 }) {
   const t = useTranslations("folders.rules");
   const errors = useServerErrors();
   const tagInputId = useId();
   const queryId = useId();
   const enabledId = useId();
-  const undoRun = useMutation(
-    appMutation(api.folders.undoFolderRuleRun)
-  ).mutateAsync;
+  const undoRun = useUndoFolderRuleRun();
   const [undoError, setUndoError] = useState<string | null>(null);
   const [focusTags, setFocusTags] = useState(false);
   const { folder, lastRun, preview } = form;
@@ -184,8 +181,8 @@ export function FolderRulesFields({
     }
     setUndoError(null);
     try {
-      await undoRun({ folderId: folder._id, runId: lastRun._id });
-      onUndone(lastRun._id);
+      await undoRun({ folderId: folder.id, runId: lastRun.id });
+      onUndone(lastRun.id);
     } catch (caught) {
       setUndoError(appErrorData(caught).message ?? t("undoFailed"));
     }

@@ -62,7 +62,7 @@ export function FolderPickerDialog({
   const matches = useMemo(
     () =>
       filterFolders(manualFolders(folders ?? []), query).filter(
-        (folder) => folder._id !== excludeFolderId
+        (folder) => folder.id !== excludeFolderId
       ),
     [excludeFolderId, folders, query]
   );
@@ -186,7 +186,7 @@ export function FolderPickerDialog({
                 index === activeIndex && "bg-accent text-accent-foreground"
               )}
               id={optionId(index)}
-              key={folder._id}
+              key={folder.id}
               onClick={() => pick(folder)}
               onMouseEnter={() => setActiveIndex(index)}
               role="option"
@@ -198,7 +198,7 @@ export function FolderPickerDialog({
                 {folder.name}
               </span>
               <span className="text-muted-foreground text-xs tabular-nums">
-                {folder.activeCardCount}
+                {folder.cardCount ?? 0}
               </span>
             </button>
           ))}

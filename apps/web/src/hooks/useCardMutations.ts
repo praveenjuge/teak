@@ -2,7 +2,8 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "@teak/shared/appApi";
 import type { Doc, Id } from "@teak/shared/model";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import { appMutation } from "@/lib/appQueries";
+import { useCallback } from "react";
+import { appMutation, v1Mutation } from "@/lib/appQueries";
 import { cardQueries } from "@/lib/queries/cards";
 import {
   addCaptureToSearchQueries,
@@ -61,28 +62,43 @@ const permanentDeleteCard = appMutation(api.cards.permanentDeleteCard, {
 export const usePermanentDeleteCard = () =>
   useMutation(permanentDeleteCard).mutateAsync;
 
-const setCardFolders = appMutation(api.folders.setCardFolders, {
-  optimistic: (client, { cardId, folderIds }) => {
+const setCardFolders = v1Mutation("setCardFolders", {
+  optimistic: (client, { body: { folderIds }, params: { cardId } }) => {
     const now = Date.now();
-    updateCardInSearchQueries(client, cardId, (card) =>
-      cardWithFolderIds(card, folderIds, now)
+    updateCardInSearchQueries(client, cardId as Id<"cards">, (card) =>
+      cardWithFolderIds(card, folderIds as Id<"folders">[], now)
     );
   },
 });
 
-export const useSetCardFolders = () => useMutation(setCardFolders).mutateAsync;
+export const useSetCardFolders = () => {
+  const { mutateAsync } = useMutation(setCardFolders);
+  return useCallback(
+    ({ cardId, folderIds }: { cardId: string; folderIds: string[] }) =>
+      mutateAsync({ params: { cardId }, body: { folderIds } }),
+    [mutateAsync]
+  );
+};
 
-const addCardsToFolder = appMutation(api.folders.addCardsToFolder, {
-  optimistic: (client, { cardIds, folderId }) => {
+const addCardsToFolder = v1Mutation("addCardsToFolder", {
+  optimistic: (client, { body: { cardIds }, params: { folderId } }) => {
     const now = Date.now();
     updateCardsInSearchQueries(client, new Set(cardIds), (card) =>
-      applyBulkActionToCard(card, "addToFolder", [], now, { folderId })
+      applyBulkActionToCard(card, "addToFolder", [], now, {
+        folderId: folderId as Id<"folders">,
+      })
     );
   },
 });
 
-export const useAddCardsToFolder = () =>
-  useMutation(addCardsToFolder).mutateAsync;
+export const useAddCardsToFolder = () => {
+  const { mutateAsync } = useMutation(addCardsToFolder);
+  return useCallback(
+    ({ cardIds, folderId }: { cardIds: string[]; folderId: string }) =>
+      mutateAsync({ params: { folderId }, body: { cardIds } }),
+    [mutateAsync]
+  );
+};
 
 const setCardPinned = appMutation(api.cards.setCardPinned, {
   optimistic: (client, { cardId, pinned }) => {

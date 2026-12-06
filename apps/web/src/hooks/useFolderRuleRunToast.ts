@@ -1,19 +1,17 @@
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
-import { appMutation } from "@/lib/appQueries";
 import { clipFolderName } from "@/lib/clipFolderName";
 import { folderQueries } from "@/lib/queries/folders";
+import { useUndoFolderRuleRun } from "./useFolderMutations";
 import { useServerErrors } from "./useServerErrors";
 
 interface FollowedRun {
-  folderId: Id<"folders">;
+  folderId: string;
   name: string;
-  runId: Id<"folderRuleRuns">;
+  runId: string;
 }
 
 const toastId = (runId: string) => `folder-rule-run-${runId}`;
@@ -34,18 +32,16 @@ export function useFolderRuleRunToast() {
         : skipToken
     )
   );
-  const undoRun = useMutation(
-    appMutation(api.folders.undoFolderRuleRun)
-  ).mutateAsync;
+  const undoRun = useUndoFolderRuleRun();
   const settled = useRef(new Set<string>());
 
   const follow = useCallback((next: FollowedRun) => setFollowed(next), []);
 
   useEffect(() => {
-    if (!(followed && run) || run._id !== followed.runId) {
+    if (!(followed && run) || run.id !== followed.runId) {
       return;
     }
-    const id = toastId(run._id);
+    const id = toastId(run.id);
     // Sonner merges an update into the toast with the same id, so clear the
     // done toast's Undo and duration instead of carrying them over.
     const update = { id, action: undefined, duration: undefined };
@@ -58,7 +54,7 @@ export function useFolderRuleRunToast() {
       toast.loading(t("undoing", { name }), update);
       return;
     }
-    const key = `${run._id}:${run.status}`;
+    const key = `${run.id}:${run.status}`;
     if (settled.current.has(key)) {
       return;
     }
@@ -85,7 +81,7 @@ export function useFolderRuleRunToast() {
               // Sonner removes a toast whose action was clicked; keep it, so
               // the undoing and undone updates below replace it in place.
               event.preventDefault();
-              undoRun({ folderId: followed.folderId, runId: run._id }).catch(
+              undoRun({ folderId: followed.folderId, runId: run.id }).catch(
                 (error) => toast.error(errors.message(error, t("undoFailed")))
               );
             },

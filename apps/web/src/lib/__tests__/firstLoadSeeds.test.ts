@@ -81,8 +81,8 @@ test("fetches the page's first queries with the visitor's token", async () => {
   const seeds = await fetchFirstLoadSeeds("https://app.example/tags", "tok");
 
   expect(names(seeds).sort()).toEqual([
-    "folders:listFolders",
     "getMe",
+    "listFolders",
     "tags:listTagSummary",
   ]);
   expect(seeds.find(({ name }) => name === "getMe")?.value).toEqual({
@@ -98,13 +98,13 @@ test("leaves out queries that fail or miss the time budget", async () => {
   const seeds = await fetchFirstLoadSeeds("https://app.example/tags", "t", 50);
 
   expect(Date.now() - started).toBeLessThan(1000);
-  expect(names(seeds).sort()).toEqual(["folders:listFolders"]);
+  expect(names(seeds).sort()).toEqual(["listFolders"]);
 });
 
 test("fetches a manual folder's first page once the folders name its kind", async () => {
-  answers.set("folders:listFolders", async () => [
-    { _id: "manual123", kind: "manual" },
-  ]);
+  answers.set("listFolders", async () => ({
+    items: [{ id: "manual123", kind: "manual" }],
+  }));
   const seeds = await fetchFirstLoadSeeds(
     "https://app.example/f/manual123",
     "t"
@@ -114,15 +114,15 @@ test("fetches a manual folder's first page once the folders name its kind", asyn
 });
 
 test("skips a smart folder's cards, which depend on its saved search", async () => {
-  answers.set("folders:listFolders", async () => [
-    { _id: "smart123", kind: "smart" },
-  ]);
+  answers.set("listFolders", async () => ({
+    items: [{ id: "smart123", kind: "smart" }],
+  }));
   const seeds = await fetchFirstLoadSeeds(
     "https://app.example/f/smart123",
     "t"
   );
   expect(names(seeds)).not.toContain("cards:searchCardsPaginated");
-  expect(names(seeds)).toContain("folders:getFolder");
+  expect(names(seeds)).toContain("getFolder");
 });
 
 test("leaves a date filter's cards to the browser, whose time zone sets the range", async () => {

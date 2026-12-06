@@ -86,14 +86,14 @@ export function FolderNameDialog({
             : suggestSmartFolderName(initialQuery, tFolders))
       );
       setQuery(folder?.query ?? initialQuery ?? "");
-      setColor(folder?.color);
+      setColor(folder?.color ?? undefined);
       setServerError(null);
     }
   }, [folder, initialQuery, open, tFolders]);
 
   const trimmed = name.trim();
   const canonicalQuery = isSmart ? parseSearchQuery(query).canonical : "";
-  const problem = folderNameProblem(folders, trimmed, folder?._id);
+  const problem = folderNameProblem(folders, trimmed, folder?.id);
   const queryIncomplete = isSmart && !canonicalQuery;
   const queryProblem =
     isSmart && canonicalQuery
@@ -129,7 +129,7 @@ export function FolderNameDialog({
     try {
       const saved = folder
         ? await updateFolder({
-            folderId: folder._id,
+            folderId: folder.id,
             name: trimmed,
             color: color ?? null,
             ...(isSmart ? { query: canonicalQuery } : {}),
@@ -146,7 +146,7 @@ export function FolderNameDialog({
       onSaved?.(saved);
       if (folder && saved.ruleRunId && saved.ruleRunId !== folder.ruleRunId) {
         followRuleRun({
-          folderId: folder._id,
+          folderId: folder.id,
           name: saved.name,
           runId: saved.ruleRunId,
         });
@@ -283,7 +283,7 @@ export function FolderNameDialog({
                 onOpenChange(false);
                 if (folder) {
                   followRuleRun({
-                    folderId: folder._id,
+                    folderId: folder.id,
                     name: folder.name,
                     runId,
                   });

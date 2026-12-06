@@ -189,19 +189,19 @@ export function CardsScreen({
   const isSmartFolder = folder?.kind === "smart";
   const gridAddToFolder = useMemo(
     () =>
-      addToFolder ? { id: addToFolder._id, name: addToFolder.name } : undefined,
+      addToFolder ? { id: addToFolder.id, name: addToFolder.name } : undefined,
     [addToFolder]
   );
   const gridFolder = useMemo(
     () =>
       folder && !isSmartFolder
-        ? { id: folder._id, name: folder.name }
+        ? { id: folder.id, name: folder.name }
         : undefined,
     [folder, isSmartFolder]
   );
   const vaultSetup = useVaultSetup();
   const searchController = useCardsSearchController({
-    folderId: folder?._id,
+    folderId: folder?.id as Id<"folders"> | undefined,
     folderQuery: isSmartFolder ? (folder?.query ?? "") : undefined,
     initialUrlState: searchUrlState,
     initialVisualFilters,
@@ -357,7 +357,7 @@ export function CardsScreen({
       hasNoSearchFilters &&
       !cardsPending &&
       !(isFolderView && (folder === undefined || isSmartFolder)),
-    folderId: folder?._id,
+    folderId: folder?.id as Id<"folders"> | undefined,
     view: (view ?? "all") === "all" && showArchivedOnly ? "archive" : view,
   });
   const hiddenCardsHint = viewHasHiddenCards ? (
@@ -614,7 +614,7 @@ export function CardsScreen({
   const gridHandlers = useStableHandlers({
     onAddToFolderDone: (added: boolean) => {
       if (addToFolder) {
-        onAddToFolderDone(addToFolder._id, added);
+        onAddToFolderDone(addToFolder.id, added);
       }
     },
     onBulkAction: actions.runBulk,
@@ -727,7 +727,7 @@ export function CardsScreen({
           <p>{t("noCardsInFolder")}</p>
           {hiddenCardsHint}
           <Button
-            onClick={() => onAddCardsToFolder(folder._id)}
+            onClick={() => onAddCardsToFolder(folder.id)}
             variant="outline"
           >
             <Plus />
@@ -991,7 +991,7 @@ export function CardsScreen({
               description: t("savedSmartFolderDescription"),
               action: {
                 label: t("open"),
-                onClick: () => onOpenFolder(saved._id),
+                onClick: () => onOpenFolder(saved.id),
               },
             }
           );
