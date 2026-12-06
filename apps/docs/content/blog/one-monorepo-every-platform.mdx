@@ -17,6 +17,10 @@ related:
 
 ![Teak's nine apps, from the web app to the Email Worker, above the five packages they share](./images/one-monorepo-every-platform.webp)
 
+:::note[Update, December 2026]
+Since then, the web app and docs moved to Cloudflare Workers, and on December 6, 2026 the backend and the Email Worker moved into the Core Worker; the `convex` package is gone. This post describes the repository as it was in October; [Architecture](/docs/architecture) has how it works today.
+:::
+
 Teak runs in a lot of places: a web app, native apps for iPhone, iPad and Mac, an Android app on its way to Google Play, browser extensions for Chrome and Firefox, Raycast, a command-line tool, an MCP server for AI assistants, and two Cloudflare Workers behind them. One repository holds all of it, and every one of those pieces ships under the same version number.
 
 Here's how that works, and why I'd do it again.

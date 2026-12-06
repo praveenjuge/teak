@@ -366,7 +366,7 @@ SHOTS.push(
     kind: "mock",
     mock: "blog-self-host",
     out: BLOG_IMAGES,
-    alt: "A terminal cloning Teak, starting a Convex deployment, setting its environment and running the web app",
+    alt: "A terminal cloning Teak, running it locally with bun run dev, then deploying the Core Worker and the web app to Cloudflare",
   },
   {
     name: "building-teak-in-public",

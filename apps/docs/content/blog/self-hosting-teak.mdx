@@ -13,7 +13,7 @@ related:
   - /blog/one-monorepo-every-platform
 ---
 
-![A terminal cloning Teak, starting a Convex deployment, setting its environment and running the web app](./images/self-hosting-teak.webp)
+![A terminal cloning Teak, running it locally with bun run dev, then deploying the Core Worker and the web app to Cloudflare](./images/self-hosting-teak.webp)
 
 Teak has been MIT-licensed since August 2025, two weeks after its first commit. The whole thing, from the web app and native apps to the backend and the workers that process your cards, is on [GitHub](https://github.com/praveenjuge/teak) under the MIT license. You can read it, change it, and run your own copy.
 
@@ -31,41 +31,33 @@ Self-hosted Teak is the same software as teakvault.com, on accounts you own.
 
 ![A self-hosted Teak: the web app, WorkOS AuthKit, the Core Worker with its backend, R2 and Workers AI, and optional Polar and save by email](../docs/images/self-hosting.webp)
 
-You'll need:
+It's two Cloudflare Workers and a WorkOS environment. You'll need:
 
-- **A Convex deployment.** Your data, the backend functions, the REST API and the MCP server live here.
+- **Cloudflare, on Workers Paid.** The Core Worker is the whole backend: your data (each account in its own SQLite Durable Object, shared tables in D1), the REST API and the MCP server, files in R2, and the background work that adds thumbnails, screenshots, transcripts, tags, summaries and search by meaning. The web app is a second Worker.
 - **A WorkOS account.** Teak signs in only through WorkOS AuthKit, on every app.
-- **A host for the web app.** It's a Next.js app, so Vercel or any Next.js host works.
-- **Cloudflare, on Workers Paid,** for anything involving files or AI: storage in R2, thumbnails, screenshots, transcripts, tags and summaries, and search by meaning. You can start without it, but most of what makes Teak feel like Teak lives here.
 - **Optional:** Polar if you want billing, and Cloudflare Email Routing if you want save by email.
 
 ## Trying it locally
 
-The quickest way to see it running is on your own machine:
+The quickest way to see it running needs no accounts at all:
 
 1. Clone the repository and run `bun install`.
-2. From `packages/convex`, run `bunx convex login` and `bunx convex dev`. Convex creates a development deployment in your account and prints its URLs.
-3. Set your site URL and your WorkOS staging values with `bunx convex env set`. Leaving a value off makes it prompt for it, which keeps secrets out of your shell history.
-4. Write `apps/web/.env.local` and run `bun run --cwd apps/web dev`.
+2. Run `bun run dev`.
 
-The [self-hosting guide](/docs/self-hosting) has the full list of variables and the WorkOS settings to make, including the redirect URLs and the webhook that keeps accounts in sync.
-
-One thing to know: the `bun run dev` and `bun run setup` commands you'll see in the [development guide](/docs/development) are for working on Teak itself, against Teak's shared development deployment. On your own deployment, run Convex and the web app directly, as above.
+That starts the Core Worker in workerd on local D1, Durable Objects and R2, a WorkOS emulator, and the web app, with a seeded account to sign in with. The [development guide](/docs/development) covers the rest.
 
 ## Going to production
 
-Production adds a few steps on top:
+Production is your own Cloudflare account and WorkOS environment. The [self-hosting guide](/docs/self-hosting) has every value; in short:
 
-- **Name an admin.** Sign up your own account first, then promote it with one command.
-- **Deploy the Core Worker** to Cloudflare with your own R2 bucket and files domain, and give it the same signing secret as Convex. Every upload and download goes through it.
-- **Point everything at your domain:** `SITE_URL` on Convex, your WorkOS production environment, and the web app's environment.
-- **Build and start** the web app.
-
-The guide walks through each of these, including the Cloudflare queues, KV namespaces and Vectorize index the Core Worker expects.
+- **Set up WorkOS:** email and password sign-in, your redirect URIs, and a JWT template. No webhook is needed: an account is created the first time someone signs in.
+- **Deploy the Core Worker** from `apps/core-worker`. Create its queues and Vectorize index, fill in `self-host/.env` from `self-host/example.env`, then run `bun run deploy:self-host -- --with-secrets` and apply the D1 migrations. The first deploy creates the D1 database, R2 buckets, KV namespaces, Workflows and Containers.
+- **Pause sign-ups** once your own account exists, so nobody else can make one.
+- **Deploy the web app** as the `teak-app` Worker, pointed at your domain.
 
 ## Should you?
 
-Honestly, most people shouldn't, and that's fine. Self-hosting means you own the uptime, the secrets, the upgrades, and the bills from several services. Self-hosting is still marked beta, because the setup has more steps than I'd like.
+Honestly, most people shouldn't, and that's fine. Self-hosting means you own the uptime, the secrets, the upgrades, and the bills. Self-hosting is still marked beta, because the setup has more steps than I'd like.
 
 Self-host if you want your library on infrastructure you control, if you're curious how a product like this fits together, or if you want to change Teak in ways that wouldn't make sense for everyone. The [pricing page](/pricing) calls it "same features, different headache level", and I still think that's fair.
 

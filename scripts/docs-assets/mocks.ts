@@ -781,19 +781,17 @@ const selfHost = () =>
     `«r:~» git clone https://github.com/praveenjuge/teak.git
 «r:~» cd teak && bun install
 
-«c:# Your own Convex deployment, in your own account»
-«r:~/teak» cd packages/convex
-«r:~/teak/packages/convex» bunx convex login
-«r:~/teak/packages/convex» bunx convex dev
+«c:# Try it locally: no accounts needed»
+«r:~/teak» bun run dev
+  «f:http://localhost:3000»
 
-«c:# Point it at your site and your WorkOS environment»
-«r:~/teak/packages/convex» bunx convex env set SITE_URL http://localhost:3000
-«r:~/teak/packages/convex» bunx convex env set WORKOS_CLIENT_ID client_…
-«r:~/teak/packages/convex» bunx convex env set WORKOS_API_KEY
+«c:# Your own Core Worker, on your Cloudflare account»
+«r:~/teak» cd apps/core-worker
+«r:~/teak/apps/core-worker» cp self-host/example.env self-host/.env
+«r:~/teak/apps/core-worker» bun run deploy:self-host -- --with-secrets
 
 «c:# Then the web app»
-«r:~/teak» bun run --cwd apps/web dev
-  «f:http://localhost:3000»
+«r:~/teak» bun run --cwd apps/web deploy
 
 «r:~/teak» ▌`
   );

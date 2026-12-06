@@ -17,6 +17,10 @@ related:
 
 ![A save goes to Convex, a Core Worker Workflow fetches, describes and archives the card step by step, and the card becomes searchable by meaning](./images/from-link-to-card.webp)
 
+:::note[Update, December 2026]
+Since December 6, 2026, Teak's backend runs in the Core Worker, and Convex is gone. This post describes Teak as it was in October; [Architecture](/docs/architecture) has how it works today.
+:::
+
 When you save a link in Teak, the card shows up right away, a little bare. A few seconds later it has a preview image, a title, tags, a summary, and a saved copy of the page. A moment after that, search can find it by meaning.
 
 None of that happens while you wait. Here's what goes on in between, and a few lessons from building it.
