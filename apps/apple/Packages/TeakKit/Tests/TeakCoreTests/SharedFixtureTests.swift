@@ -178,7 +178,33 @@ struct FileFactRows: Decodable, Sendable {
     static let shared = Fixtures.load("fileFacts", as: FileFactRows.self)
 }
 
+struct SearchSuggestionRows: Decodable, Sendable {
+    struct Suggested: Decodable, Sendable, Equatable {
+        let group: String
+        let insert: String
+        let complete: Bool
+    }
+
+    struct Row: Decodable, Sendable, CustomTestStringConvertible {
+        let text: String
+        let suggestions: [Suggested]
+        var testDescription: String { "\"\(text)\"" }
+    }
+
+    let rows: [Row]
+
+    static let shared = Fixtures.load("searchSuggestions", as: SearchSuggestionRows.self)
+}
+
 @Suite(.english) struct SharedFixtureTests {
+    @Test(arguments: SearchSuggestionRows.shared.rows)
+    func suggestsWhatTheWebSuggests(_ row: SearchSuggestionRows.Row) {
+        let built = SearchSuggestions.build(for: row.text).map {
+            SearchSuggestionRows.Suggested(group: $0.group, insert: $0.insert, complete: $0.complete)
+        }
+        #expect(built == row.suggestions)
+    }
+
     @Test(arguments: FileFactRows.shared.sizes)
     func showsFileSizesAsTheWebDoes(_ row: FileFactRows.Size) {
         #expect(CardSheet.formatFileSize(row.bytes, locale: Locale(identifier: row.locale)) == row.text)

@@ -73,7 +73,8 @@ object SearchSuggestions {
         val needle = value.trim().lowercase()
         return when (key) {
             "type" -> rank(CARD_TYPES.mapNotNull { wire -> CardType.entries.firstOrNull { it.wireName == wire } }, needle) {
-                "${it.wireName} ${CARD_TYPE_LABELS[it.wireName].orEmpty()}"
+                val aliases = CARD_TYPE_ALIASES.filterValues { type -> type == it.wireName }.keys
+                (listOf(it.wireName, CARD_TYPE_LABELS[it.wireName].orEmpty()) + aliases).joinToString(" ")
             }
                 .take(GROUP_LIMIT)
                 .map { complete(SearchQualifier.Type(it), "Types", it.labelText) }

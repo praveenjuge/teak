@@ -1,11 +1,29 @@
 package com.praveenjuge.teak.core.model
 
+import kotlinx.serialization.Serializable
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Mirrors the web's `searchSuggestions.test.ts` for the hints the apps offer, and Apple's `suggestsExcludeAndOrAsHints`. */
+/** Runs the rows in `searchSuggestions.json`, which the web's `buildSearchSuggestions` and Apple's `SearchSuggestions` run too. */
 class SearchSuggestionsTest {
+    @Serializable
+    private data class Suggested(val group: String, val insert: String, val complete: Boolean)
+
+    @Serializable
+    private data class Row(val text: String, val suggestions: List<Suggested>)
+
+    @Serializable
+    private data class Rows(val rows: List<Row>)
+
+    @Test
+    fun `suggests what the web suggests`() {
+        for (row in Fixtures.load<Rows>("searchSuggestions").rows) {
+            val built = SearchSuggestions.build(row.text).map { Suggested(it.group, it.insert, it.complete) }
+            assertEquals(row.suggestions, built, "\"${row.text}\"")
+        }
+    }
+
     private fun inserts(text: String) = SearchSuggestions.build(text).map { it.insert }
 
     @Test

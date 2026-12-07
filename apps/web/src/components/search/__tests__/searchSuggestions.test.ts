@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { englishTranslator } from "@/lib/englishTranslators";
 import {
   buildSearchSuggestions,
@@ -284,5 +286,35 @@ describe("continuesOperator", () => {
     ["xOR y ", false],
   ])("%p", (before: string, expected: boolean) => {
     expect(continuesOperator(before)).toBe(expected);
+  });
+});
+
+// Apple's and Android's SearchSuggestions.build run these rows too.
+const suggestionRows = (
+  JSON.parse(
+    readFileSync(
+      join(
+        import.meta.dir,
+        "../../../../../../packages/shared/__tests__/fixtures/searchSuggestions.json"
+      ),
+      "utf8"
+    )
+  ) as {
+    rows: {
+      suggestions: { complete: boolean; group: string; insert: string }[];
+      text: string;
+    }[];
+  }
+).rows;
+
+describe("searchSuggestions.json", () => {
+  test.each(suggestionRows)("$text", ({ text, suggestions }) => {
+    const { start, token } = currentSearchToken(text);
+    const afterWord = text.slice(0, start).trim() !== "";
+    expect(
+      suggest(token, {}, { afterWord }).suggestions.map(
+        ({ complete, group, insert }) => ({ complete, group, insert })
+      )
+    ).toEqual(suggestions);
   });
 });

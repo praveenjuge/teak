@@ -1,0 +1,514 @@
+{
+  "$comment": "What the search field suggests for the word being typed when there are no tags, sites or folders to offer: the shared hints (packages/shared/search/suggestionHints.ts), OR after a word, card types and is: values. buildSearchSuggestions (apps/web/src/components/search/searchSuggestions.ts) on the web, SearchSuggestions.build on Apple and Android. Each suggestion lists its group (Filters, Exclude, Combine, Types or Show), what picking it writes, and whether it's a whole filter, so a space follows it.",
+  "rows": [
+    {
+      "text": "",
+      "suggestions": []
+    },
+    {
+      "text": " ",
+      "suggestions": []
+    },
+    {
+      "text": "t",
+      "suggestions": [
+        {
+          "group": "Filters",
+          "insert": "tag:",
+          "complete": false
+        },
+        {
+          "group": "Filters",
+          "insert": "type:",
+          "complete": false
+        },
+        {
+          "group": "Filters",
+          "insert": "text:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "ta",
+      "suggestions": [
+        {
+          "group": "Filters",
+          "insert": "tag:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "tag",
+      "suggestions": [
+        {
+          "group": "Filters",
+          "insert": "tag:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "TY",
+      "suggestions": [
+        {
+          "group": "Filters",
+          "insert": "type:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "s",
+      "suggestions": [
+        {
+          "group": "Filters",
+          "insert": "site:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "f",
+      "suggestions": [
+        {
+          "group": "Filters",
+          "insert": "folder:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "i",
+      "suggestions": [
+        {
+          "group": "Filters",
+          "insert": "is:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "is",
+      "suggestions": [
+        {
+          "group": "Filters",
+          "insert": "is:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "x",
+      "suggestions": []
+    },
+    {
+      "text": "cat o",
+      "suggestions": [
+        {
+          "group": "Combine",
+          "insert": "OR ",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "cat or",
+      "suggestions": [
+        {
+          "group": "Combine",
+          "insert": "OR ",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "cat OR",
+      "suggestions": [
+        {
+          "group": "Combine",
+          "insert": "OR ",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "o",
+      "suggestions": []
+    },
+    {
+      "text": "or",
+      "suggestions": []
+    },
+    {
+      "text": "-",
+      "suggestions": [
+        {
+          "group": "Exclude",
+          "insert": "-tag:",
+          "complete": false
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:",
+          "complete": false
+        },
+        {
+          "group": "Exclude",
+          "insert": "-site:",
+          "complete": false
+        },
+        {
+          "group": "Exclude",
+          "insert": "-folder:",
+          "complete": false
+        },
+        {
+          "group": "Exclude",
+          "insert": "-is:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "-t",
+      "suggestions": [
+        {
+          "group": "Exclude",
+          "insert": "-tag:",
+          "complete": false
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "-ta",
+      "suggestions": [
+        {
+          "group": "Exclude",
+          "insert": "-tag:",
+          "complete": false
+        }
+      ]
+    },
+    {
+      "text": "-tag:",
+      "suggestions": []
+    },
+    {
+      "text": "-type:",
+      "suggestions": [
+        {
+          "group": "Exclude",
+          "insert": "-type:text",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:link",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:image",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:video",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:audio",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:document",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:palette",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-type:quote",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "-type:im",
+      "suggestions": [
+        {
+          "group": "Exclude",
+          "insert": "-type:image",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "-is:",
+      "suggestions": [
+        {
+          "group": "Exclude",
+          "insert": "-is:fav",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-is:archived",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-is:done",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-is:todo",
+          "complete": true
+        },
+        {
+          "group": "Exclude",
+          "insert": "-is:pinned",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "-is:fav",
+      "suggestions": []
+    },
+    {
+      "text": "-#de",
+      "suggestions": []
+    },
+    {
+      "text": "--t",
+      "suggestions": []
+    },
+    {
+      "text": "type:",
+      "suggestions": [
+        {
+          "group": "Types",
+          "insert": "type:text",
+          "complete": true
+        },
+        {
+          "group": "Types",
+          "insert": "type:link",
+          "complete": true
+        },
+        {
+          "group": "Types",
+          "insert": "type:image",
+          "complete": true
+        },
+        {
+          "group": "Types",
+          "insert": "type:video",
+          "complete": true
+        },
+        {
+          "group": "Types",
+          "insert": "type:audio",
+          "complete": true
+        },
+        {
+          "group": "Types",
+          "insert": "type:document",
+          "complete": true
+        },
+        {
+          "group": "Types",
+          "insert": "type:palette",
+          "complete": true
+        },
+        {
+          "group": "Types",
+          "insert": "type:quote",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "type:i",
+      "suggestions": [
+        {
+          "group": "Types",
+          "insert": "type:image",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "type:IM",
+      "suggestions": [
+        {
+          "group": "Types",
+          "insert": "type:image",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "type:doc",
+      "suggestions": []
+    },
+    {
+      "text": "type:image",
+      "suggestions": []
+    },
+    {
+      "text": "type:\"li",
+      "suggestions": [
+        {
+          "group": "Types",
+          "insert": "type:link",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "type:zz",
+      "suggestions": []
+    },
+    {
+      "text": "type:au",
+      "suggestions": [
+        {
+          "group": "Types",
+          "insert": "type:audio",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "is:",
+      "suggestions": [
+        {
+          "group": "Show",
+          "insert": "is:fav",
+          "complete": true
+        },
+        {
+          "group": "Show",
+          "insert": "is:archived",
+          "complete": true
+        },
+        {
+          "group": "Show",
+          "insert": "is:done",
+          "complete": true
+        },
+        {
+          "group": "Show",
+          "insert": "is:todo",
+          "complete": true
+        },
+        {
+          "group": "Show",
+          "insert": "is:pinned",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "is:f",
+      "suggestions": [
+        {
+          "group": "Show",
+          "insert": "is:fav",
+          "complete": true
+        },
+        {
+          "group": "Show",
+          "insert": "is:done",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "is:fav",
+      "suggestions": []
+    },
+    {
+      "text": "is:favorite",
+      "suggestions": []
+    },
+    {
+      "text": "is:done",
+      "suggestions": []
+    },
+    {
+      "text": "is:arch",
+      "suggestions": [
+        {
+          "group": "Show",
+          "insert": "is:archived",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "is:x",
+      "suggestions": []
+    },
+    {
+      "text": "site:",
+      "suggestions": []
+    },
+    {
+      "text": "folder:",
+      "suggestions": []
+    },
+    {
+      "text": "tag:",
+      "suggestions": []
+    },
+    {
+      "text": "#",
+      "suggestions": []
+    },
+    {
+      "text": "#de",
+      "suggestions": []
+    },
+    {
+      "text": "photos type:v",
+      "suggestions": [
+        {
+          "group": "Types",
+          "insert": "type:video",
+          "complete": true
+        },
+        {
+          "group": "Types",
+          "insert": "type:audio",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "text": "a b is:p",
+      "suggestions": [
+        {
+          "group": "Show",
+          "insert": "is:pinned",
+          "complete": true
+        }
+      ]
+    }
+  ]
+}
