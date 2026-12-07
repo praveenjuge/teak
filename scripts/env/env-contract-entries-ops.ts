@@ -426,16 +426,6 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: "Loopback origin of a renderer Container started with a tiny RENDERER_TIMEOUT_SCALE, for its timeout tests.",
   }),
-  spec("TEAK_CLOUD_DOCKER_BUILD", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
-    profiles: ["local"],
-    secret: false,
-    validation: "boolean",
-    providers: ["shell"],
-    required: false,
-    note: "Set to 1 by scripts/dev/cloud-docker-build.sh so scripts/dev/cloud-docker.sh adds a cloud session's proxy CA to the image it builds; local images only, never deployed.",
-  }),
   spec("TEAK_SDK_RELEASE_ARTIFACT", {
     owners: ["teak-release"],
     targets: ["release"],
@@ -628,7 +618,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     validation: "string",
     providers: ["shell"],
     required: false,
-    note: "Cloudflare API token for `bun run waf` (scripts/cloudflare/cloudflare-waf.ts): Zone Read and Zone WAF Edit on teakvault.com, or Zone WAF Read for a dry run; for `bun run r2:lifecycle` (scripts/cloudflare/cloudflare-r2-lifecycle.ts): Workers R2 Storage Edit and Queues Read on the account, or Workers R2 Storage Read for a dry run; and for the Clef eval (scripts/clef-eval/run.ts): Workers AI Read on the Teak account. Exported in the shell of whoever runs them; never committed.",
+    note: "Cloudflare API token for `bun run waf` (scripts/cloudflare/cloudflare-waf.ts): Zone Read and Zone WAF Edit on teakvault.com, or Zone WAF Read for a dry run; and for `bun run r2:lifecycle` (scripts/cloudflare/cloudflare-r2-lifecycle.ts): Workers R2 Storage Edit and Queues Read on the account, or Workers R2 Storage Read for a dry run. Exported in the shell of whoever runs them; never committed.",
   }),
   spec("MCP_PRIVATE_KEY", {
     owners: ["teak-release"],

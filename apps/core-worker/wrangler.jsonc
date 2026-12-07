@@ -96,7 +96,7 @@
     ]
   },
   // UserVault came over from the teak-api Worker on Dec 6, 2026 (a
-  // cross-Worker transfer: .agents/records/merge-teak-api.md).
+  // cross-Worker transfer).
   "exports": {
     "ObjectDeletionGate": { "type": "durable-object", "storage": "sqlite" },
     "MediaRenderer": { "type": "durable-object", "storage": "sqlite" },

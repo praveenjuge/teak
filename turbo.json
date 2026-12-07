@@ -30,11 +30,6 @@
       "dependsOn": ["^typecheck"],
       "inputs": ["$TURBO_DEFAULT$"],
       "outputs": []
-    },
-    "preview": {
-      "dependsOn": ["build"],
-      "cache": false,
-      "persistent": true
     }
   }
 }

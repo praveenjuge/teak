@@ -26,8 +26,7 @@ import {
   resolveWorktree,
   stackPorts,
 } from "../dev/worktree-env.ts";
-import { auditDotenv } from "../env/dotenv-audit.ts";
-import { auditFiles, listScannedFiles } from "../env/env-audit.ts";
+import { auditDotenv, auditFiles, listScannedFiles } from "../env/env-audit.ts";
 import { validateWebEnvContent } from "../env/validate-env.ts";
 import { currentStack } from "../lib/stack-state.ts";
 
@@ -137,9 +136,7 @@ export const checkDotenvHygiene = (): DoctorCheck => {
     detail: `${findings.length} local dotenv finding(s) (${errors.length} error): ${sample}${findings.length > 3 ? ", ..." : ""}`,
     id: "dotenv-hygiene",
     ok: true,
-    remediation: [
-      "Run bun run scripts/env/dotenv-audit.ts and clean up the named keys",
-    ],
+    remediation: ["Run bun run audit:env and clean up the named keys"],
     severity: "warn",
   };
 };

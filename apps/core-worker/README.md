@@ -14,22 +14,9 @@ Self-hosting it: `apps/docs/content/docs/(open-source)/self-hosting.mdx`,
 | `core-worker-dev` (development) | `development/wrangler.jsonc` | workers.dev only, files only (no D1, vaults, API or Save by email); container apps `teak-files-dev-*`. See "Development Worker and storage isolation". |
 | self-hosted | `self-host/wrangler.jsonc` | `bun run deploy:self-host` deploys an ignored copy, `self-host/wrangler.deploy.jsonc`, because Wrangler writes resource IDs back into the config it deployed. |
 
-`self-host/wrangler.jsonc` is generated from `wrangler.jsonc` by
-`scripts/cloudflare/self-host-wrangler.ts`, without account, routes, resource
-IDs or Teak's vars: after changing `wrangler.jsonc`, run `bun run generate`
-from the repository root and commit both (`scripts/repo/generated-copies.test.ts`
-checks).
-
-**Backend.** The edge proxy and Save by email call the backend in process
-(`backendEdge` and `backendInbound` in `src/backend/index.ts`). Workflow
-steps reach an account's vault by Durable Object RPC on `USER_VAULT`
-(`src/workflows/backend.ts`). The backend runs file and AI ops over `CORE`, an RPC
-service binding to this Worker's own `CoreOps` entrypoint (`src/index.ts`),
-so heavy work runs in a fresh invocation instead of on a vault's thread, and
-writes bytes it already holds (`putObject`) straight to R2; its
-outbox's background calls are plain function calls (`src/coreBackground.ts`).
-`core-worker-dev` binds no D1 or vaults, so it serves no API, starts no
-Workflow runs and saves no email.
+Rules for changing it (generated copies, typegen, migrations, step names)
+are in the `teak-core-worker` skill; the backend's design is in
+architecture.mdx, "Core Worker".
 
 **Gotchas.**
 
@@ -43,17 +30,6 @@ Workflow runs and saves no email.
   exist before a deploy that names it.
 - The Worker needs Workers Paid: `cpu_ms` 5 minutes and `subrequests` 20,000
   let a 10,000-file export run in one request.
-
-## Source layout
-
-`src/index.ts` is the entry; the root of `src/` holds only shared plumbing
-(`ops.ts`, `lib.ts`, `telemetry.ts`, `opFailure.ts`,
-`deletionGate.ts`, `coreBackground.ts`). Everything else sits in its
-area's folder (`backend/`, `edge/`, `ai/`, `images/`, `media/`,
-`pageArchive/` (saved page copies), `importExport/` (export ZIPs and import
-sources), `storage/`, `workflows/`, `queues/`, `email/`), with tests beside each
-module and shared doubles in `test/` and `fixtures/`. D1 and vault
-migrations are in `migrations/global` and `migrations/vault`.
 
 ## Public API and MCP proxy
 
@@ -99,12 +75,9 @@ user are forwarded.
 
 ## Internal ops
 
-Ops have no HTTP route. The backend calls the `CoreOps.run(op, params)` RPC
-method over the `CORE` self-binding (`callCoreOp`), so heavy work leaves the
-vault's thread; Workflows and queues call `runOp` (`src/ops.ts`) in process
-via `callFilesOp`. An op answers its result or throws `FilesOpError`, whose
-`code`, `retryable` and `aiFacts` cross RPC. `@teak/files-protocol` holds the
-shared types:
+Ops have no HTTP route: the backend calls them over `CORE` (`callCoreOp`),
+Workflows and queues in process (`runOp` in `src/ops.ts`, via
+`callFilesOp`). Shared types are in `@teak/files-protocol`:
 
 - `FILES_NETWORK_OP_SPECS` are the ops the backend may call; `src/opSpecs.ts`
   adds the Worker's own.
@@ -173,9 +146,8 @@ R2 access.
   (`container/test/fixtures/generate.sh`). Locally:
   `PORT=18080 WORK_DIR=$(mktemp -d) bun container/src/server.ts` (needs
   ffmpeg and poppler) and `RENDERER_URL=http://localhost:18080`. In a Claude
-  Code cloud session use `scripts/dev/cloud-docker-build.sh`; `wrangler dev`
-  builds there through `scripts/dev/cloud-docker.sh` (`development.mdx`,
-  "Cloud sessions in detail").
+  Code cloud session build with `scripts/dev/cloud-docker.sh local-build`
+  (`development.mdx`, "Cloud sessions in detail").
 
 ### Link fetcher Container
 
@@ -234,33 +206,15 @@ no vector in the namespace, so no user can search with another's card.
 ## Background work
 
 Workflows (`src/workflows/entrypoints.ts`: card processing, export and
-import) start from each vault's outbox: the vault's alarm calls
-`dispatchVaultItems` in `src/coreBackground.ts`, a plain function on the
-Worker's own bindings. Resends are safe (an existing instance ID counts as
-started). Deletions go on `OBJECT_DELETIONS`; backend analytics events ride
-along as `analytics-event` items. The vault also asks `runEndings` how its
-silent runs ended, and the backend runs account deletion and every cleanup
-itself. A vault's delayed writes (`ctx.later`) are outbox rows too
-(`vaultTask`), run in the write that claims them.
+import) start from each vault's outbox (architecture.mdx, "Background work").
+Resends are safe: an existing instance ID counts as started. Deletions go on
+`OBJECT_DELETIONS`; backend analytics events ride along as
+`analytics-event` items.
 
-A run's params carry `vault`, the account's Teak user ID. Its steps call
-that vault through `src/workflows/backend.ts`: typed Durable Object RPC on
-`USER_VAULT` to `workflowCall` and `workflowBatch`, which run the functions
-in `WORKFLOW_PORTS` (`src/backend/background/registry.ts`; runner and
-`VaultCallError` in `ports.ts`). Each call's types come from its port. A run
-without a vault ends at its first call.
-
-- Every card-processing write carries the run's processing revision; a write
-  for an older revision ends the run as skipped.
 - `Backend.batch` runs up to 16 ops (`MAX_BATCH_OPS`) in one vault
-  transaction, checking the guard once before the first.
+  transaction, checking the processing-revision guard once before the first.
 - Raw provider data goes to R2 (`src/workflows/cardProcessing/rawMetadata.ts`).
-- A `NonRetryableError` reaches the workflow as a plain `Error` whose message
-  starts with `NonRetryableError: `.
-- Test engine-dependent behavior in
-  `src/workflows/cardProcessing/engine.test.ts` (real Workflows engine, no
-  account); other tests use `src/test/fakeStep.ts`. On the local stack, Local
-  Explorer shows each run's steps
+- On the local stack, Local Explorer shows each run's steps
   (`.agents/skills/verify-teak/features/card-processing.md`).
 
 **Kill switches** (secrets, no deploy needed):
@@ -272,12 +226,10 @@ without a vault ends at its first call.
 
 ### Cron Triggers
 
-One handler, `runCrons` (`src/backend/background/sweeps.ts`), runs every
-cron from the 15-minute trigger (`BACKEND_TICK`), each task on the
-quarter-hour nearest its schedule in `packages/shared/cronSchedules.ts`: the
-weekly `sweep-stale-pending-uploads` (`0 4 * * 1` UTC), cleanups, the orphan
-sweep, the AI backfill. Per-account work fans out as `SWEEPS` messages.
-Development runs no backend, so its only trigger is the weekly sweep's. All
+`runCrons` (`src/backend/background/sweeps.ts`) runs every task on the
+quarter-hour nearest its schedule in `packages/shared/cronSchedules.ts`,
+such as the weekly `sweep-stale-pending-uploads` (`0 4 * * 1` UTC).
+Development runs no backend, so its only trigger is that weekly sweep. All
 are safe to repeat.
 
 ### R2 events and pending uploads
@@ -365,32 +317,20 @@ Spans don't carry step names: match a run's `do` spans by order against
 
 ## Commands
 
+Run from `apps/core-worker`; the checks before a change lands are in the
+`teak-core-worker` skill.
+
 ```bash
-bun install
-bun run test        # unit and handler tests (the backend's too), container/src and fetcher/src
-bun run db:generate # after a D1 or vault schema change; commit migrations/
-bun run cf-typegen  # refresh worker-configuration.d.ts after a Wrangler config change
-bun run cf-typegen:check  # fail if it is stale (Unit Tests runs it)
-bun run typecheck   # the Worker and the Containers
-bunx wrangler deploy --dry-run --outdir /tmp/out   # bundle size check; builds the
-                    # renderer image, so it needs Docker (add
-                    # --containers-rollout=none to check the Worker alone)
-bun run deploy      # D1 migrations to teak-global, then wrangler deploy (creates the files.teakvault.com custom domain)
-
-# Local development
-bun run dev:local        # wrangler dev (isolated Miniflare, low-fidelity Images)
-# Or from repo root:
-bun run dev core:local   # same as dev:local
-
-# Config check (read-only, never prints secrets)
-bun run check:cloudflare     # production bucket and bindings
-
-# Development Worker
-bun run deploy:development   # workers.dev only, no route; builds the containers, so needs Docker
+bunx wrangler deploy --dry-run --outdir /tmp/out   # bundle size; builds the renderer
+                    # image, so needs Docker (--containers-rollout=none skips it)
+bun run deploy      # D1 migrations to teak-global, then wrangler deploy
+bun run dev:local   # wrangler dev alone (isolated Miniflare, low-fidelity Images)
+bun run check       # read-only: production bucket and bindings in wrangler.jsonc
+bun run deploy:development   # workers.dev only, no route; builds the containers
 ```
 
-- The repo-root local stack, which runs this Worker with the WorkOS emulator
-  and the web app, is in `development.mdx`.
+- The local stack (this Worker, the WorkOS emulator and the web app) is
+  `bun run dev` from the repository root (`development.mdx`).
 - `wrangler dev` needs a running Docker daemon for the renderer. Without it,
   set `"dev": { "enable_containers": false }` in your local copy of the
   config; media jobs then answer `RENDERER_UNAVAILABLE`.
@@ -428,9 +368,9 @@ Local files (ignored, never commit):
 with bucket `teak-files-development-20261006` (keys under `dev/`), vector
 index `teak-dev-cards-0` and its own `FILES_SIGNING_SECRET`.
 
-- The development config binds only development resources, no route, no
-  D1 or vaults and no production secret (`src/deployment.test.ts`). It must never
-  reuse a production credential.
+It binds no route, D1 or vaults and never a production resource or
+credential (`src/deployment.test.ts`).
+
 - Dev builds allow this origin in the web CSP and media recovery; production
   builds never do. If it changes, update `TEAK_FILES_ORIGINS.development` in
   `packages/shared/filesOrigins.ts`.

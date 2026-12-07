@@ -76,11 +76,11 @@ const main = () => {
   checkWrangler();
   if (failureCount > 0) {
     console.log(
-      `\ncheck:cloudflare found ${failureCount} blocking finding${failureCount === 1 ? "" : "s"} (exit 1).`
+      `\nCloudflare config check found ${failureCount} blocking finding${failureCount === 1 ? "" : "s"} (exit 1).`
     );
     process.exitCode = 1;
   } else {
-    console.log("\ncheck:cloudflare found no blocking findings.");
+    console.log("\nCloudflare config check found no blocking findings.");
   }
 };
 

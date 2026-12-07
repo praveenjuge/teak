@@ -70,13 +70,10 @@ bun run dev cli          # CLI, on the local stack
 bun run dev docs         # Docs site
 
 bun run build            # Production build (all)
-bun run build:extension  # Package Chrome extension
-bun run build:raycast    # Build Raycast extension
 
 bun run lint && bun run typecheck
 bun run test             # Every workspace's tests and repo checks (turbo)
 bun run verify           # typecheck + lint + test for what this branch changed
-bun run verify:all       # typecheck + lint + test in every workspace
 bun run --cwd packages/tests e2e # The end-to-end suite, on its own local stack
 
 bun run check            # Quality report (Ultracite)
@@ -166,7 +163,7 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 
 **Needs care**
 
-- **Containers:** the hook starts Docker (`.agents/hooks/start-docker.sh`, log in `/tmp/teak-dockerd.log`) and exports `WRANGLER_DOCKER_BIN=scripts/dev/cloud-docker.sh`, which adds the proxy's CA to built images. Build one by hand with `scripts/dev/cloud-docker-build.sh teak-renderer apps/core-worker/container` (or `teak-fetcher . apps/core-worker/fetcher/Dockerfile`); never deploy what it builds.
+- **Containers:** the hook starts Docker (`.agents/hooks/start-docker.sh`, log in `/tmp/teak-dockerd.log`) and exports `WRANGLER_DOCKER_BIN=scripts/dev/cloud-docker.sh`, which adds the proxy's CA to built images. Build one by hand with `scripts/dev/cloud-docker.sh local-build teak-renderer apps/core-worker/container` (or `teak-fetcher . apps/core-worker/fetcher/Dockerfile`); never deploy what it builds.
 - **End-to-end suite:** `bun run dev --stop` first, then `bun run --cwd packages/tests e2e`, then `bun run dev --detach`. Run one Chromium at a time on 4 vCPUs. If a browser is missing, run `env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD bun --cwd=packages/tests x e2e-web install chromium webkit`.
 
 **Doesn't work**
@@ -197,7 +194,7 @@ Setup never overwrites a value a person set. `bun run dev` hands every surface t
 
 `SITE_URL` is the app origin. `bun run dev` hands each surface its URLs; a standalone build reads its `VITE_PUBLIC_*` values, such as `VITE_PUBLIC_API_URL`, from the shell or the app's `.env.local`, which Vite inlines.
 
-Supported commands ignore root `.env*` files; `scripts/env/dotenv-audit.ts` still scans them for production selectors. Teak never deletes or rewrites your dotenv files.
+Supported commands ignore root `.env*` files. Teak never deletes or rewrites your dotenv files.
 
 ### Classifications
 
@@ -211,8 +208,7 @@ Supported commands ignore root `.env*` files; `scripts/env/dotenv-audit.ts` stil
 
 ### Diagnostics
 
-- `bun run audit:env`: the contract-versus-repository audit plus the dotenv audit.
-- `bun run scripts/env/dotenv-audit.ts [--json]`: local dotenv state, names only.
+- `bun run audit:env`: the contract-versus-repository audit plus local dotenv state (names only).
 - `bun run scripts/env/env-contract-report.ts [--json]`: baseline metrics and per-target manual-supply counts.
 - `bun run doctor --target <t> --json`: redacted readiness checks with fixes; paste it when reporting a setup problem.
 

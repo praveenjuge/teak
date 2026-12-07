@@ -15,9 +15,6 @@
       "passThroughEnv": ["POSTHOG_CLI_API_KEY", "POSTHOG_CLI_PROJECT_ID"],
       "outputs": ["dist/**"]
     },
-    "preview": {
-      "passThroughEnv": ["PORT"]
-    },
     "typecheck": {},
     "dev": {
       "passThroughEnv": ["PORT"]

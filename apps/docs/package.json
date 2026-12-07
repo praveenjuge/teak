@@ -3,7 +3,6 @@
   "type": "module",
   "scripts": {
     "audit": "bun run build:site && blume audit --fail-on error",
-    "audit:live": "blume audit --url https://teakvault.com --fail-on error",
     "build": "bun run build:site && bun run scripts/security-headers.ts && blume audit --fail-on error && bun run scripts/check-header-visibility.ts",
     "build:site": "bun run generate && blume build --budget-js=850",
     "deploy": "wrangler deploy",

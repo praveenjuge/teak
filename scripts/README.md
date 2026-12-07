@@ -19,7 +19,6 @@ workspaces import these modules as `@teak/scripts/<path>`.
 | `lib/` | Helpers several scripts share |
 | `lint/` | Biome GritQL rules |
 | `docs-assets/`, `store-assets/` | Docs screenshots and store screenshots |
-| `clef-eval/` | Measures the Core Worker's AI decisions (link category, card type, visual styles) on labelled fixtures |
 | `fixtures/` | Test fixtures |
 
 Scripts in `release/` run on the pinned Node without Bun: no dependencies,

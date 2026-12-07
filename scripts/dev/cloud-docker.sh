@@ -10,13 +10,33 @@
 # The SessionStart hook exports it as WRANGLER_DOCKER_BIN, so `wrangler dev`
 # builds the Core Worker's Containers through it. Wrangler pipes the
 # Dockerfile on stdin (`-f -`), which this reads too. `wrangler deploy` uses
-# the same binary, so only images tagged for local use are rewritten:
-# `wrangler dev` tags its builds `cloudflare-dev/…`, and
-# scripts/dev/cloud-docker-build.sh sets TEAK_CLOUD_DOCKER_BUILD=1. Any other
-# build, a deploy's included, runs unchanged (and so fails here, as before).
+# the same binary, so only local images are rewritten: `wrangler dev` tags its
+# builds `cloudflare-dev/…`, and `local-build` builds by hand. Any other build,
+# a deploy's included, runs unchanged (and so fails here, as before).
 #
-#   scripts/dev/cloud-docker.sh build -t teak-renderer apps/core-worker/container
+#   scripts/dev/cloud-docker.sh local-build <tag> <context> [Dockerfile] [-- docker build args]
+#   scripts/dev/cloud-docker.sh local-build teak-renderer apps/core-worker/container
+#   scripts/dev/cloud-docker.sh local-build teak-fetcher . apps/core-worker/fetcher/Dockerfile
 set -euo pipefail
+
+local_tag=""
+if [[ "${1:-}" == "local-build" ]]; then
+  if (($# < 3)); then
+    sed -n '17,19p' "$0" >&2
+    exit 2
+  fi
+  tag="$2"
+  context="$3"
+  shift 3
+  dockerfile="$context/Dockerfile"
+  if (($# > 0)) && [[ "$1" != "--" ]]; then
+    dockerfile="$1"
+    shift
+  fi
+  [[ "${1:-}" == "--" ]] && shift
+  local_tag=1
+  set -- build -t "$tag" -f "$dockerfile" "$@" "$context"
+fi
 
 ca=/root/.ccr/ca-bundle.crt
 if [[ "${CLAUDE_CODE_REMOTE:-}" != "true" || ! -f "$ca" || "${1:-}" != "build" ]]; then
@@ -28,7 +48,6 @@ shift
 original=("$@")
 args=()
 dockerfile=""
-local_tag="${TEAK_CLOUD_DOCKER_BUILD:-}"
 while (($# > 0)); do
   case "$1" in
     -t | --tag)

@@ -25,7 +25,7 @@ direction in the contract note.
 
 `apps/core-worker/wrangler.jsonc`, deployed by Workers Builds from `main`
 (D1 migrations first). It holds the backend too since Dec 6, 2026, when the
-teak-api Worker merged into it (`.agents/records/merge-teak-api.md`). Vars:
+teak-api Worker merged into it. Vars:
 `FILES_BASE`, `WORKOS_CLIENT_ID`, `WORKOS_AUTHKIT_DOMAIN` (without it every
 Connect token gets a 500), `POSTHOG_PROJECT_TOKEN` and the app minimums.
 Secrets, put with the owner's OK (`secrets.required` lists them):
@@ -57,16 +57,11 @@ URL (`.agents/runbooks/vault-backups.md`).
 `POSTHOG_CLI_*` pair. Runtime secrets (`bunx wrangler secret put <NAME>` in
 `apps/web`): `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`,
 `VITE_PUBLIC_WORKOS_REDIRECT_URI`. `wrangler deploy` deletes dashboard
-variables, so keep runtime values as secrets. The Vercel `teak` project still
-exists but serves nothing; delete it only with the owner's OK.
+variables, so keep runtime values as secrets. The idle Vercel `teak` project waits for the owner's OK to delete.
 
 ### Convex
 
-The old production Convex deployment still runs only to tell builds before
-1.0.98 to update; leave its env as it is. Nothing in the repo deploys to it or
-reads it. Deleting it, and any `CONVEX_DEPLOY_KEY` left in cloud agent
-environments, waits for the owner's OK. The app minimums that count are the
-Core Worker's `MINIMUM_APPLE_APP_VERSION` and `MINIMUM_ANDROID_APP_VERSION`.
+The old Convex deployment only tells builds before 1.0.98 to update; leave it until the owner OKs deleting it.
 
 ## Rules set outside the repository
 
@@ -110,7 +105,5 @@ prefix and its own secrets. It has no D1 or vaults, so it processes no cards
 and Email Routing on `in-dev.teakvault.com` reaches no backend; drive those
 on the local stack.
 
-- `bun run check:cloudflare` (without `--only`) blocks a dev signing key
-  equal to production's, or a mix with the older shared state.
 - `bun run deploy:development` in `apps/core-worker` deploys it.
 - Never copy production credentials into development.

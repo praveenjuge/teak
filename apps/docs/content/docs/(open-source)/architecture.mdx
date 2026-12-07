@@ -164,7 +164,7 @@ Import with `@/` across feature folders. Tests go in `__tests__` beside the code
 - The `ray` CLI ships inside `@raycast/api`. `build`, `lint`, `typecheck` and `test` run headless; `dev` needs the Raycast app installed, running and signed in.
 - `package-lock.json` is committed for the store's `npm ci`; regenerate it from `apps/raycast` with `npm install --package-lock-only --ignore-scripts --workspaces=false`.
 - `src/lib/api.ts` sends every request through `teak-sdk`. Raycast pins the published `teak-sdk` but Bun resolves the workspace copy, so use only what the pinned version publishes; to prove it, copy `apps/raycast` out of the monorepo and run `npm ci`, `npx tsc --noEmit`, `bun test src/__tests__ --isolate` and `npx ray build`.
-- Raycast can't import the workspace when it ships, so `src/lib/teakTables.ts` (done verbs, hidden tags, hue and style filters) and `src/lib/teakCardLinks.ts` (from `packages/shared/cardLinks.ts`) are generated and committed. Run `bun run generate` after changing their sources; `bun run build:raycast` runs it first.
+- Raycast can't import the workspace when it ships, so `src/lib/teakTables.ts` (done verbs, hidden tags, hue and style filters) and `src/lib/teakCardLinks.ts` (from `packages/shared/cardLinks.ts`) are generated and committed. Run `bun run generate` after changing their sources.
 
 ### CLI (`apps/cli`) and SDK (`packages/sdk`)
 

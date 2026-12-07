@@ -1,15 +1,17 @@
 #!/usr/bin/env bun
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { auditDotenv, hasDotenvErrors } from "./dotenv-audit.ts";
 import { isFrameworkAlias } from "./env-aliases.ts";
 import {
   ENV_CONTRACT,
   ENV_VAR_NAMES,
+  getEnvSpec,
   isDeletedAlias,
   isPlatformVar,
   SECRET_VAR_NAMES,
 } from "./env-contract.ts";
+import { readDotenvFile } from "./env-loader.ts";
+import { SUPPORTED_DOTENV_FILES } from "./env-targets.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 
@@ -599,6 +601,84 @@ export const auditFiles = (files: Map<string, string>): AuditFinding[] => {
       a.name.localeCompare(b.name)
   );
 };
+
+// Local dotenv files: names only, never values.
+
+export type DotenvFindingKind = "deleted-alias" | "wrong-scope" | "stale-key";
+
+export interface DotenvFinding {
+  detail: string;
+  kind: DotenvFindingKind;
+  name: string;
+  path: string;
+  severity: "error" | "warn";
+}
+
+const isReleaseOnly = (name: string): boolean => {
+  const spec = getEnvSpec(name);
+  return (
+    spec !== undefined &&
+    spec.targets.length === 1 &&
+    spec.targets[0] === "release"
+  );
+};
+
+const auditSupportedFile = (
+  rel: string,
+  root: string,
+  findings: DotenvFinding[]
+): void => {
+  const parsed = readDotenvFile(join(root, rel));
+  if (!parsed) {
+    return;
+  }
+  for (const name of parsed.names) {
+    if (isDeletedAlias(name)) {
+      findings.push({
+        kind: "deleted-alias",
+        name,
+        path: rel,
+        severity: "error",
+        detail: "deleted alias is still present in local dotenv state",
+      });
+      continue;
+    }
+    if (isReleaseOnly(name)) {
+      findings.push({
+        kind: "wrong-scope",
+        name,
+        path: rel,
+        severity: "warn",
+        detail: "release-only credential in a local-profile file",
+      });
+      continue;
+    }
+    if (!(ENV_VAR_NAMES.has(name) || isPlatformVar(name))) {
+      findings.push({
+        kind: "stale-key",
+        name,
+        path: rel,
+        severity: "warn",
+        detail: "name is not in the environment contract",
+      });
+    }
+  }
+};
+
+export const auditDotenv = (root: string = ROOT): DotenvFinding[] => {
+  const findings: DotenvFinding[] = [];
+  for (const rel of SUPPORTED_DOTENV_FILES) {
+    auditSupportedFile(rel, root, findings);
+  }
+  return findings.sort((a, b) =>
+    `${a.path}:${a.name}:${a.kind}`.localeCompare(
+      `${b.path}:${b.name}:${b.kind}`
+    )
+  );
+};
+
+export const hasDotenvErrors = (findings: DotenvFinding[]): boolean =>
+  findings.some((finding) => finding.severity === "error");
 
 const main = (): void => {
   const files = new Map<string, string>();

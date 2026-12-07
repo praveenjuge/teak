@@ -11,10 +11,6 @@ Save inspiration in one click and find it in two seconds — no more lost bookma
 
 ![Teak](https://teakvault.com/hero-image.png)
 
-<a href="https://vercel.com/oss">
-  <img alt="Vercel OSS Program" src="https://vercel.com/oss/program-badge.svg" />
-</a>
-
 ## Get Teak
 
 | Platform | | |

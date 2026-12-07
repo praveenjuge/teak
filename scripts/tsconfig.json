@@ -24,7 +24,6 @@
   // those modules.
   "exclude": [
     "node_modules",
-    "clef-eval/run.ts",
     "cloudflare/cloudflare-waf.ts",
     "cloudflare/cloudflare-waf.test.ts",
     "repo/seed-packs-docs.test.ts",
