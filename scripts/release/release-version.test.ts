@@ -5,7 +5,7 @@ import path from "node:path";
 import {
   appleVersionSources,
   assertLockstep,
-  assertPatchBump,
+  assertNextRelease,
   npmLockFiles,
   parseVersion,
   releasedPackageFiles,
@@ -19,11 +19,16 @@ describe("release versions", () => {
     expect(() => parseVersion("1.2.3-beta.1")).toThrow();
   });
 
-  test("permits only the next patch", () => {
-    expect(() => assertPatchBump("1.0.59", "1.0.60")).not.toThrow();
-    expect(() => assertPatchBump("1.0.59", "1.1.0")).toThrow();
-    expect(() => assertPatchBump("1.0.59", "1.0.61")).toThrow();
-    expect(() => assertPatchBump("1.0.59", "1.0.59")).toThrow();
+  test("permits only the next patch, minor or major", () => {
+    expect(() => assertNextRelease("1.0.59", "1.0.60")).not.toThrow();
+    expect(() => assertNextRelease("1.0.99", "1.1.0")).not.toThrow();
+    expect(() => assertNextRelease("1.0.99", "2.0.0")).not.toThrow();
+    expect(() => assertNextRelease("1.0.59", "1.0.61")).toThrow();
+    expect(() => assertNextRelease("1.0.59", "1.0.59")).toThrow();
+    expect(() => assertNextRelease("1.0.59", "1.1.1")).toThrow();
+    expect(() => assertNextRelease("1.0.59", "1.2.0")).toThrow();
+    expect(() => assertNextRelease("1.2.3", "2.0.1")).toThrow();
+    expect(() => assertNextRelease("1.1.0", "1.0.100")).toThrow();
   });
 
   test("checks every shipped manifest, and no version on internal workspaces", () => {

@@ -48,7 +48,7 @@ To release everything, load the `teak-release` skill. Before any release, do the
 - CLI and SDK: "CLI" and "Public SDK publication" in `.agents/runbooks/releases.md`
 - Store screenshots (iPhone, iPad, Mac, Play): `scripts/store-assets/README.md`
 
-Every shipped manifest moves in lockstep, to the next patch unless the runbook says otherwise; internal workspaces carry no version (`releasedPackageFiles` in `scripts/release/release-version.ts`).
+Every shipped manifest moves in lockstep, to the next patch unless a new minor or major is asked for; internal workspaces carry no version (`releasedPackageFiles` in `scripts/release/release-version.ts`).
 
 <!-- BEGIN:turborepo-agent-rules -->
 

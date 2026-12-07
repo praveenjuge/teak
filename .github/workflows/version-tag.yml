@@ -60,7 +60,7 @@ jobs:
             echo "Root version is unchanged at $VERSION; no release tag is needed."
             exit 0
           fi
-          node scripts/release/release-version.ts patch "$previous_version" "$VERSION"
+          node scripts/release/release-version.ts next "$previous_version" "$VERSION"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Create version tag

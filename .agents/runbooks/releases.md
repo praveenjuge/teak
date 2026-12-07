@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-06
 
-Every release starts from one next-patch version change, from the repository root:
+Every release starts from one version change, from the repository root. It must be the next patch, or a new minor or major starting at 0 (`assertNextRelease` in `scripts/release/release-version.ts`); Version Tag and SDK Release check the same rule:
 
 ```bash
 bun run release:prepare <version>

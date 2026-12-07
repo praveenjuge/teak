@@ -11,7 +11,7 @@ import {
   appleMarketingVersions,
   appleVersionSources,
   assertLockstep,
-  assertPatchBump,
+  assertNextRelease,
   releaseManifestFiles,
   replaceAppleMarketingVersions,
 } from "./release-version.ts";
@@ -29,12 +29,12 @@ export const resolveBump = (
   if (current === target) {
     if (!opts?.resume) {
       throw new Error(
-        `Already at ${target}; pass --resume to re-run install and verification, or specify the next patch version.`
+        `Already at ${target}; pass --resume to re-run install and verification, or specify the next version.`
       );
     }
     return "resume";
   }
-  assertPatchBump(current, target);
+  assertNextRelease(current, target);
   return "fresh";
 };
 
