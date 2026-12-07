@@ -209,7 +209,7 @@ export const SHOTS: Shot[] = [
     name: "webmcp",
     kind: "mock",
     mock: "webmcp",
-    alt: "The Teak web app in a browser, with an agent panel listing the page's seven WebMCP tools",
+    alt: "The Teak web app in a browser, with an agent panel listing the page's eight WebMCP tools",
   },
   {
     name: "ai-agents",
