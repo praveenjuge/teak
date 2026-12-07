@@ -139,6 +139,7 @@ describe("Markdown editor: drafts and saving", {
   test("a failed save puts the draft back in the composer", async ({
     browser,
     screen,
+    webAccount: _signedIn,
   }) => {
     const marker = generateTestContent("Failed save restore");
     // The app's save is held, then refused for the card limit, and from
