@@ -130,6 +130,8 @@ export interface CardArticle {
   extractedAt?: number;
   /** Signed links to its images; only on single-card responses. */
   imageUrls?: string[];
+  /** This version of the article, as an anchored highlight's `articleKey` names it. */
+  key?: string;
   lang?: string | null;
   readingMinutes: number;
   /** A signed link to its text; only on single-card responses. */

@@ -139,7 +139,16 @@ export const cardHelperOperations = {
   listCardLinkTargets: zodOperation({
     summary: "The titles of linked cards",
     security: "session",
-    parameters: [queryParameter("id", "A card ID; repeat for several")],
+    parameters: [
+      {
+        ...queryParameter("id", "A card ID; repeat for several", {
+          type: "array",
+          items: { type: "string" },
+        }),
+        explode: true,
+        style: "form",
+      },
+    ],
     response: CardLinkTargets,
   }),
   getCardFileUrl: zodOperation({

@@ -1629,11 +1629,12 @@ export interface components {
         /** @enum {string} */
         kind: "full" | "text_only";
       } | null;
-      /** @description A link's article, taken from its saved copy: its length in words and minutes to read, and its own title, byline and language when the page gave them. `truncated` is true when the article was cut short, and `extractedAt` is when Teak read it. Single-card responses add `textUrl`, a signed link to the article as Markdown, and `imageUrls`, signed links to its images in order. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`. */
+      /** @description A link's article, taken from its saved copy: its length in words and minutes to read, and its own title, byline and language when the page gave them. `truncated` is true when the article was cut short, and `extractedAt` is when Teak read it. `key` names this version of the article, as an anchored highlight's `articleKey` does. Single-card responses add `textUrl`, a signed link to the article as Markdown, and `imageUrls`, signed links to its images in order. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`. */
       article?: {
         byline?: string | null;
         extractedAt?: number;
         imageUrls?: string[];
+        key?: string;
         lang?: string | null;
         readingMinutes: number;
         textUrl?: string;
@@ -1822,11 +1823,12 @@ export interface components {
         /** @enum {string} */
         kind: "full" | "text_only";
       } | null;
-      /** @description A link's article, taken from its saved copy: its length in words and minutes to read, and its own title, byline and language when the page gave them. `truncated` is true when the article was cut short, and `extractedAt` is when Teak read it. Single-card responses add `textUrl`, a signed link to the article as Markdown, and `imageUrls`, signed links to its images in order. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`. */
+      /** @description A link's article, taken from its saved copy: its length in words and minutes to read, and its own title, byline and language when the page gave them. `truncated` is true when the article was cut short, and `extractedAt` is when Teak read it. `key` names this version of the article, as an anchored highlight's `articleKey` does. Single-card responses add `textUrl`, a signed link to the article as Markdown, and `imageUrls`, signed links to its images in order. Null for other cards, until the article is ready, and for pages that aren't articles. Read it with `GET /v1/cards/{cardId}/content?kind=article`. */
       article?: {
         byline?: string | null;
         extractedAt?: number;
         imageUrls?: string[];
+        key?: string;
         lang?: string | null;
         readingMinutes: number;
         textUrl?: string;
@@ -5684,7 +5686,7 @@ export interface operations {
     parameters: {
       query?: {
         /** @description A card ID; repeat for several */
-        id?: string;
+        id?: string[];
       };
       header?: never;
       path?: never;

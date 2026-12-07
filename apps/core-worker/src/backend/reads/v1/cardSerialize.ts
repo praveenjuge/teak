@@ -41,6 +41,7 @@ const serializeArticle = (card: CardWithUrls) =>
     ? {
         byline: card.article.byline ?? null,
         extractedAt: card.article.extractedAt,
+        key: card.article.textKey,
         lang: card.article.lang ?? null,
         readingMinutes: card.article.readingMinutes,
         title: card.article.title ?? null,
