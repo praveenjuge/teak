@@ -1,53 +1,60 @@
 package com.praveenjuge.teak.core.model
 
+import kotlinx.serialization.Serializable
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
+/** Runs the rows in `palette.json`, which the server's `parsePaletteHex`, the web's `paletteEditing` and Apple's `PaletteEdit` run too. */
 class PaletteEditTest {
-    private fun palette(hexes: List<String>, deleted: Boolean = false) = Card(
-        id = "p1",
-        creationTime = 0.0,
-        type = CardType.Palette,
-        colors = hexes.map { CardColor(it) },
-        isDeleted = deleted.takeIf { it },
+    @Serializable
+    private data class Typed(val input: String, val hex: String?)
+
+    @Serializable
+    private data class Editing(
+        val name: String,
+        val colors: List<String>,
+        val type: String? = null,
+        val deleted: Boolean? = null,
+        val canAdd: Boolean,
+        val canRemove: Boolean,
     )
 
-    private fun palette(vararg hexes: String, deleted: Boolean = false) = palette(hexes.toList(), deleted)
+    @Serializable
+    private data class Contains(val colors: List<String>, val input: String, val contains: Boolean)
+
+    @Serializable
+    private data class Rows(val typed: List<Typed>, val editing: List<Editing>, val contains: List<Contains>)
+
+    private val rows = Fixtures.load<Rows>("palette")
+
+    private fun palette(hexes: List<String>, type: String? = null, deleted: Boolean? = null) = Card(
+        id = "p1",
+        creationTime = 0.0,
+        type = if (type == "image") CardType.Image else CardType.Palette,
+        colors = hexes.map { CardColor(it) },
+        isDeleted = deleted,
+    )
 
     @Test
-    fun `reads a typed hex code as #RRGGBB`() {
-        assertEquals("#FF5500", PaletteEdit.normalizedHex("#ff5500"))
-        assertEquals("#FF5500", PaletteEdit.normalizedHex("  F50 "))
-        assertEquals("#4ECDC4", PaletteEdit.normalizedHex("4ecdc4"))
+    fun `reads the hex codes the server takes`() {
+        for (row in rows.typed) assertEquals(row.hex, PaletteEdit.normalizedHex(row.input), row.input)
     }
 
     @Test
-    fun `anything else is not a hex code`() {
-        for (input in listOf("rgb(1, 2, 3)", "red", "#ff550080", "#ff55", "", "##fff")) {
-            assertNull(PaletteEdit.normalizedHex(input), input)
+    fun `edits a palette when the server would`() {
+        for (row in rows.editing) {
+            val card = palette(row.colors, row.type, row.deleted)
+            assertEquals(row.canAdd, PaletteEdit.canAdd(card), row.name)
+            assertEquals(row.canRemove, PaletteEdit.canRemove(card), row.name)
         }
     }
 
     @Test
-    fun `adds to a palette outside Trash with room`() {
-        assertTrue(PaletteEdit.canAdd(palette("#FF5500")))
-        assertTrue(PaletteEdit.canAdd(palette(List(11) { "#%06X".format(it) })))
-        assertFalse(PaletteEdit.canAdd(palette(List(PaletteEdit.MAX_COLORS) { "#%06X".format(it) })))
-        assertFalse(PaletteEdit.canAdd(palette("#FF5500", deleted = true)))
-        assertFalse(PaletteEdit.canAdd(palette("#FF5500").copy(type = CardType.Image)))
-    }
-
-    @Test
-    fun `removes only while another color stays`() {
-        assertTrue(PaletteEdit.canRemove(palette("#FF5500", "#4ECDC4")))
-        assertFalse(PaletteEdit.canRemove(palette("#FF5500")))
-        // Removing takes every copy, so one color saved twice can't be removed either.
-        assertFalse(PaletteEdit.canRemove(palette("#ff5500", "#FF5500")))
-        assertFalse(PaletteEdit.canRemove(palette("#FF5500", "#4ECDC4", deleted = true)))
-        assertFalse(PaletteEdit.canRemove(palette("#FF5500", "#4ECDC4").copy(type = CardType.Text)))
+    fun `finds a color however it's written`() {
+        for (row in rows.contains) {
+            assertEquals(row.contains, PaletteEdit.contains(palette(row.colors), row.input), "${row.colors} has ${row.input}")
+        }
     }
 
     @Test
@@ -55,21 +62,6 @@ class PaletteEditTest {
         assertEquals("#FF0000", PaletteEdit.storedHex(CardColor("#ff000080")))
         assertEquals("#FF0000", PaletteEdit.storedHex(CardColor("F00")))
         assertEquals("#4ECDC4", PaletteEdit.storedHex(CardColor(" #4ecdc4 ")))
-    }
-
-    @Test
-    fun `a color saved with alpha is the same color`() {
         assertNull(PaletteEdit.storedHex(CardColor("red")))
-        assertFalse(PaletteEdit.canRemove(palette("#FF000080", "#ff0000")))
-        assertTrue(PaletteEdit.contains(palette("#FF000080"), "#f00"))
-    }
-
-    @Test
-    fun `finds a color however it's written`() {
-        val card = palette("#ff5500", "#4ECDC4")
-        assertTrue(PaletteEdit.contains(card, "F50"))
-        assertTrue(PaletteEdit.contains(card, "#4ecdc4"))
-        assertFalse(PaletteEdit.contains(card, "#000000"))
-        assertFalse(PaletteEdit.contains(card, "red"))
     }
 }

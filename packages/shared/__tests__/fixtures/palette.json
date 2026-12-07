@@ -1,0 +1,102 @@
+{
+  "$comment": "Editing a palette card's colors, as the server checks it: parsePaletteHex (packages/shared/utils/colorUtils.ts) and paletteEditing/paletteHasColor (apps/web/src/lib/paletteColors.ts) on the web, PaletteEdit on Apple and Android. `typed` is a hex code someone types (#RGB or #RRGGBB, # optional) and the #RRGGBB it saves as, or null. `editing` says whether a card can gain or lose a color: a palette outside Trash with fewer than 12 colors can add; one that keeps another distinct color can remove (removing takes every copy, and #RRGGBBAA counts as its RGB). `contains` says whether a palette already has a typed color.",
+  "typed": [
+    { "input": "#ff5500", "hex": "#FF5500" },
+    { "input": "  F50 ", "hex": "#FF5500" },
+    { "input": "4ecdc4", "hex": "#4ECDC4" },
+    { "input": "#FFF", "hex": "#FFFFFF" },
+    { "input": "rgb(1, 2, 3)", "hex": null },
+    { "input": "red", "hex": null },
+    { "input": "#ff550080", "hex": null },
+    { "input": "#ff55", "hex": null },
+    { "input": "", "hex": null },
+    { "input": "##fff", "hex": null },
+    { "input": "#ggg", "hex": null }
+  ],
+  "editing": [
+    {
+      "name": "two colors",
+      "colors": ["#FF5500", "#4ECDC4"],
+      "canAdd": true,
+      "canRemove": true
+    },
+    {
+      "name": "one color",
+      "colors": ["#FF5500"],
+      "canAdd": true,
+      "canRemove": false
+    },
+    { "name": "empty", "colors": [], "canAdd": true, "canRemove": false },
+    {
+      "name": "one color in three spellings",
+      "colors": ["#ff5500", "#FF5500", "f50"],
+      "canAdd": true,
+      "canRemove": false
+    },
+    {
+      "name": "a color saved with alpha is the same color",
+      "colors": ["#FF000080", "#ff0000"],
+      "canAdd": true,
+      "canRemove": false
+    },
+    {
+      "name": "eleven colors",
+      "colors": [
+        "#000000",
+        "#000001",
+        "#000002",
+        "#000003",
+        "#000004",
+        "#000005",
+        "#000006",
+        "#000007",
+        "#000008",
+        "#000009",
+        "#00000A"
+      ],
+      "canAdd": true,
+      "canRemove": true
+    },
+    {
+      "name": "twelve colors",
+      "colors": [
+        "#000000",
+        "#000001",
+        "#000002",
+        "#000003",
+        "#000004",
+        "#000005",
+        "#000006",
+        "#000007",
+        "#000008",
+        "#000009",
+        "#00000A",
+        "#FFFFFF"
+      ],
+      "canAdd": false,
+      "canRemove": true
+    },
+    {
+      "name": "in Trash",
+      "colors": ["#FF5500", "#4ECDC4"],
+      "deleted": true,
+      "canAdd": false,
+      "canRemove": false
+    },
+    {
+      "name": "not a palette",
+      "colors": ["#FF5500", "#4ECDC4"],
+      "type": "image",
+      "canAdd": false,
+      "canRemove": false
+    }
+  ],
+  "contains": [
+    { "colors": ["#ff5500", "#4ECDC4"], "input": "#FF5500", "contains": true },
+    { "colors": ["#ff5500", "#4ECDC4"], "input": "f50", "contains": true },
+    { "colors": ["#ff5500", "#4ECDC4"], "input": "4ecdc4", "contains": true },
+    { "colors": ["#ff5500", "#4ECDC4"], "input": "#000000", "contains": false },
+    { "colors": ["#ff5500", "#4ECDC4"], "input": "red", "contains": false },
+    { "colors": ["#FF000080"], "input": "#f00", "contains": true }
+  ]
+}

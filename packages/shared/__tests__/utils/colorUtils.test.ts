@@ -15,6 +15,7 @@ import {
   parseColorsFromText,
   parsePaletteHex,
 } from "../../utils/colorUtils";
+import { loadFixture } from "../loadFixture.test-utils";
 
 describe("colorUtils", () => {
   describe("edge cases", () => {
@@ -549,21 +550,14 @@ describe("palette copy formatters", () => {
   });
 });
 
-describe("parsePaletteHex", () => {
-  it.each([
-    ["#ff5500", "#FF5500"],
-    ["  F50 ", "#FF5500"],
-    ["4ecdc4", "#4ECDC4"],
-  ])("reads %j as %s", (value, hex) => {
-    expect(parsePaletteHex(value)).toBe(hex);
+// Apple's and Android's PaletteEdit.normalizedHex run these rows too.
+describe("palette.json typed", () => {
+  const { typed } = loadFixture<{
+    typed: { hex: string | null; input: string }[];
+  }>("palette");
+  it.each(typed)("reads $input as $hex", ({ input, hex }) => {
+    expect(parsePaletteHex(input)).toBe(hex);
   });
-
-  it.each(["rgb(1, 2, 3)", "red", "#ff550080", "#ff55", "", "##fff"])(
-    "refuses %j",
-    (value) => {
-      expect(parsePaletteHex(value)).toBeNull();
-    }
-  );
 });
 
 describe("paletteColorFromHex", () => {

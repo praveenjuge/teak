@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
 import {
   editPaletteColors,
   paletteEditing,
@@ -98,4 +101,49 @@ test("paletteHasColor compares normalized hex codes", () => {
   expect(paletteHasColor(hexes("#ff5500"), "#FF5500")).toBe(true);
   expect(paletteHasColor(hexes("#ff5500"), "#FF5501")).toBe(false);
   expect(paletteHasColor(undefined, "#FF5500")).toBe(false);
+});
+
+// Apple's and Android's PaletteEdit run these rows too.
+const paletteRows = JSON.parse(
+  readFileSync(
+    join(
+      import.meta.dir,
+      "../../../../../packages/shared/__tests__/fixtures/palette.json"
+    ),
+    "utf8"
+  )
+) as {
+  contains: { colors: string[]; contains: boolean; input: string }[];
+  editing: {
+    canAdd: boolean;
+    canRemove: boolean;
+    colors: string[];
+    deleted?: boolean;
+    name: string;
+    type?: "image" | "palette";
+  }[];
+};
+
+describe("palette.json", () => {
+  test.each(paletteRows.editing)(
+    "$name",
+    ({ colors, deleted, type, canAdd, canRemove }) => {
+      const editing = paletteEditing({
+        colors: hexes(...colors),
+        isDeleted: deleted ?? false,
+        type: type ?? "palette",
+      });
+      expect([editing.canAdd, editing.canRemove]).toEqual([canAdd, canRemove]);
+    }
+  );
+
+  test.each(paletteRows.contains)(
+    "$colors has $input: $contains",
+    ({ colors, input, contains }) => {
+      const hex = parsePaletteHex(input);
+      expect(hex !== null && paletteHasColor(hexes(...colors), hex)).toBe(
+        contains
+      );
+    }
+  );
 });

@@ -123,7 +123,59 @@ struct ExifRows: Decodable, Sendable {
     static let shared = Fixtures.load("exif", as: ExifRows.self)
 }
 
+struct PaletteRows: Decodable, Sendable {
+    struct Typed: Decodable, Sendable, CustomTestStringConvertible {
+        let input: String
+        let hex: String?
+        var testDescription: String { "\"\(input)\"" }
+    }
+
+    struct Editing: Decodable, Sendable, CustomTestStringConvertible {
+        let name: String
+        let colors: [String]
+        let type: CardType?
+        let deleted: Bool?
+        let canAdd: Bool
+        let canRemove: Bool
+        var testDescription: String { name }
+    }
+
+    struct Contains: Decodable, Sendable, CustomTestStringConvertible {
+        let colors: [String]
+        let input: String
+        let contains: Bool
+        var testDescription: String { "\(colors) has \(input)" }
+    }
+
+    let typed: [Typed]
+    let editing: [Editing]
+    let contains: [Contains]
+
+    static let shared = Fixtures.load("palette", as: PaletteRows.self)
+
+    static func card(_ colors: [String], type: CardType = .palette, deleted: Bool = false) -> Card {
+        Card(id: "card1", type: type, isDeleted: deleted, colors: colors.map { CardColor(hex: $0) })
+    }
+}
+
 @Suite(.english) struct SharedFixtureTests {
+    @Test(arguments: PaletteRows.shared.typed)
+    func readsTheHexCodesTheServerTakes(_ row: PaletteRows.Typed) {
+        #expect(PaletteEdit.normalizedHex(row.input) == row.hex)
+    }
+
+    @Test(arguments: PaletteRows.shared.editing)
+    func editsAPaletteWhenTheServerWould(_ row: PaletteRows.Editing) {
+        let card = PaletteRows.card(row.colors, type: row.type ?? .palette, deleted: row.deleted ?? false)
+        #expect(PaletteEdit.canAdd(card) == row.canAdd)
+        #expect(PaletteEdit.canRemove(card) == row.canRemove)
+    }
+
+    @Test(arguments: PaletteRows.shared.contains)
+    func findsAColorHoweverItIsWritten(_ row: PaletteRows.Contains) {
+        #expect(PaletteEdit.contains(PaletteRows.card(row.colors), row.input) == row.contains)
+    }
+
     @Test(arguments: ExifRows.shared.rows)
     func showsTheCameraFactsTheWebShows(_ row: ExifRows.Row) {
         let expected = row.fields.map { DetailRow(tr("native.details.\($0[0])"), $0[1]) }
