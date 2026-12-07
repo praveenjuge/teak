@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { englishTranslator } from "../englishTranslators";
 import {
+  type ExifTranslator,
   formatCamera,
   formatExifFields as formatExifFieldsIn,
   formatExposureTime,
+  type ImageExif,
 } from "../exif";
 
 const formatExifFields = (exif: Parameters<typeof formatExifFieldsIn>[0]) =>
@@ -179,4 +183,32 @@ describe("formatExposureTime", () => {
       expect(formatExposureTime(seconds)).toBeNull();
     }
   );
+});
+
+// Apple's ExifFacts.rows and Android's Exif.rows run these rows too.
+const exifRows = (
+  JSON.parse(
+    readFileSync(
+      join(
+        import.meta.dir,
+        "../../../../../packages/shared/__tests__/fixtures/exif.json"
+      ),
+      "utf8"
+    )
+  ) as {
+    rows: { exif: ImageExif; fields: [string, string][]; name: string }[];
+  }
+).rows;
+
+const labelKey = ((key: string) => key) as unknown as ExifTranslator;
+
+describe("exif.json", () => {
+  test.each(exifRows)("$name", ({ exif, fields }) => {
+    expect(
+      formatExifFieldsIn(exif, labelKey, "en-US").map(({ label, value }) => [
+        label,
+        oneJoin(value),
+      ])
+    ).toEqual(fields);
+  });
 });

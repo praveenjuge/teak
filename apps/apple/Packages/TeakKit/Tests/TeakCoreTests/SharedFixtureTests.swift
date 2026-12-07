@@ -110,7 +110,26 @@ struct TagRows: Decodable, Sendable {
     static let shared = Fixtures.load("tags", as: TagRows.self)
 }
 
+struct ExifRows: Decodable, Sendable {
+    struct Row: Decodable, Sendable, CustomTestStringConvertible {
+        let name: String
+        let exif: ImageExif
+        let fields: [[String]]
+        var testDescription: String { name }
+    }
+
+    let rows: [Row]
+
+    static let shared = Fixtures.load("exif", as: ExifRows.self)
+}
+
 @Suite(.english) struct SharedFixtureTests {
+    @Test(arguments: ExifRows.shared.rows)
+    func showsTheCameraFactsTheWebShows(_ row: ExifRows.Row) {
+        let expected = row.fields.map { DetailRow(tr("native.details.\($0[0])"), $0[1]) }
+        #expect(ExifFacts.rows(row.exif, locale: Locale(identifier: "en_US")) == expected)
+    }
+
     @Test(arguments: TagRows.shared.hidden)
     func hidesCardsTaggedSecretOrHidden(_ row: TagRows.Hidden) {
         #expect(HiddenTags.isHiddenTagList(row.tags) == row.hidden)

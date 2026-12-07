@@ -1,0 +1,262 @@
+{
+  "$comment": "A photo's camera facts in US English, as the card details show them: formatExifFields (apps/web/src/lib/exif.ts), ExifFacts.rows on Apple, Exif.rows on Android. `fields` lists [key, value] in order; the key names the label (lib.exif.<key> on the web, native.details.<key> in the apps). The camera's clock is UTC-encoded, so `taken` reads the same everywhere. Location is never shown.",
+  "rows": [
+    {
+      "name": "a full photo, in reading order",
+      "exif": {
+        "exposureTime": 0.004,
+        "fNumber": 1.8,
+        "focalLength": 50,
+        "iso": 400,
+        "make": "Canon",
+        "model": "Canon EOS R5",
+        "takenAtClock": 1779008405000
+      },
+      "fields": [
+        ["camera", "Canon EOS R5"],
+        ["taken", "May 17, 2026, 09:00 AM"],
+        ["exposure", "1/250 s"],
+        ["aperture", "f/1.8"],
+        ["focalLength", "50 mm"],
+        ["iso", "400"]
+      ]
+    },
+    {
+      "name": "just after midnight on the camera's clock",
+      "exif": {
+        "takenAtClock": 1778977800000
+      },
+      "fields": [["taken", "May 17, 2026, 12:30 AM"]]
+    },
+    {
+      "name": "late evening on the camera's clock",
+      "exif": {
+        "takenAtClock": 1779061500000
+      },
+      "fields": [["taken", "May 17, 2026, 11:45 PM"]]
+    },
+    {
+      "name": "offset 330",
+      "exif": {
+        "takenAtClock": 1779008400000,
+        "takenAtOffset": 330
+      },
+      "fields": [["taken", "May 17, 2026, 09:00 AM UTC+5:30"]]
+    },
+    {
+      "name": "offset -480",
+      "exif": {
+        "takenAtClock": 1779008400000,
+        "takenAtOffset": -480
+      },
+      "fields": [["taken", "May 17, 2026, 09:00 AM UTC-8"]]
+    },
+    {
+      "name": "offset -570",
+      "exif": {
+        "takenAtClock": 1779008400000,
+        "takenAtOffset": -570
+      },
+      "fields": [["taken", "May 17, 2026, 09:00 AM UTC-9:30"]]
+    },
+    {
+      "name": "offset 0",
+      "exif": {
+        "takenAtClock": 1779008400000,
+        "takenAtOffset": 0
+      },
+      "fields": [["taken", "May 17, 2026, 09:00 AM UTC"]]
+    },
+    {
+      "name": "offset 5.5",
+      "exif": {
+        "takenAtClock": 1779008400000,
+        "takenAtOffset": 5.5
+      },
+      "fields": [["taken", "May 17, 2026, 09:00 AM"]]
+    },
+    {
+      "name": "offset 900",
+      "exif": {
+        "takenAtClock": 1779008400000,
+        "takenAtOffset": 900
+      },
+      "fields": [["taken", "May 17, 2026, 09:00 AM"]]
+    },
+    {
+      "name": "offset -900",
+      "exif": {
+        "takenAtClock": 1779008400000,
+        "takenAtOffset": -900
+      },
+      "fields": [["taken", "May 17, 2026, 09:00 AM"]]
+    },
+    {
+      "name": "never shows GPS",
+      "exif": {
+        "latitude": 48.8584,
+        "longitude": 2.2945
+      },
+      "fields": []
+    },
+    {
+      "name": "an empty record",
+      "exif": {},
+      "fields": []
+    },
+    {
+      "name": "numbers that aren't positive",
+      "exif": {
+        "exposureTime": 0,
+        "fNumber": -2
+      },
+      "fields": []
+    },
+    {
+      "name": "blank text",
+      "exif": {
+        "make": "   ",
+        "model": ""
+      },
+      "fields": []
+    },
+    {
+      "name": "rounds to one decimal",
+      "exif": {
+        "fNumber": 8,
+        "focalLength": 23.99
+      },
+      "fields": [["aperture", "f/8"], ["focalLength", "24 mm"]]
+    },
+    {
+      "name": "rounds ISO",
+      "exif": {
+        "iso": 99.6
+      },
+      "fields": [["iso", "100"]]
+    },
+    {
+      "name": "camera Apple iPhone 17 Pro",
+      "exif": {
+        "make": "Apple",
+        "model": "iPhone 17 Pro"
+      },
+      "fields": [["camera", "Apple iPhone 17 Pro"]]
+    },
+    {
+      "name": "camera Canon EOS R5",
+      "exif": {
+        "make": "Canon",
+        "model": "Canon EOS R5"
+      },
+      "fields": [["camera", "Canon EOS R5"]]
+    },
+    {
+      "name": "camera NIKON Z 8",
+      "exif": {
+        "make": "NIKON CORPORATION",
+        "model": "NIKON Z 8"
+      },
+      "fields": [["camera", "NIKON Z 8"]]
+    },
+    {
+      "name": "camera FUJIFILM X-T5",
+      "exif": {
+        "make": "  FUJIFILM ",
+        "model": "  X-T5  "
+      },
+      "fields": [["camera", "FUJIFILM X-T5"]]
+    },
+    {
+      "name": "camera Sony",
+      "exif": {
+        "make": "Sony"
+      },
+      "fields": [["camera", "Sony"]]
+    },
+    {
+      "name": "camera Pixel 9",
+      "exif": {
+        "model": "Pixel 9"
+      },
+      "fields": [["camera", "Pixel 9"]]
+    },
+    {
+      "name": "exposure 1/4000 s",
+      "exif": {
+        "exposureTime": 0.00025
+      },
+      "fields": [["exposure", "1/4000 s"]]
+    },
+    {
+      "name": "exposure 1/60 s",
+      "exif": {
+        "exposureTime": 0.016666666666666666
+      },
+      "fields": [["exposure", "1/60 s"]]
+    },
+    {
+      "name": "exposure 1/4 s",
+      "exif": {
+        "exposureTime": 0.25
+      },
+      "fields": [["exposure", "1/4 s"]]
+    },
+    {
+      "name": "exposure 0.3 s",
+      "exif": {
+        "exposureTime": 0.3
+      },
+      "fields": [["exposure", "0.3 s"]]
+    },
+    {
+      "name": "exposure 0.3 s",
+      "exif": {
+        "exposureTime": 0.3333333333333333
+      },
+      "fields": [["exposure", "0.3 s"]]
+    },
+    {
+      "name": "exposure 0.4 s",
+      "exif": {
+        "exposureTime": 0.4
+      },
+      "fields": [["exposure", "0.4 s"]]
+    },
+    {
+      "name": "exposure 0.6 s",
+      "exif": {
+        "exposureTime": 0.6
+      },
+      "fields": [["exposure", "0.6 s"]]
+    },
+    {
+      "name": "exposure 0.8 s",
+      "exif": {
+        "exposureTime": 0.8
+      },
+      "fields": [["exposure", "0.8 s"]]
+    },
+    {
+      "name": "exposure 1 s",
+      "exif": {
+        "exposureTime": 1
+      },
+      "fields": [["exposure", "1 s"]]
+    },
+    {
+      "name": "exposure 2.5 s",
+      "exif": {
+        "exposureTime": 2.5
+      },
+      "fields": [["exposure", "2.5 s"]]
+    },
+    {
+      "name": "exposure 30 s",
+      "exif": {
+        "exposureTime": 30
+      },
+      "fields": [["exposure", "30 s"]]
+    }
+  ]
+}
