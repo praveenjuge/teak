@@ -107,8 +107,46 @@ interface CreateCardFields {
   tags?: string[];
 }
 
+/** What the uploader measured: a video's size, a recording's length and time. */
+export interface FileFacts {
+  duration?: number;
+  height?: number;
+  recordingTimestamp?: number;
+  width?: number;
+}
+
+const FILE_FACT_KEYS = [
+  "duration",
+  "height",
+  "recordingTimestamp",
+  "width",
+] as const;
+
+const parseFileFacts = (
+  value: unknown
+): { error: string } | { facts: FileFacts | undefined } => {
+  if (value === undefined) {
+    return { facts: undefined };
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { error: "`fileFacts` must be an object" };
+  }
+  const facts: FileFacts = {};
+  for (const [key, fact] of Object.entries(value)) {
+    if (!(FILE_FACT_KEYS as readonly string[]).includes(key)) {
+      return { error: `Unknown field \`fileFacts.${key}\`` };
+    }
+    if (!(typeof fact === "number" && Number.isFinite(fact) && fact >= 0)) {
+      return { error: `\`fileFacts.${key}\` must be a number of at least 0` };
+    }
+    facts[key as keyof FileFacts] = fact;
+  }
+  return { facts };
+};
+
 export interface CreateFileCardPayload extends CreateCardFields {
   fileEtag?: string;
+  fileFacts?: FileFacts;
   fileKey: string;
   fileName: string;
   fileSize?: number;
@@ -138,6 +176,7 @@ const CREATE_KEYS = new Set([
   "cardType",
   "content",
   "fileEtag",
+  "fileFacts",
   "fileKey",
   "fileName",
   "fileSize",
@@ -269,11 +308,16 @@ export const parseCreatePayload = (
         error: "`trashedDuplicate` can't be sent with an uploaded `fileKey`",
       };
     }
+    const fileFacts = parseFileFacts(source.fileFacts);
+    if ("error" in fileFacts) {
+      return fileFacts;
+    }
     return {
       payload: {
         cardType: cardType as CardType | undefined,
         content,
         fileEtag,
+        ...(fileFacts.facts ? { fileFacts: fileFacts.facts } : {}),
         fileKey,
         fileName,
         fileSize,
@@ -285,8 +329,11 @@ export const parseCreatePayload = (
     };
   }
 
-  if (fileName || mimeType) {
-    return { error: "`fileName` and `mimeType` need an uploaded `fileKey`" };
+  if (fileName || mimeType || source.fileFacts !== undefined) {
+    return {
+      error:
+        "`fileName`, `mimeType` and `fileFacts` need an uploaded `fileKey`",
+    };
   }
   if (content === undefined && !url) {
     return { error: "Body must include `content` or `url`" };

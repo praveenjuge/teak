@@ -2013,6 +2013,13 @@ export interface components {
        * @example "d41d8cd98f00b204e9800998ecf8427e"
        */
       fileEtag?: string;
+      /** @description What the uploader measured in the file, kept on an uploaded-file card: a video's or image's `width` and `height` in pixels, a recording's `duration` in seconds and when it was recorded (`recordingTimestamp`, Unix ms). Teak reads an image's own size and keeps that instead. Only with `fileKey`. */
+      fileFacts?: {
+        duration?: number;
+        height?: number;
+        recordingTimestamp?: number;
+        width?: number;
+      };
       fileKey?: string;
       fileName?: string;
       fileSize?: number;

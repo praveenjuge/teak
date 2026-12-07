@@ -266,6 +266,7 @@ export const createUploadedCardForV1 = async (
   payload: CreateFileCardPayload
 ): Promise<string> => {
   const uploaded = await finalizeForUser(v1Background(call), {
+    additionalMetadata: payload.fileFacts,
     cardType: payload.cardType,
     content: payload.content,
     fileEtag: payload.fileEtag,

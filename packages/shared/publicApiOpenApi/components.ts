@@ -609,6 +609,18 @@ export const components = {
           example: '"d41d8cd98f00b204e9800998ecf8427e"',
           type: "string",
         },
+        fileFacts: {
+          additionalProperties: false,
+          description:
+            "What the uploader measured in the file, kept on an uploaded-file card: a video's or image's `width` and `height` in pixels, a recording's `duration` in seconds and when it was recorded (`recordingTimestamp`, Unix ms). Teak reads an image's own size and keeps that instead. Only with `fileKey`.",
+          properties: {
+            duration: { minimum: 0, type: "number" },
+            height: { minimum: 0, type: "number" },
+            recordingTimestamp: { minimum: 0, type: "number" },
+            width: { minimum: 0, type: "number" },
+          },
+          type: "object",
+        },
         fileKey: { type: "string" },
         fileName: { type: "string" },
         fileSize: { type: "number" },

@@ -458,4 +458,55 @@ describe("/v1 uploads", () => {
     expect(replay.body).toEqual(answer.body);
     expect(documents(world, vault.cards)).toHaveLength(1);
   });
+
+  test("POST /v1/cards keeps the file facts the uploader measured", async () => {
+    core.answers["finalize-upload"] = ({ destinationKey }) => ({
+      destinationKey,
+      sourceEtag: "source",
+      storedEtag: "stored",
+      storedFileSize: 4096,
+      storedMimeType: "video/mp4",
+    });
+    const answer = await writeV1(world, "createCard", {
+      body: {
+        fileKey: `${PENDING}file/abc-clip.mp4`,
+        fileName: "clip.mp4",
+        fileSize: 4096,
+        mimeType: "video/mp4",
+        fileFacts: {
+          duration: 12.5,
+          height: 720,
+          recordingTimestamp: 1_700_000_000_000,
+          width: 1280,
+        },
+      },
+    });
+    expect(answer.body).toMatchObject({ status: "created" });
+    const [card] = documents(world, vault.cards);
+    expect(card?.fileMetadata).toMatchObject({
+      duration: 12.5,
+      height: 720,
+      recordingTimestamp: 1_700_000_000_000,
+      width: 1280,
+    });
+    for (const body of [
+      {
+        fileKey: `${PENDING}file/abc-clip.mp4`,
+        fileName: "clip.mp4",
+        mimeType: "video/mp4",
+        fileFacts: { width: -1 },
+      },
+      {
+        fileKey: `${PENDING}file/abc-clip.mp4`,
+        fileName: "clip.mp4",
+        mimeType: "video/mp4",
+        fileFacts: { fps: 30 },
+      },
+      { content: "a note", fileFacts: { width: 10 } },
+    ]) {
+      const refused = await writeV1(world, "createCard", { body });
+      expect(refused.status).toBe(400);
+      expect(refused.body.code).toBe("INVALID_INPUT");
+    }
+  });
 });

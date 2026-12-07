@@ -113,7 +113,7 @@ A palette's colors change with `addColors` and `removeColors`, each 1 to 12 hex 
     `PUT` the file to the returned presigned URL and keep its `ETag` response header.
   </Step>
   <Step title="Create the card">
-    Send the returned `fileKey`, the `fileEtag`, and file metadata to `POST /v1/cards`.
+    Send the returned `fileKey`, the `fileEtag`, and file metadata to `POST /v1/cards`. Add `fileFacts` with what you measured in the file, such as a video's `width` and `height` or a recording's `duration` in seconds and `recordingTimestamp`; Teak reads an image's size itself.
   </Step>
 </Steps>
 
