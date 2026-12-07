@@ -136,6 +136,31 @@ export const reportUnhandledError = (
       : {}
   );
 
+/**
+ * A request the Worker answered with a 5xx. Most failures are caught where
+ * they happen and answered as a 500 or 503, so nothing throws; this is how
+ * they reach error tracking. The ray ID finds the request in Workers Logs.
+ */
+export const reportServerErrorResponse = (
+  env: TelemetryEnvVars,
+  ctx: WaitUntil,
+  request: Request,
+  response: Response
+): Promise<void> => {
+  const error = new Error(`HTTP ${response.status}`);
+  error.name = "HttpServerError";
+  const path = new URL(request.url).pathname;
+  const method = request.method.toUpperCase();
+  return sendException(env, ctx, error, {
+    // One issue per status and resource (`/api/v1/cards`), not per card id.
+    $exception_fingerprint: `http-${response.status}-${method}-${path.split("/").slice(0, 4).join("/")}`,
+    "cf.ray": request.headers.get("cf-ray") ?? undefined,
+    "http.method": method,
+    "http.path": bounded(path),
+    "http.status": response.status,
+  });
+};
+
 export const reportBackgroundError = (
   env: TelemetryEnvVars,
   ctx: WaitUntil | undefined,

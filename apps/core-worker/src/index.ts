@@ -56,7 +56,7 @@ import { runOp } from "./ops";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./pageArchive/inline";
 import { handleQueueBatch, queueRole } from "./queues";
 import { handleSignedUpload } from "./storage/upload";
-import { reportUnhandledError } from "./telemetry";
+import { reportServerErrorResponse, reportUnhandledError } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
 
 // One Worker, two halves: the Core Worker's files, processing, email and edge
@@ -684,11 +684,15 @@ export class CoreOps extends WorkerEntrypoint<Env> {
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     try {
-      return await handler.fetch(
+      const response = await handler.fetch(
         request,
         { ...env, BACKEND: backendEdge(env, ctx) },
         ctx
       );
+      if (response.status >= 500) {
+        await reportServerErrorResponse(env, ctx, request, response);
+      }
+      return response;
     } catch (error) {
       await reportUnhandledError(env, ctx, error, request);
       throw error;

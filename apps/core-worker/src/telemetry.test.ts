@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
+import worker, { type Env } from "./index";
 import type { FilesOpsEnv } from "./ops";
 import { handleOp, opCall, TEST_SECRET as SECRET } from "./test/opsHarness";
 import { withObjectGates } from "./test/testsupport";
@@ -79,5 +80,53 @@ describe("core worker error reporting", () => {
       error: { code: "NOT_FOUND", retryable: false },
       ok: false,
     });
+  });
+
+  test("a request answered with a 5xx is reported, one a client got wrong isn't", async () => {
+    const sent: { properties: Record<string, unknown> }[] = [];
+    globalThis.fetch = mock((_url: string, init: RequestInit) => {
+      sent.push(...JSON.parse(String(init.body)).batch);
+      return Promise.resolve(Response.json({ status: 1 }));
+    }) as unknown as typeof fetch;
+    // No object gate: storage answers 503 instead of throwing.
+    const env_ = {
+      BUCKET: {},
+      FILES_SIGNING_SECRET: SECRET,
+      // nosemgrep: codacy.yaml.security.hard-coded-tokens
+      POSTHOG_PROJECT_TOKEN: "phc_test",
+    } as unknown as Env;
+    const pending: Promise<unknown>[] = [];
+    const ctx = {
+      waitUntil: (promise: Promise<unknown>) => pending.push(promise),
+    } as unknown as ExecutionContext;
+
+    const unsigned = await worker.fetch(
+      new Request("https://files.teakvault.com/users/u1/cards/c9/file/x.png"),
+      withObjectGates(env_) as Env,
+      ctx
+    );
+    const failed = await worker.fetch(
+      new Request("https://files.teakvault.com/users/u1/cards/c9/file/x.png", {
+        headers: { "cf-ray": "8f00ray-SIN" },
+      }),
+      env_,
+      ctx
+    );
+    await Promise.all(pending);
+
+    expect([unsigned.status, failed.status]).toEqual([401, 503]);
+    expect(sent).toMatchObject([
+      {
+        event: "$exception",
+        properties: {
+          $exception_fingerprint: "http-503-GET-/users/u1/cards",
+          $exception_list: [{ type: "HttpServerError", value: "HTTP 503" }],
+          "cf.ray": "8f00ray-SIN",
+          "http.method": "GET",
+          "http.path": "/users/u1/cards/c9/file/x.png",
+          "http.status": 503,
+        },
+      },
+    ]);
   });
 });
