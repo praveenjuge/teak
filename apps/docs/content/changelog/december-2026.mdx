@@ -2,7 +2,7 @@
 title: "December 2026"
 description: The browser extension's toolbar button speaks your language.
 type: changelog
-date: "2026-12-06"
+date: "2026-12-07"
 changelog:
   category: Product updates
 ---
@@ -25,4 +25,4 @@ changelog:
 - Scrolling your library no longer makes cards jump. When you reached the end and the next cards loaded, each new card flashed at the top of the grid and then moved into place, which also shook the cards around it. New cards now appear where they belong.
 - The browser extension stays quiet in background tabs. On sites with inline Save buttons, such as X and Hacker News, it checked your sign-in every 15 seconds even while the tab sat unseen. It now checks only while you're looking at the tab, and once as soon as you come back to it.
 - The `teak` command line tool reads more cleanly. In a terminal, `teak tags` lines up its counts in one column; piped to another program, it still prints one tag and count per line, split by a tab. `teak cards get` on an image, video, audio or PDF card no longer ends with stray blank lines, so a voice memo's transcript sits right under its details.
-- Teak's MCP server says what's wrong once. When an AI assistant sent a blank or too-long folder name, or renamed a tag to nothing, the error repeated itself ("Name the folder; Name the folder"). It now names the argument and says the problem once, so the assistant can fix the call.
+- Teak's MCP server says what's wrong once. When an AI assistant sent a blank or too-long folder name, or renamed a tag to nothing, the error repeated itself ("Name the folder; Name the folder"). It now names the argument and says the problem once, so the assistant can fix the call. Saving or editing a card reads the same way: a save with nothing in it says "Send `content`, `url` or `fileKey`", and an edit that changes nothing lists the fields it can change, each named once.
