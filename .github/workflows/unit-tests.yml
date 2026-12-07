@@ -130,6 +130,8 @@ jobs:
           key: turbo-build-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-build-${{ runner.os }}-
       - name: Build the web app, MCP app, extension, Raycast, CLI and SDK
+        env:
+          VITE_PUBLIC_API_URL: https://teakvault.com/api
         run: bun x turbo run build --filter='!@teak/docs'
       - name: Prune the Turbo cache
         if: ${{ !cancelled() }}

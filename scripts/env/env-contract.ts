@@ -111,6 +111,8 @@ export const PLATFORM_EXACT = [
   "TEMP",
   "TMP",
   "TMPDIR",
+  // Turbo's base for --affected; scripts/repo/turbo-affected.sh sets it.
+  "TURBO_SCM_BASE",
   "TZ",
   "USER",
   // Workers Builds sets it on the web app's build.
