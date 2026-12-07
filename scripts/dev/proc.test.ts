@@ -64,7 +64,10 @@ describe("runCommand", () => {
   });
 
   test("timeout terminates descendant processes with the tree", async () => {
-    const result = await runCommand(["sh", "-c", "sleep 30 & wait"], {
+    // A duration no other process on the machine is likely sleeping for, so
+    // pgrep below finds only this test's sleeper.
+    const sleeper = `sleep 30.${process.pid}`;
+    const result = await runCommand(["sh", "-c", `${sleeper} & wait`], {
       timeoutMs: 2000,
     });
     expect(result.timedOut).toBe(true);
@@ -77,7 +80,7 @@ describe("runCommand", () => {
     // pgrep independently proves the sleeper itself is gone. Restricted
     // sandboxes cannot list processes (pgrep exits 3); there this half is
     // skipped and the signal-zero check above still applies.
-    const probe = await runCommand(["pgrep", "-f", "sleep 30$"], {
+    const probe = await runCommand(["pgrep", "-f", `${sleeper}$`], {
       timeoutMs: 5000,
     });
     if (probe.exitCode === 0 || probe.exitCode === 1) {
