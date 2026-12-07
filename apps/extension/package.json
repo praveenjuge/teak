@@ -12,7 +12,7 @@
     "dev": "wxt --port ${EXTENSION_PORT:-3003}",
     "dev:firefox": "wxt -b firefox",
     "postinstall": "wxt prepare",
-    "test": "bun test __tests__ --coverage --dots",
+    "test": "bun test __tests__ --dots",
     "typecheck": "tsc --noEmit",
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox"

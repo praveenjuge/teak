@@ -6,7 +6,6 @@
     "./*": "./*.ts"
   },
   "scripts": {
-    "lint": "biome check .",
     "test": "bun --no-env-file test ./ ../apps/apple/tests ../apps/android/tests",
     "typecheck": "tsc --noEmit"
   },

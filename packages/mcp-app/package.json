@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun --bun vite build && bun --no-env-file run scripts/emit.ts",
-    "test": "bun test src --coverage --dots",
+    "test": "bun test src --dots",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

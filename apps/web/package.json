@@ -13,9 +13,8 @@
     "cf-typegen:check": "wrangler types --include-runtime=false --check",
     "deploy": "wrangler deploy",
     "dev": "vite dev",
-    "lint": "biome check .",
     "preview": "vite preview",
-    "test": "bun test --parallel --conditions development src --coverage --dots",
+    "test": "bun test --parallel --conditions development src --dots",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -8,7 +8,6 @@
     "e2e:extension-build": "bun --no-env-file src/scripts/build-extension.ts",
     "e2e:hermetic": "E2E_TELEMETRY_DISABLED=1 e2e run --config e2e.hermetic.config.ts",
     "e2e:stack": "bun --no-env-file src/scripts/run-local-suite.ts stack",
-    "lint": "biome check .",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

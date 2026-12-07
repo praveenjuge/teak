@@ -34,7 +34,7 @@
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target=node --format=esm --banner '#!/usr/bin/env node' && chmod +x dist/index.js",
     "dev": "bun build src/index.ts --outdir dist --target=node --format=esm --banner '#!/usr/bin/env node' --watch",
-    "test": "bun test src --coverage --dots",
+    "test": "bun test src --dots",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
