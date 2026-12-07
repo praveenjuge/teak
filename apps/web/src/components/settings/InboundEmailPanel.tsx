@@ -2,6 +2,7 @@ import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import type { V1Result } from "@teak/shared/publicApiOperations";
 import { type ReactNode, useRef, useState } from "react";
 import { Copy, Mail } from "vadivam-react";
+import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { isRateLimitError } from "../../lib/cardErrors";
 import { copyText } from "../../lib/clipboard";
 import { Button } from "../ui/button";
@@ -47,6 +48,7 @@ export function InboundEmailSection({
   const tFormat = useTranslations("settings.format");
   const tIntegrations = useTranslations("settings.integrations");
   const locale = useIntlLocale();
+  const now = useHydratedNow();
   const [busy, setBusy] = useState<"enable" | "disable" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef<boolean>(false);
@@ -138,15 +140,10 @@ export function InboundEmailSection({
   }
 
   const lastReceived =
-    state.lastReceivedAt === null
+    state.lastReceivedAt === null || now === null
       ? null
       : t("lastReceived", {
-          when: formatRelativeTime(
-            state.lastReceivedAt,
-            Date.now(),
-            tFormat,
-            locale
-          ),
+          when: formatRelativeTime(state.lastReceivedAt, now, tFormat, locale),
         });
 
   return section({

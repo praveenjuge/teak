@@ -4,6 +4,7 @@ import { formatBytes } from "@teak/shared/utils/formatBytes";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Archive, CircleCheck } from "vadivam-react";
+import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -50,14 +51,16 @@ export function ExportPanel({
   const [isBusy, setIsBusy] = useState(false);
   const busyRef = useRef<boolean>(false);
   const startedAtRef = useRef(0);
-  const [now, setNow] = useState(() => Date.now());
+  const hydratedNow = useHydratedNow();
+  const [tickedNow, setNow] = useState<number | null>(null);
+  const now = tickedNow ?? hydratedNow;
 
   const job = exportState?.job ?? null;
   const isActive = job ? ACTIVE_STATUSES.includes(job.status) : false;
   const canDownload = Boolean(job?.downloadUrl);
   const canStartNew = exportState?.canStartNew ?? false;
   const resetAt = exportState?.nextAvailableAt ?? 0;
-  const remainingMs = Math.max(0, resetAt - now);
+  const remainingMs = now === null ? null : Math.max(0, resetAt - now);
   const quotaBlocked = !(isLoading || isActive || canDownload || canStartNew);
 
   useEffect(() => {
@@ -225,7 +228,10 @@ export function ExportPanel({
         variant="secondary"
       >
         {t("availableIn", {
-          countdown: formatCountdown(remainingMs, tFormat),
+          // The server's clock differs from the browser's, so the countdown
+          // waits for hydration.
+          countdown:
+            remainingMs === null ? "…" : formatCountdown(remainingMs, tFormat),
         })}
       </Button>
     );

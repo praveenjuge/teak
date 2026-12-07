@@ -34,6 +34,7 @@ import {
 import { v1Mutation } from "@/lib/appQueries";
 import { dataQueries } from "@/lib/queries/data";
 import { isAbortError } from "@/lib/upload/transport";
+import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { useServerErrors } from "../../hooks/useServerErrors";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
@@ -159,6 +160,7 @@ function validateFile(
 
 function describeImport(
   job: ImportJob,
+  now: number,
   t: ImportTranslator,
   tFormat: FormatTranslator,
   locale: string | undefined
@@ -169,7 +171,7 @@ function describeImport(
     failed: job.failedCount,
     when: formatRelativeTime(
       job.completedAt ?? job.updatedAt,
-      Date.now(),
+      now,
       tFormat,
       locale
     ),
@@ -368,6 +370,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
   const tc = useTranslations("common");
   const tFormat = useTranslations("settings.format");
   const locale = useIntlLocale();
+  const now = useHydratedNow();
   const serverErrors = useServerErrors();
   const errorMessage = (error: unknown, fallback = t("startFailed")) =>
     serverErrors.message(
@@ -560,8 +563,8 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
   let lastText = "";
   if (lastLoading) {
     lastText = t("loadingLast");
-  } else if (latest) {
-    lastText = describeImport(latest, t, tFormat, locale);
+  } else if (latest && now !== null) {
+    lastText = describeImport(latest, now, t, tFormat, locale);
   }
 
   const dropFile = (event: DragEvent<HTMLDivElement>) => {

@@ -2,6 +2,7 @@ import { REJECT_CANT_SAVE } from "../../../../apps/core-worker/src/email/index";
 import type { InboundMessage } from "../../../../apps/core-worker/src/email/types";
 import { clientFor, createAccount, expectVault, gotoApp } from "../helpers/app";
 import { coreWorkerUrl } from "../helpers/env";
+import { capturePageErrors } from "../helpers/page-hooks";
 import { expect, test } from "../helpers/test";
 
 const PDF = Buffer.from(
@@ -122,4 +123,29 @@ test("save by email: turn it on, then mail and its attachment become cards", {
   await expect(screen.getByText("itinerary.pdf", { exact: false })).toBeVisible(
     { timeout: 30_000 }
   );
+
+  // The server renders Settings from its own clock, and a browser's clock
+  // can read later. The page still hydrates without a mismatch, then says
+  // when the last email came by the browser's clock.
+  const pageErrors = await capturePageErrors(browser);
+  await browser.addInitScript(() => {
+    const realNow = Date.now.bind(Date);
+    Date.now = () => realNow() + 5 * 60_000;
+  });
+  await gotoApp(browser, "/settings/integrations");
+  await expect
+    .poll(
+      () =>
+        browser.evaluate(
+          () =>
+            /Last email received (\d+) minutes ago/u.exec(
+              document.body.innerText
+            )?.[1] ?? null
+        ),
+      { timeout: 30_000 }
+    )
+    .toMatch(/^\d+$/u);
+  expect(
+    pageErrors.errors.filter((error) => /#418|hydrat/iu.test(error))
+  ).toEqual([]);
 });
