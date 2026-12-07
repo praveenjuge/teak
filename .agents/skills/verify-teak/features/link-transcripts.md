@@ -16,12 +16,13 @@ Vimeo videos and podcast episodes are found by what's said in them: Teak keeps V
 
 ## Driving it with e2e MCP
 
-Preconditions: the seeded steps use the `video-captions` and `podcast-transcripts` packs, which no seed makes ([README](./README.md), "Seeding a pack"): report them unreachable locally. Live saves need the link-fetch and media Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1` locally); Whisper is fake without `bunx wrangler login`.
+Preconditions: seed `link-transcripts` ([README](./README.md), "Seeding a pack") for the seeded steps; search `#scenario-link-transcripts`. Live saves need the link-fetch and media Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1` locally); Whisper is fake without `bunx wrangler login`.
 
 - **Spoken phrase.** "hermit crab" lists "Episode 42: Tide pools"; "velvet harbor theorem" lists "A two-hour Vimeo lecture".
 - **CJK.** "こんにちは" lists "A Vimeo video with Japanese captions".
 - **No transcript.** "A Spotify episode (no public audio)" has no transcript summary and no other episode's phrase finds it.
 - **YouTube facts.** "A YouTube talk with channel, length and date": "Channel Example Channel", "Length 1h 2m 3s", "Uploaded Sep 14, 2026".
+- **End to end.** `bun run --cwd packages/tests e2e src/web/link-states.e2e.ts` runs the spoken phrase and YouTube facts steps.
 - **Live Vimeo.** Save `https://vimeo.com/76979871`; "how to make your videos" finds it; `GET /v1/cards/<id>` has `aiTranscript`, and `bun apps/cli/src/index.ts content <id>` prints it with `kind: "transcript"`.
 - **Live podcast.** Save an Apple Podcasts episode (`…/id<show>?i=<episode>`): within minutes `aiTranscript` appears and the summary changes; logs show `podcast transcript` with `transcribed: true` or a reason (`no_enclosure`, `too_large`, `rate_limited`, `no_speech`, …).
 

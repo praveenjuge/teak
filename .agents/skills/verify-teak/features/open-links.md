@@ -28,7 +28,7 @@ Preconditions: seed `dead-links` ([README](./README.md), "Seeding a pack"); its 
 - **Dialog chip.** "Gone: 404" shows the chip after "httpbin.org"; the title's `href` is unchanged.
 - **Unavailable.** `/open/not-a-card` and the "Gone, in Trash" card: the wordmark, "This card isn’t available.", "Back to Teak", tab "Card not available · Teak".
 - **390 px, dark, keyboard.** "No longer available" with buttons under "More actions"; the frame stays white in dark; Tab reaches the bar before the frame.
-- **End to end.** `bun run --cwd packages/tests e2e src/web/dead-link.e2e.ts`.
+- **End to end.** `bun run --cwd packages/tests e2e src/web/dead-link.e2e.ts`: the archived copy, `/open` only for a link with a copy (the tile's "Open link" opens the original directly otherwise), an alive page going on to the original, and an unavailable card.
 
 ## Gotchas
 
