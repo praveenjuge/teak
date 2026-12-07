@@ -5,6 +5,7 @@ import {
 import type { BackgroundContext } from "../background/context";
 import type { SeedOptions, SeedPack, SeedResult } from "./cards";
 import { deadLinksPack } from "./deadLinks";
+import { linkTranscriptsPack, pageArchiveMixPack } from "./linkStates";
 import { orderingPack } from "./ordering";
 import { readerMixPack } from "./readerMix";
 import { samplePack } from "./sample";
@@ -17,6 +18,8 @@ export const DEV_SEED_PACKS: readonly SeedPack[] = [
   orderingPack,
   readerMixPack,
   deadLinksPack,
+  pageArchiveMixPack,
+  linkTranscriptsPack,
 ];
 
 export const findSeedPack = (name: string): SeedPack | undefined =>
