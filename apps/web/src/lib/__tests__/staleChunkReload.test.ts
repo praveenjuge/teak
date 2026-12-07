@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { reloadOnStaleChunk } from "../staleChunkReload";
 
-function fakeWindow({ storageBlocked = false } = {}) {
+// `stored` is the tab's session storage, which a reload keeps.
+function fakeWindow({
+  storageBlocked = false,
+  stored = new Map<string, string>(),
+} = {}) {
   const events = new EventTarget();
-  const stored = new Map<string, string>();
   let reloads = 0;
   const target = {
     addEventListener: events.addEventListener.bind(events),
@@ -29,7 +32,7 @@ function fakeWindow({ storageBlocked = false } = {}) {
     return event.defaultPrevented;
   };
   const leave = () => events.dispatchEvent(new Event("beforeunload"));
-  return { failChunk, leave, reloads: () => reloads, target };
+  return { failChunk, leave, reloads: () => reloads, stored, target };
 }
 
 describe("a code-split file missing after a deploy", () => {
@@ -40,17 +43,31 @@ describe("a code-split file missing after a deploy", () => {
     expect(page.reloads()).toBe(1);
   });
 
-  test("doesn't reload again in a loop when the files are really gone", () => {
+  test("holds back the page's other missing files while it reloads", () => {
     const page = fakeWindow();
     let time = 1000;
     reloadOnStaleChunk(page.target, () => time);
-    page.failChunk();
-    time += 2000;
-    expect(page.failChunk()).toBe(false);
+    // A route's component and its error screen are two files.
+    expect(page.failChunk()).toBe(true);
+    time += 30;
+    expect(page.failChunk()).toBe(true);
     expect(page.reloads()).toBe(1);
+  });
+
+  test("doesn't reload again in a loop when the files are really gone", () => {
+    const first = fakeWindow();
+    let time = 1000;
+    reloadOnStaleChunk(first.target, () => time);
+    first.failChunk();
+    // The reloaded page fails too.
+    const reloaded = fakeWindow({ stored: first.stored });
+    reloadOnStaleChunk(reloaded.target, () => time);
+    time += 2000;
+    expect(reloaded.failChunk()).toBe(false);
+    expect(reloaded.reloads()).toBe(0);
     time += 20_000;
-    page.failChunk();
-    expect(page.reloads()).toBe(2);
+    expect(reloaded.failChunk()).toBe(true);
+    expect(reloaded.reloads()).toBe(1);
   });
 
   test("leaves the error to the page when storage is blocked, so it can't loop", () => {

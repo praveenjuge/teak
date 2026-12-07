@@ -9,6 +9,15 @@ const RELOAD_COOLDOWN_MS = 10_000;
 // unsaved-draft prompt) has no event of its own.
 const LEAVING_MS = 5000;
 
+let pageReloading = false;
+
+/**
+ * Whether this page is reloading for a deploy's files. Its error screens
+ * stay blank and unreported meanwhile: Vite hands a held-back import
+ * `undefined`, which fails the page it was for as the page goes.
+ */
+export const reloadingForStaleChunk = (): boolean => pageReloading;
+
 /**
  * A tab opened before a deploy asks for code-split files the new deploy no
  * longer has. Vite reports that as `vite:preloadError`; reloading once loads
@@ -22,10 +31,19 @@ export function reloadOnStaleChunk(
   now: () => number = Date.now
 ) {
   let leftAt: number | null = null;
+  let reloading = false;
   target.addEventListener("beforeunload", () => {
     leftAt = now();
   });
   target.addEventListener("vite:preloadError", (event) => {
+    // A deploy takes all of a page's files at once (a route's component and
+    // its error screen are two), so the rest fail right after the first.
+    // The reload under way covers them; letting one through would show and
+    // report the error screen as the page goes.
+    if (reloading) {
+      event.preventDefault();
+      return;
+    }
     if (leftAt !== null && now() - leftAt < LEAVING_MS) {
       return;
     }
@@ -42,6 +60,8 @@ export function reloadOnStaleChunk(
       return;
     }
     event.preventDefault();
+    reloading = true;
+    pageReloading = true;
     target.location.reload();
   });
 }
