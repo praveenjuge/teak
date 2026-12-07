@@ -95,4 +95,10 @@ export async function loadPageQueries({
     }),
   ]);
   clearTimeout(timer);
+  // The page renders those reads as loading. An answer that came later would
+  // still stream to the browser and fill its cache before React hydrates, so
+  // the first render there wouldn't match the server's HTML (React #418).
+  await queryClient.cancelQueries({
+    predicate: (query) => query.state.status === "pending",
+  });
 }

@@ -1,0 +1,54 @@
+import { afterEach, expect, test } from "bun:test";
+import { setWorkerTransport } from "../appApi";
+import { makeQueryClient } from "../appQueryClient";
+import { FIRST_LOAD_BUDGET_MS, loadPageQueries } from "../pageQueries";
+import { accountQueries } from "../queries/account";
+
+// No DOM here: the loader runs as it does in the Worker's server render.
+
+const previousApiUrl = process.env.VITE_PUBLIC_API_URL;
+
+afterEach(() => {
+  setWorkerTransport(null);
+  process.env.VITE_PUBLIC_API_URL = previousApiUrl;
+});
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("a read that answers after the server's budget never reaches the page's cache", async () => {
+  const LATE_MS = FIRST_LOAD_BUDGET_MS + 100;
+  process.env.VITE_PUBLIC_API_URL = "https://api.test.example/api";
+  setWorkerTransport({
+    token: async () => "session-token",
+    fetch: async (request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname.endsWith("/email-saving")) {
+        await sleep(LATE_MS);
+        return Response.json({ data: { address: "late@in.example.org" } });
+      }
+      return Response.json({
+        data: { id: "user_1" },
+        items: [],
+        pageInfo: { hasMore: false, nextCursor: null },
+      });
+    },
+  });
+  const queryClient = makeQueryClient();
+
+  await loadPageQueries({
+    context: { queryClient },
+    location: { pathname: "/settings/integrations", searchStr: "" },
+  });
+  // Long enough for the late answer to have come back.
+  await sleep(LATE_MS - FIRST_LOAD_BUDGET_MS + 100);
+
+  // What answered in time is handed to the browser with the page…
+  expect(
+    queryClient.getQueryState(accountQueries.apiKeys().queryKey)?.status
+  ).toBe("success");
+  // …and what didn't stays unanswered, so the page the server rendered as
+  // loading is what the browser hydrates, and the browser reads it itself.
+  const late = queryClient.getQueryState(accountQueries.emailSaving().queryKey);
+  expect(late?.status).toBe("pending");
+  expect(late?.data).toBeUndefined();
+});
