@@ -2,7 +2,6 @@ import { useHydrated } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
-import { ConfigProvider, Masonry, type ThemeConfig } from "antd";
 import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import {
   memo,
@@ -40,7 +39,6 @@ import { copyText } from "../../lib/clipboard";
 import type { FolderSummary } from "../../lib/folders";
 import { gridKeyAction } from "../../lib/gridKeys";
 import { nextCardIndex } from "../../lib/gridNavigation";
-import { cn } from "../../lib/utils";
 import { type CardOpenOrigin, isOptimisticCard } from "../cards/types";
 import {
   BulkTagsDialog,
@@ -51,12 +49,9 @@ import {
 import { BulkActionBar, type BulkBarFolder } from "../selection/BulkActionBar";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { FirstPaintGrid } from "./FirstPaintGrid";
-import {
-  columnsForWidth,
-  GRID_COLUMNS_TEMPLATE,
-  GRID_GUTTER,
-} from "./gridColumns";
+import { GRID_COLUMNS_TEMPLATE, GRID_GUTTER } from "./gridColumns";
 import { useBulkDeleteForever, useSelectAllCards } from "./gridSelection";
+import { Masonry } from "./Masonry";
 
 type MasonryCell = "add-form" | { card: ClientCard; isPriority: boolean };
 interface MasonryItem {
@@ -81,21 +76,9 @@ const MEASURING_ALONE_STYLE = {
   visibility: "hidden",
 } as const;
 
-// antd renders a card it hasn't measured yet at the grid's top left with no
-// `top`, then moves it into place a frame later. Shown, that move is a layout
-// shift every time scrolling adds cards, so the card stays hidden until placed.
-const UNPLACED_HIDDEN = "[&>.ant-masonry-item:not([style*='top:'])]:invisible";
-
-const FALLBACK_COLUMNS = { xs: 2, sm: 3, md: 4, lg: 5, xl: 5, xxl: 5 };
 /** How far below the screen the next cards start to load. */
 const LOAD_MORE_ROOT_MARGIN = "200px 0px";
 const PRIORITY_CARD_COUNT = 10;
-
-// antd animates items in and out. Its motion forgets it has mounted while
-// React hides the page in <Activity>, so any re-render there (a card
-// changing while Settings is open) unmounts every item, the composer
-// included. Without motion the items stay mounted.
-const STILL_MASONRY_THEME: ThemeConfig = { token: { motion: false } };
 
 const sameOrder = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
@@ -186,26 +169,10 @@ export const MasonryGrid = memo(function MasonryGrid({
   const gridFocusedRef = useRef(false);
   const lastActiveIndexRef = useRef(0);
   const openedFromGridRef = useRef<boolean>(false);
-  const [measuredColumns, setMeasuredColumns] = useState<number | null>(null);
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid) {
-      return;
-    }
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) {
-        setMeasuredColumns(columnsForWidth(entry.contentRect.width));
-      }
-    });
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, []);
-  const resolvedColumns = measuredColumns ?? FALLBACK_COLUMNS;
-  // The masonry stacks every item in one corner until it has measured them,
-  // so it stays out of sight until its first layout. On a server-rendered
-  // page the plain grid stands in meanwhile; a grid first made in the browser
-  // (a search, a smart folder, a page whose cards came late) shows nothing for
-  // that frame instead of a pile of cards that then jump apart.
+  // The masonry can place its items only once it has measured them in the
+  // browser, so it stays out of sight until its first layout. On a
+  // server-rendered page the plain grid stands in meanwhile; a grid first
+  // made in the browser (a search, a smart folder) is placed before it paints.
   const hydrated = useHydrated();
   const [serverRendered] = useState(!hydrated);
   const [measuring, setMeasuring] = useState(true);
@@ -421,8 +388,8 @@ export const MasonryGrid = memo(function MasonryGrid({
         Math.min(lastActiveIndexRef.current, navigableIds.length - 1)
       ];
     setActiveCardId(fallbackId ?? null);
-    // antd's masonry removes the card's element after this render, so focus
-    // may still be on it here, or already back on the page.
+    // The card's element is gone by now, so focus is back on the page, or
+    // still on the card if it's only hidden from this view.
     const focused = document.activeElement;
     const focusLeft =
       focused === null ||
@@ -883,18 +850,14 @@ export const MasonryGrid = memo(function MasonryGrid({
             renderItem={renderItem}
           />
         ) : null}
-        <ConfigProvider theme={STILL_MASONRY_THEME}>
-          <Masonry
-            className={cn(UNPLACED_HIDDEN, isSelectionMode && "select-none")}
-            columns={resolvedColumns}
-            fresh
-            gutter={GRID_GUTTER}
-            itemRender={renderItem}
-            items={masonryItems}
-            onLayoutChange={measuring ? endMeasuring : undefined}
-            style={measuring ? measuringStyle : undefined}
-          />
-        </ConfigProvider>
+        <Masonry
+          className={isSelectionMode ? "select-none" : undefined}
+          gutter={GRID_GUTTER}
+          items={masonryItems}
+          onLayout={measuring ? endMeasuring : undefined}
+          renderItem={renderItem}
+          style={measuring ? measuringStyle : undefined}
+        />
       </div>
       {filteredCards.length > 0 &&
         (visibleCount < filteredCards.length ||
