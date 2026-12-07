@@ -401,9 +401,25 @@ node_version="$(read_pin node)"
 arch="$(platform_arch)"
 
 step "Install required system packages" install_system_packages
+# Before the Android chain starts, which also appends to ~/.bash_profile.
+persist_path
+
+# The Android chain (about two minutes cold, mostly Gradle's first run) needs
+# none of the JavaScript toolchain, so it runs alongside it; its output is
+# printed once it ends.
+android_pid=""
+if [[ "${AMP_ORB:-}" == 1 ]]; then
+  android_log="$(mktemp)"
+  (
+    step "Install JDK 21" install_jdk "$arch"
+    step "Install the Android SDK" install_android_sdk
+    step "Download Gradle and the Android build's plugins" warm_gradle
+  ) >"$android_log" 2>&1 &
+  android_pid=$!
+fi
+
 step "Install Node $node_version" install_node "$node_version" "$arch"
 step "Install Bun $bun_version" install_bun "$bun_version" "$arch"
-persist_path
 export PATH="$HOME/.local/bin:$PATH"
 hash -r
 
@@ -415,9 +431,16 @@ step "Install the E2E suite's browsers" install_e2e_browsers
 
 if [[ "${AMP_ORB:-}" == 1 ]]; then
   step "Start Docker" start_docker
-  step "Install JDK 21" install_jdk "$arch"
-  step "Install the Android SDK" install_android_sdk
-  step "Download Gradle and the Android build's plugins" warm_gradle
+fi
+
+if [[ -n "$android_pid" ]]; then
+  started=$SECONDS
+  android_status=0
+  wait "$android_pid" || android_status=$?
+  printf '\n==> Android toolchain (ran alongside the steps above; waited %ss)\n' "$((SECONDS - started))"
+  cat "$android_log"
+  rm -f "$android_log"
+  ((android_status == 0)) || exit "$android_status"
 fi
 
 printf '\nTeak setup complete: Node %s, Bun %s. Start the stack with bun run dev --detach.\n' "$(node --version)" "$(bun --version)"
