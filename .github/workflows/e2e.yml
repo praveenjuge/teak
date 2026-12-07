@@ -41,22 +41,22 @@ jobs:
         include:
           - name: Chromium 1/4
             shard: 1/4
-            args: --config e2e.config.ts --retries 1
+            args: --config e2e.config.ts --retries 1 --workers 3
             artifact: e2e-pr-shard-1
             timeout: 30
           - name: Chromium 2/4
             shard: 2/4
-            args: --config e2e.config.ts --retries 1
+            args: --config e2e.config.ts --retries 1 --workers 3
             artifact: e2e-pr-shard-2
             timeout: 30
           - name: Chromium 3/4
             shard: 3/4
-            args: --config e2e.config.ts --retries 1
+            args: --config e2e.config.ts --retries 1 --workers 3
             artifact: e2e-pr-shard-3
             timeout: 30
           - name: Chromium 4/4
             shard: 4/4
-            args: --config e2e.config.ts --retries 1
+            args: --config e2e.config.ts --retries 1 --workers 3
             artifact: e2e-pr-shard-4
             timeout: 30
     steps:
