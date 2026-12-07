@@ -192,14 +192,14 @@ export const createCardSchema = z
       if (!value.fileName) {
         ctx.addIssue({
           code: "custom",
-          message: "fileName is required with fileKey",
+          message: "`fileName` is required with `fileKey`",
           path: ["fileName"],
         });
       }
       if (!value.mimeType) {
         ctx.addIssue({
           code: "custom",
-          message: "mimeType is required with fileKey",
+          message: "`mimeType` is required with `fileKey`",
           path: ["mimeType"],
         });
       }
@@ -211,7 +211,7 @@ export const createCardSchema = z
     ) {
       ctx.addIssue({
         code: "custom",
-        message: "content, url, or fileKey is required",
+        message: "Send `content`, `url` or `fileKey`",
         path: ["content"],
       });
     }
@@ -255,7 +255,7 @@ export const updateCardSchema = z
     if (UPDATE_CARD_FIELDS.every((field) => value[field] === undefined)) {
       ctx.addIssue({
         code: "custom",
-        message: `At least one field must be provided: ${UPDATE_CARD_FIELDS.join(", ")}`,
+        message: `Send at least one of ${UPDATE_CARD_FIELDS.map((field) => `\`${field}\``).join(", ")}`,
         path: ["content"],
       });
     }

@@ -242,6 +242,24 @@ describe("POST /mcp", () => {
     expect(batch.body[2].result.contents[0].uri).toBe(TEAK_APP_RESOURCE_URI);
   });
 
+  test("card tools name each bad argument once", async () => {
+    const batch = await mcp([
+      callTool("teak_v1_create_card", {}),
+      callTool("teak_v1_create_card", { fileKey: "f/1" }),
+      callTool("teak_v1_update_card", { cardId: "card_1" }),
+    ]);
+    expect(
+      batch.body.map(
+        (reply: { result: { content: [{ text: string }] } }) =>
+          reply.result.content[0].text
+      )
+    ).toEqual([
+      "INVALID_INPUT: Send `content`, `url` or `fileKey`",
+      "INVALID_INPUT: `fileName` is required with `fileKey`; `mimeType` is required with `fileKey`",
+      "INVALID_INPUT: Send at least one of `content`, `url`, `notes`, `tags`, `metadataTitle`, `removeAiTags`, `addColors`, `removeColors`",
+    ]);
+  });
+
   test("refuses a missing bearer with a challenge naming its metadata", async () => {
     const refused = await mcp(rpc("tools/list"), { authorization: "" });
     expect(refused.status).toBe(401);
