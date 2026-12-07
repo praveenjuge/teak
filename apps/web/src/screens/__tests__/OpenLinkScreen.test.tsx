@@ -12,7 +12,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const ORIGINAL = "https://www.example.com/gone";
-const CARD = { _id: "k1", type: "link", url: ORIGINAL };
+const CARD = { id: "k1", type: "link", url: ORIGINAL };
 
 let checkAnswer: () => Promise<unknown> = () => new Promise(() => undefined);
 let cardAnswer: unknown = CARD;
@@ -71,7 +71,7 @@ const settle = () => transport.settle();
 
 const open = async (answer: () => Promise<unknown>) => {
   checkAnswer = answer;
-  transport.seed("cards:getCardByUrlId", cardAnswer);
+  transport.seed("getCard", cardAnswer);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);

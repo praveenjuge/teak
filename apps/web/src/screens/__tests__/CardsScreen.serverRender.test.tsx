@@ -35,7 +35,7 @@ test("server-renders an empty Archive's seeded page as empty, not loading", asyn
   );
   client.setQueryData(archive?.queryKey ?? [], {
     pageParams: [archive?.initialPageParam],
-    pages: [{ continueCursor: "end", isDone: true, page: [] }],
+    pages: [{ items: [], pageInfo: { hasMore: false, nextCursor: null } }],
   });
   const rendered = renderToString(
     <TestRouter router={testRouter("/archive")}>

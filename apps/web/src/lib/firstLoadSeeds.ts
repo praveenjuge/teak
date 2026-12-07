@@ -49,7 +49,10 @@ export async function fetchFirstLoadSeeds(
   const seed = (query: FirstLoadQuery): Promise<void> => {
     // A date filter's range comes from the clock in the visitor's time zone,
     // which only the browser knows, so it asks for other args.
-    if (requestOf(query.queryKey).args.createdAtRange !== undefined) {
+    const { query: input } = requestOf(query.queryKey).args as {
+      query?: { savedFrom?: unknown; savedTo?: unknown };
+    };
+    if (input?.savedFrom !== undefined || input?.savedTo !== undefined) {
       return Promise.resolve();
     }
     // A failed read is left out: the browser runs it live instead.

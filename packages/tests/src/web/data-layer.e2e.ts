@@ -1,6 +1,5 @@
 import type { WebRoute } from "@e2e-dev/web";
 import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { gotoApp } from "../helpers/app";
 import type { Browser, Screen } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -10,8 +9,9 @@ import { expect, test } from "./fixtures";
 // write fails, writes reach the server in the order they were made, and a
 // card still processing is read again until it settles.
 
-const BULK = "**/app/cards/bulkUpdateCards";
-const SEARCH = "**/app/cards/searchCardsPaginated";
+const BULK = "**/v1/cards/bulk";
+// The grid's pages, read with a query (`?limit=`), not meaning or relevance.
+const SEARCH = "**/v1/cards/library?**";
 
 const sleep = (ms: number) =>
   new Promise((resolve) => {
@@ -140,7 +140,7 @@ test("writes reach the server one at a time, in the order they were made", async
 });
 
 /** The search answer with the card shown as still being processed. */
-const markProcessing = (value: unknown, id: Id<"cards">): unknown => {
+const markProcessing = (value: unknown, id: string): unknown => {
   if (Array.isArray(value)) {
     return value.map((item) => markProcessing(item, id));
   }
@@ -148,7 +148,7 @@ const markProcessing = (value: unknown, id: Id<"cards">): unknown => {
     return value;
   }
   const record = value as Record<string, unknown>;
-  if (record._id === id) {
+  if (record.id === id) {
     return { ...record, processingStatus: { metadata: { status: "pending" } } };
   }
   return Object.fromEntries(

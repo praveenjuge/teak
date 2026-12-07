@@ -42,9 +42,9 @@ export const parseCardTitle = (value: unknown): ParsedCardTitle => {
  * preview's, then the stored one. Each surface adds its own fallbacks.
  */
 export const cardOwnTitle = (card: {
-  metadataTitle?: string;
+  metadataTitle?: string | null;
   metadataTitleEdited?: boolean;
-  previewTitle?: string;
+  previewTitle?: string | null;
 }): string | undefined =>
   (card.metadataTitleEdited ? card.metadataTitle : undefined) ||
   card.previewTitle ||

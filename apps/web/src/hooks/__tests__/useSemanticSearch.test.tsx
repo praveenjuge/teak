@@ -82,7 +82,7 @@ test("asks for meaning matches only when the search has free words", async () =>
   try {
     await render({ searchQuery: "cozy reading nook" });
     expect(requestSemanticResults).toHaveBeenCalledWith({
-      searchQuery: "cozy reading nook",
+      body: { q: "cozy reading nook" },
     });
     expect(pending).toBe(true);
     // A cold meaning search takes about 2 s: the empty state waits for it.

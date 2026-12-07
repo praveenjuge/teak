@@ -28,7 +28,7 @@ export const isHiddenTagList = (
 
 // The tag check covers cards the `isHidden` backfill hasn't reached.
 export const isCardHidden = (card: {
-  isHidden?: true;
+  isHidden?: boolean;
   tags?: readonly string[];
 }): boolean => card.isHidden === true || isHiddenTagList(card.tags);
 

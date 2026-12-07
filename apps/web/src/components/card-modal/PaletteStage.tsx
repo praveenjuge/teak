@@ -1,5 +1,5 @@
-import type { Doc } from "@teak/shared/model";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
+import type { ClientCard } from "@/lib/cardTypes";
 import { paletteEditing } from "@/lib/paletteColors";
 import { PalettePreview } from "../card-previews/PalettePreview";
 
@@ -7,7 +7,7 @@ export function PaletteStage({
   card,
   colors,
 }: {
-  card: Doc<"cards">;
+  card: ClientCard;
   colors?: PaletteColorsControl;
 }) {
   const { canAdd, canEdit, canRemove } = paletteEditing(card);

@@ -1,8 +1,8 @@
 import { filterLocalCards } from "@teak/shared";
-import type { Doc } from "@teak/shared/model";
+import type { ClientCard } from "@/lib/cardTypes";
 
 type FilterOptions = NonNullable<Parameters<typeof filterLocalCards>[1]>;
-type ListedCard = Doc<"cards"> & { matchedByMeaning?: true };
+type ListedCard = ClientCard & { matchedByMeaning?: true };
 
 /**
  * The cards in a search's results that only its meaning found. A word search
@@ -14,7 +14,7 @@ type ListedCard = Doc<"cards"> & { matchedByMeaning?: true };
  * marked because that text doesn't hold them either.
  */
 export function relatedOnlyCardIds(
-  cards: readonly Doc<"cards">[],
+  cards: readonly ClientCard[],
   options: FilterOptions
 ): Set<string> {
   const ids = new Set<string>();
@@ -24,10 +24,8 @@ export function relatedOnlyCardIds(
       continue;
     }
     const { matchedByMeaning: _mark, ...unmarked } = card;
-    if (
-      filterLocalCards([unmarked as Doc<"cards">], ownTextOnly).length === 0
-    ) {
-      ids.add(card._id);
+    if (filterLocalCards([unmarked as ClientCard], ownTextOnly).length === 0) {
+      ids.add(card.id);
     }
   }
   return ids;

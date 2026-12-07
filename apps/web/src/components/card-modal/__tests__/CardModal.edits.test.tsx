@@ -48,14 +48,13 @@ afterEach(async () => {
 
 const card = (extra: Partial<ClientCard> = {}) =>
   ({
-    _creationTime: 0,
-    _id: "card_1",
+    aiTags: [],
+    id: "card_1",
     content: "A note",
     createdAt: 0,
     tags: [],
     type: "text",
     updatedAt: 0,
-    userId: "user_1",
     ...extra,
   }) as unknown as ClientCard;
 
@@ -70,7 +69,7 @@ async function render(
     root?.render(
       <CardModal
         card={shown}
-        cardId={shown._id}
+        cardId={shown.id}
         downloadFile={() => undefined}
         getCurrentValue={(field) =>
           shown[field as keyof ClientCard] as string | undefined

@@ -1,5 +1,4 @@
 import { type CardType, cardTypes } from "@teak/shared/constants";
-import type { Id } from "@teak/shared/model";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 
 /**
@@ -530,17 +529,17 @@ export const normalizePinToolInput = (input: unknown): WebMcpPinArgs => {
 };
 
 export interface WebMcpCardInput {
-  _id: Id<"cards">;
-  content: string;
+  content?: string;
   createdAt: number;
+  id: string;
   isFavorited?: boolean;
-  metadataTitle?: string;
+  isPinned?: boolean;
+  metadataTitle?: string | null;
   notes?: string | null;
-  pinPosition?: number;
   tags?: string[];
   type: string;
   updatedAt: number;
-  url?: string;
+  url?: string | null;
 }
 
 export interface WebMcpCardSummary {
@@ -568,14 +567,14 @@ const truncate = (value: string, maxLength: number): string =>
 export const toWebMcpCardSummary = (
   card: WebMcpCardInput
 ): WebMcpCardSummary => ({
-  id: card._id,
+  id: card.id,
   type: card.type,
   title: card.metadataTitle ?? null,
   url: card.url ?? null,
-  excerpt: truncate(card.content, EXCERPT_LENGTH),
+  excerpt: truncate(card.content ?? "", EXCERPT_LENGTH),
   tags: card.tags ?? [],
   isFavorited: card.isFavorited ?? false,
-  isPinned: card.pinPosition !== undefined,
+  isPinned: card.isPinned === true,
   createdAt: card.createdAt,
   updatedAt: card.updatedAt,
 });
@@ -584,8 +583,8 @@ export const toWebMcpCardDetail = (
   card: WebMcpCardInput
 ): WebMcpCardDetail => ({
   ...toWebMcpCardSummary(card),
-  content: truncate(card.content, DETAIL_CONTENT_LENGTH),
-  contentTruncated: card.content.length > DETAIL_CONTENT_LENGTH,
+  content: truncate(card.content ?? "", DETAIL_CONTENT_LENGTH),
+  contentTruncated: (card.content ?? "").length > DETAIL_CONTENT_LENGTH,
   notes: card.notes ?? null,
 });
 
@@ -598,12 +597,12 @@ export interface WebMcpCreateCardInput {
 }
 
 export interface WebMcpQueryDeps {
-  createCard: (args: WebMcpCreateCardInput) => Promise<Id<"cards">>;
+  createCard: (args: WebMcpCreateCardInput) => Promise<string>;
   editCardTags: (args: {
     action: "addTags" | "removeTags";
-    cardId: Id<"cards">;
+    cardId: string;
     tags: string[];
-  }) => Promise<{ failedIds: Id<"cards">[] }>;
+  }) => Promise<{ failedIds: string[] }>;
   getCard: (cardId: string) => Promise<WebMcpCardInput | null>;
   searchCards: (args: {
     searchQuery?: string;
@@ -613,13 +612,10 @@ export interface WebMcpQueryDeps {
     sort?: "newest";
   }) => Promise<WebMcpCardInput[]>;
   setCardFavorite: (args: {
-    cardId: Id<"cards">;
+    cardId: string;
     favorited: boolean;
   }) => Promise<null>;
-  setCardPinned: (args: {
-    cardId: Id<"cards">;
-    pinned: boolean;
-  }) => Promise<null>;
+  setCardPinned: (args: { cardId: string; pinned: boolean }) => Promise<null>;
 }
 
 export interface RegisterWebMcpToolsOptions {
@@ -740,14 +736,14 @@ export const registerTeakWebMcpTools = async (
           }
           const { failedIds } = await deps.editCardTags({
             action,
-            cardId: card._id,
+            cardId: card.id,
             tags,
           });
           if (failedIds.length > 0) {
             throw new Error(`${WEBMCP_TAGS_TOOL_NAME}: card not found`);
           }
         }
-        const updated = await deps.getCard(card._id);
+        const updated = await deps.getCard(card.id);
         if (!updated) {
           throw new Error(`${WEBMCP_TAGS_TOOL_NAME}: card not found`);
         }
@@ -768,7 +764,7 @@ export const registerTeakWebMcpTools = async (
           throw new Error(`${WEBMCP_FAVORITE_TOOL_NAME}: card not found`);
         }
         await deps.setCardFavorite({
-          cardId: card._id,
+          cardId: card.id,
           favorited: args.favorited,
         });
         return { id: args.cardId, isFavorited: args.favorited };
@@ -805,7 +801,7 @@ export const registerTeakWebMcpTools = async (
         if (!card) {
           throw new Error(`${WEBMCP_PIN_TOOL_NAME}: card not found`);
         }
-        await deps.setCardPinned({ cardId: card._id, pinned: args.pinned });
+        await deps.setCardPinned({ cardId: card.id, pinned: args.pinned });
         return { id: args.cardId, isPinned: args.pinned };
       },
     },

@@ -11,23 +11,17 @@ import {
   getWaveformBarHeights,
   isWaveformBars,
 } from "../cards/previews/AudioWavePreview";
-import type { WaveformMetadata } from "../cards/types";
-
-type AudioCard = ClientCard & {
-  fileMetadata?: { waveform?: WaveformMetadata };
-};
 
 interface AudioPreviewProps {
-  card: AudioCard;
+  card: ClientCard;
 }
 
 export function AudioPreview({ card }: AudioPreviewProps) {
   const t = useTranslations("cardPreviews.audio");
   // A dialog left open can outlive its signed URL; this asks for a new one.
   const media = useMediaUrlRecovery({
-    cardId: card._id,
+    cardId: card.id,
     src: card.fileUrl,
-    storageKey: card.fileKey,
   });
   const fileUrl = media.src;
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -35,16 +29,16 @@ export function AudioPreview({ card }: AudioPreviewProps) {
   const [currentTime, setCurrentTime] = useState(0);
   // Browser recordings (WebM) often report an unknown duration until fully
   // buffered, so start from the duration stored at upload.
-  const [duration, setDuration] = useState(card.fileMetadata?.duration ?? 0);
+  const [duration, setDuration] = useState(card.fileDuration ?? 0);
   const [loadFailed, setLoadFailed] = useState(false);
 
-  const waveformDetail = card.fileMetadata?.waveform?.detail;
+  const waveformDetail = card.audioWaveform?.detail;
   const hasRealWaveform = isWaveformBars(
     waveformDetail,
     AUDIO_WAVE_DETAIL_BARS
   );
   const barHeights = getWaveformBarHeights(
-    card._id,
+    card.id,
     waveformDetail,
     AUDIO_WAVE_DETAIL_BARS
   );
@@ -113,7 +107,7 @@ export function AudioPreview({ card }: AudioPreviewProps) {
                     hasRealWaveform ? "min-w-0 flex-1" : ""
                   } ${i < playedBars ? "bg-primary" : "bg-muted-foreground"}`}
                   // biome-ignore lint/suspicious/noArrayIndexKey: decorative bars use cardId + index for stable keys
-                  key={`${card._id}-bar-${i}`}
+                  key={`${card.id}-bar-${i}`}
                   style={{
                     width: hasRealWaveform
                       ? undefined
@@ -191,9 +185,9 @@ export function AudioPreview({ card }: AudioPreviewProps) {
             {t("loadFailed")}
           </p>
         ) : (
-          card.fileMetadata?.fileName && (
+          card.fileName && (
             <p className="truncate px-3 text-muted-foreground text-sm">
-              {card.fileMetadata.fileName}
+              {card.fileName}
             </p>
           )
         )}

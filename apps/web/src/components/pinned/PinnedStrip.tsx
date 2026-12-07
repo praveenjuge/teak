@@ -15,10 +15,10 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useTranslations } from "@teak/i18n/react";
-import type { Doc, Id } from "@teak/shared/model";
 import type { KeyboardEvent } from "react";
 import { useMemo, useRef, useState } from "react";
 import { Pin } from "vadivam-react";
+import type { ClientCard } from "@/lib/cardTypes";
 import type {
   CardGridSource,
   GridCardAction,
@@ -31,7 +31,7 @@ import { Card, type CardWithUrls, cardElement } from "../cards";
 import type { CardOpenOrigin } from "../cards/types";
 import { CardFoldersDialog, EditLinkDialog } from "../lazyDialogs";
 
-type StripCard = Doc<"cards">;
+type StripCard = ClientCard;
 
 const STRIP_KEY_CONTEXT: GridKeyContext = {
   addToFolder: false,
@@ -57,7 +57,7 @@ export interface PinnedStripProps {
     source: CardGridSource
   ) => void;
   onCardClick: (card: CardWithUrls, origin?: CardOpenOrigin) => void;
-  onReorder: (cardIds: Id<"cards">[]) => void;
+  onReorder: (cardIds: string[]) => void;
 }
 
 /**
@@ -71,14 +71,14 @@ export function PinnedStrip({
   onReorder,
 }: PinnedStripProps) {
   const t = useTranslations("pinned.strip");
-  const ids = useMemo(() => cards.map((card) => card._id as string), [cards]);
+  const ids = useMemo(() => cards.map((card) => card.id as string), [cards]);
   const listRef = useRef<HTMLUListElement>(null);
   const [announcement, setAnnouncement] = useState("");
   // The grid's Folders and Edit link dialogs don't reach cards here.
   const [foldersCardId, setFoldersCardId] = useState<string | null>(null);
   const [editLinkCardId, setEditLinkCardId] = useState<string | null>(null);
-  const foldersCard = cards.find((card) => card._id === foldersCardId);
-  const editLinkCard = cards.find((card) => card._id === editLinkCardId);
+  const foldersCard = cards.find((card) => card.id === foldersCardId);
+  const editLinkCard = cards.find((card) => card.id === editLinkCardId);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // A touch has to rest on a card before it moves it, so a swipe still
@@ -92,7 +92,7 @@ export function PinnedStrip({
     if (from < 0 || to < 0 || to >= ids.length || from === to) {
       return false;
     }
-    onReorder(movedIds(ids, from, to) as Id<"cards">[]);
+    onReorder(movedIds(ids, from, to) as string[]);
     setAnnouncement(t("moved", { position: to + 1, count: ids.length }));
     return true;
   };
@@ -131,7 +131,7 @@ export function PinnedStrip({
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
       return;
     }
-    const card = cards.find((candidate) => candidate._id === cardId);
+    const card = cards.find((candidate) => candidate.id === cardId);
     const action =
       card &&
       gridKeyAction(
@@ -201,7 +201,7 @@ export function PinnedStrip({
             {cards.map((card) => (
               <PinnedStripItem
                 card={card}
-                key={card._id}
+                key={card.id}
                 onAction={handleMenuAction}
                 onCardClick={onCardClick}
                 onEditFolders={setFoldersCardId}
@@ -218,7 +218,7 @@ export function PinnedStrip({
         {announcement}
       </p>
       <CardFoldersDialog
-        cardId={foldersCard ? foldersCard._id : null}
+        cardId={foldersCard ? foldersCard.id : null}
         folderIds={(foldersCard?.folderIds ?? []) as string[]}
         onOpenChange={(open) => {
           if (!open) {
@@ -230,7 +230,7 @@ export function PinnedStrip({
       <EditLinkDialog
         card={
           editLinkCard?.url
-            ? { id: editLinkCard._id, url: editLinkCard.url }
+            ? { id: editLinkCard.id, url: editLinkCard.url }
             : null
         }
         onOpenChange={(open) => {
@@ -257,7 +257,7 @@ function PinnedStripItem({
   onEditLink: (cardId: string) => void;
 }) {
   const { isDragging, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: card._id });
+    useSortable({ id: card.id });
   return (
     <li
       className={cn(
@@ -268,7 +268,7 @@ function PinnedStripItem({
         "[--card-tile-height:10.5rem] [&_[data-card-footer]]:hidden",
         isDragging && "z-30 cursor-grabbing opacity-80"
       )}
-      data-pinned-card-id={card._id}
+      data-pinned-card-id={card.id}
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...listeners}

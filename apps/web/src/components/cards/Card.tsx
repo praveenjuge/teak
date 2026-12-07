@@ -94,8 +94,9 @@ export function getCardAccessibleLabel(
   card: Pick<
     CardWithUrls,
     | "content"
-    | "fileMetadata"
-    | "metadata"
+    | "fileName"
+    | "linkPreviewStatus"
+    | "linkPreviewTitle"
     | "metadataTitle"
     | "metadataTitleEdited"
     | "type"
@@ -136,7 +137,7 @@ export const Card = memo(function Card({
   const tLinkTitle = useTranslations("lib.linkTitle");
   const { copy: copyCard } = useCopyCard();
   const { pendingCardId: reprocessingCardId, reprocess } = useReprocessCard();
-  const isOptimistic = isOptimisticCard(card._id);
+  const isOptimistic = isOptimisticCard(card.id);
   const isFirstPaintCopy = use(FirstPaintCopyContext);
   const cardRef = useRef<HTMLDivElement>(null);
   const fileFormat = card.type === "document" ? cardFileFormat(card) : null;
@@ -148,7 +149,7 @@ export const Card = memo(function Card({
 
     void prefetchFileTextPreview({
       cacheKey: textPreviewKey({
-        fileKey: card.fileKey,
+        cardId: card.id,
         fileUrl: card.fileUrl,
       }),
       fileUrl: card.fileUrl,
@@ -210,7 +211,7 @@ export const Card = memo(function Card({
     if (isOptimistic) {
       return;
     }
-    void reprocess(card._id);
+    void reprocess(card.id);
   };
 
   const handleCopy = () => {
@@ -233,11 +234,11 @@ export const Card = memo(function Card({
   const marks = isOptimistic ? null : (
     <CardMarks
       doneLabel={
-        card.completedAt === undefined
-          ? undefined
-          : t("link.markedAs", {
-              verb: doneActionLabel(card.metadata?.linkCategory?.category),
+        card.completedAt
+          ? t("link.markedAs", {
+              verb: doneActionLabel(card.linkCategory),
             })
+          : undefined
       }
       isFavorited={Boolean(card.isFavorited)}
     />
@@ -248,7 +249,7 @@ export const Card = memo(function Card({
     nativeDrag && !(isOptimistic || isSelectionMode || card.isDeleted);
   const handleDragStart = (event: DragEvent<HTMLElement>) => {
     event.dataTransfer.clearData();
-    event.dataTransfer.setData(CARD_DRAG_TYPE, card._id);
+    event.dataTransfer.setData(CARD_DRAG_TYPE, card.id);
     event.dataTransfer.effectAllowed = "copy";
   };
 
@@ -320,7 +321,7 @@ export const Card = memo(function Card({
             label: t("menu.folders"),
             onSelect: () => {
               if (!isOptimistic) {
-                onEditFolders(card._id);
+                onEditFolders(card.id);
               }
             },
           },
@@ -334,7 +335,7 @@ export const Card = memo(function Card({
             label: t("menu.removeFromFolder"),
             onSelect: () => {
               if (!isOptimistic) {
-                onRemoveFromFolder(card._id);
+                onRemoveFromFolder(card.id);
               }
             },
           },
@@ -350,7 +351,7 @@ export const Card = memo(function Card({
             label: t("menu.editLink"),
             onSelect: () => {
               if (!isOptimistic) {
-                onEditLink(card._id);
+                onEditLink(card.id);
               }
             },
           },
@@ -360,7 +361,7 @@ export const Card = memo(function Card({
       ? []
       : [
           {
-            disabled: reprocessingCardId === card._id,
+            disabled: reprocessingCardId === card.id,
             icon: RefreshCw,
             id: "refreshDetails",
             label: t("menu.refreshDetails"),
@@ -406,7 +407,7 @@ export const Card = memo(function Card({
               )}
               {...{
                 [CARD_ID_ATTRIBUTE]:
-                  isOptimistic || isFirstPaintCopy ? undefined : card._id,
+                  isOptimistic || isFirstPaintCopy ? undefined : card.id,
               }}
               draggable={canDrag}
               onClick={handleClick}

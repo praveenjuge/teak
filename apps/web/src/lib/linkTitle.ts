@@ -9,10 +9,10 @@ const englishLinkTitle: LinkTitleTranslator =
 
 export function resolveLinkTitle(
   card: {
-    metadataTitle?: string;
+    metadataTitle?: string | null;
     metadataTitleEdited?: boolean;
-    previewTitle?: string;
-    url?: string;
+    previewTitle?: string | null;
+    url?: string | null;
   },
   t: LinkTitleTranslator = englishLinkTitle
 ): string {

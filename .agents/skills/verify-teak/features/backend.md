@@ -8,7 +8,7 @@ The Core Worker's backend (`apps/core-worker/src/backend`) serves every account,
 - `backend-public-healthz`: public `GET /healthz`, also through the edge.
 - `backend-session`: `/app/session` names an AuthKit token's user.
 - `backend-local`: the checkout's Core Worker in workerd, at `urls.apiOrigin` (its `/api`).
-- `backend-web`: every web screen goes through its app API; `ensureUserWithSignup` makes accounts.
+- `backend-web`: the web reads and writes cards (the grid, search, the dialog, pins, Trash, bulk actions and saving) through `/v1` with its session; file uploads and a few account screens still use the app API; `ensureUserWithSignup` makes accounts.
 - `backend-writes`: every app API mutation, action and `/v1` write.
 - `backend-keys`: `/v1` keys checked by SHA-256 in D1 `api_keys`.
 - `backend-deletion`: Delete account empties the vault and removes the WorkOS user, objects, vectors and PostHog person.

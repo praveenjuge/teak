@@ -63,17 +63,17 @@ export function cardModalFrameClass(
  * smaller frame while it grows under the cursor, until another card opens.
  */
 export function useCardModalFrameClass(
-  card?: (FramedCard & { _id: string }) | null
+  card?: (FramedCard & { id: string }) | null
 ): string {
   const [sized, setSized] = useState<{ id?: string; short: boolean }>({
     short: false,
   });
   const short =
-    sized.id === card?._id && sized.id !== undefined
+    sized.id === card?.id && sized.id !== undefined
       ? sized.short
       : isShortNote(card);
-  if (sized.id !== card?._id) {
-    setSized({ id: card?._id, short });
+  if (sized.id !== card?.id) {
+    setSized({ id: card?.id, short });
   }
   return cardModalFrameClass(card, short);
 }

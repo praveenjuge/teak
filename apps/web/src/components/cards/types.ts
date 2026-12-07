@@ -1,19 +1,15 @@
 import type { CardActionId } from "../../lib/cardActions";
 import type { ClientCard } from "../../lib/cardTypes";
 
-type FileMetadata = NonNullable<ClientCard["fileMetadata"]>;
-
-export type LinkPreviewMetadata = NonNullable<
-  NonNullable<ClientCard["metadata"]>["linkPreview"]
->;
-export type ScrubMetadata = NonNullable<FileMetadata["scrub"]>;
-export type WaveformMetadata = NonNullable<FileMetadata["waveform"]>;
+/** A video's hover strip: its frames' sheet and their size. */
+export type ScrubMetadata = NonNullable<ClientCard["videoScrub"]>;
+export type WaveformMetadata = NonNullable<ClientCard["audioWaveform"]>;
 
 /**
  * A card as a grid, the pinned row or Revisit shows it: what the server
  * sends (`ClientCard`), any of which an optimistic card may not have yet.
  */
-export type CardWithUrls = Omit<Partial<ClientCard>, "_id"> & { _id: string };
+export type CardWithUrls = Omit<Partial<ClientCard>, "id"> & { id: string };
 
 /** Where a card was on screen when it was opened, in viewport pixels. */
 export interface CardOpenOrigin {

@@ -1,5 +1,4 @@
 import { useTranslations } from "@teak/i18n/react";
-import type { Id } from "@teak/shared/model";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -85,7 +84,7 @@ function EditLinkForm({
     }
     try {
       await updateCardField({
-        cardId: card.id as Id<"cards">,
+        cardId: card.id as string,
         field: "url",
         value: url,
       });

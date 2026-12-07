@@ -13,7 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { ClientCard } from "@/lib/cardTypes";
+import { type ClientCard, processingStage } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 
 export type PageArchiveRowState =
@@ -24,23 +24,28 @@ export type PageArchiveRowState =
 const SAVING = new Set(["pending", "in_progress"]);
 
 export const pageArchiveRowState = (
-  card: Pick<ClientCard, "pageArchive" | "processingStatus" | "type">
+  card: Pick<ClientCard, "archive" | "processingStatus" | "type">
 ): PageArchiveRowState | null => {
   if (card.type !== "link") {
     return null;
   }
-  if (card.pageArchive) {
+  if (card.archive) {
     return {
-      bytes: card.pageArchive.bytes,
+      bytes: card.archive.bytes,
       kind: "saved",
-      textOnly: card.pageArchive.kind === "text_only",
+      textOnly: card.archive.kind === "text_only",
     };
   }
-  const stage = card.processingStatus?.archive;
+  const stage = processingStage(card, "archive");
   if (stage?.status === "failed") {
-    return { kind: "failed", reason: toPageArchiveFailureReason(stage.error) };
+    return {
+      kind: "failed",
+      reason: toPageArchiveFailureReason(
+        typeof stage.error === "string" ? stage.error : undefined
+      ),
+    };
   }
-  return stage && SAVING.has(stage.status) ? { kind: "saving" } : null;
+  return stage?.status && SAVING.has(stage.status) ? { kind: "saving" } : null;
 };
 
 const FAILURE_MESSAGES = {

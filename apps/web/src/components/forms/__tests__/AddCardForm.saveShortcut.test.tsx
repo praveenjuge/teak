@@ -29,7 +29,7 @@ const answerCalls = () => {
   });
   transport.onCall((call) =>
     call.kind === "mutation"
-      ? createCard(call.args as { content: string })
+      ? createCard(call.args.body as { content: string })
       : Promise.resolve(null)
   );
 };

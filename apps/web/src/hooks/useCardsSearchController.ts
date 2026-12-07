@@ -17,10 +17,11 @@ import type {
   ColorHueBucket,
   VisualStyle,
 } from "@teak/shared/constants";
-import type { Doc, Id } from "@teak/shared/model";
+import type { Id } from "@teak/shared/model";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
+import type { ClientCard } from "@/lib/cardTypes";
 import type { SearchBarProps } from "../components/search";
 import {
   addChips,
@@ -86,9 +87,9 @@ export interface UseCardsSearchControllerResult {
     options?: { keepSearch?: boolean }
   ) => void;
   /** Cards seen in earlier answers, kept for instant local results. */
-  cachedCards: Doc<"cards">[];
+  cachedCards: ClientCard[];
   clearAllFilters: () => void;
-  displayCards: Doc<"cards">[];
+  displayCards: ClientCard[];
   /** Cards that hold the search's words, out of the ones shown or hidden. */
   exactCount: number;
   filterTags: CardType[];
@@ -110,7 +111,7 @@ export interface UseCardsSearchControllerResult {
   searchQuery: string;
   searchTerms: string;
   setRemoteCards: (
-    cards: Doc<"cards">[] | undefined,
+    cards: ClientCard[] | undefined,
     remoteQueryKey?: string
   ) => void;
   setShowRelated: (show: boolean) => void;
@@ -126,13 +127,13 @@ export interface UseCardsSearchControllerResult {
   styleFilters: VisualStyle[];
   tagFilter: string;
   timeFilter: TimeFilter | null;
-  updateCachedCard: (card: Doc<"cards">) => void;
+  updateCachedCard: (card: ClientCard) => void;
   urlState: SearchUrlState;
 }
 
 interface SearchResultsCache {
-  localCards: Doc<"cards">[];
-  remoteCards: Doc<"cards">[];
+  localCards: ClientCard[];
+  remoteCards: ClientCard[];
   remoteKey?: string;
 }
 
@@ -203,12 +204,12 @@ export function useCardsSearchController(
   const { localCards, remoteCards, remoteKey: remoteCardsKey } = results;
 
   const setRemoteCards = useCallback(
-    (cards: Doc<"cards">[] | undefined, remoteQueryKey?: string) => {
+    (cards: ClientCard[] | undefined, remoteQueryKey?: string) => {
       const nextCards = cards ?? [];
       setResults((prev) => {
         const previousRemoteIds =
           remoteQueryKey !== undefined && prev.remoteKey === remoteQueryKey
-            ? new Set(prev.remoteCards.map((card) => card._id))
+            ? new Set(prev.remoteCards.map((card) => card.id))
             : new Set<string>();
         return {
           localCards: mergeCardsIntoLocalSearchCache(
@@ -228,10 +229,10 @@ export function useCardsSearchController(
     [localSearchCacheLimit]
   );
 
-  const updateCachedCard = useCallback((card: Doc<"cards">) => {
-    const replaceCard = (cards: Doc<"cards">[]) =>
+  const updateCachedCard = useCallback((card: ClientCard) => {
+    const replaceCard = (cards: ClientCard[]) =>
       cards.map((cachedCard) =>
-        cachedCard._id === card._id ? card : cachedCard
+        cachedCard.id === card.id ? card : cachedCard
       );
     setResults((prev) => ({
       ...prev,
@@ -413,7 +414,7 @@ export function useCardsSearchController(
     );
     return shuffleSeed === undefined
       ? matches
-      : shuffleBySeed(matches, shuffleSeed, (card) => card._id);
+      : shuffleBySeed(matches, shuffleSeed, (card) => card.id);
   }, [
     filtersResults,
     folderId,
@@ -488,14 +489,14 @@ export function useCardsSearchController(
   );
   const [showRelated, setShowRelated] = useState(true);
   const relatedCount = useMemo(
-    () => matchedCards.filter((card) => relatedIds.has(card._id)).length,
+    () => matchedCards.filter((card) => relatedIds.has(card.id)).length,
     [matchedCards, relatedIds]
   );
   const displayCards = useMemo(
     () =>
       showRelated || relatedCount === 0
         ? matchedCards
-        : matchedCards.filter((card) => !relatedIds.has(card._id)),
+        : matchedCards.filter((card) => !relatedIds.has(card.id)),
     [matchedCards, relatedCount, relatedIds, showRelated]
   );
 

@@ -167,8 +167,14 @@ export function LinkPreview({
   const locale = useIntlLocale();
   const bylineLocale = useIntlLocale(US_ENGLISH_LOCALE);
   const linkPreview =
-    card.metadata?.linkPreview?.status === "success"
-      ? card.metadata.linkPreview
+    card.linkPreviewStatus === "success"
+      ? {
+          author: card.linkAuthor ?? undefined,
+          description: card.linkPreviewDescription,
+          publishedAt: card.linkPublishedAt ?? undefined,
+          publisher: card.linkPublisher ?? undefined,
+          title: card.linkPreviewTitle,
+        }
       : undefined;
 
   const linkTitle = resolveLinkTitle(
@@ -188,8 +194,6 @@ export function LinkPreview({
   const linkImage = card.linkPreviewImageUrl;
   const [failedImageUrls, setFailedImageUrls] = useState<string[]>([]);
   const linkMedia = card.linkPreviewMedia ?? [];
-
-  const categoryMetadata = card.metadata?.linkCategory;
 
   const safeUrl = useMemo(() => sanitizeExternalUrl(card.url), [card.url]);
   // The anchor keeps the page's own address for middle-click and "Copy link
@@ -213,12 +217,10 @@ export function LinkPreview({
   const previewImages = [
     {
       alt: t("openGraphAlt"),
-      storageKey: card.metadata?.linkPreview?.imageStorageKey,
       url: linkImage,
     },
     {
       alt: t("screenshotAlt"),
-      storageKey: card.metadata?.linkPreview?.screenshotStorageKey,
       url: screenshotUrl,
     },
   ];
@@ -252,8 +254,8 @@ export function LinkPreview({
   } else if (previewImage) {
     image = (
       <ResilientMediaImage
-        alt={card.hasThumbnailOverride ? t("imageAlt") : previewImage.alt}
-        cardId={card._id}
+        alt={card.thumbnailOverridden ? t("imageAlt") : previewImage.alt}
+        cardId={card.id}
         className={imageClassName}
         height={630}
         key={previewImage.url}
@@ -261,11 +263,6 @@ export function LinkPreview({
           setFailedImageUrls((urls) => [...urls, previewImage.url])
         }
         src={previewImage.url}
-        storageKey={
-          card.hasThumbnailOverride
-            ? card.thumbnailOverride?.storageKey
-            : previewImage.storageKey
-        }
         width={1200}
       />
     );
@@ -343,9 +340,9 @@ export function LinkPreview({
         </div>
       </div>
 
-      {categoryMetadata?.facts?.length ? (
+      {card.linkFacts?.length ? (
         <dl className="grid grid-cols-2 gap-2 pt-4 sm:grid-cols-4">
-          {categoryMetadata.facts.map((fact) => (
+          {card.linkFacts.map((fact) => (
             <div
               className="flex flex-col gap-0.5 rounded-xl border bg-card px-3 py-2"
               key={`${fact.label}-${fact.value}`}

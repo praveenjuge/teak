@@ -1,6 +1,5 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
-import type { Id } from "@teak/shared/model";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -106,8 +105,8 @@ const DECK_TILE_RATIO = 4 / 3;
 const deckCardWidth = (card: CardWithUrls): string => {
   if (card.type === "image" || card.type === "video") {
     const ratio = mediaAspectRatio(
-      card.fileMetadata?.width,
-      card.fileMetadata?.height,
+      card.fileWidth ?? undefined,
+      card.fileHeight ?? undefined,
       card.type === "video" ? 16 / 9 : 4 / 3
     );
     return `min(100%, calc(var(--revisit-card-height) * ${ratio}))`;
@@ -192,9 +191,9 @@ export function RevisitDeck({
   const kbd = (chunks: ReactNode) => <Kbd>{chunks}</Kbd>;
   const snapshot = deck.current;
   const live = useQuery(
-    cardQueries.card(snapshot ? { id: snapshot._id as Id<"cards"> } : skipToken)
+    cardQueries.card(snapshot ? { id: snapshot.id as string } : skipToken)
   ).data as RevisitCard | null | undefined;
-  const card = snapshot && live?._id === snapshot._id ? live : snapshot;
+  const card = snapshot && live?.id === snapshot.id ? live : snapshot;
 
   const contentRef = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState<LeavingCard | null>(null);
@@ -205,7 +204,7 @@ export function RevisitDeck({
     if (
       previous &&
       card &&
-      previous._id !== card._id &&
+      previous.id !== card.id &&
       (deck.move === "archive" || deck.move === "keep")
     ) {
       setLeaving({ card: previous, move: deck.move });
@@ -225,7 +224,7 @@ export function RevisitDeck({
     } else if (action === "undo") {
       void deck.undo();
     } else if (snapshot) {
-      onOpenCard(snapshot._id);
+      onOpenCard(snapshot.id);
     }
   };
 
@@ -367,7 +366,7 @@ export function RevisitDeck({
                 ? "motion-safe:slide-out-to-left-24"
                 : "motion-safe:slide-out-to-right-24"
             )}
-            key={`leaving-${leaving.card._id}`}
+            key={`leaving-${leaving.card.id}`}
             onAnimationEnd={() => setLeaving(null)}
           >
             <DeckCard card={leaving.card} />
@@ -380,7 +379,7 @@ export function RevisitDeck({
             !drag &&
               "transition-transform duration-200 motion-reduce:transition-none"
           )}
-          key={card._id}
+          key={card.id}
           onClickCapture={(event) => {
             if (dragged.current) {
               event.stopPropagation();
@@ -400,7 +399,7 @@ export function RevisitDeck({
           <button
             aria-label={t("openDetails", { type: typeLabel })}
             className="w-full cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => onOpenCard(card._id)}
+            onClick={() => onOpenCard(card.id)}
             type="button"
           >
             <div className="flex justify-center">

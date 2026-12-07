@@ -29,8 +29,9 @@ const cardStillChanging = (processingStatus: unknown): boolean =>
 
 /**
  * Whether a query's answer shows work that can still change it: a card being
- * processed, a job running (on its own or under `job`, as an export is), or a
- * summary about to be rebuilt (`isRefreshing`).
+ * processed (in a list's `items` or a page's), a job running (on its own or
+ * under `job`, as an export is), or a summary about to be rebuilt
+ * (`isRefreshing`).
  */
 export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
   if (depth > 4 || !value || typeof value !== "object") {
@@ -49,7 +50,7 @@ export const holdsWorkInProgress = (value: unknown, depth = 0): boolean => {
   ) {
     return true;
   }
-  return [record.page, record.pages, record.job].some((nested) =>
+  return [record.items, record.page, record.pages, record.job].some((nested) =>
     holdsWorkInProgress(nested, depth + 1)
   );
 };

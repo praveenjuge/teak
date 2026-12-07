@@ -7,10 +7,10 @@ import {
 } from "../openCardLink";
 
 const APP = "https://app.teakvault.com";
-const ARCHIVE = { storageKey: "users/x/cards/c/page-archive/a", kind: "full" };
+const ARCHIVE = { kind: "full" };
 
 const link = (fields: Partial<OpenableCard> = {}): OpenableCard => ({
-  _id: "k17abc",
+  id: "k17abc",
   type: "link",
   url: "https://example.com/post",
   ...fields,
@@ -30,23 +30,23 @@ describe("which address a card opens", () => {
   test.each([
     [
       "a link with an archived copy opens the check",
-      link({ pageArchive: ARCHIVE }),
+      link({ archive: ARCHIVE }),
       `${APP}/open/k17abc`,
     ],
     ["a link without one opens its page", link(), "https://example.com/post"],
     [
       "a link in Trash opens its page, even with a copy",
-      link({ isDeleted: true, pageArchive: ARCHIVE }),
+      link({ isDeleted: true, archive: ARCHIVE }),
       "https://example.com/post",
     ],
     [
       "a note with a copy somehow still has no check",
-      link({ pageArchive: ARCHIVE, type: "text" }),
+      link({ archive: ARCHIVE, type: "text" }),
       "https://example.com/post",
     ],
     [
       "an unsafe address opens nothing, copy or not",
-      link({ pageArchive: ARCHIVE, url: "javascript:alert(1)" }),
+      link({ archive: ARCHIVE, url: "javascript:alert(1)" }),
       null,
     ],
     ["a card with no address opens nothing", link({ url: undefined }), null],
@@ -55,9 +55,9 @@ describe("which address a card opens", () => {
   });
 
   test("the card id is escaped in the path", () => {
-    expect(
-      cardLinkTarget(link({ _id: "a/b?c", pageArchive: ARCHIVE }), APP)
-    ).toBe(`${APP}/open/a%2Fb%3Fc`);
+    expect(cardLinkTarget(link({ id: "a/b?c", archive: ARCHIVE }), APP)).toBe(
+      `${APP}/open/a%2Fb%3Fc`
+    );
   });
 });
 
@@ -65,7 +65,7 @@ describe("opening a card's link", () => {
   test("opens the check in a new tab without the opener", () => {
     const { open, opened } = recorder();
     expect(
-      openCardLink(link({ pageArchive: ARCHIVE }), { appOrigin: APP, open })
+      openCardLink(link({ archive: ARCHIVE }), { appOrigin: APP, open })
     ).toBe(true);
     expect(opened).toEqual([
       { features: "noopener", target: "_blank", url: `${APP}/open/k17abc` },
@@ -118,7 +118,7 @@ describe("clicking a card's link anchor", () => {
   ])("%s on a link with a copy opens the check instead", (_name, fields) => {
     const { open, opened } = recorder();
     const event = click(fields);
-    handleCardLinkClick(event, link({ pageArchive: ARCHIVE }), {
+    handleCardLinkClick(event, link({ archive: ARCHIVE }), {
       appOrigin: APP,
       open,
     });
@@ -134,7 +134,7 @@ describe("clicking a card's link anchor", () => {
   ])("%s is left to the browser and the real address", (_name, fields) => {
     const { open, opened } = recorder();
     const event = click(fields);
-    handleCardLinkClick(event, link({ pageArchive: ARCHIVE }), {
+    handleCardLinkClick(event, link({ archive: ARCHIVE }), {
       appOrigin: APP,
       open,
     });

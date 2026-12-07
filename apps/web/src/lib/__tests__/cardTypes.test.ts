@@ -34,11 +34,12 @@ describe("card types", () => {
 
 describe("a GIF", () => {
   test("is known by its type alone, or by its name alone", () => {
-    expect(isGifCard({ fileMetadata: { mimeType: "image/gif" } })).toBe(true);
-    expect(isGifCard({ fileMetadata: { fileName: "dance.GIF" } })).toBe(true);
+    expect(isGifCard({ mimeType: "image/gif" })).toBe(true);
+    expect(isGifCard({ fileName: "dance.GIF" })).toBe(true);
     expect(
       isGifCard({
-        fileMetadata: { fileName: "dance.gif", mimeType: "image/gif" },
+        fileName: "dance.gif",
+        mimeType: "image/gif",
       })
     ).toBe(true);
   });
@@ -46,10 +47,11 @@ describe("a GIF", () => {
   test("is not a video that only has the name of one", () => {
     expect(
       isGifCard({
-        fileMetadata: { fileName: "clip.gif", mimeType: "video/mp4" },
+        fileName: "clip.gif",
+        mimeType: "video/mp4",
       })
     ).toBe(false);
-    expect(isGifCard({ fileMetadata: { fileName: "clip.mp4" } })).toBe(false);
+    expect(isGifCard({ fileName: "clip.mp4" })).toBe(false);
     expect(isGifCard({})).toBe(false);
   });
 });
@@ -57,7 +59,8 @@ describe("a GIF", () => {
 describe("cardTitle", () => {
   test("a link prefers its owner's title, then its page's, then its URL", () => {
     const link = {
-      metadata: { linkPreview: { status: "success", title: "Page" } },
+      linkPreviewStatus: "success",
+      linkPreviewTitle: "Page",
       type: "link",
       url: "https://a.com",
     };
@@ -71,7 +74,7 @@ describe("cardTitle", () => {
   });
 
   test("a file prefers its title to its name", () => {
-    const file = { fileMetadata: { fileName: "lily.webp" }, type: "image" };
+    const file = { fileName: "lily.webp", type: "image" };
     expect(cardTitle(file)).toBe("lily.webp");
     expect(cardTitle({ ...file, metadataTitle: "Lily" })).toBe("Lily");
   });

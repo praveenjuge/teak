@@ -1,24 +1,29 @@
 import { describe, expect, test } from "bun:test";
-import type { Doc, Id } from "@teak/shared/model";
+import type { ClientCard } from "../cardTypes";
 import { relatedOnlyCardIds } from "../relatedResults";
 
 const card = (
   id: string,
   content: string,
-  extra: Partial<Doc<"cards">> & { matchedByMeaning?: true } = {}
+  extra: Partial<ClientCard> & {
+    hasFileText?: boolean;
+    matchedByMeaning?: true;
+  } = {}
 ) =>
   ({
-    _creationTime: 0,
-    _id: id as Id<"cards">,
+    aiTags: [],
     content,
     createdAt: 0,
+    id,
+    isArchived: false,
+    isFavorited: false,
+    tags: [],
     type: "text",
     updatedAt: 0,
-    userId: "user",
     ...extra,
-  }) as Doc<"cards">;
+  }) as ClientCard;
 
-const related = (cards: Doc<"cards">[], searchTerms: string) =>
+const related = (cards: ClientCard[], searchTerms: string) =>
   [...relatedOnlyCardIds(cards, { searchTerms, textMatchedByServer: true })]
     .sort()
     .join(",");
@@ -66,12 +71,12 @@ describe("relatedOnlyCardIds", () => {
       related(
         [
           card("pdf", "Invoice", {
-            hasExtractedText: true,
+            hasFileText: true,
             matchedByMeaning: true,
             type: "document",
           }),
           card("wiki", "https://en.wikipedia.org/wiki/Teak", {
-            hasExtractedText: true,
+            hasFileText: true,
             matchedByMeaning: true,
             type: "link",
           }),
@@ -86,7 +91,7 @@ describe("relatedOnlyCardIds", () => {
       related(
         [
           card("apps", "https://teakvault.com/apps", {
-            hasExtractedText: true,
+            hasFileText: true,
             matchedByMeaning: true,
             type: "link",
           }),
@@ -102,7 +107,7 @@ describe("relatedOnlyCardIds", () => {
       related(
         [
           card("wiki", "https://en.wikipedia.org/wiki/Teak", {
-            hasExtractedText: true,
+            hasFileText: true,
             matchedByMeaning: true,
             type: "link",
           }),

@@ -19,7 +19,7 @@ import { ResilientMediaImage, SiteFavicon } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
-import type { ClientCard } from "@/lib/cardTypes";
+import { type ClientCard, processingStage } from "@/lib/cardTypes";
 import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import { handleCardLinkClick } from "@/lib/openCardLink";
 import { cn } from "@/lib/utils";
@@ -61,10 +61,10 @@ export const articleReaderState = (
   if (card.type !== "link") {
     return { kind: "none" };
   }
-  if (card.article?.status === "ready") {
+  if (card.article) {
     return { kind: "ready" };
   }
-  const stage = card.processingStatus?.article?.status;
+  const stage = processingStage(card, "article")?.status;
   if (stage === "pending" || stage === "in_progress") {
     return { kind: "preparing" };
   }
@@ -193,18 +193,16 @@ const NO_IMAGES: readonly string[] = [];
 
 interface ReaderImages {
   cardId: string;
-  imageKeys: readonly string[];
   imageUrls: readonly string[];
 }
 
 const ReaderImagesContext = createContext<ReaderImages>({
   cardId: "",
-  imageKeys: NO_IMAGES,
   imageUrls: NO_IMAGES,
 });
 
 function ReaderImage({ alt, src, title: caption }: MarkdownImage) {
-  const { cardId, imageKeys, imageUrls } = useContext(ReaderImagesContext);
+  const { cardId, imageUrls } = useContext(ReaderImagesContext);
   // Only the article's own images: a reference to an image it doesn't have,
   // or any other address, renders nothing.
   const index = parseArticleImageToken(src);
@@ -220,7 +218,6 @@ function ReaderImage({ alt, src, title: caption }: MarkdownImage) {
         className="h-auto w-full rounded-lg"
         loading="lazy"
         src={url}
-        storageKey={imageKeys[index]}
       />
       {caption ? <span className="reader-caption">{caption}</span> : null}
     </span>
@@ -256,14 +253,14 @@ export function ArticleReader({
   const tc = useTranslations("common");
   const locale = useIntlLocale(US_ENGLISH_LOCALE);
   const state = articleReaderState(card);
-  const article = card.article?.status === "ready" ? card.article : undefined;
-  const loaded = useArticleMarkdown(article?.textKey, card.articleUrl);
-  const imageUrls = card.articleImageUrls ?? NO_IMAGES;
+  const article = card.article ?? undefined;
+  const loaded = useArticleMarkdown(article?.key, article?.textUrl);
+  const imageUrls = article?.imageUrls ?? NO_IMAGES;
   const title = article?.title ?? fallbackTitle;
   const rootRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  const category = card.metadata?.linkCategory?.category ?? "none";
+  const category = card.linkCategory ?? "none";
   const wordCount = article?.wordCount;
   const opened = loaded.status === "ready";
   useEffect(() => {
@@ -287,10 +284,9 @@ export function ArticleReader({
           }),
     [markdown, title]
   );
-  const imageKeys = article?.imageKeys ?? NO_IMAGES;
   const images = useMemo<ReaderImages>(
-    () => ({ cardId: card._id, imageKeys, imageUrls }),
-    [card._id, imageKeys, imageUrls]
+    () => ({ cardId: card.id, imageUrls }),
+    [card.id, imageUrls]
   );
 
   if (state.kind === "preparing") {
@@ -341,8 +337,7 @@ export function ArticleReader({
   }
 
   const host = urlHostForDisplay(card.url);
-  const savedAt =
-    card.pageArchive?.capturedAt ?? card.savedAt ?? card.createdAt;
+  const savedAt = card.archive?.capturedAt ?? card.savedAt ?? card.createdAt;
   const date = new Date(savedAt).toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
@@ -360,9 +355,9 @@ export function ArticleReader({
     // would read an Arabic article left to right.
     <article
       className={cn(READING_COLUMN, "relative")}
-      lang={article.lang}
+      lang={article.lang ?? undefined}
       ref={rootRef}
-      {...{ [ARTICLE_READER_ATTRIBUTE]: card._id }}
+      {...{ [ARTICLE_READER_ATTRIBUTE]: card.id }}
     >
       <header className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground text-sm">
         {facts.map((fact, index) => (
@@ -393,13 +388,13 @@ export function ArticleReader({
       </div>
       {highlights ? (
         <ArticleHighlights
-          articleKey={article.textKey}
+          articleKey={article.key ?? ""}
           bodyRef={bodyRef}
           control={highlights}
           controlsRef={highlightControlsRef}
           jump={highlightJump}
           rootRef={rootRef}
-          version={`${article.textKey}:${imageUrls.length}:${title ?? ""}`}
+          version={`${article.key}:${imageUrls.length}:${title ?? ""}`}
         />
       ) : null}
       <footer className="mt-12 flex flex-col gap-1 border-border/70 border-t pt-4 text-muted-foreground text-sm">

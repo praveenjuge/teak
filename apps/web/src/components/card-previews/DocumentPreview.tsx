@@ -21,7 +21,7 @@ const previewFactLabels = (
   card: ClientCard,
   t: TeakTranslator<"cardPreviews.document.facts">
 ): string[] => {
-  const preview = card.fileMetadata?.preview;
+  const preview = card.filePreview;
   if (!preview) {
     return [];
   }
@@ -116,8 +116,8 @@ export function DocumentPreview({ card }: DocumentPreviewProps) {
   const t = useTranslations("cardPreviews.document");
   const tFacts = useTranslations("cardPreviews.document.facts");
   const tKinds = useTranslations("cardPreviews.document.kinds");
-  const fileName = card.fileMetadata?.fileName || card.content || t("untitled");
-  const mimeType = card.fileMetadata?.mimeType || "";
+  const fileName = card.fileName || card.content || t("untitled");
+  const mimeType = card.mimeType || "";
   const fileUrl = card.fileUrl;
   const format = inferFileFormat({ fileName, mimeType });
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
@@ -144,7 +144,7 @@ export function DocumentPreview({ card }: DocumentPreviewProps) {
     );
   }
 
-  const Icon = iconForKind(format?.kind ?? card.fileMetadata?.kind);
+  const Icon = iconForKind(format?.kind ?? card.fileKind ?? undefined);
   const facts = previewFactLabels(card, tFacts);
 
   return (
@@ -155,7 +155,7 @@ export function DocumentPreview({ card }: DocumentPreviewProps) {
           <p className="truncate font-medium">{fileName}</p>
           <p className="text-muted-foreground text-xs">
             {[
-              documentKindLabel(format, card.fileMetadata?.kind, tKinds),
+              documentKindLabel(format, card.fileKind ?? undefined, tKinds),
               ...facts,
             ]
               .filter(Boolean)
@@ -177,11 +177,7 @@ export function DocumentPreview({ card }: DocumentPreviewProps) {
       </div>
 
       {fileUrl && format && previewsAsText(format) ? (
-        <FileTextPreview
-          fileKey={card.fileKey}
-          fileUrl={fileUrl}
-          format={format}
-        />
+        <FileTextPreview cardId={card.id} fileUrl={fileUrl} format={format} />
       ) : null}
     </div>
   );

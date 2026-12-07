@@ -2,7 +2,6 @@ import { useHydrated } from "@tanstack/react-router";
 import { useTranslations } from "@teak/i18n/react";
 import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
-import type { Doc } from "@teak/shared/model";
 import { ConfigProvider, Masonry, type ThemeConfig } from "antd";
 import type { FocusEvent, KeyboardEvent, ReactNode, Ref } from "react";
 import {
@@ -19,6 +18,7 @@ import { toast } from "sonner";
 import type { CardWithUrls } from "@/components/cards";
 import { Card, cardElement, cardElements, cardIdOf } from "@/components/cards";
 import { Spinner } from "@/components/ui/spinner";
+import type { ClientCard } from "@/lib/cardTypes";
 import type {
   CardGridSource,
   GridCardAction,
@@ -58,7 +58,7 @@ import {
 } from "./gridColumns";
 import { useBulkDeleteForever, useSelectAllCards } from "./gridSelection";
 
-type MasonryCell = "add-form" | { card: Doc<"cards">; isPriority: boolean };
+type MasonryCell = "add-form" | { card: ClientCard; isPriority: boolean };
 interface MasonryItem {
   data: MasonryCell;
   key: string;
@@ -108,7 +108,7 @@ export interface MasonryGridProps {
   /** The composer, first in the grid; none during a search or in Trash. */
   addCardForm?: ReactNode;
   addToFolder?: BulkBarFolder;
-  filteredCards: Doc<"cards">[];
+  filteredCards: ClientCard[];
   folder?: BulkBarFolder;
   hasMore?: boolean;
   isLoadingMore?: boolean;
@@ -117,7 +117,7 @@ export interface MasonryGridProps {
   /** A card action from a card's menu (`grid`) or its key (`shortcut`). */
   onCardAction?: (
     action: GridCardAction,
-    card: Doc<"cards">,
+    card: ClientCard,
     source: CardGridSource
   ) => void;
   onCardClick: (card: CardWithUrls, origin?: CardOpenOrigin) => void;
@@ -318,7 +318,7 @@ export const MasonryGrid = memo(function MasonryGrid({
   const navigableIds = useMemo(
     () =>
       visibleCards
-        .map((card) => card._id as string)
+        .map((card) => card.id as string)
         .filter((cardId) => !isOptimisticCard(cardId)),
     [visibleCards]
   );
@@ -502,7 +502,7 @@ export const MasonryGrid = memo(function MasonryGrid({
   const handleCardClick = useCallback(
     (card: CardWithUrls, origin?: CardOpenOrigin) => {
       if (isSelectionMode) {
-        toggleCardSelection(card._id);
+        toggleCardSelection(card.id);
       } else {
         openedFromGridRef.current = true;
         onCardClick(card, origin);
@@ -512,15 +512,15 @@ export const MasonryGrid = memo(function MasonryGrid({
   );
 
   const runCardAction = useCallback(
-    (action: CardActionId, card: Doc<"cards">, source: CardGridSource) => {
+    (action: CardActionId, card: ClientCard, source: CardGridSource) => {
       if (action === "select") {
         if (isSelectionMode) {
-          toggleCardSelection(card._id);
+          toggleCardSelection(card.id);
         } else {
-          enterSelectionMode(card._id);
+          enterSelectionMode(card.id);
         }
       } else if (action === "deleteForever") {
-        setPendingPermanentDeleteId(card._id);
+        setPendingPermanentDeleteId(card.id);
       } else if (action !== "done" && action !== "copy") {
         // A card copies itself; done belongs to the open card.
         onCardAction?.(action, card, source);
@@ -530,24 +530,24 @@ export const MasonryGrid = memo(function MasonryGrid({
   );
   const handleMenuAction = useCallback(
     (action: CardActionId, card: CardWithUrls) =>
-      runCardAction(action, card as unknown as Doc<"cards">, "grid"),
+      runCardAction(action, card as unknown as ClientCard, "grid"),
     [runCardAction]
   );
 
   const foldersCardFolderIds = useMemo(
     () =>
-      (filteredCards.find((card) => card._id === foldersCardId)?.folderIds ??
+      (filteredCards.find((card) => card.id === foldersCardId)?.folderIds ??
         []) as string[],
     [filteredCards, foldersCardId]
   );
 
   const editLinkCard = useMemo(() => {
-    const card = filteredCards.find(({ _id }) => _id === editLinkCardId);
-    return card?.url ? { id: card._id, url: card.url } : null;
+    const card = filteredCards.find(({ id }) => id === editLinkCardId);
+    return card?.url ? { id: card.id, url: card.url } : null;
   }, [editLinkCardId, filteredCards]);
 
   const selectedCards = useMemo(
-    () => filteredCards.filter((card) => selectedCardIds.has(card._id)),
+    () => filteredCards.filter((card) => selectedCardIds.has(card.id)),
     [filteredCards, selectedCardIds]
   );
   const allSelectedFavorited = allFavorited(selectedCards);
@@ -580,7 +580,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         const priorFolderIds = options.folder
           ? new Map(
               selectedCards.map((card) => [
-                card._id as string,
+                card.id as string,
                 (card.folderIds ?? []) as string[],
               ])
             )
@@ -728,7 +728,7 @@ export const MasonryGrid = memo(function MasonryGrid({
     for (const [index, card] of visibleCards.entries()) {
       items.push({
         data: { card, isPriority: index < PRIORITY_CARD_COUNT },
-        key: card._id,
+        key: card.id,
       });
     }
 
@@ -746,9 +746,9 @@ export const MasonryGrid = memo(function MasonryGrid({
         <Card
           card={card}
           isPriority={isPriority}
-          isSelected={selectedCardIds.has(card._id)}
+          isSelected={selectedCardIds.has(card.id)}
           isSelectionMode={isSelectionMode}
-          isTabStop={card._id === tabStopId}
+          isTabStop={card.id === tabStopId}
           onAction={handleMenuAction}
           onClick={handleCardClick}
           onEditFolders={setFoldersCardId}
@@ -796,7 +796,7 @@ export const MasonryGrid = memo(function MasonryGrid({
     ) {
       return;
     }
-    const card = visibleCards.find((candidate) => candidate._id === cardId);
+    const card = visibleCards.find((candidate) => candidate.id === cardId);
     const action = gridKeyAction(
       event.key.length === 1 ? event.key.toLowerCase() : event.key,
       {

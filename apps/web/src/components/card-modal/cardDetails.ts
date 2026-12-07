@@ -26,25 +26,19 @@ export function formatCardDate(
 export interface CardDetailsSource {
   content?: string;
   createdAt: number;
-  extractedTextCharCount?: number;
-  fileMetadata?: {
-    exif?: ImageExif;
-    fileName?: string;
-    fileSize?: number;
-    mimeType?: string;
-  };
-  metadata?: {
-    linkPreview?: {
-      author?: string;
-      publishedAt?: string;
-      publisher?: string;
-      status?: string;
-    };
-  };
+  fileName?: string | null;
+  fileSize?: number | null;
+  fileTextLength?: number | null;
+  imageExif?: ImageExif | null;
+  linkAuthor?: string | null;
+  linkPreviewStatus?: string | null;
+  linkPublishedAt?: string | null;
+  linkPublisher?: string | null;
+  mimeType?: string | null;
   savedAt?: number;
   type?: string;
   updatedAt: number;
-  url?: string;
+  url?: string | null;
 }
 
 const PROCESSING_WINDOW_MS = 60_000;
@@ -101,10 +95,13 @@ export function getCardDetailSections(
     t,
   }: { exif: ExifTranslator; locale?: string; t: CardDetailsTranslator }
 ) {
-  const file = card.fileMetadata;
   const linkPreview =
-    card.metadata?.linkPreview?.status === "success"
-      ? card.metadata.linkPreview
+    card.linkPreviewStatus === "success"
+      ? {
+          author: card.linkAuthor,
+          publishedAt: card.linkPublishedAt ?? undefined,
+          publisher: card.linkPublisher,
+        }
       : undefined;
   const savedAgain = savedAgainAt(card);
   const edited = editedAt(card);
@@ -123,16 +120,16 @@ export function getCardDetailSections(
         value:
           edited === undefined ? undefined : formatCardDate(edited, locale),
       },
-      { label: t("fileName"), value: file?.fileName },
+      { label: t("fileName"), value: card.fileName },
       {
         label: t("fileSize"),
-        value: file?.fileSize ? formatBytes(file.fileSize, locale) : undefined,
+        value: card.fileSize ? formatBytes(card.fileSize, locale) : undefined,
       },
-      { label: t("fileType"), value: file?.mimeType },
+      { label: t("fileType"), value: card.mimeType },
       {
         label: t("text"),
-        value: card.extractedTextCharCount
-          ? t("extractedText", { count: card.extractedTextCharCount })
+        value: card.fileTextLength
+          ? t("extractedText", { count: card.fileTextLength })
           : undefined,
       },
     ]),
@@ -149,6 +146,8 @@ export function getCardDetailSections(
       },
     ]),
     camera:
-      card.type === "image" ? formatExifFields(file?.exif, exif, locale) : [],
+      card.type === "image"
+        ? formatExifFields(card.imageExif ?? undefined, exif, locale)
+        : [],
   };
 }

@@ -1,10 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { appMutation } from "@/lib/appQueries";
+import { isOptimisticCard } from "@/components/cards/types";
+import { callV1 } from "@/lib/appApi";
 import {
   type CopyableCard as CardToCopy,
   cardCopyKind,
@@ -168,11 +167,14 @@ export function useCardClipboard(options: CopyCardContentOptions = {}) {
 }
 
 interface CopyableCard extends CardToCopy {
-  _id: string;
-  fileKey?: string;
-  fileUrl?: string;
-  thumbnailUrl?: string;
+  fileUrl?: string | null;
+  id: string;
+  thumbnailUrl?: string | null;
 }
+
+/** A fresh link to a card's original file. */
+const originalFileUrl = async (cardId: string) =>
+  (await callV1("getCardFileUrl", { params: { cardId } })).url;
 
 /**
  * Copies a card from the press that asked: an image card's original
@@ -180,9 +182,6 @@ interface CopyableCard extends CardToCopy {
  * image the same way (`copyImage`).
  */
 export function useCopyCard() {
-  const refresh = useMutation(
-    appMutation(api.cards.refreshCardMediaUrl, { invalidates: "none" })
-  ).mutateAsync;
   const { handleCopyImage } = useCardClipboard();
   const copyImage = useCallback(
     (card: CopyableCard) => {
@@ -190,15 +189,15 @@ export function useCopyCard() {
       // before any await (see copyCardContentToClipboard).
       void handleCopyImage(
         resolveImageCopyUrl({
-          cardId: card._id,
+          cardId: card.id,
           fallbackUrl: card.fileUrl ?? card.thumbnailUrl ?? "",
-          fileKey: card.fileKey,
-          refresh,
+          fileUrl: originalFileUrl,
+          saved: !isOptimisticCard(card.id),
         }),
         true
       );
     },
-    [handleCopyImage, refresh]
+    [handleCopyImage]
   );
   const copy = useCallback(
     (card: CopyableCard) => {

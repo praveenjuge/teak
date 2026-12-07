@@ -21,9 +21,9 @@ Each id's expected results are in its step.
 - **Folders.** `failQuery: (n) => n === "listFolders"`: "Couldn't load your folders." with "Try again".
 - **Tags summary.** `rewriteQuery: (n) => (n === "listTagSummary" ? null : undefined)`, `failRequest: (n) => n === "requestTagSummary"`, `/tags`, 9 s: no "Loading tags"; "Couldn't load your tags." with "Try again" (in place).
 - **Recording.** Chromium with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`, mic allowed; `failRequest: (n) => n === "uploadAndCreateCard"`. `r`, 2 s, "Stop and Save": "Saving recording…" with "Download" (`recording_<time>.webm` or `.m4a`), then "Couldn't save the recording. Try again, or download it to keep it." with "Discard", "Download", "Try again"; nothing saved.
-- **Link image.** "Tomato soup" preview (`link-preview-image%2F`) → 404, `failRequest: (n) => n === "refreshCardMediaUrl"`; search `tomato`: screenshot shown, no page error.
+- **Link image.** "Tomato soup" preview (`link-preview-image%2F`) → 404, `failRequest: (n) => n.startsWith("POST /v1/cards/") && n.endsWith("/media-url")`; search `tomato`: screenshot shown, no page error.
 - **Dialog image.** "Coral lily"'s first `/detail/` image → 403, `teak_retry` passes: `/?card=<id>` loads from `teak_retry`.
-- **Bulk delete forever.** Two trashed marked notes; `failRequest: (n, args) => n === "permanentDeleteCard" && JSON.stringify(args).includes(<first id>)`; `/trash?q=<marker>`, select both, "Delete forever": "1 card selected". Delete both via the API.
+- **Bulk delete forever.** Two trashed marked notes; `failRequest: (n, args) => n === "DELETE /v1/cards/<first id>" && args.permanent === "true"`; `/trash?q=<marker>`, select both, "Delete forever": "1 card selected". Delete both via the API.
 - **Sign out.** `page.route` `abort()`s POSTs with a `next-action` header; palette "Sign out": "Failed to sign out. Please try again.", still on `/`.
 - **Offline.** `context.setOffline(true)`: "You're offline. Changes will save when you reconnect."; a note saved now: "You're offline. This note will save when you reconnect."; `setOffline(false)`: "Saved".
 - **Theme toggle.** `colorScheme: "light"`, System: "Toggle theme" twice; `localStorage.theme` `dark`, then `system`.

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
-import type { Doc, Id } from "../../model";
 import {
   buildSearchableText,
   classifySearchToken,
   filterLocalCards,
+  type LocalSearchCard,
   mergeCardsIntoLocalSearchCache,
   mergeLocalAndRemoteSearchResults,
   pruneCardsMissingFromRemote,
@@ -13,37 +13,31 @@ import {
 } from "../../search";
 import { CARD_SEARCH_TEXT_FIELDS } from "../../search/searchText";
 
-type CardOverrides = Partial<Omit<Doc<"cards">, "_id">> & {
-  _id?: Id<"cards"> | string;
-};
+type CardOverrides = Partial<LocalSearchCard> & { aiOcrText?: string };
 
-const makeId = (value: string) => value as Id<"cards">;
-
-const makeCard = (overrides: CardOverrides): Doc<"cards"> =>
-  ({
-    _id: overrides._id ? (overrides._id as Id<"cards">) : makeId("card"),
-    _creationTime: 0,
-    userId: "user",
-    content: "",
-    type: "text",
-    metadata: {} as any,
-    fileMetadata: {} as any,
-    processingStatus: {} as any,
-    createdAt: 0,
-    updatedAt: 0,
-    ...overrides,
-  }) as Doc<"cards">;
+const makeCard = (overrides: CardOverrides): LocalSearchCard => ({
+  id: "card",
+  aiTags: [],
+  content: "",
+  type: "text",
+  createdAt: 0,
+  isArchived: false,
+  isFavorited: false,
+  tags: [],
+  updatedAt: 0,
+  ...overrides,
+});
 
 describe("shared search helpers", () => {
   it("orders local results by saved date in the requested direction", () => {
     const cards = [
-      makeCard({ _id: "added-first", _creationTime: 1, createdAt: 3000 }),
-      makeCard({ _id: "imported", _creationTime: 3, createdAt: 1000 }),
-      makeCard({ _id: "twin-a", _creationTime: 4, createdAt: 2000 }),
-      makeCard({ _id: "twin-b", _creationTime: 5, createdAt: 2000 }),
+      makeCard({ id: "added-first", createdAt: 3000 }),
+      makeCard({ id: "imported", createdAt: 1000 }),
+      makeCard({ id: "twin-a", createdAt: 2000 }),
+      makeCard({ id: "twin-b", createdAt: 2000 }),
     ];
     const ids = (sort?: "newest" | "oldest") =>
-      filterLocalCards([...cards], { sort }).map((card): string => card._id);
+      filterLocalCards([...cards], { sort }).map((card): string => card.id);
 
     expect(ids()).toEqual(["added-first", "twin-b", "twin-a", "imported"]);
     expect(ids("oldest")).toEqual([
@@ -56,22 +50,21 @@ describe("shared search helpers", () => {
 
   it("orders a card saved again by when it was saved again", () => {
     const cards = [
-      makeCard({ _id: "recent", _creationTime: 1, createdAt: 5000 }),
+      makeCard({ id: "recent", createdAt: 5000 }),
       makeCard({
-        _id: "resaved",
-        _creationTime: 2,
+        id: "resaved",
         createdAt: 1000,
         savedAt: 9000,
       }),
-      makeCard({ _id: "legacy", _creationTime: 3, createdAt: 3000 }),
+      makeCard({ id: "legacy", createdAt: 3000 }),
     ];
     const ids = (sort: "newest" | "oldest") =>
-      filterLocalCards([...cards], { sort }).map((card): string => card._id);
+      filterLocalCards([...cards], { sort }).map((card): string => card.id);
     expect(ids("newest")).toEqual(["resaved", "recent", "legacy"]);
     expect(ids("oldest")).toEqual(["legacy", "recent", "resaved"]);
     expect(
       mergeLocalAndRemoteSearchResults(cards, [], false, "newest").map(
-        (card): string => card._id
+        (card): string => card.id
       )
     ).toEqual(["resaved", "recent", "legacy"]);
   });
@@ -82,55 +75,55 @@ describe("shared search helpers", () => {
     const lastWeek = { start: now - 7 * day, end: now };
     const cards = [
       makeCard({
-        _id: "resaved",
+        id: "resaved",
         createdAt: now - 400 * day,
         savedAt: now - day,
       }),
-      makeCard({ _id: "old", createdAt: now - 400 * day }),
-      makeCard({ _id: "legacy-recent", createdAt: now - 2 * day }),
+      makeCard({ id: "old", createdAt: now - 400 * day }),
+      makeCard({ id: "legacy-recent", createdAt: now - 2 * day }),
       makeCard({
-        _id: "created-recently-saved-later",
+        id: "created-recently-saved-later",
         createdAt: now - 3 * day,
         savedAt: now + day,
       }),
     ];
     expect(
       filterLocalCards(cards, { createdAtRange: lastWeek }).map(
-        (card): string => card._id
+        (card): string => card.id
       )
     ).toEqual(["resaved", "legacy-recent"]);
   });
 
   it("keeps the most recently saved cards when the cache is trimmed", () => {
     const cached = [
-      makeCard({ _id: "new", createdAt: 5000, updatedAt: 5000 }),
-      makeCard({ _id: "old", createdAt: 1000, updatedAt: 1000 }),
+      makeCard({ id: "new", createdAt: 5000, updatedAt: 5000 }),
+      makeCard({ id: "old", createdAt: 1000, updatedAt: 1000 }),
     ];
     const resaved = makeCard({
-      _id: "resaved",
+      id: "resaved",
       createdAt: 500,
       savedAt: 9000,
       updatedAt: 9000,
     });
     expect(
       mergeCardsIntoLocalSearchCache(cached, [resaved], 2)
-        .map((card): string => card._id)
+        .map((card): string => card.id)
         .sort()
     ).toEqual(["new", "resaved"]);
   });
 
   it("merges local and remote hits in saved-date order", () => {
     const local = [
-      makeCard({ _id: "cached-old", createdAt: 1000 }),
-      makeCard({ _id: "both", createdAt: 2000 }),
+      makeCard({ id: "cached-old", createdAt: 1000 }),
+      makeCard({ id: "both", createdAt: 2000 }),
     ];
     const remote = [
-      makeCard({ _id: "remote-new", createdAt: 3000 }),
-      makeCard({ _id: "both", createdAt: 2000 }),
+      makeCard({ id: "remote-new", createdAt: 3000 }),
+      makeCard({ id: "both", createdAt: 2000 }),
     ];
     const ids = (sort: "newest" | "oldest") =>
       mergeLocalAndRemoteSearchResults(remote, local, true, sort).map(
-        (card): string => card._id
+        (card): string => card.id
       );
     expect(ids("newest")).toEqual(["remote-new", "both", "cached-old"]);
     expect(ids("oldest")).toEqual(["cached-old", "both", "remote-new"]);
@@ -138,13 +131,13 @@ describe("shared search helpers", () => {
 
   it("keeps the server's shuffled order and adds local hits after it", () => {
     const remote = [
-      makeCard({ _id: "b", createdAt: 1000 }),
-      makeCard({ _id: "c", createdAt: 3000 }),
-      makeCard({ _id: "a", createdAt: 2000 }),
+      makeCard({ id: "b", createdAt: 1000 }),
+      makeCard({ id: "c", createdAt: 3000 }),
+      makeCard({ id: "a", createdAt: 2000 }),
     ];
     const local = [
-      makeCard({ _id: "cached", createdAt: 4000 }),
-      makeCard({ _id: "a", createdAt: 2000 }),
+      makeCard({ id: "cached", createdAt: 4000 }),
+      makeCard({ id: "a", createdAt: 2000 }),
     ];
     const ids = (hasActiveSearch: boolean) =>
       mergeLocalAndRemoteSearchResults(
@@ -152,24 +145,24 @@ describe("shared search helpers", () => {
         local,
         hasActiveSearch,
         "shuffle"
-      ).map((card): string => card._id);
+      ).map((card): string => card.id);
     expect(ids(true)).toEqual(["b", "c", "a", "cached"]);
     expect(ids(false)).toEqual(["b", "c", "a"]);
     expect(
       filterLocalCards(remote, { searchTerms: "", sort: "shuffle" }).map(
-        (card): string => card._id
+        (card): string => card.id
       )
     ).toEqual(["b", "c", "a"]);
   });
 
   it("reorders the shown library at once when the sort changes", () => {
     const shown = [
-      makeCard({ _id: "new", createdAt: 3000 }),
-      makeCard({ _id: "old", createdAt: 1000 }),
+      makeCard({ id: "new", createdAt: 3000 }),
+      makeCard({ id: "old", createdAt: 1000 }),
     ];
     expect(
       mergeLocalAndRemoteSearchResults(shown, [], false, "oldest").map(
-        (card): string => card._id
+        (card): string => card.id
       )
     ).toEqual(["old", "new"]);
   });
@@ -240,10 +233,12 @@ describe("shared search helpers", () => {
     expect(text).toContain("beta");
   });
 
-  it.each(CARD_SEARCH_TEXT_FIELDS)(
+  // A list never carries image text (`hasOcrText` says it exists), so only
+  // the server matches it.
+  it.each(CARD_SEARCH_TEXT_FIELDS.filter((field) => field !== "aiOcrText"))(
     "finds a card by a word only in its %s, as the server does",
     (field) => {
-      const card = makeCard({ _id: field, [field]: "Kestrel sighting" });
+      const card = makeCard({ id: field, [field]: "Kestrel sighting" });
       expect(filterLocalCards([card], { searchTerms: "kestrel" })).toEqual([
         card,
       ]);
@@ -251,7 +246,7 @@ describe("shared search helpers", () => {
   );
 
   it("matches an edited card by its new text, not its old", () => {
-    const card = makeCard({ _id: "edited", notes: "before" });
+    const card = makeCard({ id: "edited", notes: "before" });
     expect(filterLocalCards([card], { searchTerms: "before" })).toHaveLength(1);
 
     const edited = { ...card, notes: "after" };
@@ -261,7 +256,7 @@ describe("shared search helpers", () => {
     ]);
     expect(
       filterLocalCards([edited], { searchTerms: '"after"' }).map(
-        ({ _id }): string => _id
+        ({ id }): string => id
       )
     ).toEqual(["edited"]);
   });
@@ -269,13 +264,13 @@ describe("shared search helpers", () => {
   it("filters by search terms across fields", () => {
     const cards = [
       makeCard({
-        _id: "1",
+        id: "1",
         content: "Alpha beta",
         createdAt: 1,
         updatedAt: 1,
       }),
       makeCard({
-        _id: "2",
+        id: "2",
         notes: "Gamma",
         createdAt: 2,
         updatedAt: 2,
@@ -283,27 +278,27 @@ describe("shared search helpers", () => {
     ];
 
     const results = filterLocalCards(cards, { searchTerms: "beta" });
-    expect(results.map((card): string => card._id)).toEqual(["1"]);
+    expect(results.map((card): string => card.id)).toEqual(["1"]);
   });
 
   it("respects type, favorites, and trash filters", () => {
     const cards = [
       makeCard({
-        _id: "1",
+        id: "1",
         type: "link",
         isFavorited: true,
         createdAt: 2,
         updatedAt: 2,
       }),
       makeCard({
-        _id: "2",
+        id: "2",
         type: "text",
         isFavorited: true,
         createdAt: 1,
         updatedAt: 1,
       }),
       makeCard({
-        _id: "3",
+        id: "3",
         type: "link",
         isDeleted: true,
         createdAt: 3,
@@ -316,32 +311,32 @@ describe("shared search helpers", () => {
       favoritesOnly: true,
       showTrashOnly: false,
     });
-    expect(results.map((card): string => card._id)).toEqual(["1"]);
+    expect(results.map((card): string => card.id)).toEqual(["1"]);
 
     const trashResults = filterLocalCards(cards, {
       showTrashOnly: true,
     });
-    expect(trashResults.map((card): string => card._id)).toEqual(["3"]);
+    expect(trashResults.map((card): string => card.id)).toEqual(["3"]);
   });
 
   it("filters by normalized visual style on image and video cards", () => {
     const cards = [
       makeCard({
-        _id: "1",
+        id: "1",
         type: "image",
         visualStyles: ["vintage"],
         createdAt: 10,
         updatedAt: 10,
       }),
       makeCard({
-        _id: "2",
+        id: "2",
         type: "palette",
         visualStyles: ["vintage"],
         createdAt: 9,
         updatedAt: 9,
       }),
       makeCard({
-        _id: "3",
+        id: "3",
         type: "video",
         visualStyles: ["vintage"],
         createdAt: 8,
@@ -352,23 +347,23 @@ describe("shared search helpers", () => {
     const results = filterLocalCards(cards, {
       styleFilters: ["  Vintage  "],
     });
-    expect(results.map((card): string => card._id)).toEqual(["1", "3"]);
+    expect(results.map((card): string => card.id)).toEqual(["1", "3"]);
   });
 
   it("matches the new styles and their aliases", () => {
     const cards = [
-      makeCard({ _id: "1", type: "image", visualStyles: ["hand-drawn"] }),
-      makeCard({ _id: "2", type: "image", visualStyles: ["3d"] }),
+      makeCard({ id: "1", type: "image", visualStyles: ["hand-drawn"] }),
+      makeCard({ id: "2", type: "image", visualStyles: ["3d"] }),
     ];
 
     expect(
       filterLocalCards(cards, { styleFilters: ["lineart"] }).map(
-        (card): string => card._id
+        (card): string => card.id
       )
     ).toEqual(["1"]);
     expect(
       filterLocalCards(cards, { styleFilters: ["3D"] }).map(
-        (card): string => card._id
+        (card): string => card.id
       )
     ).toEqual(["2"]);
   });
@@ -376,7 +371,7 @@ describe("shared search helpers", () => {
   it("filters by normalized hue and hex on image, palette and video cards", () => {
     const cards = [
       makeCard({
-        _id: "1",
+        id: "1",
         type: "image",
         colorHues: ["purple"],
         colorHexes: ["#663399"],
@@ -384,7 +379,7 @@ describe("shared search helpers", () => {
         updatedAt: 3,
       }),
       makeCard({
-        _id: "2",
+        id: "2",
         type: "palette",
         colorHues: ["purple"],
         colorHexes: ["#663399"],
@@ -392,7 +387,7 @@ describe("shared search helpers", () => {
         updatedAt: 2,
       }),
       makeCard({
-        _id: "3",
+        id: "3",
         type: "text",
         colorHues: ["purple"],
         colorHexes: ["#663399"],
@@ -400,7 +395,7 @@ describe("shared search helpers", () => {
         updatedAt: 1,
       }),
       makeCard({
-        _id: "4",
+        id: "4",
         type: "video",
         colorHues: ["purple"],
         colorHexes: ["#663399"],
@@ -413,20 +408,20 @@ describe("shared search helpers", () => {
       hueFilters: ["violet"],
       hexFilters: ["663399"],
     });
-    expect(results.map((card): string => card._id)).toEqual(["1", "2", "4"]);
+    expect(results.map((card): string => card.id)).toEqual(["1", "2", "4"]);
   });
 
   it("combines type, tag, and trash filters without leaking active cards", () => {
     const cards = [
       makeCard({
-        _id: "active-link",
+        id: "active-link",
         type: "link",
         tags: ["prod"],
         createdAt: 3,
         updatedAt: 3,
       }),
       makeCard({
-        _id: "trashed-link",
+        id: "trashed-link",
         type: "link",
         tags: ["prod"],
         isDeleted: true,
@@ -434,7 +429,7 @@ describe("shared search helpers", () => {
         updatedAt: 2,
       }),
       makeCard({
-        _id: "trashed-text",
+        id: "trashed-text",
         type: "text",
         tags: ["prod"],
         isDeleted: true,
@@ -448,48 +443,48 @@ describe("shared search helpers", () => {
       searchTerms: "prod",
       showTrashOnly: true,
     });
-    expect(results.map((card): string => card._id)).toEqual(["trashed-link"]);
+    expect(results.map((card): string => card.id)).toEqual(["trashed-link"]);
   });
 
   it("updates local cache by id+updatedAt and enforces max size", () => {
     const current = [
       makeCard({
-        _id: "1",
+        id: "1",
         createdAt: 3,
         updatedAt: 3,
       }),
       makeCard({
-        _id: "2",
+        id: "2",
         createdAt: 2,
         updatedAt: 2,
       }),
     ];
     const incoming = [
       makeCard({
-        _id: "2",
+        id: "2",
         createdAt: 2,
         updatedAt: 4,
       }),
       makeCard({
-        _id: "3",
+        id: "3",
         createdAt: 1,
         updatedAt: 1,
       }),
     ];
 
     const next = mergeCardsIntoLocalSearchCache(current, incoming, 2);
-    expect(next.map((card): string => card._id)).toEqual(["1", "2"]);
-    expect(next.find((card) => card._id === "2")?.updatedAt).toBe(4);
+    expect(next.map((card): string => card.id)).toEqual(["1", "2"]);
+    expect(next.find((card) => card.id === "2")?.updatedAt).toBe(4);
   });
 
   it("drops cached cards that the same remote query stopped returning", () => {
     const cache = [
-      makeCard({ _id: "kept", content: "design" }),
-      makeCard({ _id: "deleted", content: "design" }),
-      makeCard({ _id: "other-query", content: "design" }),
+      makeCard({ id: "kept", content: "design" }),
+      makeCard({ id: "deleted", content: "design" }),
+      makeCard({ id: "other-query", content: "design" }),
     ];
     const previousRemoteIds = new Set(["kept", "deleted"]);
-    const nextRemote = [makeCard({ _id: "kept", content: "design" })];
+    const nextRemote = [makeCard({ id: "kept", content: "design" })];
 
     const next = pruneCardsMissingFromRemote(
       cache,
@@ -497,22 +492,22 @@ describe("shared search helpers", () => {
       nextRemote
     );
 
-    expect(next.map((card): string => card._id)).toEqual([
+    expect(next.map((card): string => card.id)).toEqual([
       "kept",
       "other-query",
     ]);
     expect(
       filterLocalCards(next, { searchTerms: "design" }).map(
-        (card): string => card._id
+        (card): string => card.id
       )
     ).not.toContain("deleted");
   });
 
   it("keeps the cache untouched when no remote card went missing", () => {
-    const cache = [makeCard({ _id: "a" }), makeCard({ _id: "b" })];
+    const cache = [makeCard({ id: "a" }), makeCard({ id: "b" })];
     const next = pruneCardsMissingFromRemote(cache, new Set(["a"]), [
-      makeCard({ _id: "a" }),
-      makeCard({ _id: "c" }),
+      makeCard({ id: "a" }),
+      makeCard({ id: "c" }),
     ]);
     expect(next).toBe(cache);
   });
@@ -521,7 +516,7 @@ describe("shared search helpers", () => {
 describe("filterLocalCards qualifiers", () => {
   const cards = [
     makeCard({
-      _id: "repo",
+      id: "repo",
       type: "link",
       content: "Design system repo",
       url: "https://www.github.com/acme/ds",
@@ -529,7 +524,7 @@ describe("filterLocalCards qualifiers", () => {
       createdAt: 4,
     }),
     makeCard({
-      _id: "fav",
+      id: "fav",
       type: "link",
       content: "System design blog",
       url: "https://blog.example.com",
@@ -538,13 +533,13 @@ describe("filterLocalCards qualifiers", () => {
       createdAt: 3,
     }),
     makeCard({
-      _id: "note",
+      id: "note",
       content: "design system notes",
       tags: ["design"],
       createdAt: 2,
     }),
     makeCard({
-      _id: "archived",
+      id: "archived",
       type: "link",
       content: "Old repo",
       url: "https://github.com/old",
@@ -554,7 +549,7 @@ describe("filterLocalCards qualifiers", () => {
   ];
   const ids = (searchTerms: string, showTrashOnly = false) =>
     filterLocalCards([...cards], { searchTerms, showTrashOnly }).map(
-      (card): string => card._id
+      (card): string => card.id
     );
 
   it.each([
@@ -574,24 +569,18 @@ describe("filterLocalCards qualifiers", () => {
 
 describe("filterLocalCards price:", () => {
   const priced = (
-    _id: string,
+    id: string,
     price: { amount: number; currency?: string } | undefined,
     createdAt: number,
     overrides: CardOverrides = {}
   ) =>
     makeCard({
-      _id,
+      id,
       type: "link",
-      content: `${_id} lamp`,
-      url: `https://shop.example/${_id}`,
-      metadata: {
-        linkCategory: {
-          category: "product",
-          fetchedAt: 1,
-          sourceUrl: `https://shop.example/${_id}`,
-          ...(price ? { price } : {}),
-        },
-      } as Doc<"cards">["metadata"],
+      content: `${id} lamp`,
+      url: `https://shop.example/${id}`,
+      linkCategory: "product",
+      linkPrice: price ? { amount: price.amount } : null,
       createdAt,
       ...overrides,
     });
@@ -605,7 +594,7 @@ describe("filterLocalCards price:", () => {
   ];
   const ids = (searchTerms: string) =>
     filterLocalCards([...cards], { searchTerms }).map(
-      (card): string => card._id
+      (card): string => card.id
     );
 
   it.each([
@@ -626,27 +615,17 @@ describe("filterLocalCards price:", () => {
 
 describe("filterLocalCards is:done and is:todo", () => {
   const link = (
-    _id: string,
+    id: string,
     category: string | undefined,
     createdAt: number,
     overrides: CardOverrides = {}
   ) =>
     makeCard({
-      _id,
+      id,
       type: "link",
-      content: `${_id} link`,
-      url: `https://example.com/${_id}`,
-      ...(category
-        ? {
-            metadata: {
-              linkCategory: {
-                category,
-                fetchedAt: 1,
-                sourceUrl: `https://example.com/${_id}`,
-              },
-            } as Doc<"cards">["metadata"],
-          }
-        : {}),
+      content: `${id} link`,
+      url: `https://example.com/${id}`,
+      linkCategory: category ?? null,
       createdAt,
       ...overrides,
     });
@@ -658,7 +637,7 @@ describe("filterLocalCards is:done and is:todo", () => {
     link("pending", undefined, 3),
     link("archived-done", "book", 2, { completedAt: 1, isArchived: true }),
     makeCard({
-      _id: "note",
+      id: "note",
       content: "note link",
       completedAt: 1,
       createdAt: 1,
@@ -666,7 +645,7 @@ describe("filterLocalCards is:done and is:todo", () => {
   ];
   const ids = (searchTerms: string, showArchivedOnly = false) =>
     filterLocalCards([...cards], { searchTerms, showArchivedOnly }).map(
-      (card): string => card._id
+      (card): string => card.id
     );
 
   it.each([
@@ -687,22 +666,22 @@ describe("filterLocalCards is:done and is:todo", () => {
 describe("filterLocalCards textMatchedByServer", () => {
   it("keeps cards the server matched by text the client lacks; other filters still apply", () => {
     const pdf = makeCard({
-      _id: "pdf",
+      id: "pdf",
       type: "document",
       content: "supplier-review.pdf",
-      hasExtractedText: true,
+      hasFileText: true,
       createdAt: 2,
     });
     const archived = makeCard({
-      _id: "archived",
+      id: "archived",
       type: "document",
       content: "old.pdf",
-      hasExtractedText: true,
+      hasFileText: true,
       isArchived: true,
       createdAt: 1,
     });
-    const ids = (cards: Doc<"cards">[]) =>
-      cards.map((card): string => card._id);
+    const ids = (cards: LocalSearchCard[]) =>
+      cards.map((card): string => card.id);
     expect(
       ids(filterLocalCards([pdf, archived], { searchTerms: "kestrel" }))
     ).toEqual([]);
@@ -726,41 +705,41 @@ describe("filterLocalCards textMatchedByServer", () => {
 
   it("keeps a card the server matched by meaning, without its words", () => {
     const armchair = {
-      ...makeCard({ _id: "armchair", content: "Armchair by a window" }),
+      ...makeCard({ id: "armchair", content: "Armchair by a window" }),
       matchedByMeaning: true as const,
     };
     const ids = (textMatchedByServer: boolean) =>
       filterLocalCards([armchair], {
         searchTerms: "cozy reading nook",
         textMatchedByServer,
-      }).map((card): string => card._id);
+      }).map((card): string => card.id);
     expect(ids(true)).toEqual(["armchair"]);
     expect(ids(false)).toEqual([]);
   });
 
   it("keeps a card whose transcript the list left out", () => {
     const episode = makeCard({
-      _id: "episode",
+      id: "episode",
       type: "audio",
-      aiTranscriptCharCount: 4000,
+      hasTranscript: true,
     });
     const ids = (textMatchedByServer: boolean) =>
       filterLocalCards([episode], {
         searchTerms: "hermit crab",
         textMatchedByServer,
-      }).map((card): string => card._id);
+      }).map((card): string => card.id);
     expect(ids(true)).toEqual(["episode"]);
     expect(ids(false)).toEqual([]);
   });
 
   it("keeps a card whose image text the list left out, for words and text:", () => {
     const receipt = {
-      ...makeCard({ _id: "receipt", type: "image" }),
+      ...makeCard({ id: "receipt", type: "image" }),
       hasOcrText: true as const,
     };
     const ids = (searchTerms: string, textMatchedByServer: boolean) =>
       filterLocalCards([receipt], { searchTerms, textMatchedByServer }).map(
-        (card): string => card._id
+        (card): string => card.id
       );
     expect(ids("invoice", true)).toEqual(["receipt"]);
     expect(ids('text:"invoice 4411"', true)).toEqual(["receipt"]);
@@ -769,31 +748,31 @@ describe("filterLocalCards textMatchedByServer", () => {
   });
 
   it("still checks every word on cards without file text", () => {
-    const note = makeCard({ _id: "note", content: "matrix-17" });
+    const note = makeCard({ id: "note", content: "matrix-17" });
     expect(
       filterLocalCards([note], {
         searchTerms: "matrix-17-missing",
         textMatchedByServer: true,
-      }).map((card): string => card._id)
+      }).map((card): string => card.id)
     ).toEqual([]);
   });
 });
 
 describe("filterLocalCards hidden cards", () => {
   const cards = [
-    makeCard({ _id: "shown", content: "beach", tags: ["trip"] }),
+    makeCard({ id: "shown", content: "beach", tags: ["trip"] }),
     makeCard({
-      _id: "flagged",
+      id: "flagged",
       content: "beach",
       tags: ["Secret"],
       isHidden: true,
     }),
-    makeCard({ _id: "unflagged", content: "beach", tags: [" HIDDEN "] }),
-    makeCard({ _id: "ai-only", content: "beach", aiTags: ["hidden"] }),
+    makeCard({ id: "unflagged", content: "beach", tags: [" HIDDEN "] }),
+    makeCard({ id: "ai-only", content: "beach", aiTags: ["hidden"] }),
   ];
   const ids = (filters: Parameters<typeof filterLocalCards>[1]) =>
     filterLocalCards(cards, filters)
-      .map((card) => String(card._id))
+      .map((card) => String(card.id))
       .sort();
 
   it("drops them from instant results", () => {
@@ -813,40 +792,40 @@ describe("filterLocalCards hidden cards", () => {
 
   describe("search operators", () => {
     const cards = [
-      makeCard({ _id: "design", content: "Design system", tags: ["inspo"] }),
-      makeCard({ _id: "figma", content: "Design in Figma", tags: ["inspo"] }),
+      makeCard({ id: "design", content: "Design system", tags: ["inspo"] }),
+      makeCard({ id: "figma", content: "Design in Figma", tags: ["inspo"] }),
       makeCard({
-        _id: "image",
+        id: "image",
         content: "Moodboard",
         tags: ["inspo"],
         type: "image",
       }),
-      makeCard({ _id: "fonts", content: "Inter", tags: ["Fonts"] }),
-      makeCard({ _id: "type", content: "Serif", tags: ["type"] }),
+      makeCard({ id: "fonts", content: "Inter", tags: ["Fonts"] }),
+      makeCard({ id: "type", content: "Serif", tags: ["type"] }),
       makeCard({
-        _id: "github",
+        id: "github",
         content: "Repo",
         type: "link",
         url: "https://github.com/teak",
       }),
       makeCard({
-        _id: "gitlab",
+        id: "gitlab",
         content: "Repo",
         type: "link",
         url: "https://www.gitlab.com/teak",
       }),
       makeCard({
-        _id: "github-archived",
+        id: "github-archived",
         content: "Old repo",
         isArchived: true,
         type: "link",
         url: "https://github.com/old",
       }),
-      makeCard({ _id: "hidden", content: "Diary", tags: ["hidden", "type"] }),
+      makeCard({ id: "hidden", content: "Diary", tags: ["hidden", "type"] }),
     ];
     const ids = (searchTerms: string, filters = {}) =>
       filterLocalCards(cards, { searchTerms, ...filters })
-        .map((card): string => card._id)
+        .map((card): string => card.id)
         .sort();
 
     it.each([
@@ -880,14 +859,14 @@ describe("filterLocalCards hidden cards", () => {
 
     it("a cached card without its full text waits for the server on words", () => {
       const pdf = makeCard({
-        _id: "pdf",
+        id: "pdf",
         content: "Quarterly report",
-        hasExtractedText: true,
+        hasFileText: true,
       });
-      const note = makeCard({ _id: "note", content: "Team lunch" });
+      const note = makeCard({ id: "note", content: "Team lunch" });
       const ids = (searchTerms: string, filters = {}) =>
         filterLocalCards([pdf, note], { searchTerms, ...filters }).map(
-          (card): string => card._id
+          (card): string => card.id
         );
       expect(ids("-confidential")).toEqual(["note"]);
       expect(ids("-tag:old")).toEqual(["pdf", "note"]);
@@ -900,13 +879,13 @@ describe("filterLocalCards hidden cards", () => {
 
     it("a cached image without its text waits for the server on text:", () => {
       const scan = {
-        ...makeCard({ _id: "scan", content: "Scanned memo", type: "image" }),
+        ...makeCard({ id: "scan", content: "Scanned memo", type: "image" }),
         hasOcrText: true as const,
       };
-      const note = makeCard({ _id: "note", content: "Team lunch" });
+      const note = makeCard({ id: "note", content: "Team lunch" });
       const ids = (searchTerms: string) =>
         filterLocalCards([scan, note], { searchTerms }).map(
-          (card): string => card._id
+          (card): string => card.id
         );
       expect(ids("-text:confidential")).toEqual(["note"]);
       expect(ids("-tag:old")).toEqual(["scan", "note"]);
@@ -914,12 +893,12 @@ describe("filterLocalCards hidden cards", () => {
 
     it("a card link reads as its title, as on the server", () => {
       const linked = makeCard({
-        _id: "linked",
+        id: "linked",
         content: "See [[Plan|teak:abcdefghijklmnop]] first",
       });
       const ids = (searchTerms: string) =>
         filterLocalCards([linked], { searchTerms }).map(
-          (match): string => match._id
+          (match): string => match.id
         );
       expect(ids("-teak")).toEqual(["linked"]);
       expect(ids("-abcdefghijklmnop")).toEqual(["linked"]);
@@ -929,14 +908,14 @@ describe("filterLocalCards hidden cards", () => {
 
     it("a phrase in an expression never spans two fields", () => {
       const card = makeCard({
-        _id: "split",
+        id: "split",
         content: "secret",
         notes: "project",
       });
-      const whole = makeCard({ _id: "whole", content: "secret project" });
+      const whole = makeCard({ id: "whole", content: "secret project" });
       const ids = (searchTerms: string) =>
         filterLocalCards([card, whole], { searchTerms }).map(
-          (match): string => match._id
+          (match): string => match.id
         );
       expect(ids('"secret project" OR tag:keep')).toEqual(["whole"]);
       expect(ids('-"secret project"')).toEqual(["split"]);

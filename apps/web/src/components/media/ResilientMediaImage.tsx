@@ -17,7 +17,6 @@ interface ResilientMediaImageProps
   /** Called with the URL that failed once no retry is left. */
   onPermanentError?: (failedUrl: string) => void;
   src: string;
-  storageKey?: string;
 }
 
 export function ResilientMediaImage({
@@ -29,11 +28,10 @@ export function ResilientMediaImage({
   onPermanentError,
   src,
   srcSet,
-  storageKey,
   width = 512,
   ...imageProps
 }: ResilientMediaImageProps) {
-  const media = useMediaUrlRecovery({ cardId, src, srcSet, storageKey });
+  const media = useMediaUrlRecovery({ cardId, src, srcSet });
   // The source that couldn't load, so a new one gets its own try.
   const source = `${src} ${srcSet ?? ""}`;
   const [failedSource, setFailedSource] = useState<string | null>(null);

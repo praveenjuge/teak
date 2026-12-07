@@ -12,14 +12,13 @@ const { CardMetadataPanel } = await import("../CardMetadataPanel");
 
 const textCard = (extra: Partial<ClientCard> = {}) =>
   ({
-    _id: "card_1",
-    _creationTime: 0,
+    aiTags: [],
+    id: "card_1",
     content: "A line worth keeping",
     createdAt: 0,
     tags: [],
     type: "text",
     updatedAt: 0,
-    userId: "user_1",
     ...extra,
   }) as unknown as ClientCard;
 

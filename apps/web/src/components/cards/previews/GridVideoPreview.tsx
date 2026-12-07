@@ -13,11 +13,8 @@ interface GridVideoPreviewProps {
   isGif?: boolean;
   isPriority?: boolean;
   scrub?: ScrubMetadata;
-  scrubKey?: string;
   scrubUrl?: string;
-  thumbnailKey?: string;
   thumbnailUrl?: string;
-  videoKey?: string;
   videoUrl?: string;
   width?: number;
 }
@@ -78,9 +75,7 @@ function ScrubPreview({
   durationLabel,
   isPriority,
   scrub,
-  scrubKey,
   scrubUrl,
-  thumbnailKey,
   thumbnailUrl,
 }: {
   aspectRatio: number;
@@ -88,9 +83,7 @@ function ScrubPreview({
   durationLabel?: string;
   isPriority?: boolean;
   scrub: ScrubMetadata;
-  scrubKey?: string;
   scrubUrl: string;
-  thumbnailKey?: string;
   thumbnailUrl?: string;
 }) {
   const t = useTranslations("cards.previews");
@@ -141,7 +134,6 @@ function ScrubPreview({
           fetchPriority={isPriority ? "high" : undefined}
           loading={isPriority ? "eager" : "lazy"}
           src={thumbnailUrl}
-          storageKey={thumbnailKey}
           style={{ objectFit: "cover" }}
         />
       ) : null}
@@ -155,7 +147,6 @@ function ScrubPreview({
           draggable={false}
           onLoad={() => setIsSpriteLoaded(true)}
           src={scrubUrl}
-          storageKey={scrubKey}
           style={scrubSpriteStyle(frame, scrub, aspectRatio)}
         />
       ) : null}
@@ -178,14 +169,12 @@ function HoverVideoPreview({
   cardId,
   durationLabel,
   isPriority,
-  thumbnailKey,
   thumbnailUrl,
   videoUrl,
 }: {
   aspectRatio: number;
   cardId?: string;
   isPriority?: boolean;
-  thumbnailKey?: string;
   thumbnailUrl?: string;
   videoUrl: string;
   durationLabel?: string;
@@ -262,7 +251,6 @@ function HoverVideoPreview({
             fetchPriority={isPriority ? "high" : undefined}
             loading={isPriority ? "eager" : "lazy"}
             src={thumbnailUrl}
-            storageKey={thumbnailKey}
             style={{ objectFit: "cover" }}
           />
         </div>
@@ -298,11 +286,8 @@ export function GridVideoPreview({
   isGif,
   isPriority,
   scrub,
-  scrubKey,
   scrubUrl,
-  thumbnailKey,
   thumbnailUrl,
-  videoKey,
   videoUrl,
   width,
 }: GridVideoPreviewProps) {
@@ -321,7 +306,6 @@ export function GridVideoPreview({
           height={height ?? 480}
           loading={isPriority ? "eager" : "lazy"}
           src={videoUrl}
-          storageKey={videoKey}
           width={width ?? 640}
         />
       </div>
@@ -336,9 +320,7 @@ export function GridVideoPreview({
         durationLabel={durationLabel}
         isPriority={isPriority}
         scrub={scrub}
-        scrubKey={scrubKey}
         scrubUrl={scrubUrl}
-        thumbnailKey={thumbnailKey}
         thumbnailUrl={thumbnailUrl}
       />
     );
@@ -351,7 +333,6 @@ export function GridVideoPreview({
         cardId={cardId}
         durationLabel={durationLabel}
         isPriority={isPriority}
-        thumbnailKey={thumbnailKey}
         thumbnailUrl={thumbnailUrl}
         videoUrl={videoUrl}
       />
@@ -369,7 +350,6 @@ export function GridVideoPreview({
           fetchPriority={isPriority ? "high" : undefined}
           loading={isPriority ? "eager" : "lazy"}
           src={thumbnailUrl}
-          storageKey={thumbnailKey}
           style={{ objectFit: "cover" }}
         />
         <PlayOverlay durationLabel={durationLabel} />

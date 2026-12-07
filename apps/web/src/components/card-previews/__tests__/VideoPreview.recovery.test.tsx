@@ -38,9 +38,9 @@ const render = async () => {
         <VideoPreview
           card={
             {
-              _id: "card_video",
-              fileKey: "cards/clip.mp4",
-              fileMetadata: { fileName: "clip.mp4", mimeType: "video/mp4" },
+              fileName: "clip.mp4",
+              id: "card_video",
+              mimeType: "video/mp4",
               fileUrl: "https://files.teakvault.com/cards/clip.mp4",
               type: "video",
             } as never

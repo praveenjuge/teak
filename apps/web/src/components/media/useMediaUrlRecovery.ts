@@ -1,8 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import {
   appendMediaRetryParam,
   canRetryMedia,
@@ -23,47 +21,48 @@ export function useMediaUrlRecovery({
   cardId,
   src,
   srcSet,
-  storageKey,
 }: {
   cardId?: string;
-  src: string | undefined;
+  src: string | null | undefined;
   srcSet?: string;
-  storageKey?: string;
 }) {
   const refreshMediaUrl = useMutation(
-    appMutation(api.cards.refreshCardMediaUrl, { invalidates: "none" })
+    v1Mutation("refreshCardMediaUrl", {
+      invalidates: "none",
+      ordered: false,
+    })
   ).mutateAsync;
-  const [display, setDisplay] = useState({ src, srcSet });
+  const [display, setDisplay] = useState({ src: src ?? undefined, srcSet });
   const retried = useRef<boolean>(false);
   const resumeAt = useRef<{ playing: boolean; time: number } | null>(null);
 
   useEffect(() => {
-    setDisplay({ src, srcSet });
+    setDisplay({ src: src ?? undefined, srcSet });
     retried.current = false;
   }, [src, srcSet]);
 
   const retry = useCallback(
     async (failedUrl: string) => {
-      if (
-        retried.current ||
-        !(cardId && storageKey && canRetryMedia(failedUrl))
-      ) {
+      if (retried.current || !(cardId && canRetryMedia(failedUrl))) {
         return false;
       }
       retried.current = true;
       try {
+        const rendition = getMediaRenditionFromUrl(failedUrl);
         const { url } = await refreshMediaUrl({
-          cardId: cardId as Id<"cards">,
-          key: storageKey,
-          rendition: getMediaRenditionFromUrl(failedUrl),
+          params: { cardId },
+          body: { url: failedUrl, ...(rendition ? { rendition } : {}) },
         });
+        if (!url) {
+          return false;
+        }
         setDisplay({ src: appendMediaRetryParam(url), srcSet: undefined });
         return true;
       } catch {
         return false;
       }
     },
-    [cardId, refreshMediaUrl, storageKey]
+    [cardId, refreshMediaUrl]
   );
 
   const onError = useCallback(

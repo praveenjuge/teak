@@ -1,12 +1,10 @@
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import type { Id } from "@teak/shared/model";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { callAppFunction } from "@/lib/appApi";
-import type { ClientCard } from "@/lib/cardTypes";
+import { callV1 } from "@/lib/appApi";
+import { type ClientCard, isFileCardType } from "@/lib/cardTypes";
 import { openCardLink } from "@/lib/openCardLink";
 import { useUpdateCardField } from "./useCardMutations";
 import { useWarnBeforeUnload } from "./useWarnBeforeUnload";
@@ -35,7 +33,7 @@ const isBlankRequiredField = (field: TextField, value: string) =>
   (field === "metadataTitle" || field === "content") && !value.trim();
 
 export function getUnsavedUpdates(
-  card: Partial<Record<TextField, string | undefined>>,
+  card: Partial<Record<TextField, string | null | undefined>>,
   pending: PendingChanges,
   saved: PendingChanges
 ): { field: TextField; value: string }[] {
@@ -129,7 +127,7 @@ export function useCardModal(
       for (const { field, value } of updates) {
         setSavesInFlight((count) => count + 1);
         updateCardField({
-          cardId: leftCardId as Id<"cards">,
+          cardId: leftCardId as string,
           field,
           value,
         })
@@ -182,7 +180,7 @@ export function useCardModal(
       try {
         for (const { field, value } of updates) {
           await updateCardField({
-            cardId: cardId as Id<"cards">,
+            cardId: cardId as string,
             field,
             value,
           });
@@ -253,10 +251,13 @@ export function useCardModal(
     }
   }, [card, onOpenLink, t]);
 
-  const hasFileObject = Boolean(card?.fileKey);
+  // A saved file card names its file; one still uploading has none yet.
+  const hasFileObject = Boolean(
+    card && isFileCardType(card.type) && card.fileName
+  );
 
   const downloadFile = useCallback(async () => {
-    if (!(hasFileObject && card?.fileMetadata?.fileName && cardId)) {
+    if (!(hasFileObject && card?.fileName && cardId)) {
       return;
     }
 
@@ -265,8 +266,8 @@ export function useCardModal(
       // The signed URL asks the files host for `attachment` under the file's
       // name, so the browser streams it to disk instead of this page holding
       // the whole file in memory first.
-      const downloadUrl = await callAppFunction(api.cards.getFileDownloadUrl, {
-        cardId: cardId as Id<"cards">,
+      const { url: downloadUrl } = await callV1("getCardFileUrl", {
+        params: { cardId },
       });
       if (!downloadUrl) {
         throw new Error("This file isn't available to download");
@@ -283,7 +284,7 @@ export function useCardModal(
     } finally {
       setIsDownloading(false);
     }
-  }, [hasFileObject, card?.fileMetadata?.fileName, cardId, t]);
+  }, [hasFileObject, card?.fileName, cardId, t]);
 
   let saveState: CardSaveState = "idle";
   if (isSaving) {
@@ -299,7 +300,7 @@ export function useCardModal(
   const getCurrentValue = useCallback(
     (field: TextField) =>
       pendingChanges[field] === undefined
-        ? card?.[field]
+        ? (card?.[field] ?? undefined)
         : pendingChanges[field],
     [card, pendingChanges]
   );

@@ -98,8 +98,9 @@ describe("Markdown editor: drafts and saving", {
     const original = generateTestContent("Retry");
     const id = await library.create(original);
     let failed = false;
-    await browser.route(/\/app\/cards\/updateCardField$/, async (route) => {
-      if (failed) {
+    // The dialog saves its text with `PATCH /v1/cards/:cardId`.
+    await browser.route(/\/v1\/cards\/[^/?]+$/, async (route) => {
+      if (failed || route.request.method !== "PATCH") {
         await route.fallback();
         return;
       }
@@ -144,26 +145,24 @@ describe("Markdown editor: drafts and saving", {
     // then on the account has no card left.
     let held: (() => void) | undefined;
     let refused = false;
-    await browser.route(
-      /\/app\/cards\/createCardWithOutcome$/,
-      async (route) => {
-        await new Promise<void>((resolve) => {
-          held = resolve;
-        });
-        refused = true;
-        await route.fulfill({
-          status: 409,
-          json: {
-            code: "CARD_LIMIT_REACHED",
-            error: "Editor test card limit",
-            data: {
-              code: "CARD_LIMIT_REACHED",
-              message: "Editor test card limit",
-            },
-          },
-        });
+    // The composer saves with `POST /v1/cards`.
+    await browser.route(/\/v1\/cards$/, async (route) => {
+      if (route.request.method !== "POST") {
+        await route.fallback();
+        return;
       }
-    );
+      await new Promise<void>((resolve) => {
+        held = resolve;
+      });
+      refused = true;
+      await route.fulfill({
+        status: 409,
+        json: {
+          code: "CARD_LIMIT_REACHED",
+          error: "Editor test card limit",
+        },
+      });
+    });
     await browser.route(
       /\/app\/auth\/getCardCreationStatus$/,
       async (route) => {

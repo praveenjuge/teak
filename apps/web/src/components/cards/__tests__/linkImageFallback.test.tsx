@@ -22,17 +22,11 @@ const { LinkCardBody } = await import("../LinkCardBody");
 const IMAGE = "https://files.teakvault.com/cards/og.jpg";
 const SCREENSHOT = "https://files.teakvault.com/cards/screenshot.jpg";
 const card = {
-  _id: "card_1",
+  id: "card_1",
   content: "",
   linkPreviewImageUrl: IMAGE,
-  metadata: {
-    linkPreview: {
-      imageStorageKey: "cards/og.jpg",
-      screenshotStorageKey: "cards/screenshot.jpg",
-      status: "success",
-      title: "A story",
-    },
-  },
+  linkPreviewStatus: "success",
+  linkPreviewTitle: "A story",
   screenshotUrl: SCREENSHOT,
   type: "link",
   url: "https://example.com/story",

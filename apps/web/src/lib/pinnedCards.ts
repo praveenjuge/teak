@@ -1,4 +1,3 @@
-import type { Doc } from "@teak/shared/model";
 import { PIN_ERROR_CODES } from "@teak/shared/pins";
 import type { CardsSearchQueryArgs } from "./cardsSearchState";
 import type { LibraryView } from "./libraryViews";
@@ -54,34 +53,33 @@ export const gridCardsQueryArgs = <Args extends CardsSearchQueryArgs>(
 
 /** A card to pin or unpin: its id and whether it's pinned now. */
 export interface PinTarget {
-  _id: string;
-  pinPosition?: number;
+  id: string;
+  isPinned?: boolean;
 }
 
-export const isPinned = (card: Pick<Doc<"cards">, "pinPosition">): boolean =>
-  card.pinPosition !== undefined;
+export const isPinned = (card: Pick<PinTarget, "isPinned">): boolean =>
+  card.isPinned === true;
 
 /** Pins `card` first, the way the server places a new pin. */
-export function withPinnedFirst<T extends Doc<"cards">>(
+export function withPinnedFirst<T extends PinTarget>(
   pinned: readonly T[],
   card: T
 ): T[] {
-  const first = pinned[0]?.pinPosition;
   return [
-    { ...card, pinPosition: first === undefined ? 0 : first - 1 },
-    ...pinned.filter((candidate) => candidate._id !== card._id),
+    { ...card, isPinned: true },
+    ...pinned.filter((candidate) => candidate.id !== card.id),
   ];
 }
 
-/** The pinned cards in `cardIds`' order, numbered the way the server does. */
-export function inPinOrder<T extends Doc<"cards">>(
+/** The pinned cards in `cardIds`' order. */
+export function inPinOrder<T extends PinTarget>(
   pinned: readonly T[],
   cardIds: readonly string[]
 ): T[] {
-  const byId = new Map(pinned.map((card) => [card._id as string, card]));
-  return cardIds.flatMap((id, index) => {
+  const byId = new Map(pinned.map((card) => [card.id, card]));
+  return cardIds.flatMap((id) => {
     const card = byId.get(id);
-    return card ? [{ ...card, pinPosition: index }] : [];
+    return card ? [card] : [];
   });
 }
 

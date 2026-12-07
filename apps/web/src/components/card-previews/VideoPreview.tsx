@@ -12,9 +12,8 @@ export function VideoPreview({ card }: VideoPreviewProps) {
   const t = useTranslations("cardPreviews.video");
   // A dialog left open can outlive its signed URL; this asks for a new one.
   const media = useMediaUrlRecovery({
-    cardId: card._id,
+    cardId: card.id,
     src: card.fileUrl,
-    storageKey: card.fileKey,
   });
   const fileUrl = media.src;
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -26,12 +25,11 @@ export function VideoPreview({ card }: VideoPreviewProps) {
   if (isGifCard(card)) {
     return (
       <ResilientMediaImage
-        alt={card.fileMetadata?.fileName || card.content || t("gifAlt")}
-        cardId={card._id}
+        alt={card.fileName || card.content || t("gifAlt")}
+        cardId={card.id}
         className="h-full w-full rounded-xl object-contain"
         height={480}
         src={fileUrl}
-        storageKey={card.fileKey}
         width={640}
       />
     );
@@ -54,7 +52,7 @@ export function VideoPreview({ card }: VideoPreviewProps) {
       <source
         onError={() => void media.onError(videoRef.current)}
         src={fileUrl}
-        type={card.fileMetadata?.mimeType}
+        type={card.mimeType ?? undefined}
       />
       <track kind="captions" />
       {t("unsupported")}

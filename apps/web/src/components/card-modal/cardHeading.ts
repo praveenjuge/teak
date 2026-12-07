@@ -10,12 +10,13 @@ import {
 export type CardHeadingTranslator = TeakTranslator<"cardModal.heading">;
 
 interface HeadingSource {
-  fileMetadata?: { fileName?: string };
-  metadata?: { linkPreview?: { status?: string; title?: string } };
-  metadataTitle?: string;
+  fileName?: string | null;
+  linkPreviewStatus?: string | null;
+  linkPreviewTitle?: string | null;
+  metadataTitle?: string | null;
   metadataTitleEdited?: boolean;
   type?: string;
-  url?: string;
+  url?: string | null;
 }
 
 export function getCardHeading(

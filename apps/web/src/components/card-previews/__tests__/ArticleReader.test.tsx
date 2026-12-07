@@ -12,7 +12,6 @@ const { ArticleReader, articleReaderState } = await import("../ArticleReader");
 const { requestFileTextPreview } = await import("../fileTextPreviewCache");
 
 const TEXT_KEY = "users/u/cards/card_1/article-text/a.md";
-const IMAGE_KEY = "users/u/cards/card_1/article-image/b.webp";
 const IMAGE_URL =
   "https://files.test/users/u/cards/card_1/article-image/b.webp?sig=1";
 
@@ -51,35 +50,29 @@ const seed = async (key: string, markdown: string) => {
 
 const card = (fields: Record<string, unknown> = {}) =>
   ({
-    _creationTime: 0,
-    _id: "card_1",
-    article: {
-      byline: "Ada Writer",
-      extractedAt: 2,
-      imageKeys: [IMAGE_KEY],
-      lang: "en",
-      readingMinutes: 8,
-      status: "ready",
-      textKey: TEXT_KEY,
-      title: "Gardens in spring",
-      wordCount: 1800,
-    },
-    articleImageUrls: [IMAGE_URL],
-    articleUrl: "https://files.test/article.md",
-    content: "https://www.example.com/gardens",
-    createdAt: Date.UTC(2026, 9, 19, 12),
-    pageArchive: {
+    aiTags: [],
+    archive: {
       bytes: 1,
       capturedAt: Date.UTC(2026, 9, 19, 12),
       kind: "full",
-      source: "server",
-      sourceUrl: "https://www.example.com/gardens",
-      storageKey: "users/u/cards/card_1/page-archive/r1-archive.html",
     },
+    article: {
+      byline: "Ada Writer",
+      extractedAt: 2,
+      imageUrls: [IMAGE_URL],
+      key: TEXT_KEY,
+      lang: "en",
+      readingMinutes: 8,
+      textUrl: "https://files.test/article.md",
+      title: "Gardens in spring",
+      wordCount: 1800,
+    },
+    id: "card_1",
+    content: "https://www.example.com/gardens",
+    createdAt: Date.UTC(2026, 9, 19, 12),
     type: "link",
     updatedAt: 0,
     url: "https://www.example.com/gardens",
-    userId: "u",
     ...fields,
   }) as never;
 
@@ -121,11 +114,11 @@ describe("ArticleReader", () => {
 
 describe("articleReaderState", () => {
   test.each([
-    [{ article: { status: "ready" } }, "ready"],
+    [{ article: { readingMinutes: 1, wordCount: 100 } }, "ready"],
     [{ processingStatus: { article: { status: "pending" } } }, "preparing"],
     [{ processingStatus: { article: { status: "in_progress" } } }, "preparing"],
     [{ processingStatus: { article: { status: "failed" } } }, "failed"],
-    [{ article: { status: "none" } }, "none"],
+    [{ article: null }, "none"],
     [{ processingStatus: { article: { status: "completed" } } }, "none"],
     [{}, "none"],
   ])("%o is %s", (fields, kind) => {
@@ -137,7 +130,7 @@ describe("articleReaderState", () => {
   test("only links have a Read tab", () => {
     expect(
       articleReaderState({
-        article: { status: "ready" },
+        article: { readingMinutes: 1, wordCount: 100 },
         type: "document",
       } as never).kind
     ).toBe("none");

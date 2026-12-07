@@ -15,10 +15,10 @@ const TALL_IMAGE_RATIO = 1.5;
  * description of it, then its file name. "Image" only when there is none.
  */
 export const imageAltText = (
-  card: Pick<ClientCard, "aiSummary" | "content" | "fileMetadata">,
+  card: Pick<ClientCard, "aiSummary" | "content" | "fileName">,
   fallback: string
 ): string =>
-  [card.content, card.aiSummary, card.fileMetadata?.fileName]
+  [card.content, card.aiSummary, card.fileName]
     .map((value) => value?.trim())
     .find(Boolean) ?? fallback;
 
@@ -42,8 +42,8 @@ export function ImagePreview({ card }: ImagePreviewProps) {
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const imageAlt = imageAltText(card, t("alt"));
   const fileUrl = card.detailUrl ?? card.thumbnailUrl ?? card.fileUrl;
-  const imageWidth = card.fileMetadata?.width;
-  const imageHeight = card.fileMetadata?.height;
+  const imageWidth = card.fileWidth;
+  const imageHeight = card.fileHeight;
   const isTallImage =
     typeof imageWidth === "number" &&
     typeof imageHeight === "number" &&
@@ -52,7 +52,7 @@ export function ImagePreview({ card }: ImagePreviewProps) {
 
   const unavailable = (
     <p className="text-muted-foreground text-sm">
-      {card.fileMetadata?.fileName || t("unavailable")}
+      {card.fileName || t("unavailable")}
     </p>
   );
   if (!fileUrl) {
@@ -60,12 +60,11 @@ export function ImagePreview({ card }: ImagePreviewProps) {
   }
   // A dialog left open can outlive its signed URL; this asks for a new one.
   const recovery = {
-    cardId: card._id,
+    cardId: card.id,
     fallback: unavailable,
     onLoad: () => setLoadedUrl(fileUrl),
     // A load that failed for good is over too: the fallback shows instead.
     onPermanentError: () => setLoadedUrl(fileUrl),
-    storageKey: card.fileKey,
   };
   const loading = loadedUrl !== fileUrl;
 
@@ -79,9 +78,9 @@ export function ImagePreview({ card }: ImagePreviewProps) {
           className="relative block h-auto w-full rounded-md object-contain shadow-sm"
           data-fit="width"
           data-loading={loading || undefined}
-          height={imageHeight}
+          height={imageHeight ?? undefined}
           src={fileUrl}
-          width={imageWidth}
+          width={imageWidth ?? undefined}
         />
       </div>
     );
@@ -96,9 +95,9 @@ export function ImagePreview({ card }: ImagePreviewProps) {
         className="relative block h-auto max-h-[60dvh] w-auto max-w-full rounded-md object-contain shadow-sm md:max-h-full"
         data-fit="contain"
         data-loading={loading || undefined}
-        height={imageHeight}
+        height={imageHeight ?? undefined}
         src={fileUrl}
-        width={imageWidth}
+        width={imageWidth ?? undefined}
       />
     </div>
   );

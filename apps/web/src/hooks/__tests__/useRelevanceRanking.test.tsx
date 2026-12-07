@@ -87,8 +87,7 @@ test("holds, then orders by scores that arrive in time", async () => {
   await render({ searchQuery: "lentil soup", sort: "relevance" });
   expect(state).toEqual({ holding: true, useRelevanceScores: false });
   expect(requestRelevanceScores).toHaveBeenCalledWith({
-    searchQuery: "lentil soup",
-    sort: "relevance",
+    body: { q: "lentil soup", sort: "relevance" },
   });
   await answer(() => answers[0]?.resolve("ok"));
   expect(state).toEqual({ holding: false, useRelevanceScores: true });

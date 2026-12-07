@@ -441,6 +441,55 @@ export const v1PageItems = <Item>(
 ): Item[] => data.pages.flatMap((page) => page.items);
 
 /**
+ * Sends one `/v1` write, stopped once it has taken `WRITE_TIMEOUT_MS`, as
+ * every write in call order is.
+ */
+export const sendV1Write = async <Id extends PublicApiOperationId>(
+  operationId: Id,
+  input: V1Input<Id>
+): Promise<V1Result<Id>> => {
+  try {
+    return await callV1(operationId, input, {
+      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      throw new WriteTimeoutError(operationId);
+    }
+    throw error;
+  }
+};
+
+/**
+ * A write that picks its `/v1` call from what it's given, such as a card
+ * edit whose field names the operation, for `useMutation`. It goes out in
+ * call order with every other write (`sendV1Write` in `send`), and
+ * `invalidates` and `optimistic` work as for `v1Mutation`.
+ */
+export const v1Write = <Variables, Result>(
+  name: string,
+  send: (variables: Variables) => Promise<Result>,
+  {
+    invalidates = "all",
+    optimistic,
+  }: {
+    invalidates?: Invalidates;
+    optimistic?: OptimisticUpdate<Variables>;
+  } = {}
+) =>
+  mutationOptions<Result, Error, Variables, (() => void) | undefined>({
+    mutationKey: [APP_QUERY_ROOT, name],
+    mutationFn: send,
+    scope: WRITES_SCOPE,
+    meta: { invalidates },
+    onMutate: optimistic
+      ? (variables, { client }) =>
+          applyOptimistically(client, () => optimistic(client, variables))
+      : undefined,
+    onError: (_error, _variables, undo) => undo?.(),
+  });
+
+/**
  * A `/v1` write, for `useMutation`. Writes go out in call order
  * (`WRITES_SCOPE`), each with `WRITE_TIMEOUT_MS`, unless `ordered` is
  * false: a slow call that changes nothing on screen, such as checking a
@@ -461,21 +510,8 @@ export const v1Mutation = <Id extends PublicApiOperationId>(
 ) =>
   mutationOptions<V1Result<Id>, Error, V1Input<Id>, (() => void) | undefined>({
     mutationKey: [APP_QUERY_ROOT, operationId],
-    mutationFn: async (input) => {
-      if (!ordered) {
-        return await callV1(operationId, input);
-      }
-      try {
-        return await callV1(operationId, input, {
-          signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
-        });
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "TimeoutError") {
-          throw new WriteTimeoutError(operationId);
-        }
-        throw error;
-      }
-    },
+    mutationFn: (input) =>
+      ordered ? sendV1Write(operationId, input) : callV1(operationId, input),
     ...(ordered ? { scope: WRITES_SCOPE } : {}),
     meta: { invalidates },
     onMutate: optimistic

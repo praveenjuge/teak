@@ -3,7 +3,6 @@ import { type CardPinSource, captureEvent } from "@teak/shared/analytics";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { doneActionLabel } from "@teak/shared/linkCategories";
-import type { Doc, Id } from "@teak/shared/model";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
@@ -19,6 +18,7 @@ import {
   UNDO_BULK_ACTION,
 } from "../lib/bulkCardActions";
 import type { CardActionId } from "../lib/cardActions";
+import type { ClientCard } from "../lib/cardTypes";
 import {
   isPinLimitError,
   isPinned,
@@ -43,16 +43,16 @@ export interface BulkActionOptions {
 
 export interface BulkDeleteResult {
   deletedCount: number;
-  failedIds: Id<"cards">[];
+  failedIds: string[];
   requestedCount: number;
 }
 
 type ActionTarget = Pick<
-  Doc<"cards">,
-  "_id" | "isArchived" | "isFavorited" | "pinPosition"
+  ClientCard,
+  "id" | "isArchived" | "isFavorited" | "isPinned"
 >;
 
-type DoneTarget = Pick<Doc<"cards">, "_id" | "completedAt" | "metadata">;
+type DoneTarget = Pick<ClientCard, "id" | "completedAt" | "linkCategory">;
 
 /** Archiving or trashing a card unpins it; their Undo pins it again. */
 const UNPINNING_ACTIONS: ReadonlySet<BulkCardAction> = new Set([
@@ -98,21 +98,17 @@ export function useCardActions() {
     async (before: readonly string[], cardIds: readonly string[]) => {
       const restoring = new Set(cardIds);
       const current = pinnedRef.current
-        ?.map((card) => card._id as string)
+        ?.map((card) => card.id as string)
         .filter((id) => !restoring.has(id));
       try {
         // A new pin goes first, so the last one goes back first.
         for (const cardId of [...cardIds].reverse()) {
           // react-doctor-disable-next-line react-doctor/async-await-in-loop
-          await setCardPinned({ cardId: cardId as Id<"cards">, pinned: true });
+          await setCardPinned({ cardId: cardId as string, pinned: true });
         }
         if (current) {
           await reorderPinnedCards({
-            cardIds: restoredPinOrder(
-              current,
-              before,
-              cardIds
-            ) as Id<"cards">[],
+            cardIds: restoredPinOrder(current, before, cardIds) as string[],
           });
         }
       } catch (error) {
@@ -136,7 +132,7 @@ export function useCardActions() {
       const toastId = nextToastId();
       const total = new Set(cardIds).size;
       const pinsBefore = UNPINNING_ACTIONS.has(action)
-        ? (pinnedRef.current ?? []).map((card) => card._id as string)
+        ? (pinnedRef.current ?? []).map((card) => card.id as string)
         : [];
       if (total > 1 && !options.silent) {
         toast.loading(bulkActionCopy.progress(action, 0, total, t), {
@@ -148,16 +144,15 @@ export function useCardActions() {
         cardIds,
         (chunk) =>
           bulkUpdate({
-            cardIds: chunk as Id<"cards">[],
+            cardIds: chunk as string[],
             action,
             tags: options.tags,
             ...(options.folder
               ? {
-                  folderId: options.folder.folderId as Id<"folders">,
+                  folderId: options.folder.folderId,
                   ...(options.folder.fromFolderId
                     ? {
-                        fromFolderId: options.folder
-                          .fromFolderId as Id<"folders">,
+                        fromFolderId: options.folder.fromFolderId,
                       }
                     : {}),
                 }
@@ -256,18 +251,18 @@ export function useCardActions() {
   /** Deletes cards in Trash forever, with one toast for all. */
   const deleteForever = useCallback(
     async (cardIds: string[]): Promise<BulkDeleteResult> => {
-      const failedIds: Id<"cards">[] = [];
+      const failedIds: string[] = [];
       let deletedCount = 0;
       for (const cardId of cardIds) {
         try {
           // react-doctor-disable-next-line react-doctor/async-await-in-loop
-          await permanentDeleteCard({ id: cardId as Id<"cards"> });
+          await permanentDeleteCard({ id: cardId as string });
           deletedCount += 1;
         } catch (error) {
           captureClientException(error, {
             operation: "card.permanent_delete",
           });
-          failedIds.push(cardId as Id<"cards">);
+          failedIds.push(cardId as string);
         }
       }
       if (deletedCount > 0) {
@@ -287,12 +282,12 @@ export function useCardActions() {
    */
   const togglePin = useCallback(
     async (
-      card: Pick<ActionTarget, "_id" | "pinPosition">,
+      card: Pick<ActionTarget, "id" | "isPinned">,
       source?: CardPinSource
     ) => {
       const pinned = !isPinned(card);
       try {
-        await setCardPinned({ cardId: card._id, pinned });
+        await setCardPinned({ cardId: card.id, pinned });
         if (source) {
           captureEvent("card_pin_toggled", { pinned, source });
         }
@@ -310,11 +305,11 @@ export function useCardActions() {
 
   const setDone = useCallback(
     async (card: DoneTarget, done: boolean, { isUndo = false } = {}) => {
-      const category = card.metadata?.linkCategory?.category;
+      const category = card.linkCategory;
       const verb = doneActionLabel(category);
       try {
         await updateCardField({
-          cardId: card._id,
+          cardId: card.id,
           field: done ? "done" : "undone",
         });
       } catch (error) {
@@ -347,11 +342,11 @@ export function useCardActions() {
     const toggleFavorite = (cards: ActionTarget[]) =>
       runBulk(
         allFavorited(cards) ? "unfavorite" : "favorite",
-        cards.map((card) => card._id),
+        cards.map((card) => card.id),
         { silent: cards.length === 1 }
       );
     const toggleArchive = (card: ActionTarget) =>
-      succeeded(runBulk(card.isArchived ? "unarchive" : "archive", [card._id]));
+      succeeded(runBulk(card.isArchived ? "unarchive" : "archive", [card.id]));
     const moveToTrash = (cardIds: string[]) =>
       succeeded(runBulk("delete", cardIds));
     const restore = (cardIds: string[]) =>
@@ -374,13 +369,13 @@ export function useCardActions() {
         case "archive":
           return toggleArchive(card);
         case "moveToTrash":
-          return moveToTrash([card._id]);
+          return moveToTrash([card.id]);
         case "restore":
-          return restore([card._id]);
+          return restore([card.id]);
         case "deleteForever":
-          return (await deleteForever([card._id])).failedIds.length === 0;
+          return (await deleteForever([card.id])).failedIds.length === 0;
         case "done":
-          await setDone(card, card.completedAt === undefined);
+          await setDone(card, !card.completedAt);
           return true;
         default:
           return id satisfies never;

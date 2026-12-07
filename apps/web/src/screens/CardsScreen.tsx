@@ -8,7 +8,7 @@ import {
   searchOperatorsUsed,
 } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
-import type { Doc, Id } from "@teak/shared/model";
+import type { Id } from "@teak/shared/model";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -38,10 +38,10 @@ import { Button } from "@/components/ui/button";
 import { useCardModalFilterActions } from "@/hooks/useCardModalFilterActions";
 import { useCardsSearchController } from "@/hooks/useCardsSearchController";
 import { useVaultSetup } from "@/hooks/useVaultSetup";
-import { pageItems } from "@/lib/appQueries";
 import type { CardsVisualFilters } from "@/lib/cardsSearchState";
+import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "@/lib/clipFolderName";
-import { cardQueries } from "@/lib/queries/cards";
+import { cardQueries, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
 import {
   LazyConnectedCardModal as ConnectedCardModal,
@@ -104,7 +104,7 @@ type CardsScreenMessage = keyof Messages["screens"]["cards"];
 
 // One empty list, so a screen that syncs state when its cards change doesn't
 // loop while they load.
-const NO_CARDS: Doc<"cards">[] = [];
+const NO_CARDS: ClientCard[] = [];
 
 const EMPTY_VIEW_COPY: Record<
   Exclude<LibraryView, "all">,
@@ -288,7 +288,7 @@ export function CardsScreen({
             ...(queryRetryKey ? { retryKey: queryRetryKey } : {}),
           }
     ),
-    select: pageItems,
+    select: libraryCards,
   });
   const semanticSearch = useSemanticSearch({
     ...queryArgs,
@@ -480,7 +480,7 @@ export function CardsScreen({
 
   const selectedCard = useMemo(
     () =>
-      displayCards.find((card: Doc<"cards">) => card._id === selectedCardId) ??
+      displayCards.find((card: ClientCard) => card.id === selectedCardId) ??
       null,
     [displayCards, selectedCardId]
   );
@@ -489,7 +489,7 @@ export function CardsScreen({
   const neighborIds = useMemo(
     () =>
       [...pinned.strip.cards, ...displayCards]
-        .map((card: Doc<"cards">) => card._id as string)
+        .map((card: ClientCard) => card.id as string)
         .filter((id: string) => !isOptimisticCard(id)),
     [displayCards, pinned.strip.cards]
   );
@@ -534,20 +534,18 @@ export function CardsScreen({
 
   // Adding or removing a tag can take the card out of this list (a hidden
   // tag, a tag filter); read it by id so the dialog never edits a stale list.
-  const liveTagManagementCard: Doc<"cards"> | null | undefined = useQuery(
+  const liveTagManagementCard: ClientCard | null | undefined = useQuery(
     cardQueries.card(
-      tagManagementCardId
-        ? { id: tagManagementCardId as Id<"cards"> }
-        : skipToken
+      tagManagementCardId ? { id: tagManagementCardId as string } : skipToken
     )
   ).data;
   const tagManagementCard = useMemo(
     () =>
-      (liveTagManagementCard?._id === tagManagementCardId
+      (liveTagManagementCard?.id === tagManagementCardId
         ? liveTagManagementCard
         : null) ??
       displayCards.find(
-        (card: Doc<"cards">) => card._id === tagManagementCardId
+        (card: ClientCard) => card.id === tagManagementCardId
       ) ??
       null,
     [displayCards, liveTagManagementCard, tagManagementCardId]
@@ -563,8 +561,8 @@ export function CardsScreen({
   } | null>(null);
   const handleCardClick = useCallback(
     (card: CardWithUrls, origin?: CardOpenOrigin) => {
-      setOpenOrigin(origin ? { cardId: card._id, origin } : null);
-      onOpenCard(card._id);
+      setOpenOrigin(origin ? { cardId: card.id, origin } : null);
+      onOpenCard(card.id);
     },
     [onOpenCard]
   );
@@ -620,11 +618,11 @@ export function CardsScreen({
     onBulkAction: actions.runBulk,
     onCardAction: (
       action: GridCardAction,
-      card: Doc<"cards">,
+      card: ClientCard,
       source: "grid" | "shortcut"
     ) => {
       if (action === "addTags") {
-        setTagManagementCardId(card._id);
+        setTagManagementCardId(card.id);
       } else {
         void actions.run(action, card, source);
       }

@@ -13,7 +13,6 @@ interface GridDocumentPreviewProps {
   height?: number;
   isPriority?: boolean;
   marks?: ReactNode;
-  thumbnailKey?: string;
   thumbnailUrl?: string;
   width?: number;
 }
@@ -29,7 +28,6 @@ export function GridDocumentPreview({
   height,
   isPriority = false,
   marks,
-  thumbnailKey,
 }: GridDocumentPreviewProps) {
   const t = useTranslations("cards.previews");
   return (
@@ -64,7 +62,6 @@ export function GridDocumentPreview({
               fetchPriority={isPriority ? "high" : undefined}
               loading={isPriority ? "eager" : "lazy"}
               src={thumbnailUrl}
-              storageKey={thumbnailKey}
             />
           </div>
         </div>

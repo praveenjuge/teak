@@ -1,14 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
 import { semanticSearchText } from "../lib/cardsSearchState";
 
 // What it stores reaches the screen through the card search it ranks.
 const SEARCH_RESULTS = {
-  invalidates: [[APP_QUERY_ROOT, api.cards.searchCardsPaginated]],
+  invalidates: [[APP_QUERY_ROOT, "listLibraryCards"]],
+  ordered: false,
 };
 
 /**
@@ -35,7 +34,7 @@ export type SemanticSearchOutcome =
 
 export function useSemanticSearch(args: {
   enabled?: boolean;
-  folderId?: Id<"folders">;
+  folderId?: string;
   folderQuery?: string;
   searchQuery?: string;
 }): {
@@ -44,10 +43,7 @@ export function useSemanticSearch(args: {
   retry: () => void;
 } {
   const requestSemanticResults = useMutation(
-    appMutation(
-      api.search.semanticActions.requestSemanticResults,
-      SEARCH_RESULTS
-    )
+    v1Mutation("requestLibraryMeaning", SEARCH_RESULTS)
   ).mutateAsync;
   const { enabled = true, folderId, folderQuery } = args;
   const searchQuery = args.searchQuery ?? "";
@@ -96,9 +92,11 @@ export function useSemanticSearch(args: {
       }
     };
     requestSemanticResults({
-      searchQuery,
-      ...(folderId ? { folderId } : {}),
-      ...(folderQuery === undefined ? {} : { folderQuery }),
+      body: {
+        q: searchQuery,
+        ...(folderId ? { folder: folderId } : {}),
+        ...(folderQuery === undefined ? {} : { folderQuery }),
+      },
     })
       .then(({ outcome }) => answerWith(outcome))
       .catch(() => answerWith("unavailable"));

@@ -232,7 +232,7 @@ export function CardModal({
   const [highlightJump, setHighlightJump] = useState<HighlightJump | null>(
     null
   );
-  const readingCard = stage.view === "read" ? card?._id : undefined;
+  const readingCard = stage.view === "read" ? card?.id : undefined;
   useEffect(() => {
     if (!readingCard) {
       setHighlightJump(null);
@@ -447,7 +447,7 @@ export function CardModal({
       });
     }
   };
-  const canDownload = Boolean(card?.fileKey && isFileCardType(card.type));
+  const canDownload = Boolean(card?.fileName && isFileCardType(card.type));
   // What C and "Copy" copy: the same as the card in a grid (cardCopyKind),
   // with a note's text as it is being edited.
   const copyKind = card ? cardCopyKind(card) : null;
@@ -458,8 +458,8 @@ export function CardModal({
   const canCopy =
     copyKind === "image" ? Boolean(copyImage) : copyableText !== "";
   const canToggleDone = can("done");
-  const isDone = card?.completedAt !== undefined;
-  const doneVerb = doneActionLabel(card?.metadata?.linkCategory?.category);
+  const isDone = Boolean(card?.completedAt);
+  const doneVerb = doneActionLabel(card?.linkCategory);
 
   const toggleFavorite = () => act("favorite");
   const toggleDone = () => act("done");
@@ -910,7 +910,7 @@ export function CardModal({
               "md:data-open:zoom-in-[0.7] md:data-open:duration-200 md:data-open:ease-out"
           )}
           // Back to the card in the grid when it's there to take focus.
-          finalFocus={() => !(card && returnFocus?.(card._id))}
+          finalFocus={() => !(card && returnFocus?.(card.id))}
           initialFocus={contentRef}
           onKeyDown={handleKeyDown}
           overlayClassName={CARD_MODAL_OVERLAY_CLASS}
@@ -993,7 +993,7 @@ export function CardModal({
                                 : null
                             }
                             highlights={isDeleted ? undefined : highlights}
-                            key={card._id}
+                            key={card.id}
                             onRetry={isDeleted ? undefined : onReprocess}
                             retrying={isReprocessing}
                             title={heading.title}
@@ -1005,7 +1005,7 @@ export function CardModal({
                             card={card}
                             cardLinks={guardedCardLinks}
                             getCurrentValue={getCurrentValue}
-                            key={card._id}
+                            key={card.id}
                             paletteColors={paletteColors}
                             saveChanges={() => {
                               void saveChanges();
@@ -1052,7 +1052,7 @@ export function CardModal({
                           ? {
                               busy: imageControl.isBusy,
                               onReplace: () => imageInputRef.current?.click(),
-                              onReset: card.thumbnailOverride
+                              onReset: card.thumbnailOverridden
                                 ? imageControl.reset
                                 : undefined,
                             }
@@ -1152,7 +1152,7 @@ export function CardModal({
 
       {card ? (
         <CardFoldersDialog
-          cardId={card._id}
+          cardId={card.id}
           folderIds={(card.folderIds ?? []) as string[]}
           onOpenChange={setIsFoldersOpen}
           open={isFoldersOpen}
@@ -1161,7 +1161,7 @@ export function CardModal({
 
       {card?.type === "link" && card.url ? (
         <EditLinkDialog
-          card={{ id: card._id, url: card.url }}
+          card={{ id: card.id, url: card.url }}
           onOpenChange={setIsEditLinkOpen}
           open={isEditLinkOpen}
         />

@@ -8,7 +8,7 @@ export function CheckedLinkPreview(
 ) {
   const linkState = useQuery(
     cardQueries.linkCheck({
-      cardId: props.card._id,
+      cardId: props.card.id,
     })
   ).data;
   return <LinkPreview {...props} linkState={linkState} />;

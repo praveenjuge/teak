@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { AppError } from "@teak/shared/appError";
-import type { Doc, Id } from "@teak/shared/model";
 import {
   inPinOrder,
   isPinLimitError,
@@ -10,12 +9,11 @@ import {
   withPinnedFirst,
 } from "../pinnedCards";
 
-const card = (id: string, pinPosition?: number) =>
-  ({
-    _id: id as Id<"cards">,
-    content: id,
-    pinPosition,
-  }) as Doc<"cards">;
+const card = (id: string, isPinned?: boolean) => ({
+  content: id,
+  id,
+  isPinned,
+});
 
 describe("showsPinnedStrip", () => {
   test("shows on the plain library only", () => {
@@ -49,29 +47,25 @@ describe("showsPinnedStrip", () => {
 });
 
 describe("pin order", () => {
-  test("a new pin goes first, before the first pin's place", () => {
-    const pinned = [card("a", -1), card("b", 0)];
+  test("a new pin goes first, marked pinned", () => {
+    const pinned = [card("a", true), card("b", true)];
     const next = withPinnedFirst(pinned, card("c"));
-    expect(next.map((item) => item._id)).toEqual(["c", "a", "b"]);
-    expect(next[0]?.pinPosition).toBe(-2);
-    expect(withPinnedFirst([], card("c"))[0]?.pinPosition).toBe(0);
+    expect(next.map((item) => item.id)).toEqual(["c", "a", "b"]);
+    expect(next[0]?.isPinned).toBe(true);
+    expect(withPinnedFirst([], card("c"))[0]?.isPinned).toBe(true);
   });
 
   test("pinning a pinned card again doesn't list it twice", () => {
-    const pinned = [card("a", 0), card("b", 1)];
+    const pinned = [card("a", true), card("b", true)];
     expect(
-      withPinnedFirst(pinned, card("b", 1)).map((item) => item._id)
+      withPinnedFirst(pinned, card("b", true)).map((item) => item.id)
     ).toEqual(["b", "a"]);
   });
 
-  test("a new order renumbers the pins and drops ids that aren't pinned", () => {
-    const pinned = [card("a", -3), card("b", 5), card("c", 9)];
+  test("a new order follows the ids and drops ids that aren't pinned", () => {
+    const pinned = [card("a", true), card("b", true), card("c", true)];
     const next = inPinOrder(pinned, ["c", "a", "zzz", "b"]);
-    expect(next.map((item) => [item._id, item.pinPosition])).toEqual([
-      ["c", 0],
-      ["a", 1],
-      ["b", 3],
-    ]);
+    expect(next.map((item) => item.id)).toEqual(["c", "a", "b"]);
   });
 
   test("moving a card puts it at the drop position", () => {

@@ -1,5 +1,4 @@
 import { cardLinkTokensToText } from "@teak/shared/cardLinks";
-import type { Id } from "@teak/shared/model";
 import { hasEditableText } from "./cardTypes";
 
 /**
@@ -11,15 +10,15 @@ export type CardCopyKind = "image" | "link" | "text";
 
 export interface CopyableCard {
   content?: string;
-  fileMetadata?: { mimeType?: string };
   isDeleted?: boolean;
+  mimeType?: string | null;
   type?: string;
-  url?: string;
+  url?: string | null;
 }
 
 // The clipboard holds PNGs, which an SVG isn't.
 const copiesImageFile = (card: CopyableCard) =>
-  card.type === "image" && card.fileMetadata?.mimeType !== "image/svg+xml";
+  card.type === "image" && card.mimeType !== "image/svg+xml";
 
 /**
  * An image copies its picture; anything else with a link copies the link;
@@ -58,29 +57,23 @@ export function cardCopyText(
 }
 
 /**
- * The image's original file to copy: a fresh address for it when the card
- * has a stored file, so a grid's smaller preview is never what's copied.
+ * The image's original file to copy: a fresh address for it, so a grid's
+ * smaller preview is never what's copied, or `fallbackUrl` for a card not
+ * saved yet.
  */
 export async function resolveImageCopyUrl({
   cardId,
   fallbackUrl,
-  fileKey,
-  refresh,
+  fileUrl,
+  saved,
 }: {
   cardId: string;
   fallbackUrl: string;
-  fileKey?: string;
-  refresh: (args: {
-    cardId: Id<"cards">;
-    key: string;
-  }) => Promise<{ url: string }>;
+  fileUrl: (cardId: string) => Promise<string | null>;
+  saved: boolean;
 }): Promise<string> {
-  if (!fileKey) {
+  if (!saved) {
     return fallbackUrl;
   }
-  const { url } = await refresh({
-    cardId: cardId as Id<"cards">,
-    key: fileKey,
-  });
-  return url;
+  return (await fileUrl(cardId)) ?? fallbackUrl;
 }

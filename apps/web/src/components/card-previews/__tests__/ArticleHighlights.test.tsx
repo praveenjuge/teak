@@ -35,25 +35,22 @@ const IMAGE_URL = "https://files.test/rose.webp?sig=1";
 
 const card = (textKey: string, fields: Record<string, unknown> = {}) =>
   ({
-    _creationTime: 0,
-    _id: "card_1",
+    aiTags: [],
     article: {
       extractedAt: 2,
-      imageKeys: ["users/u/cards/card_1/article-image/r1-b.webp"],
+      imageUrls: [IMAGE_URL],
+      key: textKey,
       readingMinutes: 3,
-      status: "ready",
-      textKey,
+      textUrl: "https://files.test/article.md",
       title: "Gardens in spring",
       wordCount: 600,
     },
-    articleImageUrls: [IMAGE_URL],
-    articleUrl: "https://files.test/article.md",
+    id: "card_1",
     content: "https://example.com/gardens",
     createdAt: 1,
     type: "link",
     updatedAt: 1,
     url: "https://example.com/gardens",
-    userId: "u",
     ...fields,
   }) as never;
 

@@ -116,7 +116,7 @@ export function SidebarFolders({
     try {
       const result = await addCardsToFolder({
         folderId: folder.id as Id<"folders">,
-        cardIds: [cardId as Id<"cards">],
+        cardIds: [cardId as string],
       });
       if (result.folderLimitIds.length > 0) {
         toast.error(errors.byKey("folders.TOO_MANY_FOLDERS_ON_CARD"));

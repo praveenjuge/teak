@@ -1,6 +1,6 @@
-import type { api, FunctionResult } from "@teak/shared/appApi";
 import type { CardType } from "@teak/shared/constants";
 import { type FileFormat, inferFileFormat } from "@teak/shared/fileFormats";
+import type { V1Schema } from "@teak/shared/publicApiOperations";
 import {
   File,
   FileText,
@@ -16,15 +16,19 @@ import { type LinkTitleTranslator, resolveLinkTitle } from "./linkTitle";
 import { markdownToPlainText } from "./markdownToPlainText";
 
 /**
- * A card as the server sends it to the app: the stored card with its files'
- * signed addresses.
+ * A card as `/v1` sends it to the app: a list's card (the grid, pins) with
+ * every part `include` adds, or one card read by itself, which adds its
+ * links, transcript and signed article links.
  */
-export type ClientCard = FunctionResult<typeof api.cards.getCards>[number];
+export type ClientCard = Omit<
+  V1Schema<"CardListItem"> & Partial<V1Schema<"Card">>,
+  "type"
+> & { type: CardType };
 
 /** The room around the card in the dialog's stage, before it is shown. */
 type StagePadding =
   | string
-  | ((card: FileCard & { fileUrl?: string }) => string);
+  | ((card: FileCard & { fileUrl?: string | null }) => string);
 
 /**
  * What each card type is, in one place: its icon, whether it holds a stored
@@ -139,7 +143,7 @@ export const cardDialogStage = (
 
 /** How the dialog's stage lays out this card. */
 export const cardStageClass = (
-  card: FileCard & { fileUrl?: string; type?: string }
+  card: FileCard & { fileUrl?: string | null; type?: string }
 ): string => {
   const stage = specOf(card.type)?.stage ?? CENTERED_STAGE;
   return typeof stage === "function" ? stage(card) : stage;
@@ -153,7 +157,8 @@ export const cardTypeIcon = (type: string | undefined): VadivamIcon =>
   specOf(type)?.icon ?? FileText;
 
 interface FileCard {
-  fileMetadata?: { fileName?: string; mimeType?: string };
+  fileName?: string | null;
+  mimeType?: string | null;
 }
 
 /**
@@ -161,7 +166,7 @@ interface FileCard {
  * (a GIF is `image/gif` or a `.gif` name).
  */
 export const cardFileFormat = (card: FileCard): FileFormat | null => {
-  const { fileName, mimeType } = card.fileMetadata ?? {};
+  const { fileName, mimeType } = card;
   if (!(fileName || mimeType)) {
     return null;
   }
@@ -173,11 +178,12 @@ export const isGifCard = (card: FileCard): boolean =>
 
 interface TitledCard extends FileCard {
   content?: string;
-  metadata?: { linkPreview?: { status?: string; title?: string } };
-  metadataTitle?: string;
+  linkPreviewStatus?: string | null;
+  linkPreviewTitle?: string | null;
+  metadataTitle?: string | null;
   metadataTitleEdited?: boolean;
   type?: string;
-  url?: string;
+  url?: string | null;
 }
 
 /** A link's title: the person's own, the page's, the stored one, the URL. */
@@ -190,8 +196,8 @@ export const linkCardTitle = (
       metadataTitle: card.metadataTitle,
       metadataTitleEdited: card.metadataTitleEdited,
       previewTitle:
-        card.metadata?.linkPreview?.status === "success"
-          ? card.metadata.linkPreview.title
+        card.linkPreviewStatus === "success"
+          ? card.linkPreviewTitle
           : undefined,
       url: card.url,
     },
@@ -211,12 +217,29 @@ export const cardTitle = (
     return linkCardTitle(card, t);
   }
   if (isFileCardType(card.type)) {
-    return card.metadataTitle || card.fileMetadata?.fileName || "";
+    return card.metadataTitle || card.fileName || "";
   }
   return (
     card.metadataTitle ||
     markdownToPlainText(card.content?.trim().split("\n", 1)[0]).trim()
   );
+};
+
+/** One processing stage of a card (`processingStatus`), such as its archive. */
+export interface ProcessingStage {
+  status?: string;
+  [field: string]: unknown;
+}
+
+/** A card's processing stage as the server sends it, if it has one. */
+export const processingStage = (
+  card: { processingStatus?: Record<string, unknown> | null },
+  stage: string
+): ProcessingStage | undefined => {
+  const value = card.processingStatus?.[stage];
+  return typeof value === "object" && value !== null
+    ? (value as ProcessingStage)
+    : undefined;
 };
 
 /** The open card's field as it is being edited, ahead of the save. */

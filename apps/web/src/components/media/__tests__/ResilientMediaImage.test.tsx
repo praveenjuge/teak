@@ -8,7 +8,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const FRESH = "https://files.teakvault.com/__images/v1/grid/u/c/a.jpg?sig=new";
-const refresh = mock((_args: { rendition?: string }) =>
+const refresh = mock((_args: Record<string, unknown>) =>
   Promise.resolve({ url: FRESH })
 );
 // The real hooks, over a fake app API: `refreshCardMediaUrl` answers with
@@ -45,7 +45,6 @@ async function renderImage(onPermanentError = mock()) {
           onPermanentError={onPermanentError}
           src={EXPIRED}
           srcSet={`${EXPIRED} 1x`}
-          storageKey="u/c/a.jpg"
         />
       </transport.Provider>
     )
@@ -63,7 +62,10 @@ test("an expired image asks once for a fresh URL of the same rendition", async (
   const { container, onPermanentError } = await renderImage();
   await failToLoad(container);
 
-  expect(refresh.mock.calls[0]?.[0]).toMatchObject({ rendition: "grid" });
+  expect(refresh.mock.calls[0]?.[0]).toEqual({
+    body: { rendition: "grid", url: EXPIRED },
+    params: { cardId: "card_1" },
+  });
   const image = container.querySelector("img");
   expect(image?.getAttribute("src")).toBe(`${FRESH}&teak_retry=1`);
   expect(image?.hasAttribute("srcset")).toBe(false);

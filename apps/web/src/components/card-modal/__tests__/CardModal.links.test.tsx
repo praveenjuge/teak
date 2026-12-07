@@ -25,15 +25,14 @@ afterEach(async () => {
 });
 
 const card = {
-  _id: "card_hub",
-  _creationTime: 0,
+  aiTags: [],
+  id: "card_hub",
   colors: [{ hex: "#112233" }],
   content: "#112233",
   createdAt: 0,
   tags: [],
   type: "palette",
   updatedAt: 0,
-  userId: "user_1",
 } as unknown as ClientCard;
 
 async function renderModal({
@@ -53,13 +52,11 @@ async function renderModal({
       <transport.Provider>
         <CardModal
           backlinks={{
-            backlinks: [
-              { id: "card_source", title: "Trip notes", type: "text" },
-            ],
+            items: [{ id: "card_source", title: "Trip notes", type: "text" }],
             hasMore: false,
           }}
           card={card}
-          cardId={card._id}
+          cardId={card.id}
           downloadFile={() => undefined}
           getCurrentValue={() => undefined}
           hasUnsavedChanges={hasUnsavedChanges}

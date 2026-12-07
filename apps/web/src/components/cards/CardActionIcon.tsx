@@ -21,13 +21,13 @@ type IconComponent = ComponentType<{ className?: string }>;
 /** The icon each card action shows, for the card's state now. */
 export function cardActionIcon(
   action: CardActionId,
-  card: ActionCard & { completedAt?: number }
+  card: ActionCard & { completedAt?: number | null }
 ): IconComponent {
   switch (action) {
     case "favorite":
       return Heart;
     case "pin":
-      return card.pinPosition === undefined ? Pin : PinOff;
+      return card.isPinned ? PinOff : Pin;
     case "addTags":
       return Tag;
     case "archive":
@@ -40,7 +40,7 @@ export function cardActionIcon(
     case "select":
       return SquareCheckBig;
     case "done":
-      return card.completedAt === undefined ? Circle : CircleCheck;
+      return card.completedAt ? CircleCheck : Circle;
     case "copy":
       return Copy;
     default:
@@ -63,7 +63,7 @@ export function CardActionIcon({
   className,
 }: {
   action: CardActionId;
-  card: ActionCard & { completedAt?: number };
+  card: ActionCard & { completedAt?: number | null };
   className?: string;
 }) {
   const Icon = cardActionIcon(action, card);

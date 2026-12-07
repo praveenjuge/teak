@@ -38,14 +38,13 @@ async function addTagTo(tags: string[], input: string) {
   let hook = {} as ReturnType<typeof useCardTagEditor>;
   function Harness() {
     hook = useCardTagEditor({
-      _creationTime: 1,
-      _id: "card_a",
+      aiTags: [],
+      id: "card_a",
       content: "card_a",
       createdAt: 1,
       tags,
       type: "text",
       updatedAt: 1,
-      userId: "user_a",
     } as never);
     return null;
   }

@@ -37,8 +37,7 @@ afterEach(async () => {
 
 const cardOf = (id: string, tags: string[]) =>
   ({
-    _creationTime: 1,
-    _id: id,
+    id,
     content: id,
     createdAt: 1,
     tags,
@@ -92,9 +91,8 @@ test("Undo removes only the added tag, keeping a later edit to the same card", a
   await view.show("card_a", ["work", "secret", "later"]);
   await act(async () => undo?.());
   expect(lastWrite()).toMatchObject({
-    cardId: "card_a",
-    field: "tags",
-    value: ["work", "later"],
+    body: { tags: ["work", "later"] },
+    params: { cardId: "card_a" },
   });
 });
 
@@ -103,9 +101,8 @@ test("Undo after moving to another card restores the hidden card's own tags", as
   await view.show("card_b", ["other"]);
   await act(async () => undo?.());
   expect(lastWrite()).toMatchObject({
-    cardId: "card_a",
-    field: "tags",
-    value: ["work"],
+    body: { tags: ["work"] },
+    params: { cardId: "card_a" },
   });
 });
 
@@ -114,8 +111,7 @@ test("Undo after closing the dialog restores the hidden card's own tags", async 
   await view.show(null);
   await act(async () => undo?.());
   expect(lastWrite()).toMatchObject({
-    cardId: "card_a",
-    field: "tags",
-    value: ["work"],
+    body: { tags: ["work"] },
+    params: { cardId: "card_a" },
   });
 });

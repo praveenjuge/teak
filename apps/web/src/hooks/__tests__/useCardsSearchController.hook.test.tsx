@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import type { Doc, Id } from "@teak/shared/model";
 import type { Root } from "react-dom/client";
+import type { ClientCard } from "@/lib/cardTypes";
 
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -21,19 +21,22 @@ function Harness() {
   return null;
 }
 
-const card = (id: string, content: string): Doc<"cards"> =>
+const card = (id: string, content: string): ClientCard =>
   ({
-    _creationTime: 1,
-    _id: id as Id<"cards">,
+    aiTags: [],
     content,
     createdAt: 1,
+    id,
+    isArchived: false,
+    isFavorited: false,
+    tags: [],
     type: "text",
     updatedAt: 1,
     userId: "user-1",
-  }) as Doc<"cards">;
+  }) as unknown as ClientCard;
 
 const remoteKey = () => JSON.stringify(controller.queryArgs);
-const displayedIds = () => controller.displayCards.map((c) => c._id);
+const displayedIds = () => controller.displayCards.map((c) => c.id);
 
 beforeEach(async () => {
   jest.useFakeTimers();
@@ -101,7 +104,7 @@ test("removes a card deleted on another client from active search results", asyn
 });
 
 test("keeps a card the server found by text inside its file, but narrows stale results", async () => {
-  const pdf = { ...card("pdf", "supplier-review.pdf"), hasExtractedText: true };
+  const pdf = { ...card("pdf", "supplier-review.pdf"), hasFileText: true };
   await act(() => controller.searchBarProps.onSearchChange("kestrel"));
   await act(() => jest.advanceTimersByTime(200));
   await act(() => controller.setRemoteCards([pdf], remoteKey()));

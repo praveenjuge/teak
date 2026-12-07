@@ -287,10 +287,10 @@ function PaletteCardRows({
         return (
           <CommandItem
             forceMount
-            key={card._id}
-            onSelect={() => onSelect({ kind: "card", cardId: card._id })}
+            key={card.id}
+            onSelect={() => onSelect({ kind: "card", cardId: card.id })}
             title={title}
-            value={`card:${card._id}`}
+            value={`card:${card.id}`}
           >
             <Icon />
             <span className="min-w-0 flex-1 truncate" dir="auto">
@@ -331,12 +331,11 @@ function usePaletteCards(query: string, pathname: string | null) {
   const {
     data: firstPage,
     error,
-  }: UseInfiniteQueryResult<{ page: PaletteCard[] } | undefined> =
-    useInfiniteQuery({
-      ...cardQueries.search(args, PALETTE_CARD_LIMIT),
-      select: (data) => data.pages[0] as { page: PaletteCard[] } | undefined,
-      throwOnError: false,
-    });
+  }: UseInfiniteQueryResult<PaletteCard[] | undefined> = useInfiniteQuery({
+    ...cardQueries.search(args, PALETTE_CARD_LIMIT),
+    select: (data) => data.pages[0]?.items as PaletteCard[] | undefined,
+    throwOnError: false,
+  });
   const result = firstPage ?? error ?? undefined;
 
   if (trimmed.length < PALETTE_MIN_CARD_QUERY_LENGTH) {
@@ -350,7 +349,7 @@ function usePaletteCards(query: string, pathname: string | null) {
   }
   return {
     status: "ready",
-    cards: result.page.slice(0, PALETTE_CARD_LIMIT),
+    cards: result.slice(0, PALETTE_CARD_LIMIT),
   } as const;
 }
 
@@ -378,7 +377,7 @@ export function CommandPalette({
   const cards = usePaletteCards(open ? query : "", pathname);
   const cardsKey =
     cards.status === "ready"
-      ? cards.cards.map((card) => card._id).join(",")
+      ? cards.cards.map((card) => card.id).join(",")
       : cards.status;
 
   useEffect(() => {

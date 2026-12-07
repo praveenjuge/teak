@@ -87,7 +87,7 @@ function CardFoldersChecklist({
     setError(null);
     try {
       await setCardFolders({
-        cardId: cardId as Id<"cards">,
+        cardId: cardId as string,
         folderIds: next as Id<"folders">[],
       });
     } catch (caught) {

@@ -1,5 +1,4 @@
 import { useTranslations } from "@teak/i18n/react";
-import type { Id } from "@teak/shared/model";
 import {
   normalizeHexColor,
   paletteColorFromHex,
@@ -16,7 +15,7 @@ export interface PaletteColorsControl {
 }
 
 export function usePaletteColors(
-  cardId: Id<"cards"> | undefined
+  cardId: string | undefined
 ): PaletteColorsControl {
   const t = useTranslations("cardPreviews.palette");
   const tc = useTranslations("common");

@@ -1,13 +1,12 @@
 import type { CardType } from "../constants";
 import { normalizeHueFilters, normalizeVisualStyleFilters } from "../constants";
-import type { Doc } from "../model";
 import { isCardHidden, isHiddenTagList, tagKey } from "../tags";
-import type { WithTranscript } from "../types";
 import { normalizeHexFilters } from "../utils/colorUtils";
 import type { CreatedAtRange } from "../utils/timeSearch";
 import { cardSiteHost } from "../utils/urlHost";
 import { SEARCH_LOCAL_SEARCH_CACHE_LIMIT } from "./constants";
 import {
+  type ExpressionCard,
   expressionFolderNames,
   expressionHasWords,
   expressionReadsImageText,
@@ -23,14 +22,13 @@ import {
   parseSearchQuery,
 } from "./qualifiers";
 import { buildCardSearchText } from "./searchText";
-import {
-  type CardListSort,
-  compareCardsBySavedAt,
-  keepsServerOrder,
-  savedAtOf,
-} from "./sort";
+import { type CardListSort, keepsServerOrder, savedAtOf } from "./sort";
 import { tokenizeSearchInput } from "./tokenization";
 import { matchesVisualFilters } from "./visualFilters";
+
+// Search on the device, over the cards an app already holds, as `/v1`
+// lists them: the web's search box answers from them while the server's
+// answer is on its way.
 
 export interface LocalSearchFilters {
   createdAtRange?: CreatedAtRange;
@@ -56,40 +54,95 @@ export interface LocalSearchFilters {
   types?: CardType[];
 }
 
-type ListedCard = WithTranscript<Doc<"cards">> & {
-  hasOcrText?: true;
-  matchedByMeaning?: true;
-};
+/** A card as a `/v1` list gives it, with the fields search reads. */
+export interface LocalSearchCard {
+  aiSummary?: string | null;
+  aiTags: string[];
+  aiTranscript?: string | null;
+  colorHexes?: string[];
+  colorHues?: string[];
+  completedAt?: number | null;
+  content?: string;
+  createdAt: number;
+  hasFileText?: boolean;
+  hasOcrText?: boolean;
+  hasTranscript?: boolean;
+  id: string;
+  isArchived: boolean;
+  isDeleted?: boolean;
+  isFavorited: boolean;
+  isHidden?: boolean;
+  isPinned?: boolean;
+  linkCategory?: string | null;
+  linkPrice?: { amount: number } | null;
+  matchedByMeaning?: boolean;
+  metadataDescription?: string | null;
+  metadataTitle?: string | null;
+  notes?: string | null;
+  savedAt?: number;
+  sourceUrl?: string | null;
+  tags: string[];
+  type: CardType;
+  updatedAt: number;
+  url?: string | null;
+  visualStyles?: string[];
+}
 
-const lacksOcrText = (card: ListedCard) =>
-  card.hasOcrText === true && card.aiOcrText === undefined;
+// A list leaves out a card's image text, so only the server can match it.
+const lacksOcrText = (card: LocalSearchCard) => card.hasOcrText === true;
 
-const lacksMatchedText = (card: ListedCard) =>
-  card.hasExtractedText === true ||
+const lacksMatchedText = (card: LocalSearchCard) =>
+  card.hasFileText === true ||
   card.matchedByMeaning === true ||
-  (card.aiTranscriptCharCount !== undefined &&
-    card.aiTranscript === undefined) ||
+  (card.hasTranscript === true && !card.aiTranscript) ||
   lacksOcrText(card);
 
 export const tokenizeSearchQuery = (query: string) =>
   tokenizeSearchInput(query).map((term) => term.toLowerCase());
 
+/** The fields the server's qualifiers read, in the server's shape. */
+const expressionCardOf = (card: LocalSearchCard): ExpressionCard => ({
+  completedAt: card.completedAt ?? undefined,
+  isArchived: card.isArchived,
+  isFavorited: card.isFavorited,
+  metadata: {
+    linkCategory: {
+      category: card.linkCategory ?? undefined,
+      price: card.linkPrice ? { amount: card.linkPrice.amount } : undefined,
+    },
+  },
+  pinPosition: card.isPinned ? 0 : undefined,
+  type: card.type,
+});
+
 // Cards from a query result are never mutated (an edit arrives as a new
 // object), so each card's text is built once rather than on every keystroke.
-const fieldTextCache = new WeakMap<WithTranscript<Doc<"cards">>, string>();
-const searchableTextCache = new WeakMap<WithTranscript<Doc<"cards">>, string>();
+const fieldTextCache = new WeakMap<LocalSearchCard, string>();
+const searchableTextCache = new WeakMap<LocalSearchCard, string>();
 
 /** The server's search text for a card: each field on its own line. */
-const cardFieldText = (card: WithTranscript<Doc<"cards">>) => {
+const cardFieldText = (card: LocalSearchCard) => {
   let text = fieldTextCache.get(card);
   if (text === undefined) {
-    text = buildCardSearchText(card, undefined, card.aiTranscript);
+    text = buildCardSearchText(
+      {
+        aiSummary: card.aiSummary ?? undefined,
+        aiTags: card.aiTags,
+        content: card.content,
+        metadataDescription: card.metadataDescription ?? undefined,
+        metadataTitle: card.metadataTitle ?? undefined,
+        notes: card.notes ?? undefined,
+        tags: card.tags,
+      },
+      undefined,
+      card.aiTranscript ?? undefined
+    );
     fieldTextCache.set(card, text);
   }
   return text;
 };
 
-export const buildSearchableText = (card: WithTranscript<Doc<"cards">>) => {
+export const buildSearchableText = (card: LocalSearchCard) => {
   let text = searchableTextCache.get(card);
   if (text === undefined) {
     text = cardFieldText(card).toLowerCase();
@@ -98,19 +151,35 @@ export const buildSearchableText = (card: WithTranscript<Doc<"cards">>) => {
   return text;
 };
 
-const tagKeysCache = new WeakMap<Doc<"cards">, Set<string>>();
+const tagKeysCache = new WeakMap<LocalSearchCard, Set<string>>();
 
-const buildTagKeys = (card: Doc<"cards">) => {
+const buildTagKeys = (card: LocalSearchCard) => {
   let keys = tagKeysCache.get(card);
   if (keys === undefined) {
-    keys = new Set([...(card.tags ?? []), ...(card.aiTags ?? [])].map(tagKey));
+    keys = new Set([...card.tags, ...card.aiTags].map(tagKey));
     tagKeysCache.set(card, keys);
   }
   return keys;
 };
 
-export const filterLocalCards = (
-  cards: Doc<"cards">[],
+/**
+ * Newest or oldest by when each card was last saved, then by when it was
+ * made, then by id, so cards saved the same moment keep one order.
+ */
+const compareBySavedAt = (
+  left: LocalSearchCard,
+  right: LocalSearchCard,
+  sort: CardListSort
+) => {
+  const byDate =
+    savedAtOf(left) - savedAtOf(right) ||
+    left.createdAt - right.createdAt ||
+    left.id.localeCompare(right.id);
+  return sort === "oldest" ? byDate : -byDate;
+};
+
+export const filterLocalCards = <Card extends LocalSearchCard>(
+  cards: Card[],
   {
     searchTerms = "",
     types,
@@ -125,7 +194,7 @@ export const filterLocalCards = (
     tag,
     textMatchedByServer = false,
   }: LocalSearchFilters
-) => {
+): Card[] => {
   const parsed = parseSearchQuery(searchTerms);
   const terms = tokenizeSearchQuery(parsed.terms.join(" "));
   const tagKeys = [tagKey(tag ?? ""), ...parsed.tags].filter(Boolean);
@@ -178,22 +247,20 @@ export const filterLocalCards = (
       if (
         !(
           (textMatchedByServer && lacksOcrText(card)) ||
-          matchesImageText(card.aiOcrText, parsed.ocrTexts)
+          matchesImageText(undefined, parsed.ocrTexts)
         )
       ) {
         return false;
       }
-      if (!matchesDoneState(card, parsed)) {
+      const expressionCard = expressionCardOf(card);
+      if (!matchesDoneState(expressionCard, parsed)) {
         return false;
       }
       if (
         parsed.prices.length > 0 &&
         !(
           card.type === "link" &&
-          matchesPriceBounds(
-            card.metadata?.linkCategory?.price?.amount,
-            parsed.prices
-          )
+          matchesPriceBounds(card.linkPrice?.amount, parsed.prices)
         )
       ) {
         return false;
@@ -221,7 +288,7 @@ export const filterLocalCards = (
       if ((favoritesOnly || parsed.favorite) && card.isFavorited !== true) {
         return false;
       }
-      if (parsed.pinned && card.pinPosition === undefined) {
+      if (parsed.pinned && card.isPinned !== true) {
         return false;
       }
 
@@ -261,7 +328,7 @@ export const filterLocalCards = (
             ? textMatchedByServer
             : matchesExpression(
                 expression,
-                card,
+                expressionCard,
                 fieldText,
                 {
                   folder: () => false,
@@ -273,26 +340,26 @@ export const filterLocalCards = (
       );
     })
     .sort((a, b) =>
-      keepsServerOrder(sort) ? 0 : compareCardsBySavedAt(a, b, sort)
+      keepsServerOrder(sort) ? 0 : compareBySavedAt(a, b, sort)
     );
 };
 
-export function mergeCardsIntoLocalSearchCache(
-  previousCards: Doc<"cards">[],
-  incomingCards: Doc<"cards">[],
+export function mergeCardsIntoLocalSearchCache<Card extends LocalSearchCard>(
+  previousCards: Card[],
+  incomingCards: Card[],
   cacheLimit = SEARCH_LOCAL_SEARCH_CACHE_LIMIT
 ) {
   if (incomingCards.length === 0) {
     return previousCards;
   }
 
-  const cacheById = new Map(previousCards.map((card) => [card._id, card]));
+  const cacheById = new Map(previousCards.map((card) => [card.id, card]));
   let changed = false;
 
   for (const card of incomingCards) {
-    const existing = cacheById.get(card._id);
+    const existing = cacheById.get(card.id);
     if (!existing || existing.updatedAt !== card.updatedAt) {
-      cacheById.set(card._id, card);
+      cacheById.set(card.id, card);
       changed = true;
     }
   }
@@ -311,28 +378,26 @@ export function mergeCardsIntoLocalSearchCache(
     .slice(0, cacheLimit);
 }
 
-export function pruneCardsMissingFromRemote(
-  cachedCards: Doc<"cards">[],
+export function pruneCardsMissingFromRemote<Card extends LocalSearchCard>(
+  cachedCards: Card[],
   previousRemoteIds: ReadonlySet<string>,
-  nextRemoteCards: Doc<"cards">[]
+  nextRemoteCards: Card[]
 ) {
   if (previousRemoteIds.size === 0 || cachedCards.length === 0) {
     return cachedCards;
   }
 
-  const nextRemoteIds = new Set<string>(
-    nextRemoteCards.map((card) => card._id)
-  );
+  const nextRemoteIds = new Set<string>(nextRemoteCards.map((card) => card.id));
   const pruned = cachedCards.filter(
-    (card) => !previousRemoteIds.has(card._id) || nextRemoteIds.has(card._id)
+    (card) => !previousRemoteIds.has(card.id) || nextRemoteIds.has(card.id)
   );
 
   return pruned.length === cachedCards.length ? cachedCards : pruned;
 }
 
-export function mergeLocalAndRemoteSearchResults(
-  remoteCards: Doc<"cards">[],
-  localSearchResults: Doc<"cards">[],
+export function mergeLocalAndRemoteSearchResults<Card extends LocalSearchCard>(
+  remoteCards: Card[],
+  localSearchResults: Card[],
   hasActiveSearch: boolean,
   sort?: CardListSort
 ) {
@@ -340,17 +405,15 @@ export function mergeLocalAndRemoteSearchResults(
     if (!hasActiveSearch || localSearchResults.length === 0) {
       return remoteCards;
     }
-    const remoteIds = new Set(remoteCards.map((card) => card._id));
+    const remoteIds = new Set(remoteCards.map((card) => card.id));
     return [
       ...remoteCards,
-      ...localSearchResults.filter((card) => !remoteIds.has(card._id)),
+      ...localSearchResults.filter((card) => !remoteIds.has(card.id)),
     ];
   }
-  const ordered = (cards: Doc<"cards">[]) =>
+  const ordered = (cards: Card[]) =>
     sort
-      ? [...cards].sort((left, right) =>
-          compareCardsBySavedAt(left, right, sort)
-        )
+      ? [...cards].sort((left, right) => compareBySavedAt(left, right, sort))
       : cards;
 
   if (!hasActiveSearch) {
@@ -365,11 +428,11 @@ export function mergeLocalAndRemoteSearchResults(
     return ordered(remoteCards);
   }
 
-  const localIds = new Set(localSearchResults.map((card) => card._id));
+  const localIds = new Set(localSearchResults.map((card) => card.id));
   const merged = [...localSearchResults];
 
   for (const card of remoteCards) {
-    if (!localIds.has(card._id)) {
+    if (!localIds.has(card.id)) {
       merged.push(card);
     }
   }

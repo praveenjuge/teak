@@ -79,15 +79,15 @@ export function ConnectedCardModal({
   const tagEditor = useCardTagEditor(card);
 
   const cardLinks = useCardLinkEditor({
-    currentCardId: card?._id,
+    currentCardId: card?.id,
     onOpenCard,
     value: card?.type === "text" ? (getCurrentValue("content") ?? "") : "",
   });
   // Only a server-confirmed card: an optimistic one has no real id yet.
   const backlinks = useQuery(
     cardQueries.backlinks(
-      canHydrateCard && hydratedCard?._id
-        ? { cardId: hydratedCard._id }
+      canHydrateCard && hydratedCard?.id
+        ? { cardId: hydratedCard.id }
         : skipToken
     )
   ).data;
@@ -95,14 +95,13 @@ export function ConnectedCardModal({
   // A link with an article, or with highlights an import brought: only a
   // server-confirmed card, as with backlinks.
   const highlights = useCardHighlights(
-    hydratedCard?._id,
+    hydratedCard?.id,
     canHydrateCard &&
       hydratedCard?.type === "link" &&
-      (hydratedCard.hasHighlights === true ||
-        hydratedCard.article?.status === "ready")
+      ((hydratedCard.highlightCount ?? 0) > 0 || Boolean(hydratedCard.article))
   );
-  const linkThumbnail = useLinkThumbnail(card?._id);
-  const paletteColors = usePaletteColors(card?._id);
+  const linkThumbnail = useLinkThumbnail(card?.id);
+  const paletteColors = usePaletteColors(card?.id);
   const { isSaving: isSavingPdf, save: savePdf } = useSaveLinkedPdf(onOpenCard);
 
   const { copyImage: copyCardImage } = useCopyCard();
@@ -115,16 +114,16 @@ export function ConnectedCardModal({
 
   // Once per card shown: stepping to the next card opens another.
   const openedCardIdRef = useRef<string | null>(null);
-  const openedCard = open && card?._id ? card : null;
+  const openedCard = open && card?.id ? card : null;
   useEffect(() => {
     if (!openedCard) {
       openedCardIdRef.current = null;
       return;
     }
-    if (openedCardIdRef.current === openedCard._id) {
+    if (openedCardIdRef.current === openedCard.id) {
       return;
     }
-    openedCardIdRef.current = openedCard._id;
+    openedCardIdRef.current = openedCard.id;
     captureEvent("card_opened", { card_type: openedCard.type, surface: "web" });
   }, [openedCard]);
 
@@ -186,10 +185,10 @@ export function ConnectedCardModal({
       runAction={runAction}
       saveChanges={saveChanges}
       savePdf={
-        card?.type === "link" && card.metadata?.linkCategory?.pdfUrl
+        card?.type === "link" && card.linkPdfUrl
           ? {
-              isSaving: isSavingPdf(card._id),
-              save: () => void savePdf(card._id),
+              isSaving: isSavingPdf(card.id),
+              save: () => void savePdf(card.id),
             }
           : undefined
       }

@@ -31,14 +31,14 @@ export const previewsAsText = (
   format: { preview: string } | null | undefined
 ): boolean => format?.preview === "markdown" || format?.preview === "source";
 
-/** What a document's text is cached under: its storage key, or its URL. */
+/** What a document's text is cached under: its card (a file never changes), or its URL. */
 export const textPreviewKey = ({
-  fileKey,
+  cardId,
   fileUrl,
 }: {
-  fileKey?: string;
+  cardId?: string;
   fileUrl: string;
-}): string => fileKey ?? fileUrl;
+}): string => cardId ?? fileUrl;
 
 const previewCache = new Map<string, CachedPreview>();
 const previewRequests = new Map<string, Promise<string | null>>();

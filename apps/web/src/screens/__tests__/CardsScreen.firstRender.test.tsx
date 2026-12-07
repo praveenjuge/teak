@@ -76,22 +76,20 @@ test("goes from loading to the cards without showing an empty library", async ()
   );
 
   await act(() =>
-    transport.reply("cards:searchCardsPaginated", {
-      continueCursor: "end",
-      isDone: true,
-      page: [
+    transport.reply("listLibraryCards", {
+      items: [
         {
-          _creationTime: 1,
-          _id: "card_1",
+          aiTags: [],
           content: "Less, but better.",
           createdAt: 1,
+          id: "card_1",
           isFavorited: false,
           tags: [],
           type: "quote",
           updatedAt: 1,
-          userId: "user_1",
         },
       ],
+      pageInfo: { hasMore: false, nextCursor: null },
     })
   );
 

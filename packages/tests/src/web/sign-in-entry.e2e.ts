@@ -52,7 +52,7 @@ describe("Web sign-in entry", () => {
     browser,
     screen,
   }) => {
-    await browser.route(/\/app\//, (route) => route.abort());
+    await browser.route(/\/(app|v1)\//, (route) => route.abort());
     await gotoApp(browser, "/sign-in");
     await expect(screen.getByLabel("Email")).toBeVisible();
     expect(new URL(await browser.url()).origin).not.toBe(

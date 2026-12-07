@@ -1,5 +1,6 @@
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { hexToRgb } from "@teak/shared/utils/colorUtils";
+import { processingStage } from "@/lib/cardTypes";
 import { formatClockTime } from "@/lib/clockTime";
 import { startsWithTable } from "@/lib/markdownToPlainText";
 
@@ -58,8 +59,8 @@ export function mediaAspectRatio(
 }
 
 export function getFileFormatBadge(
-  fileName?: string,
-  mimeType?: string
+  fileName?: string | null,
+  mimeType?: string | null
 ): string | undefined {
   if (!fileName) {
     return;
@@ -104,7 +105,7 @@ export function splitNotePreview(content?: string | null): {
   return body ? { heading, body } : { body: heading };
 }
 
-export function formatDuration(seconds?: number): string | undefined {
+export function formatDuration(seconds?: number | null): string | undefined {
   if (
     typeof seconds !== "number" ||
     !Number.isFinite(seconds) ||
@@ -120,11 +121,12 @@ export function formatDuration(seconds?: number): string | undefined {
  * background work that never holds a card up, so its stage doesn't count.
  */
 export function isCardProcessing(card: {
-  processingStatus?: Partial<Record<string, { status: string } | undefined>>;
+  processingStatus?: Record<string, unknown> | null;
 }): boolean {
-  return Object.entries(card.processingStatus ?? {}).some(
-    ([stage, value]) =>
-      stage !== "archive" &&
-      (value?.status === "pending" || value?.status === "in_progress")
-  );
+  return Object.keys(card.processingStatus ?? {}).some((stage) => {
+    const status = processingStage(card, stage)?.status;
+    return (
+      stage !== "archive" && (status === "pending" || status === "in_progress")
+    );
+  });
 }

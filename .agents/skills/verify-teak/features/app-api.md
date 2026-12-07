@@ -33,7 +33,7 @@ Steps (save each to `$E/app-<step>.txt`):
 - **Signed out.** No `Authorization`: `auth/getAuthMode` 200; `auth/getCurrentUser` 200 `null`; `cards/createCard` 401 `{"code":"UNAUTHENTICATED",…,"data":{"code":"UNAUTHENTICATED",…}}`. `Bearer aaa.bbb.ccc`: the same.
 - **Errors.** `app cards/getCard` (no `id`): 400 `INVALID_INPUT` naming it; `app admin/deleteEverything`: 404; `curl -i "$SITE/app/cards/trashCount"` (GET): 404 `No such route`; `curl -i -X OPTIONS "$SITE/app/cards/trashCount" -H "Origin: $(jq -r .urls.appOrigin .agents/.state/stack.json)" -H "Access-Control-Request-Method: POST"`: 204, `Access-Control-Allow-Origin: *`.
 - **Edge proxy.** Repeat **Parity** with `SITE=http://localhost:<coreWorker port>/api` (`ports.coreWorker`): same bodies; never 429 with a bearer.
-- **Clients through the edge.** Sign in to the web app: the network log (`read_network_requests`) shows every `/app/...` call on `urls.apiOrigin`; the CSP's `connect-src` lists it. `grep -E "POST /api/app/" .agents/.state/stack.log` shows them, server-side seeds and native E2E launches ([android](./android.md), [apple](./apple.md)) included. Release: `BuildConfig.APP_API_URL` and `TeakAppAPIURL` in `Info.plist` are `https://teakvault.com/api`.
+- **Clients through the edge.** Sign in to the web app: the network log (`read_network_requests`) shows every `/v1/...` and `/app/...` call on `urls.apiOrigin` (cards go through `/v1`, file uploads through `/app/cards/...`); the CSP's `connect-src` lists it. `grep -E "POST /api/app/" .agents/.state/stack.log` shows them, server-side seeds and native E2E launches ([android](./android.md), [apple](./apple.md)) included. Release: `BuildConfig.APP_API_URL` and `TeakAppAPIURL` in `Info.plist` are `https://teakvault.com/api`.
 
 ## Gotchas
 

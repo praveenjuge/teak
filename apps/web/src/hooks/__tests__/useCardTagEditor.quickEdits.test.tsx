@@ -8,8 +8,8 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 interface Write {
-  field: string;
-  value?: unknown;
+  body?: { tags?: string[] };
+  params?: { cardId: string };
 }
 const writes: Write[] = [];
 const settles: Array<() => void> = [];
@@ -56,8 +56,7 @@ afterEach(async () => {
 });
 
 const baseCard = {
-  _creationTime: 1,
-  _id: "card_a",
+  id: "card_a",
   content: "Hello",
   createdAt: 1,
   type: "text",
@@ -87,7 +86,7 @@ test("removing two tags before the card catches up removes both", async () => {
   await act(() => hook().removeTag("c"));
   await act(() => hook().removeTag("b"));
   await landAll();
-  expect(writes.map((entry) => entry.value)).toEqual([["a", "b"], ["a"]]);
+  expect(writes.map((entry) => entry.body?.tags)).toEqual([["a", "b"], ["a"]]);
 });
 
 test("adding two tags before the card catches up keeps both", async () => {
@@ -97,7 +96,7 @@ test("adding two tags before the card catches up keeps both", async () => {
   await act(() => hook().setInput("second"));
   await act(() => hook().addTag());
   await landAll();
-  expect(writes.map((entry) => entry.value)).toEqual([
+  expect(writes.map((entry) => entry.body?.tags)).toEqual([
     ["first"],
     ["first", "second"],
   ]);
@@ -125,9 +124,8 @@ test("keeping a suggested tag adds it to the card's own tags", async () => {
   });
   await landAll();
   expect(writes[0]).toMatchObject({
-    cardId: "card_a",
-    field: "tags",
-    value: ["flowers", "macro"],
+    body: { tags: ["flowers", "macro"] },
+    params: { cardId: "card_a" },
   });
 });
 

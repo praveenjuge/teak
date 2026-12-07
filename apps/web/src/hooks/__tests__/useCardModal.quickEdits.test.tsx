@@ -8,8 +8,8 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 interface Write {
-  field: string;
-  value?: unknown;
+  body?: Record<string, unknown>;
+  params?: { cardId: string };
 }
 const writes: Write[] = [];
 const settles: Array<() => void> = [];
@@ -45,8 +45,7 @@ afterEach(async () => {
 });
 
 const baseCard = {
-  _creationTime: 1,
-  _id: "card_a",
+  id: "card_a",
   content: "Hello",
   createdAt: 1,
   type: "text",
@@ -101,6 +100,6 @@ test("a note with text still saves", async () => {
   await settleAll();
   await saving;
   expect(writes).toEqual([
-    { cardId: "card_a", field: "content", value: "Hello there" } as Write,
+    { body: { content: "Hello there" }, params: { cardId: "card_a" } },
   ]);
 });

@@ -74,7 +74,7 @@ const WORDS_TILE = `${CARD_TILE} flex flex-col p-4`;
 function TextCardBody({ card }: { card: CardWithUrls }) {
   const { heading, body } = splitNotePreview(card.content);
   const headingText = markdownToPlainText(heading);
-  const bodyText = markdownToPlainText(body) || card.fileMetadata?.fileName;
+  const bodyText = markdownToPlainText(body) || card.fileName;
   const t = useTranslations("cards.body");
   if (!(headingText || bodyText)) {
     return (
@@ -116,7 +116,7 @@ function TextCardBody({ card }: { card: CardWithUrls }) {
           </p>
         </div>
       )}
-      <SourceFooter sourceUrl={card.sourceUrl} />
+      <SourceFooter sourceUrl={card.sourceUrl ?? undefined} />
     </div>
   );
 }
@@ -151,7 +151,7 @@ function QuoteCardBody({ card }: { card: CardWithUrls }) {
       </blockquote>
       {card.sourceUrl ? (
         <figcaption>
-          <SourceFooter sourceUrl={card.sourceUrl} />
+          <SourceFooter sourceUrl={card.sourceUrl ?? undefined} />
         </figcaption>
       ) : null}
     </figure>
@@ -193,7 +193,7 @@ function PlainCardBody({ card }: { card: CardWithUrls }) {
         className="line-clamp-5 break-words font-medium text-[13px]"
         dir="auto"
       >
-        {markdownToPlainText(card.content) || card.fileMetadata?.fileName}
+        {markdownToPlainText(card.content) || card.fileName}
       </p>
     </div>
   );

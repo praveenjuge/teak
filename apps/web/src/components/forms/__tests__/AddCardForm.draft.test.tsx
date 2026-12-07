@@ -15,7 +15,7 @@ interface SaveArgs {
 }
 let nextOutcome: (args: SaveArgs) => unknown = () => ({
   cardId: "card_new",
-  outcome: "created",
+  status: "created",
 });
 const createCard = mock((args: SaveArgs) => Promise.resolve(nextOutcome(args)));
 // The real hooks, over a fake app API: the signed-in account can save cards,
@@ -28,7 +28,7 @@ const answerAsSignedIn = () => {
   });
   transport.onCall((call) =>
     call.kind === "mutation"
-      ? createCard(call.args as unknown as SaveArgs)
+      ? createCard(call.args.body as SaveArgs)
       : Promise.resolve(null)
   );
 };
@@ -70,7 +70,7 @@ let root: Root | undefined;
 beforeEach(() => {
   answerAsSignedIn();
   window.localStorage.clear();
-  nextOutcome = () => ({ cardId: "card_new", outcome: "created" });
+  nextOutcome = () => ({ cardId: "card_new", status: "created" });
 });
 
 afterEach(async () => {
@@ -209,10 +209,11 @@ test("a link in Trash isn't saved again, and the toast offers to restore it", as
     args.trashedDuplicate === "restore"
       ? {
           cardId: "card_trashed",
-          outcome: "resaved",
+          resaved: true,
+          status: "created",
           wasTrashed: true,
         }
-      : { cardId: "card_trashed", outcome: "inTrash" };
+      : { cardId: "card_trashed", status: "inTrash" };
   await mount();
   await type("https://example.com/trashed");
   await pressSaveShortcut();

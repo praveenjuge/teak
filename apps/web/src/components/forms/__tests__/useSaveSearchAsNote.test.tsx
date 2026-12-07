@@ -16,7 +16,7 @@ const transport = await createAppTransport();
 transport.onCall((call) => {
   saves.push(call.args);
   return new Promise((resolve) => {
-    finishSave = () => resolve({ cardId: "card-1", outcome: "created" });
+    finishSave = () => resolve({ cardId: "card-1", status: "created" });
   });
 });
 
@@ -69,7 +69,7 @@ test("a second tap while the first save is in flight saves nothing more", async 
     await transport.settle();
   });
   expect(saves).toHaveLength(1);
-  expect(saves[0]).toMatchObject({ content: "call the dentist" });
+  expect(saves[0]).toMatchObject({ body: { content: "call the dentist" } });
   expect(note.saving).toBe(true);
 
   await act(async () => {

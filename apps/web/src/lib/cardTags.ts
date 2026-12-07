@@ -16,7 +16,7 @@ import {
 
 interface TaggedCard {
   aiTags?: readonly string[];
-  isHidden?: true;
+  isHidden?: boolean;
   tags?: readonly string[];
 }
 

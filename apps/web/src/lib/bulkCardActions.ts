@@ -3,7 +3,7 @@ import {
   type BulkCardAction,
   MAX_BULK_CARD_IDS,
 } from "@teak/shared/bulkCardActions";
-import type { Doc } from "@teak/shared/model";
+import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "./clipFolderName";
 
 export type BulkCopyTranslator = TeakTranslator<"lib.bulkCardActions">;
@@ -173,7 +173,7 @@ export const runBulkInChunks = async (
   return { updatedIds, failedIds };
 };
 
-export const collectCardLinks = (cards: readonly Doc<"cards">[]): string[] =>
+export const collectCardLinks = (cards: readonly ClientCard[]): string[] =>
   Array.from(
     new Set(
       cards

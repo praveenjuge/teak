@@ -65,7 +65,6 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
         const capture = prepareNoteCapture(text);
         const saved = await createCard({
           ...capture,
-          source: "web",
           trashedDuplicate: "restore",
         });
         onRestored?.();
@@ -104,7 +103,6 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
         const capture = prepareNoteCapture(text);
         const saved = await createCard({
           ...capture,
-          source: "web",
           trashedDuplicate: "report",
         });
         if (saved.outcome === "inTrash") {

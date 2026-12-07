@@ -23,22 +23,25 @@ describe("getCardHeading", () => {
         url: "https://example.com",
         metadataTitle: "My name for it",
         metadataTitleEdited: true,
-        metadata: { linkPreview: { status: "success", title: "Page title" } },
+        linkPreviewStatus: "success",
+        linkPreviewTitle: "Page title",
       })
     ).toEqual({ editable: true, title: "My name for it" });
     expect(
       getCardHeading({
         type: "link",
         url: "https://example.com",
-        metadata: { linkPreview: { status: "success", title: "Page title" } },
+        linkPreviewStatus: "success",
+        linkPreviewTitle: "Page title",
       }).title
     ).toBe("Page title");
   });
 
   test("names a file by its file name and can't rename it", () => {
-    expect(
-      getCardHeading({ type: "image", fileMetadata: { fileName: "lily.webp" } })
-    ).toEqual({ editable: false, title: "lily.webp" });
+    expect(getCardHeading({ type: "image", fileName: "lily.webp" })).toEqual({
+      editable: false,
+      title: "lily.webp",
+    });
   });
 
   test("names notes, quotes and palettes by their kind", () => {

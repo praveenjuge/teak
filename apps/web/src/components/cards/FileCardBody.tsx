@@ -16,16 +16,15 @@ export function ImageCardBody({ card, isPriority }: FileCardBodyProps) {
   return (
     <GridImagePreview
       altText={card.content}
-      cardId={card._id}
-      compactUrl={card.compactUrl}
-      height={card.fileMetadata?.height}
+      cardId={card.id}
+      compactUrl={card.compactUrl ?? undefined}
+      height={card.fileHeight ?? undefined}
       imageUrl={
         card.thumbnailUrl ?? card.compactUrl ?? card.fileUrl ?? undefined
       }
       isPriority={isPriority}
       placeholderColor={card.colors?.[0]?.hex}
-      storageKey={card.fileKey}
-      width={card.fileMetadata?.width}
+      width={card.fileWidth ?? undefined}
     />
   );
 }
@@ -34,19 +33,16 @@ export function VideoCardBody({ card, isPriority }: FileCardBodyProps) {
   const isGif = isGifCard(card);
   return (
     <GridVideoPreview
-      cardId={card._id}
-      durationLabel={formatDuration(card.fileMetadata?.duration)}
-      height={card.fileMetadata?.height}
+      cardId={card.id}
+      durationLabel={formatDuration(card.fileDuration)}
+      height={card.fileHeight ?? undefined}
       isGif={isGif}
       isPriority={isPriority}
-      scrub={card.fileMetadata?.scrub}
-      scrubKey={card.scrubKey}
-      scrubUrl={card.scrubUrl}
-      thumbnailKey={card.thumbnailKey}
+      scrub={card.videoScrub ?? undefined}
+      scrubUrl={card.videoScrub?.url}
       thumbnailUrl={card.thumbnailUrl ?? undefined}
-      videoKey={card.fileKey}
       videoUrl={card.fileUrl ?? undefined}
-      width={card.fileMetadata?.width}
+      width={card.fileWidth ?? undefined}
     />
   );
 }
@@ -54,9 +50,9 @@ export function VideoCardBody({ card, isPriority }: FileCardBodyProps) {
 export function AudioCardBody({ card }: Pick<FileCardBodyProps, "card">) {
   return (
     <AudioWavePreview
-      cardId={card._id}
-      durationLabel={formatDuration(card.fileMetadata?.duration)}
-      waveformGrid={card.fileMetadata?.waveform?.grid}
+      cardId={card.id}
+      durationLabel={formatDuration(card.fileDuration)}
+      waveformGrid={card.audioWaveform?.grid}
     />
   );
 }
@@ -68,18 +64,14 @@ export function DocumentCardBody({
 }: FileCardBodyProps & { marks?: ReactNode }) {
   return (
     <GridDocumentPreview
-      cardId={card._id}
-      fileName={card.fileMetadata?.fileName || card.content}
-      formatBadge={getFileFormatBadge(
-        card.fileMetadata?.fileName,
-        card.fileMetadata?.mimeType
-      )}
-      height={card.fileMetadata?.height}
+      cardId={card.id}
+      fileName={card.fileName || card.content}
+      formatBadge={getFileFormatBadge(card.fileName, card.mimeType)}
+      height={card.fileHeight ?? undefined}
       isPriority={isPriority}
       marks={marks}
-      thumbnailKey={card.thumbnailKey}
       thumbnailUrl={card.thumbnailUrl ?? undefined}
-      width={card.fileMetadata?.width}
+      width={card.fileWidth ?? undefined}
     />
   );
 }

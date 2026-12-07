@@ -1,5 +1,4 @@
 import { useTranslations } from "@teak/i18n/react";
-import type { Doc } from "@teak/shared/model";
 import { parsePaletteHex } from "@teak/shared/utils/colorUtils";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Plus } from "vadivam-react";
@@ -10,12 +9,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import type { ClientCard } from "@/lib/cardTypes";
 import { paletteHasColor } from "@/lib/paletteColors";
 
 const DEFAULT_PICKER_HEX = "#FF5500";
 
 interface AddColorPopoverProps {
-  colors: Doc<"cards">["colors"];
+  colors: ClientCard["colors"];
   isFull?: boolean;
   onAddColor: (hex: string) => Promise<boolean>;
 }

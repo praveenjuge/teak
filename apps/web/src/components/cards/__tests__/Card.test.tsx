@@ -73,7 +73,6 @@ mock.module("../previews/GridVideoPreview", () => ({
     React.createElement("div", {
       "data-video-props": JSON.stringify({
         scrub: props.scrub,
-        scrubKey: props.scrubKey,
         scrubUrl: props.scrubUrl,
       }),
     }),
@@ -82,9 +81,7 @@ mock.module("../previews/GridVideoPreview", () => ({
 const { Card } = await import("../Card");
 
 const createLinkCard = (overrides?: Record<string, unknown>) => ({
-  _id: "card_123",
-  _creationTime: Date.now(),
-  userId: "user_123",
+  id: "card_123",
   content: "Link card",
   type: "link",
   url: "https://x.com/teak/status/123",
@@ -100,14 +97,9 @@ describe("Cards/Card", () => {
         card={
           createLinkCard({
             screenshotUrl: "https://example.com/screenshot.jpg",
-            metadata: {
-              linkPreview: {
-                status: "success",
-                title: "Post with images",
-                screenshotWidth: 800,
-                screenshotHeight: 600,
-              },
-            },
+            linkPreviewStatus: "success",
+            linkPreviewTitle: "Post with images",
+            screenshotSize: { width: 800, height: 600 },
             linkPreviewMedia: [
               {
                 type: "image",
@@ -131,9 +123,8 @@ describe("Cards/Card", () => {
         card={
           createLinkCard({
             linkPreviewImageUrl: "https://example.com/unsized.jpg",
-            metadata: {
-              linkPreview: { status: "success", title: "Older link" },
-            },
+            linkPreviewStatus: "success",
+            linkPreviewTitle: "Older link",
           }) as any
         }
       />
@@ -150,14 +141,9 @@ describe("Cards/Card", () => {
           createLinkCard({
             linkPreviewImageUrl: "https://example.com/unsized.jpg",
             screenshotUrl: "https://example.com/screenshot.jpg",
-            metadata: {
-              linkPreview: {
-                status: "success",
-                title: "Older link",
-                screenshotWidth: 800,
-                screenshotHeight: 600,
-              },
-            },
+            linkPreviewStatus: "success",
+            linkPreviewTitle: "Older link",
+            screenshotSize: { width: 800, height: 600 },
           }) as any
         }
       />
@@ -173,9 +159,8 @@ describe("Cards/Card", () => {
         card={
           createLinkCard({
             screenshotUrl: "https://example.com/screenshot.jpg",
-            metadata: {
-              linkPreview: { status: "success", title: "Screenshot only" },
-            },
+            linkPreviewStatus: "success",
+            linkPreviewTitle: "Screenshot only",
           }) as any
         }
       />
@@ -192,7 +177,7 @@ describe("Cards/Card", () => {
             createLinkCard({
               type: "image",
               url: undefined,
-              fileMetadata: { mimeType },
+              mimeType,
             }) as any
           }
         />
@@ -224,9 +209,8 @@ describe("Cards/Card", () => {
           createLinkCard({
             content: "Read this https://example.com/a later",
             url: "https://example.com/a",
-            metadata: {
-              linkPreview: { status: "success", title: "Example" },
-            },
+            linkPreviewStatus: "success",
+            linkPreviewTitle: "Example",
           }) as any
         }
       />
@@ -240,14 +224,9 @@ describe("Cards/Card redesign", () => {
   const linkWithPreview = (overrides?: Record<string, unknown>) =>
     createLinkCard({
       url: "https://www.example.com/story",
-      metadata: {
-        linkPreview: {
-          status: "success",
-          title: "A story worth keeping",
-          imageWidth: 1200,
-          imageHeight: 630,
-        },
-      },
+      linkPreviewStatus: "success",
+      linkPreviewTitle: "A story worth keeping",
+      linkPreviewImageSize: { width: 1200, height: 630 },
       linkPreviewImageUrl: "https://example.com/og.jpg",
       ...overrides,
     });
@@ -257,19 +236,10 @@ describe("Cards/Card redesign", () => {
     withImage = true
   ) =>
     linkWithPreview({
-      metadata: {
-        linkPreview: {
-          status: "success",
-          title: "Desk lamp",
-          ...(withImage ? { imageWidth: 1200, imageHeight: 630 } : {}),
-        },
-        linkCategory: {
-          category: "product",
-          fetchedAt: 1,
-          sourceUrl: "https://www.example.com/story",
-          ...(price ? { price } : {}),
-        },
-      },
+      linkPreviewTitle: "Desk lamp",
+      linkPreviewImageSize: withImage ? { width: 1200, height: 630 } : null,
+      linkCategory: "product",
+      linkPrice: price ? { currency: null, ...price } : null,
       ...(withImage ? {} : { linkPreviewImageUrl: undefined }),
     });
 
@@ -313,14 +283,7 @@ describe("Cards/Card redesign", () => {
     "marks a done link, with or without an image (%p, %s)",
     (withImage, category, label) => {
       const link = pricedLink({ amount: 24.99, currency: "USD" }, withImage);
-      const card = {
-        ...link,
-        completedAt: 1,
-        metadata: {
-          ...link.metadata,
-          linkCategory: { ...link.metadata?.linkCategory, category },
-        },
-      };
+      const card = { ...link, completedAt: 1, linkCategory: category };
       const markup = renderMarkup(<Card card={card as any} />);
       expect(markup).toContain(`aria-label="${label}"`);
       expect(markup).toContain('role="img"');

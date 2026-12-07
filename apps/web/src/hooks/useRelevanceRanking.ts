@@ -1,41 +1,22 @@
 import { useMutation } from "@tanstack/react-query";
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { RELEVANCE_HOLD_MS } from "@teak/shared/search/relevance";
 import { useEffect, useState } from "react";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
 import { semanticSearchText } from "../lib/cardsSearchState";
+import { type LibraryArgs, libraryQuery } from "../lib/librarySearch";
 
 // What it stores reaches the screen through the card search it ranks.
 const SEARCH_RESULTS = {
-  invalidates: [[APP_QUERY_ROOT, api.cards.searchCardsPaginated]],
+  invalidates: [[APP_QUERY_ROOT, "listLibraryCards"]],
+  ordered: false,
 };
 
-interface RelevanceSearchArgs {
-  createdAtRange?: { end: number; start: number };
-  favoritesOnly?: boolean;
-  folderId?: Id<"folders">;
-  folderQuery?: string;
-  hexFilters?: string[];
-  hueFilters?: string[];
-  searchQuery?: string;
-  showArchivedOnly?: boolean;
-  showTrashOnly?: boolean;
-  sort?: string;
-  styleFilters?: string[];
-  tag?: string;
-  types?: string[];
-}
-
 export function useRelevanceRanking(
-  args: RelevanceSearchArgs & { enabled?: boolean }
+  args: LibraryArgs & { enabled?: boolean }
 ): { holding: boolean; useRelevanceScores: boolean } {
   const requestRelevanceScores = useMutation(
-    appMutation(
-      api.search.relevanceActions.requestRelevanceScores,
-      SEARCH_RESULTS
-    )
+    v1Mutation("requestLibraryRelevance", SEARCH_RESULTS)
   ).mutateAsync;
   const { enabled = true, ...searchArgs } = args;
   const active =
@@ -62,7 +43,9 @@ export function useRelevanceRanking(
       setDecided({ key: requestKey, useScores });
     };
     const timeout = setTimeout(() => decide(false), RELEVANCE_HOLD_MS);
-    requestRelevanceScores(JSON.parse(requestKey))
+    requestRelevanceScores({
+      body: libraryQuery(JSON.parse(requestKey) as LibraryArgs),
+    })
       .then(({ outcome }) => decide(outcome === "ok"))
       .catch(() => decide(false));
     return () => {

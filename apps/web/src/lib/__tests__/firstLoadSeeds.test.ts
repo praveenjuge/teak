@@ -109,8 +109,8 @@ test("fetches a manual folder's first page once the folders name its kind", asyn
     "https://app.example/f/manual123",
     "t"
   );
-  const cards = seeds.find(({ name }) => name === "cards:searchCardsPaginated");
-  expect(cards?.args).toMatchObject({ folderId: "manual123" });
+  const cards = seeds.find(({ name }) => name === "listLibraryCards");
+  expect(cards?.args).toMatchObject({ query: { folder: "manual123" } });
 });
 
 test("skips a smart folder's cards, which depend on its saved search", async () => {
@@ -121,7 +121,7 @@ test("skips a smart folder's cards, which depend on its saved search", async () 
     "https://app.example/f/smart123",
     "t"
   );
-  expect(names(seeds)).not.toContain("cards:searchCardsPaginated");
+  expect(names(seeds)).not.toContain("listLibraryCards");
   expect(names(seeds)).toContain("getFolder");
 });
 
@@ -130,6 +130,6 @@ test("leaves a date filter's cards to the browser, whose time zone sets the rang
     "https://app.example/?date=this%20week",
     "t"
   );
-  expect(names(seeds)).not.toContain("cards:searchCardsPaginated");
+  expect(names(seeds)).not.toContain("listLibraryCards");
   expect(names(seeds)).toContain("getMe");
 });

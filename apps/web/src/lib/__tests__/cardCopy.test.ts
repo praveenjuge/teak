@@ -3,20 +3,20 @@ import { cardCopyKind, cardCopyText, resolveImageCopyUrl } from "../cardCopy";
 
 describe("what a card copies", () => {
   test.each([
-    [{ type: "image", fileMetadata: { mimeType: "image/png" } }, "image"],
+    [{ type: "image", mimeType: "image/png" }, "image"],
     [
       {
         type: "image",
-        fileMetadata: { mimeType: "image/png" },
+        mimeType: "image/png",
         url: "https://a.com/p",
       },
       "image",
     ],
-    [{ type: "image", fileMetadata: { mimeType: "image/svg+xml" } }, null],
+    [{ type: "image", mimeType: "image/svg+xml" }, null],
     [
       {
         type: "image",
-        fileMetadata: { mimeType: "image/svg+xml" },
+        mimeType: "image/svg+xml",
         url: "https://a.com/logo.svg",
       },
       "link",
@@ -43,39 +43,47 @@ describe("what a card copies", () => {
     expect(cardCopyText({ type: "link", url: "https://a.com/x" })).toBe(
       "https://a.com/x"
     );
-    expect(
-      cardCopyText({ type: "image", fileMetadata: { mimeType: "image/png" } })
-    ).toBe("");
+    expect(cardCopyText({ type: "image", mimeType: "image/png" })).toBe("");
   });
 });
 
 describe("resolveImageCopyUrl", () => {
-  test("mints the original image URL only when copying", async () => {
-    const refresh = mock().mockResolvedValue({
-      url: "https://files.teakvault.com/original.jpg",
-    });
+  test("asks for the original image URL only when copying", async () => {
+    const fileUrl = mock().mockResolvedValue(
+      "https://files.teakvault.com/original.jpg"
+    );
     await expect(
       resolveImageCopyUrl({
         cardId: "card_123",
         fallbackUrl: "https://files.teakvault.com/grid.jpg",
-        fileKey: "original-key",
-        refresh,
+        fileUrl,
+        saved: true,
       })
     ).resolves.toBe("https://files.teakvault.com/original.jpg");
-    expect(refresh).toHaveBeenCalledWith({
-      cardId: "card_123",
-      key: "original-key",
-    });
+    expect(fileUrl).toHaveBeenCalledWith("card_123");
   });
 
-  test("does not substitute a preview if refreshing the original URL fails", async () => {
+  test("does not substitute a preview if reading the original URL fails", async () => {
     await expect(
       resolveImageCopyUrl({
         cardId: "card_123",
         fallbackUrl: "https://files.teakvault.com/grid.jpg",
-        fileKey: "original-key",
-        refresh: mock().mockRejectedValue(new Error("refresh failed")),
+        fileUrl: mock().mockRejectedValue(new Error("refresh failed")),
+        saved: true,
       })
     ).rejects.toThrow("refresh failed");
+  });
+
+  test("copies the image on screen for a card not saved yet", async () => {
+    const fileUrl = mock();
+    await expect(
+      resolveImageCopyUrl({
+        cardId: "8f2c3a1e-1111-4222-8333-444455556666",
+        fallbackUrl: "blob:local-image",
+        fileUrl,
+        saved: false,
+      })
+    ).resolves.toBe("blob:local-image");
+    expect(fileUrl).not.toHaveBeenCalled();
   });
 });

@@ -10,7 +10,6 @@ interface GridImagePreviewProps {
   imageUrl?: string;
   isPriority?: boolean;
   placeholderColor?: string;
-  storageKey?: string;
   width?: number;
 }
 
@@ -23,7 +22,6 @@ export function GridImagePreview({
   height,
   isPriority = false,
   placeholderColor,
-  storageKey,
 }: GridImagePreviewProps) {
   const t = useTranslations("cards.previews");
   return (
@@ -50,7 +48,6 @@ export function GridImagePreview({
               ? `${compactUrl} 256w, ${imageUrl} 512w`
               : undefined
           }
-          storageKey={storageKey}
           width={width ?? 512}
         />
       ) : (

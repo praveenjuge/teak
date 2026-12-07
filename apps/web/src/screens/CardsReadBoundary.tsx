@@ -13,7 +13,7 @@ interface CardsReadBoundaryProps {
 
 /** A failure of the cards read itself, of any kind. */
 export const isCardsReadError = (error: unknown): boolean =>
-  failedFunctionOf(error) === "cards:searchCardsPaginated";
+  failedFunctionOf(error) === "listLibraryCards";
 
 export function CardsReadBoundary({
   children,

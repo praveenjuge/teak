@@ -39,7 +39,7 @@ export interface ActionCard extends CopyableCard {
   isArchived?: boolean;
   isDeleted?: boolean;
   isFavorited?: boolean;
-  pinPosition?: number;
+  isPinned?: boolean;
   type?: string;
 }
 
@@ -92,7 +92,7 @@ export const CARD_ACTIONS: Record<CardActionId, CardActionDefinition> = {
     key: "p",
     keySurfaces: BOTH,
     menus: EVERY_MENU,
-    label: (card) => (card.pinPosition === undefined ? "pin" : "unpin"),
+    label: (card) => (card.isPinned ? "unpin" : "pin"),
   },
   addTags: {
     available: inLibrary,

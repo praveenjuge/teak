@@ -1,5 +1,4 @@
 import { describe, expect, mock, test } from "bun:test";
-import type { Doc } from "@teak/shared/model";
 import {
   bulkActionCopy,
   collectCardLinks,
@@ -7,21 +6,28 @@ import {
   runBulkInChunks,
 } from "../bulkCardActions";
 import { applyBulkActionToCard } from "../cardQueryOptimisticUpdates";
+import type { ClientCard } from "../cardTypes";
 import { englishTranslator } from "../englishTranslators";
 
 const bulkT = englishTranslator("lib.bulkCardActions");
 
-const card = (overrides: Partial<Doc<"cards">> = {}) =>
+const card = (overrides: Partial<ClientCard> = {}) =>
   ({
-    _id: "card_1",
-    _creationTime: 1,
-    userId: "owner",
+    id: "card_1",
     type: "link",
     content: "",
+    tags: [],
+    aiTags: [],
+    folderIds: [],
+    isFavorited: false,
+    isArchived: false,
+    isDeleted: false,
+    isPinned: false,
+    archivedAt: null,
     createdAt: 1,
     updatedAt: 1,
     ...overrides,
-  }) as Doc<"cards">;
+  }) as ClientCard;
 
 describe("runBulkInChunks", () => {
   test("sends 250 cards as three calls of at most 100, in order", async () => {
@@ -115,7 +121,7 @@ describe("applyBulkActionToCard", () => {
       ["DESIGN"]
     );
     expect(next.tags).toEqual(["Keep"]);
-    expect(next.aiTags).toBeUndefined();
+    expect(next.aiTags).toEqual([]);
   });
 
   test("adding a hidden tag in bulk hides the card at once, as one edit does", () => {
@@ -124,13 +130,11 @@ describe("applyBulkActionToCard", () => {
   });
 
   test("moving a pinned card to Trash or Archive unpins it, as the server does", () => {
-    const pinned = card({ pinPosition: 1 });
-    expect(
-      applyBulkActionToCard(pinned, "delete", [], 5).pinPosition
-    ).toBeUndefined();
-    expect(
-      applyBulkActionToCard(pinned, "archive", [], 5).pinPosition
-    ).toBeUndefined();
+    const pinned = card({ isPinned: true });
+    expect(applyBulkActionToCard(pinned, "delete", [], 5).isPinned).toBe(false);
+    expect(applyBulkActionToCard(pinned, "archive", [], 5).isPinned).toBe(
+      false
+    );
   });
 
   test("archiving twice keeps the first archived date", () => {
@@ -140,8 +144,8 @@ describe("applyBulkActionToCard", () => {
       10
     );
     const back = applyBulkActionToCard(archived, "unarchive");
-    expect(back.isArchived).toBeUndefined();
-    expect(back.archivedAt).toBeUndefined();
+    expect(back.isArchived).toBe(false);
+    expect(back.archivedAt).toBeNull();
   });
 });
 
@@ -151,7 +155,7 @@ describe("collectCardLinks", () => {
       collectCardLinks([
         card({ url: "https://a.example" }),
         card({ url: " https://a.example " }),
-        card({ type: "text", url: undefined }),
+        card({ type: "text", url: null }),
         card({ url: "https://b.example" }),
       ])
     ).toEqual(["https://a.example", "https://b.example"]);
@@ -175,7 +179,7 @@ describe("folder bulk actions", () => {
     const removed = applyBulkActionToCard(inA, "removeFromFolder", [], 5, {
       folderId: "a",
     });
-    expect(removed.folderIds).toBeUndefined();
+    expect(removed.folderIds).toEqual([]);
     expect(removed.updatedAt).toBe(5);
   });
 

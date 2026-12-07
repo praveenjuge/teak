@@ -1,10 +1,26 @@
 import { useMutation } from "@tanstack/react-query";
-import { api } from "@teak/shared/appApi";
 import { useEffect } from "react";
 import { useBulkUpdateCards, useSetCardPinned } from "@/hooks/useCardMutations";
-import { callAppFunction } from "@/lib/appApi";
-import { appMutation } from "@/lib/appQueries";
+import { callV1 } from "@/lib/appApi";
+import { v1ErrorData, v1Mutation } from "@/lib/appQueries";
+import { libraryQuery } from "@/lib/librarySearch";
 import { getModelContext } from "@/lib/webmcpContext";
+
+/** A card by its ID, in Trash or not, or null when there's none. */
+const readCard = async (cardId: string) => {
+  try {
+    return await callV1("getCard", {
+      params: { cardId: cardId.trim() },
+      query: { includeTrashed: true },
+    });
+  } catch (error) {
+    const code = v1ErrorData(error)?.code;
+    if (code === "NOT_FOUND" || code === "INVALID_INPUT") {
+      return null;
+    }
+    throw error;
+  }
+};
 
 export function WebMcpTools() {
   // The app's own bindings, so a change an agent makes shows at once, as the
@@ -13,7 +29,7 @@ export function WebMcpTools() {
   const bulkUpdateCards = useBulkUpdateCards();
   const setCardPinned = useSetCardPinned();
   // A write, so the library reads again and shows the new card.
-  const createCard = useMutation(appMutation(api.cards.createCard)).mutateAsync;
+  const createCard = useMutation(v1Mutation("createCard")).mutateAsync;
 
   useEffect(() => {
     const modelContext = getModelContext();
@@ -30,10 +46,18 @@ export function WebMcpTools() {
       await registerTeakWebMcpTools(
         modelContext,
         {
-          searchCards: (args) => callAppFunction(api.cards.searchCards, args),
-          getCard: (cardId) =>
-            callAppFunction(api.cards.getCardByUrlId, { id: cardId }),
-          createCard: (args) => createCard({ ...args, source: "web" }),
+          searchCards: async ({ limit, ...args }) =>
+            (
+              await callV1("listLibraryCards", {
+                query: {
+                  ...libraryQuery(args),
+                  ...(limit === undefined ? {} : { limit }),
+                },
+              })
+            ).items,
+          getCard: readCard,
+          createCard: async ({ type, ...args }) =>
+            (await createCard({ body: { ...args, cardType: type } })).cardId,
           editCardTags: ({ action, cardId, tags }) =>
             bulkUpdateCards({ action, cardIds: [cardId], tags }),
           setCardFavorite: async ({ cardId, favorited }) => {
@@ -46,8 +70,10 @@ export function WebMcpTools() {
             }
             return null;
           },
-          setCardPinned: ({ cardId, pinned }) =>
-            setCardPinned({ cardId, pinned }),
+          setCardPinned: async ({ cardId, pinned }) => {
+            await setCardPinned({ cardId, pinned });
+            return null;
+          },
         },
         { signal: controller.signal }
       );

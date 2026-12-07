@@ -8,11 +8,11 @@ import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 export const OPEN_CARD_PATH = "/open";
 
 export interface OpenableCard {
-  _id: string;
+  archive?: unknown;
+  id: string;
   isDeleted?: boolean;
-  pageArchive?: unknown;
   type?: string;
-  url?: string;
+  url?: string | null;
 }
 
 export const openCardPath = (cardId: string) =>
@@ -20,7 +20,7 @@ export const openCardPath = (cardId: string) =>
 
 export const opensThroughLinkCheck = (card: OpenableCard): boolean =>
   card.type === "link" &&
-  Boolean(card.pageArchive) &&
+  Boolean(card.archive) &&
   !card.isDeleted &&
   sanitizeExternalUrl(card.url) !== undefined;
 
@@ -29,7 +29,7 @@ export const cardLinkTarget = (
   appOrigin: string
 ): string | null => {
   if (opensThroughLinkCheck(card)) {
-    return `${appOrigin}${openCardPath(card._id)}`;
+    return `${appOrigin}${openCardPath(card.id)}`;
   }
   return sanitizeExternalUrl(card.url) ?? null;
 };

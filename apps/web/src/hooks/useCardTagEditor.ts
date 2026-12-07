@@ -1,14 +1,14 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import type { Doc, Id } from "@teak/shared/model";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import type { ClientCard } from "@/lib/cardTypes";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import { addTagToCard, findTag, tagsWithout } from "../lib/cardTags";
 import { useUpdateCardField } from "./useCardMutations";
 import { useServerErrors } from "./useServerErrors";
 
-type TagCard = Pick<Doc<"cards">, "_id" | "aiTags" | "isHidden" | "tags">;
+type TagCard = Pick<ClientCard, "id" | "aiTags" | "isHidden" | "tags">;
 
 /**
  * Adds and removes one card's tags, for the card dialog and the grid's tag
@@ -20,7 +20,7 @@ export function useCardTagEditor(card: TagCard | null) {
   const tc = useTranslations("common");
   const serverErrors = useServerErrors();
   const updateCardField = useUpdateCardField();
-  const cardId = card?._id ?? null;
+  const cardId = card?.id ?? null;
   const [input, setInputValue] = useState("");
   // Why the last tag typed wasn't added, shown until the text changes.
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export function useCardTagEditor(card: TagCard | null) {
 
   const write = useCallback(
     async (
-      targetId: Id<"cards">,
+      targetId: string,
       edit: { field: "tags"; value: string[] } | { tagToRemove: string },
       tracked: boolean
     ) => {
@@ -116,7 +116,7 @@ export function useCardTagEditor(card: TagCard | null) {
       return;
     }
     setInput("");
-    const addedTo = card._id;
+    const addedTo = card.id;
     const { tag, tags } = result;
     void Promise.resolve(writeTags(tags)).then((didUpdate) => {
       if (!(didUpdate && result.hides)) {

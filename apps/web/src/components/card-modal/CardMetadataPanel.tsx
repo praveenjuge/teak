@@ -31,7 +31,7 @@ import { US_ENGLISH_LOCALE } from "@/lib/englishTranslators";
 import type { CardTagEditor } from "../../hooks/useCardTagEditor";
 import { useFolders } from "../../hooks/useFolders";
 import { useStoredFlag } from "../../hooks/useStoredFlag";
-import { cardTypeIcon } from "../../lib/cardTypes";
+import { cardTypeIcon, processingStage } from "../../lib/cardTypes";
 import { copyColorHexToClipboard } from "../../lib/clipboard";
 import { isImeComposing } from "../../lib/keyboardShortcuts";
 import { cn } from "../../lib/utils";
@@ -53,9 +53,10 @@ export interface CardTagsControl
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 
+/** The cards that link to this one, as `listCardBacklinks` answers. */
 export interface CardBacklinks {
-  backlinks: { id: string; title: string; type: string }[];
   hasMore: boolean;
+  items: { id: string; title: string | null; type: string }[];
 }
 
 export interface SavePdfControl {
@@ -166,13 +167,13 @@ export function LinkedFromSection({
   onOpenCard?: (cardId: string) => void;
 }) {
   const t = useTranslations("cardModal.panel");
-  if (!(backlinks && backlinks.backlinks.length > 0)) {
+  if (!(backlinks && backlinks.items.length > 0)) {
     return null;
   }
   return (
     <PanelSection title={t("linkedFrom")}>
       <ul className="-mx-1 space-y-0.5">
-        {backlinks.backlinks.map((source) => {
+        {backlinks.items.map((source) => {
           const Icon = cardTypeIcon(source.type as CardType);
           return (
             <li key={source.id}>
@@ -183,7 +184,7 @@ export function LinkedFromSection({
                   captureEvent("card_backlink_opened");
                   onOpenCard?.(source.id);
                 }}
-                title={source.title}
+                title={source.title ?? undefined}
                 type="button"
               >
                 <Icon
@@ -206,9 +207,9 @@ export function LinkedFromSection({
 }
 
 const articleOnItsWay = (card: ClientCard) => {
-  const stage = card.processingStatus?.article?.status;
+  const stage = processingStage(card, "article")?.status;
   return (
-    card.article?.status !== "ready" &&
+    !card.article &&
     (stage === "pending" || stage === "in_progress" || !card.article)
   );
 };
@@ -700,7 +701,7 @@ export function CardMetadataPanel({
                     href={safeUrl}
                     rel="noopener noreferrer"
                     target="_blank"
-                    title={card.url}
+                    title={card.url ?? undefined}
                   >
                     {card.url?.replace(/^https?:\/\/(www\.)?/, "")}
                   </a>

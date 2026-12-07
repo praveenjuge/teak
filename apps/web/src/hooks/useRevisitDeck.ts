@@ -1,13 +1,13 @@
 import { SEARCH_MAX_OFFSET, SEARCH_MAX_PAGE_SIZE } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
-import { api } from "@teak/shared/appApi";
-import type { Doc } from "@teak/shared/model";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { callAppFunction } from "@/lib/appApi";
+import { callV1 } from "@/lib/appApi";
+import type { ClientCard } from "@/lib/cardTypes";
 import type { CardWithUrls } from "../components/cards/types";
 import type { CardsSearchQueryArgs } from "../lib/cardsSearchState";
+import { libraryQuery } from "../lib/librarySearch";
 
-export type RevisitCard = CardWithUrls & Pick<Doc<"cards">, "createdAt">;
+export type RevisitCard = CardWithUrls & Pick<ClientCard, "createdAt">;
 
 export const REVISIT_DECK_SIZE = 20;
 
@@ -45,10 +45,10 @@ export async function dealRevisitCards(
     const { continueCursor, isDone, page } = await loadPage(cursor);
     for (const [index, card] of page.entries()) {
       scanned += 1;
-      if (seen.has(card._id) || dealt.has(card._id)) {
+      if (seen.has(card.id) || dealt.has(card.id)) {
         continue;
       }
-      dealt.add(card._id);
+      dealt.add(card.id);
       cards.push(card);
       if (cards.length === REVISIT_DECK_SIZE) {
         const lastOfView = isDone && index === page.length - 1;
@@ -170,18 +170,27 @@ export function useRevisitDeck({
     const args = JSON.parse(deal.key) as CardsSearchQueryArgs;
     let cancelled = false;
     setState(LOADING);
-    const loadPage: LoadRevisitPage = (cursor) =>
-      callAppFunction(api.cards.searchCardsPaginated, {
-        ...args,
-        paginationOpts: { cursor, numItems: SEARCH_MAX_PAGE_SIZE },
-      }) as Promise<RevisitPage>;
+    const loadPage: LoadRevisitPage = async (cursor) => {
+      const { items, pageInfo } = await callV1("listLibraryCards", {
+        query: {
+          ...libraryQuery(args),
+          limit: SEARCH_MAX_PAGE_SIZE,
+          ...(cursor ? { cursor } : {}),
+        },
+      });
+      return {
+        continueCursor: pageInfo.nextCursor,
+        isDone: !pageInfo.hasMore,
+        page: items as RevisitCard[],
+      };
+    };
     dealRevisitCards(loadPage, seenIds).then(
       ({ cards, exhausted }) => {
         if (cancelled) {
           return;
         }
         for (const card of cards) {
-          seenIds.add(card._id);
+          seenIds.add(card.id);
         }
         archivedStack.current = [];
         setState({ ...LOADING, cards, exhausted, status: "ready" });
@@ -218,7 +227,7 @@ export function useRevisitDeck({
     }
     setState((prev) => ({
       ...prev,
-      decisions: { ...prev.decisions, [card._id]: "kept" },
+      decisions: { ...prev.decisions, [card.id]: "kept" },
       index: prev.index + 1,
       move: "keep",
     }));
@@ -233,7 +242,7 @@ export function useRevisitDeck({
     const generation = dealGeneration.current;
     busy.current = true;
     setPending(true);
-    const request = onArchive(card._id).catch(() => false);
+    const request = onArchive(card.id).catch(() => false);
     inFlight.current = request;
     const archivedOk = await request;
     inFlight.current = null;
@@ -242,14 +251,14 @@ export function useRevisitDeck({
     if (!archivedOk || generation !== dealGeneration.current) {
       return;
     }
-    archivedStack.current = [...archivedStack.current, card._id];
+    archivedStack.current = [...archivedStack.current, card.id];
     const stack = archivedStack.current;
     setState((prev) =>
-      prev.cards[prev.index]?._id === card._id
+      prev.cards[prev.index]?.id === card.id
         ? {
             ...prev,
             archivedStack: stack,
-            decisions: { ...prev.decisions, [card._id]: "archived" },
+            decisions: { ...prev.decisions, [card.id]: "archived" },
             index: prev.index + 1,
             move: "archive",
           }
@@ -276,7 +285,7 @@ export function useRevisitDeck({
     archivedStack.current = archivedStack.current.filter((id) => id !== cardId);
     const stack = archivedStack.current;
     setState((prev) => {
-      const index = prev.cards.findIndex((card) => card._id === cardId);
+      const index = prev.cards.findIndex((card) => card.id === cardId);
       if (index === -1) {
         return prev;
       }

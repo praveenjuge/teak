@@ -13,7 +13,7 @@ const { configureClientTelemetry, resetClientTelemetry } = await import(
 );
 const { CardsReadBoundary } = await import("../CardsReadBoundary");
 const { Component } = await import("react");
-const { callAppFunction, setAppApiTokenSource } = await import("@/lib/appApi");
+const { callV1, setAppApiTokenSource } = await import("@/lib/appApi");
 
 import.meta.env.VITE_PUBLIC_API_URL = "https://backend.example";
 setAppApiTokenSource(async () => "token");
@@ -25,7 +25,7 @@ const failedRead = async (name: string): Promise<Error> => {
     Promise.resolve(Response.json({ error: "Server Error" }, { status: 500 }))
   ) as unknown as typeof fetch;
   try {
-    return await callAppFunction(name).then(
+    return await callV1(name as "listLibraryCards", {}).then(
       () => new Error("expected a failure"),
       (error: Error) => error
     );
@@ -33,7 +33,7 @@ const failedRead = async (name: string): Promise<Error> => {
     globalThis.fetch = realFetch;
   }
 };
-const CARDS_READ_ERROR = await failedRead("cards:searchCardsPaginated");
+const CARDS_READ_ERROR = await failedRead("listLibraryCards");
 
 let root: Root | undefined;
 const consoleError = console.error;

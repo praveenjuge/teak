@@ -1,13 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Trash } from "vadivam-react";
 import { useLibraryCommand } from "@/components/providers/LibraryCommandsProvider";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { appMutation } from "@/lib/appQueries";
+import { v1Mutation } from "@/lib/appQueries";
 import { isRateLimitError } from "@/lib/cardErrors";
 import { cardQueries } from "@/lib/queries/cards";
 
@@ -69,7 +68,7 @@ export function EmptyTrashControl({
 export function EmptyTrashButton() {
   const t = useTranslations("cards.emptyTrash");
   const trash = useQuery(cardQueries.trashCount({})).data;
-  const emptyTrash = useMutation(appMutation(api.cards.emptyTrash)).mutateAsync;
+  const emptyTrash = useMutation(v1Mutation("emptyTrash")).mutateAsync;
 
   const empty = async () => {
     try {

@@ -1,4 +1,4 @@
-import { formatLinkPrice, isLinkPrice } from "@teak/shared/price";
+import { formatLinkPrice } from "@teak/shared/price";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../lib/utils";
@@ -34,9 +34,13 @@ export function LinkCardBody({
   title: string;
 }) {
   const hostname = urlHostForDisplay(card.url);
-  const storedPrice = card.metadata?.linkCategory?.price;
-  const priceLabel = isLinkPrice(storedPrice)
-    ? formatLinkPrice(storedPrice)
+  // The server checked the price; a page that named no currency sends null.
+  const price = card.linkPrice;
+  const priceLabel = price
+    ? formatLinkPrice({
+        amount: price.amount,
+        ...(price.currency ? { currency: price.currency } : {}),
+      })
     : undefined;
   const displayTitle =
     title === card.url ? title.replace(URL_SCHEME_REGEX, "") : title;
@@ -58,7 +62,7 @@ export function LinkCardBody({
         >
           <ResilientMediaImage
             alt={title}
-            cardId={card._id}
+            cardId={card.id}
             className={cn(
               "h-full w-full object-cover",
               isWide(image) ? "object-center" : "object-top"
@@ -68,7 +72,6 @@ export function LinkCardBody({
             loading={isPriority ? "eager" : "lazy"}
             onPermanentError={onImageError}
             src={image.src}
-            storageKey={image.storageKey}
           />
         </div>
       ) : (

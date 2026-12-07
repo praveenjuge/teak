@@ -1,8 +1,7 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { api } from "@teak/shared/appApi";
 import { parseCardLinkIds } from "@teak/shared/cardLinks";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { callAppFunction } from "@/lib/appApi";
+import { callV1 } from "@/lib/appApi";
 import { cardQueries } from "@/lib/queries/cards";
 import type {
   CardLinkOptions,
@@ -42,11 +41,15 @@ export function useCardLinkEditor({
     }
   }, [targets]);
   const search = useCallback(
-    (query: string) =>
-      callAppFunction(api.cards.searchCardLinkSuggestions, {
-        excludeCardId: currentCardId,
-        query,
-      }),
+    async (query: string) =>
+      (
+        await callV1("listCardLinkSuggestions", {
+          query: {
+            q: query,
+            ...(currentCardId ? { exclude: currentCardId } : {}),
+          },
+        })
+      ).items,
     [currentCardId]
   );
   return useMemo(

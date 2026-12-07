@@ -96,7 +96,7 @@ export function SafeMarkdownPreview({ source }: { source: string }) {
 }
 
 interface FileTextPreviewProps {
-  fileKey?: string;
+  cardId?: string;
   fileUrl: string;
   format: FileFormat;
 }
@@ -120,11 +120,11 @@ function MarkdownPreviewSkeleton() {
 }
 
 export function FileTextPreview({
-  fileKey,
+  cardId,
   fileUrl,
   format,
 }: FileTextPreviewProps) {
-  const cacheKey = textPreviewKey({ fileKey, fileUrl });
+  const cacheKey = textPreviewKey({ cardId, fileUrl });
   const initialSource = cachedFileTextPreview(cacheKey);
   const [source, setSource] = useState<string | null>(initialSource ?? null);
   const [isLoading, setIsLoading] = useState(initialSource === undefined);

@@ -2,15 +2,15 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import type { Doc, Id } from "@teak/shared/model";
 import { useCallback } from "react";
 import { toast } from "sonner";
+import type { ClientCard } from "@/lib/cardTypes";
 import { cardQueries } from "@/lib/queries/cards";
 import type { LibraryView } from "../lib/libraryViews";
 import { showsPinnedStrip } from "../lib/pinnedCards";
 import { useReorderPinnedCards } from "./useCardMutations";
 
-type PinnedCard = Doc<"cards">;
+type PinnedCard = ClientCard;
 
 /** The pinned cards, first to last; undefined while they load. */
 export function usePinnedCards(enabled = true): PinnedCard[] | undefined {
@@ -44,7 +44,7 @@ export function usePinnedStrip({
   const pinned = usePinnedCards();
   const reorderPinnedCards = useReorderPinnedCards();
   const reorderPins = useCallback(
-    async (cardIds: Id<"cards">[]) => {
+    async (cardIds: string[]) => {
       try {
         await reorderPinnedCards({ cardIds });
         captureEvent("card_pins_reordered", {

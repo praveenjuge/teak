@@ -78,8 +78,8 @@ export function CardActionsMenu({
   const isDeleted = Boolean(card.isDeleted);
   const can = (action: CardActionId) => cardActionAvailable(action, card);
   const canToggleDone = can("done");
-  const isDone = card.completedAt !== undefined;
-  const doneVerb = doneActionLabel(card.metadata?.linkCategory?.category);
+  const isDone = Boolean(card.completedAt);
+  const doneVerb = doneActionLabel(card.linkCategory);
   const doneMenuLabel = isDone
     ? t("done.markAsNot", { verb: doneVerb })
     : t("done.markAs", { verb: doneVerb });
@@ -162,7 +162,7 @@ export function CardActionsMenu({
       onMoreLikeThis ? (
         <DropdownMenuItem
           key="more-like-this"
-          onClick={() => onMoreLikeThis(card._id)}
+          onClick={() => onMoreLikeThis(card.id)}
         >
           <Sparkles />
           {t("menu.moreLikeThis")}

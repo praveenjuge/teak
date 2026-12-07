@@ -137,17 +137,15 @@ export function paletteCardSearchArgs(
 }
 
 export interface PaletteCard {
-  _id: string;
   content?: string;
-  fileMetadata?: { fileName?: string };
-  metadata?: {
-    linkPreview?: { status?: string; title?: string };
-  };
-  metadataTitle?: string;
+  fileName?: string | null;
+  id: string;
+  linkPreviewStatus?: string | null;
+  linkPreviewTitle?: string | null;
+  metadataTitle?: string | null;
   metadataTitleEdited?: boolean;
   type: CardType;
-  url?: string;
-  urlHost?: string;
+  url?: string | null;
 }
 
 const MAX_PALETTE_TITLE_LENGTH = 300;
@@ -167,6 +165,5 @@ export function paletteCardHost(card: PaletteCard): string | undefined {
   if (card.type !== "link") {
     return;
   }
-  // A stored urlHost is already without `www.`.
-  return card.urlHost || urlHostForDisplay(card.url);
+  return urlHostForDisplay(card.url);
 }

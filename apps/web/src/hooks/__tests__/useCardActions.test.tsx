@@ -8,12 +8,14 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 interface Write {
-  action?: string;
-  cardId?: string;
-  cardIds?: string[];
-  field?: string;
-  id?: string;
-  pinned?: boolean;
+  body?: {
+    cardIds?: string[];
+    isPinned?: boolean;
+    items?: { cardId: string }[];
+    operation?: string;
+  };
+  params?: { cardId?: string };
+  path: string;
 }
 const writes: Write[] = [];
 let refuse: ((args: Write) => boolean) | null = null;
@@ -22,14 +24,23 @@ const write = (args: Write) => {
   if (refuse?.(args)) {
     return Promise.reject(new Error("refused"));
   }
+  const items = args.body?.items;
   return Promise.resolve(
-    args.cardIds ? { failedIds: [], updatedIds: args.cardIds } : null
+    items
+      ? {
+          failedIds: [],
+          results: items.map(({ cardId }) => ({ cardId, status: "success" })),
+        }
+      : null
   );
 };
+const operationOf = ({ body, path }: Write) => body?.operation ?? path;
 // The real hooks, over a fake app API: every write goes to `write`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-transport.onCall((call) => write(call.args as Write));
+transport.onCall((call) =>
+  write({ ...(call.args as Omit<Write, "path">), path: call.path })
+);
 
 interface ToastCall {
   action?: () => void;
@@ -68,7 +79,7 @@ mock.module("@teak/shared/analytics", () => ({
   },
 }));
 
-let pinnedNow: { _id: string; pinPosition: number }[] = [];
+let pinnedNow: { id: string; isPinned: boolean }[] = [];
 mock.module("../usePinnedCards", () => ({
   usePinnedCards: () => pinnedNow,
 }));
@@ -108,8 +119,7 @@ async function render() {
 
 const card = (extra: Record<string, unknown> = {}) =>
   ({
-    _creationTime: 1,
-    _id: "card_a",
+    id: "card_a",
     content: "",
     createdAt: 1,
     type: "link",
@@ -120,36 +130,47 @@ const card = (extra: Record<string, unknown> = {}) =>
 
 const film = (extra: Record<string, unknown> = {}) =>
   card({
-    metadata: {
-      linkCategory: { category: "movie", fetchedAt: 1, sourceUrl: "x" },
-    },
+    linkCategory: "movie",
     ...extra,
   });
 
 test("Undo after archiving a pinned card pins it again where it was", async () => {
   pinnedNow = [
-    { _id: "card_first", pinPosition: 0 },
-    { _id: "card_a", pinPosition: 1 },
-    { _id: "card_last", pinPosition: 2 },
+    { id: "card_first", isPinned: true },
+    { id: "card_a", isPinned: true },
+    { id: "card_last", isPinned: true },
   ];
   await render();
   await act(async () => {
-    await actions.run("archive", card({ pinPosition: 1 }));
+    await actions.run("archive", card({ isPinned: true }));
   });
   await act(async () => {
     toasts[0]?.action?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(writes).toEqual([
-    { action: "archive", cardIds: ["card_a"], tags: undefined },
-    { action: "unarchive", cardIds: ["card_a"], tags: undefined },
-    { cardId: "card_a", pinned: true },
-    { cardIds: ["card_first", "card_a", "card_last"] },
+    {
+      body: { items: [{ cardId: "card_a" }], operation: "archive" },
+      path: "bulkCards",
+    },
+    {
+      body: { items: [{ cardId: "card_a" }], operation: "unarchive" },
+      path: "bulkCards",
+    },
+    {
+      body: { isPinned: true },
+      params: { cardId: "card_a" },
+      path: "setCardPinned",
+    },
+    {
+      body: { cardIds: ["card_first", "card_a", "card_last"] },
+      path: "reorderPinnedCards",
+    },
   ]);
 });
 
 test("Undo after archiving an unpinned card doesn't pin it", async () => {
-  pinnedNow = [{ _id: "card_first", pinPosition: 0 }];
+  pinnedNow = [{ id: "card_first", isPinned: true }];
   await render();
   await act(async () => {
     await actions.run("archive", card());
@@ -158,7 +179,7 @@ test("Undo after archiving an unpinned card doesn't pin it", async () => {
     toasts[0]?.action?.();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  expect(writes.map(({ action }) => action)).toEqual(["archive", "unarchive"]);
+  expect(writes.map(operationOf)).toEqual(["archive", "unarchive"]);
 });
 
 test("a card the server refuses says so, and Retry tries it again", async () => {
@@ -177,7 +198,7 @@ test("a card the server refuses says so, and Retry tries it again", async () => 
     toasts[0]?.action?.();
     await Promise.resolve();
   });
-  expect(writes.map(({ action }) => action)).toEqual(["archive", "archive"]);
+  expect(writes.map(operationOf)).toEqual(["archive", "archive"]);
 });
 
 test("a done mark the server refuses says so", async () => {
@@ -186,7 +207,7 @@ test("a done mark the server refuses says so", async () => {
   await act(async () => {
     await actions.run("done", film({ completedAt: 5 }));
   });
-  expect(writes).toMatchObject([{ field: "undone" }]);
+  expect(writes.map(operationOf)).toEqual(["unmarkCardDone"]);
   expect(toasts).toMatchObject([
     { kind: "error", message: "Couldn't update. Try again." },
   ]);
@@ -195,7 +216,7 @@ test("a done mark the server refuses says so", async () => {
 
 test("deleting cards forever counts them in one toast, and names a failure", async () => {
   await render();
-  refuse = (args) => args.id === "card_b";
+  refuse = (args) => args.params?.cardId === "card_b";
   let result = { deletedCount: 0, failedIds: [] as string[] };
   await act(async () => {
     result = await actions.deleteForever(["card_a", "card_b", "card_c"]);

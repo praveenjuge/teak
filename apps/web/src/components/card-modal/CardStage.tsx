@@ -64,7 +64,7 @@ export function CardPreview({
               uploadingPreviewUrl: thumbnail.uploadingPreviewUrl,
             }
           : undefined;
-      return card.pageArchive && !card.isDeleted ? (
+      return card.archive && !card.isDeleted ? (
         <CheckedLinkPreview
           card={card}
           showScreenshot
@@ -106,20 +106,18 @@ export const useStageView = (
     view: StageView;
   } | null>(null);
   const available = card ? articleReaderState(card).kind !== "none" : false;
-  const fallback: StageView = opensOnRead(
-    card?.metadata?.linkCategory?.category
-  )
+  const fallback: StageView = opensOnRead(card?.linkCategory ?? undefined)
     ? "read"
     : "preview";
   let view: StageView = "preview";
   if (card && available) {
-    view = choice?.cardId === card._id ? choice.view : fallback;
+    view = choice?.cardId === card.id ? choice.view : fallback;
   }
 
   const mainRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, [number, number]>());
-  const cardId = card?._id;
+  const cardId = card?.id;
   const remember = () => {
     if (cardId) {
       positions.current.set(`${cardId}:${view}`, [

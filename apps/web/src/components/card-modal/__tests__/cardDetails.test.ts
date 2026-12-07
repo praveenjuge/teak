@@ -26,14 +26,10 @@ describe("getCardDetailSections", () => {
       ...baseCard,
       type: "link",
       url: "https://example.com/story",
-      metadata: {
-        linkPreview: {
-          status: "success",
-          author: "Jane Doe",
-          publisher: "The Daily Paper",
-          publishedAt: "2024-03-05",
-        },
-      },
+      linkPreviewStatus: "success",
+      linkAuthor: "Jane Doe",
+      linkPublisher: "The Daily Paper",
+      linkPublishedAt: "2024-03-05",
     });
     expect(sections.source).toEqual([
       { label: "Author", value: "Jane Doe" },
@@ -47,9 +43,8 @@ describe("getCardDetailSections", () => {
     const sections = getCardDetailSections({
       ...baseCard,
       type: "link",
-      metadata: {
-        linkPreview: { status: "success", publishedAt: "yesterday-ish" },
-      },
+      linkPreviewStatus: "success",
+      linkPublishedAt: "yesterday-ish",
     });
     expect(sections.source).toEqual([]);
   });
@@ -58,17 +53,15 @@ describe("getCardDetailSections", () => {
     const sections = getCardDetailSections({
       ...baseCard,
       type: "image",
-      fileMetadata: {
-        fileName: "IMG_0001.jpg",
-        fileSize: 2 * 1024 * 1024,
-        mimeType: "image/jpeg",
-        exif: {
-          make: "Apple",
-          model: "iPhone 17 Pro",
-          iso: 64,
-          latitude: 37.3349,
-          longitude: -122.009,
-        },
+      fileName: "IMG_0001.jpg",
+      fileSize: 2 * 1024 * 1024,
+      mimeType: "image/jpeg",
+      imageExif: {
+        make: "Apple",
+        model: "iPhone 17 Pro",
+        iso: 64,
+        latitude: 37.3349,
+        longitude: -122.009,
       },
     });
     expect(labels(sections.details)).toEqual([
@@ -93,7 +86,7 @@ describe("getCardDetailSections", () => {
     const sections = getCardDetailSections({
       ...baseCard,
       type: "image",
-      fileMetadata: { fileName: "screenshot.png" },
+      fileName: "screenshot.png",
     });
     expect(sections.camera).toEqual([]);
     expect(sections.source).toEqual([]);

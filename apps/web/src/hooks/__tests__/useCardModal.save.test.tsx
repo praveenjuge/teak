@@ -47,8 +47,7 @@ afterEach(async () => {
 });
 
 const card = {
-  _creationTime: 1,
-  _id: "card_a",
+  id: "card_a",
   content: "Hello",
   createdAt: 1,
   notes: "Old note",
@@ -108,15 +107,13 @@ test("a successful write reports success", async () => {
   });
   expect(saved).toBe(true);
   expect(write).toHaveBeenCalledWith({
-    cardId: "card_a",
-    field: "notes",
-    value: "New note",
+    body: { notes: "New note" },
+    params: { cardId: "card_a" },
   });
 });
 
 const cardB = {
-  _creationTime: 2,
-  _id: "card_b",
+  id: "card_b",
   content: "Other",
   createdAt: 2,
   type: "text",
@@ -162,9 +159,8 @@ test("moving to another card sends the edit it hadn't saved yet", async () => {
   await openCardB();
 
   expect(write).toHaveBeenCalledWith({
-    cardId: "card_a",
-    field: "notes",
-    value: "Typed, then a tag was clicked",
+    body: { notes: "Typed, then a tag was clicked" },
+    params: { cardId: "card_a" },
   });
   expect(hook().hasUnsavedChanges).toBe(false);
 });
@@ -178,9 +174,8 @@ test("closing the dialog sends the edit it hadn't saved yet", async () => {
   root = undefined;
 
   expect(write).toHaveBeenCalledWith({
-    cardId: "card_a",
-    field: "notes",
-    value: "Typed, then Back",
+    body: { notes: "Typed, then Back" },
+    params: { cardId: "card_a" },
   });
 });
 
@@ -214,10 +209,10 @@ test("a save that fails after moving on leaves the new card's state alone", asyn
 });
 
 test("leaving sends every edited field even when one is refused", async () => {
-  write = mock((args: { field: string }) =>
-    args.field === "content"
-      ? Promise.reject(new Error("refused"))
-      : Promise.resolve(null)
+  write = mock((args: { body?: Record<string, unknown> }) =>
+    args.body?.content === undefined
+      ? Promise.resolve(null)
+      : Promise.reject(new Error("refused"))
   ) as typeof write;
   const { hook, openCardB } = await renderSwitchable();
   await act(() => {
@@ -229,9 +224,8 @@ test("leaving sends every edited field even when one is refused", async () => {
   await act(() => Promise.resolve());
 
   expect(write).toHaveBeenCalledWith({
-    cardId: "card_a",
-    field: "notes",
-    value: "Kept note",
+    body: { notes: "Kept note" },
+    params: { cardId: "card_a" },
   });
 });
 
@@ -317,8 +311,7 @@ test("closing the tab mid-edit asks first and sends the latest text", async () =
   });
   expect(leaving.defaultPrevented).toBe(true);
   expect(write).toHaveBeenCalledWith({
-    cardId: "card_a",
-    field: "notes",
-    value: "New note",
+    body: { notes: "New note" },
+    params: { cardId: "card_a" },
   });
 });

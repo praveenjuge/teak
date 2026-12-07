@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { Root } from "react-dom/client";
-import type { CardsSearchQueryArgs } from "../../lib/cardsSearchState";
 import type {
   LoadRevisitPage,
   RevisitCard,
@@ -14,7 +13,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const card = (id: string): RevisitCard =>
-  ({ _id: id, content: id, createdAt: 1, type: "text" }) as RevisitCard;
+  ({ id, content: id, createdAt: 1, type: "text" }) as RevisitCard;
 const ids = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, index) => `${prefix}${index}`);
 
@@ -37,10 +36,18 @@ function fakeView(cardIds: string[], pageSize = 7) {
       });
     };
   const query = mock(
-    (
-      _query: unknown,
-      args: { paginationOpts: { cursor: string | null } } & CardsSearchQueryArgs
-    ) => loadPage(args.shuffleSeed)(args.paginationOpts.cursor)
+    async (
+      _operationId: unknown,
+      { query: args }: { query: { cursor?: string; shuffleSeed?: number } }
+    ) => {
+      const { continueCursor, isDone, page } = await loadPage(args.shuffleSeed)(
+        args.cursor ?? null
+      );
+      return {
+        items: page,
+        pageInfo: { hasMore: !isDone, nextCursor: continueCursor },
+      };
+    }
   );
   return { archived, loadPage, query };
 }
@@ -52,7 +59,7 @@ const client = {
 const realAppApi = await import("@/lib/appApi");
 mock.module("@/lib/appApi", () => ({
   ...realAppApi,
-  callAppFunction: client.query,
+  callV1: client.query,
 }));
 const { configureAnalytics, resetAnalytics } = await import(
   "@teak/shared/analytics"
@@ -71,7 +78,7 @@ const dealt = async (
   seen: Iterable<string> = []
 ) => {
   const { cards, exhausted } = await dealRevisitCards(loadPage, new Set(seen));
-  return { exhausted, ids: cards.map((item) => item._id) };
+  return { exhausted, ids: cards.map((item) => item.id) };
 };
 
 describe("dealRevisitCards", () => {
@@ -219,7 +226,7 @@ describe("useRevisitDeck", () => {
   test("a failed archive leaves the card on top", async () => {
     await mountDeck(ids("c", 3), { archiveFails: true });
     await step(() => deck.archive());
-    expect([deck.position, deck.current?._id, deck.archived]).toEqual([
+    expect([deck.position, deck.current?.id, deck.archived]).toEqual([
       1,
       "c0",
       0,
@@ -250,7 +257,7 @@ describe("useRevisitDeck", () => {
     });
     await settle();
     expect(onUnarchive).toHaveBeenCalledWith("c0");
-    expect([deck.current?._id, deck.archived, deck.canUndo]).toEqual([
+    expect([deck.current?.id, deck.archived, deck.canUndo]).toEqual([
       "c0",
       0,
       false,
@@ -270,7 +277,7 @@ describe("useRevisitDeck", () => {
       archiving = deck.archive();
     });
     await render(1);
-    expect(deck.current?._id).toBe("c3");
+    expect(deck.current?.id).toBe("c3");
     release();
     await act(async () => {
       await archiving;

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { Id } from "@teak/shared/model";
 import {
   normalizeCreateToolInput,
   normalizeSearchToolInput,
@@ -13,18 +12,13 @@ import {
   type WebMcpToolDefinition,
 } from "../webmcp";
 
-const cardId = (value: string) => value as Id<"cards">;
-
-const cardFixture = ({
-  _id = "jd7abc123",
-  ...overrides
-}: Omit<Partial<WebMcpCardInput>, "_id"> & { _id?: string } = {}) => ({
+const cardFixture = (overrides: Partial<WebMcpCardInput> = {}) => ({
   content: "A note about mechanical keyboards.",
   type: "text",
   createdAt: 1_700_000_000_000,
   updatedAt: 1_700_000_100_000,
+  id: "jd7abc123",
   ...overrides,
-  _id: cardId(_id),
 });
 
 describe("webmcp search input normalization", () => {
@@ -251,7 +245,7 @@ describe("webmcp tool registration", () => {
       modelContext,
       {
         ...unusedDeps,
-        createCard: () => Promise.resolve(cardId("new-id")),
+        createCard: () => Promise.resolve("new-id"),
         getCard: () => Promise.resolve(null),
       },
       { logger: () => undefined }
@@ -299,7 +293,7 @@ describe("webmcp tool registration", () => {
         ...unusedDeps,
         createCard: () => {
           creates += 1;
-          return Promise.resolve(cardId("new-id"));
+          return Promise.resolve("new-id");
         },
         searchCards: () => {
           searches += 1;

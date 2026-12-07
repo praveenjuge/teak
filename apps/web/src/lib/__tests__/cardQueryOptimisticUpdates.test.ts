@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
 import { QueryClient } from "@tanstack/react-query";
-import type { Doc, Id } from "@teak/shared/model";
 import { cardQueries } from "@/lib/queries/cards";
 import {
   addCaptureToSearchQueries,
@@ -10,26 +9,30 @@ import {
   cardMatchesSearchQuery,
   updateCardInSearchQueries,
 } from "../cardQueryOptimisticUpdates";
+import type { ClientCard } from "../cardTypes";
 
-const card = (overrides: Partial<Doc<"cards">> = {}): Doc<"cards"> =>
+type TestCard = ClientCard & { hasFileText?: boolean };
+
+const card = (overrides: Partial<TestCard> = {}): ClientCard =>
   ({
-    _creationTime: 1,
-    _id: "card-1" as Id<"cards">,
+    aiTags: [],
     content: "favorite design note",
     createdAt: 1,
+    id: "card-1",
+    isArchived: false,
     isFavorited: true,
+    tags: [],
     type: "text",
     updatedAt: 1,
-    userId: "user-1",
     ...overrides,
-  }) as Doc<"cards">;
+  }) as ClientCard;
 
 type GridArgs = Parameters<typeof cardQueries.search>[0] & object;
 
 /** A cache holding card grids as the library reads them, a page at a time. */
 const cacheWith = (
-  grids: { args: GridArgs; pages: Doc<"cards">[][] }[],
-  { cards = [] as Doc<"cards">[], urlCards = [] as unknown[] } = {}
+  grids: { args: GridArgs; pages: ClientCard[][] }[],
+  { cards = [] as ClientCard[], urlCards = [] as unknown[] } = {}
 ) => {
   const client = new QueryClient();
   for (const { args, pages } of grids) {
@@ -39,14 +42,16 @@ const cacheWith = (
         numItems: 20,
       })),
       pages: pages.map((page, index) => ({
-        continueCursor: index + 1 < pages.length ? `page-${index + 1}` : null,
-        isDone: index + 1 === pages.length,
-        page: page as never,
+        items: page as never,
+        pageInfo: {
+          hasMore: index + 1 < pages.length,
+          nextCursor: index + 1 < pages.length ? `page-${index + 1}` : null,
+        },
       })),
     });
   }
   for (const single of cards) {
-    client.setQueryData(cardQueries.card({ id: single._id }).queryKey, single);
+    client.setQueryData(cardQueries.card({ id: single.id }).queryKey, single);
   }
   for (const [index, value] of urlCards.entries()) {
     client.setQueryData(
@@ -55,43 +60,32 @@ const cacheWith = (
     );
   }
   const grid = (args: GridArgs, page = 0) =>
-    client.getQueryData(cardQueries.search(args).queryKey)?.pages[page]?.page as
-      | Doc<"cards">[]
-      | undefined;
+    client.getQueryData(cardQueries.search(args).queryKey)?.pages[page]
+      ?.items as ClientCard[] | undefined;
   return { client, grid };
 };
 
 describe("card query optimistic updates", () => {
   it("matches the same favorite and search filters as the rendered list", () => {
-    expect(cardMatchesSearchQuery(card(), { favoritesOnly: true })).toBe(true);
+    expect(cardMatchesSearchQuery(card(), { favorited: true })).toBe(true);
     expect(
       cardMatchesSearchQuery(card({ isFavorited: false }), {
-        favoritesOnly: true,
+        favorited: true,
       })
     ).toBe(false);
-    expect(cardMatchesSearchQuery(card(), { searchQuery: "design note" })).toBe(
-      true
-    );
-    expect(cardMatchesSearchQuery(card(), { searchQuery: "missing" })).toBe(
-      false
-    );
+    expect(cardMatchesSearchQuery(card(), { q: "design note" })).toBe(true);
+    expect(cardMatchesSearchQuery(card(), { q: "missing" })).toBe(false);
   });
 
   it("reads a smart folder by its search, not by the card's folders", () => {
     const toRead = card({
       content: "https://example.com/book",
-      metadata: {
-        linkCategory: {
-          category: "book",
-          fetchedAt: 1,
-          sourceUrl: "https://example.com/book",
-        },
-      },
+      linkCategory: "book",
       type: "link",
       url: "https://example.com/book",
     });
     const smartFolder = {
-      folderId: "folder-1" as Id<"folders">,
+      folder: "folder-1",
       folderQuery: "is:todo",
     };
     expect(cardMatchesSearchQuery(toRead, smartFolder)).toBe(true);
@@ -99,34 +93,28 @@ describe("card query optimistic updates", () => {
       cardMatchesSearchQuery({ ...toRead, completedAt: 5 }, smartFolder)
     ).toBe(false);
     expect(
-      cardMatchesSearchQuery(toRead, { ...smartFolder, searchQuery: "is:done" })
+      cardMatchesSearchQuery(toRead, { ...smartFolder, q: "is:done" })
     ).toBe(false);
-    expect(
-      cardMatchesSearchQuery(toRead, { folderId: "folder-1" as Id<"folders"> })
-    ).toBe(false);
+    expect(cardMatchesSearchQuery(toRead, { folder: "folder-1" })).toBe(false);
   });
 
   it("drops a hidden card unless the query names its reserved tag", () => {
     const hidden = card({ tags: ["secret"], isHidden: true });
     expect(cardMatchesSearchQuery(hidden, {})).toBe(false);
-    expect(cardMatchesSearchQuery(hidden, { searchQuery: "secret" })).toBe(
-      false
-    );
-    expect(cardMatchesSearchQuery(hidden, { searchQuery: "#secret" })).toBe(
-      true
-    );
+    expect(cardMatchesSearchQuery(hidden, { q: "secret" })).toBe(false);
+    expect(cardMatchesSearchQuery(hidden, { q: "#secret" })).toBe(true);
     expect(cardMatchesSearchQuery(hidden, { tag: "Secret" })).toBe(true);
   });
 
   it("keeps a card the server matched on text the client lacks when another card changes", () => {
     const pdf = card({
-      _id: "card-2" as Id<"cards">,
+      id: "card-2",
       content: "scan.pdf",
-      hasExtractedText: true,
+      hasFileText: true,
       type: "document",
     });
     const related = {
-      ...card({ _id: "card-3" as Id<"cards">, content: "billing" }),
+      ...card({ id: "card-3", content: "billing" }),
       matchedByMeaning: true,
     };
     const args = { searchQuery: "invoice" };
@@ -134,12 +122,12 @@ describe("card query optimistic updates", () => {
       { args, pages: [[card({ content: "invoice" }), pdf, related]] },
     ]);
 
-    updateCardInSearchQueries(client, "card-1" as Id<"cards">, (current) => ({
+    updateCardInSearchQueries(client, "card-1", (current) => ({
       ...current,
       isFavorited: false,
     }));
 
-    expect(grid(args)?.map((entry) => entry._id)).toEqual([
+    expect(grid(args)?.map((entry) => entry.id)).toEqual([
       "card-1",
       "card-2",
       "card-3",
@@ -160,11 +148,11 @@ describe("card query optimistic updates", () => {
 
     addCardToSearchQueries(
       client,
-      card({ _id: "new-card" as Id<"cards">, isFavorited: undefined })
+      card({ id: "new-card", isFavorited: false })
     );
 
     const gotNewCard = (args: GridArgs, page: number) =>
-      grid(args, page)?.[0]?._id === "new-card";
+      grid(args, page)?.[0]?.id === "new-card";
     expect(grids.map((args) => gotNewCard(args, 0))).toEqual([
       true,
       false,
@@ -181,7 +169,7 @@ describe("card query optimistic updates", () => {
 
     const updatedCard = updateCardInSearchQueries(
       client,
-      "card-1" as Id<"cards">,
+      "card-1",
       (current) => ({ ...current, isFavorited: false })
     );
 
@@ -191,14 +179,14 @@ describe("card query optimistic updates", () => {
 
   it("updates the open card's own query, so its dialog shows the edit at once", () => {
     const detail = (id: string) => ({
-      ...card({ _id: id as Id<"cards"> }),
+      ...card({ id }),
       fileUrl: "https://f",
     });
     const { client } = cacheWith([], {
       urlCards: [detail("card-1"), detail("card-2"), null],
     });
 
-    updateCardInSearchQueries(client, "card-1" as Id<"cards">, (current) => ({
+    updateCardInSearchQueries(client, "card-1", (current) => ({
       ...current,
       tags: ["kept"],
     }));
@@ -213,7 +201,7 @@ describe("card query optimistic updates", () => {
   it("leaves the open card's query alone when an update removes the card", () => {
     const { client } = cacheWith([], { urlCards: [card()] });
 
-    updateCardInSearchQueries(client, "card-1" as Id<"cards">, () => null);
+    updateCardInSearchQueries(client, "card-1", () => null);
 
     expect(
       client.getQueryData(cardQueries.byUrlId({ id: "url-0" }).queryKey)
@@ -222,7 +210,7 @@ describe("card query optimistic updates", () => {
 });
 
 /** A cache holding one grid page and the card's own query. */
-const storeWith = (cards: Doc<"cards">[]) => {
+const storeWith = (cards: ClientCard[]) => {
   const { client, grid } = cacheWith([{ args: {}, pages: [cards] }], {
     cards: cards.slice(0, 1),
   });
@@ -231,12 +219,12 @@ const storeWith = (cards: Doc<"cards">[]) => {
     grid: () => grid({}),
     single: () =>
       cards[0] &&
-      client.getQueryData(cardQueries.card({ id: cards[0]._id }).queryKey),
+      client.getQueryData(cardQueries.card({ id: cards[0].id }).queryKey),
   };
 };
 
 describe("an edit to one card's field", () => {
-  const cardId = "card-1" as Id<"cards">;
+  const cardId = "card-1";
 
   it("hides a card at once when it gets a hidden tag", () => {
     const store = storeWith([card()]);
@@ -257,7 +245,7 @@ describe("an edit to one card's field", () => {
     const store = storeWith([card()]);
     applyCardFieldUpdate(store.client, { cardId, field: "delete" }, 5);
     expect(store.grid()).toEqual([]);
-    expect(store.single()).toMatchObject({ deletedAt: 5, isDeleted: true });
+    expect(store.single()).toMatchObject({ isDeleted: true, updatedAt: 5 });
   });
 
   it("marks a link done, and an edited title as the person's own", () => {
@@ -320,7 +308,7 @@ describe("an edit to one card's field", () => {
 });
 
 describe("a capture being saved from the composer", () => {
-  const firstPage = (page: Doc<"cards">[]) => {
+  const firstPage = (page: ClientCard[]) => {
     const { client, grid } = cacheWith([{ args: {}, pages: [page] }]);
     return {
       get page() {
@@ -330,26 +318,26 @@ describe("a capture being saved from the composer", () => {
     };
   };
   const link = card({
-    _id: "saved-link" as Id<"cards">,
+    id: "saved-link",
     content: "https://www.example.com/post/",
     isArchived: true,
-    isFavorited: undefined,
+    isFavorited: false,
     type: "link",
     url: "https://www.example.com/post/",
   });
-  const note = card({ _id: "note" as Id<"cards">, isFavorited: undefined });
+  const note = card({ id: "note", isFavorited: false });
 
   it("moves a link already in the list to the top instead of adding a second tile", () => {
     const grid = firstPage([note, link]);
 
     addCaptureToSearchQueries(grid.store, {
       content: "http://example.com/post?utm_source=x",
-      id: "optimistic" as Id<"cards">,
+      id: "optimistic",
       now: 50,
     });
 
-    expect(grid.page.map((entry) => entry._id)).toEqual(["saved-link", "note"]);
-    expect(grid.page[0]).toMatchObject({ savedAt: 50, isArchived: undefined });
+    expect(grid.page.map((entry) => entry.id)).toEqual(["saved-link", "note"]);
+    expect(grid.page[0]).toMatchObject({ isArchived: false, savedAt: 50 });
   });
 
   it("adds a placeholder tile for a new link or a note", () => {
@@ -357,10 +345,10 @@ describe("a capture being saved from the composer", () => {
       const grid = firstPage([note, link]);
       addCaptureToSearchQueries(grid.store, {
         content,
-        id: "optimistic" as Id<"cards">,
+        id: "optimistic",
         now: 50,
       });
-      expect(grid.page.map((entry) => entry._id)).toEqual([
+      expect(grid.page.map((entry) => entry.id)).toEqual([
         "optimistic",
         "note",
         "saved-link",
@@ -372,9 +360,9 @@ describe("a capture being saved from the composer", () => {
     const grid = firstPage([note, { ...link, isDeleted: true }]);
     addCaptureToSearchQueries(grid.store, {
       content: "https://www.example.com/post/",
-      id: "optimistic" as Id<"cards">,
+      id: "optimistic",
       now: 50,
     });
-    expect(grid.page[0]._id).toBe("optimistic" as Id<"cards">);
+    expect(grid.page[0]?.id).toBe("optimistic");
   });
 });
