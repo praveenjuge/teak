@@ -1,11 +1,19 @@
 import { useTranslations } from "@teak/i18n/react";
 import { opensOnRead } from "@teak/shared/article";
+import type { RefObject } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { articleReaderState } from "@/components/card-previews";
+import { ArticleReader, articleReaderState } from "@/components/card-previews";
+import type {
+  HighlightJump,
+  ReaderHighlightControls,
+} from "@/components/card-previews/ArticleHighlights";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
+import { cardStageClass } from "../../lib/cardTypes";
+import { cn } from "../../lib/utils";
 import { AudioPreview } from "../card-previews/AudioPreview";
 import { DocumentPreview } from "../card-previews/DocumentPreview";
 import { ImagePreview } from "../card-previews/ImagePreview";
@@ -195,5 +203,88 @@ export function StageViewToggle({
         </ToggleGroup>
       </ShortcutTooltip>
     </div>
+  );
+}
+
+/** The card itself, left of the sidebar: its preview, or its reader view. */
+export function CardStageMain({
+  card,
+  cardLinks,
+  getCurrentValue,
+  highlightJump,
+  highlights,
+  isReprocessing,
+  onReprocess,
+  paletteColors,
+  readerControls,
+  saveChanges,
+  stage,
+  thumbnail,
+  title,
+  updateContent,
+}: {
+  card: ClientCard;
+  cardLinks?: CardLinkOptions;
+  getCurrentValue: GetCurrentValue;
+  highlightJump: HighlightJump | null;
+  highlights?: CardHighlightsControl;
+  isReprocessing?: boolean;
+  onReprocess?: () => void;
+  paletteColors?: PaletteColorsControl;
+  readerControls: RefObject<ReaderHighlightControls | null>;
+  saveChanges: () => void;
+  stage: ReturnType<typeof useStageView>;
+  thumbnail?: LinkThumbnailControl;
+  title: string;
+  updateContent: (value: string) => void;
+}) {
+  const t = useTranslations("cardModal");
+  const isDeleted = Boolean(card.isDeleted);
+  return (
+    <main
+      aria-label={t("header.contentLabel", { type: card.type })}
+      className={cn(
+        "relative min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto",
+        card.type === "image" && "bg-muted/40",
+        card.type === "video" && "bg-black"
+      )}
+      ref={stage.mainRef}
+    >
+      {stage.available ? <StageViewToggle stage={stage} /> : null}
+      {stage.view === "read" ? (
+        <div className={READ_STAGE_CLASS}>
+          <ArticleReader
+            card={card}
+            highlightControlsRef={readerControls}
+            highlightJump={
+              highlightJump?.id &&
+              highlights?.highlights?.some(
+                (item) => item.id === highlightJump.id
+              )
+                ? highlightJump
+                : null
+            }
+            highlights={isDeleted ? undefined : highlights}
+            key={card.id}
+            onRetry={isDeleted ? undefined : onReprocess}
+            retrying={isReprocessing}
+            title={title}
+          />
+        </div>
+      ) : (
+        <div className={cardStageClass(card)}>
+          <CardPreview
+            card={card}
+            cardLinks={cardLinks}
+            getCurrentValue={getCurrentValue}
+            key={card.id}
+            paletteColors={paletteColors}
+            saveChanges={saveChanges}
+            thumbnail={thumbnail}
+            updateContent={updateContent}
+          />
+        </div>
+      )}
+    </main>
   );
 }

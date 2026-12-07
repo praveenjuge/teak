@@ -1,13 +1,24 @@
 import {
   type InfiniteData,
+  type QueryKey,
   type SkipToken,
   skipToken,
 } from "@tanstack/react-query";
 import { SEARCH_DEFAULT_CARD_LIMIT } from "@teak/shared";
 import type { V1Result } from "@teak/shared/publicApiOperations";
-import { v1ErrorData, v1Pages, v1Query, v1QueryOrNull } from "../appQueries";
+import {
+  inputOf,
+  v1ErrorData,
+  v1Pages,
+  v1Query,
+  v1QueryOrNull,
+} from "../appQueries";
 import type { ClientCard } from "../cardTypes";
-import { type LibraryArgs, libraryInput } from "../librarySearch";
+import {
+  type LibraryArgs,
+  type LibraryQuery,
+  libraryInput,
+} from "../librarySearch";
 
 /** How many cards a page of the library holds. */
 export const LIBRARY_PAGE_SIZE = SEARCH_DEFAULT_CARD_LIMIT;
@@ -33,6 +44,39 @@ const selectCard = (card: V1Result<"getCard"> | null) =>
 export const libraryCards = (
   data: InfiniteData<V1Result<"listLibraryCards">, unknown>
 ): ClientCard[] => data.pages.flatMap((page) => page.items as ClientCard[]);
+
+// The same page of the library: the same view and folder, whatever the
+// search.
+const samePage = (
+  previous: Record<string, unknown> | undefined,
+  next: Record<string, unknown> | undefined
+): boolean => {
+  const before = (previous?.query ?? {}) as LibraryQuery;
+  const after = (next?.query ?? {}) as LibraryQuery;
+  return (
+    before.folder === after.folder &&
+    before.folderQuery === after.folderQuery &&
+    before.favorited === after.favorited &&
+    before.trashed === after.trashed &&
+    before.archived === after.archived
+  );
+};
+
+/**
+ * A library read's `placeholderData`: while a new search loads, the grid
+ * keeps showing the last answer on the same page, narrowed by the search
+ * box, instead of a skeleton. Another page starts empty.
+ */
+export const keepSamePage =
+  (queryKey: QueryKey) =>
+  <Data>(
+    previous: Data | undefined,
+    previousQuery: { queryKey: QueryKey } | undefined
+  ): Data | undefined =>
+    previousQuery &&
+    samePage(inputOf(previousQuery.queryKey), inputOf(queryKey))
+      ? previous
+      : undefined;
 
 const selectPinned = ({ items }: V1Result<"listCards">) =>
   items as ClientCard[];

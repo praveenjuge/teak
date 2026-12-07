@@ -1,31 +1,13 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import type { CardType } from "@teak/shared/constants";
-import { doneActionLabel } from "@teak/shared/linkCategories";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import type { KeyboardEvent, ReactElement, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
-  CircleCheck,
-  Copy,
-  Download,
-  Ellipsis,
-  FolderPlus,
-  Heart,
-  RotateCcw,
-  Trash,
-  X,
-} from "vadivam-react";
-import { ArticleReader } from "@/components/card-previews";
+import { X } from "vadivam-react";
 import type {
   HighlightJump,
   ReaderHighlightControls,
 } from "@/components/card-previews/ArticleHighlights";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -33,7 +15,6 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
@@ -43,22 +24,8 @@ import type { CardSaveState } from "../../hooks/useCardModal";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
 import { useRetainedWhileClosing } from "../../hooks/useRetainedWhileClosing";
-import { useRunAfterClose } from "../../hooks/useRunAfterClose";
 import { useStableHandlers } from "../../hooks/useStableHandlers";
-import {
-  type CardActionId,
-  cardActionAvailable,
-  cardActionKeyName,
-  cardActionLabel,
-} from "../../lib/cardActions";
-import { cardCopyKind, cardCopyText } from "../../lib/cardCopy";
-import {
-  cardStageClass,
-  cardTypeIcon,
-  hasEditableText,
-  isFileCardType,
-} from "../../lib/cardTypes";
-import { copyText } from "../../lib/clipboard";
+import { cardTypeIcon, hasEditableText } from "../../lib/cardTypes";
 import { CARD_DIALOG_ATTRIBUTE } from "../../lib/keyboardShortcuts";
 import {
   firstFile,
@@ -71,58 +38,41 @@ import { cardTypeLabel } from "../cards/cardTypeLabel";
 import { EditLinkDialog } from "../cards/EditLinkDialog";
 import { CardFoldersDialog } from "../folders/CardFoldersDialog";
 import { useGlobalFileDrop } from "../providers/GlobalFileDropProvider";
-import { ShortcutTooltip } from "../shortcuts/ShortcutTooltip";
 import type { CardLinkOptions } from "../text-editor/types";
 import { ConfirmDialog } from "../ui/confirm-dialog";
-import { CardActionsMenu } from "./CardActionsMenu";
 import {
   type CardBacklinks,
   CardMetadataPanel,
   type CardTagsControl,
   type SavePdfControl,
 } from "./CardMetadataPanel";
+import {
+  GutterNavButton,
+  MobileCardActionBar,
+  PinnedCardActions,
+  SidebarActionCells,
+  TrashActions,
+} from "./CardModalActions";
 import { CardModalSkeleton } from "./CardModalSkeleton";
-import {
-  ActionCell,
-  SIDEBAR_PRIMARY_CLASS,
-  SIDEBAR_PRIMARY_COMPACT_CLASS,
-  SidebarTitle,
-  useScrolledPast,
-} from "./CardSidebarHeader";
-import {
-  CardPreview,
-  READ_STAGE_CLASS,
-  StageViewToggle,
-  useStageView,
-} from "./CardStage";
+import { SidebarTitle, useScrolledPast } from "./CardSidebarHeader";
+import { CardStageMain, useStageView } from "./CardStage";
 import { formatAddedDate, getCardHeading } from "./cardHeading";
 import {
   CARD_MODAL_OVERLAY_CLASS,
   CARD_MODAL_SURFACE_CLASS,
   GUTTER_CLOSE_STYLE,
-  gutterNavStyle,
   openOriginStyle,
   useCardModalFrameClass,
 } from "./cardModalFrame";
-import { cardModalKeyAction, escapeClosesOverTooltip } from "./cardModalKeys";
+import { escapeClosesOverTooltip } from "./cardModalKeys";
 import { emptiedContentNotice, saveStateLabel } from "./cardModalText";
 import { HeaderIconButton } from "./HeaderIconButton";
+import { useCardCommands } from "./useCardCommands";
 import { useCardSteps } from "./useCardSteps";
 import { EMPTY_CONTENT_TOAST_ID, useLeaveGuard } from "./useLeaveGuard";
 import { useSaveStatus } from "./useSaveStatus";
 
 const AUTOSAVE_DELAY_MS = 800;
-
-interface SidebarAction {
-  caption: string;
-  icon: ReactNode;
-  id: string;
-  label: string;
-  onClick: () => void;
-  pressed?: boolean;
-  shortcut?: readonly string[];
-  tone?: "primary";
-}
 
 interface CardModalProps {
   backlinks?: CardBacklinks;
@@ -207,7 +157,6 @@ export function CardModal({
   const tLinkTitle = useTranslations("lib.linkTitle");
   const tDialog = useTranslations("cards.deleteForeverDialog");
   const tDetails = useTranslations("cardModal.details");
-  const tMenu = useTranslations("cards.menu");
   const dateLocale = useIntlLocale(US_ENGLISH_LOCALE);
   const [isPermanentDeleteConfirmOpen, setIsPermanentDeleteConfirmOpen] =
     useState(false);
@@ -417,166 +366,37 @@ export function CardModal({
   );
 
   const isDeleted = Boolean(card?.isDeleted);
-  const can = (action: CardActionId) =>
-    Boolean(card && cardActionAvailable(action, card));
-  const openCardRef = useRef(cardId);
-  useEffect(() => {
-    openCardRef.current = cardId;
+  const {
+    act,
+    favoriteLabel,
+    handleKeyDown,
+    primary,
+    renderMenu,
+    sidebarActions,
+    toggleFavorite,
+  } = useCardCommands({
+    card,
+    cardId,
+    closeAfterAction,
+    contentRef,
+    copyImage,
+    downloadFile,
+    getCurrentValue,
+    isDownloading,
+    isMobile,
+    isReprocessing,
+    notesRef,
+    onMoreLikeThis,
+    onReprocess,
+    openFolders: () => setIsFoldersOpen(true),
+    openLink,
+    readerControls,
+    runAction,
+    savePdf,
+    stage,
+    step,
+    tagInputRef,
   });
-  // Archive closes at once: the card stays in the library. Trash, Restore and
-  // Delete forever close once they have happened, if the card is still open.
-  const act = (action: RunnableCardActionId) => {
-    if (!can(action)) {
-      return;
-    }
-    const actedOn = cardId;
-    const done = runAction(action);
-    if (action === "archive") {
-      void closeAfterAction({ keepsCard: true });
-      return;
-    }
-    if (
-      action === "moveToTrash" ||
-      action === "restore" ||
-      action === "deleteForever"
-    ) {
-      void done.then((happened) => {
-        if (happened && openCardRef.current === actedOn) {
-          void closeAfterAction();
-        }
-      });
-    }
-  };
-  const canDownload = Boolean(card?.fileName && isFileCardType(card.type));
-  // What C and "Copy" copy: the same as the card in a grid (cardCopyKind),
-  // with a note's text as it is being edited.
-  const copyKind = card ? cardCopyKind(card) : null;
-  const copyableText =
-    card && copyKind !== "image"
-      ? cardCopyText(card, getCurrentValue("content"))
-      : "";
-  const canCopy =
-    copyKind === "image" ? Boolean(copyImage) : copyableText !== "";
-  const canToggleDone = can("done");
-  const isDone = Boolean(card?.completedAt);
-  const doneVerb = doneActionLabel(card?.linkCategory);
-
-  const toggleFavorite = () => act("favorite");
-  const toggleDone = () => act("done");
-  const primaryAction = () => {
-    if (card?.url && !isDeleted) {
-      openLink();
-    } else if (canDownload && !isDownloading) {
-      downloadFile();
-    }
-  };
-
-  const copyFailed = t("toasts.copyFailed");
-  const copyCard = () => {
-    if (!canCopy) {
-      return;
-    }
-    if (copyKind === "image") {
-      copyImage?.();
-      return;
-    }
-    void copyText(copyableText, {
-      copied:
-        copyKind === "link" ? t("toasts.copiedLink") : t("toasts.copiedText"),
-      failed: copyFailed,
-    });
-  };
-
-  const focusPanelField = (field: "notes" | "tags") => {
-    (field === "notes" ? notesRef : tagInputRef).current?.focus();
-  };
-
-  // Add to folder opens once the menu has closed. Opened at once, the
-  // closing menu took focus back from it and then unmounted, leaving focus
-  // on the page, so every card key went dead after the dialog closed.
-  const { finalFocus: menuFinalFocus, runAfterClose } = useRunAfterClose();
-  const openFoldersFromMenu = () =>
-    runAfterClose(() => {
-      // The dialog gives focus back to what had it when it opened: the card.
-      contentRef.current?.focus();
-      setIsFoldersOpen(true);
-    });
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (
-      event.defaultPrevented ||
-      !card ||
-      !contentRef.current?.contains(event.target as Node)
-    ) {
-      return;
-    }
-    const action = cardModalKeyAction({
-      altKey: event.altKey,
-      ctrlKey: event.ctrlKey,
-      isComposing: event.nativeEvent.isComposing,
-      key: event.key,
-      metaKey: event.metaKey,
-      repeat: event.repeat,
-      shiftKey: event.shiftKey,
-      target: event.target,
-    });
-    if (!action) {
-      return;
-    }
-    event.preventDefault();
-    switch (action) {
-      case "previous":
-        step(-1, { repeat: event.repeat });
-        break;
-      case "next":
-        step(1, { repeat: event.repeat });
-        break;
-      case "addTags":
-        if (can("addTags")) {
-          focusPanelField("tags");
-        }
-        break;
-      case "select":
-        break;
-      case "favorite":
-      case "pin":
-      case "archive":
-      case "moveToTrash":
-      case "restore":
-      case "deleteForever":
-      case "done":
-        act(action);
-        break;
-      case "focusNotes":
-        if (!isDeleted) {
-          focusPanelField("notes");
-        }
-        break;
-      case "open":
-        primaryAction();
-        break;
-      case "copy":
-        copyCard();
-        break;
-      case "toggleReader":
-        if (stage.available) {
-          stage.toggle();
-        }
-        break;
-      case "highlight":
-        if (stage.view === "read") {
-          readerControls.current?.highlightSelection();
-        }
-        break;
-      default:
-        break;
-    }
-  };
-
-  const actionLabel = (action: CardActionId) => {
-    const label = card ? cardActionLabel(action, card) : undefined;
-    return label ? tMenu(label) : "";
-  };
   const heading = card
     ? getCardHeading(card, { link: tLinkTitle, t: tHeading, types })
     : null;
@@ -603,127 +423,6 @@ export function CardModal({
   const saveStatusLabel = saveStatus
     ? saveStateLabel(saveStatus, t, tc)
     : undefined;
-
-  const favoriteLabel = actionLabel("favorite");
-  const copyLabel = actionLabel("copy");
-  const moreLabel = t("menu.moreActions");
-
-  // `quiet` is the trash sidebar's secondary Download, under Restore.
-  const primaryButton = (style: "full" | "compact" | "quiet"): ReactNode => {
-    const className = {
-      full: SIDEBAR_PRIMARY_CLASS,
-      compact: SIDEBAR_PRIMARY_COMPACT_CLASS,
-      quiet: "h-8 w-full rounded-full",
-    }[style];
-    const variant = style === "quiet" ? "secondary" : undefined;
-    if (card?.url && !isDeleted) {
-      return (
-        <ShortcutTooltip keys={["O"]} label={t("header.openTooltip")}>
-          <Button
-            aria-keyshortcuts="O"
-            className={className}
-            onClick={openLink}
-            size="sm"
-          >
-            {t("header.open")}
-            <ArrowUpRight />
-          </Button>
-        </ShortcutTooltip>
-      );
-    }
-    // A file with a URL downloads from the menu, which Trash doesn't have.
-    if (canDownload && (!card?.url || style === "quiet")) {
-      return (
-        <ShortcutTooltip keys={["O"]} label={t("header.downloadTooltip")}>
-          <Button
-            aria-busy={isDownloading}
-            aria-keyshortcuts="O"
-            className={className}
-            disabled={isDownloading}
-            onClick={downloadFile}
-            size="sm"
-            variant={variant}
-          >
-            {isDownloading ? <Spinner /> : <Download />}
-            {isDownloading ? t("header.downloading") : t("header.download")}
-          </Button>
-        </ShortcutTooltip>
-      );
-    }
-    return null;
-  };
-
-  const sidebarActions: SidebarAction[] = [];
-  if (card && !isDeleted) {
-    sidebarActions.push({
-      caption: tMenu("favorite"),
-      icon: (
-        <Heart
-          className={cn(
-            card.isFavorited && "fill-destructive text-destructive"
-          )}
-        />
-      ),
-      id: "favorite",
-      label: favoriteLabel,
-      onClick: toggleFavorite,
-      pressed: Boolean(card.isFavorited),
-      shortcut: [cardActionKeyName("favorite") ?? ""],
-    });
-    if (canToggleDone) {
-      sidebarActions.push({
-        // "Done", never "Read": the reader's own toggle is called Read.
-        caption: t("done.caption"),
-        icon: isDone ? <CircleCheck /> : <Circle />,
-        id: "done",
-        label: isDone
-          ? t("done.marked", { verb: doneVerb })
-          : t("done.markAs", { verb: doneVerb }),
-        onClick: toggleDone,
-        pressed: isDone,
-        shortcut: [cardActionKeyName("done") ?? ""],
-        tone: "primary",
-      });
-    }
-    if (canCopy) {
-      sidebarActions.push({
-        caption: tc("copy"),
-        icon: <Copy />,
-        id: "copy",
-        label: copyLabel,
-        onClick: copyCard,
-        shortcut: [cardActionKeyName("copy") ?? ""],
-      });
-    }
-    sidebarActions.push({
-      caption: t("actions.folder"),
-      icon: <FolderPlus />,
-      id: "folder",
-      label: t("menu.addToFolder"),
-      onClick: () => setIsFoldersOpen(true),
-    });
-  }
-
-  const renderMenu = (trigger: ReactElement) =>
-    card ? (
-      <CardActionsMenu
-        canCopy={canCopy}
-        canDownload={canDownload}
-        card={card}
-        finalFocus={menuFinalFocus}
-        isDownloading={isDownloading}
-        isMobile={isMobile}
-        isReprocessing={isReprocessing}
-        onAction={act}
-        onCopy={copyCard}
-        onDownload={downloadFile}
-        onMoreLikeThis={onMoreLikeThis}
-        onOpenFolders={openFoldersFromMenu}
-        onReprocess={onReprocess}
-        savePdf={savePdf}
-        trigger={trigger}
-      />
-    ) : null;
 
   const closeButton = (
     <DialogClose
@@ -770,119 +469,7 @@ export function CardModal({
       />
     ) : null;
 
-  const trashBlock = isDeleted ? (
-    <div className="space-y-2">
-      <p
-        className="flex items-center gap-1.5 text-muted-foreground text-sm"
-        role="status"
-      >
-        <Trash aria-hidden="true" className="size-3.5" />
-        {t("trash.inTrash")}
-      </p>
-      <Button
-        className={SIDEBAR_PRIMARY_CLASS}
-        onClick={() => act("restore")}
-        size="sm"
-      >
-        <RotateCcw />
-        {t("trash.restore")}
-      </Button>
-      {isMobile ? null : primaryButton("quiet")}
-      <Button
-        className="h-8 w-full rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
-        onClick={() => setIsPermanentDeleteConfirmOpen(true)}
-        size="sm"
-        variant="ghost"
-      >
-        <Trash />
-        {t("trash.deleteForever")}
-      </Button>
-    </div>
-  ) : null;
-
   const showsSidebarActions = Boolean(card && !isDeleted && !isMobile);
-  const actionBlock = showsSidebarActions ? (
-    <div className="space-y-2" ref={setActionsElement}>
-      {primaryButton("full")}
-      <div className="grid auto-cols-fr grid-flow-col gap-0.5">
-        {sidebarActions.map((action) => (
-          <ActionCell
-            caption={action.caption}
-            key={action.id}
-            label={action.label}
-            onClick={action.onClick}
-            pressed={action.pressed}
-            shortcut={action.shortcut}
-            tone={action.tone}
-          >
-            {action.icon}
-          </ActionCell>
-        ))}
-        {renderMenu(
-          <ActionCell caption={tc("more")} label={moreLabel}>
-            <Ellipsis />
-          </ActionCell>
-        )}
-      </div>
-    </div>
-  ) : null;
-
-  const pinnedActions =
-    showsSidebarActions && actionsScrolledPast ? (
-      <div className="sticky top-0 z-20 h-0">
-        <div
-          className="fade-in-0 slide-in-from-top-1 flex animate-in items-center gap-1 border-border/60 border-b bg-background/95 px-5 py-2 backdrop-blur duration-150"
-          data-testid="pinned-card-actions"
-        >
-          {primaryButton("compact")}
-          <span className="flex-1" />
-          {sidebarActions.map((action) => (
-            <HeaderIconButton
-              className={cn(
-                action.pressed && action.tone === "primary" && "text-primary"
-              )}
-              key={action.id}
-              label={action.label}
-              onClick={action.onClick}
-              pressed={action.pressed}
-              shortcut={action.shortcut}
-            >
-              {action.icon}
-            </HeaderIconButton>
-          ))}
-          {renderMenu(
-            <HeaderIconButton label={moreLabel}>
-              <Ellipsis />
-            </HeaderIconButton>
-          )}
-        </div>
-      </div>
-    ) : null;
-
-  const navButton = (direction: "previous" | "next") => {
-    const show = direction === "previous" ? hasPrevious : hasNext;
-    return (
-      <HeaderIconButton
-        className={cn(
-          // Disabled at either end, it still catches a quick extra click,
-          // which would otherwise land on the backdrop and close the card.
-          "absolute top-1/2 size-10 -translate-y-1/2 bg-background/90 text-foreground shadow-md ring-1 ring-border/60 hover:bg-background disabled:pointer-events-auto disabled:cursor-default disabled:opacity-0 [&_svg]:size-5"
-        )}
-        disabled={!show}
-        label={
-          direction === "previous"
-            ? t("header.previousCard")
-            : t("header.nextCard")
-        }
-        onClick={() => step(direction === "previous" ? -1 : 1)}
-        shortcut={[direction === "previous" ? "←" : "→"]}
-        style={gutterNavStyle(direction === "previous" ? "left" : "right")}
-        tooltipSide={direction === "previous" ? "right" : "left"}
-      >
-        {direction === "previous" ? <ChevronLeft /> : <ChevronRight />}
-      </HeaderIconButton>
-    );
-  };
 
   return (
     <>
@@ -967,55 +554,24 @@ export function CardModal({
                   ref={stage.scrollerRef}
                 >
                   <div className="relative flex min-w-0 flex-col md:min-h-0 md:flex-1">
-                    <main
-                      aria-label={t("header.contentLabel", { type: card.type })}
-                      className={cn(
-                        "relative min-w-0 md:min-h-0 md:flex-1 md:overflow-y-auto",
-                        card.type === "image" && "bg-muted/40",
-                        card.type === "video" && "bg-black"
-                      )}
-                      ref={stage.mainRef}
-                    >
-                      {stage.available ? (
-                        <StageViewToggle stage={stage} />
-                      ) : null}
-                      {stage.view === "read" ? (
-                        <div className={READ_STAGE_CLASS}>
-                          <ArticleReader
-                            card={card}
-                            highlightControlsRef={readerControls}
-                            highlightJump={
-                              highlightJump?.id &&
-                              highlights?.highlights?.some(
-                                (item) => item.id === highlightJump.id
-                              )
-                                ? highlightJump
-                                : null
-                            }
-                            highlights={isDeleted ? undefined : highlights}
-                            key={card.id}
-                            onRetry={isDeleted ? undefined : onReprocess}
-                            retrying={isReprocessing}
-                            title={heading.title}
-                          />
-                        </div>
-                      ) : (
-                        <div className={cardStageClass(card)}>
-                          <CardPreview
-                            card={card}
-                            cardLinks={guardedCardLinks}
-                            getCurrentValue={getCurrentValue}
-                            key={card.id}
-                            paletteColors={paletteColors}
-                            saveChanges={() => {
-                              void saveChanges();
-                            }}
-                            thumbnail={linkThumbnail}
-                            updateContent={editContent}
-                          />
-                        </div>
-                      )}
-                    </main>
+                    <CardStageMain
+                      card={card}
+                      cardLinks={guardedCardLinks}
+                      getCurrentValue={getCurrentValue}
+                      highlightJump={highlightJump}
+                      highlights={highlights}
+                      isReprocessing={isReprocessing}
+                      onReprocess={onReprocess}
+                      paletteColors={paletteColors}
+                      readerControls={readerControls}
+                      saveChanges={() => {
+                        void saveChanges();
+                      }}
+                      stage={stage}
+                      thumbnail={linkThumbnail}
+                      title={heading.title}
+                      updateContent={editContent}
+                    />
                   </div>
 
                   <aside
@@ -1023,11 +579,33 @@ export function CardModal({
                     className="shrink-0 border-border/60 max-md:border-t md:w-72 md:overflow-y-auto md:border-l lg:w-80 xl:w-[21rem]"
                     ref={asideRef}
                   >
-                    {pinnedActions}
+                    {primary && showsSidebarActions && actionsScrolledPast ? (
+                      <PinnedCardActions
+                        actions={sidebarActions}
+                        primary={primary}
+                        renderMenu={renderMenu}
+                      />
+                    ) : null}
                     <div className="space-y-4 border-border/60 border-b px-5 pt-5 pb-5">
                       {sidebarTitle}
-                      {trashBlock}
-                      {actionBlock}
+                      {primary && isDeleted ? (
+                        <TrashActions
+                          isMobile={isMobile}
+                          onDeleteForever={() =>
+                            setIsPermanentDeleteConfirmOpen(true)
+                          }
+                          onRestore={() => act("restore")}
+                          primary={primary}
+                        />
+                      ) : null}
+                      {primary && showsSidebarActions ? (
+                        <SidebarActionCells
+                          actions={sidebarActions}
+                          actionsRef={setActionsElement}
+                          primary={primary}
+                          renderMenu={renderMenu}
+                        />
+                      ) : null}
                     </div>
                     <CardMetadataPanel
                       addedInHeader={!showTitle}
@@ -1076,51 +654,16 @@ export function CardModal({
                   </aside>
                 </div>
 
-                {isMobile ? (
-                  <nav
-                    aria-label={t("header.actionsLabel")}
-                    className="flex shrink-0 items-center gap-1 border-t bg-background px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-                  >
-                    {hasPrevious || hasNext ? (
-                      <>
-                        <HeaderIconButton
-                          disabled={!hasPrevious}
-                          label={t("header.previousCard")}
-                          onClick={() => step(-1)}
-                        >
-                          <ChevronLeft />
-                        </HeaderIconButton>
-                        <HeaderIconButton
-                          disabled={!hasNext}
-                          label={t("header.nextCard")}
-                          onClick={() => step(1)}
-                        >
-                          <ChevronRight />
-                        </HeaderIconButton>
-                      </>
-                    ) : null}
-                    <span className="flex-1" />
-                    {isDeleted ? null : (
-                      <HeaderIconButton
-                        label={favoriteLabel}
-                        onClick={toggleFavorite}
-                        pressed={Boolean(card.isFavorited)}
-                      >
-                        <Heart
-                          className={cn(
-                            card.isFavorited &&
-                              "fill-destructive text-destructive"
-                          )}
-                        />
-                      </HeaderIconButton>
-                    )}
-                    {renderMenu(
-                      <HeaderIconButton label={moreLabel}>
-                        <Ellipsis />
-                      </HeaderIconButton>
-                    )}
-                    {primaryButton("compact")}
-                  </nav>
+                {isMobile && primary ? (
+                  <MobileCardActionBar
+                    favoriteLabel={favoriteLabel}
+                    hasNext={hasNext}
+                    hasPrevious={hasPrevious}
+                    onFavorite={toggleFavorite}
+                    onStep={step}
+                    primary={primary}
+                    renderMenu={renderMenu}
+                  />
                 ) : null}
               </div>
               {/* After the card, so Tab reaches the card's own controls first. */}
@@ -1128,8 +671,16 @@ export function CardModal({
                 <>
                   {hasPrevious || hasNext ? (
                     <>
-                      {navButton("previous")}
-                      {navButton("next")}
+                      <GutterNavButton
+                        direction="previous"
+                        enabled={hasPrevious}
+                        onStep={step}
+                      />
+                      <GutterNavButton
+                        direction="next"
+                        enabled={hasNext}
+                        onStep={step}
+                      />
                     </>
                   ) : null}
                   {closeButton}
