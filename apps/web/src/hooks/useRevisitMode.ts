@@ -3,20 +3,20 @@ import { useCallback, useEffect, useRef } from "react";
 import type { BulkRunResult } from "../lib/bulkCardActions";
 import type { LibrarySort } from "../lib/searchUrlState";
 import type { BulkActionOptions } from "./useCardActions";
+import type { SearchUrlWriteOptions } from "./useCardsSearchController";
 
 export interface UseRevisitModeOptions {
   archiveOrTrash: boolean;
   cardOpen: boolean;
   empty: boolean;
   librarySort: LibrarySort;
-  replaceNextSortChange: () => void;
-  reshuffle: () => void;
+  reshuffle: (options?: SearchUrlWriteOptions) => void;
   runBulkAction: (
     action: BulkCardAction,
     cardIds: string[],
     options?: BulkActionOptions
   ) => Promise<BulkRunResult>;
-  setSort: (sort: LibrarySort) => void;
+  setSort: (sort: LibrarySort, options?: SearchUrlWriteOptions) => void;
 }
 
 export function useRevisitMode({
@@ -24,7 +24,6 @@ export function useRevisitMode({
   cardOpen,
   empty,
   librarySort,
-  replaceNextSortChange,
   reshuffle,
   runBulkAction,
   setSort,
@@ -58,14 +57,12 @@ export function useRevisitMode({
       window.history.back();
       return;
     }
-    replaceNextSortChange();
-    setSort(previous ?? "newest");
-  }, [replaceNextSortChange, setSort]);
+    setSort(previous ?? "newest", { replace: true });
+  }, [setSort]);
 
   const startOver = useCallback(() => {
-    replaceNextSortChange();
-    reshuffle();
-  }, [replaceNextSortChange, reshuffle]);
+    reshuffle({ replace: true });
+  }, [reshuffle]);
 
   const onArchive = useCallback(
     async (cardId: string) =>

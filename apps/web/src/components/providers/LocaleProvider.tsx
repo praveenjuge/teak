@@ -44,7 +44,10 @@ export function LocaleProvider({
   });
 
   const requestedLocale = useLocation({
-    select: (location) => location.search[PSEUDO_LOCALE_PARAM],
+    select: (location): string | undefined => {
+      const value: unknown = location.search[PSEUDO_LOCALE_PARAM];
+      return typeof value === "string" ? value : undefined;
+    },
   });
 
   const switchLocale = useCallback(async (next: UiLocale) => {

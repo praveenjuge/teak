@@ -1,5 +1,4 @@
 import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useRouter } from "@tanstack/react-router";
 import type { Messages } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import {
@@ -36,11 +35,16 @@ import { NoSearchResults } from "@/components/search/NoSearchResults";
 import { SearchResultsSummary } from "@/components/search/SearchResultsSummary";
 import { Button } from "@/components/ui/button";
 import { useCardModalFilterActions } from "@/hooks/useCardModalFilterActions";
-import { useCardsSearchController } from "@/hooks/useCardsSearchController";
+import {
+  type SearchUrlUpdate,
+  type SearchUrlWriteOptions,
+  useCardsSearchController,
+} from "@/hooks/useCardsSearchController";
 import { useVaultSetup } from "@/hooks/useVaultSetup";
-import type { CardsVisualFilters } from "@/lib/cardsSearchState";
+import { inputOf } from "@/lib/appQueries";
 import type { ClientCard } from "@/lib/cardTypes";
 import { clipFolderName } from "@/lib/clipFolderName";
+import type { LibraryQuery } from "@/lib/librarySearch";
 import { cardQueries, libraryCards } from "@/lib/queries/cards";
 import { folderQueries } from "@/lib/queries/folders";
 import {
@@ -73,6 +77,7 @@ import { useNoResultsHelp } from "../hooks/useNoResultsHelp";
 import { usePinnedStrip } from "../hooks/usePinnedCards";
 import { useRelevanceRanking } from "../hooks/useRelevanceRanking";
 import { useRevisitMode } from "../hooks/useRevisitMode";
+import { useSearchResults } from "../hooks/useSearchResults";
 import { useSemanticSearch } from "../hooks/useSemanticSearch";
 import { useStableHandlers } from "../hooks/useStableHandlers";
 import { useViewHasHiddenCards } from "../hooks/useViewHasHiddenCards";
@@ -90,21 +95,31 @@ import {
   libraryViewSearchPlaceholder,
 } from "../lib/libraryViews";
 import { gridCardsQueryArgs } from "../lib/pinnedCards";
-import {
-  parseSearchUrlState,
-  type SearchUrlState,
-} from "../lib/searchUrlState";
-import {
-  createSearchUrlSync,
-  type SearchFromUrl,
-  type SearchUrlChange,
-} from "../lib/searchUrlSync";
+import type { SearchUrlState } from "../lib/searchUrlState";
 
 type CardsScreenMessage = keyof Messages["screens"]["cards"];
 
 // One empty list, so a screen that syncs state when its cards change doesn't
 // loop while they load.
 const NO_CARDS: ClientCard[] = [];
+
+// The same page of the library: the same view and folder, whatever the
+// search. While a new search loads, the grid keeps showing the last answer
+// on the same page, narrowed by the search box, instead of a skeleton.
+const samePage = (
+  previous: Record<string, unknown> | undefined,
+  next: Record<string, unknown> | undefined
+): boolean => {
+  const before = (previous?.query ?? {}) as LibraryQuery;
+  const after = (next?.query ?? {}) as LibraryQuery;
+  return (
+    before.folder === after.folder &&
+    before.folderQuery === after.folderQuery &&
+    before.favorited === after.favorited &&
+    before.trashed === after.trashed &&
+    before.archived === after.archived
+  );
+};
 
 const EMPTY_VIEW_COPY: Record<
   Exclude<LibraryView, "all">,
@@ -125,7 +140,6 @@ interface CardsScreenProps {
   addToFolderId?: string;
   folderId?: string;
   headerLeading?: ReactNode;
-  initialVisualFilters?: CardsVisualFilters;
   onAddCardsToFolder: (folderId: string) => void;
   onAddToFolderDone: (folderId: string, added: boolean) => void;
   onCloseCard: (options?: CloseCardOptions) => void;
@@ -134,13 +148,15 @@ interface CardsScreenProps {
   onOpenFolder: (folderId: string) => void;
   /** Runs this page's search in the whole library instead. */
   onSearchEverything: () => void;
+  /** Writes a change to the URL's search. */
   onSearchUrlStateChange: (
-    state: SearchUrlState,
-    change: SearchUrlChange
+    update: SearchUrlUpdate,
+    options?: SearchUrlWriteOptions
   ) => void;
   onSwitchCard: (cardId: string) => void;
-  onVisualFiltersChange: (filters: CardsVisualFilters) => void;
   queryRetryKey?: string;
+  /** The URL's search now, ahead of `searchUrlState` during a write. */
+  readSearchUrlState: () => SearchUrlState;
   searchUrlState: SearchUrlState;
   selectedCardId: string | null;
   view?: LibraryView;
@@ -149,7 +165,6 @@ interface CardsScreenProps {
 export function CardsScreen({
   addToFolderId,
   folderId,
-  initialVisualFilters,
   onAddCardsToFolder,
   onAddToFolderDone,
   selectedCardId,
@@ -164,7 +179,7 @@ export function CardsScreen({
   onSearchEverything,
   onSearchUrlStateChange,
   onSwitchCard,
-  onVisualFiltersChange,
+  readSearchUrlState,
 }: CardsScreenProps) {
   const t = useTranslations("screens.cards");
   const tc = useTranslations("common");
@@ -203,63 +218,13 @@ export function CardsScreen({
   const searchController = useCardsSearchController({
     folderId: folder?.id as Id<"folders"> | undefined,
     folderQuery: isSmartFolder ? (folder?.query ?? "") : undefined,
-    initialUrlState: searchUrlState,
-    initialVisualFilters,
     onNavigateView,
+    onUrlStateChange: onSearchUrlStateChange,
+    readUrlState: readSearchUrlState,
+    urlState: searchUrlState,
     view,
   });
-  const { applyUrlState, urlState } = searchController;
-
-  const [urlSync] = useState(() => createSearchUrlSync(searchUrlState));
-  const showSearchFromUrl = useCallback(
-    (search: SearchFromUrl | null) => {
-      if (search) {
-        applyUrlState(search.state, { keepSearch: search.keepSearch });
-      }
-    },
-    [applyUrlState]
-  );
-  useEffect(() => {
-    showSearchFromUrl(urlSync.urlReported(searchUrlState));
-  }, [searchUrlState, showSearchFromUrl, urlSync]);
-  const pagePathRef = useRef<string | null>(null);
-  useEffect(() => {
-    pagePathRef.current = window.location.pathname;
-  });
-  const router = useRouter();
-  // Back, Forward and history jumps on this page show the search they land
-  // on; the page's own pushes and replaces already did.
-  useEffect(
-    () =>
-      router.history.subscribe(({ action, location }) => {
-        if (action.type === "PUSH" || action.type === "REPLACE") {
-          return;
-        }
-        if (location.pathname === pagePathRef.current) {
-          showSearchFromUrl(
-            urlSync.historyLanded(
-              parseSearchUrlState(new URLSearchParams(location.search))
-            )
-          );
-        }
-      }),
-    [router, showSearchFromUrl, urlSync]
-  );
-  useEffect(() => {
-    const change = urlSync.searchSettled(urlState);
-    if (!change) {
-      return;
-    }
-    if (
-      change.sortChanged ||
-      change.typesChanged ||
-      change.tagChanged ||
-      change.filtersChanged
-    ) {
-      window.scrollTo({ top: 0 });
-    }
-    onSearchUrlStateChange(urlState, change);
-  }, [onSearchUrlStateChange, urlState, urlSync]);
+  const { showSearch } = searchController;
 
   const queryArgs = searchController.queryArgs;
   const pinned = usePinnedStrip({ addToFolderId, folderId, queryArgs, view });
@@ -269,26 +234,31 @@ export function CardsScreen({
     ...queryArgs,
     enabled: !(isFolderView && !folder),
   });
+  const libraryRead = cardQueries.search(
+    (isFolderView && !folder) || relevance.holding
+      ? skipToken
+      : {
+          ...gridCardsQueryArgs(queryArgs, pinned.shown),
+          ...(relevance.useRelevanceScores ? { useRelevanceScores: true } : {}),
+          ...(queryRetryKey ? { retryKey: queryRetryKey } : {}),
+        }
+  );
   const {
     data: cards = NO_CARDS,
     fetchNextPage,
     hasNextPage: cardsHaveMore,
     isFetchingNextPage: cardsLoadingMore,
     isPending: cardsPending,
+    isPlaceholderData,
     isSuccess: cardsLoaded,
   } = useInfiniteQuery({
-    ...cardQueries.search(
-      (isFolderView && !folder) || relevance.holding
-        ? skipToken
-        : {
-            ...gridCardsQueryArgs(queryArgs, pinned.shown),
-            ...(relevance.useRelevanceScores
-              ? { useRelevanceScores: true }
-              : {}),
-            ...(queryRetryKey ? { retryKey: queryRetryKey } : {}),
-          }
-    ),
+    ...libraryRead,
     select: libraryCards,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery &&
+      samePage(inputOf(previousQuery.queryKey), inputOf(libraryRead.queryKey))
+        ? previous
+        : undefined,
   });
   const semanticSearch = useSemanticSearch({
     ...queryArgs,
@@ -323,11 +293,6 @@ export function CardsScreen({
     addFilter,
     addQualifier,
     clearAllFilters,
-    displayCards,
-    exactCount,
-    relatedCount,
-    setShowRelated,
-    showRelated,
     filterTags,
     hasNoFilters,
     hasNoSearchFilters,
@@ -336,21 +301,19 @@ export function CardsScreen({
     resetKey,
     searchBarProps,
     searchTerms,
-    setRemoteCards,
     showArchivedOnly,
     showTrashOnly,
     styleFilters,
     tagFilter,
     timeFilter,
   } = searchController;
-  useEffect(() => {
-    onVisualFiltersChange({
-      hexFilters,
-      hueFilters,
-      styleFilters,
-      timeFilter,
-    });
-  }, [hexFilters, hueFilters, onVisualFiltersChange, styleFilters, timeFilter]);
+  const {
+    displayCards,
+    exactCount,
+    relatedCount,
+    setShowRelated,
+    showRelated,
+  } = useSearchResults(searchController, cards, { isPlaceholderData });
   const viewHasHiddenCards = useViewHasHiddenCards({
     asks:
       displayCards.length === 0 &&
@@ -389,7 +352,7 @@ export function CardsScreen({
     styleFilters.length > 0 ||
     hueFilters.length > 0 ||
     hexFilters.length > 0 ||
-    timeFilter !== null;
+    Boolean(timeFilter);
   const allFolders = useFolders();
   const folderNames = useMemo(
     () =>
@@ -408,15 +371,6 @@ export function CardsScreen({
     () => setFolderDialog({ mode: "edit", focusQuery: false }),
     []
   );
-
-  const [fedResults, setFedResults] = useState<{
-    cards: typeof cards;
-    key: string;
-  } | null>(null);
-  if (fedResults?.cards !== cards || fedResults.key !== searchKey) {
-    setFedResults({ cards, key: searchKey });
-    setRemoteCards(cards, searchKey);
-  }
 
   const { isSeekingFirstMatch, requestMore: requestMoreCards } =
     useLoadUntilMatches({
@@ -526,7 +480,6 @@ export function CardsScreen({
     cardOpen: selectedCardId !== null,
     empty: displayCards.length === 0 && !cardsPending,
     librarySort: searchController.librarySort,
-    replaceNextSortChange: urlSync.replaceNextSortChange,
     reshuffle: searchController.reshuffle,
     runBulkAction: actions.runBulk,
     setSort: searchController.setSort,
@@ -582,10 +535,10 @@ export function CardsScreen({
   const handleMoreLikeThis = useCallback(
     (cardId: string) => {
       onCloseCard({ replace: true });
-      applyUrlState({ ...urlState, q: `like:${cardId}`, tag: "", types: [] });
+      showSearch({ q: `like:${cardId}`, tag: "", types: [] });
       captureEvent("similar_search_opened", { source: "panel" });
     },
-    [applyUrlState, onCloseCard, urlState]
+    [onCloseCard, showSearch]
   );
 
   const handleInvalidSelectedCard = useCallback(() => {

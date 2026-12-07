@@ -47,7 +47,14 @@ test("a library revealed on a new URL never writes its old search back", async (
             {...libraryUrlProps()}
             onCloseCard={() => undefined}
             onOpenCard={() => undefined}
-            onSearchUrlStateChange={(state) => writes.push(state)}
+            onSearchUrlStateChange={(update) =>
+              writes.push(
+                update(parseSearchUrlState(new URLSearchParams(query)))
+              )
+            }
+            readSearchUrlState={() =>
+              parseSearchUrlState(new URLSearchParams(query))
+            }
             searchUrlState={parseSearchUrlState(new URLSearchParams(query))}
             selectedCardId={null}
             view="all"

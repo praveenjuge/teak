@@ -11,6 +11,6 @@ export const libraryUrlProps = () => ({
   onOpenFolder: () => undefined,
   onSearchUrlStateChange: () => undefined,
   onSwitchCard: () => undefined,
-  onVisualFiltersChange: () => undefined,
+  readSearchUrlState: () => parseSearchUrlState(new URLSearchParams()),
   searchUrlState: parseSearchUrlState(new URLSearchParams()),
 });

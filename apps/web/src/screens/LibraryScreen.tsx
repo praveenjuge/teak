@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useComposerRequests } from "@/components/forms";
 import { SidebarToggle } from "@/components/sidebar";
 import { useCardQueryParamState } from "../hooks/useCardQueryParamState";
 import { useLibraryUrl } from "../hooks/useLibraryUrl";
-import type { CardsVisualFilters } from "../lib/cardsSearchState";
 import type { LibraryView } from "../lib/libraryViews";
 import { CardsReadBoundary } from "./CardsReadBoundary";
 import { CardsScreen } from "./CardsScreen";
@@ -32,11 +31,6 @@ export function LibraryScreen({
   }, [composer, focusComposer, onFocusComposerHandled]);
   const { selectedCardId, openCard, closeCard, switchCard } =
     useCardQueryParamState(url);
-  // A read that failed and is tried again keeps the colors and dates picked.
-  const visualFiltersRef = useRef<CardsVisualFilters | undefined>(undefined);
-  const rememberVisualFilters = useCallback((filters: CardsVisualFilters) => {
-    visualFiltersRef.current = filters;
-  }, []);
   const headerLeading = <SidebarToggle className="-ml-2" />;
 
   return (
@@ -54,7 +48,6 @@ export function LibraryScreen({
           addToFolderId={url.addToFolderId}
           folderId={folderId}
           headerLeading={headerLeading}
-          initialVisualFilters={retryKey ? visualFiltersRef.current : undefined}
           onAddCardsToFolder={url.onAddCardsToFolder}
           onAddToFolderDone={url.onAddToFolderDone}
           onCloseCard={closeCard}
@@ -64,8 +57,8 @@ export function LibraryScreen({
           onSearchEverything={url.onSearchEverything}
           onSearchUrlStateChange={url.onSearchUrlStateChange}
           onSwitchCard={switchCard}
-          onVisualFiltersChange={rememberVisualFilters}
           queryRetryKey={retryKey}
+          readSearchUrlState={url.readSearchUrlState}
           searchUrlState={url.searchUrlState}
           selectedCardId={selectedCardId}
           view={view}

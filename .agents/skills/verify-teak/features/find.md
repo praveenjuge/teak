@@ -5,6 +5,7 @@ A user finds cards by searching, narrowing with qualifiers that become removable
 ## Sub-features
 
 - `find-search`: live filtering, query in `?q=` (box stops at 500 characters).
+- `find-url`: the URL is the search's only record. Words, chips, types, tag, colors, date and sort read from it and write to it; a new sort, type, tag or filter is a history step, typing replaces the entry.
 - `find-word-match`: a card holding the typed words is never `matchedByMeaning`.
 - `find-slash`: `/` focuses search ("Find a tag" on Tags).
 - `find-qualifiers`: `tag:`, `type:` (everyday words too), `is:`, `site:`, `folder:`, quoted phrases become chips.
@@ -40,6 +41,7 @@ Precondition: a card holding this run's marker ([capture](./capture.md) or the A
 - **More like this.** A card's "More like this": `?q=like:<id>`, chip "Similar to · <title>", closest cards first (a Teak starter card opens with the other Teak cards), the card itself never listed, not the whole library.
 - **Results.** Marker + Enter: "N cards match" (+ "· M related by meaning"); "Hide related" → "Show related".
 - **Chips.** Marker + Enter: "Remove <marker>" (lowercased), kept on reload. `/?q=<marker>%20-heron`: chips "<marker>", "−heron". From `/?tag=design`, Backspace removes only the last chip. "<marker> last week": `date=Last+Week`. "blue", "this week": `/?color=blue&date=This+Week`, kept on reload and Back.
+- **Search in the URL.** `/?q=<marker>%20kestrel` opens chips "Remove <marker>", "Remove kestrel" and an empty box. "Remove kestrel" keeps the history length; View → "Newest first" sets `sort=newest`, "Oldest first" `sort=oldest`; Back shows `sort=newest` and its order, Forward `sort=oldest`. Typing "heron" sets `q=<marker>+heron` once typing pauses, same history length. `/?tag=design`, then Back: the earlier chips again, no tag chip. While a new search loads the grid keeps the last answer narrowed by the box, never a skeleton.
 - **Tag chip in a card.** Tap tag `verify tag 🎉 with spaces` in a card dialog: dialog closes, chip "Remove tag verify tag 🎉 with spaces", URL `q=tag:"…"` without `card=`.
 - **Types.** "type:quote": `/?type=quote`, "Remove type Quote"; checking "Palette" gives `type=quote,palette`. "type:notes" → "Remove type Text"; "type:banana" → dashed "No type named banana".
 - **Suggestions.** "ty" opens "Search suggestions"; Escape closes only it.

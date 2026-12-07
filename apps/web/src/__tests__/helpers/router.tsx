@@ -3,10 +3,12 @@ import {
   createBrowserHistory,
   createMemoryHistory,
   createRootRoute,
+  createRoute,
   createRouter,
   RouterContextProvider,
 } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
+import { validateAppSearch } from "@/lib/appSearch";
 import { parseSearch, stringifySearch } from "@/lib/routerSearch";
 
 /**
@@ -21,6 +23,26 @@ export function testRouter(url = "/", { browser = false } = {}) {
     history: browser
       ? createBrowserHistory()
       : createMemoryHistory({ initialEntries: [url] }),
+    parseSearch,
+    stringifySearch,
+  });
+}
+
+/**
+ * `testRouter` with the signed-in layout (`/_app`) and its typed search, for
+ * hooks that read it. Every path is a page under it. Load it before reading.
+ */
+export function appTestRouter({ browser = false } = {}) {
+  const root = createRootRoute();
+  const app = createRoute({
+    getParentRoute: () => root,
+    id: "_app",
+    validateSearch: validateAppSearch,
+  });
+  const page = createRoute({ getParentRoute: () => app, path: "$" });
+  return createRouter({
+    routeTree: root.addChildren([app.addChildren([page])]),
+    history: browser ? createBrowserHistory() : createMemoryHistory(),
     parseSearch,
     stringifySearch,
   });

@@ -358,3 +358,21 @@ export const isSameSearchUrlState = (
     sameVisualFilters(left, right)
   );
 };
+
+/**
+ * Whether going from `previous` to `next` is a step Back returns from: a new
+ * sort, type, tag or filter. Typing only replaces the entry, and so does a
+ * `type:` typed into the search box turning into the same picked type.
+ */
+export const isSearchUrlStep = (
+  previous: SearchUrlState,
+  next: SearchUrlState
+): boolean =>
+  !sameVisualFilters(previous, next) ||
+  parseLibrarySort(previous.sort) !== parseLibrarySort(next.sort) ||
+  (previous.seed !== undefined && previous.seed !== next.seed) ||
+  parseTagParam(previous.tag ?? null) !== parseTagParam(next.tag ?? null) ||
+  !(
+    sameMembers(previous.types, next.types) ||
+    sameMembers(comparableSearch(previous).types, comparableSearch(next).types)
+  );

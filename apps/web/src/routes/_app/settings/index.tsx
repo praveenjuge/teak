@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { SettingsError } from "@/components/settings/SettingsError";
+import { textParam } from "@/lib/appSearch";
 import {
   parseSettingsDialogParam,
   settingsDataHref,
@@ -14,10 +15,11 @@ export const Route = createFileRoute("/_app/settings/")({
   // Old links opened import and export as a dialog (`?dialog=import`); they
   // now go to that section of Import & export, and anything else to Settings.
   beforeLoad: ({ search }) => {
-    if (search.dialog === undefined) {
+    const dialog = textParam(search, "dialog");
+    if (dialog === undefined) {
       return;
     }
-    const tab = parseSettingsDialogParam(search.dialog);
+    const tab = parseSettingsDialogParam(dialog);
     throw redirect({
       href: tab ? settingsDataHref(tab) : SETTINGS_PATHS.account,
       replace: true,

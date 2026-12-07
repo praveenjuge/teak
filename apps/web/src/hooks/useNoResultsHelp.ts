@@ -1,8 +1,17 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
+import {
+  type InfiniteData,
+  type QueryClient,
+  skipToken,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useIntlLocale, useTranslations, useUiLocale } from "@teak/i18n/react";
 import { useCallback, useMemo } from "react";
 import type { RemovableSearchChip } from "@/components/search/NoSearchResults";
 import { describeKeywordChip } from "@/components/search/searchSuggestions";
+import type { V1Page } from "@/lib/appQueries";
+import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
+import type { ClientCard } from "@/lib/cardTypes";
 import { tagQueries } from "@/lib/queries/tags";
 import {
   buildSearchVocabulary,
@@ -56,6 +65,14 @@ export const searchNoteText = (
   return words;
 };
 
+// The cards earlier library reads answered with, still in the cache.
+const seenCards = (client: QueryClient): ClientCard[] =>
+  client
+    .getQueriesData<InfiniteData<V1Page<ClientCard>>>({
+      queryKey: [APP_QUERY_ROOT, "listLibraryCards"],
+    })
+    .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? []);
+
 /**
  * What the empty state of a search offers: each of its filters as a chip to
  * drop, a "Did you mean" built from the person's own tags, folder names
@@ -82,8 +99,6 @@ export function useNoResultsHelp({
   const intlLocale = useIntlLocale();
   const uiLocale = useUiLocale();
   const {
-    applyUrlState,
-    cachedCards,
     filterTags,
     hexFilters,
     hueFilters,
@@ -91,10 +106,11 @@ export function useNoResultsHelp({
     showFavoritesOnly,
     styleFilters,
     searchTerms,
+    showSearch,
     tagFilter,
     timeFilter,
-    urlState,
   } = controller;
+  const queryClient = useQueryClient();
   const wantsSuggestion = foundNothing && searchTerms !== "";
   const tagSummary = useQuery(
     tagQueries.summary(wantsSuggestion ? {} : skipToken)
@@ -106,13 +122,15 @@ export function useNoResultsHelp({
     const vocabulary = buildSearchVocabulary([
       ...(tagSummary?.items ?? []).map((item: TagSummaryItem) => item.name),
       ...(folderNames ?? []),
-      ...cachedCards.map((card) => card.metadataTitle ?? card.content),
+      ...seenCards(queryClient).map(
+        (card) => card.metadataTitle ?? card.content
+      ),
     ]);
     return suggestSearchSpelling(searchTerms, vocabulary);
-  }, [cachedCards, folderNames, searchTerms, tagSummary, wantsSuggestion]);
+  }, [folderNames, queryClient, searchTerms, tagSummary, wantsSuggestion]);
   const applySuggestion = useCallback(
-    (search: string) => applyUrlState({ ...urlState, q: search }),
-    [applyUrlState, urlState]
+    (search: string) => showSearch({ q: search }),
+    [showSearch]
   );
 
   const chips: RemovableSearchChip[] = [];
