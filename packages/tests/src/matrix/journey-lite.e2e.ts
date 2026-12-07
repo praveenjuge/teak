@@ -37,6 +37,11 @@ test("signup, create, and search", { timeout: 180_000 }, async ({
   const savedCard = screen.getByRole("main").getByText(marker).first();
   await expect(savedCard).toBeVisible();
   const search = screen.getByPlaceholder("Search everything");
+  // A phone-sized window folds the search box behind the header's Search
+  // button.
+  if (!(await search.isVisible())) {
+    await screen.getByRole("button", "Search").click();
+  }
   await search.fill(`${marker}-missing`);
   await expect(savedCard).toBeHidden();
   await expect(screen.getByText(/nothing found/i)).toBeVisible();
