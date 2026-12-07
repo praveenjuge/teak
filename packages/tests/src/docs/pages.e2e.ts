@@ -58,26 +58,27 @@ test("changelog renders Blume release notes", async ({
   await expect(screen.getByRole("heading", title ?? "")).toBeVisible();
 });
 
-test("public docs describe expanded file support and optional card types", async ({
+test("public docs describe file uploads and card type detection", async ({
   app,
   browser,
 }) => {
   const body = browser.locator("body");
   await app.open("/docs/api/");
-  await expect(body).toContainText("100 MB");
-  await expect(body).toContainText(/cardType.*optional/i);
+  await expect(body).toContainText("Files can be up to 100 MB");
+  await expect(body).toContainText(
+    "Without cardType, POST /v1/cards detects links, quotes, and palettes"
+  );
 
   await app.open("/docs/cli/");
-  await expect(body).toContainText(/Structured Markdown stays a text card/i);
+  await expect(body).toContainText("teak add detects what you give it");
 
   await app.open("/docs/mcp/");
-  await expect(body).toContainText(
-    /cardType.*text.*stores raw Markdown exactly/i
-  );
-  await expect(body).toContainText(
-    /omit cardType to keep automatic URL, quote, and palette detection/i
-  );
+  await expect(body).toContainText("teak_v1_create_card");
+  await expect(
+    browser.locator('a[href="/docs/api#create-behavior"]').first()
+  ).toBeVisible();
 
   await app.open("/docs/extension/");
   await expect(body).toContainText("Save Asset to Teak");
+  await expect(body).toContainText("For a local file up to 100 MB");
 });
