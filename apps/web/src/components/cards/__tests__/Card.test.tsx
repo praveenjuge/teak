@@ -10,6 +10,11 @@ const transport = await createAppTransport();
 const renderMarkup = (node: ReactNode) =>
   renderToStaticMarkup(<transport.Provider>{node}</transport.Provider>);
 
+mock.module("antd", () => ({
+  Image: ({ src, alt, className, ...props }: any) =>
+    React.createElement("img", { src, alt, className, ...props }),
+}));
+
 mock.module("@/components/ui/context-menu", () => ({
   ContextMenu: ({ children }: any) =>
     React.createElement("div", { className: "context-menu" }, children),
