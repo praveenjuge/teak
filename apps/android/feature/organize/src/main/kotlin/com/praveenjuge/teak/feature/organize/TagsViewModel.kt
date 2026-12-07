@@ -9,7 +9,6 @@ import com.praveenjuge.teak.core.model.TagCount
 import com.praveenjuge.teak.core.model.TagOperation
 import com.praveenjuge.teak.core.model.TagOperationKind
 import com.praveenjuge.teak.core.model.TagOperationStatus
-import com.praveenjuge.teak.core.model.MAX_TAG_NAME_LENGTH
 import com.praveenjuge.teak.core.model.Tags
 import com.praveenjuge.teak.core.model.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,16 +38,6 @@ data class TagEditor(val kind: TagOperationKind, val tag: TagCount) {
             TagOperationKind.Merge -> UiText.of("native.tags.mergeMessage", tag.name)
             TagOperationKind.Delete -> UiText.of("native.tags.deleteMessage", tag.name, count = tag.cards)
         }
-}
-
-/** Why [name] can't be a tag, in the words the backend's error codes use. */
-internal fun invalidTagName(name: String): UiText? {
-    val trimmed = name.trim()
-    return when {
-        trimmed.isEmpty() -> UiText.of("errors.tags.EMPTY_NAME")
-        trimmed.length > MAX_TAG_NAME_LENGTH -> UiText.of("errors.tags.NAME_TOO_LONG", MAX_TAG_NAME_LENGTH.toString())
-        else -> null
-    }
 }
 
 data class TagsUiState(
@@ -147,7 +136,7 @@ class TagsViewModel @Inject constructor(
     /** Why [name] can't be the new name, checked as the user types. */
     fun renameError(name: String): UiText? {
         val editor = _state.value.editor ?: return null
-        invalidTagName(name)?.let { return it }
+        Tags.invalidNameText(name)?.let { return it }
         val existing = _state.value.tags.firstOrNull { Tags.key(it.name) == Tags.key(name) && Tags.key(it.name) != Tags.key(editor.tag.name) }
         return existing?.let { UiText.of("native.tags.exists", it.name) }
     }
@@ -160,7 +149,7 @@ class TagsViewModel @Inject constructor(
             if (existing != null) {
                 return _state.update { it.copy(editorError = UiText.of("native.tags.exists", existing.name)) }
             }
-            invalidTagName(name)?.let { error -> return _state.update { it.copy(editorError = error) } }
+            Tags.invalidNameText(name)?.let { error -> return _state.update { it.copy(editorError = error) } }
             return start(editor.kind, editor.tag.name, name)
         }
         start(editor.kind, editor.tag.name, to)

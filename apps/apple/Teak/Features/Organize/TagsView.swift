@@ -64,7 +64,7 @@ final class TagsModel {
     }
 
     func start(_ kind: TagOperations.Kind, from: String, to: String? = nil) async {
-        if let to, let invalid = TagChangeText.invalidName(to) { return error = invalid }
+        if let to, let invalid = TagOperations.invalidName(to) { return error = invalid }
         error = nil
         notice = nil
         let startedIn = epoch
@@ -89,10 +89,10 @@ final class TagsModel {
                     operation = value
                     if value.isRunning { continue }
                     if value.isFailed {
-                        error = TagChangeText.failed(value.kind, changed: Int(value.changed), total: Int(value.total))
+                        error = TagOperations.failed(value.kind, changed: Int(value.changed), total: Int(value.total))
                             + "\n" + tr("native.tags.tryRest")
                     } else {
-                        notice = TagChangeText.completed(value.kind, from: value.from, to: value.to)
+                        notice = TagOperations.completed(value.kind, from: value.from, to: value.to)
                             + "\n" + tr("native.tags.changed", count: Int(value.changed))
                         finished = (value, summary?.computedAt)
                     }
@@ -102,48 +102,6 @@ final class TagsModel {
             } catch {
                 operation = nil
             }
-        }
-    }
-}
-
-enum TagChangeText {
-    private static func number(_ value: Int) -> String { value.formatted(.number.locale(AppLanguage.locale)) }
-
-    static func invalidName(_ name: String) -> String? {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return tr("errors.tags.EMPTY_NAME") }
-        guard trimmed.utf16.count > TagOperations.maxNameLength else { return nil }
-        return tr("errors.tags.NAME_TOO_LONG", number(TagOperations.maxNameLength))
-    }
-
-    static func running(_ kind: TagOperations.Kind, from: String, to: String?) -> String {
-        switch kind {
-        case .rename: tr("native.tags.renaming", from, to ?? "")
-        case .merge: tr("native.tags.merging", from, to ?? "")
-        case .delete: tr("native.tags.deleting", from)
-        }
-    }
-
-    static func progress(changed: Int, total: Int) -> String {
-        let total = max(total, 0)
-        return tr("native.tags.progress", count: total, number(min(changed, total)))
-    }
-
-    static func completed(_ kind: TagOperations.Kind, from: String, to: String?) -> String {
-        switch kind {
-        case .rename: tr("native.tags.renamed", from, to ?? "")
-        case .merge: tr("native.tags.merged", from, to ?? "")
-        case .delete: tr("native.tags.deleted", from)
-        }
-    }
-
-    static func failed(_ kind: TagOperations.Kind, changed: Int, total: Int) -> String {
-        let total = max(total, 0)
-        let changed = number(min(changed, total))
-        return switch kind {
-        case .rename: tr("native.tags.renameFailed", count: total, changed)
-        case .merge: tr("native.tags.mergeFailed", count: total, changed)
-        case .delete: tr("native.tags.deleteFailed", count: total, changed)
         }
     }
 }
@@ -162,10 +120,10 @@ struct TagsView: View {
             if let operation = model.operation {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(TagChangeText.running(operation.kind, from: operation.from, to: operation.to))
+                        Text(TagOperations.running(operation.kind, from: operation.from, to: operation.to))
                             .font(.allo(.subheadline).weight(.medium))
                         ProgressView(value: operation.total > 0 ? min(operation.processed / operation.total, 1) : 0)
-                        Text(TagChangeText.progress(changed: Int(operation.changed), total: Int(operation.total)))
+                        Text(TagOperations.progress(changed: Int(operation.changed), total: Int(operation.total)))
                             .font(.allo(.footnote))
                             .foregroundStyle(.secondary)
                     }

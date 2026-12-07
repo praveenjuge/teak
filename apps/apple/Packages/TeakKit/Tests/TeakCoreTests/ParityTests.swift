@@ -299,7 +299,7 @@ struct SearchQualifierRows: Decodable, Sendable {
                 #expect(!text.hasPrefix("native."), "\(verb) is missing \(text)")
             }
         }
-        #expect(LinkDone.unmarkLabel("movie") == "Mark as not watched")
+        #expect(LinkDone.words(verb: LinkDone.verb("movie"))?.markAsNot == "Mark as not watched")
     }
 
     @Test func labelsTheToggleAndItsToast() {
@@ -308,9 +308,6 @@ struct SearchQualifierRows: Decodable, Sendable {
         #expect(LinkDone.markLabel("repo") == "Mark as done")
         #expect(LinkDone.toast("podcast", done: true) == "Marked as listened")
         #expect(LinkDone.toast("podcast", done: false) == "Marked as not listened")
-        #expect(LinkDone.isActionable("movie"))
-        #expect(!LinkDone.isActionable("repo"))
-        #expect(!LinkDone.isActionable(nil))
     }
 
     @Test(arguments: [

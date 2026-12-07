@@ -29,7 +29,7 @@ public enum TagOperations {
     public static func message(_ code: String) -> String? {
         switch code {
         case "EMPTY_NAME": tr("errors.tags.EMPTY_NAME")
-        case "NAME_TOO_LONG": tr("errors.tags.NAME_TOO_LONG", String(maxNameLength))
+        case "NAME_TOO_LONG": tr("errors.tags.NAME_TOO_LONG", number(maxNameLength))
         case "NOT_FOUND": tr("errors.tags.NOT_FOUND")
         case "SAME_TAG": tr("errors.tags.SAME_TAG")
         case "OPERATION_RUNNING": tr("errors.tags.OPERATION_RUNNING")
@@ -67,7 +67,6 @@ public enum TagOperations {
         }
     }
 
-    public static func changed(_ count: Int) -> String { tr("native.tags.changed", count: count) }
 
     public static func applying(_ kind: Kind, from: String, to: String?, to items: [TagSummary.Item]) -> [TagSummary.Item] {
         let fromKey = SearchQualifiers.tagKey(from)

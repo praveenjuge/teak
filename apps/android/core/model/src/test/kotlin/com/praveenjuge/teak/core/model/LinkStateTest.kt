@@ -5,7 +5,6 @@ import java.time.Instant
 import java.util.Locale
 import java.util.TimeZone
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -31,8 +30,6 @@ class LinkStateTest {
         assertEquals(UiText.of("native.done.markAs.done"), LinkState.toggleText(null, isDone = false))
         assertEquals(UiText.of("native.done.state.done"), LinkState.toggleText("repo", isDone = true))
         assertEquals(UiText.of("native.done.markedAsNot.read"), LinkState.toggledText("book", isDone = false))
-        assertTrue(LinkState.isActionable("product"))
-        assertFalse(LinkState.isActionable("repo"))
     }
 
     /** Apple's TeakCoreTests check the same: a new verb needs its own catalog keys. */
@@ -71,7 +68,6 @@ class LinkStateTest {
         assertEquals(UiText.of("errors.tags.EMPTY_NAME"), Tags.invalidNameText(" "))
         assertNull(Tags.invalidNameText("x".repeat(64)))
         assertEquals(UiText.of("errors.tags.NAME_TOO_LONG", "64"), Tags.invalidNameText("x".repeat(65)))
-        assertEquals(UiText.of("errors.tags.TAG_EXISTS", "web"), Tags.existsText(" web "))
     }
 
     @Test

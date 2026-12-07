@@ -69,14 +69,6 @@ data class ParsedSearchQuery(
     val canonical: String,
 )
 
-sealed interface SemanticRequest {
-    val cacheText: String
-
-    data class Text(val text: String) : SemanticRequest { override val cacheText get() = text }
-    data class Like(val cardId: String) : SemanticRequest { override val cacheText get() = "like\n$cardId" }
-    data class Mood(val text: String) : SemanticRequest { override val cacheText get() = "mood\n$text" }
-}
-
 object SearchQuery {
     private const val MAX_MOOD_LENGTH = 200
     private const val MAX_OCR_TEXT_LENGTH = 200
@@ -398,44 +390,11 @@ object SearchQuery {
         )
     }
 
-    /** A smart folder's search and the words typed inside it, as one search; null when both can't match. */
-    fun combine(scope: String, typed: String): String? {
-        val outer = parse(scope)
-        val inner = parse(typed)
-        val outerSimilarity = outer.similarity
-        val innerSimilarity = inner.similarity
-        if (outerSimilarity != null && innerSimilarity != null && identity(outerSimilarity) != identity(innerSimilarity)) return null
-        fun <T> intersect(left: List<T>, right: List<T>): List<T> = when {
-            left.isEmpty() -> right
-            right.isEmpty() -> left
-            else -> left.filter { it in right }
-        }
-        val types = intersect(outer.types, inner.types)
-        val sites = intersect(outer.sites, inner.sites)
-        if ((outer.types.isNotEmpty() && inner.types.isNotEmpty() && types.isEmpty()) ||
-            (outer.sites.isNotEmpty() && inner.sites.isNotEmpty() && sites.isEmpty())
-        ) {
-            return null
-        }
-        fun narrowed(qualifier: SearchQualifier) = qualifier is SearchQualifier.Type || qualifier is SearchQualifier.Site
-        val qualifiers = outer.qualifiers.filterNot(::narrowed) + inner.qualifiers.filterNot(::narrowed) +
-            types.map(SearchQualifier::Type) + sites.map(SearchQualifier::Site)
-        return parse(
-            (qualifiers.map(::format) + (outer.phrases + inner.phrases).map(::quote) + outer.terms + inner.terms).joinToString(" "),
-        ).canonical
-    }
-
     fun semanticText(parsed: ParsedSearchQuery): String {
         val words = parsed.terms.filterNot { it.startsWith("#") && ColorText.isColor(it) }
         val text = (words + parsed.phrases).joinToString(" ").replace(WHITESPACE, " ").trim().lowercase()
             .take(SEMANTIC_QUERY_MAX_CHARS).trim()
         return if (text.length >= SEMANTIC_QUERY_MIN_CHARS) text else ""
-    }
-
-    fun semanticRequest(parsed: ParsedSearchQuery): SemanticRequest? = when (val similarity = parsed.similarity) {
-        is SearchSimilarity.Like -> SemanticRequest.Like(similarity.cardId)
-        is SearchSimilarity.Mood -> SemanticRequest.Mood(similarity.text.replace(WHITESPACE, " ").trim().lowercase().take(SEMANTIC_QUERY_MAX_CHARS))
-        null -> semanticText(parsed).takeIf { it.isNotEmpty() }?.let(SemanticRequest::Text)
     }
 
     /** Writes a number the way JavaScript's `String(number)` does for the amounts a price bound holds. */

@@ -13,13 +13,8 @@ data class DoneWords(val markAs: UiText, val markAsNot: UiText, val state: UiTex
 
 /** Ports of `doneActionLabel` (`shared/linkCategories.ts`) and `formatLinkPrice` (`shared/price.ts`). */
 object LinkState {
-    private val actionable = ACTIONABLE_LINK_CATEGORIES.toSet()
-
     /** The verb for marking a link done: "read" for an article, "watched" for a film, "done" otherwise. */
     fun doneVerb(category: String?): String = category?.let(LINK_CATEGORY_DONE_VERBS::get) ?: "done"
-
-    /** Whether `is:todo` lists links of this category; it doesn't change the done label. */
-    fun isActionable(category: String?): Boolean = category != null && category in actionable
 
     /** The sentences for [verb], or null for a verb this list doesn't know yet. */
     fun words(verb: String): DoneWords? = when (verb) {

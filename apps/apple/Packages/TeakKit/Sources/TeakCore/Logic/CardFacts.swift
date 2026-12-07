@@ -8,13 +8,7 @@ public enum LinkDone {
         return SharedConstants.shared.linkCategoryDoneVerbs[category] ?? "done"
     }
 
-    public static func isActionable(_ category: String?) -> Bool {
-        category.map(SharedConstants.shared.actionableLinkCategories.contains) ?? false
-    }
-
     public static func markLabel(_ category: String?) -> String { words(category).markAs }
-
-    public static func unmarkLabel(_ category: String?) -> String { words(category).markAsNot }
 
     public static func doneLabel(_ category: String?) -> String { words(category).state }
 

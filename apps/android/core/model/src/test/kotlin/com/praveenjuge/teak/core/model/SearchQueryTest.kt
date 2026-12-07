@@ -9,7 +9,7 @@ import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Runs the rows in `searchQualifiers.json`, as `packages/shared/__tests__/search/qualifiers.test.ts` does, and mirrors `semantic.test.ts`. */
+/** Runs the rows in `searchQualifiers.json`, as `packages/shared/__tests__/search/qualifiers.test.ts` does,. */
 class SearchQueryTest {
     private fun parse(input: String) = SearchQuery.parse(input)
 
@@ -132,8 +132,6 @@ class SearchQueryTest {
     fun `a price bound is a filter, not words to search by meaning`() {
         val parsed = parse("desk lamp price:<50")
         assertEquals("desk lamp", parsed.text)
-        assertEquals("desk lamp", SearchQuery.semanticText(parsed))
-        assertEquals("", SearchQuery.semanticText(parse("price:<50")))
     }
 
     @Test
@@ -148,30 +146,6 @@ class SearchQueryTest {
     fun `text keeps its case and quotes, and is a filter`() {
         assertEquals("text:\"Total due\" text:4411 receipt", parse("receipt text:\"Total due\" text:4411").canonical)
         assertEquals("text:\"say \\\"hi\\\"\"", SearchQuery.format(SearchQualifier.Text("say \"hi\"")))
-        assertEquals("", SearchQuery.semanticText(parse("text:invoice")))
-    }
-
-    @Test
-    fun `combines a smart folder's search with typed words`() {
-        val cases = listOf(
-            Triple("tag:design", "tag:ui notes", "tag:design tag:ui notes"),
-            Triple("folder:reading \"deep work\"", "is:fav", "folder:reading is:fav \"deep work\""),
-            Triple("", "tag:x", "tag:x"),
-            Triple("tag:x", "", "tag:x"),
-            Triple("type:link type:image", "type:link", "type:link"),
-            Triple("type:link", "type:link type:image", "type:link"),
-            Triple("site:a.com site:b.com", "site:B.com", "site:b.com"),
-            Triple("type:link", "site:a.com", "type:link site:a.com"),
-            Triple("tag:x tag:x", "#X", "tag:x"),
-            Triple("price:<100", "price:>20", "price:<100 price:>20"),
-            Triple("price:<100", "price:<100 lamp", "price:<100 lamp"),
-            Triple("type:link price:<100", "", "price:<100 type:link"),
-            Triple("text:invoice", "text:4411 acme", "text:invoice text:4411 acme"),
-            Triple("is:todo folder:\"Reading list\"", "is:done", "is:todo folder:\"Reading list\" is:done"),
-        )
-        for ((scope, typed, combined) in cases) assertEquals(combined, SearchQuery.combine(scope, typed), "$scope + $typed")
-        assertNull(SearchQuery.combine("type:link", "type:image"))
-        assertNull(SearchQuery.combine("site:a.com", "site:b.com"))
     }
 
     @Test
@@ -214,11 +188,6 @@ class SearchQueryTest {
         assertEquals(listOf("mood:calm"), parse("like:$id mood:calm").terms)
         assertEquals(emptyList(), parse("like:$id like:$id").terms)
 
-        assertNull(SearchQuery.combine("like:$id", "like:$other"))
-        assertNull(SearchQuery.combine("like:$id", "mood:calm"))
-        assertEquals("like:$id chair", SearchQuery.combine("like:$id", "chair"))
-        assertEquals("like:$id type:link", SearchQuery.combine("type:link", "like:$id"))
-        assertEquals("mood:\"Calm Blue\"", SearchQuery.combine("mood:\"Calm  Blue\"", "mood:\"calm blue\""))
         assertEquals(emptyList(), parse("mood:Calm mood:calm").terms)
     }
 
@@ -231,32 +200,6 @@ class SearchQueryTest {
     fun `pinned writes the one canonical way`() {
         assertEquals("is:pinned lamp", parse("IS:Pins lamp").canonical)
         assertEquals(listOf(SearchQualifier.Is(SearchIsValue.Pinned)), parse("is:pin").qualifiers)
-    }
-
-    @Test
-    fun `semantic text keeps free words and phrases, lowercased`() {
-        fun text(query: String) = SearchQuery.semanticText(parse(query))
-        assertEquals("cozy reading window seat", text("Cozy   Reading \"Window Seat\" tag:home"))
-        assertEquals("", text("tag:design type:link is:fav site:github.com"))
-        assertEquals("", text("folder:\"Reading list\" #ui"))
-        assertEquals("", text("#ff0000 #fff"))
-        assertEquals("", text("a"))
-        assertEquals("", text(""))
-        assertEquals("red poster", text("red #ff0000 poster"))
-        assertEquals("bed cafe", text("bed cafe"))
-        // Without "#", a short hex word is just a word.
-        assertEquals("bad 100 add", text("bad 100 add"))
-        assertEquals(listOf("bad", "100", "add"), parse("bad 100 add").terms)
-        assertEquals(499, text("word ".repeat(400)).length)
-    }
-
-    @Test
-    fun `asks for meaning only for free words or an anchor`() {
-        val id = "j979t50bv7gjxz2mazwwf5tes18gbvnt"
-        assertEquals(SemanticRequest.Like(id), SearchQuery.semanticRequest(parse("like:$id")))
-        assertEquals(SemanticRequest.Mood("calm blue"), SearchQuery.semanticRequest(parse("mood:\"Calm  Blue\"")))
-        assertEquals(SemanticRequest.Text("cozy chair"), SearchQuery.semanticRequest(parse("Cozy chair is:fav")))
-        assertNull(SearchQuery.semanticRequest(parse("is:archived tag:x")))
     }
 
     @Test

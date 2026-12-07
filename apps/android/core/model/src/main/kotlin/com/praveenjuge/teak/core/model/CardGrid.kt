@@ -10,7 +10,6 @@ object CardGrid {
     private const val LINK_FALLBACK_RATIO = 1.91
     private const val MEDIA_FALLBACK_RATIO = 4.0 / 3.0
     private const val DOCUMENT_FALLBACK_RATIO = 3.0 / 4.0
-    private const val FOOTER_HEIGHT = 44.0
 
     /** Rows in `cardGrid.json`, which Apple's `CardGrid` reads too. */
     fun columnCount(widthDp: Float): Int = when {
@@ -34,17 +33,6 @@ object CardGrid {
             CardType.Link -> LINK_FALLBACK_RATIO
             CardType.Document -> DOCUMENT_FALLBACK_RATIO
             else -> MEDIA_FALLBACK_RATIO
-        }
-    }
-
-    fun estimateHeight(card: CardSummary, columnWidth: Double): Double {
-        val media = if (tileImageUrl(card) != null) columnWidth / tileImageRatio(card) else 0.0
-        return when (card.type) {
-            CardType.Image, CardType.Video -> if (media > 0) media else columnWidth / MEDIA_FALLBACK_RATIO
-            CardType.Link, CardType.Document -> media + FOOTER_HEIGHT + if (media > 0) 0.0 else 8.0
-            CardType.Palette, CardType.Audio -> 56.0
-            CardType.Quote -> 84.0
-            CardType.Text -> 72.0
         }
     }
 

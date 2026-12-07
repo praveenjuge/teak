@@ -10,6 +10,7 @@ object Tags {
 
     fun isHiddenList(tags: List<String>?): Boolean = tags.orEmpty().any(::isHidden)
 
+    /** Why [name] can't be a tag, in the words the backend's error codes use; null when it can. */
     fun invalidNameText(name: String): UiText? {
         val trimmed = name.trim()
         return when {
@@ -18,8 +19,6 @@ object Tags {
             else -> null
         }
     }
-
-    fun existsText(name: String): UiText = UiText.of("errors.tags.TAG_EXISTS", name.trim())
 
     /**
      * The note shown after adding [tag] to a card that had [previousTags]: only when the tag hides a
