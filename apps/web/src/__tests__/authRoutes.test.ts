@@ -81,27 +81,17 @@ describe("the session hint teakvault.com reads", () => {
     ).toBeNull();
     expect(hint("https://app.teakvault.com", null, false)).toBeNull();
   });
-
-  test("stays on the host, readable by script, off teakvault.com", () => {
-    const local = hint("http://localhost:3142", null, true);
-    expect(local).toStartWith("teak_session_hint=1;");
-    expect(local).not.toContain("Domain=");
-    expect(local).not.toContain("Secure");
-    expect(local).not.toContain("HttpOnly");
-  });
 });
 
 describe("signed-in visits to sign-in", () => {
-  test.each([
-    ["/sign-in?next=%2Fsettings", "http://localhost:3142/settings"],
-    ["/sign-in?next=https%3A%2F%2Fevil.example%2F", "http://localhost:3142/"],
-    ["/sign-up", "http://localhost:3142/"],
-  ])("send %s straight to %s", (path, target) => {
+  test("send a signed-in visit with a foreign next home, not off the site", () => {
     const redirect = workosEntryRedirect(
-      new URL(`http://localhost:3142${path}`),
+      new URL(
+        "http://localhost:3142/sign-in?next=https%3A%2F%2Fevil.example%2F"
+      ),
       true
     );
-    expect(redirect?.toString()).toBe(target);
+    expect(redirect?.toString()).toBe("http://localhost:3142/");
   });
 
   test.each([

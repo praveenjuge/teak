@@ -1,5 +1,11 @@
-import { appPath, expectVault, gotoApp, signUp } from "../helpers/app";
-import { env } from "../helpers/env";
+import {
+  appPath,
+  createApiAccount,
+  expectVault,
+  gotoApp,
+  signUp,
+} from "../helpers/app";
+import { E2E_PASSWORD, env } from "../helpers/env";
 import { capturePageErrors } from "../helpers/page-hooks";
 import { describe, expect, test } from "../helpers/test";
 
@@ -39,12 +45,28 @@ describe("Web sign-in entry", () => {
       redirect: "manual",
     });
     expect(json.status).toBe(406);
+    const { email } = await createApiAccount("entry-return");
     await gotoApp(browser, "/settings");
     await expect(screen.getByLabel("Email")).toBeVisible();
     expect(new URL(await browser.url()).origin).not.toBe(
       new URL(env.appUrl).origin
     );
     await app.screenshot("entry-state");
+
+    // Signing in there comes back through the callback to the page it
+    // started from, and tells teakvault.com (script-readable) it's signed in.
+    await screen.getByLabel("Email").fill(email);
+    await screen.getByRole("button", "Continue").click();
+    await screen.getByLabel("Password").fill(E2E_PASSWORD);
+    await screen.getByRole("button", "Continue").click();
+    await expect(
+      screen.getByRole("heading", "Settings", { level: 1 })
+    ).toBeVisible({ timeout: 45_000 });
+    expect(new URL(await browser.url()).pathname).toBe("/settings");
+    const hint = (await browser.cookies()).find(
+      (cookie) => cookie.name === "teak_session_hint"
+    );
+    expect(hint).toMatchObject({ httpOnly: false, value: "1" });
     expect(pageErrors.errors).toEqual([]);
   });
 
