@@ -10,7 +10,8 @@
 #   past the cached snapshot.
 # - Codex cloud: set the environment's setup script to `bash .agents/setup`.
 # - Amp: runs it as the orb setup script; .agents/resume restores the PATH.
-#   In an orb (AMP_ORB=1) it also starts Docker and installs JDK 21, the
+#   In an orb (AMP_ORB=1) it also starts Docker, adds its buildx plugin
+#   (for the Core Worker's Containers) and installs JDK 21, the
 #   Android SDK and Gradle for the Android app's JUnit/Robolectric tests.
 #
 # `--session` runs only the steps that depend on the checkout (dependencies),
@@ -276,6 +277,36 @@ start_docker() {
   sudo systemctl enable --now docker.socket docker.service
 }
 
+# Amp orbs only. `wrangler dev` builds the Containers with `docker build
+# --load`, which needs the buildx plugin; the orb's Docker ships without it.
+# Installed system-wide, so the snapshot keeps it for every user.
+buildx_version=0.39.1
+
+install_buildx() {
+  local arch="$1"
+  if ! command -v docker >/dev/null 2>&1; then
+    printf 'Skipped: no Docker here.\n'
+    return
+  fi
+  if docker buildx version 2>/dev/null | grep -Fq "v$buildx_version "; then
+    printf 'buildx %s is already installed.\n' "$buildx_version"
+    return
+  fi
+  local asset="buildx-v$buildx_version.linux-${arch/x64/amd64}"
+  local base="https://github.com/docker/buildx/releases/download/v$buildx_version"
+  local temp_dir
+  temp_dir="$(mktemp -d)"
+  curl --fail --location --retry 3 --silent --show-error \
+    "$base/$asset" --output "$temp_dir/$asset"
+  curl --fail --location --retry 3 --silent --show-error \
+    "$base/checksums.txt" --output "$temp_dir/checksums.txt"
+  # The list also names the release's .json attestations; check only the binary.
+  (cd "$temp_dir" && awk -v name="*$asset" '$2 == name { print $1 "  " substr(name, 2) }' checksums.txt |
+    sha256sum --check --quiet --strict)
+  sudo install -D -m 0755 "$temp_dir/$asset" /usr/local/lib/docker/cli-plugins/docker-buildx
+  rm -rf "$temp_dir"
+}
+
 # The same stamp scripts/setup/setup.ts and the doctor's deps-lock check use
 # (scripts/dev/capabilities.ts): the sha256 of the bun.lock node_modules was
 # installed from. A fresh clone gives every file the same mtime, so comparing
@@ -431,6 +462,7 @@ step "Install the E2E suite's browsers" install_e2e_browsers
 
 if [[ "${AMP_ORB:-}" == 1 ]]; then
   step "Start Docker" start_docker
+  step "Install Docker buildx $buildx_version" install_buildx "$arch"
 fi
 
 if [[ -n "$android_pid" ]]; then

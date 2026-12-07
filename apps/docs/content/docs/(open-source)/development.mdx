@@ -142,7 +142,7 @@ iOS simulators, device builds, the Mac app and Xcode need macOS; the Android app
 
 - **Claude Code on the web:** set the setup script to `bash .agents/setup` (cached). The SessionStart hook in `.claude/settings.json` finishes each session: it runs `.agents/setup` on an unready VM, reinstalls when `bun.lock` moved, warms the Turbo cache once per VM, and prints `bun run dev --status`.
 - **Codex cloud:** set the setup script to `bash .agents/setup`.
-- **Amp:** runs `.agents/setup` as the orb setup script and `.agents/resume` on resume. In an orb, setup also starts Docker and installs JDK 21, the Android SDK and Gradle, for Android lint and JUnit/Robolectric tests (no emulator). The full end-to-end suite runs out of memory on an 8 GB orb; use a larger orb or one directory at a time.
+- **Amp:** runs `.agents/setup` as the orb setup script and `.agents/resume` on resume. In an orb, setup also starts Docker with its buildx plugin (which the Containers' builds need) and installs JDK 21, the Android SDK and Gradle, for Android lint and JUnit/Robolectric tests (no emulator). The full end-to-end suite runs out of memory on an 8 GB orb; use a larger orb or one directory at a time.
 
 Then run `bun run dev --detach`. It needs no secrets.
 
