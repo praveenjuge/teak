@@ -1,279 +1,150 @@
 import { describe, expect, test } from "bun:test";
+import { TEAK_V1_TOOLS } from "@teak/shared/mcp/catalog";
+import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
 import {
-  normalizeCreateToolInput,
-  normalizeSearchToolInput,
   normalizeTagsToolInput,
   registerTeakWebMcpTools,
-  toWebMcpCardDetail,
-  toWebMcpCardSummary,
-  type WebMcpCardInput,
+  WEBMCP_CATALOG_TOOL_NAMES,
+  WEBMCP_TAGS_TOOL_NAME,
+  WEBMCP_TOOL_NAMES,
+  type WebMcpDeps,
   type WebMcpModelContext,
-  type WebMcpQueryDeps,
   type WebMcpToolDefinition,
 } from "../webmcp";
 
-const cardFixture = (overrides: Partial<WebMcpCardInput> = {}) => ({
-  content: "A note about mechanical keyboards.",
-  type: "text",
-  createdAt: 1_700_000_000_000,
-  updatedAt: 1_700_000_100_000,
-  id: "jd7abc123",
-  ...overrides,
-});
+const signal = new AbortController().signal;
 
-describe("webmcp search input normalization", () => {
-  test("defaults an omitted input to recent cards with the default limit", () => {
-    expect(normalizeSearchToolInput(undefined)).toEqual({ limit: 20 });
-  });
-
-  test("trims the query and drops blank queries", () => {
-    expect(normalizeSearchToolInput({ q: "  keyboards  " })).toEqual({
-      q: "keyboards",
-      limit: 20,
-    });
-    expect(normalizeSearchToolInput({ q: "   " })).toEqual({ limit: 20 });
-  });
-
-  test("clamps the limit into range", () => {
-    expect(normalizeSearchToolInput({ limit: 0 }).limit).toBe(1);
-    expect(normalizeSearchToolInput({ limit: 999 }).limit).toBe(50);
-    expect(normalizeSearchToolInput({ limit: 5 }).limit).toBe(5);
-  });
-
-  test("rejects unknown card types and malformed fields", () => {
-    expect(() => normalizeSearchToolInput("keyboards")).toThrow(/object/);
-    expect(() => normalizeSearchToolInput({ q: 42 })).toThrow(/"q"/);
-    expect(() => normalizeSearchToolInput({ type: "spreadsheet" })).toThrow(
-      /"type"/
-    );
-    expect(() => normalizeSearchToolInput({ limit: 2.5 })).toThrow(/"limit"/);
-    expect(() => normalizeSearchToolInput({ favorited: "yes" })).toThrow(
-      /"favorited"/
-    );
-  });
-
-  test("accepts filters", () => {
-    expect(
-      normalizeSearchToolInput({ type: "link", favorited: true, limit: 5 })
-    ).toEqual({ limit: 5, type: "link", favorited: true });
-  });
-});
-
-describe("webmcp create input normalization", () => {
-  test("defaults the type to text and trims content", () => {
-    expect(normalizeCreateToolInput({ content: "  hello  " })).toEqual({
-      content: "hello",
-      type: "text",
-    });
-  });
-
-  test("accepts quote and link cards with optional fields", () => {
-    expect(
-      normalizeCreateToolInput({
-        content: "wisdom",
-        notes: " source ",
-        tags: [" a ", "", "b"],
-        type: "quote",
-        url: " https://example.com ",
-      })
-    ).toEqual({
-      content: "wisdom",
-      notes: "source",
-      tags: ["a", "b"],
-      type: "quote",
-      url: "https://example.com",
-    });
-  });
-
-  test("rejects blank content and unsupported types", () => {
-    expect(() => normalizeCreateToolInput({})).toThrow(/"content"/);
-    expect(() => normalizeCreateToolInput({ content: "   " })).toThrow(
-      /"content"/
-    );
-    expect(() =>
-      normalizeCreateToolInput({ content: "x", type: "spreadsheet" })
-    ).toThrow(/"type"/);
-    expect(() =>
-      normalizeCreateToolInput({ content: "x", type: "image" })
-    ).toThrow(/"type"/);
-    expect(() => normalizeCreateToolInput({ content: "x", tags: "a" })).toThrow(
-      /"tags"/
-    );
-    expect(() => normalizeCreateToolInput(null)).toThrow(/object/);
-  });
-});
-
-describe("webmcp tags input normalization", () => {
-  test("trims the card id and cleans tag lists", () => {
-    expect(
-      normalizeTagsToolInput({ add: [" a ", ""], cardId: "  abc  " })
-    ).toEqual({ add: ["a"], cardId: "abc", remove: [] });
-  });
-
-  test("rejects empty edits and overlapping lists", () => {
-    expect(() => normalizeTagsToolInput({ cardId: "abc" })).toThrow(
-      /add.*remove|empty/i
-    );
-    expect(() =>
-      normalizeTagsToolInput({ add: [], cardId: "abc", remove: [] })
-    ).toThrow(/add.*remove|empty/i);
-    expect(() =>
-      normalizeTagsToolInput({ add: ["a"], cardId: "abc", remove: ["a"] })
-    ).toThrow(/both/i);
-    expect(() =>
-      normalizeTagsToolInput({ add: ["Work"], cardId: "abc", remove: ["work"] })
-    ).toThrow(/both/i);
-    expect(() => normalizeTagsToolInput({ add: ["a"] })).toThrow(/"cardId"/);
-  });
-});
-
-describe("webmcp card shaping", () => {
-  test("summarizes the fields agents need", () => {
-    expect(
-      toWebMcpCardSummary(
-        cardFixture({
-          url: "https://example.com",
-          tags: ["setup"],
-          metadataTitle: "Desk setup",
-          isFavorited: true,
-        })
-      )
-    ).toEqual({
-      id: "jd7abc123",
-      type: "text",
-      title: "Desk setup",
-      url: "https://example.com",
-      excerpt: "A note about mechanical keyboards.",
-      tags: ["setup"],
-      isFavorited: true,
-      isPinned: false,
-      createdAt: 1_700_000_000_000,
-      updatedAt: 1_700_000_100_000,
-    });
-  });
-
-  test("truncates long excerpts and content", () => {
-    const long = "x".repeat(9000);
-    const summary = toWebMcpCardSummary(cardFixture({ content: long }));
-    expect(summary.excerpt).toBe("x".repeat(280));
-
-    const detail = toWebMcpCardDetail(cardFixture({ content: long }));
-    expect(detail.content).toBe("x".repeat(8000));
-    expect(detail.contentTruncated).toBe(true);
-    expect(detail.notes).toBeNull();
-  });
-
-  test("keeps short content intact", () => {
-    const detail = toWebMcpCardDetail(cardFixture({ notes: "buy switches" }));
-    expect(detail.content).toBe("A note about mechanical keyboards.");
-    expect(detail.contentTruncated).toBe(false);
-    expect(detail.notes).toBe("buy switches");
-  });
-});
-
-describe("webmcp tool registration", () => {
-  const setup = () => {
-    const registered: WebMcpToolDefinition[] = [];
-    const modelContext: WebMcpModelContext = {
-      registerTool: (tool) => {
-        registered.push(tool);
-        return Promise.resolve();
-      },
-    };
-    const unusedDeps: WebMcpQueryDeps = {
-      createCard: () => Promise.reject(new Error("unexpected createCard")),
-      editCardTags: () => Promise.reject(new Error("unexpected tag edit")),
-      getCard: () => Promise.resolve(null),
-      searchCards: () => Promise.resolve([]),
-      setCardFavorite: () => Promise.reject(new Error("unexpected favorite")),
-      setCardPinned: () => Promise.reject(new Error("unexpected pin")),
-    };
-    return { modelContext, registered, unusedDeps };
+const setup = async (deps: Partial<WebMcpDeps> = {}) => {
+  const registered: WebMcpToolDefinition[] = [];
+  const modelContext: WebMcpModelContext = {
+    registerTool: (tool) => {
+      registered.push(tool);
+      return Promise.resolve();
+    },
   };
-
-  test("every tool refuses what its own schema refuses, naming the field", async () => {
-    const { modelContext, registered, unusedDeps } = setup();
-    await registerTeakWebMcpTools(modelContext, unusedDeps, {
-      logger: () => undefined,
-    });
-    interface Property {
-      enum?: unknown[];
-      type: string;
+  const reads: PublicApiOperationCall[] = [];
+  const writes: PublicApiOperationCall[] = [];
+  await registerTeakWebMcpTools(
+    modelContext,
+    {
+      editCardTags: () => Promise.reject(new Error("unexpected tag edit")),
+      read: (call) => {
+        reads.push(call);
+        return Promise.resolve({});
+      },
+      write: (call) => {
+        writes.push(call);
+        return Promise.resolve(null);
+      },
+      ...deps,
+    },
+    { logger: () => undefined }
+  );
+  const tool = (name: string) => {
+    const found = registered.find((entry) => entry.name === name);
+    if (!found) {
+      throw new Error(`${name} was not registered`);
     }
-    const fits = (property: Property) =>
-      property.type === "boolean" ? true : "abc";
-    const misfit = (property: Property) => {
-      if (property.enum) {
-        return "not-a-choice";
-      }
-      return (
-        { array: "a", boolean: "yes", integer: 2.5, string: 42 } as Record<
-          string,
-          unknown
-        >
-      )[property.type];
-    };
-    const signal = new AbortController().signal;
-    for (const tool of registered) {
-      const properties = tool.inputSchema.properties as Record<
-        string,
-        Property
-      >;
-      const required = tool.inputSchema.required ?? [];
-      const valid = Object.fromEntries(
-        required.map((name) => [name, fits(properties[name] as Property)])
+    return found;
+  };
+  return { reads, registered, tool, writes };
+};
+
+describe("webmcp tools from the MCP catalog", () => {
+  test("registers the catalog's name, title, description and input schema", async () => {
+    const { registered } = await setup();
+    expect(registered.map((tool) => tool.name)).toEqual([...WEBMCP_TOOL_NAMES]);
+    for (const name of WEBMCP_CATALOG_TOOL_NAMES) {
+      const catalog = TEAK_V1_TOOLS.find((entry) => entry.name === name);
+      const tool = registered.find((entry) => entry.name === name);
+      expect(tool?.title).toBe(catalog?.annotations.title);
+      expect(tool?.description).toBe(catalog?.description);
+      expect(tool?.inputSchema as unknown).toEqual(catalog?.inputSchema);
+      expect(tool?.annotations).toEqual(
+        catalog?.annotations.readOnlyHint
+          ? { readOnlyHint: true, untrustedContentHint: true }
+          : { consequentialHint: true }
       );
-      for (const [name, property] of Object.entries(properties)) {
-        await expect(
-          tool.execute({ ...valid, [name]: misfit(property) }, { signal })
-        ).rejects.toThrow(`"${name}"`);
-      }
-      for (const name of required) {
-        const { [name]: _missing, ...rest } = valid;
-        await expect(tool.execute(rest, { signal })).rejects.toThrow(
-          `"${name}"`
-        );
-      }
     }
   });
 
-  test("create execute reports a missing read-back instead of echoing", async () => {
-    const { modelContext, registered, unusedDeps } = setup();
-    const fakeSignal = new AbortController().signal;
-
-    await registerTeakWebMcpTools(
-      modelContext,
-      {
-        ...unusedDeps,
-        createCard: () => Promise.resolve("new-id"),
-        getCard: () => Promise.resolve(null),
-      },
-      { logger: () => undefined }
-    );
-
+  test("refuses input the catalog's schema refuses, naming the field", async () => {
+    const { reads, tool, writes } = await setup();
     await expect(
-      registered[2].execute({ content: "hello" }, { signal: fakeSignal })
-    ).rejects.toThrow(/could not be read back/);
+      tool("teak_v1_get_card").execute({}, { signal })
+    ).rejects.toThrow('"cardId"');
+    await expect(
+      tool("teak_v1_set_card_favorite").execute({ cardId: "abc" }, { signal })
+    ).rejects.toThrow('"isFavorited"');
+    await expect(
+      tool("teak_v1_search_cards").execute({ limit: 2.5 }, { signal })
+    ).rejects.toThrow('"limit"');
+    await expect(
+      tool("teak_v1_create_card").execute({ cardType: "text" }, { signal })
+    ).rejects.toThrow('"content"');
+    expect(reads).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+
+  test("reads call the catalog's operation and shape its answer", async () => {
+    const reads: PublicApiOperationCall[] = [];
+    const { tool } = await setup({
+      read: (call) => {
+        reads.push(call);
+        return Promise.resolve({
+          items: [{ id: "a" }, { id: "b" }],
+          pageInfo: { hasMore: false, nextCursor: null },
+        });
+      },
+    });
+    const result = await tool("teak_v1_search_cards").execute(
+      { q: "keyboards", type: "link", limit: 5 },
+      { signal }
+    );
+    expect(result).toEqual({
+      items: [{ id: "a" }, { id: "b" }],
+      total: 2,
+      pageInfo: { hasMore: false, nextCursor: null },
+    });
+    expect(reads).toEqual([
+      {
+        operationId: "listCards",
+        query: {
+          q: "keyboards",
+          type: "link",
+          limit: 5,
+          include: "content,metadata",
+        },
+      },
+    ]);
+  });
+
+  test("writes go through the app's write path, never as reads", async () => {
+    const { reads, tool, writes } = await setup();
+    await tool("teak_v1_set_card_pinned").execute(
+      { cardId: "abc", isPinned: true },
+      { signal }
+    );
+    expect(reads).toEqual([]);
+    expect(writes).toEqual([
+      {
+        operationId: "setCardPinned",
+        params: { cardId: "abc" },
+        body: { isPinned: true },
+      },
+    ]);
   });
 
   test("reads reject when the execution signal aborts", async () => {
-    const { modelContext, registered, unusedDeps } = setup();
     let calls = 0;
-
-    await registerTeakWebMcpTools(
-      modelContext,
-      {
-        ...unusedDeps,
-        searchCards: () => {
-          calls += 1;
-          return new Promise(() => undefined);
-        },
+    const { tool } = await setup({
+      read: () => {
+        calls += 1;
+        return new Promise(() => undefined);
       },
-      { logger: () => undefined }
-    );
-
+    });
     const controller = new AbortController();
-    const pending = registered[0].execute(
+    const pending = tool("teak_v1_search_cards").execute(
       { q: "keyboards" },
       { signal: controller.signal }
     );
@@ -282,36 +153,88 @@ describe("webmcp tool registration", () => {
     expect(calls).toBe(1);
   });
 
-  test("executes refuse to start on an already-aborted signal", async () => {
-    const { modelContext, registered, unusedDeps } = setup();
-    let creates = 0;
-    let searches = 0;
-
-    await registerTeakWebMcpTools(
-      modelContext,
-      {
-        ...unusedDeps,
-        createCard: () => {
-          creates += 1;
-          return Promise.resolve("new-id");
-        },
-        searchCards: () => {
-          searches += 1;
-          return Promise.resolve([]);
-        },
-      },
-      { logger: () => undefined }
-    );
-
+  test("tools refuse to start on an already-aborted signal", async () => {
+    const { reads, tool, writes } = await setup();
     const controller = new AbortController();
     controller.abort();
     await expect(
-      registered[0].execute({ q: "x" }, { signal: controller.signal })
+      tool("teak_v1_list_cards").execute({}, { signal: controller.signal })
     ).rejects.toThrow(/cancelled/);
     await expect(
-      registered[2].execute({ content: "x" }, { signal: controller.signal })
+      tool("teak_v1_create_card").execute(
+        { content: "x" },
+        { signal: controller.signal }
+      )
     ).rejects.toThrow(/cancelled/);
-    expect(searches).toBe(0);
-    expect(creates).toBe(0);
+    expect(reads).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+});
+
+describe("webmcp tag tool", () => {
+  test("trims the card id and cleans tag lists", () => {
+    expect(
+      normalizeTagsToolInput({ add: [" a ", ""], cardId: "  abc  " })
+    ).toEqual({ add: ["a"], cardId: "abc", remove: [] });
+  });
+
+  test("rejects empty edits, overlapping lists and malformed fields", () => {
+    expect(() => normalizeTagsToolInput({ cardId: "abc" })).toThrow(
+      /add.*remove|empty/i
+    );
+    expect(() =>
+      normalizeTagsToolInput({ add: [], cardId: "abc", remove: [] })
+    ).toThrow(/add.*remove|empty/i);
+    expect(() =>
+      normalizeTagsToolInput({ add: ["Work"], cardId: "abc", remove: ["work"] })
+    ).toThrow(/both/i);
+    expect(() => normalizeTagsToolInput({ add: ["a"] })).toThrow(/"cardId"/);
+    expect(() => normalizeTagsToolInput({ add: "a", cardId: "abc" })).toThrow(
+      /"add"/
+    );
+    expect(() => normalizeTagsToolInput(null)).toThrow(/object/);
+  });
+
+  test("edits tags with the app's bulk edit and reads the card back", async () => {
+    const edits: unknown[] = [];
+    const reads: PublicApiOperationCall[] = [];
+    const { tool } = await setup({
+      editCardTags: (args) => {
+        edits.push(args);
+        return Promise.resolve({ failedIds: [] });
+      },
+      read: (call) => {
+        reads.push(call);
+        return Promise.resolve({ id: "abc", tags: ["b"] });
+      },
+    });
+    const result = await tool(WEBMCP_TAGS_TOOL_NAME).execute(
+      { add: ["b"], cardId: "abc", remove: ["a"] },
+      { signal }
+    );
+    expect(result).toEqual({ id: "abc", tags: ["b"] });
+    expect(edits).toEqual([
+      { action: "addTags", cardId: "abc", tags: ["b"] },
+      { action: "removeTags", cardId: "abc", tags: ["a"] },
+    ]);
+    expect(reads).toEqual([
+      {
+        operationId: "getCard",
+        params: { cardId: "abc" },
+        query: { includeTrashed: true },
+      },
+    ]);
+  });
+
+  test("reports a card the edit could not reach as not found", async () => {
+    const { tool } = await setup({
+      editCardTags: () => Promise.resolve({ failedIds: ["abc"] }),
+    });
+    await expect(
+      tool(WEBMCP_TAGS_TOOL_NAME).execute(
+        { add: ["b"], cardId: "abc" },
+        { signal }
+      )
+    ).rejects.toThrow(/not found/);
   });
 });

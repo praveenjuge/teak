@@ -1,5 +1,7 @@
-import { edgeIdentityOwner } from "../edge/edgeIdentity";
+import type { WorkosResource } from "@teak/shared/workosConnectTokens";
 import { createApp } from "./app";
+import { type EdgeHandoff, handOff } from "./auth/edgeHandoff";
+import { authorizeV1, type V1Caller, type V1Refusal } from "./auth/v1Caller";
 import type { Env } from "./env";
 import type { InboundAnswer } from "./inbound/ingest";
 import { serveInboundAttachment, serveInboundEmail } from "./inbound/serve";
@@ -8,21 +10,27 @@ export { handleSweepBatch, runCrons } from "./background/sweeps";
 export { UserVault } from "./vault/userVault";
 
 // The backend half of the Worker (src/index.ts wires it in): the API, MCP
-// and app API app, the edge's identity lookup, Save by email, and the crons
-// and sweeps.
+// and app API app, the caller check the edge limits by, Save by email, and
+// the crons and sweeps.
 
 const app = createApp();
 
 /**
  * The backend as the edge proxy (src/edge/apiProxy.ts) calls it: API, MCP,
- * app API and Polar's webhooks, and who the edge charges a request's rate
- * limits to (`edgeIdentityOwner`, src/edge/edgeIdentity.ts).
+ * app API and Polar's webhooks, each with what the edge settled about it,
+ * and the caller check (`authorizeV1`) the edge charges its limits by.
  */
 export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
-  fetch: async (request: Request): Promise<Response> =>
-    await app.fetch(request, env, ctx),
-  identity: async (lookup: unknown): Promise<string | null> =>
-    await edgeIdentityOwner(env, lookup),
+  authorize: async (
+    request: Request,
+    resource: WorkosResource
+  ): Promise<V1Caller | V1Refusal> => await authorizeV1(env, request, resource),
+  fetch: async (request: Request, handoff?: EdgeHandoff): Promise<Response> => {
+    if (handoff) {
+      handOff(request, handoff);
+    }
+    return await app.fetch(request, env, ctx);
+  },
 });
 
 /**

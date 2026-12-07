@@ -1,75 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildEdgeRateLimitSigningPayload,
-  EDGE_RATE_LIMIT_HEADER,
-  hmacSha256Hex,
-  sha256Hex,
-} from "@teak/files-protocol";
 import type { Env } from "../env";
 import { fakeD1, migratedGlobalDb } from "../test/storage";
-import {
-  edgeRateLimitCharge,
-  limitApiRequest,
-  limitInvalidAuth,
-} from "./rateLimits";
+import type { EdgeHandoff } from "./edgeHandoff";
+import { limitApiRequest, limitInvalidAuth } from "./rateLimits";
 
-// The public API's request limits: the edge's signed charge, the shared
-// invalid-credential limit, and each caller's own limit in their vault.
+// The public API's request limits: the shared invalid-credential limit and
+// each caller's own limit in their vault, skipped where the edge proxy
+// already charged the request (`EdgeHandoff`).
 
-const SECRET = "test-signing-secret-0123456789abcdef";
-const BEARER = "Bearer teak_sk_live_example";
-
-const attested = async (charge?: "owner" | "unknown_credential") => {
-  const expiresAt = String(Math.floor(Date.now() / 1000) + 30);
-  const signature = await hmacSha256Hex(
-    SECRET,
-    buildEdgeRateLimitSigningPayload({
-      charge,
-      credentialSha256: await sha256Hex(BEARER),
-      expiresAt,
-    })
-  );
-  return new Request("https://teak-api.example/v1/cards", {
-    headers: {
-      authorization: BEARER,
-      ...(charge
-        ? { [EDGE_RATE_LIMIT_HEADER]: `${expiresAt}.${signature}` }
-        : {}),
-    },
-  });
-};
+const charged = (charge: EdgeHandoff["charge"]): EdgeHandoff => ({ charge });
 
 const envWith = (fields: Partial<Env>) =>
   ({
-    FILES_SIGNING_SECRET: SECRET,
     GLOBAL_DB: fakeD1(migratedGlobalDb()),
     ...fields,
   }) as Env;
-
-describe("edgeRateLimitCharge", () => {
-  test("reads which limit the edge charged", async () => {
-    const env = envWith({});
-    expect(await edgeRateLimitCharge(env, await attested("owner"))).toBe(
-      "owner"
-    );
-    expect(
-      await edgeRateLimitCharge(env, await attested("unknown_credential"))
-    ).toBe("unknown_credential");
-    expect(await edgeRateLimitCharge(env, await attested())).toBeNull();
-  });
-
-  test("ignores a header signed for another credential", async () => {
-    const request = await attested("owner");
-    const forged = new Request(request, {
-      headers: {
-        authorization: "Bearer someone_else",
-        [EDGE_RATE_LIMIT_HEADER]:
-          request.headers.get(EDGE_RATE_LIMIT_HEADER) ?? "",
-      },
-    });
-    expect(await edgeRateLimitCharge(envWith({}), forged)).toBeNull();
-  });
-});
 
 describe("limitInvalidAuth", () => {
   const limiter = (success: boolean) => {
@@ -89,7 +34,7 @@ describe("limitInvalidAuth", () => {
     const spent = limiter(false);
     const refusal = await limitInvalidAuth(
       envWith({ INVALID_AUTH_LIMITER: spent.binding }),
-      await attested()
+      null
     );
     expect(spent.keys).toEqual(["public-api-invalid-auth"]);
     expect(refusal).toMatchObject({
@@ -104,7 +49,7 @@ describe("limitInvalidAuth", () => {
     expect(
       await limitInvalidAuth(
         envWith({ INVALID_AUTH_LIMITER: spent.binding }),
-        await attested("unknown_credential")
+        charged("unknown_credential")
       )
     ).toBeNull();
     expect(spent.keys).toEqual([]);
@@ -133,8 +78,8 @@ describe("limitApiRequest", () => {
     expect(
       await limitApiRequest(
         envWith({ USER_VAULT: open.USER_VAULT }),
-        await attested(),
-        caller
+        caller,
+        null
       )
     ).toBeNull();
     expect(open.charged).toEqual([
@@ -142,8 +87,8 @@ describe("limitApiRequest", () => {
     ]);
     await limitApiRequest(
       envWith({ USER_VAULT: open.USER_VAULT }),
-      await attested("owner"),
-      caller
+      caller,
+      charged("owner")
     );
     expect(open.charged).toHaveLength(1);
   });
@@ -152,8 +97,8 @@ describe("limitApiRequest", () => {
     const empty = vaults({ ok: false, retryAt: Date.now() + 2500 });
     const refusal = await limitApiRequest(
       envWith({ USER_VAULT: empty.USER_VAULT }),
-      await attested("unknown_credential"),
-      caller
+      caller,
+      charged("unknown_credential")
     );
     expect(refusal).toMatchObject({
       headers: { "RateLimit-Limit": "120", "Retry-After": "3" },

@@ -85,7 +85,6 @@ describe("API keys", () => {
     ).toBe(200);
     expect(await validateKey(global(), key, Date.now())).toBe(false);
     expect((await callApp(world, "apiKeys:listUserApiKeys")).body).toEqual([]);
-    expect(outbox().map((row) => row.kind)).toEqual(["purgeEdgeIdentity"]);
   });
 
   test("regenerating keeps the name and retires the old key", async () => {
@@ -289,7 +288,6 @@ describe("Account deletion", () => {
       expect.arrayContaining([
         "deleteAnalyticsPerson",
         "deleteObjects",
-        "purgeEdgeIdentity",
         "purgeUserVectors",
       ])
     );

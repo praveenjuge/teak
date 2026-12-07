@@ -14,8 +14,6 @@ import type {
   FilesCleanupPendingUploadsResult,
   FilesCompleteMultipartParams,
   FilesCreateMultipartParams,
-  FilesEdgeIdentityPurgeParams,
-  FilesEdgeIdentityPurgeResult,
   FilesEmbedUpsertParams,
   FilesEmbedUpsertResult,
   FilesExtractArticleParams,
@@ -108,10 +106,6 @@ const OP_SPECS = {
   >(),
   "finalize-upload": op<FilesFinalizeUploadParams, FilesFinalizeUploadResult>(),
   inspect: op<FilesInspectParams, FilesInspectResult>(),
-  "purge-edge-identity": op<
-    FilesEdgeIdentityPurgeParams,
-    FilesEdgeIdentityPurgeResult
-  >(),
   "score-relevance": op<FilesRelevanceParams, FilesRelevanceResult>(),
   "store-linked-pdf": op<FilesLinkedPdfParams, FilesLinkedPdfResult>(),
   "store-onboarding-files": op<

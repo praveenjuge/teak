@@ -55,27 +55,25 @@ drift, `--apply` applies; it only touches rules whose `ref` starts with
 `teak-api-`. Needs `CLOUDFLARE_API_TOKEN` with Zone: Read and Zone WAF: Edit
 (Zone WAF: Read for a dry run or `--check`).
 
-**Edge identity** (`src/edge/edgeIdentity.ts`) picks a rate-limit bucket
-(`user:`, `workos:` or `ip:`) for limiting only; the backend still
-authenticates. Key owners come from
-`edgeIdentityOwner` in the same file (a read-only D1 lookup); answers are cached in the `EDGE_IDENTITY` KV
-namespace (five minutes, a minute for an unknown credential). Revoking a key, deleting an
-account or disconnecting an OAuth app calls the `purge-edge-identity` op.
+**Edge rate limits** (`src/edge/edgeRateLimit.ts`): before it buffers a
+body, the edge checks a request's credential with the backend's own
+`authorizeV1` (`backendEdge(...).authorize`, read-only D1) and charges
+`API_REQUEST_LIMITER` (120/min, by Teak user, or by address without a
+credential) or, for a credential that doesn't check out,
+`UNKNOWN_CREDENTIAL_LIMITER` (60/min, by address, IPv6 per /64). These match
+the backend's `publicApiRequests` and `invalidApiAuth` (a test checks). It
+hands the caller and the limit it charged to the backend beside the request,
+in the same invocation (`src/backend/auth/edgeHandoff.ts`), so the backend
+neither checks the credential again nor charges twice; nothing a client
+sends can set it. A revoked key or disconnected app is refused on its next
+request. Card creation, reprocess and API key creation limits stay in the
+backend.
 
-**Edge rate limits** (`src/edge/edgeRateLimit.ts`): `API_REQUEST_LIMITER`
-(120/min) and `UNKNOWN_CREDENTIAL_LIMITER` (60/min), matching the backend's
-`publicApiRequests` and `invalidApiAuth` (a test checks). A charged request is forwarded with `x-teak-edge-rate-limit`,
-signed with `FILES_SIGNING_SECRET`, so the backend
-(`src/backend/auth/rateLimits.ts`) skips its own charge; a client's
-own copy of that header is always dropped. Card creation, reprocess and API
-key creation limits stay in the backend.
-
-**MCP at the edge** (`src/edge/mcpEdge.ts`): for a request charged to a
-`user:` identity, the Worker answers notifications, `tools/list`,
-`resources/list`, `resources/templates/list` and `ping` itself from
-`packages/shared/mcp/protocol.ts`, which the backend uses too.
-`initialize`, `resources/read`, tool calls and every request without a known
-user are forwarded.
+**MCP** (`src/backend/mcp/server.ts`): stateless Streamable HTTP through the
+Agents SDK's `createMcpHandler` over the MCP SDK's `Server`, which negotiates
+the protocol version and frames answers (Server-Sent Events for 2025-era
+clients). The tools are `packages/shared/mcp/catalog.ts`; each call runs its
+`/v1` operation through `serveV1Operation`.
 
 ## Internal ops
 
@@ -351,7 +349,7 @@ Production's are `FILES_SIGNING_SECRET`, the `POLAR_*` values,
 `WORKOS_CONNECT_*_CLIENT_ID`s.
 
 - `FILES_SIGNING_SECRET` (`bunx wrangler secret put FILES_SIGNING_SECRET`)
-  signs file links, ops and the edge rate-limit attestation.
+  signs file links and ops.
 - `TEAK_API_ADMIN_TOKEN`: optional; without it the `/internal` admin routes
   answer 404. With it they answer at `https://teakvault.com/api/internal/...`.
 - `AI_PAUSED`, `LINK_FETCH_PAUSED`: optional kill switches ("Background

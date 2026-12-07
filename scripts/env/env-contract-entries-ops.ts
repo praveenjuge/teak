@@ -222,17 +222,6 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     kind: "binding",
     note: "Workers rate limiting binding: 60 public API and MCP requests a minute per address with a credential the edge cannot tie to a user.",
   }),
-  spec("EDGE_IDENTITY", {
-    owners: ["@teak/core-worker"],
-    targets: ["core-worker"],
-    profiles: ["production"],
-    secret: false,
-    validation: "string",
-    providers: ["cloudflare"],
-    required: false,
-    kind: "binding",
-    note: "KV namespace caching which Teak user an API key hash or WorkOS user belongs to, for edge rate limits.",
-  }),
   spec("BACKEND", {
     owners: ["@teak/core-worker"],
     targets: ["core-worker"],
@@ -243,7 +232,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     required: false,
     kind: "binding",
     implicit: true,
-    note: "Not a binding anyone sets: src/index.ts hands the edge proxy the backend in the same Worker, which serves every API, MCP and Polar request and says who owns an API key or WorkOS token for the rate limits. Without API_PUBLIC_HOST the Worker serves no API.",
+    note: "Not a binding anyone sets: src/index.ts hands the edge proxy the backend in the same Worker, which serves every API, MCP and Polar request and checks the caller the rate limits charge. Without API_PUBLIC_HOST the Worker serves no API.",
   }),
   spec("BACKEND_INBOUND", {
     owners: ["@teak/core-worker"],

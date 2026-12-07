@@ -1,14 +1,25 @@
+import {
+  type CallToolRequestParams,
+  type CallToolResult,
+  type Implementation,
+  ProtocolError,
+  ProtocolErrorCode,
+  ResourceNotFoundError,
+  Server,
+  type Tool,
+} from "@modelcontextprotocol/server";
 import { TEAK_FILES_ORIGINS } from "@teak/shared/filesOrigins";
 import { TEAK_APP_HTML } from "@teak/shared/mcp/appHtml.generated";
 import {
   buildAppResourceContents,
+  TEAK_APP_RESOURCE,
   TEAK_APP_RESOURCE_URI,
 } from "@teak/shared/mcp/appResource";
+import { TEAK_V1_TOOLS } from "@teak/shared/mcp/catalog";
 import {
-  answerProtocolMessage,
-  jsonRpcError,
-  jsonRpcResponse,
   MAX_MCP_JSON_RPC_BATCH,
+  MCP_SERVER_INFO,
+  MCP_SERVER_INSTRUCTIONS,
 } from "@teak/shared/mcp/protocol";
 import { isTeakV1Tool, runTeakV1Tool } from "@teak/shared/mcp/tools";
 import {
@@ -18,7 +29,14 @@ import {
   type PublicApiOperationSpec,
   publicApiPath,
 } from "@teak/shared/publicApiContract";
+import { createMcpHandler } from "agents/mcp/server";
 import { Hono } from "hono";
+import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
+import {
+  type EdgeHandoff,
+  edgeHandoffFor,
+  handedOffCaller,
+} from "../auth/edgeHandoff";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { Env } from "../env";
@@ -30,17 +48,17 @@ import {
   withMcpCors,
 } from "./discovery";
 
-// Teak's MCP server in the backend at `/mcp`: Streamable HTTP without sessions or streams. The bearer (an API
-// key or a Connect token for the MCP resource) is checked once, through the
-// same `authorizeV1` as `/v1`; a lone message's tool call runs as that
-// caller, and each tool call in a batch checks the credential again, so a
-// key revoked part-way stops the calls after it. A tool call runs the public
-// API operation its catalog entry names (`shared/mcp/tools.ts`) through
-// `serveV1Operation`, the `/v1` routes' own reads and writes, so its answer
-// is the API's. Protocol messages answer from `shared/mcp/protocol.ts`.
+// Teak's MCP server at `/mcp`: stateless Streamable HTTP, served by the
+// Agents SDK's `createMcpHandler` over the MCP SDK's `Server`, which owns the
+// protocol (version negotiation, JSON-RPC, batches, notifications). The
+// bearer (an API key or a Connect token for the MCP resource) is checked
+// first, by the same `authorizeV1` as `/v1`, or taken from the edge proxy,
+// which checked it already. Each tool call runs the public API operation its
+// catalog entry names (`shared/mcp/tools.ts`) through `serveV1Operation`, the
+// `/v1` routes' own reads and writes, so its answer is the API's, and is
+// charged to the caller's own limit: a lone message's only when the edge
+// didn't charge its request, each call of a batch always.
 // The `mcp_tool_called` analytics event isn't sent here yet.
-
-type JsonObject = Record<string, unknown>;
 
 /** Operations answered on their own routes, never as a tool. */
 const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
@@ -49,10 +67,16 @@ const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
   "getHealth",
 ]);
 
-const isJsonRpcId = (id: unknown): id is number | string =>
-  typeof id === "string" || (typeof id === "number" && Number.isFinite(id));
-
-const PARSE_ERROR = Symbol("parse error");
+/** What one MCP request's tool calls run as. */
+interface McpCall {
+  /** Whether the request held several messages. */
+  batch: boolean;
+  caller: V1Caller;
+  env: Env;
+  handoff: EdgeHandoff | null;
+  /** The request's origin, which the operations' URLs are built on. */
+  origin: string;
+}
 
 /** Where card images in the view load from: the files Worker. */
 const filesOrigin = (env: Env): string => {
@@ -63,44 +87,9 @@ const filesOrigin = (env: Env): string => {
   }
 };
 
-const readAppResource = async (
-  env: Env,
-  id: number | string,
-  params: unknown
-): Promise<JsonObject> => {
-  const uri = (params as { uri?: unknown } | null | undefined)?.uri;
-  if (typeof uri !== "string") {
-    return jsonRpcError(id, -32_602, "Invalid params: uri is required");
-  }
-  if (uri !== TEAK_APP_RESOURCE_URI) {
-    return jsonRpcError(id, -32_002, `Resource not found: ${uri}`);
-  }
-  return jsonRpcResponse(
-    id,
-    await buildAppResourceContents({
-      filesOrigin: filesOrigin(env),
-      html: TEAK_APP_HTML,
-      mcpUrl: requireResources(env).mcp,
-    })
-  );
-};
-
-/** The answer to a refused credential, as a tool call sees it. */
-const refusalResponse = (refused: {
-  body: unknown;
-  headers: Record<string, string>;
-  status: number;
-}) => apiJson(refused.status, refused.body, refused.headers);
-
-/**
- * `executePublicApiOperation`: runs an operation for a tool, as `caller`, or
- * as whoever the call's own credential names when the request had several
- * messages.
- */
+/** `executePublicApiOperation`: runs an operation for a tool, as the caller. */
 const executeOperation = async (
-  env: Env,
-  request: Request,
-  caller: V1Caller | undefined,
+  { batch, caller, env, handoff, origin }: McpCall,
   call: PublicApiOperationCall
 ): Promise<Response> => {
   if (STANDALONE_OPERATIONS.has(call.operationId)) {
@@ -109,10 +98,7 @@ const executeOperation = async (
   const spec = PUBLIC_API_OPERATIONS[
     call.operationId
   ] as PublicApiOperationSpec;
-  const url = new URL(
-    publicApiPath(call.operationId, call.params),
-    new URL(request.url).origin
-  );
+  const url = new URL(publicApiPath(call.operationId, call.params), origin);
   for (const [key, value] of Object.entries(call.query ?? {})) {
     if (Array.isArray(value)) {
       for (const entry of value) {
@@ -122,33 +108,16 @@ const executeOperation = async (
       url.searchParams.set(key, String(value));
     }
   }
-  const headers = new Headers(call.headers);
-  let authorized = caller;
-  // Each tool call is charged to its caller's own limit (`chargeEachCall`):
-  // a lone message's unless the edge charged its request, a batch's always.
-  let charged = request;
-  if (!authorized) {
-    charged = new Request(url, { headers, method: spec.method });
-    const resolved = await authorizeV1(env, charged, "mcp");
-    if (!("teakUserId" in resolved)) {
-      return refusalResponse(
-        (resolved.status === 401
-          ? await limitInvalidAuth(env, charged)
-          : null) ?? resolved
-      );
-    }
-    authorized = resolved;
-  }
-  const limited = await limitApiRequest(env, charged, authorized);
+  const limited = await limitApiRequest(env, caller, batch ? null : handoff);
   if (limited) {
-    return refusalResponse(limited);
+    return apiJson(limited.status, limited.body, limited.headers);
   }
-  return await serveV1Operation(env, authorized, {
+  return await serveV1Operation(env, caller, {
     body:
       spec.body === true && call.body !== undefined
         ? JSON.stringify(call.body)
         : "",
-    idempotencyKey: headers.get("Idempotency-Key"),
+    idempotencyKey: new Headers(call.headers).get("Idempotency-Key"),
     method: spec.method,
     operationId: call.operationId,
     params: { ...(call.params ?? {}) },
@@ -157,35 +126,28 @@ const executeOperation = async (
 };
 
 const callTool = async (
-  env: Env,
-  request: Request,
-  caller: V1Caller | undefined,
-  id: number | string,
-  params: unknown
-): Promise<JsonObject> => {
-  const named = params as { arguments?: unknown; name?: unknown } | null;
-  if (!(named && typeof named.name === "string")) {
-    return jsonRpcError(id, -32_602, "Invalid params");
-  }
+  call: McpCall,
+  { arguments: input, name }: CallToolRequestParams
+): Promise<CallToolResult> => {
   // MCP treats an unknown tool as a protocol error, not a tool result.
-  if (!isTeakV1Tool(named.name)) {
-    return jsonRpcError(id, -32_602, `Unknown tool: ${named.name}`);
+  if (!isTeakV1Tool(name)) {
+    throw new ProtocolError(
+      ProtocolErrorCode.InvalidParams,
+      `Unknown tool: ${name}`
+    );
   }
   try {
-    return jsonRpcResponse(
-      id,
-      await runTeakV1Tool(named.name, named.arguments ?? {}, request, (call) =>
-        executeOperation(env, request, caller, call)
-      )
-    );
+    return (await runTeakV1Tool(name, input ?? {}, (operation) =>
+      executeOperation(call, operation)
+    )) as CallToolResult;
   } catch (error) {
     // One failed call answers as a tool error; the rest of a batch, and the
     // writes it already made, keep their own answers.
     console.error("[mcp] Tool call failed", {
       error: error instanceof Error ? error.message : String(error),
-      tool: named.name,
+      tool: name,
     });
-    return jsonRpcResponse(id, {
+    return {
       content: [
         {
           type: "text",
@@ -198,112 +160,50 @@ const callTool = async (
         error: "Teak couldn't finish this call. Try again.",
         status: 500,
       },
-    });
+    };
   }
 };
 
-const handleMessage = async (
-  env: Env,
-  request: Request,
-  caller: V1Caller | undefined,
-  message: unknown
-): Promise<JsonObject | null> => {
-  if (!(message && typeof message === "object" && !Array.isArray(message))) {
-    return jsonRpcError(null, -32_600, "Invalid Request");
-  }
-  const rpc = message as {
-    id?: unknown;
-    jsonrpc?: string;
-    method?: string;
-    params?: unknown;
-  };
-  // A message without an id is a notification, whatever its method: it never
-  // gets a reply. One with an id that isn't a string or number can't be
-  // answered by it.
-  const hasId = "id" in rpc;
-  if (hasId && !isJsonRpcId(rpc.id)) {
-    return jsonRpcError(
-      null,
-      -32_600,
-      "Invalid Request: id must be a string or number"
-    );
-  }
-  if (rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") {
-    return jsonRpcError(rpc.id, -32_600, "Invalid Request");
-  }
-  const answered = answerProtocolMessage(rpc);
-  if (answered.kind === "reply") {
-    return answered.reply;
-  }
-  if (answered.kind === "noReply" || !hasId) {
+/** A fresh server for one request, its tools running as `call.caller`. */
+const createServer = (call: McpCall): Server => {
+  const server = new Server(MCP_SERVER_INFO as unknown as Implementation, {
+    capabilities: { resources: {}, tools: {} },
+    instructions: MCP_SERVER_INSTRUCTIONS,
+  });
+  server.setRequestHandler("tools/list", () => ({
+    tools: TEAK_V1_TOOLS as unknown as Tool[],
+  }));
+  server.setRequestHandler("tools/call", (request) =>
+    callTool(call, request.params)
+  );
+  server.setRequestHandler("resources/list", () => ({
+    resources: [TEAK_APP_RESOURCE],
+  }));
+  server.setRequestHandler("resources/templates/list", () => ({
+    resourceTemplates: [],
+  }));
+  // The view's sandbox origin follows the server's public URL.
+  server.setRequestHandler("resources/read", async ({ params: { uri } }) => {
+    if (uri !== TEAK_APP_RESOURCE_URI) {
+      throw new ResourceNotFoundError(uri);
+    }
+    return await buildAppResourceContents({
+      filesOrigin: filesOrigin(call.env),
+      html: TEAK_APP_HTML,
+      mcpUrl: requireResources(call.env).mcp,
+    });
+  });
+  return server;
+};
+
+/** How many JSON-RPC messages the body holds; null when it isn't JSON. */
+const messageCount = async (request: Request): Promise<number | null> => {
+  try {
+    const body: unknown = await request.clone().json();
+    return Array.isArray(body) ? body.length : 1;
+  } catch {
     return null;
   }
-  const id = rpc.id as number | string;
-  if (rpc.method === "resources/read") {
-    return await readAppResource(env, id, rpc.params);
-  }
-  if (rpc.method === "tools/call") {
-    return await callTool(env, request, caller, id, rpc.params);
-  }
-  return jsonRpcError(id, -32_601, "Method not found");
-};
-
-const handlePost = async (
-  env: Env,
-  request: Request,
-  caller: V1Caller
-): Promise<Response> => {
-  const accept = request.headers.get("accept") ?? "*/*";
-  if (
-    !(
-      accept.includes("application/json") ||
-      accept.includes("text/event-stream") ||
-      accept.includes("*/*")
-    )
-  ) {
-    return apiJson(406, jsonRpcError(null, -32_000, "Not Acceptable"));
-  }
-  if (!request.headers.get("content-type")?.includes("application/json")) {
-    return apiJson(415, jsonRpcError(null, -32_000, "Unsupported Media Type"));
-  }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    body = PARSE_ERROR;
-  }
-  // Streamable HTTP answers a body it can't accept with an HTTP error status.
-  if (body === PARSE_ERROR) {
-    return apiJson(400, jsonRpcError(null, -32_700, "Parse error"));
-  }
-  if (Array.isArray(body) && body.length > MAX_MCP_JSON_RPC_BATCH) {
-    return apiJson(
-      400,
-      jsonRpcError(
-        null,
-        -32_600,
-        `JSON-RPC batch exceeds ${MAX_MCP_JSON_RPC_BATCH} messages`
-      )
-    );
-  }
-  // JSON-RPC answers an empty batch with one Invalid Request error.
-  if (Array.isArray(body) && body.length === 0) {
-    return apiJson(400, jsonRpcError(null, -32_600, "Invalid Request"));
-  }
-  const messages = Array.isArray(body) ? body : [body];
-  const runAs = messages.length === 1 ? caller : undefined;
-  const responses: JsonObject[] = [];
-  for (const message of messages) {
-    const response = await handleMessage(env, request, runAs, message);
-    if (response) {
-      responses.push(response);
-    }
-  }
-  // Only notifications or responses, single or batched, get no body.
-  if (responses.length === 0) {
-    return new Response(null, { status: 202 });
-  }
-  return apiJson(200, Array.isArray(body) ? responses : responses[0]);
 };
 
 /** `handleMcpV1Request`. */
@@ -314,15 +214,21 @@ export const handleMcpRequest = async (
   if (request.method === "OPTIONS") {
     return withMcpCors(new Response(null, { status: 204 }));
   }
-  const caller = await authorizeV1(env, request, "mcp");
+  const handoff = edgeHandoffFor(request);
+  const caller =
+    handedOffCaller(handoff, "mcp") ?? (await authorizeV1(env, request, "mcp"));
   if (!("teakUserId" in caller)) {
     // A credential that didn't check out spends the shared limit.
     const limited =
-      caller.status === 401 ? await limitInvalidAuth(env, request) : null;
+      caller.status === 401 ? await limitInvalidAuth(env, handoff) : null;
     if (limited) {
-      return withMcpCors(refusalResponse(limited));
+      return withMcpCors(
+        apiJson(limited.status, limited.body, limited.headers)
+      );
     }
-    const refused = withMcpCors(refusalResponse(caller));
+    const refused = withMcpCors(
+      apiJson(caller.status, caller.body, caller.headers)
+    );
     if (caller.status === 401) {
       // Tells the client where to sign in (RFC 9728).
       refused.headers.set(
@@ -332,23 +238,51 @@ export const handleMcpRequest = async (
     }
     return refused;
   }
+  // Stateless: no stream to open with GET, no session to end with DELETE.
   if (request.method !== "POST") {
     return withMcpCors(
-      apiJson(405, jsonRpcError(null, -32_000, "Method not allowed"), {
-        Allow: "POST, OPTIONS",
-      })
+      apiJson(
+        405,
+        {
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32_000, message: "Method not allowed" },
+        },
+        { Allow: "POST, OPTIONS" }
+      )
     );
   }
-  try {
-    return withMcpCors(await handlePost(env, request, caller));
-  } catch {
+  const messages = await messageCount(request);
+  if (messages !== null && messages > MAX_MCP_JSON_RPC_BATCH) {
     return withMcpCors(
-      apiJson(500, {
-        code: "INTERNAL_ERROR",
-        error: "Failed to handle MCP request",
+      apiJson(400, {
+        jsonrpc: "2.0",
+        id: null,
+        error: {
+          code: -32_600,
+          message: `JSON-RPC batch exceeds ${MAX_MCP_JSON_RPC_BATCH} messages`,
+        },
       })
     );
   }
+  const call: McpCall = {
+    batch: messages !== null && messages > 1,
+    caller,
+    env,
+    handoff,
+    origin: new URL(request.url).origin,
+  };
+  const handler = createMcpHandler(() => createServer(call), {
+    // Bearer tokens, not cookies, so any page may call it, as any client may.
+    allowedOriginHostnames: "*",
+    corsOptions: {
+      exposeHeaders: "WWW-Authenticate, Mcp-Session-Id",
+    },
+    maxRequestBodySize: API_PROXY_MAX_BODY_BYTES,
+    responseMode: "json",
+    route: new URL(request.url).pathname,
+  });
+  return await handler.fetch(request);
 };
 
 export const mcpRoutes = () => {

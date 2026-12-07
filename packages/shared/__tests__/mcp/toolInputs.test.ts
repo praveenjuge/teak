@@ -1,15 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { runTeakV1Tool } from "../../mcp/tools";
 
-const request = new Request("https://api.teakvault.com/mcp", {
-  headers: { authorization: "Bearer teak_test" },
-});
 const neverCalled = () => {
   throw new Error("the public API must not be called for bad arguments");
 };
 
 const errorText = async (name: string, input: unknown) => {
-  const result = await runTeakV1Tool(name, input, request, neverCalled);
+  const result = await runTeakV1Tool(name, input, neverCalled);
   expect(result.isError).toBe(true);
   return result.structuredContent?.error;
 };

@@ -182,28 +182,28 @@ describe("outbox dispatcher", () => {
   });
 
   test("runs the backend's own kinds itself", async () => {
-    const ops = fakeOps(() => ({ purged: 1 }));
+    const ops = fakeOps(() => ({ deleted: 1 }));
     await bg().write((ctx) =>
       insertDispatch(ctx, {
-        key: "purgeEdgeIdentity",
-        keys: ["token:abc"],
-        kind: "purgeEdgeIdentity",
+        key: "purgeUserVectors",
+        kind: "purgeUserVectors",
+        params: { ids: ["k_embedded"], shard: 0 },
       })
     );
     await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
     expect(ops.calls).toEqual([
-      { op: "purge-edge-identity", params: { keys: ["token:abc"] } },
+      { op: "vector-delete", params: { ids: ["k_embedded"], shard: 0 } },
     ]);
-    expect(
-      outbox().find((row) => row.kind === "purgeEdgeIdentity")?.state
-    ).toBe("done");
+    expect(outbox().find((row) => row.kind === "purgeUserVectors")?.state).toBe(
+      "done"
+    );
   });
   test("retries a call whose execution was cut off", async () => {
     await bg().write((ctx) =>
       insertDispatch(ctx, {
-        key: "purgeEdgeIdentity",
-        keys: ["token:abc"],
-        kind: "purgeEdgeIdentity",
+        key: "purgeUserVectors",
+        kind: "purgeUserVectors",
+        params: { ids: ["k_embedded"], shard: 0 },
       })
     );
     const id = outbox()[0]?._id as string;
@@ -218,7 +218,7 @@ describe("outbox dispatcher", () => {
     expect(
       nextDispatchAt({ docs: new VaultDocs(world.writeStores.vault) })
     ).toBe(now - 60 * 1000);
-    const ops = fakeOps(() => ({ purged: 1 }));
+    const ops = fakeOps(() => ({ deleted: 1 }));
     await flushOutbox(bg({ CORE: ops.fetcher, ...fakeCoreBindings().env }));
     expect(outbox().find((row) => row._id === id)).toMatchObject({
       error: "interrupted",

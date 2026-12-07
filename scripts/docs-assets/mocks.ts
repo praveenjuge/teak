@@ -364,16 +364,17 @@ const webmcp = (library: string) =>
       <div style="flex:1;overflow:hidden;background:url('${library}') left top/auto 100% no-repeat"></div>
       <div style="width:400px;border-left:1px solid var(--border);background:oklch(0.985 0.002 247.839);padding:24px;display:flex;flex-direction:column;gap:16px;font-size:17px">
         <div style="display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px">${icon("bot", 22)} Agent</div>
-        <div style="color:var(--muted)">This page offers 7 WebMCP tools</div>
+        <div style="color:var(--muted)">This page offers 8 WebMCP tools</div>
         <div style="background:#fff;border:1.5px solid var(--border);border-radius:14px;overflow:hidden">
         ${[
-          // apps/web/src/lib/webmcp.ts registers these six; the search box is the seventh.
-          ["teak_search_cards", "Read-only"],
-          ["teak_get_card", "Read-only"],
-          ["teak_recent_cards", "Read-only"],
-          ["teak_create_card", "Write"],
+          // apps/web/src/lib/webmcp.ts registers these seven; the search box is the eighth.
+          ["teak_v1_search_cards", "Read-only"],
+          ["teak_v1_get_card", "Read-only"],
+          ["teak_v1_list_cards", "Read-only"],
+          ["teak_v1_create_card", "Write"],
+          ["teak_v1_set_card_favorite", "Write"],
+          ["teak_v1_set_card_pinned", "Write"],
           ["teak_update_tags", "Write"],
-          ["teak_set_favorite", "Write"],
           ["teak_search_form", "Declarative"],
         ]
           .map(
@@ -385,7 +386,7 @@ const webmcp = (library: string) =>
           .join("")}
         </div>
         <div style="margin-top:6px;background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:14px;line-height:1.45">
-          <div style="font-size:14px;color:var(--muted);margin-bottom:6px">teak_search_cards · { "q": "architecture" }</div>
+          <div style="font-size:14px;color:var(--muted);margin-bottom:6px">teak_v1_search_cards · { "q": "architecture" }</div>
           Found 6 cards in your library. The first is <b>Axel Towers, Copenhagen</b>.</div>
         <div style="margin-top:auto;height:50px;border:1.5px solid var(--border);border-radius:999px;background:#fff;display:flex;align-items:center;padding:0 18px;color:var(--muted)">Ask about this page…</div>
       </div>

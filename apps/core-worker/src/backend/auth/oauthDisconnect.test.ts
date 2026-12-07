@@ -17,8 +17,6 @@ import {
   TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
-import { documents } from "../test/writeCalls";
-import * as vault from "../vault/schema";
 import { serveWrite, type WriteCall } from "../writes/serve";
 
 // `POST /v1/oauth/disconnect` in the backend: a Connect grant disconnects
@@ -102,10 +100,6 @@ describe("POST /v1/oauth/disconnect", () => {
       userId: TEAK_USER,
     });
     expect((await consent())?.revokedAt).toBeNumber();
-    // The edge stops answering the user's MCP sessions as theirs.
-    expect(
-      (await documents(world, vault.workflowDispatches)).map((d) => d.kind)
-    ).toContain("purgeEdgeIdentity");
 
     // A second disconnect finds it done.
     workos.length = 0;

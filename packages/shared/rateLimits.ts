@@ -7,9 +7,6 @@ export const RATE_LIMIT_CONFIG = {
     rate: 30,
     period: MINUTE,
     capacity: 30,
-    // Six shards retain five burst tokens per shard while covering the
-    // observed eight-request production concurrency.
-    shards: 6,
   },
   cardReprocess: {
     kind: "token bucket",
@@ -30,14 +27,12 @@ export const RATE_LIMIT_CONFIG = {
     rate: 120,
     period: MINUTE,
     capacity: 120,
-    shards: 12,
   },
   invalidApiAuth: {
     kind: "token bucket",
     rate: 60,
     period: MINUTE,
     capacity: 60,
-    shards: 6,
   },
   semanticSearch: {
     kind: "token bucket",

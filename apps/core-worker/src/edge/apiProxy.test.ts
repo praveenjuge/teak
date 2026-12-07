@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { unstable_readConfig } from "wrangler";
+import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import {
   API_PROXY_MAX_BODY_BYTES,
   type ApiProxyEnv,
@@ -33,8 +34,11 @@ const upstream = (
     })
 ) => {
   const calls: UpstreamCall[] = [];
+  const handoffs: (EdgeHandoff | undefined)[] = [];
   const edge: BackendEdge = {
-    fetch: async (request) => {
+    authorize: () => Promise.reject(new Error("checked by rateLimit here")),
+    fetch: async (request, handoff) => {
+      handoffs.push(handoff);
       const call = {
         body: await request.text(),
         headers: new Headers(request.headers),
@@ -44,9 +48,8 @@ const upstream = (
       calls.push(call);
       return respond(call);
     },
-    identity: () => Promise.resolve(null),
   };
-  return { calls, edge };
+  return { calls, edge, handoffs };
 };
 
 const envWith = (edge: BackendEdge): ApiProxyEnv => ({
@@ -231,33 +234,23 @@ describe("forwarding", () => {
 
 describe("edge rate limits", () => {
   const withLimit = (
-    outcome: { response: Response } | { attestation: string | null },
+    outcome: { response: Response } | { handoff: EdgeHandoff },
     edge: BackendEdge
   ) =>
     handleApiProxyRequest(
       new Request("https://teakvault.com/api/v1/me", {
-        headers: {
-          Authorization: "Bearer teak_key",
-          "x-teak-edge-rate-limit": "9999999999.forged",
-        },
+        headers: { Authorization: "Bearer teak_key" },
       }),
       envWith(edge),
       ctx,
       { rateLimit: () => Promise.resolve(outcome) }
     );
 
-  test("forwards the Worker's attestation and never the client's", async () => {
-    const { calls, edge } = upstream();
-    await withLimit({ attestation: "1700000000.signed" }, edge);
-    expect(calls[0]?.headers.get("x-teak-edge-rate-limit")).toBe(
-      "1700000000.signed"
-    );
-
-    const unattested = upstream();
-    await withLimit({ attestation: null }, unattested.edge);
-    expect(
-      unattested.calls[0]?.headers.get("x-teak-edge-rate-limit")
-    ).toBeNull();
+  test("hands the backend what the limits settled, beside the request", async () => {
+    const { edge, handoffs } = upstream();
+    const handoff: EdgeHandoff = { charge: "owner" };
+    await withLimit({ handoff }, edge);
+    expect(handoffs).toEqual([handoff]);
   });
 
   test("leaves a Teak app's session on /v1 to the backend's limits", async () => {

@@ -11,7 +11,7 @@ A user pins up to 12 cards into a "Pinned" row above Everything from a card's me
 - `pin-limit`: a 13th pin is refused with a toast.
 - `pin-lifecycle`: archive or Trash unpins; that toast's Undo re-pins in place.
 - `pin-search`: `is:pinned` (`is:pin`, `is:pins`) and `-is:pinned`, suggested after `is:` on every app.
-- `pin-api`: `PATCH /v1/cards/:id/pin`, `GET /v1/cards?pinned=true`, `PUT /v1/cards/pinned/order`; MCP `teak_v1_set_card_pinned`, `teak_v1_list_pinned_cards`, `teak_v1_reorder_pinned_cards`; `teak pin`, `teak cards pins`; WebMCP `teak_set_pinned`.
+- `pin-api`: `PATCH /v1/cards/:id/pin`, `GET /v1/cards?pinned=true`, `PUT /v1/cards/pinned/order`; MCP `teak_v1_set_card_pinned`, `teak_v1_list_pinned_cards`, `teak_v1_reorder_pinned_cards`; `teak pin`, `teak cards pins`; WebMCP `teak_v1_set_card_pinned` (the same catalog tool, in the web app).
 - `pin-export`: `isPinned` and `pinPosition` in exports; archive imports re-pin up to 12.
 
 ## How to get to it (user POV)

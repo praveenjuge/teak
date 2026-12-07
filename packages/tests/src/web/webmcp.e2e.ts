@@ -10,15 +10,16 @@ declare global {
 }
 
 const READ_TOOL_NAMES = [
-  "teak_search_cards",
-  "teak_get_card",
-  "teak_recent_cards",
+  "teak_v1_search_cards",
+  "teak_v1_get_card",
+  "teak_v1_list_cards",
 ] as const;
 
 const WRITE_TOOL_NAMES = [
-  "teak_create_card",
+  "teak_v1_create_card",
   "teak_update_tags",
-  "teak_set_favorite",
+  "teak_v1_set_card_favorite",
+  "teak_v1_set_card_pinned",
 ] as const;
 
 const IMPERATIVE_TOOL_NAMES = [...READ_TOOL_NAMES, ...WRITE_TOOL_NAMES];
@@ -229,54 +230,56 @@ test.describe("WebMCP", () => {
       browser,
     }) => {
       await waitForImperativeTools(browser);
-      const result = await executeTool(browser, "teak_search_cards", {
+      const result = (await executeTool(browser, "teak_v1_search_cards", {
         q: "qxjklwzmnv",
         limit: 5,
-      });
-      expect(result).toEqual({ items: [], total: 0 });
+      })) as { items: unknown[]; total: number };
+      expect(result.items).toEqual([]);
+      expect(result.total).toBe(0);
     });
 
-    test("get tool returns null for an unknown card", async ({ browser }) => {
+    test("get tool refuses an unknown card", async ({ browser }) => {
       await waitForImperativeTools(browser);
-      const result = await executeTool(browser, "teak_get_card", {
-        cardId: "000000000000000000000000",
-      });
-      expect(result).toBeNull();
+      expect(
+        await toolError(browser, "teak_v1_get_card", {
+          cardId: "000000000000000000000000",
+        })
+      ).toMatch(/not found/i);
     });
 
-    test("create tool creates a card and reads it back", async ({
+    test("create tool creates a card the get tool reads", async ({
       browser,
     }) => {
       await waitForImperativeTools(browser);
       const content = generateTestContent("WebMCP create");
-      const created = (await executeTool(browser, "teak_create_card", {
+      const created = (await executeTool(browser, "teak_v1_create_card", {
         content,
-        type: "text",
-      })) as { id: string; tags: string[]; type: string; url: string | null };
-      expect(typeof created.id).toBe("string");
-      expect(created.type).toBe("text");
+        cardType: "text",
+      })) as { cardId: string };
+      expect(typeof created.cardId).toBe("string");
 
-      const fetched = (await executeTool(browser, "teak_get_card", {
-        cardId: created.id,
-      })) as { content: string };
+      const fetched = (await executeTool(browser, "teak_v1_get_card", {
+        cardId: created.cardId,
+      })) as { content: string; type: string };
       expect(fetched.content).toContain(content);
+      expect(fetched.type).toBe("text");
     });
 
     test("tags tool adds and removes tags", async ({ browser }) => {
       await waitForImperativeTools(browser);
       const tag = `e2e-tag-${Date.now().toString(36)}`;
-      const created = (await executeTool(browser, "teak_create_card", {
+      const created = (await executeTool(browser, "teak_v1_create_card", {
         content: generateTestContent("WebMCP tags"),
-      })) as { id: string };
+      })) as { cardId: string };
 
       const added = (await executeTool(browser, "teak_update_tags", {
         add: [tag],
-        cardId: created.id,
+        cardId: created.cardId,
       })) as { tags: string[] };
       expect(added.tags).toContain(tag);
 
       const removed = (await executeTool(browser, "teak_update_tags", {
-        cardId: created.id,
+        cardId: created.cardId,
         remove: [tag],
       })) as { tags: string[] };
       expect(removed.tags).not.toContain(tag);
@@ -284,52 +287,50 @@ test.describe("WebMCP", () => {
 
     test("favorite tool sets and clears the flag", async ({ browser }) => {
       await waitForImperativeTools(browser);
-      const created = (await executeTool(browser, "teak_create_card", {
+      const created = (await executeTool(browser, "teak_v1_create_card", {
         content: generateTestContent("WebMCP favorite"),
-      })) as { id: string };
+      })) as { cardId: string };
 
-      const favorited = (await executeTool(browser, "teak_set_favorite", {
-        cardId: created.id,
-        favorited: true,
-      })) as { isFavorited: boolean };
+      const favorited = (await executeTool(
+        browser,
+        "teak_v1_set_card_favorite",
+        { cardId: created.cardId, isFavorited: true }
+      )) as { isFavorited: boolean };
       expect(favorited.isFavorited).toBe(true);
 
-      const fetched = (await executeTool(browser, "teak_get_card", {
-        cardId: created.id,
+      const fetched = (await executeTool(browser, "teak_v1_get_card", {
+        cardId: created.cardId,
       })) as { isFavorited: boolean };
       expect(fetched.isFavorited).toBe(true);
 
-      const unfavorited = (await executeTool(browser, "teak_set_favorite", {
-        cardId: created.id,
-        favorited: false,
-      })) as { isFavorited: boolean };
+      const unfavorited = (await executeTool(
+        browser,
+        "teak_v1_set_card_favorite",
+        { cardId: created.cardId, isFavorited: false }
+      )) as { isFavorited: boolean };
       expect(unfavorited.isFavorited).toBe(false);
     });
 
-    test("recent tool lists newest cards first", async ({ browser }) => {
+    test("list tool lists newest cards first", async ({ browser }) => {
       await waitForImperativeTools(browser);
-      const first = (await executeTool(browser, "teak_create_card", {
+      const first = (await executeTool(browser, "teak_v1_create_card", {
         content: generateTestContent("WebMCP recent first"),
-      })) as { id: string };
-      const second = (await executeTool(browser, "teak_create_card", {
+      })) as { cardId: string };
+      const second = (await executeTool(browser, "teak_v1_create_card", {
         content: generateTestContent("WebMCP recent second"),
-      })) as { id: string };
+      })) as { cardId: string };
 
-      const result = (await executeTool(browser, "teak_recent_cards", {
+      const result = (await executeTool(browser, "teak_v1_list_cards", {
         limit: 50,
-      })) as { items: { createdAt: number; id: string }[]; total: number };
+      })) as { items: { createdAt: number; id: string }[] };
       const ids = result.items.map((item) => item.id);
-      expect(ids).toContain(first.id);
-      expect(ids).toContain(second.id);
-      expect(ids.indexOf(second.id)).toBeLessThan(ids.indexOf(first.id));
-      for (let index = 1; index < result.items.length; index += 1) {
-        expect(result.items[index - 1].createdAt).toBeGreaterThanOrEqual(
-          result.items[index].createdAt
-        );
-      }
-      expect(result.total).toBe(result.items.length);
+      expect(ids).toContain(first.cardId);
+      expect(ids).toContain(second.cardId);
+      expect(ids.indexOf(second.cardId)).toBeLessThan(
+        ids.indexOf(first.cardId)
+      );
 
-      const limited = (await executeTool(browser, "teak_recent_cards", {
+      const limited = (await executeTool(browser, "teak_v1_list_cards", {
         limit: 1,
       })) as { items: unknown[] };
       expect(limited.items).toHaveLength(1);
@@ -340,17 +341,17 @@ test.describe("WebMCP", () => {
     }) => {
       await waitForImperativeTools(browser);
       expect(
-        await toolError(browser, "teak_create_card", { content: "   " })
+        await toolError(browser, "teak_v1_create_card", { content: "   " })
       ).toMatch(/"content"/);
       expect(
         await toolError(browser, "teak_update_tags", { cardId: "whatever" })
       ).toMatch(/add.*remove|empty/i);
       expect(
-        await toolError(browser, "teak_set_favorite", {
+        await toolError(browser, "teak_v1_set_card_favorite", {
           cardId: "000000000000000000000000",
-          favorited: true,
+          isFavorited: true,
         })
-      ).toMatch(/not found/);
+      ).toMatch(/not found/i);
     });
   });
 });

@@ -19,6 +19,7 @@ import {
   runBootstrap,
   serveBootstrap,
 } from "../auth/bootstrap";
+import { edgeHandoffFor, handedOffCaller } from "../auth/edgeHandoff";
 import { serveOAuthDisconnect } from "../auth/oauthDisconnect";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
@@ -206,13 +207,16 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
     if (!servesV1Operation(call)) {
       return v1Answer(501, notServedBody(match.operationId));
     }
-    const caller = await authorizeV1(c.env, c.req.raw, "api", {
-      keySet: keySet(c.env),
-    });
+    // The edge proxy checked the credential already, unless it was a Teak
+    // app's session (or the request didn't come through it).
+    const handoff = edgeHandoffFor(c.req.raw);
+    const caller =
+      handedOffCaller(handoff, "api") ??
+      (await authorizeV1(c.env, c.req.raw, "api", { keySet: keySet(c.env) }));
     if (!("teakUserId" in caller)) {
       // A credential that didn't check out spends the shared limit.
       const limited =
-        caller.status === 401 ? await limitInvalidAuth(c.env, c.req.raw) : null;
+        caller.status === 401 ? await limitInvalidAuth(c.env, handoff) : null;
       const answer = limited ?? caller;
       return v1Answer(answer.status, answer.body, answer.headers);
     }
@@ -220,7 +224,7 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
     // vault's write limits; the per-credential request limit is for keys
     // and Connect clients.
     if (!caller.session) {
-      const limited = await limitApiRequest(c.env, c.req.raw, caller);
+      const limited = await limitApiRequest(c.env, caller, handoff);
       if (limited) {
         return v1Answer(limited.status, limited.body, limited.headers);
       }

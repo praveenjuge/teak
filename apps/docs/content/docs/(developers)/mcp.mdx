@@ -102,7 +102,7 @@ Teak's remote MCP server at `{{mcp-url}}` gives AI clients the same card operati
 
 ## Transport
 
-MCP Streamable HTTP at `/mcp`, in stateless JSON mode. JSON-RPC batches hold up to 100 messages, each answered independently; notifications (no `id`) get no answer.
+MCP Streamable HTTP at `/mcp`, stateless: no sessions, and `GET` and `DELETE` answer 405. Send `POST` with `Content-Type: application/json` and `Accept: application/json, text/event-stream`; answers come as a Server-Sent Events stream. Teak answers `initialize` with the protocol version you asked for when it supports it, and otherwise with its own latest. JSON-RPC batches hold up to 100 messages, each answered on its own; notifications (no `id`) get no answer.
 
 ## Card views
 

@@ -65,10 +65,6 @@ const mcpOperations = async (tool: (typeof TEAK_TOOLS)[number]) => {
   await runTeakV1Tool(
     tool.name,
     mcpSample(tool),
-    new Request("https://teak.test/mcp", {
-      method: "POST",
-      headers: { Authorization: "Bearer token" },
-    }),
     (call: PublicApiOperationCall) => {
       reached.push(call.operationId);
       return Promise.resolve(Response.json({}));

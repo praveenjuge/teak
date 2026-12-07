@@ -1,6 +1,5 @@
 import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
 import { z } from "zod";
-import { edgeIdentityKeyForToken } from "../../../edge/edgeIdentity";
 import {
   API_KEY_ACCESS,
   API_KEY_LIST_LIMIT,
@@ -9,7 +8,6 @@ import {
   liveKeys,
   revokeKey,
 } from "../../global/apiKeys";
-import { insertDispatch } from "../outbox";
 import { checkLimit, spendLimit } from "../rateLimits";
 import {
   type AccountContext,
@@ -79,18 +77,9 @@ const mintKey = async (
   };
 };
 
-/** `revokeComponentKey`: revokes the key, and queues the edge's purge of it. */
+/** `revokeComponentKey`: revokes the key; its next request is refused. */
 const revoke = async (ctx: AccountContext, ownerId: string, keyId: string) => {
-  const hash = await revokeKey(ctx.global, { keyId, now: ctx.now, ownerId });
-  if (hash) {
-    await ctx.vault((w) =>
-      insertDispatch(w, {
-        kind: "purgeEdgeIdentity",
-        key: "purgeEdgeIdentity",
-        keys: [edgeIdentityKeyForToken(hash)],
-      })
-    );
-  }
+  await revokeKey(ctx.global, { keyId, now: ctx.now, ownerId });
 };
 
 export const API_KEY_WRITES: AccountWrites = {

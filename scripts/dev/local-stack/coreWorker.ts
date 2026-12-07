@@ -184,7 +184,6 @@ export const coreWorkerConfigs = (
       migrations_dir: join(WORKER_DIR, database.migrations_dir),
     })),
     kv_namespaces: [
-      { binding: "EDGE_IDENTITY", id: "teak-local-edge-identity" },
       { binding: "LINK_PAGE_CACHE", id: "teak-local-link-page-cache" },
     ],
     durable_objects: {

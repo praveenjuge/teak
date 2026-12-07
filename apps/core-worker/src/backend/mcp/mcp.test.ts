@@ -122,7 +122,7 @@ describe("OAuth discovery", () => {
     });
     expect(ours.headers.get("Cache-Control")).toBe("public, max-age=300");
     expect(ours.headers.get("Access-Control-Allow-Headers")).toBe(
-      "Content-Type, Authorization, Mcp-Session-Id, Mcp-Protocol-Version"
+      "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version, Mcp-Method, Mcp-Name"
     );
   });
 
@@ -189,6 +189,25 @@ describe("OAuth discovery", () => {
 
 let nextId = 1;
 
+/**
+ * The JSON-RPC answers in a response: Streamable HTTP's SSE events, or a
+ * JSON body. A batch's answers come back in the order of their ids.
+ */
+const answersIn = (text: string, contentType: string | null): any[] => {
+  if (!text) {
+    return [];
+  }
+  if (!contentType?.includes("text/event-stream")) {
+    const body = JSON.parse(text);
+    return Array.isArray(body) ? body : [body];
+  }
+  return text
+    .split("\n")
+    .filter((line) => line.startsWith("data: "))
+    .map((line) => JSON.parse(line.slice("data: ".length)))
+    .sort((a, b) => Number(a.id) - Number(b.id));
+};
+
 const mcp = async (
   body: unknown,
   { authorization = `Bearer ${apiKey}`, extra = {} } = {}
@@ -206,11 +225,14 @@ const mcp = async (
     },
     extra
   );
-  const text = await response.text();
+  const answers = answersIn(
+    await response.text(),
+    response.headers.get("Content-Type")
+  );
   return {
     status: response.status,
     headers: response.headers,
-    body: text ? (JSON.parse(text) as any) : null,
+    body: Array.isArray(body) ? answers : (answers[0] ?? null),
   };
 };
 
@@ -225,7 +247,42 @@ const callTool = (name: string, args: unknown) =>
   rpc("tools/call", { name, arguments: args });
 
 describe("POST /mcp", () => {
-  test("a batch checks the credential for each tool call", async () => {
+  test("negotiates a protocol version it supports, never echoing one it doesn't", async () => {
+    const initialize = (protocolVersion: string) =>
+      rpc("initialize", {
+        protocolVersion,
+        capabilities: {},
+        clientInfo: { name: "test", version: "1.0.0" },
+      });
+    const supported = await mcp(initialize("2025-06-18"));
+    expect(supported.status).toBe(200);
+    expect(supported.body.result.protocolVersion).toBe("2025-06-18");
+    expect(supported.body.result.serverInfo.name).toBe("teak");
+    expect(supported.body.result.instructions).toContain("Teak");
+    expect(supported.body.result.capabilities).toMatchObject({
+      tools: {},
+      resources: {},
+    });
+    const unknown = await mcp(initialize("1999-01-01"));
+    expect(unknown.body.result.protocolVersion).not.toBe("1999-01-01");
+    expect(unknown.body.result.protocolVersion).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+  });
+
+  test("lists the catalog's tools and the card view", async () => {
+    const [tools, resources] = (
+      await mcp([rpc("tools/list"), rpc("resources/list")])
+    ).body;
+    const names = tools.result.tools.map((tool: { name: string }) => tool.name);
+    expect(names).toContain("teak_v1_search_cards");
+    const getCard = tools.result.tools.find(
+      (tool: { name: string }) => tool.name === "teak_v1_get_card"
+    );
+    expect(getCard._meta.ui.resourceUri).toBe(TEAK_APP_RESOURCE_URI);
+    expect(getCard.annotations.readOnlyHint).toBe(true);
+    expect(resources.result.resources[0].uri).toBe(TEAK_APP_RESOURCE_URI);
+  });
+
+  test("a batch answers each message on its own", async () => {
     const batch = await mcp([
       callTool("teak_v1_list_cards", {}),
       { jsonrpc: "2.0", method: "notifications/initialized" },
@@ -294,6 +351,8 @@ describe("POST /mcp", () => {
     const preflight = await fetchApp("/mcp", { method: "OPTIONS" });
     expect(preflight.status).toBe(204);
     expect((await mcp([])).status).toBe(400);
+    const tooMany = await mcp(Array.from({ length: 101 }, () => rpc("ping")));
+    expect(tooMany.status).toBe(400);
     const notification = await mcp({
       jsonrpc: "2.0",
       method: "notifications/initialized",

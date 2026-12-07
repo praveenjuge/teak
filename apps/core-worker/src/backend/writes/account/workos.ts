@@ -5,7 +5,6 @@ import {
 } from "@teak/shared/workosIds";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { edgeIdentityKeyForWorkosUser } from "../../../edge/edgeIdentity";
 import { users, workosConsents } from "../../global/schema";
 import { paginationOpts } from "../../reads/appApi";
 import {
@@ -17,7 +16,6 @@ import {
   type WorkosSession,
 } from "../../workos/api";
 import { refuse } from "../context";
-import { insertDispatch } from "../outbox";
 import { spendLimit } from "../rateLimits";
 import { newDocumentId } from "../store";
 import {
@@ -381,13 +379,6 @@ const recordRevocation = async (
       })
       .where(eq(workosConsents.id, sibling.id));
   }
-  await ctx.vault((w) =>
-    insertDispatch(w, {
-      kind: "purgeEdgeIdentity",
-      key: "purgeEdgeIdentity",
-      keys: [edgeIdentityKeyForWorkosUser(args.workosUserId)],
-    })
-  );
 };
 
 /** `disconnectApplication`: 204 done, 401 refused, 503 WorkOS unavailable. */

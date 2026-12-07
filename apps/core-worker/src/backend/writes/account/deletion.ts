@@ -3,7 +3,6 @@ import type { Doc } from "@teak/shared/model";
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { edgeIdentityKeyForToken } from "../../../edge/edgeIdentity";
 import { requirePolarApi } from "../../billing/polar";
 import { DOCUMENT_TABLES } from "../../documents/tables";
 import { listKeysByStatus, revokeKey } from "../../global/apiKeys";
@@ -210,20 +209,11 @@ const accessAndBilling = async (deps: DeletionDeps) => {
   for (;;) {
     const keys = await listKeysByStatus(global, teakUserId, "active");
     for (const key of keys) {
-      const hash = await revokeKey(global, {
+      await revokeKey(global, {
         keyId: key.id,
         now: deps.now(),
         ownerId: teakUserId,
       });
-      if (hash) {
-        await vaultWrite(deps, (ctx) =>
-          insertDispatch(ctx, {
-            kind: "purgeEdgeIdentity",
-            key: "purgeEdgeIdentity",
-            keys: [edgeIdentityKeyForToken(hash)],
-          })
-        );
-      }
     }
     if (!keys.length) {
       break;

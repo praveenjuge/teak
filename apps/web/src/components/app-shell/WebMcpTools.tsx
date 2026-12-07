@@ -1,35 +1,29 @@
 import { useMutation } from "@tanstack/react-query";
+import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
 import { useEffect } from "react";
-import { useBulkUpdateCards, useSetCardPinned } from "@/hooks/useCardMutations";
+import { useBulkUpdateCards } from "@/hooks/useCardMutations";
 import { callV1 } from "@/lib/appApi";
-import { v1ErrorData, v1Mutation } from "@/lib/appQueries";
-import { libraryQuery } from "@/lib/librarySearch";
+import { sendV1Write, v1Write } from "@/lib/appQueries";
 import { getModelContext } from "@/lib/webmcpContext";
 
-/** A card by its ID, in Trash or not, or null when there's none. */
-const readCard = async (cardId: string) => {
-  try {
-    return await callV1("getCard", {
-      params: { cardId: cardId.trim() },
-      query: { includeTrashed: true },
-    });
-  } catch (error) {
-    const code = v1ErrorData(error)?.code;
-    if (code === "NOT_FOUND" || code === "INVALID_INPUT") {
-      return null;
-    }
-    throw error;
-  }
-};
+/** A catalog tool's call as `callV1` takes it; it sends no extra headers. */
+const v1InputOf = ({ body, params, query }: PublicApiOperationCall) =>
+  ({
+    ...(params ? { params } : {}),
+    ...(query ? { query } : {}),
+    ...(body === undefined ? {} : { body }),
+  }) as never;
+
+// In call order with the app's own writes, and the library reads again after.
+const webMcpWrite = v1Write("webmcp", (call: PublicApiOperationCall) =>
+  sendV1Write(call.operationId, v1InputOf(call))
+);
 
 export function WebMcpTools() {
-  // The app's own bindings, so a change an agent makes shows at once, as the
-  // same change made by hand does. A pin from WebMCP sends no
-  // `card_pin_toggled`: the event catalog has no source for it.
+  // The app's own tag edit, so a tag an agent adds shows at once, as the
+  // same change made by hand does.
   const bulkUpdateCards = useBulkUpdateCards();
-  const setCardPinned = useSetCardPinned();
-  // A write, so the library reads again and shows the new card.
-  const createCard = useMutation(v1Mutation("createCard")).mutateAsync;
+  const write = useMutation(webMcpWrite).mutateAsync;
 
   useEffect(() => {
     const modelContext = getModelContext();
@@ -46,41 +40,18 @@ export function WebMcpTools() {
       await registerTeakWebMcpTools(
         modelContext,
         {
-          searchCards: async ({ limit, ...args }) =>
-            (
-              await callV1("listLibraryCards", {
-                query: {
-                  ...libraryQuery(args),
-                  ...(limit === undefined ? {} : { limit }),
-                },
-              })
-            ).items,
-          getCard: readCard,
-          createCard: async ({ type, ...args }) =>
-            (await createCard({ body: { ...args, cardType: type } })).cardId,
+          read: (call, signal) =>
+            callV1(call.operationId, v1InputOf(call), { signal }),
+          write,
           editCardTags: ({ action, cardId, tags }) =>
             bulkUpdateCards({ action, cardIds: [cardId], tags }),
-          setCardFavorite: async ({ cardId, favorited }) => {
-            const { failedIds } = await bulkUpdateCards({
-              action: favorited ? "favorite" : "unfavorite",
-              cardIds: [cardId],
-            });
-            if (failedIds.length > 0) {
-              throw new Error("Card not found");
-            }
-            return null;
-          },
-          setCardPinned: async ({ cardId, pinned }) => {
-            await setCardPinned({ cardId, pinned });
-            return null;
-          },
         },
         { signal: controller.signal }
       );
     };
     register().catch(() => controller.abort());
     return () => controller.abort();
-  }, [bulkUpdateCards, createCard, setCardPinned]);
+  }, [bulkUpdateCards, write]);
 
   return null;
 }

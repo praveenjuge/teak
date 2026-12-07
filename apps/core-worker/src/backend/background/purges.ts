@@ -6,9 +6,6 @@ import { type DispatchRow, registerDispatchKind } from "./dispatch";
 
 // The outbox kinds only the backend records, which the vault sends itself when
 // they come due (`call` delivery), retried with the outbox's backoff:
-// - `purgeEdgeIdentity`: revoked credentials' entries in the edge's identity
-//   cache (`purge-edge-identity`), so the edge stops treating them as their
-//   owner's at once.
 // - `purgeUserVectors`: a deleted account's vectors, by ID and shard
 //   (`vector-delete`).
 // - `deleteAnalyticsPerson`: a deleted account's PostHog person, events and
@@ -28,19 +25,6 @@ const STEPS_AFTER_PERSON_DELETED = new Set([
   "log_activity",
   "publish_clickhouse_tombstone",
 ]);
-
-const purgeEdgeIdentity = async (env: BackgroundEnv, row: DispatchRow) => {
-  const keys = row.keys ?? [];
-  if (keys.length === 0) {
-    return;
-  }
-  const outcome = await callCoreOp(env, (core) =>
-    core.purgeEdgeIdentity({ keys })
-  );
-  if (outcome.kind !== "ok") {
-    throw new Error(`purge_edge_identity_${outcome.code}`);
-  }
-};
 
 const purgeUserVectors = async (env: BackgroundEnv, row: DispatchRow) => {
   const { ids, shard } = (row.params ?? {}) as {
@@ -118,11 +102,6 @@ export const deleteAnalyticsPerson = async (
     throw new Error("deletion_posthog_failed:incomplete");
   }
 };
-
-registerDispatchKind("purgeEdgeIdentity", {
-  delivery: "call",
-  run: (bg, row) => purgeEdgeIdentity(bg.env, row),
-});
 
 registerDispatchKind("purgeUserVectors", {
   delivery: "call",

@@ -1,22 +1,23 @@
-import { EDGE_RATE_LIMIT_HEADER } from "@teak/files-protocol";
 import { APP_API_PATH_PREFIX } from "@teak/shared/appApiContract";
 import { parseBearer } from "@teak/shared/bearer";
 import { WELL_KNOWN_PATHS } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { claimsSessionIssuer } from "@teak/shared/workosApi";
-import type { EdgeIdentityLookup } from "./edgeIdentity";
-import type { EdgeRateLimitOutcome } from "./edgeRateLimit";
-import { answerMcpAtEdge, isMcpPathname } from "./mcpEdge";
+import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
+import type { EdgeAuthorize, EdgeRateLimitOutcome } from "./edgeRateLimit";
 
 /**
  * The backend half of this Worker, as the edge calls it (`backendEdge` in
- * src/index.ts): its app, and who a credential belongs to.
+ * src/backend/index.ts): its app, handed what the edge settled about a
+ * request, and the caller check the edge limits by.
  */
 export interface BackendEdge {
-  fetch: (request: Request) => Promise<Response>;
-  /** The Teak user ID a credential belongs to, for the edge's rate limits. */
-  identity: (lookup: EdgeIdentityLookup) => Promise<string | null>;
+  authorize: EdgeAuthorize;
+  fetch: (request: Request, handoff?: EdgeHandoff) => Promise<Response>;
 }
+
+export const isMcpPathname = (pathname: string): boolean =>
+  pathname === "/mcp" || pathname.startsWith("/mcp/");
 
 // Every request goes to the backend; a deployment without `API_PUBLIC_HOST`
 // serves no API.
@@ -61,7 +62,6 @@ const CLIENT_CACHE_CONTROL_HEADER = "X-Teak-Client-Cache-Control";
 const isEdgeOwnedHeader = (name: string): boolean =>
   name === "host" ||
   name === "x-real-ip" ||
-  name === EDGE_RATE_LIMIT_HEADER ||
   name.startsWith("cf-") ||
   name.startsWith("x-forwarded-");
 
@@ -115,11 +115,7 @@ const withSecurityHeaders = (response: Response): Response => {
   });
 };
 
-const upstreamHeaders = (
-  request: Request,
-  publicHost: string,
-  attestation: string | null
-): Headers => {
+const upstreamHeaders = (request: Request, publicHost: string): Headers => {
   const headers = new Headers();
   for (const [name, value] of request.headers) {
     if (!isEdgeOwnedHeader(name.toLowerCase())) {
@@ -133,9 +129,6 @@ const upstreamHeaders = (
   }
   headers.set("X-Forwarded-Host", publicHost);
   headers.set("X-Forwarded-Proto", "https");
-  if (attestation) {
-    headers.set(EDGE_RATE_LIMIT_HEADER, attestation);
-  }
   return headers;
 };
 
@@ -201,7 +194,10 @@ export const handleApiProxyRequest = async (
   ctx: Pick<ExecutionContext, "waitUntil">,
   options: {
     cache?: Cache | null;
-    rateLimit?: (request: Request) => Promise<EdgeRateLimitOutcome>;
+    rateLimit?: (
+      request: Request,
+      authorize: EdgeAuthorize
+    ) => Promise<EdgeRateLimitOutcome>;
   } = {}
 ): Promise<Response | null> => {
   const publicHost = env.API_PUBLIC_HOST;
@@ -237,15 +233,13 @@ export const handleApiProxyRequest = async (
       (env.WORKOS_CLIENT_ID !== undefined &&
         claimsSessionIssuer(bearer, env.WORKOS_CLIENT_ID)));
   const rateLimit = isAppSession ? undefined : options.rateLimit;
-  let attestation: string | null = null;
-  let identity: Parameters<typeof answerMcpAtEdge>[1];
+  let handoff: EdgeHandoff | undefined;
   if (rateLimit) {
-    const outcome = await rateLimit(incoming);
+    const outcome = await rateLimit(incoming, backend.authorize);
     if ("response" in outcome) {
       return withSecurityHeaders(outcome.response);
     }
-    attestation = outcome.attestation;
-    identity = outcome.identity;
+    handoff = outcome.handoff;
   }
 
   // A declared length is enforced by the runtime; a chunked body is not.
@@ -256,13 +250,6 @@ export const handleApiProxyRequest = async (
       return tooLarge();
     }
     request = new Request(incoming, { body });
-  }
-
-  if (options.rateLimit && upstreamPath === "/mcp") {
-    const answered = await answerMcpAtEdge(request, identity);
-    if (answered) {
-      return withSecurityHeaders(answered);
-    }
   }
 
   const cache = options.cache ?? null;
@@ -281,14 +268,14 @@ export const handleApiProxyRequest = async (
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const init: RequestInit = {
     method: request.method,
-    headers: upstreamHeaders(request, publicHost, attestation),
+    headers: upstreamHeaders(request, publicHost),
     body: hasBody ? request.body : undefined,
     redirect: "manual",
   };
 
   let upstream: Response;
   try {
-    upstream = await backend.fetch(new Request(target, init));
+    upstream = await backend.fetch(new Request(target, init), handoff);
   } catch {
     return errorResponse(
       502,

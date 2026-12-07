@@ -107,5 +107,5 @@ Steps:
 - Hex colors and quoted text are reclassified after creation; `"cardType":"text"` pins the type.
 - `--permanent` needs `--yes` outside a terminal or under `CLAUDECODE`. Exit codes: 0 ok, 1 API error or `--wait` timeout, 2 usage, 3 auth, 4 not found, 5 rate limited, 130 Ctrl+C.
 - Past a free account's limit (e.g. after `shuffle-partial`), every create is 400 `CARD_LIMIT_REACHED` before tag checks.
-- MCP is stateless JSON-RPC; it needs `Content-Type: application/json` (415) and an `Accept` with JSON (406).
+- MCP is stateless JSON-RPC answered as Server-Sent Events (`event: message` / `data: {…}`); it needs `Content-Type: application/json` (415) and an `Accept` with both `application/json` and `text/event-stream` (406). `initialize` with an unknown `protocolVersion` answers Teak's latest, never the one sent.
 - Never paste the key anywhere; write `<redacted>`.

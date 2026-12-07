@@ -81,9 +81,6 @@
   ],
   "kv_namespaces": [
     {
-      "binding": "EDGE_IDENTITY"
-    },
-    {
       "binding": "LINK_PAGE_CACHE"
     }
   ],

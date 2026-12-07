@@ -23,14 +23,13 @@ type CardDoc = Doc<"cards">;
 type DispatchDoc = Doc<"workflowDispatches">;
 
 /**
- * Outside work a write records for later: an edge identity cache entry
- * to drop, a deleted account's vectors and its PostHog person, and a new
+ * Outside work a write records for later: a deleted account's vectors and
+ * its PostHog person, and a new
  * account's onboarding cards, whose files the Core Worker stores. The vault
  * does these itself when they come due (`call` kinds in
  * src/background/dispatch.ts).
  */
 export type CallDispatchKind =
-  | "purgeEdgeIdentity"
   | "purgeUserVectors"
   | "deleteAnalyticsPerson"
   | "addOnboardingCards"

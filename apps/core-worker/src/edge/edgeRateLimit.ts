@@ -1,30 +1,32 @@
-import {
-  buildEdgeRateLimitSigningPayload,
-  EDGE_RATE_LIMIT_MAX_TTL_SECONDS,
-  type EdgeRateLimitCharge,
-  hmacSha256Hex,
-  sha256Hex,
-} from "@teak/files-protocol";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import {
-  addressKey,
-  type EdgeIdentity,
-  type EdgeIdentityDeps,
-  type EdgeIdentityEnv,
-  resolveEdgeIdentity,
-} from "./edgeIdentity";
-import { isMcpPathname } from "./mcpEdge";
+import type { WorkosResource } from "@teak/shared/workosConnectTokens";
+import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
+import type { V1Caller, V1Refusal } from "../backend/auth/v1Caller";
+import { type ApiProxyEnv, isMcpPathname, upstreamPathFor } from "./apiProxy";
+
+// The edge's request limits on the API and MCP. A request with a credential
+// is checked once, here, by the backend's own `authorizeV1`; a caller it
+// finds is charged to their limit, by Teak user, and one it refuses to the
+// unknown-credential limit, by address. A request without one is charged by
+// address. The caller and the charge go to the backend with the request
+// (`EdgeHandoff`), so it neither checks the credential nor charges a limit
+// twice. Teak's apps, signed in with a session, skip these limits
+// (src/edge/apiProxy.ts).
 
 export interface RateLimiter {
   limit: (options: { key: string }) => Promise<{ success: boolean }>;
 }
 
-export interface EdgeRateLimitEnv extends EdgeIdentityEnv {
+export interface EdgeRateLimitEnv extends ApiProxyEnv {
   API_REQUEST_LIMITER?: RateLimiter;
-  /** Signs the attestation the backend checks before trusting the edge's charge. */
-  FILES_SIGNING_SECRET: string;
   UNKNOWN_CREDENTIAL_LIMITER?: RateLimiter;
 }
+
+/** The backend's caller check (`backendEdge(...).authorize`). */
+export type EdgeAuthorize = (
+  request: Request,
+  resource: WorkosResource
+) => Promise<V1Caller | V1Refusal>;
 
 export const EDGE_API_REQUEST_LIMIT = 120;
 export const EDGE_UNKNOWN_CREDENTIAL_LIMIT = 60;
@@ -37,18 +39,65 @@ export const EDGE_RATE_LIMIT_PERIOD_SECONDS = 60;
  */
 export const MCP_EDGE_RATE_LIMITED_CODE = -31_429;
 
-const MAX_MCP_BODY_BYTES = 64 * 1024;
-export const MCP_BODY_READ_TIMEOUT_MS = 1000;
-
 export type EdgeRateLimitOutcome =
   | { response: Response }
-  | {
-      attestation: string | null;
-      identity?: Extract<EdgeIdentity, { key: `user:${string}` }>;
-    };
+  | { handoff: EdgeHandoff };
 
-const isMcpPath = (request: Request): boolean =>
-  isMcpPathname(new URL(request.url).pathname);
+const IPV4_MAPPED_REGEX = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/u;
+const HEXTET_REGEX = /^[0-9a-f]{1,4}$/u;
+
+/**
+ * The address a limit counts against. A host is routinely handed a whole
+ * IPv6 /64, so an IPv6 client is one bucket per /64: otherwise it could take
+ * a fresh address, and a fresh bucket, for every request.
+ */
+export const addressBucket = (address: string): string => {
+  const lower = address.trim().toLowerCase();
+  if (!lower.includes(":")) {
+    return lower;
+  }
+  const mapped = IPV4_MAPPED_REGEX.exec(lower);
+  if (mapped?.[1]) {
+    return mapped[1];
+  }
+  const halves = lower.split("::");
+  if (halves.length > 2) {
+    return lower;
+  }
+  const groupsOf = (part: string | undefined): string[] =>
+    part ? part.split(":") : [];
+  const head = groupsOf(halves[0]);
+  const tail = groupsOf(halves[1]);
+  // An embedded IPv4 tail fills the last two groups, past the /64.
+  const width = (groups: string[]) =>
+    groups.reduce((total, group) => total + (group.includes(".") ? 2 : 1), 0);
+  const missing = 8 - width(head) - width(tail);
+  if (halves.length === 1 ? missing !== 0 : missing < 1) {
+    return lower;
+  }
+  const groups = [
+    ...head,
+    ...new Array<string>(Math.max(missing, 0)).fill("0"),
+    ...tail,
+  ];
+  const prefix = groups.slice(0, 4);
+  if (!prefix.every((group) => HEXTET_REGEX.test(group))) {
+    return lower;
+  }
+  return `${prefix.map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
+};
+
+export const addressKey = (request: Request): `ip:${string}` =>
+  `ip:${addressBucket(request.headers.get("cf-connecting-ip") ?? "unknown")}`;
+
+/** Whether the request reaches MCP: `/mcp`, or `/api/mcp` on the API host. */
+const isMcpPath = (request: Request): boolean => {
+  const upstream = upstreamPathFor(new URL(request.url).pathname);
+  return upstream !== null && isMcpPathname(upstream);
+};
+
+const MAX_MCP_BODY_BYTES = 64 * 1024;
+export const MCP_BODY_READ_TIMEOUT_MS = 1000;
 
 const peekBody = async <T>(
   request: Request,
@@ -121,20 +170,6 @@ const concat = (chunks: Uint8Array[]): Uint8Array => {
   return out;
 };
 
-const mayBeJsonArrayBody = (request: Request): Promise<boolean> => {
-  if (request.method !== "POST" || !request.body) {
-    return Promise.resolve(false);
-  }
-  const decoder = new TextDecoder();
-  return peekBody(request, true, (chunk, done) => {
-    const text = decoder.decode(chunk, { stream: !done }).trimStart();
-    if (text) {
-      return text.startsWith("[");
-    }
-    return done ? false : undefined;
-  });
-};
-
 const isNotification = (body: unknown): boolean =>
   Boolean(body) &&
   typeof body === "object" &&
@@ -204,129 +239,76 @@ const rateLimitedResponse = async (
   );
 };
 
-const attestationFor = async (
+const charged = async (
   request: Request,
-  secret: string,
-  charge: EdgeRateLimitCharge = "owner"
-): Promise<string | null> => {
-  const authorization = request.headers.get("authorization");
-  if (!(authorization && secret)) {
-    return null;
+  limiter: RateLimiter | undefined,
+  key: string,
+  limit: number,
+  handoff: EdgeHandoff
+): Promise<EdgeRateLimitOutcome> => {
+  // Without a limiter, or when it fails, nothing is charged here and the
+  // backend charges its own limits.
+  if (!limiter) {
+    return { handoff: { ...handoff, charge: null } };
   }
-  const expiresAt = String(
-    Math.floor(Date.now() / 1000) + EDGE_RATE_LIMIT_MAX_TTL_SECONDS
-  );
-  const signature = await hmacSha256Hex(
-    secret,
-    buildEdgeRateLimitSigningPayload({
-      charge,
-      credentialSha256: await sha256Hex(authorization),
-      expiresAt,
-    })
-  );
-  return `${expiresAt}.${signature}`;
+  let allowed: boolean;
+  try {
+    ({ success: allowed } = await limiter.limit({ key }));
+  } catch {
+    return { handoff: { ...handoff, charge: null } };
+  }
+  return allowed
+    ? { handoff }
+    : { response: await rateLimitedResponse(request, limit) };
 };
-
-const isKnownUser = (identity: EdgeIdentity): boolean =>
-  identity.source !== "address";
-
-const isTeakUser = (
-  identity: EdgeIdentity
-): identity is Extract<EdgeIdentity, { key: `user:${string}` }> =>
-  identity.key.startsWith("user:");
 
 export const applyEdgeRateLimit = async (
   request: Request,
   env: EdgeRateLimitEnv,
-  ctx: Pick<ExecutionContext, "waitUntil">,
-  deps: EdgeIdentityDeps = {}
+  authorize: EdgeAuthorize
 ): Promise<EdgeRateLimitOutcome> => {
   // Preflights carry no credential and are cached by browsers for a day.
   if (request.method === "OPTIONS") {
-    return { attestation: null };
+    return { handoff: { charge: null } };
   }
-  const chargeLookup = async (): Promise<
-    "charged" | "refused" | "uncharged"
-  > => {
-    const gate = env.UNKNOWN_CREDENTIAL_LIMITER;
-    if (!gate) {
-      return "uncharged";
-    }
-    try {
-      const { success } = await gate.limit({ key: addressKey(request) });
-      return success ? "charged" : "refused";
-    } catch {
-      return "uncharged";
-    }
-  };
-  const identity = await resolveEdgeIdentity(request, env, ctx, {
-    ...deps,
-    chargeLookup,
-  });
-  if (identity.source === "address" && identity.lookup === "refused") {
-    return {
-      response: await rateLimitedResponse(
-        request,
-        EDGE_UNKNOWN_CREDENTIAL_LIMIT
-      ),
-    };
+  if (!request.headers.has("authorization")) {
+    return await charged(
+      request,
+      env.API_REQUEST_LIMITER,
+      addressKey(request),
+      EDGE_API_REQUEST_LIMIT,
+      { charge: null }
+    );
   }
-  const unknownCredential =
-    !isKnownUser(identity) && request.headers.has("authorization");
-  // An unknown credential this edge has charged (its lookup, or the
-  // unknown-credential limiter below) is attested as such, so the backend skips
-  // its shared invalid-credential bucket but still charges the owner's limit,
-  // per tool call, if the credential turns out valid.
-  if (identity.source === "address" && identity.lookup === "charged") {
-    return {
-      attestation: await attestationFor(
-        request,
-        env.FILES_SIGNING_SECRET,
-        "unknown_credential"
-      ),
-    };
-  }
-  const limiter = unknownCredential
-    ? env.UNKNOWN_CREDENTIAL_LIMITER
-    : env.API_REQUEST_LIMITER;
-  if (!limiter) {
-    return { attestation: null };
-  }
-
-  let allowed: boolean;
+  const resource: WorkosResource = isMcpPath(request) ? "mcp" : "api";
+  let result: V1Caller | V1Refusal;
   try {
-    ({ success: allowed } = await limiter.limit({ key: identity.key }));
+    result = await authorize(request, resource);
   } catch {
-    return { attestation: null };
+    // The backend checks it again, and answers for what failed.
+    return await charged(
+      request,
+      env.UNKNOWN_CREDENTIAL_LIMITER,
+      addressKey(request),
+      EDGE_UNKNOWN_CREDENTIAL_LIMIT,
+      { charge: null }
+    );
   }
-  if (!allowed) {
-    return {
-      response: await rateLimitedResponse(
-        request,
-        unknownCredential
-          ? EDGE_UNKNOWN_CREDENTIAL_LIMIT
-          : EDGE_API_REQUEST_LIMIT
-      ),
-    };
+  const auth = { resource, result };
+  if ("teakUserId" in result) {
+    return await charged(
+      request,
+      env.API_REQUEST_LIMITER,
+      `user:${result.teakUserId}`,
+      EDGE_API_REQUEST_LIMIT,
+      { auth, charge: "owner" }
+    );
   }
-
-  if (!isKnownUser(identity)) {
-    return {
-      attestation: unknownCredential
-        ? await attestationFor(
-            request,
-            env.FILES_SIGNING_SECRET,
-            "unknown_credential"
-          )
-        : null,
-    };
-  }
-  const charged = isTeakUser(identity) ? { identity } : {};
-  if (isMcpPath(request) && (await mayBeJsonArrayBody(request))) {
-    return { attestation: null, ...charged };
-  }
-  return {
-    attestation: await attestationFor(request, env.FILES_SIGNING_SECRET),
-    ...charged,
-  };
+  return await charged(
+    request,
+    env.UNKNOWN_CREDENTIAL_LIMITER,
+    addressKey(request),
+    EDGE_UNKNOWN_CREDENTIAL_LIMIT,
+    { auth, charge: "unknown_credential" }
+  );
 };

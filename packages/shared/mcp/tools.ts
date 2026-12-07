@@ -1,11 +1,10 @@
 /**
  * Runs one of Teak's MCP tools: checks its arguments against the catalog's
  * schema, calls the public API operation it maps to through the executor
- * the server passes, and words the answer as an MCP tool result. teak-api's
- * MCP server (`apps/core-worker/src/backend/mcp`) runs every tool through it and
- * records `mcp_tool_called`.
+ * the server passes, and words the answer as an MCP tool result. The
+ * backend's MCP server (`apps/core-worker/src/backend/mcp`) runs every tool
+ * through it.
  */
-import { EDGE_RATE_LIMIT_HEADER } from "@teak/files-protocol";
 import type { z } from "zod";
 import type { PublicApiOperationCall } from "../publicApiContract";
 import {
@@ -15,7 +14,7 @@ import {
   toObjectPayload,
 } from "./catalog";
 
-/** Runs one public API operation for a tool, as the signed-in caller. */
+/** Runs one public API operation for a tool, as the authorized caller. */
 export type PublicApiToolExecutor = (
   call: PublicApiOperationCall
 ) => Promise<Response>;
@@ -32,8 +31,6 @@ export interface McpToolResult {
   isError?: boolean;
   structuredContent?: JsonObject;
 }
-
-const MCP_UNAUTHORIZED_MESSAGE = "Missing or invalid Authorization header";
 
 const createTextContent = (text: string): McpToolResult["content"] => [
   { type: "text", text },
@@ -201,32 +198,11 @@ const validationError = (message: string): McpToolResult =>
 
 const executeToolCall = async (
   call: PublicApiOperationCall,
-  request: Request,
   executor: PublicApiToolExecutor
 ): Promise<
   { ok: true; payload: JsonObject } | { ok: false; result: McpToolResult }
 > => {
-  const authorization = request.headers.get("authorization");
-  if (!authorization) {
-    return {
-      ok: false,
-      result: errorResult(401, {
-        code: "UNAUTHORIZED",
-        error: MCP_UNAUTHORIZED_MESSAGE,
-      }),
-    };
-  }
-
-  const edgeRateLimit = request.headers.get(EDGE_RATE_LIMIT_HEADER);
-  const response = await executor({
-    ...call,
-    headers: {
-      ...(call.headers ?? {}),
-      Authorization: authorization,
-      ...(edgeRateLimit ? { [EDGE_RATE_LIMIT_HEADER]: edgeRateLimit } : {}),
-    },
-  });
-
+  const response = await executor(call);
   const payload = await parseResponsePayload(response);
   if (!response.ok) {
     return {
@@ -244,7 +220,6 @@ const executeToolCall = async (
 const runTool = async (
   tool: TeakTool<unknown>,
   input: unknown,
-  request: Request,
   executor: PublicApiToolExecutor
 ): Promise<McpToolResult> => {
   const parsed = tool.schema.safeParse(input);
@@ -253,11 +228,7 @@ const runTool = async (
       describeIssues(parsed.error.issues, input, acceptedFields(tool.schema))
     );
   }
-  const result = await executeToolCall(
-    tool.call(parsed.data),
-    request,
-    executor
-  );
+  const result = await executeToolCall(tool.call(parsed.data), executor);
   if (!result.ok) {
     return result.result;
   }
@@ -276,7 +247,6 @@ export const isTeakV1Tool = (name: string): boolean =>
 export const runTeakV1Tool = async (
   name: string,
   input: unknown,
-  request: Request,
   executor: PublicApiToolExecutor
 ): Promise<McpToolResult> => {
   const tool = findTeakTool(name);
@@ -286,7 +256,7 @@ export const runTeakV1Tool = async (
       error: `Unknown tool: ${name}`,
     });
   }
-  return await runTool(tool, input, request, executor);
+  return await runTool(tool, input, executor);
 };
 
 /** How a finished call reads in `mcp_tool_called`. */

@@ -349,7 +349,8 @@ const handler = {
 
     const apiResponse = await handleApiProxyRequest(request, bindings, ctx, {
       cache: caches.default,
-      rateLimit: (apiRequest) => applyEdgeRateLimit(apiRequest, bindings, ctx),
+      rateLimit: (apiRequest, authorize) =>
+        applyEdgeRateLimit(apiRequest, bindings, authorize),
     });
     if (apiResponse) {
       return apiResponse;
@@ -631,12 +632,6 @@ export class CoreOps extends WorkerEntrypoint<Env> {
 
   inspect(params: CoreOpParams<"inspect">): Promise<FilesOpResult<"inspect">> {
     return this.#run("inspect", params);
-  }
-
-  purgeEdgeIdentity(
-    params: CoreOpParams<"purge-edge-identity">
-  ): Promise<FilesOpResult<"purge-edge-identity">> {
-    return this.#run("purge-edge-identity", params);
   }
 
   scoreRelevance(

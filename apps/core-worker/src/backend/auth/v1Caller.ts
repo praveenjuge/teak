@@ -12,8 +12,6 @@ import type { JWTVerifyGetKey } from "jose";
 import type { Env } from "../env";
 import {
   API_KEY_ACCESS,
-  findKey,
-  keyRefusal,
   storedOwnerIsLive,
   type ValidatedKey,
   validateKey,
@@ -31,7 +29,8 @@ import { verifyWorkosSessionClaims } from "./workosSession";
 // asked for, `api` or `mcp` (src/auth/connect.ts). A Teak app's AuthKit
 // session token (src/auth/workosSession.ts) works on `api` too: it is the
 // one credential the session-only operations take. The per-owner and
-// invalid-credential rate limits are charged by the caller.
+// invalid-credential rate limits are charged by the caller. The edge proxy
+// runs this once per request and hands the answer on (`EdgeHandoff`).
 
 /** The client behind a public API call: `cardSourceForCaller`. */
 export type ApiCardSource =
@@ -105,22 +104,6 @@ const keyOwner = async (
     keyId: key.keyId,
     teakUserId: (await keyIsUsable(db, key)) ? key.ownerId : null,
   };
-};
-
-/**
- * The owner `/v1` would take an API key for, read-only: the edge proxy's
- * rate-limit identity (`edgeIdentityOwner`, src/edge/edgeIdentity.ts). It writes nothing, so a
- * lookup neither stamps the key's use nor spends what it has left.
- */
-export const usableKeyOwner = async (
-  db: GlobalDb,
-  token: string,
-  now: number
-): Promise<string | null> => {
-  const key = await findKey(db, token);
-  return key && !keyRefusal(key, now) && (await keyIsUsable(db, key))
-    ? key.ownerId
-    : null;
 };
 
 /** The app a session call names, or `web`. */
