@@ -43,16 +43,21 @@ Teak's own, edited here:
 - `teak-release`: releasing every product from one prompt; the runbooks stay
   the source for each product.
 
-Vendored, pinned in `skills-lock.json` (`scripts/repo/skills-drift.test.ts`
-checks them). Update them with `npx skills`, never by hand, then delete the
-`evals/` and `agents/` folders the installer adds.
+Upstream, pinned to a commit in `skills-lock.json` and gitignored:
+`scripts/setup/agent-skills.ts` installs them (`bun run setup`,
+`.agents/setup` and the SessionStart hook run it), and
+`scripts/repo/agent-skills.test.ts` keeps them out of git. To move one to
+upstream's latest, run `npx skills@1.10.1 update <name> -p -y` and commit
+`skills-lock.json`; add one with `npx skills@1.10.1 add <source> -s <name> -a codex -y`
+and list it in `.gitignore`.
 
 - Cloudflare (`cloudflare/skills`): `wrangler`, `workers-best-practices`,
-  `durable-objects`, `cloudflare-email-service`
-  (`npx skills add cloudflare/skills -s <name> -a codex -y`). `.mcp.json`
-  registers Cloudflare's docs MCP server (`cloudflare-docs`).
+  `durable-objects`, `cloudflare-email-service`. `.mcp.json` registers
+  Cloudflare's docs MCP server (`cloudflare-docs`).
 - WorkOS: `workos`. Tooling: `shadcn`, `ultracite`, `e2e`.
-- From pstack (`cursor/plugins`): `principle-prove-it-works`,
+
+Committed copies of pstack's skills (`cursor/plugins`), edited for Teak, so
+no installer touches them: `principle-prove-it-works`,
   `create-verification-skill`, `maintain-verification-skill` and
   `no-comments`. They are written for Cursor; read the
   [Claude Code adapter](https://github.com/cursor/plugins/blob/main/pstack/docs/harness/claude-code.md)

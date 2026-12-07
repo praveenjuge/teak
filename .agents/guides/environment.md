@@ -78,8 +78,8 @@ The old Convex deployment only tells builds before 1.0.98 to update; leave it un
 
 ## WorkOS agent tooling
 
-- Update the `workos` skill (`.agents/skills/workos`) with
-  `npx skills add workos/skills -s workos -a codex -y`.
+- The `workos` skill is pinned in `skills-lock.json` (`.agents/README.md`,
+  "Skills").
 - `.mcp.json` declares the WorkOS MCP server (`https://mcp.workos.com/mcp`),
   opt-in per person. Codex: `codex mcp add workos --url https://mcp.workos.com/mcp`,
   then `codex mcp login workos`. It defaults to the sandbox environment.

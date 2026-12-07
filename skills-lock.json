@@ -1,75 +1,61 @@
 {
-  "version": 1,
   "skills": {
     "cloudflare-email-service": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
+      "computedHash": "7c3d2a100a0cf9ff344c915ed32a8e335d3157db6943b130db104b6411f496bd",
       "skillPath": "skills/cloudflare-email-service/SKILL.md",
-      "computedHash": "ab3734ed36339d1f7c48de02fedd9e42da4f7eee2950a3f094d91cfec604b8d8"
-    },
-    "create-verification-skill": {
-      "source": "cursor/plugins",
-      "sourceType": "github",
-      "skillPath": "harness/pstack/claude-code/skills/create-verification-skill/SKILL.md",
-      "computedHash": "8eff1bcd42739eaf76717d042c2ec22251cea022863e54901728b575b9c4eb52"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "durable-objects": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
+      "computedHash": "659669f02a6e1b37020b799be0f71e3fecc7b5111f3f406d9f844a0a21994113",
       "skillPath": "skills/durable-objects/SKILL.md",
-      "computedHash": "f328205f9d11381902a160ace4622cd1ac9602acba00b091f6d63f59a6869900"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "e2e": {
-      "source": "tester-army/e2e",
-      "sourceType": "github",
+      "commit": "8eeef3b66f2bb1efa80f7ac4bba02f28b63711e2",
+      "computedHash": "dc58cb98a72951084138fb5991dcb441f840d290b18e398acebe5a9bb67ecdfb",
       "skillPath": "skills/e2e/SKILL.md",
-      "computedHash": "9ace6b1a3375a1fdeb7ba5bcc3bd6f2cafabeccc8f0d41c3f7e5657ade054e18"
-    },
-    "maintain-verification-skill": {
-      "source": "cursor/plugins",
-      "sourceType": "github",
-      "skillPath": "harness/pstack/claude-code/skills/maintain-verification-skill/SKILL.md",
-      "computedHash": "515e7ca21ff18f2cc0daf26243e1a4f41e2f7b73490fa5e116e7c73cf7a5eb6e"
-    },
-    "no-comments": {
-      "source": "cursor/plugins",
-      "sourceType": "github",
-      "skillPath": "harness/pstack/claude-code/skills/no-comments/SKILL.md",
-      "computedHash": "ca1a800d5349336f5462bdb3afa0eaeb41600ec343ac5ff18290909aac81d7ab"
-    },
-    "principle-prove-it-works": {
-      "source": "cursor/plugins",
-      "sourceType": "github",
-      "skillPath": "harness/pstack/claude-code/skills/principle-prove-it-works/SKILL.md",
-      "computedHash": "b9ecbfdbfb6d4207c2158a25228793c196870a5865bba432d169de7e375246c6"
+      "source": "tester-army/e2e",
+      "sourceType": "github"
     },
     "shadcn": {
+      "commit": "e4734c7c1a09272e5fad0713cee2b35979eedad4",
+      "computedHash": "4dee4ec2edcaf15a52f1a9288e35695376dfebc601a942277a96fa4eb40f1ef9",
+      "skillPath": "skills/shadcn/SKILL.md",
       "source": "shadcn/ui",
-      "sourceType": "github",
-      "computedHash": "91c02eb706f046fb9d6a061efbb96496e4be751b5b14c283cf82baaa50f3a985"
+      "sourceType": "github"
     },
     "ultracite": {
+      "commit": "a1d410c847fdab32923f2cf3e16c524f979bffaa",
+      "computedHash": "3d6db81e34b5bb93ace2a8a39f0c58310e0be607f5fccab19ca27612c8f28e28",
+      "skillPath": "skills/ultracite/SKILL.md",
       "source": "haydenbleasel/ultracite",
-      "sourceType": "github",
-      "computedHash": "3cb96bbf386ec392fcc27d5f5973657cf00b06464958ee5d07a79b8601ac7f82"
+      "sourceType": "github"
     },
     "workers-best-practices": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
+      "computedHash": "7f941bbc549454872a4c7c261bf75a1ef7aaa69666bc85cec91e97cf40c11cc6",
       "skillPath": "skills/workers-best-practices/SKILL.md",
-      "computedHash": "e12970301753ed7eaa5ca375d4b98e0e36c9554e8f2809cb4b543c2ea7d9b4b8"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     },
     "workos": {
-      "source": "workos/skills",
-      "sourceType": "github",
+      "commit": "0d52ce6c7b91c0a97fe04c745d6a72635de2c7ab",
+      "computedHash": "154ff795a672c0d467331b68edafa740d78f21e6f16a1b909c1b42a8d856abf3",
       "skillPath": "plugins/workos/skills/workos/SKILL.md",
-      "computedHash": "fb3b1ae52aa6299f3c0c45337399d614f11d6a6e8e4a1203f61c9d91717bf8f7"
+      "source": "workos/skills",
+      "sourceType": "github"
     },
     "wrangler": {
-      "source": "cloudflare/skills",
-      "sourceType": "github",
+      "commit": "47dfc2ce969bf62acf8bc231198ade4bb02712e0",
+      "computedHash": "182e370d8c26e6bcb896a57a63e6cab006b253b9278cc3515f7b9db2c4d07661",
       "skillPath": "skills/wrangler/SKILL.md",
-      "computedHash": "9b410cfe14c41d3d4ace5d42e2e19f4eb96104c659b5ed45abf341db28d81029"
+      "source": "cloudflare/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

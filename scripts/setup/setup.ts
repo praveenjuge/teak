@@ -12,6 +12,7 @@ import {
 import { runCommand } from "../dev/proc.ts";
 import { resolveWorktree, type WorktreePorts } from "../dev/worktree-env.ts";
 import { isSupportedTarget, type SupportedTarget } from "../env/env-targets.ts";
+import { installAgentSkills } from "./agent-skills.ts";
 
 const ROOT = join(import.meta.dir, "../..");
 
@@ -220,12 +221,24 @@ export const runSetup = async (
 ): Promise<SetupReport> => {
   const worktree = await resolveWorktree(root);
   const prepared = await prepareCheckout(root, checkOnly);
+  const skills = await installAgentSkills(root, checkOnly);
   const report = reportWith({
     target,
     profile: "local",
     worktree,
     mode: checkOnly ? "check" : "run",
-    checks: prepared.checks,
+    checks: [
+      ...prepared.checks,
+      {
+        id: "setup-agent-skills",
+        ok: skills.ok,
+        severity: "error",
+        detail: skills.detail,
+        ...(skills.ok
+          ? {}
+          : { remediation: ["Check the network and re-run bun run setup"] }),
+      },
+    ],
   });
   if (checkOnly && prepared.ok) {
     report.capabilities = await planCapabilities({

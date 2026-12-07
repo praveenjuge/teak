@@ -4,6 +4,9 @@ import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "../..");
 
+const git = (...args: string[]) =>
+  Bun.spawnSync(["git", ...args], { cwd: ROOT, stderr: "ignore" });
+
 const findNestedSkills = (root: string): string[] => {
   const nested: string[] = [];
   for (const area of ["apps", "packages"]) {
@@ -23,42 +26,44 @@ const findNestedSkills = (root: string): string[] => {
   return nested;
 };
 
-describe("skills drift", () => {
+describe("agent skills", () => {
   test("skills live only in the canonical root source", () => {
     expect(findNestedSkills(ROOT)).toEqual([]);
     expect(existsSync(join(ROOT, ".agents/skills"))).toBe(true);
   });
 
-  test("every locked skill is installed in the canonical source", () => {
+  // Upstream skills are installed from skills-lock.json, never committed.
+  test("every locked skill is pinned, gitignored and untracked", () => {
     const lock = JSON.parse(
       readFileSync(join(ROOT, "skills-lock.json"), "utf-8")
-    ) as { skills: Record<string, { ref?: string; source?: string }> };
+    ) as { skills: Record<string, { commit?: string }> };
     const names = Object.keys(lock.skills);
     expect(names.length).toBeGreaterThan(0);
-    for (const name of names) {
-      expect(
-        existsSync(join(ROOT, ".agents/skills", name, "SKILL.md")),
-        `${name} is locked but missing from .agents/skills`
-      ).toBe(true);
-    }
-  });
-
-  // `npx skills` installs each skill's evals and Codex UI metadata too.
-  // Agents never read them, so delete them after every install or update.
-  test("vendored skills ship without evals or agents folders", () => {
-    const skillsDir = join(ROOT, ".agents/skills");
-    const extras = readdirSync(skillsDir).flatMap((name) =>
-      ["evals", "agents"]
-        .filter((folder) => existsSync(join(skillsDir, name, folder)))
-        .map((folder) => `.agents/skills/${name}/${folder}`)
+    const unpinned = names.filter(
+      (name) => !/^[0-9a-f]{40}$/.test(lock.skills[name].commit ?? "")
     );
-    expect(extras).toEqual([]);
+    expect(unpinned).toEqual([]);
+    const paths = names.map((name) => `.agents/skills/${name}/SKILL.md`);
+    const ignored = git("check-ignore", "--no-index", ...paths)
+      .stdout.toString()
+      .split("\n")
+      .filter(Boolean);
+    expect(ignored).toEqual(paths);
+    const dirs = names.map((name) => `.agents/skills/${name}`);
+    expect(git("ls-files", "--", ...dirs).stdout.toString()).toBe("");
   });
 
   // Agent Skills tools skip a skill whose frontmatter isn't valid YAML.
-  test("every skill has YAML frontmatter with a name and description", () => {
+  test("every committed skill has YAML frontmatter with a name and description", () => {
     const skillsDir = join(ROOT, ".agents/skills");
-    const broken = readdirSync(skillsDir).flatMap((name) => {
+    const committed = new Set(
+      git("ls-files", ".agents/skills")
+        .stdout.toString()
+        .split("\n")
+        .filter(Boolean)
+        .map((file) => file.split("/")[2])
+    );
+    const broken = [...committed].flatMap((name) => {
       const text = readFileSync(join(skillsDir, name, "SKILL.md"), "utf-8");
       const block = text.match(/^---\n([\s\S]*?)\n---/)?.[1];
       try {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepares a fresh Linux VM for a cloud agent: the pinned Node and Bun,
-# workspace packages and the E2E suite's browsers. None of it needs secrets:
+# workspace packages, the pinned agent skills and the E2E suite's browsers. None of it needs secrets:
 # the VM then runs `bun run dev`, unit tests and the E2E suite. Safe to
 # re-run.
 #
@@ -319,6 +319,14 @@ lock_hash() {
 
 dependencies_changed=false
 
+# The upstream agent skills pinned in skills-lock.json are gitignored; this
+# installs them into .agents/skills. A failure leaves agents without them but
+# doesn't stop setup.
+install_agent_skills() {
+  bun --no-env-file scripts/setup/agent-skills.ts ||
+    printf 'Warning: the pinned agent skills did not install; run bun --no-env-file scripts/setup/agent-skills.ts again.\n'
+}
+
 install_dependencies() {
   if [[ -f "$install_stamp" && "$(cat "$install_stamp")" == "$(lock_hash)" ]]; then
     printf 'node_modules is already current with bun.lock.\n'
@@ -415,6 +423,7 @@ fi
 if [[ "$session_only" == true ]]; then
   export PATH="$HOME/.local/bin:$PATH"
   step "Install workspace dependencies" install_dependencies
+  step "Install the pinned agent skills" install_agent_skills
   # A new bun.lock can pin another e2e browser build. The stamp comes back
   # only once that install succeeds, so a failure (which stops setup) leaves
   # the next session to try again. No `||` here: it would turn off set -e
@@ -458,6 +467,7 @@ hash -r
 [[ "$(bun --version)" == "$bun_version" ]]
 
 step "Install workspace dependencies" install_dependencies
+step "Install the pinned agent skills" install_agent_skills
 step "Install the E2E suite's browsers" install_e2e_browsers
 
 if [[ "${AMP_ORB:-}" == 1 ]]; then

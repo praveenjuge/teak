@@ -148,18 +148,16 @@
       }
     },
     {
-      // Generated or vendored files that must stay byte-for-byte as their
+      // Generated files that must stay byte-for-byte as their
       // writers leave them:
       // - SharedConstants.json: apps/apple/scripts/shared-constants.ts,
       //   checked in apps/apple/tests/shared-constants.test.ts
       // - Safari manifests: scripts/release/release-version.ts, every release
       // - xcassets Contents.json: Xcode
-      // - .agents/skills/workos: vendored (skills-lock.json hashes it)
       "includes": [
         "apps/apple/Packages/TeakKit/Sources/TeakCore/Resources/SharedConstants.json",
         "apps/apple/SafariExtension/Resources/manifest.json",
-        "**/*.xcassets/**/Contents.json",
-        ".agents/skills/workos/**"
+        "**/*.xcassets/**/Contents.json"
       ],
       "formatter": { "enabled": false },
       "linter": { "enabled": false },
