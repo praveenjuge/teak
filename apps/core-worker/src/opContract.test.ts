@@ -8,7 +8,7 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-const imageEnv = (run: () => unknown) => {
+const imageEnv = (run: (...args: unknown[]) => unknown) => {
   const bucket = new FakeBucket();
   bucket.objects.set("users/u1/cards/c1/file/pic.png", {
     bytes: new Uint8Array([1]),
@@ -21,8 +21,23 @@ const imageEnv = (run: () => unknown) => {
         headers: { "content-type": "image/jpeg" },
       })
     )) as unknown as typeof fetch;
-  return { AI: { run }, BUCKET: bucket as unknown as R2Bucket };
+  return {
+    AI: { run },
+    AI_GATEWAY_ID: "teak-files",
+    BUCKET: bucket as unknown as R2Bucket,
+  };
 };
+
+/** The AI Gateway tries a busy call twice more before the op gives up. */
+const GATEWAY_RETRIES = {
+  backoff: "exponential",
+  maxAttempts: 3,
+  retryDelayMs: 250,
+};
+
+const gatewayRetriesOf = (options: unknown) =>
+  (options as { gateway?: { retries?: unknown } } | undefined)?.gateway
+    ?.retries;
 
 describe("a Workers AI provider at capacity", () => {
   test.each([
@@ -34,10 +49,10 @@ describe("a Workers AI provider at capacity", () => {
   ])(
     "answers AI_CAPACITY for an image (%s), not an internal error",
     async (_name, error) => {
-      let calls = 0;
+      const retries: unknown[] = [];
       const { body, outcome } = await runOp(
-        imageEnv(() => {
-          calls += 1;
+        imageEnv((_model, _input, options) => {
+          retries.push(gatewayRetriesOf(options));
           throw error();
         }),
         "generate-image-metadata",
@@ -45,8 +60,7 @@ describe("a Workers AI provider at capacity", () => {
       );
       expect(outcome).toBe("AI_CAPACITY");
       expect(body.error?.code).toBe("AI_CAPACITY");
-      // The first call and its two capacity retries.
-      expect(calls).toBe(3);
+      expect(retries).toEqual([GATEWAY_RETRIES]);
     }
   );
 
@@ -62,23 +76,24 @@ describe("a Workers AI provider at capacity", () => {
     expect(body.error?.code).toBe("AI_CAPACITY");
   });
 
-  test("a decision retries the same way before it answers", async () => {
-    let calls = 0;
+  test("a decision has the gateway retry the same way before it answers", async () => {
+    const retries: unknown[] = [];
     const { body, outcome } = await runOp(
       {
         AI: {
-          run: () => {
-            calls += 1;
+          run: (_model: string, _input: unknown, options: unknown) => {
+            retries.push(gatewayRetriesOf(options));
             throw Object.assign(new Error("busy"), { code: 3040 });
           },
         } as never,
+        AI_GATEWAY_ID: "teak-files",
       },
       "decide-card-type",
       { content: "Mint, sage and cream", rulesType: "text" }
     );
     expect(outcome).toBe("AI_CAPACITY");
     expect(body.error?.code).toBe("AI_CAPACITY");
-    expect(calls).toBe(3);
+    expect(retries).toEqual([GATEWAY_RETRIES]);
   });
 });
 

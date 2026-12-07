@@ -8,6 +8,11 @@ export interface WorkersAiRunOptions {
   gateway: {
     collectLog: false;
     id: string;
+    retries?: {
+      backoff: "exponential";
+      maxAttempts: 2 | 3 | 4 | 5;
+      retryDelayMs: number;
+    };
     skipCache: true;
   };
 }
@@ -24,11 +29,36 @@ export interface AiGatewayEnv {
   AI_GATEWAY_ID?: string;
 }
 
+const RETRY_BASE_DELAY_MS = 250;
+
+/**
+ * Sends a Workers AI call through the AI Gateway when one is set. `retries`
+ * more tries (at most 4) are the gateway's own, with exponential backoff from
+ * a quarter second; without a gateway the call is tried once.
+ */
 export const aiRunOptions = (
-  env: AiGatewayEnv
+  env: AiGatewayEnv,
+  retries = 0
 ): WorkersAiRunOptions | undefined => {
   const id = env.AI_GATEWAY_ID?.trim();
-  return id
-    ? { gateway: { collectLog: false, id, skipCache: true } }
-    : undefined;
+  if (!id) {
+    return;
+  }
+  const maxAttempts = Math.min(Math.max(retries, 0) + 1, 5);
+  return {
+    gateway: {
+      collectLog: false,
+      id,
+      skipCache: true,
+      ...(maxAttempts > 1
+        ? {
+            retries: {
+              backoff: "exponential",
+              maxAttempts: maxAttempts as 2 | 3 | 4 | 5,
+              retryDelayMs: RETRY_BASE_DELAY_MS,
+            },
+          }
+        : {}),
+    },
+  };
 };
