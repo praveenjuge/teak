@@ -8,19 +8,31 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const realSonner = await import("sonner");
 
 let finalizeResult: Record<string, unknown>;
-// The real hooks, over a fake app API: a mutation hands out an upload URL,
-// and an action answers with `finalizeResult`.
+// The real hooks, over a fake API: `createUpload` hands out an upload URL,
+// and `createCard` answers with `finalizeResult`, or refuses with its code.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
+const { AppError } = await import("@teak/shared/appError");
 const transport = await createAppTransport();
-transport.onCall(async (call) =>
-  call.kind === "action"
-    ? finalizeResult
-    : {
-        success: true,
-        uploadKey: "upload-key",
-        uploadUrl: "https://uploads.test/file",
-      }
-);
+transport.onCall((call) => {
+  if (call.path === "createUpload") {
+    return Promise.resolve({
+      fileKey: "upload-key",
+      uploadUrl: "https://uploads.test/file",
+    });
+  }
+  if (finalizeResult.success) {
+    return Promise.resolve({
+      cardId: finalizeResult.cardId,
+      status: "created",
+    });
+  }
+  return Promise.reject(
+    new AppError({
+      code: finalizeResult.errorCode as string,
+      message: finalizeResult.error as string,
+    })
+  );
+});
 
 const toastError = mock();
 const toastSuccess = mock();

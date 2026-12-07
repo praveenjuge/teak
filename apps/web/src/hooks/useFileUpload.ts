@@ -1,8 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
-import { api } from "@teak/shared/appApi";
 import { useMemo } from "react";
-import { appMutation, v1Mutation } from "@/lib/appQueries";
+import { v1ErrorData, v1Mutation } from "@/lib/appQueries";
 import {
   type FinalizeUploadedCardArgs,
   type UnifiedFileUploadConfig,
@@ -10,16 +9,28 @@ import {
   useFileUploadCore,
 } from "./useFileUploadCore";
 
+/** A refused `/v1` call as the upload steps report it. */
+const refusal = (error: unknown) => {
+  const data = v1ErrorData(error);
+  if (!data) {
+    throw error;
+  }
+  return {
+    success: false as const,
+    error: typeof data.message === "string" ? data.message : undefined,
+    errorCode: typeof data.code === "string" ? data.code : undefined,
+  };
+};
+
 export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
   const upload = useTranslations("hooks.upload");
   const errors = useTranslations("errors");
   const translators = useMemo(() => ({ errors, upload }), [errors, upload]);
-  const uploadAndCreateCardMutation = useMutation(
-    appMutation(api.cards.uploadAndCreateCard)
+  // Signing the upload changes nothing on screen; the card it ends in does.
+  const createUpload = useMutation(
+    v1Mutation("createUpload", { invalidates: "none", ordered: false })
   ).mutateAsync;
-  const finalizeUploadedCardAction = useMutation(
-    appMutation(api.cards.finalizeUploadedCard)
-  ).mutateAsync;
+  const createCard = useMutation(v1Mutation("createCard")).mutateAsync;
   // A large file goes up in parts; the bookkeeping around them changes
   // nothing on screen, so it doesn't set queries reading again. The card
   // the upload ends in does (`finalizeUploadedCard`). Starting and joining
@@ -40,11 +51,42 @@ export function useFileUpload(config: UnifiedFileUploadConfig = {}) {
     v1Mutation("recordMultipartPart", { invalidates: "none" })
   ).mutateAsync;
 
-  const uploadAndCreateCard = (args: UploadAndCreateCardArgs) =>
-    uploadAndCreateCardMutation(args);
+  const uploadAndCreateCard = ({
+    fileName,
+    fileSize,
+    fileType,
+  }: UploadAndCreateCardArgs) =>
+    createUpload({ body: { fileName, fileSize, mimeType: fileType } }).then(
+      ({ fileKey, uploadUrl }) => ({
+        success: true as const,
+        uploadKey: fileKey,
+        uploadUrl,
+      }),
+      refusal
+    );
 
-  const finalizeUploadedCard = (args: FinalizeUploadedCardArgs) =>
-    finalizeUploadedCardAction({ ...args, source: "web" });
+  const finalizeUploadedCard = ({
+    additionalMetadata,
+    cardType,
+    content,
+    fileEtag,
+    fileKey,
+    fileName,
+    fileSize,
+    fileType,
+  }: FinalizeUploadedCardArgs) =>
+    createCard({
+      body: {
+        cardType,
+        ...(content ? { content } : {}),
+        ...(fileEtag ? { fileEtag } : {}),
+        ...(additionalMetadata ? { fileFacts: additionalMetadata } : {}),
+        fileKey,
+        fileName,
+        ...(fileSize === undefined ? {} : { fileSize }),
+        mimeType: fileType || "application/octet-stream",
+      },
+    }).then(({ cardId }) => ({ success: true as const, cardId }), refusal);
 
   return useFileUploadCore(
     {
