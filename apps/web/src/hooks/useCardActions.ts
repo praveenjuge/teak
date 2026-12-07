@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { type CardPinSource, captureEvent } from "@teak/shared/analytics";
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
@@ -18,6 +19,7 @@ import {
   UNDO_BULK_ACTION,
 } from "../lib/bulkCardActions";
 import type { CardActionId } from "../lib/cardActions";
+import { cachedCard } from "../lib/cardQueryOptimisticUpdates";
 import type { ClientCard } from "../lib/cardTypes";
 import {
   isPinLimitError,
@@ -75,6 +77,7 @@ const nextToastId = () => {
  * the analytics event the action has.
  */
 export function useCardActions() {
+  const client = useQueryClient();
   const bulkUpdate = useBulkUpdateCards();
   const updateCardField = useUpdateCardField();
   const permanentDeleteCard = usePermanentDeleteCard();
@@ -357,9 +360,12 @@ export function useCardActions() {
      */
     const run = async (
       id: RunnableCardActionId,
-      card: ActionTarget & DoneTarget,
+      shown: ActionTarget & DoneTarget,
       source?: CardPinSource
     ): Promise<boolean> => {
+      // A toggle builds on the card as it is now: a second press can come
+      // before the screen shows the first.
+      const card = { ...shown, ...cachedCard(client, shown.id) };
       switch (id) {
         case "favorite":
           return succeeded(toggleFavorite([card]));
@@ -390,7 +396,7 @@ export function useCardActions() {
       restore,
       run,
     };
-  }, [deleteForever, runBulk, setDone, togglePin]);
+  }, [client, deleteForever, runBulk, setDone, togglePin]);
 }
 
 /** Runs a bulk action on cards, with its toasts and Undo. */

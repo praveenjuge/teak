@@ -81,6 +81,26 @@ const searchesIn = (client: QueryClient) =>
         : []
     );
 
+/**
+ * The card as the library lists hold it now, with every optimistic update
+ * applied, or null when none holds it. A key pressed again before the grid
+ * draws the first press's change reads this, not the card it last drew.
+ */
+export function cachedCard(
+  client: QueryClient,
+  cardId: string
+): ClientCard | null {
+  for (const { data } of searchesIn(client)) {
+    for (const page of data.pages) {
+      const card = page.items.find((item) => item.id === cardId);
+      if (card) {
+        return card;
+      }
+    }
+  }
+  return null;
+}
+
 export function updateCardInSearchQueries(
   client: QueryClient,
   cardId: string,
