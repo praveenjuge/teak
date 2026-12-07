@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { Hono, type MiddlewareHandler } from "hono";
 import { devSeedRoutes } from "./devSeed/routes";
@@ -233,6 +233,51 @@ export const internalRoutes = () => {
     const { embeddings } = recovered;
     console.log("[restore] vault restored to a bookmark");
     return c.json({ bookmark, embeddings, undo }, 200);
+  });
+
+  /**
+   * Temporary (Dec 7 2026): counts rows left in each live account's
+   * `vault_tasks`, a page of accounts at a time, and with `drain=1` moves
+   * them to the outbox. Removed with the table.
+   */
+  routes.get("/legacy-vault-tasks", async (c) => {
+    const after = c.req.query("after") ?? "";
+    const limit = Math.min(Number(c.req.query("limit") ?? 50) || 50, 100);
+    const drain = c.req.query("drain") === "1";
+    const owners = await drizzle(c.env.GLOBAL_DB, { schema: globalSchema })
+      .select({ teakUserId: globalSchema.users.teakUserId })
+      .from(globalSchema.users)
+      .where(
+        and(
+          isNull(globalSchema.users.deletedAt),
+          gt(globalSchema.users.teakUserId, after)
+        )
+      )
+      .orderBy(asc(globalSchema.users.teakUserId))
+      .limit(limit);
+    const withRows: {
+      count: number;
+      moved: number;
+      owner: boolean;
+      teakUserId: string;
+    }[] = [];
+    let total = 0;
+    for (const { teakUserId } of owners) {
+      const found = await vaultFor(c.env, teakUserId).legacyVaultTasks(drain);
+      total += found.count;
+      if (found.count > 0) {
+        withRows.push({ teakUserId, ...found });
+      }
+    }
+    return c.json(
+      {
+        checked: owners.length,
+        next: owners.length === limit ? owners.at(-1)?.teakUserId : null,
+        total,
+        withRows,
+      },
+      200
+    );
   });
 
   routes.route("/dev", devSeedRoutes());

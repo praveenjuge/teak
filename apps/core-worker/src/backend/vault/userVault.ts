@@ -605,6 +605,30 @@ export class UserVault extends DurableObject<Env> {
     }
   }
 
+  /**
+   * Temporary (Dec 7 2026), for the `vault_tasks` drop: how many rows the
+   * old table still holds and, with `drain`, how many moved to the outbox.
+   */
+  async legacyVaultTasks(
+    drain: boolean
+  ): Promise<{ count: number; moved: number; owner: boolean }> {
+    const count = () =>
+      this.ctx.storage.sql
+        .exec<{ n: number }>("SELECT count(*) AS n FROM vault_tasks")
+        .one().n;
+    const found = count();
+    const owner = this.owner();
+    let moved = 0;
+    if (drain && owner && found > 0) {
+      const bg = backgroundContext(this.writeStores(), this.env, owner);
+      while (count() > 0) {
+        moved += await bg.write(moveLegacyTasks);
+      }
+      await this.armAlarm();
+    }
+    return { count: found, moved, owner: owner !== undefined };
+  }
+
   /** How many migrations this vault has applied. */
   appliedMigrations(): number {
     const { applied } = this.ctx.storage.sql
