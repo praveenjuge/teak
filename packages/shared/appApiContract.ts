@@ -1,6 +1,6 @@
 /**
  * The app API: the private HTTP routes the Teak web, Apple and Android apps
- * call on teak-api. Each route runs one function with the caller's AuthKit
+ * call on the backend. Each route runs one function with the caller's AuthKit
  * session: `POST /app/<module>/<name>` with the function's arguments as the
  * JSON body, answered with its result.
  *

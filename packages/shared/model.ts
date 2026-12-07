@@ -1,4 +1,4 @@
-// The documents teak-api stores, by table, as the apps and Workers see them.
+// The documents the backend stores, by table, as the apps and Workers see them.
 // Frozen from Convex's inferred types when Teak left Convex (Dec 2026); edit by hand from here on.
 
 /** A document ID: a string tagged with its table. */

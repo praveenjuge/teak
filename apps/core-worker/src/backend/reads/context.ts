@@ -28,7 +28,7 @@ export interface ReadEnv {
   BUCKET?: R2Bucket;
   /** The Core Worker's `CoreOps` entrypoint (file and AI ops). */
   CORE?: CoreOps;
-  /** The files Worker's origin, which signed file links point at. */
+  /** The origin signed file links point at. */
   FILES_BASE?: string;
   FILES_SIGNING_SECRET?: string;
   /** The domain save-by-email accepts mail for. */

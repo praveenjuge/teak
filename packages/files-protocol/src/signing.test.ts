@@ -155,7 +155,7 @@ describe("multipart part URLs", () => {
       NOW
     );
 
-  test("the Worker accepts what teak-api signs", async () => {
+  test("the Worker accepts what the backend signs", async () => {
     const url = await part({ partNumber: 3 });
     expect(await verifyMultipartPartUrl(SECRET, new URL(url), NOW)).toEqual({
       key: KEY,
@@ -166,7 +166,7 @@ describe("multipart part URLs", () => {
     });
   });
 
-  test("teak-api and the Worker share the part and lifetime limits", async () => {
+  test("the backend and the Worker share the part and lifetime limits", async () => {
     await expect(
       part({ partNumber: FILES_MULTIPART_MAX_PARTS + 1 })
     ).rejects.toThrow("invalid_multipart_capability");

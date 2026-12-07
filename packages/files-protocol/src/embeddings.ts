@@ -65,7 +65,7 @@ export const VECTOR_QUERY_MAX_CHARS = 500;
 
 export interface FilesEmbedUpsertParams {
   /**
-   * Card ids and the card text to embed, already built by teak-api, with the
+   * Card ids and the card text to embed, already built by the backend, with the
    * card's type to store as metadata (absent from callers that predate it).
    */
   items: Array<{ id: string; text: string; type?: string }>;

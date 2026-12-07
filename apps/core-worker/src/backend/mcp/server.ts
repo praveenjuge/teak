@@ -75,7 +75,7 @@ interface McpCall {
   origin: string;
 }
 
-/** Where card images in the view load from: the files Worker. */
+/** Where card images in the view load from: `FILES_BASE`. */
 const filesOrigin = (env: Env): string => {
   try {
     return new URL(env.FILES_BASE ?? "").origin;

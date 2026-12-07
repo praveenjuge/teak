@@ -35,7 +35,7 @@ const FILES_MULTIPART_MAX_PART_BYTES = 16 * 1024 * 1024;
 export const FILES_MULTIPART_SIZED_URL_MAX_TTL_SECONDS = 24 * 60 * 60;
 const FILES_MULTIPART_SIZED_PART_MAX_BYTES = 64 * 1024 * 1024;
 
-/** Validity teak-api gives a single-file upload URL it mints. */
+/** Validity of a single-file upload URL the backend mints. */
 const FILES_UPLOAD_TTL_SECONDS = 10 * 60;
 
 const hex = (bytes: ArrayBuffer): string =>

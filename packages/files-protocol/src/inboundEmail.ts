@@ -1,5 +1,5 @@
 /**
- * The Save by email address, which teak-api shows and the Core Worker
+ * The Save by email address, which the backend shows and the Core Worker
  * accepts mail for: `save@<domain>`, and `save+anything@<domain>`. Both
  * sides read the domain from their own INBOUND_EMAIL_DOMAIN through
  * `inboundEmailDomain`, so they normalise it the same way.
@@ -31,7 +31,7 @@ export const isSaveAddress = (to: string, domain: string): boolean => {
 /** Header fields (subject, date, Message-ID) are cut to RFC 5322's line limit. */
 export const INBOUND_EMAIL_FIELD_MAX_CHARS = 998;
 
-/** The most bytes teak-api reads of one email request; it answers 413 above. */
+/** The most bytes the backend reads of one email request; it answers 413 above. */
 export const INBOUND_EMAIL_MAX_REQUEST_BYTES = 3 * 1024 * 1024;
 
 /**
@@ -44,7 +44,7 @@ const INBOUND_EMAIL_ENVELOPE_BYTES = 256 * 1024;
 export const INBOUND_EMAIL_MAX_BODY_BYTES =
   (INBOUND_EMAIL_MAX_REQUEST_BYTES - INBOUND_EMAIL_ENVELOPE_BYTES) / 2;
 
-/** A message the Core Worker hands teak-api's `InboundEmail.ingest`. */
+/** A message the Core Worker hands the backend's `InboundEmail.ingest`. */
 export interface InboundEmailPayload {
   attachments: Array<{
     fileName: string;

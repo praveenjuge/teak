@@ -3,7 +3,7 @@ import type { Doc } from "../model";
 import { AUDIO_TRANSCRIPT, AUDIO_WAVEFORM } from "./processed";
 
 // The getting-started cards a new account gets, and how the files some of
-// them carry are stored. teak-api adds them
+// them carry are stored. The backend adds them
 // (apps/core-worker/src/backend/background/onboarding.ts).
 
 const createColor = (

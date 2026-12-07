@@ -252,7 +252,7 @@ describe("file storage contract", () => {
   });
 
   test("a pending upload's key names no card", () => {
-    // teak-api writes uploads that have no card yet under `upload-pending-v2`.
+    // The backend writes uploads that have no card yet under `upload-pending-v2`.
     expect(
       parseCardObjectKey(
         "users/1l7d0vx/cards/upload-pending-v2/page-snapshot/s1"

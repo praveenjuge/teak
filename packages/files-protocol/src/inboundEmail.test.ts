@@ -41,7 +41,7 @@ describe("inboundEmailDomain", () => {
     expect(inboundEmailDomain(configured)).toBe(expected);
   });
 
-  test("the address teak-api shows is one the Worker accepts", () => {
+  test("the address the backend shows is one the Worker accepts", () => {
     const domain = inboundEmailDomain(" In.Example.com");
     expect(inboundSaveAddress(domain)).toBe("save@in.example.com");
     expect(isSaveAddress(inboundSaveAddress(domain), domain)).toBe(true);

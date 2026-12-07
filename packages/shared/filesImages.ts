@@ -1,4 +1,4 @@
-// The image URLs the files Worker serves, for clients that recover a
+// The image URLs the Core Worker serves, for clients that recover a
 // rendition whose signed URL expired.
 export {
   type FilesImageRendition,

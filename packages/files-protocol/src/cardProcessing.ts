@@ -1,5 +1,5 @@
 /**
- * The card-processing contract teak-api and the Core Worker share: the stages
+ * The card-processing contract the backend and its Workflows share: the stages
  * a card's `processingStatus` tracks, which ones a card type runs, and the
  * params a card-processing run starts with.
  */
@@ -88,6 +88,6 @@ export interface CardProcessingParams {
 
 /**
  * The message a workflow reports when Cloudflare has no instance for its
- * id, so teak-api starts it again.
+ * id, so the backend starts it again.
  */
 export const WORKFLOW_INSTANCE_MISSING = "instance_missing";

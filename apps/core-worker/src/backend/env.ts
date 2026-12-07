@@ -52,7 +52,7 @@ export type Env = Omit<
   /** Bearer token for `/internal` routes. Unset, they answer 404. */
   TEAK_API_ADMIN_TOKEN?: string;
   /**
-   * The files Worker's origin and signing secret, which sign file links in
+   * The file origin and signing secret, which sign file links in
    * answers (src/reads/cards/fileUrls.ts).
    */
   FILES_BASE?: string;
