@@ -188,14 +188,17 @@ export function CardsScreen({
     fetchNextPage,
     hasNextPage: cardsHaveMore,
     isFetchingNextPage: cardsLoadingMore,
-    isPending: cardsPending,
     isPlaceholderData,
-    isSuccess: cardsLoaded,
+    status: cardsStatus,
   } = useInfiniteQuery({
     ...libraryRead,
     select: libraryCards,
     placeholderData: keepSamePage(libraryRead.queryKey),
   });
+  // The last search's cards stand in while this one loads, so they say
+  // nothing about this search's answer: an empty one isn't "Nothing found".
+  const cardsPending = cardsStatus === "pending" || isPlaceholderData;
+  const cardsLoaded = cardsStatus === "success" && !isPlaceholderData;
   const semanticSearch = useSemanticSearch({
     ...queryArgs,
     enabled: !(isFolderView && !folder),

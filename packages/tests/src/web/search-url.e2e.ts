@@ -124,3 +124,80 @@ test("the URL holds the library's search: deep links, chips, sort, Back and Forw
   await expect.poll(() => paramOf(browser.url(), "tag")).toBe(TAG);
   await expect(card(NEWER)).toBeHidden();
 });
+
+// While a new search loads, the last answer stands in for it. When that
+// answer was empty, the page waits for the new one instead of saying the
+// new words found nothing.
+test("a search after one that found nothing waits for its own answer", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const content = "Urlstate plover waits";
+  library.ids.push(
+    await library.client.mutation(api.cards.createCard, {
+      content,
+      type: "text",
+    })
+  );
+  await library.waitForProcessing(library.ids);
+
+  const search = screen.getByRole("combobox");
+  await gotoApp(browser, "/");
+  await search.fill("zzqx-nothing");
+  await expect(screen.getByText("Nothing found", { exact: false })).toBeVisible(
+    { timeout: 30_000 }
+  );
+
+  // From here every other read answers at once with no cards, so the stand-in
+  // is always an empty answer, and the read for the new words waits until
+  // the test lets it go.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await browser.route("**/v1/cards/library?**", async (route) => {
+    const { headers, method, postData, url } = route.request;
+    if (url.includes("plover")) {
+      await held;
+      await route.continue();
+      return;
+    }
+    const response = await fetch(url, { body: postData, headers, method });
+    const answer = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({
+      status: response.status,
+      json: {
+        ...answer,
+        items: [],
+        pageInfo: { hasMore: false, nextCursor: null },
+      } as never,
+    });
+  });
+  // The search by meaning answering is when an empty stand-in would show.
+  let meaningFor = "";
+  await browser.route("**/v1/cards/library/meaning", async (route) => {
+    const response = await fetch(route.request.url, {
+      body: route.request.postData,
+      headers: route.request.headers,
+      method: route.request.method,
+    });
+    await route.fulfill({
+      status: response.status,
+      json: (await response.json()) as never,
+    });
+    meaningFor = route.request.postData ?? "";
+  });
+
+  await search.fill("urlstate plover");
+  await expect.poll(() => meaningFor, { timeout: 30_000 }).toContain("plover");
+  await expect(screen.getByRole("status", "Loading cards")).toBeVisible();
+  await expect(
+    screen.getByText("Nothing found for", { exact: false })
+  ).toBeHidden();
+
+  release();
+  await expect(
+    screen.getByRole("button", `: ${content}`, { exact: false })
+  ).toBeVisible({ timeout: 30_000 });
+});
