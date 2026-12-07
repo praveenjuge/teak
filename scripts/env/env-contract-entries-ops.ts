@@ -691,6 +691,16 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: "Set by the auth-runtime Playwright config: its specs route every request to fixtures and need no local stack.",
   }),
+  spec("E2E_SHARD", {
+    owners: ["teak-repo"],
+    targets: ["e2e"],
+    profiles: ["e2e"],
+    secret: false,
+    validation: "string",
+    providers: ["workflow", "shell"],
+    required: false,
+    note: "Optional `<index>/<total>`, such as 2/4: e2e.config.ts runs only that shard of the Chromium spec files, split by measured time (packages/tests/src/config/shards.ts). The E2E workflow sets it per matrix job.",
+  }),
   spec("TEAK_DEV_CONTAINERS", {
     owners: ["teak-repo"],
     targets: ["repo"],
