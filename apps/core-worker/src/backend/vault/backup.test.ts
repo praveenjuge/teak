@@ -1,8 +1,8 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { dueVaultSweeps } from "../background/sweeps";
-import { encodeDocument, type StoredDocument } from "../copy/codec";
-import { codecFor, copySpec } from "../copy/tables";
+import { encodeDocument, type StoredDocument } from "../documents/codec";
+import { codecFor, documentTable } from "../documents/tables";
 import { fakeBucket } from "../test/bucket";
 import { putVaultRows, wakeVault } from "../test/storage";
 import { doc } from "../test/vaultScenario";
@@ -15,7 +15,7 @@ import type { UserVault } from "./userVault";
 const OWNER = "teak_backup_owner";
 
 const put = (db: Database, table: string, documents: StoredDocument[]) => {
-  const spec = copySpec(table);
+  const spec = documentTable(table);
   if (!spec) {
     throw new Error(`not a copied table: ${table}`);
   }
@@ -225,6 +225,115 @@ describe("vault backups", () => {
       applied: true,
       embeddings: { reembed: 1, vectorsToDelete: 0 },
     });
+  });
+
+  test("a restore counts cards again, and takes a backup from before one count row", async () => {
+    const { bucket, db, first, objects, vault } = await setUp();
+    const folder = doc("folders", {
+      createdAt: 1,
+      kind: "manual",
+      name: "Reading",
+      nameKey: "reading",
+      updatedAt: 1,
+      userId: OWNER,
+    });
+    put(db, "folders", [folder]);
+    put(db, "folderCards", [
+      doc("folderCards", {
+        addedAt: 1,
+        cardCreatedAt: 1,
+        cardId: first._id,
+        cardSavedAt: 1,
+        folderId: folder._id,
+        type: "text",
+        userId: OWNER,
+      }),
+    ]);
+    const { key } = await backUp(vault);
+
+    // Rewrite it as a vault before migration 0006 wrote it: the counts spread
+    // over shards, and the tables since dropped.
+    const lines = new TextDecoder()
+      .decode(Bun.gunzipSync(objects.get(key)?.bytes ?? new Uint8Array()))
+      .split("\n")
+      .filter(Boolean);
+    const end = JSON.parse(lines.pop() ?? "{}") as {
+      rows: Record<string, number>;
+    };
+    const old = [
+      {
+        t: "folder_card_counts",
+        c: ["id", "creation_time", "folder_id", "user_id", "shard", "count"],
+      },
+      ["k1", 1, folder._id, OWNER, 0, 5],
+      ["k2", 1, folder._id, OWNER, 3, -2],
+      {
+        t: "user_card_usage",
+        c: [
+          "id",
+          "creation_time",
+          "user_id",
+          "active_card_count",
+          "is_saturated",
+          "updated_at",
+        ],
+      },
+      ["u1", 1, OWNER, 40, 0, 1],
+      {
+        t: "user_card_usage_shards",
+        c: [
+          "id",
+          "creation_time",
+          "user_id",
+          "shard",
+          "active_card_count",
+          "updated_at",
+        ],
+      },
+      ["s1", 1, OWNER, 0, 40, 1],
+      { t: "vault_tasks", c: ["id", "run_at"] },
+      ["t1", 1],
+    ];
+    const rows = {
+      ...end.rows,
+      folder_card_counts: 2,
+      user_card_usage: 1,
+      user_card_usage_shards: 1,
+      vault_tasks: 1,
+    };
+    // The backup's own count tables go, for the old ones.
+    let dropping = false;
+    const kept = lines.filter((line, index) => {
+      const value = JSON.parse(line) as { t?: string } | unknown[];
+      if (index > 0 && !Array.isArray(value)) {
+        dropping =
+          value.t === "folder_card_counts" || value.t === "user_card_usage";
+      }
+      return !dropping;
+    });
+    const rewritten = `${[
+      ...kept,
+      ...old.map((value) => JSON.stringify(value)),
+      JSON.stringify({ end: true, rows }),
+    ].join("\n")}\n`;
+    await bucket.put(key, Bun.gzipSync(new TextEncoder().encode(rewritten)));
+
+    db.run("DELETE FROM folder_card_counts");
+    db.run("DELETE FROM user_card_usage");
+    const restored = await vault.restoreFromBackup(OWNER, key);
+    if ("refused" in restored) {
+      throw new Error(restored.refused);
+    }
+    expect(restored.skippedTables.sort()).toEqual([
+      "user_card_usage_shards",
+      "vault_tasks",
+    ]);
+    expect(
+      db.query("SELECT folder_id, count FROM folder_card_counts").all()
+    ).toEqual([{ folder_id: folder._id, count: 1 }]);
+    expect(
+      db.query("SELECT active_card_count FROM user_card_usage").all()
+    ).toEqual([{ active_card_count: 2 }]);
   });
 
   test("two backups in the same millisecond get their own keys", () => {

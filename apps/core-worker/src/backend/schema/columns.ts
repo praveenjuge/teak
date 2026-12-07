@@ -1,7 +1,7 @@
 import { integer, real, text } from "drizzle-orm/sqlite-core";
 
 // Column builders for tables that hold documents. Each table's TypeScript
-// keys are the document's field names, so the codec (src/copy/codec.ts)
+// keys are the document's field names, so the codec (src/backend/documents/codec.ts)
 // turns a document into a row and back from the schema alone:
 //
 // - `id` and `creationTime` are the document's `_id` and `_creationTime`.

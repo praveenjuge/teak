@@ -36,7 +36,7 @@ import {
 import { fileUploadSessions } from "../../vault/schema";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { authorizeCardSave } from "../cards/createCard";
-import { ensureCardUsageShards } from "../cards/usage";
+import { assertCardCapacity } from "../cards/usage";
 import { errorCode, refuse, type WriteContext } from "../context";
 import {
   queueCardOutcome,
@@ -191,7 +191,7 @@ export const createUploadedCard = (
   args: UploadedCardArgs
 ): string => {
   const { hasPremium } = authorizeCardSave(ctx);
-  ensureCardUsageShards(ctx, hasPremium);
+  assertCardCapacity(ctx, hasPremium);
   if (!args.fileKey.startsWith(userPrefix(ctx.env, ctx.teakUserId))) {
     throw refuse(
       "INVALID_STORAGE_KEY",

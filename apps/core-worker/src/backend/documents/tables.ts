@@ -9,41 +9,28 @@ import { type TableCodec, tableCodec } from "./codec";
  */
 type TableName = string;
 
-// Where each table of a user's documents lives in the backend, and why.
-// src/test/tableShapes.json holds each table's document shape, and
-// `tables.test.ts` checks every mapped table against it. The shapes it holds
-// that aren't mapped here are of tables the backend doesn't keep
-// (`apiKeyAuthCache`, `appApiSessions`, `devPushLeases`,
-// `operationalRetentionStates`, `sweepCursors`) and of `workflowDispatches`,
-// the vault's own outbox (src/vault/schema/local.ts).
+// Where each table of a user's documents lives, a vault or D1, and why, and
+// the codec that stores its rows (`codecFor`). test/tableShapes.json holds
+// each table's document shape, and `tables.test.ts` checks every one here
+// against it.
 
-/** Which of a user's rows in a D1 table are theirs. */
-export interface GlobalScope {
-  /** A WHERE clause with one `?`, the Teak user ID. */
-  where: string;
-}
-
-interface CopySpecBase {
+interface DocumentTableBase {
   name: TableName;
   table: SQLiteTable;
   why: string;
 }
 
-export type CopySpec = CopySpecBase &
+export type DocumentTable = DocumentTableBase &
   (
-    | { home: "vault"; nullable?: undefined; scope?: undefined }
-    | { home: "global"; nullable?: readonly string[]; scope: GlobalScope }
+    | { home: "vault"; nullable?: undefined }
+    | { home: "global"; nullable?: readonly string[] }
   );
-
-const byUser = (column = "user_id"): GlobalScope => ({
-  where: `"${column}" = ?`,
-});
 
 const inVault = (
   name: TableName,
   table: SQLiteTable,
   why: string
-): CopySpec => ({
+): DocumentTable => ({
   name,
   home: "vault",
   table,
@@ -54,14 +41,12 @@ const inGlobal = (
   name: TableName,
   table: SQLiteTable,
   why: string,
-  scope: GlobalScope,
   nullable?: readonly string[]
-): CopySpec => ({
+): DocumentTable => ({
   name,
   home: "global",
   table,
   why,
-  scope,
   ...(nullable ? { nullable } : {}),
 });
 
@@ -73,56 +58,46 @@ const PER_USER_SWEPT =
  * Every table of a user's documents, a parent before its children (billing's
  * subscriptions follow its customers).
  */
-export const COPY_SPECS: readonly CopySpec[] = [
+export const DOCUMENT_TABLES: readonly DocumentTable[] = [
   inGlobal(
     "users",
     global.users,
-    "Sign-in maps a WorkOS user to a Teak user ID before any vault is known, and email lookups span users.",
-    byUser("teak_user_id")
+    "Sign-in maps a WorkOS user to a Teak user ID before any vault is known, and email lookups span users."
   ),
   inGlobal(
     "workosConsents",
     global.workosConsents,
-    "WorkOS events name a consent or a WorkOS user, not a Teak user.",
-    byUser()
+    "WorkOS events name a consent or a WorkOS user, not a Teak user."
   ),
   inGlobal(
     "apiIdempotencyKeys",
     global.apiIdempotencyKeys,
-    "Checked at the API edge before the vault opens, and swept across users by expiry.",
-    byUser()
+    "Checked at the API edge before the vault opens, and swept across users by expiry."
   ),
   inGlobal(
     "accountDeletionStates",
     global.accountDeletionStates,
-    "Deletion runs outlive the vault they empty, and a sweep resumes stalled ones across users.",
-    byUser()
+    "Deletion runs outlive the vault they empty, and a sweep resumes stalled ones across users."
   ),
   inGlobal(
     "accountStorageObjects",
     global.accountStorageObjects,
-    "The R2 ledger: the Core Worker asks who owns a key, not what a user owns.",
-    byUser()
+    "The R2 ledger: the Core Worker asks who owns a key, not what a user owns."
   ),
   inGlobal(
     "inboundEmailSettings",
     global.inboundEmailSettings,
-    "Save by email checks a sender is turned on before it opens their vault.",
-    byUser()
+    "Save by email checks a sender is turned on before it opens their vault."
   ),
   inGlobal(
     "polar:customers",
     global.billingCustomers,
-    "Polar webhooks name a customer, not a Teak user.",
-    byUser()
+    "Polar webhooks name a customer, not a Teak user."
   ),
   inGlobal(
     "polar:subscriptions",
     global.billingSubscriptions,
     "Polar webhooks name a subscription or customer, not a Teak user.",
-    {
-      where: `"customer_id" IN (SELECT "id" FROM "billing_customers" WHERE "user_id" = ?)`,
-    },
     [
       "modifiedAt",
       "amount",
@@ -138,14 +113,12 @@ export const COPY_SPECS: readonly CopySpec[] = [
     "polar:products",
     global.billingProducts,
     "Polar's catalog, not anyone's rows; Polar's product webhooks keep it.",
-    { where: "? IS NOT NULL" },
     ["modifiedAt", "description"]
   ),
   inGlobal(
     "apiKeys:apiKeys",
     global.apiKeys,
-    "`/v1` finds a key by its lookup prefix before it knows the owner, so its vault.",
-    byUser("owner_id")
+    "`/v1` finds a key by its lookup prefix before it knows the owner, so its vault."
   ),
   inVault("cards", vault.cards, PER_USER),
   inVault(
@@ -178,7 +151,7 @@ export const COPY_SPECS: readonly CopySpec[] = [
   inVault(
     "folderCardCounts",
     vault.folderCardCounts,
-    "One folder's count shards; read through the user's folders."
+    "One folder's card count; read through the user's folders."
   ),
   inVault("folderCards", vault.folderCards, PER_USER),
   inVault("folderRuleApplications", vault.folderRuleApplications, PER_USER),
@@ -190,7 +163,6 @@ export const COPY_SPECS: readonly CopySpec[] = [
   inVault("tagSummaryRefreshes", vault.tagSummaryRefreshes, PER_USER),
   inVault("tagOperations", vault.tagOperations, PER_USER),
   inVault("userCardUsage", vault.userCardUsage, PER_USER),
-  inVault("userCardUsageShards", vault.userCardUsageShards, PER_USER),
   inVault("userPreferences", vault.userPreferences, PER_USER),
   inVault("vaultSetups", vault.vaultSetups, PER_USER),
   inVault("semanticSearchResults", vault.semanticSearchResults, PER_USER_SWEPT),
@@ -208,14 +180,14 @@ export const COPY_SPECS: readonly CopySpec[] = [
 ];
 
 const codecs = new Map<string, TableCodec>(
-  COPY_SPECS.map((spec) => [
+  DOCUMENT_TABLES.map((spec) => [
     spec.name,
     tableCodec(spec.table, { nullable: spec.nullable }),
   ])
 );
 
 /** The codec for a mapped table's rows. */
-export const codecFor = (spec: CopySpec): TableCodec => {
+export const codecFor = (spec: DocumentTable): TableCodec => {
   const codec = codecs.get(spec.name);
   if (!codec) {
     throw new Error(`no codec for ${spec.name}`);
@@ -224,5 +196,5 @@ export const codecFor = (spec: CopySpec): TableCodec => {
 };
 
 /** The spec for a table name, if the map has it. */
-export const copySpec = (name: string): CopySpec | undefined =>
-  COPY_SPECS.find((spec) => spec.name === name);
+export const documentTable = (name: string): DocumentTable | undefined =>
+  DOCUMENT_TABLES.find((spec) => spec.name === name);

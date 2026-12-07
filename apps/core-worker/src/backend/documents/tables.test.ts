@@ -6,19 +6,24 @@ import {
   encodeDocument,
   type TableCodec,
 } from "./codec";
-import { COPY_SPECS, codecFor } from "./tables";
+import { codecFor, DOCUMENT_TABLES } from "./tables";
 
 // Every field of a stored table has a column that gives it back unchanged.
 
 const shaped = new Set(shapedTables);
-const fromSchema = COPY_SPECS.filter((spec) => shaped.has(spec.name));
+const fromSchema = DOCUMENT_TABLES.filter((spec) => shaped.has(spec.name));
 
 const fieldsOf = (codec: TableCodec) =>
   codec.columns.map((column) => column.field).sort();
 
 describe("the table map", () => {
+  test("holds a shape only for a table it maps", () => {
+    const mapped = new Set(DOCUMENT_TABLES.map((spec) => spec.name));
+    expect(shapedTables.filter((table) => !mapped.has(table))).toEqual([]);
+  });
+
   test("puts one table in each SQL table", () => {
-    const sqlTables = COPY_SPECS.map((spec) => codecFor(spec).name);
+    const sqlTables = DOCUMENT_TABLES.map((spec) => codecFor(spec).name);
     expect(new Set(sqlTables).size).toBe(sqlTables.length);
   });
 

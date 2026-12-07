@@ -114,14 +114,7 @@ beforeAll(async () => {
     doc("folderCardCounts", {
       folderId: reading._id,
       userId: TEAK_USER,
-      shard: 0,
-      count: 4,
-    }),
-    doc("folderCardCounts", {
-      folderId: reading._id,
-      userId: TEAK_USER,
-      shard: 2,
-      count: -1,
+      count: 3,
     }),
   ]);
   await world.put("cards", [citrus, linked, archived, trashed, theirs]);

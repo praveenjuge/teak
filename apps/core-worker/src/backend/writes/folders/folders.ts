@@ -50,8 +50,6 @@ export const FOLDER_DELETE_BATCH_SIZE = 50;
 export const FOLDER_DELETE_UNDO_MS = 10_000;
 /** The task that detaches a deleted folder's cards. */
 export const DELETE_FOLDER_TASK = "folders.deleteFolderBatch";
-/** `FOLDER_CARD_COUNT_SHARDS + 1`: the base count and the card shards. */
-const FOLDER_CARD_COUNT_ROWS = 5;
 
 const assertValidName = (name: string) => {
   const reason = explainInvalidFolderName(name);
@@ -89,7 +87,7 @@ const assertFolderLimit = (ctx: WriteContext) => {
   }
 };
 
-/** `insertFolder`: the folder and its base card count. */
+/** `insertFolder`: the folder and its card count. */
 export const insertFolder = (
   ctx: WriteContext,
   name: string,
@@ -110,7 +108,6 @@ export const insertFolder = (
   ctx.docs.insert(folderCardCounts, {
     folderId,
     userId: ctx.teakUserId,
-    shard: 0,
     count: 0,
   });
   return folderId;
@@ -288,19 +285,12 @@ export const restoreFolder = (
   return folderSummary(ctx, { ...folder, deletingAt: undefined });
 };
 
-/** `deleteFolderCardCounts`. */
-const deleteFolderCardCounts = (ctx: WriteContext, folderId: string) => {
-  for (const row of ctx.docs.decode<Doc<"folderCardCounts">>(
-    folderCardCounts,
-    ctx.docs
-      .select(folderCardCounts)
-      .where(eq(folderCardCounts.folderId, folderId))
-      .orderBy(asc(folderCardCounts.shard), asc(folderCardCounts.creationTime))
-      .limit(FOLDER_CARD_COUNT_ROWS)
-      .values()
-  )) {
-    ctx.docs.delete(folderCardCounts, row._id);
-  }
+/** Deletes the folder's card count. */
+const deleteFolderCardCount = (ctx: WriteContext, folderId: string) => {
+  ctx.vault
+    .delete(folderCardCounts)
+    .where(eq(folderCardCounts.folderId, folderId))
+    .run();
 };
 
 /**
@@ -350,6 +340,6 @@ export const deleteFolderBatch = (
     ctx.schedule(() => deleteFolderBatch(ctx, folderId, deletingAt));
     return;
   }
-  deleteFolderCardCounts(ctx, folderId);
+  deleteFolderCardCount(ctx, folderId);
   ctx.docs.delete(folders, folderId);
 };

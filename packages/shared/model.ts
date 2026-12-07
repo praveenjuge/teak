@@ -34,7 +34,6 @@ export type TableName =
   | "tagSummaryRefreshes"
   | "tagOperations"
   | "userCardUsage"
-  | "userCardUsageShards"
   | "accountStorageObjects"
   | "cardSearchDocuments"
   | "cardTextContents"
@@ -680,7 +679,6 @@ export interface Tables {
     _id: Id<"folderCardCounts">;
     _creationTime: number;
     userId: string;
-    shard: number;
     folderId: Id<"folders">;
     count: number;
   };
@@ -1040,20 +1038,8 @@ export interface Tables {
   userCardUsage: {
     _id: Id<"userCardUsage">;
     _creationTime: number;
-    isCountExact?: boolean | undefined;
-    shardVersion?: number | undefined;
-    shardedAt?: number | undefined;
     userId: string;
     updatedAt: number;
-    activeCardCount: number;
-    isSaturated: boolean;
-  };
-  userCardUsageShards: {
-    _id: Id<"userCardUsageShards">;
-    _creationTime: number;
-    userId: string;
-    updatedAt: number;
-    shard: number;
     activeCardCount: number;
   };
   userPreferences: {
@@ -1072,7 +1058,6 @@ export interface Tables {
     name?: string | undefined;
     deletionStartedAt?: number | undefined;
     deletedAt?: number | undefined;
-    movedToCloudflareAt?: number | undefined;
     teakUserId: string;
     email: string;
     emailVerified: boolean;

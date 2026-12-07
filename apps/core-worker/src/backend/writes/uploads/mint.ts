@@ -3,11 +3,7 @@ import {
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
-import {
-  CARD_ERROR_CODES,
-  CARD_ERROR_MESSAGES,
-  FREE_TIER_LIMIT,
-} from "@teak/shared/constants";
+import { CARD_ERROR_CODES, CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import {
   FileFormatValidationError,
   fileUploadErrorCode,
@@ -18,12 +14,10 @@ import {
   MarkdownContentError,
   validateMarkdownByteLength,
 } from "@teak/shared/markdown";
-import { isNull } from "drizzle-orm";
 import type { BackgroundContext } from "../../background/context";
 import { type CoreEnv, signedUploadUrl } from "../../background/core";
 import { registerOwnedObject } from "../../background/processing/ownership";
-import { cardUsageSnapshot } from "../../reads/account/profile";
-import { cards } from "../../vault/schema";
+import { readFreeCardAllowance } from "../../reads/account/profile";
 import { appError, refuse, type WriteContext } from "../context";
 
 // A signed URL a client (or the Core Worker, for an email's attachment) PUTs
@@ -73,19 +67,7 @@ export const ensureCardQuotaAvailable = (ctx: WriteContext): void => {
   if (ctx.account.hasPremium) {
     return;
   }
-  const usage = cardUsageSnapshot(ctx);
-  if (!usage) {
-    return;
-  }
-  const isAtLimit = usage.isCountExact
-    ? usage.activeCardCount >= FREE_TIER_LIMIT
-    : ctx.vault
-        .select({ id: cards.id })
-        .from(cards)
-        .where(isNull(cards.isDeleted))
-        .limit(FREE_TIER_LIMIT)
-        .all().length >= FREE_TIER_LIMIT;
-  if (usage.isSaturated || isAtLimit) {
+  if (!readFreeCardAllowance(ctx).canCreateCard) {
     throw appError({
       code: CARD_ERROR_CODES.CARD_LIMIT_REACHED,
       message: CARD_ERROR_MESSAGES.CARD_LIMIT_REACHED,

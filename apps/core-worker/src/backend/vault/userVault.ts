@@ -40,7 +40,6 @@ import { spendLimit } from "../writes/rateLimits";
 import { runWrite, type WriteStores } from "../writes/run";
 import { serveWrite, type WriteCall } from "../writes/serve";
 import { VaultDocs } from "../writes/store";
-import { moveLegacyTasks, nextLegacyTaskAt } from "../writes/tasks";
 import {
   BACKUP_FORMAT,
   BACKUP_TASK,
@@ -522,8 +521,7 @@ export class UserVault extends DurableObject<Env> {
 
   /**
    * Runs the background jobs (src/background/alarm.ts): the outbox flush,
-   * which runs due vault tasks too, and the rest. Tasks still in the old
-   * `vault_tasks` table move into the outbox first.
+   * which runs due vault tasks too, and the rest.
    */
   async alarm(): Promise<void> {
     const owner = this.owner();
@@ -531,7 +529,6 @@ export class UserVault extends DurableObject<Env> {
       return;
     }
     const bg = backgroundContext(this.writeStores(), this.env, owner);
-    await bg.write(moveLegacyTasks);
     await runAlarmJobs(bg);
     let deletionAt: number | null = null;
     if (this.deleting()) {
@@ -591,9 +588,7 @@ export class UserVault extends DurableObject<Env> {
           vault: stores.vault,
         })
       : null;
-    const due = [nextLegacyTaskAt(stores), deleting, jobs].filter(
-      (at): at is number => at !== null
-    );
+    const due = [deleting, jobs].filter((at): at is number => at !== null);
     if (!due.length) {
       return;
     }
@@ -603,30 +598,6 @@ export class UserVault extends DurableObject<Env> {
     if (current === null || current > next) {
       await this.ctx.storage.setAlarm(next);
     }
-  }
-
-  /**
-   * Temporary (Dec 7 2026), for the `vault_tasks` drop: how many rows the
-   * old table still holds and, with `drain`, how many moved to the outbox.
-   */
-  async legacyVaultTasks(
-    drain: boolean
-  ): Promise<{ count: number; moved: number; owner: boolean }> {
-    const count = () =>
-      this.ctx.storage.sql
-        .exec<{ n: number }>("SELECT count(*) AS n FROM vault_tasks")
-        .one().n;
-    const found = count();
-    const owner = this.owner();
-    let moved = 0;
-    if (drain && owner && found > 0) {
-      const bg = backgroundContext(this.writeStores(), this.env, owner);
-      while (count() > 0) {
-        moved += await bg.write(moveLegacyTasks);
-      }
-      await this.armAlarm();
-    }
-    return { count: found, moved, owner: owner !== undefined };
   }
 
   /** How many migrations this vault has applied. */

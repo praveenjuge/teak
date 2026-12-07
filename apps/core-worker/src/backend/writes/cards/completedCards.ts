@@ -10,7 +10,7 @@ import { storeCardTranscript } from "../../background/processing/textContents";
 import type { WriteContext } from "../context";
 import { queueCardProcessing } from "../outbox";
 import { insertCard, type NewCard } from "./cardWrites";
-import { ensureCardUsageShards } from "./usage";
+import { assertCardCapacity } from "./usage";
 
 // `insertCompletedCards`: finished cards,
 // shown complete at once, for a new account's getting-started set
@@ -54,7 +54,7 @@ export const insertCompletedCards = (
   /** Count the cards as on Pro, past the free plan's cap. */
   options: { hasPremium?: boolean } = {}
 ): { documents: string[]; ids: string[] } => {
-  ensureCardUsageShards(ctx, options.hasPremium ?? ctx.account.hasPremium);
+  assertCardCapacity(ctx, options.hasPremium ?? ctx.account.hasPremium);
   const processingStatus = completedProcessingStatus(ctx.now);
   const ids: string[] = [];
   const documents: string[] = [];

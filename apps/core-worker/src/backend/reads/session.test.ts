@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/d1";
-import { encodeDocument } from "../copy/codec";
-import { codecFor, copySpec } from "../copy/tables";
+import { encodeDocument } from "../documents/codec";
+import { codecFor, documentTable } from "../documents/tables";
 import * as globalSchema from "../global/schema";
 import { fakeD1, migratedGlobalDb } from "../test/storage";
 import { doc, TEAK_USER } from "../test/vaultScenario";
@@ -14,7 +14,7 @@ const WORKOS_USER = "user_01OWNERCHECK";
 
 const resolveWith = (rows: Record<string, unknown>[], emailVerified = true) => {
   const sqlite = migratedGlobalDb();
-  const spec = copySpec("users");
+  const spec = documentTable("users");
   if (!spec) {
     throw new Error("users isn't copied");
   }

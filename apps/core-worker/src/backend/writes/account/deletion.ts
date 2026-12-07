@@ -5,7 +5,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { edgeIdentityKeyForToken } from "../../../edge/edgeIdentity";
 import { requirePolarApi } from "../../billing/polar";
-import { COPY_SPECS } from "../../copy/tables";
+import { DOCUMENT_TABLES } from "../../documents/tables";
 import { listKeysByStatus, revokeKey } from "../../global/apiKeys";
 import {
   accountDeletionStates,
@@ -327,7 +327,7 @@ const deleteStoredRows = (ctx: WriteContext): boolean => {
 
 /** Every vault table that holds the account's documents, and its rate limits. */
 const VAULT_DATA_TABLES = [
-  ...COPY_SPECS.filter((spec) => spec.home === "vault").map(
+  ...DOCUMENT_TABLES.filter((spec) => spec.home === "vault").map(
     (spec) => spec.table
   ),
   rateLimits,

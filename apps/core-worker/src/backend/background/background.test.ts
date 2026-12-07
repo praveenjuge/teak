@@ -24,7 +24,6 @@ import {
   queueVaultTask,
 } from "../writes/outbox";
 import { VaultDocs } from "../writes/store";
-import { moveLegacyTasks } from "../writes/tasks";
 import { nextAlarmJobAt } from "./alarm";
 import { type BackgroundEnv, backgroundContext } from "./context";
 import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
@@ -233,19 +232,13 @@ describe("outbox dispatcher", () => {
 });
 
 describe("vault tasks", () => {
-  test("moves a task left in vault_tasks into the outbox, then runs it once when due", async () => {
+  test("runs a queued task once, when it is due", async () => {
     const runAt = now + 60_000;
-    world.writeStores.vault
-      .insert(vault.vaultTasks)
-      .values({
-        args: { folderId: "missing" },
-        createdAt: now,
-        name: "folders.deleteFolderBatch",
-        runAt,
-      })
-      .run();
-    expect(await bg().write(moveLegacyTasks)).toBe(1);
-    expect(documents(world, vault.vaultTasks)).toEqual([]);
+    await bg().write((ctx) => {
+      queueVaultTask(ctx, runAt - ctx.now, "folders.deleteFolderBatch", {
+        folderId: "missing",
+      });
+    });
     expect(outbox()).toMatchObject([
       {
         kind: "vaultTask",

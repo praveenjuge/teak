@@ -99,8 +99,6 @@ describe("POST /v1/cards/bulk", () => {
       doc("userCardUsage", {
         userId: TEAK_USER,
         activeCardCount: FREE_TIER_LIMIT - 1,
-        isCountExact: true,
-        isSaturated: false,
         updatedAt: 1,
       }),
     ]);

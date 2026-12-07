@@ -1,14 +1,8 @@
-import {
-  index,
-  integer,
-  real,
-  sqliteTable,
-  text,
-} from "drizzle-orm/sqlite-core";
+import { index, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { flag, json, systemFields, whole } from "../../schema/columns";
 
 // Tables the backend keeps for its own upkeep, outside the table map in
-// src/copy/tables.ts.
+// src/backend/documents/tables.ts.
 
 /**
  * The vault's workflow dispatch outbox: work a write starts outside the
@@ -58,24 +52,4 @@ export const rateLimits = sqliteTable(
     ts: real("ts").notNull(),
   },
   (t) => [index("rate_limits_name_key").on(t.name, t.key)]
-);
-
-/**
- * Work a write leaves for later inside the vault, such as a deleted
- * folder's cleanup once its Undo window closes. The vault's alarm runs each
- * task when it is due, in a write of its own (src/writes/tasks.ts). Nothing
- * here leaves the vault.
- */
-export const vaultTasks = sqliteTable(
-  "vault_tasks",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    /** The task's name in `VAULT_TASKS`. */
-    name: text("name").notNull(),
-    /** Its arguments, as JSON. */
-    args: text("args", { mode: "json" }).notNull(),
-    runAt: integer("run_at").notNull(),
-    createdAt: integer("created_at").notNull(),
-  },
-  (t) => [index("vault_tasks_run_at").on(t.runAt)]
 );

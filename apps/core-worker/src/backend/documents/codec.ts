@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { getTableColumns } from "drizzle-orm";
 import { getTableConfig, type SQLiteTable } from "drizzle-orm/sqlite-core";
 
@@ -105,29 +104,6 @@ export const canonicalJson = (value: unknown): string =>
       : inner
   );
 
-const sha256 = (text: string) =>
-  createHash("sha256").update(text, "utf8").digest("hex");
-
-/** One document's hash: SHA-256 of its canonical JSON. */
-export const documentHash = (document: StoredDocument) =>
-  sha256(canonicalJson(document));
-
-export interface Digest {
-  count: number;
-  /** SHA-256 over each document's ID and hash, in ID order. */
-  hash: string;
-}
-
-/** A table's digest from its documents' IDs and hashes, in any order. */
-export const tableDigest = (entries: [id: string, hash: string][]): Digest => {
-  const sorted = [...entries].sort(([a], [b]) => (a < b ? -1 : Number(a > b)));
-  const hasher = createHash("sha256");
-  for (const [id, hash] of sorted) {
-    hasher.update(`${id} ${hash}\n`, "utf8");
-  }
-  return { count: sorted.length, hash: hasher.digest("hex") };
-};
-
 const encodeValue = (column: Column, value: unknown): SqlValue => {
   if (value === null && column.nullIsValue) {
     return null;
@@ -218,7 +194,7 @@ export const decodeRow = (codec: TableCodec, row: Row): StoredDocument => {
   return document;
 };
 
-/** A document's ID, which every copied table's rows have. */
+/** A document's ID, which every mapped table's rows have. */
 export const documentId = (codec: TableCodec, document: StoredDocument) => {
   const field = codec.columns.find((column) => column.column === codec.key);
   const id = field ? document[field.field] : undefined;

@@ -111,8 +111,6 @@ describe("auth", () => {
       doc("userCardUsage", {
         userId: TEAK_USER,
         activeCardCount: 200,
-        isCountExact: true,
-        isSaturated: true,
         updatedAt: 1,
       }),
     ]);

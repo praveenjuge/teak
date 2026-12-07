@@ -14,7 +14,7 @@ import type { JWTPayload } from "jose";
 import { z } from "zod";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
-import { accounts, users } from "../global/schema";
+import { users } from "../global/schema";
 import {
   appAnswer,
   appFailure,
@@ -166,27 +166,16 @@ const linkWorkosUser = async (
   if (collision) {
     throw new Error("Permanent Teak owner collision");
   }
-  // The owner and its routing row land together: an account born here is
-  // the backend's from its first request.
-  await db.batch([
-    db.insert(users).values({
-      id,
-      creationTime: args.now,
-      teakUserId,
-      identityOrigin: "workos",
-      email,
-      emailVerified: true,
-      workosUserId: args.workosUserId,
-      ...(args.name ? { name: args.name } : {}),
-    }),
-    db.insert(accounts).values({
-      teakUserId,
-      workosUserId: args.workosUserId,
-      backend: "cloudflare",
-      createdAt: args.now,
-      updatedAt: args.now,
-    }),
-  ]);
+  await db.insert(users).values({
+    id,
+    creationTime: args.now,
+    teakUserId,
+    identityOrigin: "workos",
+    email,
+    emailVerified: true,
+    workosUserId: args.workosUserId,
+    ...(args.name ? { name: args.name } : {}),
+  });
   return { status: "linked", created: true, teakUserId };
 };
 

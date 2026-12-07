@@ -3,7 +3,7 @@ import shapes from "./tableShapes.json";
 // Documents built from each table's shape, so a test covers every field of
 // every table without restating them. `tableShapes.json` is every stored
 // table's document shape, frozen: a field the backend adds goes into it too,
-// or the table tests (src/copy/tables.test.ts) fail.
+// or the table tests (src/backend/documents/tables.test.ts) fail.
 
 interface Validator {
   element?: Validator;

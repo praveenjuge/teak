@@ -1,4 +1,4 @@
-import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { flag, json, systemFields, whole } from "../../schema/columns";
 
 // Folders, tags, counts, settings and search caches: the rest of a library.
@@ -61,17 +61,19 @@ export const folderCards = sqliteTable(
   ]
 );
 
-/** `folderCardCounts`: a folder's card count, in shards. */
+/**
+ * `folderCardCounts`: how many of a folder's cards are out of Archive and
+ * Trash, one row per folder.
+ */
 export const folderCardCounts = sqliteTable(
   "folder_card_counts",
   {
     ...systemFields(),
     folderId: text("folder_id").notNull(),
     userId: text("user_id").notNull(),
-    shard: whole("shard").notNull(),
     count: whole("count").notNull(),
   },
-  (t) => [index("folder_card_counts_folder_shard").on(t.folderId, t.shard)]
+  (t) => [uniqueIndex("folder_card_counts_folder").on(t.folderId)]
 );
 
 /** `folderRuleApplications`: what a folder's rules did to a card. */
@@ -201,30 +203,16 @@ export const tagOperations = sqliteTable(
   ]
 );
 
-/** `userCardUsage`: the active card count the free plan limits. */
+/**
+ * `userCardUsage`: how many cards are out of Trash, which the free plan
+ * limits. One row.
+ */
 export const userCardUsage = sqliteTable("user_card_usage", {
   ...systemFields(),
   userId: text("user_id").notNull(),
   activeCardCount: whole("active_card_count").notNull(),
-  isCountExact: flag("is_count_exact"),
-  isSaturated: flag("is_saturated").notNull(),
-  shardVersion: whole("shard_version"),
-  shardedAt: whole("sharded_at"),
   updatedAt: whole("updated_at").notNull(),
 });
-
-/** `userCardUsageShards`: the same count, in shards. */
-export const userCardUsageShards = sqliteTable(
-  "user_card_usage_shards",
-  {
-    ...systemFields(),
-    userId: text("user_id").notNull(),
-    shard: whole("shard").notNull(),
-    activeCardCount: whole("active_card_count").notNull(),
-    updatedAt: whole("updated_at").notNull(),
-  },
-  (t) => [index("user_card_usage_shards_shard").on(t.shard)]
-);
 
 /** `userPreferences`: display language. */
 export const userPreferences = sqliteTable("user_preferences", {

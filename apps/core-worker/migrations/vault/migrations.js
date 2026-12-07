@@ -3,6 +3,8 @@ import m0001 from "./0001_convex_vault_tables.sql";
 import m0002 from "./0002_card_search_fts.sql";
 import m0003 from "./0003_outbox_and_rate_limits.sql";
 import m0004 from "./0004_vault_tasks.sql";
+import m0005 from "./0005_drop_vault_tasks.sql";
+import m0006 from "./0006_one_count_row.sql";
 import journal from "./meta/_journal.json";
 
 export default {
@@ -13,5 +15,7 @@ export default {
     m0002,
     m0003,
     m0004,
+    m0005,
+    m0006,
   },
 };

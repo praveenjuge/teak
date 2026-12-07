@@ -10,7 +10,7 @@ import { flag, json, systemFields, whole } from "../schema/columns";
 
 // D1 `teak-global`: tables a request reads before it knows whose vault to
 // open, or that a job sweeps across users. Document IDs are opaque text
-// keys. `src/copy/tables.ts` says where each table lives and why.
+// keys. `src/backend/documents/tables.ts` says where each table lives and why.
 
 /** `users`: a Teak user ID and the WorkOS identity behind it. */
 export const users = sqliteTable(
@@ -26,8 +26,6 @@ export const users = sqliteTable(
     name: text("name"),
     deletionStartedAt: whole("deletion_started_at"),
     deletedAt: whole("deleted_at"),
-    // When the account moved to the backend; nothing reads it.
-    movedToCloudflareAt: whole("moved_to_cloudflare_at"),
   },
   (t) => [
     index("users_teak_user_id").on(t.teakUserId),
@@ -285,64 +283,4 @@ export const sweepRuns = sqliteTable(
     finishedAt: whole("finished_at"),
   },
   (table) => [index("sweep_runs_started").on(table.startedAt)]
-);
-
-// The account router: which backend served each account during the move
-// to the backend, and what each move did. Every account is in the backend now.
-// Sign-up still writes an account's row; the move tables are its record.
-
-/**
- * One account's backend: `cloudflare` for every account now (`convex` and
- * `moving` were the states of the move).
- */
-export const accounts = sqliteTable(
-  "accounts",
-  {
-    teakUserId: text("teak_user_id").primaryKey(),
-    workosUserId: text("workos_user_id"),
-    backend: text("backend", {
-      enum: ["convex", "moving", "cloudflare"],
-    }).notNull(),
-    /** The move that holds the account while it is `moving`. */
-    moveId: text("move_id"),
-    createdAt: whole("created_at").notNull(),
-    updatedAt: whole("updated_at").notNull(),
-  },
-  (t) => [
-    uniqueIndex("accounts_workos_user").on(t.workosUserId),
-    index("accounts_backend").on(t.backend),
-  ]
-);
-
-/** One run of the move job for one account. */
-export const accountMoves = sqliteTable(
-  "account_moves",
-  {
-    id: text("id").primaryKey(),
-    teakUserId: text("teak_user_id").notNull(),
-    startedAt: whole("started_at").notNull(),
-    /** Last step finished, so a stuck move can be told from a running one. */
-    heartbeatAt: whole("heartbeat_at").notNull(),
-    finishedAt: whole("finished_at"),
-    /** `running`, then `moved`, `rolled_back` or `failed` (after the commit). */
-    outcome: text("outcome", {
-      enum: ["running", "moved", "rolled_back", "failed"],
-    }).notNull(),
-    error: text("error"),
-  },
-  (t) => [index("account_moves_user_started").on(t.teakUserId, t.startedAt)]
-);
-
-/** Each step a move ran, in order, with what it found. */
-export const accountMoveSteps = sqliteTable(
-  "account_move_steps",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    moveId: text("move_id").notNull(),
-    step: text("step").notNull(),
-    outcome: text("outcome", { enum: ["ok", "failed", "skipped"] }).notNull(),
-    detail: json("detail"),
-    at: whole("at").notNull(),
-  },
-  (t) => [index("account_move_steps_move").on(t.moveId, t.id)]
 );

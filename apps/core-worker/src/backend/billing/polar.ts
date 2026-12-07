@@ -5,9 +5,9 @@ import {
   validateEvent,
   WebhookVerificationError,
 } from "@polar-sh/sdk/webhooks.js";
-import { decodeRow, encodeDocument, type Row } from "../copy/codec";
-import { globalStore } from "../copy/store";
-import { codecFor, copySpec } from "../copy/tables";
+import { decodeRow, encodeDocument, type Row } from "../documents/codec";
+import { globalStore } from "../documents/store";
+import { codecFor, documentTable } from "../documents/tables";
 
 // Polar, as Teak's billing uses it: the API client, and the webhook that
 // mirrors Polar's subscriptions and products into D1 `billing_subscriptions`
@@ -192,7 +192,7 @@ export const upsertPolarRow = async (
   table: PolarTable,
   document: Record<string, unknown>
 ): Promise<void> => {
-  const spec = copySpec(table);
+  const spec = documentTable(table);
   if (spec?.home !== "global") {
     throw new Error(`not a D1 table: ${table}`);
   }
@@ -212,11 +212,7 @@ export const upsertPolarRow = async (
   if ("error" in encoded) {
     throw new Error(`${table}: ${encoded.error}`);
   }
-  const result = await globalStore.write(
-    db,
-    { codec, userId: "", where: spec.scope.where },
-    [encoded.row]
-  );
+  const result = await globalStore.write(db, codec, [encoded.row]);
   const [failed] = result.failed;
   if (failed) {
     throw new Error(`${table}: ${failed.error}`);

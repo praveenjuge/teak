@@ -3,8 +3,13 @@ import {
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
-import { asc, eq, isNull } from "drizzle-orm";
-import { folderCardCounts, folderRuleRuns, folders } from "../../vault/schema";
+import { and, asc, count, eq, isNull } from "drizzle-orm";
+import {
+  folderCardCounts,
+  folderCards,
+  folderRuleRuns,
+  folders,
+} from "../../vault/schema";
 import { ReadError } from "../appApi";
 import type { ReadContext } from "../context";
 import { documentFrom, documentsFrom } from "../documents";
@@ -14,9 +19,6 @@ import { documentFrom, documentsFrom } from "../documents";
 export type FolderDoc = Doc<"folders">;
 type RuleRunDoc = Doc<"folderRuleRuns">;
 type VaultReader = Pick<ReadContext, "vault">;
-
-/** `FOLDER_CARD_COUNT_SHARDS`: shard 0 is the base, then 4 card shards. */
-const FOLDER_CARD_COUNT_SHARDS = 4;
 
 export interface FolderRules {
   autoFile: { enabled: boolean; query: string } | null;
@@ -59,23 +61,31 @@ const folderRulesOf = (folder: FolderDoc): FolderRules => ({
         },
 });
 
-/** `readFolderCardCount`: the shards' sum, never below zero. */
+/**
+ * A folder's cards out of Archive and Trash: its count row, or its rows
+ * counted when it has none yet. Never below zero.
+ */
 const readFolderCardCount = (ctx: VaultReader, folderId: string): number => {
-  const rows = ctx.vault
+  const stored = ctx.vault
     .select({ count: folderCardCounts.count })
     .from(folderCardCounts)
     .where(eq(folderCardCounts.folderId, folderId))
-    .orderBy(
-      asc(folderCardCounts.shard),
-      asc(folderCardCounts.creationTime),
-      asc(folderCardCounts.id)
-    )
-    .limit(FOLDER_CARD_COUNT_SHARDS + 1)
-    .all();
-  return Math.max(
-    0,
-    rows.reduce((sum, row) => sum + row.count, 0)
-  );
+    .get()?.count;
+  const counted =
+    stored ??
+    ctx.vault
+      .select({ n: count() })
+      .from(folderCards)
+      .where(
+        and(
+          eq(folderCards.folderId, folderId),
+          isNull(folderCards.isDeleted),
+          isNull(folderCards.isArchived)
+        )
+      )
+      .get()?.n ??
+    0;
+  return Math.max(0, counted);
 };
 
 /** `loadFolderSummary`. */

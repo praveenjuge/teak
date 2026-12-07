@@ -22,7 +22,6 @@ import {
 import { documents, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { insertCard, type NewCard } from "./cards/cardWrites";
-import { ensureCardUsageShards } from "./cards/usage";
 import { runWrite } from "./run";
 
 // Highlights in a test vault: the rows each write leaves, the card's count,
@@ -57,9 +56,8 @@ const insert = (fields: Partial<NewCard>) =>
       now: Date.now(),
       teakUserId: TEAK_USER,
     },
-    (ctx) => {
-      ensureCardUsageShards(ctx, true);
-      return insertCard(
+    (ctx) =>
+      insertCard(
         ctx,
         {
           userId: TEAK_USER,
@@ -81,8 +79,7 @@ const insert = (fields: Partial<NewCard>) =>
           ...fields,
         } as NewCard,
         { hasPremium: true }
-      );
-    }
+      )
   );
 
 /** The passage's offsets and context in the reader's text. */

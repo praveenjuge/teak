@@ -1,10 +1,10 @@
 import { Database } from "bun:sqlite";
 import { drizzle as drizzleSqlite } from "drizzle-orm/bun-sqlite";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
-import type { StoredDocument } from "../copy/codec";
-import { encodeDocument } from "../copy/codec";
-import { globalStore } from "../copy/store";
-import { codecFor, copySpec } from "../copy/tables";
+import type { StoredDocument } from "../documents/codec";
+import { encodeDocument } from "../documents/codec";
+import { globalStore } from "../documents/store";
+import { codecFor, documentTable } from "../documents/tables";
 import * as globalSchema from "../global/schema";
 import type { ReadEnv, VaultDb } from "../reads/context";
 import type { ReadStores } from "../reads/serve";
@@ -86,9 +86,9 @@ export const scenario = async (): Promise<Scenario> => {
     global: drizzleD1(d1, { schema: globalSchema }),
   };
   const put = async (table: string, documents: StoredDocument[]) => {
-    const spec = copySpec(table);
+    const spec = documentTable(table);
     if (!spec) {
-      throw new Error(`not a copied table: ${table}`);
+      throw new Error(`not a mapped table: ${table}`);
     }
     const rows = documents.map((document) => {
       const encoded = encodeDocument(codecFor(spec), document);
@@ -101,11 +101,7 @@ export const scenario = async (): Promise<Scenario> => {
       putVaultRows(vaultDb, table, rows);
       return;
     }
-    const result = await globalStore.write(
-      d1,
-      { codec: codecFor(spec), userId: TEAK_USER, where: spec.scope.where },
-      rows
-    );
+    const result = await globalStore.write(d1, codecFor(spec), rows);
     if (result.failed.length) {
       throw new Error(JSON.stringify(result.failed));
     }

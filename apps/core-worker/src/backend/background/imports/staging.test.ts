@@ -143,8 +143,6 @@ describe("the Workflow's vault calls", () => {
       doc("userCardUsage", {
         userId: TEAK_USER,
         activeCardCount: FREE_TIER_LIMIT,
-        isCountExact: true,
-        isSaturated: true,
         updatedAt: 1,
       }),
     ]);

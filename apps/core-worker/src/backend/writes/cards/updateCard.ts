@@ -37,12 +37,7 @@ import {
 import { checkLimit, type LimitResult, spendLimit } from "../rateLimits";
 import { deleteArticleTextRow, deleteLinkCheckRows } from "./cardRows";
 import { type CardPatch, patchCard } from "./cardWrites";
-import {
-  ensureCardUsageShards,
-  ensureCardUsageShardsForRemoval,
-  recordActiveCardCreated,
-  recordActiveCardRemoved,
-} from "./usage";
+import { recordActiveCardCreated, recordActiveCardRemoved } from "./usage";
 
 // `card/updateCard.ts`: one card edit (`updateCardField`), several fields at
 // once (`updateCardFields`, which PATCH /v1/cards and bulk edits use), and
@@ -644,11 +639,9 @@ export const updateCardField = (
         "Account deletion is already in progress"
       );
     }
-    const { hasPremium } = ctx.account;
-    ensureCardUsageShards(ctx, hasPremium);
-    recordActiveCardCreated(ctx, cardId, { hasPremium });
-  } else if (field === "delete") {
-    ensureCardUsageShardsForRemoval(ctx);
+    recordActiveCardCreated(ctx, cardId, {
+      hasPremium: ctx.account.hasPremium,
+    });
   }
   patchCard(ctx, cardId, updateData);
   if (field === "delete") {

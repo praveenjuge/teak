@@ -200,46 +200,6 @@
       }
     }
   },
-  "apiKeyAuthCache": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "tokenHash": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "keyId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "rateLimitKey": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "verifiedAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
-  "appApiSessions": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "sessionId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "firstSeenAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
   "cardEmbeddings": {
     "kind": "object",
     "isOptional": "required",
@@ -2448,46 +2408,6 @@
       }
     }
   },
-  "devPushLeases": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "name": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "holderId": {
-        "kind": "string",
-        "isOptional": "optional"
-      },
-      "holderLabel": {
-        "kind": "string",
-        "isOptional": "optional"
-      },
-      "expiresAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "lastPush": {
-        "kind": "object",
-        "isOptional": "optional",
-        "fields": {
-          "label": {
-            "kind": "string",
-            "isOptional": "required"
-          },
-          "commit": {
-            "kind": "string",
-            "isOptional": "required"
-          },
-          "at": {
-            "kind": "float64",
-            "isOptional": "required"
-          }
-        }
-      }
-    }
-  },
   "exportJobs": {
     "kind": "object",
     "isOptional": "required",
@@ -2757,10 +2677,6 @@
       },
       "userId": {
         "kind": "string",
-        "isOptional": "required"
-      },
-      "shard": {
-        "kind": "float64",
         "isOptional": "required"
       },
       "count": {
@@ -4101,39 +4017,6 @@
       }
     }
   },
-  "operationalRetentionStates": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "kind": {
-        "kind": "literal",
-        "isOptional": "required",
-        "value": "idempotency"
-      },
-      "cutoff": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "cursor": {
-        "kind": "union",
-        "isOptional": "required",
-        "members": [
-          {
-            "kind": "string",
-            "isOptional": "required"
-          },
-          {
-            "kind": "null",
-            "isOptional": "required"
-          }
-        ]
-      },
-      "updatedAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
   "searchRelevanceResults": {
     "kind": "object",
     "isOptional": "required",
@@ -4220,35 +4103,6 @@
         "isOptional": "required"
       },
       "expiresAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
-  "sweepCursors": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "name": {
-        "kind": "literal",
-        "isOptional": "required",
-        "value": "vectorLedger"
-      },
-      "cursor": {
-        "kind": "union",
-        "isOptional": "required",
-        "members": [
-          {
-            "kind": "string",
-            "isOptional": "required"
-          },
-          {
-            "kind": "null",
-            "isOptional": "required"
-          }
-        ]
-      },
-      "updatedAt": {
         "kind": "float64",
         "isOptional": "required"
       }
@@ -4410,44 +4264,6 @@
         "kind": "float64",
         "isOptional": "required"
       },
-      "isCountExact": {
-        "kind": "boolean",
-        "isOptional": "optional"
-      },
-      "isSaturated": {
-        "kind": "boolean",
-        "isOptional": "required"
-      },
-      "shardVersion": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "shardedAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "updatedAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
-  "userCardUsageShards": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "shard": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "activeCardCount": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
       "updatedAt": {
         "kind": "float64",
         "isOptional": "required"
@@ -4582,10 +4398,6 @@
       "deletedAt": {
         "kind": "float64",
         "isOptional": "optional"
-      },
-      "movedToCloudflareAt": {
-        "kind": "float64",
-        "isOptional": "optional"
       }
     }
   },
@@ -4600,248 +4412,6 @@
       "startedAt": {
         "kind": "float64",
         "isOptional": "required"
-      }
-    }
-  },
-  "workflowDispatches": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "kind": {
-        "kind": "union",
-        "isOptional": "required",
-        "members": [
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "cardProcessing"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "export"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "import"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "accountDeletion"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "deleteObjects"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "analyticsEvent"
-          }
-        ]
-      },
-      "key": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "instanceId": {
-        "kind": "string",
-        "isOptional": "optional"
-      },
-      "params": {
-        "kind": "union",
-        "isOptional": "optional",
-        "members": [
-          {
-            "kind": "object",
-            "isOptional": "required",
-            "fields": {
-              "archiveOnly": {
-                "kind": "literal",
-                "isOptional": "optional",
-                "value": true
-              },
-              "articleOnly": {
-                "kind": "literal",
-                "isOptional": "optional",
-                "value": true
-              },
-              "cardId": {
-                "kind": "id",
-                "isOptional": "required",
-                "tableName": "cards"
-              },
-              "metadataOnly": {
-                "kind": "literal",
-                "isOptional": "optional",
-                "value": true
-              },
-              "refresh": {
-                "kind": "literal",
-                "isOptional": "optional",
-                "value": true
-              },
-              "rev": {
-                "kind": "float64",
-                "isOptional": "required"
-              }
-            }
-          },
-          {
-            "kind": "object",
-            "isOptional": "required",
-            "fields": {
-              "jobId": {
-                "kind": "id",
-                "isOptional": "required",
-                "tableName": "exportJobs"
-              },
-              "userId": {
-                "kind": "string",
-                "isOptional": "required"
-              }
-            }
-          },
-          {
-            "kind": "object",
-            "isOptional": "required",
-            "fields": {
-              "jobId": {
-                "kind": "id",
-                "isOptional": "required",
-                "tableName": "importJobs"
-              }
-            }
-          },
-          {
-            "kind": "object",
-            "isOptional": "required",
-            "fields": {
-              "generation": {
-                "kind": "float64",
-                "isOptional": "required"
-              },
-              "stateId": {
-                "kind": "id",
-                "isOptional": "required",
-                "tableName": "accountDeletionStates"
-              }
-            }
-          },
-          {
-            "kind": "object",
-            "isOptional": "required",
-            "fields": {
-              "appVersion": {
-                "kind": "string",
-                "isOptional": "optional"
-              },
-              "distinctId": {
-                "kind": "string",
-                "isOptional": "optional"
-              },
-              "event": {
-                "kind": "string",
-                "isOptional": "required"
-              },
-              "properties": {
-                "kind": "any",
-                "isOptional": "required"
-              },
-              "set": {
-                "kind": "any",
-                "isOptional": "optional"
-              },
-              "timestamp": {
-                "kind": "string",
-                "isOptional": "required"
-              },
-              "uuid": {
-                "kind": "string",
-                "isOptional": "required"
-              }
-            }
-          }
-        ]
-      },
-      "keys": {
-        "kind": "array",
-        "isOptional": "optional",
-        "element": {
-          "kind": "string",
-          "isOptional": "required"
-        }
-      },
-      "state": {
-        "kind": "union",
-        "isOptional": "required",
-        "members": [
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "pending"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "sent"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "done"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "failed"
-          }
-        ]
-      },
-      "notBefore": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "createdAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "sentAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "finishedAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "attempts": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "cardId": {
-        "kind": "id",
-        "isOptional": "optional",
-        "tableName": "cards"
-      },
-      "rev": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "reset": {
-        "kind": "literal",
-        "isOptional": "optional",
-        "value": true
-      },
-      "error": {
-        "kind": "string",
-        "isOptional": "optional"
-      },
-      "lastReconciledAt": {
-        "kind": "float64",
-        "isOptional": "optional"
       }
     }
   },

@@ -182,8 +182,6 @@ describe("saving batches", () => {
       doc("userCardUsage", {
         userId: TEAK_USER,
         activeCardCount: FREE_TIER_LIMIT,
-        isCountExact: true,
-        isSaturated: true,
         updatedAt: 1,
       }),
     ]);
@@ -245,8 +243,6 @@ describe("saving batches", () => {
     const usage = {
       userId: TEAK_USER,
       activeCardCount: 0,
-      isCountExact: true,
-      isSaturated: false,
       updatedAt: 1,
     };
     await world.put("userCardUsage", [

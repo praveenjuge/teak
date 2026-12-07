@@ -12,10 +12,7 @@ import { appError, refuse, type WriteContext } from "../context";
 import { queueObjectDeletion } from "../outbox";
 import { spendLimit } from "../rateLimits";
 import { onCardChanged } from "./onCardChanged";
-import {
-  ensureCardUsageShardsForRemoval,
-  recordActiveCardRemoved,
-} from "./usage";
+import { recordActiveCardRemoved } from "./usage";
 
 // `card/deleteCard.ts` and `card/emptyTrash.ts`: deleting a card for good,
 // with everything kept for it, and emptying Trash.
@@ -169,9 +166,6 @@ export const permanentDeleteCard = (
       "NOT_IN_TRASH",
       "Move the card to Trash before deleting it permanently"
     );
-  }
-  if (!card.isDeleted) {
-    ensureCardUsageShardsForRemoval(ctx);
   }
   deleteCardForever(ctx, card);
   if (!card.isDeleted) {

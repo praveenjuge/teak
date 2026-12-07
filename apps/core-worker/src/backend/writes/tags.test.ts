@@ -11,7 +11,6 @@ import {
 import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { insertCard, type NewCard } from "./cards/cardWrites";
-import { ensureCardUsageShards } from "./cards/usage";
 import { runWrite } from "./run";
 import { VaultDocs } from "./store";
 
@@ -38,9 +37,8 @@ const insert = (fields: Partial<NewCard>) =>
       now: Date.now(),
       teakUserId: TEAK_USER,
     },
-    (ctx) => {
-      ensureCardUsageShards(ctx, true);
-      return insertCard(
+    (ctx) =>
+      insertCard(
         ctx,
         {
           userId: TEAK_USER,
@@ -51,8 +49,7 @@ const insert = (fields: Partial<NewCard>) =>
           ...fields,
         } as NewCard,
         { hasPremium: true }
-      );
-    }
+      )
   );
 
 const start = (

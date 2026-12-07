@@ -60,15 +60,6 @@ describe("bootstrapUser", () => {
       name: "New Person",
     });
     expect(row?.teakUserId).toBe(`teak_${row?.id}`);
-    // Born here: the routing table puts it in the backend in the same batch.
-    expect(
-      await world.d1
-        .prepare(
-          "SELECT backend, workos_user_id FROM accounts WHERE teak_user_id = ?"
-        )
-        .bind(row?.teakUserId ?? "")
-        .first()
-    ).toEqual({ backend: "cloudflare", workos_user_id: USER_ID });
     expect(created).toEqual([
       {
         teakUserId: row?.teakUserId ?? "",

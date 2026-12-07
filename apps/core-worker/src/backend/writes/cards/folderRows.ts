@@ -1,52 +1,48 @@
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, isNull } from "drizzle-orm";
 import { folderCardCounts, folderCards, folders } from "../../vault/schema";
 import type { WriteContext } from "../context";
 
 // A card's folder rows and each folder's card count (`folder/folderRows.ts`).
 // `folderCards` is one row per folder a card is in, with the card fields a
-// folder's list filters by; a folder's active count is spread over
-// `folderCardCounts` shards (0 is the base, 1 to 4 take card writes).
+// folder's list filters by; `folderCardCounts` holds each folder's count of
+// cards out of Archive and Trash, one row per folder.
 
 type CardDoc = Doc<"cards">;
 type FolderCardDoc = Doc<"folderCards">;
 
-const FOLDER_CARD_COUNT_SHARDS = 4;
+/** A folder's cards out of Archive and Trash, counted from its rows. */
+const countFolderCards = (ctx: WriteContext, folderId: string): number =>
+  ctx.vault
+    .select({ n: count() })
+    .from(folderCards)
+    .where(
+      and(
+        eq(folderCards.folderId, folderId),
+        isNull(folderCards.isDeleted),
+        isNull(folderCards.isArchived)
+      )
+    )
+    .get()?.n ?? 0;
 
-const cardCountShard = (cardId: string) => {
-  let hash = 0;
-  for (const character of cardId) {
-    hash = (hash * 31 + character.charCodeAt(0)) % 2_147_483_647;
-  }
-  return 1 + (hash % FOLDER_CARD_COUNT_SHARDS);
-};
-
+/**
+ * Moves the folder's count by `delta`, after its rows changed. A folder
+ * without a count row yet gets one, counted from its rows.
+ */
 const addFolderCardCount = (
   ctx: WriteContext,
   folderId: string,
-  cardId: string,
   delta: number
 ) => {
-  const shard = cardCountShard(cardId);
-  const rows = ctx.docs.decode<Doc<"folderCardCounts">>(
+  const [row] = ctx.docs.decode<Doc<"folderCardCounts">>(
     folderCardCounts,
     ctx.docs
       .select(folderCardCounts)
-      .where(
-        and(
-          eq(folderCardCounts.folderId, folderId),
-          eq(folderCardCounts.shard, shard)
-        )
-      )
-      .orderBy(asc(folderCardCounts.creationTime))
-      .limit(2)
+      .where(eq(folderCardCounts.folderId, folderId))
+      .limit(1)
       .values()
   );
-  if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
-  }
-  const [row] = rows;
   if (row) {
     ctx.docs.patch(folderCardCounts, row._id, { count: row.count + delta });
     return;
@@ -56,8 +52,7 @@ const addFolderCardCount = (
     ctx.docs.insert(folderCardCounts, {
       folderId,
       userId: folder.userId,
-      shard,
-      count: delta,
+      count: countFolderCards(ctx, folderId),
     });
   }
 };
@@ -179,7 +174,7 @@ export const syncCardFolderRows = (
 
   for (const [folderId, delta] of countDeltas) {
     if (delta !== 0) {
-      addFolderCardCount(ctx, folderId, cardId, delta);
+      addFolderCardCount(ctx, folderId, delta);
     }
   }
 };

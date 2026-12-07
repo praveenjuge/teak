@@ -8,11 +8,11 @@ import {
   type StoredDocument,
   type TableCodec,
   tableCodec,
-} from "../copy/codec";
+} from "../documents/codec";
 import type { VaultDb } from "../reads/context";
 
 // Document writes on a vault's SQLite: insert, patch, replace and delete whole
-// documents. Rows are encoded with the table codec (src/copy/codec.ts), so a
+// documents. Rows are encoded with the table codec (src/backend/documents/codec.ts), so a
 // written row reads back as the document it was, and a patch writes only the
 // columns it changes (the FTS5 triggers re-index a search row only when its
 // text changes). Every call is synchronous: writes run inside the vault's

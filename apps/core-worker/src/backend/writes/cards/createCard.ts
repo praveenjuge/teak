@@ -43,7 +43,7 @@ import {
   updateCardField,
   validateTextCardContent,
 } from "./updateCard";
-import { ensureCardUsageShards } from "./usage";
+import { assertCardCapacity } from "./usage";
 
 // `card/createCard.ts`: saving a card. A bare link that's already saved moves
 // that card to the top instead of making a second one; one only in Trash is
@@ -363,7 +363,7 @@ export const createCardForUser = (
     }
   }
 
-  ensureCardUsageShards(ctx, hasPremium);
+  assertCardCapacity(ctx, hasPremium);
 
   let resolvedColors = args.colors;
   if (!resolvedColors && cardType === "palette") {

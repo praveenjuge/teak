@@ -90,10 +90,13 @@ const cardOf = (id?: string) =>
 const folderRow = (id: string) =>
   documents(world, vault.folders).find((row) => row._id === id);
 
-const activeCount = (folderId: string) =>
-  documents(world, vault.folderCardCounts)
-    .filter((row) => row.folderId === folderId)
-    .reduce((sum, row) => sum + row.count, 0);
+const activeCount = (folderId: string) => {
+  const rows = documents(world, vault.folderCardCounts).filter(
+    (row) => row.folderId === folderId
+  );
+  expect(rows.length).toBeLessThanOrEqual(1);
+  return rows[0]?.count ?? 0;
+};
 
 const listed = async () =>
   (await callApp(world, "folders:listFolders")).body.map(

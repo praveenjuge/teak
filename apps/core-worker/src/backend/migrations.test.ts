@@ -246,3 +246,115 @@ test("the D1 rebuild of api_idempotency_keys keeps phase 8's rows", () => {
     { id: "k", creation_time: 1, response_body: "null", created_at: 1 },
   ]);
 });
+
+describe("vault migration 0006", () => {
+  // The vault as it stood before 0006, from the SQL files themselves.
+  const before0006 = () => {
+    const db = new Database(":memory:");
+    for (const { tag } of journal("vault").entries.slice(0, 6)) {
+      const file = readFileSync(
+        join(MIGRATIONS, "vault", `${tag}.sql`),
+        "utf8"
+      );
+      for (const statement of file.split("--> statement-breakpoint")) {
+        db.run(statement);
+      }
+    }
+    return db;
+  };
+  // A row with `values`, and a zero or empty string in each other NOT NULL
+  // column.
+  const insertRow = (
+    db: Database,
+    table: string,
+    values: Record<string, string | number | null>
+  ) => {
+    const columns = db.query(`PRAGMA table_info(${table})`).all() as {
+      name: string;
+      notnull: number;
+      type: string;
+    }[];
+    const row: Record<string, string | number | null> = {};
+    for (const column of columns) {
+      if (column.name in values) {
+        row[column.name] = values[column.name] ?? null;
+      } else if (column.notnull === 1) {
+        row[column.name] = column.type === "text" ? "" : 0;
+      }
+    }
+    const names = Object.keys(row);
+    db.run(
+      `INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
+      Object.values(row)
+    );
+  };
+
+  test("leaves one count row per folder and one usage row, counted again", () => {
+    const db = before0006();
+    for (const [id, flags] of [
+      ["c1", {}],
+      ["c2", { is_archived: 1 }],
+      ["c3", { is_deleted: 1 }],
+      ["c4", {}],
+    ] as const) {
+      insertRow(db, "cards", { id, ...flags });
+    }
+    for (const [id, folder, flags] of [
+      ["fc1", "f1", {}],
+      ["fc2", "f1", { is_archived: 1 }],
+      ["fc3", "f1", { is_deleted: 1 }],
+      ["fc4", "f1", {}],
+      ["fc5", "f2", {}],
+    ] as const) {
+      insertRow(db, "folder_cards", { id, folder_id: folder, ...flags });
+    }
+    // Shards that drifted: f1 sums to 7, f2 to -1, f3 has no cards.
+    for (const [id, folder, shard, count] of [
+      ["k1", "f1", 0, 4],
+      ["k2", "f1", 1, 3],
+      ["k3", "f2", 0, 0],
+      ["k4", "f2", 5, -1],
+      ["k5", "f3", 0, 2],
+    ] as const) {
+      insertRow(db, "folder_card_counts", {
+        id,
+        folder_id: folder,
+        shard,
+        count,
+      });
+    }
+    insertRow(db, "user_card_usage", { id: "u1", active_card_count: 9 });
+    insertRow(db, "user_card_usage", { id: "u2", active_card_count: 1 });
+    insertRow(db, "user_card_usage_shards", { id: "s1", active_card_count: 5 });
+
+    const file = readFileSync(
+      join(MIGRATIONS, "vault", `${journal("vault").entries[6]?.tag}.sql`),
+      "utf8"
+    );
+    for (const statement of file.split("--> statement-breakpoint")) {
+      db.run(statement);
+    }
+
+    expect(
+      db
+        .query(
+          "SELECT folder_id, count FROM folder_card_counts ORDER BY folder_id"
+        )
+        .all()
+    ).toEqual([
+      { folder_id: "f1", count: 2 },
+      { folder_id: "f2", count: 1 },
+      { folder_id: "f3", count: 0 },
+    ]);
+    expect(
+      db.query("SELECT id, active_card_count FROM user_card_usage").all()
+    ).toEqual([{ id: "u1", active_card_count: 3 }]);
+    expect(tables(db)).not.toContain("user_card_usage_shards");
+    expect(shapeOf(db, "folder_card_counts")).toEqual(
+      declaredShape(vaultSchema.folderCardCounts)
+    );
+    expect(shapeOf(db, "user_card_usage")).toEqual(
+      declaredShape(vaultSchema.userCardUsage)
+    );
+  });
+});

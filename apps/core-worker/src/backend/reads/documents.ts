@@ -6,17 +6,17 @@ import {
   type SqlValue,
   type StoredDocument,
   type TableCodec,
-} from "../copy/codec";
-import { COPY_SPECS, codecFor } from "../copy/tables";
+} from "../documents/codec";
+import { codecFor, DOCUMENT_TABLES } from "../documents/tables";
 
 // Rows as the documents they hold. Reads select whole rows with Drizzle and
-// decode them with the table codec (src/copy/codec.ts): `id` and
+// decode them with the table codec (src/backend/documents/codec.ts): `id` and
 // `creation_time` as `_id` and `_creationTime`, a missing optional field
 // left out, JSON columns parsed. Writes encode with the same codec, so a
 // written document reads back unchanged.
 
 const CODECS = new Map<SQLiteTable, TableCodec>(
-  COPY_SPECS.map((spec) => [spec.table, codecFor(spec)])
+  DOCUMENT_TABLES.map((spec) => [spec.table, codecFor(spec)])
 );
 
 const codecOf = (table: SQLiteTable): TableCodec => {

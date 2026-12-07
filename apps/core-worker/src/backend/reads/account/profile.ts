@@ -3,19 +3,14 @@ import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
 import { workosDisplayName } from "@teak/shared/workosIds";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import {
   billingCustomers,
   billingProducts,
   billingSubscriptions,
   users,
 } from "../../global/schema";
-import {
-  cards,
-  userCardUsage,
-  userCardUsageShards,
-  userPreferences,
-} from "../../vault/schema";
+import { cards, userCardUsage, userPreferences } from "../../vault/schema";
 import { appBaseUrl as appBaseUrlFor } from "../appUrl";
 import type { ReadContext, ReadEnv } from "../context";
 import { documentsFrom } from "../documents";
@@ -25,8 +20,6 @@ import { documentsFrom } from "../documents";
 // premium check and the account's locale.
 
 type UserDoc = Doc<"users">;
-type UsageDoc = Doc<"userCardUsage">;
-type UsageShardDoc = Doc<"userCardUsageShards">;
 /** The fields of a Polar subscription the premium check reads. */
 export interface SubscriptionDoc {
   cancelAtPeriodEnd?: boolean;
@@ -175,99 +168,25 @@ export const readCardEntitlement = async (
 ): Promise<boolean> =>
   billingDisabled(ctx) || (await readHasPremium(ctx, userId));
 
-/** `CARD_USAGE_SHARD_VERSION`, and its shards (16 base, 8 overflow). */
-const CARD_USAGE_SHARD_VERSION = 1;
-const CARD_USAGE_TOTAL_SHARDS = 24;
-const CARD_USAGE_SCAN_LIMIT = FREE_TIER_LIMIT + 1;
-
-interface UsageSnapshot {
-  activeCardCount: number;
-  isCountExact?: boolean;
-  isSaturated: boolean;
-  shardVersion?: number;
-}
-
-/** `getCardUsageSnapshot`: the usage row, its shards summed once sharded. */
-export const cardUsageSnapshot = (
-  ctx: Pick<ReadContext, "vault">
-): UsageSnapshot | null => {
-  const rows = documentsFrom<UsageDoc>(
-    userCardUsage,
-    ctx.vault.select().from(userCardUsage).limit(2).values()
-  );
-  if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
-  }
-  const [usage] = rows;
-  if (usage?.shardVersion !== CARD_USAGE_SHARD_VERSION) {
-    return usage ?? null;
-  }
-  const shards = documentsFrom<UsageShardDoc>(
-    userCardUsageShards,
-    ctx.vault
-      .select()
-      .from(userCardUsageShards)
-      .orderBy(
-        asc(userCardUsageShards.shard),
-        asc(userCardUsageShards.creationTime),
-        asc(userCardUsageShards.id)
-      )
-      .values()
-  );
-  let activeCardCount = 0;
-  for (let shard = 0; shard < CARD_USAGE_TOTAL_SHARDS; shard += 1) {
-    const matching = shards.filter((row) => row.shard === shard);
-    if (matching.length > 1) {
-      throw new Error("unique() query returned more than one result");
-    }
-    const [row] = matching;
-    if (!row) {
-      throw new Error(`Card usage shard ${shard} is missing for user`);
-    }
-    activeCardCount += row.activeCardCount;
-  }
-  return {
-    activeCardCount,
-    isCountExact: usage.isCountExact ?? true,
-    isSaturated: activeCardCount >= FREE_TIER_LIMIT,
-    shardVersion: usage.shardVersion,
-  };
-};
-
-/** `activeCardCountOf`. */
-const activeCardCountOf = (
-  ctx: Pick<ReadContext, "vault">,
-  usage: UsageSnapshot | null
-): number => {
-  if (usage?.isCountExact) {
-    return usage.activeCardCount;
-  }
-  if (
-    usage?.isCountExact === false &&
-    usage.activeCardCount >= CARD_USAGE_SCAN_LIMIT
-  ) {
-    return CARD_USAGE_SCAN_LIMIT;
-  }
-  return ctx.vault
-    .select({ id: cards.id })
-    .from(cards)
-    .where(isNull(cards.isDeleted))
-    .limit(CARD_USAGE_SCAN_LIMIT)
-    .all().length;
-};
-
-/** `readFreeCardAllowance`. */
+/**
+ * The free plan's card allowance: how many cards are out of Trash (the
+ * usage row, or the cards counted while it has none) and whether one more
+ * fits.
+ */
 export const readFreeCardAllowance = (ctx: Pick<ReadContext, "vault">) => {
-  const usage = cardUsageSnapshot(ctx);
-  const cardCount = activeCardCountOf(ctx, usage);
-  const countRefuses =
-    usage !== null &&
-    usage.shardVersion !== CARD_USAGE_SHARD_VERSION &&
-    (usage.isSaturated || usage.isCountExact !== true);
-  return {
-    cardCount,
-    canCreateCard: !countRefuses && cardCount < FREE_TIER_LIMIT,
-  };
+  const stored = ctx.vault
+    .select({ activeCardCount: userCardUsage.activeCardCount })
+    .from(userCardUsage)
+    .get()?.activeCardCount;
+  const cardCount =
+    stored ??
+    ctx.vault
+      .select({ n: count() })
+      .from(cards)
+      .where(isNull(cards.isDeleted))
+      .get()?.n ??
+    0;
+  return { cardCount, canCreateCard: cardCount < FREE_TIER_LIMIT };
 };
 
 /** `readCardAllowance`: what the user's plan allows. */

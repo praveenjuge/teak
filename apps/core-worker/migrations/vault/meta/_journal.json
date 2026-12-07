@@ -36,6 +36,20 @@
       "when": 1796312319709,
       "tag": "0004_vault_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796637888409,
+      "tag": "0005_drop_vault_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796637935834,
+      "tag": "0006_one_count_row",
+      "breakpoints": true
     }
   ]
 }

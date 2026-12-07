@@ -47,11 +47,11 @@ const runs = (cardId: string) =>
     (row) => row.kind === "cardProcessing" && row.cardId === cardId
   );
 
-const usage = () =>
-  documents(world, vault.userCardUsageShards).reduce(
-    (sum, row) => sum + row.activeCardCount,
-    0
-  );
+const usage = () => {
+  const rows = documents(world, vault.userCardUsage);
+  expect(rows.length).toBeLessThanOrEqual(1);
+  return rows[0]?.activeCardCount ?? 0;
+};
 
 describe("creating a card", () => {
   test("stores it with its search row, tags, counts, summary and outbox rows", async () => {
@@ -127,8 +127,6 @@ describe("creating a card", () => {
       doc("userCardUsage", {
         userId: TEAK_USER,
         activeCardCount: FREE_TIER_LIMIT,
-        isCountExact: true,
-        isSaturated: true,
         updatedAt: 1,
       }),
     ]);

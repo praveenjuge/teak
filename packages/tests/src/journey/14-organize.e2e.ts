@@ -22,7 +22,10 @@ test("organize a library across the web, API, CLI and MCP", {
     content: first,
     tags: ["inspo"],
   });
-  await api.cards.create({ content: second, tags: ["elsewhere"] });
+  const secondCard = await api.cards.create({
+    content: second,
+    tags: ["elsewhere"],
+  });
 
   await gotoApp(browser, "/");
   await expectVault({ browser, screen });
@@ -149,6 +152,24 @@ test("organize a library across the web, API, CLI and MCP", {
     ).toEqual([first]);
     await screen.getByRole("link", "Archive").click();
     await expect(onScreenText(screen, first)).toBeVisible({ timeout: 30_000 });
+
+    // Trash takes a card off the folder's count and the plan's; restoring
+    // puts it back on both.
+    const used = (await api.me()).cardCount;
+    await api.cards.delete(secondCard.cardId);
+    await expect
+      .poll(async () => (await api.folders.get(folderId)).cardCount, {
+        timeout: 30_000,
+      })
+      .toBe(0);
+    expect((await api.me()).cardCount).toBe(used - 1);
+    await api.cards.restore(secondCard.cardId);
+    await expect
+      .poll(async () => (await api.folders.get(folderId)).cardCount, {
+        timeout: 30_000,
+      })
+      .toBe(1);
+    expect((await api.me()).cardCount).toBe(used);
   } finally {
     await mcp.close();
   }
