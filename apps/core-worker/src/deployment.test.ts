@@ -62,11 +62,15 @@ test.each([
   }
 );
 
-test("only the production worker reports errors to PostHog", () => {
+test("only the production worker reports errors to PostHog and uses teak-files-prod", () => {
   const config = unstable_readConfig({
     config: resolve(import.meta.dir, "../wrangler.jsonc"),
   });
   expect(String(config.vars.POSTHOG_PROJECT_TOKEN)).toStartWith("phc_");
+  expect(config.r2_buckets[0]).toEqual({
+    binding: "BUCKET",
+    bucket_name: "teak-files-prod",
+  });
   expect(config.containers?.[0]?.max_instances).toBe(
     Number(config.vars.MEDIA_RENDERER_INSTANCES)
   );

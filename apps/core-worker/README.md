@@ -331,7 +331,6 @@ bunx wrangler deploy --dry-run --outdir /tmp/out   # bundle size; builds the ren
                     # image, so needs Docker (--containers-rollout=none skips it)
 bun run deploy      # D1 migrations to teak-global, then wrangler deploy
 bun run dev:local   # wrangler dev alone (isolated Miniflare, low-fidelity Images)
-bun run check       # read-only: production bucket and bindings in wrangler.jsonc
 bun run deploy:development   # workers.dev only, no route; builds the containers
 ```
 

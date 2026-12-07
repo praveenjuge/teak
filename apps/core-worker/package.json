@@ -5,7 +5,6 @@
   "scripts": {
     "cf-typegen": "wrangler types",
     "cf-typegen:check": "wrangler types --check",
-    "check": "bun run ../../scripts/cloudflare/check-cloudflare.ts",
     "db:generate": "drizzle-kit generate --config drizzle.global.config.ts && drizzle-kit generate --config drizzle.vault.config.ts",
     "deploy": "wrangler d1 migrations apply teak-global --remote && wrangler deploy",
     "deploy:development": "wrangler deploy --config development/wrangler.jsonc",
