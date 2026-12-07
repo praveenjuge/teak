@@ -84,7 +84,8 @@ const forward = async (
  */
 export const startEmulator = async (
   ports: StackPorts,
-  dev?: ReturnType<typeof emulatorDevIdentity>
+  dev?: ReturnType<typeof emulatorDevIdentity>,
+  publicOrigin?: string
 ) => {
   const upstream = `http://localhost:${ports.emulatorUpstream}`;
   // Hosted AuthKit asks for the password after the email, and its tokens
@@ -95,7 +96,10 @@ export const startEmulator = async (
     ...(dev ? { signingKey: dev.signingKey } : {}),
     issuer: "https://api.workos.com",
     interactiveAuth: { password: true },
-    allowedRedirectHosts: [new URL(APPLE_APP_REDIRECT_URI).host],
+    allowedRedirectHosts: [
+      new URL(APPLE_APP_REDIRECT_URI).host,
+      ...(publicOrigin ? [new URL(publicOrigin).host] : []),
+    ],
   });
   const replays = new Map<string, Forwarded & { expiresAt: number }>();
   // node:http rather than Bun.serve: the emulator's Hono adapter replaces the

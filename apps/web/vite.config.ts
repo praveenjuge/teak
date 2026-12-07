@@ -13,6 +13,43 @@ import { resolvePostHogToken } from "./src/lib/analyticsGate.ts";
 // One copy of React: a second copy breaks hooks.
 const singletons = ["react", "react-dom"] as const;
 
+/**
+ * `bun run dev` with TEAK_DEV_PUBLIC_URL (an https origin forwarding to this
+ * port, such as an Amp orb portal): the browser reaches the whole local
+ * stack on that one origin, so this server forwards the Core Worker's API
+ * and files and the WorkOS emulator's sign-in to this machine. The API
+ * answers on `localhost` and the files on `127.0.0.1`
+ * (scripts/dev/local-stack/config.ts).
+ */
+const publicOriginServer = (env: Record<string, string | undefined>) => {
+  const publicUrl = env.TEAK_DEV_PUBLIC_URL;
+  const workerPort = env.TEAK_DEV_CORE_WORKER_PORT;
+  const emulatorPort = env.TEAK_DEV_EMULATOR_PORT;
+  if (!(publicUrl && workerPort && emulatorPort)) {
+    return {};
+  }
+  const to = (target: string) => ({ target, changeOrigin: true });
+  const api = to(`http://localhost:${workerPort}`);
+  const files = to(`http://127.0.0.1:${workerPort}`);
+  const emulator = to(`http://localhost:${emulatorPort}`);
+  return {
+    allowedHosts: [new URL(publicUrl).hostname],
+    hmr: { clientPort: 443 },
+    proxy: {
+      "/api/": api,
+      // Stored objects are served at their key, which starts with `users/`.
+      "/users": files,
+      "/__images/": files,
+      "/__image-source/": files,
+      "/__upload": files,
+      "/user_management/": emulator,
+      "/sso/": emulator,
+      "/oauth2/": emulator,
+      "/_emulate/": emulator,
+    },
+  };
+};
+
 export default defineConfig(({ mode }) => {
   // The env files `bun run setup` writes, plus the build's own environment.
   const env = { ...loadEnv(mode, import.meta.dirname, ""), ...process.env };
@@ -39,6 +76,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: Number(env.PORT ?? 3000),
       strictPort: true,
+      ...publicOriginServer(env),
     },
     define: Object.fromEntries(
       Object.entries(computedValues).map(([name, value]) => [

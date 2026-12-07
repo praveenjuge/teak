@@ -12,6 +12,7 @@ import {
 import { runCommand } from "../proc.ts";
 import { isPortInUse, type WorktreePorts } from "../worktree-env.ts";
 import {
+  devPublicOrigin,
   EMULATOR_API_KEY,
   EMULATOR_CLIENT_ID,
   emulatorWebEnv,
@@ -165,7 +166,13 @@ export const startStack = async (
   options: StackOptions
 ): Promise<RunningStack> => {
   const { ports } = options;
-  const urls = stackUrls(ports);
+  const env = options.env ?? process.env;
+  // Only `bun run dev` serves a public origin; E2E stays on localhost.
+  const publicOrigin =
+    options.kind === "dev"
+      ? devPublicOrigin(env.TEAK_DEV_PUBLIC_URL)
+      : undefined;
+  const urls = stackUrls(ports, publicOrigin);
   const busy: number[] = [];
   for (const port of [
     ports.web,
@@ -185,15 +192,22 @@ export const startStack = async (
   }
 
   mkdirSync(dirname(STATE_PATH), { recursive: true });
-  const env = options.env ?? process.env;
   const coreWorkerOptions =
     options.kind === "dev"
       ? await devCoreWorkerOptions(env)
       : { ...E2E_CORE_WORKER_OPTIONS };
-  const webEnv = { ...env, PORT: String(ports.web), ...emulatorWebEnv(ports) };
+  const webEnv = {
+    ...env,
+    PORT: String(ports.web),
+    ...emulatorWebEnv(ports, publicOrigin),
+  };
   const webBuild =
     options.kind === "e2e" ? buildWebForE2e(ports, env) : Promise.resolve();
-  const emulator = await startEmulator(ports, options.devIdentity);
+  const emulator = await startEmulator(
+    ports,
+    options.devIdentity,
+    publicOrigin
+  );
   const log = createWriteStream(STACK_LOG_PATH);
   await webBuild.catch(async (error: unknown) => {
     await emulator.close();
@@ -214,6 +228,7 @@ export const startStack = async (
   const startAbort = new AbortController();
   const backend: BackendOptions = {
     appOrigin: urls.appOrigin,
+    ...(publicOrigin ? { filesBase: publicOrigin } : {}),
     signal: startAbort.signal,
     workos: {
       apiBaseUrl: urls.emulatorOrigin,

@@ -129,6 +129,8 @@ export interface CoreWorkerOptions {
 export interface BackendOptions {
   /** The stack's web app, which links in answers open. */
   appOrigin: string;
+  /** Where browsers load files from, when not the Worker's own origin. */
+  filesBase?: string;
   /** Aborted when the stack stops: no Worker starts after it. */
   signal?: AbortSignal;
   /** The WorkOS emulator: its AuthKit client, API and key. */
@@ -279,7 +281,7 @@ export const coreWorkerConfigs = (
     images: { binding: "IMAGES" },
     triggers: { crons: deployed.triggers.crons },
     vars: {
-      FILES_BASE: coreWorkerOrigin(ports),
+      FILES_BASE: backend.filesBase ?? coreWorkerOrigin(ports),
       FILES_SIGNING_SECRET: E2E_FILES_SIGNING_SECRET,
       INBOUND_EMAIL_DOMAIN: "in.teakvault.com",
       API_PUBLIC_HOST: new URL(urls.appOrigin).hostname,

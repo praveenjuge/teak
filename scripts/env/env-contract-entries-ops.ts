@@ -723,6 +723,16 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     required: false,
     note: "The local stack's Containers (scripts/dev/local-stack/stack.ts): 1 runs them where Docker can't report Rosetta (Apple silicon), 0 turns them off. Unset, they run on x86-64 Docker only.",
   }),
+  spec("TEAK_DEV_PUBLIC_URL", {
+    owners: ["teak-repo"],
+    targets: ["repo"],
+    profiles: ["local"],
+    secret: false,
+    validation: "url",
+    providers: ["shell"],
+    required: false,
+    note: "An https origin that forwards to the local stack's web port, such as an Amp orb portal: bun run dev serves the whole stack on it (scripts/dev/local-stack/config.ts).",
+  }),
   spec("TURBO_TOKEN", {
     owners: ["teak-repo"],
     targets: ["repo"],

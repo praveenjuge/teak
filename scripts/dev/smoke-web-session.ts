@@ -155,12 +155,11 @@ export const runSmoke = async (state: StackState): Promise<SmokeReport> => {
   });
 
   const anonymous = await fetchStatus(`${baseUrl}/`);
+  // With TEAK_DEV_PUBLIC_URL, the app's own origin serves the emulator's
+  // sign-in (scripts/dev/local-stack/config.ts).
   steps.push(
-    startsSignIn(
-      anonymous.status,
-      anonymous.location,
-      baseUrl,
-      state.urls.emulatorOrigin
+    [state.urls.emulatorOrigin, baseUrl].some((authOrigin) =>
+      startsSignIn(anonymous.status, anonymous.location, baseUrl, authOrigin)
     )
       ? {
           id: "smoke-auth-gate",

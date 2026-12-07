@@ -146,6 +146,8 @@ iOS simulators, device builds, the Mac app and Xcode need macOS; the Android app
 
 Then run `bun run dev --detach`. It needs no secrets.
 
+To open the app from your own browser, set `TEAK_DEV_PUBLIC_URL` to an https origin that forwards to the web port, such as an Amp orb portal (`amp orb portal 3000`): `TEAK_DEV_PUBLIC_URL=https://<portal> bun run dev --detach`. The web app, its API, files and sign-in are then all served on that one origin, and Vite forwards the backend paths to the local Core Worker and WorkOS emulator.
+
 <Visibility for="agents">
 
 **Cloud sessions in detail**
