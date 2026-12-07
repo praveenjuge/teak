@@ -18,7 +18,8 @@ import { DEV_SEED_CARDS } from "./sample";
 
 // The dev seed's local-only guard, `POST /internal/dev/seed`'s refusals with
 // the vault faked by a test vault's stores, and the sample pack. The e2e suite
-// seeds the ordering, reader-mix and dead-links packs and checks what they make.
+// seeds the ordering, reader-mix, dead-links, page-archive-mix and
+// link-transcripts packs and checks what they make.
 
 const TOKEN = "admin-token-for-tests";
 const LOCAL = {
