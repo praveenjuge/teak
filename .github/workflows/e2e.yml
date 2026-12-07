@@ -22,7 +22,8 @@ permissions:
 
 jobs:
   # Every pull request and push to main. Chromium runs in four shards, each on
-  # its own stack, and retries a failed test once.
+  # its own stack, and retries a failed test once. E2E_SHARD splits the spec
+  # files by their measured time (packages/tests/src/config/shards.ts).
   pull-request:
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     name: ${{ matrix.name }}
@@ -33,24 +34,29 @@ jobs:
       pull-requests: write
     env:
       TURBO_UI: "false"
+      E2E_SHARD: ${{ matrix.shard }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Chromium 1/4
-            args: --config e2e.config.ts --shard 1/4 --retries 1
+            shard: 1/4
+            args: --config e2e.config.ts --retries 1
             artifact: e2e-pr-shard-1
             timeout: 30
           - name: Chromium 2/4
-            args: --config e2e.config.ts --shard 2/4 --retries 1
+            shard: 2/4
+            args: --config e2e.config.ts --retries 1
             artifact: e2e-pr-shard-2
             timeout: 30
           - name: Chromium 3/4
-            args: --config e2e.config.ts --shard 3/4 --retries 1
+            shard: 3/4
+            args: --config e2e.config.ts --retries 1
             artifact: e2e-pr-shard-3
             timeout: 30
           - name: Chromium 4/4
-            args: --config e2e.config.ts --shard 4/4 --retries 1
+            shard: 4/4
+            args: --config e2e.config.ts --retries 1
             artifact: e2e-pr-shard-4
             timeout: 30
     steps:
