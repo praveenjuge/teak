@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { api } from "@teak/shared/appApi";
 import type { Id } from "@teak/shared/model";
 import { gotoApp } from "../helpers/app";
+import { blockAndRecordRequests } from "../helpers/page-hooks";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -37,7 +38,7 @@ const startGoneSite = async () => {
   };
 };
 
-describe("Opening a link whose page is gone", () => {
+describe("Opening a link card", () => {
   test("shows Teak's archived copy, sandboxed with no scripts", async ({
     browser,
     library,
@@ -93,6 +94,68 @@ describe("Opening a link whose page is gone", () => {
           .getByRole("main")
           .getByText("Archived copy", { exact: true })
       ).toBeVisible({ timeout: 15_000 });
+    } finally {
+      await site.stop();
+    }
+  });
+
+  test("Open link goes through /open only for a link with a copy, and an alive page goes on to the original", async ({
+    browser,
+    library,
+    webAccount,
+  }) => {
+    const site = await startGoneSite();
+    try {
+      await seedScenario(webAccount, "dead-links", { origin: site.origin });
+      const cards = (await library.client.query(api.cards.getCards, {
+        limit: 100,
+      })) as SeededCard[];
+      const idOf = (url: string) =>
+        cards.find((card) => card.url === url)?._id as Id<"cards">;
+      const aliveUrl = `${site.origin}/status/200`;
+      const noCopyUrl = `${site.origin}/status/404?copy=none`;
+      const alive = idOf(aliveUrl);
+      expect(alive).toBeDefined();
+
+      await gotoApp(browser, "/");
+      await browser.evaluate(() => {
+        const opened: string[][] = [];
+        Object.assign(window, { __opened: opened });
+        window.open = (...args: unknown[]) => {
+          opened.push(args.map(String));
+          return null;
+        };
+        return null;
+      });
+      const openFrom = async (title: string) => {
+        const tile = browser.locator(
+          `[data-card-shell]:has([aria-label="Link: ${title}"])`
+        );
+        await tile.hover();
+        await tile.getByRole("button", "Open link").click();
+      };
+      await openFrom("Alive: 200 (opens the original)");
+      await openFrom("Gone, with no copy (opens the original)");
+      const opened = await browser.evaluate(
+        () => (window as unknown as { __opened: string[][] }).__opened
+      );
+      expect(opened).toEqual([
+        [
+          `${new URL(await browser.url()).origin}/open/${alive}`,
+          "_blank",
+          "noopener",
+        ],
+        [noCopyUrl, "_blank", "noopener,noreferrer"],
+      ]);
+
+      // The check finds the page alive, so /open replaces itself with it.
+      const left = await blockAndRecordRequests(
+        browser,
+        /\/teak-e2e-forward\/\d+\/status\/200$/u
+      );
+      await gotoApp(browser, `/open/${alive}`);
+      await expect.poll(() => [...left]).toContain(aliveUrl);
+      expect(site.requests).toContain("HEAD /status/200");
     } finally {
       await site.stop();
     }
