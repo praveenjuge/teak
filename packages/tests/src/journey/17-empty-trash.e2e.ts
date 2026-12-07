@@ -13,12 +13,14 @@ test("Empty Trash deletes every card in Trash for good", {
   await api.cards.delete(second.cardId);
 
   await gotoApp(browser, "/trash");
+  // By role: the server-rendered stand-in grid repeats the cards, hidden from
+  // assistive tech, until the masonry has placed them.
   const main = screen.getByRole("main");
-  await expect(main.getByText(`${marker} first`, { exact: false })).toBeVisible(
-    { timeout: 30_000 }
-  );
   await expect(
-    main.getByText(`${marker} second`, { exact: false })
+    main.getByRole("button", `Text: ${marker} first`, { exact: false })
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    main.getByRole("button", `Text: ${marker} second`, { exact: false })
   ).toBeVisible();
 
   const emptyTrash = screen.getByRole("button", "Empty Trash");
