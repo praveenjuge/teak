@@ -1,0 +1,188 @@
+{
+  "$comment": "Ticking a task in a note. `order`: where the items of one list go once item `index` is toggled to the state `checked` lists (sortedTaskOrder in apps/web/src/components/text-editor/taskListSort.ts, TaskLists.sortedOrder on Apple and Android). `toggle`: the note after tapping the task on `line` (0-based), or null when that line isn't a task the apps show; the web's editor does this on its document, Apple and Android on the Markdown (TaskLists.toggle).",
+  "order": [
+    {
+      "checked": [false, false, false],
+      "index": 0,
+      "order": [1, 2, 0]
+    },
+    {
+      "checked": [true, false],
+      "index": 1,
+      "order": [1, 0]
+    },
+    {
+      "checked": [false, true],
+      "index": 0,
+      "order": [0, 1]
+    },
+    {
+      "checked": [true, true],
+      "index": 1,
+      "order": [1, 0]
+    },
+    {
+      "checked": [false, true, true],
+      "index": 2,
+      "order": [0, 2, 1]
+    }
+  ],
+  "toggle": [
+    {
+      "name": "ticking the first of three moves it to the end",
+      "markdown": "- [ ] A\n- [ ] B\n- [ ] C",
+      "line": 0,
+      "result": "- [ ] B\n- [ ] C\n- [x] A"
+    },
+    {
+      "name": "ticking the last open item below a done one moves it first",
+      "markdown": "- [x] A\n- [ ] B",
+      "line": 1,
+      "result": "- [x] B\n- [x] A"
+    },
+    {
+      "name": "ticking leads the done items, which keep their order",
+      "markdown": "- [ ] A\n- [ ] B\n- [x] C\n- [x] D",
+      "line": 0,
+      "result": "- [ ] B\n- [x] A\n- [x] C\n- [x] D"
+    },
+    {
+      "name": "unticking moves it to the end of the open items",
+      "markdown": "- [ ] A\n- [x] B\n- [x] C",
+      "line": 2,
+      "result": "- [ ] A\n- [ ] C\n- [x] B"
+    },
+    {
+      "name": "unticking when every item is done moves it first",
+      "markdown": "- [x] A\n- [x] B",
+      "line": 1,
+      "result": "- [ ] B\n- [x] A"
+    },
+    {
+      "name": "a nested child moves only within its own sublist",
+      "markdown": "- [ ] P\n  - [ ] c1\n  - [ ] c2\n- [ ] Q",
+      "line": 1,
+      "result": "- [ ] P\n  - [ ] c2\n  - [x] c1\n- [ ] Q"
+    },
+    {
+      "name": "a parent moves with its children",
+      "markdown": "- [ ] P\n  - [ ] c1\n  - [x] c2\n- [ ] Q",
+      "line": 0,
+      "result": "- [ ] Q\n- [x] P\n  - [ ] c1\n  - [x] c2"
+    },
+    {
+      "name": "a task list next to a bullet list leaves the bullets alone",
+      "markdown": "- one\n- two\n\nThen\n\n- [ ] A\n- [ ] B",
+      "line": 5,
+      "result": "- one\n- two\n\nThen\n\n- [ ] B\n- [x] A"
+    },
+    {
+      "name": "a loose list keeps its blank lines where they were",
+      "markdown": "- [ ] A\n\n- [ ] B\n- [ ] C",
+      "line": 0,
+      "result": "- [ ] B\n\n- [ ] C\n- [x] A"
+    },
+    {
+      "name": "odd spacing, as the checklists seed writes it",
+      "markdown": "-  [ ] Two spaces\n\n- [ ] Blank line above\n* [ ] Star bullet",
+      "line": 0,
+      "result": "- [ ] Blank line above\n\n-  [x] Two spaces\n* [ ] Star bullet"
+    },
+    {
+      "name": "text indented under the last item stays with it",
+      "markdown": "- [ ] A\n- [ ] B\n  B's note",
+      "line": 0,
+      "result": "- [ ] B\n  B's note\n- [x] A"
+    },
+    {
+      "name": "a paragraph indented under an item moves with it",
+      "markdown": "- [ ] A\n\n  More about A\n\n- [ ] B",
+      "line": 0,
+      "result": "- [ ] B\n\n- [x] A\n\n  More about A"
+    },
+    {
+      "name": "a heading right after the list ends it",
+      "markdown": "- [ ] A\n- [ ] B\n## Next",
+      "line": 0,
+      "result": "- [ ] B\n- [x] A\n## Next"
+    },
+    {
+      "name": "a code fence right after the list ends it",
+      "markdown": "- [ ] A\n- [ ] B\n```\ncode\n```",
+      "line": 0,
+      "result": "- [ ] B\n- [x] A\n```\ncode\n```"
+    },
+    {
+      "name": "ticking the last open item already above the done ones",
+      "markdown": "- [ ] A\n- [x] B",
+      "line": 0,
+      "result": "- [x] A\n- [x] B"
+    },
+    {
+      "name": "unticking an item already at the end of the open ones",
+      "markdown": "- [ ] A\n- [x] B\n- [x] C",
+      "line": 1,
+      "result": "- [ ] A\n- [ ] B\n- [x] C"
+    },
+    {
+      "name": "a list with one item",
+      "markdown": "- [ ] A",
+      "line": 0,
+      "result": "- [x] A"
+    },
+    {
+      "name": "a list mixing tasks and plain items",
+      "markdown": "- [ ] A\n- plain\n- [ ] B",
+      "line": 0,
+      "result": "- [x] A\n- plain\n- [ ] B"
+    },
+    {
+      "name": "another bullet starts another list",
+      "markdown": "- [ ] A\n* [ ] B",
+      "line": 0,
+      "result": "- [x] A\n* [ ] B"
+    },
+    {
+      "name": "unindented text running on from the last item",
+      "markdown": "- [ ] A\n- [ ] B\nmore of B",
+      "line": 0,
+      "result": "- [x] A\n- [ ] B\nmore of B"
+    },
+    {
+      "name": "flips the tapped one of two same lines (the second)",
+      "markdown": "- [ ] A\n- [ ] B\n- [ ] A",
+      "line": 2,
+      "result": "- [ ] A\n- [ ] B\n- [x] A"
+    },
+    {
+      "name": "flips the tapped one of two same lines (the first)",
+      "markdown": "- [ ] A\n- [ ] B\n- [ ] A",
+      "line": 0,
+      "result": "- [ ] B\n- [ ] A\n- [x] A"
+    },
+    {
+      "name": "leaves every other line as written",
+      "markdown": "# List\n* [ ] A **bold**\n* [X] B\n\nEnd  ",
+      "line": 1,
+      "result": "# List\n* [x] A **bold**\n* [X] B\n\nEnd  "
+    },
+    {
+      "name": "keeps Windows line endings",
+      "markdown": "- [ ] A\r\n- [ ] B",
+      "line": 0,
+      "result": "- [ ] B\r\n- [x] A"
+    },
+    {
+      "name": "a task inside a longer fence is code",
+      "markdown": "````md\n```\n- [ ] A\n- [ ] B\n```\n````",
+      "line": 2,
+      "result": null
+    },
+    {
+      "name": "an indented task is code",
+      "markdown": "    - [ ] example A\n    - [ ] example B",
+      "line": 0,
+      "result": null
+    }
+  ]
+}

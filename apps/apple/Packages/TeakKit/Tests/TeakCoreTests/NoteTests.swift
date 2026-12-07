@@ -124,58 +124,33 @@ private func toggled(_ markdown: String, line: Int) -> String? {
     return TaskLists.toggle(markdown, item: item)
 }
 
+/// Rows from `packages/shared/__tests__/fixtures/taskLists.json`, which the web and Android run too.
+struct TaskListRows: Decodable, Sendable {
+    struct Order: Decodable, Sendable, CustomTestStringConvertible {
+        let checked: [Bool]
+        let index: Int
+        let order: [Int]
+        var testDescription: String { "\(checked) toggling \(index)" }
+    }
+
+    struct Toggle: Decodable, Sendable, CustomTestStringConvertible {
+        let name: String
+        let markdown: String
+        let line: Int
+        let result: String?
+        var testDescription: String { name }
+    }
+
+    let order: [Order]
+    let toggle: [Toggle]
+
+    static let shared = Fixtures.load("taskLists", as: TaskListRows.self)
+}
+
 @Suite(.english) struct TaskListTests {
-    @Test(arguments: [
-        ("ticking the first of three moves it to the end", "- [ ] A\n- [ ] B\n- [ ] C", 0, "- [ ] B\n- [ ] C\n- [x] A"),
-        ("ticking the last open item below a done one moves it first", "- [x] A\n- [ ] B", 1, "- [x] B\n- [x] A"),
-        ("ticking leads the done items, which keep their order", "- [ ] A\n- [ ] B\n- [x] C\n- [x] D", 0,
-         "- [ ] B\n- [x] A\n- [x] C\n- [x] D"),
-        ("unticking moves it to the end of the open items", "- [ ] A\n- [x] B\n- [x] C", 2, "- [ ] A\n- [ ] C\n- [x] B"),
-        ("unticking when every item is done moves it first", "- [x] A\n- [x] B", 1, "- [ ] B\n- [x] A"),
-        ("a nested child moves only within its own sublist", "- [ ] P\n  - [ ] c1\n  - [ ] c2\n- [ ] Q", 1,
-         "- [ ] P\n  - [ ] c2\n  - [x] c1\n- [ ] Q"),
-        ("a parent moves with its children", "- [ ] P\n  - [ ] c1\n  - [x] c2\n- [ ] Q", 0,
-         "- [ ] Q\n- [x] P\n  - [ ] c1\n  - [x] c2"),
-        ("a task list next to a bullet list leaves the bullets alone", "- one\n- two\n\nThen\n\n- [ ] A\n- [ ] B", 5,
-         "- one\n- two\n\nThen\n\n- [ ] B\n- [x] A"),
-        ("a loose list keeps its blank lines where they were", "- [ ] A\n\n- [ ] B\n- [ ] C", 0,
-         "- [ ] B\n\n- [ ] C\n- [x] A"),
-        ("odd spacing, as the checklists seed writes it", "-  [ ] Two spaces\n\n- [ ] Blank line above\n* [ ] Star bullet", 0,
-         "- [ ] Blank line above\n\n-  [x] Two spaces\n* [ ] Star bullet"),
-        ("text indented under the last item stays with it", "- [ ] A\n- [ ] B\n  B's note", 0,
-         "- [ ] B\n  B's note\n- [x] A"),
-        ("a paragraph indented under an item moves with it", "- [ ] A\n\n  More about A\n\n- [ ] B", 0,
-         "- [ ] B\n\n- [x] A\n\n  More about A"),
-        ("a heading right after the list ends it", "- [ ] A\n- [ ] B\n## Next", 0, "- [ ] B\n- [x] A\n## Next"),
-        ("a code fence right after the list ends it", "- [ ] A\n- [ ] B\n```\ncode\n```", 0,
-         "- [ ] B\n- [x] A\n```\ncode\n```"),
-    ])
-    func reordersTheList(_ name: String, before: String, line: Int, after: String) {
-        #expect(toggled(before, line: line) == after)
-    }
-
-    @Test(arguments: [
-        ("ticking the last open item already above the done ones", "- [ ] A\n- [x] B", 0, "- [x] A\n- [x] B"),
-        ("unticking an item already at the end of the open ones", "- [ ] A\n- [x] B\n- [x] C", 1, "- [ ] A\n- [ ] B\n- [x] C"),
-        ("a list with one item", "- [ ] A", 0, "- [x] A"),
-        ("a list mixing tasks and plain items", "- [ ] A\n- plain\n- [ ] B", 0, "- [x] A\n- plain\n- [ ] B"),
-        ("another bullet starts another list", "- [ ] A\n* [ ] B", 0, "- [x] A\n* [ ] B"),
-        ("unindented text running on from the last item", "- [ ] A\n- [ ] B\nmore of B", 0,
-         "- [x] A\n- [ ] B\nmore of B"),
-    ])
-    func movesNothing(_ name: String, before: String, line: Int, after: String) {
-        #expect(toggled(before, line: line) == after)
-    }
-
-    @Test func flipsExactlyTheTappedOneOfTwoSameLines() {
-        let note = "- [ ] A\n- [ ] B\n- [ ] A"
-        #expect(toggled(note, line: 2) == "- [ ] A\n- [ ] B\n- [x] A")
-        #expect(toggled(note, line: 0) == "- [ ] B\n- [ ] A\n- [x] A")
-    }
-
-    @Test func leavesEveryOtherLineAsWritten() {
-        #expect(toggled("# List\n* [ ] A **bold**\n* [X] B\n\nEnd  ", line: 1) == "# List\n* [x] A **bold**\n* [X] B\n\nEnd  ")
-        #expect(toggled("- [ ] A\r\n- [ ] B", line: 0) == "- [ ] B\r\n- [x] A")
+    @Test(arguments: TaskListRows.shared.toggle)
+    func ticksATaskAndMovesIt(_ row: TaskListRows.Toggle) {
+        #expect(toggled(row.markdown, line: row.line) == row.result)
     }
 
     @Test func refusesALineThatChangedUnderneath() {
@@ -186,14 +161,8 @@ private func toggled(_ markdown: String, line: Int) -> String? {
         #expect(TaskLists.toggle("- [ ] A", item: MarkdownListItem(depth: 0, marker: "•", text: "A", line: 0)) == nil)
     }
 
-    @Test(arguments: [
-        ([false, false, false], 0, [1, 2, 0]),
-        ([true, false], 1, [1, 0]),
-        ([false, true], 0, [0, 1]),
-        ([true, true], 1, [1, 0]),
-        ([false, true, true], 2, [0, 2, 1]),
-    ])
-    func sortsAsTheWebDoes(_ checked: [Bool], index: Int, order: [Int]) {
-        #expect(TaskLists.sortedOrder(checked, index: index) == order)
+    @Test(arguments: TaskListRows.shared.order)
+    func sortsAsTheWebDoes(_ row: TaskListRows.Order) {
+        #expect(TaskLists.sortedOrder(row.checked, index: row.index) == row.order)
     }
 }
