@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   addTagToCard,
   explainInvalidTagEdit,
@@ -74,5 +76,53 @@ describe("a bulk tag edit", () => {
   test("names at most 20 tags at a time", () => {
     const tags = Array.from({ length: 21 }, (_, index) => `t${index}`);
     expect(explainInvalidTagEdit(tags, "remove")).toEqual({ kind: "tooMany" });
+  });
+});
+
+interface BulkTagRow {
+  error: "EMPTY" | "NAME_TOO_LONG" | "TOO_MANY_TAGS" | null;
+  tags: string[];
+  text: string;
+}
+
+// The rows Apple's and Android's BulkTags run too.
+const sharedFixture = <T>(name: string): T =>
+  JSON.parse(
+    readFileSync(
+      join(
+        import.meta.dir,
+        `../../../../../packages/shared/__tests__/fixtures/${name}.json`
+      ),
+      "utf8"
+    )
+  ) as T;
+
+const bulkTagRows = sharedFixture<{ rows: BulkTagRow[] }>("bulkTags").rows;
+
+const BULK_TAG_ERRORS = {
+  tooLong: "NAME_TOO_LONG",
+  tooMany: "TOO_MANY_TAGS",
+} as const;
+
+describe("tags typed for many cards (bulkTags.json)", () => {
+  test.each(bulkTagRows)("$text", ({ error, tags, text }) => {
+    const parsed = parseTagList(text);
+    expect(parsed).toEqual(tags);
+    const problem = explainInvalidTagEdit(parsed, "add");
+    const code =
+      parsed.length === 0 ? "EMPTY" : problem && BULK_TAG_ERRORS[problem.kind];
+    expect(code ?? null).toBe(error);
+  });
+});
+
+// Apple's HiddenTags.addedHint and Android's Tags.hiddenHintText run these too.
+const hintRows = sharedFixture<{
+  hint: { added: string; before: string[]; hides: boolean }[];
+}>("tags").hint;
+
+describe("adding a tag that hides the card (tags.json)", () => {
+  test.each(hintRows)("$before + $added", ({ added, before, hides }) => {
+    const result = addTagToCard({ tags: before }, added);
+    expect(result.kind === "add" && result.hides).toBe(hides);
   });
 });

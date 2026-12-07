@@ -32,15 +32,20 @@ export const isCardHidden = (card: {
   tags?: readonly string[];
 }): boolean => card.isHidden === true || isHiddenTagList(card.tags);
 
-export const explainInvalidTagName = (name: string): string | null => {
+export type TagNameProblem = "EMPTY_NAME" | "NAME_TOO_LONG";
+
+/** Why `name` can't be a tag, as the backend's error code, or null. */
+export const tagNameProblem = (name: string): TagNameProblem | null => {
   const trimmed = name.trim();
   if (!trimmed) {
-    return TAG_ERROR_MESSAGES.EMPTY_NAME;
+    return "EMPTY_NAME";
   }
-  if (trimmed.length > MAX_TAG_NAME_LENGTH) {
-    return TAG_ERROR_MESSAGES.NAME_TOO_LONG;
-  }
-  return null;
+  return trimmed.length > MAX_TAG_NAME_LENGTH ? "NAME_TOO_LONG" : null;
+};
+
+export const explainInvalidTagName = (name: string): string | null => {
+  const problem = tagNameProblem(name);
+  return problem ? TAG_ERROR_MESSAGES[problem] : null;
 };
 
 // The extension caps a card's tags at the same number; imports keep 50.

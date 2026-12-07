@@ -83,7 +83,49 @@ struct AppVersionRows: Decodable, Sendable {
     static let shared = Fixtures.load("appVersions", as: AppVersionRows.self)
 }
 
+struct TagRows: Decodable, Sendable {
+    struct Hidden: Decodable, Sendable, CustomTestStringConvertible {
+        let tags: [String]
+        let hidden: Bool
+        var testDescription: String { tags.joined(separator: ", ") }
+    }
+
+    struct Hint: Decodable, Sendable, CustomTestStringConvertible {
+        let before: [String]
+        let added: String
+        let hides: Bool
+        var testDescription: String { "\(before) + \(added)" }
+    }
+
+    struct Name: Decodable, Sendable, CustomTestStringConvertible {
+        let name: String
+        let error: String?
+        var testDescription: String { String(name.prefix(20)) }
+    }
+
+    let hidden: [Hidden]
+    let hint: [Hint]
+    let names: [Name]
+
+    static let shared = Fixtures.load("tags", as: TagRows.self)
+}
+
 @Suite(.english) struct SharedFixtureTests {
+    @Test(arguments: TagRows.shared.hidden)
+    func hidesCardsTaggedSecretOrHidden(_ row: TagRows.Hidden) {
+        #expect(HiddenTags.isHiddenTagList(row.tags) == row.hidden)
+    }
+
+    @Test(arguments: TagRows.shared.hint)
+    func saysWhenATagHidesACardThatWasShowing(_ row: TagRows.Hint) {
+        #expect((HiddenTags.addedHint(before: row.before, after: row.before + [row.added]) != nil) == row.hides)
+    }
+
+    @Test(arguments: TagRows.shared.names)
+    func refusesTheTagNamesTheBackendRefuses(_ row: TagRows.Name) {
+        #expect(TagOperations.invalidName(row.name) == row.error.flatMap(TagOperations.message))
+    }
+
     @Test(arguments: AppVersionRows.shared.below)
     func asksForAnUpdateWhenTheBackendWould(_ row: AppVersionRows.Row) {
         #expect(AppVersion.isBelow(row.current, minimum: row.minimum) == row.below)

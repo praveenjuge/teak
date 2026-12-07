@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import org.junit.Test
 import kotlin.test.assertEquals
 
-/** Runs the rows in `bulkTags.json`, which the backend's `normalizeBulkTags` test and Apple's `BulkTags` run too. */
+/** Runs the rows in `bulkTags.json`, which the web's `parseTagList` test and Apple's `BulkTags` run too. */
 class BulkTagsTest {
     @Serializable
     private data class Row(val text: String, val tags: List<String>, val error: String?)

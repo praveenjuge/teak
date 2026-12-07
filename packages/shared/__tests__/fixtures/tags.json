@@ -1,0 +1,81 @@
+{
+  "$comment": "Tag rules every app runs on the device. `hidden`: whether a card with these tags is hidden (isHiddenTagList in packages/shared/tags.ts, HiddenTags on Apple, Tags.isHiddenList on Android). `hint`: whether adding `added` to a card with `before` hides a card that was showing (addTagToCard in apps/web/src/lib/cardTags.ts, HiddenTags.addedHint, Tags.hiddenHintText). `names`: why a tag can't be renamed to `name`, by the backend's error code (tagNameProblem in packages/shared/tags.ts, TagOperations.invalidName, Tags.invalidNameText); lengths count UTF-16 units, as JavaScript does.",
+  "hidden": [
+    {
+      "tags": [],
+      "hidden": false
+    },
+    {
+      "tags": ["design", "web"],
+      "hidden": false
+    },
+    {
+      "tags": ["secret"],
+      "hidden": true
+    },
+    {
+      "tags": ["work", " Hidden "],
+      "hidden": true
+    },
+    {
+      "tags": ["SECRET"],
+      "hidden": true
+    },
+    {
+      "tags": ["secrets", "hide", "#secret"],
+      "hidden": false
+    }
+  ],
+  "hint": [
+    {
+      "before": ["work"],
+      "added": "Secret",
+      "hides": true
+    },
+    {
+      "before": [],
+      "added": " hidden ",
+      "hides": true
+    },
+    {
+      "before": ["hidden"],
+      "added": "secret",
+      "hides": false
+    },
+    {
+      "before": ["work"],
+      "added": "design",
+      "hides": false
+    }
+  ],
+  "names": [
+    {
+      "name": "design",
+      "error": null
+    },
+    {
+      "name": "  ",
+      "error": "EMPTY_NAME"
+    },
+    {
+      "name": "",
+      "error": "EMPTY_NAME"
+    },
+    {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "error": null
+    },
+    {
+      "name": " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx ",
+      "error": null
+    },
+    {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "error": "NAME_TOO_LONG"
+    },
+    {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀",
+      "error": "NAME_TOO_LONG"
+    }
+  ]
+}

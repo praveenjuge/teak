@@ -1,9 +1,9 @@
 import type { TeakTranslator } from "@teak/i18n";
 import type { V1Result, V1Schema } from "@teak/shared/publicApiOperations";
 import {
-  MAX_TAG_NAME_LENGTH,
   TAG_OPERATION_STALL_MS,
   tagKey,
+  tagNameProblem,
 } from "@teak/shared/tags";
 import { type ErrorsTranslator, translateErrorKey } from "./serverErrors";
 
@@ -113,14 +113,8 @@ export const explainTagNameInput = (
   name: string,
   t: ErrorsTranslator
 ): string | null => {
-  const trimmed = name.trim();
-  if (!trimmed) {
-    return translateErrorKey(t, "tags.EMPTY_NAME");
-  }
-  if (trimmed.length > MAX_TAG_NAME_LENGTH) {
-    return translateErrorKey(t, "tags.NAME_TOO_LONG");
-  }
-  return null;
+  const problem = tagNameProblem(name);
+  return problem ? translateErrorKey(t, `tags.${problem}`) : null;
 };
 
 export const TAGS_QUERY_PARAM = "q";

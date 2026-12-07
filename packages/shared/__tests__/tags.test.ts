@@ -7,9 +7,12 @@ import {
   MAX_CARD_TAGS,
   normalizeTagList,
   rewriteTagList,
+  type TagNameProblem,
   tagExistsMessage,
   tagKey,
+  tagNameProblem,
 } from "../tags";
+import { loadFixture } from "./loadFixture.test-utils";
 
 describe("rewriteTagList", () => {
   test("leaves lists without the tag alone", () => {
@@ -176,5 +179,23 @@ describe("card tag lists", () => {
     expect(
       explainInvalidCardTags(tags(MAX_CARD_TAGS + 7), tags(MAX_CARD_TAGS + 6))
     ).not.toBeNull();
+  });
+});
+
+interface TagRows {
+  hidden: { hidden: boolean; tags: string[] }[];
+  names: { error: TagNameProblem | null; name: string }[];
+}
+
+// Apple's HiddenTags and TagOperations and Android's Tags run these rows too.
+const tagRows = loadFixture<TagRows>("tags");
+
+describe("tags.json", () => {
+  test.each(tagRows.hidden)("hides $tags: $hidden", ({ hidden, tags }) => {
+    expect(isHiddenTagList(tags)).toBe(hidden);
+  });
+
+  test.each(tagRows.names)("names %#", ({ error, name }) => {
+    expect(tagNameProblem(name)).toBe(error);
   });
 });
