@@ -166,8 +166,10 @@ test("Claude's connector reads the card view with Claude's sandbox settings", as
         () => undefined,
         (thrown: unknown) => thrown
       );
+    // The MCP SDK answers an unknown resource as invalid params.
     expect(missing instanceof McpError).toBe(true);
-    expect((missing as McpError).code).toBe(-32_002);
+    expect((missing as McpError).code).toBe(-32_602);
+    expect((missing as McpError).message).toContain("ui://teak/nope.html");
   } finally {
     await client.close();
   }
