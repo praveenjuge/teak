@@ -31,8 +31,6 @@ export default function AuthenticatedAppProvider({
       <AppDataProvider
         initialAuth={session.initialAuth}
         initialToken={session.accessToken}
-        loading={loadingFrame}
-        seeds={session.seeds}
       >
         <WorkosAuthBoundary loading={loadingFrame}>
           <AccountLocaleSync />

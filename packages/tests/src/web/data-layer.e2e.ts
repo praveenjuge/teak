@@ -207,3 +207,29 @@ test("a card still processing reads again until it settles, then stops", async (
   await sleep(8000);
   expect(reads - quietFrom).toBe(0);
 });
+
+test("the first page load comes with the library already in it", async ({
+  browser,
+  screen,
+  library,
+}) => {
+  const title = `Server rendered ${Date.now()}`;
+  const id = await library.create(title);
+  await library.waitForProcessing([id]);
+
+  await gotoApp(browser, "/");
+  await expect(cardNamed(screen, title)).toBeVisible({ timeout: 30_000 });
+
+  // The HTML the server sends for a fresh load already holds the card, with
+  // no loading placeholder for the browser to swap out. The server waits only
+  // briefly for its reads, so a busy machine can miss one load; it reloads.
+  const serverRendered = () =>
+    browser.evaluate(async (expected) => {
+      const response = await fetch("/", { credentials: "same-origin" });
+      const html = await response.text();
+      return (
+        html.includes(expected) && !html.includes('aria-label="Loading cards"')
+      );
+    }, title);
+  await expect.poll(serverRendered, { timeout: 30_000 }).toBe(true);
+});

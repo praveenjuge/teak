@@ -5,12 +5,12 @@ import {
   parseSettingsDialogParam,
   settingsDataHref,
 } from "@/lib/commandPalette";
+import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { prewarmPageLoader } from "@/lib/routePrefetch";
 import { SettingsPage } from "@/screens/SettingsScreen";
 
 export const Route = createFileRoute("/_app/settings/")({
-  loader: prewarmPageLoader,
+  loader: loadPageQueries,
   // Old links opened import and export as a dialog (`?dialog=import`); they
   // now go to that section of Import & export, and anything else to Settings.
   beforeLoad: ({ search }) => {

@@ -1,13 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { SidebarToggle } from "@/components/sidebar";
+import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { prewarmPageLoader } from "@/lib/routePrefetch";
 import { TAGS_QUERY_PARAM, tagsPageUrl } from "@/lib/tags";
 import { TagsScreen } from "@/screens";
 
 export const Route = createFileRoute("/_app/tags")({
-  loader: prewarmPageLoader,
+  loader: loadPageQueries,
   head: titleHead((t) => t("screens.tags.title")),
   component: TagsPage,
 });

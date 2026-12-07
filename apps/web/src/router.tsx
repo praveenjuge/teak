@@ -1,6 +1,8 @@
 import { createRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { getGlobalStartContext } from "@tanstack/react-start";
 import { PageErrorScreen } from "@/components/feedback/PageErrorScreen";
+import { getQueryClient } from "@/lib/appQueryClient";
 import { parseSearch, stringifySearch } from "@/lib/routerSearch";
 import { routeTree } from "./routeTree.gen";
 
@@ -10,8 +12,12 @@ function PageError({ error }: ErrorComponentProps) {
 }
 
 export function getRouter() {
-  return createRouter({
+  // One cache for the page's life in the browser; one per request on the
+  // server, so one person's answers never reach another's page.
+  const queryClient = getQueryClient();
+  const router = createRouter({
     routeTree,
+    context: { queryClient },
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultErrorComponent: PageError,
@@ -21,6 +27,17 @@ export function getRouter() {
     // browser reads it back from the page.
     ssr: { nonce: getGlobalStartContext()?.nonce },
   });
+  // What a page's loaders read on the server goes to the browser's cache
+  // with the page, so its first render shows them. Only answers go: a read
+  // that failed or hasn't answered yet runs again in the browser.
+  setupRouterSsrQueryIntegration({
+    router,
+    queryClient,
+    dehydrateOptions: {
+      shouldDehydrateQuery: (query) => query.state.status === "success",
+    },
+  });
+  return router;
 }
 
 declare module "@tanstack/react-router" {

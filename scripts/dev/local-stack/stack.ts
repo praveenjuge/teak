@@ -25,6 +25,7 @@ import {
   localWranglerEnv,
   type RunningCoreWorker,
   startCoreWorker,
+  WRANGLER_REGISTRY,
 } from "./coreWorker.ts";
 import type { emulatorDevIdentity } from "./devAccount.ts";
 import { startEmulator } from "./emulator.ts";
@@ -132,6 +133,17 @@ const servicesNote = (
 };
 
 /**
+ * The web Worker's `local` environment (apps/web/wrangler.jsonc), whose
+ * `CORE_WORKER` binding finds this stack's Core Worker in this checkout's
+ * dev registry.
+ */
+const LOCAL_WEB_WORKER_ENV = {
+  CLOUDFLARE_ENV: "local",
+  // Miniflare's name for the registry Wrangler calls WRANGLER_REGISTRY_PATH.
+  CLOUDFLARE_DEV_REGISTRY_PATH: WRANGLER_REGISTRY,
+};
+
+/**
  * Builds the web app for the E2E stack, with the stack's URLs inlined, into
  * `apps/web/dist`, which `vite preview` serves. It is a development build, as
  * the dev server's is: sign-in takes a plain-HTTP callback only outside
@@ -145,7 +157,12 @@ const buildWebForE2e = async (ports: WorktreePorts, env: NodeJS.ProcessEnv) => {
   const { CLOUDFLARE_INCLUDE_PROCESS_ENV: _, ...buildVars } = webVars;
   const build = await runCommand(["bunx", "vite", "build"], {
     cwd: WEB_DIR,
-    env: { ...env, ...buildVars, NODE_ENV: "development" },
+    env: {
+      ...env,
+      ...buildVars,
+      ...LOCAL_WEB_WORKER_ENV,
+      NODE_ENV: "development",
+    },
     timeoutMs: 300_000,
   });
   if (build.exitCode !== 0) {
@@ -200,6 +217,7 @@ export const startStack = async (
     ...env,
     PORT: String(ports.web),
     ...emulatorWebEnv(ports, publicOrigin),
+    ...LOCAL_WEB_WORKER_ENV,
   };
   const webBuild =
     options.kind === "e2e" ? buildWebForE2e(ports, env) : Promise.resolve();

@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { decodeFolderSegment } from "@/lib/folders";
+import { loadPageQueries } from "@/lib/pageQueries";
 import { titleHead } from "@/lib/pageTitle";
-import { prewarmPageLoader } from "@/lib/routePrefetch";
 import { LibraryScreen } from "@/screens/LibraryScreen";
 
 export const Route = createFileRoute("/_app/f/$folderId")({
-  loader: prewarmPageLoader,
+  loader: loadPageQueries,
   head: titleHead((t) => t("screens.cards.folderTitle")),
   component: FolderPage,
 });

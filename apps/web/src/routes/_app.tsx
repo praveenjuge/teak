@@ -12,13 +12,7 @@ export const Route = createFileRoute("/_app")({
   validateSearch: validateAppSearch,
   loader: ({ location }) =>
     loadAppSession({
-      data: {
-        pageLoad: isPageLoad(),
-        path: location.href,
-        // A page load renders on the server, which runs the page's first
-        // queries for it; a later load in the browser runs them itself.
-        seeds: isPageLoad(),
-      },
+      data: { pageLoad: isPageLoad(), path: location.href },
     }),
   shouldReload: false,
   pendingComponent: AppLoadingShell,

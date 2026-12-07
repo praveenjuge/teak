@@ -19,9 +19,9 @@ import {
 
 /**
  * The queries a page shows first, as the factories in `lib/queries/` build
- * them: the server runs them for a page load's first paint
- * (`firstLoadSeeds.ts`), and the browser prefetches them as someone heads
- * for a link (`routePrefetch.ts`).
+ * them. Each signed-in page's loader starts them (`pageQueries.ts`): on the
+ * server for a page load's first paint, in the browser as someone heads for
+ * a link.
  */
 export interface FirstLoadQuery {
   /** Set on a paginated read, whose first page is what's read. */

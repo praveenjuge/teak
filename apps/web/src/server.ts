@@ -4,11 +4,13 @@ import {
   defaultStreamHandler,
 } from "@tanstack/react-start/server";
 import { proxyAnalytics } from "./server/analyticsProxy";
+import { readV1ThroughCoreWorker } from "./server/coreWorker";
 import { reportServerError } from "./server/errorReport";
 import { missingAssetResponse } from "./server/missingAsset";
 import { createNonce, withSecurityHeaders } from "./server/securityHeaders";
 
 const handle = createStartHandler(defaultStreamHandler);
+readV1ThroughCoreWorker();
 
 export default createServerEntry({
   fetch: async (request) => {

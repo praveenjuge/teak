@@ -57,6 +57,22 @@ mock.module("@workos/authkit-tanstack-react-start", () => ({
   getSignUpUrl: authorizeUrl("createSignUp"),
 }));
 
+// The Core Worker's service binding, as the API at its public URL.
+mock.module("cloudflare:workers", () => ({
+  env: {
+    CORE_WORKER: {
+      fetch: (request: Request) =>
+        globalThis.fetch(request.url, {
+          method: request.method,
+          headers: request.headers,
+        }),
+    },
+  },
+}));
+const { setWorkerTransport } = await import("../lib/appApi");
+const { readV1ThroughCoreWorker } = await import("../server/coreWorker");
+readV1ThroughCoreWorker();
+
 const { Route: signInRoute } = await import("../routes/sign-in");
 const { Route: signUpRoute } = await import("../routes/sign-up");
 
@@ -215,6 +231,7 @@ describe("sign-in after a failed callback", () => {
 });
 
 afterAll(() => {
+  setWorkerTransport(null);
   for (const key of keys) {
     const value = originalEnvironment[key];
     if (value === undefined) {

@@ -1,4 +1,3 @@
-import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   AuthKitProvider,
   type AuthKitProviderProps,
@@ -8,8 +7,6 @@ import {
 import {
   createContext,
   type ReactNode,
-  Suspense,
-  use,
   useCallback,
   useContext,
   useEffect,
@@ -20,11 +17,6 @@ import {
   setAppApiSessionRejectedHandler,
   setAppApiTokenSource,
 } from "@/lib/appApi";
-import { getQueryClient } from "@/lib/appQueryClient";
-import {
-  type FirstLoadSeeds,
-  hydrateFirstLoadSeeds,
-} from "@/lib/firstLoadSeeds";
 import { fetchSessionToken, newerSessionToken } from "@/lib/session-token";
 
 // The access token the page load came with, for the first request.
@@ -49,58 +41,26 @@ export const useAppAuth = () => useContext(AppAuthContext);
 export const AppAuthProvider = AppAuthContext.Provider;
 
 /**
- * The data layer every signed-in page sits in: AuthKit, the app API's session
- * token, the query cache, and the page load's seeds.
+ * The data layer every signed-in page sits in: AuthKit and the app API's
+ * session token. The query cache comes from the router (`router.tsx`), with
+ * what a page load's server render read already in it.
  */
 export default function AppDataProvider({
   children,
   initialAuth,
   initialToken,
-  loading = null,
-  seeds,
 }: {
   children: ReactNode;
   initialAuth?: AuthKitProviderProps["initialAuth"];
   initialToken?: string;
-  /** Shown while a page load's seeds stream in. */
-  loading?: ReactNode;
-  seeds?: FirstLoadSeeds | Promise<FirstLoadSeeds>;
 }) {
-  const [client] = useState(getQueryClient);
   return (
     <AuthKitProvider initialAuth={initialAuth}>
       <PageTokenContext.Provider value={initialToken}>
-        <QueryClientProvider client={client}>
-          <Suspense fallback={loading}>
-            <SeededQueries seeds={seeds}>
-              <AppApiSession>{children}</AppApiSession>
-            </SeededQueries>
-          </Suspense>
-        </QueryClientProvider>
+        <AppApiSession>{children}</AppApiSession>
       </PageTokenContext.Provider>
     </AuthKitProvider>
   );
-}
-
-/**
- * Puts a page load's first answers in the cache before anything below
- * renders, so the browser's first render matches the server's. On a page
- * load they arrive as a promise the server streams, so this suspends until
- * they're in. The session below hands the app API its token only once this
- * has rendered, so no answer of the browser's own can land first.
- */
-function SeededQueries({
-  children,
-  seeds,
-}: {
-  children: ReactNode;
-  seeds?: FirstLoadSeeds | Promise<FirstLoadSeeds>;
-}) {
-  const client = useQueryClient();
-  const loaded = seeds instanceof Promise ? use(seeds) : seeds;
-  // Once per mount: hydrating keeps any answer newer than a seed.
-  useState(() => loaded && hydrateFirstLoadSeeds(client, loaded));
-  return children;
 }
 
 // The page load's token goes out once per page: a layout that mounts again

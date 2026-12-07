@@ -18,12 +18,12 @@ mock.module("@workos/authkit-tanstack-react-start", () => ({
 
 const { loadAppSession } = await import("../lib/appSession");
 const handler = loadAppSession as unknown as (input: {
-  data: { pageLoad: boolean; path: string; seeds: boolean };
+  data: { pageLoad: boolean; path: string };
 }) => Promise<unknown>;
 
 test("a signed-out navigation in the app loads /sign-in as a page", async () => {
   const thrown = await handler({
-    data: { pageLoad: false, path: "/?card=abc", seeds: false },
+    data: { pageLoad: false, path: "/?card=abc" },
   }).catch((error: unknown) => error);
 
   // /sign-in has only a server handler, so the router can't render it in

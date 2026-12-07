@@ -6,16 +6,19 @@
   "main": "src/server.ts",
   // Node.js compatibility is on by default from 2026-08-04.
   "compatibility_date": "2026-11-19",
-  // Page loads call the app API at the edge proxy (VITE_PUBLIC_API_URL,
-  // teakvault.com/api), a Core Worker route on this Worker's zone. Without
-  // this flag a same-zone fetch skips that route and reaches the zone's
-  // origin instead; with it the request goes through Cloudflare's front door
-  // like any visitor's.
+  // A fetch to this Worker's own zone goes through Cloudflare's front door
+  // like any visitor's, not straight to the zone's origin.
   "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": false,
   "upload_source_maps": true,
   // Error reports name the Worker version that failed.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  // A page's server render reads the app API (`/v1`) as the visitor over
+  // this binding to the Core Worker, which serves the API's public URL
+  // (VITE_PUBLIC_API_URL) without the request leaving Cloudflare. Browsers
+  // still call that URL themselves. Each environment below names its own
+  // Core Worker.
+  "services": [{ "binding": "CORE_WORKER", "service": "core-worker" }],
   // Logs, traces and Issues for every request the Worker handles; static
   // files never run it. Traffic is low enough to keep everything.
   "observability": {
@@ -23,5 +26,22 @@
     "logs": { "head_sampling_rate": 1, "invocation_logs": true },
     "traces": { "enabled": true, "head_sampling_rate": 1 },
     "issues": { "enabled": true }
+  },
+  "env": {
+    // The local stack (`bun run dev`, the E2E stack), which sets
+    // CLOUDFLARE_ENV=local; its Core Worker runs under `wrangler dev` in this
+    // checkout's dev registry.
+    "local": {
+      "name": "teak-app",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "services": [{ "binding": "CORE_WORKER", "service": "teak-core-local" }]
+    },
+    // A self-hosted deployment, built with CLOUDFLARE_ENV=self-host; its Core
+    // Worker is always `teak-core-worker` (apps/core-worker/self-host).
+    "self-host": {
+      "name": "teak-app",
+      "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "services": [{ "binding": "CORE_WORKER", "service": "teak-core-worker" }]
+    }
   }
 }

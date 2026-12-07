@@ -16,7 +16,7 @@ import type {
   V1QueryParams,
   V1Result,
 } from "@teak/shared/publicApiOperations";
-import { callV1, callV1As } from "./appApi";
+import { callV1 } from "./appApi";
 import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";
 
 /**
@@ -69,14 +69,10 @@ export const v1PageInput = <Input extends { query?: object }>(
   query: { ...input.query, limit: numItems, ...(cursor ? { cursor } : {}) },
 });
 
-/**
- * Fetches what a key built here asks for, with `token` when one is given
- * (the server's first-load seeds) and the browser's session otherwise.
- */
+/** Fetches what a key built here asks for, as the signed-in person. */
 export const fetchKey = (
   queryKey: QueryKey,
-  pageParam?: unknown,
-  token?: string | null
+  pageParam?: unknown
 ): Promise<unknown> => {
   const [, name, input] = queryKey as [string, PublicApiOperationId, object];
   // A request takes only `params`, `query` and `body`: `retryKey` stays in
@@ -84,9 +80,7 @@ export const fetchKey = (
   const v1Input = (
     pageParam === undefined ? input : v1PageInput(input, pageParam as PageParam)
   ) as never;
-  return token === undefined
-    ? callV1(name, v1Input)
-    : callV1As(token, name, v1Input);
+  return callV1(name, v1Input);
 };
 
 /**
@@ -97,7 +91,7 @@ export const fetchKey = (
  *
  * A read never takes the query's abort signal. With it, TanStack cancels a
  * read whose last reader unmounts and puts the query back as it was when the
- * read began, dropping anything set since: a page load's seeds, an
+ * read began, dropping anything set since: a server render's answers, an
  * optimistic update. Without it, the read finishes and fills the cache.
  */
 async function readKey(

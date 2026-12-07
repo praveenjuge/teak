@@ -10,7 +10,7 @@ const quietPage = <div className="min-h-dvh bg-background" />;
 export const Route = createFileRoute("/_standalone")({
   loader: ({ location }) =>
     loadAppSession({
-      data: { pageLoad: isPageLoad(), path: location.href, seeds: false },
+      data: { pageLoad: isPageLoad(), path: location.href },
     }),
   shouldReload: false,
   pendingComponent: () => quietPage,

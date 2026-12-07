@@ -96,9 +96,11 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
     The web app is the Cloudflare Worker `teak-app` (`apps/web/wrangler.jsonc`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/callback`), exported or in `apps/web/.env.production.local`, which wins over `.env.local`:
 
     ```bash
-    bun run --cwd apps/web build
+    CLOUDFLARE_ENV=self-host bun run --cwd apps/web build
     bun run --cwd apps/web deploy
     ```
+
+    `CLOUDFLARE_ENV=self-host` binds the Worker to your Core Worker, `teak-core-worker`, which serves its page loads' API reads.
 
     From `apps/web`, give the Worker its runtime values as secrets (deploys keep secrets but delete dashboard variables):
 
@@ -202,7 +204,7 @@ VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/callback
 VITE_PUBLIC_FILES_BASE=https://files.yourdomain.com # Same as FILES_BASE, for the Content-Security-Policy
 ```
 
-`apps/web/wrangler.jsonc` sets `global_fetch_strictly_public` so server-side loads can reach an edge proxy on the same zone. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
+A page's server render reads the API over the `CORE_WORKER` service binding to your Core Worker, `teak-core-worker`, which the `self-host` environment in `apps/web/wrangler.jsonc` names; the build picks it from `CLOUDFLARE_ENV=self-host`. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
 
 ### Browser Extension (`apps/extension`)
 

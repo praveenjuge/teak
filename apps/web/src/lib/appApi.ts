@@ -126,23 +126,59 @@ const v1RequestFor = <Id extends PublicApiOperationId>(
   };
 };
 
+const initFor = (
+  request: { body?: string; method: string },
+  token: string | null,
+  signal?: AbortSignal
+): RequestInit => ({
+  method: request.method,
+  headers: {
+    ...(request.body === undefined
+      ? {}
+      : { "Content-Type": "application/json" }),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    [TEAK_CLIENT_HEADER]: "web",
+  },
+  body: request.body,
+  signal,
+});
+
 const send = (
   request: { body?: string; method: string; url: string },
   token: string | null,
   signal?: AbortSignal
-) =>
-  fetch(request.url, {
-    method: request.method,
-    headers: {
-      ...(request.body === undefined
-        ? {}
-        : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      [TEAK_CLIENT_HEADER]: "web",
-    },
-    body: request.body,
-    signal,
-  });
+) => fetch(request.url, initFor(request, token, signal));
+
+/**
+ * How the Worker reaches `/v1` while it renders a page: as the visitor
+ * (`token`, from the request's session) and over its own `fetch` (the Core
+ * Worker's service binding). Set once by the Worker entry (`server.ts`); the
+ * browser never sets it.
+ */
+export interface WorkerTransport {
+  fetch: (request: Request) => Promise<Response>;
+  token: () => Promise<string | null>;
+}
+
+let workerTransport: WorkerTransport | null = null;
+
+export const setWorkerTransport = (transport: WorkerTransport | null) => {
+  workerTransport = transport;
+};
+
+/**
+ * A call from the Worker, as the visitor, or signed out when they aren't
+ * signed in (`getAuthConfig` needs no session). It never refreshes the token.
+ */
+const callFromWorker = async (
+  transport: WorkerTransport,
+  request: ReturnType<typeof v1RequestFor>
+): Promise<unknown> =>
+  await v1ResultOf(
+    await transport.fetch(
+      new Request(request.url, initFor(request, await transport.token()))
+    )
+  );
 
 const v1ResultOf = async (response: Response): Promise<unknown> => {
   if (!response.ok) {
@@ -165,6 +201,9 @@ export async function callV1<Id extends PublicApiOperationId>(
 ): Promise<V1Result<Id>> {
   try {
     const request = v1RequestFor(operationId, input);
+    if (workerTransport) {
+      return (await callFromWorker(workerTransport, request)) as V1Result<Id>;
+    }
     const source = await currentTokenSource();
     const token = await source({ forceRefresh: false });
     let response = await send(request, token, signal);
@@ -187,16 +226,3 @@ export async function callV1<Id extends PublicApiOperationId>(
     throw error;
   }
 }
-
-/**
- * Runs one `/v1` operation from the server, as the visitor (`token`), such
- * as for a page's first render. It never refreshes the token.
- */
-export const callV1As = async <Id extends PublicApiOperationId>(
-  token: string | null,
-  operationId: Id,
-  input: V1Input<Id>
-): Promise<V1Result<Id>> =>
-  (await v1ResultOf(
-    await send(v1RequestFor(operationId, input), token)
-  )) as V1Result<Id>;

@@ -30,7 +30,7 @@ Each id's expected results are in its step.
 
 ## Gotchas
 
-- Inject faults before the first navigation; the browser rereads server-rendered seeds on mount, so faults still show.
+- Inject faults before the first navigation; the browser rereads what the server render read on mount, so faults still show.
 - Playwright's WebKit allows clipboard writes after an await; `hooks/__tests__/useCardClipboard.test.ts` covers image copy.
 - If the route misses, the sign-out check really signs out; sign in again.
 - Don't delete the stack's dev account; `lib/__tests__/accountDeletion.test.ts` and `hooks/__tests__/useSettingsController.delete.test.tsx` cover deletion.
