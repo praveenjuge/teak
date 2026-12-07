@@ -1,10 +1,5 @@
 import type { Doc } from "@teak/shared/model";
 import { isWorkosIssuer, validateOAuthUrl } from "@teak/shared/oauthUrl";
-import {
-  verifyWorkosConnectTokenSignature,
-  type WorkosConnectPrincipal,
-  type WorkosResource,
-} from "@teak/shared/workosConnectTokens";
 import { CONNECT_CONSENT_ID, WORKOS_USER_ID } from "@teak/shared/workosIds";
 import {
   PRODUCTION_WORKOS_RESOURCES,
@@ -17,6 +12,11 @@ import type { GlobalDb } from "../reads/context";
 import { documentsFrom } from "../reads/documents";
 import { checkSessionOwner } from "../reads/session";
 import { newDocumentId } from "../writes/store";
+import {
+  verifyWorkosConnectTokenSignature,
+  type WorkosConnectPrincipal,
+  type WorkosResource,
+} from "./workosConnectTokens";
 
 // WorkOS Connect (OAuth) access tokens on `/v1` and `/mcp`: the Connect
 // branch of `publicApi/http/auth.ts`, the issuer and audiences `env.ts`

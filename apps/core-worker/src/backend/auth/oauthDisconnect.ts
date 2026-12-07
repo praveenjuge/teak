@@ -1,12 +1,12 @@
 import { MAX_BEARER_LENGTH, parseBearer } from "@teak/shared/bearer";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import { verifyWorkosConnectTokenSignatureForRevocation } from "@teak/shared/workosConnectTokens";
 import { drizzle } from "drizzle-orm/d1";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { vaultFor } from "../vault/userVault";
 import { checkConsent } from "../writes/account/workos";
 import { connectIssuer, connectResources } from "./connect";
+import { verifyWorkosConnectTokenSignatureForRevocation } from "./workosConnectTokens";
 
 // `POST /v1/oauth/disconnect`: a CLI, extension or Raycast Connect grant
 // disconnects itself with its own token, expired or not. 204 done, 401 refused, 503 WorkOS unavailable. The

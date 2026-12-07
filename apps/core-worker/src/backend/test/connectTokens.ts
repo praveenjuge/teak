@@ -2,7 +2,7 @@ import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from "jose";
 import { USER_ID } from "./authKit";
 
 // A WorkOS Connect issuer stand-in: its JWKS, served where
-// `shared/workosConnectTokens.ts` looks for it (`<issuer>/oauth2/jwks`)
+// `auth/workosConnectTokens.ts` looks for it (`<issuer>/oauth2/jwks`)
 // through a stubbed `fetch`, and access tokens signed with its key.
 
 export const CONNECT_ISSUER = "https://teak-api-connect.authkit.app";

@@ -2,8 +2,8 @@ import { APP_API_PATH_PREFIX } from "@teak/shared/appApiContract";
 import { parseBearer } from "@teak/shared/bearer";
 import { WELL_KNOWN_PATHS } from "@teak/shared/publicApiContract";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import { claimsSessionIssuer } from "@teak/shared/workosApi";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
+import { claimsSessionIssuer } from "../backend/workos/workosApi";
 import type { EdgeAuthorize, EdgeRateLimitOutcome } from "./edgeRateLimit";
 
 /**

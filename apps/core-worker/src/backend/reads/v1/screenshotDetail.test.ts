@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isLowDetailScreenshot } from "../screenshotDetail";
+import { isLowDetailScreenshot } from "./screenshotDetail";
 
 const shot = (kilobytes: number) => ({
   screenshotBytes: kilobytes * 1024,

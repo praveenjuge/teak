@@ -1,12 +1,5 @@
 import type { AnalyticsEventItem } from "@teak/files-protocol";
 import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
-import {
-  type AuthFailure,
-  parseWorkosAuthFailure,
-  WORKOS_EVENTS_MAX_PAGES,
-  WORKOS_EVENTS_PAGE_LIMIT,
-  WORKOS_FAILED_EVENTS,
-} from "@teak/shared/workosAuthFailures";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sendCronEvents } from "../../coreBackground";
@@ -21,6 +14,13 @@ import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
 import { vaultFor } from "../vault/userVault";
 import { workosRequest } from "../workos/api";
+import {
+  type AuthFailure,
+  parseWorkosAuthFailure,
+  WORKOS_EVENTS_MAX_PAGES,
+  WORKOS_EVENTS_PAGE_LIMIT,
+  WORKOS_FAILED_EVENTS,
+} from "./workosAuthFailures";
 
 // The Worker's crons (the weekly pending-upload sweep, the dispatch watchdog,
 // WorkOS's failed sign-ins and the per-account sweeps; `CRONS` in

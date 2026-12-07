@@ -252,8 +252,6 @@
       "dependencies": {
         "@teak/files-protocol": "workspace:*",
         "hast-util-sanitize": "^5.0.2",
-        "htmlparser2": "catalog:",
-        "jose": "catalog:",
         "mdast-util-from-markdown": "^2.0.3",
         "mdast-util-gfm": "^3.1.0",
         "mdast-util-to-hast": "^13.2.1",

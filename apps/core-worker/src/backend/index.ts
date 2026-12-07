@@ -1,7 +1,7 @@
-import type { WorkosResource } from "@teak/shared/workosConnectTokens";
 import { createApp } from "./app";
 import { type EdgeHandoff, handOff } from "./auth/edgeHandoff";
 import { authorizeV1, type V1Caller, type V1Refusal } from "./auth/v1Caller";
+import type { WorkosResource } from "./auth/workosConnectTokens";
 import type { Env } from "./env";
 import type { InboundAnswer } from "./inbound/ingest";
 import { serveInboundAttachment, serveInboundEmail } from "./inbound/serve";

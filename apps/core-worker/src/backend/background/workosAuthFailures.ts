@@ -2,10 +2,10 @@ import {
   SIGNUP_METHODS,
   type SignupMethod,
   signupMethodFromWorkos,
-} from "./analytics";
-import { scrubTelemetryString } from "./telemetry";
+} from "@teak/shared/analytics";
+import { scrubTelemetryString } from "@teak/shared/telemetry";
 
-// WorkOS's failed sign-in events, read by teak-api's hourly cron
+// WorkOS's failed sign-in events, read by the backend's hourly cron
 // (apps/core-worker/src/backend/background/sweeps.ts).
 
 /**

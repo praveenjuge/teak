@@ -1,6 +1,5 @@
 import type { EmailAttachmentSkipReason } from "@teak/shared/analytics";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
-import { type EmailCardPlan, planEmailCards } from "@teak/shared/emailContent";
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import {
   type InboundEmail,
@@ -33,6 +32,7 @@ import {
   type ReceiptDoc,
   releaseEmailAttachment,
 } from "./claims";
+import { type EmailCardPlan, planEmailCards } from "./emailContent";
 
 // Save by email in a vault: `inbound/ingest.ts` and the finalize of
 // `inbound/http.ts`. `findSender` matches the verified sender to the one

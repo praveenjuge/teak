@@ -1,7 +1,7 @@
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
-import type { WorkosResource } from "@teak/shared/workosConnectTokens";
 import type { EdgeHandoff } from "../backend/auth/edgeHandoff";
 import type { V1Caller, V1Refusal } from "../backend/auth/v1Caller";
+import type { WorkosResource } from "../backend/auth/workosConnectTokens";
 import { type ApiProxyEnv, isMcpPathname, upstreamPathFor } from "./apiProxy";
 
 // The edge's request limits on the API and MCP. A request with a credential

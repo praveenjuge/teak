@@ -3,7 +3,6 @@ import { cardDisplayTitle, cardPreviewText } from "@teak/shared/cardTitle";
 import type { Doc } from "@teak/shared/model";
 import { isLinkPrice } from "@teak/shared/price";
 import type { CardListInclude } from "@teak/shared/publicApiContract";
-import { isLowDetailScreenshot } from "@teak/shared/screenshotDetail";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardAppUrl } from "@teak/shared/webRoutes";
 import { and, desc, eq } from "drizzle-orm";
@@ -17,6 +16,7 @@ import {
 } from "../cards/finish";
 import type { ReadContext, ReadEnv } from "../context";
 import { documentFrom, documentsFrom } from "../documents";
+import { isLowDetailScreenshot } from "./screenshotDetail";
 
 // Cards as the public API returns them (`publicApi/http/serializers.ts`),
 // with a single card's links and backlinks (`card/cardLinks.ts`) and the

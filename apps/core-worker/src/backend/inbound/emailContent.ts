@@ -1,5 +1,5 @@
+import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
 import { parseDocument } from "htmlparser2";
-import { MARKDOWN_CONTENT_MAX_BYTES } from "./markdown";
 
 export type EmailCardPlan =
   | { kind: "link"; url: string; notes?: string }

@@ -3,7 +3,7 @@ import {
   isWorkosProductionApi,
   parseWorkosApiBase,
   workosIssuer,
-} from "../workosApi";
+} from "./workosApi";
 
 const originalBase = process.env.WORKOS_API_BASE_URL;
 const originalKey = process.env.WORKOS_API_KEY;

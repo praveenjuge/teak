@@ -5,8 +5,6 @@ import {
   TEAK_CLIENT_SOURCES,
   type TeakClientSource,
 } from "@teak/shared/publicApiHeaders";
-import { claimsSessionIssuer } from "@teak/shared/workosApi";
-import type { WorkosResource } from "@teak/shared/workosConnectTokens";
 import { drizzle } from "drizzle-orm/d1";
 import type { JWTVerifyGetKey } from "jose";
 import type { Env } from "../env";
@@ -19,7 +17,9 @@ import {
 import * as globalSchema from "../global/schema";
 import type { GlobalDb, SessionCaller } from "../reads/context";
 import { resolveSessionOwner } from "../reads/session";
+import { claimsSessionIssuer } from "../workos/workosApi";
 import { checkConnectToken } from "./connect";
+import type { WorkosResource } from "./workosConnectTokens";
 import { verifyWorkosSessionClaims } from "./workosSession";
 
 // Who a `/v1` or `/mcp` request is for (`publicApi/http/auth.ts`). An API

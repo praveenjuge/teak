@@ -5,7 +5,6 @@ import {
   VECTOR_DELETE_MAX_IDS,
   vectorNamespaceForUser,
 } from "@teak/files-protocol";
-import { buildEmbeddingText, embeddingHash } from "@teak/shared/embeddingText";
 import type { Doc } from "@teak/shared/model";
 import {
   and,
@@ -22,6 +21,7 @@ import type { WriteContext } from "../writes/context";
 import type { AlarmJob, AlarmReadContext } from "./alarm";
 import type { BackgroundContext, BackgroundEnv } from "./context";
 import { callCoreOp, isCoreConfigured } from "./core";
+import { buildEmbeddingText, embeddingHash } from "./embeddingText";
 
 // Search by meaning's ledger, kept up by the vault's alarm. A card write marks
 // its ledger row due 30 s out (`markCardForEmbedding`) or tombstones it

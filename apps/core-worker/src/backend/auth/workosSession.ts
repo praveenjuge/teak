@@ -1,4 +1,3 @@
-import { parseWorkosApiBase, workosIssuer } from "@teak/shared/workosApi";
 import {
   WORKOS_CLIENT_ID,
   WORKOS_SESSION_ID,
@@ -11,6 +10,7 @@ import {
   type JWTVerifyGetKey,
   jwtVerify,
 } from "jose";
+import { parseWorkosApiBase, workosIssuer } from "../workos/workosApi";
 
 /** A verified AuthKit session token's caller. */
 export interface WorkosSession {

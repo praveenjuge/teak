@@ -1,8 +1,5 @@
-import {
-  isWorkosProductionApi,
-  parseWorkosApiBase,
-} from "@teak/shared/workosApi";
 import type { BackgroundContext } from "../background/context";
+import { isWorkosProductionApi, parseWorkosApiBase } from "../workos/workosApi";
 import type { SeedOptions, SeedPack, SeedResult } from "./cards";
 import { deadLinksPack } from "./deadLinks";
 import { linkTranscriptsPack, pageArchiveMixPack } from "./linkStates";

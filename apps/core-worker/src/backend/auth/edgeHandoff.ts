@@ -1,5 +1,5 @@
-import type { WorkosResource } from "@teak/shared/workosConnectTokens";
 import type { V1Caller, V1Refusal } from "./v1Caller";
+import type { WorkosResource } from "./workosConnectTokens";
 
 // What the edge proxy (src/edge) settled about a request before it handed it
 // to the backend, in the same Worker invocation: which of its limits it
