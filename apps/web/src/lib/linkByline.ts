@@ -9,8 +9,6 @@ export interface LinkBylineSource {
 }
 
 const MAX_NAME_LENGTH = 80;
-const EARLIEST_PUBLISHED_YEAR = 1990;
-const FUTURE_TOLERANCE_MS = 36 * 60 * 60 * 1000;
 
 const looksLikeUrl = (value: string) =>
   /^(?:https?:)?\/\//iu.test(value) || /^www\./iu.test(value);
@@ -43,27 +41,19 @@ const namesHost = (key: string, hostname?: string | null) =>
     .split(".")
     .some((label) => label !== "www" && comparable(label) === key);
 
-/** Date-only values parse as UTC midnight, so they're formatted in UTC. */
+/**
+ * The `/v1` card's `linkPublishedAt` (an ISO time the server already checked)
+ * as a date. Pages give date-only values, so it's formatted in UTC.
+ */
 export function formatPublishedDate(
   publishedAt?: string,
-  now = Date.now(),
   locale: string | undefined = US_ENGLISH_LOCALE
 ): string | null {
-  if (typeof publishedAt !== "string" || !publishedAt.trim()) {
-    return null;
-  }
-  const timestamp = Date.parse(publishedAt.trim());
+  const timestamp = publishedAt ? Date.parse(publishedAt) : Number.NaN;
   if (!Number.isFinite(timestamp)) {
     return null;
   }
-  const date = new Date(timestamp);
-  if (
-    date.getUTCFullYear() < EARLIEST_PUBLISHED_YEAR ||
-    timestamp > now + FUTURE_TOLERANCE_MS
-  ) {
-    return null;
-  }
-  return date.toLocaleDateString(locale, {
+  return new Date(timestamp).toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
@@ -75,7 +65,6 @@ export type LinkBylineTranslator = TeakTranslator<"lib.linkByline">;
 
 export function formatLinkByline(
   source: LinkBylineSource,
-  now: number,
   t: LinkBylineTranslator,
   locale: string | undefined = US_ENGLISH_LOCALE
 ): string | null {
@@ -94,7 +83,7 @@ export function formatLinkByline(
   const parts = [
     author ? t("byAuthor", { author }) : null,
     publisher,
-    formatPublishedDate(source.publishedAt, now, locale),
+    formatPublishedDate(source.publishedAt, locale),
   ].filter((part): part is string => Boolean(part));
   return parts.length ? parts.join(" · ") : null;
 }

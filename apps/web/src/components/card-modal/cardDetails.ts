@@ -138,11 +138,7 @@ export function getCardDetailSections(
       { label: t("publisher"), value: linkPreview?.publisher },
       {
         label: t("published"),
-        value: formatPublishedDate(
-          linkPreview?.publishedAt,
-          Date.now(),
-          locale
-        ),
+        value: formatPublishedDate(linkPreview?.publishedAt, locale),
       },
     ]),
     camera:

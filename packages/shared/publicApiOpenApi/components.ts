@@ -351,7 +351,11 @@ const cardProperties = {
   linkSiteName: { type: ["string", "null"] },
   linkAuthor: { type: ["string", "null"] },
   linkPublisher: { type: ["string", "null"] },
-  linkPublishedAt: { type: ["string", "null"] },
+  linkPublishedAt: {
+    description:
+      "When the page says it was published, as an ISO time. Null when it gives none, or one before 1990 or more than 36 hours ahead.",
+    type: ["string", "null"],
+  },
   metadataDescription: { type: ["string", "null"] },
   metadataTitle: { type: ["string", "null"] },
   metadataTitleEdited: {

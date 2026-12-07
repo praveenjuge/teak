@@ -183,40 +183,25 @@ public enum ExifFacts {
     }
 }
 
-/// Port of `formatPublishedDate` (`apps/web/src/lib/linkByline.ts`): a link's
-/// publish date in UTC, dropped when it's before 1990 or over a day and a
-/// half in the future.
+/// A link's publish date, from `linkPublishedAt`: an ISO time the server has
+/// already checked. Pages give date-only values, so it's shown in UTC, as
+/// `formatPublishedDate` (`apps/web/src/lib/linkByline.ts`) does.
 public enum PublishedDate {
-    public static func format(_ value: String?, now: Date = Date(), locale: Locale = AppLanguage.locale) -> String? {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty,
-              let date = parse(trimmed)
-        else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        guard calendar.component(.year, from: date) >= 1990,
-              date.timeIntervalSince(now) <= 36 * 60 * 60
-        else { return nil }
+    public static func format(_ value: String?, locale: Locale = AppLanguage.locale) -> String? {
+        guard let value, let date = parse(value) else { return nil }
         let formatter = DateFormatter()
         formatter.locale = locale
-        formatter.timeZone = calendar.timeZone
+        formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.setLocalizedDateFormatFromTemplate("MMMdyyyy")
         return formatter.string(from: date)
     }
 
     private static func parse(_ value: String) -> Date? {
         let iso = ISO8601DateFormatter()
-        for options: ISO8601DateFormatter.Options in [[.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime]] {
-            iso.formatOptions = options
-            if let date = iso.date(from: value) { return date }
-        }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        for format in ["yyyy-MM-dd", "EEE, dd MMM yyyy HH:mm:ss zzz", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm"] {
-            formatter.dateFormat = format
-            if let date = formatter.date(from: value) { return date }
-        }
-        return nil
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: value) { return date }
+        iso.formatOptions = [.withInternetDateTime]
+        return iso.date(from: value)
     }
 }
 

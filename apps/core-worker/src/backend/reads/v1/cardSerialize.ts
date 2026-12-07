@@ -57,6 +57,32 @@ const serializeArticle = (card: CardWithUrls) =>
       }
     : null;
 
+const EARLIEST_PUBLISHED_YEAR = 1990;
+const PUBLISHED_FUTURE_TOLERANCE_MS = 36 * 60 * 60 * 1000;
+
+/**
+ * A link's publish date as an ISO time, or null when it can't be read, is
+ * before 1990 or is more than a day and a half ahead: pages often carry a
+ * placeholder or a wrong date, and the apps only format what this returns.
+ */
+export const plausiblePublishedAt = (
+  value: unknown,
+  now = Date.now()
+): string | null => {
+  if (typeof value !== "string" || !value.trim()) {
+    return null;
+  }
+  const timestamp = Date.parse(value.trim());
+  if (
+    !Number.isFinite(timestamp) ||
+    new Date(timestamp).getUTCFullYear() < EARLIEST_PUBLISHED_YEAR ||
+    timestamp > now + PUBLISHED_FUTURE_TOLERANCE_MS
+  ) {
+    return null;
+  }
+  return new Date(timestamp).toISOString();
+};
+
 const sizeOf = (width?: number, height?: number) =>
   width && height ? { height, width } : null;
 
@@ -118,7 +144,7 @@ const serializeDisplayMetadata = (card: CardWithUrls) => {
       })) ?? [],
     linkAuthor: preview?.author ?? null,
     linkPreviewMedia: card.linkPreviewMedia ?? [],
-    linkPublishedAt: preview?.publishedAt ?? null,
+    linkPublishedAt: plausiblePublishedAt(preview?.publishedAt),
     linkPublisher: preview?.publisher ?? null,
     linkSiteName: preview?.siteName ?? null,
     ...serializeLinkImageSizes(card),

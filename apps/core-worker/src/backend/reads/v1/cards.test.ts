@@ -9,6 +9,7 @@ import {
 } from "../../test/vaultScenario";
 import type { ReadEnv } from "../context";
 import { serveRead } from "../serve";
+import { plausiblePublishedAt } from "./cardSerialize";
 
 // The `/v1` card reads on a seeded vault, as an API client sees them: which
 // cards a listing and its filters keep, that a cursor continues where a page
@@ -377,5 +378,35 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
       coreServing("Something else entirely")
     );
     expect(body).toMatchObject({ text: "The whole document", truncated: true });
+  });
+});
+
+describe("linkPublishedAt", () => {
+  const now = Date.parse("2026-12-07T12:00:00Z");
+
+  test("reads the date a page gives and returns it as an ISO time", () => {
+    expect(plausiblePublishedAt("2024-03-05", now)).toBe(
+      "2024-03-05T00:00:00.000Z"
+    );
+    expect(plausiblePublishedAt(" Tue, 05 Mar 2024 10:30:00 GMT ", now)).toBe(
+      "2024-03-05T10:30:00.000Z"
+    );
+    expect(plausiblePublishedAt("2024-03-05T10:30:00+05:30", now)).toBe(
+      "2024-03-05T05:00:00.000Z"
+    );
+  });
+
+  test("drops a date it can't read, one before 1990 or one over 36 hours ahead", () => {
+    expect(plausiblePublishedAt(undefined, now)).toBeNull();
+    expect(plausiblePublishedAt("  ", now)).toBeNull();
+    expect(plausiblePublishedAt("last Tuesday", now)).toBeNull();
+    expect(plausiblePublishedAt("1989-12-31", now)).toBeNull();
+    expect(plausiblePublishedAt("1990-01-01", now)).toBe(
+      "1990-01-01T00:00:00.000Z"
+    );
+    expect(plausiblePublishedAt("2026-12-08T23:59:00Z", now)).toBe(
+      "2026-12-08T23:59:00.000Z"
+    );
+    expect(plausiblePublishedAt("2026-12-09T00:01:00Z", now)).toBeNull();
   });
 });

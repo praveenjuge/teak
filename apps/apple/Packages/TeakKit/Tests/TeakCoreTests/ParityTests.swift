@@ -369,18 +369,16 @@ struct SearchQualifierRows: Decodable, Sendable {
     }
 
     @Test(arguments: [
-        ("2024-03-05", "Mar 5, 2024"), ("2024-03-05T23:30:00-05:00", "Mar 6, 2024"),
-        ("Tue, 05 Mar 2024 10:00:00 GMT", "Mar 5, 2024"),
+        ("2024-03-05T00:00:00.000Z", "Mar 5, 2024"), ("2024-03-06T04:30:00.000Z", "Mar 6, 2024"),
+        ("2024-03-06T04:30:00Z", "Mar 6, 2024"),
     ])
-    func formatsPublishDates(value: String, expected: String) {
-        let now = Date(timeIntervalSince1970: 1_791_806_400) // Oct 12, 2026, 12:00 UTC
-        #expect(PublishedDate.format(value, now: now) == expected)
+    func formatsTheServersPublishTimeInUTC(value: String, expected: String) {
+        #expect(PublishedDate.format(value) == expected)
     }
 
-    @Test(arguments: ["not a date", "", "1970-01-01T00:00:00Z", "2026-10-20"])
-    func dropsUnusablePublishDates(value: String) {
-        let now = Date(timeIntervalSince1970: 1_791_806_400)
-        #expect(PublishedDate.format(value, now: now) == nil)
+    @Test(arguments: ["not a date", "", "2024-03-05"])
+    func showsNoDateForAnythingButAnISOTime(value: String) {
+        #expect(PublishedDate.format(value) == nil)
     }
 }
 

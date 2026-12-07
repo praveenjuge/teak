@@ -209,7 +209,6 @@ export function LinkPreview({
       publishedAt: linkPreview?.publishedAt,
       publisher: linkPreview?.publisher,
     },
-    Date.now(),
     tByline,
     bylineLocale
   );

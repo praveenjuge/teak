@@ -1,11 +1,7 @@
 package com.praveenjuge.teak.core.model
 
 import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneOffset
-import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -15,28 +11,12 @@ data class CardSource(val host: String, val url: String, val title: String?)
 
 /** Detail rows the web shows beyond the basics: price, source, published date and camera facts. */
 object CardDetails {
-    private const val EARLIEST_PUBLISHED_YEAR = 1990
-    private const val FUTURE_TOLERANCE_MS = 36L * 60 * 60 * 1000
-
-    private fun parseInstant(value: String): Instant? {
-        val parsers: List<(String) -> Instant> = listOf(
-            { Instant.parse(it) },
-            { OffsetDateTime.parse(it).toInstant() },
-            { ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() },
-            { LocalDateTime.parse(it).toInstant(ZoneOffset.UTC) },
-            { LocalDate.parse(it).atStartOfDay(ZoneOffset.UTC).toInstant() },
-        )
-        return parsers.firstNotNullOfOrNull { parse -> runCatching { parse(value) }.getOrNull() }
-    }
-
     /**
-     * "Mar 5, 2024" (the medium date in [locale]) in UTC, or null for a missing, unreadable, pre-1990 or
-     * future date (a port of `formatPublishedDate`).
+     * "Mar 5, 2024" (the medium date in [locale]) in UTC, from `linkPublishedAt`: an ISO time the server has
+     * already checked, or null when there's none.
      */
-    fun publishedDate(value: String?, now: Long = System.currentTimeMillis(), locale: Locale = Locale.getDefault()): String? {
-        val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val instant = parseInstant(trimmed) ?: return null
-        if (instant.atZone(ZoneOffset.UTC).year < EARLIEST_PUBLISHED_YEAR || instant.toEpochMilli() > now + FUTURE_TOLERANCE_MS) return null
+    fun publishedDate(value: String?, locale: Locale = Locale.getDefault()): String? {
+        val instant = value?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return null
         return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(ZoneOffset.UTC).format(instant)
     }
 
@@ -50,13 +30,12 @@ object CardDetails {
 
     fun extraRows(
         card: Card,
-        now: Long = System.currentTimeMillis(),
         locale: Locale = Locale.getDefault(),
     ): List<DetailRow> = buildList {
         val category = card.metadata?.linkCategory
         if (card.type == CardType.Link) {
             category?.price?.let { add(DetailRow(UiText.of("native.details.price"), LinkState.priceText(it, locale))) }
-            publishedDate(card.metadata?.linkPreview?.publishedAt, now, locale)?.let { add(DetailRow(UiText.of("native.details.published"), it)) }
+            publishedDate(card.metadata?.linkPreview?.publishedAt, locale)?.let { add(DetailRow(UiText.of("native.details.published"), it)) }
         }
         if (card.type == CardType.Image) addAll(Exif.rows(card.fileMetadata?.exif, locale))
     }
