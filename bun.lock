@@ -17,13 +17,11 @@
       "bin": {
         "teak": "./dist/index.js",
       },
-      "dependencies": {
-        "commander": "^15.0.0",
-      },
       "devDependencies": {
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
         "@types/node": "^26.6.6",
+        "commander": "^15.0.0",
         "teak-sdk": "workspace:*",
         "typescript": "^6.0.3",
       },
@@ -3985,6 +3983,8 @@
     "svgo/css-what": ["css-what@7.0.0", "", {}, "sha512-wD5oz5xibMOPHzy13CyGmogB3phdvcDaB5t0W/Nr5Z2O/agcB8YwOz6e2Lsp10pNDzBoDO9nVa3RGs/2BttpHQ=="],
 
     "svgo/sax": ["sax@1.6.1", "", {}, "sha512-42tBVwLWnaQvW5zc4HbZrTuWccECCZfBi92FDuwtqxasH+JbPB3/FOKb1m222K42R4WxuxzzMsTswfzgtSu64Q=="],
+
+    "teak-cli/commander": ["commander@15.1.0", "", {}, "sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ=="],
 
     "teak-raycast/teak-sdk": ["teak-sdk@1.0.93", "", {}, "sha512-ccZq7ngH501P8PVKu5sdjuaJbYisKlu7P+kifa3pgzgVE8qfVbBYkaECPy/Rvns/Nv1HRH8s9aedTRi7O9hGfQ=="],
 
