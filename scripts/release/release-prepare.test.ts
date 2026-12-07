@@ -6,6 +6,7 @@ import {
   readVersion,
   resolveBump,
   setAppleMarketingVersion,
+  setManifestVersion,
   updateManifestVersions,
 } from "./release-prepare.ts";
 import {
@@ -86,6 +87,31 @@ describe("resolveBump", () => {
   test("rejects skipped or backward bumps", () => {
     expect(() => resolveBump("1.0.65", "1.0.67")).toThrow();
     expect(() => resolveBump("1.0.66", "1.0.65")).toThrow();
+  });
+});
+
+describe("setManifestVersion", () => {
+  test("changes only the version and keeps the file's layout", () => {
+    const path = join(
+      mkdtempSync(join(tmpdir(), "teak-release-")),
+      "server.json"
+    );
+    const layout = (version: string) =>
+      `{\n  "name": "x",\n  "version": "${version}",\n  "icons": [{ "sizes": ["any"] }]\n}\n`;
+    writeFileSync(path, layout("1.0.99"));
+    setManifestVersion(path, "1.1.0");
+    expect(readFileSync(path, "utf-8")).toBe(layout("1.1.0"));
+  });
+
+  test("refuses a manifest with a nested version", () => {
+    const path = join(
+      mkdtempSync(join(tmpdir(), "teak-release-")),
+      "server.json"
+    );
+    const source = `{"packages":[{"version":"1.0.99"}]}\n`;
+    writeFileSync(path, source);
+    expect(() => setManifestVersion(path, "1.1.0")).toThrow("top-level");
+    expect(readFileSync(path, "utf-8")).toBe(source);
   });
 });
 

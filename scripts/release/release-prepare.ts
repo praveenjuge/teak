@@ -71,9 +71,18 @@ export const setManifestVersion = (
   manifestPath: string,
   version: string
 ): void => {
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
-  manifest.version = version;
-  writeFileAtomically(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  // Replace only the value, so the file keeps the formatter's layout.
+  const source = readFileSync(manifestPath, "utf-8");
+  const versionField = /("version"\s*:\s*)"[^"]*"/g;
+  if (source.match(versionField)?.length !== 1) {
+    throw new Error(`Expected one "version" field in ${manifestPath}.`);
+  }
+  const updated = source.replace(versionField, `$1"${version}"`);
+  const expected = { ...JSON.parse(source), version };
+  if (JSON.stringify(JSON.parse(updated)) !== JSON.stringify(expected)) {
+    throw new Error(`"version" in ${manifestPath} isn't the top-level one.`);
+  }
+  writeFileAtomically(manifestPath, updated);
 };
 
 export const setAppleMarketingVersion = (
