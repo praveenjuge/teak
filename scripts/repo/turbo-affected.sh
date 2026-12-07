@@ -10,4 +10,4 @@ if [ -z "${TURBO_SCM_BASE:-}" ]; then
     export TURBO_SCM_BASE="$base"
   fi
 fi
-exec turbo "$@"
+PATH="$(git rev-parse --show-toplevel)/node_modules/.bin:$PATH" exec turbo "$@"
