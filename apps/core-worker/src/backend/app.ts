@@ -1,5 +1,4 @@
-import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import type { MiddlewareHandler } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import {
   bearerToken,
@@ -23,76 +22,7 @@ interface AppEnv {
 }
 
 /** Every error answers `{ code, error }`. */
-const ErrorBody = z
-  .object({ code: z.string(), error: z.string() })
-  .openapi("Error");
-
 const errorBody = (code: string, error: string) => ({ code, error });
-
-const Check = z
-  .union([
-    z.object({ ok: z.literal(true), migrations: z.number().optional() }),
-    z.object({ ok: z.literal(false), error: z.string() }),
-    z.object({ ok: z.null(), reason: z.literal("not bound") }),
-  ])
-  .openapi("HealthCheck");
-
-const Health = z
-  .object({
-    service: z.literal("teak-api"),
-    ok: z.boolean(),
-    checks: z.object({ global: Check, vault: Check, core: Check }),
-  })
-  .openapi("Health");
-
-const healthzRoute = createRoute({
-  method: "get",
-  path: "/v1/healthz",
-  summary: "Whether the backend and what it depends on answer",
-  description:
-    "D1 `teak-global` with its migrations applied, a UserVault that wakes with every migration applied, and the Core Worker over its service binding (`ok: null` where none is bound).",
-  responses: {
-    200: {
-      description: "Healthy",
-      content: { "application/json": { schema: Health } },
-    },
-    503: {
-      description: "A check failed",
-      content: { "application/json": { schema: Health } },
-    },
-  },
-});
-
-const Session = z
-  .object({
-    workosUserId: z.string(),
-    sessionId: z.string(),
-    emailVerified: z.boolean(),
-  })
-  .openapi("Session");
-
-const sessionRoute = createRoute({
-  method: "get",
-  path: "/app/session",
-  summary: "The caller's AuthKit session",
-  description:
-    "Who the bearer AuthKit session token belongs to, after the checks every `/app` route makes.",
-  security: [{ session: [] }],
-  responses: {
-    200: {
-      description: "The verified session",
-      content: { "application/json": { schema: Session } },
-    },
-    401: {
-      description: "No valid AuthKit session token",
-      content: { "application/json": { schema: ErrorBody } },
-    },
-    503: {
-      description: "WorkOS's signing keys couldn't be read",
-      content: { "application/json": { schema: ErrorBody } },
-    },
-  },
-});
 
 export interface AppOptions {
   /** The AuthKit signing keys; tests pass their own. */
@@ -143,7 +73,7 @@ const checkSession =
 export const createApp = ({
   keySet = (env) => workosKeySet(env.WORKOS_CLIENT_ID, env.WORKOS_API_BASE_URL),
 }: AppOptions = {}) => {
-  const app = new OpenAPIHono<AppEnv>();
+  const app = new Hono<AppEnv>();
 
   // Every answer is about one caller or one moment; no cache keeps any,
   // but OAuth discovery's documents, which say how long caches may.
@@ -154,17 +84,14 @@ export const createApp = ({
     }
   });
 
-  app.openapi(healthzRoute, async (c) => {
+  app.get("/v1/healthz", async (c) => {
     const health = await checkHealth(c.env);
-    return c.json(
-      { service: "teak-api" as const, ...health },
-      health.ok ? 200 : 503
-    );
+    return c.json({ service: "teak-api", ...health }, health.ok ? 200 : 503);
   });
 
   app.use("/app/session", checkSession(keySet, { required: true }));
   app.use("/app/*", checkSession(keySet, { required: false }));
-  app.openapi(sessionRoute, (c) => c.json(c.get("session"), 200));
+  app.get("/app/session", (c) => c.json(c.get("session")));
 
   // Polar's webhooks, verified here (src/billing/polar.ts). An event about
   // an account is also kept in that account's vault.
@@ -177,16 +104,6 @@ export const createApp = ({
   );
 
   app.route("/internal", internalRoutes());
-
-  app.openAPIRegistry.registerComponent("securitySchemes", "session", {
-    type: "http",
-    scheme: "bearer",
-    description: "An AuthKit session access token",
-  });
-  app.doc31("/v1/openapi.json", {
-    openapi: "3.1.0",
-    info: { title: "teak-api", version: "0" },
-  });
 
   // OAuth discovery, `GET /v1` and the MCP server (src/mcp), before
   // `/v1/*`, which would otherwise take `GET /v1`.

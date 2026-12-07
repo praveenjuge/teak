@@ -17,7 +17,6 @@
   "dependencies": {
     "@cf-wasm/photon": "catalog:",
     "@cloudflare/puppeteer": "1.4.0",
-    "@hono/zod-openapi": "1.6.3",
     "@modelcontextprotocol/server": "2.4.0",
     "@mozilla/readability": "^0.6.0",
     "@polar-sh/sdk": "catalog:",
@@ -30,7 +29,7 @@
     "client-zip": "^2.4.5",
     "drizzle-orm": "0.45.4",
     "fflate": "catalog:",
-    "hono": "^4.13.7",
+    "hono": "^4.13.23",
     "htmlparser2": "catalog:",
     "jose": "catalog:",
     "linkedom": "^0.18.14",
