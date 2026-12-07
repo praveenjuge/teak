@@ -1,5 +1,5 @@
 name: Set up Bun
-description: Installs the Bun version package.json pins (packageManager), the Node version it pins (engines.node) when asked, and the workspace dependencies when asked, from a download cache keyed on bun.lock.
+description: Installs the Bun version package.json pins (packageManager), the Node version it pins (engines.node) when asked, and the workspace dependencies when asked.
 inputs:
   node:
     description: Also set up the pinned Node.
@@ -23,13 +23,8 @@ runs:
       uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
       with:
         node-version-file: package.json
-    # Bun's download cache, not node_modules: install still links every
-    # workspace, so a stale cache can't leave a package out.
-    - if: inputs.install == 'true'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.bun/install/cache
-        key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+    # No download cache: restoring its ~480 MB took longer than a clean
+    # install from the registry (about 11 s).
     - if: inputs.install == 'true'
       shell: bash
       env:

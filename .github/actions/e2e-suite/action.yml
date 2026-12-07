@@ -1,5 +1,5 @@
 name: Run an E2E suite
-description: Installs browsers (from a cache keyed on bun.lock), runs one packages/tests script, and uploads its results. Install dependencies first with setup-bun.
+description: Installs browsers, runs one packages/tests script, and uploads its results. Install dependencies first with setup-bun.
 inputs:
   browsers:
     description: Browsers e2e-web installs.
@@ -23,18 +23,18 @@ inputs:
 runs:
   using: composite
   steps:
-    # bun.lock pins playwright-core, which pins the browser builds. The
-    # install below still adds the system libraries they need.
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.cache/ms-playwright
-        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ inputs.browsers }}-${{ hashFiles('bun.lock') }}
+    # No browser cache: downloading Chromium takes about 8 s, little more
+    # than restoring a cached copy. ubuntu-latest already has Chromium's
+    # system libraries, so only other browsers run apt (--with-deps).
     - name: Install browsers
       shell: bash
       working-directory: packages/tests
       env:
         BROWSERS: ${{ inputs.browsers }}
-      run: printf '%s' "$BROWSERS" | xargs bunx e2e-web install --with-deps
+      run: |
+        deps=--with-deps
+        if [ "$BROWSERS" = chromium ]; then deps=; fi
+        printf '%s' "$BROWSERS" | xargs bunx e2e-web install $deps
     - name: Run ${{ inputs.script }} ${{ inputs.args }}
       shell: bash
       env:
