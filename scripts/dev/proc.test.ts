@@ -68,7 +68,7 @@ describe("runCommand", () => {
     // pgrep below finds only this test's sleeper.
     const sleeper = `sleep 30.${process.pid}`;
     const result = await runCommand(["sh", "-c", `${sleeper} & wait`], {
-      timeoutMs: 2000,
+      timeoutMs: 500,
     });
     expect(result.timedOut).toBe(true);
     let gone = groupGone(result.pid);
@@ -118,14 +118,12 @@ describe("runCommand", () => {
   });
 
   test("a normal exit kills descendants that ignore SIGTERM", async () => {
-    const started = Date.now();
-    const result = await runCommand([
-      "sh",
-      "-c",
-      "(trap '' TERM; exec sleep 32) > /dev/null 2>&1 & exit 0",
-    ]);
+    const result = await runCommand(
+      ["sh", "-c", "(trap '' TERM; exec sleep 32) > /dev/null 2>&1 & exit 0"],
+      // The escalation is what's under test, not the default grace's length.
+      { exitGraceMs: 200 }
+    );
     expect(result.exitCode).toBe(0);
-    expect(Date.now() - started).toBeLessThan(10_000);
     // SIGKILL ends it at once; init may take a moment to reap the zombie.
     let gone = groupGone(result.pid);
     for (let i = 0; i < 30 && !gone; i++) {
@@ -133,7 +131,7 @@ describe("runCommand", () => {
       gone = groupGone(result.pid);
     }
     expect(gone).toBe(true);
-  }, 15_000);
+  });
 
   test("children see environment changes made after startup", async () => {
     const tmp = process.env.TMPDIR;

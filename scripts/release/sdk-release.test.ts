@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve, spawn } from "bun";
@@ -361,6 +361,8 @@ test.each(
   }
 );
 
+// Two commits, origin/main and the tag, built by one shell rather than a git
+// process per step: under a busy machine those spawns added up to seconds.
 function releaseRepo(next = "1.0.1") {
   const directory = mkdtempSync(join(tmpdir(), "teak-sdk-tag-"));
   const git = (...args: string[]) =>
@@ -369,24 +371,32 @@ function releaseRepo(next = "1.0.1") {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
-  git("init", "--quiet");
-  git("config", "user.name", "Release test");
-  git("config", "user.email", "release@example.invalid");
-  mkdirSync(join(directory, "packages/sdk"), { recursive: true });
-  const writeVersion = (version: string) => {
-    writeFileSync(join(directory, "package.json"), JSON.stringify({ version }));
-    writeFileSync(
-      join(directory, "packages/sdk/package.json"),
-      JSON.stringify({ name: "teak-sdk", version })
-    );
-    git("add", ".");
-    git("commit", "--quiet", "-m", version);
-  };
-  writeVersion("1.0.0");
-  const previous = git("rev-parse", "HEAD");
-  writeVersion(next);
-  git("update-ref", "refs/remotes/origin/main", "HEAD");
-  git("tag", `v${next}`);
+  const previous = execFileSync(
+    "sh",
+    [
+      "-ec",
+      `
+      git init --quiet
+      git config user.name "Release test"
+      git config user.email release@example.invalid
+      mkdir -p packages/sdk
+      commit() {
+        printf '{"version":"%s"}' "$1" > package.json
+        printf '{"name":"teak-sdk","version":"%s"}' "$1" > packages/sdk/package.json
+        git add .
+        git commit --quiet -m "$1"
+      }
+      commit 1.0.0
+      git rev-parse HEAD
+      commit "$1"
+      git update-ref refs/remotes/origin/main HEAD
+      git tag "v$1"
+      `,
+      "sh",
+      next,
+    ],
+    { cwd: directory, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+  ).trim();
   return { directory, git, previous };
 }
 

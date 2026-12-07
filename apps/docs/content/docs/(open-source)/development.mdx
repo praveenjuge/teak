@@ -89,6 +89,8 @@ bun run clean            # Clear Turborepo caches
 
 The commit hook (`bun run pre-commit`) checks `bun.lock` against the manifests, runs Biome on the staged files, then runs `typecheck` and `lint` for the workspaces your branch changed, the repo checks in `scripts/`, and the MCP app's check that `packages/shared/mcp/appHtml.generated.ts` matches its source (`bun run --cwd packages/mcp-app build` rewrites it). It measures "changed" from where your branch left `origin/main` (`scripts/repo/turbo-affected.sh`), so a worktree whose local `main` is far behind doesn't recheck everything. Offline it uses the last fetched `origin/main`; an exported `TURBO_SCM_BASE` wins. It doesn't build anything: CI does.
 
+Each test in `scripts/` has Bun's 5-second limit, and the hook runs them while other work loads the machine, so keep them well under a second: fake a CLI with a small `sh` script rather than a `bun` one, and do several git steps in one shell. A check that needs real seconds (building and installing a package, say) runs only in CI: wrap it in `test.skipIf(!process.env.CI)`, as `scripts/repo/sdk-package.test.ts` does.
+
 On every pull request and push to `main`:
 
 - **`Unit Tests`** (`.github/workflows/unit-tests.yml`) runs Biome, the env audit, the generated Worker types, and typecheck and unit tests in every workspace; production builds of every workspace except the docs; and the Firefox extension build with `web-ext lint`. The `apple`, `android`, `renderer` and `docs-site` jobs run only when their own paths change (the `changes` job lists them). Otherwise they report skipped, which a required check counts as passing.

@@ -41,7 +41,7 @@ const waitForGroupExit = async (pgid: number, ms: number): Promise<void> => {
   }
 };
 
-const settleGroup = async (pgid: number): Promise<void> => {
+const settleGroup = async (pgid: number, graceMs: number): Promise<void> => {
   if (!groupAlive(pgid)) {
     return;
   }
@@ -50,7 +50,7 @@ const settleGroup = async (pgid: number): Promise<void> => {
   } catch {
     return;
   }
-  await waitForGroupExit(pgid, GROUP_EXIT_GRACE_MS);
+  await waitForGroupExit(pgid, graceMs);
   try {
     process.kill(-pgid, "SIGKILL");
   } catch {
@@ -106,6 +106,8 @@ export const runCommand = async (
   opts?: {
     cwd?: string;
     env?: NodeJS.ProcessEnv;
+    /** How long descendants get to stop after SIGTERM before SIGKILL. */
+    exitGraceMs?: number;
     stdin?: string;
     timeoutMs?: number;
   }
@@ -152,7 +154,7 @@ export const runCommand = async (
   // readers waiting until the timeout.
   const exited = proc.exited.then(async (code) => {
     if (!timedOut) {
-      await settleGroup(proc.pid);
+      await settleGroup(proc.pid, opts?.exitGraceMs ?? GROUP_EXIT_GRACE_MS);
     }
     return code;
   });

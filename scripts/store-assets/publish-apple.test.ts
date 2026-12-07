@@ -59,37 +59,46 @@ function run(
     sourceFileChecksum: createHash("md5").update(bytes).digest("hex"),
     assetDeliveryState: { state: assetFails ? "FAILED" : "COMPLETE" },
   };
-  writeFileSync(
-    path.join(root, "remote.json"),
-    JSON.stringify({
-      sets: [
-        {
-          set: {
-            attributes: {
-              screenshotDisplayType: platforms[platform].displayType,
-            },
+  const remote = {
+    sets: [
+      {
+        set: {
+          attributes: {
+            screenshotDisplayType: platforms[platform].displayType,
           },
-          screenshots: [{ attributes }],
         },
-      ],
+        screenshots: [{ attributes }],
+      },
+    ],
+  };
+  writeFileSync(path.join(root, "remote.json"), JSON.stringify(remote));
+  remote.sets[0].screenshots[0].attributes = {
+    ...attributes,
+    sourceFileChecksum: "stale-checksum",
+  };
+  writeFileSync(path.join(root, "remote-stale.json"), JSON.stringify(remote));
+  writeFileSync(
+    path.join(root, "localizations.json"),
+    JSON.stringify({
+      data: [{ id: "locale-id", attributes: { locale: "en-US" } }],
     })
   );
+  // A plain sh fake: one starting under a second each, where a bun one cost
+  // the whole file seconds. Each call's arguments go on one line, separated
+  // by the unit separator.
   const asc = path.join(root, "bin/asc");
   writeFileSync(
     asc,
-    `#!/usr/bin/env bun
-import fs from "node:fs";
-const args = process.argv.slice(2);
-fs.appendFileSync("calls.jsonl", JSON.stringify(args) + "\\n");
-if (args[0] === "localizations") console.log(JSON.stringify({data:[{id:"locale-id",attributes:{locale:"en-US"}}]}));
-else if (args[1] === "validate") { if (${invalidLocal}) process.exit(1); console.log("{}"); }
-else if (args[1] === "upload") { if (${uploadFails}) process.exit(1); fs.writeFileSync("uploaded", "yes"); console.log("{}"); }
-else if (args[1] === "list") {
-  const remote = JSON.parse(fs.readFileSync("remote.json", "utf8"));
-  if (!${existingMatches} && !fs.existsSync("uploaded")) remote.sets[0].screenshots[0].attributes.sourceFileChecksum = "stale-checksum";
-  console.log(JSON.stringify(remote));
-}
-else process.exit(2);
+    `#!/bin/sh
+{ printf '%s\\037' "$@"; printf '\\n'; } >> calls.log
+if [ "$1" = localizations ]; then cat localizations.json; exit 0; fi
+case "$2" in
+  validate) ${invalidLocal} && exit 1; echo '{}' ;;
+  upload) ${uploadFails} && exit 1; : > uploaded; echo '{}' ;;
+  list)
+    if ${existingMatches} || [ -e uploaded ]; then cat remote.json; else cat remote-stale.json; fi ;;
+  *) exit 2 ;;
+esac
 `
   );
   chmodSync(asc, 0o755);
@@ -102,10 +111,10 @@ else process.exit(2);
       GITHUB_STEP_SUMMARY: path.join(root, "summary"),
     },
   });
-  const calls = readFileSync(path.join(root, "calls.jsonl"), "utf8")
+  const calls = readFileSync(path.join(root, "calls.log"), "utf8")
     .trim()
     .split("\n")
-    .map((line) => JSON.parse(line) as string[]);
+    .map((line) => line.split("\u001f").slice(0, -1));
   return { result, calls, root };
 }
 

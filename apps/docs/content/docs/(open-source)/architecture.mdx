@@ -169,7 +169,7 @@ Import with `@/` across feature folders. Tests go in `__tests__` beside the code
 ### CLI (`apps/cli`) and SDK (`packages/sdk`)
 
 - `bun run dev cli` watch-builds `apps/cli/dist`; run it with `bun dist/index.js <args>`. `bun run build` is the executable build.
-- `packages/sdk/src/index.ts` is the SDK's only entry; tests sit beside the code (`bun run --cwd packages/sdk test`). Import shared values from `@teak/shared/*`, never Worker code. `build.ts` writes the published manifest into `dist/`; after changing it or the public types, run `scripts/repo/sdk-package.test.ts`, which installs and type-checks it outside the monorepo.
+- `packages/sdk/src/index.ts` is the SDK's only entry; tests sit beside the code (`bun run --cwd packages/sdk test`). Import shared values from `@teak/shared/*`, never Worker code. `build.ts` writes the published manifest into `dist/`; after changing it or the public types, run `CI=true bun --no-env-file test scripts/repo/sdk-package.test.ts`, which installs and type-checks it outside the monorepo.
 
 ### Core Worker (`apps/core-worker`)
 
