@@ -5,14 +5,68 @@ on:
   push:
     branches: [main]
 
+# A newer push to a pull request cancels its older run. Every push to main
+# gets its own run: the path filter below only sees that push's commits, so a
+# cancelled run would leave its changes untested.
 concurrency:
-  group: unit-tests-${{ github.ref }}
+  group: unit-tests-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  # Which of the platform jobs this change needs. A job it skips reports
+  # "skipped", which a required check counts as passing.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      apple: ${{ steps.filter.outputs.apple }}
+      android: ${{ steps.filter.outputs.android }}
+      renderer: ${{ steps.filter.outputs.renderer }}
+      docs: ${{ steps.filter.outputs.docs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            ci: &ci
+              - .github/workflows/unit-tests.yml
+            fixtures: &fixtures
+              - packages/shared/__tests__/fixtures/**
+            apple:
+              - *ci
+              - *fixtures
+              - apps/apple/**
+            android:
+              - *ci
+              - *fixtures
+              - apps/android/**
+              - .github/actions/setup-android-sdk/**
+              # The app's version comes from the root package.json.
+              - package.json
+            renderer:
+              - *ci
+              - apps/core-worker/container/**
+              - .github/actions/setup-bun/**
+            docs:
+              - *ci
+              - apps/docs/**
+              - packages/shared/**
+              - packages/files-protocol/**
+              - packages/sdk/**
+              - .agents/skills/**
+              - package.json
+              - bun.lock
+              - .github/actions/setup-bun/**
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -23,8 +77,16 @@ jobs:
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+          install: "true"
+      # Turbo replays a task whose inputs haven't changed since a cached pass,
+      # as it does locally. Each run saves under its own key and restores the
+      # newest one.
+      - name: Restore the Turbo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-test-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-test-${{ runner.os }}-
       - name: Format and lint (Biome)
         run: bun run check
       - name: Audit env contract
@@ -37,8 +99,51 @@ jobs:
         run: bun run typecheck
       - name: Run unit tests
         run: bun run test
+      # Entries a week old are dropped, so the cache doesn't grow forever.
+      - name: Prune the Turbo cache
+        if: ${{ !cancelled() }}
+        run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true
+      - name: Save the Turbo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-test-${{ runner.os }}-${{ github.sha }}
+
+  # Production builds of every workspace but the docs (docs-site builds
+  # those), so a change that breaks one is caught here rather than on commit.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TURBO_UI: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+      - name: Restore the Turbo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-build-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-build-${{ runner.os }}-
+      - name: Build the web app, MCP app, extension, Raycast, CLI and SDK
+        run: bun x turbo run build --filter='!@teak/docs'
+      - name: Prune the Turbo cache
+        if: ${{ !cancelled() }}
+        run: find .turbo/cache -type f -mtime +7 -delete 2>/dev/null || true
+      - name: Save the Turbo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-build-${{ runner.os }}-${{ github.sha }}
 
   docs-site:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -46,8 +151,7 @@ jobs:
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+          install: "true"
       - name: Build the docs site and bundle its Worker
         working-directory: apps/docs
         run: |
@@ -62,8 +166,7 @@ jobs:
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+          install: "true"
       - name: Build the Firefox extension
         working-directory: apps/extension
         env:
@@ -73,6 +176,8 @@ jobs:
         run: npx -y web-ext@8 lint --source-dir apps/extension/.output/firefox-mv3
 
   android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -91,6 +196,8 @@ jobs:
         run: ./gradlew lint testDebugUnitTest :app:assembleRelease --console=plain
 
   apple:
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     defaults:
@@ -108,6 +215,8 @@ jobs:
         run: swift test --package-path Packages/TeakKit
 
   renderer:
+    needs: changes
+    if: needs.changes.outputs.renderer == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

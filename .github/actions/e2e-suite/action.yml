@@ -1,10 +1,6 @@
 name: Run an E2E suite
-description: Installs dependencies and browsers, runs one packages/tests script, and uploads its results.
+description: Installs browsers (from a cache keyed on bun.lock), runs one packages/tests script, and uploads its results. Install dependencies first with setup-bun.
 inputs:
-  install:
-    description: "all: every workspace (bun ci). tests: only @teak/tests."
-    required: false
-    default: all
   browsers:
     description: Browsers e2e-web installs.
     required: false
@@ -27,12 +23,12 @@ inputs:
 runs:
   using: composite
   steps:
-    - if: inputs.install == 'all'
-      shell: bash
-      run: bun ci
-    - if: inputs.install == 'tests'
-      shell: bash
-      run: bun install --frozen-lockfile --filter @teak/tests
+    # bun.lock pins playwright-core, which pins the browser builds. The
+    # install below still adds the system libraries they need.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ inputs.browsers }}-${{ hashFiles('bun.lock') }}
     - name: Install browsers
       shell: bash
       working-directory: packages/tests

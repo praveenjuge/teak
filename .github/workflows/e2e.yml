@@ -53,26 +53,6 @@ jobs:
             args: --config e2e.config.ts --shard 4/4 --retries 1
             artifact: e2e-pr-shard-4
             timeout: 30
-          # The runner builds the extension against the stack it starts.
-          - name: Browser extension
-            args: --config e2e.extension.config.ts --retries 1
-            artifact: e2e-pr-extension
-            timeout: 20
-          # A clean checkout: no dotenv files, setup passes without secrets,
-          # then sign-up, create and search on a fresh stack.
-          - name: Clean container smoke
-            clean: true
-            args: src/matrix
-            artifact: clean-smoke-results
-            comment: true
-            timeout: 30
-          # The WorkOS consent flow and the extension's OAuth module, with
-          # every request answered by fixtures; no stack.
-          - name: Extension OAuth runtime
-            script: e2e:hermetic
-            artifact: hermetic-oauth-runtime
-            comment: true
-            timeout: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,24 +60,67 @@ jobs:
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
-      - if: matrix.clean
-        name: Assert clean dotenv state
+          install: "true"
+      - uses: ./.github/actions/e2e-suite
+        with:
+          args: ${{ matrix.args }}
+          # The shards would overwrite each other's pull request comment.
+          artifact: ${{ matrix.artifact }}
+
+  # Three short suites share one runner and one install, and still finish
+  # before the shards. Each starts its own stack (or none), and each later
+  # suite runs even when an earlier one fails.
+  extension-and-smoke:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    name: Extension, OAuth runtime and clean smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      TURBO_UI: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A clean checkout: no dotenv files, and setup passes without secrets.
+      - name: Assert clean dotenv state
         run: |
           test ! -e .env.local
           test ! -e apps/web/.env.local
           test ! -e apps/extension/.env.local
           test ! -e apps/core-worker/.dev.vars
-      - if: matrix.clean
-        name: Setup check passes without secrets
-        run: bun run setup --check
-      - uses: ./.github/actions/e2e-suite
+      - uses: ./.github/actions/setup-bun
         with:
-          script: ${{ matrix.script || 'e2e' }}
-          args: ${{ matrix.args }}
-          # Only these suites comment on the pull request; the shards would
-          # overwrite each other's comment.
-          token: ${{ matrix.comment && github.token || '' }}
-          artifact: ${{ matrix.artifact }}
+          node: "true"
+          install: "true"
+      - name: Setup check passes without secrets
+        run: bun run setup --check
+      # Sign-up, create and search on a fresh stack from the clean checkout,
+      # before any other suite runs here.
+      - name: Clean container smoke
+        uses: ./.github/actions/e2e-suite
+        with:
+          args: src/matrix
+          token: ${{ github.token }}
+          artifact: clean-smoke-results
+      # The WorkOS consent flow and the extension's OAuth module, with every
+      # request answered by fixtures; no stack.
+      - name: Extension OAuth runtime
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/e2e-suite
+        with:
+          script: e2e:hermetic
+          token: ${{ github.token }}
+          artifact: hermetic-oauth-runtime
+      # The runner builds the extension against the stack it starts.
+      - name: Browser extension
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/e2e-suite
+        with:
+          args: --config e2e.extension.config.ts --retries 1
+          artifact: e2e-pr-extension
 
   # Daily and on demand: Chromium and the WebKit matrix in one run, and the
   # read-only checks of the published site and production endpoints.
@@ -118,7 +141,7 @@ jobs:
             artifact: e2e-results
             timeout: 40
           - name: Docs and production
-            install: tests
+            filter: "@teak/tests"
             script: e2e:docs
             artifact: e2e-docs-results
             timeout: 15
@@ -129,9 +152,10 @@ jobs:
       - uses: ./.github/actions/setup-bun
         with:
           node: "true"
+          install: "true"
+          filter: ${{ matrix.filter }}
       - uses: ./.github/actions/e2e-suite
         with:
-          install: ${{ matrix.install || 'all' }}
           browsers: ${{ matrix.browsers || 'chromium' }}
           script: ${{ matrix.script || 'e2e' }}
           args: ${{ matrix.full && inputs.e2e_args || '' }}

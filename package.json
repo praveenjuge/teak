@@ -18,7 +18,7 @@
     "fix": "ultracite fix",
     "generate": "bun --no-env-file run scripts/repo/generated-copies.ts",
     "lint": "turbo run lint",
-    "pre-commit": "bun --no-env-file run scripts/repo/check-lockfile.ts && biome check --staged --no-errors-on-unmatched && turbo run typecheck lint build --affected && turbo run test --affected --filter=@teak/scripts",
+    "pre-commit": "bun --no-env-file run scripts/repo/check-lockfile.ts && biome check --staged --no-errors-on-unmatched && sh scripts/repo/turbo-affected.sh run typecheck lint --affected && sh scripts/repo/turbo-affected.sh run test --affected --filter=@teak/scripts",
     "prepare": "[ -f .git ] || simple-git-hooks || exit 0",
     "publish:raycast": "cd apps/raycast && bun run publish",
     "r2:lifecycle": "bun --no-env-file run scripts/cloudflare/cloudflare-r2-lifecycle.ts",

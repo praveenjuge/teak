@@ -23,7 +23,7 @@ Release notes: `version.whatsNew` in `store/store.config.json` or the `release_n
 
 ## Releasing the Mac
 
-Platforms share one app info, and while one has a version in review `asc validate` stops with "app infos match". So iOS ships first; `Apple Release Status` (every 15 minutes) starts the Mac release from `main` once that version is Ready for Distribution on iOS, once per version. A failed Mac run isn't retried; rerun it:
+Platforms share one app info, and while one has a version in review `asc validate` stops with "app infos match". So iOS ships first; `Apple Release Status` (every 15 minutes while the iOS release has no Mac run yet, hourly otherwise) starts the Mac release from `main` once that version is Ready for Distribution on iOS, once per version. A failed Mac run isn't retried; rerun it:
 
 ```bash
 gh workflow run apple-release.yml --ref main -f version=<version> -f platforms=macos -f dry_run=false

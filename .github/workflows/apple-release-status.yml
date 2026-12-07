@@ -2,9 +2,11 @@ name: Apple Release Status
 
 on:
   schedule:
-    # Every 15 minutes, so the Mac release starts soon after iOS goes live.
-    # A run only comments on a release issue when a state changes.
-    - cron: "2,17,32,47 * * * *"
+    # Hourly. While a release is in flight, every 15 minutes, so the Mac
+    # release starts soon after iOS goes live (the gate job decides). A run
+    # only comments on a release issue when a state changes.
+    - cron: "2 * * * *"
+    - cron: "17,32,47 * * * *"
   workflow_dispatch:
     inputs:
       version:
@@ -39,7 +41,40 @@ env:
   SAFARI_APP_ID: "6756574989"
 
 jobs:
+  # The quarter-hour runs go on only while a release is in flight: the
+  # version on main has an iOS release run and no Mac one yet, or a release
+  # issue is open. Every other event always goes on.
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ] || [ "$SCHEDULE" = "2 * * * *" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version="$(gh api -H "Accept: application/vnd.github.raw" "repos/$GH_REPO/contents/package.json?ref=main" | jq -r .version)"
+          titles="$(gh run list --workflow apple-release.yml --limit 100 --json displayTitle --jq '.[].displayTitle')"
+          ios="$(grep -cxF "Apple iOS $version (release)" <<< "$titles" || true)"
+          mac="$(grep -cxF -e "Apple Mac $version (release)" -e "Apple iOS + Mac $version (release)" <<< "$titles" || true)"
+          issues="$(gh issue list --state open --search '"Apple release v" in:title' --json title --jq length)"
+          echo "v$version: $ios iOS release runs, $mac Mac release runs, $issues open release issues"
+          if [ "$issues" -gt 0 ] || { [ "$ios" -gt 0 ] && [ "$mac" -eq 0 ]; }; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
