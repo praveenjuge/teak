@@ -9,78 +9,45 @@ import {
   type SkipToken,
   skipToken,
 } from "@tanstack/react-query";
-import type {
-  BetterOmit,
-  FunctionArgs,
-  FunctionRef,
-  FunctionResult,
-  OptionalRestArgs,
-  PaginationOptions,
-} from "@teak/shared/appApi";
-import { APP_API_FUNCTIONS } from "@teak/shared/appApiContract";
 import { AppError } from "@teak/shared/appError";
-import {
-  PUBLIC_API_OPERATIONS,
-  type PublicApiOperationId,
-} from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type {
   V1Input,
   V1QueryParams,
   V1Result,
 } from "@teak/shared/publicApiOperations";
-import { callAppFunction, callAppFunctionAs, callV1, callV1As } from "./appApi";
+import { callV1, callV1As } from "./appApi";
 import { APP_QUERY_ROOT, type Invalidates, writeState } from "./appQueryClient";
 
 /**
- * Query and mutation options over the app API (`lib/appApi.ts`), for
+ * Query and mutation options over the public API (`lib/appApi.ts`), for
  * TanStack Query's own hooks. `lib/queries/` names a factory for each read;
  * this module is the one place that knows the transport, so swapping it
  * changes nothing on a screen.
  *
- * A query's key is `["app", <function name>, <args>]`; a paginated query
- * keeps its pages under `["app", <function name>, <args>, "pages", <page
- * size>]`, read a
- * page at a time with `paginationOpts`.
+ * A read's key is `["app", <operation ID>, <input>]`; a list read a page at
+ * a time keeps its pages under `["app", <operation ID>, <input>, "pages",
+ * <page size>]`.
  */
 
-type Args = Record<string, unknown>;
-
-export const appQueryKey = <Name extends string, A>(name: Name, args: A) =>
+const queryKeyOf = <Name extends string, A>(name: Name, args: A) =>
   [APP_QUERY_ROOT, name, args] as const;
 
-const PAGES = "pages";
-
-export const appPagesKey = <Name extends string, A>(
+const pagesKeyOf = <Name extends string, A>(
   name: Name,
   args: A,
   numItems: number
-) => [APP_QUERY_ROOT, name, args, PAGES, numItems] as const;
+) => [APP_QUERY_ROOT, name, args, "pages", numItems] as const;
 
-/** One page request: `paginationOpts` as the backend takes it. */
+/** One page request: the page's size and where it starts. */
 export interface PageParam {
   cursor: string | null;
   numItems: number;
 }
 
-/** A page of a paginated read; the last one's cursor may be `null`. */
-export interface Page<Item> {
-  continueCursor: string | null;
-  isDone: boolean;
-  page: Item[];
-}
-
-/** The function and arguments a key built here asks for. */
-export const requestOf = (
-  queryKey: QueryKey,
-  pageParam?: unknown
-): { args: Args; name: string } => {
-  const [, name, args] = queryKey as [string, string, Args];
-  return {
-    name,
-    args:
-      pageParam === undefined ? args : { ...args, paginationOpts: pageParam },
-  };
-};
+/** The input a key built here asks with. */
+export const inputOf = (queryKey: QueryKey): Record<string, unknown> =>
+  (queryKey as [string, string, Record<string, unknown>])[2];
 
 /** A `/v1` refusal's body (`code`, `message` and the rest), or null. */
 export const v1ErrorData = (
@@ -93,10 +60,6 @@ export const v1ErrorData = (
     ? error.data
     : null;
 
-/** Whether a key's name is a `/v1` operation rather than an app function. */
-export const isV1Operation = (name: string): name is PublicApiOperationId =>
-  Object.hasOwn(PUBLIC_API_OPERATIONS, name);
-
 /** A `/v1` list's input for one page: `limit`, and `cursor` after the first. */
 export const v1PageInput = <Input extends { query?: object }>(
   input: Input,
@@ -107,32 +70,23 @@ export const v1PageInput = <Input extends { query?: object }>(
 });
 
 /**
- * Fetches what a key built here asks for: a `/v1` operation or an app
- * function, with `token` when one is given (the server's first-load seeds)
- * and the browser's session otherwise.
+ * Fetches what a key built here asks for, with `token` when one is given
+ * (the server's first-load seeds) and the browser's session otherwise.
  */
 export const fetchKey = (
   queryKey: QueryKey,
   pageParam?: unknown,
   token?: string | null
 ): Promise<unknown> => {
-  const [, name, input] = queryKey as [string, string, Args];
-  if (isV1Operation(name)) {
-    // A request takes only `params`, `query` and `body`: `retryKey` stays
-    // in the key.
-    const v1Input = (
-      pageParam === undefined
-        ? input
-        : v1PageInput(input, pageParam as PageParam)
-    ) as never;
-    return token === undefined
-      ? callV1(name, v1Input)
-      : callV1As(token, name, v1Input);
-  }
-  const { args } = requestOf(queryKey, pageParam);
+  const [, name, input] = queryKey as [string, PublicApiOperationId, object];
+  // A request takes only `params`, `query` and `body`: `retryKey` stays in
+  // the key.
+  const v1Input = (
+    pageParam === undefined ? input : v1PageInput(input, pageParam as PageParam)
+  ) as never;
   return token === undefined
-    ? callAppFunction(name, args)
-    : callAppFunctionAs(token, name as never, args as never);
+    ? callV1(name, v1Input)
+    : callV1As(token, name, v1Input);
 };
 
 /**
@@ -169,79 +123,8 @@ async function readKey(
   return at === -1 ? result : pages[at];
 }
 
-type QueryName = FunctionRef<"query">;
-
 // A skipped read's args in its key, so it never shows another read's answer.
 const SKIPPED = "skipped";
-
-/**
- * A read of one app API query, or `skipToken` to not run it (it then shows
- * nothing, whatever else is cached).
- */
-export const appQuery = <Name extends QueryName>(
-  name: Name,
-  args: FunctionArgs<Name> | SkipToken = {} as FunctionArgs<Name>
-) =>
-  queryOptions({
-    queryKey: appQueryKey(name, args === skipToken ? SKIPPED : args),
-    queryFn:
-      args === skipToken
-        ? skipToken
-        : ({ client, queryKey }) =>
-            readKey(client, queryKey, undefined) as Promise<
-              FunctionResult<Name>
-            >,
-  });
-
-/** A query read a page at a time, as Teak's card searches are. */
-export type PageQueryName = {
-  [Name in QueryName]: FunctionArgs<Name> extends {
-    paginationOpts: PaginationOptions;
-  }
-    ? FunctionResult<Name> extends { isDone: boolean; page: unknown[] }
-      ? Name
-      : never
-    : never;
-}[QueryName];
-
-export type PageQueryArgs<Name extends PageQueryName> = BetterOmit<
-  FunctionArgs<Name>,
-  "paginationOpts"
->;
-
-export type PageItem<Name extends PageQueryName> =
-  FunctionResult<Name>["page"][number];
-
-/** The request for the page after `last`, or none once it was the last. */
-const nextPage =
-  (numItems: number) =>
-  (last: Page<unknown>): PageParam | undefined =>
-    last.isDone || last.continueCursor === null
-      ? undefined
-      : { cursor: last.continueCursor, numItems };
-
-/** A paginated read, `numItems` a page, or `skipToken` to not run it. */
-export const appPages = <Name extends PageQueryName>(
-  name: Name,
-  args: PageQueryArgs<Name> | SkipToken,
-  numItems: number
-) =>
-  infiniteQueryOptions({
-    queryKey: appPagesKey(name, args === skipToken ? SKIPPED : args, numItems),
-    queryFn:
-      args === skipToken
-        ? skipToken
-        : ({ client, pageParam, queryKey }) =>
-            readKey(client, queryKey, pageParam) as Promise<
-              Page<PageItem<Name>>
-            >,
-    initialPageParam: { cursor: null, numItems } as PageParam,
-    getNextPageParam: nextPage(numItems),
-  });
-
-/** Every page's items in order, for `select`. */
-export const pageItems = <Item>(data: InfiniteData<Page<Item>, unknown>) =>
-  data.pages.flatMap((page) => page.page);
 
 /** How long a write may take once sent. */
 export const WRITE_TIMEOUT_MS = 30_000;
@@ -255,26 +138,6 @@ export class WriteTimeoutError extends Error {
 
 /** The scope every mutation shares, so they reach the server in call order. */
 export const WRITES_SCOPE = { id: "app-writes" };
-
-/**
- * Sends a mutation, stopping it once it has taken too long: only then does
- * the next one go, so writes never land out of order (a tag edit sends the
- * whole list) and one that never answers can't hold up every write after it.
- */
-const sendWithTimeout = async (name: string, args: Args) => {
-  try {
-    return await callAppFunction(name, args, {
-      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      throw new WriteTimeoutError(name);
-    }
-    throw error;
-  }
-};
-
-type WriteName = FunctionRef<"mutation" | "action">;
 
 /** What a write predicts it will change, applied to the cache at once. */
 export type OptimisticUpdate<Variables> = (
@@ -306,47 +169,6 @@ const applyOptimistically = (client: QueryClient, update: () => void) => {
 };
 
 /**
- * A mutation or action, for `useMutation`. A mutation goes out in call order
- * (`WRITES_SCOPE`), each with `WRITE_TIMEOUT_MS`; an action runs at once.
- * `invalidates` says what reads again after it (`Invalidates`), and
- * `optimistic` shows what it will change before the server answers, undone
- * if it fails.
- */
-export const appMutation = <Name extends WriteName>(
-  name: Name,
-  {
-    invalidates = "all",
-    optimistic,
-  }: {
-    invalidates?: Invalidates;
-    optimistic?: OptimisticUpdate<FunctionArgs<Name>>;
-  } = {}
-) => {
-  const kind = APP_API_FUNCTIONS[name as keyof typeof APP_API_FUNCTIONS];
-  return mutationOptions<
-    FunctionResult<Name>,
-    Error,
-    OptionalRestArgs<Name>[0],
-    (() => void) | undefined
-  >({
-    mutationKey: [APP_QUERY_ROOT, name],
-    mutationFn: (args) =>
-      (kind === "mutation"
-        ? sendWithTimeout(name, args ?? {})
-        : callAppFunction(name, args ?? {})) as Promise<FunctionResult<Name>>,
-    ...(kind === "mutation" ? { scope: WRITES_SCOPE } : {}),
-    meta: { invalidates },
-    onMutate: optimistic
-      ? (args, { client }) =>
-          applyOptimistically(client, () =>
-            optimistic(client, (args ?? {}) as FunctionArgs<Name>)
-          )
-      : undefined,
-    onError: (_error, _args, undo) => undo?.(),
-  });
-};
-
-/**
  * A `/v1` read's input as its key holds it: `retryKey` stays in the key
  * only, so a retry after an error reads afresh instead of the failed entry.
  */
@@ -354,16 +176,13 @@ export type V1KeyInput<Id extends PublicApiOperationId> = V1Input<Id> & {
   retryKey?: string;
 };
 
-// The same reads and writes over the public API (`/v1`), keyed
-// `["app", <operation ID>, <input>]`, which the web app is moving onto.
-
 const v1Read = <Id extends PublicApiOperationId, Result>(
   operationId: Id,
   input: V1KeyInput<Id> | SkipToken,
   accepts: (error: unknown) => boolean
 ) =>
   queryOptions({
-    queryKey: appQueryKey(operationId, input === skipToken ? SKIPPED : input),
+    queryKey: queryKeyOf(operationId, input === skipToken ? SKIPPED : input),
     queryFn:
       input === skipToken
         ? skipToken
@@ -416,7 +235,7 @@ export const v1Pages = <Id extends V1PageOperation>(
   limit: number
 ) =>
   infiniteQueryOptions({
-    queryKey: appPagesKey(
+    queryKey: pagesKeyOf(
       operationId,
       input === skipToken ? SKIPPED : input,
       limit
@@ -493,8 +312,9 @@ export const v1Write = <Variables, Result>(
  * A `/v1` write, for `useMutation`. Writes go out in call order
  * (`WRITES_SCOPE`), each with `WRITE_TIMEOUT_MS`, unless `ordered` is
  * false: a slow call that changes nothing on screen, such as checking a
- * link, runs at once. `invalidates` and `optimistic` work as for
- * `appMutation`.
+ * link, runs at once. `invalidates` says what reads again after
+ * it (`Invalidates`), and `optimistic` shows what it will change before the
+ * server answers, undone if it fails.
  */
 export const v1Mutation = <Id extends PublicApiOperationId>(
   operationId: Id,
@@ -520,9 +340,3 @@ export const v1Mutation = <Id extends PublicApiOperationId>(
       : undefined,
     onError: (_error, _input, undo) => undo?.(),
   });
-
-/** A factory for one query's options, for the per-module `lib/queries/`. */
-export const queryFactory =
-  <Name extends QueryName>(name: Name) =>
-  (...args: OptionalRestArgs<Name> | [SkipToken]) =>
-    appQuery(name, args[0] as FunctionArgs<Name> | SkipToken | undefined);

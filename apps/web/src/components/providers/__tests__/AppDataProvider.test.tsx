@@ -17,7 +17,7 @@ mock.module("@workos/authkit-tanstack-react-start/client", () => ({
 
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
-const { callAppFunction } = await import("@/lib/appApi");
+const { callV1 } = await import("@/lib/appApi");
 const { default: AppDataProvider, useAppAuth } = await import(
   "../AppDataProvider"
 );
@@ -99,7 +99,7 @@ test("a session the backend refuses even with a fresh token reads as signed out,
   expect(container.textContent).toBe("signed in");
 
   await act(async () => {
-    await callAppFunction("auth:getAuthUser").catch(() => undefined);
+    await callV1("getMe", {}).catch(() => undefined);
   });
   // It asked again with a fresh token before giving up.
   expect(tokens).toEqual(["Bearer token_old", "Bearer token_new"]);
@@ -112,7 +112,7 @@ test("a session AuthKit can no longer refresh reads as signed out", async () => 
   const shown = await mountAuthState();
   expect(shown.textContent).toBe("signed in");
   await act(async () => {
-    await callAppFunction("auth:getAuthUser").catch(() => undefined);
+    await callV1("getMe", {}).catch(() => undefined);
   });
   expect(shown.textContent).toBe("signed out");
 });

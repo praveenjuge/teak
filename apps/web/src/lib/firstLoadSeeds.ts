@@ -6,8 +6,7 @@ import {
   type QueryFunctionContext,
 } from "@tanstack/react-query";
 import type { V1Result } from "@teak/shared/publicApiOperations";
-import { fromWireJson, toWireJson, type Value } from "@teak/shared/wireValue";
-import { fetchKey, requestOf } from "./appQueries";
+import { fetchKey, inputOf } from "./appQueries";
 import { makeQueryClient } from "./appQueryClient";
 import {
   type FirstLoadQuery,
@@ -49,7 +48,7 @@ export async function fetchFirstLoadSeeds(
   const seed = (query: FirstLoadQuery): Promise<void> => {
     // A date filter's range comes from the clock in the visitor's time zone,
     // which only the browser knows, so it asks for other args.
-    const { query: input } = requestOf(query.queryKey).args as {
+    const { query: input } = inputOf(query.queryKey) as {
       query?: { savedFrom?: unknown; savedTo?: unknown };
     };
     if (input?.savedFrom !== undefined || input?.savedTo !== undefined) {
@@ -83,11 +82,7 @@ export async function fetchFirstLoadSeeds(
     }),
   ]);
   clearTimeout(timer);
-  return JSON.stringify(
-    dehydrate(client, {
-      serializeData: (data) => toWireJson(data as Value),
-    })
-  );
+  return JSON.stringify(dehydrate(client));
 }
 
 /**
@@ -98,7 +93,4 @@ export async function fetchFirstLoadSeeds(
 export const hydrateFirstLoadSeeds = (
   client: QueryClient,
   seeds: FirstLoadSeeds
-) =>
-  hydrate(client, JSON.parse(seeds) as DehydratedState, {
-    defaultOptions: { deserializeData: fromWireJson },
-  });
+) => hydrate(client, JSON.parse(seeds) as DehydratedState);
