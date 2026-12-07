@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pollUntil } from "./release-cli.ts";
-import { assertPatchBump, parseVersion } from "./release-version.ts";
+import { assertNextRelease, parseVersion } from "./release-version.ts";
 
 const registry = "https://registry.npmjs.org";
 const maxTarballBytes = 10 * 1024 * 1024;
@@ -183,7 +183,7 @@ export function validateRelease(
     );
   }
   const previous = JSON.parse(git("show", "HEAD^:package.json")).version;
-  assertPatchBump(previous, version);
+  assertNextRelease(previous, version);
   return version;
 }
 

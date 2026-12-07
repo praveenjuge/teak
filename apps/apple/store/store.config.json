@@ -36,7 +36,7 @@
     "promotionalText": "Save anything. Organize nothing. Save from any app, Safari or the Mac menu bar in a tap, and find it again in seconds on iPhone, iPad and Mac.",
     "supportUrl": "https://teakvault.com/docs",
     "marketingUrl": "https://teakvault.com",
-    "whatsNew": "Teak now syncs in a new, simpler way. Changes you make on your other devices show up when you come back to the app, and links you save fill in their title and picture on their own. If a future change needs a newer version, you'll see an Update Teak screen with a link to the App Store, instead of an app that can't sync."
+    "whatsNew": "Teak now saves and syncs through the same API as the Teak command line tool and AI assistants, so your library behaves the same everywhere. Search suggests a card type from its other names: type:pho offers Image, and type:v offers Audio as well as Video. File sizes and recording lengths read the way the web shows them, so an hour-long recording shows 1:02:05 instead of 62:05."
   },
   "review": {
     "contactEmail": "hello@praveenjuge.com"

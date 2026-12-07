@@ -400,7 +400,7 @@ function releaseRepo(next = "1.0.1") {
   return { directory, git, previous };
 }
 
-test("only the exact next-patch tag at its main commit can release", () => {
+test("only the exact next-version tag at its main commit can release", () => {
   const { directory, git, previous } = releaseRepo();
   expect(validateRelease(directory, "tag", "v1.0.1")).toBe("1.0.1");
   expect(() => validateRelease(directory, "branch", "main")).toThrow(
@@ -414,10 +414,12 @@ test("only the exact next-patch tag at its main commit can release", () => {
   git("update-ref", "refs/tags/v1.0.1", "HEAD");
   git("update-ref", "refs/remotes/origin/main", previous);
   expect(() => validateRelease(directory, "tag", "v1.0.1")).toThrow();
-  const minor = releaseRepo("1.1.0");
-  expect(() => validateRelease(minor.directory, "tag", "v1.1.0")).toThrow(
-    "next patch"
+  const skipped = releaseRepo("1.0.2");
+  expect(() => validateRelease(skipped.directory, "tag", "v1.0.2")).toThrow(
+    "must follow"
   );
+  const minor = releaseRepo("1.1.0");
+  expect(validateRelease(minor.directory, "tag", "v1.1.0")).toBe("1.1.0");
 });
 
 // npm verifies signatures cryptographically before this boundary checks release identity.

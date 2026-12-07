@@ -33,7 +33,7 @@ jobs:
       - name: Setup Bun
         uses: ./.github/actions/setup-bun
 
-      - name: Validate tag and next-patch lockstep release
+      - name: Validate tag and next-version lockstep release
         run: |
           node scripts/release/sdk-release.ts validate
           version="${GITHUB_REF_NAME#v}"

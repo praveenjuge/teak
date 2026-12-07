@@ -28,16 +28,17 @@ export function parseVersion(value: string): number[] {
   return match.slice(1).map(Number);
 }
 
-export function assertPatchBump(previous: string, next: string) {
-  const [previousMajor, previousMinor, previousPatch] = parseVersion(previous);
-  const [nextMajor, nextMinor, nextPatch] = parseVersion(next);
-  if (
-    nextMajor !== previousMajor ||
-    nextMinor !== previousMinor ||
-    nextPatch !== previousPatch + 1
-  ) {
+/** The next release: one more patch, or a new minor or major starting at 0. */
+export function assertNextRelease(previous: string, next: string) {
+  const [major, minor, patch] = parseVersion(previous);
+  const allowed = [
+    `${major}.${minor}.${patch + 1}`,
+    `${major}.${minor + 1}.0`,
+    `${major + 1}.0.0`,
+  ];
+  if (!allowed.includes(parseVersion(next).join("."))) {
     throw new Error(
-      `Release version must be the next patch after ${previous}; received ${next}.`
+      `Release version must follow ${previous} as ${allowed.join(", ")}; received ${next}.`
     );
   }
 }
@@ -187,7 +188,7 @@ export function assertLockstep(repoRoot: string, expectedVersion: string) {
 
 function usage() {
   throw new Error(
-    "Usage: node scripts/release/release-version.ts version <version> | lockstep <version> | patch <previous> <next>"
+    "Usage: node scripts/release/release-version.ts version <version> | lockstep <version> | next <previous> <next>"
   );
 }
 
@@ -207,9 +208,9 @@ function main() {
     console.log(`All release version sources are lockstep at ${first}.`);
     return;
   }
-  if (command === "patch" && first && second) {
-    assertPatchBump(first, second);
-    console.log(`${second} is the next patch after ${first}.`);
+  if (command === "next" && first && second) {
+    assertNextRelease(first, second);
+    console.log(`${second} is a next release after ${first}.`);
     return;
   }
   usage();

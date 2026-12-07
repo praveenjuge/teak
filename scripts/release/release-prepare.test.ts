@@ -73,8 +73,9 @@ describe("setAppleMarketingVersion", () => {
 });
 
 describe("resolveBump", () => {
-  test("fresh on the next patch", () => {
+  test("fresh on the next patch or minor", () => {
     expect(resolveBump("1.0.65", "1.0.66")).toBe("fresh");
+    expect(resolveBump("1.0.99", "1.1.0")).toBe("fresh");
   });
 
   test("resume requires the flag when already at the target version", () => {
@@ -82,8 +83,8 @@ describe("resolveBump", () => {
     expect(() => resolveBump("1.0.66", "1.0.66")).toThrow();
   });
 
-  test("rejects non-patch bumps", () => {
-    expect(() => resolveBump("1.0.65", "1.1.0")).toThrow();
+  test("rejects skipped or backward bumps", () => {
+    expect(() => resolveBump("1.0.65", "1.0.67")).toThrow();
     expect(() => resolveBump("1.0.66", "1.0.65")).toThrow();
   });
 });

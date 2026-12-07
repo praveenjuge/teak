@@ -1,6 +1,6 @@
 ---
 name: teak-release
-description: 'Release every Teak product from one prompt: the next-patch version change, the App Store, the browser extension, the CLI, SDK and MCP Registry, Android to Google Play, and the Raycast Store PR, then a status table. Use when asked to release, ship a new version, or "release everything", or to check how a release is going.'
+description: 'Release every Teak product from one prompt: the version change, the App Store, the browser extension, the CLI, SDK and MCP Registry, Android to Google Play, and the Raycast Store PR, then a status table. Use when asked to release, ship a new version, or "release everything", or to check how a release is going.'
 ---
 
 # Release Teak
@@ -16,7 +16,7 @@ Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no r
 
 ## 2. The release PR
 
-1. `bun run release:prepare <next patch>`. It sets the version only in what ships (`releaseManifestFiles` and `appleVersionSources` in `scripts/release/release-version.ts`) and syncs both lockfiles; internal workspaces carry no version, and the lockstep check fails if one gains one.
+1. `bun run release:prepare <version>`: the next patch, or the next minor or major when asked. It sets the version only in what ships (`releaseManifestFiles` and `appleVersionSources` in `scripts/release/release-version.ts`) and syncs both lockfiles; internal workspaces carry no version, and the lockstep check fails if one gains one.
 2. Write real notes from user-visible changes in `version.whatsNew` (`apps/apple/store/store.config.json`) and `whatsNew` (`apps/android/store/store.config.json`, 500 characters). Never leave Android's empty.
 3. In `apps/raycast/CHANGELOG.md`, add `## [<title>] - {PR_MERGE_DATE}` for what the store lacks, and give the previous entry its real merge date from the store's copy.
 4. Prove Raycast outside the monorepo: copy `apps/raycast` to the scratchpad, then `npm ci`, `npx --no-install tsc --noEmit`, `bun test src/__tests__ --isolate`, `npx --no-install ray build -e dist`, `npx --no-install ray lint` (`--no-install` pins the lockfile's versions).
