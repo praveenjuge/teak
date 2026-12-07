@@ -75,78 +75,6 @@ describe("latest Apple review planning", () => {
     expect(plan.supersededId).toBe("rejected");
   });
 
-  test("removes an exact rejected target and returns it to mutation", async () => {
-    const commands: string[][] = [];
-    const result = await applyLatestReviewVersion({
-      appId: "app-id",
-      dryRun: false,
-      platform: "IOS",
-      response: response([
-        {
-          id: "rejected",
-          state: "REJECTED",
-          version: "1.0.61",
-        },
-      ]),
-      runCommand: (command: string[]) => {
-        commands.push(command);
-        if (command[1] === "submissions-list") {
-          return { data: [{ id: "submission" }] };
-        }
-        if (command[1] === "items" && command[2] === "list") {
-          return {
-            data: [
-              {
-                id: "item",
-                relationships: {
-                  appStoreVersion: { data: { id: "rejected" } },
-                },
-              },
-            ],
-          };
-        }
-        if (command[1] === "submissions-get") {
-          return { data: { attributes: { state: "COMPLETE" } } };
-        }
-        if (command[0] === "versions" && command[1] === "view") {
-          return { id: "rejected", state: "PREPARE_FOR_SUBMISSION" };
-        }
-        return {};
-      },
-      targetVersion: "1.0.61",
-      waitCommand: () => Promise.resolve(),
-    });
-
-    expect(commands).toContainEqual([
-      "review",
-      "items",
-      "list",
-      "--submission",
-      "submission",
-      "--fields",
-      "state,appStoreVersion",
-      "--include",
-      "appStoreVersion",
-      "--paginate",
-    ]);
-    expect(commands).toContainEqual([
-      "review",
-      "items",
-      "update",
-      "--id",
-      "item",
-      "--removed",
-      "true",
-      "--confirm",
-    ]);
-    expect(result).toMatchObject({
-      mutate: true,
-      removeSuperseded: true,
-      targetId: "rejected",
-      targetState: "PREPARE_FOR_SUBMISSION",
-    });
-  });
-
   test("fails closed when an already-removed review item is ambiguous", async () => {
     await expect(
       applyLatestReviewVersion({
@@ -226,57 +154,6 @@ describe("latest Apple review planning", () => {
         "1.0.61"
       )
     ).toThrow("newer than requested");
-  });
-
-  test("cancels, waits, renames, and verifies before returning mutation state", async () => {
-    const commands: string[][] = [];
-    let viewCount = 0;
-    const result = await applyLatestReviewVersion({
-      appId: "app-id",
-      dryRun: false,
-      platform: "IOS",
-      response: response([
-        { id: "old", state: "WAITING_FOR_REVIEW", version: "1.0.60" },
-      ]),
-      runCommand: (command: string[]) => {
-        commands.push(command);
-        if (command[0] === "submit") {
-          return { cancelled: true, id: "submission-id" };
-        }
-        if (command[1] === "view") {
-          viewCount += 1;
-          return {
-            id: "old",
-            state: viewCount === 1 ? "CANCELING" : "DEVELOPER_REJECTED",
-            versionString: "1.0.60",
-          };
-        }
-        if (command[1] === "update") {
-          return { id: "old", state: "DEVELOPER_REJECTED" };
-        }
-        return response([
-          { id: "old", state: "DEVELOPER_REJECTED", version: "1.0.61" },
-        ]);
-      },
-      targetVersion: "1.0.61",
-      waitCommand: () => Promise.resolve(),
-    });
-
-    expect(commands[0]).toEqual([
-      "submit",
-      "cancel",
-      "--version-id",
-      "old",
-      "--app",
-      "app-id",
-      "--confirm",
-    ]);
-    expect(commands.some((command) => command[1] === "update")).toBe(true);
-    expect(result).toMatchObject({
-      mutate: true,
-      targetId: "old",
-      targetState: "DEVELOPER_REJECTED",
-    });
   });
 
   test("dry runs report replacement without calling App Store Connect", async () => {

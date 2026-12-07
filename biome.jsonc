@@ -151,7 +151,7 @@
       // Generated files that must stay byte-for-byte as their
       // writers leave them:
       // - SharedConstants.json: apps/apple/scripts/shared-constants.ts,
-      //   checked in apps/apple/tests/shared-constants.test.ts
+      //   checked in scripts/repo/native-constants.test.ts
       // - Safari manifests: scripts/release/release-version.ts, every release
       // - xcassets Contents.json: Xcode
       "includes": [
