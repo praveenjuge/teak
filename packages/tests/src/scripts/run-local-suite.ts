@@ -4,12 +4,31 @@
 // extension and WebKit suites (or the e2e arguments given), and stops it.
 // `bun run e2e:stack` (`stack`) only runs the stack.
 import { spawn } from "node:child_process";
-import { join } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { runLocalStack } from "@teak/scripts/dev/local-stack/run";
 import { buildExtension } from "../config/extension";
+import { readTimings } from "../config/shards";
 import { env as stackEnv } from "../helpers/env";
 
 const TESTS = join(import.meta.dir, "../..");
+
+// e2e starts the slowest files first from its timings history, which a fresh
+// CI checkout lacks; seed it from the committed per-file seconds.
+const CHROMIUM_HISTORY = join(TESTS, ".e2e/chromium/timings.json");
+if (!existsSync(CHROMIUM_HISTORY)) {
+  const files = Object.fromEntries(
+    Object.entries(readTimings()).map(([file, seconds]) => [
+      `chromium::${file}`,
+      seconds * 1000,
+    ])
+  );
+  mkdirSync(dirname(CHROMIUM_HISTORY), { recursive: true });
+  writeFileSync(
+    CHROMIUM_HISTORY,
+    JSON.stringify({ schemaVersion: "timings-1", files })
+  );
+}
 const stackOnly = process.argv[2] === "stack";
 // `bun run e2e -- --grep x` may pass the separator through.
 const e2eArgs = stackOnly
