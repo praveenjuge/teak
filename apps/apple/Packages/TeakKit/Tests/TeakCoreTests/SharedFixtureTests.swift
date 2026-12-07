@@ -196,7 +196,75 @@ struct SearchSuggestionRows: Decodable, Sendable {
     static let shared = Fixtures.load("searchSuggestions", as: SearchSuggestionRows.self)
 }
 
+/// A block as `markdownBlocks.json` writes it: `type` and only the fields that kind has.
+struct BlockRow: Codable, Sendable, Equatable {
+    struct Item: Codable, Sendable, Equatable {
+        var depth: Int
+        var marker: String
+        var text: String
+        var checked: Bool?
+        var line: Int
+    }
+
+    var type: String
+    var level: Int?
+    var text: String?
+    var items: [Item]?
+    var header: [String]?
+    var rows: [[String]]?
+
+    init(_ block: MarkdownBlock) {
+        switch block {
+        case let .heading(level, text): self.init(type: "heading", level: level, text: text)
+        case let .list(items):
+            self.init(type: "list", items: items.map {
+                Item(depth: $0.depth, marker: $0.marker, text: $0.text, checked: $0.checked, line: $0.line)
+            })
+        case let .table(table): self.init(type: "table", header: table.header, rows: table.rows)
+        case let .quote(text): self.init(type: "quote", text: text)
+        case let .code(text): self.init(type: "code", text: text)
+        case .rule: self.init(type: "rule")
+        case let .paragraph(text): self.init(type: "paragraph", text: text)
+        }
+    }
+
+    init(type: String, level: Int? = nil, text: String? = nil, items: [Item]? = nil, header: [String]? = nil,
+         rows: [[String]]? = nil) {
+        (self.type, self.level, self.text, self.items, self.header, self.rows) = (type, level, text, items, header, rows)
+    }
+}
+
+struct MarkdownBlockRows: Decodable, Sendable {
+    struct Parse: Decodable, Sendable, CustomTestStringConvertible {
+        let name: String
+        let markdown: String
+        let blocks: [BlockRow]
+        var testDescription: String { name }
+    }
+
+    struct Plain: Decodable, Sendable, CustomTestStringConvertible {
+        let markdown: String
+        let text: String
+        var testDescription: String { markdown }
+    }
+
+    let parse: [Parse]
+    let plainText: [Plain]
+
+    static let shared = Fixtures.load("markdownBlocks", as: MarkdownBlockRows.self)
+}
+
 @Suite(.english) struct SharedFixtureTests {
+    @Test(arguments: MarkdownBlockRows.shared.parse)
+    func splitsANoteIntoTheBlocksTheAppsShow(_ row: MarkdownBlockRows.Parse) {
+        #expect(MarkdownBlocks.parse(row.markdown).map(BlockRow.init) == row.blocks)
+    }
+
+    @Test(arguments: MarkdownBlockRows.shared.plainText)
+    func previewsANoteWithoutItsSyntax(_ row: MarkdownBlockRows.Plain) {
+        #expect(MarkdownBlocks.plainText(row.markdown) == row.text)
+    }
+
     @Test(arguments: SearchSuggestionRows.shared.rows)
     func suggestsWhatTheWebSuggests(_ row: SearchSuggestionRows.Row) {
         let built = SearchSuggestions.build(for: row.text).map {

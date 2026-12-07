@@ -1,0 +1,377 @@
+{
+  "$comment": "A note split into the blocks the native apps draw, and the plain text a card tile previews: MarkdownBlocks.parse and plainText on Apple, MarkdownBlocks.parse and toPlainText on Android. The web renders notes with its markdown library, so only the apps run these rows. Each block has a `type` (heading, list, table, quote, code, rule or paragraph) and only that kind's fields; a list item's `line` counts from the note's first line, and `checked` is there only for a task.",
+  "parse": [
+    {
+      "name": "a note with every block",
+      "markdown": "# Trip plan\n\n- Book **train** tickets\n  - Window seat\n1. Pack\n\n> Leave early.\n> Really.\n\n---\n\n```\n# not a heading\n```\nPlain line one\nline two #travel",
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 1,
+          "text": "Trip plan"
+        },
+        {
+          "type": "list",
+          "items": [
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "Book **train** tickets",
+              "line": 2
+            },
+            {
+              "depth": 1,
+              "marker": "•",
+              "text": "Window seat",
+              "line": 3
+            },
+            {
+              "depth": 0,
+              "marker": "1.",
+              "text": "Pack",
+              "line": 4
+            }
+          ]
+        },
+        {
+          "type": "quote",
+          "text": "Leave early.\nReally."
+        },
+        {
+          "type": "rule"
+        },
+        {
+          "type": "code",
+          "text": "# not a heading"
+        },
+        {
+          "type": "paragraph",
+          "text": "Plain line one\nline two #travel"
+        }
+      ]
+    },
+    {
+      "name": "a hashtag is not a heading",
+      "markdown": "#tag is not a heading\r\nnext",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "#tag is not a heading\nnext"
+        }
+      ]
+    },
+    {
+      "name": "headings to level six",
+      "markdown": "## Two\n###### Six\n####### seven",
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 2,
+          "text": "Two"
+        },
+        {
+          "type": "heading",
+          "level": 6,
+          "text": "Six"
+        },
+        {
+          "type": "paragraph",
+          "text": "####### seven"
+        }
+      ]
+    },
+    {
+      "name": "a GFM table with a header row",
+      "markdown": "| Plan | Price |\n| --- | --- |\n| Free | $0 |\n| Pro | **$8** |",
+      "blocks": [
+        {
+          "type": "table",
+          "header": ["Plan", "Price"],
+          "rows": [["Free", "$0"], ["Pro", "**$8**"]]
+        }
+      ]
+    },
+    {
+      "name": "a table without outer pipes or body rows",
+      "markdown": "Plan | Price\n--|--",
+      "blocks": [
+        {
+          "type": "table",
+          "header": ["Plan", "Price"],
+          "rows": []
+        }
+      ]
+    },
+    {
+      "name": "a ragged row stays literal",
+      "markdown": "| a | b |\n| - | - |\n| 1 |",
+      "blocks": [
+        {
+          "type": "code",
+          "text": "| a | b |\n| - | - |\n| 1 |"
+        }
+      ]
+    },
+    {
+      "name": "an aligned column stays literal",
+      "markdown": "| a | b |\n| :- | - |\n| 1 | 2 |",
+      "blocks": [
+        {
+          "type": "code",
+          "text": "| a | b |\n| :- | - |\n| 1 | 2 |"
+        }
+      ]
+    },
+    {
+      "name": "a header wider than its rows stays literal",
+      "markdown": "| a | b | c |\n| - | - | - |\n| 1 | 2 |",
+      "blocks": [
+        {
+          "type": "code",
+          "text": "| a | b | c |\n| - | - | - |\n| 1 | 2 |"
+        }
+      ]
+    },
+    {
+      "name": "a table nested in a list stays literal",
+      "markdown": "- Item\n  | a | b |\n  | - | - |",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "Item",
+              "line": 0
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "text": "  | a | b |\n  | - | - |"
+        }
+      ]
+    },
+    {
+      "name": "a table after a blank line in a list stays literal",
+      "markdown": "- Item\n\n  | a | b |\n  | - | - |",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "Item",
+              "line": 0
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "text": "  | a | b |\n  | - | - |"
+        }
+      ]
+    },
+    {
+      "name": "a table in a quote is quote text",
+      "markdown": "> | a | b |\n> | - | - |",
+      "blocks": [
+        {
+          "type": "quote",
+          "text": "| a | b |\n| - | - |"
+        }
+      ]
+    },
+    {
+      "name": "card links and escaped pipes in cells",
+      "markdown": "| Card | Note |\n| --- | --- |\n| [[Plan\\|teak:k17abc]] | a \\| b |",
+      "blocks": [
+        {
+          "type": "table",
+          "header": ["Card", "Note"],
+          "rows": [["[[Plan|teak:k17abc]]", "a | b"]]
+        }
+      ]
+    },
+    {
+      "name": "a table after a paragraph and back to back",
+      "markdown": "Intro\n| a |\n| - |\n| 1 |\n\n| b |\n| - |\n| 2 |",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Intro"
+        },
+        {
+          "type": "table",
+          "header": ["a"],
+          "rows": [["1"]]
+        },
+        {
+          "type": "table",
+          "header": ["b"],
+          "rows": [["2"]]
+        }
+      ]
+    },
+    {
+      "name": "a line of dashes is a rule",
+      "markdown": "Title\n---",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Title"
+        },
+        {
+          "type": "rule"
+        }
+      ]
+    },
+    {
+      "name": "task items in a mixed list",
+      "markdown": "- [ ] Buy milk\n- [x] Call mom\n  * [X] Nested\n- plain\n- [ ]\n1. [ ] numbered",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "Buy milk",
+              "checked": false,
+              "line": 0
+            },
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "Call mom",
+              "checked": true,
+              "line": 1
+            },
+            {
+              "depth": 1,
+              "marker": "•",
+              "text": "Nested",
+              "checked": true,
+              "line": 2
+            },
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "plain",
+              "line": 3
+            },
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "[ ]",
+              "line": 4
+            },
+            {
+              "depth": 0,
+              "marker": "1.",
+              "text": "[ ] numbered",
+              "line": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lines count from the top of the note",
+      "markdown": "# Today\r\n\r\n- [ ] Plan",
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 1,
+          "text": "Today"
+        },
+        {
+          "type": "list",
+          "items": [
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "Plan",
+              "checked": false,
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a longer fence keeps a shorter one inside",
+      "markdown": "````md\n```\n- [ ] A\n- [ ] B\n```\n````",
+      "blocks": [
+        {
+          "type": "code",
+          "text": "```\n- [ ] A\n- [ ] B\n```"
+        }
+      ]
+    },
+    {
+      "name": "indented code shows its tasks as text",
+      "markdown": "    - [ ] example A\n    - [ ] example B",
+      "blocks": [
+        {
+          "type": "code",
+          "text": "- [ ] example A\n- [ ] example B"
+        }
+      ]
+    },
+    {
+      "name": "a deeply indented child is still a task",
+      "markdown": "- [ ] P\n    - [ ] child",
+      "blocks": [
+        {
+          "type": "list",
+          "items": [
+            {
+              "depth": 0,
+              "marker": "•",
+              "text": "P",
+              "checked": false,
+              "line": 0
+            },
+            {
+              "depth": 2,
+              "marker": "•",
+              "text": "child",
+              "checked": false,
+              "line": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty",
+      "markdown": "",
+      "blocks": []
+    }
+  ],
+  "plainText": [
+    {
+      "markdown": "## Hello **world**\n- [link](https://x.y)",
+      "text": "Hello world\n• link"
+    },
+    {
+      "markdown": "# Trip plan\n- Book **train** tickets\n\nThings the **Mac app** does, see [docs](https://x.test)",
+      "text": "Trip plan\n• Book train tickets\nThings the Mac app does, see docs"
+    },
+    {
+      "markdown": "***both*** and **~~gone~~** but 2 * 3 * 4",
+      "text": "both and gone but 2 * 3 * 4"
+    },
+    {
+      "markdown": "| Plan | Price |\n| --- | --- |\n| **Free** |  |",
+      "text": "Plan · Price / Free"
+    },
+    {
+      "markdown": "> Quote with `code`\n\n---\n\n1. First",
+      "text": "Quote with code\n\n1. First"
+    }
+  ]
+}
