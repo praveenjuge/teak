@@ -299,6 +299,49 @@ describe("POST /mcp", () => {
     expect(batch.body[2].result.contents[0].uri).toBe(TEAK_APP_RESOURCE_URI);
   });
 
+  test("a lone message over the caller's limit gets a JSON-RPC 429; a batch charges each tool call", async () => {
+    const charges: string[] = [];
+    const spent = {
+      USER_VAULT: {
+        getByName: () => ({
+          serveRead: (call: ReadCall) =>
+            serveRead(world.stores, world.env, call),
+          chargeApiRequest: (_teakUserId: string, key: string) => {
+            charges.push(key);
+            return Promise.resolve({ ok: false, retryAt: Date.now() + 2500 });
+          },
+        }),
+      },
+    };
+    const ping = rpc("ping");
+    const lone = await mcp(ping, { extra: spent });
+    expect(lone.status).toBe(429);
+    expect(lone.headers.get("Retry-After")).toMatch(/^[1-3]$/u);
+    expect(lone.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(lone.body).toEqual({
+      jsonrpc: "2.0",
+      id: ping.id,
+      error: {
+        code: -31_429,
+        message: "Too many requests",
+        data: { retryAt: expect.any(Number) },
+      },
+    });
+    expect(charges).toHaveLength(1);
+
+    const batch = await mcp(
+      [callTool("teak_v1_list_cards", {}), rpc("tools/list")],
+      { extra: spent }
+    );
+    expect(batch.status).toBe(200);
+    expect(batch.body[0].result.structuredContent).toMatchObject({
+      code: "RATE_LIMITED",
+      status: 429,
+    });
+    expect(batch.body[1].result.tools.length).toBeGreaterThan(0);
+    expect(charges).toHaveLength(2);
+  });
+
   test("card tools name each bad argument once", async () => {
     const batch = await mcp([
       callTool("teak_v1_create_card", {}),

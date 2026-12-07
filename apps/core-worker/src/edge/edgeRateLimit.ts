@@ -186,39 +186,54 @@ const jsonRpcId = (body: unknown): string | number | undefined => {
   }
 };
 
+/**
+ * An MCP request's 429: a JSON-RPC error answering `body`'s id, or no body
+ * at all for a notification, which JSON-RPC never answers. The edge and the
+ * backend's exact limit (src/backend/mcp/server.ts) both refuse with it.
+ */
+export const jsonRpcRateLimited = (
+  body: unknown,
+  headers: Record<string, string>,
+  retryAt: number
+): Response => {
+  const answer = {
+    ...PUBLIC_API_CORS_HEADERS,
+    "Cache-Control": "no-store",
+    "X-Request-Id": crypto.randomUUID(),
+    ...headers,
+  };
+  if (isNotification(body)) {
+    return new Response(null, { status: 429, headers: answer });
+  }
+  return new Response(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      // JSON-RPC answers a request whose id cannot be read with null.
+      id: jsonRpcId(body) ?? null,
+      error: {
+        code: MCP_EDGE_RATE_LIMITED_CODE,
+        message: "Too many requests",
+        data: { retryAt },
+      },
+    }),
+    {
+      status: 429,
+      headers: { ...answer, "Content-Type": "application/json; charset=utf-8" },
+    }
+  );
+};
+
 const rateLimitedResponse = async (
   request: Request,
   limit: number
 ): Promise<Response> => {
   const retryAfter = String(EDGE_RATE_LIMIT_PERIOD_SECONDS);
   const retryAt = Date.now() + EDGE_RATE_LIMIT_PERIOD_SECONDS * 1000;
-  const headers = {
-    ...PUBLIC_API_CORS_HEADERS,
-    "Cache-Control": "no-store",
-    "Content-Type": "application/json; charset=utf-8",
-    "Retry-After": retryAfter,
-    "X-Request-Id": crypto.randomUUID(),
-  };
   if (isMcpPath(request)) {
-    const body = await readJsonRpcBody(request);
-    if (isNotification(body)) {
-      // JSON-RPC never answers a notification; the status is the refusal.
-      const { "Content-Type": _, ...bodyless } = headers;
-      return new Response(null, { status: 429, headers: bodyless });
-    }
-    const id = jsonRpcId(body);
-    return new Response(
-      JSON.stringify({
-        jsonrpc: "2.0",
-        // JSON-RPC answers a request whose id cannot be read with null.
-        id: id ?? null,
-        error: {
-          code: MCP_EDGE_RATE_LIMITED_CODE,
-          message: "Too many requests",
-          data: { retryAt },
-        },
-      }),
-      { status: 429, headers }
+    return jsonRpcRateLimited(
+      await readJsonRpcBody(request),
+      { "Retry-After": retryAfter },
+      retryAt
     );
   }
   return new Response(
@@ -230,10 +245,14 @@ const rateLimitedResponse = async (
     {
       status: 429,
       headers: {
-        ...headers,
+        ...PUBLIC_API_CORS_HEADERS,
+        "Cache-Control": "no-store",
+        "Content-Type": "application/json; charset=utf-8",
         "RateLimit-Limit": String(limit),
         "RateLimit-Remaining": "0",
         "RateLimit-Reset": retryAfter,
+        "Retry-After": retryAfter,
+        "X-Request-Id": crypto.randomUUID(),
       },
     }
   );

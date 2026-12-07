@@ -64,10 +64,13 @@ credential) or, for a credential that doesn't check out,
 the backend's `publicApiRequests` and `invalidApiAuth` (a test checks). It
 hands the caller and the limit it charged to the backend beside the request,
 in the same invocation (`src/backend/auth/edgeHandoff.ts`), so the backend
-neither checks the credential again nor charges twice; nothing a client
-sends can set it. A revoked key or disconnected app is refused on its next
-request. Card creation, reprocess and API key creation limits stay in the
-backend.
+doesn't check the credential again; nothing a client sends can set it. The
+bindings count per location, so they are only a coarse first layer: the
+backend charges every key or Connect request to the caller's exact
+`publicApiRequests` bucket in their vault too (`src/backend/auth/rateLimits.ts`;
+a lone MCP message before it runs, with the edge's JSON-RPC 429). A revoked
+key or disconnected app is refused on its next request. Card creation,
+reprocess and API key creation limits stay in the backend.
 
 **MCP** (`src/backend/mcp/server.ts`): stateless Streamable HTTP through the
 Agents SDK's `createMcpHandler` over the MCP SDK's `Server`, which negotiates

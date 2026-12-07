@@ -5,17 +5,18 @@ import type { EdgeHandoff } from "./edgeHandoff";
 
 // The public API's request limits in the backend. Each caller's own limit
 // (`publicApiRequests`, per API key or Connect client) is exact: a token
-// bucket in the caller's vault, charged in a write of its own. Credentials
-// that don't check out share one coarse limit, `invalidApiAuth`, kept by the
-// Workers Rate Limiting binding `INVALID_AUTH_LIMITER` instead of one bucket
-// every request would contend on. The edge proxy charges its own limits
-// first and hands over which (`EdgeHandoff`); an owner charge covers the
-// caller's limit, and any charge covers the invalid-credential one, so
-// neither is charged twice.
+// bucket in the caller's vault, charged in a write of its own, for every
+// request. The edge proxy's limits come first and are only coarse: the
+// Workers Rate Limiting binding counts per location, so a burst can pass it.
+// Credentials that don't check out share one coarse limit, `invalidApiAuth`,
+// kept by the binding `INVALID_AUTH_LIMITER` instead of one bucket every
+// request would contend on; any charge the edge made covers it
+// (`EdgeHandoff`), so it isn't charged twice.
 
 export interface RateLimitRefusal {
   body: unknown;
   headers: Record<string, string>;
+  retryAt: number | undefined;
   status: 429;
 }
 
@@ -31,6 +32,7 @@ export const rateLimited = (
   return {
     status: 429,
     body: { code: "RATE_LIMITED", error: "Too many requests", retryAt },
+    retryAt,
     headers: seconds
       ? {
           "RateLimit-Limit": String(limit),
@@ -65,16 +67,12 @@ export const limitInvalidAuth = async (
 
 /**
  * `limitApiRequests`: charges one request to its caller's own limit, in
- * their vault, unless the edge charged it already. Null while it holds.
+ * their vault. Null while it holds.
  */
 export const limitApiRequest = async (
   env: Env,
-  caller: { rateLimitKey: string; teakUserId: string },
-  handoff: EdgeHandoff | null
+  caller: { rateLimitKey: string; teakUserId: string }
 ): Promise<RateLimitRefusal | null> => {
-  if (handoff?.charge === "owner") {
-    return null;
-  }
   const result = await vaultFor(env, caller.teakUserId).chargeApiRequest(
     caller.teakUserId,
     `key:${caller.rateLimitKey}`

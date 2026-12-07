@@ -4,9 +4,9 @@ import { fakeD1, migratedGlobalDb } from "../test/storage";
 import type { EdgeHandoff } from "./edgeHandoff";
 import { limitApiRequest, limitInvalidAuth } from "./rateLimits";
 
-// The public API's request limits: the shared invalid-credential limit and
-// each caller's own limit in their vault, skipped where the edge proxy
-// already charged the request (`EdgeHandoff`).
+// The public API's request limits: the shared invalid-credential limit,
+// skipped where the edge proxy already charged the request (`EdgeHandoff`),
+// and each caller's own exact limit in their vault, charged every time.
 
 const charged = (charge: EdgeHandoff["charge"]): EdgeHandoff => ({ charge });
 
@@ -73,32 +73,22 @@ describe("limitApiRequest", () => {
   };
   const caller = { rateLimitKey: "apikey_1", teakUserId: "teak_user_1" };
 
-  test("charges the caller's own bucket unless the edge charged its owner", async () => {
+  test("charges the caller's own bucket on every request", async () => {
     const open = vaults({ ok: true });
-    expect(
-      await limitApiRequest(
-        envWith({ USER_VAULT: open.USER_VAULT }),
-        caller,
-        null
-      )
-    ).toBeNull();
+    const env = envWith({ USER_VAULT: open.USER_VAULT });
+    expect(await limitApiRequest(env, caller)).toBeNull();
+    expect(await limitApiRequest(env, caller)).toBeNull();
     expect(open.charged).toEqual([
       { key: "key:apikey_1", teakUserId: "teak_user_1" },
+      { key: "key:apikey_1", teakUserId: "teak_user_1" },
     ]);
-    await limitApiRequest(
-      envWith({ USER_VAULT: open.USER_VAULT }),
-      caller,
-      charged("owner")
-    );
-    expect(open.charged).toHaveLength(1);
   });
 
   test("answers 429 with when to retry once the bucket is empty", async () => {
     const empty = vaults({ ok: false, retryAt: Date.now() + 2500 });
     const refusal = await limitApiRequest(
       envWith({ USER_VAULT: empty.USER_VAULT }),
-      caller,
-      charged("unknown_credential")
+      caller
     );
     expect(refusal).toMatchObject({
       headers: { "RateLimit-Limit": "120", "Retry-After": "3" },

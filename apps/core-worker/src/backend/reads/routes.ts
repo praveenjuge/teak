@@ -224,7 +224,7 @@ export const readRoutes = (keySet: (env: Env) => JWTVerifyGetKey) => {
     // vault's write limits; the per-credential request limit is for keys
     // and Connect clients.
     if (!caller.session) {
-      const limited = await limitApiRequest(c.env, caller, handoff);
+      const limited = await limitApiRequest(c.env, caller);
       if (limited) {
         return v1Answer(limited.status, limited.body, limited.headers);
       }

@@ -32,11 +32,8 @@ import {
 import { createMcpHandler } from "agents/mcp/server";
 import { Hono } from "hono";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
-import {
-  type EdgeHandoff,
-  edgeHandoffFor,
-  handedOffCaller,
-} from "../auth/edgeHandoff";
+import { jsonRpcRateLimited } from "../../edge/edgeRateLimit";
+import { edgeHandoffFor, handedOffCaller } from "../auth/edgeHandoff";
 import { limitApiRequest, limitInvalidAuth } from "../auth/rateLimits";
 import { authorizeV1, type V1Caller } from "../auth/v1Caller";
 import type { Env } from "../env";
@@ -55,9 +52,10 @@ import {
 // first, by the same `authorizeV1` as `/v1`, or taken from the edge proxy,
 // which checked it already. Each tool call runs the public API operation its
 // catalog entry names (`shared/mcp/tools.ts`) through `serveV1Operation`, the
-// `/v1` routes' own reads and writes, so its answer is the API's, and is
-// charged to the caller's own limit: a lone message's only when the edge
-// didn't charge its request, each call of a batch always.
+// `/v1` routes' own reads and writes, so its answer is the API's. The
+// caller's own, exact limit is charged once for a lone message, before it
+// runs, which a burst meets as a 429 like the edge's; in a batch, each tool
+// call is charged and refused on its own.
 // The `mcp_tool_called` analytics event isn't sent here yet.
 
 /** Operations answered on their own routes, never as a tool. */
@@ -69,11 +67,10 @@ const STANDALONE_OPERATIONS = new Set<PublicApiOperationId>([
 
 /** What one MCP request's tool calls run as. */
 interface McpCall {
-  /** Whether the request held several messages. */
-  batch: boolean;
   caller: V1Caller;
+  /** Whether the request was charged already: a lone message is. */
+  charged: boolean;
   env: Env;
-  handoff: EdgeHandoff | null;
   /** The request's origin, which the operations' URLs are built on. */
   origin: string;
 }
@@ -89,7 +86,7 @@ const filesOrigin = (env: Env): string => {
 
 /** `executePublicApiOperation`: runs an operation for a tool, as the caller. */
 const executeOperation = async (
-  { batch, caller, env, handoff, origin }: McpCall,
+  { caller, charged, env, origin }: McpCall,
   call: PublicApiOperationCall
 ): Promise<Response> => {
   if (STANDALONE_OPERATIONS.has(call.operationId)) {
@@ -108,7 +105,7 @@ const executeOperation = async (
       url.searchParams.set(key, String(value));
     }
   }
-  const limited = await limitApiRequest(env, caller, batch ? null : handoff);
+  const limited = charged ? null : await limitApiRequest(env, caller);
   if (limited) {
     return apiJson(limited.status, limited.body, limited.headers);
   }
@@ -196,13 +193,12 @@ const createServer = (call: McpCall): Server => {
   return server;
 };
 
-/** How many JSON-RPC messages the body holds; null when it isn't JSON. */
-const messageCount = async (request: Request): Promise<number | null> => {
+/** The JSON-RPC body; undefined when it isn't JSON. */
+const readMessages = async (request: Request): Promise<unknown> => {
   try {
-    const body: unknown = await request.clone().json();
-    return Array.isArray(body) ? body.length : 1;
+    return await request.clone().json();
   } catch {
-    return null;
+    return undefined;
   }
 };
 
@@ -252,8 +248,9 @@ export const handleMcpRequest = async (
       )
     );
   }
-  const messages = await messageCount(request);
-  if (messages !== null && messages > MAX_MCP_JSON_RPC_BATCH) {
+  const body = await readMessages(request);
+  const messages = Array.isArray(body) ? body.length : 1;
+  if (messages > MAX_MCP_JSON_RPC_BATCH) {
     return withMcpCors(
       apiJson(400, {
         jsonrpc: "2.0",
@@ -265,11 +262,19 @@ export const handleMcpRequest = async (
       })
     );
   }
+  const batch = messages > 1;
+  if (!batch) {
+    const limited = await limitApiRequest(env, caller);
+    if (limited) {
+      return withMcpCors(
+        jsonRpcRateLimited(body, limited.headers, limited.retryAt ?? Date.now())
+      );
+    }
+  }
   const call: McpCall = {
-    batch: messages !== null && messages > 1,
     caller,
+    charged: !batch,
     env,
-    handoff,
     origin: new URL(request.url).origin,
   };
   const handler = createMcpHandler(() => createServer(call), {

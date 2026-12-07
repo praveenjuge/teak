@@ -4,7 +4,8 @@ import type { V1Caller, V1Refusal } from "./v1Caller";
 // What the edge proxy (src/edge) settled about a request before it handed it
 // to the backend, in the same Worker invocation: which of its limits it
 // charged, and the caller it authorized. The backend reads it instead of
-// checking the credential and charging the limits again. Nothing a client
+// checking the credential again; it still charges the caller's own, exact
+// limit (src/backend/auth/rateLimits.ts). Nothing a client
 // sends can set it: it travels beside the request object, never in a header.
 
 export type EdgeCharge =

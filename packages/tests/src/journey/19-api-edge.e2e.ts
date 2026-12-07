@@ -81,16 +81,15 @@ test("each credential is checked once, as its owner, and refused once revoked", 
   );
 });
 
-test("past 120 requests a minute, the API and MCP answer 429 with when to retry", async () => {
-  const { key } = await account("edge-limit");
-  // In bursts, so all of them land inside the limiter's minute even on a
-  // busy machine; past 120 the edge answers 429 instead of the API.
+/**
+ * Sends `send` in bursts of 20 until one answers 429, at most 8 bursts, so
+ * all of them land inside the limit's minute even on a busy machine.
+ */
+const burstUntilLimited = async (send: () => Promise<Response>) => {
   const statuses: number[] = [];
   let limited: Response | undefined;
   for (let burst = 0; burst < 8 && !limited; burst++) {
-    const responses = await Promise.all(
-      Array.from({ length: 20 }, () => apiFetch("/v1/me", key))
-    );
+    const responses = await Promise.all(Array.from({ length: 20 }, send));
     for (const response of responses) {
       statuses.push(response.status);
       if (response.status === 429 && !limited) {
@@ -107,15 +106,27 @@ test("past 120 requests a minute, the API and MCP answer 429 with when to retry"
     true
   );
   expect(limited?.status).toBe(429);
-  expect(limited?.headers.get("retry-after")).toBe("60");
-  expect(await limited?.json()).toMatchObject({ code: "RATE_LIMITED" });
+  // The edge's coarse limit says a minute; the caller's exact limit, in
+  // their vault, says when its next token is due.
+  const retryAfter = Number(limited?.headers.get("retry-after"));
+  expect(Number.isInteger(retryAfter)).toBe(true);
+  expect(retryAfter).toBeGreaterThanOrEqual(1);
+  expect(retryAfter).toBeLessThanOrEqual(60);
+  return limited as Response;
+};
 
-  // The same user's bucket, on MCP: a JSON-RPC error, still a 429.
-  const mcp = await mcpPing(key);
-  expect(mcp.status).toBe(429);
-  expect(mcp.headers.get("retry-after")).toBe("60");
-  expect(await mcp.json()).toMatchObject({
+test("past 120 requests a minute, the API answers 429 with when to retry", async () => {
+  const { key } = await account("edge-limit");
+  const limited = await burstUntilLimited(() => apiFetch("/v1/me", key));
+  expect(await limited.json()).toMatchObject({ code: "RATE_LIMITED" });
+});
+
+test("past 120 requests a minute, MCP answers a JSON-RPC 429 with when to retry", async () => {
+  const { key } = await account("edge-limit-mcp");
+  const limited = await burstUntilLimited(() => mcpPing(key));
+  expect(await limited.json()).toMatchObject({
     jsonrpc: "2.0",
-    error: { code: -31_429 },
+    id: 1,
+    error: { code: -31_429, message: "Too many requests" },
   });
 });
