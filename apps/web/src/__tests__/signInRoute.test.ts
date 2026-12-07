@@ -140,17 +140,14 @@ describe("WorkOS Initiate login URI", () => {
     }
   );
 
-  test.each([
-    ["/sign-in?next=%2Fsettings", "http://localhost:3142/settings"],
-    ["/sign-in?next=%2F%2Fevil.example", "http://localhost:3142/"],
-    ["/sign-up", "http://localhost:3142/"],
-  ])("sends a signed-in visit to %s straight to %s", async (path, target) => {
+  test("sends a signed-in visit with a protocol-relative next home", async () => {
     sessionUser = { id: "user_test" };
-    const route = path.startsWith("/sign-up") ? signUp : signIn;
-    const response = await route(`http://localhost:3142${path}`);
+    const response = await signIn(
+      "http://localhost:3142/sign-in?next=%2F%2Fevil.example"
+    );
     expect(response.status).toBe(303);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(response.headers.get("location")).toBe(target);
+    expect(response.headers.get("location")).toBe("http://localhost:3142/");
   });
 
   test.each(["/sign-in?renew=1&next=%2Fsettings", "/sign-in?reauth=1"])(

@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import { COLOR_HUE_BUCKETS } from "@teak/shared/constants";
-import { renderSharedConstants as renderAndroid } from "../../apps/android/scripts/shared-constants";
-import { renderSharedConstants as renderApple } from "../../apps/apple/scripts/shared-constants";
+import {
+  SHARED_CONSTANTS_PATH as ANDROID_PATH,
+  renderSharedConstants as renderAndroid,
+} from "../../apps/android/scripts/shared-constants";
+import {
+  SHARED_CONSTANTS_PATH as APPLE_PATH,
+  renderSharedConstants as renderApple,
+} from "../../apps/apple/scripts/shared-constants";
 import { MAX_COLUMNS } from "../../apps/web/src/components/grids/gridColumns";
 import { loadFixture } from "../../packages/shared/__tests__/loadFixture.test-utils";
 import { buildNativeConstants, COLOR_HUE_SWATCHES } from "./native-constants";
@@ -14,6 +20,11 @@ const leafKeys = () =>
       ? Object.keys(value).map((inner) => `${key}.${inner}`)
       : [key]
   );
+
+test("each native app's committed constants match what the manifest renders", async () => {
+  expect(await Bun.file(APPLE_PATH).text()).toBe(renderApple());
+  expect(await Bun.file(ANDROID_PATH).text()).toBe(renderAndroid());
+});
 
 test("every color filter has a swatch", () => {
   expect(Object.keys(COLOR_HUE_SWATCHES)).toEqual([...COLOR_HUE_BUCKETS]);

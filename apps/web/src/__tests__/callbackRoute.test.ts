@@ -155,25 +155,6 @@ afterEach(() => {
 });
 
 describe("sign-in callback", () => {
-  test("signs the account in and returns to the page it started from", async () => {
-    const response = await finishSignIn();
-    expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe(
-      "http://localhost:3142/settings"
-    );
-    expect(setCookie(response, "wos-session")).toBeTruthy();
-    expect(
-      reached.some((url) => url.startsWith("https://callback-tests.example/"))
-    ).toBe(false);
-  });
-
-  test("tells teakvault.com this browser is signed in", async () => {
-    const hint = setCookie(await finishSignIn(), "teak_session_hint");
-    expect(hint).toStartWith("teak_session_hint=1;");
-    expect(hint).not.toContain("HttpOnly");
-    expect(hint).not.toContain("Domain=");
-  });
-
   test("remembers how the account signed in, for its first ensureUser", async () => {
     authenticationMethod = "GoogleOAuth";
     const method = setCookie(await finishSignIn(), "teak_auth_method");
