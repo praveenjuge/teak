@@ -18,9 +18,10 @@ Every saved link gets a private copy of its page: one HTML file with text, style
 
 ## Driving it with e2e MCP and the API
 
-Preconditions: no seed makes the `page-archive-mix` pack ([README](./README.md), "Seeding a pack"): make the cards by hand or report **States** unreachable. Without the link-fetch Container (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`) a live save ends "Couldn't save a copy" / "The page couldn't be reached"; extension saves and snapshot uploads still archive.
+Preconditions: seed `page-archive-mix` ([README](./README.md), "Seeding a pack") for **States**; the full and text-only cards store no copy, so only their Details row is real. Without the link-fetch Container (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`) a live save ends "Couldn't save a copy" / "The page couldn't be reached"; extension saves and snapshot uploads still archive.
 
 - **States.** Under `#scenario-page-archives`: "A full copy, 40 KB…" → "Archived copy" and a size; "A page too large to keep whole" → "Text only"; "A copy still being saved" → "Saving a copy…"; "A page Teak can't open" → "Couldn't save a copy", info "Teak can't open this page"; "A page that no longer exists" → "The page no longer exists"; "A site that turns Teak away" → "The site turns away automated visitors. Save the page with the Teak browser extension to keep a copy."
+- **End to end.** `bun run --cwd packages/tests e2e src/web/link-states.e2e.ts` runs **States**.
 - **Live save.** `https://example.com`: Details goes "Saving a copy…" → "Archived copy"; `GET /v1/cards/<id>` and `bun apps/cli/src/index.ts cards get <id> --json` show `archive.kind: "full"`.
 - **Snapshot.** gzip a page, `POST /v1/page-snapshots/upload` with `{ "bytes": <gzip size> }`, `PUT` it to `uploadUrl` (`Content-Type: application/gzip`), `POST /v1/cards` with `url` and `pageSnapshotKey`: `archive` appears. 20 MiB + 1 answers `413 PAGE_SNAPSHOT_TOO_LARGE`; another account's key saves without it.
 - **Extension.** Signed in ([Browser extension](./extension.md)), fill a search box and a password field, ⌥⇧S. The stored copy (signed file URL; Local Explorer locally) has the search word, not the password.

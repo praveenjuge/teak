@@ -22,6 +22,7 @@ The web grid has one layout: a 16 px gap, columns at least 168 px wide and at mo
 ## Driving it with the e2e MCP server and the API
 
 - **Seeded types.** `observe` Everything: notes, quotes, palettes and audio have no footer; "Teak search cheat sheet.pdf" shows its name and "PDF"; "Brand refresh voice memo.m4a" only "0:17"; "Find anything in Teak.mp4" 0:29. Five columns at 1440 px with the sidebar, two at 390 px.
+- **End to end.** `bun run --cwd packages/tests e2e src/web/card-tiles.e2e.ts` checks the onboarding cards' tiles: note and quote text, audio "0:17" without its name, the PDF's and link's footers, a link's hover actions, a palette swatch's hex on hover.
 - **Link covers.** `POST /v1/cards` `{"content":"https://example.com/","tags":["verify-<run-id>"]}` (key from `scripts/api-key.ts`); `#verify-<run-id>`: a globe and "example.com", footer "Example Domain" (or the address before details).
 - **Processing.** Right after the `POST`: the processing bar, up to a minute.
 - **Price.** A read price shows "$…" before the marks; the local stack rarely gets one, so `Card.test.tsx` covers the cases.
