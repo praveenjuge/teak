@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { runTeakV1Tool } from "../mcp/tools";
+import { runTeakV1Tool } from "../../mcp/tools";
 
 const request = new Request("https://api.teakvault.com/mcp", {
   headers: { authorization: "Bearer teak_test" },
