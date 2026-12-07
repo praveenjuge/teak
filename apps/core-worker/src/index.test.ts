@@ -377,46 +377,6 @@ describe("core worker handler", () => {
     }
   );
 
-  test("sandboxes scriptable files on ranged reads too", async () => {
-    const env_ = env();
-    const key = "users/u1/cards/c1/files/page.html";
-    (env_.BUCKET as unknown as FakeBucket).objects.set(key, {
-      bytes: new TextEncoder().encode("<script>alert(1)</script>"),
-      httpMetadata: { contentType: "text/html" },
-    });
-    const served = await worker.fetch(
-      new Request(await signedUrl(`/${key}`), {
-        headers: { range: "bytes=0-7" },
-      }),
-      env_,
-      { waitUntil: () => undefined } as never
-    );
-    expect(served.status).toBe(206);
-    expect(served.headers.get("content-security-policy")).toStartWith(
-      "sandbox;"
-    );
-  });
-
-  test("serves exact ranged responses for seeking", async () => {
-    const env_ = env();
-    seed(env_);
-    const bytes = makePng(32, 32);
-    const response = await worker.fetch(
-      new Request(await signedUrl("/users/u1/cards/f/x.png"), {
-        headers: { range: `bytes=4-${String(11)}` },
-      }),
-      env_,
-      { waitUntil: () => undefined } as never
-    );
-    expect(response.status).toBe(206);
-    expect(response.headers.get("content-range")).toBe(
-      `bytes 4-11/${String(bytes.length)}`
-    );
-    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
-      bytes.slice(4, 12)
-    );
-  });
-
   describe("edge cache", () => {
     const runtime = globalThis as unknown as { caches: { default: Cache } };
     const original = runtime.caches;
@@ -427,12 +387,18 @@ describe("core worker handler", () => {
       runtime.caches = {
         default: {
           delete: (key: Request) => Promise.resolve(stored.delete(key.url)),
+          // Like the Cache API, answers a matching If-None-Match with 304.
           match: (key: Request) => {
             const hit = stored.get(key.url);
+            if (!hit) {
+              return Promise.resolve(undefined);
+            }
+            const notModified =
+              key.headers.get("if-none-match") === hit.headers.get("ETag");
             return Promise.resolve(
-              hit
-                ? new Response(hit.bytes.slice(0), { headers: hit.headers })
-                : undefined
+              notModified
+                ? new Response(null, { status: 304, headers: hit.headers })
+                : new Response(hit.bytes.slice(0), { headers: hit.headers })
             );
           },
           put: async (key: Request, response: Response) => {

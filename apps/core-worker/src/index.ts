@@ -54,7 +54,7 @@ import {
   handleImageRequest,
   handleImageSourceRequest,
 } from "./images/imageTransform";
-import { parseSingleByteRange, verifySignedFileRequest } from "./lib";
+import { verifySignedFileRequest } from "./lib";
 import { runOp } from "./ops";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./pageArchive/inline";
 import { handleQueueBatch, queueRole } from "./queues";
@@ -225,18 +225,52 @@ const buildCacheKey = (request: Request): Request => {
   });
 };
 
-const etagMatches = (ifNoneMatch: string | null, httpEtag: string): boolean => {
-  if (!ifNoneMatch) {
-    return false;
+/** The edge cache lookup, with the conditions the Cache API answers itself. */
+const cacheLookup = (cacheKey: Request, headers: Headers): Request => {
+  const lookup = new Request(cacheKey);
+  for (const name of ["range", "if-none-match", "if-modified-since"]) {
+    const value = headers.get(name);
+    if (value) {
+      lookup.headers.set(name, value);
+    }
   }
-  if (ifNoneMatch.trim() === "*") {
-    return true;
+  return lookup;
+};
+
+/** R2 refuses a range that starts past the object's end (10039). */
+const isUnsatisfiableRange = (error: unknown): boolean =>
+  /\b10039\b|range not satisfiable/iu.test(errorMessage(error));
+
+const unsatisfiableRange = (size: number): Response =>
+  new Response(null, {
+    status: 416,
+    headers: { "Content-Range": `bytes */${String(size)}` },
+  });
+
+/**
+ * A GET whose `If-None-Match` or `If-Modified-Since` held answers 304;
+ * a failed `If-Match` or `If-Unmodified-Since` answers 412 (RFC 9110).
+ */
+const failedPreconditionStatus = (headers: Headers): 304 | 412 =>
+  headers.has("if-none-match") || headers.has("if-modified-since") ? 304 : 412;
+
+/** The bytes R2 returned for a range, clamped to the object. */
+const servedRange = (
+  range: R2Range,
+  size: number
+): { length: number; start: number } => {
+  // R2 sets every field, the unused ones to undefined.
+  const { length, offset, suffix } = range as {
+    length?: number;
+    offset?: number;
+    suffix?: number;
+  };
+  if (suffix !== undefined) {
+    const suffixLength = Math.min(suffix, size);
+    return { length: suffixLength, start: size - suffixLength };
   }
-  const normalize = (tag: string): string =>
-    tag.trim().replace(/^W\//, "").replace(/^"|"$/g, "");
-  return ifNoneMatch
-    .split(",")
-    .some((candidate) => normalize(candidate) === normalize(httpEtag));
+  const start = offset ?? 0;
+  return { length: Math.min(length ?? size - start, size - start), start };
 };
 
 /**
@@ -399,39 +433,24 @@ const handler = {
       return new Response(null, { status: 404 });
     }
 
-    const parsedRange =
-      requestMethod === "GET"
-        ? parseSingleByteRange(request.headers.get("range"))
-        : null;
-    if (!parsedRange) {
-      const isHead = requestMethod === "HEAD";
-      const cacheKey = buildCacheKey(request);
+    const isHead = requestMethod === "HEAD";
+    const ranged = !isHead && request.headers.has("range");
 
-      // The edge copy is keyed by path, so it outlives a deleted or replaced
-      // object while a signed link is still valid. A head (one class B read,
-      // no body) checks it still holds the stored object.
-      const cached = isHead ? undefined : await caches.default.match(cacheKey);
+    // The edge copy is keyed by path, so it outlives a deleted or replaced
+    // object while a signed link is still valid. A head (one class B read,
+    // no body) checks it still holds the stored object. The Cache API answers
+    // the request's Range and If-None-Match itself (206, 304).
+    if (!isHead) {
+      const cacheKey = buildCacheKey(request);
+      const cached = await caches.default.match(
+        cacheLookup(cacheKey, request.headers)
+      );
       if (cached) {
-        const cachedEtag = cached.headers.get("ETag");
         const current = await env.BUCKET.head(key);
-        if (current && current.httpEtag === cachedEtag) {
-          if (
-            etagMatches(request.headers.get("if-none-match"), cachedEtag ?? "")
-          ) {
-            const notModifiedHeaders = new Headers(cached.headers);
-            notModifiedHeaders.set(
-              "Cache-Control",
-              FILES_PRIVATE_CACHE_CONTROL
-            );
-            allowAnyOriginForSignedUrl(notModifiedHeaders);
-            sandboxActiveContent(notModifiedHeaders);
-            return new Response(null, {
-              status: 304,
-              headers: notModifiedHeaders,
-            });
-          }
+        if (current && current.httpEtag === cached.headers.get("ETag")) {
           const headers = new Headers(cached.headers);
           headers.set("Cache-Control", FILES_PRIVATE_CACHE_CONTROL);
+          allowAnyOriginForSignedUrl(headers);
           sandboxActiveContent(headers);
           return new Response(cached.body, {
             status: cached.status,
@@ -446,117 +465,93 @@ const handler = {
         }
         // Replaced under the same key: the read below caches the new object.
       }
+    }
 
-      const object = await env.BUCKET.get(key);
-      if (!object) {
-        return new Response(null, { status: 404 });
+    let object: R2Object | R2ObjectBody | null;
+    try {
+      object = await env.BUCKET.get(key, {
+        onlyIf: request.headers,
+        ...(ranged ? { range: request.headers } : {}),
+      });
+    } catch (error) {
+      if (!(ranged && isUnsatisfiableRange(error))) {
+        throw error;
       }
+      const meta = await env.BUCKET.head(key);
+      return meta
+        ? unsatisfiableRange(meta.size)
+        : new Response(null, { status: 404 });
+    }
+    if (!object) {
+      return new Response(null, { status: 404 });
+    }
 
-      if (etagMatches(request.headers.get("if-none-match"), object.httpEtag)) {
-        await object.body.cancel();
-        const notModifiedHeaders = new Headers();
-        applyObjectHeaders(
-          notModifiedHeaders,
-          request,
-          key,
-          object.httpMetadata,
-          object.httpEtag,
-          null
-        );
-        return new Response(null, { status: 304, headers: notModifiedHeaders });
-      }
-
-      const headers = new Headers();
+    const headers = new Headers();
+    if (!("body" in object)) {
       applyObjectHeaders(
         headers,
         request,
         key,
         object.httpMetadata,
         object.httpEtag,
-        object.size
+        null
       );
-
-      if (isHead) {
-        await object.body.cancel();
-        return new Response(null, { status: 200, headers });
-      }
-      // The edge cannot keep it, and an unread second branch of the stream
-      // would only buffer what the client has already read.
-      if (object.size > EDGE_CACHE_MAX_BYTES) {
-        return new Response(object.body, { headers });
-      }
-
-      const [clientBody, edgeBody] = object.body.tee();
-      const response = new Response(clientBody, { headers });
-
-      const edgeHeaders = new Headers(headers);
-      edgeHeaders.set("Cache-Control", FILES_EDGE_CACHE_CONTROL);
-      ctx.waitUntil(
-        caches.default.put(
-          cacheKey,
-          new Response(edgeBody, { status: 200, headers: edgeHeaders })
-        )
-      );
-      return response;
+      return new Response(null, {
+        status: failedPreconditionStatus(request.headers),
+        headers,
+      });
     }
 
-    // Resolve the requested range against the true object size so the
-    // Content-Range header is exact and out-of-bounds requests get a proper
-    // 416 instead of relying on R2's clamping behavior.
-    const meta = await env.BUCKET.head(key);
-    if (!meta) {
-      return new Response(null, { status: 404 });
-    }
-    const { size } = meta;
-
-    let start: number;
-    let length: number;
-    if (parsedRange.kind === "offset") {
-      start = parsedRange.offset;
-      const rawEnd =
-        parsedRange.length === undefined
-          ? size - 1
-          : Math.min(start + parsedRange.length - 1, size - 1);
-      if (start >= size || rawEnd < start) {
-        return new Response(null, {
-          status: 416,
-          headers: { "Content-Range": `bytes */${size}` },
-        });
-      }
-      length = rawEnd - start + 1;
-    } else {
-      length = Math.min(parsedRange.suffix, size);
+    const range = ranged ? object.range : undefined;
+    if (range) {
+      const { length, start } = servedRange(range, object.size);
       if (length <= 0) {
-        return new Response(null, {
-          status: 416,
-          headers: { "Content-Range": `bytes */${size}` },
-        });
+        await object.body.cancel();
+        return unsatisfiableRange(object.size);
       }
-      start = size - length;
+      applyObjectHeaders(
+        headers,
+        request,
+        key,
+        object.httpMetadata,
+        object.httpEtag,
+        length
+      );
+      headers.set(
+        "Content-Range",
+        `bytes ${String(start)}-${String(start + length - 1)}/${String(object.size)}`
+      );
+      return new Response(object.body, { status: 206, headers });
     }
 
-    const object = await env.BUCKET.get(key, {
-      range: { offset: start, length },
-    });
-    if (!object) {
-      return new Response(null, { status: 404 });
-    }
-
-    const headers = new Headers();
     applyObjectHeaders(
       headers,
       request,
       key,
       object.httpMetadata,
       object.httpEtag,
-      length
+      object.size
     );
-    headers.set(
-      "Content-Range",
-      `bytes ${start}-${start + length - 1}/${size}`
-    );
+    if (isHead) {
+      await object.body.cancel();
+      return new Response(null, { status: 200, headers });
+    }
+    // The edge cannot keep it, and an unread second branch of the stream
+    // would only buffer what the client has already read.
+    if (object.size > EDGE_CACHE_MAX_BYTES) {
+      return new Response(object.body, { headers });
+    }
 
-    return new Response(object.body, { status: 206, headers });
+    const [clientBody, edgeBody] = object.body.tee();
+    const edgeHeaders = new Headers(headers);
+    edgeHeaders.set("Cache-Control", FILES_EDGE_CACHE_CONTROL);
+    ctx.waitUntil(
+      caches.default.put(
+        buildCacheKey(request),
+        new Response(edgeBody, { status: 200, headers: edgeHeaders })
+      )
+    );
+    return new Response(clientBody, { headers });
   },
 } satisfies ExportedHandler<CoreEnv>;
 

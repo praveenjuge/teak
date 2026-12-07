@@ -565,3 +565,92 @@ test("highlights a passage of a link's article by its quote, and lists it", asyn
   });
   expect(removed.status).toBe(204);
 });
+
+test("a file's signed link serves byte ranges and answers 304 to its ETag", async () => {
+  const text = `range-e2e-${Date.now()}-0123456789abcdefghijklmnopqrstuvwxyz`;
+  const bytes = new TextEncoder().encode(text);
+  const upload = await apiFetch("/v1/uploads", apiKey, {
+    method: "POST",
+    body: JSON.stringify({
+      fileName: "range-e2e.ts",
+      fileSize: bytes.byteLength,
+      mimeType: "text/typescript",
+    }),
+  });
+  expect(upload.status).toBe(200);
+  const { fileKey, uploadUrl } = await upload.json();
+  // The signed URL is the local Core Worker's, not the API's.
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
+  const put = await fetch(uploadUrl, {
+    body: bytes,
+    headers: { "Content-Type": "text/typescript" },
+    method: "PUT",
+  });
+  expect(put.status).toBe(200);
+  const created = await apiFetch("/v1/cards", apiKey, {
+    method: "POST",
+    body: JSON.stringify({
+      fileKey,
+      fileName: "range-e2e.ts",
+      fileSize: bytes.byteLength,
+      mimeType: "text/typescript",
+    }),
+  });
+  expect(created.status).toBe(200);
+  const { cardId } = await created.json();
+  const card = await (await apiFetch(`/v1/cards/${cardId}`, apiKey)).json();
+  const fileUrl = card.fileUrl as string;
+  expect(fileUrl).toBeTruthy();
+
+  const size = bytes.byteLength;
+  const expectRanges = async () => {
+    for (const [range, start, end] of [
+      ["bytes=4-11", 4, 11],
+      ["bytes=10-", 10, size - 1],
+      ["bytes=-5", size - 5, size - 1],
+      [`bytes=0-${size + 100}`, 0, size - 1],
+    ] as const) {
+      // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
+      const partial = await fetch(fileUrl, { headers: { range } });
+      expect(partial.status).toBe(206);
+      expect(partial.headers.get("content-range")).toBe(
+        `bytes ${start}-${end}/${size}`
+      );
+      expect(await partial.text()).toBe(text.slice(start, end + 1));
+    }
+  };
+  const expectNotModified = async (etag: string) => {
+    // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
+    const notModified = await fetch(fileUrl, {
+      headers: { "if-none-match": etag },
+    });
+    expect(notModified.status).toBe(304);
+    expect(notModified.headers.get("etag")).toBe(etag);
+  };
+
+  // A HEAD leaves the edge cache empty, so the first reads go to R2.
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
+  const head = await fetch(fileUrl, { method: "HEAD" });
+  expect(head.status).toBe(200);
+  expect(head.headers.get("accept-ranges")).toBe("bytes");
+  expect(head.headers.get("content-length")).toBe(String(size));
+  const etag = head.headers.get("etag") ?? "";
+  expect(etag).toMatch(/^"/);
+  await expectNotModified(etag);
+  await expectRanges();
+
+  // A full read fills the edge cache; the same answers come from it.
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
+  const full = await fetch(fileUrl);
+  expect(full.status).toBe(200);
+  expect(full.headers.get("etag")).toBe(etag);
+  expect(await full.text()).toBe(text);
+  await expectRanges();
+  await expectNotModified(etag);
+  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
+  const changed = await fetch(fileUrl, {
+    headers: { "if-none-match": '"not-this-one"' },
+  });
+  expect(changed.status).toBe(200);
+  expect(await changed.text()).toBe(text);
+});

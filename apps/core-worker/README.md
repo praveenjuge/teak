@@ -21,11 +21,15 @@ architecture.mdx, "Core Worker".
 **Gotchas.**
 
 - File links are HMAC-signed (`buildSignedWorkerFileUrl`) and cached with
-  `FILES_PRIVATE_CACHE_CONTROL` (a day less than a link lasts). An edge-cache
-  hit first `head`s the object, so deleted objects 404. The bucket is never
-  public. `/__health` is an unauthenticated liveness probe.
+  `FILES_PRIVATE_CACHE_CONTROL` (a day less than a link lasts). R2 and the
+  Cache API answer `Range` and `If-None-Match` themselves (`BUCKET.get` with
+  `onlyIf` and `range` set to the request's headers). An edge-cache hit first
+  `head`s the object, so deleted objects 404 while a link is still valid. The
+  bucket is never public. `/__health` is an unauthenticated liveness probe.
 - AI Gateway (`AI_GATEWAY_ID`, `src/ai/aiGateway.ts`) calls set
-  `collectLog: false` (prompts hold card content) and `skipCache: true`.
+  `collectLog: false` (prompts hold card content) and `skipCache: true`, and
+  the gateway retries a failed call (`retries`); without a gateway a call is
+  tried once and the workflow step's retries take over.
   Whisper bypasses the gateway (no streamed bodies). A named gateway must
   exist before a deploy that names it.
 - The Worker needs Workers Paid: `cpu_ms` 5 minutes and `subrequests` 20,000
