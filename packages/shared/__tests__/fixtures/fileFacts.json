@@ -1,0 +1,33 @@
+{
+  "$comment": "A file's size and a recording's length as cards show them: formatBytes (packages/shared/utils/formatBytes.ts) and formatClockTime (apps/web/src/lib/clockTime.ts) on the web, CardSheet.formatFileSize and CardSheet.formatDuration on Apple and Android. Sizes step by 1024 up to GB, with one decimal under 10 of a unit past bytes, no grouping, in the row's locale. Durations drop the fraction and show hours only past an hour. No row ends in an exact half, since platforms round those differently.",
+  "sizes": [
+    { "bytes": 0, "locale": "en-US", "text": "0 B" },
+    { "bytes": -5, "locale": "en-US", "text": "0 B" },
+    { "bytes": 512, "locale": "en-US", "text": "512 B" },
+    { "bytes": 1000, "locale": "en-US", "text": "1000 B" },
+    { "bytes": 1023, "locale": "en-US", "text": "1023 B" },
+    { "bytes": 1024, "locale": "en-US", "text": "1.0 KB" },
+    { "bytes": 1536, "locale": "en-US", "text": "1.5 KB" },
+    { "bytes": 2048, "locale": "en-US", "text": "2.0 KB" },
+    { "bytes": 10240, "locale": "en-US", "text": "10 KB" },
+    { "bytes": 1048000, "locale": "en-US", "text": "1023 KB" },
+    { "bytes": 1572864, "locale": "en-US", "text": "1.5 MB" },
+    { "bytes": 4812000, "locale": "en-US", "text": "4.6 MB" },
+    { "bytes": 4812000, "locale": "de-DE", "text": "4,6 MB" },
+    { "bytes": 16043212, "locale": "en-US", "text": "15 MB" },
+    { "bytes": 52428800, "locale": "en-US", "text": "50 MB" },
+    { "bytes": 2147483648, "locale": "en-US", "text": "2.0 GB" },
+    { "bytes": 2199023255552, "locale": "en-US", "text": "2048 GB" }
+  ],
+  "durations": [
+    { "seconds": 0, "text": "0:00" },
+    { "seconds": -3, "text": "0:00" },
+    { "seconds": 5, "text": "0:05" },
+    { "seconds": 65.9, "text": "1:05" },
+    { "seconds": 599, "text": "9:59" },
+    { "seconds": 3599.99, "text": "59:59" },
+    { "seconds": 3600, "text": "1:00:00" },
+    { "seconds": 3725, "text": "1:02:05" },
+    { "seconds": 36000, "text": "10:00:00" }
+  ]
+}

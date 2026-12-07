@@ -1,14 +1,12 @@
 package com.praveenjuge.teak.core.model
 
+import java.math.RoundingMode
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.floor
-import kotlin.math.ln
-import kotlin.math.min
-import kotlin.math.roundToLong
 
 data class DetailRow(val label: UiText, val value: UiText) {
     constructor(label: UiText, value: String) : this(label, UiText.verbatim(value))
@@ -23,21 +21,32 @@ sealed interface ShareTarget {
 object CardSheet {
     private val sizeUnits = listOf("B", "KB", "MB", "GB")
 
+    /** As `formatBytes` (`packages/shared/utils/formatBytes.ts`): 1024 steps, one decimal under 10 of a unit past bytes. */
     fun formatFileSize(bytes: Double, locale: Locale = Locale.getDefault()): String {
-        if (!(bytes > 0)) return "0 B"
-        val exponent = min(floor(ln(bytes) / ln(1024.0)).toInt(), sizeUnits.size - 1)
-        val scaled = bytes / Math.pow(1024.0, exponent.toDouble())
-        val rounded = if (exponent == 0) scaled.roundToLong().toDouble() else (scaled * 10).roundToLong() / 10.0
+        if (!(bytes.isFinite() && bytes > 0)) return "0 B"
+        var value = bytes
+        var unit = 0
+        while (value >= 1024 && unit < sizeUnits.size - 1) {
+            value /= 1024
+            unit += 1
+        }
+        val digits = if (unit > 0 && value < 10) 1 else 0
         val number = NumberFormat.getNumberInstance(locale).apply {
-            maximumFractionDigits = 1
+            minimumFractionDigits = digits
+            maximumFractionDigits = digits
             isGroupingUsed = false
-        }.format(rounded)
-        return "$number ${sizeUnits[exponent]}"
+            roundingMode = RoundingMode.HALF_UP
+        }.format(value)
+        return "$number ${sizeUnits[unit]}"
     }
 
+    /** As `formatClockTime` (`apps/web/src/lib/clockTime.ts`): "1:05", and "1:02:05" past an hour. */
     fun formatDuration(seconds: Double): String {
-        val total = maxOf(0L, floor(seconds).toLong())
-        return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
+        val whole = if (seconds.isFinite() && seconds > 0) floor(seconds).toLong() else 0L
+        val hours = whole / 3600
+        val minutes = whole % 3600 / 60
+        val secs = (whole % 60).toString().padStart(2, '0')
+        return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$secs" else "$minutes:$secs"
     }
 
     fun isPdf(card: Card): Boolean =

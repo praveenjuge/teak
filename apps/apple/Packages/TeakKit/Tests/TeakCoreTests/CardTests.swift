@@ -12,11 +12,6 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
 }
 
 @Suite(.english) struct CardSheetTests {
-    @Test func formatsByteCounts() {
-        #expect([0, 512, 2048, 1_572_864, 2_147_483_648].map { CardSheet.formatFileSize($0) }
-            == ["0 B", "512 B", "2 KB", "1.5 MB", "2 GB"])
-    }
-
     @Test func labelsTheTypeAndWebsite() {
         let rows = CardSheet.detailRows(card(.link, url: "https://www.example.com/some/path?query=1"))
         #expect(rows.contains(DetailRow("Type", "Link")))
@@ -28,7 +23,7 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
                                                                             mimeType: "application/pdf")))
         #expect(document.contains(DetailRow("File", "deck.pdf")))
         #expect(document.contains(DetailRow("Format", "application/pdf")))
-        #expect(document.contains(DetailRow("Size", "2 KB")))
+        #expect(document.contains(DetailRow("Size", "2.0 KB")))
         let video = CardSheet.detailRows(card(.video, file: FileMetadata(duration: 65, width: 1920, height: 1080)))
         #expect(video.contains(DetailRow("Dimensions", "1920 × 1080")))
         #expect(video.contains(DetailRow("Duration", "1:05")))

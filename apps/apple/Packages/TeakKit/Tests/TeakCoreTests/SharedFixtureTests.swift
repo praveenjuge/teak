@@ -158,7 +158,37 @@ struct PaletteRows: Decodable, Sendable {
     }
 }
 
+struct FileFactRows: Decodable, Sendable {
+    struct Size: Decodable, Sendable, CustomTestStringConvertible {
+        let bytes: Double
+        let locale: String
+        let text: String
+        var testDescription: String { "\(bytes) in \(locale)" }
+    }
+
+    struct Duration: Decodable, Sendable, CustomTestStringConvertible {
+        let seconds: Double
+        let text: String
+        var testDescription: String { "\(seconds) s" }
+    }
+
+    let sizes: [Size]
+    let durations: [Duration]
+
+    static let shared = Fixtures.load("fileFacts", as: FileFactRows.self)
+}
+
 @Suite(.english) struct SharedFixtureTests {
+    @Test(arguments: FileFactRows.shared.sizes)
+    func showsFileSizesAsTheWebDoes(_ row: FileFactRows.Size) {
+        #expect(CardSheet.formatFileSize(row.bytes, locale: Locale(identifier: row.locale)) == row.text)
+    }
+
+    @Test(arguments: FileFactRows.shared.durations)
+    func showsLengthsAsTheWebDoes(_ row: FileFactRows.Duration) {
+        #expect(CardSheet.formatDuration(row.seconds) == row.text)
+    }
+
     @Test(arguments: PaletteRows.shared.typed)
     func readsTheHexCodesTheServerTakes(_ row: PaletteRows.Typed) {
         #expect(PaletteEdit.normalizedHex(row.input) == row.hex)

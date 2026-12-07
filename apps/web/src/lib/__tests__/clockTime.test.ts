@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { formatDuration } from "@/components/cards/cardDisplay";
 import { formatClockTime } from "../clockTime";
 
@@ -24,5 +26,22 @@ describe("clock time", () => {
     for (const seconds of [84.7, 4500, 4500.6]) {
       expect(formatDuration(seconds)).toBe(formatClockTime(seconds));
     }
+  });
+});
+
+// Apple's and Android's CardSheet.formatDuration run these rows too.
+const { durations } = JSON.parse(
+  readFileSync(
+    join(
+      import.meta.dir,
+      "../../../../../packages/shared/__tests__/fixtures/fileFacts.json"
+    ),
+    "utf8"
+  )
+) as { durations: { seconds: number; text: string }[] };
+
+describe("fileFacts.json durations", () => {
+  test.each(durations)("$seconds seconds", ({ seconds, text }) => {
+    expect(formatClockTime(seconds)).toBe(text);
   });
 });

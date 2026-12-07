@@ -1,5 +1,6 @@
 package com.praveenjuge.teak.core.model
 
+import kotlinx.serialization.Serializable
 import org.junit.Test
 import java.util.Locale
 import kotlin.test.assertEquals
@@ -7,20 +8,28 @@ import kotlin.test.assertEquals
 class CardSheetTest {
     private fun card(type: CardType) = Card(id = "c1", creationTime = 0.0, type = type)
 
+    @Serializable
+    private data class Size(val bytes: Double, val locale: String, val text: String)
+
+    @Serializable
+    private data class Duration(val seconds: Double, val text: String)
+
+    @Serializable
+    private data class FileFacts(val sizes: List<Size>, val durations: List<Duration>)
+
+    private val fileFacts = Fixtures.load<FileFacts>("fileFacts")
+
+    /** `fileFacts.json`, which the web's `formatBytes` and `formatClockTime` and Apple's `CardSheet` run too. */
     @Test
-    fun `formats file sizes in 1024 steps`() {
-        assertEquals("0 B", CardSheet.formatFileSize(0.0, Locale.US))
-        assertEquals("512 B", CardSheet.formatFileSize(512.0, Locale.US))
-        assertEquals("1 KB", CardSheet.formatFileSize(1024.0, Locale.US))
-        assertEquals("4.6 MB", CardSheet.formatFileSize(4.6 * 1024 * 1024, Locale.US))
-        assertEquals("4,6 MB", CardSheet.formatFileSize(4.6 * 1024 * 1024, Locale.GERMANY))
-        assertEquals("1000 B", CardSheet.formatFileSize(1000.0, Locale.US))
+    fun `shows file sizes as the web does`() {
+        for (row in fileFacts.sizes) {
+            assertEquals(row.text, CardSheet.formatFileSize(row.bytes, Locale.forLanguageTag(row.locale)), "${row.bytes} ${row.locale}")
+        }
     }
 
     @Test
-    fun `formats durations as minutes and seconds`() {
-        assertEquals("1:05", CardSheet.formatDuration(65.9))
-        assertEquals("0:00", CardSheet.formatDuration(-3.0))
+    fun `shows lengths as the web does`() {
+        for (row in fileFacts.durations) assertEquals(row.text, CardSheet.formatDuration(row.seconds), "${row.seconds}")
     }
 
     @Test
@@ -72,7 +81,7 @@ class CardSheetTest {
                 "type" to UiText.of("cards.types.link"),
                 "website" to UiText.verbatim("example.com"),
                 "file" to UiText.verbatim("a.pdf"),
-                "size" to UiText.verbatim("2 KB"),
+                "size" to UiText.verbatim("2.0 KB"),
                 "dimensions" to UiText.verbatim("10 × 20"),
                 "duration" to UiText.verbatim("1:01"),
             ).map { (key, value) -> DetailRow(UiText.of("native.details.$key"), value) },

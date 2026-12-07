@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { formatBytes } from "../../utils/formatBytes";
+import { loadFixture } from "../loadFixture.test-utils";
 
 describe("formatBytes", () => {
   test.each([
@@ -28,5 +29,15 @@ describe("formatBytes", () => {
 
   test("keeps sizes past a terabyte in gigabytes", () => {
     expect(formatBytes(2 * 1024 ** 4)).toBe("2048 GB");
+  });
+});
+
+// Apple's and Android's CardSheet.formatFileSize run these rows too.
+describe("fileFacts.json sizes", () => {
+  const { sizes } = loadFixture<{
+    sizes: { bytes: number; locale: string; text: string }[];
+  }>("fileFacts");
+  test.each(sizes)("$bytes bytes in $locale", ({ bytes, locale, text }) => {
+    expect(formatBytes(bytes, locale)).toBe(text);
   });
 });

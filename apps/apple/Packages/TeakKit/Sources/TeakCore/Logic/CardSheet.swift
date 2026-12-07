@@ -26,18 +26,28 @@ public enum CardSheet {
     private static let sizeUnits = ["B", "KB", "MB", "GB"]
     public static let textPreviewLimit = 512 * 1024
 
+    /// As `formatBytes` (`packages/shared/utils/formatBytes.ts`): 1024 steps, one decimal under 10 of a unit past bytes.
     public static func formatFileSize(_ bytes: Double, locale: Locale = AppLanguage.locale) -> String {
-        guard bytes > 0 else { return "0 B" }
-        let exponent = min(Int((log(bytes) / log(1024)).rounded(.down)), sizeUnits.count - 1)
-        let scaled = bytes / pow(1024, Double(exponent))
-        let rounded = exponent == 0 ? scaled.rounded() : (scaled * 10).rounded() / 10
-        let number = rounded.formatted(.number.precision(.fractionLength(0...1)).grouping(.never).locale(locale))
-        return "\(number) \(sizeUnits[exponent])"
+        guard bytes.isFinite, bytes > 0 else { return "0 B" }
+        var value = bytes
+        var unit = 0
+        while value >= 1024, unit < sizeUnits.count - 1 {
+            value /= 1024
+            unit += 1
+        }
+        let digits = unit > 0 && value < 10 ? 1 : 0
+        let number = value.formatted(.number.precision(.fractionLength(digits)).grouping(.never)
+            .rounded(rule: .toNearestOrAwayFromZero).locale(locale))
+        return "\(number) \(sizeUnits[unit])"
     }
 
+    /// As `formatClockTime` (`apps/web/src/lib/clockTime.ts`): "1:05", and "1:02:05" past an hour.
     public static func formatDuration(_ seconds: Double) -> String {
-        let total = max(0, Int(seconds.rounded(.down)))
-        return "\(total / 60):" + String(format: "%02d", total % 60)
+        let whole = seconds.isFinite && seconds > 0 ? Int(seconds.rounded(.down)) : 0
+        let (hours, minutes, secs) = (whole / 3600, whole % 3600 / 60, whole % 60)
+        return hours > 0
+            ? "\(hours):" + String(format: "%02d:%02d", minutes, secs)
+            : "\(minutes):" + String(format: "%02d", secs)
     }
 
     private static func sanitizeFileName(_ name: String) -> String? {
