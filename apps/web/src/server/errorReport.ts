@@ -4,11 +4,25 @@ import { releaseProperties } from "@/lib/posthog-config";
 import packageJson from "../../package.json" with { type: "json" };
 
 /**
+ * Whether the request failed only because the browser went away (a closed
+ * tab, a navigation that cancelled a server function call). workerd then
+ * aborts the request's signal and rejects what was still reading it with an
+ * `AbortError`.
+ */
+export const clientDisconnected = (error: unknown, request: Request) =>
+  request.signal.aborted ||
+  (error instanceof Error && error.name === "AbortError");
+
+/**
  * Reports an error the Worker failed to handle to PostHog, after the
  * response. Only an analytics-enabled build carries a token
- * (vite.config.ts), so other builds send nothing.
+ * (vite.config.ts), so other builds send nothing. A request the browser gave
+ * up on isn't a failure, so it isn't reported.
  */
 export function reportServerError(error: unknown, request: Request) {
+  if (clientDisconnected(error, request)) {
+    return;
+  }
   const batch = createPostHogBatch({
     lib: "teak-web-server",
     libVersion: packageJson.version,
