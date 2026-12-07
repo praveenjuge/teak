@@ -6,7 +6,7 @@ The composer at the top of Everything saves a note, link, quote or hex color; Te
 
 Each id's expected results are in its step.
 
-- `capture-text`, `capture-link`, `capture-quote`, `capture-palette` (**Text**, **Link**, **Quote**, **Palette**); `capture-resave` (**Save a link again**); `capture-paste-links` (**Paste a list of links**); `capture-focus` (**Focus editor**); `capture-upload` (**Upload**, **Paste an image**); `capture-audio` (**Record audio**; a failed save stays to retry or download, [errors](./errors.md)).
+- `capture-text`, `capture-link`, `capture-quote`, `capture-palette` (**Text**, **Link**, **Quote**, **Palette**); `capture-resave` (**Save a link again**); `capture-paste-links` (**Paste a list of links**); `capture-focus` (**Focus editor**); `capture-upload` (**Upload**, **Paste an image**, **File links**); `capture-audio` (**Record audio**; a failed save stays to retry or download, [errors](./errors.md)).
 - `capture-draft` (**Draft**, **Esc**): kept per account across reloads and pages; N from a page without a composer opens Everything with it focused.
 - `capture-new-menu`, `capture-narrow` (**New menu**, **Phones and narrow windows**): a recording from the drawer's menu keeps going after it closes.
 - `capture-composer-focus`: the focused composer has the `--ring` colour (3 px soft ring), not brand red.
@@ -37,6 +37,7 @@ Preconditions: signed in on `/` ([sign-in](./sign-in.md)), grid loaded, no card 
 - **New menu.** "New": "Note or link", "Upload files", "Record audio" with N, U, R (`exact: false`); "r" with nothing focused: "Recording audio"; `?` lists R under "Anywhere".
 - **Phones and narrow windows.** 740 × 900: "u" opens the chooser (`filechooser`), "r" the recorder; Ctrl+K option "Upload files" (tap, not Enter). `devices['iPhone 13']`: header "Search", "View", "New", no key letters. `/?q=design`: no composer, first card under "N cards match".
 - **Upload.** Drive the chooser over CDP ("Cloud sessions in detail", `apps/docs/content/docs/(open-source)/development.mdx`); `e2e` `upload` finds no input. "Uploading…", "File uploaded" ("Uploaded <n> files"), an "Image:" / "Video:" / "Audio:" / "Document:" card; `accept` has no `*/*`. Three good files, `x-empty.txt` and a `.exe`: "Uploaded 3 of 5 files. Empty file, nothing to save: x-empty.txt. Teak can't save this type of file: <name>.exe."; over three of a kind: "a, b, c, and 2 more".
+- **File links.** Open an uploaded video and audio card and play it: the network log shows the file's `files.<host>/…/stored/file/…` link answer `Range: bytes=0-` with 206 and `Content-Range: bytes 0-<size-1>/<size>`. On that signed link: HEAD gives 200 with `Accept-Ranges`, `Content-Length` and `ETag`; `Range: bytes=10-19` → 206, 10 bytes; `bytes=-5` → the last 5; past the end → 416 `bytes */<size>` (production R2 only; Miniflare answers 206 with the whole file); `If-None-Match: <etag>` → 304, before and after a full GET fills the edge cache. An export's signed ZIP link answers the same. A browser reload doesn't send `If-None-Match` for media, so send it yourself (`packages/tests/src/journey/03-api.e2e.ts` has the local check).
 - **Paste an image.** A `paste` `ClipboardEvent` with a `File`: "Uploading…", "File uploaded", an "Image:" card, composer empty; outside any field too.
 - **Record audio.** Chromium with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`: "Stop and Save" → "Audio recording saved", an "Audio:" card. "Discard" or Escape: nothing saved. A click outside keeps it open.
 
@@ -51,5 +52,6 @@ Preconditions: signed in on `/` ([sign-in](./sign-in.md)), grid loaded, no card 
 - Free plan: 200 cards ("Free card limit reached", "Upgrade" → `/settings/plan`); bursts: "Too many cards created. Please wait a moment." Delete what each run creates.
 - Files share one queue (`card_create_submitted` {via: `file_upload`} per file); after a limit hit the rest aren't sent.
 - Test video with WebM (VP9).
+- Image tiles and the image dialog load resized copies from `files.<host>/__images/…`, which answer 200 to `If-None-Match`; only `…/stored/file/…` links answer Range and 304.
 - Drops on the composer are refused ("Paste text or Markdown into this note."), as are files pasted into a card's note ("Paste plain text or Markdown.").
 - A silent upload retries after a minute, twice, then "The upload stopped responding. Check your connection and try again." (hold the first `PUT` with `page.route`: "File uploaded" after ~62 s).
