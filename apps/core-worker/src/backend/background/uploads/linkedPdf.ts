@@ -1,7 +1,6 @@
 import {
   buildCardObjectKey,
   type FilesLinkedPdfResult,
-  filesOpTimeoutMs,
   parseFilesKeyPrefix,
 } from "@teak/files-protocol";
 import type { Doc } from "@teak/shared/model";
@@ -44,7 +43,9 @@ type CardDoc = Doc<"cards">;
 type LinkedPdfDoc = Doc<"linkedPdfs">;
 
 /** `LINKED_PDF_CLAIM_TTL_MS`: the download's timeout and a margin. */
-const LINKED_PDF_CLAIM_TTL_MS = filesOpTimeoutMs("store-linked-pdf") + 30_000;
+/** How long the Core Worker gets to download and store the paper. */
+const STORE_LINKED_PDF_TIMEOUT_MS = 150_000;
+const LINKED_PDF_CLAIM_TTL_MS = STORE_LINKED_PDF_TIMEOUT_MS + 30_000;
 
 export const SAVE_PDF_ERROR_MESSAGES = {
   IN_PROGRESS: "This PDF is already being saved. Try again in a moment.",
@@ -270,10 +271,15 @@ export const saveLinkedPdf = async (
   }
   try {
     await registerPendingUpload(bg, claim.fileKey);
-    const outcome = await callCoreOp(bg.env, {
-      op: "store-linked-pdf",
-      params: { destinationKey: claim.fileKey, url: claim.pdfUrl },
-    }).catch(() => {
+    const outcome = await callCoreOp(
+      bg.env,
+      (core) =>
+        core.storeLinkedPdf({
+          destinationKey: claim.fileKey,
+          url: claim.pdfUrl,
+        }),
+      { timeoutMs: STORE_LINKED_PDF_TIMEOUT_MS }
+    ).catch(() => {
       throw downloadFailed("SERVICE_UNAVAILABLE");
     });
     if (outcome.kind !== "ok") {

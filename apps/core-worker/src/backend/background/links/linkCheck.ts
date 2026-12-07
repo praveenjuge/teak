@@ -315,9 +315,7 @@ type CheckAnswer = Omit<FilesLinkCheckResult, "reason"> & { reason: string };
 /** `askWorker`: the Core Worker's look at the page; never throws. */
 const askWorker = async (env: ReadEnv, url: string): Promise<CheckAnswer> => {
   try {
-    const answer = await callCoreOp(env, {
-      op: "check-link",
-      params: { url },
+    const answer = await callCoreOp(env, (core) => core.checkLink({ url }), {
       timeoutMs: LINK_CHECK_WORKER_TIMEOUT_MS,
     });
     if (answer.kind === "ok" && OUTCOMES.has(answer.data.outcome)) {

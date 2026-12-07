@@ -34,10 +34,9 @@ const purgeEdgeIdentity = async (env: BackgroundEnv, row: DispatchRow) => {
   if (keys.length === 0) {
     return;
   }
-  const outcome = await callCoreOp(env, {
-    op: "purge-edge-identity",
-    params: { keys },
-  });
+  const outcome = await callCoreOp(env, (core) =>
+    core.purgeEdgeIdentity({ keys })
+  );
   if (outcome.kind !== "ok") {
     throw new Error(`purge_edge_identity_${outcome.code}`);
   }
@@ -52,10 +51,15 @@ const purgeUserVectors = async (env: BackgroundEnv, row: DispatchRow) => {
     return;
   }
   for (let start = 0; start < ids.length; start += VECTOR_DELETE_MAX_IDS) {
-    const outcome = await callCoreOp(env, {
-      op: "vector-delete",
-      params: { ids: ids.slice(start, start + VECTOR_DELETE_MAX_IDS), shard },
-    });
+    const outcome = await callCoreOp(
+      env,
+      (core) =>
+        core.vectorDelete({
+          ids: ids.slice(start, start + VECTOR_DELETE_MAX_IDS),
+          shard,
+        }),
+      { timeoutMs: 30_000 }
+    );
     if (outcome.kind !== "ok") {
       throw new Error(`vector_delete_${outcome.code}`);
     }

@@ -69,10 +69,9 @@ const abortImportUpload = async (
     return;
   }
   assertKeyInNamespace(bg.env, key);
-  const result = await callCoreOp(bg.env, {
-    op: "abort-multipart",
-    params: { key, uploadId },
-  });
+  const result = await callCoreOp(bg.env, (core) =>
+    core.abortMultipart({ key, uploadId })
+  );
   if (result.kind !== "ok") {
     throw new Error("import_upload_abort_unavailable");
   }

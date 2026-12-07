@@ -1,156 +1,206 @@
-import {
-  FILES_NETWORK_OP_SPECS,
-  type FilesAnimationPaletteParams,
-  type FilesAnimationPaletteResult,
-  type FilesArchivePageParams,
-  type FilesArchivePageResult,
-  type FilesBuildExportParams,
-  type FilesBuildExportResult,
-  type FilesCaptureScreenshotParams,
-  type FilesCaptureScreenshotResult,
-  type FilesCardTypeDecisionParams,
-  type FilesCardTypeDecisionResult,
-  type FilesCleanupPendingUploadsParams,
-  type FilesCleanupPendingUploadsResult,
-  type FilesExtractArticleParams,
-  type FilesExtractArticleResult,
-  type FilesExtractImportFilesParams,
-  type FilesExtractImportFilesResult,
-  type FilesHeadObjectResult,
-  type FilesImageAnalysisResult,
-  type FilesImageMetadataOpResult,
-  type FilesImageMetadataParams,
-  type FilesImportIndexParams,
-  type FilesImportIndexResult,
-  type FilesImportMarkdownParams,
-  type FilesImportMarkdownResult,
-  type FilesLinkCategoryDecisionParams,
-  type FilesLinkCategoryDecisionResult,
-  type FilesLinkPageParams,
-  type FilesLinkPageResult,
-  type FilesListObjectsParams,
-  type FilesListObjectsResult,
-  type FilesMediaProbeResult,
-  type FilesObjectKeyParams,
-  type FilesOpTypes,
-  type FilesPdfOcrParams,
-  type FilesPdfOcrResult,
-  type FilesPdfThumbnailResult,
-  type FilesProcessAudioParams,
-  type FilesProcessAudioResult,
-  type FilesRemoteAssetParams,
-  type FilesRemoteAssetResult,
-  type FilesRenderThumbnailParams,
-  type FilesSourceKeyParams,
-  type FilesSpecParams,
-  type FilesSpecResult,
-  type FilesTextMetadataOpResult,
-  type FilesTextMetadataParams,
-  type FilesVideoFrameParams,
-  type FilesVideoFrameResult,
-  type FilesVisualStylesDecisionParams,
-  type FilesVisualStylesDecisionResult,
+import type {
+  FilesAnimationPaletteParams,
+  FilesAnimationPaletteResult,
+  FilesArchivePageParams,
+  FilesArchivePageResult,
+  FilesBuildExportParams,
+  FilesBuildExportResult,
+  FilesCapabilities,
+  FilesCaptureScreenshotParams,
+  FilesCaptureScreenshotResult,
+  FilesCardTypeDecisionParams,
+  FilesCardTypeDecisionResult,
+  FilesCleanupPendingUploadsParams,
+  FilesCleanupPendingUploadsResult,
+  FilesCompleteMultipartParams,
+  FilesCreateMultipartParams,
+  FilesEdgeIdentityPurgeParams,
+  FilesEdgeIdentityPurgeResult,
+  FilesEmbedUpsertParams,
+  FilesEmbedUpsertResult,
+  FilesExtractArticleParams,
+  FilesExtractArticleResult,
+  FilesExtractImportFilesParams,
+  FilesExtractImportFilesResult,
+  FilesFinalizeImageParams,
+  FilesFinalizeImageResult,
+  FilesFinalizeUploadParams,
+  FilesFinalizeUploadResult,
+  FilesHeadObjectResult,
+  FilesImageAnalysisResult,
+  FilesImageMetadataOpResult,
+  FilesImageMetadataParams,
+  FilesImageTextResult,
+  FilesImportIndexParams,
+  FilesImportIndexResult,
+  FilesImportMarkdownParams,
+  FilesImportMarkdownResult,
+  FilesInspectParams,
+  FilesInspectResult,
+  FilesLinkCategoryDecisionParams,
+  FilesLinkCategoryDecisionResult,
+  FilesLinkCheckParams,
+  FilesLinkCheckResult,
+  FilesLinkedPdfParams,
+  FilesLinkedPdfResult,
+  FilesLinkPageParams,
+  FilesLinkPageResult,
+  FilesListObjectsParams,
+  FilesListObjectsResult,
+  FilesMediaProbeResult,
+  FilesObjectKeyParams,
+  FilesPdfOcrParams,
+  FilesPdfOcrResult,
+  FilesPdfThumbnailResult,
+  FilesProcessAudioParams,
+  FilesProcessAudioResult,
+  FilesRelevanceParams,
+  FilesRelevanceResult,
+  FilesRemoteAssetParams,
+  FilesRemoteAssetResult,
+  FilesRenderThumbnailParams,
+  FilesSourceKeyParams,
+  FilesStoredObject,
+  FilesStoreOnboardingFilesParams,
+  FilesStoreOnboardingFilesResult,
+  FilesTextMetadataOpResult,
+  FilesTextMetadataParams,
+  FilesVectorDeleteParams,
+  FilesVectorDeleteResult,
+  FilesVectorQueryParams,
+  FilesVectorQueryResult,
+  FilesVectorSimilarParams,
+  FilesVectorSimilarResult,
+  FilesVideoFrameParams,
+  FilesVideoFrameResult,
+  FilesVisualStylesDecisionParams,
+  FilesVisualStylesDecisionResult,
 } from "@teak/files-protocol";
 
-const workerOp = <Params, Result>(): FilesOpTypes<Params, Result> => ({});
+interface OpTypes<Params, Result> {
+  /** Never set: carries the op's params and result types. */
+  readonly types?: (params: Params) => Result;
+}
+
+const op = <Params, Result>(): OpTypes<Params, Result> => ({});
 
 /**
- * Ops only the Worker's own workflows, queues and crons run, in process.
- * The network route refuses them, so they are not part of the protocol.
+ * Every op the Worker runs, with its params and result: the backend's, which
+ * `CoreOps` (src/index.ts) serves over the `CORE` self-binding, and the ones
+ * only the Worker's own workflows, queues and crons run, in process.
  */
-const WORKER_OP_SPECS = {
-  "analyze-image": workerOp<FilesSourceKeyParams, FilesImageAnalysisResult>(),
-  "archive-page": workerOp<FilesArchivePageParams, FilesArchivePageResult>(),
-  "build-export": workerOp<FilesBuildExportParams, FilesBuildExportResult>(),
-  "capture-screenshot": workerOp<
+const OP_SPECS = {
+  capabilities: op<{ checkRenderer?: boolean }, FilesCapabilities>(),
+  "abort-multipart": op<{ key: string; uploadId: string }, { aborted: true }>(),
+  "check-link": op<FilesLinkCheckParams, FilesLinkCheckResult>(),
+  "complete-multipart": op<FilesCompleteMultipartParams, FilesStoredObject>(),
+  "create-multipart": op<
+    FilesCreateMultipartParams,
+    { key: string; uploadId: string }
+  >(),
+  "delete-object": op<FilesObjectKeyParams, { deleted: true }>(),
+  "delete-objects": op<{ keys: string[] }, { deleted: number }>(),
+  "embed-upsert": op<FilesEmbedUpsertParams, FilesEmbedUpsertResult>(),
+  "extract-image-text": op<FilesSourceKeyParams, FilesImageTextResult>(),
+  "finalize-image-upload": op<
+    FilesFinalizeImageParams,
+    FilesFinalizeImageResult
+  >(),
+  "finalize-upload": op<FilesFinalizeUploadParams, FilesFinalizeUploadResult>(),
+  inspect: op<FilesInspectParams, FilesInspectResult>(),
+  "purge-edge-identity": op<
+    FilesEdgeIdentityPurgeParams,
+    FilesEdgeIdentityPurgeResult
+  >(),
+  "score-relevance": op<FilesRelevanceParams, FilesRelevanceResult>(),
+  "store-linked-pdf": op<FilesLinkedPdfParams, FilesLinkedPdfResult>(),
+  "store-onboarding-files": op<
+    FilesStoreOnboardingFilesParams,
+    FilesStoreOnboardingFilesResult
+  >(),
+  "vector-delete": op<FilesVectorDeleteParams, FilesVectorDeleteResult>(),
+  "vector-query": op<FilesVectorQueryParams, FilesVectorQueryResult>(),
+  "vector-similar": op<FilesVectorSimilarParams, FilesVectorSimilarResult>(),
+
+  "analyze-image": op<FilesSourceKeyParams, FilesImageAnalysisResult>(),
+  "archive-page": op<FilesArchivePageParams, FilesArchivePageResult>(),
+  "build-export": op<FilesBuildExportParams, FilesBuildExportResult>(),
+  "capture-screenshot": op<
     FilesCaptureScreenshotParams,
     FilesCaptureScreenshotResult
   >(),
-  "cleanup-stale-pending-uploads": workerOp<
+  "cleanup-stale-pending-uploads": op<
     FilesCleanupPendingUploadsParams,
     FilesCleanupPendingUploadsResult
   >(),
-  "decide-card-type": workerOp<
+  "decide-card-type": op<
     FilesCardTypeDecisionParams,
     FilesCardTypeDecisionResult
   >(),
-  "decide-link-category": workerOp<
+  "decide-link-category": op<
     FilesLinkCategoryDecisionParams,
     FilesLinkCategoryDecisionResult
   >(),
-  "decide-visual-styles": workerOp<
+  "decide-visual-styles": op<
     FilesVisualStylesDecisionParams,
     FilesVisualStylesDecisionResult
   >(),
-  "extract-animation-palette": workerOp<
+  "extract-animation-palette": op<
     FilesAnimationPaletteParams,
     FilesAnimationPaletteResult
   >(),
-  "extract-article": workerOp<
-    FilesExtractArticleParams,
-    FilesExtractArticleResult
-  >(),
-  "extract-import-files": workerOp<
+  "extract-article": op<FilesExtractArticleParams, FilesExtractArticleResult>(),
+  "extract-import-files": op<
     FilesExtractImportFilesParams,
     FilesExtractImportFilesResult
   >(),
-  "extract-video-frame": workerOp<
-    FilesVideoFrameParams,
-    FilesVideoFrameResult
-  >(),
-  "fetch-link-page": workerOp<FilesLinkPageParams, FilesLinkPageResult>(),
-  "freeze-object": workerOp<FilesObjectKeyParams, { frozen: boolean }>(),
-  "generate-image-metadata": workerOp<
+  "extract-video-frame": op<FilesVideoFrameParams, FilesVideoFrameResult>(),
+  "fetch-link-page": op<FilesLinkPageParams, FilesLinkPageResult>(),
+  "freeze-object": op<FilesObjectKeyParams, { frozen: boolean }>(),
+  "generate-image-metadata": op<
     FilesImageMetadataParams,
     FilesImageMetadataOpResult
   >(),
-  "generate-link-metadata": workerOp<
+  "generate-link-metadata": op<
     FilesTextMetadataParams,
     FilesTextMetadataOpResult
   >(),
-  "generate-text-metadata": workerOp<
+  "generate-text-metadata": op<
     FilesTextMetadataParams,
     FilesTextMetadataOpResult
   >(),
-  "head-object": workerOp<FilesObjectKeyParams, FilesHeadObjectResult>(),
-  "index-import-source": workerOp<
-    FilesImportIndexParams,
-    FilesImportIndexResult
-  >(),
-  "list-objects": workerOp<FilesListObjectsParams, FilesListObjectsResult>(),
-  "ocr-pdf-pages": workerOp<FilesPdfOcrParams, FilesPdfOcrResult>(),
-  "probe-media": workerOp<FilesSourceKeyParams, FilesMediaProbeResult>(),
-  "process-audio": workerOp<FilesProcessAudioParams, FilesProcessAudioResult>(),
-  "read-import-markdown": workerOp<
+  "head-object": op<FilesObjectKeyParams, FilesHeadObjectResult>(),
+  "index-import-source": op<FilesImportIndexParams, FilesImportIndexResult>(),
+  "list-objects": op<FilesListObjectsParams, FilesListObjectsResult>(),
+  "ocr-pdf-pages": op<FilesPdfOcrParams, FilesPdfOcrResult>(),
+  "probe-media": op<FilesSourceKeyParams, FilesMediaProbeResult>(),
+  "process-audio": op<FilesProcessAudioParams, FilesProcessAudioResult>(),
+  "read-import-markdown": op<
     FilesImportMarkdownParams,
     FilesImportMarkdownResult
   >(),
-  "render-pdf-thumbnail": workerOp<
+  "render-pdf-thumbnail": op<
     FilesRenderThumbnailParams,
     FilesPdfThumbnailResult
   >(),
-  "store-remote-asset": workerOp<
-    FilesRemoteAssetParams,
-    FilesRemoteAssetResult
-  >(),
+  "store-remote-asset": op<FilesRemoteAssetParams, FilesRemoteAssetResult>(),
 } as const;
 
-/** Checked in opSpecs.test.ts: none may share a network op's name. */
-export const WORKER_OPS = Object.keys(WORKER_OP_SPECS);
-
-const OP_SPECS = { ...FILES_NETWORK_OP_SPECS, ...WORKER_OP_SPECS };
-
-/** Every op the Worker runs: the network ops and its own. */
+/** Every op the Worker runs. */
 export type FilesOp = keyof typeof OP_SPECS;
 
 /** What an op is sent (for a union of ops, any one of theirs). */
 export type FilesOpParams<Op extends FilesOp> = Op extends unknown
-  ? FilesSpecParams<(typeof OP_SPECS)[Op]>
+  ? (typeof OP_SPECS)[Op] extends OpTypes<infer Params, unknown>
+    ? Params
+    : never
   : never;
 
 /** What an op answers with (for a union of ops, any one of theirs). */
 export type FilesOpResult<Op extends FilesOp> = Op extends unknown
-  ? FilesSpecResult<(typeof OP_SPECS)[Op]>
+  ? (typeof OP_SPECS)[Op] extends OpTypes<never, infer Result>
+    ? Result
+    : never
   : never;
 
 export const isFilesOp = (value: unknown): value is FilesOp =>

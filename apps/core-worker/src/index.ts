@@ -29,13 +29,9 @@ import {
   FILES_MULTIPART_PART_PATH,
   FILES_PRIVATE_CACHE_CONTROL,
   FILES_UPLOAD_PATH,
+  type FilesAiUsageAttribution,
   type FilesErrorCode,
-  type FilesNetworkOp,
-  type FilesNetworkOpParams,
-  type FilesNetworkOpResult,
-  FilesOpError,
   filesErrorEnvelope,
-  isFilesNetworkOp,
   multipartPartLimit,
   PAGE_ARCHIVE_ROLE,
   parseCardObjectKey,
@@ -55,6 +51,7 @@ import {
   handleImageSourceRequest,
 } from "./images/imageTransform";
 import { verifySignedFileRequest } from "./lib";
+import type { FilesOp, FilesOpParams, FilesOpResult } from "./opSpecs";
 import { runOp } from "./ops";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./pageArchive/inline";
 import { handleQueueBatch, queueRole } from "./queues";
@@ -555,32 +552,137 @@ const handler = {
   },
 } satisfies ExportedHandler<CoreEnv>;
 
+/** What an op is sent over `CORE`: its params and who its AI calls count against. */
+type CoreOpParams<Op extends FilesOp> = FilesOpParams<Op> &
+  FilesAiUsageAttribution;
+
 /**
  * The backend's file and AI ops (src/backend/background/core.ts), over the
  * `CORE` self-binding: a fresh invocation, so heavy work never runs on a
- * vault Durable Object's thread. Never on the internet.
+ * vault Durable Object's thread. Never on the internet. A failure throws
+ * `FilesOpError`, whose code, retryable flag and AI facts cross RPC.
  */
 export class CoreOps extends WorkerEntrypoint<Env> {
-  /**
-   * Runs one of the backend's ops (`FILES_NETWORK_OP_SPECS`) and answers its
-   * result; a failure throws `FilesOpError`, whose code, retryable flag and
-   * AI facts cross RPC.
-   */
-  async run<Op extends FilesNetworkOp>(
+  capabilities(
+    params: CoreOpParams<"capabilities">
+  ): Promise<FilesOpResult<"capabilities">> {
+    return this.#run("capabilities", params);
+  }
+
+  abortMultipart(
+    params: CoreOpParams<"abort-multipart">
+  ): Promise<FilesOpResult<"abort-multipart">> {
+    return this.#run("abort-multipart", params);
+  }
+
+  checkLink(
+    params: CoreOpParams<"check-link">
+  ): Promise<FilesOpResult<"check-link">> {
+    return this.#run("check-link", params);
+  }
+
+  completeMultipart(
+    params: CoreOpParams<"complete-multipart">
+  ): Promise<FilesOpResult<"complete-multipart">> {
+    return this.#run("complete-multipart", params);
+  }
+
+  createMultipart(
+    params: CoreOpParams<"create-multipart">
+  ): Promise<FilesOpResult<"create-multipart">> {
+    return this.#run("create-multipart", params);
+  }
+
+  deleteObject(
+    params: CoreOpParams<"delete-object">
+  ): Promise<FilesOpResult<"delete-object">> {
+    return this.#run("delete-object", params);
+  }
+
+  deleteObjects(
+    params: CoreOpParams<"delete-objects">
+  ): Promise<FilesOpResult<"delete-objects">> {
+    return this.#run("delete-objects", params);
+  }
+
+  embedUpsert(
+    params: CoreOpParams<"embed-upsert">
+  ): Promise<FilesOpResult<"embed-upsert">> {
+    return this.#run("embed-upsert", params);
+  }
+
+  extractImageText(
+    params: CoreOpParams<"extract-image-text">
+  ): Promise<FilesOpResult<"extract-image-text">> {
+    return this.#run("extract-image-text", params);
+  }
+
+  finalizeImageUpload(
+    params: CoreOpParams<"finalize-image-upload">
+  ): Promise<FilesOpResult<"finalize-image-upload">> {
+    return this.#run("finalize-image-upload", params);
+  }
+
+  finalizeUpload(
+    params: CoreOpParams<"finalize-upload">
+  ): Promise<FilesOpResult<"finalize-upload">> {
+    return this.#run("finalize-upload", params);
+  }
+
+  inspect(params: CoreOpParams<"inspect">): Promise<FilesOpResult<"inspect">> {
+    return this.#run("inspect", params);
+  }
+
+  purgeEdgeIdentity(
+    params: CoreOpParams<"purge-edge-identity">
+  ): Promise<FilesOpResult<"purge-edge-identity">> {
+    return this.#run("purge-edge-identity", params);
+  }
+
+  scoreRelevance(
+    params: CoreOpParams<"score-relevance">
+  ): Promise<FilesOpResult<"score-relevance">> {
+    return this.#run("score-relevance", params);
+  }
+
+  storeLinkedPdf(
+    params: CoreOpParams<"store-linked-pdf">
+  ): Promise<FilesOpResult<"store-linked-pdf">> {
+    return this.#run("store-linked-pdf", params);
+  }
+
+  storeOnboardingFiles(
+    params: CoreOpParams<"store-onboarding-files">
+  ): Promise<FilesOpResult<"store-onboarding-files">> {
+    return this.#run("store-onboarding-files", params);
+  }
+
+  vectorDelete(
+    params: CoreOpParams<"vector-delete">
+  ): Promise<FilesOpResult<"vector-delete">> {
+    return this.#run("vector-delete", params);
+  }
+
+  vectorQuery(
+    params: CoreOpParams<"vector-query">
+  ): Promise<FilesOpResult<"vector-query">> {
+    return this.#run("vector-query", params);
+  }
+
+  vectorSimilar(
+    params: CoreOpParams<"vector-similar">
+  ): Promise<FilesOpResult<"vector-similar">> {
+    return this.#run("vector-similar", params);
+  }
+
+  #run<Op extends FilesOp>(
     op: Op,
-    params: FilesNetworkOpParams<Op>
-  ): Promise<FilesNetworkOpResult<Op>> {
-    if (!isFilesNetworkOp(op)) {
-      throw new FilesOpError({
-        code: "UNSUPPORTED",
-        detail: "unsupported_operation",
-        retryable: false,
-      });
-    }
-    return (await runOp(gatedEnv(this.env), op, params as never, {
+    params: CoreOpParams<Op>
+  ): Promise<FilesOpResult<Op>> {
+    return runOp(gatedEnv(this.env), op, params, {
       ctx: this.ctx,
       origin: this.env.FILES_BASE,
-    })) as FilesNetworkOpResult<Op>;
+    });
   }
 }
 

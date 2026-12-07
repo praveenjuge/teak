@@ -83,8 +83,9 @@ Ops have no HTTP route: the backend calls them over `CORE` (`callCoreOp`),
 Workflows and queues in process (`runOp` in `src/ops.ts`, via
 `callFilesOp`). Shared types are in `@teak/files-protocol`:
 
-- `FILES_NETWORK_OP_SPECS` are the ops the backend may call; `src/opSpecs.ts`
-  adds the Worker's own.
+- `CoreOps` (`src/index.ts`) has one typed RPC method per op the backend
+  calls (`core.embedUpsert(params)`); `src/opSpecs.ts` types every op, the
+  Worker's own included. The caller sets the timeout (`callCoreOp`).
 - `filesOpOutcome` turns a decline (`NOT_FOUND`, `PAYLOAD_TOO_LARGE`,
   `UNSUPPORTED`, or the caller's own codes) into `{ kind: "declined" }`;
   other failures throw. A step keeps only an error's message, which starts

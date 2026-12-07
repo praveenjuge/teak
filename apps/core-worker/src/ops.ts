@@ -2,7 +2,6 @@ import type { BrowserWorker } from "@cloudflare/puppeteer";
 import {
   DISPATCH_ITEM_TYPES,
   FILES_IMPORT_MODES,
-  FILES_NETWORK_OPS,
   FILES_PDF_OCR_MAX_PAGES,
   FILES_SCREENSHOT_SIZE,
   FILES_UPLOAD_MAX_BYTES,
@@ -350,7 +349,6 @@ const processAudioOp: OpHandler<"process-audio"> = async (params, { env }) => {
  */
 const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
   capabilities: async (params, { env }) => ({
-    operations: FILES_NETWORK_OPS,
     dispatchItems: DISPATCH_ITEM_TYPES,
     importModes: FILES_IMPORT_MODES,
     crons: [CRONS.sweepStalePendingUploads.name],

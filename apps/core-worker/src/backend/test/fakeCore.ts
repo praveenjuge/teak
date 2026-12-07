@@ -14,6 +14,7 @@ import {
 import { WORKFLOW_PORTS } from "../background/registry";
 import type { ReadEnv } from "../reads/context";
 import { fakeCoreBindings } from "./coreBindings";
+import { opOfMethod } from "./coreOps";
 import type { Scenario } from "./vaultScenario";
 import { TEAK_USER } from "./vaultScenario";
 
@@ -49,28 +50,38 @@ export const fakeCore = (world: () => Scenario): FakeCore => {
       return {
         ...world().env,
         ...core.bindings.env,
-        CORE: {
-          run: async (op: string, params: Record<string, any>) => {
-            core.calls.push({ op, params });
-            const set = core.answers[op];
-            const answer = typeof set === "function" ? await set(params) : set;
-            if (answer === undefined) {
-              throw new FilesOpError({
-                code: "INTERNAL",
-                detail: "no fake",
-                retryable: true,
-              });
-            }
-            if (isFailure(answer)) {
-              throw new FilesOpError({
-                code: answer.fail as FilesErrorCode,
-                detail: answer.fail,
-                retryable: true,
-              });
-            }
-            return answer;
-          },
-        },
+        // Each `CoreOps` method (`embedUpsert`) answers as its op
+        // (`embed-upsert`) is set.
+        CORE: new Proxy(
+          {},
+          {
+            get: (_target, method) =>
+              typeof method === "string"
+                ? async (params: Record<string, any>) => {
+                    const op = opOfMethod(method);
+                    core.calls.push({ op, params });
+                    const set = core.answers[op];
+                    const answer =
+                      typeof set === "function" ? await set(params) : set;
+                    if (answer === undefined) {
+                      throw new FilesOpError({
+                        code: "INTERNAL",
+                        detail: "no fake",
+                        retryable: true,
+                      });
+                    }
+                    if (isFailure(answer)) {
+                      throw new FilesOpError({
+                        code: answer.fail as FilesErrorCode,
+                        detail: answer.fail,
+                        retryable: true,
+                      });
+                    }
+                    return answer;
+                  }
+                : undefined,
+          }
+        ),
       } as unknown as ReadEnv;
     },
   };

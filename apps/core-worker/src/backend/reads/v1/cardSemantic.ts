@@ -1,10 +1,6 @@
 import {
   CARD_EMBEDDING_VERSION,
   CURRENT_VECTOR_SHARD,
-  type FilesAiUsageAttribution,
-  type FilesNetworkOp,
-  type FilesNetworkOpParams,
-  type FilesNetworkOpResult,
   parseFilesKeyPrefix,
   readRelevanceResult,
   sha256Hex,
@@ -23,7 +19,7 @@ import {
   type SemanticRequest,
 } from "@teak/shared/search/semantic";
 import { asc, eq } from "drizzle-orm";
-import { callCoreOp } from "../../background/core";
+import { type CoreOps, callCoreOp } from "../../background/core";
 import { cards, semanticSearchResults } from "../../vault/schema";
 import type { CardDoc } from "../cards/finish";
 import type { ReadContext, ReadEnv } from "../context";
@@ -84,15 +80,15 @@ export interface SearchCacheWriter {
 }
 
 /** Runs one op on the Core Worker; a decline or failure throws. */
-const callCore = async <Op extends FilesNetworkOp>(
+const callCore = async <Result>(
   env: ReadEnv,
-  op: Op,
-  params: FilesNetworkOpParams<Op> & FilesAiUsageAttribution,
+  name: string,
+  call: (core: CoreOps) => Promise<Result>,
   timeoutMs = API_SEARCH_TIMEOUT_MS
-): Promise<FilesNetworkOpResult<Op>> => {
-  const outcome = await callCoreOp(env, { op, params, timeoutMs });
+): Promise<Result> => {
+  const outcome = await callCoreOp(env, call, { timeoutMs });
   if (outcome.kind !== "ok") {
-    throw new Error(`${op}_${outcome.code}`);
+    throw new Error(`${name}_${outcome.code}`);
   }
   return outcome.data;
 };
@@ -123,19 +119,25 @@ const askVectorService = async (
     return await callCore(
       env,
       "vector-similar",
-      { ...vectors, id: request.cardId, topK: SEMANTIC_TOP_K },
+      (core) =>
+        core.vectorSimilar({
+          ...vectors,
+          id: request.cardId,
+          topK: SEMANTIC_TOP_K,
+        }),
       timeoutMs
     );
   }
   const result = await callCore(
     env,
     "vector-query",
-    {
-      ...vectors,
-      text: request.text,
-      topK: SEMANTIC_TOP_K,
-      ...(request.kind === "mood" ? { type: "image" } : {}),
-    },
+    (core) =>
+      core.vectorQuery({
+        ...vectors,
+        text: request.text,
+        topK: SEMANTIC_TOP_K,
+        ...(request.kind === "mood" ? { type: "image" } : {}),
+      }),
     timeoutMs
   );
   return { found: true, matches: result.matches };
@@ -268,14 +270,15 @@ export const ensureRelevanceScores = async (
     const data = await callCore(
       env,
       "score-relevance",
-      {
-        aiUsage: { userId },
-        query: text,
-        cards: missing.map((card) => ({
-          id: card._id,
-          text: buildRelevanceCardText(card),
-        })),
-      },
+      (core) =>
+        core.scoreRelevance({
+          aiUsage: { userId },
+          query: text,
+          cards: missing.map((card) => ({
+            id: card._id,
+            text: buildRelevanceCardText(card),
+          })),
+        }),
       timeoutMs
     );
     scored =

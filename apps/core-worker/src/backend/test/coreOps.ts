@@ -4,34 +4,41 @@ interface FetchFake {
   fetch: (url: string, init: RequestInit) => Response | Promise<Response>;
 }
 
+/** The op a `CoreOps` method runs: `embedUpsert` runs `embed-upsert`. */
+export const opOfMethod = (method: string): string =>
+  method.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`);
+
 /**
- * A `CORE` fake built from one that answers HTTP: each op reaches its
- * `fetch` as a POST of `{ op, params }` and answers an envelope
+ * A `CORE` fake built from one that answers HTTP: each `CoreOps` method
+ * reaches its `fetch` as a POST of `{ op, params }` and answers an envelope
  * (`filesSuccessEnvelope`, or `{ ok: false, error }`), which becomes the op's
  * result or a thrown `FilesOpError`.
  */
-export const coreOps = <F extends FetchFake>(fake: F) => ({
-  ...fake,
-  run: async (op: string, params: unknown): Promise<any> => {
-    const response = await fake.fetch("https://core-worker/ops", {
-      body: JSON.stringify({ op, params }),
-      method: "POST",
-    });
-    const envelope = (await response.json().catch(() => null)) as {
-      data?: unknown;
-      error?: { code?: string; message?: string; retryable?: boolean };
-      ok?: boolean;
-    } | null;
-    if (envelope?.ok && response.ok) {
-      return envelope.data;
-    }
-    throw new FilesOpError({
-      code: (envelope?.error?.code ?? "INTERNAL") as FilesErrorCode,
-      detail: envelope?.error?.message,
-      retryable: envelope?.error?.retryable ?? true,
-    });
-  },
-});
+export const coreOps = <F extends FetchFake>(fake: F): F =>
+  new Proxy(fake, {
+    get: (target, property, receiver) =>
+      property in target || typeof property !== "string"
+        ? Reflect.get(target, property, receiver)
+        : async (params: unknown): Promise<any> => {
+            const response = await target.fetch("https://core-worker/ops", {
+              body: JSON.stringify({ op: opOfMethod(property), params }),
+              method: "POST",
+            });
+            const envelope = (await response.json().catch(() => null)) as {
+              data?: unknown;
+              error?: { code?: string; message?: string; retryable?: boolean };
+              ok?: boolean;
+            } | null;
+            if (envelope?.ok && response.ok) {
+              return envelope.data;
+            }
+            throw new FilesOpError({
+              code: (envelope?.error?.code ?? "INTERNAL") as FilesErrorCode,
+              detail: envelope?.error?.message,
+              retryable: envelope?.error?.retryable ?? true,
+            });
+          },
+  });
 
 /**
  * A bucket that answers `body` for every key it is asked for, recording the

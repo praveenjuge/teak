@@ -287,10 +287,15 @@ const deleteVectorIds = async (
   ids: string[]
 ) => {
   for (let start = 0; start < ids.length; start += VECTOR_DELETE_MAX_IDS) {
-    const outcome = await callCoreOp(env, {
-      op: "vector-delete",
-      params: { ids: ids.slice(start, start + VECTOR_DELETE_MAX_IDS), shard },
-    });
+    const outcome = await callCoreOp(
+      env,
+      (core) =>
+        core.vectorDelete({
+          ids: ids.slice(start, start + VECTOR_DELETE_MAX_IDS),
+          shard,
+        }),
+      { timeoutMs: 30_000 }
+    );
     if (outcome.kind !== "ok") {
       throw new Error(`vector_delete_${outcome.code}`);
     }
@@ -343,18 +348,20 @@ export const embedDueCards = async (bg: BackgroundContext): Promise<void> => {
       if (!namespace) {
         throw new Error("vector_namespace_invalid");
       }
-      const outcome = await callCoreOp(bg.env, {
-        op: "embed-upsert",
-        params: {
-          items: batch.map(({ item }) => ({
-            id: item.cardId,
-            text: item.text,
-            type: item.type,
-          })),
-          namespace,
-          shard: CURRENT_VECTOR_SHARD,
-        },
-      });
+      const outcome = await callCoreOp(
+        bg.env,
+        (core) =>
+          core.embedUpsert({
+            items: batch.map(({ item }) => ({
+              id: item.cardId,
+              text: item.text,
+              type: item.type,
+            })),
+            namespace,
+            shard: CURRENT_VECTOR_SHARD,
+          }),
+        { timeoutMs: 60_000 }
+      );
       if (outcome.kind !== "ok") {
         throw new Error(`embed_upsert_${outcome.code}`);
       }

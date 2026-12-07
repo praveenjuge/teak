@@ -230,7 +230,7 @@ const refuseDecodedImage = (
 };
 
 const deleteFinalizedObject = (bg: BackgroundContext, key: string) =>
-  callCoreOp(bg.env, { op: "delete-object", params: { key } }).catch(
+  callCoreOp(bg.env, (core) => core.deleteObject({ key })).catch(
     () => undefined
   );
 
@@ -257,11 +257,11 @@ const setThumbnail = async (
     role: THUMBNAIL_ROLE,
   });
   await registerPendingUpload(bg, destinationKey);
-  const outcome = await callCoreOp(bg.env, {
-    op: "finalize-image-upload",
-    params: { destinationKey, sourceKey: fileKey },
-    declineCodes: ["CONFLICT"],
-  });
+  const outcome = await callCoreOp(
+    bg.env,
+    (core) => core.finalizeImageUpload({ destinationKey, sourceKey: fileKey }),
+    { declineCodes: ["CONFLICT"] }
+  );
   if (outcome.kind !== "ok") {
     if (outcome.code === "NOT_FOUND") {
       throw refuse("NOT_FOUND", "Upload not found");

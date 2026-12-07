@@ -274,10 +274,10 @@ export const cleanupExpiredExports = async (
     const jobs = await bg.write((ctx) => findExpiredReadyJobs(ctx, limit));
     for (const job of jobs.filter((row) => !skipped.has(row._id))) {
       if (job.artifactKey) {
-        const deleted = await callCoreOp(bg.env, {
-          op: "delete-objects",
-          params: { keys: exportArtifactObjectKeys(job.artifactKey) },
-        }).catch((error: unknown) => {
+        const keys = exportArtifactObjectKeys(job.artifactKey);
+        const deleted = await callCoreOp(bg.env, (core) =>
+          core.deleteObjects({ keys })
+        ).catch((error: unknown) => {
           console.error("[exports] artifact delete failed", {
             error: error instanceof Error ? error.message : String(error),
             jobId: job._id,

@@ -57,7 +57,7 @@ const errorMessage = (error: unknown) =>
 const deleteObjects = (bg: BackgroundContext, keys: string[]) =>
   keys.length === 0
     ? Promise.resolve()
-    : callCoreOp(bg.env, { op: "delete-objects", params: { keys } }).then(
+    : callCoreOp(bg.env, (core) => core.deleteObjects({ keys })).then(
         () => undefined,
         () => undefined
       );
@@ -85,9 +85,8 @@ const storeOnboardingFiles = async (
       }
     }
     called = true;
-    const outcome = await callCoreOp(bg.env, {
-      op: "store-onboarding-files",
-      params: {
+    const outcome = await callCoreOp(bg.env, (core) =>
+      core.storeOnboardingFiles({
         cards: planned.map((card) => ({
           onboarding: card.onboarding,
           files: card.files.map(({ contentType, key, source }) => ({
@@ -96,8 +95,8 @@ const storeOnboardingFiles = async (
             source,
           })),
         })),
-      },
-    });
+      })
+    );
     if (outcome.kind !== "ok") {
       throw new Error(`files_worker_declined:${outcome.code}`);
     }
@@ -254,7 +253,7 @@ const extractDocumentText = async (bg: BackgroundContext, cardId: string) => {
   }
   try {
     const extracted = await extractDocumentFileText(
-      (params) => callCoreOp(bg.env, { op: "inspect", params: { ...params } }),
+      (params) => callCoreOp(bg.env, (core) => core.inspect({ ...params })),
       card.fileKey,
       format,
       card

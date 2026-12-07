@@ -10,7 +10,6 @@ import {
   FILES_NO_CARD_SEGMENT,
   FILES_PENDING_CARD_SEGMENT,
   isFilesImageRendition,
-  isFilesNetworkOp,
   isPendingUploadKey,
   isScannedPdf,
   parseCardObjectKey,
@@ -38,13 +37,6 @@ describe("files protocol", () => {
         key: "users/u/cards/screenshot/s.jpg",
       })
     ).toBe("upload\n1\nPUT\nusers/u/cards/screenshot/s.jpg\nimage/jpeg\n\n123");
-  });
-
-  test("accepts only the operations teak-api may send", () => {
-    expect(isFilesNetworkOp("store-linked-pdf")).toBe(true);
-    expect(isFilesNetworkOp("analyze-image")).toBe(false);
-    expect(isFilesNetworkOp("process_image")).toBe(false);
-    expect(isFilesNetworkOp("toString")).toBe(false);
   });
 
   test("binds multipart signatures to an exact key, upload, and part", () => {

@@ -171,10 +171,12 @@ const createImportUpload = async (
   );
   let uploadId: string;
   try {
-    const creation = await callCoreOp(ctx.env, {
-      op: "create-multipart",
-      params: { key: sourceKey, contentType: importContentType(args.fileName) },
-    });
+    const creation = await callCoreOp(ctx.env, (core) =>
+      core.createMultipart({
+        key: sourceKey,
+        contentType: importContentType(args.fileName),
+      })
+    );
     if (creation.kind !== "ok" || !creation.data.uploadId) {
       throw new Error("R2 did not return an upload ID");
     }
@@ -202,10 +204,9 @@ const createImportUpload = async (
     throw error;
   }
   // Canceled while R2 created the upload; `attachMultipart` ended the job.
-  await callCoreOp(ctx.env, {
-    op: "abort-multipart",
-    params: { key: sourceKey, uploadId },
-  });
+  await callCoreOp(ctx.env, (core) =>
+    core.abortMultipart({ key: sourceKey, uploadId })
+  );
   throw refuse("IMPORT_CANCELED", "The import was canceled");
 };
 
@@ -291,15 +292,14 @@ const completeImportUpload = async (
     claimCompletion(write, { jobId, uploadId })
   );
   try {
-    const completion = await callCoreOp(ctx.env, {
-      op: "complete-multipart",
-      params: {
+    const completion = await callCoreOp(ctx.env, (core) =>
+      core.completeMultipart({
         key: job.sourceKey,
         uploadId,
         expectedSize: job.fileSize,
         parts: parts.map(({ partNumber, etag }) => ({ partNumber, etag })),
-      },
-    });
+      })
+    );
     if (completion.kind !== "ok" || completion.data.size !== job.fileSize) {
       await ctx.vault((write) => {
         if (holdsCompletionClaim(write, jobId, claim)) {
@@ -325,11 +325,11 @@ const cancelImport = async (
   if (!state.active) {
     return { canceled: false };
   }
-  if (state.uploadId) {
-    const result = await callCoreOp(ctx.env, {
-      op: "abort-multipart",
-      params: { key: state.sourceKey, uploadId: state.uploadId },
-    });
+  const { sourceKey, uploadId } = state;
+  if (uploadId) {
+    const result = await callCoreOp(ctx.env, (core) =>
+      core.abortMultipart({ key: sourceKey, uploadId })
+    );
     if (result.kind !== "ok") {
       throw new Error("import_abort_unconfirmed");
     }

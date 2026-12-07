@@ -69,7 +69,6 @@ export interface FilesCapabilities {
   images: boolean;
   importModes: readonly string[];
   onboardingFiles: boolean;
-  operations: readonly string[];
   renderer: boolean;
   rendererHealthy?: boolean;
   vectors: boolean;

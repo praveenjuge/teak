@@ -161,10 +161,9 @@ const prepareMultipartUpload = async (
     fileName: `${crypto.randomUUID()}-${args.fileName}`,
   });
   await registerPendingUpload(bg, sourceKey);
-  const created = await callCoreOp(bg.env, {
-    op: "create-multipart",
-    params: { key: sourceKey, contentType: args.fileType },
-  });
+  const created = await callCoreOp(bg.env, (core) =>
+    core.createMultipart({ key: sourceKey, contentType: args.fileType })
+  );
   if (created.kind !== "ok") {
     throw new Error("multipart_create_rejected");
   }
@@ -189,10 +188,9 @@ const prepareMultipartUpload = async (
       });
     });
   } catch (error) {
-    await callCoreOp(bg.env, {
-      op: "abort-multipart",
-      params: { key: sourceKey, uploadId },
-    }).catch(() => undefined);
+    await callCoreOp(bg.env, (core) =>
+      core.abortMultipart({ key: sourceKey, uploadId })
+    ).catch(() => undefined);
     throw error;
   }
   return {
@@ -273,9 +271,8 @@ const completeMultipartUpload = async (
   if (session.parts.length !== totalParts) {
     throw refuse("CONFLICT", "Upload has incomplete parts");
   }
-  const completed = await callCoreOp(bg.env, {
-    op: "complete-multipart",
-    params: {
+  const completed = await callCoreOp(bg.env, (core) =>
+    core.completeMultipart({
       key: session.sourceKey,
       expectedSize: session.fileSize,
       parts: session.parts.map((part) => ({
@@ -283,8 +280,8 @@ const completeMultipartUpload = async (
         partNumber: part.partNumber,
       })),
       uploadId: session.uploadId,
-    },
-  });
+    })
+  );
   if (completed.kind !== "ok" || completed.data.size !== session.fileSize) {
     throw new Error("multipart_complete_failed");
   }
@@ -355,10 +352,12 @@ export const cleanupExpiredUploadSessions = async (
     );
     for (const session of sessions) {
       if (session.status === "uploading") {
-        await callCoreOp(bg.env, {
-          op: "abort-multipart",
-          params: { key: session.sourceKey, uploadId: session.uploadId },
-        }).catch(() => undefined);
+        await callCoreOp(bg.env, (core) =>
+          core.abortMultipart({
+            key: session.sourceKey,
+            uploadId: session.uploadId,
+          })
+        ).catch(() => undefined);
       }
       // `deleteSession`.
       await bg.write((ctx) => ctx.docs.delete(fileUploadSessions, session._id));

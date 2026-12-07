@@ -338,7 +338,7 @@ const consumeUploadSession = (ctx: WriteContext, sourceKey: string) => {
 };
 
 const deleteObject = (bg: BackgroundContext, key: string) =>
-  callCoreOp(bg.env, { op: "delete-object", params: { key } }).catch(
+  callCoreOp(bg.env, (core) => core.deleteObject({ key })).catch(
     () => undefined
   );
 
@@ -376,8 +376,8 @@ export const finalizeForUser = async (
     sourceKey: args.fileKey,
   };
   const outcome = isImageUpload
-    ? await callCoreOp(bg.env, { op: "finalize-image-upload", params })
-    : await callCoreOp(bg.env, { op: "finalize-upload", params });
+    ? await callCoreOp(bg.env, (core) => core.finalizeImageUpload(params))
+    : await callCoreOp(bg.env, (core) => core.finalizeUpload(params));
   if (outcome.kind !== "ok") {
     throw refuse(
       "INVALID_INPUT",

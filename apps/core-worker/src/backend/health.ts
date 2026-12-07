@@ -66,7 +66,7 @@ const checkCore = async (env: Env): Promise<Check> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      env.CORE.run("capabilities", {}),
+      env.CORE.capabilities({}),
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new Error("timed out")),

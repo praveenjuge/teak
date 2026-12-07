@@ -1,13 +1,8 @@
 import {
-  type FilesAiUsageAttribution,
   type FilesErrorCode,
-  type FilesNetworkOp,
-  type FilesNetworkOpParams,
-  type FilesNetworkOpResult,
   type FilesOpOutcome,
   filesExportKeyRoot,
   filesOpOutcome,
-  filesOpTimeoutMs,
   filesUserKeyRoot,
   nowInSeconds,
   parseFilesKeyPrefix,
@@ -17,6 +12,7 @@ import {
 } from "@teak/files-protocol";
 import type { CoreBackgroundEnv } from "../../coreBackground";
 import { type DeletionGateEnv, gatedEnv } from "../../deletionGate";
+import type { CoreOps as CoreOpsEntrypoint } from "../../index";
 import type { ReadEnv } from "../reads/context";
 
 // The backend's two ways into the Core Worker's half of this Worker. Ops
@@ -28,14 +24,12 @@ import type { ReadEnv } from "../reads/context";
 
 /**
  * The `CoreOps` entrypoint (src/index.ts) over the `CORE` self-binding: one
- * op's result, or a thrown `FilesOpError`.
+ * typed method per op, answering its result or throwing a `FilesOpError`.
  */
-export interface CoreOps {
-  run: <Op extends FilesNetworkOp>(
-    op: Op,
-    params: FilesNetworkOpParams<Op> & FilesAiUsageAttribution
-  ) => Promise<FilesNetworkOpResult<Op>>;
-}
+export type CoreOps = Omit<CoreOpsEntrypoint, "ctx" | "env" | "fetch">;
+
+/** How long the backend waits for an op that names no timeout of its own. */
+export const CORE_OP_TIMEOUT_MS = 120_000;
 
 export interface CoreEnv
   extends Pick<
@@ -74,29 +68,27 @@ const coreWorker = (env: CoreEnv) => {
 };
 
 /**
- * `callCoreWorkerOp`: one op, its params and result typed by its entry in
- * `FILES_NETWORK_OP_SPECS`. A timeout, a lost call and every failure that
- * isn't a decline throw, so the caller's retries apply.
+ * `callCoreWorkerOp`: one call on the `CoreOps` entrypoint, such as
+ * `(core) => core.embedUpsert(params)`. A timeout, a lost call and every
+ * failure that isn't a decline throw, so the caller's retries apply.
  */
-export const callCoreOp = <Op extends FilesNetworkOp>(
+export const callCoreOp = <Result>(
   env: CoreEnv,
-  spec: {
-    declineCodes?: readonly FilesErrorCode[];
-    op: Op;
-    params: FilesNetworkOpParams<Op> & FilesAiUsageAttribution;
-    timeoutMs?: number;
-  }
-): Promise<FilesOpOutcome<FilesNetworkOpResult<Op>>> => {
+  call: (core: CoreOps) => Promise<Result>,
+  {
+    declineCodes,
+    timeoutMs = CORE_OP_TIMEOUT_MS,
+  }: { declineCodes?: readonly FilesErrorCode[]; timeoutMs?: number } = {}
+): Promise<FilesOpOutcome<Result>> => {
   const { core } = coreWorker(env);
-  const timeoutMs = spec.timeoutMs ?? filesOpTimeoutMs(spec.op);
   return filesOpOutcome(async () => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
-        core.run(spec.op, { ...spec.params }),
+        call(core),
         new Promise<never>((_, reject) => {
           timer = setTimeout(
-            () => reject(new Error(`core_op_timeout:${spec.op}`)),
+            () => reject(new Error("core_op_timeout")),
             timeoutMs
           );
         }),
@@ -104,7 +96,7 @@ export const callCoreOp = <Op extends FilesNetworkOp>(
     } finally {
       clearTimeout(timer);
     }
-  }, spec.declineCodes);
+  }, declineCodes);
 };
 
 /** `signedUploadUrl`: a URL a client PUTs one object to. */

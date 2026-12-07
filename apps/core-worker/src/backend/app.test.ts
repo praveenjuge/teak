@@ -18,7 +18,7 @@ const vaultNames: string[] = [];
 
 // Each binding answers the way the real one does for the call the backend makes.
 const stubEnv = ({
-  core = async () => ({ operations: [] }),
+  core = async () => ({ ai: true }),
   d1Migrations = async () => GLOBAL_MIGRATIONS,
   vaultMigrations = async () => VAULT_MIGRATIONS,
 }: Stubs = {}): Env => {
@@ -35,7 +35,7 @@ const stubEnv = ({
         return { appliedMigrations: vaultMigrations };
       },
     },
-    CORE: { run: core },
+    CORE: { capabilities: core },
   };
   return env as unknown as Env;
 };
