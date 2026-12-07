@@ -28,7 +28,8 @@ function fakeWindow({ storageBlocked = false } = {}) {
     events.dispatchEvent(event);
     return event.defaultPrevented;
   };
-  return { failChunk, reloads: () => reloads, target };
+  const leave = () => events.dispatchEvent(new Event("beforeunload"));
+  return { failChunk, leave, reloads: () => reloads, target };
 }
 
 describe("a code-split file missing after a deploy", () => {
@@ -57,5 +58,18 @@ describe("a code-split file missing after a deploy", () => {
     reloadOnStaleChunk(page.target, () => 1000);
     expect(page.failChunk()).toBe(false);
     expect(page.reloads()).toBe(0);
+  });
+
+  test("doesn't reload a page that is being left, whose loads were cut off", () => {
+    const page = fakeWindow();
+    let time = 1000;
+    reloadOnStaleChunk(page.target, () => time);
+    page.leave();
+    expect(page.failChunk()).toBe(false);
+    expect(page.reloads()).toBe(0);
+    // The person stayed (they cancelled the unsaved-draft prompt).
+    time += 10_000;
+    expect(page.failChunk()).toBe(true);
+    expect(page.reloads()).toBe(1);
   });
 });
