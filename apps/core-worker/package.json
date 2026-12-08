@@ -27,7 +27,7 @@
     "client-zip": "^2.4.5",
     "drizzle-orm": "0.45.4",
     "fflate": "catalog:",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "htmlparser2": "catalog:",
     "jose": "catalog:",
     "linkedom": "^0.18.14",
