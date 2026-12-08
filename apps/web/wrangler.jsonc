@@ -27,6 +27,17 @@
     "traces": { "enabled": true, "head_sampling_rate": 1 },
     "issues": { "enabled": true }
   },
+  // Put with `bunx wrangler secret put <NAME>`; a deploy fails while one is
+  // missing, and `wrangler types` writes them into Env. Named environments
+  // don't inherit this list: self-host repeats it, and the local stack hands
+  // the Worker its values from the process environment instead.
+  "secrets": {
+    "required": [
+      "VITE_PUBLIC_WORKOS_REDIRECT_URI",
+      "WORKOS_CLIENT_ID",
+      "WORKOS_COOKIE_PASSWORD"
+    ]
+  },
   "env": {
     // The local stack (`bun run dev`, the E2E stack), which sets
     // CLOUDFLARE_ENV=local; its Core Worker runs under `wrangler dev` in this
@@ -41,7 +52,14 @@
     "self-host": {
       "name": "teak-app",
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
-      "services": [{ "binding": "CORE_WORKER", "service": "teak-core-worker" }]
+      "services": [{ "binding": "CORE_WORKER", "service": "teak-core-worker" }],
+      "secrets": {
+        "required": [
+          "VITE_PUBLIC_WORKOS_REDIRECT_URI",
+          "WORKOS_CLIENT_ID",
+          "WORKOS_COOKIE_PASSWORD"
+        ]
+      }
     }
   }
 }

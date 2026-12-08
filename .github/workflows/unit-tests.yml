@@ -89,8 +89,6 @@ jobs:
           restore-keys: turbo-test-${{ runner.os }}-
       - name: Format and lint (Biome)
         run: bun run check
-      - name: Audit env contract
-        run: bun run audit:env
       - name: Check generated Worker types
         run: |
           bun run --cwd apps/core-worker cf-typegen:check

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getTargetSpec, type SupportedTarget } from "./env-targets.ts";
+import { type SupportedTarget, TARGET_DOTENV_FILES } from "./env-targets.ts";
 
 export interface ParsedDotenv {
   names: string[];
@@ -57,10 +57,9 @@ export const loadTargetEnv = (
   target: SupportedTarget,
   root: string = join(import.meta.dir, "../..")
 ): TargetEnv => {
-  const spec = getTargetSpec(target);
   const files: LoadedEnvFile[] = [];
   const values = new Map<string, string>();
-  for (const rel of spec.dotenvFiles) {
+  for (const rel of TARGET_DOTENV_FILES[target]) {
     const path = join(root, rel);
     const parsed = readDotenvFile(path);
     files.push({

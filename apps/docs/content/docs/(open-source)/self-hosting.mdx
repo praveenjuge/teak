@@ -95,20 +95,22 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
   <Step title="Build and deploy the web app">
     The web app is the Cloudflare Worker `teak-app` (`apps/web/wrangler.jsonc`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/callback`), exported or in `apps/web/.env.production.local`, which wins over `.env.local`:
 
+    From `apps/web`, first give the Worker its runtime values as secrets. `secrets.required` in `apps/web/wrangler.jsonc` lists them, and a deploy fails while one is missing (deploys keep secrets but delete dashboard variables):
+
+    ```bash
+    bunx wrangler secret put WORKOS_CLIENT_ID --env self-host
+    bunx wrangler secret put WORKOS_COOKIE_PASSWORD --env self-host
+    bunx wrangler secret put VITE_PUBLIC_WORKOS_REDIRECT_URI --env self-host
+    ```
+
+    Then build and deploy it:
+
     ```bash
     CLOUDFLARE_ENV=self-host bun run --cwd apps/web build
     bun run --cwd apps/web deploy
     ```
 
     `CLOUDFLARE_ENV=self-host` binds the Worker to your Core Worker, `teak-core-worker`, which serves its page loads' API reads.
-
-    From `apps/web`, give the Worker its runtime values as secrets (deploys keep secrets but delete dashboard variables):
-
-    ```bash
-    bunx wrangler secret put WORKOS_CLIENT_ID
-    bunx wrangler secret put WORKOS_COOKIE_PASSWORD
-    bunx wrangler secret put VITE_PUBLIC_WORKOS_REDIRECT_URI
-    ```
 
     Attach your domain in the Cloudflare dashboard: the `teak-app` Worker's **Settings → Domains & Routes → Add → Custom Domain**, with `app.yourdomain.com` (its zone must be on Cloudflare).
   </Step>

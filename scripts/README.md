@@ -11,7 +11,7 @@ workspaces import these modules as `@teak/scripts/<path>`.
 | --- | --- |
 | `dev/` | `bun run dev` and the stack it runs: ports per worktree, the local stack (`local-stack/`: the Core Worker and the WorkOS emulator in workerd, for `bun run dev` and the e2e suite), the Core Worker in development, the production smoke, cloud Docker helpers |
 | `setup/` | `bun run setup` and `bun run doctor` |
-| `env/` | The environment contract, its loader and targets, and the env and dotenv audits |
+| `env/` | The dotenv loader and targets, the web `.env.local` check, and the list of GitHub secrets and app build values (`build-values.ts`) |
 | `release/` | Release preparation, the lockstep version checks, and the scripts release workflows run with plain `node` |
 | `cloudflare/` | Cloudflare checks and config: R2 lifecycle, WAF rules, the workflow RPC secret |
 | `repo/` | Repository-wide checks: guide paths, skills, pinned actions, lockfiles, parity between surfaces |

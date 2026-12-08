@@ -8,7 +8,6 @@
     "scripts"
   ],
   "scripts": {
-    "audit:env": "bun --no-env-file run scripts/env/env-audit.ts",
     "build": "turbo run build",
     "build:cli": "turbo run build --filter=teak-cli",
     "check": "ultracite check",

@@ -216,8 +216,6 @@ WorkOS emulator.
 «r:~/teak» bun run doctor
   «g:✓» node-version: Node matches the pinned version
   «g:✓» deps-lock: node_modules was installed from this bun.lock
-  «g:✓» env-audit: environment contract audit passed
-  «g:✓» dotenv-hygiene: local dotenv state is clean
   «g:✓» target-readiness: apps/web/.env.local is valid (bun run dev overrides its URLs)
   «m:~» ports: this checkout's stack is running at http://localhost:3000
 

@@ -61,7 +61,6 @@ bun run setup            # Set up only (--target for other surfaces)
 bun run doctor           # Validate the environment (--json --target for agents)
 bun run dev --all        # The stack and every surface
 bun run smoke:web        # Headless sign-in check against the running stack
-bun run audit:env        # Environment contract + local dotenv audit
 
 bun run dev extension    # Chrome extension, on the local stack
 open apps/apple/Teak.xcodeproj # iPhone, iPad and Mac app, Safari extension
@@ -190,40 +189,22 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 
 ## Environment and configuration
 
-Every environment value has one owner and one classification, listed in `scripts/env/env-contract.ts`; values are never committed, printed, or pasted into docs.
+Values are never committed, printed, or pasted into docs.
+
+- **Workers.** Each Wrangler config lists its secrets under `secrets.required` (`apps/core-worker/wrangler.jsonc`, `apps/web/wrangler.jsonc`): a deploy fails while one is missing, and `wrangler types` writes them into the Worker's `Env`, so code can't read a secret the config doesn't declare. Vars and bindings live in the same configs.
+- **GitHub Actions and app builds.** `scripts/env/build-values.ts` lists each GitHub secret the workflows read and each value the web app and extension inline at build time (`VITE_PUBLIC_*`, `WXT_*`), with what it is for. `scripts/env/build-values.test.ts` fails when the repository starts or stops using one that isn't listed.
 
 ### Where values come from
 
-`setup`, `doctor`, `dev` and `audit:env` run with Bun's automatic dotenv loading off (`--no-env-file`) and read only, highest precedence first:
+`setup`, `doctor` and `dev` run with Bun's automatic dotenv loading off (`--no-env-file`) and read only, highest precedence first:
 
 1. Explicit shell exports (CI, `export`, a command prefix).
 2. The dotenv files declared for the command's target in `scripts/env/env-targets.ts`, read through `scripts/env/env-loader.ts`.
 3. Provider stores: Cloudflare (Wrangler and Workers Builds), GitHub.
-4. Files setup writes from canonical facts, never edited by hand.
 
-Setup never overwrites a value a person set. `bun run dev` hands every surface the stack's URLs and sign-in values itself, over any dotenv file. Because shell exports win, don't export `WORKOS_*` or `VITE_PUBLIC_*`.
+Setup never overwrites a value a person set. `bun run dev` hands every surface the stack's URLs and sign-in values itself, over any dotenv file. Because shell exports win, don't export `WORKOS_*` or `VITE_PUBLIC_*`. Supported commands ignore root `.env*` files, and Teak never deletes or rewrites your dotenv files.
 
-### Canonical facts and generated aliases
-
-`SITE_URL` is the app origin. `bun run dev` hands each surface its URLs; a standalone build reads its `VITE_PUBLIC_*` values, such as `VITE_PUBLIC_API_URL`, from the shell or the app's `.env.local`, which Vite inlines.
-
-Supported commands ignore root `.env*` files. Teak never deletes or rewrites your dotenv files.
-
-### Classifications
-
-- `secret`: a credential; its name and shape are validated, and it is never logged.
-- `public-config`: a non-secret operator value with one provider owner.
-- `generated`: derived from a canonical fact or the active deployment.
-- `build-metadata`: derived from provider metadata, such as the commit SHA or version.
-- `platform-binding`: provisioned by the platform, not supplied by an operator.
-
-`scripts/env/env-classify.ts` derives the classification from the contract.
-
-### Diagnostics
-
-- `bun run audit:env`: the contract-versus-repository audit plus local dotenv state (names only).
-- `bun run scripts/env/env-contract-report.ts [--json]`: baseline metrics and per-target manual-supply counts.
-- `bun run doctor --target <t> --json`: redacted readiness checks with fixes; paste it when reporting a setup problem.
+A standalone web build reads its `VITE_PUBLIC_*` values, such as `VITE_PUBLIC_API_URL`, from the shell or `apps/web/.env.local`, which Vite inlines. `bun run doctor --target <t> --json` prints redacted readiness checks with fixes; paste it when reporting a setup problem.
 
 ### Development overrides
 

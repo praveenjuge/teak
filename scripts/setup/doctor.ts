@@ -3,8 +3,8 @@
 /**
  * Environment readiness checks for local development.
  *
- * Validates Bun and Node, dependency lock consistency, the environment
- * contract, local dotenv hygiene, ports, and selected-target readiness.
+ * Validates Bun and Node, dependency lock consistency, ports, and
+ * selected-target readiness.
  * Reports variable names and remediation only, never values.
  *
  * Usage: bun run doctor [--json] [--target <target>]
@@ -26,7 +26,6 @@ import {
   resolveWorktree,
   stackPorts,
 } from "../dev/worktree-env.ts";
-import { auditDotenv, auditFiles, listScannedFiles } from "../env/env-audit.ts";
 import { validateWebEnvContent } from "../env/validate-env.ts";
 import { currentStack } from "../lib/stack-state.ts";
 
@@ -117,30 +116,6 @@ export const findMissingKeys = (content: string, keys: string[]): string[] => {
   });
 };
 
-export const checkDotenvHygiene = (): DoctorCheck => {
-  const findings = auditDotenv(ROOT);
-  if (findings.length === 0) {
-    return {
-      detail: "local dotenv state is clean",
-      id: "dotenv-hygiene",
-      ok: true,
-      severity: "warn",
-    };
-  }
-  const errors = findings.filter((finding) => finding.severity === "error");
-  const sample = findings
-    .slice(0, 3)
-    .map((finding) => `${finding.path}:${finding.name}`)
-    .join(", ");
-  return {
-    detail: `${findings.length} local dotenv finding(s) (${errors.length} error): ${sample}${findings.length > 3 ? ", ..." : ""}`,
-    id: "dotenv-hygiene",
-    ok: true,
-    remediation: ["Run bun run audit:env and clean up the named keys"],
-    severity: "warn",
-  };
-};
-
 export const checkDependencyLock = (): DoctorCheck =>
   isInstallStale(ROOT)
     ? {
@@ -156,33 +131,6 @@ export const checkDependencyLock = (): DoctorCheck =>
         ok: true,
         severity: "error",
       };
-
-export const checkEnvAudit = (): DoctorCheck => {
-  const files = new Map<string, string>();
-  for (const rel of listScannedFiles(ROOT)) {
-    files.set(rel, readFileSync(join(ROOT, rel), "utf-8"));
-  }
-  const findings = auditFiles(files);
-  if (findings.length === 0) {
-    return {
-      detail: "environment contract audit passed",
-      id: "env-audit",
-      ok: true,
-      severity: "error",
-    };
-  }
-  const sample = findings
-    .slice(0, 5)
-    .map((finding) => `${finding.kind}:${finding.name}`)
-    .join(", ");
-  return {
-    detail: `${findings.length} environment finding(s) (${sample}${findings.length > 5 ? ", ..." : ""})`,
-    id: "env-audit",
-    ok: false,
-    remediation: ["Run bun run scripts/env/env-audit.ts and fix each finding"],
-    severity: "error",
-  };
-};
 
 export const checkPorts = async (): Promise<DoctorCheck> => {
   const worktree = await resolveWorktree(ROOT);
@@ -308,8 +256,6 @@ export const runDoctor = async (
     checkBunVersion(),
     await checkNodeVersion(),
     checkDependencyLock(),
-    checkEnvAudit(),
-    checkDotenvHygiene(),
     checkTargetReadiness(target),
     await checkPorts(),
   ];

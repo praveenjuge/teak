@@ -2,9 +2,10 @@
 
 Last reviewed: 2026-12-08
 
-Teak's own deployments only. Names and metadata are in
-`scripts/env/env-contract.ts`; values are never committed, printed or pasted
-into docs. Everything else is public in
+Teak's own deployments only. Worker secrets are listed under
+`secrets.required` in each Wrangler config; GitHub secrets and app build
+values are in `scripts/env/build-values.ts`. Values are never committed,
+printed or pasted into docs. Everything else is public in
 `apps/docs/content/docs/(open-source)/development.mdx` ("Environment and
 configuration") and `apps/docs/content/docs/(open-source)/self-hosting.mdx`.
 
@@ -19,7 +20,7 @@ configuration") and `apps/docs/content/docs/(open-source)/self-hosting.mdx`.
 | Target dotenv file | Local-only values | `apps/web/.env.local` |
 
 One credential, one writer: a value in several providers names its sync
-direction in the contract note.
+direction in its `build-values.ts` note.
 
 ### Core Worker
 
@@ -56,8 +57,8 @@ URL (`.agents/runbooks/vault-backups.md`).
 `teak-app` (`apps/web/wrangler.jsonc`), built by Workers Builds from
 `main` with `VITE_PUBLIC_*`, `TEAK_ANALYTICS_ENABLED=true` and the
 `POSTHOG_CLI_*` pair. Runtime secrets (`bunx wrangler secret put <NAME>` in
-`apps/web`): `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD`,
-`VITE_PUBLIC_WORKOS_REDIRECT_URI`. `wrangler deploy` deletes dashboard
+`apps/web`; `secrets.required` lists them): `WORKOS_CLIENT_ID`,
+`WORKOS_COOKIE_PASSWORD`, `VITE_PUBLIC_WORKOS_REDIRECT_URI`. `wrangler deploy` deletes dashboard
 variables, so keep runtime values as secrets. The idle Vercel `teak` project waits for the owner's OK to delete.
 
 ### Convex
