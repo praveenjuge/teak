@@ -27,7 +27,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # subtree split rewrites every commit that touched plugins/teak,
+          # which needs their trees but not past files.
           fetch-depth: 0
+          filter: blob:none
       - name: Push plugins/teak to praveenjuge/teak-plugin
         env:
           DEPLOY_KEY: ${{ secrets.TEAK_PLUGIN_DEPLOY_KEY }}

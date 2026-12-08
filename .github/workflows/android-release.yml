@@ -54,7 +54,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Every commit, for the tag and ancestry checks, without the
+          # trees and files of past commits: full history of every branch
+          # is several times the size of one checkout.
           fetch-depth: 0
+          filter: tree:0
 
       # A tag always publishes. A dispatch publishes only from that tag or
       # from current main that contains it; a dry run may start anywhere.
