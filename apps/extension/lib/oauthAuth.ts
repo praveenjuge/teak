@@ -9,6 +9,7 @@ import {
   TeakApiError,
   type TeakClient,
 } from "teak-sdk";
+import { type Browser, browser } from "wxt/browser";
 import { captureOwnerKey, siteStorageKey, teakSite } from "./captureOwner";
 import { rememberAccountLocale } from "./locale";
 import { isPrivateSession } from "./privateSession";
@@ -69,7 +70,7 @@ let login: Promise<void> | undefined;
 // extension contexts (Chromium's setAccessLevel is missing there, and calling
 // it threw before the background could start).
 const canProtectLocalStorage = () =>
-  !IS_FIREFOX && typeof chrome.storage.local.setAccessLevel === "function";
+  !IS_FIREFOX && typeof browser.storage.local.setAccessLevel === "function";
 
 export function initializeAuth() {
   ready ??= canProtectLocalStorage()
@@ -79,7 +80,7 @@ export function initializeAuth() {
 }
 
 async function protectLocalStorage() {
-  await chrome.storage.local.setAccessLevel({
+  await browser.storage.local.setAccessLevel({
     accessLevel: "TRUSTED_CONTEXTS",
   });
   try {
@@ -103,8 +104,8 @@ async function moveDatabaseCredentials() {
   if (saved === undefined) {
     return;
   }
-  if ((await chrome.storage.local.get(tokenKey()))[tokenKey()] === undefined) {
-    await chrome.storage.local.set({ [tokenKey()]: saved });
+  if ((await browser.storage.local.get(tokenKey()))[tokenKey()] === undefined) {
+    await browser.storage.local.set({ [tokenKey()]: saved });
   }
   await databaseCredentials.clear();
 }
@@ -153,7 +154,7 @@ const databaseCredentials: CredentialStore = {
     await withCredentialDatabase("readwrite", (store) =>
       store.put(credentials, tokenKey())
     );
-    await chrome.storage.local.set(localFields);
+    await browser.storage.local.set(localFields);
   },
   clear: async () => {
     await withCredentialDatabase("readwrite", (store) =>
@@ -163,28 +164,28 @@ const databaseCredentials: CredentialStore = {
 };
 
 const storageAreaCredentials = (
-  area: chrome.storage.StorageArea
+  area: Browser.storage.StorageArea
 ): CredentialStore => ({
   read: async () => (await area.get(tokenKey()))[tokenKey()],
   write: async (credentials, localFields) => {
-    if (area === chrome.storage.local) {
+    if (area === browser.storage.local) {
       await area.set({ ...localFields, [tokenKey()]: credentials });
       return;
     }
     await area.set({ [tokenKey()]: credentials });
-    await chrome.storage.local.set(localFields);
+    await browser.storage.local.set(localFields);
   },
   clear: () => area.remove(tokenKey()),
 });
 
 const credentialStore = (): CredentialStore => {
   if (canProtectLocalStorage()) {
-    return storageAreaCredentials(chrome.storage.local);
+    return storageAreaCredentials(browser.storage.local);
   }
   // A private session can't open IndexedDB; its session storage, which the
   // browser never shows content scripts, holds the sign-in until it closes.
   return isPrivateSession()
-    ? storageAreaCredentials(chrome.storage.session)
+    ? storageAreaCredentials(browser.storage.session)
     : databaseCredentials;
 };
 
@@ -212,7 +213,7 @@ async function writeCredentials(credentials: Credentials | null) {
   } else {
     await credentialStore().clear();
   }
-  await chrome.storage.local.set({
+  await browser.storage.local.set({
     [AUTH_STATE_KEY]: {
       authenticated: Boolean(credentials),
       pending: false,
@@ -300,11 +301,11 @@ export const isSignedOut = (error: unknown) =>
 export function beginOAuthSignIn(): Promise<void> {
   login ??= (async () => {
     await initializeAuth();
-    await chrome.storage.local.set({ [AUTH_STATE_KEY]: { pending: true } });
+    await browser.storage.local.set({ [AUTH_STATE_KEY]: { pending: true } });
     await oauthSession().signIn({
-      redirectUri: chrome.identity.getRedirectURL("oauth/callback"),
+      redirectUri: browser.identity.getRedirectURL("oauth/callback"),
       authorize: async (url) =>
-        (await chrome.identity.launchWebAuthFlow({
+        (await browser.identity.launchWebAuthFlow({
           url: url.toString(),
           interactive: true,
         })) ?? null,
@@ -316,7 +317,7 @@ export function beginOAuthSignIn(): Promise<void> {
     })
     .finally(async () => {
       login = undefined;
-      await chrome.storage.local.set({
+      await browser.storage.local.set({
         [AUTH_STATE_KEY]: { pending: false, changedAt: Date.now() },
       });
     });
@@ -331,7 +332,7 @@ export interface OAuthState {
 }
 
 const signedOutState = async (): Promise<OAuthState> => {
-  const state = (await chrome.storage.local.get(AUTH_STATE_KEY))[
+  const state = (await browser.storage.local.get(AUTH_STATE_KEY))[
     AUTH_STATE_KEY
   ];
   const notice =
@@ -386,9 +387,9 @@ export async function signOutOAuth() {
       ? new Error("Could not sign out. Please try again.")
       : error;
   }
-  await chrome.storage.local.remove(captureOwnerKey());
+  await browser.storage.local.remove(captureOwnerKey());
   if (result === "signed-out-here") {
-    await chrome.storage.local.set({
+    await browser.storage.local.set({
       [AUTH_STATE_KEY]: {
         pending: false,
         changedAt: Date.now(),

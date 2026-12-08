@@ -3,6 +3,7 @@ import type {
   ClientEventName,
 } from "@teak/shared/analytics";
 import { createPostHogBatch } from "@teak/shared/posthog";
+import { browser } from "wxt/browser";
 import { getCaptureOwner } from "./captureOwner";
 import { getPostHogProjectToken } from "./env";
 
@@ -15,7 +16,7 @@ const flush = async (token: string, record: RecordEvents): Promise<void> => {
   const batch = createPostHogBatch({
     geoip: true,
     lib: "teak-extension",
-    libVersion: chrome.runtime.getManifest().version,
+    libVersion: browser.runtime.getManifest().version,
     platform: "web:javascript",
     token,
   });

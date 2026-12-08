@@ -1,3 +1,4 @@
+import { browser } from "wxt/browser";
 /**
  * Firefox's "Always use private browsing mode" runs Teak in a private session,
  * where an extension can't open IndexedDB. Sign-in and unsent saves then stay
@@ -5,4 +6,4 @@
  */
 export const isPrivateSession = () =>
   import.meta.env.BROWSER === "firefox" &&
-  Boolean(chrome.extension?.inIncognitoContext);
+  Boolean(browser.extension?.inIncognitoContext);

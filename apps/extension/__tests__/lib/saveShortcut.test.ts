@@ -1,6 +1,8 @@
 /// <reference types="bun" />
+
 import { describe, expect, test } from "bun:test";
 import { englishMessages } from "@teak/i18n";
+import type { Browser } from "wxt/browser";
 import { backgroundStrings } from "../../lib/locale";
 import { createSaveShortcut } from "../../lib/saveShortcut";
 import { type BadgeState, ERROR_BADGE_MS } from "../../lib/toolbarBadge";
@@ -29,7 +31,7 @@ function setup(
   const refreshed: { tabId: number; url?: string }[] = [];
   let held = 0;
   let popups = 0;
-  let lastTab: chrome.tabs.Tab | undefined;
+  let lastTab: Browser.tabs.Tab | undefined;
   const shortcut = createSaveShortcut({
     cardLimitTitle: () => LIMIT_TITLE,
     currentUrl: () => Promise.resolve(showing ? showing() : lastTab?.url),
@@ -69,7 +71,7 @@ function setup(
     refreshed,
     saved,
     savedFrom,
-    shortcut: (target: chrome.tabs.Tab | undefined) => {
+    shortcut: (target: Browser.tabs.Tab | undefined) => {
       lastTab = target;
       return shortcut(target);
     },
@@ -77,7 +79,7 @@ function setup(
   };
 }
 
-const tab = (url?: string, id = 7) => ({ id, url }) as chrome.tabs.Tab;
+const tab = (url?: string, id = 7) => ({ id, url }) as Browser.tabs.Tab;
 
 describe("the save shortcut", () => {
   test("shows … while saving, then ✓ Saved to Teak", async () => {

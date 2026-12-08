@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { Check, X } from "vadivam-react";
+import { browser } from "wxt/browser";
 import { Button } from "../../components/ui/button";
 import { MAX_PATCH_TAGS } from "../../lib/cardPatch";
 import { readRecentTags, suggestTags } from "../../lib/recentTags";
@@ -34,7 +35,7 @@ const sendPatch = async (
 ): Promise<CardPatchResponse> => {
   try {
     const result: CardPatchResponse | undefined =
-      await chrome.runtime.sendMessage({
+      await browser.runtime.sendMessage({
         type: MESSAGE_TYPES.PATCH_CARD,
         payload,
       });
@@ -116,7 +117,7 @@ export function SaveDetails({
     void readRecentTags(userId)
       .then(setRecentTags)
       .catch(() => undefined);
-    const result: SaveDetailsResponse | undefined = await chrome.runtime
+    const result: SaveDetailsResponse | undefined = await browser.runtime
       .sendMessage({
         type: MESSAGE_TYPES.LOAD_SAVE_DETAILS,
         payload: { alreadySaved, cardId },

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { type Browser, browser } from "wxt/browser";
 import { type AuthStateResponse, MESSAGE_TYPES } from "../types/messages";
 
 interface User {
@@ -36,7 +37,7 @@ export function useExtensionSession(): UseExtensionSessionResult {
     setError(null);
 
     try {
-      const state = (await chrome.runtime.sendMessage({
+      const state = (await browser.runtime.sendMessage({
         type: MESSAGE_TYPES.GET_AUTH_STATE,
       })) as AuthStateResponse & {
         message?: string;
@@ -65,7 +66,7 @@ export function useExtensionSession(): UseExtensionSessionResult {
 
   useEffect(() => {
     const handleChange = (
-      changes: Record<string, chrome.storage.StorageChange>,
+      changes: Record<string, Browser.storage.StorageChange>,
       areaName: string
     ) => {
       if (
@@ -76,8 +77,8 @@ export function useExtensionSession(): UseExtensionSessionResult {
       }
     };
 
-    chrome.storage.onChanged.addListener(handleChange);
-    return () => chrome.storage.onChanged.removeListener(handleChange);
+    browser.storage.onChanged.addListener(handleChange);
+    return () => browser.storage.onChanged.removeListener(handleChange);
   }, [fetchSession]);
 
   return {

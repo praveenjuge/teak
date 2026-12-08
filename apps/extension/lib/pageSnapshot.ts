@@ -1,5 +1,6 @@
 import { PAGE_SNAPSHOT_MAX_BYTES } from "@teak/shared/pageArchive";
 import type { TeakClient } from "teak-sdk";
+import { browser } from "wxt/browser";
 
 export interface PageSnapshot {
   gzip: Uint8Array<ArrayBuffer>;
@@ -143,7 +144,7 @@ export async function capturePageSnapshot(
   const executeScript: ExecuteScript =
     dependencies.executeScript ??
     ((injection) =>
-      chrome.scripting.executeScript(injection) as Promise<
+      browser.scripting.executeScript(injection) as Promise<
         Array<{ result?: unknown }>
       >);
   const capture = async (): Promise<PageSnapshot | null> => {

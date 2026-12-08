@@ -1,5 +1,7 @@
 /// <reference types="bun" />
+
 import { afterEach, describe, expect, test } from "bun:test";
+import type { Browser } from "wxt/browser";
 import {
   CHECK_DEBOUNCE_MS,
   createSavedPageCheck,
@@ -84,7 +86,7 @@ function setup({
             cardId: savedUrls.includes(url ?? "") ? "card-1" : null,
           }));
       }),
-    storage: storage as unknown as chrome.storage.StorageArea,
+    storage: storage as unknown as Browser.storage.StorageArea,
   });
   return { ...time, account, badges, checker, requested, storage };
 }

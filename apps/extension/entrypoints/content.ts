@@ -6,6 +6,7 @@ import {
   LoaderCircle,
   X,
 } from "vadivam";
+import { browser } from "wxt/browser";
 import {
   ENGLISH_INLINE_LABELS,
   type InlineLabels,
@@ -447,17 +448,10 @@ const setButtonState = (
     state === "saving" || state === "saved" || state === "duplicate";
 };
 
-const sendRuntimeMessage = <TResponse>(message: unknown): Promise<TResponse> =>
-  new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(message, (response) => {
-      const runtimeError = chrome.runtime.lastError;
-      if (runtimeError) {
-        reject(new Error(runtimeError.message));
-        return;
-      }
-      resolve(response as TResponse);
-    });
-  });
+const sendRuntimeMessage = async <TResponse>(
+  message: unknown
+): Promise<TResponse> =>
+  (await browser.runtime.sendMessage(message)) as TResponse;
 
 const createSaveButton = (
   extractedPost: ExtractedPost,

@@ -1,3 +1,4 @@
+import type { Browser } from "wxt/browser";
 import type { TeakSaveResponse } from "../types/messages";
 import { restrictedUrlMessage } from "./restrictedUrl";
 import { checkableUrl } from "./savedPageCheck";
@@ -18,7 +19,7 @@ export interface SaveShortcutDependencies {
   /** Opens the toolbar popup; false when the browser didn't open it. */
   openPopup: () => Promise<boolean>;
   paint: (tabId: number, state: BadgeState, title?: string) => Promise<void>;
-  refresh: (tab: chrome.tabs.Tab) => Promise<void>;
+  refresh: (tab: Browser.tabs.Tab) => Promise<void>;
   save: (url: string, tabId: number) => Promise<TeakSaveResponse>;
   /** The tooltips, read when needed so they follow the language. */
   toolbar: () => ToolbarTranslator;
@@ -43,7 +44,7 @@ export function createSaveShortcut({
 }: SaveShortcutDependencies) {
   const running = new Map<string, Promise<TeakSaveResponse>>();
 
-  const flashError = async (tab: chrome.tabs.Tab, title: string) => {
+  const flashError = async (tab: Browser.tabs.Tab, title: string) => {
     if (tab.id === undefined) {
       return;
     }
@@ -51,7 +52,7 @@ export function createSaveShortcut({
     await wait(ERROR_BADGE_MS);
   };
 
-  return async (tab: chrome.tabs.Tab | undefined) => {
+  return async (tab: Browser.tabs.Tab | undefined) => {
     if (tab?.id === undefined) {
       return;
     }

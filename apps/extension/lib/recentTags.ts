@@ -1,3 +1,4 @@
+import { browser } from "wxt/browser";
 import { siteStorageKey } from "./captureOwner";
 
 export const MAX_RECENT_TAGS = 20;
@@ -29,7 +30,7 @@ export const mergeRecentTags = (
 };
 
 export async function readRecentTags(userId: string): Promise<string[]> {
-  const stored = (await chrome.storage.local.get(recentTagsKey()))[
+  const stored = (await browser.storage.local.get(recentTagsKey()))[
     recentTagsKey()
   ] as StoredRecentTags | undefined;
   return stored?.userId === userId && Array.isArray(stored.tags)
@@ -48,13 +49,13 @@ export async function rememberTags(
     [...addedOldestFirst].reverse(),
     await readRecentTags(userId)
   );
-  await chrome.storage.local.set({
+  await browser.storage.local.set({
     [recentTagsKey()]: { tags, userId } satisfies StoredRecentTags,
   });
 }
 
 export const clearRecentTags = () =>
-  chrome.storage.local.remove(recentTagsKey());
+  browser.storage.local.remove(recentTagsKey());
 
 export const suggestTags = ({
   library,

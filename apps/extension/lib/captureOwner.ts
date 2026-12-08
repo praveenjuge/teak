@@ -1,4 +1,5 @@
 import { validateOAuthUrl } from "teak-sdk";
+import { browser } from "wxt/browser";
 import { getApiUrl } from "./env";
 
 const baseUrl = (url: string) => {
@@ -15,7 +16,7 @@ export const siteStorageKey = (name: string) =>
 export const captureOwnerKey = () => siteStorageKey("teakOAuthOwner");
 
 export async function getCaptureOwner(): Promise<string | undefined> {
-  const owner = (await chrome.storage.local.get(captureOwnerKey()))[
+  const owner = (await browser.storage.local.get(captureOwnerKey()))[
     captureOwnerKey()
   ];
   return typeof owner === "string" ? owner : undefined;

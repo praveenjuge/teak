@@ -3,7 +3,7 @@ import { useTranslations } from "@teak/i18n/react";
 import type { NodeViewProps } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import { createContext, useContext } from "react";
-import { Unlink } from "vadivam-react";
+import { LinkBroken } from "vadivam-react";
 import { englishTranslator } from "@/lib/englishTranslators";
 import { cardHref } from "@/lib/libraryUrl";
 import { cardTypeIcon } from "../../lib/cardTypes";
@@ -53,7 +53,7 @@ function CardLinkPill({ node, selected }: NodeViewProps) {
     targets,
     t
   );
-  const Icon = missing ? Unlink : cardTypeIcon(type);
+  const Icon = missing ? LinkBroken : cardTypeIcon(type);
   const canOpen = !missing && Boolean(onOpenCard);
   const pillClass = cn(PILL_CLASS, selected && "ring-ring/50 ring-2");
   const label = (

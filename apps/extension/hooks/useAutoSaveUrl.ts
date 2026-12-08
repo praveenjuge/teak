@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { browser } from "wxt/browser";
 import {
   type ContextMenuSaveState,
   RECENT_CONTEXT_MENU_SAVE_MS,
@@ -84,7 +85,7 @@ export const useAutoSaveUrl = (
     }
 
     const getCurrentTab = async () => {
-      const { contextMenuSave } = await chrome.storage.local.get<{
+      const { contextMenuSave } = await browser.storage.local.get<{
         contextMenuSave?: ContextMenuSaveState;
       }>("contextMenuSave");
 
@@ -98,7 +99,7 @@ export const useAutoSaveUrl = (
       }
 
       try {
-        const tabs = await chrome.tabs.query({
+        const tabs = await browser.tabs.query({
           active: true,
           currentWindow: true,
         });
@@ -125,30 +126,14 @@ export const useAutoSaveUrl = (
 
         setState("loading");
 
-        const response = await new Promise<TeakSaveResponse>(
-          (resolve, reject) => {
-            chrome.runtime.sendMessage(
-              {
-                type: MESSAGE_TYPES.SAVE_CONTENT,
-                payload: {
-                  content: currentTab.url,
-                  source: "popup-auto-save",
-                  ...(currentTab.id === undefined
-                    ? {}
-                    : { tabId: currentTab.id }),
-                },
-              },
-              (messageResponse: TeakSaveResponse) => {
-                const runtimeError = chrome.runtime.lastError;
-                if (runtimeError) {
-                  reject(new Error(runtimeError.message));
-                  return;
-                }
-                resolve(messageResponse);
-              }
-            );
-          }
-        );
+        const response = (await browser.runtime.sendMessage({
+          type: MESSAGE_TYPES.SAVE_CONTENT,
+          payload: {
+            content: currentTab.url,
+            source: "popup-auto-save",
+            ...(currentTab.id === undefined ? {} : { tabId: currentTab.id }),
+          },
+        })) as TeakSaveResponse;
 
         if (response.status === "saved") {
           setCardId(response.cardId);

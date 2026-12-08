@@ -1,4 +1,5 @@
 /// <reference types="bun" />
+
 import {
   afterEach,
   beforeEach,
@@ -8,6 +9,7 @@ import {
   spyOn,
   test,
 } from "bun:test";
+import type { Browser } from "wxt/browser";
 import { createContextMenuBuilder } from "../../lib/contextMenus";
 import {
   ENGLISH_INLINE_LABELS,
@@ -25,7 +27,7 @@ import {
 import { installChromeStorage } from "../helpers/chromeStorage";
 
 type ChangeListener = (
-  changes: Record<string, chrome.storage.StorageChange>,
+  changes: Record<string, Browser.storage.StorageChange>,
   areaName: string
 ) => void;
 
@@ -35,7 +37,7 @@ let listeners: Set<ChangeListener>;
 let menus: { id?: string; title?: string; contexts?: string[] }[];
 
 const store = (values: Record<string, unknown>) => {
-  const changes: Record<string, chrome.storage.StorageChange> = {};
+  const changes: Record<string, Browser.storage.StorageChange> = {};
   for (const [key, value] of Object.entries(values)) {
     changes[key] = { oldValue: items.get(key), newValue: value };
     items.set(key, value);
@@ -55,9 +57,9 @@ beforeEach(() => {
       create: mock((properties: (typeof menus)[number]) => {
         menus.push(properties);
       }),
-      removeAll: mock((done: () => void) => {
+      removeAll: mock(() => {
         menus = [];
-        done();
+        return Promise.resolve();
       }),
     },
   });

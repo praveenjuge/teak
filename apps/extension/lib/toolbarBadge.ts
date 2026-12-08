@@ -1,5 +1,6 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { CARD_ERROR_CODES } from "@teak/shared/constants";
+import { browser } from "wxt/browser";
 import type { TeakSaveResponse } from "../types/messages";
 
 export type BadgeState = "error" | "none" | "saved" | "saving";
@@ -32,15 +33,15 @@ export async function setTabBadge(
 ): Promise<void> {
   const badge = BADGES[state];
   const calls: Promise<unknown>[] = [
-    chrome.action.setBadgeText({ tabId, text: badge.text }),
-    chrome.action.setTitle({ tabId, title: title ?? t(badge.title) }),
+    browser.action.setBadgeText({ tabId, text: badge.text }),
+    browser.action.setTitle({ tabId, title: title ?? t(badge.title) }),
   ];
   if (badge.color) {
     calls.push(
-      chrome.action.setBadgeBackgroundColor({ tabId, color: badge.color })
+      browser.action.setBadgeBackgroundColor({ tabId, color: badge.color })
     );
-    if (chrome.action.setBadgeTextColor) {
-      calls.push(chrome.action.setBadgeTextColor({ tabId, color: "#ffffff" }));
+    if (browser.action.setBadgeTextColor) {
+      calls.push(browser.action.setBadgeTextColor({ tabId, color: "#ffffff" }));
     }
   }
   // A tab that closed meanwhile rejects; there is nothing left to paint.
@@ -59,7 +60,7 @@ export async function repaintTitle(
   /** False while a save owns the tab's tooltip, such as the shortcut's. */
   free: (tabId: number) => boolean = () => true
 ): Promise<void> {
-  const text = await chrome.action
+  const text = await browser.action
     .getBadgeText({ tabId })
     .catch(() => undefined);
   if (!free(tabId)) {
@@ -73,7 +74,7 @@ export async function repaintTitle(
   }
   // Only the tooltip: a badge painted meanwhile must survive.
   if (state) {
-    await chrome.action
+    await browser.action
       .setTitle({ tabId, title: t(BADGES[state].title) })
       .catch(() => undefined);
   }

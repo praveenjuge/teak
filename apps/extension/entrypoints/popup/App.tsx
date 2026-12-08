@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { ArrowUpRight, LoaderCircle, LogOut, Upload } from "vadivam-react";
+import { browser } from "wxt/browser";
 import { Button } from "../../components/ui/button";
 import { Wordmark } from "../../components/Wordmark";
 import { useAutoSaveUrl } from "../../hooks/useAutoSaveUrl";
@@ -41,10 +42,10 @@ if (IS_UPLOAD_WINDOW) {
 }
 
 const openUploadWindow = async () => {
-  await chrome.windows.create({
+  await browser.windows.create({
     height: 400,
     type: "popup",
-    url: chrome.runtime.getURL(`popup.html${UPLOAD_HASH}`),
+    url: browser.runtime.getURL(`/popup.html${UPLOAD_HASH}`),
     width: 400,
   });
   window.close();
@@ -183,7 +184,7 @@ function PendingSavesNotice({ count }: { count: number }) {
     setBusy(true);
     setError(null);
     try {
-      const result = await chrome.runtime.sendMessage({ type });
+      const result = await browser.runtime.sendMessage({ type });
       if (result?.status === "error") {
         throw new Error(result.message);
       }
@@ -245,7 +246,7 @@ function AuthPanel({
   const handleSignIn = async () => {
     setError(null);
     try {
-      const result = await chrome.runtime.sendMessage({
+      const result = await browser.runtime.sendMessage({
         type: MESSAGE_TYPES.SIGN_IN,
       });
       if (result?.status === "error") {
@@ -409,7 +410,7 @@ function AuthenticatedPopup({
           },
         });
       }
-      result = await chrome.runtime.sendMessage({
+      result = await browser.runtime.sendMessage({
         type: MESSAGE_TYPES.SAVE_FILE,
         payload: retainsFiles ? { id } : { file, id },
       });
@@ -436,7 +437,7 @@ function AuthenticatedPopup({
     setSignOutLoading(true);
     setSignOutError(null);
     try {
-      const result = await chrome.runtime.sendMessage({
+      const result = await browser.runtime.sendMessage({
         type: MESSAGE_TYPES.SIGN_OUT,
       });
       if (result?.status === "error") {

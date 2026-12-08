@@ -1,4 +1,5 @@
 import { TeakApiError, type TeakClient } from "teak-sdk";
+import type { Browser } from "wxt/browser";
 import { isRestrictedUrl } from "./restrictedUrl";
 
 export const SAVED_CACHE_MS = 5 * 60_000;
@@ -29,7 +30,7 @@ export interface SavedPageCheckDependencies {
   owner: () => Promise<string | undefined>;
   paint: (tabId: number, saved: boolean) => Promise<void>;
   recentRequests: () => number;
-  storage: chrome.storage.StorageArea;
+  storage: Browser.storage.StorageArea;
 }
 
 export function checkableUrl(url?: string): string | null {

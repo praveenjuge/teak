@@ -2,11 +2,12 @@
 // Run after the logo changes: bun --no-env-file run apps/web/scripts/app-icons.ts
 // `any` icons keep the logo large; `maskable` ones keep it inside the 80% safe
 // zone, since Android crops them to a circle or squircle.
-import { mkdir } from "node:fs/promises";
-import sharp from "sharp";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { initWasm, Resvg } from "@resvg/resvg-wasm";
 
 const web = new URL("../", import.meta.url);
-const logo = new URL("public/icon.svg", web);
+const logo = await readFile(new URL("public/icon.svg", web));
 const out = new URL("public/icons/", web);
 
 const icons = [
@@ -16,18 +17,18 @@ const icons = [
   { name: "maskable-512.png", size: 512, logoShare: 0.6 },
 ];
 
+await initWasm(
+  await readFile(
+    fileURLToPath(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm"))
+  )
+);
 await mkdir(out, { recursive: true });
+const logoHref = `data:image/svg+xml;base64,${logo.toString("base64")}`;
 for (const { name, size, logoShare } of icons) {
   const logoSize = Math.round(size * logoShare);
-  const art = await sharp(logo.pathname, { density: 600 })
-    .resize(logoSize, logoSize)
-    .png()
-    .toBuffer();
-  await sharp({
-    create: { width: size, height: size, channels: 4, background: "#ffffff" },
-  })
-    .composite([{ input: art, gravity: "center" }])
-    .png({ compressionLevel: 9 })
-    .toFile(new URL(name, out).pathname);
+  const offset = (size - logoSize) / 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" fill="#ffffff"/><image href="${logoHref}" x="${offset}" y="${offset}" width="${logoSize}" height="${logoSize}"/></svg>`;
+  const png = new Resvg(svg).render().asPng();
+  await writeFile(new URL(name, out), png);
   console.log(`Wrote public/icons/${name}`);
 }

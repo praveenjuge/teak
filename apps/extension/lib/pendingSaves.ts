@@ -1,3 +1,4 @@
+import { browser } from "wxt/browser";
 import { isPrivateSession } from "./privateSession";
 import type { FileUploadInput } from "./saveFileToTeak";
 import type { SaveToTeakInput } from "./saveToTeak";
@@ -105,14 +106,14 @@ const SESSION_KEY = "teakPendingSaves";
 type SessionSaves = Record<string, PendingSave>;
 const files = new Map<string, PendingSave>();
 const readSession = async () =>
-  ((await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY] ??
+  ((await browser.storage.session.get(SESSION_KEY))[SESSION_KEY] ??
     {}) as SessionSaves;
 let sessionWrites: Promise<unknown> = Promise.resolve();
 const editSession = (edit: (saves: SessionSaves) => void) => {
   const write = sessionWrites.then(async () => {
     const saves = await readSession();
     edit(saves);
-    await chrome.storage.session.set({ [SESSION_KEY]: saves });
+    await browser.storage.session.set({ [SESSION_KEY]: saves });
   });
   sessionWrites = write.catch(() => undefined);
   return write;
@@ -170,7 +171,7 @@ export const removePendingSave = async (id: string) => {
 export const updatePendingSave = (save: PendingSave) =>
   pendingSaveStore().put(save);
 const notifyQueueChange = () =>
-  chrome.storage.local.set({ teakPendingSaveChanged: Date.now() });
+  browser.storage.local.set({ teakPendingSaveChanged: Date.now() });
 
 export async function storePendingSave(save: PendingSave) {
   await pendingSaveStore().add(save);

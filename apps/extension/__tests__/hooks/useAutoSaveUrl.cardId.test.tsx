@@ -28,11 +28,7 @@ afterEach(async () => {
 
 const autoSave = async (response: TeakSaveResponse) => {
   globalThis.chrome = {
-    runtime: {
-      lastError: undefined,
-      sendMessage: (_message: unknown, reply: (r: TeakSaveResponse) => void) =>
-        reply(response),
-    },
+    runtime: { sendMessage: async () => response },
     storage: { local: { get: async () => ({}) } },
     tabs: {
       query: async () => [

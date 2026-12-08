@@ -6,6 +6,6 @@
     "noImplicitOverride": false,
     "noUncheckedIndexedAccess": false,
     "strictNullChecks": true,
-    "types": ["chrome"]
+    "types": []
   }
 }

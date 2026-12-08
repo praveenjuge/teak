@@ -11,6 +11,7 @@ import {
   type UiLocale,
   withEnglishFallback,
 } from "@teak/i18n";
+import { type Browser, browser } from "wxt/browser";
 
 /** The account's language, as `/v1/me` last reported it. Kept after sign-out. */
 export const LOCALE_KEY = "teakLocale";
@@ -26,9 +27,9 @@ export async function readUiLocale({
   allowPseudo = IS_DEV,
 }: LocaleOptions = {}): Promise<UiLocale> {
   const [stored, override] = await Promise.all([
-    chrome.storage.local.get(LOCALE_KEY),
+    browser.storage.local.get(LOCALE_KEY),
     allowPseudo
-      ? chrome.storage.local.get(LOCALE_OVERRIDE_KEY)
+      ? browser.storage.local.get(LOCALE_OVERRIDE_KEY)
       : Promise.resolve({} as Record<string, unknown>),
   ]);
   if (allowPseudo && override[LOCALE_OVERRIDE_KEY] === PSEUDO_LOCALE) {
@@ -42,23 +43,23 @@ export async function rememberAccountLocale(value: unknown): Promise<void> {
     return;
   }
   const locale = isSupportedLocale(value) ? value : DEFAULT_LOCALE;
-  const stored = (await chrome.storage.local.get(LOCALE_KEY))[LOCALE_KEY];
+  const stored = (await browser.storage.local.get(LOCALE_KEY))[LOCALE_KEY];
   // Writing only a change keeps the menus from rebuilding on every popup.
   if (stored !== locale) {
-    await chrome.storage.local.set({ [LOCALE_KEY]: locale });
+    await browser.storage.local.set({ [LOCALE_KEY]: locale });
   }
 }
 
 export async function setPseudoLocale(on: boolean): Promise<void> {
   if (on) {
-    await chrome.storage.local.set({ [LOCALE_OVERRIDE_KEY]: PSEUDO_LOCALE });
+    await browser.storage.local.set({ [LOCALE_OVERRIDE_KEY]: PSEUDO_LOCALE });
   } else {
-    await chrome.storage.local.remove(LOCALE_OVERRIDE_KEY);
+    await browser.storage.local.remove(LOCALE_OVERRIDE_KEY);
   }
 }
 
 export const isLocaleChange = (
-  changes: Record<string, chrome.storage.StorageChange>,
+  changes: Record<string, Browser.storage.StorageChange>,
   areaName: string
 ): boolean =>
   areaName === "local" &&
@@ -66,15 +67,15 @@ export const isLocaleChange = (
 
 export function onLocaleChange(listener: () => void): () => void {
   const handle = (
-    changes: Record<string, chrome.storage.StorageChange>,
+    changes: Record<string, Browser.storage.StorageChange>,
     areaName: string
   ) => {
     if (isLocaleChange(changes, areaName)) {
       listener();
     }
   };
-  chrome.storage.onChanged.addListener(handle);
-  return () => chrome.storage.onChanged.removeListener(handle);
+  browser.storage.onChanged.addListener(handle);
+  return () => browser.storage.onChanged.removeListener(handle);
 }
 
 export const localeMessages = async (locale: UiLocale): Promise<Messages> =>

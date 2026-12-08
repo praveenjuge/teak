@@ -1,3 +1,5 @@
+import { browser } from "wxt/browser";
+
 type ActionApi = { openPopup?: () => Promise<void> } | null | undefined;
 
 /**
@@ -7,7 +9,7 @@ type ActionApi = { openPopup?: () => Promise<void> } | null | undefined;
  * save that asked for the popup still goes ahead.
  */
 export function openActionPopup(
-  action: ActionApi = chrome.action
+  action: ActionApi = browser.action
 ): Promise<boolean> {
   if (typeof action?.openPopup !== "function") {
     return Promise.resolve(false);

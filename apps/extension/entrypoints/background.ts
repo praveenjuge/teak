@@ -1,4 +1,5 @@
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
+import { type Browser, browser } from "wxt/browser";
 import { openActionPopup } from "../lib/actionPopup";
 import { APP_URL } from "../lib/appUrl";
 import { getCaptureOwner } from "../lib/captureOwner";
@@ -83,7 +84,7 @@ import {
 
 /** The popup, or in Firefox its upload window (`popup.html#upload`). */
 const isPopupPage = (url: string | undefined) =>
-  url?.split("#")[0] === chrome.runtime.getURL("popup.html");
+  url?.split("#")[0] === browser.runtime.getURL("/popup.html");
 
 const runningSaves = new Map<string, Promise<TeakSaveResponse>>();
 const queuePatch = createPatchQueue();
@@ -273,7 +274,7 @@ async function snapshotTabPage(
   url: string
 ): Promise<PageSnapshot | null> {
   try {
-    const tab = await chrome.tabs.get(tabId);
+    const tab = await browser.tabs.get(tabId);
     if (!tab.url || tab.url !== url || isRestrictedUrl(tab.url)) {
       return null;
     }
@@ -307,7 +308,7 @@ function refreshActiveTabs() {
   if (!check) {
     return;
   }
-  void chrome.tabs
+  void browser.tabs
     .query({ active: true, lastFocusedWindow: true })
     .then((tabs) => Promise.all(tabs.map((tab) => check(tab))))
     .catch(() => undefined);
@@ -352,8 +353,8 @@ const buildContextMenuErrorMessage = (result: TeakSaveResponse): string => {
 
 async function extractContextMenuContent(
   action: ContextMenuAction,
-  info: chrome.contextMenus.OnClickData,
-  tab: chrome.tabs.Tab
+  info: Browser.contextMenus.OnClickData,
+  tab: Browser.tabs.Tab
 ): Promise<string> {
   switch (action) {
     case "save-page": {
@@ -367,7 +368,7 @@ async function extractContextMenuContent(
         throw new Error("Could not access page content");
       }
 
-      const results = await chrome.scripting
+      const results = await browser.scripting
         .executeScript({
           target:
             info.frameId === undefined
@@ -459,7 +460,7 @@ export default defineBackground(() => {
     onChange: (strings) => {
       void buildContextMenus(strings);
       // The tooltips repaint in the new language.
-      void chrome.tabs
+      void browser.tabs
         .query({ active: true })
         .then((tabs) =>
           Promise.all(
@@ -480,12 +481,12 @@ export default defineBackground(() => {
   void initializeAuth()
     .then(resumePendingSaves)
     .catch(() => undefined);
-  chrome.runtime.onStartup.addListener(createContextMenus);
-  chrome.runtime.onInstalled.addListener(createContextMenus);
+  browser.runtime.onStartup.addListener(createContextMenus);
+  browser.runtime.onInstalled.addListener(createContextMenus);
 
-  chrome.contextMenus.onClicked.addListener(handleContextMenuClick);
-  chrome.runtime.onMessage.addListener(handleRuntimeMessage);
-  chrome.runtime.onConnect.addListener(handleSaveDetailsPort);
+  browser.contextMenus.onClicked.addListener(handleContextMenuClick);
+  browser.runtime.onMessage.addListener(handleRuntimeMessage);
+  browser.runtime.onConnect.addListener(handleSaveDetailsPort);
   listenToOmnibox();
   listenToTabs();
 
@@ -500,13 +501,13 @@ export default defineBackground(() => {
         ),
       recentRequests: () => apiRequestsInLastMinute(),
       client: () => teakClient({ retries: 0 }),
-      storage: chrome.storage.session,
+      storage: browser.storage.session,
     });
     savedPages = checks;
     const saveFromShortcut = createSaveShortcut({
       cardLimitTitle: () => cardLimitTitle(locale.current.popupStatus),
       currentUrl: (tabId) =>
-        chrome.tabs.get(tabId).then(
+        browser.tabs.get(tabId).then(
           (tab) => tab.url,
           () => undefined
         ),
@@ -525,42 +526,42 @@ export default defineBackground(() => {
         ),
       toolbar: () => locale.current.toolbar,
     });
-    chrome.commands.onCommand.addListener((command, tab) => {
+    browser.commands.onCommand.addListener((command, tab) => {
       if (command !== SAVE_PAGE_COMMAND) {
         return;
       }
       void (async () => {
         const target =
           tab ??
-          (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+          (await browser.tabs.query({ active: true, currentWindow: true }))[0];
         // A woken service worker answers in the account's language.
         await locale.ready();
         await saveFromShortcut(target);
       })().catch(() => undefined);
     });
-    chrome.tabs.onActivated.addListener(({ tabId }) => {
-      void chrome.tabs
+    browser.tabs.onActivated.addListener(({ tabId }) => {
+      void browser.tabs
         .get(tabId)
         .then((tab) => checks.check(tab))
         .catch(() => undefined);
     });
-    chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
+    browser.tabs.onUpdated.addListener((_tabId, change, tab) => {
       if (!(tab.active && (change.status === "complete" || change.url))) {
         return;
       }
-      void chrome.windows
+      void browser.windows
         .getLastFocused()
         .then((window) =>
           window.id === tab.windowId ? checks.check(tab) : undefined
         )
         .catch(() => undefined);
     });
-    chrome.tabs.onRemoved.addListener((tabId) => checks.forget(tabId));
-    chrome.windows.onFocusChanged.addListener((windowId) => {
-      if (windowId === chrome.windows.WINDOW_ID_NONE) {
+    browser.tabs.onRemoved.addListener((tabId) => checks.forget(tabId));
+    browser.windows.onFocusChanged.addListener((windowId) => {
+      if (windowId === browser.windows.WINDOW_ID_NONE) {
         return;
       }
-      void chrome.tabs
+      void browser.tabs
         .query({ active: true, windowId })
         .then((tabs) => Promise.all(tabs.map((tab) => checks.check(tab))))
         .catch(() => undefined);
@@ -572,11 +573,11 @@ export default defineBackground(() => {
     const flavor: OmniboxFlavor =
       import.meta.env.BROWSER === "firefox" ? "firefox" : "chromium";
     let suggest:
-      | ((suggestions: chrome.omnibox.SuggestResult[]) => void)
+      | ((suggestions: Browser.omnibox.SuggestResult[]) => void)
       | undefined;
     let signedOut = false;
     const showDefault = (outcome: OmniboxOutcome) =>
-      chrome.omnibox.setDefaultSuggestion({
+      browser.omnibox.setDefaultSuggestion({
         description: defaultSuggestion(
           signedOut ? { kind: "signedOut" } : outcome,
           flavor,
@@ -605,7 +606,7 @@ export default defineBackground(() => {
       },
     });
 
-    chrome.omnibox.onInputStarted.addListener(() => {
+    browser.omnibox.onInputStarted.addListener(() => {
       search.reset();
       signedOut = false;
       showDefault({ kind: "short" });
@@ -619,12 +620,12 @@ export default defineBackground(() => {
         })
         .catch(() => undefined);
     });
-    chrome.omnibox.onInputChanged.addListener((text, callback) => {
+    browser.omnibox.onInputChanged.addListener((text, callback) => {
       suggest = callback;
       search.input(text);
     });
-    chrome.omnibox.onInputCancelled.addListener(() => search.reset());
-    chrome.omnibox.onInputEntered.addListener((text, disposition) => {
+    browser.omnibox.onInputCancelled.addListener(() => search.reset());
+    browser.omnibox.onInputEntered.addListener((text, disposition) => {
       search.reset();
       suggest = undefined;
       void (async () => {
@@ -636,9 +637,9 @@ export default defineBackground(() => {
         const card = cardUrlFrom(text, APP_URL);
         const url = card ?? searchUrl(APP_URL, text);
         if (disposition === "currentTab") {
-          await chrome.tabs.update({ url });
+          await browser.tabs.update({ url });
         } else {
-          await chrome.tabs.create({
+          await browser.tabs.create({
             url,
             active: disposition === "newForegroundTab",
           });
@@ -650,10 +651,10 @@ export default defineBackground(() => {
     });
   }
 
-  function handleSaveDetailsPort(port: chrome.runtime.Port) {
+  function handleSaveDetailsPort(port: Browser.runtime.Port) {
     if (
       port.name !== SAVE_DETAILS_PORT ||
-      port.sender?.id !== chrome.runtime.id ||
+      port.sender?.id !== browser.runtime.id ||
       !isPopupPage(port.sender?.url)
     ) {
       port.disconnect();
@@ -671,8 +672,8 @@ export default defineBackground(() => {
   }
 
   async function handleContextMenuClick(
-    info: chrome.contextMenus.OnClickData,
-    tab?: chrome.tabs.Tab
+    info: Browser.contextMenus.OnClickData,
+    tab?: Browser.tabs.Tab
   ) {
     if (!tab?.id) {
       return;
@@ -683,7 +684,7 @@ export default defineBackground(() => {
     // Firefox opens the popup only while the click is being handled, so it
     // opens now and follows the save through storage. The record is queued
     // first, so the popup reads it instead of saving the page itself.
-    void chrome.storage.local.set({
+    void browser.storage.local.set({
       contextMenuSave: { action, timestamp: Date.now(), status: "saving" },
     });
     void openActionPopup();
@@ -725,7 +726,7 @@ export default defineBackground(() => {
             }
           );
       if (saveResult.status === "unauthenticated") {
-        await chrome.storage.local.remove("contextMenuSave");
+        await browser.storage.local.remove("contextMenuSave");
         return;
       }
 
@@ -734,14 +735,14 @@ export default defineBackground(() => {
         errorCode = saveResult.status === "error" ? saveResult.code : undefined;
         throw new Error(buildContextMenuErrorMessage(saveResult));
       }
-      await chrome.storage.local.set({
+      await browser.storage.local.set({
         contextMenuSave: { action, timestamp: Date.now(), status },
       });
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Failed to save content";
 
-      await chrome.storage.local.set({
+      await browser.storage.local.set({
         contextMenuSave: {
           action,
           timestamp: Date.now(),
@@ -755,7 +756,7 @@ export default defineBackground(() => {
 
   function handleRuntimeMessage(
     message: unknown,
-    sender: chrome.runtime.MessageSender,
+    sender: Browser.runtime.MessageSender,
     sendResponse: (
       response?:
         | AuthStateResponse
@@ -769,9 +770,9 @@ export default defineBackground(() => {
       return;
     }
     const trustedPopup =
-      sender.id === chrome.runtime.id && isPopupPage(sender.url);
+      sender.id === browser.runtime.id && isPopupPage(sender.url);
     const ownPage =
-      sender.id === chrome.runtime.id &&
+      sender.id === browser.runtime.id &&
       Boolean(sender.tab?.id) &&
       Boolean(
         sender.url?.startsWith("https://") || sender.url?.startsWith("http://")
@@ -873,7 +874,7 @@ export default defineBackground(() => {
           if (message.type === MESSAGE_TYPES.SIGN_OUT) {
             await signOutOAuth();
             await clearRecentTags();
-            const tabs = await chrome.tabs.query({});
+            const tabs = await browser.tabs.query({});
             await savedPages?.clear(
               tabs.flatMap((tab) => (tab.id === undefined ? [] : [tab.id]))
             );

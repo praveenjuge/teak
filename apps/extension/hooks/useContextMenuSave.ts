@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { type Browser, browser } from "wxt/browser";
 import {
   type ContextMenuSaveState,
   RECENT_CONTEXT_MENU_SAVE_MS,
@@ -27,7 +28,7 @@ export const useContextMenuSave = (): UseContextMenuSaveResult => {
 
   useEffect(() => {
     const handleStorageChange = (
-      changes: Record<string, chrome.storage.StorageChange>
+      changes: Partial<Record<string, Browser.storage.StorageChange>>
     ) => {
       const maybeSave = changes.contextMenuSave?.newValue;
       if (isContextMenuSaveState(maybeSave)) {
@@ -35,9 +36,9 @@ export const useContextMenuSave = (): UseContextMenuSaveResult => {
       }
     };
 
-    chrome.storage.onChanged.addListener(handleStorageChange);
+    browser.storage.onChanged.addListener(handleStorageChange);
 
-    void chrome.storage.local
+    void browser.storage.local
       .get<{ contextMenuSave?: ContextMenuSaveState }>("contextMenuSave")
       .then(({ contextMenuSave }) => {
         if (contextMenuSave && isContextMenuSaveState(contextMenuSave)) {
@@ -45,7 +46,7 @@ export const useContextMenuSave = (): UseContextMenuSaveResult => {
         }
       });
 
-    return () => chrome.storage.onChanged.removeListener(handleStorageChange);
+    return () => browser.storage.onChanged.removeListener(handleStorageChange);
   }, []);
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export const useContextMenuSave = (): UseContextMenuSaveResult => {
   }, [contextMenuSave.timestamp]);
 
   const clearSave = async () => {
-    await chrome.storage.local.remove("contextMenuSave");
+    await browser.storage.local.remove("contextMenuSave");
     setContextMenuSave({ status: "idle" });
   };
 

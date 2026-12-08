@@ -1,5 +1,6 @@
 import { tagKey } from "@teak/shared/tags";
 import { useCallback, useEffect, useRef } from "react";
+import { type Browser, browser } from "wxt/browser";
 import {
   type CardPatchResponse,
   type PatchCardPayload,
@@ -22,7 +23,7 @@ const EMPTY: CardFields = { notes: "", tags: [] };
 const MAX_PORT_RECONNECTS = 3;
 
 const tryPost = (
-  port: chrome.runtime.Port,
+  port: Browser.runtime.Port,
   message: SaveDetailsDraftMessage
 ): boolean => {
   try {
@@ -95,14 +96,14 @@ export function useDraftSync({
     current: EMPTY,
     sent: EMPTY,
   });
-  const port = useRef<chrome.runtime.Port>(undefined);
+  const port = useRef<Browser.runtime.Port | undefined>(undefined);
   const repostDraft = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     let mounted = true;
     let reconnectsLeft = MAX_PORT_RECONNECTS;
     const connect = () => {
-      const connection = chrome.runtime.connect({ name: SAVE_DETAILS_PORT });
+      const connection = browser.runtime.connect({ name: SAVE_DETAILS_PORT });
       connection.onDisconnect.addListener(() => {
         if (mounted && port.current === connection && reconnectsLeft > 0) {
           reconnectsLeft -= 1;
