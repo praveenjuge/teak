@@ -1,7 +1,7 @@
 import { decodeNamedCharacterReference } from "decode-named-character-reference";
 import { Marked, type Token, type Tokens } from "marked";
 import { decodeNumericCharacterReference } from "micromark-util-decode-numeric-character-reference";
-import { Children, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import {
   type FootnoteDefToken,
   type FootnoteRefToken,
@@ -118,7 +118,12 @@ const plainText = (tokens: Token[] | undefined): string =>
 const normalizeTitle = (text: string) =>
   text.replace(WHITESPACE, " ").trim().toLocaleLowerCase();
 
-const keyed = (nodes: ReactNode[]) => Children.toArray(nodes);
+// `Children.toArray` gives each element a key, but React still warns about
+// the ones made without one; a clone with that key doesn't.
+const keyed = (nodes: ReactNode[]): ReactNode[] =>
+  Children.toArray(nodes).map((node) =>
+    isValidElement(node) ? cloneElement(node, { key: node.key }) : node
+  );
 
 const defaultImage = ({ alt, src, title }: MarkdownImage) =>
   isSafeSrc(src) ? (
@@ -438,7 +443,7 @@ function renderFootnotes(context: Context): ReactNode {
       NEWLINE,
       <li id={`user-content-fn-${footnoteId(label)}`}>
         {NEWLINE}
-        {body.flatMap((node) => [node, NEWLINE])}
+        {keyed(body.flatMap((node) => [node, NEWLINE]))}
       </li>
     );
   }

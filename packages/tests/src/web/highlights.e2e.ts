@@ -1,6 +1,8 @@
 import { api } from "@teak/shared/appApi";
 import type { Id } from "@teak/shared/model";
 import { gotoApp, reloadApp } from "../helpers/app";
+import { sessionTokenFor } from "../helpers/emulator";
+import { E2E_PASSWORD, env } from "../helpers/env";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -104,6 +106,22 @@ describe("Highlighting a saved article", () => {
     await browser.keyboard.press("Tab");
     await browser.keyboard.press("Escape");
     await expect(panel.getByText("Worth trying in the dry plot")).toBeVisible();
+
+    // The panel shows the note as soon as it's sent; a reload before the
+    // save lands would cancel it.
+    const token = await sessionTokenFor(webAccount, E2E_PASSWORD);
+    await retry(async () => {
+      const response = await fetch(
+        `${env.apiUrl}/v1/cards/${research?._id}/highlights`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const list = (await response.json()) as {
+        items: { note: string | null }[];
+      };
+      expect(list.items.map((item) => item.note)).toEqual([
+        "Worth trying in the dry plot",
+      ]);
+    });
 
     await reloadApp(browser);
     const reloaded = screen.getByRole("region", "Highlights · 1");
