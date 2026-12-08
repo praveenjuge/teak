@@ -94,10 +94,12 @@ describe("handleEmail: the message the backend gets", () => {
         // postal-mime gives the Date header as ISO 8601.
         date: "2026-10-14T09:30:00.000Z",
         from: "ada.example@gmail.com",
-        html: "<p>HTML digest text.</p>\n",
+        // The line break before a multipart boundary belongs to the boundary
+        // (RFC 2046), so a part's body ends without it.
+        html: "<p>HTML digest text.</p>",
         messageId: expect.stringContaining("@mail.gmail.com>"),
         subject: "Fwd: Weekly digest",
-        text: "Plain digest text.\n",
+        text: "Plain digest text.",
         v: 1,
       },
     ]);
