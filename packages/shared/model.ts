@@ -18,7 +18,6 @@ export type TableName =
   | "importJobs"
   | "accountDeletionStates"
   | "workflowDispatches"
-  | "vaultSetups"
   | "cardEmbeddings"
   | "sweepCursors"
   | "semanticSearchResults"
@@ -26,14 +25,12 @@ export type TableName =
   | "folderRuleRuns"
   | "folderRuleApplications"
   | "folderRuleRunChanges"
-  | "folderCardCounts"
   | "folderCards"
   | "userTagSummaries"
   | "userTagCounts"
   | "tagCountDeltas"
   | "tagSummaryRefreshes"
   | "tagOperations"
-  | "userCardUsage"
   | "accountStorageObjects"
   | "cardSearchDocuments"
   | "cardTextContents"
@@ -675,13 +672,6 @@ export interface Tables {
     fileType: string;
     partSize: number;
   };
-  folderCardCounts: {
-    _id: Id<"folderCardCounts">;
-    _creationTime: number;
-    userId: string;
-    folderId: Id<"folders">;
-    count: number;
-  };
   folderCards: {
     _id: Id<"folderCards">;
     _creationTime: number;
@@ -1035,13 +1025,6 @@ export interface Tables {
     userId: string;
     dueAt: number;
   };
-  userCardUsage: {
-    _id: Id<"userCardUsage">;
-    _creationTime: number;
-    userId: string;
-    updatedAt: number;
-    activeCardCount: number;
-  };
   userPreferences: {
     _id: Id<"userPreferences">;
     _creationTime: number;
@@ -1079,12 +1062,6 @@ export interface Tables {
     items: { label?: string | undefined; name: string; count: number }[];
     isComplete: boolean;
     computedAt: number;
-  };
-  vaultSetups: {
-    _id: Id<"vaultSetups">;
-    _creationTime: number;
-    userId: string;
-    startedAt: number;
   };
   workflowDispatches: {
     _id: Id<"workflowDispatches">;

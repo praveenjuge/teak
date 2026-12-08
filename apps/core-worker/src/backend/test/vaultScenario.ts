@@ -114,3 +114,19 @@ export const scenario = async (): Promise<Scenario> => {
   };
   return { d1, env, put, stores, writeStores };
 };
+
+/** `count` cards out of Trash, which the free plan counts. */
+export const putActiveCards = (world: Pick<Scenario, "put">, count: number) =>
+  world.put(
+    "cards",
+    Array.from({ length: count }, (_, index) =>
+      doc("cards", {
+        userId: TEAK_USER,
+        content: `card ${index}`,
+        type: "text",
+        createdAt: 1 + index,
+        savedAt: 1 + index,
+        updatedAt: 1 + index,
+      })
+    )
+  );

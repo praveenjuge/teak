@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import {
-  doc,
+  putActiveCards,
   type Scenario,
   scenario,
   TEAK_USER,
@@ -95,13 +95,7 @@ describe("POST /v1/cards", () => {
 
 describe("POST /v1/cards/bulk", () => {
   test("an item over the free limit leaves nothing; the rest land", async () => {
-    await world.put("userCardUsage", [
-      doc("userCardUsage", {
-        userId: TEAK_USER,
-        activeCardCount: FREE_TIER_LIMIT - 1,
-        updatedAt: 1,
-      }),
-    ]);
+    await putActiveCards(world, FREE_TIER_LIMIT - 1);
     const answer = await writeV1(world, "bulkCards", {
       body: {
         operation: "create",
@@ -114,9 +108,11 @@ describe("POST /v1/cards/bulk", () => {
       code: "CARD_LIMIT_REACHED",
       status: "error",
     });
-    expect(documents(world, vault.cards).map((row) => row.content)).toEqual([
-      "fits",
-    ]);
+    expect(
+      documents(world, vault.cards)
+        .map((row) => row.content)
+        .filter((content) => !content.startsWith("card "))
+    ).toEqual(["fits"]);
     expect(documents(world, vault.cardSearchDocuments)).toHaveLength(1);
   });
 

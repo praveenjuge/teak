@@ -10,7 +10,7 @@ import {
   billingSubscriptions,
   users,
 } from "../../global/schema";
-import { cards, userCardUsage, userPreferences } from "../../vault/schema";
+import { cards, userPreferences } from "../../vault/schema";
 import { appBaseUrl as appBaseUrlFor } from "../appUrl";
 import type { ReadContext, ReadEnv } from "../context";
 import { documentsFrom } from "../documents";
@@ -169,23 +169,16 @@ export const readCardEntitlement = async (
   billingDisabled(ctx) || (await readHasPremium(ctx, userId));
 
 /**
- * The free plan's card allowance: how many cards are out of Trash (the
- * usage row, or the cards counted while it has none) and whether one more
- * fits.
+ * The free plan's card allowance: how many cards are out of Trash and
+ * whether one more fits.
  */
 export const readFreeCardAllowance = (ctx: Pick<ReadContext, "vault">) => {
-  const stored = ctx.vault
-    .select({ activeCardCount: userCardUsage.activeCardCount })
-    .from(userCardUsage)
-    .get()?.activeCardCount;
   const cardCount =
-    stored ??
     ctx.vault
       .select({ n: count() })
       .from(cards)
       .where(isNull(cards.isDeleted))
-      .get()?.n ??
-    0;
+      .get()?.n ?? 0;
   return { cardCount, canCreateCard: cardCount < FREE_TIER_LIMIT };
 };
 

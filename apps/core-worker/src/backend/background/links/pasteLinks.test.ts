@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
+import { sql } from "drizzle-orm";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import {
   doc,
+  putActiveCards,
   type Scenario,
   scenario,
   TEAK_USER,
@@ -178,13 +180,7 @@ describe("starting a paste", () => {
 
 describe("saving batches", () => {
   test("stops at the free plan's limit and reports it", async () => {
-    await world.put("userCardUsage", [
-      doc("userCardUsage", {
-        userId: TEAK_USER,
-        activeCardCount: FREE_TIER_LIMIT,
-        updatedAt: 1,
-      }),
-    ]);
+    await putActiveCards(world, FREE_TIER_LIMIT);
     await paste(links(3));
     expect(jobs()[0]).toMatchObject({
       nextIndex: 0,
@@ -192,7 +188,7 @@ describe("saving batches", () => {
       status: "stopped_at_limit",
       finishedAt: NOW,
     });
-    expect(cards()).toEqual([]);
+    expect(cards()).toHaveLength(FREE_TIER_LIMIT);
     expect(events()).toEqual([
       {
         event: "link_paste_saved",
@@ -239,16 +235,10 @@ describe("saving batches", () => {
   });
 
   test("retries a link that failed for no stated reason, then gives up on it", async () => {
-    // Two usage rows make every new card's count check throw a plain Error.
-    const usage = {
-      userId: TEAK_USER,
-      activeCardCount: 0,
-      updatedAt: 1,
-    };
-    await world.put("userCardUsage", [
-      doc("userCardUsage", usage),
-      doc("userCardUsage", usage),
-    ]);
+    // A trigger makes every new card's insert throw a plain Error.
+    world.stores.vault.run(
+      sql`CREATE TRIGGER refuse_cards BEFORE INSERT ON cards BEGIN SELECT RAISE(ABORT, 'no'); END`
+    );
     await paste(links(1));
     let at = NOW;
     for (const [attempts, delay] of [

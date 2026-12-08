@@ -1,4 +1,4 @@
-import { index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { flag, json, systemFields, whole } from "../../schema/columns";
 
 // Folders, tags, counts, settings and search caches: the rest of a library.
@@ -59,21 +59,6 @@ export const folderCards = sqliteTable(
     ),
     index("folder_cards_card_folder").on(t.cardId, t.folderId),
   ]
-);
-
-/**
- * `folderCardCounts`: how many of a folder's cards are out of Archive and
- * Trash, one row per folder.
- */
-export const folderCardCounts = sqliteTable(
-  "folder_card_counts",
-  {
-    ...systemFields(),
-    folderId: text("folder_id").notNull(),
-    userId: text("user_id").notNull(),
-    count: whole("count").notNull(),
-  },
-  (t) => [uniqueIndex("folder_card_counts_folder").on(t.folderId)]
 );
 
 /** `folderRuleApplications`: what a folder's rules did to a card. */
@@ -203,30 +188,12 @@ export const tagOperations = sqliteTable(
   ]
 );
 
-/**
- * `userCardUsage`: how many cards are out of Trash, which the free plan
- * limits. One row.
- */
-export const userCardUsage = sqliteTable("user_card_usage", {
-  ...systemFields(),
-  userId: text("user_id").notNull(),
-  activeCardCount: whole("active_card_count").notNull(),
-  updatedAt: whole("updated_at").notNull(),
-});
-
 /** `userPreferences`: display language. */
 export const userPreferences = sqliteTable("user_preferences", {
   ...systemFields(),
   userId: text("user_id").notNull(),
   locale: text("locale").notNull(),
   updatedAt: whole("updated_at").notNull(),
-});
-
-/** `vaultSetups`: when the sample cards were first added. */
-export const vaultSetups = sqliteTable("vault_setups", {
-  ...systemFields(),
-  userId: text("user_id").notNull(),
-  startedAt: whole("started_at").notNull(),
 });
 
 /** `semanticSearchResults`: a search-by-meaning ranking, cached. */

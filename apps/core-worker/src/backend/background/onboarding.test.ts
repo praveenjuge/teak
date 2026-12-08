@@ -13,6 +13,7 @@ import {
 } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
+import { vaultSetupStartedAt } from "../vault/setup";
 import { setUpNewAccount } from "../writes/account/signup";
 import { type BackgroundEnv, backgroundContext } from "./context";
 import { dispatchSpecFor } from "./dispatch";
@@ -143,7 +144,7 @@ describe("addOnboardingCards", () => {
         (row) => row.kind === "document"
       )?.text
     ).toBe(PDF_TEXT);
-    expect(documents(world, vault.vaultSetups)).toEqual([]);
+    expect(vaultSetupStartedAt(world.stores.vault)).toBeNull();
   });
 
   test("a second run adds nothing and deletes what it stored", async () => {

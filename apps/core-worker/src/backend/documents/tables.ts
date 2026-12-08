@@ -148,11 +148,6 @@ export const DOCUMENT_TABLES: readonly DocumentTable[] = [
   inVault("linkChecks", vault.linkChecks, PER_USER),
   inVault("cardTombstones", vault.cardTombstones, PER_USER_SWEPT),
   inVault("folders", vault.folders, PER_USER),
-  inVault(
-    "folderCardCounts",
-    vault.folderCardCounts,
-    "One folder's card count; read through the user's folders."
-  ),
   inVault("folderCards", vault.folderCards, PER_USER),
   inVault("folderRuleApplications", vault.folderRuleApplications, PER_USER),
   inVault("folderRuleRuns", vault.folderRuleRuns, PER_USER_SWEPT),
@@ -162,9 +157,7 @@ export const DOCUMENT_TABLES: readonly DocumentTable[] = [
   inVault("tagCountDeltas", vault.tagCountDeltas, PER_USER),
   inVault("tagSummaryRefreshes", vault.tagSummaryRefreshes, PER_USER),
   inVault("tagOperations", vault.tagOperations, PER_USER),
-  inVault("userCardUsage", vault.userCardUsage, PER_USER),
   inVault("userPreferences", vault.userPreferences, PER_USER),
-  inVault("vaultSetups", vault.vaultSetups, PER_USER),
   inVault("semanticSearchResults", vault.semanticSearchResults, PER_USER_SWEPT),
   inVault(
     "searchRelevanceResults",

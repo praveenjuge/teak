@@ -4,12 +4,7 @@ import {
 } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
-import {
-  folderCardCounts,
-  folderCards,
-  folderRuleRuns,
-  folders,
-} from "../../vault/schema";
+import { folderCards, folderRuleRuns, folders } from "../../vault/schema";
 import { ReadError } from "../appApi";
 import type { ReadContext } from "../context";
 import { documentFrom, documentsFrom } from "../documents";
@@ -62,31 +57,21 @@ const folderRulesOf = (folder: FolderDoc): FolderRules => ({
 });
 
 /**
- * A folder's cards out of Archive and Trash: its count row, or its rows
- * counted when it has none yet. Never below zero.
+ * A folder's cards out of Archive and Trash, counted from its rows
+ * (`folder_cards_folder_deleted_archived_saved`).
  */
-const readFolderCardCount = (ctx: VaultReader, folderId: string): number => {
-  const stored = ctx.vault
-    .select({ count: folderCardCounts.count })
-    .from(folderCardCounts)
-    .where(eq(folderCardCounts.folderId, folderId))
-    .get()?.count;
-  const counted =
-    stored ??
-    ctx.vault
-      .select({ n: count() })
-      .from(folderCards)
-      .where(
-        and(
-          eq(folderCards.folderId, folderId),
-          isNull(folderCards.isDeleted),
-          isNull(folderCards.isArchived)
-        )
+const readFolderCardCount = (ctx: VaultReader, folderId: string): number =>
+  ctx.vault
+    .select({ n: count() })
+    .from(folderCards)
+    .where(
+      and(
+        eq(folderCards.folderId, folderId),
+        isNull(folderCards.isDeleted),
+        isNull(folderCards.isArchived)
       )
-      .get()?.n ??
-    0;
-  return Math.max(0, counted);
-};
+    )
+    .get()?.n ?? 0;
 
 /** `loadFolderSummary`. */
 export const folderSummary = (

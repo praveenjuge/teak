@@ -2666,25 +2666,6 @@
       }
     }
   },
-  "folderCardCounts": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "folderId": {
-        "kind": "id",
-        "isOptional": "required",
-        "tableName": "folders"
-      },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "count": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
   "folderCards": {
     "kind": "object",
     "isOptional": "required",
@@ -4252,24 +4233,6 @@
       }
     }
   },
-  "userCardUsage": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "activeCardCount": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "updatedAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
   "userPreferences": {
     "kind": "object",
     "isOptional": "required",
@@ -4398,20 +4361,6 @@
       "deletedAt": {
         "kind": "float64",
         "isOptional": "optional"
-      }
-    }
-  },
-  "vaultSetups": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "startedAt": {
-        "kind": "float64",
-        "isOptional": "required"
       }
     }
   },

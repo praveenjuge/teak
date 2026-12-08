@@ -27,7 +27,8 @@ import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { extractDocumentFileText } from "../../protocol";
-import { cards, folders, vaultSetups } from "../vault/schema";
+import { cards, folders } from "../vault/schema";
+import { claimVaultSetup } from "../vault/setup";
 import {
   type CompletedCardDef,
   insertCompletedCards,
@@ -170,18 +171,6 @@ const ensureFolder = (
   return folderId;
 };
 
-/** `claimVaultSetup`: whether the setup was still waiting for its cards. */
-const claimVaultSetup = (ctx: WriteContext): boolean => {
-  const rows = ctx.docs.decode<Doc<"vaultSetups">>(
-    vaultSetups,
-    ctx.docs.select(vaultSetups).limit(10).values()
-  );
-  for (const row of rows) {
-    ctx.docs.delete(vaultSetups, row._id);
-  }
-  return rows.length > 0;
-};
-
 const hasOnboardingCards = (ctx: WriteContext) =>
   ctx.docs
     .decode<CardDoc>(
@@ -201,7 +190,7 @@ export const insertOnboardingCards = (
   if (ctx.account.deleting) {
     throw new Error("account_deleting");
   }
-  if (!claimVaultSetup(ctx) || hasOnboardingCards(ctx)) {
+  if (!claimVaultSetup(ctx.vault) || hasOnboardingCards(ctx)) {
     return { count: 0, documents: [] };
   }
   const prefix = `${filesCardKeyPrefix(parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX), ctx.teakUserId)}/`;

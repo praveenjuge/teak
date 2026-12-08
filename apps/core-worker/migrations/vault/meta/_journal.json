@@ -50,6 +50,13 @@
       "when": 1796637935834,
       "tag": "0006_one_count_row",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796749618310,
+      "tag": "0007_counts_and_setup_from_rows",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import { USER_ID } from "../test/authKit";
 import { type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
+import { vaultSetupStartedAt } from "../vault/setup";
 import { setUpNewAccount } from "../writes/account/signup";
 import { runWrite } from "../writes/run";
 import { bootstrapUser, type NewAccount } from "./bootstrap";
@@ -115,9 +116,7 @@ describe("bootstrapUser", () => {
           platform: "web",
         })
     );
-    expect(documents(world, vault.vaultSetups)).toEqual([
-      expect.objectContaining({ userId: "teak_new" }),
-    ]);
+    expect(vaultSetupStartedAt(world.stores.vault)).toBeNumber();
     const outbox = documents(world, vault.workflowDispatches);
     expect(outbox.map((row) => row.kind)).toEqual([
       "analyticsEvent",

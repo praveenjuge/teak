@@ -31,12 +31,6 @@ export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
  * deletion under way. A backup keeps a copy; a restore keeps the live rows.
  */
 const LIVE_TABLES = new Set(["vault_meta"]);
-/**
- * Counts a restore works out again from the rows they count instead of
- * taking the backup's, which an older backup holds spread over shards
- * (`recountCards`).
- */
-const RECOUNTED_TABLES = new Set(["folder_card_counts", "user_card_usage"]);
 /** Waits between tries when storing a backup fails. */
 const STORE_RETRY_MS = [250, 1000];
 
@@ -415,46 +409,9 @@ export const reconcileEmbeddings = (
 };
 
 /**
- * The card counts, counted again from the restored rows: the cards out of
- * Trash (the free plan's count) and each folder's cards out of Archive and
- * Trash, as `src/backend/writes/cards/usage.ts` and `folderRows.ts` keep them.
- */
-const recountCards = (sql: Sql, teakUserId: string, now: number) => {
-  const active = sql
-    .exec<{ n: number }>(
-      "SELECT count(*) AS n FROM cards WHERE coalesce(is_deleted, 0) = 0"
-    )
-    .one().n;
-  sql.exec(
-    "INSERT INTO user_card_usage (id, creation_time, user_id, active_card_count, updated_at) VALUES (?, ?, ?, ?, ?)",
-    newDocumentId(),
-    now,
-    teakUserId,
-    active,
-    now
-  );
-  const folders = sql
-    .exec<{ id: string; n: number; user_id: string }>(
-      "SELECT f.id, f.user_id, (SELECT count(*) FROM folder_cards c WHERE c.folder_id = f.id AND coalesce(c.is_deleted, 0) = 0 AND coalesce(c.is_archived, 0) = 0) AS n FROM folders f"
-    )
-    .toArray();
-  for (const folder of folders) {
-    sql.exec(
-      "INSERT INTO folder_card_counts (id, creation_time, folder_id, user_id, count) VALUES (?, ?, ?, ?, ?)",
-      newDocumentId(),
-      now,
-      folder.id,
-      folder.user_id,
-      folder.n
-    );
-  }
-};
-
-/**
  * Puts the vault back as the backup has it, in one transaction: every row
  * of every vault table goes (but the live bookkeeping), the backup's rows go
- * in, the card counts are counted again, and search by meaning is set to
- * catch up. A table or column the vault no longer has is left out and
+ * in, and search by meaning is set to catch up. A table or column the vault no longer has is left out and
  * reported; a backup from a newer vault than this one is refused.
  */
 export const restoreBackup = (
@@ -482,7 +439,7 @@ export const restoreBackup = (
     }
     let insert: ((row: Cell[]) => void) | null = null;
     const startTable = (table: string, columns: string[]) => {
-      if (LIVE_TABLES.has(table) || RECOUNTED_TABLES.has(table)) {
+      if (LIVE_TABLES.has(table)) {
         return null;
       }
       if (!tables.includes(table)) {
@@ -519,7 +476,6 @@ export const restoreBackup = (
         insert = startTable(value.t, value.c);
       }
     });
-    recountCards(sql, contents.header.teakUserId, now);
     embeddings = reconcileEmbeddings(sql, before, now);
   });
   return {

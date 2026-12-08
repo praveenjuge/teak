@@ -19,12 +19,7 @@ import {
   readLiveFolders,
 } from "../../reads/library/folders";
 import { normalizeSmartFolderQuery } from "../../reads/library/rulePreview";
-import {
-  cards,
-  folderCardCounts,
-  folderCards,
-  folders,
-} from "../../vault/schema";
+import { cards, folderCards, folders } from "../../vault/schema";
 import { patchCard } from "../cards/cardWrites";
 import {
   folderNotFound,
@@ -104,11 +99,6 @@ export const insertFolder = (
       : { kind: "smart" as const, query }),
     createdAt: ctx.now,
     updatedAt: ctx.now,
-  });
-  ctx.docs.insert(folderCardCounts, {
-    folderId,
-    userId: ctx.teakUserId,
-    count: 0,
   });
   return folderId;
 };
@@ -285,14 +275,6 @@ export const restoreFolder = (
   return folderSummary(ctx, { ...folder, deletingAt: undefined });
 };
 
-/** Deletes the folder's card count. */
-const deleteFolderCardCount = (ctx: WriteContext, folderId: string) => {
-  ctx.vault
-    .delete(folderCardCounts)
-    .where(eq(folderCardCounts.folderId, folderId))
-    .run();
-};
-
 /**
  * `deleteFolderBatch`: takes the deleted folder off a batch of its cards,
  * then its rule rows and counts, then the folder. A delete that was undone
@@ -340,6 +322,5 @@ export const deleteFolderBatch = (
     ctx.schedule(() => deleteFolderBatch(ctx, folderId, deletingAt));
     return;
   }
-  deleteFolderCardCount(ctx, folderId);
   ctx.docs.delete(folders, folderId);
 };

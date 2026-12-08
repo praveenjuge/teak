@@ -10,11 +10,11 @@ import type { Doc } from "@teak/shared/model";
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/polarPlans";
 import { CONNECT_CONSENT_ID, WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { listApiKeys } from "../../global/apiKeys";
 import { inboundEmailSettings, workosConsents } from "../../global/schema";
-import { vaultSetups } from "../../vault/schema";
+import { vaultSetupStartedAt } from "../../vault/setup";
 import { type AppReads, appRead, paginationOpts } from "../appApi";
 import type { ReadContext } from "../context";
 import { documentsFrom } from "../documents";
@@ -258,12 +258,7 @@ export const ACCOUNT_READS: AppReads = {
     if (!ctx.teakUserId) {
       return null;
     }
-    const row = ctx.vault
-      .select({ startedAt: vaultSetups.startedAt })
-      .from(vaultSetups)
-      .orderBy(asc(vaultSetups.creationTime), asc(vaultSetups.id))
-      .limit(1)
-      .get();
-    return row ? { startedAt: row.startedAt, status: "running" } : null;
+    const startedAt = vaultSetupStartedAt(ctx.vault);
+    return startedAt === null ? null : { startedAt, status: "running" };
   }),
 };

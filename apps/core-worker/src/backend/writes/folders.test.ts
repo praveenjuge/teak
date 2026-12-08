@@ -90,13 +90,13 @@ const cardOf = (id?: string) =>
 const folderRow = (id: string) =>
   documents(world, vault.folders).find((row) => row._id === id);
 
-const activeCount = (folderId: string) => {
-  const rows = documents(world, vault.folderCardCounts).filter(
-    (row) => row.folderId === folderId
-  );
-  expect(rows.length).toBeLessThanOrEqual(1);
-  return rows[0]?.count ?? 0;
-};
+const activeCount = (folderId: string) =>
+  documents(world, vault.folderCards).filter(
+    (row) =>
+      row.folderId === folderId &&
+      row.isDeleted !== true &&
+      row.isArchived !== true
+  ).length;
 
 const listed = async () =>
   (await callApp(world, "folders:listFolders")).body.map(
@@ -407,7 +407,6 @@ describe("deleting a folder", () => {
       expect(cardOf(id)?.folderIds).toBeUndefined();
     }
     expect(documents(world, vault.folderCards)).toEqual([]);
-    expect(documents(world, vault.folderCardCounts)).toEqual([]);
     expect(documents(world, vault.folderRuleApplications)).toEqual([]);
     expect(queuedTasks(world)).toEqual([]);
   });

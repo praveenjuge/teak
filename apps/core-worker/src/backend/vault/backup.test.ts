@@ -227,7 +227,7 @@ describe("vault backups", () => {
     });
   });
 
-  test("a restore counts cards again, and takes a backup from before one count row", async () => {
+  test("a restore takes a backup from before the counts were counted, leaving out the dropped tables", async () => {
     const { bucket, db, first, objects, vault } = await setUp();
     const folder = doc("folders", {
       createdAt: 1,
@@ -252,7 +252,7 @@ describe("vault backups", () => {
     const { key } = await backUp(vault);
 
     // Rewrite it as a vault before migration 0006 wrote it: the counts spread
-    // over shards, and the tables since dropped.
+    // over shards, and other tables since dropped.
     const lines = new TextDecoder()
       .decode(Bun.gunzipSync(objects.get(key)?.bytes ?? new Uint8Array()))
       .split("\n")
@@ -301,16 +301,7 @@ describe("vault backups", () => {
       user_card_usage_shards: 1,
       vault_tasks: 1,
     };
-    // The backup's own count tables go, for the old ones.
-    let dropping = false;
-    const kept = lines.filter((line, index) => {
-      const value = JSON.parse(line) as { t?: string } | unknown[];
-      if (index > 0 && !Array.isArray(value)) {
-        dropping =
-          value.t === "folder_card_counts" || value.t === "user_card_usage";
-      }
-      return !dropping;
-    });
+    const kept = lines;
     const rewritten = `${[
       ...kept,
       ...old.map((value) => JSON.stringify(value)),
@@ -318,22 +309,19 @@ describe("vault backups", () => {
     ].join("\n")}\n`;
     await bucket.put(key, Bun.gzipSync(new TextEncoder().encode(rewritten)));
 
-    db.run("DELETE FROM folder_card_counts");
-    db.run("DELETE FROM user_card_usage");
     const restored = await vault.restoreFromBackup(OWNER, key);
     if ("refused" in restored) {
       throw new Error(restored.refused);
     }
     expect(restored.skippedTables.sort()).toEqual([
+      "folder_card_counts",
+      "user_card_usage",
       "user_card_usage_shards",
       "vault_tasks",
     ]);
-    expect(
-      db.query("SELECT folder_id, count FROM folder_card_counts").all()
-    ).toEqual([{ folder_id: folder._id, count: 1 }]);
-    expect(
-      db.query("SELECT active_card_count FROM user_card_usage").all()
-    ).toEqual([{ active_card_count: 2 }]);
+    expect(db.query("SELECT folder_id FROM folder_cards").all()).toEqual([
+      { folder_id: folder._id },
+    ]);
   });
 
   test("two backups in the same millisecond get their own keys", () => {

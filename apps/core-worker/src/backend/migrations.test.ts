@@ -247,50 +247,60 @@ test("the D1 rebuild of api_idempotency_keys keeps phase 8's rows", () => {
   ]);
 });
 
-describe("vault migration 0006", () => {
-  // The vault as it stood before 0006, from the SQL files themselves.
-  const before0006 = () => {
-    const db = new Database(":memory:");
-    for (const { tag } of journal("vault").entries.slice(0, 6)) {
-      const file = readFileSync(
-        join(MIGRATIONS, "vault", `${tag}.sql`),
-        "utf8"
-      );
-      for (const statement of file.split("--> statement-breakpoint")) {
-        db.run(statement);
-      }
-    }
-    return db;
-  };
-  // A row with `values`, and a zero or empty string in each other NOT NULL
-  // column.
-  const insertRow = (
-    db: Database,
-    table: string,
-    values: Record<string, string | number | null>
-  ) => {
-    const columns = db.query(`PRAGMA table_info(${table})`).all() as {
-      name: string;
-      notnull: number;
-      type: string;
-    }[];
-    const row: Record<string, string | number | null> = {};
-    for (const column of columns) {
-      if (column.name in values) {
-        row[column.name] = values[column.name] ?? null;
-      } else if (column.notnull === 1) {
-        row[column.name] = column.type === "text" ? "" : 0;
-      }
-    }
-    const names = Object.keys(row);
-    db.run(
-      `INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
-      Object.values(row)
-    );
-  };
+// A vault's statements in migration `index`, from the SQL file itself.
+const vaultStatements = (index: number) =>
+  readFileSync(
+    join(MIGRATIONS, "vault", `${journal("vault").entries[index]?.tag}.sql`),
+    "utf8"
+  ).split("--> statement-breakpoint");
 
+// The vault as it stood before migration `index`.
+const vaultBefore = (index: number) => {
+  const db = new Database(":memory:");
+  for (let at = 0; at < index; at += 1) {
+    for (const statement of vaultStatements(at)) {
+      db.run(statement);
+    }
+  }
+  return db;
+};
+
+const runVaultMigration = (db: Database, index: number) => {
+  for (const statement of vaultStatements(index)) {
+    db.run(statement);
+  }
+};
+
+// A row with `values`, and a zero or empty string in each other NOT NULL
+// column.
+const insertRow = (
+  db: Database,
+  table: string,
+  values: Record<string, string | number | null>
+) => {
+  const columns = db.query(`PRAGMA table_info(${table})`).all() as {
+    name: string;
+    notnull: number;
+    type: string;
+  }[];
+  const row: Record<string, string | number | null> = {};
+  for (const column of columns) {
+    if (column.name in values) {
+      row[column.name] = values[column.name] ?? null;
+    } else if (column.notnull === 1) {
+      row[column.name] = column.type === "text" ? "" : 0;
+    }
+  }
+  const names = Object.keys(row);
+  db.run(
+    `INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
+    Object.values(row)
+  );
+};
+
+describe("vault migration 0006", () => {
   test("leaves one count row per folder and one usage row, counted again", () => {
-    const db = before0006();
+    const db = vaultBefore(6);
     for (const [id, flags] of [
       ["c1", {}],
       ["c2", { is_archived: 1 }],
@@ -327,13 +337,7 @@ describe("vault migration 0006", () => {
     insertRow(db, "user_card_usage", { id: "u2", active_card_count: 1 });
     insertRow(db, "user_card_usage_shards", { id: "s1", active_card_count: 5 });
 
-    const file = readFileSync(
-      join(MIGRATIONS, "vault", `${journal("vault").entries[6]?.tag}.sql`),
-      "utf8"
-    );
-    for (const statement of file.split("--> statement-breakpoint")) {
-      db.run(statement);
-    }
+    runVaultMigration(db, 6);
 
     expect(
       db
@@ -350,11 +354,36 @@ describe("vault migration 0006", () => {
       db.query("SELECT id, active_card_count FROM user_card_usage").all()
     ).toEqual([{ id: "u1", active_card_count: 3 }]);
     expect(tables(db)).not.toContain("user_card_usage_shards");
-    expect(shapeOf(db, "folder_card_counts")).toEqual(
-      declaredShape(vaultSchema.folderCardCounts)
-    );
-    expect(shapeOf(db, "user_card_usage")).toEqual(
-      declaredShape(vaultSchema.userCardUsage)
-    );
+  });
+});
+
+describe("vault migration 0007", () => {
+  test("moves a setup still under way to vault_meta and drops the count tables", () => {
+    const db = vaultBefore(7);
+    insertRow(db, "vault_meta", { key: "created_at", value: "1" });
+    insertRow(db, "vault_setups", { id: "s2", started_at: 2000 });
+    insertRow(db, "vault_setups", { id: "s1", started_at: 1500 });
+
+    runVaultMigration(db, 7);
+
+    expect(
+      db.query("SELECT key, value FROM vault_meta ORDER BY key").all()
+    ).toEqual([
+      { key: "created_at", value: "1" },
+      { key: "setup_started_at", value: "1500" },
+    ]);
+    for (const table of [
+      "folder_card_counts",
+      "user_card_usage",
+      "vault_setups",
+    ]) {
+      expect(tables(db)).not.toContain(table);
+    }
+  });
+
+  test("adds no setup key to a vault whose setup finished", () => {
+    const db = vaultBefore(7);
+    runVaultMigration(db, 7);
+    expect(db.query("SELECT key FROM vault_meta").all()).toEqual([]);
   });
 });

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { callV1, session } from "../../test/readCalls";
 import {
-  doc,
   newId,
   type Scenario,
   scenario,
@@ -9,6 +8,7 @@ import {
   userDoc,
 } from "../../test/vaultScenario";
 import { testSession, writeV1 } from "../../test/writeCalls";
+import { startVaultSetup } from "../../vault/setup";
 
 // The `/v1` helpers behind Teak's app screens, as a Teak app's session
 // calls them: Trash, top sites, card links, link checks and link pastes.
@@ -43,7 +43,7 @@ describe("Vault setup", () => {
       status: "ready",
       startedAt: null,
     });
-    await world.put("vaultSetups", [doc("vaultSetups", { startedAt: 1234 })]);
+    startVaultSetup(world.stores.vault, 1234);
     expect((await read("getVaultSetup")).body).toEqual({
       status: "running",
       startedAt: 1234,

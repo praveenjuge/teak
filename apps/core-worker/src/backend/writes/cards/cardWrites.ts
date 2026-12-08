@@ -4,7 +4,7 @@ import type { WriteContext } from "../context";
 import type { Fields } from "../store";
 import { changedDerivedFields, deriveCardFields } from "./derived";
 import { CARD_CHANGE_FIELDS, onCardChanged } from "./onCardChanged";
-import { recordActiveCardCreated } from "./usage";
+import { assertCardCapacity } from "./usage";
 
 // `card/cardWrites.ts`: every write to a card that changes what it shows or
 // where it's found goes through `insertCard` or `patchCard`, which keep its
@@ -61,7 +61,7 @@ export const insertCard = (
     ...deriveCardFields(full),
   } as Fields);
   if (!card.isDeleted) {
-    recordActiveCardCreated(ctx, cardId, { hasPremium: options.hasPremium });
+    assertCardCapacity(ctx, options.hasPremium, cardId);
   }
   if (options.finish) {
     const inserted = ctx.docs.get<CardDoc>(cards, cardId) as CardDoc;

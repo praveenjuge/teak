@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import {
-  doc,
+  putActiveCards,
   type Scenario,
   scenario,
-  TEAK_USER,
   userDoc,
 } from "../test/vaultScenario";
 import { documents, searchHits, writeApp } from "../test/writeCalls";
@@ -47,11 +46,8 @@ const runs = (cardId: string) =>
     (row) => row.kind === "cardProcessing" && row.cardId === cardId
   );
 
-const usage = () => {
-  const rows = documents(world, vault.userCardUsage);
-  expect(rows.length).toBeLessThanOrEqual(1);
-  return rows[0]?.activeCardCount ?? 0;
-};
+const usage = () =>
+  documents(world, vault.cards).filter((row) => row.isDeleted !== true).length;
 
 describe("creating a card", () => {
   test("stores it with its search row, tags, counts, summary and outbox rows", async () => {
@@ -123,19 +119,13 @@ describe("creating a card", () => {
   });
 
   test("refuses a free account at its card limit and leaves nothing behind", async () => {
-    await world.put("userCardUsage", [
-      doc("userCardUsage", {
-        userId: TEAK_USER,
-        activeCardCount: FREE_TIER_LIMIT,
-        updatedAt: 1,
-      }),
-    ]);
+    await putActiveCards(world, FREE_TIER_LIMIT);
     const refused = await writeApp(world, "cards:createCard", {
       content: "one more",
     });
     expect(refused.status).toBe(400);
     expect(refused.body.code).toBe("CARD_LIMIT_REACHED");
-    expect(documents(world, vault.cards)).toEqual([]);
+    expect(documents(world, vault.cards)).toHaveLength(FREE_TIER_LIMIT);
     expect(documents(world, vault.workflowDispatches)).toEqual([]);
   });
 

@@ -37,7 +37,7 @@ import {
 import { checkLimit, type LimitResult, spendLimit } from "../rateLimits";
 import { deleteArticleTextRow, deleteLinkCheckRows } from "./cardRows";
 import { type CardPatch, patchCard } from "./cardWrites";
-import { recordActiveCardCreated, recordActiveCardRemoved } from "./usage";
+import { assertCardCapacity } from "./usage";
 
 // `card/updateCard.ts`: one card edit (`updateCardField`), several fields at
 // once (`updateCardFields`, which PATCH /v1/cards and bulk edits use), and
@@ -639,14 +639,9 @@ export const updateCardField = (
         "Account deletion is already in progress"
       );
     }
-    recordActiveCardCreated(ctx, cardId, {
-      hasPremium: ctx.account.hasPremium,
-    });
+    assertCardCapacity(ctx, ctx.account.hasPremium, cardId);
   }
   patchCard(ctx, cardId, updateData);
-  if (field === "delete") {
-    recordActiveCardRemoved(ctx, cardId);
-  }
   if (field === "archive" || field === "delete") {
     queueBackendEvent(
       ctx,

@@ -5,6 +5,7 @@ import { USER_ID } from "../../test/authKit";
 import { callApp, callV1, session } from "../../test/readCalls";
 import {
   doc,
+  putActiveCards,
   type Scenario,
   scenario,
   TEAK_USER,
@@ -107,13 +108,7 @@ describe("auth", () => {
   test("a free account at the limit can't create cards", async () => {
     const full = await scenario();
     await full.put("users", [userDoc()]);
-    await full.put("userCardUsage", [
-      doc("userCardUsage", {
-        userId: TEAK_USER,
-        activeCardCount: 200,
-        updatedAt: 1,
-      }),
-    ]);
+    await putActiveCards(full, 200);
     expect((await callApp(full, "auth:getCardCreationStatus")).body).toEqual({
       hasPremium: false,
       canCreateCard: false,

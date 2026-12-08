@@ -13,7 +13,7 @@ import {
   value,
   write,
 } from "../../test/importsKit";
-import { doc, TEAK_USER } from "../../test/vaultScenario";
+import { putActiveCards, TEAK_USER } from "../../test/vaultScenario";
 import * as vault from "../../vault/schema";
 import { completeRun } from "../dispatch";
 import { importUserKeyPrefix } from "./constants";
@@ -139,13 +139,7 @@ describe("the Workflow's vault calls", () => {
 
   test("a batch stops at the free plan's limit and reports it", async () => {
     const jobId = await stagedJob();
-    await kit.world.put("userCardUsage", [
-      doc("userCardUsage", {
-        userId: TEAK_USER,
-        activeCardCount: FREE_TIER_LIMIT,
-        updatedAt: 1,
-      }),
-    ]);
+    await putActiveCards(kit.world, FREE_TIER_LIMIT);
     const result = value(
       await call("createImportBatch", {
         jobId,
@@ -177,7 +171,7 @@ describe("the Workflow's vault calls", () => {
           (row.params as { event: string }).event === "card_limit_reached"
       )
     ).toBe(true);
-    expect(cards()).toEqual([]);
+    expect(cards()).toHaveLength(FREE_TIER_LIMIT);
   });
 
   test("finishJob ends the job and clears its upload", async () => {

@@ -1,6 +1,5 @@
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
-import { asc } from "drizzle-orm";
-import { vaultSetups } from "../../vault/schema";
+import { vaultSetupStartedAt } from "../../vault/setup";
 import type { ReadContext } from "../context";
 import {
   type ExportSummary,
@@ -21,15 +20,6 @@ import {
 
 const failure = (message: string) =>
   v1Json(500, { code: "INTERNAL_ERROR", error: message });
-
-/** Whether the account's sample cards are still being set up. */
-const vaultSetupStartedAt = (ctx: ReadContext): number | null =>
-  ctx.vault
-    .select({ startedAt: vaultSetups.startedAt })
-    .from(vaultSetups)
-    .orderBy(asc(vaultSetups.creationTime), asc(vaultSetups.id))
-    .limit(1)
-    .get()?.startedAt ?? null;
 
 /** `profileForUser` with usage. */
 const profileFor = async (ctx: ReadContext, teakUserId: string) => {
@@ -52,7 +42,7 @@ const profileFor = async (ctx: ReadContext, teakUserId: string) => {
     canCreateCard: allowance.canCreateCard,
     plan: allowance.hasPremium ? ("pro" as const) : ("free" as const),
     locale: readAccountLocale(ctx),
-    setupStartedAt: vaultSetupStartedAt(ctx),
+    setupStartedAt: vaultSetupStartedAt(ctx.vault),
   };
 };
 

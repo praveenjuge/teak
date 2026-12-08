@@ -1,6 +1,6 @@
 import type { SignupMethod, SignupPlatform } from "@teak/shared/analytics";
 import type { NewAccount } from "../../auth/bootstrap";
-import { vaultSetups } from "../../vault/schema";
+import { startVaultSetup } from "../../vault/setup";
 import type { WriteContext } from "../context";
 import { insertDispatch, queueBackendEvent } from "../outbox";
 
@@ -29,10 +29,7 @@ const isInternalAccount = (ctx: WriteContext, email: string) => {
 };
 
 export const setUpNewAccount = (ctx: WriteContext, account: NewAccount) => {
-  ctx.docs.insert(vaultSetups, {
-    userId: account.teakUserId,
-    startedAt: ctx.now,
-  });
+  startVaultSetup(ctx.vault, ctx.now);
   const platform = (account.platform ?? "unknown") as SignupPlatform;
   const method = account.method as SignupMethod | undefined;
   queueBackendEvent(

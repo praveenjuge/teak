@@ -30,6 +30,7 @@ import {
   rateLimits,
   vaultMeta,
 } from "../../vault/schema";
+import { claimVaultSetup } from "../../vault/setup";
 import { workosRequest, workosUserPath } from "../../workos/api";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { appError, refuse, type WriteContext } from "../context";
@@ -369,6 +370,7 @@ const accountData = async (deps: DeletionDeps) => {
     for (const table of VAULT_DATA_TABLES) {
       ctx.vault.run(sql`DELETE FROM ${table}`);
     }
+    claimVaultSetup(ctx.vault);
   });
   const { global, teakUserId } = deps;
   const objects = await global

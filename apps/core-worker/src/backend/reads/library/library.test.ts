@@ -110,13 +110,6 @@ beforeAll(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
   await world.put("folders", [reading, archive, smart, leaving]);
-  await world.put("folderCardCounts", [
-    doc("folderCardCounts", {
-      folderId: reading._id,
-      userId: TEAK_USER,
-      count: 3,
-    }),
-  ]);
   await world.put("cards", [citrus, linked, archived, trashed, theirs]);
   await world.put("highlights", [
     highlight({ quote: "later", start: 50, end: 60, createdAt: 1 }),
