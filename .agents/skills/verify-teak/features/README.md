@@ -13,51 +13,27 @@ Read this index, then follow the matching feature file. Launch, doctor, evidence
 - Single-key shortcuts fire only with focus outside a text field: press `Escape` first.
 - Hover-only card buttons ("Favorite", "More actions", "Select", "Open link") need a `hover`, or `right_click` for the same menu.
 - Markers must not be color, style, time or command words ("orange", "minimal", "today", "fav").
-- API, CLI and MCP steps run from the repo root with the `scripts/api-key.ts` key ([api-cli-mcp](./api-cli-mcp.md)).
+- API, CLI and MCP steps run from the repo root with the `scripts/api-key.ts` key ([API, CLI and MCP](./api-cli-mcp.md)).
 - Seeding a pack: the backend seeds an account that has signed in once: `curl -sS -X POST "$(jq -r .urls.apiOrigin .agents/.state/stack.json)/internal/dev/seed" -H 'Authorization: Bearer teak-local-admin-token-0001' -H 'content-type: application/json' -d '{"workosUserId":"<id>","pack":"<pack>"}'`. The dev account's `<id>` is `jq -r .userId .agents/.state/local-dev-account.json`; an E2E account's is its emulator user's `id`. The backend has four packs: `sample`, `ordering` (add `"page"` 0–4), `reader-mix` and `dead-links` (add `"origin"`). No seed makes the other packs recipes name: make the cards by hand or report the step unreachable.
 - Undo every change you make to a seeded card.
 
 ## Feature entry contract
 
-An H1, one paragraph, then exactly four H2s in order: `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, `Gotchas`. `scripts/repo/verify-feature-map.test.ts` checks it and that the list below names every file by its H1.
+Each file is one area: an H1, one paragraph, then exactly four H2s in order: `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, `Gotchas`. Inside each H2, an H3 per feature (the docs file has one feature and none). A step an end-to-end spec already proves isn't written out: the feature's **Proved by** line names the spec and the steps it covers, so run the spec instead. Write out only what no spec drives. `scripts/repo/verify-feature-map.test.ts` checks the shape and that the list below names every file by its H1.
 
 ## Features
 
-- [Sign in and sign out](./sign-in.md) covers sign-in, sign-out and first paint.
-- [Capture](./capture.md) covers the composer, Focus, the "New" menu, uploads and recording.
-- [Find](./find.md) covers search, qualifiers, views, tags, folders and the palette.
-- [Card actions](./card-actions.md) covers the card dialog, favorites, archive, Trash and bulk actions.
-- [Card tiles in the grid](./card-tiles.md) covers how each card type looks and behaves in the grid.
-- [Palette colors](./palette-colors.md) covers editing a palette's colors.
-- [Settings](./settings.md) covers the Settings pages, devices, API keys and plan.
-- [API, CLI and MCP](./api-cli-mcp.md) covers the REST API, CLI and MCP server.
-- [App API](./app-api.md) covers `POST /app/<module>/<name>` with an AuthKit session.
-- [Teak in Claude](./claude-connector.md) covers the card view, the Claude plugin and the reviewer seed.
-- [Link transcripts and video facts](./link-transcripts.md) covers Vimeo and podcast transcripts and YouTube facts.
-- [Card links](./card-links.md) covers `[[` links and backlinks.
-- [Pinned cards](./pinning.md) covers the "Pinned" row and `is:pinned`.
-- [Search operators](./search-operators.md) covers `-`, `OR` and parentheses in search.
-- [Tables in notes](./note-tables.md) covers tables in notes and native checklists.
-- [Backend](./backend.md) covers the Core Worker's backend: health, sessions, background work, crons and backups.
-- [Card processing](./card-processing.md) covers background work after a save, via Local Explorer.
-- [Self-hosting](./self-hosting.md) covers `bun run deploy:self-host`, telemetry and `BILLING_DISABLED`.
-- [Save by email](./save-by-email.md) covers mail becoming cards.
-- [Language](./language.md) covers switching language and the `en-XA` pseudo-locale.
-- [Opening links](./open-links.md) covers `/open/<cardId>` and archived copies.
-- [Import](./import.md) covers every import source and the failed-rows report.
-- [Export](./export.md) covers exports and the weekly limit.
-- [Saved copies of pages](./page-archive.md) covers a link's saved copy.
-- [Reader view](./reader.md) covers the Preview · Read toggle and articles.
-- [Highlights](./highlights.md) covers highlights in Read and the API.
-- [Errors and resilience](./errors.md) covers failed reads, saves, media and sign-outs.
-- [Folder rules](./folder-rules.md) covers a folder's tag and auto-file rules.
+- [Account, settings and the app shell](./account.md) covers sign-in and sign-out, Settings, language, the installed web app, and errors and resilience.
+- [Capture and notes](./capture.md) covers the composer, uploads and recording, palette colors, tables in notes and `[[` card links.
+- [Library](./library.md) covers search and its operators, views, tags, folders and folder rules, pinned cards, card tiles and card actions.
+- [Links and reading](./links.md) covers `/open/<cardId>`, saved copies of pages, the reader, highlights, and transcripts and video facts.
+- [Import and export](./import-export.md) covers every import source, the failed-rows report, exports and the weekly limit.
+- [API, CLI and MCP](./api-cli-mcp.md) covers the REST API, CLI, MCP server, Teak in Claude and the app API.
+- [Backend and background work](./backend.md) covers health, sessions, card processing, crons, backups, Save by email and self-hosting.
 - [Docs site](./docs.md) covers the docs site and its `.md` mirrors.
-- [Apple app (iPhone, iPad, Mac)](./apple.md) covers the iPhone, iPad and Mac app on the E2E stack.
-- [Android app](./android.md) covers the Android app on emulators against the E2E stack.
-- [Browser extension](./extension.md) covers the browser extension in Chromium.
-- [Installed web app](./web-install.md) covers installing and the share target.
-- [Raycast](./raycast.md) covers the commands, card actions and AI tools.
+- [Apple and Android apps](./native-apps.md) covers the iPhone, iPad, Mac and Android apps on the E2E stack.
+- [Browser extension and Raycast](./extensions.md) covers the browser extension in Chromium and the Raycast commands, card actions and AI tools.
 
 ## Not mapped yet
 
-The extension's popup, context menu and inline buttons (their language follows the account, see [Language](./language.md)), and billing ("Upgrade to Pro" with Polar's sandbox). The Apple and Android apps need a Mac with Xcode or the Android SDK; cloud sessions have neither.
+The extension's popup, context menu and inline buttons (their language follows the account, see [Language](./account.md#language)), and billing ("Upgrade to Pro" with Polar's sandbox). The Apple and Android apps need a Mac with Xcode or the Android SDK; cloud sessions have neither.

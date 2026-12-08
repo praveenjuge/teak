@@ -20,6 +20,8 @@ teakvault.com's docs, built from `apps/docs/content` with Blume. Every page has 
 
 ## Driving it with e2e MCP and curl
 
+**Proved by** `bunx e2e run src/docs/crawl.e2e.ts src/docs/pages.e2e.ts src/docs/meta.e2e.ts` from `packages/tests` (Links).
+
 Precondition: the docs dev server answers `200` at `/docs`.
 
 - **Sidebar.** `<docsOrigin>/docs/architecture`: "Welcome to Teak", "Features", "Support", then "Apps" (Mac, iPhone and iPad, Android, Browser Extensions, Raycast, CLI), "Data" (Import, Export), "Developers" (API, API Quickstart, TypeScript SDK, MCP, WebMCP, AI Agents), "Open Source" (Development, Architecture, Testing, Adding a Feature, Translating, Self-Hosting), "Legal", each with an icon; the current page highlighted, breadcrumb names the group, headings keep full titles ("Mac App", "Command Line").
@@ -30,7 +32,6 @@ Precondition: the docs dev server answers `200` at `/docs`.
 - **Blog.** `<docsOrigin>/blog`: heading "Blog", **Subscribe with RSS** → `/blog/rss.xml`, cards (cover, "October 27, 2026", title, description) newest first. A post: cover, "<date> · Praveen Juge" above the title, no sidebar or previous/next, two **Related pages**. `curl -s <docsOrigin>/blog/rss.xml` (build or preview) lists posts. 390px: one column. Footers (not the header) link **Blog**.
 - **Hosting.** After a deploy: `curl -sI https://teakvault.com/docs/api` 200 with `strict-transport-security`, `x-frame-options: DENY`, `access-control-allow-origin: *` once each; `/docs/api/` 307 to `/docs/api`; `https://www.teakvault.com/pricing` 308 to the apex; `/docs/skills` 301 to `/docs/ai-agents`; `/reference/operations/deletecard` 301 to `/reference/operations/delete-card` (`apps/docs/lib/referenceRedirects.ts`). `bun run build` writes `dist/_headers` (`apps/docs/scripts/security-headers.ts`) and `dist/_redirects`. `curl -s https://teakvault.com/robots.txt` matches `apps/docs/public/robots.txt` (`Disallow` for `/api/v1/`, `/mcp`, `/v1`, `/*public/fonts/`; the daily `e2e:docs` probe checks them).
 - **Markdown negotiation.** Build (dev server stopped), then `bun x wrangler dev --local` in `apps/docs`. `curl -si -H 'Accept: text/markdown' <origin>/docs/testing`: 200, `content-type: text/markdown`, `vary: accept`, site headers; `/no-such-page` 404 with Markdown; `/pricing` 406, but 200 HTML for `Accept: text/markdown, text/html;q=0.9`. Without the header: HTML with `vary: accept`. `bun test lib` covers it.
-- **Links.** `bun run --cwd apps/docs typecheck` (validate) and `bun run --cwd apps/docs build` (audit) pass.
 
 ## Gotchas
 
@@ -39,4 +40,4 @@ Precondition: the docs dev server answers `200` at `/docs`.
 - The dev server doesn't serve `llms.txt` or `llms-full.txt`; use a build (`apps/docs/dist`) or preview.
 - Group folders like `(open-source)` add no URL segment; renaming a file changes its URL, so add a redirect in `blume.config.ts`.
 - `bun run dev` answers `Accept: text/markdown` itself, `blume preview` returns HTML, and neither runs `worker.ts`: check 404 and 406 against `wrangler dev`.
-- `/api` and `/mcp` on the docs dev server proxy to `TEAK_DEV_API_URL` (the Core Worker's `/api`; [api-cli-mcp](./api-cli-mcp.md)).
+- `/api` and `/mcp` on the docs dev server proxy to `TEAK_DEV_API_URL` (the Core Worker's `/api`; [api-cli-mcp](./api-cli-mcp.md#api-cli-and-mcp)).

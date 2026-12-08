@@ -49,7 +49,7 @@ Email Routing on `in.teakvault.com` has a literal `save@` rule with action **Sen
 
 ## Traces
 
-Read them in the dashboard under Observability > Traces. Search by card ID; the Workflow instance ID (`card-<cardId>-<rev>`) is only on the Logs tab. Query strings are `REDACTED`. On the local stack, Local Explorer shows each run's steps (`.agents/skills/verify-teak/features/card-processing.md`).
+Read them in the dashboard under Observability > Traces. Search by card ID; the Workflow instance ID (`card-<cardId>-<rev>`) is only on the Logs tab. Query strings are `REDACTED`. On the local stack, Local Explorer shows each run's steps (`.agents/skills/verify-teak/features/backend.md`).
 
 ## Rollback
 

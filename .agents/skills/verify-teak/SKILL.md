@@ -36,7 +36,7 @@ Read-only: the stack is alive, anonymous `/` redirects to sign-in, the backend a
 **Web:** the `e2e` MCP server; `open_session` with `config: "packages/tests/e2e.config.ts"`. In a cloud session it attaches to a Chromium with a DevTools port, so a script can drive file choosers ("Cloud sessions in detail" in `development.mdx`).
 
 - `observe` lists nodes by role and accessible name (ids last until the next observation); act with `tap`, `type`, `press`, `right_click`, `hover`, `select`, `upload`, `navigate`. Never use coordinates unless a file says the control has no node.
-- `locate` prints a spec line for a test in `packages/tests`. Sessions start signed out ([sign-in](features/sign-in.md)).
+- `locate` prints a spec line for a test in `packages/tests`. Sessions start signed out ([sign-in](features/account.md#sign-in-and-sign-out)).
 
 **API, CLI and MCP:** the helper keeps the key in `.agents/.state/verify/api-key.json` and prints only a masked prefix:
 
@@ -47,7 +47,7 @@ bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # in cleanup
 bun .agents/skills/verify-teak/scripts/api-key.ts session  # a 15-minute AuthKit session token, for the app API
 ```
 
-The backend serves `/v1/...` and `/mcp` at `urls.apiOrigin` (the Core Worker's `/api`); run the CLI from this checkout ([api-cli-mcp](features/api-cli-mcp.md)). Never copy a key off the screen.
+The backend serves `/v1/...` and `/mcp` at `urls.apiOrigin` (the Core Worker's `/api`); run the CLI from this checkout ([API, CLI and MCP](features/api-cli-mcp.md)). Never copy a key off the screen.
 
 **Data:** mark everything a run creates with `verify-<run-id>` (e.g. `verify-20261018-0427`) so cleanup finds exactly this run's data. Change seeded cards only through a recipe that restores them.
 
@@ -70,7 +70,7 @@ PR media show only the seeded account and seeded or marked cards ("Pull requests
 
 ## Cleanup
 
-1. Permanently delete the run's cards (Trash, then "Delete forever" ([card-actions](features/card-actions.md)), or `DELETE /v1/cards/<id>` then `?permanent=true`). Revoke every key: `bun .agents/skills/verify-teak/scripts/api-key.ts revoke`, plus any made in Settings ([settings](features/settings.md)).
+1. Permanently delete the run's cards (Trash, then "Delete forever" ([card actions](features/library.md#card-actions)), or `DELETE /v1/cards/<id>` then `?permanent=true`). Revoke every key: `bun .agents/skills/verify-teak/scripts/api-key.ts revoke`, plus any made in Settings ([Settings](features/account.md#settings)).
 2. Undo seeded-card changes; `close_session` every `e2e` session.
 3. Stop the stack only if this run started it (`bun run dev --stop`); never kill processes by name.
 

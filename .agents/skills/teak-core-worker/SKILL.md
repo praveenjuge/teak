@@ -20,6 +20,6 @@ Read "Rules every change keeps" and "Core Worker (`apps/core-worker`)" (with its
 
 1. In `apps/core-worker`: `bun test <file>`, then `bun run test`, `bun run typecheck` and `bun run cf-typegen:check`.
 2. Engine-dependent behavior (retries, errors crossing a step, completion reports) gets a case in `src/workflows/cardProcessing/engine.test.ts`.
-3. For user-visible behavior, follow `.agents/skills/verify-teak/features/card-processing.md` on the local stack.
+3. For user-visible behavior, follow `.agents/skills/verify-teak/features/backend.md` on the local stack.
 
 Report changes, commands with results, and what you couldn't reach (Containers without Docker, remote bindings without a Cloudflare token).

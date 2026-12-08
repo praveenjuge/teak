@@ -1,8 +1,12 @@
 # API, CLI and MCP
 
-People and agents use Teak without the web app through the public REST API, the `teak` CLI and the MCP server, all authenticated with an API key. A card created through any of them shows up everywhere else.
+Every programmatic surface: the REST API, the CLI, the MCP server and Teak in Claude, plus the old app API kept for older store builds. Features: [API, CLI and MCP](#api-cli-and-mcp), [App API](#app-api), [Teak in Claude](#teak-in-claude).
 
 ## Sub-features
+
+### API, CLI and MCP
+
+People and agents use Teak without the web app through the public REST API, the `teak` CLI and the MCP server, all authenticated with an API key. A card created through any of them shows up everywhere else.
 
 Each id's expected results are in the steps named here.
 
@@ -12,14 +16,52 @@ Each id's expected results are in the steps named here.
 - `mcp-tools`, `mcp-validation` (**MCP**, **MCP notifications**, **MCP validation**): `content` is a one-line summary ("1 card") then JSON equal to `structuredContent`; list and search return `content` regardless of `include`.
 - `cli-cards`, `cli-changes`, `cli-empty`, `cli-reliability`, `cli-design`, `cli-guidelines` (**CLI**, **CLI changes**, **CLI empty listing**, **CLI reliability**, **CLI design**, **CLI guidelines**; the [CLI guidelines](https://vercel.com/design/cli)). `AI_AGENT`, `CI` and `CLAUDECODE` never prompt; `--all` stops at 10,000; `todo` undoes `done`; the update notice shows only at a terminal (`TEAK_NO_UPDATE_CHECK=1` off).
 
+### App API
+
+The web, Apple and Android apps call every backend function they use over plain HTTP with their AuthKit session: `POST /app/<module>/<name>` with the function's arguments as the JSON body, answered by the Core Worker's backend in the wire format of `packages/shared/wireValue.ts`. Requests arrive at `/api/app/...` on the API host.
+
+- `app-api-parity` (**Parity**): every function in `packages/shared/appApiContract.ts`, with the arguments and result `packages/shared/appFunctions.ts` gives it.
+- `app-api-writes` (**Write**), `app-api-signed-out` (**Signed out**), `app-api-edge` (**Edge proxy**: a bearer skips edge rate limits).
+- `app-api-errors` (**Errors**; also a bad cursor 400 `INVALID_CURSOR`, a `RATE_LIMITED` error 429 with `Retry-After`).
+- `app-api-clients-through-edge`: the web app (browser and server-side loads) and native release builds call only `https://teakvault.com/api` (`VITE_PUBLIC_API_URL`, `TEAK_APP_API_URL`, `APP_API_URL`), the CSP allows it. Locally the web app calls the Core Worker's `/api` (`VITE_PUBLIC_API_URL` = `urls.apiOrigin`) and native E2E launches the Core Worker (`http://localhost:<coreWorker port>/api`). Native Debug builds take theirs from the same build settings.
+
+### Teak in Claude
+
+Claude connects to Teak's MCP server through the connector directory or a custom connector; Claude Code can also install Teak's plugin (a Teak skill plus `/teak:save`, `/teak:search`, `/teak:recent`). MCP Apps clients render the cards as Teak cards, not JSON.
+
+- `mcp-app-resource`: `resources/list` has one resource, `ui://teak/cards.html` (`text/html;profile=mcp-app`). `resources/read` returns its HTML with `_meta.ui`: `csp.resourceDomains` only the deployment's files origin (`https://files.teakvault.com` in production, the local Core Worker on a stack), `connectDomains` empty, `prefersBorder: true`, and `domain` the first 32 hex characters of the MCP URL's SHA-256 plus `.claudemcpcontent.com`. Any other `uri`: `-32602` (invalid params), naming the `uri`.
+- `mcp-app-tools` (**Tools**): exactly `teak_v1_search_cards`, `teak_v1_list_cards`, `teak_v1_list_favorite_cards`, `teak_v1_get_card`, `teak_v1_create_card` carry `_meta.ui.resourceUri` (and `ui/resourceUri`).
+- `mcp-app-views`: "Results for “<q>”" with a count, "Favorites", "Recent cards", one card (image, summary, notes, tags, "Open in Teak", "Visit source"), and "Saved to Teak" (or "Already in Teak, moved to the top"). Notes and quotes show plain text without a repeated title; palettes their colors; untitled cards their type or site. A click or "Open in Teak" sends `ui/open-link` with the card's `appUrl`.
+- `mcp-app-host`: follows the host's theme and language (the eight; `pt-PT` → Portuguese (Brazil), `zh-CN` → Simplified Chinese, others → English) and reports its height.
+- `claude-plugin` (**Plugin**), `demo-seed` (**Seed**: `scripts/seed/seed-demo-account.ts` adds ~45 cards, six images, three folders, a smart folder and favorites).
+
 ## How to get to it (user POV)
+
+### API, CLI and MCP
 
 - REST: `<apiOrigin>/v1/...` (`urls.apiOrigin` from `bun run dev --status`) with `Authorization: Bearer <key>`; production `https://teakvault.com/api/...`; OpenAPI at `/openapi.json`.
 - CLI: `bun apps/cli/src/index.ts …` with `TEAK_API_KEY` and `TEAK_API_URL`.
 - MCP: `POST <apiOrigin>/mcp`, JSON-RPC, same key.
-- Keys: Settings → Integrations → API keys ([settings](./settings.md)) or `scripts/api-key.ts`.
+- Keys: Settings → Integrations → API keys ([settings](./account.md#settings)) or `scripts/api-key.ts`.
 
-## Driving it with curl, the CLI and scripts/api-key.ts
+### App API
+
+- The web app calls it for everything, including server-side first renders (`apps/web/src/lib/pageQueries.ts`, over the web Worker's `CORE_WORKER` service binding) and the sign-up check; [apple](./native-apps.md#apple-app-iphone-ipad-mac) too. Android calls `/v1` instead ([android](./native-apps.md#android-app), `android-v1`).
+- Directly: `$SITE/app/<module>/<name>` (`urls.apiOrigin`). Through the edge: `https://teakvault.com/api/app/...`, locally `http://localhost:<coreWorker port>/api/app/...`.
+
+### Teak in Claude
+
+- Claude: Settings → Connectors → Teak (or a custom connector with the MCP URL). A cloud session can't drive Claude; use `scripts/mcp-app-host.ts`.
+- Claude Code: `/plugin marketplace add praveenjuge/teak`, `/plugin install teak@teak`, `/teak:search <words>`.
+- MCP: `POST <apiOrigin>/mcp` with an API key ([api-cli-mcp](./api-cli-mcp.md#api-cli-and-mcp)).
+
+## Driving it with e2e MCP, the e2e runner, curl and the CLI
+
+### API, CLI and MCP
+
+**Proved by** `bunx e2e run src/journey/03-api.e2e.ts src/journey/04-cli.e2e.ts src/journey/05-mcp.e2e.ts src/journey/06-security.e2e.ts src/journey/14-organize.e2e.ts src/journey/19-api-edge.e2e.ts` from `packages/tests` (REST create, REST search, REST delete, CLI, MCP).
+
+*Driving it with curl, the CLI and scripts/api-key.ts.*
 
 Preconditions: the dev stack runs; then
 
@@ -34,8 +76,6 @@ Save each step's output to `$E/<step>.txt`. Below, `A=(-H "Authorization: Bearer
 
 Steps:
 
-- **REST create.** `curl -sS "${A[@]}" $SITE/v1/cards -d '{"content":"verify-<run-id> api note","cardType":"text"}'`: 200 `{"status":"created","cardId":…}`.
-- **REST search.** `curl -sS "${A[@]}" "$SITE/v1/cards?q=verify-<run-id>&mode=keyword&include=content"` lists it with content (none without `include=content`).
 - **REST saved order.** `sort=newest`/`oldest` follow `savedAt`. With the `ordering-saved` pack, which no seed makes ([README](./README.md), "Seeding a pack"; make the cards by hand or report it unreachable): `?tag=scenario-ordering-saved&include=content` lists `…/resaved#…` first (last with `&sort=oldest`); `createdAfter=<ms a week ago>` lists it and `…/two-days`; `limit=1` paging lists each once.
 - **REST bulk.** `POST $SITE/v1/cards/bulk` `{"operation":"create","items":[{"content":"verify-<run-id> bulk note","cardType":"text","tags":["  ux ","ux",""]}]}`: `summary.succeeded` 1; `GET` shows `"tags":["ux"]`. An `update` item `{"cardId":…,"tags":["  design ","design",""]}` leaves `["design"]`. CLI `cards bulk create` (stdin) and MCP `teak_v1_bulk_cards` share the route.
 - **REST tag limits.** Create with 101 tags (`jq -nc '[range(101)|"t\(.)"]'`): 400 `{"code":"INVALID_INPUT","error":"A card can have at most 100 tags"}`; a 65-character tag: "Each tag must be at most 64 characters". 100 tags and a 64-character tag: 200. `["  Design ","design","DESIGN","","  ","ux"]` saves `["Design","ux"]`. `PATCH` gives the same 400s; a bulk item with 101 tags fails alone (`results[0].code` `INVALID_INPUT`).
@@ -63,14 +103,6 @@ Steps:
 - **Uploads from each client.** Key as in Folder rules. `POST $SITE/v1/uploads` `{"fileName":"verify-<run-id>.pdf","fileSize":<bytes>,"mimeType":"application/pdf"}`, `PUT` a PDF to `uploadUrl` with its `headers`, `POST $SITE/v1/cards` with `fileKey`, `fileName`, `fileSize`, `mimeType`: 200 `status: "created"`. A second upload through MCP `teak_v1_create_card` (`connectMcp` from `packages/tests/src/helpers/mcp.ts`): "Card created", no `isError`.
 - **REST transcript.** `GET $SITE/v1/cards?type=audio`: "Brand refresh voice memo.m4a" has no `aiTranscript` (even with `include=content`) but has it with `include=processing`; `GET /v1/cards/<id>` has "Quick note for the studio brand refresh…". `?q=crowded&mode=keyword` lists only it.
 - **REST limit.** `curl -sS $SITE/openapi.json | jq '.paths["/v1/cards"].get.parameters[] | select(.name=="limit")'`: `"maximum":100,"minimum":1`. With over 100 cards, `limit=1000`: 100 items, `pageInfo.hasMore` true. `limit=0`, `limit=`, `limit=abc`, `limit=2.5`, and `/v1/cards/changes?since=0&limit=0`: 400 "Query parameter `limit` must be a whole number from 1 to 100". `type=bogus`: "Query parameter `type` must be one of: text, link, …"; `hue=beige`: "Query parameter `hue` is not one Teak knows. Use one of: red, …"; `style=glossy` 400; `hue=violet` (an alias) works; `similarTo=<id> design` 400; a `sort=relevance` cursor on a plain listing: 400 "Query parameter `cursor` is invalid".
-- **REST delete.** `DELETE $SITE/v1/cards/<id>`: 204; `GET` 404 and `?trashed=true` lists it. `?permanent=true`: 204.
-- **CLI.** `$T --json auth status`: `{"status":"ok",…}`. `--json cards create "verify-<run-id> cli note"` prints a `cardId`; `cards search "verify-<run-id>" --mode keyword` lists it; `cards delete <id>`: `"permanent": false`; `--permanent --yes`: `"permanent": true`.
-- **MCP.** `H=(-H "Authorization: Bearer $TEAK_API_KEY" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream")`:
-  - `curl -sS "${H[@]}" $SITE/mcp -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"verify-teak","version":"1"}}}'`: `serverInfo.name` "teak", `title` "Teak", `capabilities` `{"tools":{},"resources":{}}`, non-empty `instructions`. Card view resources: [claude-connector](./claude-connector.md).
-  - `tools/list`: 47 tools (45 `teak_v1_*`, `search`, `fetch`); `teak_v1_search_cards` declares `limit` `"maximum":100`.
-  - `teak_v1_search_cards` `{"q":"crowded","mode":"keyword"}`: the audio card, no `aiTranscript`; `{"limit":1000}`: `isError`, "INVALID_INPUT: `limit` must be 100 or less".
-  - `teak_v1_create_card` `{"content":"verify-<run-id> mcp note"}`: `structuredContent.cardId`. Searching it reads "Fetched 1 card"; `teak_v1_list_cards` "Fetched <n> cards"; after the delete, `teak_v1_get_card_changes` from before the create reads "… and 1 deleted ID".
-  - `teak_v1_delete_card` `{"cardId":…,"confirm":true}`: `{"status":"trashed"}`.
 - **REST bulk fields and AI tags.** Bulk `create` with notes `"  a note  "` and `"   "` reads back `"a note"` and `null`. Bulk `update` `{"cardId":…,"metadataTitle":"x"}`: `"Unknown field \`metadataTitle\`"`; `{"cardId":…}`: "Each update item must include content, url, notes or tags". `PATCH` `{"removeAiTags":["SOURDOUGH"]}` removes an AI tag in any case; a missing one returns 200 with `updatedAt` unchanged.
 - **MCP notifications.** `curl -sS -i "${H[@]}" $SITE/mcp -d '[{"jsonrpc":"2.0","method":"notifications/initialized"}]'`: `202`, empty; with a `ping` too: `200` with only the ping's reply.
 - **MCP validation.** `teak_v1_search_cards` `{"query":"x"}`: "INVALID_INPUT: Unknown argument `query`; this tool takes `q`"; `teak_v1_get_card` `{}`: "INVALID_INPUT: `cardId` is required"; `teak_v1_set_card_archived` `{"cardId":"abc","isArchived":"yes"}`: "`isArchived` must be true or false"; `{"limit":500}`: "`limit` must be 100 or less"; `teak_v1_create_folder` `{"name":""}`: exactly "INVALID_INPUT: `name`: Name the folder"; `teak_v1_rename_tag` `{"from":"a","to":""}`: "INVALID_INPUT: `to`: Name the tag"; `{"name":"x","kind":"smart"}`: "A smart folder needs a `query`"; `teak_v1_create_card` `{}`: exactly "INVALID_INPUT: Send `content`, `url` or `fileKey`"; `{"fileKey":"f/1"}`: "`fileName` is required with `fileKey`; `mimeType` is required with `fileKey`"; `teak_v1_update_card` `{"cardId":"<id>"}`: "Send at least one of `content`, `url`, …", no name said twice; `{"cardId":".."}`: "must be an id from Teak"; `{"cardId":"changes"}`: `NOT_FOUND: Card not found`. `{"jsonrpc":"2.0","method":"ping"}`: `202`; `{"jsonrpc":"2.0","id":9,"method":"notifications/initialized"}`: `-32601`; `{"jsonrpc":"2.0","id":true,"method":"ping"}`: `-32600`, `id: null`.
@@ -97,9 +129,47 @@ Steps:
   - `script -qc "$T ls --tag $M" /dev/null` starts `ID  Type  Content  Tags  Age`; piped, no header. `script -qc "$T tags" /dev/null` right-aligns counts (piped `name<TAB>count`), also after `$T add "$M wide" --tags "デザイン,🎨art"`. `script -qc "$T cards get <audio-id>" /dev/null`: one blank line between `open:` and `Transcript:`; an image card ends at `open:`.
 - **Unauthenticated.** `POST $SITE/mcp` and `GET $SITE/v1/me` without a key: 401.
 - **Key state.** `bun .agents/skills/verify-teak/scripts/api-key.ts check`: 200 (401 once revoked).
-- **Cleanup.** Find the marker on the web too ([find](./find.md)), then permanently delete the run's cards and `bun .agents/skills/verify-teak/scripts/api-key.ts revoke`.
+- **Cleanup.** Find the marker on the web too ([find](./library.md#find)), then permanently delete the run's cards and `bun .agents/skills/verify-teak/scripts/api-key.ts revoke`.
+
+### App API
+
+**Proved by** `bunx e2e run src/journey/18-teak-api.e2e.ts` from `packages/tests` (Write, Signed out, Errors).
+
+*Driving it with curl and scripts/api-key.ts.*
+
+Preconditions: the stack is up and the doctor passes. Get a 15-minute session token (rerun when calls turn signed out):
+
+```bash
+bun .agents/skills/verify-teak/scripts/api-key.ts session
+export TOKEN="$(jq -r .accessToken .agents/.state/verify/session.json)"
+export SITE="$(jq -r .apiUrl .agents/.state/verify/session.json)"
+E=.agents/.state/verify/<run-id> && mkdir -p "$E"
+app() { curl -sS -w '  [%{http_code}]\n' -X POST "$SITE/app/$1" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "${2:-{\}}"; }
+```
+
+Steps (save each to `$E/app-<step>.txt`):
+
+- **Parity.** `app auth/getCurrentUser`, `app cards/trashCount`, `app folders/listFolders`, `app cards/searchCardsPaginated '{"paginationOpts":{"cursor":null,"numItems":5}}'`: 200 with the account's data (its email, the "Start here" folder).
+- **Edge proxy.** Repeat **Parity** with `SITE=http://localhost:<coreWorker port>/api` (`ports.coreWorker`): same bodies; never 429 with a bearer.
+- **Clients through the edge.** Sign in to the web app: the network log (`read_network_requests`) shows every `/v1/...` and `/app/...` call on `urls.apiOrigin` (cards go through `/v1`, file uploads through `/app/cards/...`); the CSP's `connect-src` lists it. `grep -E "POST /api/app/" .agents/.state/stack.log` shows them, server renders and native E2E launches ([android](./native-apps.md#android-app), [apple](./native-apps.md#apple-app-iphone-ipad-mac)) included. Release: `BuildConfig.APP_API_URL` and `TeakAppAPIURL` in `Info.plist` are `https://teakvault.com/api`.
+
+### Teak in Claude
+
+**Proved by** `bunx e2e run src/journey/05-mcp.e2e.ts src/journey/20-raycast-claude.e2e.ts` from `packages/tests`.
+
+*Driving it with curl, scripts/mcp-app-host.ts and the claude CLI.*
+
+Mint a key (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`); `SITE`, `H` and `E` as in [api-cli-mcp](./api-cli-mcp.md#api-cli-and-mcp).
+
+- **Resource.** `curl -sS "${H[@]}" $SITE/mcp -d '{"jsonrpc":"2.0","id":1,"method":"resources/list"}'` lists it. `… -d '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://teak/cards.html"}}' > $E/resources-read.json`: check `.result.contents[0]._meta.ui`. The expected domain hashes `<WORKOS_RESOURCE_ORIGIN>/mcp` (`https://teakvault.com/mcp` when unset, as locally): `node -e 'console.log(require("crypto").createHash("sha256").update("https://teakvault.com/mcp").digest("hex").slice(0,32))'`. `text` equals `TEAK_APP_HTML` in `packages/shared/mcp/appHtml.generated.ts`.
+- **Tools.** `… -d '{"jsonrpc":"2.0","id":3,"method":"tools/list"}' | jq '[.result.tools[] | select(._meta) | .name]'`: the five.
+- **Views.** `bun .agents/skills/verify-teak/scripts/mcp-app-host.ts $E verify-<run-id>` runs search ("design"), favorites, recent, get and create (`https://example.com/<marker>`) in light, dark and Japanese under the CSP, saves `mcp-app-<view>-<theme>-<locale>.png` and `mcp-app-report.json`, and exits 1 on any problem or broken image. `ja-JP` shots are all Japanese.
+- **Plugin.** `CFG=$(mktemp -d)`; `claude plugin validate ./plugins/teak && claude plugin validate .`; `CLAUDE_CONFIG_DIR=$CFG claude plugin marketplace add ./`; `CLAUDE_CONFIG_DIR=$CFG claude plugin install teak@teak`; `CLAUDE_CONFIG_DIR=$CFG claude plugin list` (teak 1.0.x, enabled). Write an MCP config (scratch folder, mode 600) with server `teak` at `$SITE/mcp` and `Authorization: Bearer <key>`, then `CLAUDE_CONFIG_DIR=$CFG claude -p "/teak:search design" --strict-mcp-config --mcp-config <file> --allowedTools mcp__teak__teak_v1_search_cards --output-format stream-json --verbose --max-turns 6`: a `teak_v1_search_cards` call with `q: "design"` and real titles. Delete the config.
+- **Seed.** `bun --no-env-file run scripts/seed/seed-demo-account.ts --api $SITE --dry-run` lists what it would save. For real: snapshot `GET $SITE/v1/cards?limit=100` ids and `GET $SITE/v1/folders`, run twice (second: "Saved 0 cards"), then permanently delete new cards and the folders Design inspiration, Reading list, Redesign, Palettes.
 
 ## Gotchas
+
+### API, CLI and MCP
 
 - Without `TEAK_API_URL` the CLI targets production; use `urls.apiOrigin` with no `/v1` or `/api` suffix.
 - `?permanent=true` on a card not in Trash: 409 `NOT_IN_TRASH`.
@@ -109,3 +179,18 @@ Steps:
 - Past a free account's limit (e.g. after `shuffle-partial`), every create is 400 `CARD_LIMIT_REACHED` before tag checks.
 - MCP is stateless JSON-RPC answered as Server-Sent Events (`event: message` / `data: {…}`); it needs `Content-Type: application/json` (415) and an `Accept` with both `application/json` and `text/event-stream` (406). `initialize` with an unknown `protocolVersion` answers Teak's latest, never the one sent.
 - Never paste the key anywhere; write `<redacted>`.
+
+### App API
+
+- Locally the routes are this checkout's Core Worker, live on save.
+- Bodies use the wire format (`packages/shared/wireValue.ts`): a 64-bit integer is `{"$integer": "<base64>"}`, bytes `{"$bytes": "<base64>"}`; an empty body is `{}`.
+- An expired token is treated as signed out (200 `null`, 401 on writes), not an error.
+- `scripts/repo/app-api.test.ts` fails when an app calls an unlisted function or the committed `openapi.json` is stale; regenerate with `bun --no-env-file run scripts/app-api/openapi.ts`.
+
+### Teak in Claude
+
+- After changing `packages/mcp-app`, `bun run build` there regenerates `packages/shared/mcp/appHtml.generated.ts` (its test fails if stale); the Core Worker reloads it on save.
+- Locally `appUrl` points at `TEAK_DEV_APP_URL`, which `bun run dev` sets on the Core Worker.
+- Link screenshots saved before 31 Oct 2026 can be unstyled: old data, not the view.
+- The plugin's own server (`https://teakvault.com/mcp`) needs OAuth, which a cloud session can't complete; use the API-key config. The consent flow is checked by hand before directory submission (`.agents/runbooks/claude-directory.md`).
+- `scripts/mcp-app-host.ts` can't prove how Claude sizes or frames the view.
