@@ -274,7 +274,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/teak-upload.jks"
 
   publish:
-    needs: [resolve, build]
+    needs: [ resolve, build ]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # One real Play edit at a time for the app; a newer release waits, then
@@ -373,7 +373,7 @@ jobs:
           retention-days: 7
 
   report:
-    needs: [resolve, build, publish]
+    needs: [ resolve, build, publish ]
     if: failure() && needs.resolve.outputs.dry_run == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5

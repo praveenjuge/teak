@@ -219,7 +219,7 @@ const lockAgeMs = (lock: string): number => {
 const withLock = async <T>(dir: string, work: () => Promise<T>): Promise<T> => {
   const lock = join(dir, "teak-worktree-slots.lock");
   const deadline = Date.now() + 10_000;
-  for (;;) {
+  while (true) {
     try {
       mkdirSync(lock);
       break;

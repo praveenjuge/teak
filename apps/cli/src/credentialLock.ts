@@ -159,7 +159,7 @@ export async function withCredentialLock<T>(
   const deadline = performance.now() + timeoutMs;
   const owner: Owner = { pid: process.pid, nonce: randomUUID() };
   let acquired: Stats;
-  for (;;) {
+  while (true) {
     try {
       mkdirSync(path, { mode: 0o700 });
       acquired = inspect(path, true);

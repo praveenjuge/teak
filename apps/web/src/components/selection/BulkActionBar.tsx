@@ -128,11 +128,11 @@ export function BulkActionBar({
     ) : null;
 
   return (
-    <div className="fade-in-0 fixed top-0 right-0 left-(--teak-content-left) z-50 animate-in border-b bg-background pt-[env(safe-area-inset-top)] transition-[left] duration-150 ease-out">
+    <div className="fade-in-0 animate-in bg-background fixed top-0 right-0 left-(--teak-content-left) z-50 border-b pt-[env(safe-area-inset-top)] transition-[left] duration-150 ease-out">
       <div className="mx-auto flex h-13 max-w-7xl items-center gap-2 px-4">
         <span
           aria-live="polite"
-          className="mr-auto truncate font-medium text-sm tabular-nums"
+          className="mr-auto truncate text-sm font-medium tabular-nums"
         >
           {addToFolder && selectedCount === 0
             ? t("chooseCards")

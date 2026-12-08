@@ -7,7 +7,7 @@ name: Claude Plugin Sync
 
 on:
   push:
-    branches: [main]
+    branches: [ main ]
     paths:
       - ".github/workflows/claude-plugin-sync.yml"
       - "plugins/teak/**"

@@ -21,7 +21,7 @@ export default function Logo({
         variant={variant}
       />
       <span
-        className="inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-xl border bg-background px-2 py-0.5 font-medium text-foreground text-xs transition-[color,box-shadow]"
+        className="bg-background text-foreground inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-xl border px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow]"
         data-slot="badge"
       >
         {t("earlyAccess")}

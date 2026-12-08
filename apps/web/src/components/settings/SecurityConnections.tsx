@@ -194,7 +194,7 @@ function ConnectionList({
   return (
     <>
       {error ? (
-        <p className="px-4 py-2.5 text-destructive text-sm" role="alert">
+        <p className="text-destructive px-4 py-2.5 text-sm" role="alert">
           {error}
         </p>
       ) : null}
@@ -210,11 +210,11 @@ function ConnectionList({
               <SettingsTile icon={RowIcon} tone={tone} />
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                  <p className="min-w-0 truncate font-medium text-sm">
+                  <p className="min-w-0 truncate text-sm font-medium">
                     {row.name}
                   </p>
                   {row.current ? (
-                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 font-medium text-[11px] text-muted-foreground leading-4">
+                    <span className="text-muted-foreground inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-4 font-medium">
                       <span className="size-1.5 rounded-full bg-emerald-500" />
                       {t("thisDevice")}
                     </span>
@@ -266,7 +266,7 @@ function ReadError({
   const tc = useTranslations("common");
   return (
     <div
-      className="flex items-center justify-between gap-3 bg-destructive/2 px-4 py-3 text-sm"
+      className="bg-destructive/2 flex items-center justify-between gap-3 px-4 py-3 text-sm"
       role="alert"
     >
       <p className="text-destructive">{message}</p>
@@ -411,7 +411,7 @@ function DeviceList(props: SecurityConnectionsProps) {
       ) : null}
       {props.sessionsHasMore || props.sessionsLoadingMore ? (
         <Button
-          className="h-11 w-full rounded-none text-muted-foreground"
+          className="text-muted-foreground h-11 w-full rounded-none"
           disabled={props.sessionsLoadingMore}
           onClick={props.onLoadMoreSessions}
           variant="ghost"
@@ -470,7 +470,7 @@ function WorkosApps({
       ) : null}
       {hasNextPage ? (
         <Button
-          className="h-11 w-full rounded-none text-muted-foreground"
+          className="text-muted-foreground h-11 w-full rounded-none"
           disabled={isFetchingNextPage}
           onClick={() => {
             fetchNextPage().catch(() => undefined);

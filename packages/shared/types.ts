@@ -1,3 +1,4 @@
+import type { CardErrorCode } from "./constants";
 import type { Doc } from "./model";
 
 export type { Doc, Id } from "./model";
@@ -29,5 +30,3 @@ export interface UploadFileErrorResult {
 export type UploadFileResult = UploadFileSuccessResult | UploadFileErrorResult;
 
 export type UploadMultipleFilesResultItem = UploadFileResult & { file: string };
-
-import type { CardErrorCode } from "./constants";

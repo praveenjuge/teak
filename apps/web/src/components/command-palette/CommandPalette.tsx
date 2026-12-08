@@ -46,7 +46,7 @@ import {
   visibleSettingsSections,
 } from "../../lib/settingsSections";
 import { FolderDot } from "../folders/FolderDot";
-import { ShortcutHint } from "../shortcuts";
+import { ShortcutHint } from "../shortcuts/KeyboardShortcutsDialog";
 import {
   CommandDialog,
   CommandEmpty,
@@ -124,7 +124,7 @@ export function CommandPaletteResults({
       {/* cmdk doesn't count the server's card rows. Once a query is long
           enough to search cards, "Search all" is always offered instead. */}
       {trimmed.length < PALETTE_MIN_CARD_QUERY_LENGTH && (
-        <CommandEmpty className="py-4 text-center text-[13px] text-muted-foreground">
+        <CommandEmpty className="text-muted-foreground py-4 text-center text-[13px]">
           {t("noResults")}
         </CommandEmpty>
       )}
@@ -273,7 +273,7 @@ function PaletteCardRows({
   }
   if (cards.status === "error") {
     return (
-      <p className="px-2 py-1 text-[13px] text-muted-foreground" role="status">
+      <p className="text-muted-foreground px-2 py-1 text-[13px]" role="status">
         {t("cards.searchFailed")}
       </p>
     );
@@ -297,7 +297,7 @@ function PaletteCardRows({
               {title}
             </span>
             {host && (
-              <span className="max-w-[40%] shrink-0 truncate text-muted-foreground text-xs">
+              <span className="text-muted-foreground max-w-[40%] shrink-0 truncate text-xs">
                 {host}
               </span>
             )}

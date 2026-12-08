@@ -71,6 +71,7 @@ export function onDemand<P extends { open: boolean }>(
 ) {
   const Lazy = lazyWithPreload(load);
   const pick = () => Lazy.loaded() ?? Lazy;
+  // biome-ignore lint/correctness/noComponentHookFactories: onDemand runs once per dialog at module level, so each one keeps a single component.
   function OnDemand(props: P) {
     const [Loaded, setLoaded] = useState<ComponentType<P> | null>(() =>
       props.open ? pick() : null

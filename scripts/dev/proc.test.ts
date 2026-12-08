@@ -26,7 +26,7 @@ const signalWhileRunning = async (body: string) => {
       output += decoder.decode(value);
     }
     child.kill("SIGTERM");
-    for (;;) {
+    while (true) {
       const { done, value } = await reader.read();
       if (done) {
         break;

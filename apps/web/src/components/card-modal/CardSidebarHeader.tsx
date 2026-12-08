@@ -37,7 +37,7 @@ export function ActionCell({
         aria-label={label}
         aria-pressed={pressed}
         className={cn(
-          "flex h-13 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35 data-popup-open:bg-muted data-popup-open:text-foreground [&_svg]:size-4 [&_svg]:shrink-0",
+          "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring data-popup-open:bg-muted data-popup-open:text-foreground flex h-13 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4 [&_svg]:shrink-0",
           pressed && tone === "primary" && "text-primary hover:text-primary",
           className
         )}
@@ -129,7 +129,7 @@ export function SidebarTitle({
 }: SidebarTitleProps) {
   return (
     <div className="space-y-1.5">
-      <div className="flex min-h-5 min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
+      <div className="text-muted-foreground flex min-h-5 min-w-0 items-center gap-1.5 text-xs">
         {hostname ? (
           <>
             <SiteFavicon className="size-3.5" hostname={hostname} />
@@ -140,7 +140,7 @@ export function SidebarTitle({
           </>
         ) : null}
         <button
-          className="-mx-1 inline-flex h-5 shrink-0 items-center gap-1 rounded px-1 hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3"
+          className="hover:bg-foreground/5 hover:text-foreground focus-visible:ring-ring -mx-1 inline-flex h-5 shrink-0 items-center gap-1 rounded px-1 focus-visible:ring-2 focus-visible:outline-none [&_svg]:size-3"
           disabled={!onTypeClick}
           onClick={onTypeClick}
           title={typeTitle}
@@ -162,7 +162,7 @@ export function SidebarTitle({
             and "Couldn't save" as they change, not only the first one. */}
         <span
           className={cn(
-            "ml-auto shrink-0 whitespace-nowrap pl-2",
+            "ml-auto shrink-0 pl-2 whitespace-nowrap",
             saveStatus?.error && "text-destructive"
           )}
           role="status"
@@ -180,7 +180,7 @@ export function SidebarTitle({
           </DialogTitle>
           <textarea
             aria-label={label}
-            className="field-sizing-content -mx-1.5 block max-h-[calc(3lh+0.5rem)] w-[calc(100%+0.75rem)] resize-none overflow-hidden rounded-md bg-transparent px-1.5 py-1 font-semibold text-base leading-snug outline-none transition-colors placeholder:text-muted-foreground/60 hover:bg-muted/70 focus-visible:max-h-48 focus-visible:overflow-y-auto focus-visible:bg-muted/70"
+            className="placeholder:text-muted-foreground/60 hover:bg-muted/70 focus-visible:bg-muted/70 -mx-1.5 block field-sizing-content max-h-[calc(3lh+0.5rem)] w-[calc(100%+0.75rem)] resize-none overflow-hidden rounded-md bg-transparent px-1.5 py-1 text-base leading-snug font-semibold transition-colors outline-none focus-visible:max-h-48 focus-visible:overflow-y-auto"
             dir="auto"
             maxLength={512}
             onBlur={(event) => {
@@ -208,7 +208,7 @@ export function SidebarTitle({
       ) : (
         <DialogTitle
           className={cn(
-            "line-clamp-3 break-words font-semibold text-base leading-snug",
+            "line-clamp-3 text-base leading-snug font-semibold break-words",
             !showTitle && "sr-only"
           )}
           dir="auto"

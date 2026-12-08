@@ -73,7 +73,7 @@ export function PageArchiveRow({ card }: { card: ClientCard }) {
       : formatBytes(state.bytes, locale);
   } else if (state.kind === "saving") {
     value = (
-      <span className="inline-flex items-center gap-2 text-muted-foreground">
+      <span className="text-muted-foreground inline-flex items-center gap-2">
         <Skeleton aria-hidden="true" className="h-3 w-12" />
         {t("archiveSaving")}
       </span>
@@ -81,7 +81,7 @@ export function PageArchiveRow({ card }: { card: ClientCard }) {
   } else {
     const reason = t(FAILURE_MESSAGES[state.reason]);
     value = (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
+      <span className="text-muted-foreground inline-flex items-center gap-1">
         {t("archiveFailed")}
         <TooltipProvider delay={300}>
           <Tooltip>
@@ -89,7 +89,7 @@ export function PageArchiveRow({ card }: { card: ClientCard }) {
               render={
                 <button
                   aria-label={reason}
-                  className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-5 shrink-0 items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:outline-none [&_svg]:size-3.5"
                   type="button"
                 >
                   <Info aria-hidden="true" />
@@ -106,8 +106,8 @@ export function PageArchiveRow({ card }: { card: ClientCard }) {
   }
   return (
     <div className="flex min-h-7 items-center justify-between gap-4">
-      <dt className="shrink-0 text-muted-foreground">{t("archive")}</dt>
-      <dd className="min-w-0 truncate whitespace-nowrap text-right">{value}</dd>
+      <dt className="text-muted-foreground shrink-0">{t("archive")}</dt>
+      <dd className="min-w-0 truncate text-right whitespace-nowrap">{value}</dd>
     </div>
   );
 }

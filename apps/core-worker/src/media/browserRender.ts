@@ -67,7 +67,7 @@ export const decodeHtmlParam = async (value: unknown): Promise<string> => {
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
-    for (;;) {
+    while (true) {
       const { done, value: chunk } = await reader.read();
       if (done) {
         break;

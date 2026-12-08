@@ -104,7 +104,7 @@ function ArticleSkeleton({ note }: { note?: string }) {
         ))}
       </div>
       {note ? (
-        <p className="mt-4 text-muted-foreground text-sm">{note}</p>
+        <p className="text-muted-foreground mt-4 text-sm">{note}</p>
       ) : null}
     </div>
   );
@@ -359,7 +359,7 @@ export function ArticleReader({
       ref={rootRef}
       {...{ [ARTICLE_READER_ATTRIBUTE]: card.id }}
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground text-sm">
+      <header className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
         {facts.map((fact, index) => (
           <span className="inline-flex min-w-0 items-center gap-1.5" key={fact}>
             {index > 0 ? <span aria-hidden="true">·</span> : null}
@@ -370,7 +370,7 @@ export function ArticleReader({
       </header>
       {title ? (
         <h1
-          className="mt-4 text-balance font-semibold text-2xl leading-tight tracking-tight md:text-3xl"
+          className="mt-4 text-2xl leading-tight font-semibold tracking-tight text-balance md:text-3xl"
           dir="auto"
         >
           {title}
@@ -397,7 +397,7 @@ export function ArticleReader({
           version={`${article.key}:${imageUrls.length}:${title ?? ""}`}
         />
       ) : null}
-      <footer className="mt-12 flex flex-col gap-1 border-border/70 border-t pt-4 text-muted-foreground text-sm">
+      <footer className="border-border/70 text-muted-foreground mt-12 flex flex-col gap-1 border-t pt-4 text-sm">
         {article.truncated ? <p>{t("shortened")}</p> : null}
         <p>
           {t.rich("savedFrom", {
@@ -405,7 +405,7 @@ export function ArticleReader({
             host: host ?? "",
             link: (chunks) => (
               <a
-                className="font-medium text-foreground underline decoration-1 underline-offset-4"
+                className="text-foreground font-medium underline decoration-1 underline-offset-4"
                 href={sanitizeExternalUrl(card.url)}
                 onClick={(event) => handleCardLinkClick(event, card)}
                 rel="noopener noreferrer"

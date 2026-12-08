@@ -120,7 +120,7 @@ export const API_KEY_WRITES: AccountWrites = {
     async (ctx) => {
       const { teakUserId } = requireOwner(ctx);
       let first: { hasMore: boolean; revokedCount: number } | null = null;
-      for (;;) {
+      while (true) {
         const keys = await listKeysByStatus(ctx.global, teakUserId, "active");
         for (const key of keys) {
           await revoke(ctx, teakUserId, key.id);

@@ -74,7 +74,7 @@ export function SlashMenu({
   return (
     <div
       aria-label={t("slashMenu.label")}
-      className="fixed z-50 max-h-64 w-64 max-w-[calc(100vw-2rem)] overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+      className="bg-popover text-popover-foreground fixed z-50 max-h-64 w-64 max-w-[calc(100vw-2rem)] overflow-auto rounded-md border p-1 shadow-md"
       data-editor-popup=""
       id={id}
       ref={ref}

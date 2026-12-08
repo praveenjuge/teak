@@ -21,8 +21,8 @@ export function StatusScreen({
         className="flex max-w-xs flex-col items-center gap-6 text-center"
         role={role}
       >
-        <Wordmark className="h-6 w-auto text-foreground" variant="current" />
-        <p className="text-balance text-base text-muted-foreground">
+        <Wordmark className="text-foreground h-6 w-auto" variant="current" />
+        <p className="text-muted-foreground text-base text-balance">
           {message}
         </p>
         <div className="flex flex-col items-center gap-2">

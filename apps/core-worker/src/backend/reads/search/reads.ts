@@ -262,7 +262,7 @@ export const countTrashedCards = (ctx: Pick<ReadContext, "vault">) => {
   let count = 0;
   let bytes = 0;
   let cursor: string | null = null;
-  for (;;) {
+  while (true) {
     const batch: RowPage<CardDoc> = pageKeyed(ctx, TRASHED_CARDS, {
       cursor,
       numItems: TRASH_COUNT_BATCH,

@@ -41,7 +41,7 @@ export function PageErrorScreen({
         className="flex flex-col items-center gap-4 py-24 text-center"
         role="alert"
       >
-        <p className="text-balance text-muted-foreground">
+        <p className="text-muted-foreground text-balance">
           {t("app.globalError.message")}
         </p>
         <Button

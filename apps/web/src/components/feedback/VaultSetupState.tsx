@@ -26,21 +26,21 @@ export function VaultSetupState() {
   return (
     <div
       aria-live="polite"
-      className="fade-in mx-auto flex min-h-[calc(100dvh-10rem)] max-w-xs animate-in flex-col items-center justify-center gap-5 pb-16 text-center duration-500 motion-reduce:animate-none"
+      className="fade-in animate-in mx-auto flex min-h-[calc(100dvh-10rem)] max-w-xs flex-col items-center justify-center gap-5 pb-16 text-center duration-500 motion-reduce:animate-none"
       role="status"
     >
       <LogoMark className="size-8" />
       <div
         aria-hidden="true"
-        className="relative -mt-1 h-0.5 w-30 overflow-hidden rounded-full bg-muted"
+        className="bg-muted relative -mt-1 h-0.5 w-30 overflow-hidden rounded-full"
       >
-        <span className="absolute inset-y-0 left-0 w-2/5 animate-progress-slide rounded-full bg-foreground motion-reduce:translate-x-3/4 motion-reduce:animate-none" />
+        <span className="animate-progress-slide bg-foreground absolute inset-y-0 left-0 w-2/5 rounded-full motion-reduce:translate-x-3/4 motion-reduce:animate-none" />
       </div>
       <div className="space-y-1">
         <h3 className="font-medium">{t("title")}</h3>
         <p
           aria-hidden="true"
-          className="fade-in slide-in-from-bottom-1 animate-in text-balance text-muted-foreground duration-300 motion-reduce:animate-none"
+          className="fade-in slide-in-from-bottom-1 animate-in text-muted-foreground text-balance duration-300 motion-reduce:animate-none"
           key={step}
         >
           {t(`steps.${VAULT_SETUP_STEPS[step]}`)}…

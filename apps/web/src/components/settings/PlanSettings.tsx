@@ -43,7 +43,7 @@ export function UsageMeter({ count, limit }: UsageMeterProps) {
         aria-valuemin={0}
         aria-valuenow={used}
         aria-valuetext={usage}
-        className="h-1.5 w-20 overflow-hidden rounded-full bg-muted sm:w-28"
+        className="bg-muted h-1.5 w-20 overflow-hidden rounded-full sm:w-28"
         role="progressbar"
       >
         <div
@@ -54,7 +54,7 @@ export function UsageMeter({ count, limit }: UsageMeterProps) {
           style={{ width: `${percent}%` }}
         />
       </div>
-      <span className="whitespace-nowrap text-muted-foreground text-sm tabular-nums">
+      <span className="text-muted-foreground text-sm whitespace-nowrap tabular-nums">
         {usage}
       </span>
     </div>
@@ -74,21 +74,21 @@ export function UsageRemaining({ count, limit }: UsageMeterProps) {
 function ProHero() {
   const t = useTranslations("settings.plan");
   return (
-    <div className="fade-in-0 flex animate-in items-center gap-4 rounded-xl border bg-card px-5 py-5 duration-300">
+    <div className="fade-in-0 animate-in bg-card flex items-center gap-4 rounded-xl border px-5 py-5 duration-300">
       <span
         aria-hidden
-        className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-primary/35 text-primary"
+        className="border-primary/35 text-primary flex size-10 shrink-0 items-center justify-center rounded-[10px] border"
       >
         <Sparkles className="size-5" strokeWidth={1.6} />
       </span>
       <div className="min-w-0">
-        <p className="font-semibold text-[11px] text-primary uppercase leading-4 tracking-[0.12em]">
+        <p className="text-primary text-[11px] leading-4 font-semibold tracking-[0.12em] uppercase">
           {t("proEyebrow")}
         </p>
-        <p className="mt-0.5 font-semibold text-[17px] leading-6 tracking-tight">
+        <p className="mt-0.5 text-[17px] leading-6 font-semibold tracking-tight">
           {t("proTitle")}
         </p>
-        <p className="text-[13px] text-muted-foreground leading-5">
+        <p className="text-muted-foreground text-[13px] leading-5">
           {t("proThanks")}
         </p>
       </div>
@@ -186,7 +186,7 @@ export function PlanSettings({
             />
             {free && cardCount >= FREE_TIER_LIMIT ? (
               <p
-                className="px-4 py-2.5 text-[13px] text-destructive leading-5"
+                className="text-destructive px-4 py-2.5 text-[13px] leading-5"
                 role="status"
               >
                 {t("limitReached")}
@@ -199,7 +199,7 @@ export function PlanSettings({
                     aria-label={
                       ending ? t("keepPro") : tContent("manageSubscription")
                     }
-                    className="inline-flex items-center gap-1 text-muted-foreground text-sm hover:text-foreground"
+                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
                     onCreatePortal={onCreateCustomerPortal}
                   >
                     {ending ? t("keepPro") : tContent("manageSubscription")}
@@ -228,7 +228,7 @@ export function PlanSettings({
         ) : null}
         {free && finishingUpgrade ? (
           <p
-            className="rounded-xl border bg-card px-5 py-4 text-[13px] text-muted-foreground leading-5"
+            className="bg-card text-muted-foreground rounded-xl border px-5 py-4 text-[13px] leading-5"
             role="status"
           >
             {t("finishingUpgrade")}

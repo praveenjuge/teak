@@ -214,12 +214,12 @@ export function SidebarFolders({
         {folders === undefined && folderSkeletonRows}
         {folders?.length === 0 && !isCreating && (
           <SidebarMenuItem>
-            <div className="mt-0.5 rounded-lg border border-sidebar-border border-dashed px-3 pt-2.5 pb-3 group-data-[collapsible=icon]:hidden">
-              <p className="text-balance text-[12px] text-sidebar-foreground/55 leading-snug">
+            <div className="border-sidebar-border mt-0.5 rounded-lg border border-dashed px-3 pt-2.5 pb-3 group-data-[collapsible=icon]:hidden">
+              <p className="text-sidebar-foreground/55 text-[12px] leading-snug text-balance">
                 {t("emptyHint")}
               </p>
               <button
-                className="mt-2.5 inline-flex h-7 items-center gap-1.5 rounded-md bg-sidebar-accent px-2.5 font-medium text-[12px] text-sidebar-foreground outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-border focus-visible:ring-2 [&>svg]:size-3.5"
+                className="bg-sidebar-accent text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-border mt-2.5 inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium outline-hidden transition-colors focus-visible:ring-2 [&>svg]:size-3.5"
                 onClick={openCreate}
                 type="button"
               >
@@ -277,7 +277,7 @@ export function SidebarFolders({
               <SidebarMenuButton
                 className={cn(
                   isDropTarget &&
-                    "bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-sidebar-ring"
+                    "bg-sidebar-accent text-sidebar-accent-foreground ring-sidebar-ring ring-1"
                 )}
                 isActive={isActive}
                 render={
@@ -324,7 +324,7 @@ export function SidebarFolders({
                 }
               />
               {!isSmart && (folder.cardCount ?? 0) > 0 && (
-                <SidebarMenuBadge className="not-pointer-fine:right-8 transition-opacity group-has-data-popup-open/menu-item:opacity-0 max-md:right-8 md:group-hover/menu-item:opacity-0 md:group-focus-within/menu-item:opacity-0">
+                <SidebarMenuBadge className="transition-opacity not-pointer-fine:right-8 group-has-data-popup-open/menu-item:opacity-0 max-md:right-8 md:group-focus-within/menu-item:opacity-0 md:group-hover/menu-item:opacity-0">
                   {folder.cardCount ?? 0}
                 </SidebarMenuBadge>
               )}

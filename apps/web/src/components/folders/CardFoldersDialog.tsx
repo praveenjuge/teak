@@ -139,7 +139,7 @@ function CardFoldersChecklist({
       <div className="relative border-y">
         <Search
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2 text-muted-foreground"
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2"
         />
         <Input
           aria-label={tList("searchLabel")}
@@ -170,12 +170,12 @@ function CardFoldersChecklist({
         className="max-h-72 overflow-y-auto p-1.5"
       >
         {folders === undefined && (
-          <li className="px-3 py-6 text-center text-muted-foreground text-sm">
+          <li className="text-muted-foreground px-3 py-6 text-center text-sm">
             {tList("loading")}
           </li>
         )}
         {folders !== undefined && visible.length === 0 && !canCreate && (
-          <li className="px-3 py-6 text-center text-muted-foreground text-sm">
+          <li className="text-muted-foreground px-3 py-6 text-center text-sm">
             {trimmed ? tList("noMatch") : tList("noFolders")}
           </li>
         )}
@@ -185,7 +185,7 @@ function CardFoldersChecklist({
             <li key={folder.id}>
               <button
                 aria-pressed={isChecked}
-                className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
+                className="hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none"
                 onClick={() => toggle(folder.id)}
                 type="button"
               >
@@ -211,13 +211,13 @@ function CardFoldersChecklist({
         {canCreate ? (
           <li>
             <button
-              className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
+              className="hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none"
               onClick={() => void create()}
               type="button"
             >
               <Plus
                 aria-hidden="true"
-                className="size-4 text-muted-foreground"
+                className="text-muted-foreground size-4"
               />
               <span className="min-w-0 flex-1 truncate">
                 {tList("createNamed", { name: trimmed })}
@@ -227,7 +227,7 @@ function CardFoldersChecklist({
         ) : null}
       </ul>
       {error || newFolder === "limit" ? (
-        <p className="border-t px-5 py-3 text-destructive text-sm" role="alert">
+        <p className="text-destructive border-t px-5 py-3 text-sm" role="alert">
           {error ?? errors.byKey("folders.TOO_MANY_FOLDERS")}
         </p>
       ) : null}

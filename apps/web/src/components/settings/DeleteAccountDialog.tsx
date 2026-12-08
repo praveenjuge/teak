@@ -83,14 +83,14 @@ export function DeleteAccountDialog({
         <ErrorAlert message={error} />
         <form className="space-y-2" id={FORM_ID} onSubmit={handleDelete}>
           <Label
-            className="font-normal text-muted-foreground"
+            className="text-muted-foreground font-normal"
             htmlFor="deleteConfirm"
           >
             <span>
               {t.rich("confirmPrompt", {
                 phrase: confirmPhrase,
                 strong: (chunks) => (
-                  <span className="font-medium text-foreground">{chunks}</span>
+                  <span className="text-foreground font-medium">{chunks}</span>
                 ),
               })}
             </span>

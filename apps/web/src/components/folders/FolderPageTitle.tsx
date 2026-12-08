@@ -31,14 +31,14 @@ export function FolderPageTitle({
             className={
               folder.color
                 ? `size-4 shrink-0 ${FOLDER_ICON_CLASSES[folder.color]}`
-                : "size-4 shrink-0 text-muted-foreground"
+                : "text-muted-foreground size-4 shrink-0"
             }
           />
         }
         trailing={
           <Button
             aria-label={t("editSearch")}
-            className="size-7 shrink-0 text-muted-foreground"
+            className="text-muted-foreground size-7 shrink-0"
             onClick={onEditSearch}
             size="icon"
             title={t("editSearch")}
@@ -70,7 +70,7 @@ export function FolderPageTitle({
         trailing={
           <Button
             aria-label={t("editFolder")}
-            className="size-7 shrink-0 text-muted-foreground"
+            className="text-muted-foreground size-7 shrink-0"
             onClick={onEditFolder}
             size="icon"
             title={t("editFolder")}

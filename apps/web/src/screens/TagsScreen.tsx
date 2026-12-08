@@ -110,10 +110,10 @@ const TagRow = memo(function TagRow({
     <Button
       aria-label={t("moreFor", { tag: tagDisplayName(item) })}
       className={cn(
-        "mr-2 size-8 shrink-0 text-muted-foreground transition-opacity hover:text-foreground",
+        "text-muted-foreground hover:text-foreground mr-2 size-8 shrink-0 transition-opacity",
         // Touch screens can't hover, so the button stays for them.
         !isMenuOpen &&
-          "md:pointer-fine:opacity-0 md:group-hover/row:opacity-100 md:group-focus-within/row:opacity-100 md:focus-visible:opacity-100"
+          "md:group-focus-within/row:opacity-100 md:group-hover/row:opacity-100 md:focus-visible:opacity-100 md:pointer-fine:opacity-0"
       )}
       onClick={isMenuOpen ? undefined : () => onMenuOpenChange(item.name)}
       ref={triggerRef}
@@ -127,7 +127,7 @@ const TagRow = memo(function TagRow({
   return (
     <li
       className={cn(
-        "group/row flex items-center rounded-xl border bg-card transition-colors hover:bg-muted/40",
+        "group/row bg-card hover:bg-muted/40 flex items-center rounded-xl border transition-colors",
         isMenuOpen && "bg-muted/40"
       )}
     >
@@ -136,17 +136,17 @@ const TagRow = memo(function TagRow({
           tag: tagDisplayName(item),
           count: item.count,
         })}
-        className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-inset"
         href={href}
       >
         <Hash
           aria-hidden="true"
-          className="size-4 shrink-0 text-muted-foreground opacity-60"
+          className="text-muted-foreground size-4 shrink-0 opacity-60"
         />
-        <span className="truncate font-medium text-sm" dir="auto">
+        <span className="truncate text-sm font-medium" dir="auto">
           {tagDisplayName(item)}
         </span>{" "}
-        <span className="ml-auto shrink-0 pl-3 text-muted-foreground text-sm tabular-nums">
+        <span className="text-muted-foreground ml-auto shrink-0 pl-3 text-sm tabular-nums">
           {item.count.toLocaleString(intlLocale)}
         </span>
       </AppLink>
@@ -202,7 +202,7 @@ function TagSortMenu({
         render={
           <Button
             aria-label={t("sortLabel", { sort: t(SORT_LABELS[sort]) })}
-            className="h-9 shrink-0 gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground max-lg:w-9 max-lg:px-0"
+            className="text-muted-foreground hover:text-foreground h-9 shrink-0 gap-1.5 px-2.5 font-normal max-lg:w-9 max-lg:px-0"
             type="button"
             variant="ghost"
           >
@@ -219,7 +219,7 @@ function TagSortMenu({
         }
       />
       <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuLabel className="font-normal text-muted-foreground text-xs">
+        <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
           {t("sortBy")}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
@@ -380,20 +380,20 @@ export function TagsScreen({
       >
         <form
           aria-label={t("findTag")}
-          className="min-w-0 max-w-44 flex-1 sm:max-w-none"
+          className="max-w-44 min-w-0 flex-1 sm:max-w-none"
           onSubmit={(event) => event.preventDefault()}
         >
           <div className={searchFieldClassName}>
             <Search
               aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground group-focus-within/search:text-foreground"
+              className="text-muted-foreground group-focus-within/search:text-foreground size-4 shrink-0"
             />
             <Input
               aria-keyshortcuts="/"
               aria-label={t("findTag")}
               autoCapitalize="off"
               autoCorrect="off"
-              className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0.5 text-sm shadow-none focus-visible:outline-none focus-visible:ring-0 dark:bg-transparent [&::-webkit-search-cancel-button]:hidden"
+              className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0.5 text-sm shadow-none focus-visible:ring-0 focus-visible:outline-none dark:bg-transparent [&::-webkit-search-cancel-button]:hidden"
               {...{ [LIBRARY_SEARCH_ATTRIBUTE]: "" }}
               onChange={(event) => changeQuery(event.target.value)}
               placeholder={t("findTag")}
@@ -408,7 +408,7 @@ export function TagsScreen({
       <div>
         {summaryFailed ? (
           <div
-            className="flex flex-col items-center gap-4 rounded-xl border bg-card px-6 py-12 text-center"
+            className="bg-card flex flex-col items-center gap-4 rounded-xl border px-6 py-12 text-center"
             role="alert"
           >
             <p className="text-muted-foreground text-sm">{t("loadFailed")}</p>
@@ -429,7 +429,7 @@ export function TagsScreen({
           >
             {SKELETON_WIDTHS.map((width) => (
               <li
-                className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3.5"
+                className="bg-card flex items-center gap-3 rounded-xl border px-4 py-3.5"
                 key={width}
               >
                 <Skeleton className="size-4 rounded" />
@@ -441,19 +441,19 @@ export function TagsScreen({
         )}
 
         {items?.length === 0 && (
-          <div className="flex flex-col items-center rounded-xl border bg-card px-6 py-16 text-center">
-            <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-muted">
-              <Hash className="size-5 text-muted-foreground" />
+          <div className="bg-card flex flex-col items-center rounded-xl border px-6 py-16 text-center">
+            <div className="bg-muted mb-4 flex size-10 items-center justify-center rounded-full">
+              <Hash className="text-muted-foreground size-5" />
             </div>
             <p className="font-medium">{t("noTags")}</p>
-            <p className="mt-1 max-w-xs text-muted-foreground text-sm">
+            <p className="text-muted-foreground mt-1 max-w-xs text-sm">
               {t("noTagsDescription")}
             </p>
           </div>
         )}
 
         {items && items.length > 0 && matches?.length === 0 && (
-          <div className="flex flex-col items-center gap-4 rounded-xl border bg-card px-6 py-12 text-center">
+          <div className="bg-card flex flex-col items-center gap-4 rounded-xl border px-6 py-12 text-center">
             <p className="text-muted-foreground text-sm">
               {t("noMatches", { query: query.trim() })}
             </p>

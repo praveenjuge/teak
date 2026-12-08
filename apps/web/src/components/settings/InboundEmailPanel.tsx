@@ -28,7 +28,7 @@ function MiddleTruncatedAddress({ address }: { address: string }) {
   const middle = at > 0 ? at : Math.ceil(address.length / 2);
   return (
     <span
-      className="flex h-8 min-w-0 flex-1 items-center rounded-md bg-muted px-3 font-mono text-[13px]"
+      className="bg-muted flex h-8 min-w-0 flex-1 items-center rounded-md px-3 font-mono text-[13px]"
       data-slot="inbound-address"
       title={address}
     >
@@ -100,7 +100,7 @@ export function InboundEmailSection({
       action: (
         <span
           aria-busy="true"
-          className="block h-[22px] w-[38px] animate-pulse rounded-full bg-muted"
+          className="bg-muted block h-[22px] w-[38px] animate-pulse rounded-full"
           role="status"
         >
           <span className="sr-only">{t("loading")}</span>
@@ -110,7 +110,7 @@ export function InboundEmailSection({
   }
 
   const errorLine = error ? (
-    <p className="px-4 py-2.5 text-destructive text-xs leading-5" role="alert">
+    <p className="text-destructive px-4 py-2.5 text-xs leading-5" role="alert">
       {error}
     </p>
   ) : null;
@@ -172,7 +172,7 @@ export function InboundEmailSection({
             {tc("copy")}
           </Button>
         </div>
-        <p className="flex flex-wrap gap-x-2 px-4 py-2.5 text-[13px] text-muted-foreground leading-5">
+        <p className="text-muted-foreground flex flex-wrap gap-x-2 px-4 py-2.5 text-[13px] leading-5">
           <span>
             {t.rich(state.senderVerified ? "sendFrom" : "unverified", {
               sender: state.sender,

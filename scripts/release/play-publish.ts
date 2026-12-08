@@ -208,7 +208,7 @@ export function signedAssertion(
   serviceAccount: ServiceAccount | undefined,
   nowSeconds: number
 ) {
-  if (!(serviceAccount?.client_email && serviceAccount?.private_key)) {
+  if (!(serviceAccount?.client_email && serviceAccount.private_key)) {
     throw new Error("PLAY_SERVICE_ACCOUNT_JSON isn't a service account key.");
   }
   if ((serviceAccount.token_uri ?? tokenUrl) !== tokenUrl) {

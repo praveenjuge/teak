@@ -24,10 +24,10 @@ export function CardModalSkeleton() {
             <Skeleton className="h-4 w-48" />
           </div>
           <div className="grid flex-1 place-items-center py-16">
-            <Spinner className="size-5 text-muted-foreground" />
+            <Spinner className="text-muted-foreground size-5" />
           </div>
         </div>
-        <div className="shrink-0 border-border/60 max-md:border-t md:w-72 md:border-l lg:w-80 xl:w-[21rem]">
+        <div className="border-border/60 shrink-0 max-md:border-t md:w-72 md:border-l lg:w-80 xl:w-[21rem]">
           <CardMetadataPanelSkeleton />
         </div>
       </div>

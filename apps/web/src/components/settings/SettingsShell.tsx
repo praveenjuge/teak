@@ -16,7 +16,7 @@ export function SettingsShell({ children, header, nav }: SettingsShellProps) {
             <div className="sticky top-16">{nav}</div>
           </aside>
         ) : null}
-        <div className="min-w-0 max-w-2xl flex-1" data-slot="settings-content">
+        <div className="max-w-2xl min-w-0 flex-1" data-slot="settings-content">
           {children}
         </div>
       </div>

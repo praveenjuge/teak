@@ -55,7 +55,7 @@ function CardLinkPill({ node, selected }: NodeViewProps) {
   );
   const Icon = missing ? Unlink : cardTypeIcon(type);
   const canOpen = !missing && Boolean(onOpenCard);
-  const pillClass = cn(PILL_CLASS, selected && "ring-2 ring-ring/50");
+  const pillClass = cn(PILL_CLASS, selected && "ring-ring/50 ring-2");
   const label = (
     <>
       <Icon aria-hidden className="size-3 shrink-0" />

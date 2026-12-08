@@ -56,7 +56,7 @@ export function StatusLine({ status }: { status: PopupStatus }) {
   return (
     <p
       aria-live="polite"
-      className={cn("flex items-center gap-2 px-1 font-medium text-sm", text)}
+      className={cn("flex items-center gap-2 px-1 text-sm font-medium", text)}
       role="status"
     >
       <span
@@ -65,7 +65,7 @@ export function StatusLine({ status }: { status: PopupStatus }) {
           chip,
           status.tone === "loading"
             ? null
-            : "starting:scale-50 transition-transform duration-300 ease-out"
+            : "transition-transform duration-300 ease-out starting:scale-50"
         )}
       >
         <Icon aria-hidden="true" className="size-3" strokeWidth={3} />
@@ -112,13 +112,13 @@ function PageThumb({ favIconUrl }: { favIconUrl?: string }) {
   return state === "loaded" ? (
     <img
       alt=""
-      className="size-5 rounded-sm starting:opacity-0 transition-opacity"
+      className="size-5 rounded-sm transition-opacity starting:opacity-0"
       height={20}
       src={favIconUrl}
       width={20}
     />
   ) : (
-    <Globe aria-hidden="true" className="size-5 text-muted-foreground" />
+    <Globe aria-hidden="true" className="text-muted-foreground size-5" />
   );
 }
 
@@ -142,11 +142,11 @@ export function SavedItemCard({
   const caption =
     item.kind === "page" ? hostOf(item.url) : fileSize(item.size, locale);
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card text-left">
+    <div className="bg-card overflow-hidden rounded-2xl border text-left">
       <div className="relative flex items-center gap-3 p-3">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted">
+        <div className="bg-muted flex size-11 shrink-0 items-center justify-center rounded-xl">
           {FileIcon ? (
-            <FileIcon aria-hidden="true" className="size-5 text-primary" />
+            <FileIcon aria-hidden="true" className="text-primary size-5" />
           ) : (
             <PageThumb
               favIconUrl={item.kind === "page" ? item.favIconUrl : undefined}
@@ -155,22 +155,22 @@ export function SavedItemCard({
         </div>
         <div className="min-w-0 flex-1">
           <p
-            className="line-clamp-2 break-words font-medium leading-snug"
+            className="line-clamp-2 leading-snug font-medium break-words"
             dir="auto"
             title={title}
           >
             {title}
           </p>
-          <p className="mt-0.5 truncate text-muted-foreground text-xs">
+          <p className="text-muted-foreground mt-0.5 truncate text-xs">
             {caption}
           </p>
         </div>
         {busy ? (
           <span
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-primary/10"
+            className="bg-primary/10 absolute inset-x-0 bottom-0 h-0.5 overflow-hidden"
           >
-            <span className="block h-full w-1/3 animate-[teak-progress_1.2s_ease-in-out_infinite] rounded-full bg-primary" />
+            <span className="bg-primary block h-full w-1/3 animate-[teak-progress_1.2s_ease-in-out_infinite] rounded-full" />
           </span>
         ) : null}
       </div>

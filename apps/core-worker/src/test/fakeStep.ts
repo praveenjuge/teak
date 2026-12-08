@@ -68,7 +68,7 @@ export const createFakeStep = (
     }
     const limit = config?.retries?.limit ?? 5;
     let attempt = 0;
-    for (;;) {
+    while (true) {
       attempt += 1;
       try {
         const failure = failures.get(name);

@@ -3,7 +3,7 @@ name: Unit Tests
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [ main ]
 
 # A newer push to a pull request cancels its older run. Every push to main
 # gets its own run: the path filter below only sees that push's commits, so a

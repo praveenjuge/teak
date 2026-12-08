@@ -8,7 +8,6 @@ import { drizzle } from "drizzle-orm/d1";
 import type { BackgroundContext } from "../backend/background/context";
 import type { Env } from "../backend/env";
 import * as globalSchema from "../backend/global/schema";
-import { vaultFor } from "../backend/vault/userVault";
 import { isVaultName } from "../protocol";
 import {
   type FinalizeAttachmentArgs,
@@ -61,7 +60,7 @@ export const serveInboundEmail = async (
   if (!teakUserId) {
     return json(404, { error: "unknown_sender" });
   }
-  return await vaultFor(env, teakUserId).serveInbound({
+  return await env.USER_VAULT.getByName(teakUserId).serveInbound({
     email,
     kind: "email",
     teakUserId,
@@ -94,7 +93,7 @@ export const serveInboundAttachment = async (
   if (!(receipt && isVaultName(receipt.teakUserId))) {
     return json(404, { error: "unknown_attachment" });
   }
-  return await vaultFor(env, receipt.teakUserId).serveInbound({
+  return await env.USER_VAULT.getByName(receipt.teakUserId).serveInbound({
     args: {
       fileKey: body.fileKey,
       index: body.index as number,

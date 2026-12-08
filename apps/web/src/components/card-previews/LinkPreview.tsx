@@ -104,8 +104,8 @@ function ThumbnailDropZone({
   return (
     <div
       className={cn(
-        "relative rounded-2xl outline-2 outline-transparent outline-offset-4 transition-[outline-color]",
-        isOver && "outline-dashed outline-primary",
+        "relative rounded-2xl outline-2 outline-offset-4 outline-transparent transition-[outline-color]",
+        isOver && "outline-primary outline-dashed",
         className
       )}
       data-drop-target={isOver ? "active" : undefined}
@@ -246,7 +246,7 @@ export function LinkPreview({
         />
         <span
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-background/50"
+          className="bg-background/50 absolute inset-0 animate-pulse"
         />
       </span>
     );
@@ -270,7 +270,7 @@ export function LinkPreview({
   const emptyDropArea =
     thumbnail && !image ? (
       <ThumbnailDropZone onFile={thumbnail.onFile}>
-        <div className="flex h-32 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed text-muted-foreground text-sm">
+        <div className="text-muted-foreground flex h-32 flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed text-sm">
           <ImagePlus aria-hidden="true" className="size-5" />
           {t("addImage")}
         </div>
@@ -287,7 +287,7 @@ export function LinkPreview({
     );
 
   const noteText = note ? (
-    <p className="break-words px-1 text-sm leading-relaxed" dir="auto">
+    <p className="px-1 text-sm leading-relaxed break-words" dir="auto">
       {note}
     </p>
   ) : null;
@@ -299,14 +299,14 @@ export function LinkPreview({
 
         <div className="space-y-1.5 px-1">
           <div className="flex items-start gap-2">
-            <h2 className="min-w-0 flex-1 text-balance break-words font-semibold text-lg leading-snug underline-offset-4 group-hover:underline">
+            <h2 className="min-w-0 flex-1 text-lg leading-snug font-semibold text-balance break-words underline-offset-4 group-hover:underline">
               {linkTitle}
             </h2>
-            <ArrowUpRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
+            <ArrowUpRight className="text-muted-foreground mt-1 size-4 shrink-0" />
           </div>
 
           {hostname || byline ? (
-            <div className="flex min-w-0 items-center gap-2 text-muted-foreground text-sm">
+            <div className="text-muted-foreground flex min-w-0 items-center gap-2 text-sm">
               {hostname && (
                 <SiteFavicon className="size-4" hostname={hostname} />
               )}
@@ -332,7 +332,7 @@ export function LinkPreview({
           ) : null}
 
           {linkDescription ? (
-            <p className="line-clamp-3 pt-1 text-muted-foreground text-sm leading-relaxed">
+            <p className="text-muted-foreground line-clamp-3 pt-1 text-sm leading-relaxed">
               {linkDescription}
             </p>
           ) : null}
@@ -343,13 +343,13 @@ export function LinkPreview({
         <dl className="grid grid-cols-2 gap-2 pt-4 sm:grid-cols-4">
           {card.linkFacts.map((fact) => (
             <div
-              className="flex flex-col gap-0.5 rounded-xl border bg-card px-3 py-2"
+              className="bg-card flex flex-col gap-0.5 rounded-xl border px-3 py-2"
               key={`${fact.label}-${fact.value}`}
             >
-              <dt className="truncate font-medium text-muted-foreground text-xs uppercase tracking-wide">
+              <dt className="text-muted-foreground truncate text-xs font-medium tracking-wide uppercase">
                 {fact.label}
               </dt>
-              <dd className="break-words font-semibold text-foreground text-sm">
+              <dd className="text-foreground text-sm font-semibold break-words">
                 {formatFactValue(fact.value, locale)}
               </dd>
             </div>

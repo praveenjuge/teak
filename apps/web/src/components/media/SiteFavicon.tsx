@@ -21,7 +21,7 @@ export function SiteFavicon({
     return (
       <Globe
         aria-hidden="true"
-        className={cn("size-3.5 shrink-0 text-muted-foreground", className)}
+        className={cn("text-muted-foreground size-3.5 shrink-0", className)}
       />
     );
   }

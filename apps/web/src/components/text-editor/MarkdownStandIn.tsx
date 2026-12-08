@@ -102,7 +102,7 @@ export function MarkdownStandIn({
     <textarea
       aria-label={ariaLabel ?? t("ariaLabel")}
       autoFocus={autoFocus}
-      className="block h-full min-h-[var(--teak-editor-min-height,8rem)] w-full resize-none bg-transparent p-1 font-sans text-[length:var(--teak-editor-font-size,1rem)] leading-[1.65] outline-none placeholder:text-muted-foreground disabled:cursor-default"
+      className="placeholder:text-muted-foreground block h-full min-h-[var(--teak-editor-min-height,8rem)] w-full resize-none bg-transparent p-1 font-sans leading-[1.65] text-[length:var(--teak-editor-font-size,1rem)] outline-none disabled:cursor-default"
       data-editor-fallback=""
       disabled={disabled}
       onBlur={() => {

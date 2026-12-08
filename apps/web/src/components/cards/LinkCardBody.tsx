@@ -78,7 +78,7 @@ export function LinkCardBody({
         <div
           className={cn(
             CARD_PREVIEW,
-            "flex flex-col items-center justify-center gap-2.5 bg-muted p-4"
+            "bg-muted flex flex-col items-center justify-center gap-2.5 p-4"
           )}
         >
           {hostname ? (
@@ -88,7 +88,7 @@ export function LinkCardBody({
                 hostname={hostname}
               />
               <p
-                className="max-w-full truncate text-[13px] text-muted-foreground"
+                className="text-muted-foreground max-w-full truncate text-[13px]"
                 dir="ltr"
               >
                 {hostname}

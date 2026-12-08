@@ -141,11 +141,11 @@ function ApiKeyRow({
     <li className="flex items-center gap-3 px-4 py-2.5">
       <SettingsTile icon={KeyRound} />
       <div className="min-w-0 flex-1">
-        {name ? <p className="truncate font-medium text-sm">{name}</p> : null}
+        {name ? <p className="truncate text-sm font-medium">{name}</p> : null}
         <p
           className={
             name
-              ? "truncate font-mono text-muted-foreground text-xs leading-5"
+              ? "text-muted-foreground truncate font-mono text-xs leading-5"
               : "truncate font-mono text-[13px] leading-5"
           }
         >
@@ -155,7 +155,7 @@ function ApiKeyRow({
           {createdAt ? t("created", { date: createdAt }) : "\u00a0"}
         </p>
       </div>
-      <div className="flex shrink-0 items-center text-muted-foreground">
+      <div className="text-muted-foreground flex shrink-0 items-center">
         {canRotate ? (
           <Button
             aria-label={t("regenerateLabel", { identity })}
@@ -188,8 +188,8 @@ function RevealedKey({ value, onCopy }: { value: string; onCopy: () => void }) {
   const t = useTranslations("settings.apiKeys");
   const tc = useTranslations("common");
   return (
-    <div className="space-y-2.5 bg-muted/40 px-4 py-3">
-      <p className="font-medium text-sm">{t("copyNewKey")}</p>
+    <div className="bg-muted/40 space-y-2.5 px-4 py-3">
+      <p className="text-sm font-medium">{t("copyNewKey")}</p>
       <div className="flex gap-2">
         <Input
           aria-label={t("newKeyLabel")}
@@ -368,7 +368,7 @@ export function ApiKeysPanel({
       description={tIntegrations.rich("apiDescription", {
         link: (chunks) => (
           <a
-            className="font-medium text-primary hover:underline"
+            className="text-primary font-medium hover:underline"
             href={API_DOCS_URL}
             rel="noopener"
             target="_blank"
@@ -384,7 +384,7 @@ export function ApiKeysPanel({
     >
       <div className="divide-y" ref={listRef}>
         <div className="flex flex-col gap-1.5 px-4 py-3">
-          <Label className="font-normal text-xs" htmlFor="api-key-name">
+          <Label className="text-xs font-normal" htmlFor="api-key-name">
             {t("nameLabel")}
           </Label>
           <Input
@@ -407,8 +407,8 @@ export function ApiKeysPanel({
           <p
             className={
               feedback.error
-                ? "px-4 py-2.5 text-destructive text-xs leading-5"
-                : "px-4 py-2.5 text-muted-foreground text-xs leading-5"
+                ? "text-destructive px-4 py-2.5 text-xs leading-5"
+                : "text-muted-foreground px-4 py-2.5 text-xs leading-5"
             }
             role={feedback.error ? "alert" : "status"}
           >

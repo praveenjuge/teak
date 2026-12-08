@@ -68,7 +68,7 @@ function App() {
       <div className="flex min-h-80 items-center justify-center">
         <LoaderCircle
           aria-label={t("loading")}
-          className="size-5 animate-spin text-primary"
+          className="text-primary size-5 animate-spin"
         />
       </div>
     );
@@ -136,9 +136,9 @@ function StatusView({
         <Icon aria-hidden="true" className="size-5" strokeWidth={2.5} />
       </div>
       <div className="space-y-1">
-        <p className="font-semibold text-base tracking-tight">{status.title}</p>
+        <p className="text-base font-semibold tracking-tight">{status.title}</p>
         {status.detail ? (
-          <p className="line-clamp-3 max-w-64 text-balance break-words text-muted-foreground">
+          <p className="text-muted-foreground line-clamp-3 max-w-64 text-balance break-words">
             {status.detail}
           </p>
         ) : null}
@@ -159,7 +159,7 @@ function PrivateSessionNotice({
   return show ? (
     <p
       className={cn(
-        "text-balance text-center text-muted-foreground text-xs",
+        "text-muted-foreground text-center text-xs text-balance",
         className
       )}
     >
@@ -197,8 +197,8 @@ function PendingSavesNotice({ count }: { count: number }) {
   };
   return (
     <div className="w-full space-y-1.5 text-left">
-      <div className="flex items-center gap-1 rounded-xl border bg-muted/50 py-1 pr-1 pl-3 text-xs">
-        <span className="flex-1 text-muted-foreground">
+      <div className="bg-muted/50 flex items-center gap-1 rounded-xl border py-1 pr-1 pl-3 text-xs">
+        <span className="text-muted-foreground flex-1">
           {t("pendingSaves", { count })}
         </span>
         <Button
@@ -221,7 +221,7 @@ function PendingSavesNotice({ count }: { count: number }) {
         </Button>
       </div>
       {error ? (
-        <p className="px-1 text-destructive text-xs" role="alert">
+        <p className="text-destructive px-1 text-xs" role="alert">
           {error}
         </p>
       ) : null}
@@ -260,10 +260,10 @@ function AuthPanel({
     <div className="flex min-h-80 flex-col items-center justify-center gap-6 px-8 py-10 text-center">
       <Wordmark className="h-6 w-auto" title="Teak" variant="primary" />
       <div className="space-y-1.5">
-        <h1 className="font-semibold text-lg tracking-tight">
+        <h1 className="text-lg font-semibold tracking-tight">
           {t("headline")}
         </h1>
-        <p className="text-balance text-muted-foreground">
+        <p className="text-muted-foreground text-balance">
           {t("signInPrompt")}
         </p>
       </div>
@@ -503,7 +503,7 @@ function AuthenticatedPopup({
             <Upload aria-hidden="true" />
             {t("uploadFile")}
           </button>
-          <hr className="-mx-1 my-1 border-border" />
+          <hr className="border-border -mx-1 my-1" />
           <button
             aria-disabled={signOutLoading || undefined}
             className={menuItemClass}
@@ -565,7 +565,7 @@ function AuthenticatedPopup({
       </main>
 
       {signOutError ? (
-        <p className="px-4 pb-2 text-destructive text-xs" role="alert">
+        <p className="text-destructive px-4 pb-2 text-xs" role="alert">
           {signOutError}
         </p>
       ) : null}

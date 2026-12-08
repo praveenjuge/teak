@@ -16,7 +16,7 @@ export function FolderDot({
         "inline-block size-2.5 shrink-0 rounded-full",
         color
           ? FOLDER_DOT_CLASSES[color]
-          : "border-[1.5px] border-muted-foreground/50",
+          : "border-muted-foreground/50 border-[1.5px]",
         className
       )}
     />

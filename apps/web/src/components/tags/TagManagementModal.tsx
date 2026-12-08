@@ -95,7 +95,7 @@ export function TagManagementModal({
               </Button>
             </div>
             {error ? (
-              <p className="mt-2 text-destructive text-sm" role="alert">
+              <p className="text-destructive mt-2 text-sm" role="alert">
                 {error}
               </p>
             ) : null}
@@ -103,7 +103,9 @@ export function TagManagementModal({
 
           {userTags.length > 0 && (
             <div>
-              <Label>{t("yourTags")}</Label>
+              <h3 className="text-sm leading-none font-medium">
+                {t("yourTags")}
+              </h3>
               <div className="mt-2 flex flex-wrap gap-2">
                 {userTags.map((tag) => (
                   <div className="inline-flex" key={tag}>
@@ -125,7 +127,9 @@ export function TagManagementModal({
 
           {aiTags.length > 0 && (
             <div>
-              <Label>{t("teakTags")}</Label>
+              <h3 className="text-sm leading-none font-medium">
+                {t("teakTags")}
+              </h3>
               <div className="mt-2 flex flex-wrap gap-2">
                 {aiTags.map((tag) => (
                   <div className="inline-flex" key={`ai-${tag}`}>
@@ -149,7 +153,7 @@ export function TagManagementModal({
           )}
 
           {userTags.length === 0 && aiTags.length === 0 && (
-            <div className="py-4 text-center text-muted-foreground">
+            <div className="text-muted-foreground py-4 text-center">
               <p>{t("empty")}</p>
             </div>
           )}

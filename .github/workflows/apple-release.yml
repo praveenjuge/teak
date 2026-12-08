@@ -693,7 +693,7 @@ jobs:
   submit:
     name: Submit ${{ matrix.label }}
     if: inputs.dry_run == false
-    needs: [plan, build]
+    needs: [ plan, build ]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -1173,7 +1173,7 @@ jobs:
   report-failure:
     name: Report failure ${{ matrix.label }}
     if: ${{ always() && inputs.dry_run == false && needs.plan.result == 'success' && (needs.build.result == 'failure' || needs.submit.result == 'failure') }}
-    needs: [plan, build, submit]
+    needs: [ plan, build, submit ]
     runs-on: ubuntu-24.04
     permissions:
       actions: read

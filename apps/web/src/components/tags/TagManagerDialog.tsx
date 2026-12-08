@@ -194,7 +194,7 @@ function TagManagerForm({
   return (
     <>
       <DialogHeader className={cn(mode === "merge" && "px-5 pt-5 pb-3")}>
-        <DialogTitle className="break-words pr-6" dir="auto">
+        <DialogTitle className="pr-6 break-words" dir="auto">
           {titles[mode]}
         </DialogTitle>
         <DialogDescription className="break-words" dir="auto">
@@ -244,7 +244,7 @@ function TagManagerForm({
             <div className="relative border-y">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2 text-muted-foreground"
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2"
               />
               <Input
                 aria-activedescendant={
@@ -295,7 +295,7 @@ function TagManagerForm({
               role="listbox"
             >
               {mergeTargets.length === 0 && (
-                <p className="px-3 py-6 text-center text-muted-foreground text-sm">
+                <p className="text-muted-foreground px-3 py-6 text-center text-sm">
                   {query.trim() ? t("noMatch") : t("noOtherTags")}
                 </p>
               )}
@@ -305,7 +305,7 @@ function TagManagerForm({
                   <button
                     aria-selected={selected}
                     className={cn(
-                      "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent",
+                      "hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm outline-none",
                       index === activeIndex && "bg-accent/60",
                       selected && "bg-accent text-accent-foreground"
                     )}
@@ -324,7 +324,7 @@ function TagManagerForm({
                   >
                     <Tag
                       aria-hidden="true"
-                      className="size-3.5 shrink-0 text-muted-foreground"
+                      className="text-muted-foreground size-3.5 shrink-0"
                     />
                     <span
                       className="min-w-0 flex-1 truncate"
@@ -344,7 +344,7 @@ function TagManagerForm({
                 );
               })}
               {mergeTargets.length > MERGE_LIST_LIMIT && (
-                <p className="px-3 py-2 text-muted-foreground text-xs">
+                <p className="text-muted-foreground px-3 py-2 text-xs">
                   {t("typeToFindMore")}
                 </p>
               )}

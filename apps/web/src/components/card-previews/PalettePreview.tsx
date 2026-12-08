@@ -35,7 +35,7 @@ export function PalettePreview({
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-4">
       {colors.length === 0 ? (
-        <p className="flex h-32 items-center text-muted-foreground">
+        <p className="text-muted-foreground flex h-32 items-center">
           {t("empty")}
         </p>
       ) : (
@@ -73,20 +73,20 @@ function PaletteSwatch({ hex, onRemove }: PaletteSwatchProps) {
     <div className="group relative flex h-32 min-w-24 flex-1 basis-0 md:h-56 md:min-w-28">
       <button
         aria-label={t("copy", { hex })}
-        className="flex size-full cursor-pointer items-end justify-center p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="focus-visible:ring-ring/50 flex size-full cursor-pointer items-end justify-center p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
         onClick={() => void copyColorHexToClipboard(hex, tClipboard)}
         style={{ backgroundColor: hex }}
         title={t("copy", { hex })}
         type="button"
       >
-        <span className="inline-flex h-8 items-center rounded-full bg-background/90 px-3 font-medium text-foreground text-sm tabular-nums shadow-xs transition-colors group-hover:bg-background">
+        <span className="bg-background/90 text-foreground group-hover:bg-background inline-flex h-8 items-center rounded-full px-3 text-sm font-medium tabular-nums shadow-xs transition-colors">
           {hex}
         </span>
       </button>
       {onRemove ? (
         <button
           aria-label={t("remove", { hex })}
-          className="absolute top-2 right-2 flex size-7 cursor-pointer items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 shadow-xs outline-none transition-opacity hover:bg-background focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+          className="bg-background/90 text-foreground hover:bg-background focus-visible:ring-ring/50 absolute top-2 right-2 flex size-7 cursor-pointer items-center justify-center rounded-full opacity-0 shadow-xs transition-opacity outline-none group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-[3px] [@media(hover:none)]:opacity-100"
           onClick={() => onRemove(hex)}
           title={t("remove", { hex })}
           type="button"

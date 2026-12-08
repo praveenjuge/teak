@@ -64,7 +64,7 @@ function DevMenu() {
   const t = useTranslations("extension.popup");
   const pseudo = useUiLocale() === PSEUDO_LOCALE;
   return (
-    <label className="flex items-center justify-center gap-2 border-t border-dashed py-1.5 text-muted-foreground text-xs">
+    <label className="text-muted-foreground flex items-center justify-center gap-2 border-t border-dashed py-1.5 text-xs">
       <input
         checked={pseudo}
         onChange={(event) => {

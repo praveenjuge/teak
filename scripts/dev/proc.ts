@@ -86,7 +86,7 @@ const readStream = async (
 ): Promise<string> => {
   const chunks: Uint8Array[] = [];
   try {
-    for (;;) {
+    while (true) {
       const { done, value } = await reader.read();
       if (done) {
         break;

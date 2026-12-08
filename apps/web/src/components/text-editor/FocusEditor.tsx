@@ -178,7 +178,7 @@ export function FocusEditor({
         <div className="relative flex h-dvh w-full flex-col">
           <div
             className={cn(
-              "absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-background/90 px-4 py-2 backdrop-blur transition-opacity duration-200 ease-out sm:px-6",
+              "bg-background/90 absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-2 backdrop-blur transition-opacity duration-200 ease-out sm:px-6",
               isTyping &&
                 "pointer-events-none opacity-0 [&_button]:pointer-events-auto"
             )}
@@ -228,7 +228,7 @@ export function FocusEditor({
           <output
             aria-live="off"
             className={cn(
-              "pointer-events-none absolute right-4 bottom-3 text-muted-foreground text-xs tabular-nums transition-opacity duration-200 ease-out sm:right-6",
+              "text-muted-foreground pointer-events-none absolute right-4 bottom-3 text-xs tabular-nums transition-opacity duration-200 ease-out sm:right-6",
               isCountShown ? "opacity-100" : "opacity-0"
             )}
             data-word-count={isCountShown ? "shown" : "hidden"}

@@ -79,7 +79,7 @@ export function AudioPreview({ card }: AudioPreviewProps) {
     <div className="flex min-h-full flex-col items-center justify-center gap-4 p-2">
       <div className="w-full max-w-xl space-y-3">
         {fileUrl ? (
-          <div className="flex h-16 items-center gap-3 rounded-full border bg-card py-2 pr-5 pl-2.5">
+          <div className="bg-card flex h-16 items-center gap-3 rounded-full border py-2 pr-5 pl-2.5">
             <Button
               aria-label={isPlaying ? t("pause") : t("play")}
               className="size-11"
@@ -96,7 +96,7 @@ export function AudioPreview({ card }: AudioPreviewProps) {
             </Button>
 
             <div
-              className={`relative flex h-10 min-w-0 flex-1 items-center justify-between rounded-full has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 ${
+              className={`has-[input:focus-visible]:ring-ring/50 relative flex h-10 min-w-0 flex-1 items-center justify-between rounded-full has-[input:focus-visible]:ring-[3px] ${
                 hasRealWaveform ? "gap-px" : ""
               }`}
             >
@@ -140,7 +140,7 @@ export function AudioPreview({ card }: AudioPreviewProps) {
               />
             </div>
 
-            <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+            <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
               {timeLabel}
             </span>
 
@@ -181,12 +181,12 @@ export function AudioPreview({ card }: AudioPreviewProps) {
         ) : null}
 
         {loadFailed ? (
-          <p className="px-3 text-muted-foreground text-sm" role="status">
+          <p className="text-muted-foreground px-3 text-sm" role="status">
             {t("loadFailed")}
           </p>
         ) : (
           card.fileName && (
-            <p className="truncate px-3 text-muted-foreground text-sm">
+            <p className="text-muted-foreground truncate px-3 text-sm">
               {card.fileName}
             </p>
           )
@@ -194,14 +194,14 @@ export function AudioPreview({ card }: AudioPreviewProps) {
       </div>
 
       {card.aiTranscript ? (
-        <div className="w-full max-w-xl rounded-xl border bg-background">
+        <div className="bg-background w-full max-w-xl rounded-xl border">
           <div className="flex w-full items-center gap-2 px-3 pt-3 text-left">
-            <Sparkles className="h-4 w-4 text-primary" />
+            <Sparkles className="text-primary h-4 w-4" />
             <span className="font-medium">{t("transcript")}</span>
           </div>
 
           <div className="max-h-64 overflow-y-auto p-3">
-            <p className="whitespace-pre-wrap text-sm leading-relaxed">
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">
               {card.aiTranscript}
             </p>
           </div>

@@ -286,6 +286,7 @@ button.tile:focus-visible,
   margin-top: 2px;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: no property here overlaps the focus ring above. */
 .button {
   padding: 6px 12px;
   font-size: 13px;

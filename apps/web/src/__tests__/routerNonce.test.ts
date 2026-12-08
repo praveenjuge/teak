@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 // Start's own request context: the handler runs getRouter() inside it, with
 // the context server.ts passed (`handle(request, { context: { nonce } })`).
+// biome-ignore lint/correctness/noUndeclaredDependencies: the test must use the copy @tanstack/react-start itself loads.
 import { runWithStartContext } from "@tanstack/start-storage-context";
 
 process.env.VITE_PUBLIC_API_URL ??= "https://fixture.example/api";

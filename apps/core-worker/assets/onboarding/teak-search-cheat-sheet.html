@@ -101,6 +101,7 @@
     tr:first-child td {
       border-top: 0;
     }
+    /* biome-ignore lint/style/noDescendingSpecificity: sets width, which the first-row rule above doesn't touch. */
     td:first-child {
       width: 46%;
     }
@@ -164,11 +165,11 @@
         </p>
       </div>
       <div aria-hidden="true" class="swatches">
-        <span style="background:#FF6B6B"></span>
-        <span style="background:#FFA06B"></span>
-        <span style="background:#FFD93D"></span>
-        <span style="background:#6BCB77"></span>
-        <span style="background:#4D96FF"></span>
+        <span style="background: #ff6b6b;"></span>
+        <span style="background: #ffa06b;"></span>
+        <span style="background: #ffd93d;"></span>
+        <span style="background: #6bcb77;"></span>
+        <span style="background: #4d96ff;"></span>
       </div>
     </header>
 
@@ -182,7 +183,7 @@
           <tr>
             <td><code>orange</code> <code>teal</code></td>
             <td>
-              <span class="chip" style="background:#FF7F6B"></span>A dominant
+              <span class="chip" style="background: #ff7f6b;"></span>A dominant
               color
             </td>
           </tr>

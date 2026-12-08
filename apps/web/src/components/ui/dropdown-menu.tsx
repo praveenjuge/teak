@@ -77,7 +77,7 @@ function DropdownMenuItem({
     <MenuPrimitive.Item
       className={cn(
         MENU_ITEM_CLASS,
-        "data-[variant=destructive]:*:[svg]:!text-destructive rounded-md px-2 py-1.5 data-[variant=destructive]:data-highlighted:bg-destructive/10 data-[variant=destructive]:data-highlighted:text-destructive data-[inset]:pl-8 data-[variant=destructive]:text-destructive dark:data-[variant=destructive]:data-highlighted:bg-destructive/20 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "data-[variant=destructive]:*:[svg]:!text-destructive data-[variant=destructive]:data-highlighted:bg-destructive/10 data-[variant=destructive]:data-highlighted:text-destructive data-[variant=destructive]:text-destructive dark:data-[variant=destructive]:data-highlighted:bg-destructive/20 [&_svg:not([class*='text-'])]:text-muted-foreground rounded-md px-2 py-1.5 data-[inset]:pl-8",
         className
       )}
       data-inset={inset}
@@ -158,7 +158,7 @@ function DropdownMenuLabel({
   return (
     <div
       className={cn(
-        "px-2 py-1.5 font-medium text-sm data-[inset]:pl-8",
+        "px-2 py-1.5 text-sm font-medium data-[inset]:pl-8",
         className
       )}
       data-inset={inset}
@@ -174,7 +174,7 @@ function DropdownMenuSeparator({
 }: WithClassName<MenuPrimitive.Separator.Props>) {
   return (
     <MenuPrimitive.Separator
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("bg-border -mx-1 my-1 h-px", className)}
       data-slot="dropdown-menu-separator"
       {...props}
     />
@@ -188,7 +188,7 @@ function DropdownMenuShortcut({
   return (
     <span
       className={cn(
-        "ml-auto text-muted-foreground text-xs tracking-widest",
+        "text-muted-foreground ml-auto text-xs tracking-widest",
         className
       )}
       data-slot="dropdown-menu-shortcut"
@@ -213,7 +213,7 @@ function DropdownMenuSubTrigger({
     <MenuPrimitive.SubmenuTrigger
       className={cn(
         MENU_ITEM_CLASS,
-        "rounded-sm px-2 py-1.5 data-popup-open:bg-accent data-[inset]:pl-8 data-popup-open:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "data-popup-open:bg-accent data-popup-open:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground rounded-sm px-2 py-1.5 data-[inset]:pl-8",
         className
       )}
       data-inset={inset}

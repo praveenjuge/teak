@@ -30,8 +30,8 @@ export function PlanOption({
   return (
     <label
       className={cn(
-        "relative flex cursor-pointer flex-col gap-3 rounded-xl border bg-card p-4 text-left transition-[border-color,box-shadow] hover:border-foreground/30 has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-        selected && "border-primary ring-1 ring-primary hover:border-primary"
+        "bg-card hover:border-foreground/30 has-[:focus-visible]:ring-ring/50 relative flex cursor-pointer flex-col gap-3 rounded-xl border p-4 text-left transition-[border-color,box-shadow] has-[:disabled]:cursor-default has-[:disabled]:opacity-60 has-[:focus-visible]:ring-[3px]",
+        selected && "border-primary ring-primary hover:border-primary ring-1"
       )}
     >
       <input
@@ -44,7 +44,7 @@ export function PlanOption({
         value={planId}
       />
       <span className="flex items-center justify-between gap-2">
-        <span className="font-medium text-sm">{title}</span>
+        <span className="text-sm font-medium">{title}</span>
         <span
           aria-hidden
           className={cn(
@@ -53,18 +53,18 @@ export function PlanOption({
           )}
         >
           {selected ? (
-            <span className="size-1.5 rounded-full bg-primary-foreground" />
+            <span className="bg-primary-foreground size-1.5 rounded-full" />
           ) : null}
         </span>
       </span>
       <span className="flex items-baseline gap-1">
-        <span className="font-semibold text-2xl text-foreground tracking-tight sm:text-3xl">
+        <span className="text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">
           {formattedPrice}
         </span>
         <span className="text-muted-foreground text-sm">{intervalLabel}</span>
       </span>
       {badge ? (
-        <span className="w-fit rounded-md bg-primary px-2 py-0.5 font-medium text-[11px] text-primary-foreground leading-4 sm:rounded-full sm:text-xs">
+        <span className="bg-primary text-primary-foreground w-fit rounded-md px-2 py-0.5 text-[11px] leading-4 font-medium sm:rounded-full sm:text-xs">
           {badge}
         </span>
       ) : null}

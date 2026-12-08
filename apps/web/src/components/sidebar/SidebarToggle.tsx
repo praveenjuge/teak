@@ -16,7 +16,7 @@ export function SidebarToggle({ className }: { className?: string }) {
       aria-expanded={isOpen}
       aria-label={t("toggle")}
       className={cn(
-        "size-8 shrink-0 text-muted-foreground md:hidden",
+        "text-muted-foreground size-8 shrink-0 md:hidden",
         className
       )}
       data-sidebar="trigger"

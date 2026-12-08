@@ -49,8 +49,8 @@ export function AudioWavePreview({
 }: AudioWavePreviewProps) {
   const heights = getWaveformBarHeights(cardId, waveformGrid);
   return (
-    <div className={cn(CARD_TILE, "flex items-center gap-3 bg-muted px-4")}>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+    <div className={cn(CARD_TILE, "bg-muted flex items-center gap-3 px-4")}>
+      <span className="bg-foreground text-background flex size-9 shrink-0 items-center justify-center rounded-full">
         <Play
           aria-hidden="true"
           className="size-3.5 translate-x-px fill-current"
@@ -59,7 +59,7 @@ export function AudioWavePreview({
       <div className="flex h-12 min-w-0 flex-1 items-center justify-between gap-px overflow-hidden">
         {heights.map((height, i) => (
           <div
-            className="shrink-0 rounded-full bg-foreground/40"
+            className="bg-foreground/40 shrink-0 rounded-full"
             // biome-ignore lint/suspicious/noArrayIndexKey: decorative bars use cardId + index for stable keys
             key={`${cardId}-bar-${i}`}
             style={{
@@ -71,7 +71,7 @@ export function AudioWavePreview({
       </div>
       {durationLabel ? (
         // Muted text on the muted tile falls short of WCAG AA contrast.
-        <span className="shrink-0 text-foreground/70 text-xs tabular-nums">
+        <span className="text-foreground/70 shrink-0 text-xs tabular-nums">
           {durationLabel}
         </span>
       ) : null}

@@ -255,7 +255,7 @@ export function FolderNameDialog({
             </div>
           ) : null}
           <fieldset className="space-y-2">
-            <legend className="mb-2 font-medium text-sm">
+            <legend className="mb-2 text-sm font-medium">
               {t("colorLegend")}
             </legend>
             <div className="flex flex-wrap gap-1.5">
@@ -362,11 +362,11 @@ function ColorSwatch({
       aria-label={label}
       aria-pressed={checked}
       className={cn(
-        "flex size-6 items-center justify-center rounded-full outline-none ring-offset-2 ring-offset-background transition-shadow focus-visible:ring-2 focus-visible:ring-ring",
+        "ring-offset-background focus-visible:ring-ring flex size-6 items-center justify-center rounded-full ring-offset-2 transition-shadow outline-none focus-visible:ring-2",
         color
           ? FOLDER_DOT_CLASSES[color]
-          : "border-[1.5px] border-muted-foreground/50 border-dashed",
-        checked && "ring-2 ring-foreground/70"
+          : "border-muted-foreground/50 border-[1.5px] border-dashed",
+        checked && "ring-foreground/70 ring-2"
       )}
       onClick={onSelect}
       title={label}

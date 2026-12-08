@@ -53,7 +53,7 @@ export function KeyboardShortcutsDialog({
           {groups.map((group, index) => (
             <section aria-labelledby={`shortcut-group-${index}`} key={group.id}>
               <h3
-                className="sticky top-0 z-10 bg-background pt-3 pb-1 font-medium text-muted-foreground text-xs"
+                className="bg-background text-muted-foreground sticky top-0 z-10 pt-3 pb-1 text-xs font-medium"
                 id={`shortcut-group-${index}`}
               >
                 {group.title}

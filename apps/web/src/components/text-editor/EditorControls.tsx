@@ -97,7 +97,7 @@ export function EditorFormatting({ editor }: { editor: Editor }) {
     >
       <div
         aria-label={t("toolbar")}
-        className="teak-editor-formatting flex flex-wrap items-center gap-1 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md"
+        className="teak-editor-formatting bg-popover text-popover-foreground flex flex-wrap items-center gap-1 rounded-xl border p-1 shadow-md"
         ref={toolbarRef}
         role="toolbar"
       >

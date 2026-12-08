@@ -278,14 +278,13 @@ async function removeRejectedVersionFromReview({
   const matches: { itemId: string; submissionId: string }[] = [];
   const matchingSubmissions: string[] = [];
   for (const submission of submissions) {
-    if (typeof submission?.id !== "string") {
+    if (typeof submission.id !== "string") {
       throw new Error(
         "Every unresolved App Review submission must have an id."
       );
     }
     if (
-      submission?.relationships?.appStoreVersionForReview?.data?.id ===
-      versionId
+      submission.relationships?.appStoreVersionForReview?.data?.id === versionId
     ) {
       matchingSubmissions.push(submission.id);
     }
@@ -307,7 +306,7 @@ async function removeRejectedVersionFromReview({
       throw new Error("Expected App Review submission items data.");
     }
     for (const item of items) {
-      if (item?.relationships?.appStoreVersion?.data?.id === versionId) {
+      if (item.relationships?.appStoreVersion?.data?.id === versionId) {
         matches.push({ itemId: item.id ?? "", submissionId: submission.id });
       }
     }

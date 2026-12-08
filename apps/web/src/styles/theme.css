@@ -310,7 +310,7 @@
 
 /* An open Radix dialog turns off pointer events on the page. */
 [data-sonner-toaster]
-[data-sonner-toast][data-visible="true"]:not([data-removed="true"]) {
+  [data-sonner-toast][data-visible="true"]:not([data-removed="true"]) {
   pointer-events: auto;
 }
 

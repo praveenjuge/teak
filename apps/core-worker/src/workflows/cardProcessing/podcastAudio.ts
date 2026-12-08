@@ -101,7 +101,7 @@ export const downloadEpisodeToR2 = async (
     parts.push(await upload.uploadPart(parts.length + 1, bytes.slice()));
   };
   try {
-    for (;;) {
+    while (true) {
       const { done, value } = await reader.read();
       if (done) {
         break;

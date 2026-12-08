@@ -59,7 +59,7 @@ settings:
 targets:
   Teak:
     type: application
-    supportedDestinations: [iOS, macOS]
+    supportedDestinations: [ iOS, macOS ]
     sources:
       - path: Teak
         excludes:
@@ -92,7 +92,7 @@ targets:
 
   ShareExtension:
     type: app-extension
-    supportedDestinations: [iOS, macOS]
+    supportedDestinations: [ iOS, macOS ]
     sources:
       - path: ShareExtension
         excludes:
@@ -115,7 +115,7 @@ targets:
 
   SafariExtension:
     type: app-extension
-    supportedDestinations: [iOS, macOS]
+    supportedDestinations: [ iOS, macOS ]
     sources:
       - path: SafariExtension
         excludes:
@@ -149,7 +149,7 @@ targets:
 
   TeakWidgets:
     type: app-extension
-    supportedDestinations: [iOS, macOS]
+    supportedDestinations: [ iOS, macOS ]
     sources:
       - path: TeakWidgets
         excludes:
@@ -179,8 +179,8 @@ targets:
 
   TeakUITests:
     type: bundle.ui-testing
-    supportedDestinations: [iOS, macOS]
-    sources: [TeakUITests]
+    supportedDestinations: [ iOS, macOS ]
+    sources: [ TeakUITests ]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.praveenjuge.teak.uitests
@@ -200,7 +200,7 @@ schemes:
       buildArchitectures: useTargetSettings
       targets:
         Teak: all
-        TeakUITests: [test]
+        TeakUITests: [ test ]
     run:
       config: Debug
     test:

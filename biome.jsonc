@@ -5,6 +5,11 @@
     "ultracite/biome/react",
     "ultracite/biome/tanstack"
   ],
+  "files": {
+    // .claude/skills links to .agents/skills. Biome follows the link but not
+    // the .gitignore entries for the upstream skills under .agents/skills.
+    "includes": ["!!.claude/skills"]
+  },
   "plugins": [
     {
       "path": "./scripts/lint/no-remove-child.grit",
@@ -56,7 +61,37 @@
         "rules": {
           "suspicious": {
             "noExplicitAny": "off"
+          },
+          "correctness": {
+            // Tests render a hook inside a small probe component built in the
+            // test body.
+            "noComponentHookFactories": "off"
+          },
+          "performance": {
+            // End-to-end tests read the text a person sees, which is
+            // innerText; textContent also returns hidden and script text.
+            "useDomNodeTextContent": "off"
           }
+        }
+      }
+    },
+    {
+      // Raycast's Detail.Metadata.Label and Form components aren't DOM labels.
+      "includes": ["apps/raycast/**"],
+      "linter": {
+        "rules": {
+          "a11y": { "noLabelWithoutControl": "off" }
+        }
+      }
+    },
+    {
+      // Raycast views push each other: a card's detail opens its similar
+      // cards, whose list opens a card's detail. Each one uses the others
+      // only when it renders, after every module has loaded.
+      "includes": ["apps/raycast/src/components/**"],
+      "linter": {
+        "rules": {
+          "suspicious": { "noImportCycles": "off" }
         }
       }
     },
@@ -372,6 +407,12 @@
       }
     }
   ],
+  // Ultracite 8 turns on Markdown formatting. Its table padding rewrites every
+  // table in the docs and agent guides, and the vendored skills come back
+  // unformatted on every `skills` update.
+  "markdown": {
+    "formatter": { "enabled": false }
+  },
   "linter": {
     "rules": {
       "a11y": {
@@ -385,19 +426,28 @@
         "noIncrementDecrement": "off",
         "useAtIndex": "off",
         // Requires threading the caught error through every rethrow.
-        "useErrorCause": "off"
+        "useErrorCause": "off",
+        // Ultracite 8 rules that would rewrite most files in the repo for no
+        // behavior change: separated `import type` lines (keep inline
+        // `type` specifiers), a `u` flag on every regex (an unsafe fix that
+        // changes what some patterns match), and names on every capture group.
+        "useImportType": { "level": "error", "options": { "style": "auto" } },
+        "useUnicodeRegex": "off",
+        "useNamedCaptureGroup": "off",
+        // Methods that implement an interface or a fake often don't need
+        // `this`, and error class families belong in one file.
+        "useThisInClassMethods": "off",
+        "noExcessiveClassesPerFile": "off",
+        // getElementById needs no CSS escaping of the id.
+        "useDomQuerySelector": "off"
       },
       "complexity": {
         // Many functions are over the threshold.
-        "noExcessiveCognitiveComplexity": "off",
-        "noVoid": "off"
+        "noExcessiveCognitiveComplexity": "off"
       },
       "performance": {
         "noJsxPropsBind": "off",
         "noAwaitInLoops": "off",
-        // Namespace imports are the documented idiom for Radix primitives.
-        "noNamespaceImport": "off",
-        "noBarrelFile": "off",
         "useTopLevelRegex": "off"
       },
       "correctness": {
@@ -414,17 +464,15 @@
         "noShadow": "off",
         // Biome flags any Astro file without script-y frontmatter (and
         // comment-only generated bundles) as an empty source.
-        "noEmptySource": "off"
-      }
-    }
-  },
-  "assist": {
-    "actions": {
-      "source": {
-        // Ultracite 7.9+ enables useSortedKeys; it would reorder object keys
-        // across hundreds of files. Key order is often semantic (configs, route
-        // definitions) and the churn/blame noise isn't worth it.
-        "useSortedKeys": "off"
+        "noEmptySource": "off",
+        // Teak declares no `var`; closures made in a loop capture that
+        // iteration's `const` and `let` bindings.
+        "noLoopFunc": "off",
+        // Stylesheets keep each feature's custom properties in its own
+        // `:root` block, and use newer CSS (margin-trim, ::marker,
+        // accent-color) where older browsers just skip it.
+        "noDuplicateSelectors": "off",
+        "useBaseline": "off"
       }
     }
   }

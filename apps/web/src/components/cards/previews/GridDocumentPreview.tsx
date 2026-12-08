@@ -36,7 +36,7 @@ export function GridDocumentPreview({
         <div
           className={cn(
             CARD_PREVIEW,
-            "flex items-end justify-center bg-muted pt-4"
+            "bg-muted flex items-end justify-center pt-4"
           )}
         >
           <div
@@ -69,16 +69,16 @@ export function GridDocumentPreview({
         <div
           className={cn(
             CARD_PREVIEW,
-            "flex flex-col items-center justify-center gap-2 bg-muted"
+            "bg-muted flex flex-col items-center justify-center gap-2"
           )}
         >
           <File
             aria-hidden="true"
-            className="size-9 text-muted-foreground"
+            className="text-muted-foreground size-9"
             strokeWidth={1.5}
           />
           {formatBadge ? (
-            <span className="font-semibold text-foreground/70 text-xs tracking-wide">
+            <span className="text-foreground/70 text-xs font-semibold tracking-wide">
               {formatBadge}
             </span>
           ) : null}
@@ -87,7 +87,7 @@ export function GridDocumentPreview({
       <CardFooter
         detail={formatBadge}
         icon={
-          <File aria-hidden="true" className="size-4 text-muted-foreground" />
+          <File aria-hidden="true" className="text-muted-foreground size-4" />
         }
         marks={marks}
         title={fileName ?? ""}

@@ -363,7 +363,7 @@ export function SettingsOverview(props: SettingsOverviewProps) {
         <PlanSection {...props} />
         {/* Wide screens list the sections beside the page (SettingsNav). */}
         <nav aria-label={t("sectionsLabel")} className="md:hidden">
-          <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          <ul className="bg-card divide-y overflow-hidden rounded-xl border">
             {props.billingEnabled === false ? null : (
               <SectionRow id="plan" summary={summaries.plan} />
             )}

@@ -10,7 +10,7 @@ export function SkipToContent() {
   const t = useTranslations("appShell");
   return (
     <a
-      className="sr-only rounded-full bg-background px-4 py-2 font-medium text-sm shadow-md outline-none focus-visible:not-sr-only focus-visible:fixed focus-visible:top-3 focus-visible:left-3 focus-visible:z-[100] focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="bg-background focus-visible:ring-ring sr-only rounded-full px-4 py-2 text-sm font-medium shadow-md outline-none focus-visible:not-sr-only focus-visible:fixed focus-visible:top-3 focus-visible:left-3 focus-visible:z-[100] focus-visible:ring-[3px]"
       href={`#${MAIN_CONTENT_ID}`}
       onClick={(event) => {
         const main = document.getElementById(MAIN_CONTENT_ID);

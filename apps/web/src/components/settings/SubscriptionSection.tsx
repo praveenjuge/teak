@@ -88,10 +88,10 @@ export function ProFeatureList() {
     <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 px-4 py-4 sm:grid-cols-2">
       {PRO_FEATURE_KEYS.map((feature) => (
         <li
-          className="flex items-center gap-2 text-muted-foreground text-sm"
+          className="text-muted-foreground flex items-center gap-2 text-sm"
           key={feature}
         >
-          <Check className="size-3.5 shrink-0 text-primary" strokeWidth={2.5} />
+          <Check className="text-primary size-3.5 shrink-0" strokeWidth={2.5} />
           <span>{t(`features.${feature}`)}</span>
         </li>
       ))}
@@ -126,13 +126,13 @@ export function UpgradeCard({
       />
       <SettingsGroup className="mt-3">
         <div>
-          <p className="px-4 pt-4 font-medium text-[13px] text-muted-foreground leading-5">
+          <p className="text-muted-foreground px-4 pt-4 text-[13px] leading-5 font-medium">
             {t("everythingInPro")}
           </p>
           <ProFeatureList />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-muted-foreground text-[13px]">
             {t("cancelAnytime")}
           </span>
           <Button

@@ -482,7 +482,7 @@ export function AddCardProvider({
             {recordingStatusDescription}
           </DialogDescription>
           <div className="flex flex-col items-center gap-4 py-3">
-            <div className="font-mono text-2xl text-primary tabular-nums">
+            <div className="text-primary font-mono text-2xl tabular-nums">
               {formatClockTime(recordingTime)}
             </div>
             {unsaved ? (
@@ -666,7 +666,7 @@ export function AddCardButton({ className }: { className?: string }) {
             <Button
               aria-label={t("new")}
               className={cn(
-                "size-9 shrink-0 text-muted-foreground md:hidden",
+                "text-muted-foreground size-9 shrink-0 md:hidden",
                 className
               )}
               size="icon"

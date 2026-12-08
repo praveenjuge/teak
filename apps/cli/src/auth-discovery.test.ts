@@ -223,7 +223,7 @@ const login = async (
   }
   const response = await fetch(callback);
   let rest = "";
-  for (;;) {
+  while (true) {
     const chunk = await urlReader.read();
     if (chunk.done) {
       break;

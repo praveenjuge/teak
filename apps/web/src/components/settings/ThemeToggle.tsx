@@ -22,7 +22,7 @@ export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
   const hydrated = useHydrated();
 
   return (
-    <fieldset className="inline-flex min-w-0 rounded-lg bg-muted p-0.5">
+    <fieldset className="bg-muted inline-flex min-w-0 rounded-lg p-0.5">
       <legend className="sr-only">{tAppearance("themeTitle")}</legend>
       {THEME_OPTIONS.map(({ value, icon: Icon }) => {
         const selected = hydrated && theme === value;
@@ -31,9 +31,9 @@ export function ThemeToggle({ onThemeChange }: ThemeToggleProps) {
             aria-label={t(THEME_LABEL_KEYS[value])}
             aria-pressed={selected}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
+              "focus-visible:ring-ring inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] transition-colors outline-none focus-visible:ring-[3px]",
               selected
-                ? "bg-background font-medium text-foreground shadow-xs dark:bg-input"
+                ? "bg-background text-foreground dark:bg-input font-medium shadow-xs"
                 : // Muted text on the muted track is under 4.5:1.
                   "text-foreground/70 hover:text-foreground [&>svg]:text-foreground [&>svg]:opacity-70 hover:[&>svg]:opacity-100"
             )}

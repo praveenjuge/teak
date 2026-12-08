@@ -26,14 +26,14 @@ export function QuotePreview({
       <div className="relative w-fit max-w-2xl">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -top-8 -left-4 select-none font-serif text-6xl text-muted-foreground/20 leading-none"
+          className="text-muted-foreground/20 pointer-events-none absolute -top-8 -left-4 font-serif text-6xl leading-none select-none"
         >
           &ldquo;
         </span>
 
         <Textarea
           aria-label={tTypes("quote")}
-          className="min-h-0 w-auto min-w-48 max-w-full resize-none rounded-none border-0 bg-transparent p-0 text-center font-medium text-xl italic leading-relaxed shadow-none focus-visible:border-0 focus-visible:ring-0 md:text-2xl md:leading-relaxed dark:bg-transparent"
+          className="min-h-0 w-auto max-w-full min-w-48 resize-none rounded-none border-0 bg-transparent p-0 text-center text-xl leading-relaxed font-medium italic shadow-none focus-visible:border-0 focus-visible:ring-0 md:text-2xl md:leading-relaxed dark:bg-transparent"
           onChange={(e) => {
             const newContent = e.target.value;
             onContentChange(newContent);
@@ -45,7 +45,7 @@ export function QuotePreview({
 
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -right-4 -bottom-12 select-none font-serif text-6xl text-muted-foreground/20 leading-none"
+          className="text-muted-foreground/20 pointer-events-none absolute -right-4 -bottom-12 font-serif text-6xl leading-none select-none"
         >
           &rdquo;
         </span>

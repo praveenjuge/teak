@@ -41,9 +41,9 @@ function QueryChip({
         "inline-flex h-6 max-w-[min(18rem,100%)] shrink-0 items-center gap-1 rounded-md px-2 text-xs",
         // In the search box a chip shrinks to an ellipsis rather than being
         // cut off at the box's edge.
-        "in-data-[inline]:min-w-10 in-data-[inline]:max-w-40 in-data-[inline]:shrink in-data-[inline]:px-1.5",
+        "in-data-[inline]:max-w-40 in-data-[inline]:min-w-10 in-data-[inline]:shrink in-data-[inline]:px-1.5",
         dashed
-          ? "border border-dashed text-muted-foreground"
+          ? "text-muted-foreground border border-dashed"
           : "bg-secondary in-data-[inline]:bg-foreground/[0.06] in-data-[inline]:text-muted-foreground text-secondary-foreground"
       )}
     >
@@ -60,7 +60,7 @@ function ExcludedLabel({ label }: { label: string }) {
         {"−"}
       </span>
       <span className="sr-only">{t("excluded")}</span>
-      <span className="truncate text-muted-foreground" dir="auto">
+      <span className="text-muted-foreground truncate" dir="auto">
         {label}
       </span>
     </>
@@ -102,7 +102,7 @@ export function SmartFolderQuery({
           </span>
         ) : (
           <>
-            <span className="shrink-0 text-muted-foreground">{title}</span>
+            <span className="text-muted-foreground shrink-0">{title}</span>
             {excluded ? <ExcludedLabel label={label} /> : null}
             {excluded ? null : (
               <span className="truncate" dir="auto">

@@ -58,10 +58,10 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "2.5.15",
+    "@biomejs/biome": "2.6.10",
     "simple-git-hooks": "^2.13.1",
     "turbo": "^2.11.7",
-    "ultracite": "7.12.0"
+    "ultracite": "8.3.2"
   },
   "packageManager": "bun@1.4.5",
   "engines": {
@@ -70,6 +70,7 @@
   "catalog": {
     "@polar-sh/sdk": "^1.6.0",
     "@cf-wasm/photon": "^0.4.0",
+    "@happy-dom/global-registrator": "21.0.4",
     "@radix-ui/react-slot": "^1.5.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.4.5",

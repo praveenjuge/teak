@@ -18,18 +18,18 @@ export function CardFooter({
 }) {
   return (
     <div
-      className="flex h-10 min-w-0 items-center gap-2 border-border/80 border-t pr-2 pl-3"
+      className="border-border/80 flex h-10 min-w-0 items-center gap-2 border-t pr-2 pl-3"
       data-card-footer=""
     >
       {icon}
       <p
-        className="min-w-0 flex-1 truncate font-medium text-[13px] leading-snug"
+        className="min-w-0 flex-1 truncate text-[13px] leading-snug font-medium"
         dir="auto"
       >
         {title}
       </p>
       {detail ? (
-        <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
           {detail}
         </span>
       ) : null}

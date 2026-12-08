@@ -135,9 +135,9 @@ export class FakeBucket {
     let slice = bytes;
     const range = options?.range;
     if (range?.offset !== undefined || range?.length !== undefined) {
-      const start = range?.offset ?? 0;
+      const start = range.offset ?? 0;
       const end =
-        range?.length === undefined ? slice.length : start + range.length;
+        range.length === undefined ? slice.length : start + range.length;
       slice = slice.subarray(start, Math.min(end, slice.length));
     }
     return {

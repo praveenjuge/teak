@@ -112,7 +112,7 @@ function PanelSection({
   return (
     <section aria-label={title} className="space-y-1.5">
       <div className="flex h-5 items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1 font-medium text-muted-foreground text-xs">
+        <h3 className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
           {icon}
           {title}
         </h3>
@@ -134,7 +134,7 @@ function PropertyRow({
 }) {
   return (
     <div className="flex min-h-7 items-center justify-between gap-4">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
+      <dt className="text-muted-foreground shrink-0">{label}</dt>
       <dd className="min-w-0 truncate text-right" title={title}>
         {children}
       </dd>
@@ -178,7 +178,7 @@ export function LinkedFromSection({
           return (
             <li key={source.id}>
               <button
-                className="flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left text-sm hover:bg-foreground/5 disabled:pointer-events-none"
+                className="hover:bg-foreground/5 flex w-full min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left text-sm disabled:pointer-events-none"
                 disabled={!onOpenCard}
                 onClick={() => {
                   captureEvent("card_backlink_opened");
@@ -189,7 +189,7 @@ export function LinkedFromSection({
               >
                 <Icon
                   aria-hidden
-                  className="size-3.5 shrink-0 text-muted-foreground"
+                  className="text-muted-foreground size-3.5 shrink-0"
                 />
                 <span className="truncate" dir="auto">
                   {source.title}
@@ -200,7 +200,7 @@ export function LinkedFromSection({
         })}
       </ul>
       {backlinks.hasMore ? (
-        <p className="px-1 text-muted-foreground text-xs">{t("andMore")}</p>
+        <p className="text-muted-foreground px-1 text-xs">{t("andMore")}</p>
       ) : null}
     </PanelSection>
   );
@@ -218,14 +218,14 @@ function HighlightText({ highlight }: { highlight: CardHighlight }) {
   return (
     <>
       <span
-        className="line-clamp-3 border-[var(--highlight-active)] border-l-2 pl-3 text-sm leading-relaxed"
+        className="line-clamp-3 border-l-2 border-[var(--highlight-active)] pl-3 text-sm leading-relaxed"
         dir="auto"
       >
         {highlight.quote}
       </span>
       {highlight.note ? (
         <span
-          className="mt-1 line-clamp-3 whitespace-pre-line pl-3.5 text-[13px] text-muted-foreground"
+          className="text-muted-foreground mt-1 line-clamp-3 pl-3.5 text-[13px] whitespace-pre-line"
           dir="auto"
         >
           {highlight.note}
@@ -255,7 +255,7 @@ export function HighlightsSection({
           <li className="group/highlight relative" key={highlight.id}>
             {isAnchored(highlight) ? (
               <button
-                className="flex w-full min-w-0 flex-col rounded-md py-1.5 pr-7 pl-1 text-left transition-colors duration-150 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+                className="hover:bg-foreground/5 focus-visible:ring-ring flex w-full min-w-0 flex-col rounded-md py-1.5 pr-7 pl-1 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none"
                 disabled={!control.onJump}
                 onClick={() => control.onJump?.(highlight.id)}
                 type="button"
@@ -265,7 +265,7 @@ export function HighlightsSection({
             ) : (
               <div className="flex min-w-0 flex-col py-1.5 pr-7 pl-1">
                 <HighlightText highlight={highlight} />
-                <span className="mt-1 pl-3.5 text-muted-foreground text-xs">
+                <span className="text-muted-foreground mt-1 pl-3.5 text-xs">
                   {waiting ? t("highlightWaiting") : t("highlightNotFound")}
                 </span>
               </div>
@@ -276,7 +276,7 @@ export function HighlightsSection({
                   render={
                     <button
                       aria-label={t("highlightActions")}
-                      className="absolute top-1 right-0 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 pointer-coarse:opacity-100 transition-opacity duration-150 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-focus-within/highlight:opacity-100 group-hover/highlight:opacity-100 data-popup-open:opacity-100 [&_svg]:size-3.5"
+                      className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground focus-visible:ring-ring absolute top-1 right-0 flex size-6 items-center justify-center rounded-md opacity-0 transition-opacity duration-150 group-focus-within/highlight:opacity-100 group-hover/highlight:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none data-popup-open:opacity-100 pointer-coarse:opacity-100 [&_svg]:size-3.5"
                       type="button"
                     >
                       <Ellipsis />
@@ -320,7 +320,7 @@ function SuggestedTags({
     <div className="pt-1">
       <button
         aria-expanded={isOpen}
-        className="-mx-1 inline-flex h-6 items-center gap-1 rounded-md px-1 text-muted-foreground text-xs hover:bg-foreground/5 hover:text-foreground"
+        className="text-muted-foreground hover:bg-foreground/5 hover:text-foreground -mx-1 inline-flex h-6 items-center gap-1 rounded-md px-1 text-xs"
         onClick={() => setIsOpen((value) => !value)}
         type="button"
       >
@@ -335,13 +335,13 @@ function SuggestedTags({
         <div className="mt-1 flex flex-wrap gap-1">
           {tags.map((tag) => (
             <span
-              className="group/tag relative inline-flex h-6 max-w-full items-center gap-1 rounded-md pointer-fine:pr-2 pr-1 pl-1.5 text-muted-foreground text-sm outline-dashed outline-1 outline-border -outline-offset-1"
+              className="group/tag text-muted-foreground outline-border relative inline-flex h-6 max-w-full items-center gap-1 rounded-md pr-1 pl-1.5 text-sm outline-1 -outline-offset-1 outline-dashed pointer-fine:pr-2"
               key={tag}
             >
               {onAccept && !disabled ? (
                 <button
                   aria-label={t("keepTag", { tag })}
-                  className="inline-flex min-w-0 items-center gap-1 hover:text-foreground"
+                  className="hover:text-foreground inline-flex min-w-0 items-center gap-1"
                   onClick={() => onAccept(tag)}
                   title={t("keepTagHint", { tag })}
                   type="button"
@@ -353,7 +353,7 @@ function SuggestedTags({
                 </button>
               ) : (
                 <button
-                  className="truncate hover:text-foreground hover:underline hover:underline-offset-2"
+                  className="hover:text-foreground truncate hover:underline hover:underline-offset-2"
                   dir="auto"
                   onClick={() => onTagClick?.(tag)}
                   title={t("teakTagHint", { tag })}
@@ -488,7 +488,7 @@ export function CardMetadataPanel({
             <textarea
               aria-keyshortcuts={isDeleted ? undefined : "N"}
               aria-label={t("notes")}
-              className="peer field-sizing-content -mx-2 block max-h-72 min-h-9 w-[calc(100%+1rem)] resize-none rounded-md bg-transparent px-2 py-1 text-sm leading-relaxed outline-none transition-colors placeholder:text-muted-foreground/60 hover:bg-foreground/[0.03] focus-visible:bg-background focus-visible:ring-1 focus-visible:ring-ring/40"
+              className="peer placeholder:text-muted-foreground/60 hover:bg-foreground/[0.03] focus-visible:bg-background focus-visible:ring-ring/40 -mx-2 block field-sizing-content max-h-72 min-h-9 w-[calc(100%+1rem)] resize-none rounded-md bg-transparent px-2 py-1 text-sm leading-relaxed transition-colors outline-none focus-visible:ring-1"
               dir="auto"
               onBlur={onCommit}
               onChange={(event) => onNotesChange(event.target.value)}
@@ -518,7 +518,7 @@ export function CardMetadataPanel({
                   ? t("inFolders", { folders: folderNames })
                   : t("inFoldersChange", { folders: folderNames })
               }
-              className="inline-flex h-6 max-w-full items-center gap-1.5 rounded-md px-2 text-sm ring-1 ring-border ring-inset hover:bg-foreground/5 disabled:pointer-events-none"
+              className="ring-border hover:bg-foreground/5 inline-flex h-6 max-w-full items-center gap-1.5 rounded-md px-2 text-sm ring-1 ring-inset disabled:pointer-events-none"
               disabled={isDeleted || !onOpenFolders}
               onClick={onOpenFolders}
               title={folderNames}
@@ -547,7 +547,7 @@ export function CardMetadataPanel({
           action={
             isCardHidden(card) && (
               <span
-                className="inline-flex items-center gap-1 text-muted-foreground text-xs"
+                className="text-muted-foreground inline-flex items-center gap-1 text-xs"
                 title={t("hiddenHint")}
               >
                 <EyeOff aria-hidden="true" className="size-3" />
@@ -560,7 +560,7 @@ export function CardMetadataPanel({
           <div className="flex flex-wrap items-center gap-1">
             {userTags.map((tag) => (
               <span
-                className="group/tag relative inline-flex h-6 max-w-full items-center gap-0.5 rounded-md bg-secondary pointer-fine:pr-2 pr-1 pl-2 text-secondary-foreground text-sm"
+                className="group/tag bg-secondary text-secondary-foreground relative inline-flex h-6 max-w-full items-center gap-0.5 rounded-md pr-1 pl-2 text-sm pointer-fine:pr-2"
                 key={tag}
               >
                 <button
@@ -590,7 +590,7 @@ export function CardMetadataPanel({
                   aria-invalid={tags.error ? true : undefined}
                   aria-keyshortcuts="T"
                   aria-label={t("addTagLabel")}
-                  className="peer h-6 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm outline-none placeholder:text-muted-foreground/60 focus-visible:bg-background focus-visible:ring-1 focus-visible:ring-ring/40 aria-invalid:ring-1 aria-invalid:ring-destructive/60"
+                  className="peer placeholder:text-muted-foreground/60 focus-visible:bg-background focus-visible:ring-ring/40 aria-invalid:ring-destructive/60 h-6 min-w-0 flex-1 rounded-md bg-transparent px-1.5 text-sm outline-none focus-visible:ring-1 aria-invalid:ring-1"
                   enterKeyHint="done"
                   maxLength={100}
                   onChange={(event) => tags.setInput(event.target.value)}
@@ -610,7 +610,7 @@ export function CardMetadataPanel({
           </div>
           {tags.error && !isDeleted ? (
             <p
-              className="mt-1.5 text-destructive text-xs"
+              className="text-destructive mt-1.5 text-xs"
               id={tagErrorId}
               role="alert"
             >
@@ -634,7 +634,7 @@ export function CardMetadataPanel({
         >
           <p
             className={cn(
-              "whitespace-pre-wrap break-words text-foreground/80 text-sm leading-relaxed",
+              "text-foreground/80 text-sm leading-relaxed break-words whitespace-pre-wrap",
               isLongSummary && !isSummaryOpen && "line-clamp-2"
             )}
             dir="auto"
@@ -643,7 +643,7 @@ export function CardMetadataPanel({
           </p>
           {isLongSummary && (
             <button
-              className="font-medium text-muted-foreground text-xs hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground text-xs font-medium"
               onClick={() => setIsSummaryOpen((value) => !value)}
               type="button"
             >
@@ -659,7 +659,7 @@ export function CardMetadataPanel({
             {paletteHexes.map((hex) => (
               <button
                 aria-label={t("copyColor", { hex })}
-                className="group/swatch relative size-6 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)] outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="group/swatch focus-visible:ring-ring focus-visible:ring-offset-background relative size-6 rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)] transition-transform outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-offset-2"
                 key={hex}
                 onClick={() => void copyColorHexToClipboard(hex, clipboard)}
                 style={{ backgroundColor: hex }}
@@ -754,7 +754,7 @@ export function CardMetadataPanel({
           {moreDetails.length > 0 ? (
             <button
               aria-expanded={isDetailsOpen}
-              className="inline-flex items-center gap-1 font-medium text-muted-foreground text-xs hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium"
               onClick={() => setIsDetailsOpen((value) => !value)}
               type="button"
             >

@@ -63,7 +63,7 @@ export async function putParts(
   };
   let nextIndex = 0;
   const worker = async () => {
-    for (;;) {
+    while (true) {
       const part = stop.signal.aborted ? undefined : plan.parts[nextIndex];
       nextIndex += 1;
       if (!part) {

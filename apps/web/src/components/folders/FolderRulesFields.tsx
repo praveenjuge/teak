@@ -214,7 +214,7 @@ export function FolderRulesFields({
     return (
       <div className="border-t pt-4">
         <Button
-          className="h-auto gap-1.5 px-0 text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground h-auto gap-1.5 px-0"
           onClick={() => {
             setFocusTags(true);
             form.expand();
@@ -237,13 +237,13 @@ export function FolderRulesFields({
         <Label htmlFor={tagInputId}>{t("tagsLabel")}</Label>
         <div
           className={cn(
-            "flex min-h-9 flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-1.5 py-1 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+            "border-input focus-within:border-ring focus-within:ring-ring/50 flex min-h-9 flex-wrap items-center gap-1 rounded-md border bg-transparent px-1.5 py-1 shadow-xs focus-within:ring-[3px]",
             form.tagProblem && "border-destructive"
           )}
         >
           {form.tags.map((tag) => (
             <span
-              className="inline-flex h-6 max-w-full items-center gap-0.5 rounded bg-secondary pr-0.5 pl-1.5 text-secondary-foreground text-sm"
+              className="bg-secondary text-secondary-foreground inline-flex h-6 max-w-full items-center gap-0.5 rounded pr-0.5 pl-1.5 text-sm"
               key={tagKey(tag)}
             >
               <span className="truncate" dir="auto">
@@ -251,7 +251,7 @@ export function FolderRulesFields({
               </span>
               <button
                 aria-label={t("removeTag", { tag })}
-                className="flex size-5 items-center justify-center rounded-sm outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
+                className="hover:bg-foreground/10 focus-visible:ring-ring flex size-5 items-center justify-center rounded-sm outline-none focus-visible:ring-2"
                 onClick={() => {
                   form.removeTag(tag);
                   onChange();
@@ -267,7 +267,7 @@ export function FolderRulesFields({
             aria-invalid={form.tagProblem ? true : undefined}
             autoComplete="off"
             autoFocus={focusTags}
-            className="h-6 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+            className="placeholder:text-muted-foreground h-6 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none disabled:cursor-not-allowed"
             disabled={form.atTagLimit}
             id={tagInputId}
             onChange={(event) => {
@@ -309,7 +309,7 @@ export function FolderRulesFields({
           </p>
         ) : null}
         {hiddenTag ? (
-          <p className="text-amber-700 text-sm dark:text-amber-400">
+          <p className="text-sm text-amber-700 dark:text-amber-400">
             {t("hiddenWarning", { tag: hiddenTag })}
           </p>
         ) : null}
@@ -360,11 +360,11 @@ export function FolderRulesFields({
         ) : null}
       </div>
       {lastRunText ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-muted-foreground text-sm">
+        <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
           <span>{lastRunText}</span>
           {lastRun?.canUndo ? (
             <Button
-              className="h-auto px-0 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              className="text-muted-foreground hover:text-foreground h-auto px-0 underline-offset-4 hover:underline"
               disabled={isUndoing}
               onClick={() => {
                 undo().catch(() => undefined);

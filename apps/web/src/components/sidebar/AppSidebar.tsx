@@ -107,7 +107,7 @@ export function AppSidebar({
         <SidebarMenu className="w-auto">
           <SidebarMenuItem>
             <SidebarMenuButton
-              className="h-8 w-auto px-[7px] hover:bg-transparent active:bg-transparent group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:px-[7px]! [&>svg]:size-[18px] [&>svg]:opacity-100"
+              className="h-8 w-auto px-[7px] group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:px-[7px]! hover:bg-transparent active:bg-transparent [&>svg]:size-[18px] [&>svg]:opacity-100"
               render={
                 <AppLink
                   aria-label={t("home")}
@@ -130,7 +130,7 @@ export function AppSidebar({
             aria-expanded={state === "expanded"}
             aria-keyshortcuts={ariaKeyShortcut(TOGGLE_SIDEBAR_KEYS, apple)}
             aria-label={state === "collapsed" ? t("keepOpen") : t("collapse")}
-            className="flex size-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent focus-visible:ring-2 max-md:hidden [&>svg]:opacity-60 [&>svg]:transition-opacity hover:[&>svg]:opacity-100"
+            className="text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-accent flex size-8 shrink-0 items-center justify-center rounded-md outline-hidden transition-colors focus-visible:ring-2 max-md:hidden [&>svg]:opacity-60 [&>svg]:transition-opacity hover:[&>svg]:opacity-100"
             data-sidebar="collapse"
             onClick={toggleSidebar}
             type="button"

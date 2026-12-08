@@ -7,7 +7,7 @@ const TILE_KEYS = ["plan", "appearance", "integrations", "security", "data"];
 function SkeletonBar({ className }: { className: string }) {
   return (
     <span
-      className={`block animate-pulse rounded-full bg-muted ${className}`}
+      className={`bg-muted block animate-pulse rounded-full ${className}`}
     />
   );
 }
@@ -44,7 +44,7 @@ export function SettingsPageSkeleton() {
           <div className="divide-y rounded-xl border">
             {TILE_KEYS.map((key) => (
               <div className="flex items-center gap-3.5 px-4 py-3.5" key={key}>
-                <span className="size-[18px] shrink-0 animate-pulse rounded bg-muted" />
+                <span className="bg-muted size-[18px] shrink-0 animate-pulse rounded" />
                 <span className="flex-1 space-y-2">
                   <SkeletonBar className="h-3.5 w-24" />
                   <SkeletonBar className="h-3 w-40" />

@@ -176,7 +176,7 @@ const runVisionJson = async <T>(
   request: VisionJsonRequest<T>
 ): Promise<{ validationAttempt: number; value: T }> => {
   let validationAttempt = 0;
-  for (;;) {
+  while (true) {
     try {
       const response = await runWorkersAi(env, {
         functionId: request.functionId,

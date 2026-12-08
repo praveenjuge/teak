@@ -91,7 +91,7 @@ export function CardsEmptyState({
   if (isFolderView && folder === null) {
     return (
       <div className="flex flex-col items-center gap-3 py-24 text-center">
-        <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
           <FolderX aria-hidden="true" className="size-4" />
         </span>
         <p className="text-muted-foreground text-sm">
@@ -110,8 +110,8 @@ export function CardsEmptyState({
 
   if (folder?.kind === "smart" && hasNoSearchFilters) {
     return (
-      <div className="flex flex-col items-center gap-3 py-24 text-center text-muted-foreground">
-        <span className="flex size-10 items-center justify-center rounded-full bg-muted">
+      <div className="text-muted-foreground flex flex-col items-center gap-3 py-24 text-center">
+        <span className="bg-muted flex size-10 items-center justify-center rounded-full">
           <FolderSearch aria-hidden="true" className="size-4" />
         </span>
         <p>{listsTodo ? t("nothingLeftToDo") : t("noSmartFolderMatches")}</p>
@@ -125,8 +125,8 @@ export function CardsEmptyState({
 
   if (folder && hasNoSearchFilters) {
     return (
-      <div className="flex flex-col items-center gap-3 py-24 text-center text-muted-foreground">
-        <span className="flex size-10 items-center justify-center rounded-full bg-muted">
+      <div className="text-muted-foreground flex flex-col items-center gap-3 py-24 text-center">
+        <span className="bg-muted flex size-10 items-center justify-center rounded-full">
           <Folder aria-hidden="true" className="size-4" />
         </span>
         <p>{t("noCardsInFolder")}</p>
@@ -148,8 +148,8 @@ export function CardsEmptyState({
   if (emptyView && hasNoSearchFilters) {
     const { icon: Icon, text } = EMPTY_VIEW_COPY[emptyView];
     return (
-      <div className="flex flex-col items-center gap-3 py-24 text-center text-muted-foreground">
-        <span className="flex size-10 items-center justify-center rounded-full bg-muted">
+      <div className="text-muted-foreground flex flex-col items-center gap-3 py-24 text-center">
+        <span className="bg-muted flex size-10 items-center justify-center rounded-full">
           <Icon aria-hidden="true" className="size-4" />
         </span>
         <p>{t(text)}</p>

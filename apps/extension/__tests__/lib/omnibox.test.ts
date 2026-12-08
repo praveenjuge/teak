@@ -36,7 +36,7 @@ const fakeClock = () => {
     },
     advance(ms: number) {
       const end = now + ms;
-      for (;;) {
+      while (true) {
         const due = [...timers.entries()]
           .filter(([, timer]) => timer.at <= end)
           .sort(([, a], [, b]) => a.at - b.at)[0];

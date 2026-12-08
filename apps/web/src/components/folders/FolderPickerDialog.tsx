@@ -122,7 +122,7 @@ export function FolderPickerDialog({
         <div className="relative border-y">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2 text-muted-foreground"
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2"
           />
           <Input
             aria-activedescendant={
@@ -169,12 +169,12 @@ export function FolderPickerDialog({
           role="listbox"
         >
           {folders === undefined && (
-            <p className="px-3 py-6 text-center text-muted-foreground text-sm">
+            <p className="text-muted-foreground px-3 py-6 text-center text-sm">
               {tList("loading")}
             </p>
           )}
           {folders !== undefined && optionCount === 0 && (
-            <p className="px-3 py-6 text-center text-muted-foreground text-sm">
+            <p className="text-muted-foreground px-3 py-6 text-center text-sm">
               {trimmed ? tList("noMatch") : tList("noFolders")}
             </p>
           )}
@@ -220,7 +220,7 @@ export function FolderPickerDialog({
             >
               <Plus
                 aria-hidden="true"
-                className="size-4 text-muted-foreground"
+                className="text-muted-foreground size-4"
               />
               <span className="min-w-0 flex-1 truncate">
                 {tList("createNamed", { name: trimmed })}
@@ -230,7 +230,7 @@ export function FolderPickerDialog({
         </div>
         {error || newFolder === "limit" ? (
           <p
-            className="border-t px-5 py-3 text-destructive text-sm"
+            className="text-destructive border-t px-5 py-3 text-sm"
             role="alert"
           >
             {error ?? errors.byKey("folders.TOO_MANY_FOLDERS")}

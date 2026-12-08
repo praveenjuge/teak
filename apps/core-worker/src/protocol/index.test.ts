@@ -25,6 +25,7 @@ import {
   buildUploadSigningPayload,
   isScannedPdf,
 } from "./index";
+import { readFilesAiGenerationFacts } from "./metadata";
 
 describe("files protocol", () => {
   test("binds upload signatures to method, key, type, size, and expiry", () => {
@@ -77,8 +78,6 @@ describe("files protocol", () => {
     ).toBe("image-source\n1\nusers/u/cards/c/file.png\n123");
   });
 });
-
-import { readFilesAiGenerationFacts } from "./metadata";
 
 test.each([
   { validationRetryCount: 3 },

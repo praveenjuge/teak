@@ -143,7 +143,7 @@ function NoteEditor({
       />
       <div className="flex items-center justify-between gap-2">
         <Button
-          className="-ml-2 text-muted-foreground"
+          className="text-muted-foreground -ml-2"
           onClick={onRemove}
           size="sm"
           type="button"
@@ -482,7 +482,7 @@ export function ArticleHighlights({
         </div>
       ) : null}
       {selected && useSheet ? (
-        <div className="sticky bottom-0 z-20 -mx-5 mt-6 flex h-12 items-center justify-center border-t bg-background/95 px-5 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <div className="bg-background/95 sticky bottom-0 z-20 -mx-5 mt-6 flex h-12 items-center justify-center border-t px-5 pb-[env(safe-area-inset-bottom)] backdrop-blur">
           <Button
             disabled={control.isFull}
             onClick={commit}
@@ -510,7 +510,7 @@ export function ArticleHighlights({
             side="bottom"
           >
             <SheetTitle className="pr-8">{t("highlight")}</SheetTitle>
-            <SheetDescription className="line-clamp-3 border-[var(--highlight-active)] border-l-2 pl-3">
+            <SheetDescription className="line-clamp-3 border-l-2 border-[var(--highlight-active)] pl-3">
               {open?.quote}
             </SheetDescription>
             {editor}

@@ -216,7 +216,7 @@ export const decodeChangesCursor = (cursor?: string): ChangesCursor => {
       return { phase: "tombstones" };
     }
     if (
-      typeof after?.deletedAt === "number" &&
+      typeof after.deletedAt === "number" &&
       typeof after.creationTime === "number"
     ) {
       return {

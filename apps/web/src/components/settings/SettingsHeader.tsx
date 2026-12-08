@@ -21,14 +21,14 @@ export function SettingsHeader() {
         // reading headings hears "Settings, Appearance".
         <span className="flex min-w-0 items-center gap-2">
           <AppLink
-            className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground shrink-0 transition-colors"
             href={SETTINGS_PATHS.account}
           >
             {t("header.title")}
           </AppLink>
           <ChevronRight
             aria-hidden
-            className="size-3.5 shrink-0 text-muted-foreground"
+            className="text-muted-foreground size-3.5 shrink-0"
           />
           <span aria-current="page" className="truncate">
             {pageName}

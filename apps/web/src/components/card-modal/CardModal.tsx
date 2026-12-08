@@ -430,7 +430,7 @@ export function CardModal({
         <HeaderIconButton
           className={cn(
             !isMobile &&
-              "absolute size-9 bg-background/90 text-foreground shadow-md ring-1 ring-border/60 hover:bg-background"
+              "bg-background/90 text-foreground ring-border/60 hover:bg-background absolute size-9 shadow-md ring-1"
           )}
           label={tc("close")}
           shortcut={["Esc"]}
@@ -531,7 +531,7 @@ export function CardModal({
                   <header className="flex h-12 shrink-0 items-center gap-2 border-b pr-2 pl-4">
                     <span
                       className={cn(
-                        "min-w-0 flex-1 truncate text-muted-foreground text-xs",
+                        "text-muted-foreground min-w-0 flex-1 truncate text-xs",
                         saveStatus === "error" && "text-destructive"
                       )}
                       role="status"
@@ -576,7 +576,7 @@ export function CardModal({
 
                   <aside
                     aria-label={t("header.detailsLabel")}
-                    className="shrink-0 border-border/60 max-md:border-t md:w-72 md:overflow-y-auto md:border-l lg:w-80 xl:w-[21rem]"
+                    className="border-border/60 shrink-0 max-md:border-t md:w-72 md:overflow-y-auto md:border-l lg:w-80 xl:w-[21rem]"
                     ref={asideRef}
                   >
                     {primary && showsSidebarActions && actionsScrolledPast ? (
@@ -586,7 +586,7 @@ export function CardModal({
                         renderMenu={renderMenu}
                       />
                     ) : null}
-                    <div className="space-y-4 border-border/60 border-b px-5 pt-5 pb-5">
+                    <div className="border-border/60 space-y-4 border-b px-5 pt-5 pb-5">
                       {sidebarTitle}
                       {primary && isDeleted ? (
                         <TrashActions

@@ -248,7 +248,7 @@ export function ExportPanel({
           label={label}
         />
         {footnote ? (
-          <p className="border-t px-4 py-2.5 text-[13px] text-muted-foreground leading-5">
+          <p className="text-muted-foreground border-t px-4 py-2.5 text-[13px] leading-5">
             {footnote}
           </p>
         ) : null}

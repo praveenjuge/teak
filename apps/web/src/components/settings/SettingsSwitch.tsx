@@ -16,7 +16,7 @@ export function SettingsSwitch({
       aria-checked={checked}
       aria-label={label}
       className={cn(
-        "inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full p-0.5 outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "focus-visible:ring-ring inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full p-0.5 transition-colors outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50",
         checked ? "bg-primary" : "bg-input dark:bg-muted"
       )}
       disabled={disabled}

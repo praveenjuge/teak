@@ -180,7 +180,7 @@ export function StageViewToggle({
 }) {
   const t = useTranslations("cardModal");
   return (
-    <div className="sticky top-0 z-10 flex justify-center bg-background/80 px-5 py-2 backdrop-blur md:px-10">
+    <div className="bg-background/80 sticky top-0 z-10 flex justify-center px-5 py-2 backdrop-blur md:px-10">
       <ShortcutTooltip keys={["R"]} label={t("reader.toggleTooltip")}>
         <ToggleGroup
           aria-keyshortcuts="R"

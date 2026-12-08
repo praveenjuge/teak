@@ -47,13 +47,13 @@ export function SettingsFooter({
       </nav>
       <div className="mt-3 flex flex-col items-start gap-4 px-1">
         <Logo variant="primary" />
-        <div className="break-words text-[13px] text-muted-foreground leading-5">
+        <div className="text-muted-foreground text-[13px] leading-5 break-words">
           {t.rich("feedback", {
             email,
             handle: "@praveenjuge",
             emailLink: (chunks) => (
               <a
-                className="select-all font-medium text-primary"
+                className="text-primary font-medium select-all"
                 href={`mailto:${email}`}
               >
                 {chunks}
@@ -61,7 +61,7 @@ export function SettingsFooter({
             ),
             twitterLink: (chunks) => (
               <a
-                className="font-medium text-primary"
+                className="text-primary font-medium"
                 href={twitterUrl}
                 rel="noopener"
                 target="_blank"
@@ -72,7 +72,7 @@ export function SettingsFooter({
           })}
         </div>
         <svg
-          className="w-24 text-muted-foreground"
+          className="text-muted-foreground w-24"
           fill="currentColor"
           viewBox="0 0 138 48"
           xmlns="http://www.w3.org/2000/svg"

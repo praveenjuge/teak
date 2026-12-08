@@ -51,7 +51,7 @@ export function GridImagePreview({
           width={width ?? 512}
         />
       ) : (
-        <div aria-hidden className="h-full w-full bg-muted" />
+        <div aria-hidden className="bg-muted h-full w-full" />
       )}
     </div>
   );

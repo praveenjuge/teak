@@ -248,8 +248,8 @@ export function SaveDetails({
     return (
       <div aria-busy="true" className="w-full space-y-2 p-3" role="status">
         <span className="sr-only">{t("loadingTags")}</span>
-        <div className="h-6 w-1/2 animate-pulse rounded-md bg-muted" />
-        <div className="h-12 w-full animate-pulse rounded-md bg-muted" />
+        <div className="bg-muted h-6 w-1/2 animate-pulse rounded-md" />
+        <div className="bg-muted h-12 w-full animate-pulse rounded-md" />
       </div>
     );
   }
@@ -274,12 +274,12 @@ export function SaveDetails({
   }
 
   return (
-    <div className="w-full text-left starting:opacity-0 transition-opacity duration-150">
-      <div className="space-y-2 px-2 py-2 transition-colors focus-within:bg-muted/40">
+    <div className="w-full text-left transition-opacity duration-150 starting:opacity-0">
+      <div className="focus-within:bg-muted/40 space-y-2 px-2 py-2 transition-colors">
         <div className="flex min-h-7 flex-wrap items-center gap-1">
           {tags.map((tag) => (
             <span
-              className="inline-flex h-6 max-w-full items-center gap-0.5 rounded-md bg-secondary pr-0.5 pl-2 text-secondary-foreground text-xs"
+              className="bg-secondary text-secondary-foreground inline-flex h-6 max-w-full items-center gap-0.5 rounded-md pr-0.5 pl-2 text-xs"
               key={tag}
             >
               <span className="max-w-40 truncate" dir="auto" title={tag}>
@@ -287,7 +287,7 @@ export function SaveDetails({
               </span>
               <button
                 aria-label={t("removeTag", { tag })}
-                className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                className="text-muted-foreground hover:bg-foreground/10 hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded-sm"
                 onClick={() => removeTag(tag)}
                 type="button"
               >
@@ -304,7 +304,7 @@ export function SaveDetails({
             aria-expanded={suggestions.length > 0}
             aria-invalid={tagError ? true : undefined}
             aria-label={t("tags")}
-            className="h-6 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground"
+            className="placeholder:text-muted-foreground h-6 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none"
             enterKeyHint="done"
             onBlur={() => {
               setTagFocused(false);
@@ -337,7 +337,7 @@ export function SaveDetails({
             {suggestions.map((tag, index) => (
               <div
                 aria-selected={index === highlighted}
-                className="inline-flex h-6 max-w-40 cursor-default items-center rounded-md border border-dashed px-2 text-muted-foreground text-xs hover:border-solid hover:bg-accent hover:text-foreground aria-selected:border-solid aria-selected:bg-accent aria-selected:text-foreground"
+                className="text-muted-foreground hover:bg-accent hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground inline-flex h-6 max-w-40 cursor-default items-center rounded-md border border-dashed px-2 text-xs hover:border-solid aria-selected:border-solid"
                 dir="auto"
                 id={`teak-tag-option-${index}`}
                 key={tag}
@@ -358,15 +358,15 @@ export function SaveDetails({
           </div>
         ) : null}
         {tagError ? (
-          <p className="px-1 text-destructive text-xs" role="alert">
+          <p className="text-destructive px-1 text-xs" role="alert">
             {tagError}
           </p>
         ) : null}
       </div>
-      <div className="relative border-t transition-colors focus-within:bg-muted/40">
+      <div className="focus-within:bg-muted/40 relative border-t transition-colors">
         <textarea
           aria-label={t("note")}
-          className="field-sizing-content block max-h-[8.5rem] min-h-16 w-full resize-none overflow-y-auto bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground"
+          className="placeholder:text-muted-foreground block field-sizing-content max-h-[8.5rem] min-h-16 w-full resize-none overflow-y-auto bg-transparent px-3 py-2.5 text-sm outline-none"
           dir="auto"
           onBlur={save}
           onChange={(event) => {
@@ -380,7 +380,7 @@ export function SaveDetails({
         {noteSaved ? (
           <span
             aria-live="polite"
-            className="pointer-events-none absolute right-2 bottom-1.5 inline-flex items-center gap-1 text-emerald-600 text-xs dark:text-emerald-400"
+            className="pointer-events-none absolute right-2 bottom-1.5 inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400"
           >
             <Check aria-hidden="true" className="size-3" />
             {t("saved")}
@@ -389,7 +389,7 @@ export function SaveDetails({
       </div>
       {saveError ? (
         <div
-          className="flex items-center justify-between gap-2 border-t bg-destructive/10 py-1 pr-1.5 pl-3 text-destructive text-xs"
+          className="bg-destructive/10 text-destructive flex items-center justify-between gap-2 border-t py-1 pr-1.5 pl-3 text-xs"
           role="alert"
         >
           <span>{saveError}</span>

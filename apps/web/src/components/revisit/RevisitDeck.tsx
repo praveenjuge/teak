@@ -144,10 +144,10 @@ function DeckProgress({
     <div className="flex items-center gap-3">
       <div
         aria-hidden="true"
-        className="h-1 w-24 overflow-hidden rounded-full bg-muted sm:w-40"
+        className="bg-muted h-1 w-24 overflow-hidden rounded-full sm:w-40"
       >
         <div
-          className="h-full rounded-full bg-primary transition-[width] duration-200 motion-reduce:transition-none"
+          className="bg-primary h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none"
           style={{ width: total > 0 ? `${(position / total) * 100}%` : "0%" }}
         />
       </div>
@@ -293,7 +293,7 @@ export function RevisitDeck({
           className="flex w-full max-w-md flex-col items-center gap-6"
           role="status"
         >
-          <div className="h-[min(26rem,var(--revisit-card-height))] w-full animate-pulse rounded-2xl bg-muted motion-reduce:animate-none" />
+          <div className="bg-muted h-[min(26rem,var(--revisit-card-height))] w-full animate-pulse rounded-2xl motion-reduce:animate-none" />
         </div>
       );
     }
@@ -321,11 +321,11 @@ export function RevisitDeck({
     if (deck.done) {
       return (
         <div className="flex flex-col items-center gap-4 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <span className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
             <Check aria-hidden="true" className="size-5" />
           </span>
           <div className="space-y-1">
-            <p className="font-semibold text-xl">{t("allCaughtUp")}</p>
+            <p className="text-xl font-semibold">{t("allCaughtUp")}</p>
             <p className="text-muted-foreground text-sm">
               {t("summary", { archived: deck.archived, kept: deck.kept })}
             </p>
@@ -361,7 +361,7 @@ export function RevisitDeck({
           <div
             aria-hidden="true"
             className={cn(
-              "fade-out-0 pointer-events-none absolute inset-x-0 top-0 z-10 flex animate-out justify-center fill-mode-forwards duration-180",
+              "fade-out-0 animate-out fill-mode-forwards pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center duration-180",
               leaving.move === "archive"
                 ? "motion-safe:slide-out-to-left-24"
                 : "motion-safe:slide-out-to-right-24"
@@ -374,7 +374,7 @@ export function RevisitDeck({
         ) : null}
         <div
           className={cn(
-            "fade-in-0 flex w-full animate-in touch-pan-y select-none justify-center duration-180",
+            "fade-in-0 animate-in flex w-full touch-pan-y justify-center duration-180 select-none",
             enterClass,
             !drag &&
               "transition-transform duration-200 motion-reduce:transition-none"
@@ -398,7 +398,7 @@ export function RevisitDeck({
         >
           <button
             aria-label={t("openDetails", { type: typeLabel })}
-            className="w-full cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="focus-visible:ring-ring w-full cursor-pointer rounded-2xl text-left focus-visible:ring-2 focus-visible:outline-none"
             onClick={() => onOpenCard(card.id)}
             type="button"
           >
@@ -407,22 +407,22 @@ export function RevisitDeck({
             </div>
           </button>
         </div>
-        <div className="mt-3 flex min-h-6 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-muted-foreground text-sm">
+        <div className="text-muted-foreground mt-3 flex min-h-6 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
           <span>{typeLabel}</span>
           <span aria-hidden="true">·</span>
           <span>{t("added", { date: savedDate.format(card.createdAt) })}</span>
           {live?.isDeleted ? (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
+            <span className="bg-muted rounded-full px-2 py-0.5 text-xs">
               {t("inTrash")}
             </span>
           ) : null}
           {!live?.isDeleted && live?.isArchived && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
+            <span className="bg-muted rounded-full px-2 py-0.5 text-xs">
               {t("archived")}
             </span>
           )}
           {swipeHint ? (
-            <span className="font-medium text-foreground">
+            <span className="text-foreground font-medium">
               {swipeHint === "archive"
                 ? t("releaseToArchive")
                 : t("releaseToKeep")}
@@ -478,7 +478,7 @@ export function RevisitDeck({
             )}
             <Button
               aria-label={t("close")}
-              className="size-9 text-muted-foreground"
+              className="text-muted-foreground size-9"
               onClick={onExit}
               size="icon"
               variant="ghost"
@@ -507,7 +507,7 @@ export function RevisitDeck({
                       <Archive />
                     )}
                     {t("archive")}
-                    <Kbd className="border-transparent bg-primary-foreground/20 text-primary-foreground max-sm:hidden">
+                    <Kbd className="bg-primary-foreground/20 text-primary-foreground border-transparent max-sm:hidden">
                       <ArrowLeft />
                     </Kbd>
                   </Button>

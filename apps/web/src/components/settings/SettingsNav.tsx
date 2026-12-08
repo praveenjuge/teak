@@ -59,7 +59,7 @@ export function SettingsNav() {
                 className={cn(
                   NAV_LINK,
                   current
-                    ? "bg-accent font-medium text-foreground"
+                    ? "bg-accent text-foreground font-medium"
                     : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                 )}
                 href={href}

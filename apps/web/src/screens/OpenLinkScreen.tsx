@@ -60,7 +60,7 @@ function CheckingLink({
 }) {
   const t = useTranslations("screens.openLink");
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background p-4">
+    <main className="bg-background flex min-h-dvh items-center justify-center p-4">
       <div
         aria-live="polite"
         className={cn(
@@ -69,7 +69,7 @@ function CheckingLink({
         )}
       >
         {host ? (
-          <p className="flex min-w-0 max-w-[80vw] items-center gap-2 text-muted-foreground text-sm">
+          <p className="text-muted-foreground flex max-w-[80vw] min-w-0 items-center gap-2 text-sm">
             <SiteFavicon className="size-4" hostname={host} />
             <span className="truncate">{t("checking", { host })}</span>
           </p>
@@ -96,14 +96,14 @@ function UnavailableCard() {
   const t = useTranslations("screens.openLink");
   useDocumentTitle(t("unavailableTabTitle"));
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background p-6">
+    <main className="bg-background flex min-h-dvh items-center justify-center p-6">
       <div className="flex max-w-xs flex-col items-center gap-6 text-center">
-        <Wordmark className="h-6 w-auto text-foreground" variant="current" />
+        <Wordmark className="text-foreground h-6 w-auto" variant="current" />
         <div className="space-y-2">
-          <h1 className="font-semibold text-foreground text-lg">
+          <h1 className="text-foreground text-lg font-semibold">
             {t("unavailable")}
           </h1>
-          <p className="text-balance text-base text-muted-foreground">
+          <p className="text-muted-foreground text-base text-balance">
             {t("unavailableBody")}
           </p>
         </div>

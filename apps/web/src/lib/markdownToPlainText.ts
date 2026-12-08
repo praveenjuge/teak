@@ -227,7 +227,7 @@ function withEscapedPunctuation(
 ): string {
   let windowLength = MAX_ENTITY_LENGTH * maxLength + 1;
   let stripped = "";
-  for (;;) {
+  while (true) {
     const window = text.slice(0, windowLength);
     stripped = strip(
       decodeEntities(

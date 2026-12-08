@@ -23,8 +23,8 @@ export function LibraryPageSkeleton({
             className="relative min-w-0 flex-1 max-sm:hidden"
           >
             <div className={searchFieldClassName}>
-              <Search className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate px-0.5 text-muted-foreground text-sm">
+              <Search className="text-muted-foreground size-4 shrink-0" />
+              <span className="text-muted-foreground truncate px-0.5 text-sm">
                 {searchPlaceholder}
               </span>
             </div>

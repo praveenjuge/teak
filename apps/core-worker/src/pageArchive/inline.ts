@@ -975,7 +975,7 @@ export const buildPageArchive = async (
     dropIndex += 1;
   }
   // The estimate leans low on what a drop saves; the render is the truth.
-  for (;;) {
+  while (true) {
     const archive = await render(kept);
     const bytes = byteLength(archive);
     if (bytes <= budgetBytes) {

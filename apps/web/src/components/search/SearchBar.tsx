@@ -185,10 +185,10 @@ function FilterChipButton({ chip }: { chip: FilterChip }) {
     <button
       aria-label={chip.ariaLabel}
       className={cn(
-        "inline-flex h-6 min-w-12 max-w-80 shrink items-center gap-1 rounded-md px-1.5 text-xs transition-colors [&_svg]:size-3 [&_svg]:shrink-0",
+        "inline-flex h-6 max-w-80 min-w-12 shrink items-center gap-1 rounded-md px-1.5 text-xs transition-colors [&_svg]:size-3 [&_svg]:shrink-0",
         chip.dashed
-          ? "border border-dashed text-muted-foreground"
-          : "bg-background text-foreground shadow-xs ring-1 ring-border/70 hover:bg-accent"
+          ? "text-muted-foreground border border-dashed"
+          : "bg-background text-foreground ring-border/70 hover:bg-accent shadow-xs ring-1"
       )}
       onClick={chip.onRemove}
       onMouseDown={preventBlur}
@@ -197,10 +197,10 @@ function FilterChipButton({ chip }: { chip: FilterChip }) {
     >
       {chip.icon}
       {chip.prefix ? (
-        <span className="shrink-0 text-muted-foreground">{chip.prefix}</span>
+        <span className="text-muted-foreground shrink-0">{chip.prefix}</span>
       ) : null}
       {chip.excluded ? (
-        <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+        <span aria-hidden="true" className="text-muted-foreground shrink-0">
           −
         </span>
       ) : null}
@@ -569,7 +569,7 @@ export function SearchBar({
           <Button
             aria-label={t("bar.open")}
             className={cn(
-              "size-9 shrink-0 text-muted-foreground sm:hidden",
+              "text-muted-foreground size-9 shrink-0 sm:hidden",
               fieldShown && "hidden"
             )}
             onClick={() => {
@@ -583,7 +583,7 @@ export function SearchBar({
           </Button>
           {mobileOpen ? (
             <Button
-              className="h-9 shrink-0 px-2 text-muted-foreground sm:hidden"
+              className="text-muted-foreground h-9 shrink-0 px-2 sm:hidden"
               onClick={() => {
                 setMobileOpen(false);
                 onSearchChange("");
@@ -656,7 +656,7 @@ export function SearchBar({
         >
           <Search
             aria-hidden="true"
-            className="size-4 shrink-0 text-muted-foreground group-focus-within/search:text-foreground"
+            className="text-muted-foreground group-focus-within/search:text-foreground size-4 shrink-0"
           />
           {lockedChips}
           {inlineChips.length > 0 && (
@@ -674,7 +674,7 @@ export function SearchBar({
                     aria-label={t("bar.moreFilters", {
                       count: overflowChips.length,
                     })}
-                    className="inline-flex h-6 shrink-0 items-center rounded-md bg-background px-1.5 font-medium text-muted-foreground text-xs shadow-xs ring-1 ring-border/70 hover:text-foreground"
+                    className="bg-background text-muted-foreground ring-border/70 hover:text-foreground inline-flex h-6 shrink-0 items-center rounded-md px-1.5 text-xs font-medium shadow-xs ring-1"
                     onMouseDown={preventBlur}
                     type="button"
                   >
@@ -729,7 +729,7 @@ export function SearchBar({
             autoComplete="off"
             autoCorrect="off"
             className={cn(
-              "h-full min-w-20 flex-1 rounded-none border-0 bg-transparent px-0.5 text-sm shadow-none focus-visible:outline-none focus-visible:ring-0 dark:bg-transparent [&::-webkit-search-cancel-button]:hidden",
+              "h-full min-w-20 flex-1 rounded-none border-0 bg-transparent px-0.5 text-sm shadow-none focus-visible:ring-0 focus-visible:outline-none dark:bg-transparent [&::-webkit-search-cancel-button]:hidden",
               hasChips && "max-sm:min-w-10 max-sm:placeholder:text-transparent"
             )}
             {...{ [LIBRARY_SEARCH_ATTRIBUTE]: "" }}
@@ -754,7 +754,7 @@ export function SearchBar({
           {canClear ? (
             <button
               aria-label={t("bar.clearAll")}
-              className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md"
               onClick={clearAll}
               onMouseDown={preventBlur}
               type="button"
@@ -765,7 +765,7 @@ export function SearchBar({
             !focused && (
               <Kbd
                 aria-hidden="true"
-                className="pointer-coarse:hidden bg-background max-sm:hidden"
+                className="bg-background max-sm:hidden pointer-coarse:hidden"
               >
                 /
               </Kbd>
@@ -776,7 +776,7 @@ export function SearchBar({
         {open ? (
           <div
             aria-label={t("bar.suggestions")}
-            className="fade-in-0 zoom-in-95 absolute inset-x-0 top-full z-50 mt-1.5 max-h-80 animate-in overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 text-popover-foreground shadow-md duration-100"
+            className="fade-in-0 zoom-in-95 animate-in bg-popover text-popover-foreground absolute inset-x-0 top-full z-50 mt-1.5 max-h-80 overflow-y-auto overscroll-contain rounded-lg border p-1 shadow-md duration-100"
             id={listId}
             role="listbox"
           >
@@ -787,7 +787,7 @@ export function SearchBar({
                 key={group.name}
                 role="group"
               >
-                <div className="px-2 pt-2 pb-1 font-medium text-muted-foreground text-xs">
+                <div className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-medium">
                   {searchSuggestionGroupLabel(group.name, t)}
                 </div>
                 {group.items.map((suggestion) => {
@@ -800,7 +800,7 @@ export function SearchBar({
                     <div
                       aria-selected={isActive}
                       className={cn(
-                        "flex min-h-9 cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                        "flex min-h-9 cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm select-none",
                         isActive && "bg-accent text-accent-foreground"
                       )}
                       id={optionId(index)}
@@ -812,7 +812,7 @@ export function SearchBar({
                     >
                       <Icon
                         aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground"
+                        className="text-muted-foreground size-4 shrink-0"
                       />
                       <span
                         className={cn(
@@ -824,7 +824,7 @@ export function SearchBar({
                         {suggestion.label}
                       </span>
                       {suggestion.detail ? (
-                        <span className="min-w-0 shrink truncate text-muted-foreground text-xs tabular-nums">
+                        <span className="text-muted-foreground min-w-0 shrink truncate text-xs tabular-nums">
                           {suggestion.detail}
                         </span>
                       ) : null}

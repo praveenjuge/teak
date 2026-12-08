@@ -256,21 +256,21 @@ export function ImportProgressSummary({
         {active ? <Spinner className="size-4" /> : null}
         <span className="font-medium">{phaseLabel(t, job.phase)}</span>
         {job.status === "uploading" && uploadPercent !== undefined ? (
-          <span className="ml-auto text-muted-foreground">
+          <span className="text-muted-foreground ml-auto">
             {uploadPercent}%
           </span>
         ) : null}
       </div>
       {showBar ? (
-        <div className="h-1 overflow-hidden rounded-full bg-muted">
+        <div className="bg-muted h-1 overflow-hidden rounded-full">
           <div
-            className="h-full rounded-full bg-primary transition-[width] duration-500"
+            className="bg-primary h-full rounded-full transition-[width] duration-500"
             style={{ width: `${progressPercent(job, uploadPercent)}%` }}
           />
         </div>
       ) : null}
       {counts.length > 0 ? (
-        <div className="flex flex-wrap gap-x-3 text-muted-foreground">
+        <div className="text-muted-foreground flex flex-wrap gap-x-3">
           {counts.map((count) => (
             <span
               className={count.destructive ? "text-destructive" : undefined}
@@ -349,12 +349,12 @@ export function ImportSourceHint({ mode }: { mode: ImportMode }) {
       </p>
       {mode === "csv" ? (
         <Collapsible>
-          <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded-sm text-muted-foreground text-xs leading-5 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <CollapsibleTrigger className="group text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm text-xs leading-5 outline-none focus-visible:ring-[3px]">
             <ChevronRight className="size-3.5 transition-transform duration-200 ease-out group-data-panel-open:rotate-90" />
             {t("csvExample")}
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <pre className="mt-1.5 overflow-x-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs leading-5">
+            <pre className="bg-muted mt-1.5 overflow-x-auto rounded-lg px-3 py-2 font-mono text-xs leading-5">
               {CSV_EXAMPLE}
             </pre>
           </CollapsibleContent>
@@ -658,7 +658,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
           <SettingsRow
             action={
               <>
-                <span className="pointer-coarse:hidden text-muted-foreground text-xs max-sm:hidden">
+                <span className="text-muted-foreground text-xs max-sm:hidden pointer-coarse:hidden">
                   {t("orDrop")}
                 </span>
                 <Button
@@ -675,7 +675,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
             label={t("file")}
           />
           {latest === null ? null : (
-            <div className="flex min-w-0 items-center gap-2 px-4 py-2.5 text-muted-foreground text-xs leading-5">
+            <div className="text-muted-foreground flex min-w-0 items-center gap-2 px-4 py-2.5 text-xs leading-5">
               {lastLoading ? <Spinner className="size-4" /> : null}
               <span className="min-w-0 break-words">
                 {lastText}
@@ -751,7 +751,7 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
       ) : null}
 
       {terminalFailure ? (
-        <div className="min-w-0 bg-destructive/2 px-4 py-3 text-destructive text-sm">
+        <div className="bg-destructive/2 text-destructive min-w-0 px-4 py-3 text-sm">
           <div className="font-medium">{t("importStopped")}</div>
           <p className="mt-1 break-words">{terminalFailure}</p>
         </div>
@@ -766,14 +766,14 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
                 className="flex min-w-0 items-start gap-2"
                 key={`${sample.sourceIndex}-${sample.item}`}
               >
-                <X className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+                <X className="text-destructive mt-0.5 size-3.5 shrink-0" />
                 <span className="min-w-0">
                   {/* Older imports wrote reasons like "Row 4 has no url"
                   under the label "Row 4". */}
                   {sample.reason.startsWith(`${sample.item} `) ? null : (
                     <span className="block break-words">{sample.item}</span>
                   )}
-                  <span className="block break-words text-muted-foreground">
+                  <span className="text-muted-foreground block break-words">
                     {sample.reason}
                   </span>
                 </span>

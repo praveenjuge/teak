@@ -1,5 +1,15 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import {
+  FILES_IMAGE_PATH,
+  FILES_IMAGE_SOURCE_PATH,
+} from "@teak/shared/files/images";
+import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
+import {
+  FILES_EDGE_CACHE_CONTROL,
+  FILES_PRIVATE_CACHE_CONTROL,
+  parseCardObjectKey,
+} from "@teak/shared/files/storage";
+import {
   backendEdge,
   backendInbound,
   handleSweepBatch,
@@ -12,26 +22,6 @@ import {
   ObjectWriteBlockedError,
   objectIsFrozen,
 } from "./deletionGate";
-
-export { UserVault } from "./backend";
-export { ObjectDeletionGate } from "./deletionGate";
-export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
-export {
-  CardProcessingWorkflow,
-  ExportWorkflow,
-  ImportWorkflow,
-} from "./workflows/entrypoints";
-
-import {
-  FILES_IMAGE_PATH,
-  FILES_IMAGE_SOURCE_PATH,
-} from "@teak/shared/files/images";
-import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
-import {
-  FILES_EDGE_CACHE_CONTROL,
-  FILES_PRIVATE_CACHE_CONTROL,
-  parseCardObjectKey,
-} from "@teak/shared/files/storage";
 import { handleApiProxyRequest } from "./edge/apiProxy";
 import {
   applyEdgeRateLimit,
@@ -62,6 +52,15 @@ import { handleQueueBatch, queueRole } from "./queues";
 import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse, reportUnhandledError } from "./telemetry";
 import type { BackgroundEnv } from "./workflows/runtime";
+
+export { UserVault } from "./backend";
+export { ObjectDeletionGate } from "./deletionGate";
+export { LinkFetcher, MediaRenderer } from "./media/mediaRenderer";
+export {
+  CardProcessingWorkflow,
+  ExportWorkflow,
+  ImportWorkflow,
+} from "./workflows/entrypoints";
 
 // One Worker, two halves: the Core Worker's files, processing, email and edge
 // (this folder), and the backend every account lives on (src/backend).

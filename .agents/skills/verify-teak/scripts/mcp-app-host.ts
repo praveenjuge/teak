@@ -20,6 +20,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+// biome-ignore lint/correctness/noUndeclaredDependencies: playwright-core comes with packages/tests, which this script runs beside.
 import { chromium } from "playwright-core";
 
 const ROOT = join(import.meta.dir, "../../../..");

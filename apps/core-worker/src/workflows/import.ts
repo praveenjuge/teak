@@ -600,7 +600,7 @@ export const runImport = (
   const importStagedBatches = async (): Promise<BatchOutcome> => {
     const startedAt = Date.now();
     let readPart: ((part: number) => Promise<StagedItem[]>) | undefined;
-    for (;;) {
+    while (true) {
       const job = await loadJob();
       if (!job?.stagedItems || job.cancelRequested) {
         return { kind: "canceled" };

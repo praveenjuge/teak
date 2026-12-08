@@ -384,7 +384,7 @@ export function quotaResetInMs(
     return 0;
   }
   const remaining = lastSuccessfulAtMs + EXPORT_QUOTA_WINDOW_MS - nowMs;
-  return remaining > 0 ? remaining : 0;
+  return Math.max(remaining, 0);
 }
 
 export function computeExpiry(completedAtMs: number): number {

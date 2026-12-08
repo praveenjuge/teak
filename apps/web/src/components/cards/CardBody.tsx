@@ -79,7 +79,7 @@ function TextCardBody({ card }: { card: CardWithUrls }) {
   if (!(headingText || bodyText)) {
     return (
       <div className={WORDS_TILE}>
-        <p className="flex flex-1 items-center justify-center text-[13px] text-muted-foreground italic">
+        <p className="text-muted-foreground flex flex-1 items-center justify-center text-[13px] italic">
           {t("emptyNote")}
         </p>
       </div>
@@ -90,7 +90,7 @@ function TextCardBody({ card }: { card: CardWithUrls }) {
     <div className={WORDS_TILE}>
       {isShort ? (
         <p
-          className="flex flex-1 items-center text-balance break-words font-semibold text-[17px] leading-snug tracking-[-0.01em]"
+          className="flex flex-1 items-center text-[17px] leading-snug font-semibold tracking-[-0.01em] text-balance break-words"
           dir="auto"
         >
           {bodyText}
@@ -99,7 +99,7 @@ function TextCardBody({ card }: { card: CardWithUrls }) {
         <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_65%,transparent)]">
           {headingText ? (
             <p
-              className="line-clamp-2 break-words font-semibold text-[17px] leading-snug tracking-[-0.01em]"
+              className="line-clamp-2 text-[17px] leading-snug font-semibold tracking-[-0.01em] break-words"
               dir="auto"
             >
               {headingText}
@@ -107,7 +107,7 @@ function TextCardBody({ card }: { card: CardWithUrls }) {
           ) : null}
           <p
             className={cn(
-              "whitespace-pre-line break-words text-[13px] leading-relaxed",
+              "text-[13px] leading-relaxed break-words whitespace-pre-line",
               headingText && "text-muted-foreground"
             )}
             dir="auto"
@@ -127,7 +127,7 @@ const SHORT_NOTE = 80;
 function SourceFooter({ sourceUrl }: { sourceUrl?: string }) {
   const host = normalizeUrlHost(sourceUrl);
   return host ? (
-    <p className="truncate pt-1.5 text-muted-foreground text-xs" dir="ltr">
+    <p className="text-muted-foreground truncate pt-1.5 text-xs" dir="ltr">
       {hostForDisplay(host)}
     </p>
   ) : null;
@@ -139,12 +139,12 @@ function QuoteCardBody({ card }: { card: CardWithUrls }) {
     <figure className={cn(WORDS_TILE, "m-0 justify-center")}>
       <span
         aria-hidden="true"
-        className="pointer-events-none h-4 select-none font-bold text-[40px] text-primary leading-[0.75]"
+        className="text-primary pointer-events-none h-4 text-[40px] leading-[0.75] font-bold select-none"
       >
         &ldquo;
       </span>
       <blockquote
-        className="m-0 line-clamp-4 text-pretty break-words font-medium text-[17px] leading-snug tracking-[-0.01em]"
+        className="m-0 line-clamp-4 text-[17px] leading-snug font-medium tracking-[-0.01em] text-pretty break-words"
         dir="auto"
       >
         {quote}
@@ -177,7 +177,7 @@ function PaletteCardBody({ colors }: { colors: Array<{ hex: string }> }) {
           }}
           title={color.hex}
         >
-          <span className="whitespace-nowrap font-medium font-mono text-[10px] uppercase opacity-0 transition-opacity duration-200 group-hover/swatch:opacity-80">
+          <span className="font-mono text-[10px] font-medium whitespace-nowrap uppercase opacity-0 transition-opacity duration-200 group-hover/swatch:opacity-80">
             {color.hex}
           </span>
         </div>
@@ -190,7 +190,7 @@ function PlainCardBody({ card }: { card: CardWithUrls }) {
   return (
     <div className={WORDS_TILE}>
       <p
-        className="line-clamp-5 break-words font-medium text-[13px]"
+        className="line-clamp-5 text-[13px] font-medium break-words"
         dir="auto"
       >
         {markdownToPlainText(card.content) || card.fileName}

@@ -43,16 +43,16 @@ export function ArchivedCopyBar({
   }).format(capturedAt);
   const detail = t("noLongerAvailable", { date, host });
   return (
-    <header className="sticky top-0 z-10 flex h-11 shrink-0 items-center gap-2 border-b bg-background px-3">
+    <header className="bg-background sticky top-0 z-10 flex h-11 shrink-0 items-center gap-2 border-b px-3">
       <Archive
         aria-hidden="true"
-        className="size-4 shrink-0 text-muted-foreground"
+        className="text-muted-foreground size-4 shrink-0"
       />
       <h1 className="shrink-0">
         <Badge variant="secondary">{t("archivedCopy")}</Badge>
       </h1>
       <p
-        className="min-w-0 flex-1 truncate text-muted-foreground text-sm"
+        className="text-muted-foreground min-w-0 flex-1 truncate text-sm"
         title={detail}
       >
         <span className="hidden sm:inline">{detail}</span>
@@ -127,7 +127,7 @@ export function ArchiveMissing({ url }: { url: string }) {
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
       <p className="text-sm">{t("archiveMissing")}</p>
       <a
-        className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
+        className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
         href={url}
         rel="noopener noreferrer"
       >
@@ -176,7 +176,7 @@ export function ArchivedCopyView(copy: ArchivedCopy) {
     body = <ArchiveMissing url={url} />;
   }
   return (
-    <div className="flex h-dvh flex-col bg-background">
+    <div className="bg-background flex h-dvh flex-col">
       <ArchivedCopyBar {...copy} />
       {body}
     </div>

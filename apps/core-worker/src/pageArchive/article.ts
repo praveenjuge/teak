@@ -811,10 +811,10 @@ export const extractArticle = async (
     slim.candidates,
     options.encodeImage
   );
-  const dir = (parsed?.dir ?? slim.dir)?.toLowerCase();
-  const title = cleanText(parsed?.title);
-  const byline = cleanText(parsed?.byline, 200);
-  const lang = languageTag(parsed?.lang ?? slim.lang);
+  const dir = (parsed.dir ?? slim.dir)?.toLowerCase();
+  const title = cleanText(parsed.title);
+  const byline = cleanText(parsed.byline, 200);
+  const lang = languageTag(parsed.lang ?? slim.lang);
   return {
     images,
     kind: "article",

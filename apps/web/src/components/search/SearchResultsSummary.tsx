@@ -36,14 +36,14 @@ export function SearchResultsSummary({
     summary = exactCount === 0 ? related : `${matches} · ${related}`;
   }
   return (
-    <div className="mb-3 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-sm">
+    <div className="text-muted-foreground mb-3 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       <p aria-atomic="true" aria-live="polite" role="status">
         {summary}
       </p>
       {relatedCount > 0 ? (
         <Button
           aria-pressed={!showRelated}
-          className="h-7 px-2 text-muted-foreground"
+          className="text-muted-foreground h-7 px-2"
           onClick={() => onShowRelatedChange(!showRelated)}
           size="sm"
           type="button"

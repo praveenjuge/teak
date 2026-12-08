@@ -56,7 +56,7 @@ export function AppsSection() {
     <SettingsSection
       action={
         <a
-          className="inline-flex items-center gap-1 text-[13px] text-muted-foreground leading-5 hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-[13px] leading-5"
           href={ALL_APPS_URL}
           rel="noopener"
           target="_blank"

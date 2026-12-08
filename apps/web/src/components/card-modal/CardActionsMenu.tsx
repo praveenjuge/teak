@@ -219,7 +219,7 @@ export function CardActionsMenu({
           </Fragment>
         ))}
         {isMobile ? null : (
-          <DropdownMenuLabel className="mt-1 border-t pt-2 font-normal text-muted-foreground text-xs">
+          <DropdownMenuLabel className="text-muted-foreground mt-1 border-t pt-2 text-xs font-normal">
             {t.rich("menu.shortcutsHint", {
               kbd: (chunks) => <kbd className="font-sans">{chunks}</kbd>,
             })}

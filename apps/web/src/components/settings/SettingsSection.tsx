@@ -6,7 +6,7 @@ import { cn } from "../../lib/utils";
 /** The page's own heading, under the header's "Settings › Page" breadcrumb. */
 export function SettingsPageIntro({ title }: { title: string }) {
   return (
-    <h2 className="pb-6 font-semibold text-[22px] leading-7 tracking-tight">
+    <h2 className="pb-6 text-[22px] leading-7 font-semibold tracking-tight">
       {title}
     </h2>
   );
@@ -23,7 +23,7 @@ export function SettingsGroup({
   return (
     <div
       className={cn(
-        "divide-y overflow-hidden rounded-xl border bg-card",
+        "bg-card divide-y overflow-hidden rounded-xl border",
         className
       )}
       data-slot="settings-group"
@@ -47,7 +47,7 @@ export function SettingsCaption({
     <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 px-1">
       {title ? (
         <h3
-          className="font-medium text-[13px] text-muted-foreground leading-5"
+          className="text-muted-foreground text-[13px] leading-5 font-medium"
           id={id}
         >
           {title}
@@ -141,7 +141,7 @@ export function SettingsRow({
   tone = "default",
 }: SettingsRowProps) {
   const labelClass = cn(
-    "font-normal text-sm leading-5",
+    "text-sm leading-5 font-normal",
     tone === "destructive" && "text-destructive"
   );
   return (
@@ -164,7 +164,7 @@ export function SettingsRow({
             <div className={labelClass}>{label}</div>
           )}
           {description ? (
-            <div className="text-[13px] text-muted-foreground leading-5">
+            <div className="text-muted-foreground text-[13px] leading-5">
               {description}
             </div>
           ) : null}
@@ -206,14 +206,14 @@ export function SettingsLinkRow({
         <span className="min-w-0 flex-1">
           <span className="block text-sm leading-5">{label}</span>
           {description ? (
-            <span className="block break-words text-[13px] text-muted-foreground leading-5">
+            <span className="text-muted-foreground block text-[13px] leading-5 break-words">
               {description}
             </span>
           ) : null}
         </span>
       </span>
       {/* Paints nothing in a flex row; keeps label and value apart in the row's text. */}{" "}
-      <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground text-sm">
+      <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm">
         {value}
         {external ? (
           <ArrowUpRight className="size-3.5" />

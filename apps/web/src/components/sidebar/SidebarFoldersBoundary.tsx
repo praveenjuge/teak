@@ -11,11 +11,11 @@ function SidebarFoldersError() {
     <SidebarGroup className="pt-3 group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel>{t("title")}</SidebarGroupLabel>
       <div className="px-2 pt-0.5" role="alert">
-        <p className="text-balance text-[12px] text-sidebar-foreground/55 leading-snug">
+        <p className="text-sidebar-foreground/55 text-[12px] leading-snug text-balance">
           {t("loadFailed")}
         </p>
         <button
-          className="mt-2 inline-flex h-7 items-center rounded-md bg-sidebar-accent px-2.5 font-medium text-[12px] text-sidebar-foreground outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-border focus-visible:ring-2"
+          className="bg-sidebar-accent text-sidebar-foreground ring-sidebar-ring hover:bg-sidebar-border mt-2 inline-flex h-7 items-center rounded-md px-2.5 text-[12px] font-medium outline-hidden transition-colors focus-visible:ring-2"
           // The query cache would hand a retry the same error; a reload asks
           // the server again.
           onClick={() => {

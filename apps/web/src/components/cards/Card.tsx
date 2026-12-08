@@ -401,7 +401,7 @@ export const Card = memo(function Card({
               className={cn(
                 // The focus and selection rings sit on the tile itself (see
                 // CARD_SURFACE), so a link's name line stays outside them.
-                "relative scroll-my-20 rounded-2xl border-0 bg-transparent p-0 outline-none contain-layout contain-style",
+                "relative scroll-my-20 rounded-2xl border-0 bg-transparent p-0 contain-layout contain-style outline-none",
                 isOptimistic ? "cursor-default opacity-70" : "cursor-pointer",
                 card.isDeleted && "opacity-60"
               )}
@@ -422,7 +422,7 @@ export const Card = memo(function Card({
             >
               {isOptimistic && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center">
-                  <LoaderCircle className="size-4 animate-spin text-muted-foreground" />
+                  <LoaderCircle className="text-muted-foreground size-4 animate-spin" />
                 </div>
               )}
               <CardContent className="p-0">
@@ -442,7 +442,7 @@ export const Card = memo(function Card({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-4 bottom-0 h-0.5 overflow-hidden rounded-full"
                 >
-                  <div className="h-full w-1/3 animate-progress-slide rounded-full bg-foreground/30 motion-reduce:animate-none" />
+                  <div className="animate-progress-slide bg-foreground/30 h-full w-1/3 rounded-full motion-reduce:animate-none" />
                 </div>
               ) : null}
             </UICard>
@@ -452,7 +452,7 @@ export const Card = memo(function Card({
                 <Checkbox
                   aria-hidden="true"
                   checked={isSelected}
-                  className="size-6 rounded-full border-foreground/25 bg-background shadow-sm ring-2 ring-background"
+                  className="border-foreground/25 bg-background ring-background size-6 rounded-full shadow-sm ring-2"
                   tabIndex={-1}
                 />
               </div>
@@ -467,7 +467,7 @@ export const Card = memo(function Card({
                 <button
                   aria-keyshortcuts={cardActionShortcut("select", apple)?.keys}
                   aria-label={t("menu.select")}
-                  className="absolute -top-2 -left-2 z-20 flex size-6 items-center justify-center rounded-full border border-foreground/25 bg-background text-muted-foreground opacity-0 shadow-sm ring-2 ring-background transition-opacity duration-150 hover:text-foreground focus-visible:opacity-100 group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100"
+                  className="border-foreground/25 bg-background text-muted-foreground ring-background hover:text-foreground absolute -top-2 -left-2 z-20 flex size-6 items-center justify-center rounded-full border opacity-0 shadow-sm ring-2 transition-opacity duration-150 group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 focus-visible:opacity-100"
                   onClick={() => runAction("select")}
                   tabIndex={-1}
                   type="button"
@@ -484,7 +484,7 @@ export const Card = memo(function Card({
             )}
 
             {showQuickActions && (
-              <div className="pointer-events-none pointer-coarse:pointer-events-auto absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 pointer-coarse:opacity-100 transition-opacity duration-150 group-hover/card:pointer-events-auto group-hover/card:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100">
+              <div className="pointer-events-none absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/card:pointer-events-auto group-hover/card:opacity-100 group-has-[[data-slot=card]:focus-visible]/card:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100">
                 {/* Without hover, only More shows: it holds every action. */}
                 {card.url && !card.isDeleted && (
                   <QuickActionButton

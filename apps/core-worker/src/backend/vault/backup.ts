@@ -200,7 +200,7 @@ export const writeBackup = (
     const select = `SELECT rowid AS "__backup_rowid", ${columns.map(quote).join(", ")} FROM ${quote(table)} WHERE "__backup_rowid" > ? ORDER BY "__backup_rowid" LIMIT ${PAGE}`;
     let after = Number.MIN_SAFE_INTEGER;
     let count = 0;
-    for (;;) {
+    while (true) {
       const page = Array.from(sql.exec(select, after).raw());
       for (const [rowid, ...cells] of page) {
         emit(cells.map(encodeCell));

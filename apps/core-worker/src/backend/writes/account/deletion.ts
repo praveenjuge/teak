@@ -210,7 +210,7 @@ const vaultWrite = <T>(deps: DeletionDeps, work: (ctx: WriteContext) => T) =>
 /** `revokeDeletionKeysPage` and `revokeConsentPage`, then `closeBillingCustomer`. */
 const accessAndBilling = async (deps: DeletionDeps) => {
   const { global, teakUserId } = deps;
-  for (;;) {
+  while (true) {
     const keys = await listKeysByStatus(global, teakUserId, "active");
     for (const key of keys) {
       await revokeKey(global, {

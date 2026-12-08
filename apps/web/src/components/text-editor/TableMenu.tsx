@@ -144,7 +144,7 @@ export function TableMenu({ editor }: { editor: Editor }) {
         render={
           <Button
             aria-label={t("table.options")}
-            className="absolute z-20 size-7 rounded-md bg-background/90 text-muted-foreground shadow-xs backdrop-blur-sm hover:text-foreground"
+            className="bg-background/90 text-muted-foreground hover:text-foreground absolute z-20 size-7 rounded-md shadow-xs backdrop-blur-sm"
             onBlur={() => setButtonFocused(false)}
             onFocus={() => setButtonFocused(true)}
             onPointerEnter={() => setOverButton(true)}

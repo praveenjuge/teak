@@ -142,7 +142,7 @@ export const runTasks = async (world: Scenario, now: number = Date.now()) => {
     TEAK_USER,
     () => now
   );
-  for (;;) {
+  while (true) {
     const due = documents(world, workflowDispatches)
       .filter(
         (row) =>

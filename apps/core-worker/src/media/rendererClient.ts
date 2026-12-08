@@ -121,7 +121,7 @@ const readBodyExactly = async (
     }
     throw new RendererUnavailable("output_truncated");
   }
-  for (;;) {
+  while (true) {
     const { done, value } = await reader.read();
     if (done) {
       break;

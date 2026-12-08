@@ -38,7 +38,7 @@ export const getRawAttribute = (
   }
   const needle = attribute.toLowerCase();
   for (const attr of entry.attributes) {
-    if (!attr?.name) {
+    if (!attr.name) {
       continue;
     }
     if (attr.name.toLowerCase() === needle) {

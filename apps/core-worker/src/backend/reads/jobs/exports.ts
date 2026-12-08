@@ -115,7 +115,7 @@ export const readLatestExport = (ctx: Pick<ReadContext, "now" | "vault">) => {
   return {
     job: latest ? summarizeJob(latest, now) : null,
     canStartNew: !active && withinQuota,
-    quotaResetMs: remaining > 0 ? remaining : 0,
+    quotaResetMs: Math.max(remaining, 0),
   };
 };
 

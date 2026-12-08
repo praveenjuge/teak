@@ -49,7 +49,7 @@ export function SidebarNewFolder({ folders, onDone }: SidebarNewFolderProps) {
   return (
     <SidebarMenuItem>
       <form
-        className="flex h-7 items-center gap-2 rounded-md bg-sidebar-accent/70 px-[9px] ring-1 ring-sidebar-ring/40"
+        className="bg-sidebar-accent/70 ring-sidebar-ring/40 flex h-7 items-center gap-2 rounded-md px-[9px] ring-1"
         onSubmit={(event) => {
           event.preventDefault();
           submit().catch(() => undefined);
@@ -64,7 +64,7 @@ export function SidebarNewFolder({ folders, onDone }: SidebarNewFolderProps) {
           aria-label={t("nameLabel")}
           autoComplete="off"
           autoFocus
-          className="min-w-0 flex-1 bg-transparent text-[13px] text-sidebar-foreground outline-none placeholder:text-sidebar-foreground/40"
+          className="text-sidebar-foreground placeholder:text-sidebar-foreground/40 min-w-0 flex-1 bg-transparent text-[13px] outline-none"
           maxLength={FOLDER_NAME_INPUT_MAX_LENGTH}
           onBlur={() => {
             if (!trimmed || error) {
@@ -92,7 +92,7 @@ export function SidebarNewFolder({ folders, onDone }: SidebarNewFolderProps) {
       </form>
       {error ? (
         <p
-          className="px-[9px] pt-1 pb-0.5 text-[11px] text-destructive leading-snug"
+          className="text-destructive px-[9px] pt-1 pb-0.5 text-[11px] leading-snug"
           id={errorId}
           role="alert"
         >

@@ -235,13 +235,13 @@ export function AddCardForm({
         value={content}
       />
       <Card
-        className="group/composer relative min-h-36 w-full overflow-hidden p-0 shadow-none focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
+        className="group/composer focus-within:border-ring focus-within:ring-ring/50 relative min-h-36 w-full overflow-hidden p-0 shadow-none focus-within:ring-[3px]"
         {...{ [NEW_NOTE_COMPOSER_ATTRIBUTE]: "" }}
         onFocus={focusHandled}
       >
         {!hasContent && (
           <ShortcutKeys
-            className="pointer-events-none absolute top-3 right-3 pointer-coarse:hidden group-focus-within/composer:hidden max-sm:hidden"
+            className="pointer-events-none absolute top-3 right-3 group-focus-within/composer:hidden max-sm:hidden pointer-coarse:hidden"
             keys={["N"]}
           />
         )}

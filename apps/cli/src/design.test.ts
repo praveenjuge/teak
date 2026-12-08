@@ -141,7 +141,7 @@ describe("--all", () => {
     let calls = 0;
     const page = await collectPages(
       (function* () {
-        for (;;) {
+        while (true) {
           calls += 1;
           yield {
             items: [{ id: `c${calls}` }],

@@ -134,6 +134,7 @@ export function DocumentPreview({ card }: DocumentPreviewProps) {
           />
         ) : null}
         {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: load only hides the placeholder; the frame takes no input from it */}
+        {/* biome-ignore lint/security/useIframeSandbox: browsers don't show PDFs in a sandboxed frame, and the source is the card's own file URL */}
         <iframe
           className="h-full w-full rounded-xl"
           onLoad={() => setLoadedUrl(fileUrl)}
@@ -150,7 +151,7 @@ export function DocumentPreview({ card }: DocumentPreviewProps) {
   return (
     <div className="flex h-full flex-col gap-4">
       <div className="flex items-center gap-3 rounded-xl border p-4">
-        <Icon className="size-5 shrink-0 text-muted-foreground" />
+        <Icon className="text-muted-foreground size-5 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{fileName}</p>
           <p className="text-muted-foreground text-xs">

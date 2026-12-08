@@ -94,7 +94,7 @@ export function TextPreview({
           <Button
             aria-keyshortcuts={ariaKeyShortcut(FOCUS_NOTE_KEYS)}
             aria-label={t("focus")}
-            className="absolute top-2 right-2 z-10 size-8 text-muted-foreground"
+            className="text-muted-foreground absolute top-2 right-2 z-10 size-8"
             onClick={openFocus}
             ref={focusButtonRef}
             size="icon"

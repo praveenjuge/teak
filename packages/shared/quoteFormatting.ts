@@ -157,7 +157,7 @@ const BLOCKQUOTE_MARKER = /^ {0,3}>[ \t]?/;
  */
 const stripBlockquoteMarkers = (value: string): string => {
   let working = value;
-  for (;;) {
+  while (true) {
     const lines = working.split("\n");
     const quoted = lines.filter((line) => line.trim());
     if (

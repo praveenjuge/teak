@@ -69,7 +69,7 @@ export const buildAdditionalFileMetadata = async (
   file: File,
   metadata?: AdditionalFileMetadata
 ): Promise<AdditionalFileMetadata | undefined> => {
-  if (metadata?.width && metadata?.height) {
+  if (metadata?.width && metadata.height) {
     return metadata;
   }
   const dimensions =

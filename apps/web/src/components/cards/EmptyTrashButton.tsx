@@ -38,7 +38,7 @@ export function EmptyTrashControl({
   return (
     <>
       <Button
-        className="shrink-0 text-muted-foreground"
+        className="text-muted-foreground shrink-0"
         disabled={!canEmpty}
         onClick={() => setOpen(true)}
         size="sm"

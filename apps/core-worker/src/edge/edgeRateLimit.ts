@@ -115,7 +115,7 @@ const peekBody = async <T>(
   });
   let size = 0;
   try {
-    for (;;) {
+    while (true) {
       const read = await Promise.race([reader.read(), timedOut]);
       if (read === "timeout") {
         return fallback;

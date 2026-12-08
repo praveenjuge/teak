@@ -81,6 +81,7 @@ const isStackState = (value: unknown): value is StackState => {
     typeof state.pid === "number" &&
     (state.mode === "dev" || state.mode === "e2e") &&
     typeof state.urls === "object" &&
+    // biome-ignore lint/suspicious/noUnnecessaryConditions: the state file is parsed JSON, and typeof null is "object".
     state.urls !== null &&
     typeof state.urls.appOrigin === "string" &&
     typeof state.urls.apiOrigin === "string"

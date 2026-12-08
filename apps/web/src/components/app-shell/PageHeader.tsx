@@ -28,7 +28,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "sticky top-0 z-20 -mx-4 mb-3 border-transparent border-b bg-background/85 px-4 backdrop-blur-md transition-colors duration-150 data-[scrolled]:border-border",
+        "bg-background/85 data-[scrolled]:border-border sticky top-0 z-20 -mx-4 mb-3 border-b border-transparent px-4 backdrop-blur-md transition-colors duration-150",
         className
       )}
       data-page-header=""
@@ -79,11 +79,11 @@ export function PageTitle({
       )}
     >
       {icon}
-      <h1 className="min-w-0 truncate font-medium text-sm" dir="auto">
+      <h1 className="min-w-0 truncate text-sm font-medium" dir="auto">
         {children}
       </h1>
       {count !== undefined && count !== null && (
-        <span className="shrink-0 text-muted-foreground text-sm tabular-nums">
+        <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
           {count}
         </span>
       )}

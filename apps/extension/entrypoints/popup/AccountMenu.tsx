@@ -79,7 +79,7 @@ export function AccountMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={label}
-        className="flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-expanded:bg-accent aria-expanded:text-foreground"
+        className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring/50 aria-expanded:bg-accent aria-expanded:text-foreground flex size-8 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-[3px]"
         onClick={() => setOpen((value) => !value)}
         ref={trigger}
         type="button"
@@ -89,7 +89,7 @@ export function AccountMenu({
       {open ? (
         <div
           aria-label={label}
-          className="absolute top-full right-0 z-20 mt-1.5 w-60 origin-top-right starting:scale-95 rounded-xl border bg-popover p-1 starting:opacity-0 shadow-black/5 shadow-lg transition-[opacity,scale] duration-150"
+          className="bg-popover absolute top-full right-0 z-20 mt-1.5 w-60 origin-top-right rounded-xl border p-1 shadow-lg shadow-black/5 transition-[opacity,scale] duration-150 starting:scale-95 starting:opacity-0"
           id={menuId}
           // Closes after a pick; the items keep their own handlers.
           onClick={(event) => {
@@ -101,7 +101,7 @@ export function AccountMenu({
           role="menu"
         >
           <p
-            className="truncate px-2 pt-1.5 pb-2 text-muted-foreground text-xs"
+            className="text-muted-foreground truncate px-2 pt-1.5 pb-2 text-xs"
             title={user.email}
           >
             {user.email}

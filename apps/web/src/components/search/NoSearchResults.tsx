@@ -54,7 +54,7 @@ export function NoSearchResults({
   }
   return (
     <div className="space-y-4 py-12 text-center">
-      <p className="break-words text-muted-foreground" dir="auto">
+      <p className="text-muted-foreground break-words" dir="auto">
         {message}
       </p>
       {suggestion && onUseSuggestion ? (

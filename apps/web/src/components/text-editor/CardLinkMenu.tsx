@@ -145,8 +145,8 @@ export function CardLinkMenu({
   if (state.status === "loading") {
     message = (
       <div aria-busy="true" className="flex items-center gap-2 px-2 py-2">
-        <span className="size-4 animate-pulse rounded bg-muted" />
-        <span className="h-3 w-40 animate-pulse rounded-full bg-muted" />
+        <span className="bg-muted size-4 animate-pulse rounded" />
+        <span className="bg-muted h-3 w-40 animate-pulse rounded-full" />
         <span className="sr-only">{t("searching")}</span>
       </div>
     );
@@ -168,7 +168,7 @@ export function CardLinkMenu({
   // beside it.
   return (
     <div
-      className="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-2rem)] overflow-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+      className="bg-popover text-popover-foreground fixed z-50 max-h-64 w-72 max-w-[calc(100vw-2rem)] overflow-auto rounded-md border p-1 shadow-md"
       data-slot="card-link-menu"
       ref={ref}
     >

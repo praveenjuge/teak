@@ -140,7 +140,7 @@ export const startVaultSweep = async (
   });
   let enqueued = 0;
   let after: string | null = null;
-  for (;;) {
+  while (true) {
     const accounts = await sweepAccounts(db, after);
     if (accounts.length === 0) {
       break;

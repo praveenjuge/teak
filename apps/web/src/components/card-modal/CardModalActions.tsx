@@ -155,7 +155,7 @@ export function PinnedCardActions({
   return (
     <div className="sticky top-0 z-20 h-0">
       <div
-        className="fade-in-0 slide-in-from-top-1 flex animate-in items-center gap-1 border-border/60 border-b bg-background/95 px-5 py-2 backdrop-blur duration-150"
+        className="fade-in-0 slide-in-from-top-1 animate-in border-border/60 bg-background/95 flex items-center gap-1 border-b px-5 py-2 backdrop-blur duration-150"
         data-testid="pinned-card-actions"
       >
         <PrimaryCardButton {...primary} style="compact" />
@@ -200,7 +200,7 @@ export function TrashActions({
   return (
     <div className="space-y-2">
       <p
-        className="flex items-center gap-1.5 text-muted-foreground text-sm"
+        className="text-muted-foreground flex items-center gap-1.5 text-sm"
         role="status"
       >
         <Trash aria-hidden="true" className="size-3.5" />
@@ -212,7 +212,7 @@ export function TrashActions({
       </Button>
       {isMobile ? null : <PrimaryCardButton {...primary} style="quiet" />}
       <Button
-        className="h-8 w-full rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 w-full rounded-full"
         onClick={onDeleteForever}
         size="sm"
         variant="ghost"
@@ -241,7 +241,7 @@ export function GutterNavButton({
       className={cn(
         // Disabled at either end, it still catches a quick extra click,
         // which would otherwise land on the backdrop and close the card.
-        "absolute top-1/2 size-10 -translate-y-1/2 bg-background/90 text-foreground shadow-md ring-1 ring-border/60 hover:bg-background disabled:pointer-events-auto disabled:cursor-default disabled:opacity-0 [&_svg]:size-5"
+        "bg-background/90 text-foreground ring-border/60 hover:bg-background absolute top-1/2 size-10 -translate-y-1/2 shadow-md ring-1 disabled:pointer-events-auto disabled:cursor-default disabled:opacity-0 [&_svg]:size-5"
       )}
       disabled={!enabled}
       label={previous ? t("header.previousCard") : t("header.nextCard")}
@@ -278,7 +278,7 @@ export function MobileCardActionBar({
   return (
     <nav
       aria-label={t("header.actionsLabel")}
-      className="flex shrink-0 items-center gap-1 border-t bg-background px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      className="bg-background flex shrink-0 items-center gap-1 border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       {hasPrevious || hasNext ? (
         <>

@@ -375,7 +375,7 @@ export function provenanceReceipt(
       "https://slsa-framework.github.io/github-actions-buildtypes/workflow/v1" ||
     workflow?.repository !== repository ||
     workflow?.path !== ".github/workflows/sdk-release.yml" ||
-    workflow?.ref !== ref ||
+    workflow.ref !== ref ||
     !definition.resolvedDependencies?.some(
       (dependency) =>
         dependency.uri === `git+${repository}@${ref}` &&

@@ -76,7 +76,7 @@ export function ViewMenu({
         render={
           <Button
             aria-label={viewMenuLabel(activeTypes, sort, t, types)}
-            className="relative h-9 shrink-0 gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground data-popup-open:bg-accent data-popup-open:text-foreground max-lg:w-9 max-lg:px-0"
+            className="text-muted-foreground hover:text-foreground data-popup-open:bg-accent data-popup-open:text-foreground relative h-9 shrink-0 gap-1.5 px-2.5 font-normal max-lg:w-9 max-lg:px-0"
             type="button"
             variant="ghost"
           >
@@ -89,7 +89,7 @@ export function ViewMenu({
             {count > 0 && (
               <span
                 aria-hidden="true"
-                className="flex size-4 items-center justify-center rounded-full bg-primary font-semibold text-[10px] text-primary-foreground tabular-nums max-lg:absolute max-lg:top-1 max-lg:right-1 max-lg:size-3.5 max-lg:text-[9px]"
+                className="bg-primary text-primary-foreground flex size-4 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums max-lg:absolute max-lg:top-1 max-lg:right-1 max-lg:size-3.5 max-lg:text-[9px]"
               >
                 {count}
               </span>
@@ -97,7 +97,7 @@ export function ViewMenu({
             {count === 0 && changedOrder && (
               <span
                 aria-hidden="true"
-                className="size-1.5 rounded-full bg-primary max-lg:absolute max-lg:top-2 max-lg:right-2"
+                className="bg-primary size-1.5 rounded-full max-lg:absolute max-lg:top-2 max-lg:right-2"
               />
             )}
           </Button>
@@ -106,7 +106,7 @@ export function ViewMenu({
       <DropdownMenuContent align="end" className="w-52">
         {onToggleType ? (
           <>
-            <DropdownMenuLabel className="font-normal text-muted-foreground text-xs">
+            <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
               {t("viewMenu.show")}
             </DropdownMenuLabel>
             {cardTypes.map((type) => {
@@ -137,7 +137,7 @@ export function ViewMenu({
         {onSortChange ? (
           <>
             {onToggleType ? <DropdownMenuSeparator /> : null}
-            <DropdownMenuLabel className="font-normal text-muted-foreground text-xs">
+            <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
               {t("viewMenu.sort")}
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
@@ -165,9 +165,9 @@ export function ViewMenu({
                   value="revisit"
                 >
                   {t("viewMenu.sorts.revisit")}
-                  <Layers className="ml-auto text-muted-foreground" />
+                  <Layers className="text-muted-foreground ml-auto" />
                   {revisit === "empty" && (
-                    <span className="w-full text-muted-foreground text-xs">
+                    <span className="text-muted-foreground w-full text-xs">
                       {t("viewMenu.nothingToRevisit")}
                     </span>
                   )}
@@ -199,7 +199,7 @@ export function ReshuffleButton({ onReshuffle }: { onReshuffle: () => void }) {
           render={
             <Button
               aria-label={t("reshuffle")}
-              className="size-9 shrink-0 text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground size-9 shrink-0"
               onClick={onReshuffle}
               size="icon"
               type="button"

@@ -38,7 +38,7 @@ export function SettingsIconTile({
     <span
       aria-hidden
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-xl border bg-background shadow-xs",
+        "bg-background flex size-9 shrink-0 items-center justify-center rounded-xl border shadow-xs",
         tone === "destructive"
           ? "border-destructive/20 bg-destructive/5 text-destructive"
           : "text-muted-foreground",
@@ -77,7 +77,7 @@ export function SettingsDialog({
         <div className="shrink-0 px-6 pt-6 pb-5">
           <SettingsIconTile className="size-10" icon={icon} tone={tone} />
           <div className="mt-4 space-y-1 pr-8">
-            <DialogTitle className="font-semibold text-base leading-6">
+            <DialogTitle className="text-base leading-6 font-semibold">
               {title}
             </DialogTitle>
             {description ? (
@@ -93,7 +93,7 @@ export function SettingsDialog({
             {footer}
           </div>
         ) : null}
-        <DialogClose className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <DialogClose className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring/50 absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-full transition-colors outline-none focus-visible:ring-[3px]">
           <XIcon className="size-4" />
           <span className="sr-only">{tc("close")}</span>
         </DialogClose>
@@ -148,10 +148,10 @@ export function SettingsListSkeleton({
       <div aria-hidden className="divide-y">
         {SKELETON_ROW_KEYS.slice(0, rows).map((key) => (
           <div className="flex items-center gap-3 px-4 py-3" key={key}>
-            <span className="size-7 shrink-0 animate-pulse rounded-lg bg-muted" />
+            <span className="bg-muted size-7 shrink-0 animate-pulse rounded-lg" />
             <span className="flex-1 space-y-2">
-              <span className="block h-3 w-2/5 animate-pulse rounded-full bg-muted" />
-              <span className="block h-3 w-1/4 animate-pulse rounded-full bg-muted" />
+              <span className="bg-muted block h-3 w-2/5 animate-pulse rounded-full" />
+              <span className="bg-muted block h-3 w-1/4 animate-pulse rounded-full" />
             </span>
           </div>
         ))}
@@ -162,7 +162,7 @@ export function SettingsListSkeleton({
 
 export function SettingsEmptyState({ children }: { children: ReactNode }) {
   return (
-    <p className="px-4 py-3 text-[13px] text-muted-foreground leading-5">
+    <p className="text-muted-foreground px-4 py-3 text-[13px] leading-5">
       {children}
     </p>
   );

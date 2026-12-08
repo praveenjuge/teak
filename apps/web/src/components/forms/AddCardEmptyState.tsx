@@ -14,7 +14,7 @@ export function AddCardEmptyState({
       <AddCardForm autoFocus={autoFocus} {...addCardFormProps} />
       <div className="space-y-1 text-center">
         <h3 className="font-medium">{t("title")}</h3>
-        <p className="text-balance text-muted-foreground">{t("description")}</p>
+        <p className="text-muted-foreground text-balance">{t("description")}</p>
       </div>
     </div>
   );

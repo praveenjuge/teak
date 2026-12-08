@@ -1,38 +1,3 @@
-export { formatBytes } from "@teak/shared/utils/formatBytes";
-export {
-  type AuthDiscovery,
-  discoverAuthServer,
-  type OAuthSurface,
-  validateOAuthUrl,
-} from "./authDiscovery";
-export {
-  ACCESS_TOKEN_REFRESH_MARGIN_MS,
-  type CredentialBinding,
-  createOAuthSession,
-  isRefreshTokenDead,
-  matchesBinding,
-  type OAuthAuthorize,
-  type OAuthCredentialStore,
-  type OAuthCredentials,
-  type OAuthFailure,
-  type OAuthSession,
-  OAuthSessionError,
-  type OAuthSessionOptions,
-  type OAuthSignOutResult,
-  refreshAndSave,
-} from "./oauthSession";
-export {
-  type ConnectTokenResult,
-  type ConnectTokens,
-  createConnectAuthorizeUrl,
-  createPkceChallenge,
-  disconnectConnectGrant,
-  fetchConnectOwnerId,
-  randomBase64Url,
-  requestConnectTokens,
-  WORKOS_CONNECT_SCOPE,
-} from "./workosConnect";
-
 import { type CardType, cardTypes } from "@teak/shared/constants";
 import {
   type FileKind,
@@ -43,7 +8,6 @@ import {
   mimeTypeForFileName,
   validateFileName,
 } from "@teak/shared/fileFormats";
-
 import type { FOLDER_COLORS } from "@teak/shared/folders";
 import {
   type CARD_CONTENT_KINDS,
@@ -84,6 +48,13 @@ export {
   /** How long a tag change may go without progress before Teak gives up on it. */
   TAG_OPERATION_STALL_MS,
 } from "@teak/shared/tags";
+export { formatBytes } from "@teak/shared/utils/formatBytes";
+export {
+  type AuthDiscovery,
+  discoverAuthServer,
+  type OAuthSurface,
+  validateOAuthUrl,
+} from "./authDiscovery";
 export {
   AUTH_ERROR_CODES,
   ERROR_CODES,
@@ -94,10 +65,37 @@ export {
   teakErrorKind,
 } from "./errors";
 export {
+  ACCESS_TOKEN_REFRESH_MARGIN_MS,
+  type CredentialBinding,
+  createOAuthSession,
+  isRefreshTokenDead,
+  matchesBinding,
+  type OAuthAuthorize,
+  type OAuthCredentialStore,
+  type OAuthCredentials,
+  type OAuthFailure,
+  type OAuthSession,
+  OAuthSessionError,
+  type OAuthSessionOptions,
+  type OAuthSignOutResult,
+  refreshAndSave,
+} from "./oauthSession";
+export {
   DEFAULT_WAIT_TIMEOUT_MS,
   type WaitOptions,
   waitFor,
 } from "./waitFor";
+export {
+  type ConnectTokenResult,
+  type ConnectTokens,
+  createConnectAuthorizeUrl,
+  createPkceChallenge,
+  disconnectConnectGrant,
+  fetchConnectOwnerId,
+  randomBase64Url,
+  requestConnectTokens,
+  WORKOS_CONNECT_SCOPE,
+} from "./workosConnect";
 
 export const CARD_TYPES = cardTypes;
 /** @deprecated Read `CARD_LIST_PARAMS.sort.values`; this stays for older callers. */
@@ -927,7 +925,7 @@ const readStream = async (
 ): Promise<string> => {
   const decoder = new TextDecoder();
   let text = "";
-  for (;;) {
+  while (true) {
     const { done, value } = await reader.read();
     if (done) {
       return text + decoder.decode();
@@ -1515,7 +1513,7 @@ export const createTeakClient = (options: {
     list: (page: CardListInput) => Promise<CardsPage> = listCards
   ): AsyncGenerator<CardsPage> {
     let cursor = input.cursor;
-    for (;;) {
+    while (true) {
       const page = await list(cursor ? { ...input, cursor } : input);
       yield page;
       if (!page.pageInfo.nextCursor) {

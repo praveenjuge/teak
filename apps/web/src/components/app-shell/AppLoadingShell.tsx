@@ -25,7 +25,7 @@ export function AppLoadingShell() {
           from the sidebar cookies, which the static shell can't read. */}
       <div
         aria-hidden="true"
-        className="sticky top-0 hidden h-svh w-(--app-loading-sidebar-width,224px) shrink-0 flex-col border-r bg-sidebar px-2 md:flex [[data-sidebar-collapsed]_&]:w-12"
+        className="bg-sidebar sticky top-0 hidden h-svh w-(--app-loading-sidebar-width,224px) shrink-0 flex-col border-r px-2 md:flex [[data-sidebar-collapsed]_&]:w-12"
       >
         <div className="flex h-13 items-center px-[7px] [&>svg]:size-[18px] [[data-sidebar-collapsed]_&]:h-auto [[data-sidebar-collapsed]_&]:pt-2.5">
           <LogoMark />
@@ -39,7 +39,7 @@ export function AppLoadingShell() {
           ))}
         </div>
       </div>
-      <main className="relative flex min-w-0 flex-1 flex-col bg-background">
+      <main className="bg-background relative flex min-w-0 flex-1 flex-col">
         <div
           className="mx-auto w-full max-w-7xl px-4 pb-10"
           data-slot="page-loading"
@@ -59,14 +59,14 @@ function LibraryHeaderSkeleton() {
       className="-mx-4 mb-3 flex h-13 items-center gap-2 px-4 sm:grid sm:grid-cols-[minmax(6rem,1fr)_minmax(0,36rem)_minmax(auto,1fr)] sm:gap-4"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className="-ml-2 flex size-8 shrink-0 items-center justify-center text-muted-foreground md:hidden">
+        <span className="text-muted-foreground -ml-2 flex size-8 shrink-0 items-center justify-center md:hidden">
           <PanelLeft className="size-4" />
         </span>
         <Skeleton className="h-5 w-24" />
       </div>
       <div className="relative min-w-0 flex-1 max-sm:hidden">
         <div className={searchFieldClassName}>
-          <Search className="size-4 shrink-0 text-muted-foreground" />
+          <Search className="text-muted-foreground size-4 shrink-0" />
         </div>
       </div>
     </div>

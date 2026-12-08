@@ -19,7 +19,7 @@ export const waitForTeakAccount = async (options: {
   const client = appApiClient(options.apiOrigin, options.accessToken);
   const deadline = Date.now() + timeoutMs;
   let last: string;
-  for (;;) {
+  while (true) {
     try {
       const result = await client.mutation(
         api.workosBootstrap.ensureUserWithSignup,

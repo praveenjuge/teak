@@ -28,7 +28,7 @@ export const toSelectorMap = (
     return map;
   }
   for (const entry of results) {
-    map.set(entry.selector, entry.results ?? []);
+    map.set(entry.selector, entry.results);
   }
   return map;
 };
@@ -42,7 +42,7 @@ export const findAttributeValue = (
   }
   const needle = attribute.toLowerCase();
   const match = item.attributes.find(
-    (attr) => attr.name?.toLowerCase() === needle
+    (attr) => attr.name.toLowerCase() === needle
   );
   return match?.value?.trim() || undefined;
 };
@@ -164,7 +164,7 @@ export const buildDebugRaw = (
   }
   return results.map((entry) => ({
     selector: entry.selector,
-    results: (entry.results ?? []).slice(0, 1).map((item) => ({
+    results: entry.results.slice(0, 1).map((item) => ({
       text: item.text,
       attributes: item.attributes,
     })),

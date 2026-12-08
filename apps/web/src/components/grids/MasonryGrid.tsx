@@ -903,7 +903,7 @@ export const MasonryGrid = memo(function MasonryGrid({
         )}
       {isLoadingMore ? (
         <div className="flex justify-center py-6">
-          <Spinner className="size-5 text-muted-foreground" />
+          <Spinner className="text-muted-foreground size-5" />
         </div>
       ) : null}
       {bulkActionBar}
