@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { expectVault, gotoApp, onScreenText } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -137,15 +136,8 @@ test("save a search as a smart folder; a card saved later shows up live", async 
   screen,
   library,
 }) => {
-  const create = async (content: string, tags: string[]) => {
-    const id = await library.client.mutation(api.cards.createCard, {
-      content,
-      type: "text",
-      tags,
-    });
-    library.ids.push(id);
-    return id;
-  };
+  const create = async (content: string, tags: string[]) =>
+    await library.create(content, { tags });
   await create("Smart folder first match", ["smartfolder"]);
   await create("Smart folder other card", ["elsewhere"]);
 

@@ -9,6 +9,7 @@ test("new WorkOS users get isolated Teak vaults and API keys", {
   const surface = { browser, screen };
   const first = await createAccount(surface, "primary", {
     emailVerified: false,
+    keyFromSettings: true,
   });
   await waitForEmailedEvent("email_verification.created", first.email);
   expect(await findEmulatorUser(first.email)).toMatchObject({

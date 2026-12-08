@@ -1,6 +1,4 @@
 import { readFileSync } from "node:fs";
-import { api } from "@teak/shared/appApi";
-import type { Doc } from "@teak/shared/model";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -67,15 +65,14 @@ describe("File code previews and native labels", () => {
     await expect
       .poll(
         async () => {
-          const cards: Doc<"cards">[] = await library.client.query(
-            api.cards.getCards,
-            {}
-          );
+          const cards = (
+            await library.client.cards.list({ include: "metadata" })
+          ).items;
           const uploaded = cards.find(
-            (card) => card.fileMetadata?.fileName === "code-preview.ts"
+            (card) => card.fileName === "code-preview.ts"
           );
-          if (uploaded && !library.ids.includes(uploaded._id)) {
-            library.ids.push(uploaded._id);
+          if (uploaded?.id && !library.ids.includes(uploaded.id)) {
+            library.ids.push(uploaded.id);
           }
           return Boolean(uploaded);
         },

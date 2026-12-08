@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -15,13 +14,7 @@ test("the library works from the keyboard", async ({
   library,
 }) => {
   for (const content of [FIRST, SECOND, THIRD]) {
-    library.ids.push(
-      await library.client.mutation(api.cards.createCard, {
-        content,
-        type: "text",
-        tags: [TAG],
-      })
-    );
+    await library.create(content, { tags: [TAG] });
   }
   const card = (title: string) =>
     screen.getByRole("button", `Text: ${title}`, { exact: false });

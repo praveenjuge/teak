@@ -1,15 +1,8 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
+import type { Card } from "teak-sdk";
 import { gotoApp } from "../helpers/app";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
-
-interface SeededCard {
-  _id: Id<"cards">;
-  article?: { status: string };
-  url?: string;
-}
 
 const LONG_READ = "The patient garden: a long read";
 
@@ -22,21 +15,23 @@ describe("Reading a saved article", () => {
   }) => {
     await seedScenario(webAccount, "reader-mix");
     // The Markdown is written right after the cards; wait for the article.
-    let longRead: SeededCard | undefined;
+    let longRead: Card | undefined;
     await retry(
       async () => {
-        const cards = (await library.client.query(api.cards.getCards, {
-          limit: 100,
-        })) as SeededCard[];
-        longRead = cards.find((item) =>
+        const cards = (await library.client.cards.list({ limit: 100 })).items;
+        const seeded = cards.find((item) =>
           item.url?.startsWith("https://example.com/reader/long-form")
         );
-        expect(longRead?.article?.status).toBe("ready");
+        expect(seeded?.id).toBeTruthy();
+        // A link's article shows once its saved copy is read; only a single
+        // card's answer carries it.
+        longRead = await library.client.cards.get(seeded?.id ?? "");
+        expect(longRead.article).toBeTruthy();
       },
       { timeout: 60_000 }
     );
 
-    await gotoApp(browser, `/?card=${longRead?._id}`);
+    await gotoApp(browser, `/?card=${longRead?.id}`);
     const read = screen.getByRole("button", "Read");
     const preview = screen.getByRole("button", "Preview");
     await expect(read).toHaveAttribute("aria-pressed", "true", {

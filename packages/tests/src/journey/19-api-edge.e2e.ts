@@ -1,7 +1,7 @@
-import { waitForTeakAccount } from "@teak/scripts/lib/teak-account";
-import { api } from "@teak/shared/appApi";
 import { apiFetch } from "../helpers/api";
-import { createEmulatorUser, sessionTokenFor } from "../helpers/emulator";
+import { waitForAccount } from "../helpers/app";
+import { v1 } from "../helpers/backend";
+import { createEmulatorUser } from "../helpers/emulator";
 import { E2E_PASSWORD, env, uniqueEmail } from "../helpers/env";
 import { connectMcp } from "../helpers/mcp";
 import { expect, test } from "../helpers/test";
@@ -13,7 +13,7 @@ import { expect, test } from "../helpers/test";
 
 const ME_BODY = { email: expect.any(String), id: expect.any(String) };
 
-/** A signed-in account: its AuthKit session, a key, and its app API. */
+/** A signed-in account: its AuthKit session and a key. */
 const account = async (label: string) => {
   const email = uniqueEmail(label);
   await createEmulatorUser({
@@ -21,13 +21,14 @@ const account = async (label: string) => {
     emailVerified: true,
     password: E2E_PASSWORD,
   });
-  const session = await sessionTokenFor(email, E2E_PASSWORD);
-  const { client } = await waitForTeakAccount({
-    accessToken: session,
-    apiOrigin: env.apiUrl,
-  });
-  const created = await client.mutation(api.apiKeys.createUserApiKey, {});
-  return { client, email, key: created.key, keyId: created.id, session };
+  const { token: session } = await waitForAccount(email);
+  const created = await v1<{ id: string; key: string }>(
+    session,
+    "POST",
+    "/v1/api-keys",
+    { name: "Edge" }
+  );
+  return { email, key: created.key, keyId: created.id, session };
 };
 
 const mcpPing = (key: string) =>
@@ -42,7 +43,7 @@ const mcpPing = (key: string) =>
   });
 
 test("each credential is checked once, as its owner, and refused once revoked", async () => {
-  const { client, email, key, keyId, session } = await account("edge-auth");
+  const { email, key, keyId, session } = await account("edge-auth");
 
   const byKey = await apiFetch("/v1/me", key);
   expect(byKey.status).toBe(200);
@@ -72,7 +73,7 @@ test("each credential is checked once, as its owner, and refused once revoked", 
   expect((await apiFetch("/v1/me", "not-a-credential")).status).toBe(401);
 
   // Revoked: refused on its very next request, on /v1 and MCP alike.
-  await client.mutation(api.apiKeys.revokeUserApiKey, { keyId });
+  await v1(session, "DELETE", `/v1/api-keys/${keyId}`);
   expect((await apiFetch("/v1/me", key)).status).toBe(401);
   const mcpRefused = await mcpPing(key);
   expect(mcpRefused.status).toBe(401);

@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import deCatalog from "../../../i18n/messages/de.json";
 import en from "../../../i18n/messages/en.json";
 import { gotoApp, reloadApp } from "../helpers/app";
@@ -17,7 +16,7 @@ test("Settings → Language switches in place, saves to the account and survives
 }) => {
   // The page speaks the new language before setLocale reaches the account.
   const savedPreferences = () =>
-    library.client.query(api.settings.preferences.getPreferences, {});
+    library.client.me().then(({ locale }) => ({ locale }));
   await gotoApp(browser, "/settings/appearance");
   const language = screen.getByRole("combobox", en.settings.language.label);
   await expect(language).toBeVisible({ timeout: 30_000 });

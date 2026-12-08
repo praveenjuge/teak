@@ -1,5 +1,4 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
+import type { CreateCardInput } from "teak-sdk";
 import { gotoApp } from "../helpers/app";
 import { type BackendClient, backendClient } from "../helpers/backend";
 import {
@@ -9,8 +8,16 @@ import {
   type Surface,
 } from "../helpers/test";
 
+/** The bulk API's most items a call. */
+const BULK_LIMIT = 100;
+
+/**
+ * The test account's library behind the app's back, through `/v1` as the
+ * signed-in person. Each test has its own account, so nothing is cleaned up.
+ */
 export class EditorLibrary {
-  readonly ids: Id<"cards">[] = [];
+  /** The cards this test made, first to last. */
+  readonly ids: string[] = [];
   readonly client: BackendClient;
   readonly surface: Surface;
 
@@ -19,24 +26,42 @@ export class EditorLibrary {
     this.client = backendClient(token);
   }
 
-  async create(content: string): Promise<Id<"cards">> {
-    const id = await this.client.mutation(api.cards.createCard, {
+  /** Saves a text card with exactly this Markdown. */
+  async create(
+    content: string,
+    extra: Omit<CreateCardInput, "content"> = {}
+  ): Promise<string> {
+    const { cardId } = await this.client.cards.create({
+      cardType: "text",
       content,
-      type: "text",
+      ...extra,
     });
-    this.ids.push(id);
-    return id;
+    this.ids.push(cardId);
+    return cardId;
   }
 
-  async read(id: Id<"cards">): Promise<string> {
-    const card = await this.client.query(api.cards.getCard, { id });
-    if (!card) {
-      throw new Error("Editor test card disappeared");
+  /** Saves many cards with as few calls as the bulk API allows, in order. */
+  async createMany(items: CreateCardInput[]): Promise<string[]> {
+    const ids: string[] = [];
+    for (let start = 0; start < items.length; start += BULK_LIMIT) {
+      const batch = items.slice(start, start + BULK_LIMIT);
+      const { results } = await this.client.cards.bulk("create", batch);
+      for (const result of [...results].sort((a, b) => a.index - b.index)) {
+        if (!("cardId" in result && result.cardId)) {
+          throw new Error(`Bulk create failed: ${JSON.stringify(result)}`);
+        }
+        ids.push(result.cardId);
+      }
     }
-    return card.content ?? "";
+    this.ids.push(...ids);
+    return ids;
   }
 
-  async open(id: Id<"cards">): Promise<Locator> {
+  async read(id: string): Promise<string> {
+    return (await this.client.cards.get(id)).content;
+  }
+
+  async open(id: string): Promise<Locator> {
     await gotoApp(this.surface.browser, `/?card=${id}`);
     const dialog = this.surface.screen.getByRole("dialog");
     await expect(dialog.getByRole("textbox", "Markdown content")).toBeVisible();
@@ -44,13 +69,14 @@ export class EditorLibrary {
   }
 
   /** Waits until card processing has left these cards alone. */
-  async waitForProcessing(ids: Iterable<Id<"cards">>): Promise<void> {
+  async waitForProcessing(ids: Iterable<string>): Promise<void> {
     const cardIds = [...ids];
-    const isProcessing = async (id: Id<"cards">) => {
-      const card = await this.client.query(api.cards.getCard, { id });
-      const stages: ({ status?: string } | undefined)[] = Object.values(
-        card?.processingStatus ?? {}
-      );
+    const isProcessing = async (id: string) => {
+      const card = await this.client.cards.get(id);
+      const stages = Object.values(card.processingStatus ?? {}) as (
+        | { status?: string }
+        | undefined
+      )[];
       return stages.some(
         (stage) =>
           stage?.status === "pending" || stage?.status === "in_progress"
@@ -59,23 +85,6 @@ export class EditorLibrary {
     const processing = async () =>
       (await Promise.all(cardIds.map(isProcessing))).filter(Boolean).length;
     await expect.poll(processing, { timeout: 120_000 }).toBe(0);
-  }
-
-  async cleanup(): Promise<void> {
-    const results = await Promise.allSettled(
-      this.ids.map((id) =>
-        this.client.mutation(api.cards.permanentDeleteCard, { id })
-      )
-    );
-    const failures = results.filter((result) => result.status === "rejected");
-    if (failures.length) {
-      throw new AggregateError(
-        failures.map((result) => result.reason),
-        `Test card cleanup failed: ${failures
-          .map((result) => String(result.reason))
-          .join("; ")}`
-      );
-    }
   }
 }
 

@@ -1,5 +1,3 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -16,31 +14,29 @@ test("Revisit deals 20 cards to keep or archive, and 20 more without repeats", a
   library,
 }) => {
   await gotoApp(browser, PAGE_WITHOUT_CARD_QUERIES);
-  const idsByText = new Map<string, Id<"cards">>();
-  for (let index = 0; index < VISIBLE; index++) {
-    const content = `Revisit card ${String(index).padStart(2, "0")}`;
-    const id = await library.client.mutation(api.cards.createCard, {
+  const contents = Array.from(
+    { length: VISIBLE },
+    (_, index) => `Revisit card ${String(index).padStart(2, "0")}`
+  );
+  const ids = await library.createMany([
+    ...contents.map((content) => ({
+      cardType: "text" as const,
       content,
-      type: "text",
       tags: [TAG],
-    });
-    library.ids.push(id);
-    idsByText.set(content, id);
-  }
-  library.ids.push(
-    await library.client.mutation(api.cards.createCard, {
+    })),
+    {
+      cardType: "text" as const,
       content: "Revisit hidden card",
-      type: "text",
       tags: [TAG, "secret"],
-    })
+    },
+  ]);
+  const idsByText = new Map(
+    contents.map((content, index) => [content, ids[index] ?? ""])
   );
   await library.waitForProcessing(idsByText.values());
   const isArchived = async (text: string) => {
     const id = idsByText.get(text);
-    return id
-      ? (await library.client.query(api.cards.getCard, { id }))?.isArchived ===
-          true
-      : undefined;
+    return id ? (await library.client.cards.get(id)).isArchived : undefined;
   };
   const deck = screen.getByRole("dialog", "Revisit");
   const progress = (text: string) => deck.getByText(text, { exact: true });
@@ -121,13 +117,7 @@ test("Esc goes Back to the order Revisit was picked from", async ({
   screen,
   library,
 }) => {
-  library.ids.push(
-    await library.client.mutation(api.cards.createCard, {
-      content: "Revisit back card",
-      type: "text",
-      tags: [`${TAG}-back`],
-    })
-  );
+  await library.create("Revisit back card", { tags: [`${TAG}-back`] });
   await gotoApp(browser, `/?tag=${TAG}-back&sort=oldest`);
   await expect(
     screen.getByRole("button", "Text: Revisit back card", { exact: false })
@@ -153,13 +143,7 @@ test("Esc after a card's details still returns to the order Revisit was picked f
   screen,
   library,
 }) => {
-  library.ids.push(
-    await library.client.mutation(api.cards.createCard, {
-      content: "Revisit details card",
-      type: "text",
-      tags: [`${TAG}-details`],
-    })
-  );
+  await library.create("Revisit details card", { tags: [`${TAG}-details`] });
   await gotoApp(browser, `/?tag=${TAG}-details&sort=oldest`);
   await expect(
     screen.getByRole("button", "Text: Revisit details card", { exact: false })

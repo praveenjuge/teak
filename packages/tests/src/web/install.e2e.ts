@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { appPath, gotoApp, reloadApp } from "../helpers/app";
 import { E2E_PASSWORD } from "../helpers/env";
 import { type Browser, describe } from "../helpers/test";
@@ -89,9 +88,8 @@ const expectUploaded = (library: EditorLibrary, marker: string) =>
   expect
     .poll(
       async () =>
-        (await library.client.query(api.cards.getCards, {})).some(
-          (card: { fileMetadata?: { fileName?: string } }) =>
-            card.fileMetadata?.fileName === `${marker}.png`
+        (await library.client.cards.list({ include: "metadata" })).items.some(
+          (card) => card.fileName === `${marker}.png`
         ),
       { timeout: 60_000 }
     )

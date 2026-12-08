@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -20,13 +19,7 @@ test("the URL holds the library's search: deep links, chips, sort, Back and Forw
     [OLDER, [TAG]],
     [NEWER, []],
   ] as const) {
-    library.ids.push(
-      await library.client.mutation(api.cards.createCard, {
-        content,
-        type: "text",
-        tags: [...tags],
-      })
-    );
+    await library.create(content, { tags: [...tags] });
   }
   await library.waitForProcessing(library.ids);
 
@@ -134,12 +127,7 @@ test("a search after one that found nothing waits for its own answer", async ({
   library,
 }) => {
   const content = "Urlstate plover waits";
-  library.ids.push(
-    await library.client.mutation(api.cards.createCard, {
-      content,
-      type: "text",
-    })
-  );
+  await library.create(content);
   await library.waitForProcessing(library.ids);
 
   const search = screen.getByRole("combobox");

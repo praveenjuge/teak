@@ -11,7 +11,10 @@ test("signup, create, and search", { timeout: 180_000 }, async ({
   screen,
 }) => {
   const surface = { browser, screen };
-  const account = await createAccount(surface, "matrix");
+  // Each engine signs up through the hosted pages.
+  const account = await createAccount(surface, "matrix", {
+    hostedSignIn: true,
+  });
   const marker = `matrix-${Date.now()}`;
   await gotoApp(browser, "/");
   // The card's text, not its button's name, which repeats it.

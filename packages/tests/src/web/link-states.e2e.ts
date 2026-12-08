@@ -1,5 +1,3 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { gotoApp } from "../helpers/app";
 import { seedScenario } from "../helpers/seed";
 import { describe } from "../helpers/test";
@@ -10,18 +8,11 @@ import { expect, test } from "./fixtures";
 // link-fetch or media Containers: the `page-archive-mix` and
 // `link-transcripts` seed packs (apps/core-worker/src/backend/devSeed).
 
-interface SeededCard {
-  _id: Id<"cards">;
-  url?: string;
-}
-
 const seededCard = async (library: EditorLibrary, urlPrefix: string) => {
-  const cards = (await library.client.query(api.cards.getCards, {
-    limit: 100,
-  })) as SeededCard[];
+  const cards = (await library.client.cards.list({ limit: 100 })).items;
   const card = cards.find((item) => item.url?.startsWith(urlPrefix));
   expect(card, `a seeded card at ${urlPrefix}`).toBeDefined();
-  return card?._id as Id<"cards">;
+  return card?.id ?? "";
 };
 
 describe("A link's Details", () => {

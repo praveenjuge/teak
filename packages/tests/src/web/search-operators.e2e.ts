@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -9,12 +8,7 @@ test("-, OR and parentheses narrow the grid, suggest, and survive a reload", asy
 }) => {
   const tag = generateTestContent("ops").toLowerCase().replace(/\W+/g, "-");
   const create = async (content: string, tags: string[]) => {
-    const id = await library.client.mutation(api.cards.createCard, {
-      content,
-      type: "text",
-      tags: [tag, ...tags],
-    });
-    library.ids.push(id);
+    await library.create(content, { tags: [tag, ...tags] });
   };
   const PLAIN = "Operator design notes";
   const FIGMA = "Operator design in Figma";
@@ -97,20 +91,20 @@ test("a smart folder's OR and a typed exclusion intersect", async ({
   const tag = generateTestContent("opsfolder")
     .toLowerCase()
     .replace(/\W+/g, "-");
-  for (const [content, tags] of [
-    ["Folder font pairing", ["fonts"]],
-    ["Folder type specimen", ["type"]],
-    ["Folder color study", ["color"]],
-  ] as const) {
-    library.ids.push(
-      await library.client.mutation(api.cards.createCard, {
-        content,
-        type: "text",
-        tags: [tag, ...tags],
-      })
-    );
-  }
-  const folder = await library.client.mutation(api.folders.createFolder, {
+  await library.createMany(
+    (
+      [
+        ["Folder font pairing", ["fonts"]],
+        ["Folder type specimen", ["type"]],
+        ["Folder color study", ["color"]],
+      ] as const
+    ).map(([content, tags]) => ({
+      cardType: "text" as const,
+      content,
+      tags: [tag, ...tags],
+    }))
+  );
+  const folder = await library.client.folders.create({
     name: `Fonts or type ${tag}`,
     kind: "smart",
     query: `#${tag} (tag:fonts OR tag:type)`,

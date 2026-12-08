@@ -1,14 +1,6 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { describe } from "../helpers/test";
 import { COMPOSER_EDITOR, pasteMarkdown } from "./editor-library";
 import { expect, test } from "./fixtures";
-
-interface SavedCard {
-  _id: Id<"cards">;
-  type?: string;
-  url?: string;
-}
 
 describe("Pasting a list of links", () => {
   test("saves 12 pasted links as 12 link cards", async ({
@@ -22,11 +14,9 @@ describe("Pasting a list of links", () => {
       (_, index) => `https://example.com/paste/${index + 1}?${run}`
     );
     const pastedCards = async () =>
-      (
-        (await library.client.query(api.cards.getCards, {
-          limit: 100,
-        })) as SavedCard[]
-      ).filter((card) => card.url?.includes(run));
+      (await library.client.cards.list({ limit: 100 })).items.filter((card) =>
+        card.url?.includes(run)
+      );
 
     await pasteMarkdown(
       browser,
@@ -44,7 +34,6 @@ describe("Pasting a list of links", () => {
       .poll(async () => (await pastedCards()).length, { timeout: 60_000 })
       .toBe(12);
     const cards = await pastedCards();
-    library.ids.push(...cards.map((card) => card._id));
     expect(cards.map((card) => card.url).sort()).toEqual([...urls].sort());
     expect(cards.every((card) => card.type === "link")).toBe(true);
     await expect(
@@ -59,16 +48,13 @@ describe("Pasting a list of links", () => {
   }) => {
     const run = `run=${Date.now()}`;
     const known = `https://example.com/known?${run}`;
-    const existing = await library.client.mutation(api.cards.createCard, {
+    const { cardId: existing } = await library.client.cards.create({
       content: known,
     });
-    library.ids.push(existing);
     const pastedCards = async () =>
-      (
-        (await library.client.query(api.cards.getCards, {
-          limit: 100,
-        })) as SavedCard[]
-      ).filter((card) => card.url?.includes(run));
+      (await library.client.cards.list({ limit: 100 })).items.filter((card) =>
+        card.url?.includes(run)
+      );
 
     await pasteMarkdown(
       browser,
@@ -88,11 +74,8 @@ describe("Pasting a list of links", () => {
       .poll(async () => (await pastedCards()).length, { timeout: 60_000 })
       .toBe(3);
     const cards = await pastedCards();
-    library.ids.push(
-      ...cards.map((card) => card._id).filter((id) => id !== existing)
-    );
     expect(cards.filter((card) => card.url?.includes("/known"))).toEqual([
-      expect.objectContaining({ _id: existing, url: known }),
+      expect.objectContaining({ id: existing, url: known }),
     ]);
   });
 });

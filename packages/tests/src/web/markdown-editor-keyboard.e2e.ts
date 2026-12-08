@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { describe } from "../helpers/test";
 import {
   COMPOSER_EDITOR,
@@ -126,7 +125,9 @@ describe("Markdown editor: keyboard and slash commands", {
     screen,
     library,
   }) => {
-    const before = await library.client.query(api.cards.getCards, {});
+    const count = async () =>
+      (await library.client.cards.list({})).items.length;
+    const before = await count();
     const composer = screen.getByRole("group", "Markdown content editor");
     await pasteMarkdown(browser, COMPOSER_EDITOR, "First\n\nSecond");
     const blocks = await getBlockEditor(composer);
@@ -142,9 +143,7 @@ describe("Markdown editor: keyboard and slash commands", {
       composer.getByRole("button", "Move block up", { exact: false })
     ).toHaveCount(0);
     await expect(screen.getByRole("button", "Save")).toBeEnabled();
-    expect((await library.client.query(api.cards.getCards, {})).length).toBe(
-      before.length
-    );
+    expect(await count()).toBe(before);
   });
 
   test("every slash command shows an icon", async ({

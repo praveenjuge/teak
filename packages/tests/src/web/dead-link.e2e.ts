@@ -1,17 +1,10 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { gotoApp } from "../helpers/app";
 import { blockAndRecordRequests } from "../helpers/page-hooks";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
-
-interface SeededCard {
-  _id: Id<"cards">;
-  url?: string;
-}
 
 /**
  * A site whose pages are gone: `/status/<code>` answers with that status.
@@ -48,13 +41,11 @@ describe("Opening a link card", () => {
     const site = await startGoneSite();
     try {
       await seedScenario(webAccount, "dead-links", { origin: site.origin });
-      const cards = (await library.client.query(api.cards.getCards, {
-        limit: 100,
-      })) as SeededCard[];
+      const cards = (await library.client.cards.list({ limit: 100 })).items;
       const goneUrl = `${site.origin}/status/404`;
       const gone = cards.find((card) => card.url === goneUrl);
       expect(gone).toBeDefined();
-      const cardId = gone?._id as Id<"cards">;
+      const cardId = gone?.id ?? "";
 
       // The copy is written right after the cards; open again until it is.
       await retry(
@@ -107,11 +98,9 @@ describe("Opening a link card", () => {
     const site = await startGoneSite();
     try {
       await seedScenario(webAccount, "dead-links", { origin: site.origin });
-      const cards = (await library.client.query(api.cards.getCards, {
-        limit: 100,
-      })) as SeededCard[];
+      const cards = (await library.client.cards.list({ limit: 100 })).items;
       const idOf = (url: string) =>
-        cards.find((card) => card.url === url)?._id as Id<"cards">;
+        cards.find((card) => card.url === url)?.id ?? "";
       const aliveUrl = `${site.origin}/status/200`;
       const noCopyUrl = `${site.origin}/status/404?copy=none`;
       const alive = idOf(aliveUrl);

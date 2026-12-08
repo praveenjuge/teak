@@ -1,5 +1,4 @@
-import { api } from "@teak/shared/appApi";
-import type { Doc } from "@teak/shared/model";
+import type { CardListItem } from "teak-sdk";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -55,23 +54,18 @@ test("a picture uploaded from New → Upload files becomes an image card", {
   const tile = screen.getByRole("button", `Image: ${fileName}`);
   await expect(tile).toBeVisible({ timeout: 30_000 });
 
-  let card: Doc<"cards"> | undefined;
+  let card: CardListItem | undefined;
   await expect
     .poll(
       async () => {
-        const cards: Doc<"cards">[] = await library.client.query(
-          api.cards.getCards,
-          {}
-        );
-        card = cards.find((item) => item.fileMetadata?.fileName === fileName);
+        const cards = (await library.client.cards.list({ include: "metadata" }))
+          .items;
+        card = cards.find((item) => item.fileName === fileName);
         return card?.type;
       },
       { timeout: 30_000 }
     )
     .toBe("image");
-  if (card) {
-    library.ids.push(card._id);
-  }
-  expect(card?.fileMetadata?.mimeType).toBe("image/png");
-  expect(card?.fileMetadata?.fileSize).toBeGreaterThan(0);
+  expect(card?.mimeType ?? null).toBe("image/png");
+  expect(card?.fileSize ?? 0).toBeGreaterThan(0);
 });

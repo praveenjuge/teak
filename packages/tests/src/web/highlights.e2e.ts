@@ -1,17 +1,8 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
+import type { Card } from "teak-sdk";
 import { gotoApp, reloadApp } from "../helpers/app";
-import { sessionTokenFor } from "../helpers/emulator";
-import { E2E_PASSWORD, env } from "../helpers/env";
 import { seedScenario } from "../helpers/seed";
 import { describe, retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
-
-interface SeededCard {
-  _id: Id<"cards">;
-  article?: { status: string };
-  url?: string;
-}
 
 const PASSAGE = "kept 31% more moisture in July";
 
@@ -23,21 +14,23 @@ describe("Highlighting a saved article", () => {
     webAccount,
   }) => {
     await seedScenario(webAccount, "reader-mix");
-    let research: SeededCard | undefined;
+    let research: Card | undefined;
     await retry(
       async () => {
-        const cards = (await library.client.query(api.cards.getCards, {
-          limit: 100,
-        })) as SeededCard[];
-        research = cards.find((item) =>
+        const cards = (await library.client.cards.list({ limit: 100 })).items;
+        const seeded = cards.find((item) =>
           item.url?.startsWith("https://example.com/reader/research")
         );
-        expect(research?.article?.status).toBe("ready");
+        expect(seeded?.id).toBeTruthy();
+        // A link's article shows once its saved copy is read; only a single
+        // card's answer carries it.
+        research = await library.client.cards.get(seeded?.id ?? "");
+        expect(research.article).toBeTruthy();
       },
       { timeout: 60_000 }
     );
 
-    await gotoApp(browser, `/?card=${research?._id}`);
+    await gotoApp(browser, `/?card=${research?.id}`);
     await expect(screen.getByRole("button", "Read")).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -109,15 +102,8 @@ describe("Highlighting a saved article", () => {
 
     // The panel shows the note as soon as it's sent; a reload before the
     // save lands would cancel it.
-    const token = await sessionTokenFor(webAccount, E2E_PASSWORD);
     await retry(async () => {
-      const response = await fetch(
-        `${env.apiUrl}/v1/cards/${research?._id}/highlights`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      const list = (await response.json()) as {
-        items: { note: string | null }[];
-      };
+      const list = await library.client.highlights.list(research?.id ?? "");
       expect(list.items.map((item) => item.note)).toEqual([
         "Worth trying in the dry plot",
       ]);

@@ -1,5 +1,3 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -13,19 +11,12 @@ test("cards pin to a row above Everything, reorder, and leave it when archived",
   screen,
   library,
 }) => {
-  const ids: Record<string, Id<"cards">> = {};
+  const ids: Record<string, string> = {};
   for (const content of [FIRST, SECOND, THIRD]) {
-    const id = await library.client.mutation(api.cards.createCard, {
-      content,
-      type: "text",
-    });
-    ids[content] = id;
-    library.ids.push(id);
+    ids[content] = await library.create(content);
   }
   const pinnedOrder = async () =>
-    (await library.client.query(api.cards.getPinnedCards, {})).map(
-      (card: { content: string }) => card.content
-    );
+    (await library.client.cards.pinned()).items.map((card) => card.content);
   const card = (title: string) =>
     screen.getByRole("button", `Text: ${title}`, { exact: false });
   const strip = screen.getByRole("region", "Pinned");
@@ -83,21 +74,17 @@ test("a 13th pin is refused with a message", async ({
   screen,
   library,
 }) => {
-  for (let index = 0; index < 13; index += 1) {
-    const id = await library.client.mutation(api.cards.createCard, {
+  await library.createMany(
+    Array.from({ length: 13 }, (_, index) => ({
+      cardType: "text" as const,
       content: `Pin cap ${run} ${index}`,
-      type: "text",
-    });
-    library.ids.push(id);
-  }
+    }))
+  );
   // Card processing writes each new card after creation; pinning before it
   // settles loses the optimistic-concurrency retry.
   await library.waitForProcessing(library.ids);
   for (const id of library.ids.slice(0, 12)) {
-    await library.client.mutation(api.cards.setCardPinned, {
-      cardId: id,
-      pinned: true,
-    });
+    await library.client.cards.setPinned(id, true);
   }
   await gotoApp(browser, "/");
   const extra = screen.getByRole("button", `Text: Pin cap ${run} 12`, {
@@ -109,7 +96,5 @@ test("a 13th pin is refused with a message", async ({
   await expect(
     screen.getByText("You can pin up to 12 cards. Unpin one first.")
   ).toBeVisible();
-  expect(await library.client.query(api.cards.getPinnedCards, {})).toHaveLength(
-    12
-  );
+  expect((await library.client.cards.pinned()).items).toHaveLength(12);
 });

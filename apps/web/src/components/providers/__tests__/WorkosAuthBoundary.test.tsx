@@ -110,15 +110,6 @@ const button = (name: string) => {
   return match;
 };
 
-test("opens the vault for a linked owner without running ensureUser", async () => {
-  transport = await createAppTransport();
-  transport.seed("getMe", me(profile));
-  await mount();
-
-  expect(text()).toContain("Vault open");
-  expect(ensureCalls()).toHaveLength(0);
-});
-
 test("shows the app frame, not the vault, until the backend accepts the session", async () => {
   transport = await createAppTransport();
   await mount(useSignedIn, { backendAnswers: false });
@@ -231,22 +222,9 @@ test("sends a vault the server opened for another owner to sign-in", async () =>
   expect(text()).not.toContain("Vault open");
 });
 
-test("bootstraps a new owner once, then opens the vault", async () => {
-  transport = await createAppTransport();
-  transport.seed("getMe", null);
-  transport.onCall((call) => {
-    if (call.path !== "bootstrapAccount") {
-      return Promise.resolve(null);
-    }
-    // A mutation resolves only after queries reflect its writes.
-    transport.reply("getMe", me(profile));
-    return Promise.resolve({ status: "ok", teakUserId: profile.id });
-  });
-  await mount();
-
-  expect(text()).toContain("Vault open");
-  expect(ensureCalls()).toHaveLength(1);
-});
+// Opening a linked owner's vault, and bootstrapping a new one once, are
+// end-to-end specs (packages/tests: every web spec, and sign-in-entry's
+// "a new person's first visit makes their vault, once").
 
 test.each([
   ["verify_email", "Verify your email to open Teak."],

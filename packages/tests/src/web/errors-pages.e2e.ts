@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -28,8 +27,8 @@ describe("Pages that can't be shown", () => {
   }) => {
     // A real card's id, deleted for good, is one this vault never held again.
     const id = await library.create(`gone-${Date.now()}`);
-    await library.client.mutation(api.cards.permanentDeleteCard, { id });
-    library.ids.splice(library.ids.indexOf(id), 1);
+    await library.client.cards.delete(id);
+    await library.client.cards.delete(id, { permanent: true });
 
     await gotoApp(browser, `/?card=${id}`);
     await expect(screen.getByText("Card not found")).toBeVisible({

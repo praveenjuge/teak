@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -10,14 +9,9 @@ test("the command palette goes to folders and cards, and leaves the editor its â
   library,
 }) => {
   const marker = generateTestContent("Palette");
-  library.ids.push(
-    await library.client.mutation(api.cards.createCard, {
-      content: `${marker} card`,
-      type: "text",
-    })
-  );
+  await library.create(`${marker} card`);
   const folderName = `Palette folder ${Date.now()}`;
-  await library.client.mutation(api.folders.createFolder, { name: folderName });
+  await library.client.folders.create({ name: folderName });
 
   const press = (key: string) => browser.keyboard.press(key);
   const palette = screen.getByRole("dialog", "Command palette");

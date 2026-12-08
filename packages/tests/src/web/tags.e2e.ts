@@ -1,5 +1,3 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -12,20 +10,13 @@ test("open a tag's cards, then rename, merge and delete it everywhere", async ({
   screen,
   library,
 }) => {
-  const create = async (content: string, tags: string[]) => {
-    const id = await library.client.mutation(api.cards.createCard, {
-      content,
-      type: "text",
-      tags,
-    });
-    library.ids.push(id);
-    return id;
-  };
+  const create = async (content: string, tags: string[]) =>
+    await library.create(content, { tags });
   const alpha = await create(ALPHA, ["Design", "web"]);
   await create(BETA, ["design"]);
   const gamma = await create(GAMMA, ["web"]);
-  const tagsOf = async (id: Id<"cards">) =>
-    (await library.client.query(api.cards.getCard, { id }))?.tags;
+  const tagsOf = async (id: string) =>
+    (await library.client.cards.get(id)).tags;
 
   await gotoApp(browser, "/");
   await screen.getByRole("link", "Tags").click();
@@ -94,7 +85,7 @@ test("open a tag's cards, then rename, merge and delete it everywhere", async ({
   await expect(
     screen.getByRole("button", "More for Design Systems")
   ).not.toBeVisible();
-  expect(await tagsOf(alpha)).toBeUndefined();
+  expect(await tagsOf(alpha)).toEqual([]);
 });
 
 test("a long tag truncates on a phone instead of widening the page", async ({
@@ -103,12 +94,7 @@ test("a long tag truncates on a phone instead of widening the page", async ({
   library,
 }) => {
   const longTag = "W".repeat(64);
-  const id = await library.client.mutation(api.cards.createCard, {
-    content: "Card with a long tag",
-    type: "text",
-    tags: [longTag],
-  });
-  library.ids.push(id);
+  await library.create("Card with a long tag", { tags: [longTag] });
 
   await browser.setViewport({ width: 320, height: 640 });
   await gotoApp(browser, "/tags");

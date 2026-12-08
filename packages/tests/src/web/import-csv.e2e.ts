@@ -1,18 +1,7 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import type { Screen } from "e2e";
 import { gotoApp } from "../helpers/app";
 import { type Browser, describe } from "../helpers/test";
 import { expect, test } from "./fixtures";
-
-interface ImportedCard {
-  _id: Id<"cards">;
-  content?: string;
-  createdAt?: number;
-  notes?: string;
-  tags?: string[];
-  url?: string;
-}
 
 // Paths are relative to packages/tests, the e2e project root.
 const FIXTURES = "src/web/import-fixtures";
@@ -53,11 +42,11 @@ describe("Importing a CSV file", () => {
     ).toBeVisible({ timeout: 120_000 });
 
     const imported = (
-      (await library.client.query(api.cards.getCards, {
+      await library.client.cards.list({
+        include: "content,metadata",
         limit: 100,
-      })) as ImportedCard[]
-    ).filter((card) => card.url?.startsWith("https://example.com/full/"));
-    library.ids.push(...imported.map((card) => card._id));
+      })
+    ).items.filter((card) => card.url?.startsWith("https://example.com/full/"));
     const first = imported.find(
       (card) => card.url === "https://example.com/full/one"
     );
@@ -67,10 +56,7 @@ describe("Importing a CSV file", () => {
     expect(first?.notes).toBe("A note");
     expect(first?.createdAt).toBe(Date.parse("2024-05-01"));
 
-    const folders = (await library.client.query(
-      api.folders.listFolders,
-      {}
-    )) as { name: string }[];
+    const folders = (await library.client.folders.list()).items;
     expect(folders.map((folder) => folder.name)).toEqual(
       expect.arrayContaining(["Work / Design", "Reading"])
     );

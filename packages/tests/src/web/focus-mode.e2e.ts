@@ -1,12 +1,5 @@
-import { api } from "@teak/shared/appApi";
-import type { Id } from "@teak/shared/model";
 import { getBlockEditor, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
-
-interface CardRow {
-  _id: Id<"cards">;
-  content: string;
-}
 
 const FOCUS_EDITOR =
   '[data-focus-editor] [role="textbox"][aria-label="Markdown content"]';
@@ -81,8 +74,8 @@ test("the composer's Focus is the same Focus, and Save creates the card", async 
   const marker = generateTestContent("Focus composer");
   const composer = screen.getByRole("group", "Markdown content editor");
   const listCards = async () =>
-    (await library.client.query(api.cards.getCards, {})) as CardRow[];
-  const before = new Set((await listCards()).map((card) => card._id));
+    (await library.client.cards.list({ include: "content" })).items;
+  const before = new Set((await listCards()).map((card) => card.id));
   const blocks = await getBlockEditor(composer);
   await blocks.fill(marker);
   await expect(screen.getByRole("button", "Focus")).toBeVisible();
@@ -100,9 +93,8 @@ test("the composer's Focus is the same Focus, and Save creates the card", async 
     screen.getByRole("main").getByText(`${marker} finished`, { exact: false })
   ).toBeVisible({ timeout: 30_000 });
   const created = async () =>
-    (await listCards()).filter((card) => !before.has(card._id));
+    (await listCards()).filter((card) => !before.has(card.id));
   await expect
     .poll(async () => (await created()).map((card) => card.content))
     .toEqual([`${marker} finished`]);
-  library.ids.push(...(await created()).map((card) => card._id));
 });

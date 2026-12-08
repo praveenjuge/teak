@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -17,19 +16,13 @@ test("suggestions turn qualifiers into chips that survive a reload", async ({
     title: string,
     extra: { tags?: string[]; type?: "link" | "text"; url?: string } = {}
   ) => {
-    const id = await library.client.mutation(api.cards.createCard, {
-      content: extra.url ?? content,
-      type: extra.type ?? "text",
-      url: extra.url,
-      tags: extra.tags,
+    const id = await library.create(extra.url ?? content, {
+      cardType: extra.type ?? "text",
+      ...(extra.url ? { url: extra.url } : {}),
+      ...(extra.tags ? { tags: extra.tags } : {}),
     });
-    library.ids.push(id);
     if (extra.type === "link") {
-      await library.client.mutation(api.cards.updateCardField, {
-        cardId: id,
-        field: "metadataTitle",
-        value: title,
-      });
+      await library.client.cards.update(id, { metadataTitle: title });
     }
     return id;
   };
@@ -48,13 +41,10 @@ test("suggestions turn qualifiers into chips that survive a reload", async ({
     tags: ["qualified"],
   });
   const filed = await create(FILED, FILED);
-  const folder = await library.client.mutation(api.folders.createFolder, {
+  const folder = await library.client.folders.create({
     name: "Qualifier shelf",
   });
-  await library.client.mutation(api.folders.setCardFolders, {
-    cardId: filed,
-    folderIds: [folder._id],
-  });
+  await library.client.cards.update(filed, { folderIds: [folder.id] });
 
   const card = (title: string) =>
     screen.getByRole("button", `: ${title}`, { exact: false });
@@ -132,11 +122,7 @@ test("text: is a chip that survives a reload and matches only image text", async
   screen,
   library,
 }) => {
-  const id = await library.client.mutation(api.cards.createCard, {
-    content: "A note about the total due on invoice 4411",
-    type: "text",
-  });
-  library.ids.push(id);
+  await library.create("A note about the total due on invoice 4411");
 
   await gotoApp(browser, "/");
   const search = screen.getByRole("combobox");

@@ -3,9 +3,12 @@ import {
   createApiAccount,
   expectVault,
   gotoApp,
+  signInWithCookie,
   signUp,
 } from "../helpers/app";
-import { E2E_PASSWORD, env } from "../helpers/env";
+import { v1 } from "../helpers/backend";
+import { createEmulatorUser, sessionTokenFor } from "../helpers/emulator";
+import { E2E_PASSWORD, env, uniqueEmail } from "../helpers/env";
 import { capturePageErrors } from "../helpers/page-hooks";
 import { describe, expect, test } from "../helpers/test";
 
@@ -97,6 +100,43 @@ describe("Web sign-in entry", () => {
     await gotoApp(browser, "/sign-up");
     await expectVault(surface);
     expect(new URL(await browser.url()).pathname).toBe("/");
+    // A protocol-relative next would leave Teak; it goes home instead.
+    await gotoApp(browser, "/sign-in?next=%2F%2Fevil.example%2Fsteal");
+    await expectVault(surface);
+    expect(new URL(await browser.url()).origin).toBe(
+      new URL(env.appUrl).origin
+    );
+    expect(new URL(await browser.url()).pathname).toBe("/");
     expect(pageErrors.errors).toEqual([]);
+  });
+
+  test("a new person's first visit makes their vault, once", async ({
+    browser,
+    screen,
+  }) => {
+    // No account yet: the app's first sign-in bootstraps it.
+    const email = uniqueEmail("first-visit");
+    await createEmulatorUser({
+      email,
+      emailVerified: true,
+      password: E2E_PASSWORD,
+    });
+    const token = await sessionTokenFor(email, E2E_PASSWORD);
+    const meStatus = () =>
+      v1(token, "GET", "/v1/me").then(
+        () => 200,
+        (error: { status?: number }) => error.status ?? 0
+      );
+    expect(await meStatus()).not.toBe(200);
+    const bootstraps: string[] = [];
+    await browser.route(/\/v1\/me\/bootstrap$/, async (route) => {
+      bootstraps.push(route.request.method);
+      await route.continue();
+    });
+
+    await signInWithCookie({ browser, screen }, email);
+    expect(await meStatus()).toBe(200);
+    expect(await v1(token, "GET", "/v1/me")).toMatchObject({ data: { email } });
+    expect(bootstraps.filter((method) => method === "POST")).toEqual(["POST"]);
   });
 });

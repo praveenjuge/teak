@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -10,13 +9,9 @@ test("a link is marked done from its card, Undo clears it, and is:done finds it"
   library,
 }) => {
   const url = `https://example.com/done-${Date.now()}`;
-  const cardId = await library.client.mutation(api.cards.createCard, {
-    content: url,
-  });
-  library.ids.push(cardId);
+  const { cardId } = await library.client.cards.create({ content: url });
   const completedAt = async () =>
-    (await library.client.query(api.cards.getCard, { id: cardId }))
-      ?.completedAt;
+    (await library.client.cards.get(cardId)).completedAt ?? null;
 
   await gotoApp(browser, `/?card=${cardId}`);
   const dialog = screen.getByRole("dialog");
@@ -27,7 +22,7 @@ test("a link is marked done from its card, Undo clears it, and is:done finds it"
   await browser.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await screen.getByRole("button", "Undo").click();
-  await expect.poll(completedAt).toBeUndefined();
+  await expect.poll(completedAt).toBeNull();
 
   await gotoApp(browser, `/?card=${cardId}`);
   await dialog.getByRole("button", "Mark as done").click();
@@ -53,13 +48,11 @@ test("Undo on the toast works while the card is still open", async ({
   screen,
   library,
 }) => {
-  const cardId = await library.client.mutation(api.cards.createCard, {
+  const { cardId } = await library.client.cards.create({
     content: `https://example.com/undo-open-${Date.now()}`,
   });
-  library.ids.push(cardId);
   const completedAt = async () =>
-    (await library.client.query(api.cards.getCard, { id: cardId }))
-      ?.completedAt;
+    (await library.client.cards.get(cardId)).completedAt ?? null;
 
   await gotoApp(browser, `/?card=${cardId}`);
   const dialog = screen.getByRole("dialog");
@@ -68,7 +61,7 @@ test("Undo on the toast works while the card is still open", async ({
 
   await screen.getByRole("button", "Undo").click();
 
-  await expect.poll(completedAt).toBeUndefined();
+  await expect.poll(completedAt).toBeNull();
   await expect(dialog.getByRole("button", "Mark as done")).toBeVisible();
 });
 
@@ -77,20 +70,18 @@ test("an empty to-do smart folder says there is nothing left to do", async ({
   screen,
   library,
 }) => {
-  const folder = await library.client.mutation(api.folders.createFolder, {
+  const folder = await library.client.folders.create({
     name: `Left to read ${Date.now()}`,
     kind: "smart",
     query: "is:todo",
   });
   try {
-    await gotoApp(browser, `/f/${folder._id}`);
+    await gotoApp(browser, `/f/${folder.id}`);
     const grid = screen.getByRole("main");
     await expect(grid.getByText("Nothing left to do.")).toBeVisible({
       timeout: 30_000,
     });
   } finally {
-    await library.client.mutation(api.folders.deleteFolder, {
-      folderId: folder._id,
-    });
+    await library.client.folders.delete(folder.id);
   }
 });

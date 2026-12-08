@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { Marked } from "marked";
 import { reloadApp } from "../helpers/app";
 import { blockAndRecordRequests } from "../helpers/page-hooks";
@@ -37,20 +36,20 @@ describe("Markdown editor: blocks and literal text", {
     ).toBeVisible();
     await expect
       .poll(async () =>
-        (await library.client.query(api.cards.getCards, {})).some(
-          (card: { content?: string }) => card.content?.includes(marker)
+        (await library.client.cards.list({ include: "content" })).items.some(
+          (card) => card.content?.includes(marker)
         )
       )
       .toBe(true);
-    const created = (await library.client.query(api.cards.getCards, {})).find(
-      (card: { content?: string }) => card.content?.includes(marker)
-    );
+    const created = (
+      await library.client.cards.list({ include: "content" })
+    ).items.find((card) => card.content?.includes(marker));
     if (!created) {
       throw new Error("Created note was not persisted");
     }
-    library.ids.push(created._id);
+    library.ids.push(created.id ?? "");
     const renderer = new Marked({ gfm: true });
-    expect(renderer.parse(await library.read(created._id))).toBe(
+    expect(renderer.parse(await library.read(created.id ?? ""))).toBe(
       renderer.parse(markdown)
     );
     await reloadApp(browser);
@@ -71,15 +70,14 @@ describe("Markdown editor: blocks and literal text", {
     await (await getBlockEditor(composer)).fill(url);
     await screen.getByRole("button", "Save").click();
     const findCreated = async () =>
-      (await library.client.query(api.cards.getCards, {})).find(
-        (card: { content?: string }) => card.content?.includes(run)
+      (await library.client.cards.list({ include: "content" })).items.find(
+        (card) => card.content?.includes(run)
       );
     await expect.poll(async () => Boolean(await findCreated())).toBe(true);
     const created = await findCreated();
     if (!created) {
       throw new Error("Created link was not persisted");
     }
-    library.ids.push(created._id);
     expect(created).toMatchObject({ type: "link", url, content: url });
   });
 
@@ -93,15 +91,14 @@ describe("Markdown editor: blocks and literal text", {
     await pasteMarkdown(browser, COMPOSER_EDITOR, url);
     await screen.getByRole("button", "Save").click();
     const findCreated = async () =>
-      (await library.client.query(api.cards.getCards, {})).find(
-        (card: { content?: string }) => card.content?.includes(run)
+      (await library.client.cards.list({ include: "content" })).items.find(
+        (card) => card.content?.includes(run)
       );
     await expect.poll(async () => Boolean(await findCreated())).toBe(true);
     const created = await findCreated();
     if (!created) {
       throw new Error("Created link was not persisted");
     }
-    library.ids.push(created._id);
     expect(created).toMatchObject({ type: "link", url, content: url });
   });
 
@@ -142,6 +139,9 @@ describe("Markdown editor: blocks and literal text", {
     const source = `---\ntitle: ${generateTestContent("Source")}\n---\n\n![Private](https://private.example/image.png)\n\n[label][ref]\n\n[ref]: https://example.com`;
     const requests = await blockAndRecordRequests(browser, /private\.example/);
     const id = await library.create(source);
+    // Processing writes the card once more; under load that write can land
+    // mid-edit and put the caret back at the start.
+    await library.waitForProcessing([id]);
     const dialog = await library.open(id);
     const input = await getBlockEditor(dialog);
     await expect(input).toHaveText(source);

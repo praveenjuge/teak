@@ -1,5 +1,12 @@
 import { spawn } from "node:child_process";
-import { createWriteStream, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import {
   recordStartingStack,
@@ -143,18 +150,50 @@ const LOCAL_WEB_WORKER_ENV = {
   CLOUDFLARE_DEV_REGISTRY_PATH: WRANGLER_REGISTRY,
 };
 
+/** What an E2E web build was made with, beside it in `apps/web/dist`. */
+const E2E_BUILD_STAMP = join(WEB_DIR, "dist/.e2e-build.json");
+
+/**
+ * Whether `apps/web/dist` already holds an E2E build made with these
+ * settings. Only CI asks (`TEAK_E2E_WEB_PREBUILT=1`), after restoring a build
+ * cached for the same sources; a checkout's own dist may be older than its
+ * code, so it is always rebuilt.
+ */
+export const reusableE2eBuild = (
+  vars: Record<string, string>,
+  env: NodeJS.ProcessEnv
+): boolean => {
+  if (env.TEAK_E2E_WEB_PREBUILT !== "1" || !existsSync(E2E_BUILD_STAMP)) {
+    return false;
+  }
+  try {
+    return readFileSync(E2E_BUILD_STAMP, "utf8") === JSON.stringify(vars);
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Builds the web app for the E2E stack, with the stack's URLs inlined, into
  * `apps/web/dist`, which `vite preview` serves. It is a development build, as
  * the dev server's is: sign-in takes a plain-HTTP callback only outside
  * production. The preview Worker reads its settings (the emulator's WorkOS
- * client and the callback) from `dist/server/.dev.vars`.
+ * client and the callback) from `dist/server/.dev.vars`. With
+ * `TEAK_E2E_WEB_PREBUILT=1`, a build already made with the same settings is
+ * served as it is (`reusableE2eBuild`).
  */
-const buildWebForE2e = async (ports: WorktreePorts, env: NodeJS.ProcessEnv) => {
+export const buildWebForE2e = async (
+  ports: WorktreePorts,
+  env: NodeJS.ProcessEnv
+) => {
   const webVars = emulatorWebEnv(ports);
   // Not CLOUDFLARE_INCLUDE_PROCESS_ENV: with it the Cloudflare plugin writes
   // the whole environment into dist/server/.dev.vars.
   const { CLOUDFLARE_INCLUDE_PROCESS_ENV: _, ...buildVars } = webVars;
+  if (reusableE2eBuild(buildVars, env)) {
+    return;
+  }
+  rmSync(E2E_BUILD_STAMP, { force: true });
   const build = await runCommand(["bunx", "vite", "build"], {
     cwd: WEB_DIR,
     env: {
@@ -177,6 +216,7 @@ const buildWebForE2e = async (ports: WorktreePorts, env: NodeJS.ProcessEnv) => {
     join(WEB_DIR, "dist/server/.dev.vars"),
     `${serverVars.join("\n")}\n`
   );
+  writeFileSync(E2E_BUILD_STAMP, JSON.stringify(buildVars));
 };
 
 export const startStack = async (

@@ -1,16 +1,10 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { api } from "@teak/shared/appApi";
 import { apiFetch } from "../helpers/api";
 import { clientFor, createApiAccount, gotoApp } from "../helpers/app";
 import { retry } from "../helpers/test";
 import { expect, test } from "./fixtures";
-
-interface ImportedCard {
-  content?: string;
-  tags?: string[];
-}
 
 /** Exports another account's vault through the API and saves its ZIP. */
 const exportArchiveOf = async (apiKey: string) => {
@@ -73,10 +67,8 @@ test("a Teak archive from one account imports its cards into another", {
   );
 
   const imported = (
-    (await library.client.query(api.cards.getCards, {
-      limit: 100,
-    })) as ImportedCard[]
-  ).filter((card) => card.content?.startsWith(marker));
+    await library.client.cards.list({ include: "content", limit: 100 })
+  ).items.filter((card) => card.content?.startsWith(marker));
   expect(imported).toEqual([
     expect.objectContaining({
       content: `${marker} note from the archive`,

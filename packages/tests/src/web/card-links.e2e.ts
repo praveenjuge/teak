@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import type { Locator } from "../helpers/test";
 import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
 import { expect, generateTestContent, test } from "./fixtures";
@@ -29,10 +28,8 @@ test("[[ links a card: the pill follows a rename, opens the card, shows Missing 
     .poll(() => library.read(noteId))
     .toContain(`[[${title}|teak:${targetId}]]`);
 
-  await library.client.mutation(api.cards.updateCardField, {
-    cardId: targetId,
-    field: "content",
-    value: `${title} renamed\n\nTomatoes by the fence.`,
+  await library.client.cards.update(targetId, {
+    content: `${title} renamed\n\nTomatoes by the fence.`,
   });
   await expect(pill(note, `${title} renamed`)).toBeVisible();
 
@@ -49,10 +46,7 @@ test("[[ links a card: the pill follows a rename, opens the card, shows Missing 
     pill(screen.getByRole("dialog"), `${title} renamed`)
   ).toBeVisible();
 
-  await library.client.mutation(api.cards.updateCardField, {
-    cardId: targetId,
-    field: "delete",
-  });
+  await library.client.cards.delete(targetId);
   await expect(
     screen.getByRole("dialog").getByText("Missing card")
   ).toBeVisible();

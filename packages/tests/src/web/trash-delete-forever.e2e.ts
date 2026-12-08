@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -10,12 +9,10 @@ test("cards selected in Trash are deleted forever after a confirmation", async (
   const marker = `forever${Date.now().toString(36)}`;
   const first = await library.create(`${marker} first`);
   const second = await library.create(`${marker} second`);
-  for (const cardId of [first, second]) {
-    await library.client.mutation(api.cards.updateCardField, {
-      cardId,
-      field: "delete",
-    });
-  }
+  await library.client.cards.bulk(
+    "delete",
+    [first, second].map((cardId) => ({ cardId }))
+  );
 
   await gotoApp(browser, `/trash?q=${marker}`);
   const main = screen.getByRole("main");
@@ -54,8 +51,11 @@ test("cards selected in Trash are deleted forever after a confirmation", async (
   });
   await expect(firstCard).toHaveCount(0);
   await expect(secondCard).toHaveCount(0);
-  library.ids.splice(0, library.ids.length);
   for (const id of [first, second]) {
-    expect(await library.client.query(api.cards.getCard, { id })).toBeNull();
+    const missing = await library.client.cards.get(id).then(
+      () => null,
+      (error: { code?: string }) => error.code
+    );
+    expect(missing).toBe("NOT_FOUND");
   }
 });

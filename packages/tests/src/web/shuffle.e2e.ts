@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp, reloadApp } from "../helpers/app";
 import { expect, test } from "./fixtures";
 
@@ -13,15 +12,13 @@ test("shuffle keeps its order in the URL", async ({
   screen,
   library,
 }) => {
-  for (let index = 0; index < COUNT; index++) {
-    library.ids.push(
-      await library.client.mutation(api.cards.createCard, {
-        content: `Shuffle card ${String(index).padStart(2, "0")}`,
-        type: "text",
-        tags: [TAG],
-      })
-    );
-  }
+  await library.createMany(
+    Array.from({ length: COUNT }, (_, index) => ({
+      cardType: "text" as const,
+      content: `Shuffle card ${String(index).padStart(2, "0")}`,
+      tags: [TAG],
+    }))
+  );
   const card = (index: number) =>
     screen.getByRole(
       "button",

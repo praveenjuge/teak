@@ -140,15 +140,8 @@ describe("WorkOS Initiate login URI", () => {
     }
   );
 
-  test("sends a signed-in visit with a protocol-relative next home", async () => {
-    sessionUser = { id: "user_test" };
-    const response = await signIn(
-      "http://localhost:3142/sign-in?next=%2F%2Fevil.example"
-    );
-    expect(response.status).toBe(303);
-    expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(response.headers.get("location")).toBe("http://localhost:3142/");
-  });
+  // A signed-in visit with a protocol-relative next goes home: sign-in-entry's
+  // end-to-end spec.
 
   test.each(["/sign-in?renew=1&next=%2Fsettings", "/sign-in?reauth=1"])(
     "lets a signed-in visit to %s start AuthKit",

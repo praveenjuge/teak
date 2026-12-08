@@ -68,6 +68,9 @@ jobs:
     env:
       TURBO_UI: "false"
       E2E_SHARD: ${{ matrix.shard }}/6
+      # Serve a cached E2E web build made from the same sources, instead of
+      # building it in every shard (scripts/dev/local-stack/stack.ts).
+      TEAK_E2E_WEB_PREBUILT: "1"
     strategy:
       fail-fast: false
       matrix:
@@ -80,11 +83,26 @@ jobs:
         with:
           node: "true"
           install: "true"
+      # The web app's E2E build depends only on these sources, the lockfile
+      # and the stack's settings; a hit skips the build in the stack.
+      - name: Restore the E2E web build
+        id: web-build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/dist
+          key: e2e-web-${{ hashFiles('apps/web/**', '!apps/web/dist/**', '!apps/web/node_modules/**', 'packages/shared/**', 'packages/i18n/**', 'bun.lock', 'scripts/dev/local-stack/**') }}
       - uses: ./.github/actions/e2e-suite
         with:
           args: --config e2e.config.ts --retries 1
           # The shards would overwrite each other's pull request comment.
           artifact: e2e-pr-shard-${{ matrix.shard }}
+      # One shard saves a build it made; the stamp says the build finished.
+      - name: Save the E2E web build
+        if: ${{ !cancelled() && matrix.shard == 1 && steps.web-build.outputs.cache-hit != 'true' && hashFiles('apps/web/dist/.e2e-build.json') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/dist
+          key: ${{ steps.web-build.outputs.cache-primary-key }}
 
   # Three short suites share one runner and one install, and still finish
   # before the shards. Each starts its own stack (or none), and each later
@@ -184,3 +202,42 @@ jobs:
           args: ${{ matrix.full && (inputs.e2e_args || matrix.args) || '' }}
           token: ${{ github.token }}
           artifact: ${{ matrix.artifact }}
+
+  # Nightly: an agent explores what changed on main in the last day and
+  # reports bugs with screenshots (`bun run e2e:explore`, e2e.explore.config.ts).
+  # It needs a model, so it runs only once the AI_GATEWAY_API_KEY secret is
+  # set, and its findings never fail the workflow.
+  explore:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: Explore the last day's changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    env:
+      TURBO_UI: "false"
+      AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+    steps:
+      - name: Skip without a model key
+        if: env.AI_GATEWAY_API_KEY == ''
+        run: echo "::notice::Set the AI_GATEWAY_API_KEY secret to run nightly explore."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.AI_GATEWAY_API_KEY != ''
+        with:
+          persist-credentials: false
+          # explore diffs against the commit main was at a day ago.
+          fetch-depth: 0
+      - name: Find the last day's changes
+        id: since
+        if: env.AI_GATEWAY_API_KEY != ''
+        run: echo "ref=$(git rev-list -1 --before='24 hours ago' HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup-bun
+        if: env.AI_GATEWAY_API_KEY != '' && steps.since.outputs.ref != ''
+        with:
+          node: "true"
+          install: "true"
+      - uses: ./.github/actions/e2e-suite
+        if: env.AI_GATEWAY_API_KEY != '' && steps.since.outputs.ref != ''
+        with:
+          script: e2e:explore
+          args: --changed-since ${{ steps.since.outputs.ref }} --max-steps 16
+          artifact: e2e-explore-results

@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import { expect, generateTestContent, test } from "./fixtures";
 
@@ -11,8 +10,7 @@ test("a secret tag hides a card, Undo brings it back, and #secret shows it", asy
   const shown = generateTestContent("Shown card");
   const hiddenId = await library.create(hidden);
   await library.create(shown);
-  const tagsOf = async () =>
-    (await library.client.query(api.cards.getCard, { id: hiddenId }))?.tags;
+  const tagsOf = async () => (await library.client.cards.get(hiddenId)).tags;
 
   await gotoApp(browser, "/");
   const grid = screen.getByRole("main");
@@ -36,14 +34,10 @@ test("a secret tag hides a card, Undo brings it back, and #secret shows it", asy
   await expect(shownTile).toBeVisible();
 
   await screen.getByRole("button", "Undo").click();
-  await expect.poll(tagsOf).toEqual(undefined);
+  await expect.poll(tagsOf).toEqual([]);
   await expect(hiddenTile).toBeVisible();
 
-  await library.client.mutation(api.cards.updateCardField, {
-    cardId: hiddenId,
-    field: "tags",
-    value: ["hidden"],
-  });
+  await library.client.cards.update(hiddenId, { tags: ["hidden"] });
   await expect(hiddenTile).not.toBeVisible();
   const search = screen.getByRole("combobox");
   await search.fill("hidden");

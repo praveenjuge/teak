@@ -9,6 +9,8 @@
 
 /** GitHub Actions secrets the workflows read (`secrets.<NAME>`). */
 export const GITHUB_SECRETS: Record<string, string> = {
+  AI_GATEWAY_API_KEY:
+    "Vercel AI Gateway key for the nightly E2E explore run (e2e.explore.config.ts); the run is skipped when unset.",
   AMO_JWT_ISSUER:
     "addons.mozilla.org API key (JWT issuer) that submits the Firefox extension; web-ext's WEB_EXT_API_KEY.",
   AMO_JWT_SECRET:

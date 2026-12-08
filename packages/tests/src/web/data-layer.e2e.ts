@@ -1,5 +1,4 @@
 import type { WebRoute } from "@e2e-dev/web";
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import type { Browser, Screen } from "../helpers/test";
 import { expect, test } from "./fixtures";
@@ -70,9 +69,7 @@ test("a favorite shows before the server answers, and goes back when the write f
   const id = await library.create(title);
   await library.waitForProcessing([id]);
   const favoritedOnServer = async () =>
-    Boolean(
-      (await library.client.query(api.cards.getCard, { id }))?.isFavorited
-    );
+    Boolean((await library.client.cards.get(id)).isFavorited);
 
   await gotoApp(browser, "/");
   const card = cardNamed(screen, title);
@@ -108,9 +105,7 @@ test("writes reach the server one at a time, in the order they were made", async
   const id = await library.create(title);
   await library.waitForProcessing([id]);
   const favoritedOnServer = async () =>
-    Boolean(
-      (await library.client.query(api.cards.getCard, { id }))?.isFavorited
-    );
+    Boolean((await library.client.cards.get(id)).isFavorited);
 
   await gotoApp(browser, "/");
   const card = cardNamed(screen, title);
@@ -189,11 +184,7 @@ test("a card still processing reads again until it settles, then stops", async (
   await expect(cardNamed(screen, before)).toBeVisible({ timeout: 30_000 });
 
   // What processing writes shows up without a reload.
-  await library.client.mutation(api.cards.updateCardField, {
-    cardId: id,
-    field: "content",
-    value: after,
-  });
+  await library.client.cards.update(id, { content: after });
   await expect(cardNamed(screen, after)).toBeVisible({ timeout: 15_000 });
 
   // Once the card settles, the grid stops reading again.

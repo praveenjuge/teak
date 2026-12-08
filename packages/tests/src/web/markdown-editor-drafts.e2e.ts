@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { reloadApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { DIALOG_EDITOR, getBlockEditor, goToEnd } from "./editor-library";
@@ -17,7 +16,9 @@ describe("Markdown editor: drafts and saving", {
   }) => {
     const marker = generateTestContent("Fullscreen draft");
     const composer = screen.getByRole("group", "Markdown content editor");
-    const before = await library.client.query(api.cards.getCards, {});
+    const count = async () =>
+      (await library.client.cards.list({})).items.length;
+    const before = await count();
     const blocks = await getBlockEditor(composer);
     await blocks.fill(marker);
     await blocks.press("ControlOrMeta+e");
@@ -31,8 +32,7 @@ describe("Markdown editor: drafts and saving", {
     await expect(await getBlockEditor(composer)).toHaveText(
       `${marker} continued`
     );
-    const after = await library.client.query(api.cards.getCards, {});
-    expect(after.length).toBe(before.length);
+    expect(await count()).toBe(before);
   });
 
   test("closing a card preserves the existing save-on-close behavior", async ({

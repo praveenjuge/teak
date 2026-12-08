@@ -1,4 +1,3 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import { describe } from "../helpers/test";
 import { expect, generateTestContent, test } from "./fixtures";
@@ -20,8 +19,8 @@ describe("Composer and settings", () => {
     await expect(composer).toHaveText("");
     await expect
       .poll(async () =>
-        (await library.client.query(api.cards.getCards, {})).some(
-          (card: { content?: string }) => card.content === content
+        (await library.client.cards.list({ include: "content" })).items.some(
+          (card) => card.content === content
         )
       )
       .toBe(true);

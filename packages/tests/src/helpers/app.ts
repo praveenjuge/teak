@@ -1,7 +1,11 @@
-import { waitForTeakAccount } from "@teak/scripts/lib/teak-account";
-import { api } from "@teak/shared/appApi";
+import {
+  EMULATOR_API_KEY,
+  EMULATOR_CLIENT_ID,
+  EMULATOR_COOKIE_PASSWORD,
+} from "@teak/scripts/dev/local-stack/config";
+import { createWorkosTestSession } from "@teak/scripts/lib/workos-test-session";
 import { createTeakClient } from "teak-sdk";
-import type { BackendClient } from "./backend";
+import { type BackendClient, backendClient, v1 } from "./backend";
 import {
   createEmulatorUser,
   findEmulatorUser,
@@ -101,18 +105,52 @@ export const expectVault = async ({ browser, screen }: Surface) => {
   await expectHydrated(browser);
 };
 
+interface Bootstrap {
+  reason?: string;
+  status: "ok" | "verify_email" | "frozen" | "quarantined";
+  teakUserId?: string;
+}
+
 /**
- * Signs the account in on the backend (`ensureUserWithSignup`), as the web app's first
- * sign-in does, and answers an app API client for it.
+ * Opens the account's Teak vault the way the web app's first sign-in does
+ * (`POST /v1/me/bootstrap`), retrying until it answers `ok` (a cold Worker
+ * can refuse the first calls), waits until its sample cards are saved, and
+ * answers a `/v1` client and the session token it signs in with. A vault
+ * still being set up holds the web app on its setup screen for at least
+ * five seconds (`VAULT_SETUP_MIN_MS`), so a browser opened after this goes
+ * straight to the library.
  */
-const waitForAccount = async (
+export const waitForAccount = async (
   email: string,
   password = E2E_PASSWORD
-): Promise<{ client: BackendClient; teakUserId: string }> =>
-  await waitForTeakAccount({
-    accessToken: await sessionTokenFor(email, password),
-    apiOrigin: env.apiUrl,
-  });
+): Promise<{ client: BackendClient; teakUserId: string; token: string }> => {
+  const token = await sessionTokenFor(email, password);
+  let teakUserId = "";
+  await expect
+    .poll(
+      async () => {
+        const answer = await v1<Bootstrap>(token, "POST", "/v1/me/bootstrap", {
+          platform: "web",
+        }).catch(() => null);
+        teakUserId = answer?.teakUserId ?? "";
+        return answer?.status;
+      },
+      {
+        message: `the Teak account for ${email}`,
+        timeout: 45_000,
+        intervals: [250, 500, 1000],
+      }
+    )
+    .toBe("ok");
+  await expect
+    .poll(
+      async () =>
+        (await v1<{ status: string }>(token, "GET", "/v1/vault-setup")).status,
+      { message: `the sample cards for ${email}`, timeout: 45_000 }
+    )
+    .toBe("ready");
+  return { client: backendClient(token), teakUserId, token };
+};
 
 const emulatorOrigin = () => new URL(env.emulatorUrl).origin;
 
@@ -247,28 +285,91 @@ export const revokeVisibleKey = async (surface: Surface, rawKey: string) => {
   await expect.poll(() => apiStatus(rawKey), { timeout: 15_000 }).toBe(401);
 };
 
+/**
+ * Signs the browser in without the hosted pages: seals the account's
+ * AuthKit session into the `wos-session` cookie the web app reads, as its
+ * own callback would, then opens the library. The sign-up and sign-in specs
+ * go through the hosted pages instead (`signIn`).
+ */
+export const signInWithCookie = async (
+  surface: Surface,
+  email: string,
+  password = E2E_PASSWORD
+) => {
+  const session = await createWorkosTestSession({
+    account: { email, password },
+    apiKey: EMULATOR_API_KEY,
+    apiOrigin: env.emulatorUrl,
+    clientId: EMULATOR_CLIENT_ID,
+    cookiePassword: EMULATOR_COOKIE_PASSWORD,
+    redirectUri: appPath("/callback"),
+  });
+  await surface.browser.setCookies([
+    {
+      url: env.appUrl,
+      name: session.cookie.name,
+      value: session.cookie.value,
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
+  await gotoApp(surface.browser, "/");
+  await expectVault(surface);
+};
+
+export interface SignUpOptions {
+  emailVerified?: boolean;
+  /** Sign in through the hosted pages rather than with a sealed cookie. */
+  hostedSignIn?: boolean;
+}
+
 export const signUp = async (
   surface: Surface,
   label: string,
-  options: { emailVerified?: boolean } = {}
+  options: SignUpOptions = {}
 ) => {
   const email = uniqueEmail(label);
   const emailVerified = options.emailVerified ?? true;
   await createEmulatorUser({ email, emailVerified, password: E2E_PASSWORD });
-  if (emailVerified) {
-    await waitForAccount(email);
+  if (!emailVerified || options.hostedSignIn) {
+    if (emailVerified) {
+      await waitForAccount(email);
+    }
+    await signIn(surface, email);
+    return email;
   }
-  await signIn(surface, email);
+  await waitForAccount(email);
+  await signInWithCookie(surface, email);
   return email;
 };
 
+/** A new API key for the account, made as Settings makes one. */
+export const createApiKeyFor = async (email: string, password = E2E_PASSWORD) =>
+  (
+    await v1<{ key: string }>(
+      await sessionTokenFor(email, password),
+      "POST",
+      "/v1/api-keys",
+      { name: "E2E" }
+    )
+  ).key;
+
+/**
+ * A signed-in browser account with an API key. The key comes from the API
+ * unless `keyFromSettings`, which makes it in Settings → Integrations.
+ */
 export const createAccount = async (
   surface: Surface,
   label = "acct",
-  options: { emailVerified?: boolean } = {}
+  options: SignUpOptions & { keyFromSettings?: boolean } = {}
 ): Promise<AccountState> => {
   const email = await signUp(surface, label, options);
-  return { email, apiKey: await generateApiKey(surface) };
+  return {
+    email,
+    apiKey: options.keyFromSettings
+      ? await generateApiKey(surface)
+      : await createApiKeyFor(email),
+  };
 };
 
 export const createApiAccount = async (
@@ -280,9 +381,8 @@ export const createApiAccount = async (
     emailVerified: true,
     password: E2E_PASSWORD,
   });
-  const { client } = await waitForAccount(email);
-  const { key } = await client.mutation(api.apiKeys.createUserApiKey, {});
-  return { email, apiKey: key };
+  await waitForAccount(email);
+  return { email, apiKey: await createApiKeyFor(email) };
 };
 
 export const deleteAccountViaUi = async (

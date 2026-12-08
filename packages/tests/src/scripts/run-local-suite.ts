@@ -2,7 +2,9 @@
 // `bun run e2e`: starts this checkout's local stack (scripts/dev/local-stack),
 // warms it up while it builds the browser extension, runs the Chromium,
 // extension and WebKit suites (or the e2e arguments given), and stops it.
-// `bun run e2e:stack` (`stack`) only runs the stack.
+// `bun run e2e:stack` (`stack`) only runs the stack. `bun run e2e:explore`
+// (`explore`) runs `e2e explore` on it instead, signed in as the explorer
+// (e2e.explore.config.ts), with any further arguments.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -29,25 +31,44 @@ if (!existsSync(CHROMIUM_HISTORY)) {
     JSON.stringify({ schemaVersion: "timings-1", files })
   );
 }
-const stackOnly = process.argv[2] === "stack";
+const mode = process.argv[2];
+const stackOnly = mode === "stack";
+const exploring = mode === "explore";
 // `bun run e2e -- --grep x` may pass the separator through.
 const e2eArgs = stackOnly
   ? []
-  : process.argv.slice(2).filter((arg, index) => index > 0 || arg !== "--");
+  : process.argv
+      .slice(exploring ? 3 : 2)
+      .filter((arg, index) => index > 0 || arg !== "--");
 
-const runs: string[][] =
-  e2eArgs.length > 0
-    ? [e2eArgs]
-    : [
-        ["--config", "e2e.config.ts"],
-        ["--config", "e2e.extension.config.ts"],
-        ["--config", "e2e.webkit.config.ts"],
-      ];
+const suiteRuns = (): string[][] => {
+  if (exploring) {
+    return [
+      [
+        "explore",
+        "--config",
+        "e2e.explore.config.ts",
+        "--session",
+        "explorer",
+        ...e2eArgs,
+      ],
+    ];
+  }
+  if (e2eArgs.length > 0) {
+    return [["run", ...e2eArgs]];
+  }
+  return [
+    ["run", "--config", "e2e.config.ts"],
+    ["run", "--config", "e2e.extension.config.ts"],
+    ["run", "--config", "e2e.webkit.config.ts"],
+  ];
+};
+const runs = suiteRuns();
 const EXTENSION_CONFIG = "e2e.extension.config.ts";
 
 const e2e = (args: string[], env: NodeJS.ProcessEnv) =>
   new Promise<number>((resolve) => {
-    const child = spawn("bunx", ["e2e", "run", ...args], {
+    const child = spawn("bunx", ["e2e", ...args], {
       cwd: TESTS,
       env: { ...env, E2E_TELEMETRY_DISABLED: "1" },
       stdio: "inherit",
@@ -65,7 +86,7 @@ const suite = async (env: NodeJS.ProcessEnv): Promise<number> => {
         }
       )
     : Promise.resolve(0);
-  let exitCode = await e2e(["--config", "e2e.warmup.config.ts"], env);
+  let exitCode = await e2e(["run", "--config", "e2e.warmup.config.ts"], env);
   exitCode ||= await extensionBuild;
   if (exitCode === 0) {
     for (const args of runs) {

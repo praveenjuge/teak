@@ -1,17 +1,9 @@
-import { api } from "@teak/shared/appApi";
 import { gotoApp } from "../helpers/app";
 import type { EditorLibrary } from "./editor-library";
 import { expect, test } from "./fixtures";
 
-const savePalette = async (library: EditorLibrary, hexes: string[]) => {
-  const cardId = await library.client.mutation(api.cards.createCard, {
-    content: `Palette ${Date.now()}`,
-    type: "palette",
-    colors: hexes.map((hex) => ({ hex })),
-  });
-  library.ids.push(cardId);
-  return cardId;
-};
+const savePalette = async (library: EditorLibrary, hexes: string[]) =>
+  await library.create(hexes.join(" "), { cardType: "palette" });
 
 test("a color is added from the hex field and removed with Undo", async ({
   browser,
@@ -20,10 +12,7 @@ test("a color is added from the hex field and removed with Undo", async ({
 }) => {
   const cardId = await savePalette(library, ["#E63946", "#F1FAEE"]);
   const savedHexes = async () =>
-    (
-      (await library.client.query(api.cards.getCard, { id: cardId }))?.colors ??
-      []
-    ).map((color: { hex: string }) => color.hex);
+    (await library.client.cards.get(cardId)).colors.map((color) => color.hex);
 
   await gotoApp(browser, `/?card=${cardId}`);
   const dialog = screen.getByRole("dialog", "Palette");
@@ -66,10 +55,7 @@ test("a color saved with alpha is removed by its RGB, and Undo restores it", asy
   await expect(screen.getByText("Removed #FF0000")).toBeVisible();
   await expect
     .poll(async () =>
-      (
-        (await library.client.query(api.cards.getCard, { id: cardId }))
-          ?.colors ?? []
-      ).map((color: { hex: string }) => color.hex)
+      (await library.client.cards.get(cardId)).colors.map((color) => color.hex)
     )
     .toEqual(["#00FF00"]);
 
@@ -77,10 +63,7 @@ test("a color saved with alpha is removed by its RGB, and Undo restores it", asy
   await expect(dialog.getByRole("button", "Copy #FF000080")).toBeVisible();
   await expect
     .poll(async () =>
-      (
-        (await library.client.query(api.cards.getCard, { id: cardId }))
-          ?.colors ?? []
-      ).map((color: { hex: string }) => color.hex)
+      (await library.client.cards.get(cardId)).colors.map((color) => color.hex)
     )
     .toEqual(["#00FF00", "#FF000080"]);
 });
