@@ -1,5 +1,5 @@
 import { gatedEnv } from "../deletionGate";
-import type { FilesOp, FilesOpParams, FilesOpResult } from "../opSpecs";
+import type { FilesOp, FilesOpParams, FilesOpResult } from "../ops";
 import { type FilesOpsEnv, runOp } from "../ops";
 import {
   asFilesOpError,

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { FilesOp } from "../../opSpecs";
+import type { FilesOp } from "../../ops";
 import {
   CARD_ID,
   createCardVault,

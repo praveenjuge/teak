@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { sha256Hex } from "@teak/shared/files/hash";
-import type { FilesOp } from "../../opSpecs";
+import type { FilesOp } from "../../ops";
 import {
   AI_METADATA_PROMPT_VERSION,
   buildLinkMetadataPrompt,

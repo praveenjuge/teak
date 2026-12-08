@@ -1,7 +1,7 @@
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { stageCompleted, stageFailed } from "@teak/shared/processingStatus";
 import { errorMessage } from "../../errors";
-import type { FilesOp, FilesOpParams, FilesOpResult } from "../../opSpecs";
+import type { FilesOp, FilesOpParams, FilesOpResult } from "../../ops";
 import type {
   FilesAnimationPaletteResult,
   FilesPdfThumbnailResult,

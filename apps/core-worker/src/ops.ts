@@ -1,7 +1,31 @@
 import type { BrowserWorker } from "@cloudflare/puppeteer";
 import { CRONS } from "@teak/shared/cronSchedules";
+import type {
+  FilesCardTypeDecisionParams,
+  FilesCardTypeDecisionResult,
+  FilesLinkCategoryDecisionParams,
+  FilesLinkCategoryDecisionResult,
+  FilesRelevanceParams,
+  FilesRelevanceResult,
+  FilesVisualStylesDecisionParams,
+  FilesVisualStylesDecisionResult,
+} from "@teak/shared/files/decisions";
+import type {
+  FilesEmbedUpsertParams,
+  FilesEmbedUpsertResult,
+  FilesVectorDeleteParams,
+  FilesVectorDeleteResult,
+  FilesVectorQueryParams,
+  FilesVectorQueryResult,
+  FilesVectorSimilarParams,
+  FilesVectorSimilarResult,
+} from "@teak/shared/files/embeddings";
 import { VECTOR_DELETE_MAX_IDS } from "@teak/shared/files/embeddings";
 import { FILES_IMPORT_MODES } from "@teak/shared/files/limits";
+import type {
+  FilesArchivePageParams,
+  FilesArchivePageResult,
+} from "@teak/shared/files/pageArchive";
 import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
 import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import type { AiGatewayEnv, WorkersAiBinding } from "./ai/aiGateway";
@@ -77,12 +101,6 @@ import {
   requiredString,
 } from "./opParams";
 import {
-  type FilesOp,
-  type FilesOpParams,
-  type FilesOpResult,
-  isFilesOp,
-} from "./opSpecs";
-import {
   parseArchivePageParams,
   runArchivePage,
 } from "./pageArchive/archivePage";
@@ -90,6 +108,64 @@ import {
   parseExtractArticleParams,
   runExtractArticle,
 } from "./pageArchive/article";
+import type {
+  FilesAnimationPaletteParams,
+  FilesAnimationPaletteResult,
+  FilesBuildExportParams,
+  FilesBuildExportResult,
+  FilesCapabilities,
+  FilesCaptureScreenshotParams,
+  FilesCaptureScreenshotResult,
+  FilesCleanupPendingUploadsParams,
+  FilesCleanupPendingUploadsResult,
+  FilesCompleteMultipartParams,
+  FilesCreateMultipartParams,
+  FilesExtractArticleParams,
+  FilesExtractArticleResult,
+  FilesExtractImportFilesParams,
+  FilesExtractImportFilesResult,
+  FilesFinalizeImageParams,
+  FilesFinalizeImageResult,
+  FilesFinalizeUploadParams,
+  FilesFinalizeUploadResult,
+  FilesHeadObjectResult,
+  FilesImageAnalysisResult,
+  FilesImageMetadataOpResult,
+  FilesImageMetadataParams,
+  FilesImageTextResult,
+  FilesImportIndexParams,
+  FilesImportIndexResult,
+  FilesImportMarkdownParams,
+  FilesImportMarkdownResult,
+  FilesInspectParams,
+  FilesInspectResult,
+  FilesLinkCheckParams,
+  FilesLinkCheckResult,
+  FilesLinkedPdfParams,
+  FilesLinkedPdfResult,
+  FilesLinkPageParams,
+  FilesLinkPageResult,
+  FilesListObjectsParams,
+  FilesListObjectsResult,
+  FilesMediaProbeResult,
+  FilesObjectKeyParams,
+  FilesPdfOcrParams,
+  FilesPdfOcrResult,
+  FilesPdfThumbnailResult,
+  FilesProcessAudioParams,
+  FilesProcessAudioResult,
+  FilesRemoteAssetParams,
+  FilesRemoteAssetResult,
+  FilesRenderThumbnailParams,
+  FilesSourceKeyParams,
+  FilesStoredObject,
+  FilesStoreOnboardingFilesParams,
+  FilesStoreOnboardingFilesResult,
+  FilesTextMetadataOpResult,
+  FilesTextMetadataParams,
+  FilesVideoFrameParams,
+  FilesVideoFrameResult,
+} from "./protocol";
 import {
   DISPATCH_ITEM_TYPES,
   FILES_PDF_OCR_MAX_PAGES,
@@ -192,10 +268,20 @@ const opContext = ({
 });
 
 /** Reads one op's params, refusing what it can't take, and runs the op. */
-type OpHandler<Op extends FilesOp> = (
+type OpHandler<Result> = (
   params: RawOpParams,
   context: OpContext
-) => Promise<FilesOpResult<Op>>;
+) => Promise<Result>;
+
+interface OpDefinition<Params, Result> {
+  readonly run: OpHandler<Result>;
+  /** Never set: carries the op's params type. */
+  readonly types?: (params: Params) => Result;
+}
+
+const op = <Params, Result>(
+  run: OpHandler<Result>
+): OpDefinition<Params, Result> => ({ run });
 
 const MAX_INSPECT_BYTES = 64 * 1024 * 1024;
 
@@ -225,7 +311,7 @@ const browserAcquirer = (env: FilesOpsEnv): AcquireBrowser => {
   };
 };
 
-const inspect: OpHandler<"inspect"> = async (params, { env }) => {
+const inspect: OpHandler<FilesInspectResult> = async (params, { env }) => {
   const maxBytes = params.maxBytes;
   const mode = requiredString(params, "mode");
   if (
@@ -262,7 +348,7 @@ const inspect: OpHandler<"inspect"> = async (params, { env }) => {
   );
 };
 
-const generateImageMetadata: OpHandler<"generate-image-metadata"> = async (
+const generateImageMetadata: OpHandler<FilesImageMetadataOpResult> = async (
   params,
   { env, origin, requestId }
 ) => {
@@ -289,7 +375,7 @@ const generateImageMetadata: OpHandler<"generate-image-metadata"> = async (
   return { ...metadata, ...(visualStyles ? { visualStyles } : {}) };
 };
 
-const ocrPdf: OpHandler<"ocr-pdf-pages"> = async (params, { env }) => {
+const ocrPdf: OpHandler<FilesPdfOcrResult> = async (params, { env }) => {
   const maxPages = params.maxPages ?? FILES_PDF_OCR_MAX_PAGES;
   if (
     !Number.isInteger(maxPages) ||
@@ -305,7 +391,7 @@ const ocrPdf: OpHandler<"ocr-pdf-pages"> = async (params, { env }) => {
   );
 };
 
-const captureScreenshot: OpHandler<"capture-screenshot"> = async (
+const captureScreenshot: OpHandler<FilesCaptureScreenshotResult> = async (
   params,
   { env }
 ) => {
@@ -326,7 +412,10 @@ const captureScreenshot: OpHandler<"capture-screenshot"> = async (
   };
 };
 
-const processAudioOp: OpHandler<"process-audio"> = async (params, { env }) => {
+const processAudioOp: OpHandler<FilesProcessAudioResult> = async (
+  params,
+  { env }
+) => {
   const mimeType = optionalString(params, "mimeType");
   if (
     typeof params.transcribe !== "boolean" ||
@@ -342,39 +431,61 @@ const processAudioOp: OpHandler<"process-audio"> = async (params, { env }) => {
 };
 
 /**
- * One handler per op in `opSpecs.ts`; the type makes a missing one a
- * compile error.
+ * Every op the Worker runs, with its params and result: the backend's, which
+ * `CoreOps` (src/index.ts) serves over the `CORE` self-binding, and the ones
+ * only the Worker's own workflows, queues and crons run, in process.
  */
-const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
-  capabilities: async (params, { env }) => ({
-    dispatchItems: DISPATCH_ITEM_TYPES,
-    importModes: FILES_IMPORT_MODES,
-    crons: [CRONS.sweepStalePendingUploads.name],
-    ai: Boolean(env.AI),
-    browser: Boolean(env.BROWSER),
-    images: Boolean(env.IMAGES),
-    renderer: Boolean(env.MEDIA_RENDERER),
-    fetcher: Boolean(env.LINK_FETCHER),
-    vectors: Boolean(env.CARD_VECTORS_0),
-    workflows: Boolean(env.USER_VAULT && env.CARD_PROCESSING),
-    vectorTypes: true,
-    onboardingFiles: Boolean(env.ASSETS),
-    ...(params.checkRenderer === true ? await checkRendererHealth(env) : {}),
-  }),
-  "abort-multipart": (params, { env }) => abortMultipart(env, params),
-  "check-link": (params, { env }) => checkLinkOp(env, params),
-  "complete-multipart": (params, { env }) => completeMultipart(env, params),
-  "create-multipart": (params, { env }) => createMultipart(env, params),
-  "delete-object": (params, { env }) => deleteObject(env, params),
-  "delete-objects": (params, { env }) => deleteObjects(env, params),
-  "embed-upsert": (params, { env }) =>
-    embedUpsert(env, parseEmbedUpsertParams(params)),
-  "extract-image-text": (params, { env, origin }) =>
-    extractImageTextForOp(env, {
-      origin,
-      sourceKey: requiredString(params, "sourceKey"),
-    }),
-  "finalize-image-upload": (params, { env, origin }) =>
+const OPS = {
+  capabilities: op<{ checkRenderer?: boolean }, FilesCapabilities>(
+    async (params, { env }) => ({
+      dispatchItems: DISPATCH_ITEM_TYPES,
+      importModes: FILES_IMPORT_MODES,
+      crons: [CRONS.sweepStalePendingUploads.name],
+      ai: Boolean(env.AI),
+      browser: Boolean(env.BROWSER),
+      images: Boolean(env.IMAGES),
+      renderer: Boolean(env.MEDIA_RENDERER),
+      fetcher: Boolean(env.LINK_FETCHER),
+      vectors: Boolean(env.CARD_VECTORS_0),
+      workflows: Boolean(env.USER_VAULT && env.CARD_PROCESSING),
+      vectorTypes: true,
+      onboardingFiles: Boolean(env.ASSETS),
+      ...(params.checkRenderer === true ? await checkRendererHealth(env) : {}),
+    })
+  ),
+  "abort-multipart": op<{ key: string; uploadId: string }, { aborted: true }>(
+    (params, { env }) => abortMultipart(env, params)
+  ),
+  "check-link": op<FilesLinkCheckParams, FilesLinkCheckResult>(
+    (params, { env }) => checkLinkOp(env, params)
+  ),
+  "complete-multipart": op<FilesCompleteMultipartParams, FilesStoredObject>(
+    (params, { env }) => completeMultipart(env, params)
+  ),
+  "create-multipart": op<
+    FilesCreateMultipartParams,
+    { key: string; uploadId: string }
+  >((params, { env }) => createMultipart(env, params)),
+  "delete-object": op<FilesObjectKeyParams, { deleted: true }>(
+    (params, { env }) => deleteObject(env, params)
+  ),
+  "delete-objects": op<{ keys: string[] }, { deleted: number }>(
+    (params, { env }) => deleteObjects(env, params)
+  ),
+  "embed-upsert": op<FilesEmbedUpsertParams, FilesEmbedUpsertResult>(
+    (params, { env }) => embedUpsert(env, parseEmbedUpsertParams(params))
+  ),
+  "extract-image-text": op<FilesSourceKeyParams, FilesImageTextResult>(
+    (params, { env, origin }) =>
+      extractImageTextForOp(env, {
+        origin,
+        sourceKey: requiredString(params, "sourceKey"),
+      })
+  ),
+  "finalize-image-upload": op<
+    FilesFinalizeImageParams,
+    FilesFinalizeImageResult
+  >((params, { env, origin }) =>
     finalizeImageUpload(
       env,
       {
@@ -386,48 +497,91 @@ const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
             : undefined,
       },
       origin
-    ),
-  "finalize-upload": (params, { env }) => finalizeUpload(env, params),
-  inspect,
-  "score-relevance": (params, { env }) => scoreRelevance(env, params),
-  "store-linked-pdf": (params, { env }) =>
-    storeLinkedPdf(env, parseLinkedPdfParams(params)),
-  "store-onboarding-files": (params, { env }) =>
-    storeOnboardingFiles(env, parseStoreOnboardingFilesParams(params)),
-  "vector-delete": (params, { env }) =>
-    vectorDelete(env, parseVectorIdsParams(params, VECTOR_DELETE_MAX_IDS)),
-  "vector-query": (params, { env }) =>
-    vectorQuery(env, parseVectorQueryParams(params)),
-  "vector-similar": (params, { env }) =>
-    vectorSimilar(env, parseVectorSimilarParams(params)),
+    )
+  ),
+  "finalize-upload": op<FilesFinalizeUploadParams, FilesFinalizeUploadResult>(
+    (params, { env }) => finalizeUpload(env, params)
+  ),
+  inspect: op<FilesInspectParams, FilesInspectResult>(inspect),
+  "score-relevance": op<FilesRelevanceParams, FilesRelevanceResult>(
+    (params, { env }) => scoreRelevance(env, params)
+  ),
+  "store-linked-pdf": op<FilesLinkedPdfParams, FilesLinkedPdfResult>(
+    (params, { env }) => storeLinkedPdf(env, parseLinkedPdfParams(params))
+  ),
+  "store-onboarding-files": op<
+    FilesStoreOnboardingFilesParams,
+    FilesStoreOnboardingFilesResult
+  >((params, { env }) =>
+    storeOnboardingFiles(env, parseStoreOnboardingFilesParams(params))
+  ),
+  "vector-delete": op<FilesVectorDeleteParams, FilesVectorDeleteResult>(
+    (params, { env }) =>
+      vectorDelete(env, parseVectorIdsParams(params, VECTOR_DELETE_MAX_IDS))
+  ),
+  "vector-query": op<FilesVectorQueryParams, FilesVectorQueryResult>(
+    (params, { env }) => vectorQuery(env, parseVectorQueryParams(params))
+  ),
+  "vector-similar": op<FilesVectorSimilarParams, FilesVectorSimilarResult>(
+    (params, { env }) => vectorSimilar(env, parseVectorSimilarParams(params))
+  ),
 
-  "analyze-image": (params, { env, origin }) =>
-    analyzeImage(env, requiredString(params, "sourceKey"), origin),
-  "archive-page": (params, { env }) =>
-    runArchivePage(env, parseArchivePageParams(params)),
-  "build-export": (params, { env }) =>
-    buildExportIntoBucket(
-      env.BUCKET,
-      requiredString(params, "manifestKey"),
-      requiredString(params, "artifactKey"),
-      requiredString(params, "fileName")
-    ),
-  "capture-screenshot": captureScreenshot,
-  "cleanup-stale-pending-uploads": (params, { env }) =>
-    cleanupStalePendingUploads(env, params),
-  "decide-card-type": (params, { env }) => decideCardType(env, params),
-  "decide-link-category": (params, { env }) => decideLinkCategory(env, params),
-  "decide-visual-styles": (params, { env, origin }) =>
+  "analyze-image": op<FilesSourceKeyParams, FilesImageAnalysisResult>(
+    (params, { env, origin }) =>
+      analyzeImage(env, requiredString(params, "sourceKey"), origin)
+  ),
+  "archive-page": op<FilesArchivePageParams, FilesArchivePageResult>(
+    (params, { env }) => runArchivePage(env, parseArchivePageParams(params))
+  ),
+  "build-export": op<FilesBuildExportParams, FilesBuildExportResult>(
+    (params, { env }) =>
+      buildExportIntoBucket(
+        env.BUCKET,
+        requiredString(params, "manifestKey"),
+        requiredString(params, "artifactKey"),
+        requiredString(params, "fileName")
+      )
+  ),
+  "capture-screenshot": op<
+    FilesCaptureScreenshotParams,
+    FilesCaptureScreenshotResult
+  >(captureScreenshot),
+  "cleanup-stale-pending-uploads": op<
+    FilesCleanupPendingUploadsParams,
+    FilesCleanupPendingUploadsResult
+  >((params, { env }) => cleanupStalePendingUploads(env, params)),
+  "decide-card-type": op<
+    FilesCardTypeDecisionParams,
+    FilesCardTypeDecisionResult
+  >((params, { env }) => decideCardType(env, params)),
+  "decide-link-category": op<
+    FilesLinkCategoryDecisionParams,
+    FilesLinkCategoryDecisionResult
+  >((params, { env }) => decideLinkCategory(env, params)),
+  "decide-visual-styles": op<
+    FilesVisualStylesDecisionParams,
+    FilesVisualStylesDecisionResult
+  >((params, { env, origin }) =>
     decideVisualStyles(env, {
       origin,
       sourceKey: requiredString(params, "sourceKey"),
       title: optionalTitle(params),
-    }),
-  "extract-animation-palette": (params, { env }) =>
-    extractAnimationPalette(env, objectKeyParam(params, "sourceKey")),
-  "extract-article": (params, { env }) =>
-    runExtractArticle(env, parseExtractArticleParams(params)),
-  "extract-import-files": (params, { env }) => {
+    })
+  ),
+  "extract-animation-palette": op<
+    FilesAnimationPaletteParams,
+    FilesAnimationPaletteResult
+  >((params, { env }) =>
+    extractAnimationPalette(env, objectKeyParam(params, "sourceKey"))
+  ),
+  "extract-article": op<FilesExtractArticleParams, FilesExtractArticleResult>(
+    (params, { env }) =>
+      runExtractArticle(env, parseExtractArticleParams(params))
+  ),
+  "extract-import-files": op<
+    FilesExtractImportFilesParams,
+    FilesExtractImportFilesResult
+  >((params, { env }) => {
     if (!Array.isArray(params.entries)) {
       throw new InvalidOpInput("invalid_entries");
     }
@@ -437,48 +591,99 @@ const OP_HANDLERS: { [Op in FilesOp]: OpHandler<Op> } = {
       params.entries,
       optionalString(params, "sourceEtag") ?? undefined
     );
-  },
-  "extract-video-frame": (params, { env }) => {
-    const keys = derivedKeyParams(params);
-    return extractVideoFrame(env, {
-      ...keys,
-      scrubDestinationKey: optionalDerivedKey(
-        params,
-        "scrubDestinationKey",
-        keys
-      ),
-    });
-  },
-  "fetch-link-page": (params, { env }) =>
-    fetchLinkPage(env, parseLinkPageParams(params), {
-      ...(env.BROWSER
-        ? {
-            scrape: (html: string, selectors: string[]) =>
-              scrapeHtml(browserAcquirer(env), html, selectors),
-          }
-        : {}),
-    }),
-  "freeze-object": (params, { env }) => freezeObjectOp(env, params),
-  "generate-image-metadata": generateImageMetadata,
-  "generate-link-metadata": (params, { env }) =>
-    generateTextMetadataForOp(env, "generate-link-metadata", params),
-  "generate-text-metadata": (params, { env }) =>
-    generateTextMetadataForOp(env, "generate-text-metadata", params),
-  "head-object": (params, { env }) => headObject(env, params),
-  "index-import-source": (params, { env }) =>
-    indexImportSource(env.BUCKET, params),
-  "list-objects": (params, { env }) => listObjects(env, params),
-  "ocr-pdf-pages": ocrPdf,
-  "probe-media": (params, { env }) =>
-    probeMediaObject(env, objectKeyParam(params, "sourceKey")),
-  "process-audio": processAudioOp,
-  "read-import-markdown": (params, { env }) =>
-    readImportMarkdown(env.BUCKET, params),
-  "render-pdf-thumbnail": (params, { env }) =>
-    renderPdfPage(env, derivedKeyParams(params)),
-  "store-remote-asset": (params, { env }) =>
-    storeRemoteAsset(env, parseRemoteAssetParams(params)),
-};
+  }),
+  "extract-video-frame": op<FilesVideoFrameParams, FilesVideoFrameResult>(
+    (params, { env }) => {
+      const keys = derivedKeyParams(params);
+      return extractVideoFrame(env, {
+        ...keys,
+        scrubDestinationKey: optionalDerivedKey(
+          params,
+          "scrubDestinationKey",
+          keys
+        ),
+      });
+    }
+  ),
+  "fetch-link-page": op<FilesLinkPageParams, FilesLinkPageResult>(
+    (params, { env }) =>
+      fetchLinkPage(env, parseLinkPageParams(params), {
+        ...(env.BROWSER
+          ? {
+              scrape: (html: string, selectors: string[]) =>
+                scrapeHtml(browserAcquirer(env), html, selectors),
+            }
+          : {}),
+      })
+  ),
+  "freeze-object": op<FilesObjectKeyParams, { frozen: boolean }>(
+    (params, { env }) => freezeObjectOp(env, params)
+  ),
+  "generate-image-metadata": op<
+    FilesImageMetadataParams,
+    FilesImageMetadataOpResult
+  >(generateImageMetadata),
+  "generate-link-metadata": op<
+    FilesTextMetadataParams,
+    FilesTextMetadataOpResult
+  >((params, { env }) =>
+    generateTextMetadataForOp(env, "generate-link-metadata", params)
+  ),
+  "generate-text-metadata": op<
+    FilesTextMetadataParams,
+    FilesTextMetadataOpResult
+  >((params, { env }) =>
+    generateTextMetadataForOp(env, "generate-text-metadata", params)
+  ),
+  "head-object": op<FilesObjectKeyParams, FilesHeadObjectResult>(
+    (params, { env }) => headObject(env, params)
+  ),
+  "index-import-source": op<FilesImportIndexParams, FilesImportIndexResult>(
+    (params, { env }) => indexImportSource(env.BUCKET, params)
+  ),
+  "list-objects": op<FilesListObjectsParams, FilesListObjectsResult>(
+    (params, { env }) => listObjects(env, params)
+  ),
+  "ocr-pdf-pages": op<FilesPdfOcrParams, FilesPdfOcrResult>(ocrPdf),
+  "probe-media": op<FilesSourceKeyParams, FilesMediaProbeResult>(
+    (params, { env }) =>
+      probeMediaObject(env, objectKeyParam(params, "sourceKey"))
+  ),
+  "process-audio": op<FilesProcessAudioParams, FilesProcessAudioResult>(
+    processAudioOp
+  ),
+  "read-import-markdown": op<
+    FilesImportMarkdownParams,
+    FilesImportMarkdownResult
+  >((params, { env }) => readImportMarkdown(env.BUCKET, params)),
+  "render-pdf-thumbnail": op<
+    FilesRenderThumbnailParams,
+    FilesPdfThumbnailResult
+  >((params, { env }) => renderPdfPage(env, derivedKeyParams(params))),
+  "store-remote-asset": op<FilesRemoteAssetParams, FilesRemoteAssetResult>(
+    (params, { env }) => storeRemoteAsset(env, parseRemoteAssetParams(params))
+  ),
+} as const;
+
+/** Every op the Worker runs. */
+export type FilesOp = keyof typeof OPS;
+
+/** What an op is sent (for a union of ops, any one of theirs). */
+export type FilesOpParams<Op extends FilesOp> = Op extends unknown
+  ? (typeof OPS)[Op] extends OpDefinition<infer Params, unknown>
+    ? Params
+    : never
+  : never;
+
+/** What an op answers with (for a union of ops, any one of theirs). */
+export type FilesOpResult<Op extends FilesOp> = Op extends unknown
+  ? (typeof OPS)[Op] extends OpDefinition<never, infer Result>
+    ? Result
+    : never
+  : never;
+
+export const isFilesOp = (value: unknown): value is FilesOp =>
+  typeof value === "string" && Object.hasOwn(OPS, value);
 
 const aiUsageParam = (value: unknown): AiUsageContext | null => {
   if (!value || typeof value !== "object") {
@@ -526,7 +731,7 @@ export const runOp = async <Op extends FilesOp>(
   // itself never reads it.
   const { aiUsage, ...rest } = params as RawOpParams;
   try {
-    const handler = OP_HANDLERS[op] as unknown as OpHandler<Op>;
+    const handler = OPS[op].run as OpHandler<FilesOpResult<Op>>;
     const run = () => handler(rest, opContext({ ctx, env, origin, requestId }));
     const usage = aiUsageParam(aiUsage);
     return await (usage ? runWithAiUsage(usage, run) : run());

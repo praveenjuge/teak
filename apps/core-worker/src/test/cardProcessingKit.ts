@@ -1,6 +1,6 @@
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
-import type { FilesOp } from "../opSpecs";
+import type { FilesOp } from "../ops";
 import type { FilesErrorCode, FilesOpOutcome } from "../protocol";
 import { createBackend } from "../workflows/backend";
 import type {

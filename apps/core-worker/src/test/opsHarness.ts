@@ -1,4 +1,4 @@
-import type { FilesOp } from "../opSpecs";
+import type { FilesOp } from "../ops";
 import { type FilesOpsEnv, runOp as runWorkerOp } from "../ops";
 import {
   asFilesOpError,

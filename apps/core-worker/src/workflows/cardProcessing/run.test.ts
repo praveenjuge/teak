@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
-import type { FilesOp } from "../../opSpecs";
+import type { FilesOp } from "../../ops";
 import { buildSelectorResultsFromHtml } from "../../protocol";
 import {
   CARD_ID,

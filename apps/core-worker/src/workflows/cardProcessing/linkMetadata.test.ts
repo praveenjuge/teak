@@ -4,7 +4,7 @@ import { createFetcherHandler } from "../../../fetcher/src/handler";
 import { buildDebugRaw } from "../../linkPreview/parsing";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import { createContainerPinnedFetch } from "../../media/pinnedHop";
-import type { FilesOp } from "../../opSpecs";
+import type { FilesOp } from "../../ops";
 import { buildSelectorResultsFromHtml } from "../../protocol";
 import {
   CARD_ID,

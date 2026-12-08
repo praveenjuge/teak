@@ -5,7 +5,7 @@ import {
 import { currentAiUsageContext, runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";
-import type { FilesOp, FilesOpParams } from "../../opSpecs";
+import type { FilesOp, FilesOpParams } from "../../ops";
 import {
   observeAiGeneration,
   type WorkflowTelemetry,

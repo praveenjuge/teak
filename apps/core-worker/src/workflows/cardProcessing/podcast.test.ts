@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { freezeObject, gatedEnv } from "../../deletionGate";
-import type { FilesOp } from "../../opSpecs";
+import type { FilesOp } from "../../ops";
 import {
   createCardVault,
   createFakeOps,

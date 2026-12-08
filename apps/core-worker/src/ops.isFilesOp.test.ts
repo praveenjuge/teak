@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { isFilesOp } from "./opSpecs";
+import { isFilesOp } from "./ops";
 
 test.each([
   ["an op the backend calls", "store-linked-pdf", true],

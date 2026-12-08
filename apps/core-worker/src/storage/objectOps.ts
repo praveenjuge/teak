@@ -13,11 +13,15 @@ import {
   type RawOpParams,
   requiredString,
 } from "../opParams";
-import type { FilesOpResult } from "../opSpecs";
 import type { FilesOpsEnv } from "../ops";
 import {
   FILES_MULTIPART_MAX_PARTS,
   FILES_PROCESSOR_VERSION,
+  type FilesCleanupPendingUploadsResult,
+  type FilesFinalizeUploadResult,
+  type FilesHeadObjectResult,
+  type FilesListObjectsResult,
+  type FilesStoredObject,
   MAX_DISPATCH_DELETE_KEYS,
 } from "../protocol";
 import { isMissingMultipartUpload } from "./missingMultipartUpload";
@@ -51,7 +55,7 @@ const keyList = (value: unknown): string[] => {
 export const createMultipart = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"create-multipart">> => {
+): Promise<{ key: string; uploadId: string }> => {
   const upload = await env.BUCKET.createMultipartUpload(
     objectKeyParam(params),
     {
@@ -67,7 +71,7 @@ export const createMultipart = async (
 export const completeMultipart = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"complete-multipart">> => {
+): Promise<FilesStoredObject> => {
   const { parts, expectedSize } = params;
   if (
     !Array.isArray(parts) ||
@@ -109,7 +113,7 @@ export const completeMultipart = async (
 export const abortMultipart = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"abort-multipart">> => {
+): Promise<{ aborted: true }> => {
   const key = objectKeyParam(params);
   try {
     await env.BUCKET.resumeMultipartUpload(
@@ -127,14 +131,14 @@ export const abortMultipart = async (
 export const freezeObjectOp = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"freeze-object">> => ({
+): Promise<{ frozen: boolean }> => ({
   frozen: await freezeObject(env, objectKeyParam(params)),
 });
 
 export const finalizeUpload = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"finalize-upload">> => {
+): Promise<FilesFinalizeUploadResult> => {
   const { destinationKey, sourceKey } = sameUserKeys(params);
   const source = await env.BUCKET.get(sourceKey);
   if (!source) {
@@ -186,7 +190,7 @@ export const finalizeImageKeys = sameUserKeys;
 export const cleanupStalePendingUploads = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"cleanup-stale-pending-uploads">> => {
+): Promise<FilesCleanupPendingUploadsResult> => {
   const prefix = requiredString(params, "prefix");
   if (!(FILES_USER_KEY_ROOTS as readonly string[]).includes(prefix)) {
     throw new InvalidOpInput("invalid_cleanup_params");
@@ -225,7 +229,7 @@ export const cleanupStalePendingUploads = async (
 export const deleteObject = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"delete-object">> => {
+): Promise<{ deleted: true }> => {
   await env.BUCKET.delete(objectKeyParam(params));
   return { deleted: true };
 };
@@ -233,7 +237,7 @@ export const deleteObject = async (
 export const deleteObjects = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"delete-objects">> => {
+): Promise<{ deleted: number }> => {
   const keys = keyList(params.keys);
   // R2 treats missing objects as success for batch deletes.
   await env.BUCKET.delete(keys);
@@ -243,7 +247,7 @@ export const deleteObjects = async (
 export const headObject = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"head-object">> => {
+): Promise<FilesHeadObjectResult> => {
   const object = await env.BUCKET.head(objectKeyParam(params));
   if (!object) {
     return { exists: false };
@@ -259,7 +263,7 @@ export const headObject = async (
 export const listObjects = async (
   env: FilesOpsEnv,
   params: RawOpParams
-): Promise<FilesOpResult<"list-objects">> => {
+): Promise<FilesListObjectsResult> => {
   const prefix = requiredString(params, "prefix");
   if (
     !FILES_USER_KEY_ROOTS.some((root) => prefix.startsWith(root)) ||

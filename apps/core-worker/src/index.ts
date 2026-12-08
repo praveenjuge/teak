@@ -35,7 +35,7 @@ import {
   handleImageSourceRequest,
 } from "./images/imageTransform";
 import { verifySignedFileRequest } from "./lib";
-import type { FilesOp, FilesOpParams, FilesOpResult } from "./opSpecs";
+import type { FilesOp, FilesOpParams, FilesOpResult } from "./ops";
 import { runOp } from "./ops";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./pageArchive/inline";
 import {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { LinkCategoryMetadata } from "@teak/shared";
 import { sha256Hex } from "@teak/shared/files/hash";
 import { parseStructuredData } from "@teak/shared/linkCategory/rules";
-import type { FilesOp } from "../../opSpecs";
+import type { FilesOp } from "../../ops";
 import {
   CARD_ID,
   createCardVault,
