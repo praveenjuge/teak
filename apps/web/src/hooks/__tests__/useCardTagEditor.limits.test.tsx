@@ -14,7 +14,7 @@ const transport = await createAppTransport();
 transport.onCall((call) => write(call.args));
 
 const errors: string[] = [];
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: Object.assign(() => undefined, {
     error: (message: string) => errors.push(message),
     success: () => undefined,

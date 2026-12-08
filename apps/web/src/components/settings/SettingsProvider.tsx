@@ -13,9 +13,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import type { InboundEmailPanelProps } from "@/components/settings";
 import type { PlanCheckout } from "@/components/settings/PlanSettings";
+import { toast } from "@/components/ui/toast";
 import { TOAST_IDS } from "@/constants/toast";
 import {
   type LanguageSetting,

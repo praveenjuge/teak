@@ -14,7 +14,7 @@ const transport = await createAppTransport();
 transport.onCall((call) => write(call.args));
 
 let undo: (() => void) | undefined;
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: Object.assign(
     (_message: string, options?: { action?: { onClick: () => void } }) => {
       undo = options?.action?.onClick;

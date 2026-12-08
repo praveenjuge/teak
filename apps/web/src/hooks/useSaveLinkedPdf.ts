@@ -3,7 +3,7 @@ import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { useCallback, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { isCardLimitError } from "@/lib/cardErrors";

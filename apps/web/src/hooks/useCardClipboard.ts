@@ -1,8 +1,8 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { useCallback } from "react";
-import { toast } from "sonner";
 import { isOptimisticCard } from "@/components/cards/types";
+import { toast } from "@/components/ui/toast";
 import { callV1 } from "@/lib/appApi";
 import {
   type CopyableCard as CardToCopy,

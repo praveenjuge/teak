@@ -2,7 +2,7 @@ import { useTranslations } from "@teak/i18n/react";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { callV1 } from "@/lib/appApi";
 import { type ClientCard, isFileCardType } from "@/lib/cardTypes";
 import { openCardLink } from "@/lib/openCardLink";

@@ -6,7 +6,7 @@ import {
 import { expect, test } from "./fixtures";
 
 const toast = (browser: Parameters<typeof gotoApp>[0], text: string | RegExp) =>
-  browser.locator("[data-sonner-toast]").filter({ hasText: text });
+  browser.locator('[data-slot="toast"]').filter({ hasText: text });
 
 test("folder rules tag a folder's cards with Undo, and file new matching cards", async ({
   browser,

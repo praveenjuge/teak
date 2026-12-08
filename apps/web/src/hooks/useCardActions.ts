@@ -6,7 +6,7 @@ import { captureClientException } from "@teak/shared/clientTelemetry";
 import { doneActionLabel } from "@teak/shared/linkCategories";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import {
   allFavorited,

@@ -28,8 +28,8 @@ import Suggestion, {
   type SuggestionProps,
 } from "@tiptap/suggestion";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { Table as TableIcon } from "vadivam-react";
+import { toast } from "@/components/ui/toast";
 import { extractFilesFromDataTransfer } from "@/lib/upload/fileDrop";
 import { CardLinkMenu, type CardLinkMenuState } from "./CardLinkMenu";
 import { CardLinkPillNode, CardLinkViewContext } from "./CardLinkPill";

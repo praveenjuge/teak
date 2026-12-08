@@ -41,7 +41,8 @@ test("the command palette goes to folders and cards, and leaves the editor its â
     exact: false,
   });
   await expect(cardRow).toBeVisible({ timeout: 30_000 });
-  await expect(cardRow).toHaveAttribute("aria-selected", "true");
+  // The first row is the one Enter runs.
+  await expect(cardRow).toHaveAttribute("data-highlighted", "");
   await press("Enter");
   const cardModal = screen.getByRole("dialog", "Note");
   await expect(cardModal).toBeVisible({ timeout: 30_000 });

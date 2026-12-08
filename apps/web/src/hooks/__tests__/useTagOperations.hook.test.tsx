@@ -26,7 +26,7 @@ const toastError = mock(
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: {
     error: toastError,
     loading: () => undefined,

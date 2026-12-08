@@ -10,7 +10,7 @@ import {
 } from "react";
 import { ArrowUpRight, LoaderCircle, LogOut, Upload } from "vadivam-react";
 import { browser } from "wxt/browser";
-import { Button } from "../../components/ui/button";
+import { Button, buttonVariants } from "../../components/ui/button";
 import { Wordmark } from "../../components/Wordmark";
 import { useAutoSaveUrl } from "../../hooks/useAutoSaveUrl";
 import { useContextMenuSave } from "../../hooks/useContextMenuSave";
@@ -544,16 +544,16 @@ function AuthenticatedPopup({
         {status && !item ? (
           <StatusView status={status}>
             {status.tone === "upgrade" ? (
-              <Button asChild size="sm">
-                <a
-                  href={`${APP_URL}${SETTINGS_PATHS.plan}`}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {t("upgrade")}
-                  <ArrowUpRight />
-                </a>
-              </Button>
+              <a
+                className={buttonVariants({ size: "sm" })}
+                data-slot="button"
+                href={`${APP_URL}${SETTINGS_PATHS.plan}`}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {t("upgrade")}
+                <ArrowUpRight />
+              </a>
             ) : null}
             {IS_UPLOAD_WINDOW && fileUpload.state === "idle" ? (
               <Button onClick={chooseFile} size="sm">

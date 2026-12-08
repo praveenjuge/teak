@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { useCanCreateCard } from "@/hooks/useCanCreateCard";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
@@ -24,7 +24,7 @@ import { linkPasteToast } from "./linkPasteToast";
 export interface PasteJob {
   extraOmitted: number;
   jobId: string;
-  toastId: string | number;
+  toastId: string;
 }
 
 /**

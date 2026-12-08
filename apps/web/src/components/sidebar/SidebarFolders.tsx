@@ -2,7 +2,6 @@ import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { FOLDER_COLORS, type FolderColor } from "@teak/shared/folders";
 import type { Id } from "@teak/shared/model";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
   Ellipsis,
   Folder,
@@ -38,6 +37,7 @@ import {
   SidebarMenuSkeleton,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { toast } from "@/components/ui/toast";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
 import { useAddCardsToFolder } from "@/hooks/useCardMutations";
 import {

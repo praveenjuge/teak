@@ -23,8 +23,8 @@ mock.module("@teak/shared/analytics", () => ({
   },
 }));
 const toasts: { kind: string; message: string; open?: () => void }[] = [];
-const realSonner = await import("sonner");
-mock.module("sonner", () => ({
+const realSonner = await import("@/components/ui/toast");
+mock.module("@/components/ui/toast", () => ({
   ...realSonner,
   toast: Object.assign(() => undefined, {
     error: (message: string) => {

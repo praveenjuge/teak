@@ -13,7 +13,7 @@ const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 
 const toasts: string[] = [];
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: Object.assign((message: string) => toasts.push(message), {
     dismiss: () => undefined,
     error: (message: string) => toasts.push(message),

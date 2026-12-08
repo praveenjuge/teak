@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { UNDO_TOAST_DURATION_MS } from "@/constants/toast";
 import { clipFolderName } from "@/lib/clipFolderName";
 import { folderQueries } from "@/lib/queries/folders";
@@ -42,7 +42,7 @@ export function useFolderRuleRunToast() {
       return;
     }
     const id = toastId(run.id);
-    // Sonner merges an update into the toast with the same id, so clear the
+    // A toast with the same id merges the update into it, so clear the
     // done toast's Undo and duration instead of carrying them over.
     const update = { id, action: undefined, duration: undefined };
     const name = clipFolderName(followed.name);
@@ -78,7 +78,7 @@ export function useFolderRuleRunToast() {
         ? {
             label: tc("undo"),
             onClick: (event) => {
-              // Sonner removes a toast whose action was clicked; keep it, so
+              // A toast closes once its action runs; keep this one, so
               // the undoing and undone updates below replace it in place.
               event.preventDefault();
               undoRun({ folderId: followed.folderId, runId: run.id }).catch(

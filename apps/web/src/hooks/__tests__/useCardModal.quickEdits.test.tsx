@@ -23,7 +23,7 @@ const transport = await createAppTransport();
 transport.onCall((call) => write(call.args));
 
 const notices: string[] = [];
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: Object.assign((message: string) => notices.push(message), {
     error: (message: string) => notices.push(message),
     success: () => undefined,

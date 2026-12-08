@@ -1,7 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
+import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { discardSharedFiles, takeSharedFiles } from "@/lib/share/sharedFiles";
 

@@ -7,8 +7,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const toastSuccess = mock();
 const toastError = mock();
-const realSonner = await import("sonner");
-mock.module("sonner", () => ({
+const realSonner = await import("@/components/ui/toast");
+mock.module("@/components/ui/toast", () => ({
   ...realSonner,
   toast: { error: toastError, success: toastSuccess },
 }));

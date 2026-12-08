@@ -134,8 +134,8 @@ const SHORTCUT_GROUPS: {
       { id: "newNote", keys: appKey("newNote") },
       { id: "uploadFiles", keys: appKey("uploadFiles") },
       { id: "recordAudio", keys: appKey("recordAudio") },
-      // Sonner's own key for its notifications.
-      { id: "notifications", keys: ["Alt", "T"], combo: true },
+      // Base UI's own key for moving focus to the notifications.
+      { id: "notifications", keys: ["F6"] },
       { id: "keyboardShortcuts", keys: appKey("keyboardShortcuts") },
     ],
   },

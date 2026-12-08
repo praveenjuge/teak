@@ -4,8 +4,7 @@ import {
   useInfiniteQuery,
 } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
-import { defaultFilter } from "cmdk";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { FolderSearch, Search } from "vadivam-react";
 import { useBillingEnabled } from "../../hooks/useBillingEnabled";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
@@ -48,6 +47,7 @@ import {
 import { FolderDot } from "../folders/FolderDot";
 import { ShortcutHint } from "../shortcuts/KeyboardShortcutsDialog";
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -75,6 +75,63 @@ export const SHORTCUT_HINT_CLASS = "ml-auto pointer-coarse:hidden";
 const CARD_SCORE = 0.5;
 const SEARCH_ALL_SCORE = 0.01;
 
+/** Whether `search`'s characters appear in `text` in order. */
+const isSubsequence = (text: string, search: string): boolean => {
+  let at = 0;
+  for (const char of text) {
+    if (char === search[at]) {
+      at += 1;
+      if (at === search.length) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
+/**
+ * How well `search` matches a row's label, then its other keywords: 1 for the
+ * label itself, less for a prefix, a word's prefix, a substring, a keyword,
+ * and least for the letters in order ("stg" finds Settings). 0 hides it.
+ */
+export function scorePaletteMatch(
+  label: string,
+  search: string,
+  keywords: readonly string[] = []
+): number {
+  const query = search.trim().toLowerCase();
+  if (!query) {
+    return 1;
+  }
+  const text = label.toLowerCase();
+  if (text === query) {
+    return 1;
+  }
+  if (text.startsWith(query)) {
+    return 0.9;
+  }
+  if (text.split(/[\s\-_/:]+/u).some((word) => word.startsWith(query))) {
+    return 0.8;
+  }
+  if (text.includes(query)) {
+    return 0.7;
+  }
+  const others = keywords.map((keyword) => keyword.toLowerCase());
+  if (others.some((keyword) => keyword.startsWith(query))) {
+    return 0.6;
+  }
+  if (others.some((keyword) => keyword.includes(query))) {
+    return 0.55;
+  }
+  if (isSubsequence(text, query)) {
+    return 0.3;
+  }
+  if (others.some((keyword) => isSubsequence(keyword, query))) {
+    return 0.1;
+  }
+  return 0;
+}
+
 export function filterPaletteItem(
   value: string,
   search: string,
@@ -90,7 +147,68 @@ export function filterPaletteItem(
     return 0;
   }
   const [label = "", ...rest] = keywords;
-  return defaultFilter(label, search, rest);
+  return scorePaletteMatch(label, search, rest);
+}
+
+interface PaletteRow {
+  children: ReactNode;
+  keywords: string[];
+  onSelect: () => void;
+  title?: string;
+  value: string;
+}
+
+interface PaletteGroup {
+  heading: string;
+  /** The server's card rows: already matched, never filtered here. */
+  rows: PaletteRow[] | "cards";
+  value: string;
+}
+
+interface RankedGroup {
+  group: PaletteGroup;
+  rows: PaletteRow[];
+  score: number;
+}
+
+/**
+ * The groups with only the rows the query matches, best first, and the
+ * groups ordered by their best row. An empty query keeps every row in place.
+ */
+export function rankPaletteGroups(
+  groups: readonly PaletteGroup[],
+  query: string
+): RankedGroup[] {
+  const searching = query.trim().length > 0;
+  const ranked: RankedGroup[] = [];
+  for (const group of groups) {
+    if (group.rows === "cards") {
+      ranked.push({ group, rows: [], score: CARD_SCORE });
+      continue;
+    }
+    const rows = group.rows
+      .map((row) => ({
+        row,
+        score: searching
+          ? filterPaletteItem(row.value, query, row.keywords)
+          : 1,
+      }))
+      .filter(({ score }) => score > 0);
+    if (searching) {
+      rows.sort((a, b) => b.score - a.score);
+    }
+    if (rows.length > 0) {
+      ranked.push({
+        group,
+        rows: rows.map(({ row }) => row),
+        score: rows[0]?.score ?? 0,
+      });
+    }
+  }
+  if (searching) {
+    ranked.sort((a, b) => b.score - a.score);
+  }
+  return ranked;
 }
 
 interface CommandPaletteResultsProps {
@@ -119,26 +237,17 @@ export function CommandPaletteResults({
     isLibraryViewTarget(target)
       ? libraryViewLabel(target, tViews)
       : t(`views.${target}`);
-  return (
-    <>
-      {/* cmdk doesn't count the server's card rows. Once a query is long
-          enough to search cards, "Search all" is always offered instead. */}
-      {trimmed.length < PALETTE_MIN_CARD_QUERY_LENGTH && (
-        <CommandEmpty className="text-muted-foreground py-4 text-center text-[13px]">
-          {t("noResults")}
-        </CommandEmpty>
-      )}
-      <CommandGroup heading={t("groups.navigate")}>
-        {GO_TO_TARGETS.map((target) => {
-          const { href, icon: Icon, keywords } = GO_TO[target];
-          const label = placeLabel(target);
-          return (
-            <CommandItem
-              key={target}
-              keywords={[label, ...keywords]}
-              onSelect={() => onSelect({ kind: "navigate", href })}
-              value={`view:${target}`}
-            >
+
+  const groups: PaletteGroup[] = [
+    {
+      heading: t("groups.navigate"),
+      value: "navigate",
+      rows: GO_TO_TARGETS.map((target) => {
+        const { href, icon: Icon, keywords } = GO_TO[target];
+        const label = placeLabel(target);
+        return {
+          children: (
+            <>
               <Icon />
               <span className="truncate">{label}</span>
               <span aria-hidden="true" className={SHORTCUT_HINT_CLASS}>
@@ -146,100 +255,143 @@ export function CommandPaletteResults({
                   row={{ keys: goToKeys(target), label, sequence: true }}
                 />
               </span>
-            </CommandItem>
-          );
-        })}
-      </CommandGroup>
-      {trimmed.length >= PALETTE_MIN_CARD_QUERY_LENGTH && (
-        <CommandGroup forceMount heading={t("groups.cards")}>
-          <PaletteCardRows cards={cards} onSelect={onSelect} query={trimmed} />
-        </CommandGroup>
-      )}
-      <CommandGroup heading={t("groups.actions")}>
-        {paletteActions(pathname).map((id) => {
-          const entry = APP_ACTIONS[id].palette;
-          if (!entry) {
-            return null;
-          }
-          const { icon: Icon } = entry;
-          const label = t(`actions.${entry.label}`);
-          const keys = appActionKeys(id);
-          return (
-            <CommandItem
-              key={id}
-              keywords={[label, ...entry.keywords]}
-              onSelect={() => onSelect({ kind: "action", id })}
-              value={`action:${id}`}
-            >
-              <Icon />
-              <span className="truncate">{label}</span>
-              {keys.length > 0 ? (
-                <span aria-hidden="true" className={SHORTCUT_HINT_CLASS}>
-                  <ShortcutHint row={{ keys, label }} />
-                </span>
-              ) : null}
-            </CommandItem>
-          );
-        })}
-      </CommandGroup>
-      <CommandGroup heading={t("groups.settings")}>
-        {settingsSections
-          .filter(({ id }) => id !== "account")
-          .map(({ href, icon: Icon, id }) => {
-            const section = tSettingsNav(id);
-            const label = t("settingsSection", { section });
-            return (
-              <CommandItem
-                key={id}
-                keywords={[
-                  label,
-                  section,
-                  "settings",
-                  ...SETTINGS_SECTION_KEYWORDS[id],
-                ]}
-                onSelect={() => onSelect({ kind: "navigate", href })}
-                value={`settings:${id}`}
-              >
+            </>
+          ),
+          keywords: [label, ...keywords],
+          onSelect: () => onSelect({ kind: "navigate", href }),
+          value: `view:${target}`,
+        };
+      }),
+    },
+  ];
+  if (trimmed.length >= PALETTE_MIN_CARD_QUERY_LENGTH) {
+    groups.push({ heading: t("groups.cards"), rows: "cards", value: "cards" });
+  }
+  groups.push(
+    {
+      heading: t("groups.actions"),
+      value: "actions",
+      rows: paletteActions(pathname).flatMap((id) => {
+        const entry = APP_ACTIONS[id].palette;
+        if (!entry) {
+          return [];
+        }
+        const { icon: Icon } = entry;
+        const label = t(`actions.${entry.label}`);
+        const keys = appActionKeys(id);
+        return [
+          {
+            children: (
+              <>
                 <Icon />
                 <span className="truncate">{label}</span>
-              </CommandItem>
-            );
-          })}
-      </CommandGroup>
-      {folders && folders.length > 0 && (
-        <CommandGroup heading={t("groups.folders")}>
-          {folders.map((folder) => (
-            <CommandItem
-              key={folder.id}
-              keywords={[
-                folder.name,
-                folder.kind === "smart" ? "smart folder" : "folder",
-              ]}
-              onSelect={() =>
-                onSelect({ kind: "navigate", href: folderPath(folder.id) })
-              }
-              title={folder.name}
-              value={`folder:${folder.id}`}
-            >
-              {folder.kind === "smart" ? (
-                <FolderSearch
-                  aria-label={t("smartFolder")}
-                  className={
-                    folder.color ? FOLDER_ICON_CLASSES[folder.color] : undefined
-                  }
-                />
-              ) : (
-                <span className="flex size-4 shrink-0 items-center justify-center">
-                  <FolderDot className="size-[7px]" color={folder.color} />
-                </span>
-              )}
-              <span className="min-w-0 truncate" dir="auto">
-                {folder.name}
+                {keys.length > 0 ? (
+                  <span aria-hidden="true" className={SHORTCUT_HINT_CLASS}>
+                    <ShortcutHint row={{ keys, label }} />
+                  </span>
+                ) : null}
+              </>
+            ),
+            keywords: [label, ...entry.keywords],
+            onSelect: () => onSelect({ kind: "action", id }),
+            value: `action:${id}`,
+          },
+        ];
+      }),
+    },
+    {
+      heading: t("groups.settings"),
+      value: "settings",
+      rows: settingsSections
+        .filter(({ id }) => id !== "account")
+        .map(({ href, icon: Icon, id }) => {
+          const section = tSettingsNav(id);
+          const label = t("settingsSection", { section });
+          return {
+            children: (
+              <>
+                <Icon />
+                <span className="truncate">{label}</span>
+              </>
+            ),
+            keywords: [
+              label,
+              section,
+              "settings",
+              ...SETTINGS_SECTION_KEYWORDS[id],
+            ],
+            onSelect: () => onSelect({ kind: "navigate", href }),
+            value: `settings:${id}`,
+          };
+        }),
+    },
+    {
+      heading: t("groups.folders"),
+      value: "folders",
+      rows: (folders ?? []).map((folder) => ({
+        children: (
+          <>
+            {folder.kind === "smart" ? (
+              <FolderSearch
+                aria-label={t("smartFolder")}
+                className={
+                  folder.color ? FOLDER_ICON_CLASSES[folder.color] : undefined
+                }
+              />
+            ) : (
+              <span className="flex size-4 shrink-0 items-center justify-center">
+                <FolderDot className="size-[7px]" color={folder.color} />
               </span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
+            )}
+            <span className="min-w-0 truncate" dir="auto">
+              {folder.name}
+            </span>
+          </>
+        ),
+        keywords: [
+          folder.name,
+          folder.kind === "smart" ? "smart folder" : "folder",
+        ],
+        onSelect: () =>
+          onSelect({ kind: "navigate", href: folderPath(folder.id) }),
+        title: folder.name,
+        value: `folder:${folder.id}`,
+      })),
+    }
+  );
+
+  const ranked = rankPaletteGroups(groups, query);
+  return (
+    <>
+      {/* The server's card rows aren't counted. Once a query is long enough
+          to search cards, "Search all" is always offered instead. */}
+      {ranked.length === 0 && (
+        <CommandEmpty className="text-muted-foreground py-4 text-center text-[13px]">
+          {t("noResults")}
+        </CommandEmpty>
       )}
+      {ranked.map(({ group, rows }) => (
+        <CommandGroup heading={group.heading} key={group.value}>
+          {group.rows === "cards" ? (
+            <PaletteCardRows
+              cards={cards}
+              onSelect={onSelect}
+              query={trimmed}
+            />
+          ) : (
+            rows.map((row) => (
+              <CommandItem
+                key={row.value}
+                onSelect={row.onSelect}
+                title={row.title}
+                value={row.value}
+              >
+                {row.children}
+              </CommandItem>
+            ))
+          )}
+        </CommandGroup>
+      ))}
     </>
   );
 }
@@ -286,7 +438,6 @@ function PaletteCardRows({
         const host = paletteCardHost(card);
         return (
           <CommandItem
-            forceMount
             key={card.id}
             onSelect={() => onSelect({ kind: "card", cardId: card.id })}
             title={title}
@@ -305,7 +456,6 @@ function PaletteCardRows({
         );
       })}
       <CommandItem
-        forceMount
         onSelect={() => onSelect({ kind: "search", query })}
         value="search-all"
       >
@@ -370,75 +520,44 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const t = useTranslations("commandPalette");
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState("");
-  const listRef = useRef<HTMLDivElement>(null);
   const folders = useFolders();
   const settingsSections = visibleSettingsSections(useBillingEnabled());
   const cards = usePaletteCards(open ? query : "", pathname);
-  const cardsKey =
-    cards.status === "ready"
-      ? cards.cards.map((card) => card.id).join(",")
-      : cards.status;
 
   useEffect(() => {
     if (!open) {
       setQuery("");
-      setSelected("");
     }
   }, [open]);
-
-  // cmdk keeps its selection when card rows arrive and may sort above it,
-  // so select the first row then.
-  useEffect(() => {
-    if (!cardsKey) {
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      const first = listRef.current?.querySelector<HTMLElement>(
-        "[cmdk-item]:not([aria-disabled='true'])"
-      );
-      setSelected(first?.dataset.value ?? "");
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [cardsKey]);
 
   return (
     <CommandDialog
       className="top-[20vh] w-[calc(100%-1rem)] max-w-[520px] translate-y-0 rounded-xl duration-150 sm:max-w-[520px]"
-      commandProps={{
-        filter: filterPaletteItem,
-        loop: true,
-        onValueChange: setSelected,
-        value: selected,
-        vimBindings: false,
-      }}
       description={t("description")}
       finalFocus={finalFocus}
       onOpenChange={onOpenChange}
       open={open}
       title={t("title")}
     >
-      <CommandInput
-        aria-label={t("inputLabel")}
-        onValueChange={setQuery}
-        placeholder={t("placeholder")}
-        value={query}
-      />
-      <CommandList
-        aria-label={t("resultsLabel")}
-        className="max-h-[min(50vh,360px)] pb-1"
-        label={t("resultsLabel")}
-        ref={listRef}
-      >
-        <CommandPaletteResults
-          cards={cards}
-          folders={folders}
-          onSelect={onSelect}
-          pathname={pathname}
-          query={query}
-          settingsSections={settingsSections}
+      <Command onValueChange={setQuery} value={query}>
+        <CommandInput
+          aria-label={t("inputLabel")}
+          placeholder={t("placeholder")}
         />
-      </CommandList>
+        <CommandList
+          aria-label={t("resultsLabel")}
+          className="max-h-[min(50vh,360px)] pb-1"
+        >
+          <CommandPaletteResults
+            cards={cards}
+            folders={folders}
+            onSelect={onSelect}
+            pathname={pathname}
+            query={query}
+            settingsSections={settingsSections}
+          />
+        </CommandList>
+      </Command>
     </CommandDialog>
   );
 }

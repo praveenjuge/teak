@@ -62,7 +62,7 @@ const record =
       message,
     });
   };
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: Object.assign(record("message"), {
     error: record("error"),
     loading: record("loading"),

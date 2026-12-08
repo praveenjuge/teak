@@ -13,7 +13,7 @@ import { CookieLocaleProvider } from "@/components/providers/CookieLocaleProvide
 import { ShareWorkerRegistration } from "@/components/providers/ShareWorkerRegistration";
 import { RouteAnnouncer } from "@/components/RouteAnnouncer";
 import { ScrollRestoreAfterLoad } from "@/components/ScrollRestoreAfterLoad";
-import { Toaster } from "@/components/ui/sonner";
+import { Toaster } from "@/components/ui/toast";
 import { APP_BACKGROUND_COLOR } from "@/lib/appTheme";
 import { pageTitle } from "@/lib/pageTitle";
 import { filesOrigin } from "@/lib/public-env";
@@ -119,7 +119,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         {children}
         {/* It reads the theme, which keeps the page in step with the system's
             color scheme and with a choice made in another tab. */}
-        <Toaster position="bottom-center" />
+        <Toaster />
         <ShareWorkerRegistration />
         <RouteAnnouncer />
         <ScrollRestoreAfterLoad />

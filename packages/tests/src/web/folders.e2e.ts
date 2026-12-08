@@ -70,7 +70,7 @@ test("create a folder, fill it from a selection, rename and delete it", async ({
     "page"
   );
   await browser
-    .locator("[data-sonner-toast]")
+    .locator('[data-slot="toast"]')
     .filter({ hasText: "Deleted “Reading list”" })
     .getByRole("button", "Undo")
     .click();

@@ -12,7 +12,7 @@ import {
 } from "@teak/shared/highlights/constants";
 import type { V1Result } from "@teak/shared/publicApiOperations";
 import { useCallback, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
 import { cardQueries } from "@/lib/queries/cards";

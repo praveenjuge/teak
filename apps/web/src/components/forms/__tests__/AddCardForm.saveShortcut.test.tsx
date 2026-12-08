@@ -34,7 +34,7 @@ const answerCalls = () => {
   );
 };
 answerCalls();
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: {
     error: mock(),
     loading: mock(() => "toast-id"),

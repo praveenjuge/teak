@@ -7,12 +7,12 @@ import {
   LINK_PASTE_MAX_INPUT,
 } from "@teak/shared/constants";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { Maximize2 } from "vadivam-react";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { MarkdownTextEditor } from "@/components/text-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { toast } from "@/components/ui/toast";
 import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";

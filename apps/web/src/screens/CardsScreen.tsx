@@ -5,7 +5,6 @@ import { captureEvent } from "@teak/shared/analytics";
 import type { Id } from "@teak/shared/model";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { PageHeader, PageTitle } from "@/components/app-shell/PageHeader";
 import type { CardWithUrls } from "@/components/cards";
 import { VaultSetupState } from "@/components/feedback/VaultSetupState";
@@ -15,6 +14,7 @@ import { useSaveSearchAsNote } from "@/components/forms/useSaveNote";
 import { MasonryGrid, type MasonryGridHandle } from "@/components/grids";
 import { CardsSearchHeader } from "@/components/search";
 import { SearchResultsSummary } from "@/components/search/SearchResultsSummary";
+import { toast } from "@/components/ui/toast";
 import { useCardModalFilterActions } from "@/hooks/useCardModalFilterActions";
 import {
   type SearchUrlUpdate,

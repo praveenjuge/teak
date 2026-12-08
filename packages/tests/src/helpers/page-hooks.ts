@@ -53,9 +53,9 @@ export const recordToasts = async (browser: Browser) => {
         if (!(node instanceof HTMLElement)) {
           continue;
         }
-        const added = node.matches("[data-sonner-toast]")
+        const added = node.matches('[data-slot="toast"]')
           ? [node]
-          : node.querySelectorAll("[data-sonner-toast]");
+          : node.querySelectorAll('[data-slot="toast"]');
         for (const toast of added) {
           fetch(`${location.origin}${hookPath}toast`, {
             body: toast.textContent ?? "",

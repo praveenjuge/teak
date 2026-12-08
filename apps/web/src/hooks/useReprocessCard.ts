@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { useCallback, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { getReprocessErrorMessage } from "../lib/reprocessError";
 

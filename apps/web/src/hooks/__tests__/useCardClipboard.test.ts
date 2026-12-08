@@ -4,7 +4,7 @@ const toastLoading = mock();
 const toastSuccess = mock();
 const toastError = mock();
 
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: {
     loading: toastLoading,
     success: toastSuccess,

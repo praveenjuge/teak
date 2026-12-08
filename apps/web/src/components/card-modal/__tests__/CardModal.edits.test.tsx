@@ -25,8 +25,8 @@ mock.module("../../folders/CardFoldersDialog", () => ({
 }));
 
 const toasts: string[] = [];
-const realSonner = await import("sonner");
-mock.module("sonner", () => ({
+const realSonner = await import("@/components/ui/toast");
+mock.module("@/components/ui/toast", () => ({
   ...realSonner,
   toast: Object.assign((message: string) => {
     toasts.push(message);

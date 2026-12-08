@@ -11,8 +11,8 @@ import {
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { useCallback, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
+import { toast } from "@/components/ui/toast";
 import { TOAST_IDS, UNDO_TOAST_DURATION_MS } from "@/constants/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";

@@ -5,7 +5,7 @@ import type { Root } from "react-dom/client";
 GlobalRegistrator.register({ url: "http://localhost:3000" });
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const realSonner = await import("sonner");
+const realSonner = await import("@/components/ui/toast");
 
 let finalizeResult: Record<string, unknown>;
 // The real hooks, over a fake API: `createUpload` hands out an upload URL,
@@ -37,7 +37,7 @@ transport.onCall((call) => {
 const toastError = mock();
 const toastSuccess = mock();
 const toastWarning = mock();
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   ...realSonner,
   toast: Object.assign(mock(), {
     ...realSonner.toast,

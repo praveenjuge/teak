@@ -4,7 +4,7 @@ import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { accountQueries } from "@/lib/queries/account";
 import { dataQueries } from "@/lib/queries/data";

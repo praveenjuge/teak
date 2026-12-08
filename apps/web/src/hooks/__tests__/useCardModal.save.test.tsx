@@ -24,7 +24,7 @@ transport.onCall(
     })
 );
 
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: { error: () => undefined, success: () => undefined },
 }));
 

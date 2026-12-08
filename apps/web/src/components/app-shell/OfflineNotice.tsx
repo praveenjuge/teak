@@ -1,6 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { TOAST_IDS } from "@/constants/toast";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 

@@ -22,7 +22,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import {
   ChevronRight,
   Copy,
@@ -31,6 +30,7 @@ import {
   Upload,
   X,
 } from "vadivam-react";
+import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { dataQueries } from "@/lib/queries/data";
 import { isAbortError } from "@/lib/upload/transport";

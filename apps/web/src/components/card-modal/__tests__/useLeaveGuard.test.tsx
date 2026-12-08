@@ -8,7 +8,7 @@ if (!GlobalRegistrator.isRegistered) {
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const notices: string[] = [];
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: (message: string) => notices.push(message),
 }));
 

@@ -38,7 +38,7 @@ const toast = {
   loading: mock(() => "toast-id"),
   success: mock(),
 };
-mock.module("sonner", () => ({ toast }));
+mock.module("@/components/ui/toast", () => ({ toast }));
 const realTextEditor = await import("@/components/text-editor");
 mock.module("@/components/text-editor", () => ({
   ...realTextEditor,

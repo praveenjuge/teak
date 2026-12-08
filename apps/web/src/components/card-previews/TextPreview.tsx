@@ -1,8 +1,8 @@
 import { useTranslations } from "@teak/i18n/react";
 import { useEffect, useRef } from "react";
-import { toast } from "sonner";
 import { Maximize2 } from "vadivam-react";
 import { MarkdownTextEditor } from "@/components/text-editor";
+import { toast } from "@/components/ui/toast";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
 import {
   ariaKeyShortcut,

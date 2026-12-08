@@ -18,7 +18,6 @@
     "zip:firefox": "wxt zip -b firefox"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "catalog:",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "class-variance-authority": "catalog:",

@@ -4,7 +4,7 @@ import {
   paletteColorFromHex,
 } from "@teak/shared/utils/colorUtils";
 import { useCallback } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import type { PaletteField } from "../lib/paletteColors";
 import { useUpdateCardField } from "./useCardMutations";

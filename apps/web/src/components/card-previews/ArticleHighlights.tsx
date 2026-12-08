@@ -16,7 +16,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import { Highlighter, Trash } from "vadivam-react";
 import { ShortcutKeys } from "@/components/shortcuts/ShortcutTooltip";
 import { Button } from "@/components/ui/button";
@@ -28,6 +27,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/toast";
 import {
   Tooltip,
   TooltipContent,

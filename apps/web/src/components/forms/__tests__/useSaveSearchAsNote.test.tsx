@@ -20,7 +20,7 @@ transport.onCall((call) => {
   });
 });
 
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: Object.assign(() => undefined, {
     error: () => undefined,
     info: () => undefined,

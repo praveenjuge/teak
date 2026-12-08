@@ -1,7 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { useCallback, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { useCreateNote } from "@/hooks/useCardMutations";
 import { useServerErrors } from "@/hooks/useServerErrors";
@@ -39,7 +39,7 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
   const createCard = useCreateNote();
 
   const failed = useCallback(
-    (error: unknown, toastId: string | number, fallback: string) => {
+    (error: unknown, toastId: string, fallback: string) => {
       if (!showCreateFailure(error, { id: toastId })) {
         // A plain Error here is the transport's own text ("The request
         // failed (500)"), which isn't for people; server reasons still come
@@ -59,7 +59,7 @@ export function useSaveNote({ onOpenCard, onSuccess }: SaveNoteOptions = {}) {
   );
 
   const restoreFromTrash = useCallback(
-    async (text: string, toastId: string | number, onRestored?: () => void) => {
+    async (text: string, toastId: string, onRestored?: () => void) => {
       toast.loading(t("restoring"), { id: toastId });
       try {
         const capture = prepareNoteCapture(text);

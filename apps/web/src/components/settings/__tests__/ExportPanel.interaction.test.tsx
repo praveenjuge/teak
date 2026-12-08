@@ -7,7 +7,7 @@ if (!GlobalRegistrator.isRegistered) {
 }
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: { error: mock(), loading: mock(() => "toast-id"), success: mock() },
 }));
 

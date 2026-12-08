@@ -17,8 +17,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { type ExternalToast, toast } from "sonner";
 import { GlobalFileDropOverlay } from "@/components/feedback/GlobalFileDropOverlay";
+import { type ToastOptions, toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "../../constants/toast";
 import { useFileUpload } from "../../hooks/useFileUpload";
 import { useNetworkStatus } from "../../hooks/useNetworkStatus";
@@ -47,19 +47,19 @@ interface GlobalFileDropContextValue {
   queueSize: number;
 }
 
-const LOADING_TOAST_OPTIONS: ExternalToast = {
+const LOADING_TOAST_OPTIONS: ToastOptions = {
   duration: Number.POSITIVE_INFINITY,
   closeButton: false,
   dismissible: false,
 };
 
-const SUCCESS_TOAST_OPTIONS: ExternalToast = {
+const SUCCESS_TOAST_OPTIONS: ToastOptions = {
   duration: 4000,
   closeButton: false,
   dismissible: true,
 };
 
-const NOTICE_TOAST_OPTIONS: ExternalToast = {
+const NOTICE_TOAST_OPTIONS: ToastOptions = {
   duration: 6000,
   closeButton: true,
   dismissible: true,

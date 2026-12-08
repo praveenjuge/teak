@@ -1,7 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/components/ui/toast";
 import { useUpdateCardField } from "@/hooks/useCardMutations";
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { useSingleFlight } from "../../hooks/useSingleFlight";

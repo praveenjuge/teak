@@ -1,5 +1,5 @@
 import type { TeakTranslator } from "@teak/i18n";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 
 export type ClipboardTranslator = TeakTranslator<"lib.clipboard">;
 
@@ -16,7 +16,7 @@ export interface CopyTextMessages {
 export async function copyText(
   text: string | Promise<string>,
   { copied, failed }: CopyTextMessages,
-  toastId?: string | number
+  toastId?: string
 ): Promise<boolean> {
   const show = (notify: typeof toast.success, message: string) =>
     toastId === undefined ? notify(message) : notify(message, { id: toastId });

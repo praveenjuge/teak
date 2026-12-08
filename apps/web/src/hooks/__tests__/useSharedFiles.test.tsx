@@ -32,7 +32,7 @@ mock.module("@/lib/share/sharedFiles", () => ({
     return Promise.resolve(shared);
   },
 }));
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: Object.assign(
     (message: string, options: (typeof prompts)[number]["options"]) =>
       prompts.push({ message, options }),

@@ -1,4 +1,4 @@
-import type { ExternalToast } from "sonner";
+import type { ToastOptions } from "@/components/ui/toast";
 
 export const TOAST_IDS = {
   copyFeedback: "copy-feedback",
@@ -14,7 +14,7 @@ export const TOAST_IDS = {
   offline: "offline",
 } as const;
 
-export const MANUAL_CLOSE_TOAST_OPTIONS: ExternalToast = {
+export const MANUAL_CLOSE_TOAST_OPTIONS: ToastOptions = {
   duration: Number.POSITIVE_INFINITY,
   closeButton: true,
   dismissible: true,

@@ -79,13 +79,13 @@ test("the library works from the keyboard", async ({
   ).toBeVisible({ timeout: 30_000 });
   await expect(card(SECOND)).toBeHidden();
   await expect(card(FIRST)).toBeFocused();
-  await press("Alt+t");
+  await press("F6");
   await press("Tab");
   await press("Tab");
   expect(
     await browser.evaluate(() => {
       const focused = document.activeElement;
-      return `${focused?.textContent} in ${focused?.closest("li")?.textContent}`;
+      return `${focused?.textContent} in ${focused?.closest('[data-slot="toast"]')?.textContent}`;
     })
   ).toContain("Undo in Moved 1 card to Trash");
   await press("Enter");

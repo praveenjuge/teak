@@ -2,7 +2,6 @@ import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import type { CardType } from "@teak/shared/constants";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { X } from "vadivam-react";
 import type {
   HighlightJump,
@@ -15,6 +14,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { toast } from "@/components/ui/toast";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";

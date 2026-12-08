@@ -3,13 +3,13 @@ import { useTranslations } from "@teak/i18n/react";
 import { captureEvent, type UpgradePlacement } from "@teak/shared/analytics";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useCallback } from "react";
-import { type ExternalToast, toast } from "sonner";
+import { type ToastOptions, toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS, TOAST_IDS } from "@/constants/toast";
 import { isCardLimitError, isRateLimitError } from "@/lib/cardErrors";
 
 export type CreateFailureKind = "cardLimit" | "rateLimited";
 
-export interface CreateFailureToast extends ExternalToast {
+export interface CreateFailureToast extends ToastOptions {
   /** Said after the reason, such as which files were skipped. */
   note?: string;
 }
@@ -46,7 +46,7 @@ export function useUpgradeAction() {
 
   const showUpgradeToast = useCallback(
     (
-      toastId: string | number = TOAST_IDS.cardLimit,
+      toastId: string = TOAST_IDS.cardLimit,
       {
         note,
         placement = "save_toast",

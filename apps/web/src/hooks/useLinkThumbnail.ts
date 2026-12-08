@@ -4,7 +4,7 @@ import { captureEvent } from "@teak/shared/analytics";
 import type { V1Body } from "@teak/shared/publicApiOperations";
 import { toThumbnailMimeType } from "@teak/shared/thumbnails";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import {
   uploadAttemptTimeoutMs,

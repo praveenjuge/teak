@@ -1,7 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { useCallback, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import type { ClientCard } from "@/lib/cardTypes";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import { addTagToCard, findTag, tagsWithout } from "../lib/cardTags";

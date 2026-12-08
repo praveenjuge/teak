@@ -14,10 +14,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { toast } from "sonner";
 import type { CardWithUrls } from "@/components/cards";
 import { Card, cardElement, cardElements, cardIdOf } from "@/components/cards";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toast";
 import type { ClientCard } from "@/lib/cardTypes";
 import type {
   CardGridSource,

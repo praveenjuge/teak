@@ -1,11 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "@teak/i18n/react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Trash } from "vadivam-react";
 import { useLibraryCommand } from "@/components/providers/LibraryCommandsProvider";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { isRateLimitError } from "@/lib/cardErrors";
 import { cardQueries } from "@/lib/queries/cards";

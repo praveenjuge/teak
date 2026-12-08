@@ -4,7 +4,7 @@ import { useTranslations } from "@teak/i18n/react";
 import { CHECKOUT_DONE_PARAM } from "@teak/shared/polarPlans";
 import { SETTINGS_PATHS } from "@teak/shared/webRoutes";
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { accountQueries } from "@/lib/queries/account";
 
 /** How often Plan reads the account again while it waits for Pro. */

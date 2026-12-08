@@ -77,7 +77,7 @@ const expectSharedDraft = async (browser: Browser, marker: string) => {
  */
 const sharePrompt = (browser: Browser) =>
   browser
-    .locator("[data-sonner-toast]")
+    .locator('[data-slot="toast"]')
     .filter({ hasText: "Save the shared file to Teak?" })
     .getByRole("button", "Save");
 

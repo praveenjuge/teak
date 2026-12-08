@@ -27,7 +27,7 @@ mock.module("../../ui/select", () => ({
 mock.module("../../ui/spinner", () => ({
   Spinner: () => React.createElement("span", { "data-spinner": "" }),
 }));
-mock.module("sonner", () => ({
+mock.module("@/components/ui/toast", () => ({
   toast: { error: mock(), loading: mock(() => "id"), success: mock() },
 }));
 
