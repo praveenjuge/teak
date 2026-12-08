@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { McpError } from "@modelcontextprotocol/sdk/types.js";
-import { TEAK_APP_HTML } from "@teak/shared/mcp/appHtml.generated";
 import {
   type CreateCardResponse,
   createTeakClient,
@@ -10,6 +10,12 @@ import { createApiAccount } from "../helpers/app";
 import { env } from "../helpers/env";
 import { connectMcp } from "../helpers/mcp";
 import { expect, test } from "../helpers/test";
+
+// The card view the local Worker's build wrote into its assets.
+const CARD_VIEW = new URL(
+  "../../../../apps/core-worker/assets/mcp-app/index.html",
+  import.meta.url
+);
 
 // The calls Raycast (apps/raycast/src/lib/api.ts) and Claude's connector make
 // with an API key, beyond what 03-api, 05-mcp and 14-organize cover.
@@ -151,7 +157,7 @@ test("Claude's connector reads the card view with Claude's sandbox settings", as
       _meta: unknown;
       text: string;
     }>;
-    expect(content?.text).toBe(TEAK_APP_HTML);
+    expect(content?.text).toBe(readFileSync(CARD_VIEW, "utf8"));
     expect(content?._meta).toEqual({
       ui: {
         csp: { connectDomains: [], resourceDomains: [expect.any(String)] },

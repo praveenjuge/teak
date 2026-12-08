@@ -2,15 +2,16 @@ import { DEFAULT_LOCALE, type Locale } from "@teak/i18n";
 import type { AppMessages } from "./i18n";
 
 const mcpApp = import.meta.glob<AppMessages["mcpApp"]>(
-  "../../i18n/messages/*.json",
+  "../../../../packages/i18n/messages/*.json",
   { eager: true, import: "mcpApp" }
 );
 const cards = import.meta.glob<{ types: AppMessages["cards"]["types"] }>(
-  "../../i18n/messages/*.json",
+  "../../../../packages/i18n/messages/*.json",
   { eager: true, import: "cards" }
 );
 
-const pathFor = (locale: Locale) => `../../i18n/messages/${locale}.json`;
+const pathFor = (locale: Locale) =>
+  `../../../../packages/i18n/messages/${locale}.json`;
 
 export const loadAppMessages = (locale: Locale): AppMessages => {
   const english = pathFor(DEFAULT_LOCALE);

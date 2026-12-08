@@ -86,8 +86,20 @@ afterEach(() => {
   delete process.env.PUBLIC_ORIGIN;
 });
 
+/** The built card view, as the Worker's assets serve it. */
+const CARD_VIEW = "<!doctype html><title>Teak</title>";
+const ASSETS = {
+  fetch: (url: string) =>
+    Promise.resolve(
+      new URL(url).pathname === "/mcp-app/"
+        ? new Response(CARD_VIEW)
+        : new Response(null, { status: 404 })
+    ),
+};
+
 const env = (extra: Partial<Env> = {}) =>
   ({
+    ASSETS,
     WORKOS_CLIENT_ID: CLIENT_ID,
     GLOBAL_DB: world.d1,
     ...PROCESS_SETTINGS,
@@ -297,6 +309,7 @@ describe("POST /mcp", () => {
       message: "Unknown tool: teak_v1_nope",
     });
     expect(batch.body[2].result.contents[0].uri).toBe(TEAK_APP_RESOURCE_URI);
+    expect(batch.body[2].result.contents[0].text).toBe(CARD_VIEW);
   });
 
   test("a lone message over the caller's limit gets a JSON-RPC 429; a batch charges each tool call", async () => {

@@ -34,7 +34,7 @@ A test outside these paths never runs.
 | `packages/shared` | `__tests__/**/*.test.ts`, mirroring the source folders (`search/x.ts` → `__tests__/search/x.test.ts`) |
 | `apps/web` | `src/**/*.test.{ts,tsx}` (Bun with happy-dom, `--parallel`), in the `__tests__` folder beside the code; `src/__tests__` holds route and wiring tests. Server route logic lives in plain functions (`src/lib/share/shareActionRoute.ts`, `src/server/`) that tests call. |
 | `packages/tests` | `src/**/*.e2e.ts` (e2e; each `e2e*.config.ts` names the directories it runs), `src/**/*.test.ts` (Bun) |
-| `apps/core-worker` | `src/**/*.test.ts` beside the code (the backend's in `src/backend`), `container/src` and `fetcher/src` |
+| `apps/core-worker` | `src/**/*.test.ts` beside the code (the backend's in `src/backend`), `container/src`, `fetcher/src` and `mcp-app/src/__tests__` |
 | `apps/cli`, `packages/sdk` | `src/**` |
 | `apps/raycast` | `src/__tests__/**` |
 | `apps/extension` | `__tests__/**` |

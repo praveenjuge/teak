@@ -351,6 +351,18 @@ export const startCoreWorker = async (
   writeFileSync(workerConfig, `${JSON.stringify(worker, null, 2)}\n`);
   writeFileSync(fakeAiConfig, `${JSON.stringify(fakeAi, null, 2)}\n`);
 
+  // The MCP card view the Worker serves from its assets (src/backend/mcp).
+  const built = await runtime.runCommand(["bun", "run", "build:mcp-app"], {
+    cwd: WORKER_DIR,
+    env,
+    timeoutMs: 120_000,
+  });
+  log.write(built.stdout);
+  log.write(built.stderr);
+  if (built.exitCode !== 0) {
+    throw new Error("The MCP card view's build failed; see the stack log");
+  }
+
   const migrated = await runtime.runCommand(
     [
       "bunx",

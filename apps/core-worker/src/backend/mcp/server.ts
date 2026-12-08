@@ -9,7 +9,6 @@ import {
   type Tool,
 } from "@modelcontextprotocol/server";
 import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
-import { TEAK_APP_HTML } from "@teak/shared/mcp/appHtml.generated";
 import {
   buildAppResourceContents,
   TEAK_APP_RESOURCE,
@@ -82,6 +81,26 @@ const filesOrigin = (env: Env): string => {
   } catch {
     return TEAK_FILES_ORIGIN;
   }
+};
+
+/** The card view (mcp-app/), which the build puts in the Worker's assets. */
+// The directory, not index.html: asset routing redirects .html paths.
+const CARD_VIEW_URL = "https://assets.local/mcp-app/";
+
+// The resolved text only: a promise made in one request must not be awaited
+// in another on Workers.
+let cardViewHtml: string | undefined;
+
+const readCardView = async (env: Env): Promise<string> => {
+  if (cardViewHtml === undefined) {
+    const response = await env.ASSETS.fetch(CARD_VIEW_URL);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error("mcp_card_view_missing");
+    }
+    cardViewHtml = await response.text();
+  }
+  return cardViewHtml;
 };
 
 /** `executePublicApiOperation`: runs an operation for a tool, as the caller. */
@@ -186,7 +205,7 @@ const createServer = (call: McpCall): Server => {
     }
     return await buildAppResourceContents({
       filesOrigin: filesOrigin(call.env),
-      html: TEAK_APP_HTML,
+      html: await readCardView(call.env),
       mcpUrl: requireResources(call.env).mcp,
     });
   });

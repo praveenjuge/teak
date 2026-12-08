@@ -8,8 +8,10 @@
   // imports as text.
   "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   // Files the Worker reads through env.ASSETS: the getting-started files
-  // new accounts get (src/storage/onboardingFiles.ts). The Worker runs first for
-  // every request, so no path serves an asset directly.
+  // new accounts get (src/storage/onboardingFiles.ts) and the MCP card view
+  // (src/backend/mcp/server.ts), which `bun run build:mcp-app` builds into
+  // assets/mcp-app before every deploy and local run. The Worker runs first for every request, so
+  // no path serves an asset directly.
   "assets": {
     "directory": "./assets",
     "binding": "ASSETS",

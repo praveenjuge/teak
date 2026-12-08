@@ -1,6 +1,6 @@
 import { DEFAULT_LOCALE, isSupportedLocale, type Locale } from "@teak/i18n";
 import { createTranslator } from "use-intl/core";
-import type en from "../../i18n/messages/en.json";
+import type en from "../../../../packages/i18n/messages/en.json";
 
 export interface AppMessages {
   cards: { types: (typeof en)["cards"]["types"] };

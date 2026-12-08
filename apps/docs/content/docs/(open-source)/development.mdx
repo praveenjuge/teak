@@ -86,7 +86,7 @@ bun run clean            # Clear Turborepo caches
 
 ## Commit hook and CI
 
-The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.sh`) checks `bun.lock` against the manifests, runs Biome on the staged files, then runs `typecheck` and `lint` for the workspaces your branch changed, the tests in `scripts/`, and the MCP app's check that `packages/shared/mcp/appHtml.generated.ts` matches its source (`bun run --cwd packages/mcp-app build` rewrites it). It measures "changed" from where your branch left `origin/main` (`scripts/repo/turbo-affected.sh`), so a worktree whose local `main` is far behind doesn't recheck everything. Offline it uses the last fetched `origin/main`; an exported `TURBO_SCM_BASE` wins. It doesn't build anything: CI does.
+The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.sh`) checks `bun.lock` against the manifests, runs Biome on the staged files, then runs `typecheck` and `lint` for the workspaces your branch changed, and the tests in `scripts/`. It measures "changed" from where your branch left `origin/main` (`scripts/repo/turbo-affected.sh`), so a worktree whose local `main` is far behind doesn't recheck everything. Offline it uses the last fetched `origin/main`; an exported `TURBO_SCM_BASE` wins. It doesn't build anything: CI does.
 
 Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
 

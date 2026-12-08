@@ -11,8 +11,9 @@ import { TeakView } from "../views";
 import { linkCard, noteCard, paletteCard } from "./fixtures";
 
 const catalog = async (locale: string): Promise<AppMessages> => {
-  const messages = (await import(`../../../i18n/messages/${locale}.json`))
-    .default as AppMessages;
+  const messages = (
+    await import(`../../../../../packages/i18n/messages/${locale}.json`)
+  ).default as AppMessages;
   return { cards: { types: messages.cards.types }, mcpApp: messages.mcpApp };
 };
 

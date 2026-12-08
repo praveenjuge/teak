@@ -1,3 +1,5 @@
 # Sources and notes beside the files, never served.
 *.md
 *.html
+# The MCP card view (src/backend/mcp/server.ts), built from mcp-app/.
+!mcp-app/index.html

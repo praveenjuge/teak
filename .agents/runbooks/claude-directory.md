@@ -17,7 +17,7 @@ change:
 1. Keep what review checked: every tool has a `title` and
    `readOnlyHint`/`destructiveHint` (`packages/shared/mcp/catalog.ts`),
    deletes need `confirm: true`, names stay under 64 characters, and the card
-   view (`ui://teak/cards.html`, `packages/mcp-app`) makes no network requests
+   view (`ui://teak/cards.html`, `apps/core-worker/mcp-app`) makes no network requests
    and allows images from `files.teakvault.com` only.
 2. Check OAuth discovery still advertises Client ID Metadata Documents,
    `none` token auth, PKCE `S256` and a `registration_endpoint`:

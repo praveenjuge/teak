@@ -23,6 +23,7 @@ npm-debug.log*
 .env*
 apps/core-worker/.dev.vars
 apps/core-worker/.wrangler/
+apps/core-worker/assets/mcp-app/
 apps/core-worker/development/.dev.vars
 apps/core-worker/development/.wrangler/
 apps/core-worker/self-host/.wrangler/
