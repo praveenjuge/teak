@@ -5,7 +5,7 @@ description: Change or debug Teak's Cloudflare Core Worker in apps/core-worker, 
 
 # Teak Core Worker
 
-Read the sections of `apps/core-worker/README.md` the task touches, "Rules every change keeps" and, for backend code in `src/backend`, "Core Worker (`apps/core-worker`)" in `apps/docs/content/docs/(open-source)/architecture.mdx`. Load the `wrangler`, `workers-best-practices` and `durable-objects` skills as needed.
+Read "Rules every change keeps" and "Core Worker (`apps/core-worker`)" (with its agents-only internals) in `apps/docs/content/docs/(open-source)/architecture.mdx`, and `.agents/runbooks/core-worker.md` for anything about deploying, secrets or Teak's own Cloudflare settings. Load the `wrangler`, `workers-best-practices` and `durable-objects` skills as needed.
 
 ## Invariants
 

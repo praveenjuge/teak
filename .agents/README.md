@@ -16,6 +16,7 @@ the public docs.
 | File | Read it when you |
 | --- | --- |
 | `runbooks/releases.md` | release any product (shared preparation, Apple, Android, extension, CLI, SDK, MCP Registry) |
+| `runbooks/core-worker.md` | deploy the Core Worker, set its secrets, or change Teak's WAF, R2 or Email Routing settings |
 | `runbooks/self-driving.md` | run the daily production check or the weekly guide audit |
 | `runbooks/claude-directory.md` | update Teak's connector or plugin in Claude's directory |
 | `runbooks/vault-backups.md` | check the nightly vault backups, or restore an account's vault |
