@@ -187,8 +187,6 @@ export default defineConfig({
     { from: "/docs/desktop", to: "/docs/apple", status: 301 },
     { from: "/docs/mac", to: "/docs/apple", status: 301 },
     { from: "/docs/mobile", to: "/docs/apple", status: 301 },
-    { from: "/docs/mac.md", to: "/docs/apple.md", status: 301 },
-    { from: "/docs/mobile.md", to: "/docs/apple.md", status: 301 },
     { from: "/sitemap-index.xml", to: "/sitemap.xml", status: 301 },
     { from: "/llms-small.txt", to: "/llms.txt", status: 301 },
     { from: "/docs/index.md", to: "/docs.md", status: 301 },

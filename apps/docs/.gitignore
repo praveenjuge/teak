@@ -2,6 +2,7 @@
 
 .blume
 .generated
+/content/docs/(developers)/_generated
 
 /coverage
 /dist/

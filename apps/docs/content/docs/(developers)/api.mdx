@@ -131,83 +131,15 @@ Files can be up to 100 MB, in common media, document, code, archive and design f
 
 ## Endpoint overview
 
-| Route | Purpose |
-| --- | --- |
-| `/v1/me` | Your identity |
-| `/v1/cards` | Create or list cards |
-| `/v1/uploads` | Start a file upload |
-| `/v1/page-snapshots/upload` | Start uploading a link's page, for its saved copy (POST) |
-| `/v1/cards/bulk` | Act on up to 100 cards |
-| `/v1/cards/changes` | Incremental card changes |
-| `/v1/tags` | List tags |
-| `/v1/tags/rename`, `/merge`, `/delete` | Change a tag on every card (POST) |
-| `/v1/tags/operations/:operationId` | A tag change's progress |
-| `/v1/folders` | List or create folders |
-| `/v1/folders/:folderId` | Read, update, or delete a folder |
-| `/v1/folders/:folderId/cards` | Add cards (POST) or remove them (DELETE) |
-| `/v1/folders/:folderId/rule-runs/:runId` | Follow a rule run (GET), or undo it (POST `/undo`) |
-| `/v1/cards/:cardId` | Read, update, or delete a card |
-| `/v1/cards/:cardId/restore` | Restore from Trash (POST) |
-| `/v1/cards/:cardId/content` | A card's full text; `?kind=` picks one |
-| `/v1/cards/:cardId/refresh` | Process a card again (POST) |
-| `/v1/cards/:cardId/thumbnail/upload` | Start uploading a link's image (POST) |
-| `/v1/cards/:cardId/thumbnail` | Set a link's image (PUT) or reset it (DELETE) |
-| `/v1/cards/:cardId/favorite` | Favorite or unfavorite (PATCH) |
-| `/v1/cards/:cardId/pin` | Pin or unpin (PATCH) |
-| `/v1/cards/pinned/order` | Order pinned cards (PUT) |
-| `/v1/cards/:cardId/done` | Mark a link done (POST) or not (DELETE) |
-| `/v1/cards/:cardId/save-pdf` | Save an arXiv paper's PDF (POST) |
-| `/v1/cards/:cardId/highlights` | List or add a link's highlights |
-| `/v1/highlights/:highlightId` | Change (PATCH) or remove (DELETE) a highlight |
-| `/v1/cards/duplicate` | Check whether a URL is saved |
-| `/v1/exports` | Start a ZIP export (POST) |
-| `/v1/exports/latest` | The latest export and its download link |
-| `/v1/oauth/disconnect` | Disconnect an OAuth app (POST) |
+<include>./_generated/public-operations.mdx</include>
 
-Each is also an [MCP](/docs/mcp) tool, [SDK](/docs/sdk) method and [CLI](/docs/cli) command with the same filters and errors, except that MCP has no export and page snapshots are SDK-only.
+Apart from the health check and the endpoint list, each is also an [MCP](/docs/mcp) tool, [SDK](/docs/sdk) method and [CLI](/docs/cli) command with the same filters and errors, except that MCP has no export and page snapshots are SDK-only.
 
 ## Teak's apps
 
 Teak's web, iPhone, iPad, Mac and Android apps call `/v1` with their AuthKit session token instead of a key, and name themselves in a `Teak-Client` header (`web`, `apple`, `android` or `share_intent`). These operations take only that session; an API key or OAuth token gets `403` `SESSION_REQUIRED`. A session whose account Teak can't use (email not verified, frozen) gets `403` `ACCOUNT_UNAVAILABLE` with a `reason`.
 
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /v1/auth/config` | Sign-in settings and the oldest app versions Teak still serves; needs no sign-in |
-| `POST /v1/me/bootstrap` | Create or find the session's Teak account after sign-in |
-| `PATCH /v1/me` | Change the account's language (`{"locale": "de"}`) |
-| `DELETE /v1/me` | Delete the account |
-| `GET /v1/api-keys`, `POST /v1/api-keys`, `DELETE /v1/api-keys` | List, create, or revoke every API key |
-| `POST /v1/api-keys/:keyId/rotate`, `DELETE /v1/api-keys/:keyId` | Rotate or revoke one key |
-| `GET /v1/sessions`, `DELETE /v1/sessions` | List signed-in devices, or sign out every other one |
-| `DELETE /v1/sessions/:sessionId` | Sign out one device |
-| `GET /v1/connections`, `DELETE /v1/connections/:consentId` | List connected apps, or disconnect one |
-| `GET /v1/billing` | Whether billing is on, and when a cancelled Pro plan ends |
-| `POST /v1/billing/checkout`, `POST /v1/billing/portal` | A checkout or billing portal link |
-| `GET /v1/email-saving`, `PUT /v1/email-saving` | Save by email's address and settings, or turn it on or off |
-| `GET /v1/vault-setup` | Whether a new account's sample cards are still being added (`status`, `startedAt`) |
-| `GET /v1/trash/count`, `DELETE /v1/trash` | Count the cards in Trash, or delete them for good, a batch at a time |
-| `GET /v1/cards/top-sites` | The sites the newest links come from most |
-| `GET /v1/cards/hidden` | Whether an empty view (`?view=`, `?folder=`) hides cards |
-| `GET /v1/cards/library` | A page of the library grid: its search box (`q`), filters (`type`, `favorited`, `trashed`, `archived`, `style`, `hue`, `hex`, `savedFrom`, `savedTo`, `tag`), view (`folder`, `folderQuery`, `excludePinned`) and order (`sort`, `shuffleSeed`, `cachedRelevance`) |
-| `POST /v1/cards/library/meaning`, `POST /v1/cards/library/relevance` | Look up the grid's search by meaning, or score its best matches for `sort=relevance`; each answers an `outcome` |
-| `GET /v1/cards/link-suggestions`, `GET /v1/cards/link-targets` | Cards to link to as someone types (`?q=`), and linked cards' titles (`?id=`, repeated) |
-| `GET /v1/cards/:cardId/file-url` | A download link for a card's file |
-| `POST /v1/cards/:cardId/media-url` | A fresh link to one of a card's files or images, by its `key` or by the `url` that stopped working |
-| `GET /v1/cards/:cardId/similar-summary`, `GET /v1/cards/:cardId/backlinks` | Whether similar cards can be found yet, and the cards linking here |
-| `POST /v1/cards/:cardId/thumbnail/undo` | Undo a link's image change |
-| `GET /v1/cards/:cardId/link-check`, `POST /v1/cards/:cardId/link-check` | Whether a link was found dead, or check it before opening |
-| `POST /v1/link-pastes`, `GET /v1/link-pastes/:pasteId` | Save many pasted links, and follow how it goes |
-| `POST /v1/uploads/multipart` | Start or resume a large upload in parts |
-| `POST /v1/uploads/multipart/:sessionId/parts`, `POST /v1/uploads/multipart/:sessionId/complete` | Record a part, or finish the upload and get its key |
-| `GET /v1/imports/latest`, `POST /v1/imports`, `POST /v1/imports/resume` | The latest import, or start or resume one from another app |
-| `POST /v1/imports/:importId/parts`, `POST /v1/imports/:importId/complete`, `POST /v1/imports/:importId/cancel` | Record an uploaded part, start importing, or cancel |
-| `GET /v1/imports/:importId/report`, `GET /v1/imports/:importId/failures` | The import's report link, and items it couldn't save |
-| `POST /v1/exports/:exportId/cancel`, `GET /v1/exports/:exportId/download` | Cancel an export, or get a fresh download link |
-| `GET /v1/folders/rule-preview` | How many cards a smart folder's search (`?q=`) would hold |
-| `POST /v1/folders/:folderId/restore` | Bring back a deleted folder |
-| `PUT /v1/cards/:cardId/folders` | Set the folders a card is in (`{"folderIds": [...]}`) |
-| `GET /v1/tags/summary`, `POST /v1/tags/summary` | Every tag with its count and, when it differs, how it was last typed (`label`), or ask Teak to count them again |
-| `GET /v1/tags/operations/latest` | The latest tag change and how it's going |
+<include>./_generated/app-operations.mdx</include>
 
 Lists answer `items` and `pageInfo` like cards do. They aren't in the SDK, CLI or MCP.
 
