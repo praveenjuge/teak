@@ -87,16 +87,6 @@ describe("media recovery", () => {
     });
   });
 
-  test("the development Core Worker isn't a files host unless configured", () => {
-    withEnv({}, () => {
-      expect(
-        canRetryMedia(
-          "https://core-worker-dev.praveenjuge.workers.dev/__images/v1/grid/key?sig=x"
-        )
-      ).toBe(false);
-    });
-  });
-
   test.each([
     "https://other.praveenjuge.workers.dev/__images/v1/grid/key?sig=x",
     "https://core-worker-dev.other.workers.dev/__images/v1/grid/key?sig=x",

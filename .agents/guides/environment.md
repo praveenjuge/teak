@@ -1,6 +1,6 @@
 # Environment ownership and Teak's own credentials
 
-Last reviewed: 2026-12-06
+Last reviewed: 2026-12-08
 
 Teak's own deployments only. Names and metadata are in
 `scripts/env/env-contract.ts`; values are never committed, printed or pasted
@@ -42,9 +42,7 @@ stay unset; the defaults are production's.
 
 Manage them with `cf workers secrets update|delete|list <NAME> --worker core-worker`
 (`delete` needs `--force`; `list` shows names only), or
-`bunx wrangler secret put <NAME>` in `apps/core-worker` (add
-`--config development/wrangler.jsonc` for development, whose only secret is
-`FILES_SIGNING_SECRET`).
+`bunx wrangler secret put <NAME>` in `apps/core-worker`.
 
 Vault backups go to the private R2 bucket `teak-vault-backups`
 (`VAULT_BACKUPS`, 30-day expiry); never give it a public domain or r2.dev
@@ -92,18 +90,13 @@ The old Convex deployment only tells builds before 1.0.98 to update; leave it un
   `<origin>/mcp` (default `https://teakvault.com`). The owner registers both
   as resource indicators in WorkOS before changing it, or Connect fails.
 
-## Files storage: isolated development
+## Development resources
 
 The local stack's Core Worker runs in workerd with local R2; with the
 developer's own `wrangler login` it uses Teak's development Workers AI,
-Browser Rendering and Vectorize, otherwise fakes (`development.mdx`).
-The development Core Worker, `core-worker-dev`
-(`apps/core-worker/development/wrangler.jsonc`,
-`https://core-worker-dev.praveenjuge.workers.dev`), has the
-`teak-files-development-20261006` bucket, `teak-dev-cards-0` index, `dev/`
-prefix and its own secrets. It has no D1 or vaults, so it processes no cards
-and Email Routing on `in-dev.teakvault.com` reaches no backend; drive those
-on the local stack.
+Browser Rendering, Vectorize index `teak-dev-cards-0` and AI Gateway
+`teak-files-development` as remote bindings, otherwise fakes
+(`development.mdx`). There is no deployed development Worker; the
+`core-worker-dev` Worker was retired on 2026-12-08.
 
-- `bun run deploy:development` in `apps/core-worker` deploys it.
 - Never copy production credentials into development.

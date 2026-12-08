@@ -8,7 +8,7 @@ import {
   Server,
   type Tool,
 } from "@modelcontextprotocol/server";
-import { TEAK_FILES_ORIGINS } from "@teak/shared/filesOrigins";
+import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
 import { TEAK_APP_HTML } from "@teak/shared/mcp/appHtml.generated";
 import {
   buildAppResourceContents,
@@ -80,7 +80,7 @@ const filesOrigin = (env: Env): string => {
   try {
     return new URL(env.FILES_BASE ?? "").origin;
   } catch {
-    return TEAK_FILES_ORIGINS.production;
+    return TEAK_FILES_ORIGIN;
   }
 };
 

@@ -25,8 +25,7 @@ import {
 // The Worker's crons (the weekly pending-upload sweep, the dispatch watchdog,
 // WorkOS's failed sign-ins and the per-account sweeps; `CRONS` in
 // @teak/shared/cronSchedules), run from its Cron Trigger (`BACKEND_TICK`
-// every 15 minutes; the weekly one alone on the development Worker), by the
-// schedule below (`runCrons`). Work
+// every 15 minutes), by the schedule below (`runCrons`). Work
 // that spans accounts fans out:
 // each tick that has per-account tasks records a run in D1 `sweep_runs`,
 // queues one `SWEEPS` message per account naming the tasks, and the queue's
@@ -354,10 +353,8 @@ export interface CronDeps {
 
 /**
  * The Worker's Cron Triggers, every one: the jobs due at the tick
- * `scheduledTime` falls in. The weekly sweep of uploads left pending in R2
- * runs everywhere; the rest need the backend, which the development Worker
- * doesn't run. A job that fails is logged and reported, and the rest still
- * run.
+ * `scheduledTime` falls in. A job that fails is logged and reported, and
+ * the rest still run.
  */
 export const runCrons = async (
   env: Env & WorkerBackgroundEnv,
@@ -378,20 +375,18 @@ export const runCrons = async (
       },
     ]);
   }
-  if ((env as Partial<Env>).GLOBAL_DB) {
+  jobs.push([
+    "vault-sweep",
+    () => startVaultSweep(env, dueVaultSweeps(scheduledTime)),
+  ]);
+  if (isDue(HOURLY_45, tick)) {
+    jobs.push(["idempotency-cleanup", () => cleanUpIdempotencyKeys(env)]);
+  }
+  if (isDue(HOURLY_30, tick)) {
     jobs.push([
-      "vault-sweep",
-      () => startVaultSweep(env, dueVaultSweeps(scheduledTime)),
+      "workos-auth-failures",
+      () => reportAuthFailures(env, scheduledTime),
     ]);
-    if (isDue(HOURLY_45, tick)) {
-      jobs.push(["idempotency-cleanup", () => cleanUpIdempotencyKeys(env)]);
-    }
-    if (isDue(HOURLY_30, tick)) {
-      jobs.push([
-        "workos-auth-failures",
-        () => reportAuthFailures(env, scheduledTime),
-      ]);
-    }
   }
   for (const [task, job] of jobs) {
     try {

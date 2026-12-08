@@ -11,7 +11,6 @@ import * as entrypoints from "./workflows/entrypoints";
 
 const CONFIGS = [
   ["production", "../wrangler.jsonc"],
-  ["development", "../development/wrangler.jsonc"],
   ["self-host", "../self-host/wrangler.jsonc"],
 ] as const;
 
@@ -33,34 +32,19 @@ test("the container images build with the repo's pinned Bun on one Alpine", asyn
   expect(fetcher).toEqual(renderer);
 });
 
-// Both Workers were renamed in place (production from teak-files-proxy, then
-// teak-files-prod; development from teak-files-dev). Their container apps keep
-// their old names, and a deploy that asks for new ones fails.
-test.each([
-  [
-    "production",
-    "../wrangler.jsonc",
-    "core-worker",
-    ["teak-files-proxy-mediarenderer", "teak-files-proxy-linkfetcher"],
-  ],
-  [
-    "development",
-    "../development/wrangler.jsonc",
-    "core-worker-dev",
-    ["teak-files-dev-mediarenderer", "teak-files-dev-linkfetcher"],
-  ],
-])(
-  "the %s worker keeps its existing container apps",
-  (_name, path, workerName, containerNames) => {
-    const config = unstable_readConfig({
-      config: resolve(import.meta.dir, path),
-    });
-    expect(config.name).toBe(workerName);
-    expect(config.containers?.map((container) => container.name)).toEqual(
-      containerNames
-    );
-  }
-);
+// The Worker was renamed in place (from teak-files-proxy, then
+// teak-files-prod). Its container apps keep their old names, and a deploy
+// that asks for new ones fails.
+test("the production worker keeps its existing container apps", () => {
+  const config = unstable_readConfig({
+    config: resolve(import.meta.dir, "../wrangler.jsonc"),
+  });
+  expect(config.name).toBe("core-worker");
+  expect(config.containers?.map((container) => container.name)).toEqual([
+    "teak-files-proxy-mediarenderer",
+    "teak-files-proxy-linkfetcher",
+  ]);
+});
 
 test("only the production worker reports errors to PostHog and uses teak-files-prod", () => {
   const config = unstable_readConfig({
@@ -81,19 +65,13 @@ test("only the production worker reports errors to PostHog and uses teak-files-p
 
 // Each Workers Builds deploy resets these to what the config says, so a
 // dropped key turns Issues off or puts signed links back in the logs.
-test.each([
-  ["production", "../wrangler.jsonc"],
-  ["development", "../development/wrangler.jsonc"],
-])(
-  "the %s worker keeps Issues on and signed links out of its logs",
-  (_name, path) => {
-    const config = unstable_readConfig({
-      config: resolve(import.meta.dir, path),
-    });
-    expect(config.observability?.issues?.enabled).toBe(true);
-    expect(config.observability?.redact_query_string).toBe(true);
-  }
-);
+test("the production worker keeps Issues on and signed links out of its logs", () => {
+  const config = unstable_readConfig({
+    config: resolve(import.meta.dir, "../wrangler.jsonc"),
+  });
+  expect(config.observability?.issues?.enabled).toBe(true);
+  expect(config.observability?.redact_query_string).toBe(true);
+});
 
 // `observability.enabled` turns on logs only, so tracing needs its own key,
 // and a deploy without it turns tracing off.
@@ -107,65 +85,14 @@ test.each(CONFIGS)("the %s worker traces every invocation", (_name, path) => {
   });
 });
 
-test.each([
-  ["production", "../wrangler.jsonc", "teak-ai-backfill"],
-  ["development", "../development/wrangler.jsonc", "teak-ai-backfill-dev"],
-])(
-  "the %s AI backfill queue delivers a message MAX_DELIVERIES times",
-  (_name, path, queue) => {
-    const config = unstable_readConfig({
-      config: resolve(import.meta.dir, path),
-    });
-    const consumer = config.queues.consumers?.find(
-      (entry) => entry.queue === queue
-    );
-    expect((consumer?.max_retries ?? 0) + 1).toBe(MAX_DELIVERIES);
-  }
-);
-
-test("the development worker resolves to its own bucket, gates and telemetry", () => {
+test("the AI backfill queue delivers a message MAX_DELIVERIES times", () => {
   const config = unstable_readConfig({
-    config: resolve(import.meta.dir, "../development/wrangler.jsonc"),
+    config: resolve(import.meta.dir, "../wrangler.jsonc"),
   });
-  expect(config.main).toBe(resolve(import.meta.dir, "index.ts"));
-  expect(config.name).toBe("core-worker-dev");
-  expect(config.routes).toEqual([]);
-  expect(config.r2_buckets).toEqual([
-    {
-      binding: "BUCKET",
-      bucket_name: "teak-files-development-20261006",
-      preview_bucket_name: "teak-files-development-20261006",
-    },
-  ]);
-  expect(config.vectorize).toEqual([
-    { binding: "CARD_VECTORS_0", index_name: "teak-dev-cards-0" },
-  ]);
-  expect(config.durable_objects.bindings).toEqual([
-    { name: "OBJECT_GATES", class_name: "ObjectDeletionGate" },
-    { name: "MEDIA_RENDERER", class_name: "MediaRenderer" },
-    { name: "LINK_FETCHER", class_name: "LinkFetcher" },
-  ]);
-  expect(config.containers).toEqual([
-    expect.objectContaining({
-      class_name: "MediaRenderer",
-      instance_type: "basic",
-      max_instances: 2,
-    }),
-    expect.objectContaining({
-      class_name: "LinkFetcher",
-      instance_type: "basic",
-      max_instances: 2,
-    }),
-  ]);
-  expect(config.vars.MEDIA_RENDERER_INSTANCES).toBe("2");
-  expect(config.vars.LINK_FETCHER_INSTANCES).toBe("2");
-  expect(config.ai?.binding).toBe("AI");
-  expect(config.images?.binding).toBe("IMAGES");
-  expect(config.vars.POSTHOG_PROJECT_TOKEN).toBeUndefined();
-  expect(config.vars.API_PUBLIC_HOST).toBeUndefined();
-  expect(config.vars.WORKOS_AUTHKIT_DOMAIN).toBeUndefined();
-  expect(config.kv_namespaces).toEqual([]);
-  expect(config.ratelimits).toEqual([]);
+  const consumer = config.queues.consumers?.find(
+    (entry) => entry.queue === "teak-ai-backfill"
+  );
+  expect((consumer?.max_retries ?? 0) + 1).toBe(MAX_DELIVERIES);
 });
 
 test("dev:local sends nothing to PostHog", () => {
@@ -181,153 +108,6 @@ test("dev:local sends nothing to PostHog", () => {
 
 const readWorkerConfig = (path: string) =>
   unstable_readConfig({ config: resolve(import.meta.dir, path) });
-
-// A config without what names its deployment: its name, where it answers,
-// resource IDs, container app names, vars and required secrets.
-const deploymentNeutral = (path: string) => {
-  const {
-    services,
-    secrets: _secrets,
-    d1_databases,
-    name,
-    account_id: _accountId,
-    routes: _routes,
-    workers_dev: _workersDev,
-    vars: _vars,
-    r2_buckets,
-    kv_namespaces,
-    containers,
-    assets,
-    configPath,
-    userConfigPath: _userConfigPath,
-    topLevelName: _topLevelName,
-    ...rest
-  } = readWorkerConfig(path) as ReturnType<typeof readWorkerConfig> &
-    Record<string, unknown>;
-  const dir = resolve(String(configPath), "..");
-  return {
-    ...rest,
-    d1Bindings: d1_databases.map((database) => ({
-      binding: database.binding,
-      migrations:
-        database.migrations_dir && resolve(dir, database.migrations_dir),
-    })),
-    // The Worker's binding to itself names the Worker.
-    services: services?.map((service) =>
-      service.service === name ? { ...service, service: "<self>" } : service
-    ),
-    assets: assets && {
-      ...assets,
-      directory:
-        assets.directory && resolve(String(configPath), "..", assets.directory),
-    },
-    r2Bindings: r2_buckets.map((bucket) => bucket.binding),
-    kvBindings: kv_namespaces.map((namespace) => namespace.binding),
-    containers: containers?.map(
-      ({ name: _containerName, ...container }) => container
-    ),
-  };
-};
-
-// Development is a hand copy of production with renamed resources. What it
-// may change: names and IDs (each resource keeps its binding), where it
-// answers, its Cron Triggers, its container
-// pool sizes, vars and secrets. It deliberately has no KV, rate limits or
-// routes, so the edge proxy and its caches never run there, and none of the
-// backend's resources (BACKEND_ONLY): no API, vaults or Save by email run
-// there. Anything else added to production must be added to development too.
-const DEVELOPMENT_DROPS = [
-  "d1_databases",
-  "kv_namespaces",
-  "ratelimits",
-  "services",
-] as const;
-const BACKEND_ONLY = {
-  durableObjects: ["UserVault"],
-  queues: ["SWEEPS", "teak-api-sweeps"],
-  r2: ["VAULT_BACKUPS"],
-};
-
-// The Durable Object classes a config declares, from `exports` or the
-// older `migrations` list (development still has one).
-const durableObjectClasses = (
-  config: ReturnType<typeof readWorkerConfig> & Record<string, unknown>
-) =>
-  [
-    ...Object.keys(config.exports as Record<string, unknown>),
-    ...config.migrations.flatMap(
-      (migration) => migration.new_sqlite_classes ?? []
-    ),
-  ]
-    .filter((name) => !BACKEND_ONLY.durableObjects.includes(name))
-    .sort();
-
-const developmentNeutral = (path: string) => {
-  const {
-    analytics_engine_datasets,
-    containers,
-    d1Bindings: _d1Bindings,
-    durable_objects,
-    exports: _exports,
-    kvBindings: _kvBindings,
-    migrations: _migrations,
-    queues,
-    r2Bindings,
-    rules: _rules,
-    ratelimits: _ratelimits,
-    services: _services,
-    triggers: _triggers,
-    vectorize,
-    workflows,
-    ...rest
-  } = deploymentNeutral(path) as ReturnType<typeof deploymentNeutral> &
-    Record<string, unknown> &
-    ReturnType<typeof readWorkerConfig>;
-  const byBinding = (queue: string) =>
-    queues.producers?.find((producer) => producer.queue === queue)?.binding ??
-    queue.replace(/-dev$/u, "");
-  const consumers = queues.consumers?.filter(
-    ({ queue }) => !BACKEND_ONLY.queues.includes(queue)
-  );
-  return {
-    ...rest,
-    durableObjectBindings: durable_objects.bindings.filter(
-      ({ class_name }) => !BACKEND_ONLY.durableObjects.includes(class_name)
-    ),
-    durableObjectClasses: durableObjectClasses(readWorkerConfig(path)),
-    r2Bindings: r2Bindings.filter(
-      (binding) => !BACKEND_ONLY.r2.includes(binding)
-    ),
-    analyticsBindings: analytics_engine_datasets.map(({ binding }) => binding),
-    containers: containers?.map(
-      ({ max_instances: _maxInstances, ...container }) => container
-    ),
-    queueConsumers: consumers?.map(
-      ({ dead_letter_queue, queue, ...consumer }) => ({
-        ...consumer,
-        queue: byBinding(queue),
-        ...(dead_letter_queue
-          ? { dead_letter_queue: byBinding(dead_letter_queue) }
-          : {}),
-      })
-    ),
-    queueProducers: queues.producers
-      ?.map(({ binding }) => binding)
-      .filter((binding) => !BACKEND_ONLY.queues.includes(binding)),
-    vectorBindings: vectorize.map(({ binding }) => binding),
-    workflows: workflows.map(({ name: _name, ...workflow }) => workflow),
-  };
-};
-
-test("the development config matches production apart from deployment values", () => {
-  expect(developmentNeutral("../development/wrangler.jsonc")).toEqual(
-    developmentNeutral("../wrangler.jsonc")
-  );
-  const development = readWorkerConfig("../development/wrangler.jsonc");
-  for (const key of DEVELOPMENT_DROPS) {
-    expect(development[key]).toEqual([]);
-  }
-});
 
 test("the self-host config names nothing of Teak's own deployment", async () => {
   const source = await Bun.file(
@@ -380,17 +160,9 @@ test.each(CONFIGS)(
   }
 );
 
-test.each([
-  ["production", "../wrangler.jsonc", "https://files.teakvault.com"],
-  [
-    "development",
-    "../development/wrangler.jsonc",
-    "https://core-worker-dev.praveenjuge.workers.dev",
-  ],
-])("the %s worker names its own public origin", (_name, path, origin) => {
+test("the production worker names its own public origin", () => {
   // The Worker signs its image URLs to this origin, and has no default.
-  const config = unstable_readConfig({
-    config: resolve(import.meta.dir, path),
-  });
-  expect(config.vars.FILES_BASE).toBe(origin);
+  expect(readWorkerConfig("../wrangler.jsonc").vars.FILES_BASE).toBe(
+    "https://files.teakvault.com"
+  );
 });

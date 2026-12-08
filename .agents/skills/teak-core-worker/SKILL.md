@@ -12,7 +12,6 @@ Read "Rules every change keeps" and "Core Worker (`apps/core-worker`)" (with its
 - Workflow step names are durable history: never rename one; add new steps after the existing ones.
 - Every card-processing write carries the run's processing revision (`guardOf(job)`); a stale write ends the run as skipped. Every run reports its end through the gateway.
 - A `NonRetryableError` reaches the workflow as a plain `Error` whose message starts with `NonRetryableError: `; match step errors with that prefix in mind.
-- `apps/core-worker/development/wrangler.jsonc` binds only development resources, never production buckets, indexes, routes or secrets.
 - After changing `wrangler.jsonc`, run `bun run generate` and commit the regenerated `apps/core-worker/self-host/wrangler.jsonc` with it; never edit that file by hand (`scripts/repo/generated-copies.test.ts` checks).
 - After a Wrangler config change run `bun run cf-typegen`; never hand-edit `worker-configuration.d.ts`.
 - After a D1 or vault schema change run `bun run db:generate` and commit `migrations/`; never edit a shipped migration.

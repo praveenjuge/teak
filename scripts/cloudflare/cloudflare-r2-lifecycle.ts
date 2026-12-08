@@ -104,15 +104,6 @@ export const R2_BUCKETS = {
       ],
     },
   },
-  "teak-files-development-20261006": {
-    lifecycle: [
-      expire(`${R2_RULE_PREFIX}expire-dev-exports`, "dev/exports/", 8),
-      ABORT_INCOMPLETE_UPLOADS,
-    ],
-    notifications: {
-      "teak-r2-events-dev": [userWrites("dev-user-writes", "dev/users/")],
-    },
-  },
 } satisfies Record<string, BucketConfig>;
 
 export interface ChangePlan<Desired, Live> {

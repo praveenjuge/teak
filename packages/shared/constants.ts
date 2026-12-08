@@ -342,6 +342,6 @@ export function isCardType(value: unknown): value is CardType {
   return typeof value === "string" && cardTypes.includes(value as CardType);
 }
 
-export { TEAK_FILES_ORIGINS } from "./filesOrigins";
+export { TEAK_FILES_ORIGIN } from "./filesOrigins";
 
 export { HIDDEN_TAG_KEYS, isCardHidden, isHiddenTagList } from "./tags";

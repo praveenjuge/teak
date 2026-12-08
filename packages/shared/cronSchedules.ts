@@ -5,9 +5,7 @@ const DAY_MS = 24 * HOUR_MS;
 /**
  * The Core Worker's Cron Trigger: every task runs from it, on the
  * quarter-hour nearest its schedule
- * (`runCrons`, apps/core-worker/src/backend/background/sweeps.ts). The
- * development Worker, which runs no backend, has only
- * `sweepStalePendingUploads`'s schedule.
+ * (`runCrons`, apps/core-worker/src/backend/background/sweeps.ts).
  */
 export const BACKEND_TICK = "*/15 * * * *";
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BACKEND_TICK, CRONS } from "@teak/shared/cronSchedules";
+import { BACKEND_TICK } from "@teak/shared/cronSchedules";
 import {
   PUBLIC_API_OPERATION_IDS,
   publicApiEndpointLabel,
@@ -25,16 +25,12 @@ describe("Core Worker Cron Triggers", () => {
       triggers?: { crons?: string[] };
     };
 
-  // Every cron runs from the backend tick; development runs no backend, so
-  // it has only the weekly sweep of pending uploads.
+  // Every cron runs from the backend tick.
   test.each([
-    ["apps/core-worker/wrangler.jsonc", true],
-    ["apps/core-worker/development/wrangler.jsonc", false],
-    ["apps/core-worker/self-host/wrangler.jsonc", true],
-  ])("the Cron Triggers in %s fit its backend", (file, backend) => {
-    expect(config(file).triggers?.crons ?? []).toEqual(
-      backend ? [BACKEND_TICK] : [CRONS.sweepStalePendingUploads.schedule]
-    );
+    "apps/core-worker/wrangler.jsonc",
+    "apps/core-worker/self-host/wrangler.jsonc",
+  ])("the Cron Triggers in %s are the backend tick", (file) => {
+    expect(config(file).triggers?.crons ?? []).toEqual([BACKEND_TICK]);
   });
 });
 

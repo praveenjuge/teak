@@ -407,7 +407,7 @@ describe("sweeps", () => {
     ]);
   });
 
-  test("runs the weekly pending-upload sweep once, on its tick, with or without the backend", async () => {
+  test("runs the weekly pending-upload sweep once, on its tick", async () => {
     const swept: number[] = [];
     const deps = {
       sweepStalePendingUploads: () => {
@@ -417,14 +417,8 @@ describe("sweeps", () => {
     };
     const ctx = { waitUntil: () => undefined };
     const monday04 = Date.UTC(2026, 11, 7, 4, 0, 20);
-    const noBackend = {} as unknown as Parameters<typeof runCrons>[0];
-    await runCrons(noBackend, monday04, ctx, deps);
-    expect(swept).toHaveLength(1);
-    await runCrons(noBackend, Date.UTC(2026, 11, 7, 4, 15), ctx, deps);
-    await runCrons(noBackend, Date.UTC(2026, 11, 8, 4, 0), ctx, deps);
-    expect(swept).toHaveLength(1);
     const sent: unknown[] = [];
-    const withBackend = {
+    const env = {
       GLOBAL_DB: world.d1,
       SWEEPS: {
         sendBatch: (messages: { body: unknown }[]) => {
@@ -433,7 +427,13 @@ describe("sweeps", () => {
         },
       },
     } as unknown as Parameters<typeof runCrons>[0];
-    await runCrons(withBackend, monday04, ctx, {
+    await runCrons(env, monday04, ctx, deps);
+    expect(swept).toHaveLength(1);
+    await runCrons(env, Date.UTC(2026, 11, 7, 4, 15), ctx, deps);
+    await runCrons(env, Date.UTC(2026, 11, 8, 4, 0), ctx, deps);
+    expect(swept).toHaveLength(1);
+    sent.length = 0;
+    await runCrons(env, monday04, ctx, {
       sweepStalePendingUploads: () => Promise.reject(new Error("list failed")),
     });
     // A failed sweep doesn't stop the backend's jobs.

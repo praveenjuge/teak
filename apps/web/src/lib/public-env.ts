@@ -1,4 +1,4 @@
-import { TEAK_FILES_ORIGINS } from "@teak/shared/filesOrigins";
+import { TEAK_FILES_ORIGIN } from "@teak/shared/filesOrigins";
 
 export type PublicEnvironment = "development" | "production" | "test";
 
@@ -45,16 +45,14 @@ export const filesOrigins = (
   environment: PublicEnvironment | undefined = process.env.NODE_ENV
 ): string[] => [
   ...new Set(
-    [
-      configuredOrigin(readFilesBase(), environment),
-      TEAK_FILES_ORIGINS.production,
-    ].filter((origin): origin is string => origin !== null)
+    [configuredOrigin(readFilesBase(), environment), TEAK_FILES_ORIGIN].filter(
+      (origin): origin is string => origin !== null
+    )
   ),
 ];
 
 /** The origin card files load from, for the page to connect to early. */
-export const filesOrigin = (): string =>
-  filesOrigins()[0] ?? TEAK_FILES_ORIGINS.production;
+export const filesOrigin = (): string => filesOrigins()[0] ?? TEAK_FILES_ORIGIN;
 
 /**
  * A configured base URL with `configuredOrigin`'s rules, keeping its path
