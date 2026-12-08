@@ -2,7 +2,7 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { STORES, type StoreId } from "./shots.ts";
 
-const root = path.resolve(import.meta.dir, "../..");
+const root = path.resolve(import.meta.dir, "../../..");
 const IPHONE_BUNDLE = "com.praveenjuge.teak";
 
 const run = async (cmd: string[], stdout: "pipe" | "inherit" = "pipe") => {

@@ -310,3 +310,10 @@ export const SHOWCASE: ShowcaseCard[] = [
     tags: ["inspiration"],
   },
 ];
+
+// What the docs target's Features shots add on top of the showcase (`seed.ts
+// --docs`), and the names `docs/capture.ts` opens them by.
+export const DOCS_FOLDER = "Halden moodboard";
+export const DOCS_LINKS_NOTE = "Halden lobby direction";
+export const DOCS_TABLE_NOTE = "Halden type scale";
+export const DOCS_ARTICLE = "https://en.wikipedia.org/wiki/Fallingwater";

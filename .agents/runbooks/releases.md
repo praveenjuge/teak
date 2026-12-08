@@ -114,7 +114,7 @@ App ID `com.praveenjuge.teak`. Version code is `major × 1,000,000 + minor × 1,
 
 Only the newest version ships: committing cancels any review in progress (`changesInReviewBehavior=CANCEL_IN_REVIEW_AND_SUBMIT`). Rerunning an older tag does nothing when production serves that code or higher.
 
-**Listing:** `apps/android/store/store.config.json` is the `en-US` listing (title 30 characters, short description 80, full 4,000, `whatsNew`); images live in `apps/android/store/listing/en-US/graphics/` (from `scripts/store-assets`). Image sets are replaced only when their files change. The next release overwrites hand edits in Play Console.
+**Listing:** `apps/android/store/store.config.json` is the `en-US` listing (title 30 characters, short description 80, full 4,000, `whatsNew`); images live in `apps/android/store/listing/en-US/graphics/` (from `scripts/screenshots`). Image sets are replaced only when their files change. The next release overwrites hand edits in Play Console.
 
 **Dry run** (whole edit, then discarded; any branch, any version; summary diffs against Play):
 

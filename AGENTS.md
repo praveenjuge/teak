@@ -42,6 +42,6 @@ Every change ends with proof:
 
 To release everything, load the `teak-release` skill. Every release follows `.agents/runbooks/releases.md` exactly: the shared preparation, then the product's section (Apple, Android, Browser extension, or CLI, SDK and MCP Registry).
 
-- Store screenshots (iPhone, iPad, Mac, Play): `scripts/store-assets/README.md`
+- Store screenshots (iPhone, iPad, Mac, Play): `scripts/screenshots/README.md`
 
 Every shipped manifest moves in lockstep, to the next patch unless a new minor or major is asked for; internal workspaces carry no version (`releasedPackageFiles` in `scripts/release/release-version.ts`).

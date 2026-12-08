@@ -8,5 +8,3 @@ export interface CaptureMeta {
 }
 
 export const captureFile = (name: string) => path.join(CACHE, `${name}.png`);
-
-export const browserPath = () => process.env.CHROME_PATH;

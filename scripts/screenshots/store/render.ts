@@ -6,10 +6,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { chromium, type Page } from "playwright-core";
+import type { Page } from "playwright-core";
+import { launchBrowser, ROOT, WALLPAPER } from "../lib.ts";
 import { FEATURE_GRAPHIC, PROMO_TILES, STORES, type StoreId } from "./shots.ts";
 
-const root = path.resolve(import.meta.dir, "../..");
+const root = ROOT;
 const cache = path.join(import.meta.dir, ".cache");
 const ink = "#253529";
 
@@ -272,13 +273,6 @@ const settle = async (page: Page) => {
   await page.evaluate(() => document.fonts.ready);
 };
 
-const launch = () => {
-  const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-  const executablePath =
-    process.env.CHROME_PATH ?? (existsSync(chrome) ? chrome : undefined);
-  return chromium.launch({ headless: true, executablePath });
-};
-
 const requested = process.argv.slice(2) as StoreId[];
 const stores = requested.length
   ? requested
@@ -307,10 +301,7 @@ for (const id of stores) {
   }
 }
 
-const wallpaper = dataURI(
-  path.join(import.meta.dir, "wallpaper.jpg"),
-  "image/jpeg"
-);
+const wallpaper = dataURI(WALLPAPER, "image/jpeg");
 const framed = new Map<StoreId, Map<string, string>>();
 for (const id of stores) {
   if (STORES[id].frame) {
@@ -333,7 +324,7 @@ const captures = new Map(
   ])
 );
 
-const browser = await launch();
+const browser = await launchBrowser();
 try {
   for (const id of stores) {
     const store = STORES[id];

@@ -108,5 +108,5 @@ for set_name in "${screenshot_sets[@]}"; do
     echo "- $set_name screenshots: skipped, none committed" >> "$GITHUB_STEP_SUMMARY"
     continue
   fi
-  bash scripts/store-assets/publish-apple.sh "apple-$set_name" "$VERSION_ID"
+  bash scripts/screenshots/store/publish-apple.sh "apple-$set_name" "$VERSION_ID"
 done

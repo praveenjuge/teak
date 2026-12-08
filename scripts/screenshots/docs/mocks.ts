@@ -1,11 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { ROOT, SEED_DIR } from "../lib.ts";
 import type { MockId } from "./shots.ts";
 
-const root = path.resolve(import.meta.dir, "../..");
-const seed = (file: string) =>
-  pathToFileURL(path.join(root, "scripts/store-assets/seed", file)).href;
+const root = ROOT;
+const seed = (file: string) => pathToFileURL(path.join(SEED_DIR, file)).href;
 
 export const logoSvg = () =>
   readFileSync(path.join(root, "apps/docs/public/logos/logo-light.svg"), "utf8")

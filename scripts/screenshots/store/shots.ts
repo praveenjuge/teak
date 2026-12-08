@@ -126,7 +126,7 @@ export const STORES: Record<StoreId, Store> = {
   raycast: {
     layout: "raycast",
     window: { app: "Raycast", title: "Main Window" },
-    sourceDir: "scripts/store-assets/source/raycast",
+    sourceDir: "scripts/screenshots/store/source/raycast",
     outputDir: "apps/raycast/metadata",
     viewport: { width: 1000, height: 625 },
     scale: 2,
@@ -152,7 +152,7 @@ export const STORES: Record<StoreId, Store> = {
   // captured from page content, so it has no shot here.
   extension: {
     layout: "extension",
-    sourceDir: "scripts/store-assets/source/extension",
+    sourceDir: "scripts/screenshots/store/source/extension",
     outputDir: "apps/extension/store-listing/images",
     viewport: { width: 1280, height: 800 },
     scale: 1,

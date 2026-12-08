@@ -9,7 +9,7 @@ import {
   SHOTS,
 } from "./shots.ts";
 
-const root = path.resolve(import.meta.dir, "../..");
+const root = path.resolve(import.meta.dir, "../../..");
 const docsDir = path.join(root, "apps/docs/content/docs");
 const imagesDir = path.join(root, DOCS_IMAGES);
 const docsShots = SHOTS.filter((shot) => !shot.out);

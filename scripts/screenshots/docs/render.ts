@@ -1,14 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium, type Page } from "playwright-core";
-import {
-  browserPath,
-  CACHE,
-  type CaptureMeta,
-  captureFile,
-  VIEWPORT,
-} from "./common.ts";
+import type { Page } from "playwright-core";
+import { launchBrowser, ROOT, WALLPAPER } from "../lib.ts";
+import { CACHE, type CaptureMeta, captureFile, VIEWPORT } from "./common.ts";
 import { MOCK_CSS, renderMock } from "./mocks.ts";
 import { DOCS_IMAGES, SHOTS, type Shot } from "./shots.ts";
 
@@ -18,13 +13,12 @@ import { DOCS_IMAGES, SHOTS, type Shot } from "./shots.ts";
  * names to render only those.
  */
 
-const root = path.resolve(import.meta.dir, "../..");
 export const SIZE = { width: 1600, height: 1000 };
 const WINDOW = { left: 112, top: 70, width: 1376, height: 860 };
 const QUALITY = 0.86;
 
 const file = (relative: string) =>
-  pathToFileURL(path.join(root, relative)).href;
+  pathToFileURL(path.join(ROOT, relative)).href;
 
 const base = () => `<!doctype html><meta charset="utf-8"><style>
   @font-face { font-family: "Allo"; font-weight: 100 900;
@@ -41,7 +35,7 @@ const base = () => `<!doctype html><meta charset="utf-8"><style>
   * { box-sizing: border-box; }
   body { margin: 0; width: ${SIZE.width}px; height: ${SIZE.height}px; overflow: hidden; position: relative;
     font-family: "Allo", system-ui, sans-serif; font-feature-settings: "ss01"; color: var(--fg); -webkit-font-smoothing: antialiased;
-    background: #e4eadc url("${file("scripts/store-assets/wallpaper.jpg")}") center / cover; }
+    background: #e4eadc url("${pathToFileURL(WALLPAPER).href}") center / cover; }
   body::before { content: ""; position: absolute; inset: 0;
     background: linear-gradient(rgba(248,250,242,.32), rgba(248,250,242,.08) 45%, rgba(248,250,242,0)); }
   .window { position: absolute; left: ${WINDOW.left}px; top: ${WINDOW.top}px; width: ${WINDOW.width}px;
@@ -76,7 +70,7 @@ const pngSize = (png: string) => {
 const rawSize = (png: string) => {
   if (!existsSync(png)) {
     throw new Error(
-      `Missing capture: ${path.relative(root, png)}: run capture.ts first`
+      `Missing capture: ${path.relative(ROOT, png)}: run capture.ts first`
     );
   }
   const { width, height } = pngSize(png);
@@ -162,8 +156,7 @@ if (import.meta.main) {
   }
   const htmlDir = path.join(CACHE, "html");
   mkdirSync(htmlDir, { recursive: true });
-  const browser = await chromium.launch({
-    executablePath: browserPath(),
+  const browser = await launchBrowser({
     args: ["--allow-file-access-from-files"],
   });
   const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1 });
@@ -186,12 +179,12 @@ if (import.meta.main) {
     await page.goto(pathToFileURL(html).href);
     await settle(page);
     const png = await page.screenshot({ type: "png" });
-    const out = path.join(root, shot.out ?? DOCS_IMAGES, `${shot.name}.webp`);
+    const out = path.join(ROOT, shot.out ?? DOCS_IMAGES, `${shot.name}.webp`);
     mkdirSync(path.dirname(out), { recursive: true });
     const webp = await toWebp(page, png);
     writeFileSync(out, webp);
     console.log(
-      `rendered ${path.relative(root, out)} (${Math.round(webp.length / 1024)} KB)`
+      `rendered ${path.relative(ROOT, out)} (${Math.round(webp.length / 1024)} KB)`
     );
   }
   await browser.close();

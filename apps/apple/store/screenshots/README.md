@@ -10,7 +10,7 @@ One folder per set, holding only the final PNGs in numbered order (`01-library.p
 
 ## Capture
 
-`scripts/store-assets/README.md` runs the whole pipeline. Underneath, with a Release build signed in to the showcase account:
+`scripts/screenshots/README.md` runs the whole pipeline. Underneath, with a Release build signed in to the showcase account:
 
 - iPhone and iPad: `asc screenshots capture --bundle-id com.praveenjuge.teak --name 01-library --output-dir <folder>` (`--udid` if several simulators are booted).
 - Mac: `asc screenshots capture --provider macos --bundle-id com.praveenjuge.teak --name 01-library --output-dir <folder>`, window at 1440 × 900 points.
@@ -20,4 +20,4 @@ List the file names in order under `screenshots.<iphone|ipad|mac>` in `../store.
 
 ## Publishing
 
-`apps/apple/scripts/apply-store-metadata.sh` (run by `.github/workflows/apple-release.yml`) replaces each set with `scripts/store-assets/publish-apple.sh` and waits until App Store Connect holds the exact files. iOS releases publish iPhone and iPad; Mac releases the Mac set. Empty sets are skipped, but Apple needs an iPad set before the first iPad-capable build and a Mac set before the first Mac submission.
+`apps/apple/scripts/apply-store-metadata.sh` (run by `.github/workflows/apple-release.yml`) replaces each set with `scripts/screenshots/store/publish-apple.sh` and waits until App Store Connect holds the exact files. iOS releases publish iPhone and iPad; Mac releases the Mac set. Empty sets are skipped, but Apple needs an iPad set before the first iPad-capable build and a Mac set before the first Mac submission.

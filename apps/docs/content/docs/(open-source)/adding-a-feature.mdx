@@ -80,7 +80,7 @@ Paths are relative to `apps/docs`. Notes only agents need go inside `<Visibility
 Describe the product as it is now; history belongs in the changelog or the pull request. Give each fact one home and link to it.
 
 - **Changelog:** one file per month, `content/changelog/<month>-<yyyy>.mdx`, with `date` set to the latest included ship date. Write for Teak users: lead with the outcome, group related changes under short headings, and for a breaking change say who is affected and what to do. Leave out code names unless developers need them, and internal work such as refactors, tests, CI, migrations and dependencies.
-- **Images:** every docs page shows at least one image from `scripts/docs-assets` (its README has the steps). `scripts/docs-assets/shots.test.ts` checks this and names the exceptions.
+- **Images:** every docs page shows at least one image from `scripts/screenshots` (its README has the steps). `scripts/screenshots/docs/shots.test.ts` checks this and names the exceptions.
 - **Blog posts** live in `content/blog` (`type: blog`, `mode: center`, a `date` and `authors`) and open with a cover shot named after the post's file.
 - **Evals:** `bun run eval` in `apps/docs` answers each question in `evals.yaml` from these docs alone, and a judge checks the expected facts. Keep every fact true to the shipped product; never weaken one to pass.
 

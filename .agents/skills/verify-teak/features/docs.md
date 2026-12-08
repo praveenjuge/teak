@@ -5,11 +5,11 @@ teakvault.com's docs, built from `apps/docs/content` with Blume. Every page has 
 ## Sub-features
 
 - `docs-sidebar` (**Sidebar**): groups in `meta.ts` order; labels from `sidebar.label` or the title.
-- `docs-images`: a framed 1600 × 1000 image on every page but Legal, Raycast, Mac and iPhone and iPad, and one per main section of Features; a click enlarges it. `scripts/docs-assets` makes them ([README](../../../../scripts/docs-assets/README.md)); `bun test scripts/docs-assets` checks each page has one with matching alt text.
+- `docs-images`: a framed 1600 × 1000 image on every page but Legal, Raycast, Mac and iPhone and iPad, and one per main section of Features; a click enlarges it. `scripts/screenshots` (docs target) makes them ([README](../../../../scripts/screenshots/README.md)); `bun test scripts/screenshots` checks each page has one with matching alt text.
 - `docs-related`: two **Related pages** cards (`related` frontmatter). `docs-page` (**Page**). `docs-agent-visibility` (**Agent text**): `<Visibility for="agents">` text only in the `.md` mirror and `llms-full.txt`.
 - `docs-header` (**Header**, on marketing, docs, changelog and API reference): the build fails if a page ships it without its script and CSS (`apps/docs/scripts/check-header-visibility.ts`).
 - `docs-links` (**Links**): `blume validate --strict`, `blume audit`.
-- `docs-blog` (**Blog**): posts are `content/blog/*.mdx` (`type: blog`, `mode: center`), byline from `components/BlogPostHeader.astro` (Blume's `PageHeader` slot); `bun test scripts/docs-assets` checks covers.
+- `docs-blog` (**Blog**): posts are `content/blog/*.mdx` (`type: blog`, `mode: center`), byline from `components/BlogPostHeader.astro` (Blume's `PageHeader` slot); `bun test scripts/screenshots` checks covers.
 
 ## How to get to it (user POV)
 

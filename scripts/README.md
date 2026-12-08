@@ -18,7 +18,7 @@ workspaces import these modules as `@teak/scripts/<path>`.
 | `seed/` | The demo account seed and the AI language check for seeded cards |
 | `lib/` | Helpers several scripts share |
 | `lint/` | Biome GritQL rules |
-| `docs-assets/`, `store-assets/` | Docs screenshots and store screenshots |
+| `screenshots/` | Store and docs screenshots: one tool with a `store` and a `docs` target (`bun run screenshots`) |
 | `fixtures/` | Test fixtures |
 
 Scripts in `release/` run on the pinned Node without Bun: no dependencies,
