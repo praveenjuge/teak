@@ -50,6 +50,10 @@ const groupGone = (pgid: number): boolean => {
 };
 
 describe("runCommand", () => {
+  // The process-tree tests wait for whole process groups to end, which can
+  // take seconds where init is slow to reap them, as in containers; they
+  // share nothing, so they wait together. The ones that change this
+  // process's environment stay in order.
   test("passes stdin to the child instead of argv", async () => {
     const result = await runCommand(["cat"], { stdin: "piped-value" });
     expect(result.exitCode).toBe(0);
@@ -63,7 +67,7 @@ describe("runCommand", () => {
     expect(result.timedOut).toBe(false);
   });
 
-  test("timeout terminates descendant processes with the tree", async () => {
+  test.concurrent("timeout terminates descendant processes with the tree", async () => {
     // A duration no other process on the machine is likely sleeping for, so
     // pgrep below finds only this test's sleeper.
     const sleeper = `sleep 30.${process.pid}`;
@@ -94,7 +98,7 @@ describe("runCommand", () => {
 
   // A CLI may exit while a server it started still holds a port; the next
   // command must not find that server running.
-  test("a normal exit stops descendants the command left running", async () => {
+  test.concurrent("a normal exit stops descendants the command left running", async () => {
     const result = await runCommand([
       "sh",
       "-c",
@@ -105,7 +109,7 @@ describe("runCommand", () => {
     expect(groupGone(result.pid)).toBe(true);
   });
 
-  test("a descendant holding the output pipe does not delay a normal exit", async () => {
+  test.concurrent("a descendant holding the output pipe does not delay a normal exit", async () => {
     const started = Date.now();
     const result = await runCommand(["sh", "-c", "sleep 33 & echo started"], {
       timeoutMs: 20_000,
@@ -117,7 +121,7 @@ describe("runCommand", () => {
     expect(groupGone(result.pid)).toBe(true);
   });
 
-  test("a normal exit kills descendants that ignore SIGTERM", async () => {
+  test.concurrent("a normal exit kills descendants that ignore SIGTERM", async () => {
     const result = await runCommand(
       ["sh", "-c", "(trap '' TERM; exec sleep 32) > /dev/null 2>&1 & exit 0"],
       // The escalation is what's under test, not the default grace's length.
@@ -166,7 +170,7 @@ describe("runCommand", () => {
     expect(result.stdout.trim().split("\n")).toEqual(["given", "no home"]);
   });
 
-  test("a signal mid-command leaves the script's own shutdown handler to finish", async () => {
+  test.concurrent("a signal mid-command leaves the script's own shutdown handler to finish", async () => {
     const ended = await signalWhileRunning(`
 onExitSignal(async () => {
   await Bun.sleep(300);
@@ -185,7 +189,7 @@ await Bun.sleep(5000);
     expect(groupGone(sleeper)).toBe(true);
   }, 15_000);
 
-  test("without a handler of its own, a script still ends by the signal", async () => {
+  test.concurrent("without a handler of its own, a script still ends by the signal", async () => {
     const ended = await signalWhileRunning(`
 const running = Promise.all([
   runCommand(["sleep", "35"]),
