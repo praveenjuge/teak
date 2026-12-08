@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { McpError } from "@modelcontextprotocol/sdk/types.js";
+import { ProtocolError } from "@modelcontextprotocol/client";
 import {
   type CreateCardResponse,
   createTeakClient,
@@ -173,9 +173,9 @@ test("Claude's connector reads the card view with Claude's sandbox settings", as
         (thrown: unknown) => thrown
       );
     // The MCP SDK answers an unknown resource as invalid params.
-    expect(missing instanceof McpError).toBe(true);
-    expect((missing as McpError).code).toBe(-32_602);
-    expect((missing as McpError).message).toContain("ui://teak/nope.html");
+    expect(missing instanceof ProtocolError).toBe(true);
+    expect((missing as ProtocolError).code).toBe(-32_602);
+    expect((missing as ProtocolError).message).toContain("ui://teak/nope.html");
   } finally {
     await client.close();
   }

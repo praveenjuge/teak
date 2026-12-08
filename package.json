@@ -62,6 +62,7 @@
     "node": "24.21.0"
   },
   "catalog": {
+    "@modelcontextprotocol/client": "2.5.0",
     "@polar-sh/sdk": "^1.6.0",
     "@cf-wasm/photon": "^0.4.0",
     "@happy-dom/global-registrator": "21.0.4",

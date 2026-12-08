@@ -208,6 +208,56 @@ test("MCP lists and calls every public tool", async () => {
   await client.close();
 });
 
+test("MCP serves 2025-era clients and answers any origin", async () => {
+  const legacy = await connectMcp(apiKey, "legacy");
+  try {
+    expect((await legacy.listTools()).tools.length).toBeGreaterThan(40);
+    const me: any = await legacy.callTool({
+      name: "teak_v1_get_me",
+      arguments: {},
+    });
+    expect(me.isError).not.toBe(true);
+    expect(me.structuredContent).toBeTruthy();
+  } finally {
+    await legacy.close();
+  }
+
+  const preflight = await fetch(env.mcpUrl, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://elsewhere.example",
+      "Access-Control-Request-Method": "POST",
+    },
+  });
+  expect(preflight.status).toBe(204);
+  expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
+  const answered = await fetch(env.mcpUrl, {
+    method: "POST",
+    headers: {
+      Accept: "application/json, text/event-stream",
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      Origin: "https://elsewhere.example",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "teak-e2e-raw", version: "1.0.0" },
+      },
+    }),
+  });
+  expect(answered.status).toBe(200);
+  expect(answered.headers.get("access-control-allow-origin")).toBe("*");
+  expect(answered.headers.get("access-control-expose-headers")).toContain(
+    "WWW-Authenticate"
+  );
+  expect(await answered.text()).toContain('"serverInfo"');
+});
+
 test("MCP offers the card view that MCP Apps clients render", async () => {
   const client = await connectMcp(apiKey);
   try {

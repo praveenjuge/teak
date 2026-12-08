@@ -17,14 +17,13 @@
   "dependencies": {
     "@cf-wasm/photon": "catalog:",
     "@cloudflare/puppeteer": "2.0.1",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "@mozilla/readability": "^0.6.0",
     "@polar-sh/sdk": "catalog:",
     "@resvg/resvg-wasm": "catalog:",
     "@streamparser/json": "^0.0.26",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
-    "agents": "0.34.0",
     "client-zip": "^2.4.5",
     "drizzle-orm": "0.45.4",
     "fflate": "catalog:",
@@ -37,8 +36,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.4.0",
-    "@modelcontextprotocol/core": "2.4.0",
+    "@modelcontextprotocol/client": "catalog:",
+    "@modelcontextprotocol/core": "2.5.0",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@types/bun": "catalog:",
     "@types/probe-image-size": "^7.2.5",

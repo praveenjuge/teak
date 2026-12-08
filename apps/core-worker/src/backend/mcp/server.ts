@@ -1,6 +1,7 @@
 import {
   type CallToolRequestParams,
   type CallToolResult,
+  createMcpHandler,
   type Implementation,
   ProtocolError,
   ProtocolErrorCode,
@@ -28,7 +29,6 @@ import {
   type PublicApiOperationSpec,
   publicApiPath,
 } from "@teak/shared/publicApiContract";
-import { createMcpHandler } from "agents/mcp/server";
 import { Hono } from "hono";
 import { API_PROXY_MAX_BODY_BYTES } from "../../edge/apiProxy";
 import { jsonRpcRateLimited } from "../../edge/edgeRateLimit";
@@ -44,9 +44,10 @@ import {
   withMcpCors,
 } from "./discovery";
 
-// Teak's MCP server at `/mcp`: stateless Streamable HTTP, served by the
-// Agents SDK's `createMcpHandler` over the MCP SDK's `Server`, which owns the
-// protocol (version negotiation, JSON-RPC, batches, notifications). The
+// Teak's MCP server at `/mcp`: stateless, served by the MCP SDK's own
+// `createMcpHandler` over its `Server`, which owns the protocol (2026-07-28
+// per-request messages, the 2025 Streamable HTTP fallback, version
+// negotiation, JSON-RPC, batches, notifications). The
 // bearer (an API key or a Connect token for the MCP resource) is checked
 // first, by the same `authorizeV1` as `/v1`, or taken from the edge proxy,
 // which checked it already. Each tool call runs the public API operation its
@@ -296,17 +297,26 @@ export const handleMcpRequest = async (
     env,
     origin: new URL(request.url).origin,
   };
+  // Bearer tokens, not cookies, so any page may call it, as any client may:
+  // no host or origin check, and every answer carries the MCP CORS headers.
   const handler = createMcpHandler(() => createServer(call), {
-    // Bearer tokens, not cookies, so any page may call it, as any client may.
-    allowedOriginHostnames: "*",
-    corsOptions: {
-      exposeHeaders: "WWW-Authenticate, Mcp-Session-Id",
-    },
     maxRequestBodySize: API_PROXY_MAX_BODY_BYTES,
     responseMode: "json",
-    route: new URL(request.url).pathname,
   });
-  return await handler.fetch(request);
+  try {
+    return withMcpCors(await handler.fetch(request));
+  } catch (error) {
+    console.error("[mcp] Request failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return withMcpCors(
+      apiJson(500, {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32_603, message: "Internal server error" },
+      })
+    );
+  }
 };
 
 export const mcpRoutes = () => {

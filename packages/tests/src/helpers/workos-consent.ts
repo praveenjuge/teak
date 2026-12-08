@@ -206,11 +206,11 @@ export async function verifyWorkosConsentJourney(
   );
   expect(apiGrant.consentId).not.toBe(mcpGrant.consentId);
   expect((await apiFetch("/v1/tags", apiGrant.accessToken)).status).toBe(200);
-  expect(await rejectionOf(connectMcp(apiGrant.accessToken))).toMatch(
+  expect(await rejectionOf(connectMcp(apiGrant.accessToken, "legacy"))).toMatch(
     /401|unauthorized/i
   );
   expect((await apiFetch("/v1/tags", mcpGrant.accessToken)).status).toBe(401);
-  const mcp = await connectMcp(mcpGrant.accessToken);
+  const mcp = await connectMcp(mcpGrant.accessToken, "legacy");
   let ownedCardId: string | undefined;
   try {
     const marker = `consent-owner-${randomBytes(24).toString("hex")}`;
@@ -261,9 +261,9 @@ export async function verifyWorkosConsentJourney(
     await expect(mcpRow).toHaveCount(0);
     expect(await rejectionOf(mcp.listTools())).toMatch(/401|unauthorized/i);
     const deniedMcpRefresh = await refresh(provider, mcpGrant);
-    expect(await rejectionOf(connectMcp(deniedMcpRefresh.accessToken))).toMatch(
-      /401|unauthorized/i
-    );
+    expect(
+      await rejectionOf(connectMcp(deniedMcpRefresh.accessToken, "legacy"))
+    ).toMatch(/401|unauthorized/i);
   } finally {
     try {
       if (ownedCardId) {
