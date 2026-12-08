@@ -17,7 +17,6 @@ const authorizeUrls: URL[] = [];
 let browserCount = 0;
 let discoveryRequests = 0;
 let workosIssuer = "https://scholarly-hay-77.authkit.app";
-let primary = "workos";
 let tokenFailure = false;
 let tokenOutage = false;
 let malformedToken = false;
@@ -101,14 +100,12 @@ const transport = ((input: RequestInfo | URL, init?: RequestInit) => {
       }),
     );
   }
-  // The pinned teak-sdk reads all three documents; the workspace copy reads
-  // only this one.
+  // teak-sdk 1.1 reads only this document.
   if (url.includes("teak-oauth-clients")) {
     discoveryRequests += 1;
     return Promise.resolve(
       json({
         issuer,
-        primary,
         clients: Object.fromEntries(
           ["cli", "raycast", "chrome", "firefox", "safari"].map((surface) => [
             surface,
@@ -175,7 +172,6 @@ beforeEach(async () => {
   browserCount = 0;
   discoveryRequests = 0;
   workosIssuer = "https://scholarly-hay-77.authkit.app";
-  primary = "workos";
   tokenFailure = false;
   tokenOutage = false;
   malformedToken = false;
@@ -185,13 +181,6 @@ beforeEach(async () => {
 });
 afterEach(() => {
   globalThis.fetch = originalFetch;
-});
-
-test("a server that does not advertise WorkOS is refused before browser sign-in", async () => {
-  primary = "betterauth";
-  await expect(oauth.authorizeTeak()).rejects.toThrow("Unable to reach Teak");
-  expect(browserCount).toBe(0);
-  expect(posts).toHaveLength(0);
 });
 
 test("WorkOS binds PKCE and token exchange to the REST resource and dynamic client", async () => {
