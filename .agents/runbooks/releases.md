@@ -21,9 +21,9 @@ Manual fallback:
 3. At the root, `bun install --frozen-lockfile` and `node scripts/release/release-version.ts lockstep <version>` must pass without changing files. The validator also fails if an internal workspace (one not in `releasedPackageFiles`) has a `version`: internal workspaces carry none.
 4. Commit every manifest, Apple version source and both lockfiles together.
 
-Once merged, `Version Tag` creates the tag and its GitHub Release (`node scripts/release/github-release.ts create`); never create or move tags by hand. Product workflows wait up to 10 minutes for the Release (`github-release.ts wait`); one dispatched for an older tag without a Release fails with the command to create it. Release waits share `pollUntil` in `scripts/release/release-cli.ts`.
+Once merged, `Version Tag` creates the tag and its GitHub Release (`node scripts/release/github-release.ts create`), then dispatches each product's release workflow on the tag without waiting for it (rerunning Version Tag skips a product whose run is green or still going); never create or move tags by hand. Product workflows wait up to 10 minutes for the Release (`github-release.ts wait`); one dispatched for an older tag without a Release fails with the command to create it. Release waits share `pollUntil` in `scripts/release/release-cli.ts`.
 
-Scripts workflows run with plain `node` before Bun is installed (`release-version.ts`, `apple-*`, `sdk-release`, `watch-release-run`, `github-release`) must stay dependency-free, erasable-syntax TypeScript with `.ts` imports; jobs set up the pinned Node first. Other `scripts/` run with Bun.
+Scripts workflows run with plain `node` before Bun is installed (`release-version.ts`, `apple-*`, `sdk-release`, `github-release`) must stay dependency-free, erasable-syntax TypeScript with `.ts` imports; jobs set up the pinned Node first. Other `scripts/` run with Bun.
 
 ## Apple (iPhone, iPad, Mac)
 
@@ -50,13 +50,19 @@ Release notes: `version.whatsNew` in `apps/apple/store/store.config.json` or the
 
 ### Releasing the Mac
 
-Platforms share one app info, and while one has a version in review `asc validate` stops with "app infos match". So iOS ships first; `Apple Release Status` (every 15 minutes while the iOS release has no Mac run yet, hourly otherwise) starts the Mac release from `main` once that version is Ready for Distribution on iOS, once per version. A failed Mac run isn't retried; rerun it:
+Platforms share one app info, and while one has a version in review `asc validate` stops with "app infos match". So iOS ships first; `Apple Release Status` (started by App Store Connect's webhook on each version state change, and hourly) starts the Mac release from `main` once that version is Ready for Distribution on iOS, once per version. A failed Mac run isn't retried; rerun it:
 
 ```bash
 gh workflow run apple-release.yml --ref main -f version=<version> -f platforms=macos -f dry_run=false
 ```
 
 If the Mac can't wait for iOS review, once its build is attached: `asc review submissions-create --app 6756574989 --platform MAC_OS`, `asc review items-add` with the version ID, then `asc review submissions-submit`.
+
+### App Store Connect webhook
+
+The Apple app's webhook posts version state changes to `https://teakvault.com/api/app-store-connect/events`. The Core Worker checks Apple's `x-apple-signature` with `APP_STORE_CONNECT_WEBHOOK_SECRET` and starts `Apple Release Status` on `main` (`source=app-store-connect`) with `GITHUB_RELEASE_DISPATCH_TOKEN`, a fine-grained token with Actions: write on this repository only. Without either secret the route answers 404 and only the hourly run remains.
+
+To set it up or rotate it, put both secrets on the Core Worker (`.agents/guides/environment.md`), then create or update the webhook with the same secret and event `APP_STORE_VERSION_APP_VERSION_STATE_UPDATED`, in App Store Connect (Users and Access, Integrations, Webhooks) or the API's `POST /v1/webhooks`. Send a test ping there and check its delivery answered 200.
 
 ### Apple dry run
 

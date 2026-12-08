@@ -14,6 +14,7 @@ import { internalRoutes } from "./internal";
 import { discoveryRoutes } from "./mcp/discovery";
 import { mcpRoutes } from "./mcp/server";
 import { readRoutes } from "./reads/routes";
+import { handleAppStoreConnectWebhook } from "./releases/appStoreConnect";
 import { vaultFor } from "./vault/userVault";
 
 interface AppEnv {
@@ -101,6 +102,13 @@ export const createApp = ({
       await handlePolarWebhook(c.req.raw, c.env, async (event) => {
         await vaultFor(c.env, event.teakUserId).recordAccountEvent(event);
       })
+  );
+
+  // App Store Connect's webhook starts the Apple release status check
+  // (src/backend/releases/appStoreConnect.ts).
+  app.post(
+    "/app-store-connect/events",
+    async (c) => await handleAppStoreConnectWebhook(c.req.raw, c.env)
   );
 
   app.route("/internal", internalRoutes());

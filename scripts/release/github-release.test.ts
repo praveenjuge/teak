@@ -31,13 +31,10 @@ test("only Version Tag creates a GitHub Release; release workflows wait for it",
 test("Version Tag dispatches every product's release workflow", () => {
   const versionTag = Bun.YAML.parse(
     readFileSync(join(WORKFLOWS, "version-tag.yml"), "utf8")
-  ) as {
-    jobs: {
-      release: { strategy: { matrix: { include: { workflow: string }[] } } };
-    };
-  };
-  const dispatched = versionTag.jobs.release.strategy.matrix.include.map(
-    (row) => row.workflow
+  ) as { jobs: { release: { steps: { run?: string }[] } } };
+  const script = versionTag.jobs.release.steps.map((step) => step.run).join("");
+  const dispatched = [...script.matchAll(/\|([\w-]+-release\.yml)\|/g)].map(
+    ([, workflow]) => workflow as string
   );
   const releases = readdirSync(WORKFLOWS).filter((name) =>
     name.endsWith("-release.yml")

@@ -24,10 +24,10 @@ Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no r
 
 ## 3. The tag workflows
 
-`gh run list --commit <merge sha>`; Version Tag goes green only when every child does.
+`gh run list --commit <merge sha>`: Version Tag starts each product's workflow on the tag and finishes; its summary links each run. Follow those runs, not Version Tag.
 
 - **SDK:** npm can be slow to serve attestations; if verify still fails, `gh run rerun <id> --failed`.
-- **Apple:** iOS waits for review; the Mac starts within 15 minutes of iOS going live.
+- **Apple:** iOS waits for review; the Mac starts once App Store Connect's webhook reports iOS Ready for Distribution (within the hour if a webhook is missed).
 - **Extension:** green means both stores accepted the upload.
 - **Android:** green means Play is reviewing; a failure opens an issue with the rerun command.
 

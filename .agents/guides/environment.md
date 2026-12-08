@@ -34,6 +34,9 @@ Secrets, put with the owner's OK (`secrets.required` lists them):
 - `POLAR_ACCESS_TOKEN`, `POLAR_SERVER`, `POLAR_WEBHOOK_SECRET` (Polar posts
   to `https://teakvault.com/api/polar/events`) and `WORKOS_API_KEY`.
 - `POSTHOG_PERSON_DELETION_API_KEY` (`.agents/guides/analytics.md`).
+- `APP_STORE_CONNECT_WEBHOOK_SECRET` and `GITHUB_RELEASE_DISPATCH_TOKEN`
+  (optional; `.agents/runbooks/releases.md`, "App Store Connect webhook"): App
+  Store Connect's webhook starts Apple Release Status through them.
 - `TEAK_API_ADMIN_TOKEN` opens `/internal` (backups, restores): put it only
   while an owner uses those routes, then delete it. It isn't set now.
 

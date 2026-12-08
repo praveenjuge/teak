@@ -45,6 +45,13 @@ export type Env = Omit<
   POLAR_SERVER?: string;
   POLAR_WEBHOOK_SECRET?: string;
   /**
+   * App Store Connect's webhook secret and the GitHub token that starts the
+   * Apple release status check (src/backend/releases/appStoreConnect.ts).
+   * Unset, `/app-store-connect/events` answers 404.
+   */
+  APP_STORE_CONNECT_WEBHOOK_SECRET?: string;
+  GITHUB_RELEASE_DISPATCH_TOKEN?: string;
+  /**
    * The WorkOS Management API key and origin, for signed-in devices,
    * connected apps and account deletion (src/writes/account).
    */

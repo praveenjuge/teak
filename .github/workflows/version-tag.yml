@@ -101,115 +101,48 @@ jobs:
           TAG_NAME: ${{ steps.version.outputs.tag }}
         run: node scripts/release/github-release.ts create "$GITHUB_REPOSITORY" "$TAG_NAME"
 
+  # Starts each product's release workflow on the tag and returns; each run
+  # reports for itself (a failure opens or updates its release issue). A
+  # tag pushed with GITHUB_TOKEN starts no workflow, so each is dispatched.
+  # Rerunning skips a product whose run for the tag is green or still going.
   release:
-    name: Release / ${{ matrix.name }}
     needs: tag-version
     if: needs.tag-version.outputs.release_ready == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: SDK
-            workflow: sdk-release.yml
-            apple: false
-            title_prefix: ""
-          - name: CLI
-            workflow: cli-release.yml
-            apple: false
-            title_prefix: ""
-          - name: Extension
-            workflow: extension-release.yml
-            apple: false
-            title_prefix: ""
-          - name: Android
-            workflow: android-release.yml
-            apple: false
-            title_prefix: ""
-          - name: MCP Registry
-            workflow: mcp-registry-release.yml
-            apple: false
-            title_prefix: ""
-          # The native Apple app replaced the Expo iPhone app and Teak for Mac
-          # (off sale). Its Mac listing is released by hand until the first
-          # Mac version is live: asc can't validate a Mac submission while
-          # an iOS one is in review.
-          - name: Apple
-            workflow: apple-release.yml
-            apple: true
-            title_prefix: Apple iOS
-            platforms: ios
-
+    timeout-minutes: 10
     steps:
-      - name: Checkout release orchestration
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: package.json
-
-      - name: Reuse or dispatch and wait for release workflow
+      - name: Start each product's release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          APPLE_WORKFLOW: ${{ matrix.apple }}
-          APPLE_PLATFORMS: ${{ matrix.platforms }}
-          EXPECTED_TITLE: ${{ matrix.title_prefix && format('{0} {1} (release)', matrix.title_prefix, needs.tag-version.outputs.version) || '' }}
           TAG_COMMIT: ${{ needs.tag-version.outputs.tag_commit }}
           TAG_NAME: ${{ needs.tag-version.outputs.tag }}
           VERSION: ${{ needs.tag-version.outputs.version }}
-          WORKFLOW: ${{ matrix.workflow }}
         run: |
-          runs="$(gh api \
-            "/repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?per_page=100" \
-            | jq --arg sha "$TAG_COMMIT" --arg apple "$APPLE_WORKFLOW" --arg title "$EXPECTED_TITLE" \
-              '[.workflow_runs[] | select(.head_sha == $sha) | select($apple != "true" or (.event == "workflow_dispatch" and .display_title == $title))]')"
-          if [ "$APPLE_WORKFLOW" != "true" ]; then
-            for _ in {1..10}; do
-              if [ "$(jq 'length' <<< "$runs")" -gt 0 ]; then break; fi
-              echo "Waiting briefly for the tag-triggered $WORKFLOW run to register."
-              sleep 2
-              runs="$(gh api \
-                "/repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?per_page=100" \
-                | jq --arg sha "$TAG_COMMIT" '[.workflow_runs[] | select(.head_sha == $sha)]')"
-            done
-          fi
-          successful="$(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")][0].id // empty' <<< "$runs")"
-          if [ -n "$successful" ]; then
-            echo "Reusing successful $WORKFLOW run $successful for $TAG_NAME."
-            echo "- ${{ matrix.name }}: https://github.com/$GITHUB_REPOSITORY/actions/runs/$successful" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          active="$(jq -r '[.[] | select(.status == "queued" or .status == "in_progress" or .status == "waiting" or .status == "pending")][0].id // empty' <<< "$runs")"
-          if [ -n "$active" ]; then
-            echo "Waiting for existing $WORKFLOW run $active."
-            node scripts/release/watch-release-run.ts "$GITHUB_REPOSITORY" "$active"
-            echo "- ${{ matrix.name }}: https://github.com/$GITHUB_REPOSITORY/actions/runs/$active" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          dispatched_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          if [ "$APPLE_WORKFLOW" = "true" ]; then
-            platform_args=()
-            if [ -n "$APPLE_PLATFORMS" ]; then platform_args=(-f "platforms=$APPLE_PLATFORMS"); fi
-            gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$TAG_NAME" -f "version=$VERSION" "${platform_args[@]}" -f dry_run=false
-          else
-            gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$TAG_NAME"
-          fi
-
-          run_id=""
-          for _ in {1..30}; do
-            run_id="$(gh api \
-              "/repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?per_page=20" \
-              | jq -r --arg sha "$TAG_COMMIT" --arg created "$dispatched_at" --arg apple "$APPLE_WORKFLOW" --arg title "$EXPECTED_TITLE" \
-              '[.workflow_runs[] | select(.head_sha == $sha and .created_at >= $created) | select($apple != "true" or (.event == "workflow_dispatch" and .display_title == $title))][0].id // empty')"
-            if [ -n "$run_id" ]; then break; fi
-            sleep 2
-          done
-          if [ -z "$run_id" ]; then
-            echo "Could not resolve the dispatched $WORKFLOW run." >&2
-            exit 1
-          fi
-          node scripts/release/watch-release-run.ts "$GITHUB_REPOSITORY" "$run_id"
-          echo "- ${{ matrix.name }}: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id" >> "$GITHUB_STEP_SUMMARY"
+          # name|workflow|run title. Apple's runs share one workflow, so its
+          # run is told apart by title. The native Apple app's Mac release
+          # starts from Apple Release Status once iOS is live.
+          products="SDK|sdk-release.yml|
+          CLI|cli-release.yml|
+          Extension|extension-release.yml|
+          Android|android-release.yml|
+          MCP Registry|mcp-registry-release.yml|
+          Apple|apple-release.yml|Apple iOS $VERSION (release)"
+          echo "### Release $TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
+          while IFS='|' read -r name workflow title; do
+            runs="https://github.com/$GITHUB_REPOSITORY/actions/workflows/$workflow"
+            kept="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$TAG_COMMIT&per_page=100" \
+              | jq -r --arg title "$title" '[.workflow_runs[]
+                  | select($title == "" or .display_title == $title)
+                  | select(.status != "completed" or .conclusion == "success")][0].html_url // empty')"
+            if [ -n "$kept" ]; then
+              echo "- $name: already running or done, $kept" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            if [ "$workflow" = "apple-release.yml" ]; then
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$TAG_NAME" \
+                -f "version=$VERSION" -f platforms=ios -f dry_run=false
+            else
+              gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$TAG_NAME"
+            fi
+            echo "- $name: started, $runs" >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$products"
