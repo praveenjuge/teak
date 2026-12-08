@@ -24,15 +24,15 @@ import {
   stageCompleted,
 } from "@teak/shared/processingStatus";
 import { eq } from "drizzle-orm";
-import type { FilesFinalizeImageResult } from "../../../protocol";
-import type { BackgroundContext } from "../../background/context";
-import { callCoreOp, isCoreConfigured } from "../../background/core";
-import { registerOwnedObject } from "../../background/processing/ownership";
 import {
   checkEmailAttachmentClaim,
   completeEmailAttachment,
   type EmailAttachmentClaim,
-} from "../../inbound/claims";
+} from "../../../email/claims";
+import type { FilesFinalizeImageResult } from "../../../protocol";
+import type { BackgroundContext } from "../../background/context";
+import { callCoreOp, isCoreConfigured } from "../../background/core";
+import { registerOwnedObject } from "../../background/processing/ownership";
 import { fileUploadSessions } from "../../vault/schema";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { authorizeCardSave } from "../cards/createCard";

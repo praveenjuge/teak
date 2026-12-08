@@ -1,7 +1,4 @@
-import {
-  inboundEmailDomain,
-  isSaveAddress,
-} from "@teak/shared/files/inboundEmail";
+import { inboundEmailDomain, isSaveAddress } from "@teak/shared/inboundEmail";
 import PostalMime from "postal-mime";
 import { ObjectWriteBlockedError } from "../storage/writeBlocked";
 import { type SelectedAttachment, selectAttachments } from "./attachments";

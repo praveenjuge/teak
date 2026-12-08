@@ -4,7 +4,7 @@
 // (`ctx.later`) in src/writes/tasks.ts.
 import "./exports/jobs";
 import "./imports/runs";
-import "../inbound/ingest";
+import "../../email/ingest";
 import "./onboarding";
 import "./processing/anchors";
 import "./processing/runs";

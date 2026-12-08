@@ -1,15 +1,15 @@
-import { INBOUND_EMAIL_MAX_REQUEST_BYTES } from "@teak/shared/files/inboundEmail";
 import {
+  INBOUND_EMAIL_MAX_REQUEST_BYTES,
   type InboundEmail,
   isRecord,
   parseInboundEmail,
 } from "@teak/shared/inboundEmail";
 import { drizzle } from "drizzle-orm/d1";
-import { isVaultName } from "../../protocol";
-import type { BackgroundContext } from "../background/context";
-import type { Env } from "../env";
-import * as globalSchema from "../global/schema";
-import { vaultFor } from "../vault/userVault";
+import type { BackgroundContext } from "../backend/background/context";
+import type { Env } from "../backend/env";
+import * as globalSchema from "../backend/global/schema";
+import { vaultFor } from "../backend/vault/userVault";
+import { isVaultName } from "../protocol";
 import {
   type FinalizeAttachmentArgs,
   finalizeAttachmentAnswer,

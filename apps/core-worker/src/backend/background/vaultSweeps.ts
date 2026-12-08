@@ -2,7 +2,7 @@ import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { listVaultObjects } from "../../coreBackground";
-import { pruneInboundReceipts } from "../inbound/ingest";
+import { pruneInboundReceipts } from "../../email/ingest";
 import {
   cardEmbeddings,
   cards,

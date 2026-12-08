@@ -8,21 +8,24 @@ import {
 import type { Doc } from "@teak/shared/model";
 import { normalizeIdentityEmail } from "@teak/shared/workosIds";
 import { desc, eq, lt } from "drizzle-orm";
-import type { BackgroundContext } from "../background/context";
-import { type DispatchRow, registerDispatchKind } from "../background/dispatch";
-import { inboundEmailSettings, users } from "../global/schema";
-import type { GlobalDb } from "../reads/context";
-import { documentsFrom } from "../reads/documents";
-import { inboundEmailReceipts } from "../vault/schema";
-import { createCardForUser } from "../writes/cards/createCard";
-import { errorCode, type WriteContext } from "../writes/context";
-import { insertDispatch, queueBackendEvent } from "../writes/outbox";
-import { spendLimit } from "../writes/rateLimits";
-import { finalizeForUser } from "../writes/uploads/finalize";
+import type { BackgroundContext } from "../backend/background/context";
+import {
+  type DispatchRow,
+  registerDispatchKind,
+} from "../backend/background/dispatch";
+import { inboundEmailSettings, users } from "../backend/global/schema";
+import type { GlobalDb } from "../backend/reads/context";
+import { documentsFrom } from "../backend/reads/documents";
+import { inboundEmailReceipts } from "../backend/vault/schema";
+import { createCardForUser } from "../backend/writes/cards/createCard";
+import { errorCode, type WriteContext } from "../backend/writes/context";
+import { insertDispatch, queueBackendEvent } from "../backend/writes/outbox";
+import { spendLimit } from "../backend/writes/rateLimits";
+import { finalizeForUser } from "../backend/writes/uploads/finalize";
 import {
   planPendingUpload,
   registerPendingUpload,
-} from "../writes/uploads/mint";
+} from "../backend/writes/uploads/mint";
 import {
   ATTACHMENT_CLAIM_TTL_MS,
   claimEmailAttachment,

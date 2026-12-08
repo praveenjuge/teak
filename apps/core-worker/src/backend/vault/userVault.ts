@@ -4,6 +4,8 @@ import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import migrations from "../../../migrations/vault/migrations.js";
+import type { InboundAnswer } from "../../email/ingest";
+import { type InboundCall, serveInboundInVault } from "../../email/serve";
 import type { WorkflowRpcGuard } from "../../protocol";
 import type { NewAccount } from "../auth/bootstrap";
 import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
@@ -25,8 +27,6 @@ import {
 } from "../devSeed/packs";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
-import type { InboundAnswer } from "../inbound/ingest";
-import { type InboundCall, serveInboundInVault } from "../inbound/serve";
 import type { ReadResponse } from "../reads/appApi";
 import type { VaultDb } from "../reads/context";
 import { type ReadCall, serveRead } from "../reads/serve";

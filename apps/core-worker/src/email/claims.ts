@@ -4,9 +4,12 @@ import {
   resolveSizeBucket,
 } from "@teak/shared/analytics";
 import type { Doc } from "@teak/shared/model";
-import { inboundEmailReceipts } from "../vault/schema";
-import { refuse, type WriteContext } from "../writes/context";
-import { queueBackendEvent, queueObjectDeletion } from "../writes/outbox";
+import { inboundEmailReceipts } from "../backend/vault/schema";
+import { refuse, type WriteContext } from "../backend/writes/context";
+import {
+  queueBackendEvent,
+  queueObjectDeletion,
+} from "../backend/writes/outbox";
 
 // Save by email's attachments in the vault: `inbound/attachmentClaims.ts`
 // and the claim mutations of `inbound/ingest.ts`. Each attachment on a

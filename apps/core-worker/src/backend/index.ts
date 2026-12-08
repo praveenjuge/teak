@@ -1,10 +1,10 @@
+import type { InboundAnswer } from "../email/ingest";
+import { serveInboundAttachment, serveInboundEmail } from "../email/serve";
 import { createApp } from "./app";
 import { type EdgeHandoff, handOff } from "./auth/edgeHandoff";
 import { authorizeV1, type V1Caller, type V1Refusal } from "./auth/v1Caller";
 import type { WorkosResource } from "./auth/workosConnectTokens";
 import type { Env } from "./env";
-import type { InboundAnswer } from "./inbound/ingest";
-import { serveInboundAttachment, serveInboundEmail } from "./inbound/serve";
 
 export { handleSweepBatch, runCrons } from "./background/sweeps";
 export { UserVault } from "./vault/userVault";
@@ -34,7 +34,7 @@ export const backendEdge = (env: Env, ctx: ExecutionContext) => ({
 });
 
 /**
- * Save by email (src/backend/inbound), as the email handler (src/email)
+ * Save by email's backend half (src/email/serve.ts), as the email handler (src/email/index.ts)
  * calls it: an email or a stored attachment in, an HTTP status and body out.
  */
 export const backendInbound = (env: Env) => ({

@@ -5,7 +5,7 @@ import {
 import {
   inboundEmailDomain,
   inboundSaveAddress,
-} from "@teak/shared/files/inboundEmail";
+} from "@teak/shared/inboundEmail";
 import type { Doc } from "@teak/shared/model";
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/polarPlans";

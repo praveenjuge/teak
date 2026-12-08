@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesSuccessEnvelope } from "../../protocol";
-import { backgroundContext } from "../background/context";
-import type { Env } from "../env";
-import { coreOps } from "../test/coreOps";
+import { backgroundContext } from "../backend/background/context";
+import type { Env } from "../backend/env";
+import { coreOps } from "../backend/test/coreOps";
 import {
   doc,
   type Scenario,
   scenario,
   TEAK_USER,
   userDoc,
-} from "../test/vaultScenario";
-import { documents } from "../test/writeCalls";
-import * as vault from "../vault/schema";
+} from "../backend/test/vaultScenario";
+import { documents } from "../backend/test/writeCalls";
+import * as vault from "../backend/vault/schema";
+import { filesSuccessEnvelope } from "../protocol";
 import {
   type InboundCall,
   serveInboundAttachment,
