@@ -41,9 +41,9 @@
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "@types/node": "^26.6.6",
+    "@typescript/native": "npm:typescript@7.0.2",
     "commander": "^15.0.0",
-    "teak-sdk": "workspace:*",
-    "typescript": "^6.0.3"
+    "teak-sdk": "workspace:*"
   },
   "engines": {
     "node": ">=20"

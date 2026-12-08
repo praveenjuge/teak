@@ -86,7 +86,14 @@ bun run clean            # Clear Turborepo caches
 
 ## Commit hook and CI
 
-The commit hook (`bun run pre-commit`) checks `bun.lock` against the manifests, runs Biome on the staged files, then runs `typecheck` and `lint` for the workspaces your branch changed, the repo checks in `scripts/`, and the MCP app's check that `packages/shared/mcp/appHtml.generated.ts` matches its source (`bun run --cwd packages/mcp-app build` rewrites it). It measures "changed" from where your branch left `origin/main` (`scripts/repo/turbo-affected.sh`), so a worktree whose local `main` is far behind doesn't recheck everything. Offline it uses the last fetched `origin/main`; an exported `TURBO_SCM_BASE` wins. It doesn't build anything: CI does.
+The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.sh`) checks `bun.lock` against the manifests, runs Biome on the staged files, then runs `typecheck` and `lint` for the workspaces your branch changed, the tests in `scripts/`, and the MCP app's check that `packages/shared/mcp/appHtml.generated.ts` matches its source (`bun run --cwd packages/mcp-app build` rewrites it). It measures "changed" from where your branch left `origin/main` (`scripts/repo/turbo-affected.sh`), so a worktree whose local `main` is far behind doesn't recheck everything. Offline it uses the last fetched `origin/main`; an exported `TURBO_SCM_BASE` wins. It doesn't build anything: CI does.
+
+Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
+
+- The docs typecheck (it regenerates the OpenAPI and skills pages, then runs `blume check` and `blume validate`, about 20 seconds) runs only when `apps/docs` changed. A change to `packages/shared` or the SDK that breaks the docs shows in CI's Unit Tests and docs-site jobs.
+- The `scripts/` tests are two Turbo tasks. `test` runs the scripts' own tests and lists in `scripts/turbo.json` the files outside `scripts/` they read; a test that starts reading another file adds it there (`scripts/repo/turbo-affected.test.ts` checks the imports). `test:repo` runs the repo-wide checks in `scripts/repo/` (generated copies, parity, guide paths) with the whole repo as input.
+
+Workspaces typecheck with TypeScript 7, the native compiler: the catalog's `@typescript/native` alias gives `tsc`. TypeScript 7 has no JavaScript API yet, so `typescript` points at `@typescript/typescript6` for the tools that import it (the SDK's declaration build, Blume, typescript-eslint). Raycast keeps plain TypeScript 6, since it also builds outside the monorepo.
 
 Each test in `scripts/` has Bun's 5-second limit, and the hook runs them while other work loads the machine, so keep them well under a second: fake a CLI with a small `sh` script rather than a `bun` one, and do several git steps in one shell. A check that needs real seconds (building and installing a package, say) runs only in CI: wrap it in `test.skipIf(!process.env.CI)`, as `scripts/repo/sdk-package.test.ts` does.
 

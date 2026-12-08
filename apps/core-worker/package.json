@@ -38,6 +38,7 @@
   "devDependencies": {
     "@types/probe-image-size": "^7.2.5",
     "@types/turndown": "^5.0.6",
+    "@typescript/native": "catalog:",
     "drizzle-kit": "0.31.11",
     "probe-image-size": "7.4.0",
     "standardwebhooks": "^1.0.0",

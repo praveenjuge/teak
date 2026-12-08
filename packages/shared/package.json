@@ -20,6 +20,6 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "typescript": "catalog:"
+    "@typescript/native": "catalog:"
   }
 }

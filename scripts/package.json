@@ -6,7 +6,8 @@
     "./*": "./*.ts"
   },
   "scripts": {
-    "test": "bun --no-env-file test ./ ../apps/apple/tests ../apps/android/tests",
+    "test": "bun --no-env-file test ./ ../apps/apple/tests ../apps/android/tests --path-ignore-patterns='repo/**'",
+    "test:repo": "bun --no-env-file test ./repo",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -24,7 +25,7 @@
   "devDependencies": {
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
-    "openapi-typescript": "7.13.0",
-    "typescript": "catalog:"
+    "@typescript/native": "catalog:",
+    "openapi-typescript": "7.13.0"
   }
 }

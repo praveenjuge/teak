@@ -64,3 +64,39 @@ test("the scripts typecheck reruns when an app file it imports changes", async (
   }
   expect(uncovered).toEqual([]);
 });
+
+const OUTSIDE_IMPORT =
+  /(?:from |import\()"((?:\.\.\/)+(?:apps|packages)\/[^"]+)"/g;
+
+// The scripts unit tests (everything but repo/, which test:repo runs with the
+// whole repo as input) list the files outside scripts/ they read as inputs, so
+// a commit elsewhere replays them from the cache. An import of another
+// workspace's source that the inputs miss would replay a stale pass.
+test("the scripts unit tests rerun when a file they import changes", async () => {
+  const turbo = (await readJsonc(join(SCRIPTS, "turbo.json"))) as {
+    tasks: { test: { inputs: string[] } };
+  };
+  const inputs = turbo.tasks.test.inputs
+    .filter((input) => input.startsWith("$TURBO_ROOT$/"))
+    .map((input) => new Bun.Glob(input.slice("$TURBO_ROOT$/".length)));
+  const uncovered: string[] = [];
+  for await (const file of new Bun.Glob("**/*.ts").scan(SCRIPTS)) {
+    if (file.includes("node_modules/") || file.startsWith("repo/")) {
+      continue;
+    }
+    const source = await Bun.file(join(SCRIPTS, file)).text();
+    for (const line of source.split("\n")) {
+      if (line.trimStart().startsWith("import type")) {
+        continue;
+      }
+      for (const [, specifier] of line.matchAll(OUTSIDE_IMPORT)) {
+        const target = relative(ROOT, join(SCRIPTS, dirname(file), specifier));
+        const candidates = [target, `${target}.ts`, `${target}.tsx`];
+        if (!inputs.some((glob) => candidates.some((c) => glob.match(c)))) {
+          uncovered.push(`${file} → ${target}`);
+        }
+      }
+    }
+  }
+  expect(uncovered).toEqual([]);
+});
