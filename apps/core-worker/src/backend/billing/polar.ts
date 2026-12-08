@@ -1,10 +1,4 @@
-import { Polar } from "@polar-sh/sdk";
-import type { Product } from "@polar-sh/sdk/models/components/product.js";
-import type { Subscription } from "@polar-sh/sdk/models/components/subscription.js";
-import {
-  validateEvent,
-  WebhookVerificationError,
-} from "@polar-sh/sdk/webhooks.js";
+import { createPolar, type models, webhooks } from "@polar-sh/sdk/2026-10";
 import { decodeRow, encodeDocument, type Row } from "../documents/codec";
 import { globalStore } from "../documents/store";
 import { codecFor, documentTable } from "../documents/tables";
@@ -13,8 +7,12 @@ import { codecFor, documentTable } from "../documents/tables";
 // mirrors Polar's subscriptions and products into D1 `billing_subscriptions`
 // and `billing_products` for the plan reads (src/reads/account/profile.ts).
 
-/** Polar calls a request may wait on (`POLAR_TIMEOUT_MS`). */
-const POLAR_TIMEOUT_MS = 15_000;
+/** Seconds a Polar call may wait. */
+const POLAR_TIMEOUT_SECONDS = 15;
+
+type Polar = ReturnType<typeof createPolar>;
+type Product = models.Product;
+type Subscription = models.Subscription;
 
 export interface PolarEnv {
   POLAR_ACCESS_TOKEN?: string;
@@ -25,10 +23,13 @@ export interface PolarEnv {
 /** `polarApi`: the Polar API, or null without an access token. */
 export const polarApi = (env: PolarEnv): Polar | null =>
   env.POLAR_ACCESS_TOKEN
-    ? new Polar({
+    ? createPolar({
         accessToken: env.POLAR_ACCESS_TOKEN,
-        server: env.POLAR_SERVER === "production" ? "production" : "sandbox",
-        timeoutMs: POLAR_TIMEOUT_MS,
+        environment:
+          env.POLAR_SERVER === "production" ? "production" : "sandbox",
+        timeout: POLAR_TIMEOUT_SECONDS,
+        // Teak sends no usage events, so no in-memory event queue.
+        eventQueue: null,
       })
     : null;
 
@@ -41,36 +42,39 @@ export const requirePolarApi = (env: PolarEnv): Polar => {
   return client;
 };
 
-const iso = (date: Date | null | undefined) => date?.toISOString() ?? null;
+// Polar's API is snake_case with date-times as strings; the D1 mirror keeps
+// the camelCase fields and `toISOString` dates the 0.x SDK stored.
+const iso = (date: string | null | undefined) =>
+  date ? new Date(date).toISOString() : null;
 
 /** The component's `convertToDatabaseSubscription`. */
 export const subscriptionRow = (subscription: Subscription) => ({
   id: subscription.id,
-  customerId: subscription.customerId,
-  createdAt: subscription.createdAt.toISOString(),
-  modifiedAt: iso(subscription.modifiedAt),
-  productId: subscription.productId,
-  checkoutId: subscription.checkoutId,
+  customerId: subscription.customer_id,
+  createdAt: iso(subscription.created_at),
+  modifiedAt: iso(subscription.modified_at),
+  productId: subscription.product_id,
+  checkoutId: subscription.checkout_id,
   amount: subscription.amount,
   currency: subscription.currency,
-  recurringInterval: subscription.recurringInterval,
+  recurringInterval: subscription.recurring_interval,
   status: subscription.status,
-  currentPeriodStart: subscription.currentPeriodStart.toISOString(),
-  currentPeriodEnd: iso(subscription.currentPeriodEnd),
-  cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-  customerCancellationReason: subscription.customerCancellationReason,
-  customerCancellationComment: subscription.customerCancellationComment,
-  startedAt: iso(subscription.startedAt),
-  endedAt: iso(subscription.endedAt),
+  currentPeriodStart: iso(subscription.current_period_start),
+  currentPeriodEnd: iso(subscription.current_period_end),
+  cancelAtPeriodEnd: subscription.cancel_at_period_end,
+  customerCancellationReason: subscription.customer_cancellation_reason,
+  customerCancellationComment: subscription.customer_cancellation_comment,
+  startedAt: iso(subscription.started_at),
+  endedAt: iso(subscription.ended_at),
   metadata: subscription.metadata,
-  discountId: subscription.discountId,
-  canceledAt: iso(subscription.canceledAt),
-  endsAt: iso(subscription.endsAt),
-  recurringIntervalCount: subscription.recurringIntervalCount,
-  trialStart: iso(subscription.trialStart),
-  trialEnd: iso(subscription.trialEnd),
+  discountId: subscription.discount_id,
+  canceledAt: iso(subscription.canceled_at),
+  endsAt: iso(subscription.ends_at),
+  recurringIntervalCount: subscription.recurring_interval_count,
+  trialStart: iso(subscription.trial_start),
+  trialEnd: iso(subscription.trial_end),
   seats: subscription.seats ?? null,
-  customFieldData: subscription.customFieldData,
+  customFieldData: subscription.custom_field_data,
 });
 
 type ProductPrice = Product["prices"][number];
@@ -79,47 +83,47 @@ type ProductPrice = Product["prices"][number];
 const priceRow = (product: Product, price: ProductPrice) => {
   const base = {
     id: price.id,
-    productId: price.productId,
-    amountType: price.amountType,
-    isArchived: price.isArchived,
-    createdAt: price.createdAt.toISOString(),
-    modifiedAt: iso(price.modifiedAt),
-    recurringInterval: product.recurringInterval,
-    type: product.isRecurring ? "recurring" : "one_time",
+    productId: price.product_id,
+    amountType: price.amount_type,
+    isArchived: price.is_archived,
+    createdAt: iso(price.created_at),
+    modifiedAt: iso(price.modified_at),
+    recurringInterval: product.recurring_interval,
+    type: product.is_recurring ? "recurring" : "one_time",
     source: price.source,
   };
-  switch (price.amountType) {
+  switch (price.amount_type) {
     case "fixed":
       return {
         ...base,
-        priceAmount: price.priceAmount,
-        priceCurrency: price.priceCurrency,
+        priceAmount: price.price_amount,
+        priceCurrency: price.price_currency,
       };
     case "custom":
       return {
         ...base,
-        priceCurrency: price.priceCurrency,
-        minimumAmount: price.minimumAmount,
-        maximumAmount: price.maximumAmount,
-        presetAmount: price.presetAmount,
+        priceCurrency: price.price_currency,
+        minimumAmount: price.minimum_amount,
+        maximumAmount: price.maximum_amount,
+        presetAmount: price.preset_amount,
       };
     case "seat_based":
       return {
         ...base,
-        priceCurrency: price.priceCurrency,
-        seatTiers: price.seatTiers?.tiers.map((tier) => ({
-          minSeats: tier.minSeats,
-          maxSeats: tier.maxSeats ?? null,
-          pricePerSeat: tier.pricePerSeat,
+        priceCurrency: price.price_currency,
+        seatTiers: price.seat_tiers?.tiers.map((tier) => ({
+          minSeats: tier.min_seats,
+          maxSeats: tier.max_seats ?? null,
+          pricePerSeat: tier.price_per_seat,
         })),
       };
     case "metered_unit":
       return {
         ...base,
-        priceCurrency: price.priceCurrency,
-        unitAmount: price.unitAmount,
-        capAmount: price.capAmount,
-        meterId: price.meterId,
+        priceCurrency: price.price_currency,
+        unitAmount: price.unit_amount,
+        capAmount: price.cap_amount,
+        meterId: price.meter_id,
         meter: price.meter,
       };
     default:
@@ -130,46 +134,46 @@ const priceRow = (product: Product, price: ProductPrice) => {
 /** The component's `convertToDatabaseProduct`. */
 export const productRow = (product: Product) => ({
   id: product.id,
-  organizationId: product.organizationId,
+  organizationId: product.organization_id,
   name: product.name,
   description: product.description,
-  isRecurring: product.isRecurring,
-  isArchived: product.isArchived,
-  createdAt: product.createdAt.toISOString(),
-  modifiedAt: iso(product.modifiedAt),
-  recurringInterval: product.recurringInterval,
+  isRecurring: product.is_recurring,
+  isArchived: product.is_archived,
+  createdAt: iso(product.created_at),
+  modifiedAt: iso(product.modified_at),
+  recurringInterval: product.recurring_interval,
   metadata: product.metadata,
-  trialInterval: product.trialInterval,
-  trialIntervalCount: product.trialIntervalCount,
-  recurringIntervalCount: product.recurringIntervalCount,
+  trialInterval: product.trial_interval,
+  trialIntervalCount: product.trial_interval_count,
+  recurringIntervalCount: product.recurring_interval_count,
   prices: product.prices.map((price) => priceRow(product, price)),
   medias: product.medias.map((media) => ({
     id: media.id,
-    organizationId: media.organizationId,
+    organizationId: media.organization_id,
     name: media.name,
     path: media.path,
-    mimeType: media.mimeType,
+    mimeType: media.mime_type,
     size: media.size,
-    storageVersion: media.storageVersion,
-    checksumEtag: media.checksumEtag,
-    checksumSha256Base64: media.checksumSha256Base64,
-    checksumSha256Hex: media.checksumSha256Hex,
-    createdAt: media.createdAt.toISOString(),
-    lastModifiedAt: iso(media.lastModifiedAt),
+    storageVersion: media.storage_version,
+    checksumEtag: media.checksum_etag,
+    checksumSha256Base64: media.checksum_sha256_base64,
+    checksumSha256Hex: media.checksum_sha256_hex,
+    createdAt: iso(media.created_at),
+    lastModifiedAt: iso(media.last_modified_at),
     version: media.version,
-    isUploaded: media.isUploaded,
-    sizeReadable: media.sizeReadable,
-    publicUrl: media.publicUrl,
+    isUploaded: media.is_uploaded,
+    sizeReadable: media.size_readable,
+    publicUrl: media.public_url,
   })),
   benefits: product.benefits?.map((benefit) => ({
     id: benefit.id,
-    createdAt: benefit.createdAt.toISOString(),
-    modifiedAt: iso(benefit.modifiedAt),
+    createdAt: iso(benefit.created_at),
+    modifiedAt: iso(benefit.modified_at),
     type: benefit.type,
     description: benefit.description,
     selectable: benefit.selectable,
     deletable: benefit.deletable,
-    organizationId: benefit.organizationId,
+    organizationId: benefit.organization_id,
     metadata: benefit.metadata,
     properties: benefit.properties,
   })),
@@ -231,13 +235,13 @@ export interface PolarAccountEvent {
  * metadata, else its external ID.
  */
 const customerOwnerId = (customer: {
-  externalId?: string | null;
+  external_id?: string | null;
   metadata: Record<string, unknown>;
 }): string | undefined => {
   const fromMetadata = customer.metadata.userId;
   return typeof fromMetadata === "string"
     ? fromMetadata
-    : (customer.externalId ?? undefined);
+    : (customer.external_id ?? undefined);
 };
 
 /**
@@ -255,17 +259,23 @@ export const handlePolarWebhook = async (
     return new Response("Not found", { status: 404 });
   }
   const body = await request.text();
-  let event: ReturnType<typeof validateEvent>;
+  let event: Awaited<ReturnType<typeof webhooks.validateEvent>>;
   try {
-    event = validateEvent(
+    event = await webhooks.validateEvent(
       body,
       Object.fromEntries(request.headers.entries()),
       env.POLAR_WEBHOOK_SECRET
     );
   } catch (error) {
-    if (error instanceof WebhookVerificationError) {
+    if (error instanceof webhooks.PolarWebhookVerificationError) {
       console.error("[polar] webhook verification failed", error.message);
       return new Response("Forbidden", { status: 403 });
+    }
+    if (error instanceof webhooks.PolarWebhookUnknownTypeError) {
+      // Signed, but newer than this SDK's API version: acknowledge it so
+      // Polar doesn't retry, as for any event Teak doesn't mirror.
+      console.warn("[polar] unknown webhook type", error.eventType);
+      return new Response("Accepted", { status: 202 });
     }
     throw error;
   }

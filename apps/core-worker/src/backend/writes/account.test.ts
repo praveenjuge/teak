@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { POLAR_PLAN_IDS } from "@teak/shared/polarPlans";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { validateKey } from "../global/apiKeys";
@@ -51,6 +52,45 @@ const fakeWorkos = (
 };
 
 const outbox = () => documents(world, vault.workflowDispatches);
+
+/** A call the Core Worker made to Polar's API. */
+interface PolarCall {
+  body: unknown;
+  method: string;
+  path: string;
+  version: string | null;
+}
+
+/** Polar's sandbox API, answering each path with `answers[path]`. */
+const fakePolar = (answers: Record<string, () => Response>) => {
+  const calls: PolarCall[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    expect(url.origin).toBe("https://sandbox-api.polar.sh");
+    const text = await request.text();
+    calls.push({
+      method: request.method,
+      path: `${url.pathname}${url.search}`,
+      version: request.headers.get("polar-version"),
+      body: text ? JSON.parse(text) : null,
+    });
+    const answer = answers[`${request.method} ${url.pathname}`];
+    return answer ? answer() : new Response("{}", { status: 500 });
+  }) as typeof fetch;
+  return calls;
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+
+const polarEnv = {
+  POLAR_ACCESS_TOKEN: "polar_oat_test",
+  POLAR_SERVER: "sandbox",
+};
 
 describe("API keys", () => {
   test("mint a key whose hash D1 checks, list it masked, and revoke it", async () => {
@@ -198,6 +238,143 @@ describe("Signed-in devices", () => {
   });
 });
 
+describe("Billing", () => {
+  const PRO = POLAR_PLAN_IDS.development.monthly;
+
+  test("a checkout link makes the Polar customer once, then a checkout for it", async () => {
+    const calls = fakePolar({
+      "POST /v1/customers/": () => json({ id: "cus_new" }, 201),
+      "POST /v1/checkouts/": () =>
+        json({ url: "https://sandbox.polar.sh/checkout/polar_c_1" }, 201),
+    });
+    const first = await writeApp(
+      world,
+      "billing:createCheckoutLink",
+      { productId: PRO },
+      { env: polarEnv }
+    );
+    expect(first.status).toBe(200);
+    expect(first.body).toBe("https://sandbox.polar.sh/checkout/polar_c_1");
+    const [customer, checkout] = calls;
+    expect(calls).toHaveLength(2);
+    expect(customer).toMatchObject({
+      method: "POST",
+      path: "/v1/customers/",
+      version: "2026-10",
+      body: {
+        email: expect.any(String),
+        metadata: { userId: TEAK_USER },
+      },
+    });
+    expect(checkout).toEqual({
+      method: "POST",
+      path: "/v1/checkouts/",
+      version: "2026-10",
+      body: {
+        products: [PRO],
+        allow_discount_codes: true,
+        customer_id: "cus_new",
+        success_url: "https://app.teakvault.com/settings/plan?checkout=success",
+        return_url: "https://app.teakvault.com/settings/plan",
+      },
+    });
+    expect(await global().select().from(globalSchema.billingCustomers)).toEqual(
+      [{ id: "cus_new", userId: TEAK_USER, metadata: null }]
+    );
+
+    // The second checkout reuses the stored customer.
+    await writeApp(
+      world,
+      "billing:createCheckoutLink",
+      { productId: PRO },
+      { env: polarEnv }
+    );
+    expect(calls.slice(2).map((call) => call.path)).toEqual(["/v1/checkouts/"]);
+  });
+
+  test("a checkout Polar refuses fails, and is reported", async () => {
+    fakePolar({
+      "POST /v1/customers/": () => json({ id: "cus_new" }, 201),
+      "POST /v1/checkouts/": () =>
+        json({ detail: [{ msg: "bad", type: "value_error" }] }, 422),
+    });
+    const refused = await writeApp(
+      world,
+      "billing:createCheckoutLink",
+      { productId: PRO },
+      { env: polarEnv }
+    );
+    expect(refused.status).toBe(500);
+    expect(JSON.stringify(outbox())).toContain("checkout_failed");
+  });
+
+  test("the billing portal opens a customer session for the subscription's customer", async () => {
+    await world.put("polar:customers", [
+      { id: "cus_1", userId: TEAK_USER, metadata: {} },
+    ]);
+    await world.put("polar:subscriptions", [
+      {
+        id: "sub_1",
+        customerId: "cus_1",
+        createdAt: "2026-12-01T00:00:00.000Z",
+        modifiedAt: null,
+        amount: 500,
+        currency: "usd",
+        recurringInterval: "month",
+        status: "active",
+        currentPeriodStart: "2026-12-01T00:00:00.000Z",
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        startedAt: null,
+        endedAt: null,
+        productId: PRO,
+        checkoutId: null,
+        metadata: {},
+      },
+    ]);
+    await world.put("polar:products", [
+      {
+        id: PRO,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        modifiedAt: null,
+        description: null,
+        name: "Pro",
+        isRecurring: true,
+        isArchived: false,
+        organizationId: "org_1",
+        prices: [],
+        medias: [],
+      },
+    ]);
+    const calls = fakePolar({
+      "POST /v1/customer-sessions/": () =>
+        json(
+          { customer_portal_url: "https://sandbox.polar.sh/portal/s_1" },
+          201
+        ),
+    });
+    const portal = await writeApp(
+      world,
+      "billing:createCustomerPortal",
+      {},
+      { env: polarEnv }
+    );
+    expect(portal.status).toBe(200);
+    expect(portal.body).toBe("https://sandbox.polar.sh/portal/s_1");
+    expect(calls).toEqual([
+      {
+        method: "POST",
+        path: "/v1/customer-sessions/",
+        version: "2026-10",
+        body: {
+          customer_id: "cus_1",
+          return_url: "https://app.teakvault.com/settings/plan",
+        },
+      },
+    ]);
+  });
+});
+
 describe("Account deletion", () => {
   let backups: ReturnType<typeof fakeBucket>;
   beforeEach(() => {
@@ -294,6 +471,39 @@ describe("Account deletion", () => {
     expect(
       outbox().find((row) => row.kind === "purgeUserVectors")?.params
     ).toEqual({ ids: ["k_embedded"], shard: 0 });
+  });
+
+  test("anonymizes the owner's Polar customer, and takes a gone one as done", async () => {
+    await world.put("polar:customers", [
+      { id: "cus_1", userId: TEAK_USER, metadata: {} },
+    ]);
+    await writeApp(world, "accountDeletion:deleteMyAccount");
+    let polarStatus = 404;
+    const calls = fakeWorkos((request) =>
+      new URL(request.url).host === "sandbox-api.polar.sh"
+        ? new Response(polarStatus === 204 ? null : "{}", {
+            status: polarStatus,
+          })
+        : new Response(null, { status: 202 })
+    );
+    const env = { ...deps().env, ...polarEnv };
+    expect(await continueAccountDeletion({ ...deps(), env })).toBeNull();
+    expect(calls).toContain("DELETE /v1/customers/cus_1");
+
+    // A Polar outage is retried, not skipped.
+    const other = await scenario();
+    world = other;
+    await world.put("users", [userDoc()]);
+    await world.put("polar:customers", [
+      { id: "cus_2", userId: TEAK_USER, metadata: {} },
+    ]);
+    await writeApp(world, "accountDeletion:deleteMyAccount");
+    polarStatus = 500;
+    const retryAt = await continueAccountDeletion({
+      ...deps(),
+      env: { ...deps().env, ...polarEnv },
+    });
+    expect(retryAt).toBeGreaterThan(Date.now());
   });
 
   test("a failed stage is recorded and retried later, where it stopped", async () => {

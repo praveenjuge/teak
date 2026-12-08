@@ -239,8 +239,7 @@ const accessAndBilling = async (deps: DeletionDeps) => {
     .limit(1);
   if (customer) {
     try {
-      await requirePolarApi(deps.env).customers.delete({
-        id: customer.id,
+      await requirePolarApi(deps.env).customers.delete(customer.id, {
         anonymize: true,
       });
     } catch (error) {

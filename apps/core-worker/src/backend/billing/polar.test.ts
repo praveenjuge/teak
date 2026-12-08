@@ -215,6 +215,39 @@ describe("POST /polar/events", () => {
     expect(await readCardEntitlement(ctx, TEAK_USER)).toBe(true);
   });
 
+  test("keeps Polar's microsecond times in the stored ISO form", async () => {
+    await deliver({
+      type: "subscription.updated",
+      timestamp: "2026-12-04T09:30:15.123456Z",
+      data: subscription("2026-12-04T09:30:15.123456Z"),
+    });
+    const [row] = await subscriptions();
+    expect(row?.modifiedAt).toBe("2026-12-04T09:30:15.123Z");
+  });
+
+  test("acknowledges a signed event type it doesn't know", async () => {
+    const answer = await deliver({
+      type: "subscription.reticulated",
+      timestamp: "2026-12-02T00:00:00Z",
+      data: {},
+    });
+    expect(answer.status).toBe(202);
+    expect(await subscriptions()).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  test("reports a revoked subscription as the end of Pro", async () => {
+    const answer = await deliver({
+      type: "subscription.revoked",
+      timestamp: "2026-12-05T00:00:00Z",
+      data: subscription("2026-12-05T00:00:00Z", "canceled"),
+    });
+    expect(answer.status).toBe(202);
+    expect(events).toEqual([
+      { event: "subscription_ended", plan: "free", teakUserId: TEAK_USER },
+    ]);
+  });
+
   test("refuses a signature it can't verify", async () => {
     const forged = await deliver(
       {

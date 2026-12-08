@@ -50,8 +50,12 @@ const customerIdentity = (
 };
 
 /** Settings › Plan in the web app, for Polar's back links. */
-const planReturnUrls = (ctx: AccountContext) =>
-  billingReturnUrls(appBaseUrl(ctx.env, ctx.requestUrl));
+const planReturnUrls = (ctx: AccountContext) => {
+  const { returnUrl, successUrl } = billingReturnUrls(
+    appBaseUrl(ctx.env, ctx.requestUrl)
+  );
+  return { return_url: returnUrl, success_url: successUrl };
+};
 
 const assertBillingEnabled = (ctx: AccountContext) => {
   if (billingDisabled(ctx)) {
@@ -107,7 +111,7 @@ const ensurePolarCustomer = async (
     throw new Error("Customer not stored");
   }
   if (stored.id !== created.id) {
-    await polar.customers.delete({ id: created.id }).catch((error: unknown) => {
+    await polar.customers.delete(created.id).catch((error: unknown) => {
       console.error("[billing] duplicate customer not deleted", {
         error: error instanceof Error ? error.message : String(error),
       });
@@ -131,8 +135,8 @@ export const BILLING_WRITES: AccountWrites = {
         const customerId = await ensurePolarCustomer(ctx, user);
         const checkout = await requirePolarApi(ctx.env).checkouts.create({
           products: [productId],
-          allowDiscountCodes: true,
-          customerId,
+          allow_discount_codes: true,
+          customer_id: customerId,
           ...planReturnUrls(ctx),
         });
         return checkout.url;
@@ -163,13 +167,13 @@ export const BILLING_WRITES: AccountWrites = {
           throw appError("No active subscription found");
         }
         const session = await requirePolarApi(ctx.env).customerSessions.create({
-          customerId: subscription.customerId,
-          returnUrl: planReturnUrls(ctx).returnUrl,
+          customer_id: subscription.customerId,
+          return_url: planReturnUrls(ctx).return_url,
         });
         await ctx.vault((w) =>
           queueBackendEvent(w, "billing_portal_opened", user.teakUserId, {})
         );
-        return session.customerPortalUrl;
+        return session.customer_portal_url;
       } catch (error) {
         console.error("[billing] portal failed", {
           error: error instanceof Error ? error.message : String(error),
