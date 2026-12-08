@@ -3,6 +3,7 @@
   "globalEnv": ["NODE_ENV"],
   "globalPassThroughEnv": ["CI", "GITHUB_ACTIONS"],
   "ui": "tui",
+  "agentGuidance": false,
   "futureFlags": {
     "affectedUsingTaskInputs": true
   },

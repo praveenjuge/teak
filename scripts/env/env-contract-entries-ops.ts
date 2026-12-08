@@ -456,7 +456,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     providers: ["github-secrets"],
     required: true,
     requiredIn: ["production"],
-    note: "The Android upload keystore (teak-upload.jks), base64-encoded; Android Release signs the Play bundle with it (apps/android/release.md).",
+    note: "The Android upload keystore (teak-upload.jks), base64-encoded; Android Release signs the Play bundle with it (.agents/runbooks/releases.md).",
   }),
   spec("ANDROID_UPLOAD_KEYSTORE_PASSWORD", {
     owners: ["teak-release"],
@@ -478,7 +478,7 @@ export const OPS_ENTRIES: EnvVarSpec[] = [
     providers: ["github-secrets"],
     required: true,
     requiredIn: ["production"],
-    note: "JSON key of the teak-play-publisher service account; Android Release publishes to Google Play with it (apps/android/release.md).",
+    note: "JSON key of the teak-play-publisher service account; Android Release publishes to Google Play with it (.agents/runbooks/releases.md).",
   }),
   spec("RELEASE_NOTES", {
     owners: ["teak-release"],

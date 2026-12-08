@@ -5,7 +5,7 @@ description: 'Release every Teak product from one prompt: the version change, th
 
 # Release Teak
 
-Merging one version change lets `Version Tag` run the Apple, extension, CLI, SDK, Android and MCP Registry workflows; the Raycast Store PR is done by hand. Each product's runbook stays the source (`.agents/runbooks/releases.md` first, then `apps/apple/release.md`, `apps/android/release.md`, `apps/extension/release.md`); this skill gives the order and lessons.
+Merging one version change lets `Version Tag` run the Apple, extension, CLI, SDK, Android and MCP Registry workflows; the Raycast Store PR is done by hand. `.agents/runbooks/releases.md` stays the source for each product; this skill gives the order and lessons.
 
 Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no required checks, so it merges at once); wait for green, then `gh pr merge <n> --squash`.
 

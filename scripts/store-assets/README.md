@@ -32,7 +32,7 @@ One pipeline makes every store's images: the meadow wallpaper, a two-line headli
 5. **Render.** `bun scripts/store-assets/render.ts [apple-iphone apple-ipad apple-mac android raycast extension]` (`asc screenshots frame` for iPhone and iPad, a Pixel frame for Android, `asc screenshots validate` on Apple sets). Look at every image.
 6. **Publish, only after approval.**
    - Apple: each release uploads the committed sets (`apps/apple/store/screenshots/README.md`). By hand: `bash scripts/store-assets/publish-apple.sh apple-<iphone|ipad|mac> <version-id>` with the editable version from `asc versions list --app 6756574989`.
-   - Play: each Android release publishes changed images (`apps/android/release.md`).
+   - Play: each Android release publishes changed images ("Android" in `.agents/runbooks/releases.md`).
    - Raycast: ships with the next store release.
    - Extension: upload by hand to the Chrome Web Store (screenshots, promo tiles) and AMO (screenshots).
 

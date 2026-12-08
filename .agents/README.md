@@ -15,7 +15,7 @@ the public docs.
 
 | File | Read it when you |
 | --- | --- |
-| `runbooks/releases.md` | prepare any release, or release the CLI or SDK |
+| `runbooks/releases.md` | release any product (shared preparation, Apple, Android, extension, CLI, SDK, MCP Registry) |
 | `runbooks/self-driving.md` | run the daily production check or the weekly guide audit |
 | `runbooks/claude-directory.md` | update Teak's connector or plugin in Claude's directory |
 | `runbooks/vault-backups.md` | check the nightly vault backups, or restore an account's vault |
@@ -40,8 +40,8 @@ Teak's own, edited here:
   not `scripts/setup/doctor.ts`.
 - `teak-core-worker` (`apps/core-worker`): rules and proof steps for that
   workspace.
-- `teak-release`: releasing every product from one prompt; the runbooks stay
-  the source for each product.
+- `teak-release`: releasing every product from one prompt;
+  `runbooks/releases.md` stays the source for each product.
 
 Upstream, pinned to a commit in `skills-lock.json` and gitignored:
 `scripts/setup/agent-skills.ts` installs them (`bun run setup`,

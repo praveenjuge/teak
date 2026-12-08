@@ -108,4 +108,4 @@ No. Cards are stored until the person deletes them.
 
 ## Store listing assets
 
-`store.config.json` and `listing/en-US/graphics/` (`icon.png` 512 × 512, `feature_graphic.png` 1024 × 500, five 1080 × 1920 `phone-screenshots/`) are published by each release (`../release.md`); images come from `scripts/store-assets/README.md`. Tablet screenshots (7-inch and 10-inch) are still to come.
+`store.config.json` and `listing/en-US/graphics/` (`icon.png` 512 × 512, `feature_graphic.png` 1024 × 500, five 1080 × 1920 `phone-screenshots/`) are published by each release ("Android" in `.agents/runbooks/releases.md`); images come from `scripts/store-assets/README.md`. Tablet screenshots (7-inch and 10-inch) are still to come.

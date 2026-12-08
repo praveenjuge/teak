@@ -374,7 +374,7 @@ jobs:
             local bundle_id
             bundle_id="$(jq -r --arg identifier "$identifier" --arg platform "$PLATFORM" '.data[] | select(.attributes.identifier == $identifier and (.attributes.platform == $platform or .attributes.platform == "UNIVERSAL")) | .id' "$RUNNER_TEMP/apple-bundle-ids.json" | head -1)"
             if [ -z "$bundle_id" ]; then
-              echo "Missing exact $LABEL bundle ID: $identifier. Register it once (see apps/apple/release.md)." >&2
+              echo "Missing exact $LABEL bundle ID: $identifier. Register it once (see "Apple one-time setup" in .agents/runbooks/releases.md)." >&2
               exit 1
             fi
             profile_name="Teak Apple $LABEL $label ${CERTIFICATE_ID: -8}"
@@ -399,7 +399,7 @@ jobs:
               exit 1
             fi
             if ! /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.security.application-groups' "$plist" | grep -Fxq "    $APP_GROUP"; then
-              echo "The $identifier profile doesn't include $APP_GROUP. Assign the App Group to that identifier once (see apps/apple/release.md)." >&2
+              echo "The $identifier profile doesn't include $APP_GROUP. Assign the App Group to that identifier once (see "Apple one-time setup" in .agents/runbooks/releases.md)." >&2
               exit 1
             fi
             cp "$profile_path" "$profile_dir/$profile_uuid.$profile_ext"

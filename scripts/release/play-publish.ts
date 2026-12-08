@@ -721,7 +721,7 @@ async function main() {
     const keyJson = process.env.PLAY_SERVICE_ACCOUNT_JSON;
     if (!keyJson) {
       throw new Error(
-        'PLAY_SERVICE_ACCOUNT_JSON is missing. See "One-time setup" in apps/android/release.md.'
+        'PLAY_SERVICE_ACCOUNT_JSON is missing. See "Android one-time setup" in .agents/runbooks/releases.md.'
       );
     }
     const serviceAccount = parseServiceAccount(keyJson);

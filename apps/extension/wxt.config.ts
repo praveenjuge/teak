@@ -87,7 +87,7 @@ export default defineConfig({
   }),
   // AMO rebuilds the Firefox add-on from this archive, so it holds the
   // workspace packages the bundle imports and every workspace manifest the
-  // lockfile names. `release.md` has the build steps for reviewers.
+  // lockfile names. "AMO reviewer notes" in `.agents/runbooks/releases.md` has the build steps.
   zip: {
     sourcesRoot: "../..",
     includeSources: [

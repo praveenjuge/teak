@@ -3,7 +3,7 @@ run-name: Android ${{ inputs.version || github.ref_name }}${{ github.ref_type !=
 
 # Each version tag builds the signed bundle once, then submits it to Google
 # Play: the internal and production tracks at full rollout, with the listing
-# from apps/android/store/store.config.json. See apps/android/release.md.
+# from apps/android/store/store.config.json. See "Android" in .agents/runbooks/releases.md.
 on:
   push:
     tags:
@@ -37,7 +37,7 @@ permissions:
 env:
   POSTHOG_CLI_VERSION: "0.18.10"
   POSTHOG_CLI_HOST: https://us.posthog.com
-  # The upload certificate in apps/android/release.md; Play rejects any other.
+  # The upload certificate in "Android one-time setup" in .agents/runbooks/releases.md; Play rejects any other.
   UPLOAD_CERT_SHA256: "5C:3E:DD:C4:BE:80:5D:6F:F6:CC:7E:38:A2:92:6A:AD:9E:55:86:10:A3:5E:18:ED:F6:A3:B8:47:93:1D:1C:11"
 
 jobs:
@@ -147,7 +147,7 @@ jobs:
             if [ -z "${!name}" ]; then missing+=("$name"); fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "Missing secrets: ${missing[*]}. See \"One-time setup\" in apps/android/release.md." >&2
+            echo "Missing secrets: ${missing[*]}. See \"Android one-time setup\" in .agents/runbooks/releases.md." >&2
             exit 1
           fi
 
@@ -302,7 +302,7 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            echo "Missing secret PLAY_SERVICE_ACCOUNT_JSON. See \"One-time setup\" in apps/android/release.md." | tee "$RUNNER_TEMP/play-error.txt" >&2
+            echo "Missing secret PLAY_SERVICE_ACCOUNT_JSON. See \"Android one-time setup\" in .agents/runbooks/releases.md." | tee "$RUNNER_TEMP/play-error.txt" >&2
             exit 1
           fi
 
