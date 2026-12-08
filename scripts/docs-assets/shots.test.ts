@@ -21,6 +21,8 @@ const blogShots = SHOTS.filter((shot) => shot.out === BLOG_IMAGES);
 const pages = readdirSync(docsDir, { recursive: true, encoding: "utf8" })
   .filter((file) => file.endsWith(".mdx"))
   .map((file) => file.split(path.sep).join("/"))
+  // Blume never routes a file or folder whose name starts with `_`.
+  .filter((file) => !file.split("/").some((part) => part.startsWith("_")))
   .sort();
 
 const imagesOn = (page: string) =>

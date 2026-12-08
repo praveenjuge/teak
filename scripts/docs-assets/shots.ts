@@ -382,8 +382,7 @@ export const PAGES_WITHOUT_IMAGES = [
   "(legal)/delete-account.mdx",
   "(legal)/privacy-policy.mdx",
   "(legal)/terms-of-service.mdx",
-  "(apps)/mac.mdx",
-  "(apps)/mobile.mdx",
+  "(apps)/apple.mdx",
   "(apps)/android.mdx",
   "(apps)/raycast.mdx",
 ];
