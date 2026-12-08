@@ -586,7 +586,11 @@ export function RichMarkdownEditor({
     <CardLinkViewContext.Provider value={cardLinkView}>
       <BlockEditor editor={editor}>
         {!props.disabled && <EditorFormatting editor={editor} />}
-        <EditorContent className="block-editor-content" editor={editor} />
+        <EditorContent
+          className="block-editor-content editorcn-content"
+          data-preset="block"
+          editor={editor}
+        />
         {props.disabled ? null : <TableMenu editor={editor} />}
         {menu ? (
           <SlashMenu menu={menu} selected={selectedCommand.current} />

@@ -4,9 +4,11 @@ Web uses the editorcn block editor with Tiptap's Markdown extension; the
 component still takes and emits Markdown strings, so other surfaces keep their
 contracts.
 
-`@editorcn/block-editor` is pinned to **0.2.0** (the 0.3.x and 0.4.0 npm
-tarballs omit their `dist` files). Tiptap packages are pinned together to
-**3.35.0**. Keep the compatibility corpus and browser journeys green when
+`@editorcn/block-editor` is pinned to **0.6.2**. Teak renders its own
+menus, so it skips editorcn's Tailwind `theme.css` and `@source` setup; the
+content element carries `editorcn-content` and `data-preset="block"`, which
+editorcn's `style.css` needs for block typography. Tiptap packages are pinned
+together to **3.35.0**. Keep the compatibility corpus and browser journeys green when
 upgrading the beta Markdown extension. See the
 [editorcn](https://www.rtecn.space/docs) and
 [Tiptap Markdown](https://tiptap.dev/docs/editor/markdown) docs.

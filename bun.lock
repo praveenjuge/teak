@@ -127,7 +127,7 @@
         "@dnd-kit/core": "6.3.1",
         "@dnd-kit/sortable": "10.0.0",
         "@dnd-kit/utilities": "3.2.2",
-        "@editorcn/block-editor": "0.2.0",
+        "@editorcn/block-editor": "0.6.2",
         "@floating-ui/dom": "1.8.0",
         "@posthog/cli": "0.20.1",
         "@tanstack/react-query": "5.108.0",
@@ -601,7 +601,7 @@
 
     "@e2e-dev/web": ["@e2e-dev/web@0.17.2", "", { "dependencies": { "playwright-core": "1.65.1" }, "peerDependencies": { "@e2e-dev/core": ">=0.25.1 <1", "e2e": ">=0.25.1 <1" }, "optionalPeers": ["e2e"], "bin": { "e2e-web": "./dist/bin.js" } }, "sha512-GmEQ1sSdRbSgmEDvtEVvbVTK3fNouQmPgmRUnBUOLSF0I2uRtzweBPEauzKUiLBGzeg0vQrU2ZBRML659/odNA=="],
 
-    "@editorcn/block-editor": ["@editorcn/block-editor@0.2.0", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "clsx": "^2.1.1", "tailwind-merge": "^3.0.0" }, "peerDependencies": { "@base-ui/react": "^1.0.0", "@tiptap/core": ">=2.11.5 <4", "@tiptap/extension-code-block-lowlight": ">=2.11.5 <4", "@tiptap/extension-drag-handle-react": ">=2.11.5 <4", "@tiptap/extension-link": ">=2.11.5 <4", "@tiptap/extension-placeholder": ">=2.11.5 <4", "@tiptap/extension-underline": ">=2.11.5 <4", "@tiptap/pm": ">=2.11.5 <4", "@tiptap/react": ">=2.11.5 <4", "@tiptap/starter-kit": ">=2.11.5 <4", "@tiptap/suggestion": ">=2.11.5 <4", "class-variance-authority": "^0.7.1", "lowlight": ">=3.0.0 <4", "react": "^18 || ^19", "react-dom": "^18 || ^19" }, "optionalPeers": ["@tiptap/extension-code-block-lowlight", "@tiptap/extension-placeholder", "lowlight"] }, "sha512-iW5VWePPY9vi1mhzZGOz8oSxrH240YzOSqnL3u5uW6oox8iEqhRvod/nkdev08ClFf2sEFQfNlVBT0VvemLGXg=="],
+    "@editorcn/block-editor": ["@editorcn/block-editor@0.6.2", "", { "dependencies": { "@floating-ui/dom": "^1.7.6", "clsx": "^2.1.1", "lucide-react": ">=0.400.0 <2.0.0", "tailwind-merge": "^3.0.0" }, "peerDependencies": { "@base-ui/react": "^1.0.0", "@tiptap/core": ">=3.0.0 <4", "@tiptap/extension-collaboration": ">=3.0.0 <4", "@tiptap/extension-drag-handle": ">=3.0.0 <4", "@tiptap/extension-drag-handle-react": ">=3.0.0 <4", "@tiptap/extension-link": ">=3.0.0 <4", "@tiptap/extension-node-range": ">=3.0.0 <4", "@tiptap/extension-placeholder": ">=3.0.0 <4", "@tiptap/extension-underline": ">=3.0.0 <4", "@tiptap/pm": ">=3.0.0 <4", "@tiptap/react": ">=3.0.1 <4", "@tiptap/starter-kit": ">=3.0.0 <4", "@tiptap/suggestion": ">=3.0.0 <4", "class-variance-authority": "^0.7.1", "react": "^18 || ^19", "react-dom": "^18 || ^19" }, "optionalPeers": ["@tiptap/extension-placeholder"] }, "sha512-MxyhwEjzNUF5LY/ZXk59zmpBH5Y2EG0JNM7fDvso3gfzkjwOvWr7RWJiZeb5S+i1JdH2tz04gGLYXXnz1jz1vw=="],
 
     "@emmetio/abbreviation": ["@emmetio/abbreviation@2.3.3", "", { "dependencies": { "@emmetio/scanner": "^1.0.4" } }, "sha512-mgv58UrU3rh4YgbE/TzgLQwJ3pFsHHhCLqY20aJq+9comytTXUDNGG/SMtSeMJdkpxgXSXunBGLD8Boka3JyVA=="],
 
@@ -2558,6 +2558,8 @@
     "lru-cache": ["lru-cache@11.5.4", "", {}, "sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw=="],
 
     "lru_map": ["lru_map@0.4.1", "", {}, "sha512-I+lBvqMMFfqaV8CJCISjI3wbjmwVu/VyOoU7+qtu9d7ioW5klMgsTTiUOUp+DJvfTTzKXoPbyC6YfgkNcyPSOg=="],
+
+    "lucide-react": ["lucide-react@1.89.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-yBHSg1Axuap6ebaiCNd88ZRE8hEIGyRYiX/4WdXf4bTT5kx/OkDyoILBpB1HaNuA5YvrZXH3A42aeK85mAxV9A=="],
 
     "magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 
