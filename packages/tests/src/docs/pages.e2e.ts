@@ -6,13 +6,14 @@ for (const path of [
   "/docs/api/",
   "/docs/mcp/",
   "/docs/cli/",
+  "/docs/apple/",
   "/reference/",
 ]) {
   test(`docs key page ${path}`, async ({ app, browser }) => {
     await app.open(path);
     await expect(browser.locator("h1")).toBeVisible();
     await expect(browser.locator("body")).toContainText(
-      /Teak|API|MCP|CLI|Reference|Health/
+      /Teak|API|MCP|CLI|Reference|Health|iPhone/
     );
   });
 }
@@ -81,4 +82,51 @@ test("public docs describe file uploads and card type detection", async ({
   await app.open("/docs/extension/");
   await expect(body).toContainText("Save Asset to Teak");
   await expect(body).toContainText("For a local file up to 100 MB");
+});
+
+for (const old of ["/docs/mac", "/docs/mobile"]) {
+  test(`docs ${old} redirects permanently to the Apple apps page`, async () => {
+    const response = await fetch(`${published.siteUrl}${old}`, {
+      redirect: "manual",
+    });
+    expect(response.status).toBe(301);
+    expect(
+      new URL(response.headers.get("location") ?? "", published.siteUrl)
+        .pathname
+    ).toMatch(/^\/docs\/apple\/?$/);
+  });
+}
+
+test("the Apple apps page covers iPhone, iPad and Mac", async ({
+  app,
+  browser,
+  screen,
+}) => {
+  await app.open("/docs/apple/");
+  await expect(screen.getByRole("heading", "Apple Apps")).toBeVisible();
+  const body = browser.locator("body");
+  await expect(body).toContainText(
+    "Teak is one App Store app for iPhone, iPad and Mac"
+  );
+  await expect(body).toContainText("Keyboard shortcuts on a Mac");
+  await expect(body).toContainText("Share sheet");
+});
+
+test("the API guide lists every operation, linked to its reference page", async ({
+  app,
+  browser,
+  screen,
+}) => {
+  await app.open("/docs/api/");
+  await expect(
+    browser.locator('a[href="/reference/operations/list-cards"]').first()
+  ).toHaveText("List cards");
+  await expect(
+    browser.locator('a[href="/reference/operations/list-api-keys"]').first()
+  ).toHaveText("List API keys");
+  await browser
+    .locator('a[href="/reference/operations/list-api-keys"]')
+    .first()
+    .click();
+  await expect(screen.getByRole("heading", "List API keys")).toBeVisible();
 });
