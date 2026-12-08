@@ -146,4 +146,22 @@ describe("Markdown editor: keyboard and slash commands", {
       before.length
     );
   });
+
+  test("every slash command shows an icon", async ({
+    browser,
+    screen,
+    library: _library,
+  }) => {
+    const composer = screen.getByRole("group", "Markdown content editor");
+    const blocks = await getBlockEditor(composer);
+    await blocks.click();
+    await blocks.pressSequentially("/");
+    await screen.getByRole("option", "Table").waitFor({ state: "visible" });
+    const options = browser.locator('[role="listbox"] [role="option"]');
+    const total = await options.count();
+    expect(total).toBeGreaterThan(10);
+    await expect(
+      browser.locator('[role="listbox"] [role="option"]:has(svg)')
+    ).toHaveCount(total);
+  });
 });

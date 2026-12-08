@@ -1,5 +1,6 @@
 import {
   BlockEditor,
+  DEFAULT_ICONS,
   defaultSlashCommandItems,
   SlashCommand,
   type SlashCommandSuggestionItem,
@@ -26,7 +27,7 @@ import Suggestion, {
   exitSuggestion,
   type SuggestionProps,
 } from "@tiptap/suggestion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Table as TableIcon } from "vadivam-react";
 import { extractFilesFromDataTransfer } from "@/lib/upload/fileDrop";
@@ -45,8 +46,23 @@ import { insertNewTable, pasteIntoTable, TableKeys } from "./tableEditing";
 import { TaskListSort } from "./taskListSort";
 import type { CardLinkSuggestion, MarkdownTextEditorProps } from "./types";
 
+// editorcn 0.6 leaves most default items without an icon and adds it only in
+// its own slash menu, which Teak doesn't render.
+const slashIcons: Partial<Record<string, ReactNode>> = {
+  text: DEFAULT_ICONS.slashTextIcon,
+  bulletList: DEFAULT_ICONS.slashBulletListIcon,
+  orderedList: DEFAULT_ICONS.slashOrderedListIcon,
+  taskList: DEFAULT_ICONS.slashTaskListIcon,
+  blockquote: DEFAULT_ICONS.slashBlockquoteIcon,
+  codeBlock: DEFAULT_ICONS.slashCodeBlockIcon,
+  divider: DEFAULT_ICONS.slashDividerIcon,
+};
+
 const commands: SlashCommandSuggestionItem[] = [
-  ...defaultSlashCommandItems,
+  ...defaultSlashCommandItems.map((item) => {
+    const icon = slashIcons[item.id];
+    return item.icon || !icon ? item : { ...item, icon };
+  }),
   {
     id: "table",
     title: "Table",
