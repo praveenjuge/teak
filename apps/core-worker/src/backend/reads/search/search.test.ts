@@ -24,7 +24,6 @@ let saved = 10_000;
 const card = (fields: Record<string, unknown>) => {
   saved += 1000;
   return doc("cards", {
-    userId: TEAK_USER,
     type: "text",
     createdAt: saved,
     savedAt: saved,
@@ -41,7 +40,6 @@ const searchDocument = (
   const source = of as Record<string, unknown>;
   return doc("cardSearchDocuments", {
     cardId: of._id,
-    userId: TEAK_USER,
     searchableText: [
       source.content,
       ...((source.tags as string[] | undefined) ?? []),
@@ -141,7 +139,6 @@ beforeAll(async () => {
   await world.put("cardTextContents", [
     doc("cardTextContents", {
       cardId: pdf._id,
-      userId: TEAK_USER,
       kind: "document",
       text: "A field guide to heirloom tomatoes",
       charCount: 34,
@@ -152,7 +149,6 @@ beforeAll(async () => {
     ...[soup, bread].map((entry) =>
       doc("cardSearchTags", {
         cardId: entry._id,
-        userId: TEAK_USER,
         tag: "recipes",
         type: "text",
         isFavorited: (entry as { isFavorited?: boolean }).isFavorited,
@@ -164,7 +160,6 @@ beforeAll(async () => {
   ]);
   await world.put("cardLinks", [
     doc("cardLinks", {
-      userId: TEAK_USER,
       fromCardId: linker._id,
       toCardId: soup._id,
       createdAt: 1,
@@ -172,7 +167,6 @@ beforeAll(async () => {
   ]);
   await world.put("semanticSearchResults", [
     doc("semanticSearchResults", {
-      userId: TEAK_USER,
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\ncold soup`),
       ranking: [
         { cardId: meaningOnly._id, score: 0.8 },
@@ -184,7 +178,6 @@ beforeAll(async () => {
     }),
     // Nonsense: EmbeddingGemma 2 still scores cards 0.6 to 0.68.
     doc("semanticSearchResults", {
-      userId: TEAK_USER,
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nzxqvbnm`),
       ranking: [
         { cardId: linkCard._id, score: 0.68 },
@@ -197,7 +190,6 @@ beforeAll(async () => {
     }),
     // A word no card holds, near one card's meaning.
     doc("semanticSearchResults", {
-      userId: TEAK_USER,
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nfrosty`),
       ranking: [
         { cardId: meaningOnly._id, score: 0.71 },
@@ -209,7 +201,6 @@ beforeAll(async () => {
     // Cards like the soup: the soup itself ranks first, as a ranking can,
     // and is left out.
     doc("semanticSearchResults", {
-      userId: TEAK_USER,
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nlike\n${soup._id}`),
       ranking: [
         { cardId: soup._id, score: 0.99 },
@@ -224,7 +215,6 @@ beforeAll(async () => {
     }),
     // A "like:" card with no vector yet: no ranking to use.
     doc("semanticSearchResults", {
-      userId: TEAK_USER,
       key: await sha256Hex(`${CARD_EMBEDDING_VERSION}\nwarm soup`),
       status: "pending",
       ranking: [{ cardId: meaningOnly._id, score: 0.6 }],
@@ -234,7 +224,6 @@ beforeAll(async () => {
   ]);
   await world.put("searchRelevanceResults", [
     doc("searchRelevanceResults", {
-      userId: TEAK_USER,
       key: await relevanceSearchKey("tomato soup"),
       scores: [{ cardId: soup._id, score: 0.8, cardUpdatedAt: soup.updatedAt }],
       createdAt: 1,
@@ -242,10 +231,9 @@ beforeAll(async () => {
     }),
   ]);
   await world.put("cardEmbeddings", [
-    doc("cardEmbeddings", { cardId: soup._id, userId: TEAK_USER }),
+    doc("cardEmbeddings", { cardId: soup._id }),
     doc("cardEmbeddings", {
       cardId: pdf._id,
-      userId: TEAK_USER,
       hash: "a".repeat(64),
     }),
   ]);

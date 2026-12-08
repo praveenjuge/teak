@@ -350,7 +350,7 @@ const resolveFolder = (
       .limit(1)
       .values()
   );
-  if (!folder || folder.userId !== ctx.teakUserId) {
+  if (!folder) {
     throw new V1Error(404, "NOT_FOUND", "Folder not found");
   }
   if (folder.kind !== "smart") {

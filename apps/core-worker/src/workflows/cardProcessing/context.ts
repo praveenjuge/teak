@@ -162,12 +162,13 @@ export const markInProgress = async (
 };
 
 export const objectKey = (
+  job: CardJob,
   loaded: LoadedCard,
   args: { cardId?: string; fileName?: string; objectId?: string; role: string }
 ): string =>
   buildCardObjectKey({
     envPrefix: loaded.keyPrefix,
-    userId: loaded.card.userId,
+    userId: job.origin.vault,
     ...args,
   });
 

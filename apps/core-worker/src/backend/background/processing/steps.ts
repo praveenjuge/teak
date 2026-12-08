@@ -77,7 +77,9 @@ const recordPageArchive = (
   if (!card) {
     return false;
   }
-  if (!archive.storageKey.startsWith(`${ownerKeyPrefix(ctx, card.userId)}/`)) {
+  if (
+    !archive.storageKey.startsWith(`${ownerKeyPrefix(ctx, ctx.teakUserId)}/`)
+  ) {
     throw refuse(
       "INVALID_STORAGE_KEY",
       "The archive is outside the card owner's storage"
@@ -116,7 +118,7 @@ const recordPageArchive = (
       : {}),
     updatedAt: ctx.now,
   });
-  queueBackendEvent(ctx, "page_archived", card.userId, {
+  queueBackendEvent(ctx, "page_archived", ctx.teakUserId, {
     bytes_bucket: resolveSizeBucket(archive.bytes),
     duration_ms_bucket: durationBucket(durationMs ?? 0),
     kind: archive.kind,
@@ -164,7 +166,7 @@ const markPageArchiveStage = (
     }),
   });
   if (status === "failed") {
-    queueBackendEvent(ctx, "page_archive_failed", card.userId, {
+    queueBackendEvent(ctx, "page_archive_failed", ctx.teakUserId, {
       reason: failure,
       source: source ?? "server",
       ...(httpStatus === undefined ? {} : { status: httpStatus }),
@@ -234,7 +236,7 @@ const trackPodcastAudio = (
   { cardId, key, stored }: { cardId: string; key: string; stored: boolean }
 ): boolean => {
   const card = cardOf(ctx, cardId);
-  if (!(card && key.startsWith(`${ownerKeyPrefix(ctx, card.userId)}/`))) {
+  if (!(card && key.startsWith(`${ownerKeyPrefix(ctx, ctx.teakUserId)}/`))) {
     return false;
   }
   // Account deletion owns the card's rows; the key is registered to the

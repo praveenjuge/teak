@@ -136,22 +136,18 @@ export const getTagOperation = (
       .limit(1)
       .values()
   );
-  return operation && operation.userId === ctx.teakUserId
-    ? tagOperationSummary(operation)
-    : null;
+  return operation ? tagOperationSummary(operation) : null;
 };
 
 /** `tags:getLatestTagOperation`, for a signed-in caller. */
 export const getLatestTagOperation = (
-  ctx: VaultReader,
-  userId: string
+  ctx: VaultReader
 ): TagOperationSummary | null => {
   const latest = documentFrom<TagOperationDoc>(
     tagOperations,
     ctx.vault
       .select()
       .from(tagOperations)
-      .where(eq(tagOperations.userId, userId))
       .orderBy(
         desc(tagOperations.createdAt),
         desc(tagOperations.creationTime),

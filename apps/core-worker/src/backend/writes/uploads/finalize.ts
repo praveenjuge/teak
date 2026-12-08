@@ -263,7 +263,6 @@ export const createUploadedCard = (
     }).filter(([, value]) => value !== undefined)
   );
   const card = {
-    userId: ctx.teakUserId,
     content: args.content || "",
     type: cardType,
     fileKey: args.fileKey,

@@ -8,7 +8,6 @@ export const folders = sqliteTable(
   "folders",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     name: text("name").notNull(),
     nameKey: text("name_key").notNull(),
     color: text("color"),
@@ -37,7 +36,6 @@ export const folderCards = sqliteTable(
     ...systemFields(),
     folderId: text("folder_id").notNull(),
     cardId: text("card_id").notNull(),
-    userId: text("user_id").notNull(),
     isDeleted: flag("is_deleted"),
     isArchived: flag("is_archived"),
     type: text("type").notNull(),
@@ -66,7 +64,6 @@ export const folderRuleApplications = sqliteTable(
   "folder_rule_applications",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     cardId: text("card_id").notNull(),
     folderId: text("folder_id").notNull(),
     filed: flag("filed"),
@@ -83,7 +80,6 @@ export const folderRuleRuns = sqliteTable(
   "folder_rule_runs",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     folderId: text("folder_id").notNull(),
     status: text("status").notNull(),
     phase: text("phase").notNull(),
@@ -108,7 +104,6 @@ export const folderRuleRunChanges = sqliteTable(
   {
     ...systemFields(),
     runId: text("run_id").notNull(),
-    userId: text("user_id").notNull(),
     cardId: text("card_id").notNull(),
     filed: flag("filed"),
     addedTags: json<string[]>("added_tags").notNull(),
@@ -124,7 +119,6 @@ export const tagOperations = sqliteTable(
   "tag_operations",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     kind: text("kind").notNull(),
     from: text("from_tag").notNull(),
     to: text("to_tag"),
@@ -149,7 +143,6 @@ export const tagOperations = sqliteTable(
 /** `userPreferences`: display language. */
 export const userPreferences = sqliteTable("user_preferences", {
   ...systemFields(),
-  userId: text("user_id").notNull(),
   locale: text("locale").notNull(),
   updatedAt: whole("updated_at").notNull(),
 });
@@ -159,7 +152,6 @@ export const semanticSearchResults = sqliteTable(
   "semantic_search_results",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     key: text("key").notNull(),
     status: text("status"),
     ranking: json("ranking").notNull(),
@@ -177,7 +169,6 @@ export const searchRelevanceResults = sqliteTable(
   "search_relevance_results",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     key: text("key").notNull(),
     scores: json("scores").notNull(),
     createdAt: whole("created_at").notNull(),

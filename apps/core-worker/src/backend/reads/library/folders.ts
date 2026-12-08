@@ -127,11 +127,7 @@ export const getOwnFolder = (
   folderId: string
 ): FolderDoc | null => {
   const folder = vaultDoc<FolderDoc>(ctx, folders, folderId);
-  return folder &&
-    folder.userId === ctx.teakUserId &&
-    folder.deletingAt === undefined
-    ? folder
-    : null;
+  return folder && folder.deletingAt === undefined ? folder : null;
 };
 
 /** `requireFolderForUser`. */
@@ -188,9 +184,7 @@ export const findRuleRun = (
   runId: string
 ): FolderRuleRunSummary | null => {
   const run = vaultDoc<RuleRunDoc>(ctx, folderRuleRuns, runId);
-  return run && run.userId === ctx.teakUserId && run.folderId === folderId
-    ? ruleRunSummary(run, ctx.now)
-    : null;
+  return run && run.folderId === folderId ? ruleRunSummary(run, ctx.now) : null;
 };
 
 /** `getFolderRuleRunForUser`: the run, or NOT_FOUND. */

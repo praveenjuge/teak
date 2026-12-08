@@ -81,7 +81,6 @@ describe("the Workflow's vault calls", () => {
     expect(items()).toHaveLength(3);
     expect(items()[0]).toMatchObject({
       jobId,
-      userId: TEAK_USER,
       status: "failed",
       failureCode: "INVALID_ITEM",
     });

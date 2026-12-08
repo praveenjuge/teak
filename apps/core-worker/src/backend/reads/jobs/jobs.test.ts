@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { callApp } from "../../test/readCalls";
 import {
   doc,
-  OTHER_USER,
   type Scenario,
   scenario,
   TEAK_USER,
@@ -17,7 +16,6 @@ let world: Scenario;
 
 const now = Date.now();
 const readyExportFields = {
-  userId: TEAK_USER,
   status: "ready",
   artifactKey: `exports/${TEAK_USER}/archive.zip`,
   artifactBytes: 1234,
@@ -29,7 +27,6 @@ const readyExportFields = {
   expiresAt: now + 6 * DAY,
 };
 const importJob = doc("importJobs", {
-  userId: TEAK_USER,
   mode: "teak",
   status: "completed",
   phase: "done",
@@ -48,7 +45,6 @@ const importJob = doc("importJobs", {
 const failedItem = (sourceIndex: number, fields: Record<string, unknown>) =>
   doc("importJobItems", {
     jobId: importJob._id,
-    userId: TEAK_USER,
     sourceIndex,
     status: "failed",
     type: "text",
@@ -75,10 +71,9 @@ describe("exports", () => {
       doc("exportJobs", { ...readyExportFields, ...fields });
     const expired = job({ expiresAt: now - 1 });
     const running = job({ status: "running" });
-    const theirs = job({ userId: OTHER_USER });
     const outside = job({ artifactKey: `files/${TEAK_USER}/archive.zip` });
     const inUsers = job({ artifactKey: `users/${TEAK_USER}/archive.zip` });
-    await local.put("exportJobs", [expired, running, theirs, outside, inUsers]);
+    await local.put("exportJobs", [expired, running, outside, inUsers]);
     const url = (jobId: string) =>
       exportDownloadUrl(
         { ...local.stores, env: local.env, now, teakUserId: TEAK_USER },
@@ -86,7 +81,6 @@ describe("exports", () => {
       );
     expect(await url(expired._id)).toBeNull();
     expect(await url(running._id)).toBeNull();
-    await expect(url(theirs._id)).rejects.toThrow("Export job not found");
     await expect(url(outside._id)).rejects.toThrow(
       "invalid_storage_key_namespace"
     );

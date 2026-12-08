@@ -129,7 +129,6 @@ describe("media links", () => {
 
   const putImage = async () => {
     const card = doc("cards", {
-      userId: TEAK_USER,
       type: "image",
       content: "",
       createdAt: 1,

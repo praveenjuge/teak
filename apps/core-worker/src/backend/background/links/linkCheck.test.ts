@@ -125,7 +125,6 @@ const open = async (
 
 const linkCard = async (fields: Record<string, unknown> = {}) => {
   const card = doc("cards", {
-    userId: TEAK_USER,
     type: "link",
     content: URL,
     url: URL,
@@ -146,9 +145,7 @@ const linkCard = async (fields: Record<string, unknown> = {}) => {
 };
 
 const checkRow = async (cardId: string, fields: Record<string, unknown>) =>
-  await world.put("linkChecks", [
-    doc("linkChecks", { cardId, userId: TEAK_USER, ...fields }),
-  ]);
+  await world.put("linkChecks", [doc("linkChecks", { cardId, ...fields })]);
 
 const rows = () => documents(world, vault.linkChecks);
 
@@ -159,12 +156,11 @@ const signedArchive = expect.stringMatching(
 );
 
 describe("where opening a link goes", () => {
-  test("a card that isn't the caller's link answers unavailable", async () => {
+  test("a card that isn't a safe link answers unavailable", async () => {
     const note = await linkCard({ type: "text", url: undefined });
     const trashed = await linkCard({ isDeleted: true, deletedAt: 1 });
-    const theirs = await linkCard({ userId: "someone_else" });
     const unsafe = await linkCard({ url: "javascript:alert(1)" });
-    for (const cardId of [note, trashed, theirs, unsafe, "not-a-card"]) {
+    for (const cardId of [note, trashed, unsafe, "not-a-card"]) {
       expect(await open(cardId)).toEqual({
         status: 200,
         body: { target: "unavailable" },

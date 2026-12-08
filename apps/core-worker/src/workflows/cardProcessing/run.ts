@@ -207,7 +207,7 @@ const processCard = async (
           ? { linkCategory: card.metadata.linkCategory.category }
           : {}),
         rev: card.processingRev ?? 0,
-        userId: card.userId,
+        userId: job.origin.vault,
       };
     }
   );

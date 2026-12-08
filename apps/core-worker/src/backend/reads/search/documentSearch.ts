@@ -320,9 +320,7 @@ export const loadSemanticMatches = (
       return null;
     }
     const card = loadedById.get(match.cardId);
-    return card &&
-      card.userId === args.userId &&
-      matchesSearchIndexFilters(card, args, archived)
+    return card && matchesSearchIndexFilters(card, args, archived)
       ? card
       : null;
   });
@@ -386,7 +384,7 @@ const addCardsFoundByFileText = (
       return;
     }
     const card = loaded.get(row.cardId);
-    if (!card || card.userId !== args.userId || found.has(card._id)) {
+    if (!card || found.has(card._id)) {
       continue;
     }
     const searchableText = buildCardSearchText(card, row.text);

@@ -9,7 +9,6 @@ export const exportJobs = sqliteTable(
   "export_jobs",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     status: text("status").notNull(),
     workflowId: text("workflow_id"),
     cancelRequested: flag("cancel_requested"),
@@ -40,7 +39,6 @@ export const importJobs = sqliteTable(
   "import_jobs",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     mode: text("mode").notNull(),
     status: text("status").notNull(),
     phase: text("phase").notNull(),
@@ -81,7 +79,6 @@ export const importJobItems = sqliteTable(
   {
     ...systemFields(),
     jobId: text("job_id").notNull(),
-    userId: text("user_id").notNull(),
     sourceIndex: whole("source_index").notNull(),
     status: text("status").notNull(),
     type: text("type").notNull(),
@@ -128,7 +125,6 @@ export const fileUploadSessions = sqliteTable(
   "file_upload_sessions",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     identityKey: text("identity_key"),
     teakUserId: text("teak_user_id"),
     sourceKey: text("source_key").notNull(),
@@ -162,7 +158,6 @@ export const linkPasteJobs = sqliteTable(
   "link_paste_jobs",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     urls: json<string[]>("urls").notNull(),
     total: whole("total").notNull(),
     omittedOverLimit: whole("omitted_over_limit").notNull(),
@@ -189,7 +184,6 @@ export const inboundEmailReceipts = sqliteTable(
   "inbound_email_receipts",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     messageKey: text("message_key").notNull(),
     outcome: text("outcome").notNull(),
     cardIds: json<string[]>("card_ids").notNull(),

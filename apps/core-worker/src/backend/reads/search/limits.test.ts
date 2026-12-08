@@ -22,7 +22,6 @@ const FIRST_SAVED = 1_000_000;
 
 const appleCards = Array.from({ length: MATCHES }, (_, index) =>
   doc("cards", {
-    userId: TEAK_USER,
     type: "text",
     content: `apple fruit ${index}`,
     createdAt: FIRST_SAVED + index,
@@ -39,7 +38,6 @@ const recentRange = {
 
 // Found only by its file's text, and saved within the range.
 const fileCard = doc("cards", {
-  userId: TEAK_USER,
   type: "document",
   content: "",
   createdAt: recentRange.start,
@@ -51,7 +49,6 @@ const NOTE_CHARS = 600_000;
 const TRASHED = 20;
 const trashedNotes = Array.from({ length: TRASHED }, (_, index) =>
   doc("cards", {
-    userId: TEAK_USER,
     type: "text",
     content: "x".repeat(NOTE_CHARS),
     isDeleted: true,
@@ -65,7 +62,6 @@ const trashedNotes = Array.from({ length: TRASHED }, (_, index) =>
 const searchDocument = (card: (typeof appleCards)[number], text: string) =>
   doc("cardSearchDocuments", {
     cardId: card._id,
-    userId: TEAK_USER,
     searchableText: text,
     type: card.type,
     sourceUpdatedAt: card.updatedAt,
@@ -84,7 +80,6 @@ beforeAll(async () => {
   await world.put("cardTextContents", [
     doc("cardTextContents", {
       cardId: fileCard._id,
-      userId: TEAK_USER,
       kind: "document",
       text: "An apple orchard guide",
       charCount: 22,

@@ -64,6 +64,13 @@
       "when": 1796750649609,
       "tag": "0008_tags_counted_from_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796751825988,
+      "tag": "0009_vault_rows_without_owner",
+      "breakpoints": true
     }
   ]
 }

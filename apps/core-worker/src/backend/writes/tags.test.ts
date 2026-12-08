@@ -42,7 +42,6 @@ const insert = (fields: Partial<NewCard>) =>
       insertCard(
         ctx,
         {
-          userId: TEAK_USER,
           type: "text",
           content: "card",
           createdAt: 1000,
@@ -165,7 +164,6 @@ describe("tag operations", () => {
     await insert({ tags: ["proj", "urgent", "later"] });
     const folder = (fields: Record<string, unknown>) =>
       doc("folders", {
-        userId: TEAK_USER,
         name: "Folder",
         nameKey: "folder",
         kind: "manual",

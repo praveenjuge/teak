@@ -21,7 +21,6 @@ let world: Scenario;
 const cardsOf = (count: number) =>
   Array.from({ length: count }, (_, index) =>
     doc("cards", {
-      userId: TEAK_USER,
       type: "text",
       content: `Card ${index}`,
       createdAt: index,
@@ -77,7 +76,7 @@ beforeAll(async () => {
   await world.put("users", [userDoc({ name: "Stored Name" })]);
   await world.put("cards", cardsOf(3));
   await world.put("userPreferences", [
-    doc("userPreferences", { userId: TEAK_USER, locale: "de", updatedAt: 1 }),
+    doc("userPreferences", { locale: "de", updatedAt: 1 }),
   ]);
 });
 

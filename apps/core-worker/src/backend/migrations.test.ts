@@ -159,7 +159,6 @@ describe("vault keyword search", () => {
     id,
     1,
     `card_${id}`,
-    "user_1",
     searchableText,
     "link",
     1,
@@ -169,7 +168,7 @@ describe("vault keyword search", () => {
   ];
   const insert = (db: Database, id: string, text: string) =>
     db.run(
-      `INSERT INTO card_search_documents (id, creation_time, card_id, user_id, searchable_text, type, source_updated_at, card_created_at, card_saved_at, card_creation_time) VALUES (${new Array(10).fill("?").join(", ")})`,
+      `INSERT INTO card_search_documents (id, creation_time, card_id, searchable_text, type, source_updated_at, card_created_at, card_saved_at, card_creation_time) VALUES (${new Array(9).fill("?").join(", ")})`,
       searchDocument(id, text)
     );
   const matches = (db: Database, query: string) =>
@@ -209,7 +208,7 @@ describe("vault keyword search", () => {
   test("finds document text through the text index", () => {
     const db = migrated("vault");
     db.run(
-      "INSERT INTO card_text_contents (id, creation_time, card_id, user_id, kind, text, char_count, truncated) VALUES ('t', 1, 'card_t', 'user_1', 'document', 'quarterly revenue table', 23, 0)"
+      "INSERT INTO card_text_contents (id, creation_time, card_id, kind, text, char_count, truncated) VALUES ('t', 1, 'card_t', 'document', 'quarterly revenue table', 23, 0)"
     );
     const found = db
       .query(
@@ -437,5 +436,46 @@ describe("vault migration 0008", () => {
     ]) {
       expect(tables(db)).not.toContain(table);
     }
+  });
+});
+
+describe("vault migration 0009", () => {
+  test("drops every vault table's owner column and keeps its rows and search", () => {
+    const db = vaultBefore(9);
+    insertRow(db, "cards", { id: "c1", user_id: "teak_owner", content: "x" });
+    insertRow(db, "card_search_documents", {
+      id: "d1",
+      card_id: "c1",
+      user_id: "teak_owner",
+      searchable_text: "sourdough starter",
+    });
+    const owned = (
+      db
+        .query(
+          "SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) p WHERE p.name = 'user_id')"
+        )
+        .all() as { name: string }[]
+    ).map((row) => row.name);
+    expect(owned.length).toBeGreaterThan(20);
+
+    runVaultMigration(db, 9);
+
+    for (const table of owned) {
+      expect(
+        (db.query(`PRAGMA table_info(${table})`).all() as { name: string }[])
+          .map((column) => column.name)
+          .includes("user_id")
+      ).toBe(false);
+    }
+    expect(db.query("SELECT id, content FROM cards").all()).toEqual([
+      { id: "c1", content: "x" },
+    ]);
+    expect(
+      db
+        .query(
+          "SELECT d.id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH 'sourdough'"
+        )
+        .all()
+    ).toEqual([{ id: "d1" }]);
   });
 });

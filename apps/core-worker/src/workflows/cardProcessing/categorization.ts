@@ -85,7 +85,7 @@ const reviewLinkCategoryWithClef = async (
     op: "decide-link-category",
     params,
     read: readLinkCategoryReply,
-    userId: card.userId,
+    userId: job.origin.vault,
   });
   return applyLinkCategoryDecision(classification, result);
 };
@@ -205,7 +205,7 @@ export const categorizeLink = async (
         cardId: job.cardId,
         metadata: await archiveRawMetadata(
           job,
-          { keyPrefix: loaded.keyPrefix, userId: card.userId },
+          { keyPrefix: loaded.keyPrefix, userId: job.origin.vault },
           "linkCategory",
           metadata
         ),
@@ -243,7 +243,7 @@ export const categorizeLink = async (
   // Read back first: the page's own audio, in its archived scrape, counts.
   const hydratedCard = await hydrateArchivedMetadata(
     job.env,
-    loaded.keyPrefix,
+    { keyPrefix: loaded.keyPrefix, userId: job.origin.vault },
     contextCard
   );
   const classification = classifyLinkCategory(hydratedCard, sourceUrl);

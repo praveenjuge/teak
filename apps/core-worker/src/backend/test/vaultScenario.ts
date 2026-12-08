@@ -121,7 +121,6 @@ export const putActiveCards = (world: Pick<Scenario, "put">, count: number) =>
     "cards",
     Array.from({ length: count }, (_, index) =>
       doc("cards", {
-        userId: TEAK_USER,
         content: `card ${index}`,
         type: "text",
         createdAt: 1 + index,

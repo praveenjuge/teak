@@ -341,7 +341,6 @@ export const loadCardLinks = (
   ctx: Pick<ReadContext, "vault">,
   card: CardDoc
 ): CardLinks => {
-  const userId = card.userId;
   const titles = new Map<string, string | undefined>();
   const lookup = (rawId: string): string | undefined => {
     if (titles.has(rawId)) {
@@ -352,9 +351,7 @@ export const loadCardLinks = (
     }
     const target = readCard(ctx, rawId);
     const title =
-      target && target.userId === userId && !target.isDeleted
-        ? cardDisplayTitle(target)
-        : undefined;
+      target && !target.isDeleted ? cardDisplayTitle(target) : undefined;
     titles.set(rawId, title);
     return title;
   };
@@ -379,7 +376,7 @@ export const loadCardLinks = (
   const ids = card.type === "text" ? parseCardLinkIds(card.content) : [];
   const links = ids.slice(0, API_LINK_LIMIT).map((rawId): CardLinkTarget => {
     const target = readCard(ctx, rawId);
-    if (!target || target.userId !== userId || target.isDeleted) {
+    if (!target || target.isDeleted) {
       return { id: rawId, missing: true, title: null, type: null };
     }
     return { ...linkedCard(target), missing: false };
@@ -395,14 +392,10 @@ export const loadCardLinks = (
       .values()
   );
   const visible = rows
-    .filter((row) => row.userId === userId)
     .map((row) => readCard(ctx, row.fromCardId))
     .filter(
       (source): source is CardDoc =>
-        source !== null &&
-        source.userId === userId &&
-        !source.isDeleted &&
-        !isCardHidden(source)
+        source !== null && !source.isDeleted && !isCardHidden(source)
     )
     .sort((left, right) => right.updatedAt - left.updatedAt);
   return {

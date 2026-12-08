@@ -73,7 +73,7 @@ const syncCardLinks = (ctx: WriteContext, cardId: string) => {
         continue;
       }
       const target = ctx.docs.get<CardDoc>(cards, rawId);
-      if (target?.userId === card.userId) {
+      if (target) {
         wanted.add(rawId);
       }
     }
@@ -95,7 +95,6 @@ const syncCardLinks = (ctx: WriteContext, cardId: string) => {
         createdAt: ctx.now,
         fromCardId: cardId,
         toCardId,
-        userId: card.userId,
       });
     }
   }

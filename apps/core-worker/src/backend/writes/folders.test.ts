@@ -14,13 +14,7 @@ import {
   MAX_FOLDERS_PER_USER,
 } from "@teak/shared/folders";
 import { callApp } from "../test/readCalls";
-import {
-  doc,
-  type Scenario,
-  scenario,
-  TEAK_USER,
-  userDoc,
-} from "../test/vaultScenario";
+import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { FOLDER_DELETE_UNDO_MS } from "./folders/folders";
@@ -53,7 +47,6 @@ const createFolder = async (args: Record<string, unknown>) => {
 
 const card = (fields: Record<string, unknown> = {}) =>
   doc("cards", {
-    userId: TEAK_USER,
     type: "text",
     content: "a card",
     createdAt: 1000,
@@ -71,7 +64,6 @@ const putCards = async (...fields: Record<string, unknown>[]) => {
 const putFolders = async (count: number, fields = {}) => {
   const folders = Array.from({ length: count }, (_, index) =>
     doc("folders", {
-      userId: TEAK_USER,
       name: `Seeded ${index}`,
       nameKey: `seeded ${index}`,
       kind: "manual",

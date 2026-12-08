@@ -36,11 +36,7 @@ export const requireFolderForUser = (
   const folder = documentId().safeParse(id).success
     ? ctx.docs.get<FolderDoc>(folders, id)
     : null;
-  if (
-    !folder ||
-    folder.userId !== ctx.teakUserId ||
-    folder.deletingAt !== undefined
-  ) {
+  if (!folder || folder.deletingAt !== undefined) {
     throw folderNotFound();
   }
   return folder;
@@ -51,7 +47,7 @@ export const onlyAddsToTarget = (fromFolder: FolderDoc | undefined) =>
 
 const requireOwnedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== ctx.teakUserId || card.isDeleted === true) {
+  if (!card || card.isDeleted === true) {
     throw refuse("NOT_FOUND", "Card not found");
   }
   return card;
@@ -102,7 +98,6 @@ const recordApplication = (
     return;
   }
   ctx.docs.insert(folderRuleApplications, {
-    userId: card.userId,
     cardId: card._id,
     folderId,
     filed: true,
@@ -130,11 +125,7 @@ export const autoTagsForJoinedFolders = (
   const keys = new Set(tags.map(tagKey));
   for (const folderId of joined) {
     const folder = ctx.docs.get<FolderDoc>(folders, folderId);
-    if (
-      folder?.hasRules !== true ||
-      folder.userId !== card.userId ||
-      folder.deletingAt !== undefined
-    ) {
+    if (folder?.hasRules !== true || folder.deletingAt !== undefined) {
       continue;
     }
     const existing = readApplication(ctx, card._id, folderId);

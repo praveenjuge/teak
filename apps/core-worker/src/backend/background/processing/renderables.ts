@@ -148,7 +148,7 @@ export const RENDERABLES_PORTS = {
         cardType: card.type,
         errorClass: error,
         stage: "renderables",
-        userId: card.userId,
+        userId: ctx.teakUserId,
       });
       return null;
     },

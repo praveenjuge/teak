@@ -76,7 +76,7 @@ export const insertCard = (
       } as Fields);
     }
   }
-  onCardChanged(ctx, cardId, card.userId);
+  onCardChanged(ctx, cardId);
   return cardId;
 };
 
@@ -101,7 +101,7 @@ export const patchCard = (
       : {}),
   } as Fields);
   if (Object.keys(value).some((field) => CARD_CHANGE_FIELDS.has(field))) {
-    onCardChanged(ctx, cardId, undefined, card ?? undefined);
+    onCardChanged(ctx, cardId, card ?? undefined);
   }
   return true;
 };

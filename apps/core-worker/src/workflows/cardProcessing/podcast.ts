@@ -50,18 +50,21 @@ export const isPodcastLink = (
 
 const pageData = async (job: CardJob, loaded: LoadedCard) => {
   const { card } = loaded;
-  const hydrated = await hydrateArchivedMetadata(job.env, loaded.keyPrefix, {
-    _id: card._id,
-    metadata: {
-      ...(card.metadata?.linkCategory
-        ? { linkCategory: card.metadata.linkCategory }
-        : {}),
-      ...(card.metadata?.linkPreview
-        ? { linkPreview: card.metadata.linkPreview }
-        : {}),
-    },
-    userId: card.userId,
-  }).catch(() => ({ ...card, metadata: card.metadata ?? {} }));
+  const hydrated = await hydrateArchivedMetadata(
+    job.env,
+    { keyPrefix: loaded.keyPrefix, userId: job.origin.vault },
+    {
+      _id: card._id,
+      metadata: {
+        ...(card.metadata?.linkCategory
+          ? { linkCategory: card.metadata.linkCategory }
+          : {}),
+        ...(card.metadata?.linkPreview
+          ? { linkPreview: card.metadata.linkPreview }
+          : {}),
+      },
+    }
+  ).catch(() => ({ ...card, metadata: card.metadata ?? {} }));
   const preview =
     hydrated.metadata.linkPreview?.status === "success"
       ? (hydrated.metadata.linkPreview as {
@@ -112,7 +115,7 @@ const loadEligibleCard = async (
   if (options.keepTranscript && card.aiTranscriptCharCount) {
     return miss("already_transcribed");
   }
-  if ((await job.deps.aiGate(card.userId)) !== "allowed") {
+  if ((await job.deps.aiGate(job.origin.vault)) !== "allowed") {
     return miss("ai_off");
   }
   return { loaded, url: card.url };
@@ -141,7 +144,7 @@ export const findPodcastEpisode = async (
     return miss("no_enclosure");
   }
   const allowed = await job.deps.backend.call("takePodcastTranscriptSlot", {
-    userId: loaded.card.userId,
+    userId: job.origin.vault,
   });
   if (!allowed) {
     return miss("rate_limited");
@@ -167,14 +170,14 @@ export const transcribeFoundEpisode = async (
   const { loaded, url } = eligible;
   const { card } = loaded;
 
-  const key = objectKey(loaded, {
+  const key = objectKey(job, loaded, {
     cardId: job.cardId,
     fileName: "episode",
     role: "podcast-audio",
   });
   // Registered and on the card before anything is written, so account and
   // card deletion find it while it exists.
-  await ensureObjectOwnership(job, card.userId, key);
+  await ensureObjectOwnership(job, job.origin.vault, key);
   await job.deps.backend.call(
     "trackPodcastAudio",
     { cardId: job.cardId, key, stored: true },
@@ -198,7 +201,7 @@ export const transcribeFoundEpisode = async (
     return await runWithAiUsage(
       {
         cardId: job.cardId,
-        userId: card.userId,
+        userId: job.origin.vault,
       },
       async () => {
         const { processed, text } = await transcribeStoredAudio(

@@ -164,7 +164,6 @@ const createImportUpload = async (
   const jobId = await ctx.vault((write) =>
     reserveJob(write, {
       ...args,
-      userId,
       sourceKey,
       uploadExpiresAt: ctx.now + IMPORT_UPLOAD_TTL_MS,
     })
@@ -276,14 +275,9 @@ const completeImportUpload = async (
   ctx: AccountContext,
   { jobId }: { jobId: string }
 ): Promise<null> => {
-  const { teakUserId: userId } = requireOwner(ctx);
+  requireOwner(ctx);
   const job = await readJob(ctx, jobId);
-  if (
-    !job ||
-    job.userId !== userId ||
-    job.status !== "uploading" ||
-    !job.uploadId
-  ) {
+  if (job?.status !== "uploading" || !job.uploadId) {
     throw new Error("Import upload not found");
   }
   const parts = completeParts(job);
@@ -371,9 +365,9 @@ const getImportReportUrl = async (
   ctx: AccountContext,
   { jobId }: { jobId: string }
 ): Promise<string> => {
-  const { teakUserId: userId } = requireOwner(ctx);
+  requireOwner(ctx);
   const job = await readJob(ctx, jobId);
-  if (!job || job.userId !== userId || !job.reportKey) {
+  if (!job?.reportKey) {
     throw new Error("Import report is unavailable");
   }
   return await signReportUrl(ctx, job.reportKey);

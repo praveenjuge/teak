@@ -333,7 +333,6 @@ describe("an upload in parts", () => {
   test("the hourly sweep deletes expired sessions, aborting live uploads", async () => {
     const session = (status: string, expiresAt: number) =>
       doc("fileUploadSessions", {
-        userId: TEAK_USER,
         teakUserId: TEAK_USER,
         sourceKey: `${PENDING}file/${status}.mp4`,
         uploadId: `upload-${status}`,

@@ -101,7 +101,7 @@ const isCardThumbnailKey = (cardId: string, key: string) =>
 /** `assertReplaceable`: the caller's link card, outside Trash. */
 const replaceableCard = (ctx: WriteContext, cardId: string): CardDoc => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== ctx.teakUserId) {
+  if (!card) {
     throw refuse("NOT_FOUND", "Card not found");
   }
   if (card.isDeleted) {
@@ -320,7 +320,7 @@ const undoThumbnailChange = (
   { cardId, changeId }: { cardId: string; changeId: string }
 ) => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== ctx.teakUserId) {
+  if (!card) {
     throw refuse("NOT_FOUND", "Card not found");
   }
   const previous = card.previousThumbnailOverride;

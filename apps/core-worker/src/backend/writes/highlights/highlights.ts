@@ -148,7 +148,7 @@ const recordCount = (
 /** `ownedCard`: the caller's card, or NOT_FOUND. */
 export const ownedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== ctx.teakUserId) {
+  if (!card) {
     return fail("NOT_FOUND", HIGHLIGHT_ERROR_MESSAGES.CARD_NOT_FOUND);
   }
   return card;
@@ -163,7 +163,7 @@ const ownedHighlight = (
   highlightId: string
 ): HighlightDoc => {
   const row = ctx.docs.get<HighlightDoc>(highlights, highlightId);
-  if (!row || row.userId !== ctx.teakUserId) {
+  if (!row) {
     return fail("NOT_FOUND", HIGHLIGHT_ERROR_MESSAGES.NOT_FOUND);
   }
   return row;
@@ -256,7 +256,6 @@ const placeSpan = (
   }
   if (group.length === 0) {
     const id = ctx.docs.insert(highlights, {
-      userId: card.userId,
       cardId: card._id,
       quote: union.quote,
       ...(union.prefix === undefined ? {} : { prefix: union.prefix }),
@@ -564,7 +563,7 @@ export const applyAnchors = (
  */
 export const insertImportedHighlights = (
   ctx: WriteContext,
-  card: Pick<CardDoc, "_id" | "userId">,
+  card: Pick<CardDoc, "_id">,
   imported: Array<{ note?: string; quote: string }>,
   now = ctx.now
 ): number => {
@@ -585,7 +584,6 @@ export const insertImportedHighlights = (
       continue;
     }
     ctx.docs.insert(highlights, {
-      userId: card.userId,
       cardId: card._id,
       quote,
       ...(note ? { note } : {}),
@@ -602,7 +600,7 @@ export const insertImportedHighlights = (
     if (fresh) {
       recordCount(ctx, fresh, existing.length + written, now);
     }
-    queueBackendEvent(ctx, "highlight_created", card.userId, {
+    queueBackendEvent(ctx, "highlight_created", ctx.teakUserId, {
       count: written,
       merged: false,
       source: "import",

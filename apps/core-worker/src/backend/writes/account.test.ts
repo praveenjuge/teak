@@ -424,7 +424,6 @@ describe("Account deletion", () => {
       doc("cardEmbeddings", {
         cardId: "k_embedded",
         shard: 0,
-        userId: TEAK_USER,
       }),
     ]);
     await backups.bucket.put(

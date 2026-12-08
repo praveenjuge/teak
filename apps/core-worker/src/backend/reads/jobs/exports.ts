@@ -136,7 +136,7 @@ export const exportDownloadUrl = async (
       .limit(1)
       .values()
   );
-  if (!job || job.userId !== ctx.teakUserId) {
+  if (!job) {
     throw new Error("Export job not found");
   }
   const key = job.artifactKey;

@@ -30,10 +30,7 @@ interface LinkedCard {
 type TitleLookup = (rawId: string) => string | undefined;
 
 /** Titles of linked cards, each read once, at most 100 per read. */
-const titleLookup = (
-  ctx: Pick<ReadContext, "vault">,
-  userId: string
-): TitleLookup => {
+const titleLookup = (ctx: Pick<ReadContext, "vault">): TitleLookup => {
   const titles = new Map<string, string | undefined>();
   return (rawId) => {
     if (titles.has(rawId)) {
@@ -43,10 +40,7 @@ const titleLookup = (
       return;
     }
     const card = loadCard(ctx, rawId);
-    const title =
-      card && card.userId === userId && !card.isDeleted
-        ? cardDisplayTitle(card)
-        : undefined;
+    const title = card && !card.isDeleted ? cardDisplayTitle(card) : undefined;
     titles.set(rawId, title);
     return title;
   };
@@ -132,13 +126,12 @@ const HASH_TAG_PREFIX = "#";
 
 const loadBacklinks = (
   ctx: Pick<ReadContext, "vault">,
-  userId: string,
   cardId: string,
   limit: number,
   lookup: TitleLookup
 ) => {
   const rows = ctx.vault
-    .select({ fromCardId: cardLinks.fromCardId, userId: cardLinks.userId })
+    .select({ fromCardId: cardLinks.fromCardId })
     .from(cardLinks)
     .where(eq(cardLinks.toCardId, cardId))
     .orderBy(desc(cardLinks.creationTime), desc(cardLinks.id))
@@ -146,11 +139,9 @@ const loadBacklinks = (
     .all();
   const visible = loadCards(
     ctx,
-    rows.filter((row) => row.userId === userId).map((row) => row.fromCardId)
+    rows.map((row) => row.fromCardId)
   )
-    .filter(
-      (card) => card.userId === userId && !card.isDeleted && !isCardHidden(card)
-    )
+    .filter((card) => !(card.isDeleted || isCardHidden(card)))
     .sort((a, b) => b.updatedAt - a.updatedAt);
   return {
     backlinks: visible.slice(0, limit).map((card) => linkedCard(card, lookup)),
@@ -166,12 +157,12 @@ export const CARD_LINK_READS: AppReads = {
       if (!userId) {
         return [];
       }
-      const lookup = titleLookup(ctx, userId);
+      const lookup = titleLookup(ctx);
       return Array.from(new Set(cardIds))
         .slice(0, MAX_CARD_LINKS)
         .map((rawId) => {
           const card = loadCard(ctx, rawId);
-          if (!card || card.userId !== userId || card.isDeleted) {
+          if (!card || card.isDeleted) {
             return { id: rawId, missing: true, title: null, type: null };
           }
           return { ...linkedCard(card, lookup), missing: false };
@@ -198,12 +189,11 @@ export const CARD_LINK_READS: AppReads = {
         .filter((word) => !word.startsWith(HASH_TAG_PREFIX))
         .join(" ")
         .slice(0, 200);
-      const lookup = titleLookup(ctx, userId);
+      const lookup = titleLookup(ctx);
       const results = suggestionCandidates(ctx, userId, text, includeHidden)
         .filter(
           (card) =>
             card._id !== args.excludeCardId &&
-            card.userId === userId &&
             !card.isDeleted &&
             (includeHidden || !isCardHidden(card))
         )
@@ -217,15 +207,14 @@ export const CARD_LINK_READS: AppReads = {
     (ctx, args) => {
       const userId = ctx.teakUserId;
       const card = userId ? loadCard(ctx, args.cardId) : null;
-      if (!(userId && card) || card.userId !== userId) {
+      if (!(userId && card)) {
         return { backlinks: [], hasMore: false };
       }
       const { backlinks, truncated } = loadBacklinks(
         ctx,
-        userId,
         card._id,
         BACKLINK_PANEL_LIMIT,
-        titleLookup(ctx, userId)
+        titleLookup(ctx)
       );
       return { backlinks, hasMore: truncated };
     }

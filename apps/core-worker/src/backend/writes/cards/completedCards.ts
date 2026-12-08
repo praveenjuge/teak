@@ -64,7 +64,6 @@ export const insertCompletedCards = (
     const { colorHexes, colorHues } = buildColorFacets(def.colors);
     const { aiTranscript } = def;
     const card = withoutUndefined({
-      userId: ctx.teakUserId,
       type: def.type,
       content: def.content,
       url: def.url,

@@ -226,7 +226,6 @@ const ingestWrite = (
       createdAt: ctx.now,
       messageKey,
       outcome,
-      userId: ctx.teakUserId,
       ...(pendingAttachments.length ? { pendingAttachments } : {}),
     });
   const dropped = (): Ingested => ({

@@ -238,7 +238,7 @@ export const ruleTextFor = (
 const readBatch = <D extends { _id: string }>(
   ctx: WriteContext,
   table: typeof cards | typeof folderCards,
-  where: SQL,
+  where: SQL | undefined,
   cursor: string | undefined
 ): { continueCursor: string; isDone: boolean; page: D[] } => {
   const rows = ctx.docs.decode<D>(
@@ -296,7 +296,6 @@ export const startFolderRuleRun = (
     }
   }
   const runId = ctx.docs.insert(folderRuleRuns, {
-    userId: folder.userId,
     folderId: folder._id,
     status: "running",
     phase: plan.runTags ? "tag" : "file",
@@ -321,7 +320,6 @@ const recordRunChange = (
 ) => {
   ctx.docs.insert(folderRuleRunChanges, {
     runId: run._id,
-    userId: run.userId,
     cardId,
     ...(change.filed ? { filed: true as const } : {}),
     addedTags: change.addedTags,
@@ -368,7 +366,7 @@ const tagFolderCards = (
       continue;
     }
     const card = ctx.docs.get<CardDoc>(cards, row.cardId);
-    if (!card || card.isDeleted === true || card.userId !== run.userId) {
+    if (!card || card.isDeleted === true) {
       continue;
     }
     // Tag the card as if it joined the folder now.
@@ -392,12 +390,7 @@ const fileMatchingCards = (
   matches: RuleMatcher,
   counts: RunCounts
 ) => {
-  const batch = readBatch<CardDoc>(
-    ctx,
-    cards,
-    eq(cards.userId, run.userId),
-    run.cursor
-  );
+  const batch = readBatch<CardDoc>(ctx, cards, undefined, run.cursor);
   for (const card of batch.page) {
     const current: string[] = card.folderIds ?? [];
     if (
@@ -510,7 +503,7 @@ export const undoFolderRuleRun = (
   const run = documentId().safeParse(runId).success
     ? ctx.docs.get<RunDoc>(folderRuleRuns, runId)
     : null;
-  if (!run || run.userId !== ctx.teakUserId || run.folderId !== folderId) {
+  if (!run || run.folderId !== folderId) {
     throw runNotFound();
   }
   if (run.status !== "undoing" && run.status !== "undone") {
@@ -550,7 +543,7 @@ export const undoFolderRuleBatch = (ctx: WriteContext, runId: string): void => {
   for (const change of changes) {
     ctx.docs.delete(folderRuleRunChanges, change._id);
     const card = ctx.docs.get<CardDoc>(cards, change.cardId);
-    if (!card || card.userId !== run.userId) {
+    if (!card) {
       continue;
     }
     const removeKeys = new Set(change.addedTags.map(tagKey));

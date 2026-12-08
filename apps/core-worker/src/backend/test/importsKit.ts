@@ -227,7 +227,6 @@ export const recordBothParts = async (jobId: string) => {
 /** A job the Workflow is running, staged as `markQueued` leaves it. */
 export const stagedJob = async (fields: Record<string, unknown> = {}) => {
   const job = doc("importJobs", {
-    userId: TEAK_USER,
     mode: "bookmarks",
     status: "importing",
     phase: "Importing",

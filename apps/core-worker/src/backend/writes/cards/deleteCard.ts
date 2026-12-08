@@ -31,7 +31,6 @@ const recordCardTombstone = (ctx: WriteContext, cardId: string) => {
   ctx.docs.insert(cardTombstones, {
     cardId,
     deletedAt: ctx.now,
-    userId: ctx.teakUserId,
   });
   const expired = ctx.docs.decode<Doc<"cardTombstones">>(
     cardTombstones,
@@ -143,7 +142,7 @@ const deleteCardForever = (ctx: WriteContext, card: CardDoc) => {
   ctx.docs.delete(cards, card._id);
   deleteCardFolderRuleRows(ctx, card._id);
   recordCardTombstone(ctx, card._id);
-  onCardChanged(ctx, card._id, card.userId, card);
+  onCardChanged(ctx, card._id, card);
   queueObjectDeletion(ctx, cardStorageObjectKeys(card));
 };
 
@@ -156,9 +155,6 @@ export const permanentDeleteCard = (
   const card = ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
     throw refuse("NOT_FOUND", "Card not found");
-  }
-  if (card.userId !== ctx.teakUserId) {
-    throw refuse("FORBIDDEN", "Not authorized to permanently delete this card");
   }
   if (options.requireTrashed && !card.isDeleted) {
     throw refuse(

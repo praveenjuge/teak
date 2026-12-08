@@ -21,10 +21,10 @@ export const readLinkImageText = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      userId: card.userId,
+      userId: job.origin.vault,
     },
     async (): Promise<LinkTextOutcome> => {
-      if ((await job.deps.aiGate(card.userId)) !== "allowed") {
+      if ((await job.deps.aiGate(job.origin.vault)) !== "allowed") {
         return { status: "skipped" };
       }
       const texts: string[] = [];

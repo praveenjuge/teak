@@ -141,7 +141,6 @@ export const searchCardsPaginatedHandler = async (
   const order = sort === "oldest" ? "asc" : "desc";
   const view = expandFolderSearch(
     ctx,
-    userId,
     args.folderId,
     args.searchQuery ?? "",
     args.folderQuery
@@ -150,7 +149,7 @@ export const searchCardsPaginatedHandler = async (
     return emptyPage();
   }
   const parsed = parseSearchQuery(view.searchQuery);
-  const resolved = resolveSearch(ctx, userId, parsed, {
+  const resolved = resolveSearch(ctx, parsed, {
     archived: args.showArchivedOnly ? "only" : "exclude",
     favoritesOnly: args.favoritesOnly,
     folderId: view.folderId,
@@ -236,11 +235,11 @@ export const searchCardsPaginatedHandler = async (
     const request = similarityRequest(similarity);
     if (request.kind === "like") {
       const anchor = loadCard(ctx, request.cardId);
-      if (!(anchor?.userId === userId && anchor.isDeleted !== true)) {
+      if (!anchor || anchor.isDeleted === true) {
         return emptyPage();
       }
     }
-    const ranking = await readSemanticRanking(ctx, userId, request.cacheText);
+    const ranking = await readSemanticRanking(ctx, request.cacheText);
     if (!ranking) {
       return emptyPage();
     }

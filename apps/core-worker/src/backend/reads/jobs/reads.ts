@@ -65,7 +65,7 @@ const importFailureSamples = (ctx: ReadContext, jobId: string) => {
       .limit(1)
       .values()
   );
-  if (!job || job.userId !== ctx.teakUserId) {
+  if (!job) {
     throw new Error("Import job not found");
   }
   const items = documentsFrom<ImportItemDoc>(
@@ -124,7 +124,7 @@ const linkPaste = (ctx: ReadContext, jobId: string) => {
       .limit(1)
       .values()
   );
-  if (!job || job.userId !== ctx.teakUserId) {
+  if (!job) {
     return null;
   }
   return {

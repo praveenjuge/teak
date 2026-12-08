@@ -83,7 +83,6 @@ export interface SearchDocumentFilters {
 
 const documentFilters = (filters: SearchDocumentFilters) =>
   and(
-    eq(cardSearchDocuments.userId, filters.userId),
     flagEquals(
       cardSearchDocuments.isDeleted,
       filters.isDeleted ? true : undefined
@@ -161,7 +160,6 @@ export const searchTextContents = (
     seq: sql`${cardTextContents.seq}`,
     creationTime: sql`${cardTextContents.creationTime}`,
     where: and(
-      eq(cardTextContents.userId, filters.userId),
       ...(filters.kind === undefined
         ? []
         : [eq(cardTextContents.kind, filters.kind)])

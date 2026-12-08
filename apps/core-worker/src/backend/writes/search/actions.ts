@@ -6,7 +6,7 @@ import {
   SEMANTIC_TOP_K,
   semanticRequestFor,
 } from "@teak/shared/search/semantic";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { documentId } from "../../reads/appApi";
@@ -59,7 +59,7 @@ const findEntry = <T>(
     table as SQLiteTable,
     ctx.docs
       .select(table as SQLiteTable)
-      .where(and(eq(table.userId, ctx.teakUserId), eq(table.key, key)))
+      .where(eq(table.key, key))
       .orderBy(asc(table.creationTime), asc(table.id))
       .limit(1)
       .values()
@@ -95,7 +95,6 @@ const storeRanking = (
     semanticSearchResults,
     findEntry(ctx, semanticSearchResults, key),
     {
-      userId: ctx.teakUserId,
       key,
       ...(pending ? { status: "pending" } : {}),
       ranking: pending ? [] : ranking,
@@ -120,7 +119,7 @@ const storeScores = (
   for (const entry of scores) {
     const card = ctx.docs.get<CardDoc>(cards, entry.cardId);
     if (
-      card?.userId === ctx.teakUserId &&
+      card &&
       Number.isFinite(entry.score) &&
       entry.score >= 0 &&
       entry.score <= RELEVANCE_MAX_SCORE
@@ -134,7 +133,6 @@ const storeScores = (
     key
   );
   writeEntry(ctx, searchRelevanceResults, existing, {
-    userId: ctx.teakUserId,
     key,
     scores: [
       ...fresh.values(),
@@ -165,7 +163,6 @@ const semanticSearchFor = (
   }
   const view = expandFolderSearch(
     ctx.read,
-    ctx.teakUserId,
     args.folderId,
     args.searchQuery,
     args.folderQuery

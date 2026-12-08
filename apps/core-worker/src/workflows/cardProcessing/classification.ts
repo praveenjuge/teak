@@ -47,7 +47,7 @@ const reviewTextCardType = async (
     op: "decide-card-type",
     params: { content: card.content, rulesType },
     read: readCardTypeDecision,
-    userId: card.userId,
+    userId: job.origin.vault,
   });
   const decision = result?.decision;
   if (!decision) {

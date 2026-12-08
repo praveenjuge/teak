@@ -20,14 +20,13 @@ import {
 } from "./fakeVault";
 
 export const CARD_ID = "k57card0000000000000000000000001";
-export const USER_ID = "user_1";
+export const USER_ID = TEST_VAULT;
 
 export type FakeCard = Record<string, unknown> & {
   _id: string;
   processingRev?: number;
   processingStatus?: Record<string, Record<string, unknown>>;
   type: string;
-  userId: string;
 };
 
 export const makeCard = (fields: Partial<FakeCard> = {}): FakeCard => ({
@@ -43,7 +42,6 @@ export const makeCard = (fields: Partial<FakeCard> = {}): FakeCard => ({
     renderables: { status: "completed" },
   },
   type: "text",
-  userId: USER_ID,
   ...fields,
 });
 
@@ -167,7 +165,7 @@ export const createCardVault = (
               : undefined,
             type: card.type,
             url: card.url,
-            userId: card.userId,
+            userId: USER_ID,
           }
         : null,
     getCardForScreenshot: () =>
@@ -189,7 +187,7 @@ export const createCardVault = (
               : undefined,
             type: card.type,
             url: card.url,
-            userId: card.userId,
+            userId: USER_ID,
           }
         : null,
     updateCardMetadata: write("updateCardMetadata", (args) => {

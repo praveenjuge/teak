@@ -184,7 +184,6 @@ export const matchesCardSearch = (
 /** One of the caller's folders by ID, unless it is being deleted. */
 export const readLiveFolder = (
   ctx: Pick<ReadContext, "vault">,
-  userId: string,
   folderId: string
 ): FolderDoc | null => {
   const folder = documentFrom<FolderDoc>(
@@ -196,15 +195,12 @@ export const readLiveFolder = (
       .limit(1)
       .values()
   );
-  return folder && folder.userId === userId && folder.deletingAt === undefined
-    ? folder
-    : null;
+  return folder && folder.deletingAt === undefined ? folder : null;
 };
 
 /** `resolveFolderNames`: manual folders by name key, or null for any miss. */
 export const resolveFolderNames = (
   ctx: Pick<ReadContext, "vault">,
-  userId: string,
   nameKeys: readonly string[]
 ): string[] | null => {
   const folderIds: string[] = [];
@@ -217,9 +213,7 @@ export const resolveFolderNames = (
         .where(eq(folders.nameKey, nameKey))
         .orderBy(asc(folders.creationTime), asc(folders.id))
         .values()
-    ).find(
-      (folder) => folder.userId === userId && folder.deletingAt === undefined
-    );
+    ).find((folder) => folder.deletingAt === undefined);
     if (!live || live.kind === "smart") {
       return null;
     }
@@ -230,12 +224,11 @@ export const resolveFolderNames = (
 
 const resolveExpressionFolders = (
   ctx: Pick<ReadContext, "vault">,
-  userId: string,
   expression: SearchExpression | undefined
 ): Map<string, string | null> => {
   const named = new Map<string, string | null>();
   for (const name of expressionFolderNames(expression)) {
-    named.set(name, resolveFolderNames(ctx, userId, [name])?.[0] ?? null);
+    named.set(name, resolveFolderNames(ctx, [name])?.[0] ?? null);
   }
   return named;
 };
@@ -243,7 +236,6 @@ const resolveExpressionFolders = (
 /** `expandFolderSearch`: a smart folder's query joins the search. */
 export const expandFolderSearch = (
   ctx: Pick<ReadContext, "vault">,
-  userId: string,
   folderId: string | undefined,
   searchQuery: string,
   folderQuery?: string
@@ -251,7 +243,7 @@ export const expandFolderSearch = (
   if (!folderId) {
     return { searchQuery };
   }
-  const folder = readLiveFolder(ctx, userId, folderId);
+  const folder = readLiveFolder(ctx, folderId);
   if (!folder) {
     return null;
   }
@@ -334,7 +326,6 @@ export interface ResolvedSearch {
 /** `resolveSearch`: null when the search can match nothing. */
 export const resolveSearch = (
   ctx: Pick<ReadContext, "vault">,
-  userId: string,
   parsed: ParsedSearchQuery,
   view: SearchViewFilters
 ): ResolvedSearch | null => {
@@ -353,13 +344,13 @@ export const resolveSearch = (
 
   const folderIds: string[] = [];
   if (view.folderId) {
-    const folder = readLiveFolder(ctx, userId, view.folderId);
+    const folder = readLiveFolder(ctx, view.folderId);
     if (!folder) {
       return null;
     }
     folderIds.push(folder._id);
   }
-  const named = resolveFolderNames(ctx, userId, parsed.folders);
+  const named = resolveFolderNames(ctx, parsed.folders);
   if (!named) {
     return null;
   }
@@ -368,7 +359,7 @@ export const resolveSearch = (
       folderIds.push(folderId);
     }
   }
-  const expressionFolders = resolveExpressionFolders(ctx, userId, expression);
+  const expressionFolders = resolveExpressionFolders(ctx, expression);
 
   const tags = Array.from(
     new Set([view.tag ?? "", ...parsed.tags].map(tagKey))
@@ -397,7 +388,7 @@ export const resolveSearch = (
     types,
   };
   const matches = (card: CardDoc, searchableText?: string) =>
-    card.userId === userId && matchesCardSearch(card, filter, searchableText);
+    matchesCardSearch(card, filter, searchableText);
   const { favoritesOnly } = filter;
   const readsOnlyDocumentFields =
     !expression &&
@@ -410,7 +401,6 @@ export const resolveSearch = (
     !parsed.todo &&
     !parsed.pinned;
   const matchesDocument = (document: SearchDocument) =>
-    document.userId === userId &&
     (includeHidden || document.isHidden !== true) &&
     (!archivedInTrash || document.isArchived === true) &&
     (!types || types.includes(document.type)) &&

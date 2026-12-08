@@ -103,7 +103,6 @@ describe("the export Workflow's calls", () => {
 
     await world.put("exportJobs", [
       doc("exportJobs", {
-        userId: TEAK_USER,
         status: "running",
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -175,7 +174,6 @@ describe("POST /v1/exports", () => {
 describe("the weekly expiry", () => {
   const readyJob = (key: string | undefined, expiresAt: number) =>
     doc("exportJobs", {
-      userId: TEAK_USER,
       status: "ready",
       createdAt: 1,
       updatedAt: 1,

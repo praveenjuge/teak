@@ -22,7 +22,6 @@ let saved = 10_000;
 const card = (fields: Record<string, unknown>) => {
   saved += 1000;
   return doc("cards", {
-    userId: TEAK_USER,
     type: "text",
     createdAt: saved,
     savedAt: saved,
@@ -35,7 +34,6 @@ const searchDocument = (of: ReturnType<typeof card>) => {
   const source = of as Record<string, unknown>;
   return doc("cardSearchDocuments", {
     cardId: of._id,
-    userId: TEAK_USER,
     searchableText: [
       source.content,
       ...((source.tags as string[] | undefined) ?? []),
@@ -88,7 +86,6 @@ beforeAll(async () => {
   await world.put("cardSearchDocuments", all.map(searchDocument));
   await world.put("cardLinks", [
     doc("cardLinks", {
-      userId: TEAK_USER,
       fromCardId: linker._id,
       toCardId: soup._id,
       createdAt: saved,
@@ -98,7 +95,6 @@ beforeAll(async () => {
     ...[soup, bread].map((entry) =>
       doc("cardSearchTags", {
         cardId: entry._id,
-        userId: TEAK_USER,
         tag: "recipes",
         type: "text",
         isFavorited: (entry as { isFavorited?: true }).isFavorited,
@@ -110,7 +106,6 @@ beforeAll(async () => {
   ]);
   await world.put("cardTombstones", [
     doc("cardTombstones", {
-      userId: TEAK_USER,
       cardId: tombstoneId,
       deletedAt: 50_000,
     }),
@@ -258,17 +253,14 @@ describe("GET /v1/cards/changes", () => {
   test("pages through tombstones one at a time, ties on deletion time included", async () => {
     const later = [
       doc("cardTombstones", {
-        userId: TEAK_USER,
         cardId: "k_gone_a",
         deletedAt: 60_000,
       }),
       doc("cardTombstones", {
-        userId: TEAK_USER,
         cardId: "k_gone_b",
         deletedAt: 60_000,
       }),
       doc("cardTombstones", {
-        userId: TEAK_USER,
         cardId: "k_gone_c",
         deletedAt: 70_000,
       }),
@@ -331,7 +323,6 @@ describe("GET /v1/cards/{cardId}/content from storage", () => {
   const textRow = (of: { _id: string }, kind: string, fields: object) =>
     doc("cardTextContents", {
       cardId: of._id,
-      userId: TEAK_USER,
       kind,
       ...fields,
     });

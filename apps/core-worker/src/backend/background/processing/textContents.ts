@@ -137,7 +137,7 @@ export const clearCardTranscript = (
  */
 export const storeCardTranscript = (
   ctx: WriteContext,
-  card: Pick<CardDoc, "_id" | "aiTranscriptCharCount" | "userId">,
+  card: Pick<CardDoc, "_id" | "aiTranscriptCharCount">,
   transcript: string
 ): Pick<CardDoc, "aiTranscriptCharCount" | "aiTranscriptPreview"> => {
   deleteTranscriptRows(ctx, card);
@@ -152,7 +152,6 @@ export const storeCardTranscript = (
   for (const [part, text] of parts.entries()) {
     ctx.docs.insert(cardTextContents, {
       cardId: card._id,
-      userId: card.userId,
       kind: "transcript",
       text,
       part,

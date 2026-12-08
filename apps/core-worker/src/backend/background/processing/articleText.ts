@@ -76,7 +76,7 @@ const assertOwnArticleKeys = (
   textKey: string,
   imageKeys: string[]
 ) => {
-  const prefix = ownerKeyPrefix(ctx, card.userId);
+  const prefix = ownerKeyPrefix(ctx, ctx.teakUserId);
   if (
     !isArticleObjectKey(textKey, prefix, card._id, ARTICLE_TEXT_ROLE) ||
     imageKeys.length > ARTICLE_MAX_IMAGES ||
@@ -143,7 +143,6 @@ export const saveArticleText = (
   const now = ctx.now;
   writeTextRow(ctx, textRowOf(ctx, card._id, "article"), {
     cardId: card._id,
-    userId: card.userId,
     kind: "article",
     text: searchPrefix(args.searchText),
     sourceKey: args.textKey,
@@ -184,7 +183,7 @@ export const saveArticleText = (
   if (card.hasHighlights) {
     queueHighlightAnchoring(ctx, card._id);
   }
-  queueBackendEvent(ctx, "article_extracted", card.userId, {
+  queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
     outcome: "article",
     words_bucket: articleWordsBucket(wordCount),
   });
@@ -218,7 +217,7 @@ const recordNoArticle = (
     }),
     updatedAt: now,
   });
-  queueBackendEvent(ctx, "article_extracted", card.userId, {
+  queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
     outcome: "none",
     words_bucket: articleWordsBucket(wordCount ?? 0),
   });
@@ -258,7 +257,7 @@ const markArticleStage = (
     }),
   });
   if (status === "failed") {
-    queueBackendEvent(ctx, "article_extracted", card.userId, {
+    queueBackendEvent(ctx, "article_extracted", ctx.teakUserId, {
       outcome: "failed",
       words_bucket: articleWordsBucket(0),
     });

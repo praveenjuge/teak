@@ -52,15 +52,14 @@ const setUp = async () => {
   const db = new Database(":memory:");
   const { bucket, objects, state } = fakeBucket();
   const vault = await wakeVault(db, { VAULT_BACKUPS: bucket });
-  const first = doc("cards", { content: "First", userId: OWNER });
-  const second = doc("cards", { content: "Second", userId: OWNER });
+  const first = doc("cards", { content: "First" });
+  const second = doc("cards", { content: "Second" });
   put(db, "cards", [first, second]);
   put(db, "cardTextContents", [
     doc("cardTextContents", {
       cardId: first._id,
       kind: "document",
       text: "lighthouse keeper",
-      userId: OWNER,
     }),
   ]);
   put(db, "cardEmbeddings", [
@@ -68,7 +67,6 @@ const setUp = async () => {
       cardId: first._id,
       hash: "h1",
       shard: 0,
-      userId: OWNER,
     }),
   ]);
   return { bucket, db, first, objects, state, vault };
@@ -92,7 +90,7 @@ describe("vault backups", () => {
 
     db.run("UPDATE cards SET content = 'Renamed' WHERE content = 'First'");
     db.run("DELETE FROM card_text_contents");
-    put(db, "cards", [doc("cards", { content: "Third", userId: OWNER })]);
+    put(db, "cards", [doc("cards", { content: "Third" })]);
     expect(titles(db)).toEqual(["Renamed", "Second", "Third"]);
     expect(searchHits(db, "lighthouse")).toBe(0);
 
@@ -121,14 +119,13 @@ describe("vault backups", () => {
   test("a restore embeds every card again and deletes the vectors it took away", async () => {
     const { db, first, vault } = await setUp();
     const backup = await backUp(vault);
-    const later = doc("cards", { content: "Later", userId: OWNER });
+    const later = doc("cards", { content: "Later" });
     put(db, "cards", [later]);
     put(db, "cardEmbeddings", [
       doc("cardEmbeddings", {
         cardId: later._id,
         hash: "h2",
         shard: 0,
-        userId: OWNER,
       }),
     ]);
 
@@ -235,7 +232,6 @@ describe("vault backups", () => {
       name: "Reading",
       nameKey: "reading",
       updatedAt: 1,
-      userId: OWNER,
     });
     put(db, "folders", [folder]);
     put(db, "folderCards", [
@@ -246,7 +242,6 @@ describe("vault backups", () => {
         cardSavedAt: 1,
         folderId: folder._id,
         type: "text",
-        userId: OWNER,
       }),
     ]);
     const { key } = await backUp(vault);

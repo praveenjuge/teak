@@ -61,6 +61,17 @@ const nextCreationTime = (now: number) => {
 /** A document's fields, with `undefined` for a field the write removes. */
 export type Fields = Record<string, unknown>;
 
+/**
+ * The fields a document of `T` may set: its columns' names, so a field the
+ * table has no column for fails to compile.
+ */
+export type FieldsOf<T extends SQLiteTable> = {
+  [K in Exclude<
+    keyof T["$inferInsert"],
+    "id" | "creationTime" | "seq"
+  >]?: unknown;
+};
+
 const withoutUndefined = (document: Fields): StoredDocument =>
   Object.fromEntries(
     Object.entries(document).filter(([, value]) => value !== undefined)
@@ -136,7 +147,7 @@ export class VaultDocs {
   }
 
   /** `ctx.db.insert`: stores a new document and returns its ID. */
-  insert(table: SQLiteTable, fields: Fields): string {
+  insert<T extends SQLiteTable>(table: T, fields: FieldsOf<T>): string {
     const codec = codecOf(table);
     const id = newDocumentId();
     const row = encode(codec, {
@@ -156,7 +167,11 @@ export class VaultDocs {
    * a field) and writes the columns that changed. Throws for a missing
    * document.
    */
-  patch(table: SQLiteTable, id: string, fields: Fields): void {
+  patch<T extends SQLiteTable>(
+    table: T,
+    id: string,
+    fields: FieldsOf<T>
+  ): void {
     const current = this.get(table, id);
     if (!current) {
       throw new Error(`patch on missing document ${id}`);
@@ -165,7 +180,11 @@ export class VaultDocs {
   }
 
   /** `ctx.db.replace`: the document becomes `value`, keeping its system fields. */
-  replace(table: SQLiteTable, id: string, value: Fields): void {
+  replace<T extends SQLiteTable>(
+    table: T,
+    id: string,
+    value: FieldsOf<T>
+  ): void {
     const current = this.get(table, id);
     if (!current) {
       throw new Error(`replace on missing document ${id}`);

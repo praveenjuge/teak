@@ -127,7 +127,6 @@ export const startExportJob = (ctx: WriteContext): StartExportResult => {
     };
   }
   const jobId = ctx.docs.insert(exportJobs, {
-    userId: ctx.teakUserId,
     status: EXPORT_STATUS.PENDING,
     cancelRequested: false,
     createdAt: ctx.now,
@@ -145,7 +144,7 @@ export const startExportJob = (ctx: WriteContext): StartExportResult => {
 /** `cancelExport`: a pending or running export ends as canceled. */
 export const cancelExportJob = (ctx: WriteContext, jobId: string) => {
   const job = readExportJob(ctx, jobId);
-  if (!job || job.userId !== ctx.teakUserId) {
+  if (!job) {
     throw new Error("Export job not found");
   }
   if (!isActiveExport(job.status)) {

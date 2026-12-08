@@ -52,7 +52,7 @@ export const LIBRARY_READS: AppReads = {
   ),
 
   "tags:getLatestTagOperation": appRead(z.strictObject({}), (ctx) =>
-    ctx.teakUserId ? getLatestTagOperation(ctx, ctx.teakUserId) : null
+    ctx.teakUserId ? getLatestTagOperation(ctx) : null
   ),
 
   "highlight/highlights:listForCard": appRead(

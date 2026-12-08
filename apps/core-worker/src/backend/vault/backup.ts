@@ -352,14 +352,13 @@ export const readBackup = (bytes: Uint8Array): BackupContents => {
 interface LedgerRow extends Record<string, SqlStorageValue> {
   card_id: string;
   shard: number;
-  user_id: string;
 }
 
 /** The cards search by meaning holds a vector for, and where. */
 export const vectorLedger = (sql: Sql): LedgerRow[] =>
   sql
     .exec<LedgerRow>(
-      "SELECT card_id, shard, user_id FROM card_embeddings WHERE shard IS NOT NULL"
+      "SELECT card_id, shard FROM card_embeddings WHERE shard IS NOT NULL"
     )
     .toArray();
 
@@ -395,11 +394,10 @@ export const reconcileEmbeddings = (
     }
     kept.add(row.card_id);
     sql.exec(
-      "INSERT INTO card_embeddings (id, creation_time, card_id, user_id, shard, pending_vector_delete_at) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO card_embeddings (id, creation_time, card_id, shard, pending_vector_delete_at) VALUES (?, ?, ?, ?, ?)",
       newDocumentId(),
       now,
       row.card_id,
-      row.user_id,
       row.shard,
       now
     );

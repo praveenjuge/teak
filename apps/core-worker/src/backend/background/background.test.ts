@@ -358,7 +358,6 @@ describe("embeddings", () => {
         cardId: "k_gone",
         pendingVectorDeleteAt: now,
         shard: 0,
-        userId: TEAK_USER,
       }),
     ]);
     const ops = fakeOps(() => ({ deleted: 1 }));
@@ -472,14 +471,12 @@ describe("sweeps", () => {
         expiresAt: now - 1,
         key: "a",
         ranking: [],
-        userId: TEAK_USER,
       }),
       doc("semanticSearchResults", {
         createdAt: 1,
         expiresAt: now + 60_000,
         key: "b",
         ranking: [],
-        userId: TEAK_USER,
       }),
     ]);
     await runVaultSweeps(bg(), ["cleanupSemanticSearchCache"]);

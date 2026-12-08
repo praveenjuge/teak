@@ -52,31 +52,22 @@ export interface StartTagOperationArgs {
   to?: string;
 }
 
-const tagRowsOf = (userId: string, tag: string) =>
-  and(eq(cardSearchTags.userId, userId), eq(cardSearchTags.tag, tag));
+const tagRowsOf = (tag: string) => eq(cardSearchTags.tag, tag);
 
-const hasTagRow = (ctx: WriteContext, userId: string, tag: string) =>
+const hasTagRow = (ctx: WriteContext, tag: string) =>
   ctx.vault
     .select({ id: cardSearchTags.id })
     .from(cardSearchTags)
-    .where(tagRowsOf(userId, tag))
+    .where(tagRowsOf(tag))
     .limit(1)
     .get() !== undefined;
 
-const runningOperation = (
-  ctx: WriteContext,
-  userId: string
-): OperationDoc | null =>
+const runningOperation = (ctx: WriteContext): OperationDoc | null =>
   ctx.docs.decode<OperationDoc>(
     tagOperations,
     ctx.docs
       .select(tagOperations)
-      .where(
-        and(
-          eq(tagOperations.userId, userId),
-          eq(tagOperations.status, "running")
-        )
-      )
+      .where(eq(tagOperations.status, "running"))
       .orderBy(asc(tagOperations.creationTime))
       .limit(1)
       .values()
@@ -134,7 +125,6 @@ export const startTagOperation = (
   ctx: WriteContext,
   args: StartTagOperationArgs
 ): TagOperationSummary => {
-  const userId = ctx.teakUserId;
   const fromError = explainInvalidTagSource(args.from);
   if (fromError) {
     throw refuse("INVALID_INPUT", fromError);
@@ -157,7 +147,7 @@ export const startTagOperation = (
   }
 
   const now = ctx.now;
-  const running = runningOperation(ctx, userId);
+  const running = runningOperation(ctx);
   if (running) {
     if (running.updatedAt + TAG_OPERATION_STALL_MS > now) {
       throw refuse(
@@ -173,14 +163,14 @@ export const startTagOperation = (
     });
   }
 
-  if (!hasTagRow(ctx, userId, from)) {
+  if (!hasTagRow(ctx, from)) {
     throw refuse("NOT_FOUND", TAG_ERROR_MESSAGES.NOT_FOUND);
   }
   if (
     args.kind === "rename" &&
     to !== undefined &&
     tagKey(to) !== from &&
-    hasTagRow(ctx, userId, tagKey(to))
+    hasTagRow(ctx, tagKey(to))
   ) {
     throw refuse("TAG_EXISTS", tagExistsMessage(to));
   }
@@ -188,12 +178,11 @@ export const startTagOperation = (
   const total = ctx.vault
     .select({ id: cardSearchTags.id })
     .from(cardSearchTags)
-    .where(tagRowsOf(userId, from))
+    .where(tagRowsOf(from))
     .limit(TAG_OPERATION_COUNT_LIMIT)
     .all().length;
 
   const operationId = ctx.docs.insert(tagOperations, {
-    userId,
     kind: args.kind,
     from,
     ...(to === undefined ? {} : { to }),
@@ -262,7 +251,7 @@ const tagRowsPage = (
       .select(cardSearchTags)
       .where(
         and(
-          tagRowsOf(operation.userId, operation.from),
+          tagRowsOf(operation.from),
           after
             ? sql`${rowOrder} > (${after[0]}, ${after[1]}, ${after[2]})`
             : undefined
@@ -322,7 +311,7 @@ export const runTagOperationBatch = (
   let changed = 0;
   for (const row of page.page) {
     const card = ctx.docs.get<CardDoc>(cards, row.cardId);
-    if (!card || card.userId !== operation.userId) {
+    if (!card) {
       continue;
     }
     const tags = rewriteTagList(card.tags, rewriteFor(card.tags, card.aiTags));

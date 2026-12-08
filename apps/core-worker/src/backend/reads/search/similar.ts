@@ -67,7 +67,7 @@ export const loadSimilarCards = (
       break;
     }
     const card = loaded.get(match.cardId);
-    if (!card || card.userId !== options.userId) {
+    if (!card) {
       continue;
     }
     const searchableText =
@@ -106,7 +106,7 @@ export const similarAnchorSummary = appRead(
   z.strictObject({ cardId: z.string() }),
   (ctx, { cardId }) => {
     const card = ctx.teakUserId ? loadCard(ctx, cardId) : null;
-    if (!card || card.userId !== ctx.teakUserId || card.isDeleted) {
+    if (!card || card.isDeleted) {
       return { status: "unavailable" as const };
     }
     const [embedding] = ctx.vault

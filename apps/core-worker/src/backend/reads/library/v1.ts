@@ -112,9 +112,7 @@ export const LIBRARY_V1_READS: V1Reads = {
     v1Json(200, { summary: ctx.teakUserId ? listTagSummary(ctx) : null }),
 
   getLatestTagOperation: (ctx) => {
-    const operation = ctx.teakUserId
-      ? getLatestTagOperation(ctx, ctx.teakUserId)
-      : null;
+    const operation = ctx.teakUserId ? getLatestTagOperation(ctx) : null;
     return v1Json(200, {
       operation: operation ? serializeTagOperation(operation) : null,
     });

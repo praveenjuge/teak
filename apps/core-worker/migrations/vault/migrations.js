@@ -7,6 +7,7 @@ import m0005 from "./0005_drop_vault_tasks.sql";
 import m0006 from "./0006_one_count_row.sql";
 import m0007 from "./0007_counts_and_setup_from_rows.sql";
 import m0008 from "./0008_tags_counted_from_rows.sql";
+import m0009 from "./0009_vault_rows_without_owner.sql";
 import journal from "./meta/_journal.json";
 
 export default {
@@ -21,5 +22,6 @@ export default {
     m0006,
     m0007,
     m0008,
+    m0009,
   },
 };

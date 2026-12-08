@@ -8,16 +8,14 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { flag, json, systemFields, whole } from "../../schema/columns";
 
-// Cards and the rows that hang off one card. Every table keeps its
-// documents' `userId`, so a row reads back as the whole document, but its
-// indexes leave `userId` out: every row in a vault is its owner's.
+// Cards and the rows that hang off one card. No table names an owner:
+// every row in a vault is its owner's.
 
 /** A user's cards. */
 export const cards = sqliteTable(
   "cards",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     content: text("content").notNull(),
     type: text("type").notNull(),
     url: text("url"),
@@ -156,7 +154,6 @@ export const cardSearchDocuments = sqliteTable(
   {
     ...ftsContentFields(),
     cardId: text("card_id").notNull(),
-    userId: text("user_id").notNull(),
     searchableText: text("searchable_text").notNull(),
     ocrText: text("ocr_text"),
     isDeleted: flag("is_deleted"),
@@ -185,7 +182,6 @@ export const cardTextContents = sqliteTable(
   {
     ...ftsContentFields(),
     cardId: text("card_id").notNull(),
-    userId: text("user_id").notNull(),
     kind: text("kind").notNull(),
     text: text("text").notNull(),
     sourceKey: text("source_key"),
@@ -206,7 +202,6 @@ export const cardSearchTags = sqliteTable(
   {
     ...systemFields(),
     cardId: text("card_id").notNull(),
-    userId: text("user_id").notNull(),
     tag: text("tag").notNull(),
     isDeleted: flag("is_deleted"),
     type: text("type").notNull(),
@@ -266,7 +261,6 @@ export const cardEmbeddings = sqliteTable(
   {
     ...systemFields(),
     cardId: text("card_id").notNull(),
-    userId: text("user_id").notNull(),
     shard: whole("shard"),
     namespace: text("namespace"),
     hash: text("hash"),
@@ -288,7 +282,6 @@ export const cardLinks = sqliteTable(
   "card_links",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     fromCardId: text("from_card_id").notNull(),
     toCardId: text("to_card_id").notNull(),
     createdAt: whole("created_at").notNull(),
@@ -304,7 +297,6 @@ export const highlights = sqliteTable(
   "highlights",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     cardId: text("card_id").notNull(),
     quote: text("quote").notNull(),
     prefix: text("prefix"),
@@ -326,7 +318,6 @@ export const linkedPdfs = sqliteTable(
   "linked_pdfs",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     sourceCardId: text("source_card_id").notNull(),
     pdfUrl: text("pdf_url").notNull(),
     status: text("status").notNull(),
@@ -349,7 +340,6 @@ export const linkChecks = sqliteTable(
   {
     ...systemFields(),
     cardId: text("card_id").notNull(),
-    userId: text("user_id").notNull(),
     outcome: text("outcome"),
     httpStatus: whole("http_status"),
     reason: text("reason"),
@@ -364,7 +354,6 @@ export const cardTombstones = sqliteTable(
   "card_tombstones",
   {
     ...systemFields(),
-    userId: text("user_id").notNull(),
     cardId: text("card_id").notNull(),
     deletedAt: whole("deleted_at").notNull(),
   },

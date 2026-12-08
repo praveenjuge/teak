@@ -127,7 +127,7 @@ export const markUnfinishedCardStagesFailed = (
     cardType: card.type,
     errorClass: error,
     stage: Object.keys(failedStages)[0] ?? "unknown",
-    userId: card.userId,
+    userId: ctx.teakUserId,
   });
   return true;
 };

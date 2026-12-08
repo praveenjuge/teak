@@ -475,7 +475,7 @@ const assertCanMarkDone = (card: CardDoc) => {
 /** `loadOwnedCard`: the caller's card, or NOT_FOUND. */
 export const loadOwnedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== ctx.teakUserId) {
+  if (!card) {
     throw refuse("NOT_FOUND", "Card not found");
   }
   return card;

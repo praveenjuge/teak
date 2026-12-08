@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
-import { doc, scenario, TEAK_USER } from "../../test/vaultScenario";
+import { doc, scenario } from "../../test/vaultScenario";
 import type { ReadContext } from "../context";
 import { findVisualMatches, normalizeVisualFilterArgs } from "./filters";
 
@@ -12,7 +12,6 @@ let ctx: Pick<ReadContext, "vault">;
 
 const image = (savedAt: number, fields: Record<string, unknown> = {}) =>
   doc("cards", {
-    userId: TEAK_USER,
     type: "image",
     content: "",
     createdAt: savedAt,

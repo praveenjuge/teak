@@ -101,7 +101,7 @@ export const searchPage = async (
   const mode = args.mode ?? "hybrid";
   const semanticText = mode === "keyword" ? "" : semanticQueryText(parsed);
   const ranking = semanticText
-    ? await readSemanticRanking(ctx, userId, semanticText)
+    ? await readSemanticRanking(ctx, semanticText)
     : null;
   const keywordSearch = !(mode === "semantic" && ranking);
   const relevanceText = sort === "relevance" ? semanticQueryText(parsed) : "";
@@ -313,7 +313,7 @@ export const searchPage = async (
       ? orderByRelevance(
           filteredResults,
           currentRelevanceScores(
-            await readRelevanceScores(ctx, userId, relevanceText),
+            await readRelevanceScores(ctx, relevanceText),
             filteredResults
           )
         )

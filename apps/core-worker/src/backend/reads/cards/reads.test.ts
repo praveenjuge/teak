@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { fakeAuthKit } from "../../test/authKit";
 import {
   doc,
-  OTHER_USER,
   type Scenario,
   scenario,
   TEAK_USER,
@@ -20,7 +19,6 @@ let session: SessionCaller;
 
 const card = (savedAt: number, fields: Record<string, unknown> = {}) =>
   doc("cards", {
-    userId: TEAK_USER,
     content: `card ${savedAt}`,
     type: "text",
     savedAt,
@@ -48,13 +46,6 @@ const seeded = {
       fileSize: 10,
       mimeType: "image/jpeg",
     },
-  }),
-  // Another account's card. Archived, as the list reads trust the vault to
-  // hold one account's cards.
-  theirs: card(50, {
-    userId: OTHER_USER,
-    isArchived: true,
-    archivedAt: 50,
   }),
 };
 
@@ -113,12 +104,6 @@ describe("cards:getCard and getCardByUrlId", () => {
     ).toBe(seeded.plain._id);
     expect(
       (await read("cards:getCardByUrlId", { id: "nope" })).body
-    ).toBeNull();
-    expect(
-      (await read("cards:getCard", { id: seeded.theirs._id })).body
-    ).toBeNull();
-    expect(
-      (await read("cards:getCardByUrlId", { id: seeded.theirs._id })).body
     ).toBeNull();
   });
 });

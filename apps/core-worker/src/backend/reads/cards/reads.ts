@@ -34,7 +34,7 @@ export const readOwnCard = (
     cards,
     ctx.vault.select().from(cards).where(eq(cards.id, cardId)).limit(1).values()
   );
-  return card && card.userId === ctx.teakUserId ? card : null;
+  return card;
 };
 
 const cardDetail = async (ctx: ReadContext, cardId: string) => {

@@ -178,7 +178,6 @@ const prepareMultipartUpload = async (
         sourceKey,
         uploadId,
         teakUserId: ctx.teakUserId,
-        userId: ctx.teakUserId,
         createdAt: ctx.now,
         expiresAt: ctx.now + SESSION_TTL_MS,
         partSize: MULTIPART_PART_SIZE,

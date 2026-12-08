@@ -13,7 +13,6 @@ import { bucketServing } from "../test/coreOps";
 import { session } from "../test/readCalls";
 import {
   doc,
-  OTHER_USER,
   type Scenario,
   scenario,
   TEAK_USER,
@@ -60,7 +59,6 @@ const insert = (fields: Partial<NewCard>) =>
       insertCard(
         ctx,
         {
-          userId: TEAK_USER,
           type: "link",
           content: "https://example.com/gardens",
           url: "https://example.com/gardens",
@@ -225,7 +223,6 @@ describe("making highlights", () => {
     const id = await insert({ hasHighlights: true, highlightCount: 200 });
     const waiting = Array.from({ length: 199 }, (_, index) =>
       doc("highlights", {
-        userId: TEAK_USER,
         cardId: id,
         quote: `imported ${index}`,
         unanchored: true,
@@ -235,7 +232,6 @@ describe("making highlights", () => {
       })
     );
     const anchored = doc("highlights", {
-      userId: TEAK_USER,
       cardId: id,
       ...span("Plant marigolds"),
       source: "reader",
@@ -340,29 +336,28 @@ describe("notes and removal", () => {
     }
   });
 
-  test("signed out is UNAUTHENTICATED; another account's highlight is NOT_FOUND", async () => {
+  test("signed out is UNAUTHENTICATED; a missing highlight is NOT_FOUND", async () => {
     const id = await insert({});
     await world.put("highlights", [
       doc("highlights", {
-        userId: OTHER_USER,
         cardId: id,
-        quote: "theirs",
+        quote: "mine",
         unanchored: true,
         source: "reader",
         createdAt: 1,
         updatedAt: 1,
       }),
     ]);
-    const theirs = rows()[0]?._id as string;
+    const existing = rows()[0]?._id as string;
     expect(
       await writeApp(
         world,
         "highlight/highlights:remove",
-        { highlightId: theirs },
+        { highlightId: existing },
         { teakUserId: null }
       )
     ).toMatchObject({ status: 401, body: { code: "UNAUTHENTICATED" } });
-    for (const highlightId of [theirs, "not-an-id"]) {
+    for (const highlightId of ["not-an-id"]) {
       expect(await updateNote(highlightId, "mine")).toMatchObject({
         status: 404,
         body: { code: "NOT_FOUND", error: "Highlight not found" },
@@ -370,7 +365,7 @@ describe("notes and removal", () => {
     }
     expect(
       await writeApp(world, "highlight/highlights:updateNote", {
-        highlightId: theirs,
+        highlightId: existing,
       })
     ).toMatchObject({ status: 400, body: { code: "INVALID_INPUT" } });
     expect(rows()).toHaveLength(1);

@@ -290,8 +290,7 @@ export const matchesStructuredFiltersWithText = (
 export const resolveFolderNames = (
   ctx: Pick<ReadContext, "teakUserId" | "vault">,
   nameKeys: readonly string[]
-): string[] | null =>
-  resolveFolderNamesFor(ctx, ctx.teakUserId ?? "", nameKeys);
+): string[] | null => resolveFolderNamesFor(ctx, nameKeys);
 
 /** The expression a query holds, and the folders it names (null for none). */
 export const resolveQueryExpression = (

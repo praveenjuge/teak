@@ -166,7 +166,7 @@ const addCardsFoundByFileText = (
       return;
     }
     const card = loaded.get(row.cardId);
-    if (!card || card.userId !== args.userId || found.cards.has(card._id)) {
+    if (!card || found.cards.has(card._id)) {
       continue;
     }
     const searchableText = buildCardSearchText(card, row.text);

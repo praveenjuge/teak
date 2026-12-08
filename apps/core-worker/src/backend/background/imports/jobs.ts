@@ -141,7 +141,6 @@ export const reserveJob = (
     mode: ImportMode;
     sourceKey: string;
     uploadExpiresAt: number;
-    userId: string;
   }
 ): string => {
   assertAccountNotDeleting(ctx);
@@ -206,9 +205,7 @@ export const recordImportPart = (
 ): null => {
   const job = readImportJob(ctx, args.jobId);
   if (
-    !job ||
-    job.userId !== ctx.teakUserId ||
-    job.status !== "uploading" ||
+    job?.status !== "uploading" ||
     !job.uploadId ||
     (job.uploadExpiresAt ?? 0) <= ctx.now
   ) {
@@ -244,7 +241,7 @@ export const markCancelRequested = (
 ): { active: boolean; sourceKey: string; uploadId?: string } => {
   assertAccountNotDeleting(ctx);
   const job = readImportJob(ctx, jobId);
-  if (!job || job.userId !== ctx.teakUserId) {
+  if (!job) {
     throw new Error("Import job not found");
   }
   if (!isActiveImport(job.status)) {
@@ -284,9 +281,7 @@ export const claimCompletion = (
 ): string => {
   const job = readImportJob(ctx, jobId);
   if (
-    !job ||
-    job.userId !== ctx.teakUserId ||
-    job.status !== "uploading" ||
+    job?.status !== "uploading" ||
     job.uploadId !== uploadId ||
     job.cancelRequested
   ) {
@@ -418,7 +413,7 @@ export const getWorkflowJob = (ctx: WriteContext, jobId: string) => {
     return null;
   }
   return {
-    userId: job.userId,
+    userId: ctx.teakUserId,
     mode: job.mode,
     status: job.status,
     sourceKey: job.sourceKey,
@@ -428,7 +423,7 @@ export const getWorkflowJob = (ctx: WriteContext, jobId: string) => {
     createdCount: job.createdCount,
     skippedCount: job.skippedCount,
     failedCount: job.failedCount,
-    userKeyPrefix: importUserKeyPrefix(ctx.env, job.userId),
+    userKeyPrefix: importUserKeyPrefix(ctx.env, ctx.teakUserId),
     ...(job.stagedItems ? { stagedItems: job.stagedItems } : {}),
   };
 };
@@ -582,7 +577,7 @@ export const queueImportJobObjects = (ctx: WriteContext, job: ImportJobDoc) => {
     job.sourceKey,
     job.reportKey,
     ...importStagedPartKeys(
-      importUserKeyPrefix(ctx.env, job.userId),
+      importUserKeyPrefix(ctx.env, ctx.teakUserId),
       job._id,
       job.stagedItems
     ),

@@ -45,7 +45,7 @@ const failImportRun = (ctx: WriteContext, row: DispatchRow) => {
   queueObjectDeletion(
     ctx,
     importStagedPartKeys(
-      importUserKeyPrefix(ctx.env, job.userId),
+      importUserKeyPrefix(ctx.env, ctx.teakUserId),
       jobId,
       job.stagedItems
     )

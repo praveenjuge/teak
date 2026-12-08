@@ -296,7 +296,6 @@ export const buildRuleMatcher = (
   return (card, text) =>
     card.isDeleted !== true &&
     (!parsed.archived || card.isArchived === true) &&
-    card.userId === ctx.teakUserId &&
     matchesCard(card, text) &&
     matchesWords(text);
 };

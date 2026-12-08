@@ -289,13 +289,13 @@ export const storeDocumentText = async (
     return { charCount: 0, stored: false };
   }
   const key = documentTextObjectKey(
-    filesCardKeyPrefix(loaded.keyPrefix, card.userId),
+    filesCardKeyPrefix(loaded.keyPrefix, job.origin.vault),
     card._id,
     await sha256Hex(text)
   );
   const charCount = Array.from(text).length;
   if (card.documentTextKey !== key) {
-    await ensureObjectOwnership(job, card.userId, key);
+    await ensureObjectOwnership(job, job.origin.vault, key);
     await job.env.BUCKET.put(key, text, {
       httpMetadata: { contentType: "text/plain; charset=utf-8" },
     });

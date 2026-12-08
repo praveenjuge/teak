@@ -34,7 +34,7 @@ export const setCardPinned = (
   pinned: boolean
 ): { changed: boolean } => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== ctx.teakUserId) {
+  if (!card) {
     throw refuse("NOT_FOUND", "Card not found");
   }
   if ((card.pinPosition !== undefined) === pinned) {

@@ -43,7 +43,6 @@ type SearchDoc = Doc<"cardSearchDocuments">;
 
 /** The card fields a card's tag rows copy. */
 const TAG_ROW_CARD_FIELDS = [
-  "userId",
   "tags",
   "aiTags",
   "isDeleted",
@@ -118,13 +117,11 @@ const cardGone = (
 export const onCardChanged = (
   ctx: WriteContext,
   cardId: string,
-  userId?: string,
   previousCard?: CardDoc
 ): void => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
   const existing = searchRowOf(ctx, cardId);
-  const ownerId = card?.userId ?? existing?.userId ?? userId;
-  if (ownerId !== undefined && ctx.account.deleting) {
+  if (ctx.account.deleting) {
     return;
   }
 
@@ -143,7 +140,6 @@ export const onCardChanged = (
   const { isHidden, urlHost } = deriveCardFields(card);
   const value = {
     cardId,
-    userId: card.userId,
     searchableText: buildCardSearchText(
       card,
       undefined,
@@ -166,7 +162,6 @@ export const onCardChanged = (
       existing.cardCreatedAt !== value.cardCreatedAt ||
       existing.cardSavedAt !== value.cardSavedAt ||
       existing.cardCreationTime !== value.cardCreationTime ||
-      existing.userId !== value.userId ||
       existing.searchableText !== value.searchableText ||
       existing.ocrText !== value.ocrText ||
       existing.isDeleted !== value.isDeleted ||
@@ -186,7 +181,7 @@ export const onCardChanged = (
     existing.type !== value.type ||
     (previousCard && embeddingInputsChanged(previousCard, card))
   ) {
-    markCardForEmbedding(ctx, cardId, card.userId);
+    markCardForEmbedding(ctx, cardId);
   }
 
   syncCardTagRows(ctx, cardId, card);

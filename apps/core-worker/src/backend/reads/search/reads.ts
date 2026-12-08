@@ -298,13 +298,7 @@ const findDuplicateCard = appRead(
       ctx.vault
         .select()
         .from(cards)
-        .where(
-          and(
-            eq(cards.userId, userId),
-            eq(cards.urlKey, key),
-            isNull(cards.isDeleted)
-          )
-        )
+        .where(and(eq(cards.urlKey, key), isNull(cards.isDeleted)))
         .orderBy(desc(cards.creationTime), desc(cards.id))
         .limit(1)
         .values()
@@ -325,7 +319,7 @@ const getFileDownloadUrl = appRead(
       throw new ReadError(UNAUTHENTICATED_ERROR);
     }
     const card = loadCard(ctx, args.cardId);
-    if (!card || card.userId !== ctx.teakUserId) {
+    if (!card) {
       // A plain error, which the app API answers as a 500.
       throw new Error("Card not found");
     }

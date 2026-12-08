@@ -53,7 +53,7 @@ export const isSimilarAnchorAvailable = (
     cards,
     ctx.vault.select().from(cards).where(eq(cards.id, cardId)).limit(1).values()
   );
-  return card?.userId === ctx.teakUserId && card.isDeleted !== true;
+  return card !== null && card.isDeleted !== true;
 };
 
 const isCoreConfigured = (env: ReadEnv) =>
@@ -255,7 +255,7 @@ export const ensureRelevanceScores = async (
     return { outcome: "skipped", scores: null };
   }
   const userId = ctx.teakUserId ?? "";
-  const cached = await readRelevanceScores(ctx, userId, text);
+  const cached = await readRelevanceScores(ctx, text);
   const current = currentRelevanceScores(cached, list);
   const missing = list.filter((card) => !current.has(card._id));
   if (missing.length === 0) {

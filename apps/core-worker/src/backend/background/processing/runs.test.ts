@@ -4,7 +4,6 @@ import { fakeCoreBindings } from "../../test/coreBindings";
 import { servePorts } from "../../test/fakeCore";
 import {
   doc,
-  OTHER_USER,
   type Scenario,
   scenario,
   TEAK_USER,
@@ -111,7 +110,6 @@ describe("a card's run", () => {
   test("starts a reset card over as it is sent, and Refresh details is limited", async () => {
     const [row] = [
       doc("cards", {
-        userId: TEAK_USER,
         type: "link",
         url: "https://example.com/tart",
         content: "https://example.com/tart",
@@ -279,25 +277,14 @@ describe("filing by folder rules", () => {
 describe("Refresh details' media links", () => {
   test("signs a fresh link to an object the card shows, and refuses others", async () => {
     const thumbnail = `${PREFIX}/k1/thumbnail/a.webp`;
-    const [own, other] = [
-      doc("cards", {
-        userId: TEAK_USER,
-        type: "image",
-        content: "",
-        createdAt: 1,
-        updatedAt: 1,
-        thumbnailKey: thumbnail,
-      }),
-      doc("cards", {
-        userId: OTHER_USER,
-        type: "image",
-        content: "",
-        createdAt: 1,
-        updatedAt: 1,
-        thumbnailKey: thumbnail,
-      }),
-    ];
-    await world.put("cards", [own, other]);
+    const own = doc("cards", {
+      type: "image",
+      content: "",
+      createdAt: 1,
+      updatedAt: 1,
+      thumbnailKey: thumbnail,
+    });
+    await world.put("cards", [own]);
     const refresh = (cardId: string, key: string, rendition?: string) =>
       app("cards:refreshCardMediaUrl", {
         cardId,
@@ -312,14 +299,12 @@ describe("Refresh details' media links", () => {
     expect((await refresh(own._id, `${PREFIX}/k1/other.webp`)).status).toBe(
       500
     );
-    expect((await refresh(other._id, thumbnail)).status).toBe(500);
   });
 });
 
 describe("the AI backfill", () => {
   const putWaiting = async (fields: Record<string, unknown> = {}) => {
     const row = doc("cards", {
-      userId: TEAK_USER,
       type: "text",
       content: "Waiting for AI",
       createdAt: now - 10 * 60 * 1000,

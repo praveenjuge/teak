@@ -101,7 +101,7 @@ const assertBulkCreatePayload = (payload: Record<string, unknown>) => {
 
 const requireActiveBulkCard = (ctx: WriteContext, cardId: string): CardDoc => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== ctx.teakUserId || card.isDeleted === true) {
+  if (!card || card.isDeleted === true) {
     throw refuse("NOT_FOUND", "Card not found");
   }
   return card;

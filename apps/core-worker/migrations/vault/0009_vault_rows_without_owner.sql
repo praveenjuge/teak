@@ -1,0 +1,25 @@
+ALTER TABLE `card_embeddings` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `card_links` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `card_search_documents` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `card_search_tags` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `card_text_contents` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `card_tombstones` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `cards` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `highlights` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `link_checks` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `linked_pdfs` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `export_jobs` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `file_upload_sessions` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `import_job_items` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `import_jobs` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `inbound_email_receipts` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `link_paste_jobs` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `folder_cards` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `folder_rule_applications` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `folder_rule_run_changes` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `folder_rule_runs` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `folders` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `search_relevance_results` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `semantic_search_results` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `tag_operations` DROP COLUMN `user_id`;--> statement-breakpoint
+ALTER TABLE `user_preferences` DROP COLUMN `user_id`;

@@ -4,13 +4,7 @@ import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
 import { createApp } from "../app";
 import type { Env } from "../env";
 import { CLIENT_ID, fakeAuthKit } from "../test/authKit";
-import {
-  doc,
-  type Scenario,
-  scenario,
-  TEAK_USER,
-  userDoc,
-} from "../test/vaultScenario";
+import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { type ReadCall, serveRead } from "./serve";
 
 // The read routes through the whole app: the AuthKit session picks the
@@ -22,7 +16,6 @@ let world: Scenario;
 const vaults: string[] = [];
 const [olderCard, newerCard] = [
   doc("cards", {
-    userId: TEAK_USER,
     content: "Older note",
     type: "text",
     savedAt: 1000,
@@ -30,7 +23,6 @@ const [olderCard, newerCard] = [
     updatedAt: 1000,
   }),
   doc("cards", {
-    userId: TEAK_USER,
     content: "Newer note",
     type: "text",
     savedAt: 2000,

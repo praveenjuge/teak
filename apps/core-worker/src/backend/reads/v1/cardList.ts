@@ -486,9 +486,7 @@ export const shufflePage = (
       const card = loaded ? loaded.get(id) : loadCard(ctx, id);
       if (
         card &&
-        (loaded ||
-          (card.userId === ctx.teakUserId &&
-            matchesStructuredFiltersWithText(ctx, card, options)))
+        (loaded || matchesStructuredFiltersWithText(ctx, card, options))
       ) {
         items.push(card);
       }

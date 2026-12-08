@@ -1,5 +1,4 @@
 import { isSupportedLocale } from "@teak/i18n/locales";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { userPreferences } from "../../vault/schema";
 import { type AppWrites, appWrite } from "../appWrite";
@@ -22,11 +21,7 @@ export const SETTINGS_APP_WRITES: AppWrites = {
       }
       const rows = ctx.docs.decode<PreferencesDoc>(
         userPreferences,
-        ctx.docs
-          .select(userPreferences)
-          .where(eq(userPreferences.userId, ctx.teakUserId))
-          .limit(2)
-          .values()
+        ctx.docs.select(userPreferences).limit(2).values()
       );
       if (rows.length > 1) {
         throw new Error("unique() query returned more than one result");
@@ -41,7 +36,6 @@ export const SETTINGS_APP_WRITES: AppWrites = {
         }
       } else {
         ctx.docs.insert(userPreferences, {
-          userId: ctx.teakUserId,
           locale,
           updatedAt: ctx.now,
         });

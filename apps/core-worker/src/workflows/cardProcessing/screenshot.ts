@@ -130,7 +130,10 @@ const screenshotTarget = async (
   if (!loaded) {
     return null;
   }
-  const key = objectKey(loaded, { cardId: job.cardId, role: "screenshot" });
+  const key = objectKey(job, loaded, {
+    cardId: job.cardId,
+    role: "screenshot",
+  });
   await ensureObjectOwnership(job, userId, key);
   return key;
 };
@@ -178,7 +181,7 @@ const capture = async (
   // fetched page would render without them, since the renderer is offline.
   let screenshotKey: string | null = null;
   if (card.archiveKey) {
-    screenshotKey = await screenshotTarget(job, card.userId, loaded);
+    screenshotKey = await screenshotTarget(job, job.origin.vault, loaded);
     if (!screenshotKey) {
       return { status: "skipped" };
     }
@@ -231,7 +234,7 @@ const capture = async (
     };
   }
 
-  screenshotKey ??= await screenshotTarget(job, card.userId, loaded);
+  screenshotKey ??= await screenshotTarget(job, job.origin.vault, loaded);
   if (!screenshotKey) {
     return { status: "skipped" };
   }

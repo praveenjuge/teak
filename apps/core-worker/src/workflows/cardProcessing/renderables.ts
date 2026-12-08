@@ -140,13 +140,14 @@ const generateVideoThumbnail = async (
   if (card.thumbnailKey) {
     return { generated: false, success: true };
   }
-  const thumbnailKey = objectKey(loaded, {
+  const thumbnailKey = objectKey(job, loaded, {
     cardId: job.cardId,
     role: "thumbnail",
   });
   const scrubKey =
-    card.scrubKey ?? objectKey(loaded, { cardId: job.cardId, role: "scrub" });
-  await ensureObjectsOwnership(job, card.userId, [thumbnailKey, scrubKey]);
+    card.scrubKey ??
+    objectKey(job, loaded, { cardId: job.cardId, role: "scrub" });
+  await ensureObjectsOwnership(job, job.origin.vault, [thumbnailKey, scrubKey]);
   let outcome: RenderingOutcome<FilesVideoFrameResult>;
   try {
     outcome = await runRendering(job, "extract-video-frame", {
@@ -296,11 +297,11 @@ const generatePdfThumbnail = async (
   if (card.thumbnailKey) {
     return { generated: false, success: true };
   }
-  const thumbnailKey = objectKey(loaded, {
+  const thumbnailKey = objectKey(job, loaded, {
     cardId: job.cardId,
     role: "thumbnail",
   });
-  await ensureObjectOwnership(job, card.userId, thumbnailKey);
+  await ensureObjectOwnership(job, job.origin.vault, thumbnailKey);
   let outcome: RenderingOutcome<FilesPdfThumbnailResult>;
   try {
     outcome = await runRendering(job, "render-pdf-thumbnail", {

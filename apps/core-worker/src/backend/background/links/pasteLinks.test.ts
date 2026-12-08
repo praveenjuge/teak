@@ -102,7 +102,6 @@ describe("starting a paste", () => {
     expect(jobs()).toMatchObject([
       {
         _id: started.body.jobId,
-        userId: TEAK_USER,
         urls: ["https://a.example.com/one", "https://b.example.com/two"],
         total: 2,
         omittedOverLimit: 0,
@@ -279,7 +278,6 @@ describe("saving batches", () => {
 describe("sweeping finished pastes", () => {
   const job = (status: string, finishedAt?: number) =>
     doc("linkPasteJobs", {
-      userId: TEAK_USER,
       urls: [],
       total: 0,
       omittedOverLimit: 0,

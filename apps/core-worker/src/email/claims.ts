@@ -191,7 +191,7 @@ export const claimEmailAttachment = (
     receiptId: receipt._id,
     size: attachment.size,
     status: "claimed",
-    userId: receipt.userId,
+    userId: ctx.teakUserId,
   };
 };
 

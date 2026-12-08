@@ -74,7 +74,6 @@ const mutate = (name: string, args: Record<string, unknown>, guard?: Guard) =>
 
 const putCard = async (fields: Record<string, unknown> = {}) => {
   const row = doc("cards", {
-    userId: TEAK_USER,
     type: "link",
     url: "https://example.com/post",
     content: "https://example.com/post",
@@ -293,7 +292,6 @@ describe("a run's writes", () => {
     const id = await putCard({ hasHighlights: true, highlightCount: 1 });
     await world.put("highlights", [
       doc("highlights", {
-        userId: TEAK_USER,
         cardId: id,
         quote: "quiet garden",
         unanchored: true,

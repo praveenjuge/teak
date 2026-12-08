@@ -110,7 +110,7 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
   const card = documentId().safeParse(cardId).success
     ? ctx.docs.get<CardDoc>(cards, cardId)
     : null;
-  if (!(card && card.userId === ctx.teakUserId)) {
+  if (!card) {
     throw refuse("NOT_FOUND", SAVE_PDF_ERROR_MESSAGES.NOT_FOUND);
   }
   if (card.isDeleted) {
@@ -180,7 +180,6 @@ const claimLinkedPdf = (ctx: WriteContext, cardId: string): LinkedPdfClaim => {
       sourceCardId: card._id,
       status: "pending",
       updatedAt: ctx.now,
-      userId: ctx.teakUserId,
     });
   }
   return { claimToken, fileKey, kind: "claimed", linkedPdfId, pdfUrl };
@@ -198,7 +197,7 @@ const completeLinkedPdf = (
   }
 ) => {
   const row = ctx.docs.get<LinkedPdfDoc>(linkedPdfs, args.linkedPdfId);
-  if (!row || row.userId !== ctx.teakUserId) {
+  if (!row) {
     throw refuse("NOT_FOUND", SAVE_PDF_ERROR_MESSAGES.NOT_FOUND);
   }
   const existingId = existingDocument(ctx, row);

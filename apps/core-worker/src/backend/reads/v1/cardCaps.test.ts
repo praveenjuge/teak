@@ -19,7 +19,6 @@ let saved = 1_000_000;
 const card = (fields: Record<string, unknown>) => {
   saved += 1000;
   return doc("cards", {
-    userId: TEAK_USER,
     type: "link",
     createdAt: saved,
     savedAt: saved,
@@ -32,7 +31,6 @@ const card = (fields: Record<string, unknown>) => {
 const searchDocument = (of: ReturnType<typeof card>) =>
   doc("cardSearchDocuments", {
     cardId: of._id,
-    userId: TEAK_USER,
     searchableText: of.content,
     type: of.type,
     sourceUpdatedAt: of.updatedAt,
@@ -42,7 +40,6 @@ const searchDocument = (of: ReturnType<typeof card>) =>
   });
 
 const folder = doc("folders", {
-  userId: TEAK_USER,
   name: "Mixed",
   nameKey: "mixed",
   kind: "manual",
@@ -73,7 +70,6 @@ beforeAll(async () => {
       doc("folderCards", {
         folderId: folder._id,
         cardId: entry._id,
-        userId: TEAK_USER,
         type: entry.type,
         cardCreatedAt: entry.createdAt,
         cardSavedAt: entry.savedAt,
@@ -87,7 +83,6 @@ beforeAll(async () => {
     Array.from({ length: 4100 }, (_, index) =>
       doc("cardSearchTags", {
         cardId: `k_missing_${index}`,
-        userId: TEAK_USER,
         tag: "bulk",
         type: "link",
         cardCreatedAt: index,

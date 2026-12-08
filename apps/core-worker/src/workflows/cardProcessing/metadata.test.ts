@@ -512,7 +512,7 @@ describe("generating metadata", () => {
       const card = makeCard({});
       const key = rawMetadataKey(
         "",
-        { _id: card._id, userId: card.userId },
+        { _id: card._id, userId: USER_ID },
         "linkCategory",
         digest
       );

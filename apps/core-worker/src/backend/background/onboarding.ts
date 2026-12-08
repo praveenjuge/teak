@@ -255,7 +255,7 @@ const extractDocumentText = async (bg: BackgroundContext, cardId: string) => {
     const key = documentTextObjectKey(
       filesCardKeyPrefix(
         parseFilesKeyPrefix(bg.env.R2_KEY_PREFIX),
-        card.userId
+        bg.teakUserId
       ),
       card._id,
       await sha256Hex(text)

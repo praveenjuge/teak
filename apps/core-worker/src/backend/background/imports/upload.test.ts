@@ -164,7 +164,6 @@ describe("upload", () => {
     await action("importUpload:completeImportUpload", { jobId: first });
     const failedItem = doc("importJobItems", {
       jobId: first,
-      userId: TEAK_USER,
       sourceIndex: 0,
       status: "failed",
       type: "image",

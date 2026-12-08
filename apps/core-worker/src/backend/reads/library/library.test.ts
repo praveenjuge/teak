@@ -3,10 +3,8 @@ import { documentSize, type Value } from "@teak/shared/wireValue";
 import { callApp, callV1 } from "../../test/readCalls";
 import {
   doc,
-  OTHER_USER,
   type Scenario,
   scenario,
-  TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
 import { listTags } from "./tags";
@@ -19,7 +17,6 @@ const HOUR = 60 * 60 * 1000;
 
 const folder = (fields: Record<string, unknown>) =>
   doc("folders", {
-    userId: TEAK_USER,
     kind: "manual",
     createdAt: 1000,
     updatedAt: 1000,
@@ -41,7 +38,6 @@ const leaving = folder({ name: "Being deleted", deletingAt: 5000 });
 
 const card = (fields: Record<string, unknown>) =>
   doc("cards", {
-    userId: TEAK_USER,
     type: "text",
     createdAt: 1000,
     updatedAt: 1000,
@@ -65,15 +61,9 @@ const archived = card({
   tags: ["citrus"],
 });
 const trashed = card({ content: "Citrus in the bin", isDeleted: true });
-const theirs = card({
-  userId: OTHER_USER,
-  content: "Someone else's notes",
-  hasHighlights: true,
-});
 
 const highlight = (fields: Record<string, unknown>) =>
   doc("highlights", {
-    userId: TEAK_USER,
     cardId: linked._id,
     source: "reader",
     updatedAt: 1,
@@ -81,7 +71,6 @@ const highlight = (fields: Record<string, unknown>) =>
   });
 
 const run = doc("folderRuleRuns", {
-  userId: TEAK_USER,
   folderId: archive._id,
   status: "done",
   phase: "file",
@@ -95,7 +84,6 @@ const run = doc("folderRuleRuns", {
 
 const tagRow = (tag: string, fields: Record<string, unknown> = {}) =>
   doc("cardSearchTags", {
-    userId: TEAK_USER,
     cardId: citrus._id,
     tag,
     type: "text",
@@ -109,17 +97,11 @@ beforeAll(async () => {
   world = await scenario();
   await world.put("users", [userDoc()]);
   await world.put("folders", [reading, archive, smart, leaving]);
-  await world.put("cards", [citrus, linked, archived, trashed, theirs]);
+  await world.put("cards", [citrus, linked, archived, trashed]);
   await world.put("highlights", [
     highlight({ quote: "later", start: 50, end: 60, createdAt: 1 }),
     highlight({ quote: "loose", unanchored: true, createdAt: 0 }),
     highlight({ quote: "first", start: 5, end: 9, createdAt: 2 }),
-    highlight({
-      quote: "not yours",
-      userId: OTHER_USER,
-      cardId: theirs._id,
-      createdAt: 3,
-    }),
   ]);
   await world.put("folderRuleRuns", [run]);
   await world.put("cardSearchTags", [
@@ -275,7 +257,6 @@ describe("tags", () => {
     const local = await scenario();
     const operation = (fields: Record<string, unknown>) =>
       doc("tagOperations", {
-        userId: TEAK_USER,
         kind: "rename",
         from: "a",
         status: "completed",
@@ -287,18 +268,9 @@ describe("tags", () => {
       });
     const older = operation({ createdAt: 1, to: "b" });
     const newer = operation({ createdAt: 2, kind: "delete" });
-    // The newest operation is someone else's.
-    const theirs = operation({ createdAt: 3, userId: OTHER_USER });
-    await local.put("tagOperations", [older, newer, theirs]);
+    await local.put("tagOperations", [older, newer]);
     const latest = (await callApp(local, "tags:getLatestTagOperation")).body;
     expect(latest._id).toBe(newer._id);
-    expect(
-      (
-        await callApp(local, "tags:getTagOperation", {
-          operationId: theirs._id,
-        })
-      ).body
-    ).toBeNull();
     const v1 = await callV1(local, "getTagOperation", {
       operationId: older._id,
     });
@@ -307,24 +279,6 @@ describe("tags", () => {
       to: "b",
       error: null,
       completedAt: null,
-    });
-  });
-});
-
-describe("highlights", () => {
-  test("someone else's card: the app answers none, /v1 not found", async () => {
-    expect(
-      (
-        await callApp(world, "highlight/highlights:listForCard", {
-          cardId: theirs._id,
-        })
-      ).body
-    ).toEqual([]);
-    expect(
-      await callV1(world, "listHighlights", { cardId: theirs._id })
-    ).toEqual({
-      status: 404,
-      body: { code: "NOT_FOUND", error: "Card not found" },
     });
   });
 });

@@ -155,7 +155,7 @@ const claimDue = (ctx: WriteContext): Claimed[] => {
         shard: row.shard,
         text: "",
         type: "text",
-        userId: row.userId,
+        userId: ctx.teakUserId,
       });
       continue;
     }
@@ -168,7 +168,7 @@ const claimDue = (ctx: WriteContext): Claimed[] => {
       shard: row.shard,
       text: textOf(ctx, card),
       type: card.type,
-      userId: card.userId,
+      userId: ctx.teakUserId,
     });
   }
   return claimed;
@@ -231,7 +231,6 @@ const recordEmbedded = (
           cardId: args.cardId,
           pendingVectorDeleteAt: ctx.now,
           shard: args.shard,
-          userId: ctx.teakUserId,
         });
       }
     }

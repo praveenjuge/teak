@@ -109,7 +109,7 @@ const finish = (
     finishedAt: ctx.now,
   });
   if (progress.status === "done" || progress.status === "stopped_at_limit") {
-    queueBackendEvent(ctx, "link_paste_saved", job.userId, {
+    queueBackendEvent(ctx, "link_paste_saved", ctx.teakUserId, {
       count: job.total,
       created: progress.created,
       resaved: progress.resaved,
@@ -117,7 +117,7 @@ const finish = (
     });
   }
   if (progress.status === "stopped_at_limit") {
-    queueBackendEvent(ctx, "card_limit_reached", job.userId, {
+    queueBackendEvent(ctx, "card_limit_reached", ctx.teakUserId, {
       source: "paste",
     });
   }
@@ -230,7 +230,6 @@ export const startLinkPaste = (
   }
   const normalized = normalizePastedUrls(urls);
   const jobId = ctx.docs.insert(linkPasteJobs, {
-    userId: ctx.teakUserId,
     urls: normalized.urls,
     total: normalized.urls.length,
     omittedOverLimit: normalized.omittedOverLimit,

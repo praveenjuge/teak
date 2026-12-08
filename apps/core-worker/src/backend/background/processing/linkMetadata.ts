@@ -34,7 +34,7 @@ export const ownerKeyPrefix = (ctx: WriteContext, userId: string) =>
  */
 export const assertArchivedRawReference = (
   ctx: WriteContext,
-  card: Pick<CardDoc, "_id" | "userId">,
+  card: Pick<CardDoc, "_id">,
   kind: "linkCategory" | "linkPreview",
   part:
     | { raw?: unknown; rawSha256?: string; rawStorageKey?: string }
@@ -55,7 +55,7 @@ export const assertArchivedRawReference = (
   if (!/^[a-z0-9]+$/i.test(card._id)) {
     throw new Error("raw_metadata_invalid_key");
   }
-  const key = `${ownerKeyPrefix(ctx, card.userId)}/${card._id}/raw-${kind}/${digest}.json`;
+  const key = `${ownerKeyPrefix(ctx, ctx.teakUserId)}/${card._id}/raw-${kind}/${digest}.json`;
   if (part.rawStorageKey !== key) {
     throw new Error("raw_metadata_card_namespace_mismatch");
   }
@@ -347,7 +347,7 @@ export const LINK_METADATA_PORTS = {
     return {
       type: card.type,
       url: card.url,
-      userId: card.userId,
+      userId: ctx.teakUserId,
       keyPrefix: keyPrefixOf(ctx),
       processingStatus: card.processingStatus?.classify
         ? { classify: { status: card.processingStatus.classify.status } }
@@ -364,7 +364,7 @@ export const LINK_METADATA_PORTS = {
     return {
       type: card.type,
       url: card.url,
-      userId: card.userId,
+      userId: ctx.teakUserId,
       // A text-only copy has no styles left to show; the page is better.
       ...(card.pageArchive?.kind === "full"
         ? { archiveKey: card.pageArchive.storageKey }

@@ -159,9 +159,9 @@ const storeRemoteAsset = async (
     role: string;
   }
 ): Promise<StoredRemoteAsset | null> => {
-  const key = objectKey(loaded, { cardId: job.cardId, role });
+  const key = objectKey(job, loaded, { cardId: job.cardId, role });
   try {
-    await ensureObjectOwnership(job, loaded.card.userId, key);
+    await ensureObjectOwnership(job, job.origin.vault, key);
     const outcome = await job.deps.filesOp({
       op: "store-remote-asset",
       params: {
@@ -501,9 +501,9 @@ const fetchAndSave = async (
     card?.keyPrefix === undefined
       ? await owner().then((found) => ({
           keyPrefix: found.keyPrefix,
-          userId: found.card.userId,
+          userId: job.origin.vault,
         }))
-      : { keyPrefix: card.keyPrefix, userId: card.userId };
+      : { keyPrefix: card.keyPrefix, userId: job.origin.vault };
   const save = async (
     linkPreview: LinkPreviewMetadata,
     status: "completed" | "failed"

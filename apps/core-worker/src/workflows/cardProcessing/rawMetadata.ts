@@ -129,11 +129,10 @@ export const hydrateArchivedMetadata = async <
       linkCategory?: ArchivablePart;
       linkPreview?: ArchivablePart;
     };
-    userId?: string;
   },
 >(
   env: { BUCKET: R2Bucket },
-  keyPrefix: string,
+  owner: { keyPrefix: string; userId: string },
   card: T
 ): Promise<T> => {
   if (!card.metadata) {
@@ -146,15 +145,13 @@ export const hydrateArchivedMetadata = async <
       if (!(part.rawSha256 && /^[a-f0-9]{64}$/.test(part.rawSha256))) {
         throw new Error("raw_metadata_digest_missing");
       }
-      const key = card.userId
-        ? rawMetadataKey(
-            keyPrefix,
-            { _id: card._id, userId: card.userId },
-            kind,
-            part.rawSha256
-          )
-        : null;
-      if (!key || part.rawStorageKey !== key) {
+      const key = rawMetadataKey(
+        owner.keyPrefix,
+        { _id: card._id, userId: owner.userId },
+        kind,
+        part.rawSha256
+      );
+      if (part.rawStorageKey !== key) {
         throw new Error("raw_metadata_card_namespace_mismatch");
       }
       const raw = await readArchivedRaw(env.BUCKET, key, part.rawSha256);

@@ -84,7 +84,6 @@ const insertFailedItem = (
     ...item,
     status: "failed",
     jobId: job._id,
-    userId: job.userId,
     createdAt: ctx.now,
     updatedAt: ctx.now,
   });
@@ -262,7 +261,7 @@ const createImportedCard = (
   if (item.highlights?.length) {
     insertImportedHighlights(
       ctx,
-      { _id: cardId as Doc<"cards">["_id"], userId: ctx.teakUserId },
+      { _id: cardId as Doc<"cards">["_id"] },
       item.highlights
     );
   }
@@ -273,7 +272,6 @@ const createImportedCard = (
 };
 
 export interface CreateBatchResult {
-  failureClass?: "identity_mapping_unavailable";
   limitReached: boolean;
   retryAt?: number;
 }
@@ -307,13 +305,6 @@ export const createBatch = (
     staged.offset !== from.offset
   ) {
     return { limitReached: false };
-  }
-  // `resolveStoredUserId`: the vault's owner is the job's.
-  if (job.userId !== ctx.teakUserId) {
-    return {
-      limitReached: false,
-      failureClass: "identity_mapping_unavailable",
-    };
   }
   let created = 0;
   let skipped = 0;

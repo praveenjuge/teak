@@ -121,13 +121,11 @@ export interface Tables {
     lastError?: string | undefined;
     pendingVectorDeleteAt?: number | undefined;
     leaseUntil?: number | undefined;
-    userId: string;
     cardId: Id<"cards">;
   };
   cardLinks: {
     _id: Id<"cardLinks">;
     _creationTime: number;
-    userId: string;
     createdAt: number;
     fromCardId: Id<"cards">;
     toCardId: Id<"cards">;
@@ -150,7 +148,6 @@ export interface Tables {
       | "document"
       | "palette"
       | "quote";
-    userId: string;
     cardId: Id<"cards">;
     cardCreatedAt: number;
     cardSavedAt: number;
@@ -174,7 +171,6 @@ export interface Tables {
       | "document"
       | "palette"
       | "quote";
-    userId: string;
     cardId: Id<"cards">;
     tag: string;
     cardCreatedAt: number;
@@ -552,7 +548,6 @@ export interface Tables {
       | "document"
       | "palette"
       | "quote";
-    userId: string;
     content: string;
     updatedAt: number;
     createdAt: number;
@@ -563,7 +558,6 @@ export interface Tables {
     _creationTime: number;
     sourceKey?: string | undefined;
     part?: number | undefined;
-    userId: string;
     text: string;
     kind: "document" | "article" | "transcript";
     truncated: boolean;
@@ -574,7 +568,6 @@ export interface Tables {
     _id: Id<"cardTombstones">;
     _creationTime: number;
     deletedAt: number;
-    userId: string;
     cardId: Id<"cards">;
   };
   devPushLeases: {
@@ -609,7 +602,6 @@ export interface Tables {
       | "unknown"
       | undefined;
     quotaCountedAt?: number | undefined;
-    userId: string;
     status: "pending" | "failed" | "ready" | "running" | "canceled" | "expired";
     updatedAt: number;
     createdAt: number;
@@ -622,7 +614,6 @@ export interface Tables {
     completedEtag?: string | undefined;
     completedSize?: number | undefined;
     expiresAt: number;
-    userId: string;
     status: "completed" | "uploading" | "aborted";
     updatedAt: number;
     fileSize: number;
@@ -649,7 +640,6 @@ export interface Tables {
       | "document"
       | "palette"
       | "quote";
-    userId: string;
     cardId: Id<"cards">;
     folderId: Id<"folders">;
     cardCreatedAt: number;
@@ -660,7 +650,6 @@ export interface Tables {
     _id: Id<"folderRuleApplications">;
     _creationTime: number;
     filed?: true | undefined;
-    userId: string;
     cardId: Id<"cards">;
     folderId: Id<"folders">;
     tagKeys: string[];
@@ -669,7 +658,6 @@ export interface Tables {
     _id: Id<"folderRuleRunChanges">;
     _creationTime: number;
     filed?: true | undefined;
-    userId: string;
     cardId: Id<"cards">;
     runId: Id<"folderRuleRuns">;
     addedTags: string[];
@@ -681,7 +669,6 @@ export interface Tables {
     cursor?: string | undefined;
     changedCount?: number | undefined;
     expiresAt: number;
-    userId: string;
     status: "done" | "running" | "undoing" | "undone" | "superseded";
     updatedAt: number;
     createdAt: number;
@@ -712,7 +699,6 @@ export interface Tables {
     ruleRunId?: Id<"folderRuleRuns"> | undefined;
     deletingAt?: number | undefined;
     name: string;
-    userId: string;
     updatedAt: number;
     kind: "manual" | "smart";
     createdAt: number;
@@ -728,7 +714,6 @@ export interface Tables {
     articleKey?: string | undefined;
     note?: string | undefined;
     unanchored?: true | undefined;
-    userId: string;
     quote: string;
     source: "import" | "reader" | "api";
     updatedAt: number;
@@ -778,7 +763,6 @@ export interface Tables {
       | "document"
       | "palette"
       | "quote";
-    userId: string;
     content: string;
     status: "pending" | "failed" | "created" | "skipped";
     updatedAt: number;
@@ -811,7 +795,6 @@ export interface Tables {
           parts: number;
         }
       | undefined;
-    userId: string;
     status:
       | "completed"
       | "failed"
@@ -861,7 +844,6 @@ export interface Tables {
           size: number;
         }[]
       | undefined;
-    userId: string;
     createdAt: number;
     messageKey: string;
     outcome: "saved" | "dropped_limit" | "dropped_rate" | "empty";
@@ -884,14 +866,12 @@ export interface Tables {
     reason?: string | undefined;
     checkedAt?: number | undefined;
     checkingUntil?: number | undefined;
-    userId: string;
     cardId: Id<"cards">;
   };
   linkedPdfs: {
     _id: Id<"linkedPdfs">;
     _creationTime: number;
     cardId?: Id<"cards"> | undefined;
-    userId: string;
     fileKey: string;
     status: "pending" | "failed" | "done";
     updatedAt: number;
@@ -904,7 +884,6 @@ export interface Tables {
     _id: Id<"linkPasteJobs">;
     _creationTime: number;
     finishedAt?: number | undefined;
-    userId: string;
     status: "failed" | "done" | "running" | "stopped_at_limit";
     updatedAt: number;
     failed: number;
@@ -931,7 +910,6 @@ export interface Tables {
     _id: Id<"searchRelevanceResults">;
     _creationTime: number;
     expiresAt: number;
-    userId: string;
     createdAt: number;
     key: string;
     scores: { cardId: Id<"cards">; score: number; cardUpdatedAt: number }[];
@@ -941,7 +919,6 @@ export interface Tables {
     _creationTime: number;
     status?: "pending" | undefined;
     expiresAt: number;
-    userId: string;
     createdAt: number;
     key: string;
     ranking: { cardId: Id<"cards">; score: number }[];
@@ -962,7 +939,6 @@ export interface Tables {
     to?: string | undefined;
     pass?: number | undefined;
     passChanged?: number | undefined;
-    userId: string;
     status: "completed" | "failed" | "running";
     updatedAt: number;
     kind: "rename" | "merge" | "delete";
@@ -975,7 +951,6 @@ export interface Tables {
   userPreferences: {
     _id: Id<"userPreferences">;
     _creationTime: number;
-    userId: string;
     updatedAt: number;
     locale: string;
   };

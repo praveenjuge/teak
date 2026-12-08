@@ -35,7 +35,6 @@ const wantedTags = (card: CardDoc) => {
 };
 
 const rowFieldsOf = (card: CardDoc) => ({
-  userId: card.userId,
   isDeleted: card.isDeleted === true ? (true as const) : undefined,
   type: card.type,
   isFavorited: card.isFavorited === true ? (true as const) : undefined,

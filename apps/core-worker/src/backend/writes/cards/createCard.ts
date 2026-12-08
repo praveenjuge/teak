@@ -261,7 +261,7 @@ const resaveCard = (
   if (archiveNow) {
     queueCardProcessing(ctx, card._id, { archiveOnly: true });
   }
-  queueBackendEvent(ctx, "card_resaved", card.userId, {
+  queueBackendEvent(ctx, "card_resaved", ctx.teakUserId, {
     source,
     was_archived: wasArchived,
   });
@@ -388,7 +388,6 @@ export const createCardForUser = (
   const cardId = insertCard(
     ctx,
     {
-      userId: ctx.teakUserId,
       content: finalContent,
       type: cardType,
       url: finalUrl,

@@ -50,7 +50,6 @@ beforeEach(async () => {
   };
   await world.put("users", [userDoc()]);
   link = doc("cards", {
-    userId: TEAK_USER,
     type: "link",
     content: "A paper",
     url: "https://arxiv.org/abs/2401.01234",
@@ -59,7 +58,6 @@ beforeEach(async () => {
     metadata: { linkCategory: { category: "research", pdfUrl: PDF_URL } },
   });
   note = doc("cards", {
-    userId: TEAK_USER,
     type: "text",
     content: "a note",
     createdAt: 2,

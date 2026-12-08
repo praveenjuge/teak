@@ -142,11 +142,14 @@ const linkSiteSummary = async (
     return;
   }
   try {
-    const hydrated = await hydrateArchivedMetadata(job.env, loaded.keyPrefix, {
-      _id: card._id,
-      metadata: { linkCategory },
-      userId: card.userId,
-    });
+    const hydrated = await hydrateArchivedMetadata(
+      job.env,
+      { keyPrefix: loaded.keyPrefix, userId: job.origin.vault },
+      {
+        _id: card._id,
+        metadata: { linkCategory },
+      }
+    );
     const raw = hydrated.metadata.linkCategory?.raw as
       | { remote?: { sourceUrl?: unknown; summary?: unknown } }
       | undefined;
@@ -511,10 +514,10 @@ export const generateCardMetadata = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      userId: card.userId,
+      userId: job.origin.vault,
     },
     async () => {
-      if ((await job.deps.aiGate(card.userId)) === "paused") {
+      if ((await job.deps.aiGate(job.origin.vault)) === "paused") {
         console.warn(
           "[cardProcessing/metadata] AI paused (AI_PAUSED); deferring",
           { cardId: job.cardId }

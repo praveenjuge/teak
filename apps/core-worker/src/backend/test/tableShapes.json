@@ -209,10 +209,6 @@
         "isOptional": "required",
         "tableName": "cards"
       },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "shard": {
         "kind": "float64",
         "isOptional": "optional"
@@ -255,10 +251,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "fromCardId": {
         "kind": "id",
         "isOptional": "required",
@@ -283,10 +275,6 @@
         "kind": "id",
         "isOptional": "required",
         "tableName": "cards"
-      },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
       },
       "searchableText": {
         "kind": "string",
@@ -391,10 +379,6 @@
         "isOptional": "required",
         "tableName": "cards"
       },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "tag": {
         "kind": "string",
         "isOptional": "required"
@@ -485,10 +469,6 @@
         "isOptional": "required",
         "tableName": "cards"
       },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "kind": {
         "kind": "union",
         "isOptional": "required",
@@ -536,10 +516,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "cardId": {
         "kind": "id",
         "isOptional": "required",
@@ -555,10 +531,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "content": {
         "kind": "string",
         "isOptional": "required"
@@ -2255,10 +2227,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "status": {
         "kind": "union",
         "isOptional": "required",
@@ -2404,10 +2372,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "identityKey": {
         "kind": "string",
         "isOptional": "optional"
@@ -2523,10 +2487,6 @@
         "isOptional": "required",
         "tableName": "cards"
       },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "isDeleted": {
         "kind": "literal",
         "isOptional": "optional",
@@ -2601,10 +2561,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "cardId": {
         "kind": "id",
         "isOptional": "required",
@@ -2639,10 +2595,6 @@
         "isOptional": "required",
         "tableName": "folderRuleRuns"
       },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "cardId": {
         "kind": "id",
         "isOptional": "required",
@@ -2667,10 +2619,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "folderId": {
         "kind": "id",
         "isOptional": "required",
@@ -2766,10 +2714,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "name": {
         "kind": "string",
         "isOptional": "required"
@@ -2894,10 +2838,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "cardId": {
         "kind": "id",
         "isOptional": "required",
@@ -2975,10 +2915,6 @@
         "kind": "id",
         "isOptional": "required",
         "tableName": "importJobs"
-      },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
       },
       "sourceIndex": {
         "kind": "float64",
@@ -3229,10 +3165,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "mode": {
         "kind": "union",
         "isOptional": "required",
@@ -3497,10 +3429,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "messageKey": {
         "kind": "string",
         "isOptional": "required"
@@ -3650,10 +3578,6 @@
         "isOptional": "required",
         "tableName": "cards"
       },
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "outcome": {
         "kind": "union",
         "isOptional": "optional",
@@ -3692,10 +3616,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "urls": {
         "kind": "array",
         "isOptional": "required",
@@ -3784,10 +3704,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "sourceCardId": {
         "kind": "id",
         "isOptional": "required",
@@ -3845,10 +3761,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "key": {
         "kind": "string",
         "isOptional": "required"
@@ -3890,10 +3802,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "key": {
         "kind": "string",
         "isOptional": "required"
@@ -3936,10 +3844,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "kind": {
         "kind": "union",
         "isOptional": "required",
@@ -4036,10 +3940,6 @@
     "kind": "object",
     "isOptional": "required",
     "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
       "locale": {
         "kind": "string",
         "isOptional": "required"

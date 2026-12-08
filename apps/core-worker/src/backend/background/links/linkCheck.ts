@@ -140,17 +140,12 @@ const storedOutcome = (row: LinkCheckDoc): CachedAnswer => ({
 /** `readLinkCheckState`: what opening the card needs to know. */
 export const readLinkCheckState = (
   docs: VaultDocs,
-  { cardId, userId }: { cardId: string; userId: string },
+  { cardId }: { cardId: string },
   now: number
 ): CheckState => {
   const card = docs.get<CardDoc>(cards, cardId);
   const url = sanitizeExternalUrl(card?.url);
-  if (
-    !(card && url) ||
-    card.userId !== userId ||
-    card.isDeleted ||
-    card.type !== "link"
-  ) {
+  if (!(card && url) || card.isDeleted || card.type !== "link") {
     return { kind: "unavailable" };
   }
   if (!card.pageArchive) {
@@ -179,7 +174,7 @@ export const claimLinkCheck = (
   { cardId, userId }: { cardId: string; userId: string }
 ): Claim => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== userId || card.isDeleted) {
+  if (!card || card.isDeleted) {
     return { kind: "unavailable" };
   }
   const row = readRow(ctx.docs, cardId);
@@ -196,7 +191,7 @@ export const claimLinkCheck = (
   if (row) {
     ctx.docs.patch(linkChecks, row._id, { checkingUntil });
   } else {
-    ctx.docs.insert(linkChecks, { cardId, checkingUntil, userId });
+    ctx.docs.insert(linkChecks, { cardId, checkingUntil });
   }
   return { kind: "claimed" };
 };
@@ -214,20 +209,20 @@ export const finishLinkCheck = (
     outcome,
     reason,
     url,
-    userId,
   }: {
     cardId: string;
     httpStatus?: number;
     outcome: FilesLinkCheckOutcome;
     reason?: string;
     url: string;
-    userId: string;
+    /** Sent by older callers; a vault has one owner. */
+    userId?: string;
   },
   now: number
 ): null => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
   const row = readRow(ctx.docs, cardId);
-  if (!card || card.userId !== userId) {
+  if (!card) {
     if (row) {
       ctx.docs.delete(linkChecks, row._id);
     }
@@ -267,7 +262,7 @@ export const finishLinkCheck = (
   if (row) {
     ctx.docs.patch(linkChecks, row._id, fields);
   } else {
-    ctx.docs.insert(linkChecks, { cardId, userId, ...fields });
+    ctx.docs.insert(linkChecks, { cardId, ...fields });
   }
   return null;
 };
@@ -342,7 +337,7 @@ export const checkCardLinkFor = async (
   deps: LinkCheckDeps = defaultDeps
 ): Promise<LinkOpenTarget> => {
   const docs = new VaultDocs(ctx.read.vault);
-  const state = readLinkCheckState(docs, { cardId, userId }, deps.now());
+  const state = readLinkCheckState(docs, { cardId }, deps.now());
   if (state.kind === "unavailable") {
     return { target: "unavailable" };
   }

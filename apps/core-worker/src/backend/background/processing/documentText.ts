@@ -38,7 +38,7 @@ export const saveDocumentText = (
   if (
     args.key !==
     documentTextObjectKey(
-      ownerKeyPrefix(ctx, card.userId),
+      ownerKeyPrefix(ctx, ctx.teakUserId),
       card._id,
       digestOfKey(args.key) ?? ""
     )
@@ -47,7 +47,6 @@ export const saveDocumentText = (
   }
   writeTextRow(ctx, textRowOf(ctx, card._id, "document"), {
     cardId: card._id,
-    userId: card.userId,
     kind: "document",
     text: searchPrefix(args.text),
     sourceKey: args.key,

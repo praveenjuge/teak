@@ -142,11 +142,7 @@ const embeddingRow = (ctx: WriteContext, cardId: string) =>
  * The ledger row is the record: the vault's embedding job
  * (src/background/embeddings.ts) claims due rows.
  */
-export const markCardForEmbedding = (
-  ctx: WriteContext,
-  cardId: string,
-  userId: string
-) => {
+export const markCardForEmbedding = (ctx: WriteContext, cardId: string) => {
   const row = embeddingRow(ctx, cardId);
   if (row?.pendingVectorDeleteAt !== undefined) {
     return;
@@ -159,7 +155,7 @@ export const markCardForEmbedding = (
       lastError: undefined,
     });
   } else {
-    ctx.docs.insert(cardEmbeddings, { cardId, dueAt, userId });
+    ctx.docs.insert(cardEmbeddings, { cardId, dueAt });
   }
 };
 

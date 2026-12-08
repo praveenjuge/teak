@@ -92,7 +92,7 @@ export const archivePage = async (
   const url = card.url as string;
   const snapshotKey = card.pendingPageSnapshotKey;
   const startedAt = Date.now();
-  const destinationKey = objectKey(loaded, {
+  const destinationKey = objectKey(job, loaded, {
     cardId: job.cardId,
     fileName: "archive.html",
     objectId: `r${job.rev}`,
@@ -107,7 +107,7 @@ export const archivePage = async (
       }),
       op("registerObject", {
         key: destinationKey,
-        userId: card.userId,
+        userId: job.origin.vault,
       }),
     ],
     guardOf(job)

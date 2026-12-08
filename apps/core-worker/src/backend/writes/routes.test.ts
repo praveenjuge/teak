@@ -182,7 +182,7 @@ describe("/v1 with a Teak app's session", () => {
     expect(created.status).toBe(200);
     expect(vaults).toEqual([TEAK_USER]);
     expect(documents(world, vault.cards)).toMatchObject([
-      { content: "From the Android app", userId: TEAK_USER },
+      { content: "From the Android app" },
     ]);
   });
 

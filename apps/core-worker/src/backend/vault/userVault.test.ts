@@ -37,7 +37,7 @@ describe("UserVault", () => {
     const vault = await wakeVault(db);
     expect(vault.checkSearchIndexes()).toBeNull();
     db.run(
-      "INSERT INTO card_text_contents (id, creation_time, card_id, user_id, kind, text, char_count, truncated) VALUES ('t', 1, 'c', 'u', 'document', 'some text', 9, 0)"
+      "INSERT INTO card_text_contents (id, creation_time, card_id, kind, text, char_count, truncated) VALUES ('t', 1, 'c', 'document', 'some text', 9, 0)"
     );
     expect(vault.checkSearchIndexes()).toBeNull();
     // A write that went around the triggers.
@@ -53,7 +53,7 @@ describe("UserVault", () => {
       WORKOS_CLIENT_ID: "client_01TEAKAPITEST",
     });
     db.run(
-      "INSERT INTO cards (id, creation_time, user_id, content, type, created_at, updated_at, saved_at) VALUES ('k1', 1, 'teak_reader', 'From the vault', 'text', 1, 1, 1)"
+      "INSERT INTO cards (id, creation_time, content, type, created_at, updated_at, saved_at) VALUES ('k1', 1, 'From the vault', 'text', 1, 1, 1)"
     );
     const answer = await vault.serveRead({
       kind: "app",

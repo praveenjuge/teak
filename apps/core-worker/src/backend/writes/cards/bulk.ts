@@ -14,7 +14,6 @@ import { errorCode, refuse, type WriteContext } from "../context";
 import {
   applyFolderMembership,
   type FolderMembershipAction,
-  folderNotFound,
   onlyAddsToTarget,
   requireFolderForUser,
   smartFolderMembership,
@@ -114,7 +113,7 @@ export const applyCardAction = (
   }
 ): void => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
-  if (!card || card.userId !== ctx.teakUserId) {
+  if (!card) {
     throw refuse("NOT_FOUND", "Card not found");
   }
 
@@ -154,12 +153,6 @@ export const applyCardAction = (
     case "moveToFolder": {
       if (!folder) {
         throw refuse("INVALID_INPUT", "Choose a folder");
-      }
-      if (
-        folder.userId !== ctx.teakUserId ||
-        (fromFolder && fromFolder.userId !== ctx.teakUserId)
-      ) {
-        throw folderNotFound();
       }
       applyFolderMembership(ctx, {
         action: FOLDER_ACTIONS[action] as FolderMembershipAction,

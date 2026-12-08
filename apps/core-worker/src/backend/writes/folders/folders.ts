@@ -90,7 +90,6 @@ export const insertFolder = (
   query: string | undefined
 ): string => {
   const folderId = ctx.docs.insert(folders, {
-    userId: ctx.teakUserId,
     name,
     nameKey: folderNameKey(name),
     ...(color ? { color } : {}),
@@ -257,7 +256,7 @@ export const restoreFolder = (
   folderId: string
 ): FolderSummary => {
   const folder = ctx.docs.get<FolderDoc>(folders, folderId);
-  if (!folder || folder.userId !== ctx.teakUserId) {
+  if (!folder) {
     throw folderNotFound();
   }
   if (folder.deletingAt === undefined) {

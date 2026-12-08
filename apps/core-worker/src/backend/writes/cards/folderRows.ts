@@ -94,13 +94,12 @@ export const syncCardFolderRows = (
         continue;
       }
       const folder = ctx.docs.get<Doc<"folders">>(folders, folderId);
-      if (!folder || folder.userId !== card.userId) {
+      if (!folder) {
         continue;
       }
       ctx.docs.insert(folderCards, {
         folderId,
         cardId,
-        userId: card.userId,
         ...fields,
         addedAt: ctx.now,
       });

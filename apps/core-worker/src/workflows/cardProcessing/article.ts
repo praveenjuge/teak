@@ -112,7 +112,7 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
     return { status: "none", wordCount: result.wordCount };
   }
 
-  const prefix = filesCardKeyPrefix(loaded.keyPrefix, card.userId);
+  const prefix = filesCardKeyPrefix(loaded.keyPrefix, job.origin.vault);
   // Content the current article already stored keeps its key and isn't
   // written again. New content gets a key named for this run, so it never
   // reuses one an earlier run queued for deletion.
@@ -141,7 +141,7 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
   const bucket = job.env.BUCKET;
   await ensureObjectsOwnership(
     job,
-    card.userId,
+    job.origin.vault,
     [...images.map((image) => image.key), textKey].filter(
       (key) => !stored.has(key)
     )
@@ -205,10 +205,10 @@ export const summarizeArticle = async (
   return await runWithAiUsage(
     {
       cardId: job.cardId,
-      userId: card.userId,
+      userId: job.origin.vault,
     },
     async (): Promise<SummaryOutcome> => {
-      const gate = await job.deps.aiGate(card.userId);
+      const gate = await job.deps.aiGate(job.origin.vault);
       if (gate !== "allowed") {
         return { reason: `ai_${gate}`, status: "skipped" };
       }

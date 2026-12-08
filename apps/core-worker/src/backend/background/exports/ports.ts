@@ -210,13 +210,7 @@ const exportHighlights = (
     }
     read += 1;
     const card = job ? readCard(ctx, cardId) : null;
-    if (
-      !(
-        card?.hasHighlights &&
-        card.userId === job?.userId &&
-        isActiveCard(card)
-      )
-    ) {
+    if (!(card?.hasHighlights && isActiveCard(card))) {
       continue;
     }
     const rows = loadCardHighlights(ctx, card._id).map((row) => {
@@ -302,9 +296,7 @@ export const EXPORT_PORTS = {
     }
     return cardIds.flatMap((cardId) => {
       const card = readCard(ctx, cardId);
-      return card && card.userId === job.userId && isActiveCard(card)
-        ? [exportCardRow(card)]
-        : [];
+      return card && isActiveCard(card) ? [exportCardRow(card)] : [];
     });
   }),
 

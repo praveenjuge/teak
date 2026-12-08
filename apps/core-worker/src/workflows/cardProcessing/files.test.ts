@@ -11,6 +11,7 @@ import {
   testDeps,
   testEnv,
   testJob,
+  USER_ID,
 } from "../../test/cardProcessingKit";
 import { FakeBucket, withObjectGates } from "../../test/testsupport";
 import type { CardDoc } from "./context";
@@ -36,7 +37,7 @@ describe("document text", () => {
     );
     const text = "Quarterly plan";
     const key = documentTextObjectKey(
-      filesCardKeyPrefix("", card.userId),
+      filesCardKeyPrefix("", USER_ID),
       card._id,
       await sha256Hex(text)
     );
