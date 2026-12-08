@@ -1,21 +1,39 @@
 import type {
-  FilesAnimationPaletteParams,
-  FilesAnimationPaletteResult,
+  FilesCardTypeDecisionParams,
+  FilesCardTypeDecisionResult,
+  FilesLinkCategoryDecisionParams,
+  FilesLinkCategoryDecisionResult,
+  FilesRelevanceParams,
+  FilesRelevanceResult,
+  FilesVisualStylesDecisionParams,
+  FilesVisualStylesDecisionResult,
+} from "@teak/shared/files/decisions";
+import type {
+  FilesEmbedUpsertParams,
+  FilesEmbedUpsertResult,
+  FilesVectorDeleteParams,
+  FilesVectorDeleteResult,
+  FilesVectorQueryParams,
+  FilesVectorQueryResult,
+  FilesVectorSimilarParams,
+  FilesVectorSimilarResult,
+} from "@teak/shared/files/embeddings";
+import type {
   FilesArchivePageParams,
   FilesArchivePageResult,
+} from "@teak/shared/files/pageArchive";
+import type {
+  FilesAnimationPaletteParams,
+  FilesAnimationPaletteResult,
   FilesBuildExportParams,
   FilesBuildExportResult,
   FilesCapabilities,
   FilesCaptureScreenshotParams,
   FilesCaptureScreenshotResult,
-  FilesCardTypeDecisionParams,
-  FilesCardTypeDecisionResult,
   FilesCleanupPendingUploadsParams,
   FilesCleanupPendingUploadsResult,
   FilesCompleteMultipartParams,
   FilesCreateMultipartParams,
-  FilesEmbedUpsertParams,
-  FilesEmbedUpsertResult,
   FilesExtractArticleParams,
   FilesExtractArticleResult,
   FilesExtractImportFilesParams,
@@ -35,8 +53,6 @@ import type {
   FilesImportMarkdownResult,
   FilesInspectParams,
   FilesInspectResult,
-  FilesLinkCategoryDecisionParams,
-  FilesLinkCategoryDecisionResult,
   FilesLinkCheckParams,
   FilesLinkCheckResult,
   FilesLinkedPdfParams,
@@ -52,8 +68,6 @@ import type {
   FilesPdfThumbnailResult,
   FilesProcessAudioParams,
   FilesProcessAudioResult,
-  FilesRelevanceParams,
-  FilesRelevanceResult,
   FilesRemoteAssetParams,
   FilesRemoteAssetResult,
   FilesRenderThumbnailParams,
@@ -63,17 +77,9 @@ import type {
   FilesStoreOnboardingFilesResult,
   FilesTextMetadataOpResult,
   FilesTextMetadataParams,
-  FilesVectorDeleteParams,
-  FilesVectorDeleteResult,
-  FilesVectorQueryParams,
-  FilesVectorQueryResult,
-  FilesVectorSimilarParams,
-  FilesVectorSimilarResult,
   FilesVideoFrameParams,
   FilesVideoFrameResult,
-  FilesVisualStylesDecisionParams,
-  FilesVisualStylesDecisionResult,
-} from "@teak/files-protocol";
+} from "./protocol";
 
 interface OpTypes<Params, Result> {
   /** Never set: carries the op's params and result types. */

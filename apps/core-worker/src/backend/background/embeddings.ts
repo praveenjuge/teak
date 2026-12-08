@@ -1,10 +1,10 @@
 import {
   CURRENT_VECTOR_SHARD,
   EMBED_UPSERT_MAX_ITEMS,
-  parseFilesKeyPrefix,
   VECTOR_DELETE_MAX_IDS,
   vectorNamespaceForUser,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/embeddings";
+import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import {
   and,

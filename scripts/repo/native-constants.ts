@@ -61,11 +61,11 @@ import {
   MAX_TAG_NAME_LENGTH,
   TAG_ERROR_MESSAGES,
 } from "@teak/shared/tags";
-import { VECTOR_QUERY_MAX_CHARS } from "../../packages/files-protocol/src/embeddings";
 import {
   LOCALE_NAMES,
   SUPPORTED_LOCALES,
 } from "../../packages/i18n/src/locales";
+import { VECTOR_QUERY_MAX_CHARS } from "../../packages/shared/files/embeddings";
 
 /**
  * The swatch each color filter shows. The web shows colors by name only, so

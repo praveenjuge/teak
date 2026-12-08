@@ -5,7 +5,7 @@ import {
   CARD_EMBEDDING_VERSION,
   cardEmbeddingDocument,
   cardEmbeddingQuery,
-} from "./embeddings";
+} from "../../files/embeddings";
 
 const EMBEDDING_FINGERPRINT = {
   sha256: "120354311654a4db8d151512d9695690952e3397456f00612c1b9974d3e90969",

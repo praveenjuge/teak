@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import {
   extractDocumentFileText,
   FILES_INSPECT_MAX_ARCHIVE_BYTES,
@@ -7,7 +8,6 @@ import {
   linkOcrSourceKeys,
 } from "./inspect";
 import type { FilesOpOutcome } from "./outcome";
-import { FILES_UPLOAD_MAX_BYTES } from "./storage";
 
 const recordingInspect = (outcome: FilesOpOutcome<FilesInspectResult>) => {
   const calls: FilesInspectParams[] = [];

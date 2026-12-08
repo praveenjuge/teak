@@ -2,11 +2,11 @@ import {
   buildFileSigningPayload,
   filesExportKeyRoot,
   filesUserKeyRoot,
-  hmacSha256Hex,
   parseFilesKeyPrefix,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { desc, eq } from "drizzle-orm";
+import { hmacSha256Hex } from "../../../protocol";
 import { exportJobs } from "../../vault/schema";
 import type { ReadContext } from "../context";
 import { documentsFrom } from "../documents";

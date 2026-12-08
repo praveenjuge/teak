@@ -1,9 +1,7 @@
-import {
-  type AnalyticsEventItem,
-  parseCardObjectKey,
-} from "@teak/files-protocol";
+import { parseCardObjectKey } from "@teak/shared/files/storage";
 import { BACKEND_POSTHOG_LIB, createPostHogBatch } from "@teak/shared/posthog";
 import packageJson from "../package.json";
+import type { AnalyticsEventItem } from "./protocol";
 
 export interface TelemetryEnvVars {
   POSTHOG_PROJECT_TOKEN?: string;

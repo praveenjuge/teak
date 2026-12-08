@@ -1,20 +1,20 @@
 import {
-  FILES_LINK_PAGE_MAX_URL_LENGTH,
   type FilesArchivePageParams,
   type FilesArchivePageResult,
-  isRemoteAssetPageUrl,
-  isValidObjectKey,
   PAGE_ARCHIVE_ROLE,
   PAGE_SNAPSHOT_MAX_BYTES,
   PAGE_SNAPSHOT_MAX_RAW_BYTES,
   PAGE_SNAPSHOT_ROLE,
-  parseCardObjectKey,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/pageArchive";
 import {
   type DnsResolver,
   readBodyWithLimit,
   safeFetch,
-} from "@teak/files-protocol/ssrf";
+} from "@teak/shared/files/ssrf";
+import {
+  isValidObjectKey,
+  parseCardObjectKey,
+} from "@teak/shared/files/storage";
 import {
   FETCHER_HEADERS,
   FETCHER_PATH,
@@ -29,6 +29,10 @@ import { fetchLinkPage, type LinkPageEnv } from "../media/linkPage";
 import { createContainerPinnedFetch } from "../media/pinnedHop";
 import type { RemoteAssetEnv } from "../media/remoteAsset";
 import { InvalidOpInput } from "../opFailure";
+import {
+  FILES_LINK_PAGE_MAX_URL_LENGTH,
+  isRemoteAssetPageUrl,
+} from "../protocol";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
 import {
   buildPageArchive,

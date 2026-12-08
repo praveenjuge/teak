@@ -37,7 +37,6 @@
         "@polar-sh/sdk": "catalog:",
         "@resvg/resvg-wasm": "^2.6.2",
         "@streamparser/json": "^0.0.26",
-        "@teak/files-protocol": "workspace:*",
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
         "agents": "0.34.0",
@@ -80,7 +79,6 @@
       "version": "1.1.0",
       "dependencies": {
         "@radix-ui/react-slot": "catalog:",
-        "@teak/files-protocol": "workspace:*",
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
         "class-variance-authority": "catalog:",
@@ -191,12 +189,6 @@
         "wrangler": "catalog:",
       },
     },
-    "packages/files-protocol": {
-      "name": "@teak/files-protocol",
-      "devDependencies": {
-        "typescript": "catalog:",
-      },
-    },
     "packages/i18n": {
       "name": "@teak/i18n",
       "dependencies": {
@@ -248,7 +240,6 @@
     "packages/shared": {
       "name": "@teak/shared",
       "dependencies": {
-        "@teak/files-protocol": "workspace:*",
         "hast-util-sanitize": "^5.0.2",
         "mdast-util-from-markdown": "^2.0.3",
         "mdast-util-gfm": "^3.1.0",
@@ -286,7 +277,6 @@
     "scripts": {
       "name": "@teak/scripts",
       "dependencies": {
-        "@teak/files-protocol": "workspace:*",
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
         "@workos-inc/node": "catalog:",
@@ -1401,8 +1391,6 @@
     "@teak/docs": ["@teak/docs@workspace:apps/docs"],
 
     "@teak/extension": ["@teak/extension@workspace:apps/extension"],
-
-    "@teak/files-protocol": ["@teak/files-protocol@workspace:packages/files-protocol"],
 
     "@teak/i18n": ["@teak/i18n@workspace:packages/i18n"],
 

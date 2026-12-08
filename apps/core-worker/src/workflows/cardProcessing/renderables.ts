@@ -1,12 +1,12 @@
-import type {
-  FilesAnimationPaletteResult,
-  FilesPdfThumbnailResult,
-  FilesVideoFrameResult,
-} from "@teak/files-protocol";
 import { inferFileFormat } from "@teak/shared/fileFormats";
 import { stageCompleted, stageFailed } from "@teak/shared/processingStatus";
 import { errorMessage } from "../../errors";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "../../opSpecs";
+import type {
+  FilesAnimationPaletteResult,
+  FilesPdfThumbnailResult,
+  FilesVideoFrameResult,
+} from "../../protocol";
 import { isBackendUnavailable, op } from "../backend";
 import { isRetryableFilesError } from "../filesOps";
 import {

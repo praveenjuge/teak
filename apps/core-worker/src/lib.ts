@@ -1,9 +1,5 @@
-import {
-  buildFileSigningPayload,
-  nowInSeconds,
-  type SignatureCheck,
-  verifySignature,
-} from "@teak/files-protocol";
+import { buildFileSigningPayload } from "@teak/shared/files/storage";
+import { nowInSeconds, type SignatureCheck, verifySignature } from "./protocol";
 
 export interface SignedFileRequestParams {
   cd?: string | null | undefined;

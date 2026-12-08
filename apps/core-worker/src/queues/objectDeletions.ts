@@ -1,9 +1,9 @@
 import {
   isValidObjectKey,
-  MAX_DISPATCH_DELETE_KEYS,
   parseCardObjectKey,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import { errorMessage } from "../errors";
+import { MAX_DISPATCH_DELETE_KEYS } from "../protocol";
 import { reportBackgroundError } from "../telemetry";
 import type { OpCaller } from "../workflows/deps";
 import type { ObjectDeletionMessage } from "../workflows/dispatch";

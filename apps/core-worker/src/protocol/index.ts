@@ -1,11 +1,14 @@
+import {
+  FILES_PDF_TEXT_MAX_PAGES,
+  type FilesImportMode,
+} from "@teak/shared/files/limits";
+
 export * from "./ops";
 
 export const FILES_TRANSCRIPTION_MODEL =
   "@cf/openai/whisper-large-v3-turbo" as const;
 export const FILES_TRANSCRIPT_MAX_BYTES = 512 * 1024;
-export const FILES_EXTRACTED_TEXT_MAX_CHARACTERS = 512 * 1024;
 export const FILES_EXTRACTED_TEXT_MAX_BYTES = 512 * 1024;
-export const FILES_PDF_TEXT_MAX_PAGES = 500;
 
 export const FILES_SCANNED_PDF_MIN_CHARS_PER_PAGE = 20;
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/gu;
@@ -27,26 +30,6 @@ export const isScannedPdf = ({
 
 export const FILES_IMPORT_PAGE_BYTES = 4 * 1024 * 1024;
 export const FILES_IMPORT_PAGE_ITEMS = 100;
-export const FILES_IMPORT_MODES = [
-  "bookmarks",
-  "pocket",
-  "raindrop",
-  "instapaper",
-  "readwise",
-  "omnivore",
-  "linkwarden",
-  "mymind",
-  "csv",
-  "links",
-  "archive",
-] as const;
-export type FilesImportMode = (typeof FILES_IMPORT_MODES)[number];
-/** The most cards one import creates, whatever its source. */
-export const MAX_IMPORT_CARDS = 10_000;
-/** The largest single file an import reads, on its own or out of an archive. */
-export const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024;
-/** The largest archive an import opens, packed or unpacked. */
-export const MAX_IMPORT_ARCHIVE_BYTES = 5 * 1024 ** 3;
 export interface FilesImportIndexParams {
   cursor?: number;
   expectedSize: number;
@@ -81,23 +64,16 @@ export type FilesImportMarkdownResult =
     };
 
 export * from "./article";
-export * from "./cardProcessing";
-export * from "./decisions";
-export * from "./embeddings";
-export * from "./inboundEmail";
 export * from "./inspect";
 export * from "./linkCheck";
 export * from "./linkedPdf";
 export * from "./linkPage";
-export * from "./mediaTypes";
 export * from "./metadata";
 export * from "./onboarding";
 export * from "./opTable";
 export * from "./outcome";
-export * from "./pageArchive";
 export * from "./remoteAsset";
 export * from "./rendering";
 export * from "./signing";
 export * from "./staticHtml";
-export * from "./storage";
 export * from "./workflows";

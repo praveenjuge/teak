@@ -1,16 +1,15 @@
 import {
-  buildCardObjectKey,
-  extractDocumentFileText,
-  filesCardKeyPrefix,
-  parseFilesKeyPrefix,
-  sha256Hex,
-} from "@teak/files-protocol";
-import {
   documentTextObjectKey,
   isExtractedTextTruncated,
   searchPrefix,
 } from "@teak/shared/documentText";
 import { inferFileFormat } from "@teak/shared/fileFormats";
+import { sha256Hex } from "@teak/shared/files/hash";
+import {
+  buildCardObjectKey,
+  filesCardKeyPrefix,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
 import type { FolderColor } from "@teak/shared/folders";
 import { folderNameKey } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
@@ -27,6 +26,7 @@ import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { extractDocumentFileText } from "../../protocol";
 import { cards, folders, vaultSetups } from "../vault/schema";
 import {
   type CompletedCardDef,

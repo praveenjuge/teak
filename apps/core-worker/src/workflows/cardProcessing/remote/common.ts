@@ -1,10 +1,10 @@
+import type { LinkCategoryDetail } from "@teak/shared";
 import {
   type DnsResolver,
   type PinnedFetch,
   readBodyWithLimit,
   safeFetch,
-} from "@teak/files-protocol/ssrf";
-import type { LinkCategoryDetail } from "@teak/shared";
+} from "@teak/shared/files/ssrf";
 import { errorMessage } from "../../../errors";
 import { sanitizeText } from "../../../linkPreview/parsing";
 import { TEAKBOT_USER_AGENT } from "../../../userAgent";

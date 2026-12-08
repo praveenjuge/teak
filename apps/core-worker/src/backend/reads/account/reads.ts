@@ -1,8 +1,11 @@
-import { inboundEmailDomain, inboundSaveAddress } from "@teak/files-protocol";
 import {
   DEFAULT_MINIMUM_APP_VERSIONS,
   parseAppVersion,
 } from "@teak/shared/appVersions";
+import {
+  inboundEmailDomain,
+  inboundSaveAddress,
+} from "@teak/shared/files/inboundEmail";
 import type { Doc } from "@teak/shared/model";
 import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { subscriptionStatusOf } from "@teak/shared/polarPlans";

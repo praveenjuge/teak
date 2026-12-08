@@ -2,8 +2,8 @@ import {
   CLEF_FLASH_MODEL_ID,
   CLEF_INPUT_USD_PER_MILLION,
   CLEF_MODEL_ID,
-  FILES_TRANSCRIPTION_MODEL,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/decisions";
+import { FILES_TRANSCRIPTION_MODEL } from "../protocol";
 
 const ONE_MILLION = 1_000_000;
 

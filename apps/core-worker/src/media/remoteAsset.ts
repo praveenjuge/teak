@@ -1,3 +1,10 @@
+import { isValidObjectKey } from "@teak/shared/files/storage";
+import {
+  FETCHER_HEADERS,
+  FETCHER_PATH,
+  type FetcherRequest,
+} from "../../fetcher/src/protocol";
+import { InvalidOpInput } from "../opFailure";
 import {
   FILES_REMOTE_ASSET_MAX_BYTES,
   FILES_REMOTE_ASSET_MAX_URL_LENGTH,
@@ -6,14 +13,7 @@ import {
   isRemoteAssetContentTypeAllowed,
   isRemoteAssetPageUrl,
   isRemoteAssetSkipReason,
-  isValidObjectKey,
-} from "@teak/files-protocol";
-import {
-  FETCHER_HEADERS,
-  FETCHER_PATH,
-  type FetcherRequest,
-} from "../../fetcher/src/protocol";
-import { InvalidOpInput } from "../opFailure";
+} from "../protocol";
 import { RendererUnavailable, withFixedLength } from "./containerPool";
 import { type LinkFetcherEnv, postToFetcher } from "./linkFetcher";
 

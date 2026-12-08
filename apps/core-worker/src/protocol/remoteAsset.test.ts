@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { GENERIC_MEDIA_TYPES } from "./mediaTypes";
+import { GENERIC_MEDIA_TYPES } from "@teak/shared/files/mediaTypes";
 import { resolveRemoteAssetContentType } from "./remoteAsset";
 
 test.each([...GENERIC_MEDIA_TYPES].filter(Boolean))(

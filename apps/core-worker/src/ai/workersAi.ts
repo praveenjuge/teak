@@ -1,6 +1,6 @@
-import type { FilesAiGenerationFacts } from "@teak/files-protocol";
 import { errorMessage } from "../errors";
 import { OpFailure } from "../opFailure";
+import type { FilesAiGenerationFacts } from "../protocol";
 import {
   type AiGatewayEnv,
   aiRunOptions,

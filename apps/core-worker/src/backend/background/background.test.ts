@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import {
-  filesSuccessEnvelope,
-  WORKFLOW_INSTANCE_MISSING,
-} from "@teak/files-protocol";
+import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { filesSuccessEnvelope } from "../../protocol";
 import type { Env } from "../env";
 import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
 import { coreOps } from "../test/coreOps";

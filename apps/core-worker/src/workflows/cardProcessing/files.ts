@@ -1,22 +1,22 @@
 import {
+  documentTextObjectKey,
+  isExtractedTextTruncated,
+  searchPrefix,
+} from "@teak/shared/documentText";
+import type { FileFormat, FilePreviewFacts } from "@teak/shared/fileFormats";
+import { sha256Hex } from "@teak/shared/files/hash";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
+import { errorMessage } from "../../errors";
+import { InvalidOpInput } from "../../opFailure";
+import {
   type ExtractedDocumentText,
   extractDocumentFileText,
   FILES_INSPECT_MAX_ARCHIVE_BYTES,
   FILES_INSPECT_MAX_SOURCE_BYTES,
   FILES_TRANSCRIPTION_MODEL,
   type FilesProcessAudioResult,
-  filesCardKeyPrefix,
   normalizeImageOcrText,
-  sha256Hex,
-} from "@teak/files-protocol";
-import {
-  documentTextObjectKey,
-  isExtractedTextTruncated,
-  searchPrefix,
-} from "@teak/shared/documentText";
-import type { FileFormat, FilePreviewFacts } from "@teak/shared/fileFormats";
-import { errorMessage } from "../../errors";
-import { InvalidOpInput } from "../../opFailure";
+} from "../../protocol";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { sanitizeTranscript } from "./aiMetadata";
 import {

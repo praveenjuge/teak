@@ -1,9 +1,3 @@
-import {
-  buildCardObjectKey,
-  type FilesFinalizeImageResult,
-  filesCardKeyPrefix,
-  parseFilesKeyPrefix,
-} from "@teak/files-protocol";
 import type { CardCreationSource } from "@teak/shared/analytics";
 import type { CardType } from "@teak/shared/constants";
 import {
@@ -17,6 +11,11 @@ import {
   validateFileName,
 } from "@teak/shared/fileFormats";
 import {
+  buildCardObjectKey,
+  filesCardKeyPrefix,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
+import {
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,
 } from "@teak/shared/markdown";
@@ -25,6 +24,7 @@ import {
   stageCompleted,
 } from "@teak/shared/processingStatus";
 import { eq } from "drizzle-orm";
+import type { FilesFinalizeImageResult } from "../../../protocol";
 import type { BackgroundContext } from "../../background/context";
 import { callCoreOp, isCoreConfigured } from "../../background/core";
 import { registerOwnedObject } from "../../background/processing/ownership";

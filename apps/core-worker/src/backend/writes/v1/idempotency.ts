@@ -1,5 +1,5 @@
-import { sha256Hex } from "@teak/files-protocol";
 import { API_IDEMPOTENCY_KEY_TTL_MS } from "@teak/shared/constants";
+import { sha256Hex } from "@teak/shared/files/hash";
 import { and, eq, lte, sql } from "drizzle-orm";
 import { apiIdempotencyKeys } from "../../global/schema";
 import type { GlobalDb } from "../../reads/context";

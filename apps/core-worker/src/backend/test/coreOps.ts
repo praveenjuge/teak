@@ -1,4 +1,4 @@
-import { type FilesErrorCode, FilesOpError } from "@teak/files-protocol";
+import { type FilesErrorCode, FilesOpError } from "../../protocol";
 
 interface FetchFake {
   fetch: (url: string, init: RequestInit) => Response | Promise<Response>;

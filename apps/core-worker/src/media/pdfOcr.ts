@@ -1,9 +1,4 @@
-import {
-  FILES_PDF_OCR_MAX_PAGES,
-  FILES_UPLOAD_MAX_BYTES,
-  type FilesPdfOcrResult,
-  normalizeImageOcrText,
-} from "@teak/files-protocol";
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { errorMessage } from "../errors";
 import {
   INVALID_IMAGE_OUTPUT,
@@ -12,6 +7,11 @@ import {
 } from "../images/imageMetadata";
 import type { CoreEnv as Env } from "../index";
 import { OpFailure } from "../opFailure";
+import {
+  FILES_PDF_OCR_MAX_PAGES,
+  type FilesPdfOcrResult,
+  normalizeImageOcrText,
+} from "../protocol";
 import { renderPdfPageBytes } from "./mediaJobs";
 import { RendererDeclined } from "./rendererClient";
 

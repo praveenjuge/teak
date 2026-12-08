@@ -1,4 +1,4 @@
-import { WORKFLOW_INSTANCE_MISSING } from "@teak/files-protocol";
+import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { errorMessage } from "../errors";
 
 type InstanceState = InstanceStatus["status"];

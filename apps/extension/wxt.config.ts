@@ -99,7 +99,6 @@ export default defineConfig({
       "packages/*/package.json",
       "apps/extension/**",
       "packages/shared/**",
-      "packages/files-protocol/**",
       "packages/i18n/**",
       "packages/sdk/**",
     ],

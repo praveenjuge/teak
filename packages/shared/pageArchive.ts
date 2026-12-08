@@ -1,11 +1,11 @@
-import { FILES_ARCHIVE_PAGE_FAILURES } from "@teak/files-protocol";
+import { FILES_ARCHIVE_PAGE_FAILURES } from "./files/pageArchive";
 
 export {
   PAGE_ARCHIVE_ROLE,
   PAGE_SNAPSHOT_MAX_BYTES,
   PAGE_SNAPSHOT_MAX_RAW_BYTES,
   PAGE_SNAPSHOT_ROLE,
-} from "@teak/files-protocol";
+} from "./files/pageArchive";
 
 /**
  * What the Worker reports, plus `archive_error` for a run that broke, and

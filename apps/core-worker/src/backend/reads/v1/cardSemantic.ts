@@ -1,11 +1,11 @@
+import { readRelevanceResult } from "@teak/shared/files/decisions";
 import {
   CARD_EMBEDDING_VERSION,
   CURRENT_VECTOR_SHARD,
-  parseFilesKeyPrefix,
-  readRelevanceResult,
-  sha256Hex,
   vectorNamespaceForUser,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/embeddings";
+import { sha256Hex } from "@teak/shared/files/hash";
+import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import {
   buildRelevanceCardText,

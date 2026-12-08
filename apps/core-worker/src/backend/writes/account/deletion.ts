@@ -1,4 +1,7 @@
-import { filesCardKeyPrefix, parseFilesKeyPrefix } from "@teak/files-protocol";
+import {
+  filesCardKeyPrefix,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";

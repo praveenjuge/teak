@@ -1,18 +1,20 @@
 import {
-  type FilesErrorCode,
-  type FilesOpOutcome,
   filesExportKeyRoot,
-  filesOpOutcome,
   filesUserKeyRoot,
-  nowInSeconds,
   parseFilesKeyPrefix,
-  type SignedUploadUrl,
-  signMultipartPartUrl,
-  signUploadUrl,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import type { CoreBackgroundEnv } from "../../coreBackground";
 import { type DeletionGateEnv, gatedEnv } from "../../deletionGate";
 import type { CoreOps as CoreOpsEntrypoint } from "../../index";
+import {
+  type FilesErrorCode,
+  type FilesOpOutcome,
+  filesOpOutcome,
+  nowInSeconds,
+  type SignedUploadUrl,
+  signMultipartPartUrl,
+  signUploadUrl,
+} from "../../protocol";
 import type { ReadEnv } from "../reads/context";
 
 // The backend's two ways into the Core Worker's half of this Worker. Ops

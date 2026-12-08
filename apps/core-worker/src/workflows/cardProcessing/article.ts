@@ -1,4 +1,3 @@
-import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
 import {
   ARTICLE_SUMMARY_INPUT_CHARS,
   ARTICLE_SUMMARY_MIN_WORDS,
@@ -11,6 +10,8 @@ import {
   articleTextObjectKey,
 } from "@teak/shared/article";
 import { searchPrefix } from "@teak/shared/documentText";
+import { sha256Hex } from "@teak/shared/files/hash";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { exponentialStep, type StepConfig } from "../runtime";
 import type { WorkflowTelemetry } from "../telemetry";

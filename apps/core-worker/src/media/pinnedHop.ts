@@ -2,7 +2,7 @@ import {
   type PinnedFetch,
   SAFE_FETCH_TIMEOUT_MS,
   SsrfError,
-} from "@teak/files-protocol/ssrf";
+} from "@teak/shared/files/ssrf";
 import {
   FETCHER_HOP_PATH,
   FETCHER_HOP_REQUEST_HEADERS,

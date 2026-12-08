@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesCardKeyPrefix } from "@teak/files-protocol";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
 import { accountStorageObjects } from "../../global/schema";
 import { backgroundFor, fakeCore } from "../../test/fakeCore";

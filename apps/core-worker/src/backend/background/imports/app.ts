@@ -1,10 +1,9 @@
+import { FILES_IMPORT_MODES } from "@teak/shared/files/limits";
 import {
   buildCardObjectKey,
   buildFileSigningPayload,
-  FILES_IMPORT_MODES,
-  hmacSha256Hex,
   parseFilesKeyPrefix,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import {
   IMPORT_SOURCES,
   type ImportMode,
@@ -13,6 +12,7 @@ import {
   importMaxBytes,
 } from "@teak/shared/importSources";
 import { z } from "zod";
+import { hmacSha256Hex } from "../../../protocol";
 import { documentId } from "../../reads/appApi";
 import { bucketedSignatureExpiry } from "../../reads/cards/fileUrls";
 import {

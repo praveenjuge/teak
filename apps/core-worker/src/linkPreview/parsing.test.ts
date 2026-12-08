@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { FilesScrapeResultItem } from "@teak/files-protocol";
+import type { FilesScrapeResultItem } from "../protocol";
 import {
   getSelectorValue,
   sanitizeImageUrl,

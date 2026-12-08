@@ -1,17 +1,19 @@
 import {
-  type DispatchItem,
-  type DispatchResult,
   filesCardKeyPrefix,
-  isVaultName,
-  isWorkflowInstanceId,
-  isWorkflowName,
-  MAX_DISPATCH_ITEMS,
   parseFilesKeyPrefix,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import { gatedEnv } from "./deletionGate";
 import { errorMessage } from "./errors";
 import { InvalidOpInput } from "./opFailure";
 import type { FilesOpsEnv } from "./ops";
+import {
+  type DispatchItem,
+  type DispatchResult,
+  isVaultName,
+  isWorkflowInstanceId,
+  isWorkflowName,
+  MAX_DISPATCH_ITEMS,
+} from "./protocol";
 import type { AiBackfillMessage } from "./queues/aiBackfill";
 import { listObjects } from "./storage/objectOps";
 import {

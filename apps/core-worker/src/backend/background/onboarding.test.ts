@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesCardKeyPrefix, filesSuccessEnvelope } from "@teak/files-protocol";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import {
   ONBOARDING_CARDS,
   ONBOARDING_TAG,
 } from "@teak/shared/onboarding/cards";
+import { filesSuccessEnvelope } from "../../protocol";
 import {
   type Scenario,
   scenario,

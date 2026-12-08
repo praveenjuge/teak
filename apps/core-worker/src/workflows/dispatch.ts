@@ -1,9 +1,10 @@
+import { isValidObjectKey } from "@teak/shared/files/storage";
+import { InvalidOpInput } from "../opFailure";
 import {
   type AnalyticsEventItem,
   type DispatchItem,
   type DispatchItemResult,
   type DispatchResult,
-  isValidObjectKey,
   isWorkflowInstanceId,
   isWorkflowName,
   MAX_DISPATCH_DELETE_KEYS,
@@ -12,8 +13,7 @@ import {
   type WorkflowBindingName,
   type WorkflowName,
   type WorkflowOriginParams,
-} from "@teak/files-protocol";
-import { InvalidOpInput } from "../opFailure";
+} from "../protocol";
 import { sendInBatches } from "../queues/sendBatch";
 import { sendBackendEvents, type TelemetryEnvVars } from "../telemetry";
 import { isFinishedState } from "./instanceStatus";

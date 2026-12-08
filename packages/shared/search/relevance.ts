@@ -1,4 +1,4 @@
-import { DECISION_TEXT_LIMITS, DECISION_VERSIONS } from "@teak/files-protocol";
+import { DECISION_TEXT_LIMITS, DECISION_VERSIONS } from "../files/decisions";
 import type { Id } from "../model";
 
 export const RELEVANCE_CANDIDATE_LIMIT = 64;

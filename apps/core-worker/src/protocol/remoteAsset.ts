@@ -2,7 +2,7 @@ import {
   imageTypeForExtension,
   isGenericMediaType,
   normalizeMediaType,
-} from "./mediaTypes";
+} from "../../../../packages/shared/files/mediaTypes";
 export type FilesRemoteAssetKind = "image" | "video";
 
 export const FILES_REMOTE_ASSET_MAX_BYTES: Record<

@@ -1,10 +1,4 @@
-import {
-  type FilesLinkPageResult,
-  type FilesRemoteAssetKind,
-  guessImageContentType,
-  isRemoteAssetPageUrl,
-} from "@teak/files-protocol";
-import { assertUrlIsSafe, SsrfError } from "@teak/files-protocol/ssrf";
+import { assertUrlIsSafe, SsrfError } from "@teak/shared/files/ssrf";
 import { errorMessage } from "../../errors";
 import {
   buildErrorPreview,
@@ -18,6 +12,12 @@ import type {
   ScrapeResponse,
 } from "../../linkPreview/types";
 import { normalizeUrl } from "../../linkPreview/url";
+import {
+  type FilesLinkPageResult,
+  type FilesRemoteAssetKind,
+  guessImageContentType,
+  isRemoteAssetPageUrl,
+} from "../../protocol";
 import { isBackendUnavailable, op } from "../backend";
 import { decodeStepError, encodeStepError } from "../errors";
 import {

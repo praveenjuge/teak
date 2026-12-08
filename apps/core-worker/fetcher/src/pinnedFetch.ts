@@ -3,7 +3,7 @@ import {
   type DnsResolver,
   detectIpVersion,
   type PinnedFetch,
-} from "../../../../packages/files-protocol/src/ssrf";
+} from "../../../../packages/shared/files/ssrf";
 
 export const systemDnsResolver: DnsResolver = async (hostname) => {
   const records = await lookup(hostname, { all: true, verbatim: true });

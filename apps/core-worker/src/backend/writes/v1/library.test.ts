@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesCardKeyPrefix } from "@teak/files-protocol";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { callV1, session } from "../../test/readCalls";
 import {
   doc,

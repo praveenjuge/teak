@@ -1,9 +1,6 @@
-import {
-  FILES_UPLOAD_MAX_BYTES,
-  GENERIC_MEDIA_TYPES,
-  normalizeMediaType,
-} from "@teak/files-protocol";
 import type { CardType } from "./constants";
+import { GENERIC_MEDIA_TYPES, normalizeMediaType } from "./files/mediaTypes";
+import { FILES_UPLOAD_MAX_BYTES } from "./files/storage";
 
 export const FILE_KINDS = [
   "archive",
@@ -72,7 +69,7 @@ export interface FilePreviewFacts {
 export const MAX_FILE_NAME_LENGTH = 240;
 export const MAX_FILE_SIZE = FILES_UPLOAD_MAX_BYTES;
 
-/** Types that say nothing about the bytes; see files-protocol's mediaTypes. */
+/** Types that say nothing about the bytes; see files/mediaTypes.ts. */
 export const GENERIC_MIME_TYPES: ReadonlySet<string> = GENERIC_MEDIA_TYPES;
 
 export const isGenericMimeType = (

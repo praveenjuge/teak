@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FilesOpError } from "@teak/files-protocol";
+import { FilesOpError } from "../protocol";
 import { createApp } from "./app";
 import type { Env } from "./env";
 import { GLOBAL_MIGRATIONS } from "./health";

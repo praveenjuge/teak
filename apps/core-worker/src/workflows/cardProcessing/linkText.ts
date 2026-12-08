@@ -1,5 +1,5 @@
-import { linkOcrSourceKeys, normalizeImageOcrText } from "@teak/files-protocol";
 import { runWithAiUsage } from "../../ai/aiUsage";
+import { linkOcrSourceKeys, normalizeImageOcrText } from "../../protocol";
 import { type CardJob, guardOf, loadCard } from "./context";
 
 export type LinkTextOutcome =

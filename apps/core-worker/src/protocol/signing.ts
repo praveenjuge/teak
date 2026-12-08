@@ -6,6 +6,7 @@
  * and Bun alike.
  */
 
+import { isValidObjectKey } from "@teak/shared/files/storage";
 import {
   buildMultipartPartSigningPayload,
   buildUploadSigningPayload,
@@ -16,7 +17,6 @@ import {
   type FilesErrorEnvelope,
   type FilesSuccessEnvelope,
 } from "./ops";
-import { isValidObjectKey } from "./storage";
 
 /** Headers that carry a signed request's id, expiry and signature. */
 export const SIGNED_REQUEST_HEADERS = {
@@ -44,18 +44,6 @@ const hex = (bytes: ArrayBuffer): string =>
   ).join("");
 
 const encoder = new TextEncoder();
-
-export const sha256Hex = async (
-  value: string | ArrayBuffer | Uint8Array
-): Promise<string> =>
-  hex(
-    await crypto.subtle.digest(
-      "SHA-256",
-      typeof value === "string"
-        ? encoder.encode(value)
-        : (value as BufferSource)
-    )
-  );
 
 // Resolved keys only: a promise made in one request must not be awaited in
 // another on Workers.

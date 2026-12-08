@@ -1,4 +1,4 @@
-import { MAX_IMPORT_CARDS } from "@teak/files-protocol";
+import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import { ImportLimitExceeded } from "./sourceItems";
 
 const MAX_CSV_COLUMNS = 256;

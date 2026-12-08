@@ -1,4 +1,4 @@
-import { VECTOR_DELETE_MAX_IDS } from "@teak/files-protocol";
+import { VECTOR_DELETE_MAX_IDS } from "@teak/shared/files/embeddings";
 import { POSTHOG_UI_HOST, posthogProjectId } from "@teak/shared/posthog";
 import type { BackgroundEnv } from "./context";
 import { callCoreOp } from "./core";

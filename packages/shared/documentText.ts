@@ -1,7 +1,7 @@
 import {
   FILES_EXTRACTED_TEXT_MAX_CHARACTERS,
   FILES_PDF_TEXT_MAX_PAGES,
-} from "@teak/files-protocol";
+} from "./files/limits";
 
 export const SEARCH_PREFIX_MAX_BYTES = 32 * 1024;
 

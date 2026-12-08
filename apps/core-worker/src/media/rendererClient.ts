@@ -1,4 +1,4 @@
-import { FILES_UPLOAD_MAX_BYTES } from "@teak/files-protocol";
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import {
   RENDERER_ERROR_STATUS,
   RENDERER_PROTOCOL,

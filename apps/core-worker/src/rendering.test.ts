@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { PhotonImage } from "@cf-wasm/photon";
-import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/files-protocol";
+import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
 import {
   captureHtmlScreenshot,
   decodeHtmlParam,

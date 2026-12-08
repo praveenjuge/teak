@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { sha256Hex } from "@teak/files-protocol";
+import { sha256Hex } from "@teak/shared/files/hash";
 import { createMemoryBucket } from "../../test/cardProcessingKit";
 import { hydrateArchivedMetadata, rawMetadataKey } from "./rawMetadata";
 

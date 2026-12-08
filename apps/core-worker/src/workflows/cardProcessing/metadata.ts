@@ -1,9 +1,3 @@
-import {
-  AI_METADATA_PROMPT_VERSION,
-  buildLinkMetadataPrompt,
-  isScannedPdf,
-  MAX_AI_METADATA_INPUT_CHARS,
-} from "@teak/files-protocol";
 import { cardLinkTokensToText } from "@teak/shared/cardLinks";
 import {
   extractVisualStylesFromTags,
@@ -13,6 +7,12 @@ import { inferFileFormat } from "@teak/shared/fileFormats";
 import { stageCompleted, stagePending } from "@teak/shared/processingStatus";
 import { runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
+import {
+  AI_METADATA_PROMPT_VERSION,
+  buildLinkMetadataPrompt,
+  isScannedPdf,
+  MAX_AI_METADATA_INPUT_CHARS,
+} from "../../protocol";
 import type { WorkflowTelemetry } from "../telemetry";
 import {
   generateImageMetadataForStoredKey,

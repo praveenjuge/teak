@@ -1,3 +1,6 @@
+import { isValidObjectKey } from "@teak/shared/files/storage";
+import { errorMessage } from "../errors";
+import { InvalidOpInput } from "../opFailure";
 import {
   FILES_ONBOARDING_ASSET_PATH,
   FILES_ONBOARDING_MAX_FILES,
@@ -6,10 +9,7 @@ import {
   type FilesStoreOnboardingFilesParams,
   type FilesStoreOnboardingFilesResult,
   isOnboardingSourceName,
-  isValidObjectKey,
-} from "@teak/files-protocol";
-import { errorMessage } from "../errors";
-import { InvalidOpInput } from "../opFailure";
+} from "../protocol";
 
 export interface OnboardingFilesEnv {
   ASSETS?: Fetcher;

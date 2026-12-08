@@ -2,7 +2,7 @@ import {
   type FilesErrorCode,
   FilesOpError,
   type WorkflowRpcGuard,
-} from "@teak/files-protocol";
+} from "../../protocol";
 import { backgroundContext } from "../background/context";
 import {
   type PortOp,

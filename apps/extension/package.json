@@ -19,7 +19,6 @@
   },
   "dependencies": {
     "@radix-ui/react-slot": "catalog:",
-    "@teak/files-protocol": "workspace:*",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "class-variance-authority": "catalog:",

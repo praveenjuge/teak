@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { FilesLinkCheckResult } from "@teak/files-protocol";
 import type { DnsAnswer, DnsLookup } from "./dns";
 import { checkLink } from "./linkCheck";
 import { createContainerPinnedFetch } from "./media/pinnedHop";
 import type { FilesOpsEnv } from "./ops";
+import type { FilesLinkCheckResult } from "./protocol";
 import { createContainerNetwork } from "./test/cardProcessingKit";
 import { runOp } from "./test/opsHarness";
 

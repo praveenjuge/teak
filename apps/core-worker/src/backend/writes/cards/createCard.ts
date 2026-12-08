@@ -1,4 +1,3 @@
-import { filesCardKeyPrefix, parseFilesKeyPrefix } from "@teak/files-protocol";
 import type { CardCreationSource } from "@teak/shared/analytics";
 import { normalizeCardSource } from "@teak/shared/cardSource";
 import { truncateCardTitle } from "@teak/shared/cardTitle";
@@ -7,6 +6,10 @@ import {
   CARD_ERROR_MESSAGES,
   type CardType,
 } from "@teak/shared/constants";
+import {
+  filesCardKeyPrefix,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import {

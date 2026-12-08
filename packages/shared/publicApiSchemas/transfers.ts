@@ -1,5 +1,5 @@
-import { FILES_IMPORT_MODES } from "@teak/files-protocol";
 import { z } from "zod";
+import { FILES_IMPORT_MODES } from "../files/limits";
 
 // What Teak's apps send and get back moving files: large uploads in parts,
 // imports from other apps, and exports. All are `access: "session"`.

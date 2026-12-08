@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { FILES_EXPORT_MANIFEST_VERSION } from "@teak/files-protocol";
+import { FILES_EXPORT_MANIFEST_VERSION } from "@teak/shared/files/storage";
 import { unzipSync } from "fflate";
 import { FakeBucket, makePng } from "../test/testsupport";
 import {

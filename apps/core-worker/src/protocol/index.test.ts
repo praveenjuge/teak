@@ -1,23 +1,29 @@
 import { describe, expect, test } from "bun:test";
 import {
+  cardEmbeddingDocument,
+  truncateForEmbedding,
+  vectorNamespaceForUser,
+  vectorShardBinding,
+} from "@teak/shared/files/embeddings";
+import {
+  isFilesImageRendition,
+  parseFilesImagePath,
+  parseFilesImageSourcePath,
+} from "@teak/shared/files/images";
+import {
   buildCardObjectKey,
   buildFileSigningPayload,
+  FILES_NO_CARD_SEGMENT,
+  FILES_PENDING_CARD_SEGMENT,
+  isPendingUploadKey,
+  parseCardObjectKey,
+} from "@teak/shared/files/storage";
+import {
   buildImageSigningPayload,
   buildImageSourceSigningPayload,
   buildMultipartPartSigningPayload,
   buildUploadSigningPayload,
-  cardEmbeddingDocument,
-  FILES_NO_CARD_SEGMENT,
-  FILES_PENDING_CARD_SEGMENT,
-  isFilesImageRendition,
-  isPendingUploadKey,
   isScannedPdf,
-  parseCardObjectKey,
-  parseFilesImagePath,
-  parseFilesImageSourcePath,
-  truncateForEmbedding,
-  vectorNamespaceForUser,
-  vectorShardBinding,
 } from "./index";
 
 describe("files protocol", () => {

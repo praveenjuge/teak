@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CARD_EMBEDDING_MODEL } from "@teak/files-protocol";
+import { CARD_EMBEDDING_MODEL } from "@teak/shared/files/embeddings";
 import type { FilesOpsEnv } from "../ops";
 import { runOp as runOpInProcess } from "../test/opsHarness";
 

@@ -1,11 +1,11 @@
+import { sha256Hex } from "@teak/shared/files/hash";
 import {
-  exportInstanceId,
   filesExportKeyRoot,
   parseFilesKeyPrefix,
-  sha256Hex,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { and, asc, eq, lte } from "drizzle-orm";
+import { exportInstanceId } from "../../../protocol";
 import type { ReadEnv } from "../../reads/context";
 import {
   ACTIVE_EXPORT_STATUSES,

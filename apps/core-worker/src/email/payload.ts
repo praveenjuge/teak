@@ -3,7 +3,7 @@ import {
   INBOUND_EMAIL_FIELD_MAX_CHARS,
   INBOUND_EMAIL_MAX_BODY_BYTES,
   type InboundEmailPayload,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/inboundEmail";
 import type { Email } from "postal-mime";
 import type { SelectedAttachment } from "./attachments";
 

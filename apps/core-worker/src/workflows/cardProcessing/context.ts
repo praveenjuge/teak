@@ -1,11 +1,10 @@
+import type { CardRunStage } from "@teak/shared/files/cardProcessing";
+import type { DnsResolver, PinnedFetch } from "@teak/shared/files/ssrf";
 import {
   buildCardObjectKey,
-  type CardRunStage,
   FILES_UPLOAD_MAX_BYTES,
   filesUserKeyRoot,
-  type WorkflowOriginParams,
-} from "@teak/files-protocol";
-import type { DnsResolver, PinnedFetch } from "@teak/files-protocol/ssrf";
+} from "@teak/shared/files/storage";
 import type { Doc, Id } from "@teak/shared/model";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
 import { createDohResolver } from "../../dns";
@@ -13,6 +12,7 @@ import {
   createContainerPinnedFetch,
   createContainerStreamingFetch,
 } from "../../media/pinnedHop";
+import type { WorkflowOriginParams } from "../../protocol";
 import {
   type Backend,
   createBackend,

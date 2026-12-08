@@ -10,7 +10,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@teak/files-protocol": "workspace:*",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "@workos-inc/node": "catalog:",

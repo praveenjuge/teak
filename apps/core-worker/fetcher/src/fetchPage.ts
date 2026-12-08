@@ -1,15 +1,15 @@
 import {
-  FILES_LINK_PAGE_MAX_URL_LENGTH,
-  type FilesLinkPageFailureReason,
-} from "../../../../packages/files-protocol/src/linkPage";
-import { FILES_SCRAPE_LIMITS } from "../../../../packages/files-protocol/src/rendering";
-import {
   RedirectError,
   readBodyWithLimit,
   SsrfError,
   safeFetch,
-} from "../../../../packages/files-protocol/src/ssrf";
-import { buildSelectorResultsFromHtml } from "../../../../packages/files-protocol/src/staticHtml";
+} from "../../../../packages/shared/files/ssrf";
+import {
+  FILES_LINK_PAGE_MAX_URL_LENGTH,
+  type FilesLinkPageFailureReason,
+} from "../../src/protocol/linkPage";
+import { FILES_SCRAPE_LIMITS } from "../../src/protocol/rendering";
+import { buildSelectorResultsFromHtml } from "../../src/protocol/staticHtml";
 import type { FetchAssetDeps } from "./fetchAsset";
 import type { FetcherPageRequest, FetcherPageResponse } from "./protocol";
 import { browserUserAgent } from "./userAgent";

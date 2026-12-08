@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
 import { articleTextObjectKey } from "@teak/shared/article";
 import { documentTextObjectKey } from "@teak/shared/documentText";
+import { sha256Hex } from "@teak/shared/files/hash";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { eq } from "drizzle-orm";
 import * as globalSchema from "../../global/schema";
 import { fakeCoreBindings } from "../../test/coreBindings";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { SsrfError, safeFetch } from "@teak/files-protocol/ssrf";
+import { SsrfError, safeFetch } from "@teak/shared/files/ssrf";
 import { createDohResolver } from "../dns";
 import { createContainerNetwork } from "../test/cardProcessingKit";
 import { dohServer } from "../test/dohServer";

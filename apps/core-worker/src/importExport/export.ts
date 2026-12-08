@@ -1,8 +1,8 @@
+import { sha256Hex } from "@teak/shared/files/hash";
 import {
   FILES_EXPORT_MANIFEST_VERSION,
   type FilesExportManifest,
-  sha256Hex,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import { downloadZip } from "client-zip";
 import { OpFailure } from "../opFailure";
 

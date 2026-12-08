@@ -1,14 +1,8 @@
 import {
-  FILES_IMPORT_PAGE_BYTES,
-  FILES_IMPORT_PAGE_ITEMS,
-  type FilesImportIndexParams,
-  type FilesImportIndexResult,
-  type FilesImportMarkdownParams,
-  type FilesImportMarkdownResult,
-  isValidObjectKey,
   MAX_IMPORT_CARDS,
   MAX_IMPORT_FILE_BYTES,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/limits";
+import { isValidObjectKey } from "@teak/shared/files/storage";
 import { IMPORT_FAILURE, isImportMode } from "@teak/shared/importSources";
 import {
   decodeMarkdownUtf8,
@@ -16,6 +10,14 @@ import {
   MarkdownContentError,
 } from "@teak/shared/markdown";
 import { InvalidOpInput, OpFailure } from "../opFailure";
+import {
+  FILES_IMPORT_PAGE_BYTES,
+  FILES_IMPORT_PAGE_ITEMS,
+  type FilesImportIndexParams,
+  type FilesImportIndexResult,
+  type FilesImportMarkdownParams,
+  type FilesImportMarkdownResult,
+} from "../protocol";
 import { readImportJson } from "./importJson";
 import { indexOmnivoreZip, isZipSource } from "./importOmnivore";
 import type { ParsedBookmarkItem } from "./sources/bookmarks";

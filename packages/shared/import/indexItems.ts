@@ -1,5 +1,5 @@
-import { MAX_IMPORT_FILE_BYTES } from "@teak/files-protocol";
 import { inferFileFormat } from "../fileFormats";
+import { MAX_IMPORT_FILE_BYTES } from "../files/limits";
 import { urlKey } from "../utils/urlKey";
 import { validateImportCard } from "./validate";
 

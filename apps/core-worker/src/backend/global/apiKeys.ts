@@ -1,5 +1,5 @@
-import { sha256Hex } from "@teak/files-protocol";
 import { API_KEY_TOKEN_PREFIX } from "@teak/shared/apiKeyFormat";
+import { sha256Hex } from "@teak/shared/files/hash";
 import { and, eq } from "drizzle-orm";
 import type { GlobalDb } from "../reads/context";
 import { newDocumentId } from "../writes/store";

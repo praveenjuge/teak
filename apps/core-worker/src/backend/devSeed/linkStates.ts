@@ -1,4 +1,4 @@
-import { PAGE_ARCHIVE_ROLE } from "@teak/files-protocol";
+import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
 import { formatDate } from "@teak/shared/linkCategory/providers/common";
 import { formatVideoLength } from "@teak/shared/linkCategory/providers/youtube";
 import type { Doc } from "@teak/shared/model";

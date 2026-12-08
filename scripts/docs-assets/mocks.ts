@@ -697,7 +697,6 @@ const monorepo = () => `
         ["convex", "Backend, REST API, MCP"],
         ["sdk", "teak-sdk on npm"],
         ["i18n", "Eight languages"],
-        ["files-protocol", "Convex and Worker contracts"],
         ["tests", "End-to-end journeys"],
       ]
         .map(

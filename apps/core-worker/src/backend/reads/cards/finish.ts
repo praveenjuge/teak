@@ -1,4 +1,4 @@
-import type { FilesImageRendition } from "@teak/files-protocol";
+import type { FilesImageRendition } from "@teak/shared/files/images";
 import type { Doc } from "@teak/shared/model";
 import { applyQuoteFormattingToList } from "@teak/shared/quoteFormatting";
 import { asc, eq } from "drizzle-orm";

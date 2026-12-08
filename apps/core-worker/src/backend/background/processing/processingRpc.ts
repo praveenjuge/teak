@@ -1,4 +1,5 @@
-import { CARD_RUN_STAGES, parseFilesKeyPrefix } from "@teak/files-protocol";
+import { CARD_RUN_STAGES } from "@teak/shared/files/cardProcessing";
+import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import {
   mergeProcessingStages,

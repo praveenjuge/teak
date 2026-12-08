@@ -1,15 +1,5 @@
 import { isProbablyReaderable, Readability } from "@mozilla/readability";
 import {
-  FILES_EXTRACTED_TEXT_MAX_CHARACTERS,
-  FILES_LINK_PAGE_MAX_URL_LENGTH,
-  type FilesArticleImage,
-  type FilesExtractArticleParams,
-  type FilesExtractArticleResult,
-  isValidObjectKey,
-  PAGE_ARCHIVE_ROLE,
-  parseCardObjectKey,
-} from "@teak/files-protocol";
-import {
   ARTICLE_IMAGE_MAX_BYTES,
   ARTICLE_IMAGE_MAX_WIDTH,
   ARTICLE_IMAGES_MAX_TOTAL_BYTES,
@@ -19,10 +9,22 @@ import {
   countWords,
   isArticleLength,
 } from "@teak/shared/article";
+import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
+import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
+import {
+  isValidObjectKey,
+  parseCardObjectKey,
+} from "@teak/shared/files/storage";
 import { parseHTML } from "linkedom";
 import TurndownService from "turndown";
 import { IMAGES_BINDING_MAX_INPUT_BYTES } from "../images/imagesBinding";
 import { InvalidOpInput } from "../opFailure";
+import {
+  FILES_LINK_PAGE_MAX_URL_LENGTH,
+  type FilesArticleImage,
+  type FilesExtractArticleParams,
+  type FilesExtractArticleResult,
+} from "../protocol";
 import { resolveHttpUrl } from "./css";
 import { createRewriter, htmlResponse } from "./html";
 

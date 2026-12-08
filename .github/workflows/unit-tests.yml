@@ -60,7 +60,6 @@ jobs:
               - *ci
               - apps/docs/**
               - packages/shared/**
-              - packages/files-protocol/**
               - packages/sdk/**
               - .agents/skills/**
               - package.json

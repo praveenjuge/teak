@@ -3,7 +3,7 @@ import {
   detectIpVersion,
   isBlockedIp,
   SsrfError,
-} from "../../../../packages/files-protocol/src/ssrf";
+} from "../../../../packages/shared/files/ssrf";
 import type { FetchAssetDeps } from "./fetchAsset";
 import {
   FETCHER_HOP_MAX_BYTES,

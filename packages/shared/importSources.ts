@@ -1,10 +1,10 @@
-import { FILES_IMPORT_MODES, type FilesImportMode } from "@teak/files-protocol";
+import { FILES_IMPORT_MODES, type FilesImportMode } from "./files/limits";
 
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
 const TEXT_MAX_BYTES = 20 * MIB;
 
-export { FILES_IMPORT_MODES as IMPORT_MODES } from "@teak/files-protocol";
+export { FILES_IMPORT_MODES as IMPORT_MODES } from "./files/limits";
 export type ImportMode = FilesImportMode;
 
 export interface ImportSource {

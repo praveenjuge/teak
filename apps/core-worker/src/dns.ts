@@ -1,4 +1,4 @@
-import type { DnsResolver } from "@teak/files-protocol/ssrf";
+import type { DnsResolver } from "@teak/shared/files/ssrf";
 
 // A Worker's own `fetch` cannot pin a connection to an address, so names are
 // resolved over DNS-over-HTTPS and the link fetcher connects to the result.

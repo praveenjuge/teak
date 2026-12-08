@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { sha256Hex } from "@teak/shared/files/hash";
+import type { FilesOp } from "../../opSpecs";
 import {
   AI_METADATA_PROMPT_VERSION,
   buildLinkMetadataPrompt,
   MAX_AI_METADATA_INPUT_CHARS,
-  sha256Hex,
-} from "@teak/files-protocol";
-import type { FilesOp } from "../../opSpecs";
+} from "../../protocol";
 import {
   CARD_ID,
   createCardVault,

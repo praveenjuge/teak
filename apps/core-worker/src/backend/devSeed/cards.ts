@@ -1,4 +1,7 @@
-import { buildCardObjectKey, parseFilesKeyPrefix } from "@teak/files-protocol";
+import {
+  buildCardObjectKey,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { eq } from "drizzle-orm";

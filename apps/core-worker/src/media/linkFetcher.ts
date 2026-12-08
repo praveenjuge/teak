@@ -1,4 +1,4 @@
-import { SAFE_FETCH_MAX_DURATION_MS } from "@teak/files-protocol/ssrf";
+import { SAFE_FETCH_MAX_DURATION_MS } from "@teak/shared/files/ssrf";
 import {
   CONTAINER_START_ALLOWANCE_MS,
   containerPoolSize,

@@ -1,15 +1,16 @@
+import { inferFileFormat } from "@teak/shared/fileFormats";
+import {
+  FILES_IMAGE_PATH,
+  type FilesImageRendition,
+} from "@teak/shared/files/images";
 import {
   buildFileSigningPayload,
-  buildImageSigningPayload,
-  FILES_IMAGE_PATH,
   FILES_SIGNED_URL_MIN_VALIDITY_SECONDS,
-  type FilesImageRendition,
   filesExportKeyRoot,
   filesUserKeyRoot,
-  hmacSha256Hex,
   parseFilesKeyPrefix,
-} from "@teak/files-protocol";
-import { inferFileFormat } from "@teak/shared/fileFormats";
+} from "@teak/shared/files/storage";
+import { buildImageSigningPayload, hmacSha256Hex } from "../../../protocol";
 import type { ReadEnv } from "../context";
 
 // Signed file links, in 6-hour expiry buckets, so the same file signed in

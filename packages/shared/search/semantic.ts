@@ -1,7 +1,7 @@
 import {
   VECTOR_QUERY_MAX_CHARS,
   VECTOR_QUERY_MAX_TOP_K,
-} from "@teak/files-protocol";
+} from "../files/embeddings";
 import { SEARCH_MODES, type SearchMode } from "../publicApiContract";
 import { normalizeHexColor } from "../utils/colorUtils";
 import { expressionIndexWords } from "./expression";

@@ -1,10 +1,5 @@
-import type {
-  FilesImportIndexResult,
-  FilesImportMarkdownResult,
-  ImportParams,
-} from "@teak/files-protocol";
-import { sha256Hex } from "@teak/files-protocol";
 import { CARD_ERROR_MESSAGES } from "@teak/shared/constants";
+import { sha256Hex } from "@teak/shared/files/hash";
 import {
   IMPORT_CARD_BATCH,
   IMPORT_INDEX_BATCH,
@@ -26,6 +21,11 @@ import { urlKey } from "@teak/shared/utils/urlKey";
 import { errorMessage } from "../errors";
 import { importIndexFailureClass } from "../importExport/importSource";
 import { InvalidOpInput } from "../opFailure";
+import type {
+  FilesImportIndexResult,
+  FilesImportMarkdownResult,
+  ImportParams,
+} from "../protocol";
 import { queueObjectDeletions } from "../queues/objectDeletions";
 import { reportBackgroundError } from "../telemetry";
 import { isBackendUnavailable, type PortResult } from "./backend";

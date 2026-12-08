@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import {
-  buildFileSigningPayload,
-  buildMultipartPartSigningPayload,
-  hmacSha256Hex,
-} from "@teak/files-protocol";
+import { buildFileSigningPayload } from "@teak/shared/files/storage";
 import worker, { type Env } from "./index";
+import { buildMultipartPartSigningPayload, hmacSha256Hex } from "./protocol";
 import { handleOp, opCall } from "./test/opsHarness";
 import {
   FakeBucket,

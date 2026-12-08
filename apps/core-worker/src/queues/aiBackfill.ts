@@ -1,5 +1,5 @@
-import { isVaultName, type WorkflowOriginParams } from "@teak/files-protocol";
 import type { Id } from "@teak/shared/model";
+import { isVaultName, type WorkflowOriginParams } from "../protocol";
 import { reportBackgroundError } from "../telemetry";
 import { isAiProviderCapacityError } from "../workflows/cardProcessing/aiMetadata";
 import {

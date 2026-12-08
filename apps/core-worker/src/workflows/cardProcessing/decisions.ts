@@ -1,4 +1,7 @@
-import { CLEF_FLASH_MODEL_ID, CLEF_MODEL_ID } from "@teak/files-protocol";
+import {
+  CLEF_FLASH_MODEL_ID,
+  CLEF_MODEL_ID,
+} from "@teak/shared/files/decisions";
 import { currentAiUsageContext, runWithAiUsage } from "../../ai/aiUsage";
 import { errorMessage } from "../../errors";
 import { InvalidOpInput } from "../../opFailure";

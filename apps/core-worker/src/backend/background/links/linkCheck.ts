@@ -1,12 +1,12 @@
-import type {
-  FilesLinkCheckOutcome,
-  FilesLinkCheckResult,
-} from "@teak/files-protocol";
 import type { Doc } from "@teak/shared/model";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import type {
+  FilesLinkCheckOutcome,
+  FilesLinkCheckResult,
+} from "../../../protocol";
 import { tryResolveObjectUrl } from "../../reads/cards/fileUrls";
 import type { ReadEnv } from "../../reads/context";
 import { cards, linkChecks } from "../../vault/schema";

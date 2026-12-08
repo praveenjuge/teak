@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
+  isSameUserNamespace,
+  isValidObjectKey,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
+import {
   asFilesOpError,
   checkSignedExpiry,
   FILES_MULTIPART_MAX_PARTS,
@@ -11,10 +16,7 @@ import {
   filesOpErrorCode,
   filesOpOutcome,
   hexDigestsMatch,
-  isSameUserNamespace,
-  isValidObjectKey,
   MULTIPART_PART_ROUTE,
-  parseFilesKeyPrefix,
   signMultipartPartUrl,
   signUploadUrl,
   verifyMultipartPartUrl,

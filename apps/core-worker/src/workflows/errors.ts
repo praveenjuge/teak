@@ -1,8 +1,8 @@
+import { errorMessage } from "../errors";
 import {
   WORKFLOW_RPC_ERROR_CODES,
   type WorkflowRpcErrorCode,
-} from "@teak/files-protocol";
-import { errorMessage } from "../errors";
+} from "../protocol";
 
 // A NonRetryableError thrown inside a step reaches the workflow as a plain
 // Error whose message starts with "NonRetryableError: " (engine.test.ts).

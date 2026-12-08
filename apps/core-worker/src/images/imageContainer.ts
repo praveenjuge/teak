@@ -1,5 +1,5 @@
 import { PhotonImage } from "@cf-wasm/photon";
-import type { FilesFinalizeImageResult } from "@teak/files-protocol";
+import type { FilesFinalizeImageResult } from "../protocol";
 
 type ImageFacts = Pick<
   FilesFinalizeImageResult,

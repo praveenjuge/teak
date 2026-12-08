@@ -1,5 +1,5 @@
-import { decodeHtmlEntities } from "@teak/files-protocol";
 import { sanitizeText, sanitizeUrl } from "../../../linkPreview/parsing";
+import { decodeHtmlEntities } from "../../../protocol";
 import type { SocialPostMedia, SocialPostMetadata } from "./socialPost";
 
 export const X_HOSTNAMES = ["x.com", "twitter.com"] as const;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PinnedFetch } from "../../../../packages/files-protocol/src/ssrf";
+import type { PinnedFetch } from "../../../../packages/shared/files/ssrf";
 import { createFetcherHandler, MAX_REQUEST_BYTES } from "./handler";
 import { FETCHER_HEADERS } from "./protocol";
 

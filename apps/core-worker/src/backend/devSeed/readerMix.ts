@@ -1,15 +1,15 @@
 import {
-  filesCardKeyPrefix,
-  PAGE_ARCHIVE_ROLE,
-  parseFilesKeyPrefix,
-  sha256Hex,
-} from "@teak/files-protocol";
-import {
   articleImageObjectKey,
   articlePlainText,
   articleTextObjectKey,
   countWords,
 } from "@teak/shared/article";
+import { sha256Hex } from "@teak/shared/files/hash";
+import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
+import {
+  filesCardKeyPrefix,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import {
   stageCompleted,

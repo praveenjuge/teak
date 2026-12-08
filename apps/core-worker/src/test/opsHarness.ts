@@ -1,11 +1,11 @@
+import type { FilesOp } from "../opSpecs";
+import { type FilesOpsEnv, runOp as runWorkerOp } from "../ops";
 import {
   asFilesOpError,
   type FilesAiGenerationFacts,
   type FilesErrorCode,
   FilesOpError,
-} from "@teak/files-protocol";
-import type { FilesOp } from "../opSpecs";
-import { type FilesOpsEnv, runOp as runWorkerOp } from "../ops";
+} from "../protocol";
 
 export const TEST_SECRET = "test-secret";
 export const TEST_ORIGIN = "https://files.teakvault.com";

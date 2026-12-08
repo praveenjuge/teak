@@ -1,3 +1,7 @@
+import { isVisualStyle, type VisualStyle } from "@teak/shared/constants";
+import { readVisualStylesDecision } from "@teak/shared/files/decisions";
+import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
+import { errorMessage } from "../../errors";
 import {
   buildLinkMetadataPrompt,
   buildTextMetadataPrompt,
@@ -5,13 +9,9 @@ import {
   normalizeAiLanguage,
   normalizeImageOcrText,
   readFilesAiGenerationFacts,
-  readVisualStylesDecision,
   TEXT_METADATA_MODEL_ID,
   validateTextMetadata,
-} from "@teak/files-protocol";
-import { isVisualStyle, type VisualStyle } from "@teak/shared/constants";
-import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
-import { errorMessage } from "../../errors";
+} from "../../protocol";
 import type { PortArgs } from "../backend";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { type CardJob, guardOf } from "./context";

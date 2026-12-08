@@ -1,9 +1,9 @@
 import { NonRetryableError } from "cloudflare:workflows";
+import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/shared/article";
 import {
   type CardProcessingParams,
   cardTypeStages,
-} from "@teak/files-protocol";
-import { ARTICLE_SUMMARY_MIN_WORDS } from "@teak/shared/article";
+} from "@teak/shared/files/cardProcessing";
 import type { Id } from "@teak/shared/model";
 import { errorMessage } from "../../errors";
 import { isSuperseded, rethrowSuperseded, supersededReason } from "../errors";

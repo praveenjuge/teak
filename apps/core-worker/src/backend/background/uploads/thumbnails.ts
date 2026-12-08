@@ -1,10 +1,9 @@
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
-  type FilesFinalizeImageResult,
   filesCardKeyPrefix,
   parseFilesKeyPrefix,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
@@ -17,6 +16,7 @@ import {
 } from "@teak/shared/thumbnails";
 import type { Value } from "@teak/shared/wireValue";
 import { z } from "zod";
+import type { FilesFinalizeImageResult } from "../../../protocol";
 import { isTeakApp } from "../../auth/v1Caller";
 import { documentId, ReadError } from "../../reads/appApi";
 import { type V1Answer, V1Error } from "../../reads/v1/envelope";

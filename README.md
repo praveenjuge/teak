@@ -40,7 +40,6 @@ teak/
 │   └── core-worker/   # The Cloudflare Worker: the backend, public API and MCP server, files, card processing and Save by email
 ├── packages/
 │   ├── shared/        # Plain TypeScript every surface shares, and the app API contract
-│   ├── files-protocol/ # File URL and upload contract for the Core Worker
 │   ├── sdk/           # teak-sdk, the public TypeScript client
 │   ├── i18n/          # Message catalogs for the web app and extension
 │   └── tests/         # End-to-end suite

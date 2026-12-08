@@ -1,11 +1,11 @@
 import { JSONParser, TokenType } from "@streamparser/json";
+import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
+import { InvalidOpInput, OpFailure } from "../opFailure";
 import {
   FILES_IMPORT_PAGE_BYTES,
   FILES_IMPORT_PAGE_ITEMS,
   type FilesImportIndexItem,
-  MAX_IMPORT_CARDS,
-} from "@teak/files-protocol";
-import { InvalidOpInput, OpFailure } from "../opFailure";
+} from "../protocol";
 import {
   consumeZipEntry,
   type ZipCentralEntry,

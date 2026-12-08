@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   INBOUND_EMAIL_FIELD_MAX_CHARS,
   INBOUND_EMAIL_MAX_REQUEST_BYTES,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/inboundEmail";
 import {
   buildPayload,
   cutJsonUtf8,

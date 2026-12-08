@@ -1,4 +1,7 @@
-import { isSameUserNamespace, isValidObjectKey } from "@teak/files-protocol";
+import {
+  isSameUserNamespace,
+  isValidObjectKey,
+} from "@teak/shared/files/storage";
 import { InvalidOpInput } from "./opFailure";
 
 export type RawOpParams = Record<string, unknown>;

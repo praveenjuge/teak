@@ -1,5 +1,5 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { CARD_EMBEDDING_DIMENSIONS } from "@teak/files-protocol";
+import { CARD_EMBEDDING_DIMENSIONS } from "@teak/shared/files/embeddings";
 
 const STOP_WORDS = new Set(
   "about after again also analyze and are because been being content could does each from generate have into just like more most other over page some summary tags than that their them then there these they this those through title very what when where which while will with would your".split(

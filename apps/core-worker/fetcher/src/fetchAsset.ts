@@ -1,18 +1,18 @@
 import {
+  type DnsResolver,
+  type PinnedFetch,
+  readBodyWithLimit,
+  SsrfError,
+  safeFetch,
+} from "../../../../packages/shared/files/ssrf";
+import {
   FILES_REMOTE_ASSET_MAX_BYTES,
   FILES_REMOTE_ASSET_MAX_URL_LENGTH,
   type FilesRemoteAssetSkipReason,
   isRemoteAssetContentTypeAllowed,
   isRemoteAssetPageUrl,
   resolveRemoteAssetContentType,
-} from "../../../../packages/files-protocol/src/remoteAsset";
-import {
-  type DnsResolver,
-  type PinnedFetch,
-  readBodyWithLimit,
-  SsrfError,
-  safeFetch,
-} from "../../../../packages/files-protocol/src/ssrf";
+} from "../../src/protocol/remoteAsset";
 import type { FetcherRequest } from "./protocol";
 import { readRemoteImageDimensions } from "./remoteImageDimensions";
 import { browserUserAgent } from "./userAgent";

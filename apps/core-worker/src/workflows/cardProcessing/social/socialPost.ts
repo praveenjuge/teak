@@ -1,6 +1,6 @@
-import type { FilesScrapeSelectorResult } from "@teak/files-protocol";
 import { errorMessage } from "../../../errors";
 import type { LinkPreviewMetadata } from "../../../linkPreview/types";
+import type { FilesScrapeSelectorResult } from "../../../protocol";
 import type { RemoteFetchDeps } from "../remote/common";
 import { fetchBlueskyPost, isBlueskyPostUrl } from "./bluesky";
 import { mapLinkedInOpenGraph } from "./linkedin";

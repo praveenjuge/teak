@@ -1,4 +1,4 @@
-import { MAX_IMPORT_CARDS } from "@teak/files-protocol";
+import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import {
   MAX_FOLDER_NAME_LENGTH,
   MAX_FOLDERS_PER_CARD,

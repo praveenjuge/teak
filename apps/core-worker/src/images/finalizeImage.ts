@@ -1,11 +1,11 @@
+import { imageTypeForExtension } from "@teak/shared/files/mediaTypes";
+import type { CoreEnv as Env } from "../index";
+import { OpFailure } from "../opFailure";
 import {
   FILES_PROCESSOR_VERSION,
   type FilesFinalizeImageParams,
   type FilesFinalizeImageResult,
-  imageTypeForExtension,
-} from "@teak/files-protocol";
-import type { CoreEnv as Env } from "../index";
-import { OpFailure } from "../opFailure";
+} from "../protocol";
 import { inspectImageContainer } from "./imageContainer";
 import {
   imageInfoFromBinding,

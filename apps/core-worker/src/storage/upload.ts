@@ -1,13 +1,13 @@
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
+import { ObjectWriteBlockedError } from "../deletionGate";
+import { errorMessage } from "../errors";
 import {
-  FILES_UPLOAD_MAX_BYTES,
   type FilesErrorCode,
   filesErrorEnvelope,
   filesSuccessEnvelope,
   SIGNED_REQUEST_HEADERS,
   verifyUploadUrl,
-} from "@teak/files-protocol";
-import { ObjectWriteBlockedError } from "../deletionGate";
-import { errorMessage } from "../errors";
+} from "../protocol";
 
 export interface UploadEnv {
   BUCKET: R2Bucket;

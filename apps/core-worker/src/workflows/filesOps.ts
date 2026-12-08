@@ -1,12 +1,12 @@
+import { gatedEnv } from "../deletionGate";
+import type { FilesOp, FilesOpParams, FilesOpResult } from "../opSpecs";
+import { type FilesOpsEnv, runOp } from "../ops";
 import {
   asFilesOpError,
   type FilesErrorCode,
   type FilesOpOutcome,
   filesOpOutcome,
-} from "@teak/files-protocol";
-import { gatedEnv } from "../deletionGate";
-import type { FilesOp, FilesOpParams, FilesOpResult } from "../opSpecs";
-import { type FilesOpsEnv, runOp } from "../ops";
+} from "../protocol";
 
 /** One op call: the op, its params, and the codes the caller takes as a no. */
 export interface FilesOpCall<Op extends FilesOp> {

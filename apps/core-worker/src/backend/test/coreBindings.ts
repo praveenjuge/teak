@@ -1,4 +1,4 @@
-import type { WorkflowName } from "@teak/files-protocol";
+import type { WorkflowName } from "../../protocol";
 import type { AiBackfillMessage } from "../../queues/aiBackfill";
 
 // The Worker's own bindings the backend's background work reaches

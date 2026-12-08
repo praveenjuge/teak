@@ -1,4 +1,5 @@
-import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
+import { sha256Hex } from "@teak/shared/files/hash";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import {
   archivedRawSummary,
   RAW_METADATA_MAX_BYTES,

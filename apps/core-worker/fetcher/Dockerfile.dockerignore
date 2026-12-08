@@ -3,5 +3,10 @@
 !apps/core-worker/fetcher/bun.lock
 !apps/core-worker/fetcher/src
 apps/core-worker/fetcher/src/**/*.test.ts
-!packages/files-protocol/src
-packages/files-protocol/src/**/*.test.ts
+!packages/shared/files/ssrf.ts
+!packages/shared/files/mediaTypes.ts
+!packages/shared/files/storage.ts
+!apps/core-worker/src/protocol/remoteAsset.ts
+!apps/core-worker/src/protocol/linkPage.ts
+!apps/core-worker/src/protocol/rendering.ts
+!apps/core-worker/src/protocol/staticHtml.ts

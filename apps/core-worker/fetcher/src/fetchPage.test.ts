@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { PinnedFetch } from "../../../../packages/files-protocol/src/ssrf";
-import { buildSelectorResultsFromHtml } from "../../../../packages/files-protocol/src/staticHtml";
+import type { PinnedFetch } from "../../../../packages/shared/files/ssrf";
 import { parseLinkPreview } from "../../src/linkPreview/parsing";
 import { SCRAPE_ELEMENTS } from "../../src/linkPreview/selectors";
+import { buildSelectorResultsFromHtml } from "../../src/protocol/staticHtml";
 import { decodeHtml, MAX_PAGE_BYTES } from "./fetchPage";
 import { createFetcherHandler } from "./handler";
 import { FETCHER_MAX_IN_FLIGHT, type FetcherPageResponse } from "./protocol";

@@ -207,7 +207,7 @@ Each store's first upload is manual; automation (`web-ext sign --channel=listed 
 
 #### AMO reviewer notes
 
-> Teak is a monorepo. The sources zip holds the root manifests, `bun.lock`, the extension (`apps/extension`) and the workspace packages it imports (`packages/shared`, `packages/files-protocol`, `packages/i18n`, `packages/sdk`).
+> Teak is a monorepo. The sources zip holds the root manifests, `bun.lock`, the extension (`apps/extension`) and the workspace packages it imports (`packages/shared`, `packages/i18n`, `packages/sdk`).
 >
 > To build: install the Bun and Node versions pinned in the root `package.json` (`packageManager` and `engines.node`), then from the zip's root run
 > `bun install --frozen-lockfile`, then

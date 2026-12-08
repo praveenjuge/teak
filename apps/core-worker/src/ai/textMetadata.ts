@@ -1,3 +1,6 @@
+import { errorMessage } from "../errors";
+import { InvalidOpInput, OpFailure } from "../opFailure";
+import type { FilesOpsEnv } from "../ops";
 import {
   type FilesAiGenerationFacts,
   type FilesTextMetadataOpResult,
@@ -9,10 +12,7 @@ import {
   TEXT_ANALYSIS_SYSTEM_PROMPT,
   TEXT_METADATA_MODEL_ID,
   validationRetryPrompt,
-} from "@teak/files-protocol";
-import { errorMessage } from "../errors";
-import { InvalidOpInput, OpFailure } from "../opFailure";
-import type { FilesOpsEnv } from "../ops";
+} from "../protocol";
 import { runWorkersAi } from "./workersAi";
 
 /** Provider errors can echo the request, so this one carries none of theirs. */

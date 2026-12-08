@@ -1,4 +1,4 @@
-import { FILES_TRANSCRIPT_MAX_BYTES } from "@teak/files-protocol";
+import { FILES_TRANSCRIPT_MAX_BYTES } from "../../../protocol";
 
 const TIMING_ARROW = "-->";
 const TAG_REGEX = /<[^>]*>/g;

@@ -1,6 +1,6 @@
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import type { FilesInspectMode } from "./ops";
 import type { FilesOpOutcome } from "./outcome";
-import { FILES_UPLOAD_MAX_BYTES } from "./storage";
 
 export const FILES_INSPECT_MAX_ARCHIVE_BYTES = 25 * 1024 * 1024;
 export const FILES_INSPECT_MAX_SOURCE_BYTES = 2 * 1024 * 1024;

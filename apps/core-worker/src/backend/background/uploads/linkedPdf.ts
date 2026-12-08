@@ -1,8 +1,7 @@
 import {
   buildCardObjectKey,
-  type FilesLinkedPdfResult,
   parseFilesKeyPrefix,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
@@ -10,6 +9,7 @@ import { isArxivPdfUrl, parseArxivId } from "@teak/shared/utils/arxiv";
 import type { Value } from "@teak/shared/wireValue";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import type { FilesLinkedPdfResult } from "../../../protocol";
 import { isTeakApp } from "../../auth/v1Caller";
 import { documentId, ReadError } from "../../reads/appApi";
 import { V1Error } from "../../reads/v1/envelope";

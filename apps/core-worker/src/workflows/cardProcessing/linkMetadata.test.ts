@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { buildSelectorResultsFromHtml, sha256Hex } from "@teak/files-protocol";
+import { sha256Hex } from "@teak/shared/files/hash";
 import { createFetcherHandler } from "../../../fetcher/src/handler";
 import { buildDebugRaw } from "../../linkPreview/parsing";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import { createContainerPinnedFetch } from "../../media/pinnedHop";
 import type { FilesOp } from "../../opSpecs";
+import { buildSelectorResultsFromHtml } from "../../protocol";
 import {
   CARD_ID,
   createCardVault,

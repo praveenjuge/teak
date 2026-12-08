@@ -1,9 +1,4 @@
 import { Buffer } from "node:buffer";
-import type { ExportParams, FilesOpOutcome } from "@teak/files-protocol";
-import {
-  FILES_EXPORT_MANIFEST_VERSION,
-  type FilesExportManifest,
-} from "@teak/files-protocol";
 import { exportArtifactObjectKeys } from "@teak/shared/export/artifactKey";
 import { buildBookmarksHtml } from "@teak/shared/export/bookmarks";
 import {
@@ -24,9 +19,14 @@ import {
   type ExportableCard,
   serializeCard,
 } from "@teak/shared/export/serialize";
+import {
+  FILES_EXPORT_MANIFEST_VERSION,
+  type FilesExportManifest,
+} from "@teak/shared/files/storage";
 import type { Id } from "@teak/shared/model";
 import { errorMessage } from "../errors";
 import type { BuildExportResult } from "../importExport/export";
+import type { ExportParams, FilesOpOutcome } from "../protocol";
 import { queueObjectDeletions } from "../queues/objectDeletions";
 import type { Backend } from "./backend";
 import { type OpDeps, resolveOpDeps, settleBackendErrors } from "./deps";

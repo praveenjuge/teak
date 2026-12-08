@@ -1,6 +1,6 @@
-import type { FilesRemoteAssetKind } from "../../../../packages/files-protocol/src/remoteAsset";
-import type { FilesScrapeResult } from "../../../../packages/files-protocol/src/rendering";
-import { FILES_UPLOAD_MAX_BYTES } from "../../../../packages/files-protocol/src/storage";
+import { FILES_UPLOAD_MAX_BYTES } from "../../../../packages/shared/files/storage";
+import type { FilesRemoteAssetKind } from "../../src/protocol/remoteAsset";
+import type { FilesScrapeResult } from "../../src/protocol/rendering";
 
 export const FETCHER_PORT = 8080;
 export const FETCHER_PROTOCOL = 3;

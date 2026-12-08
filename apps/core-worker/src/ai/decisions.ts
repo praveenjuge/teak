@@ -1,4 +1,8 @@
 import {
+  VISUAL_STYLE_TAXONOMY,
+  type VisualStyle,
+} from "@teak/shared/constants";
+import {
   CARD_TYPE_DECISION_TYPES,
   type CardTypeDecisionType,
   CLEF_MODEL_IDS,
@@ -15,11 +19,7 @@ import {
   MAX_VISUAL_STYLES_PER_CARD,
   RELEVANCE_LEVELS,
   RELEVANCE_MAX_SCORE,
-} from "@teak/files-protocol";
-import {
-  VISUAL_STYLE_TAXONOMY,
-  type VisualStyle,
-} from "@teak/shared/constants";
+} from "@teak/shared/files/decisions";
 import {
   LINK_CATEGORIES,
   type LinkCategory,

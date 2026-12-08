@@ -1,5 +1,5 @@
-import { MAX_IMPORT_CARDS, MAX_IMPORT_FILE_BYTES } from "@teak/files-protocol";
 import { truncateCardTitle } from "../cardTitle";
+import { MAX_IMPORT_CARDS, MAX_IMPORT_FILE_BYTES } from "../files/limits";
 import {
   explainInvalidFolderName,
   MAX_FOLDERS_PER_CARD,

@@ -1,13 +1,13 @@
-import {
-  cardProcessingInstanceId,
-  MAX_DISPATCH_DELETE_KEYS,
-} from "@teak/files-protocol";
 import type {
   ServerEventCatalog,
   ServerEventName,
 } from "@teak/shared/analytics";
 import type { Doc } from "@teak/shared/model";
 import { and, eq } from "drizzle-orm";
+import {
+  cardProcessingInstanceId,
+  MAX_DISPATCH_DELETE_KEYS,
+} from "../../protocol";
 import { assertKeyInNamespace } from "../background/core";
 import { cards, workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "./context";

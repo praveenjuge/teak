@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { PinnedFetch } from "@teak/files-protocol/ssrf";
+import type { PinnedFetch } from "@teak/shared/files/ssrf";
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { FakeBucket } from "../test/testsupport";
 import { type ArchivePageEnv, runArchivePage } from "./archivePage";

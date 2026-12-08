@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { WORKFLOW_BINDINGS } from "@teak/files-protocol";
 import { unstable_readConfig } from "wrangler";
 import rootPackageJson from "../../../package.json";
 import packageJson from "../package.json";
 import { aiRunOptions } from "./ai/aiGateway";
+import { WORKFLOW_BINDINGS } from "./protocol";
 import { MAX_DELIVERIES } from "./queues/aiBackfill";
 import * as entrypoints from "./workflows/entrypoints";
 

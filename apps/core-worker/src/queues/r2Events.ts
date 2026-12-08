@@ -1,10 +1,10 @@
 import {
   FILES_PENDING_UPLOAD_STALE_AFTER_MS,
   FILES_USER_KEY_ROOTS,
-  type FilesOpOutcome,
   isPendingUploadKey,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import { errorMessage } from "../errors";
+import type { FilesOpOutcome } from "../protocol";
 import { callFilesOp } from "../workflows/filesOps";
 import type { BackgroundEnv } from "../workflows/runtime";
 

@@ -19,7 +19,7 @@ import {
   VECTOR_QUERY_MAX_TOP_K,
   VECTOR_TYPE_METADATA_KEY,
   vectorShardBinding,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/embeddings";
 import { errorMessage } from "../errors";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import type { FilesOpsEnv } from "../ops";

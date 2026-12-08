@@ -29,5 +29,5 @@ Preconditions: no seed makes the `email-in` and `email-attachments` packs ([READ
 - Only the sign-in email is accepted (case-insensitive), not aliases or forwarders.
 - Over the limits, mail is dropped silently.
 - Email Routing takes up to 25 MiB, about 18 MB of attachments.
-- The address comes from `inboundEmailDomain` in `packages/files-protocol/src/inboundEmail.ts` (`in.teakvault.com` when unset).
+- The address comes from `inboundEmailDomain` in `packages/shared/files/inboundEmail.ts` (`in.teakvault.com` when unset).
 - An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/shared/fileFormats.ts`); `bun test apps/core-worker/src/email/attachments.test.ts`.

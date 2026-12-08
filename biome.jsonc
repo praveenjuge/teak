@@ -241,7 +241,7 @@
     },
     {
       "includes": [
-        "packages/files-protocol/src/ssrf.ts",
+        "packages/shared/files/ssrf.ts",
         "packages/shared/utils/colorUtils.ts",
         "packages/shared/search/shuffle.ts",
         "packages/shared/audioWave.ts"
@@ -260,7 +260,7 @@
         "packages/shared/export/constants.ts",
         "packages/shared/export/csv.ts",
         "packages/shared/export/serialize.ts",
-        "packages/files-protocol/src/ssrf.ts",
+        "packages/shared/files/ssrf.ts",
         "packages/shared/documentText.ts",
         "packages/shared/mcp/protocol.ts",
         "packages/shared/posthog.ts"
@@ -286,7 +286,7 @@
     {
       "includes": [
         "apps/core-worker/src/linkPreview/**",
-        "packages/files-protocol/src/staticHtml.ts",
+        "apps/core-worker/src/protocol/staticHtml.ts",
         "apps/core-worker/src/workflows/cardProcessing/social/**",
         "!apps/core-worker/src/workflows/cardProcessing/social/x.ts",
         "!apps/core-worker/src/workflows/cardProcessing/social/*.test.ts"
@@ -298,7 +298,7 @@
               "level": "error",
               "options": {
                 "deniedGlobals": {
-                  "fetch": "Fetch user-controlled URLs with safeFetch from @teak/files-protocol/ssrf."
+                  "fetch": "Fetch user-controlled URLs with safeFetch from @teak/shared/files/ssrf."
                 }
               }
             }

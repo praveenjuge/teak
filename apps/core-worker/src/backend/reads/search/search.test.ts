@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { CARD_EMBEDDING_VERSION, sha256Hex } from "@teak/files-protocol";
+import { CARD_EMBEDDING_VERSION } from "@teak/shared/files/embeddings";
+import { sha256Hex } from "@teak/shared/files/hash";
 import { relevanceSearchKey } from "@teak/shared/search/relevance";
 import {
   doc,

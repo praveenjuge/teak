@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import type { CoreEnv as Env } from "../index";
 import {
   buildImageSigningPayload,
   buildImageSourceSigningPayload,
   hmacSha256Hex,
-} from "@teak/files-protocol";
-import type { CoreEnv as Env } from "../index";
+} from "../protocol";
 import { FakeBucket, makePng, withObjectGates } from "../test/testsupport";
 import { handleImageRequest, handleImageSourceRequest } from "./imageTransform";
 

@@ -1,8 +1,8 @@
+import type { CardType } from "@teak/shared/constants";
 import {
   isCardTypeDecisionType,
   readCardTypeDecision,
-} from "@teak/files-protocol";
-import type { CardType } from "@teak/shared/constants";
+} from "@teak/shared/files/decisions";
 import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
 import { isBareLinkContent } from "@teak/shared/utils/bareLink";
 import {

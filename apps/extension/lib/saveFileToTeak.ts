@@ -1,6 +1,6 @@
-import { assertUrlStructureSafe } from "@teak/files-protocol/ssrf";
 import { readResponseBlobWithinLimit } from "@teak/shared/boundedResponse";
 import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+import { assertUrlStructureSafe } from "@teak/shared/files/ssrf";
 import type { UploadedFile } from "teak-sdk";
 import type { TeakSaveResponse } from "../types/messages";
 import { teakClient } from "./oauthAuth";

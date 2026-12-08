@@ -1,14 +1,14 @@
+import { runWorkersAi } from "../ai/workersAi";
+import { errorMessage } from "../errors";
+import type { CoreEnv as Env } from "../index";
+import { InvalidOpInput, OpFailure } from "../opFailure";
 import {
   type FilesImageMetadataResult,
   IMAGE_LANGUAGE_RULES,
   MAX_IMAGE_OCR_CHARS,
   normalizeImageOcrText,
   validateTextMetadata,
-} from "@teak/files-protocol";
-import { runWorkersAi } from "../ai/workersAi";
-import { errorMessage } from "../errors";
-import type { CoreEnv as Env } from "../index";
-import { InvalidOpInput, OpFailure } from "../opFailure";
+} from "../protocol";
 import {
   buildImageTransformOptions,
   fetchPrivateImageSource,

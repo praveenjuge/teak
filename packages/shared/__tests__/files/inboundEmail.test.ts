@@ -4,7 +4,7 @@ import {
   inboundEmailDomain,
   inboundSaveAddress,
   isSaveAddress,
-} from "./inboundEmail";
+} from "../../files/inboundEmail";
 
 describe("isSaveAddress", () => {
   test.each([

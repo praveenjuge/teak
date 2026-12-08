@@ -1,7 +1,4 @@
-import type {
-  FilesAiGenerationFacts,
-  FilesErrorCode,
-} from "@teak/files-protocol";
+import type { FilesAiGenerationFacts, FilesErrorCode } from "./protocol";
 
 /**
  * Every way an op can fail on purpose, and the code each one gets. An op

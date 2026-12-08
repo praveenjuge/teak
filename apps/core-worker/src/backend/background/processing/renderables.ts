@@ -1,10 +1,10 @@
-import { FILES_WAVEFORM_BARS } from "@teak/files-protocol";
 import type { Doc } from "@teak/shared/model";
 import {
   mergeProcessingStages,
   stageFailed,
 } from "@teak/shared/processingStatus";
 import { z } from "zod";
+import { FILES_WAVEFORM_BARS } from "../../../protocol";
 import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";

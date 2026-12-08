@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { filesCardKeyPrefix, sha256Hex } from "@teak/files-protocol";
 import { documentTextObjectKey } from "@teak/shared/documentText";
 import { inferFileFormat } from "@teak/shared/fileFormats";
+import { sha256Hex } from "@teak/shared/files/hash";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { freezeObject, gatedEnv } from "../../deletionGate";
 import {
   createCardVault,

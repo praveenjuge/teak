@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FILES_UPLOAD_MAX_BYTES } from "@teak/files-protocol";
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { RENDERER_MAX_INPUT_BYTES } from "../../container/src/protocol";
 import { JPEG_BYTES, rendererResponse } from "../test/testsupport";
 import { RendererUnavailable } from "./containerPool";

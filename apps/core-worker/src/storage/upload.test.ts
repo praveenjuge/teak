@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { buildUploadSigningPayload, hmacSha256Hex } from "@teak/files-protocol";
 import { freezeObject } from "../deletionGate";
 import worker, { type Env } from "../index";
+import { buildUploadSigningPayload, hmacSha256Hex } from "../protocol";
 import { handleOp, opCall } from "../test/opsHarness";
 import { FakeBucket, withObjectGates } from "../test/testsupport";
 

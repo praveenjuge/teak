@@ -1,4 +1,4 @@
-import { parseFilesImagePath } from "@teak/files-protocol";
+import { parseFilesImagePath } from "@teak/shared/files/images";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import {
   LibraryMeaningRequest,

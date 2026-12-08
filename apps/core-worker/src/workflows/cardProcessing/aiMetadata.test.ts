@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { MAX_AI_METADATA_INPUT_CHARS } from "@teak/files-protocol";
+import { MAX_AI_METADATA_INPUT_CHARS } from "../../protocol";
 import {
   createCardVault,
   createFakeOps,

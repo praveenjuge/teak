@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { FilesScrapeResult } from "@teak/files-protocol";
 import type { FetcherPageResponse } from "../../fetcher/src/protocol";
+import type { FilesScrapeResult } from "../protocol";
 import { runOp } from "../test/opsHarness";
 import { decodeHtmlParam } from "./browserRender";
 import { fetchLinkPage } from "./linkPage";

@@ -1,14 +1,14 @@
-import {
-  buildCardObjectKey,
-  FILES_PENDING_CARD_SEGMENT,
-  parseFilesKeyPrefix,
-} from "@teak/files-protocol";
 import { CARD_ERROR_CODES, CARD_ERROR_MESSAGES } from "@teak/shared/constants";
 import {
   FileFormatValidationError,
   fileUploadErrorCode,
   validateUploadFile,
 } from "@teak/shared/fileFormats";
+import {
+  buildCardObjectKey,
+  FILES_PENDING_CARD_SEGMENT,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
 import {
   isMarkdownFileName,
   MarkdownContentError,

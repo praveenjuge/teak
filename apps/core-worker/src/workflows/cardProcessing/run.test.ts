@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { buildSelectorResultsFromHtml } from "@teak/files-protocol";
 import { SCRAPE_ELEMENTS } from "../../linkPreview/selectors";
 import type { FilesOp } from "../../opSpecs";
+import { buildSelectorResultsFromHtml } from "../../protocol";
 import {
   CARD_ID,
   createCardVault,

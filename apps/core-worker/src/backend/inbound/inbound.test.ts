@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesSuccessEnvelope } from "@teak/files-protocol";
+import { filesSuccessEnvelope } from "../../protocol";
 import { backgroundContext } from "../background/context";
 import type { Env } from "../env";
 import { coreOps } from "../test/coreOps";

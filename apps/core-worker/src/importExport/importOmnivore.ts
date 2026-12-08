@@ -1,10 +1,10 @@
+import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
+import { InvalidOpInput } from "../opFailure";
 import {
   FILES_IMPORT_PAGE_BYTES,
   FILES_IMPORT_PAGE_ITEMS,
   type FilesImportIndexResult,
-  MAX_IMPORT_CARDS,
-} from "@teak/files-protocol";
-import { InvalidOpInput } from "../opFailure";
+} from "../protocol";
 import {
   OMNIVORE_METADATA_PATTERN,
   type OmnivoreItem,

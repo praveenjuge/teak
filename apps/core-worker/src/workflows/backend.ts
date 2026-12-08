@@ -1,14 +1,14 @@
 import { NonRetryableError } from "cloudflare:workflows";
+import type { z } from "zod";
+import { MAX_BATCH_OPS, type PortOp } from "../backend/background/ports";
+import { WORKFLOW_PORTS } from "../backend/background/registry";
+import { errorMessage } from "../errors";
 import {
   isVaultName,
   isWorkflowRpcErrorCode,
   type WorkflowOriginParams,
   type WorkflowRpcGuard,
-} from "@teak/files-protocol";
-import type { z } from "zod";
-import { MAX_BATCH_OPS, type PortOp } from "../backend/background/ports";
-import { WORKFLOW_PORTS } from "../backend/background/registry";
-import { errorMessage } from "../errors";
+} from "../protocol";
 
 // A run's calls into its account's vault: typed Durable Object RPC
 // (`UserVault.workflowCall` and `workflowBatch`) to the functions in

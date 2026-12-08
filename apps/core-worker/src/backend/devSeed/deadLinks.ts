@@ -1,4 +1,4 @@
-import { PAGE_ARCHIVE_ROLE } from "@teak/files-protocol";
+import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
 import type { BackgroundContext } from "../background/context";
 import { isCoreConfigured, putObject } from "../background/core";
 import { registerOwnedObject } from "../background/processing/ownership";

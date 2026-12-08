@@ -1,9 +1,9 @@
+import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/shared/constants";
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
-} from "@teak/files-protocol";
-import { MULTIPART_UPLOAD_THRESHOLD } from "@teak/shared/constants";
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, lt } from "drizzle-orm";
 import { z } from "zod";

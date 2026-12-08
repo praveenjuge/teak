@@ -1,9 +1,9 @@
-import { filesOpErrorCode, isTransientFilesOpCode } from "@teak/files-protocol";
 import type { ServerEventCatalog } from "@teak/shared/analytics";
 import type { PostHogBatch } from "@teak/shared/posthog";
 import { estimateWorkersAiCostUsd } from "../ai/aiPricing";
 import { currentAiUsageContext } from "../ai/aiUsage";
 import { errorMessage } from "../errors";
+import { filesOpErrorCode, isTransientFilesOpCode } from "../protocol";
 import {
   createWorkerBatch,
   reportBackgroundError,

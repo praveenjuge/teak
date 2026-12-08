@@ -21,7 +21,6 @@
     "@polar-sh/sdk": "catalog:",
     "@resvg/resvg-wasm": "^2.6.2",
     "@streamparser/json": "^0.0.26",
-    "@teak/files-protocol": "workspace:*",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
     "agents": "0.34.0",

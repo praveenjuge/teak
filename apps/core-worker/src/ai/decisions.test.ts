@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { DECISION_THRESHOLDS, DECISION_VERSIONS } from "@teak/files-protocol";
+import {
+  DECISION_THRESHOLDS,
+  DECISION_VERSIONS,
+} from "@teak/shared/files/decisions";
 import type { FilesOpsEnv } from "../ops";
 import {
   buildCardTypeRequest,

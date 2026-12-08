@@ -1,4 +1,3 @@
-import type { WorkflowRpcGuard } from "@teak/files-protocol";
 import {
   type MutationPort,
   type PortOp,
@@ -6,6 +5,7 @@ import {
 } from "../backend/background/ports";
 import { WORKFLOW_PORTS } from "../backend/background/registry";
 import { errorMessage } from "../errors";
+import type { WorkflowRpcGuard } from "../protocol";
 import type { VaultWorkflowCalls } from "../workflows/backend";
 
 /** What a vault's workflow calls do, faked. */

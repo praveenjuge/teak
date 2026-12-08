@@ -1,8 +1,8 @@
+import { articleSkipReason } from "@teak/shared/article";
 import {
   CARD_RUN_STAGES,
   type CardProcessingParams,
-} from "@teak/files-protocol";
-import { articleSkipReason } from "@teak/shared/article";
+} from "@teak/shared/files/cardProcessing";
 import type { Doc } from "@teak/shared/model";
 import { pageArchiveSkipReason } from "@teak/shared/pageArchive";
 import {

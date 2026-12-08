@@ -4,7 +4,7 @@ import {
   readLinkCategoryDecision,
   readRelevanceResult,
   readVisualStylesDecision,
-} from "./decisions";
+} from "../../files/decisions";
 
 const facts = { model: "@cf/cloudflare/clef", version: 1 };
 const isCategory = (value: string) => ["recipe", "other"].includes(value);

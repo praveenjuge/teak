@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FILES_PENDING_UPLOAD_STALE_AFTER_MS } from "@teak/files-protocol";
+import { FILES_PENDING_UPLOAD_STALE_AFTER_MS } from "@teak/shared/files/storage";
 import { createFakeBatch, createFakeQueue } from "../test/fakeQueue";
 import { FakeBucket } from "../test/testsupport";
 import type { BackgroundEnv } from "../workflows/runtime";

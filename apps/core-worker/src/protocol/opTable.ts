@@ -1,4 +1,4 @@
-import type { FilesVisualStylesDecisionResult } from "./decisions";
+import type { FilesVisualStylesDecisionResult } from "@teak/shared/files/decisions";
 import type { FilesImageMetadataResult } from "./metadata";
 
 /** One object, by its key. */

@@ -3,7 +3,7 @@ import {
   type FilesLinkCategoryDecisionParams,
   type FilesLinkCategoryDecisionResult,
   readLinkCategoryDecision,
-} from "@teak/files-protocol";
+} from "../files/decisions";
 import {
   isLinkCategory,
   type LinkCategory,

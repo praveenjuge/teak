@@ -1,23 +1,23 @@
 import {
+  assertUrlStructureSafe,
+  detectIpVersion,
+  isBlockedIp,
+  type PinnedFetch,
+  SsrfError,
+} from "@teak/shared/files/ssrf";
+import { createDohLookup, DNS_NXDOMAIN, type DnsLookup } from "./dns";
+import { RendererUnavailable } from "./media/containerPool";
+import type { LinkFetcherEnv } from "./media/linkFetcher";
+import { createContainerPinnedFetch } from "./media/pinnedHop";
+import { InvalidOpInput } from "./opFailure";
+import {
   FILES_LINK_CHECK_MAX_REDIRECTS,
   FILES_LINK_CHECK_MAX_URL_LENGTH,
   FILES_LINK_CHECK_TIMEOUT_MS,
   type FilesLinkCheckParams,
   type FilesLinkCheckReason,
   type FilesLinkCheckResult,
-} from "@teak/files-protocol";
-import {
-  assertUrlStructureSafe,
-  detectIpVersion,
-  isBlockedIp,
-  type PinnedFetch,
-  SsrfError,
-} from "@teak/files-protocol/ssrf";
-import { createDohLookup, DNS_NXDOMAIN, type DnsLookup } from "./dns";
-import { RendererUnavailable } from "./media/containerPool";
-import type { LinkFetcherEnv } from "./media/linkFetcher";
-import { createContainerPinnedFetch } from "./media/pinnedHop";
-import { InvalidOpInput } from "./opFailure";
+} from "./protocol";
 import { TEAKBOT_USER_AGENT } from "./userAgent";
 
 // The `check-link` op: is a saved link's page still there? It answers `dead`

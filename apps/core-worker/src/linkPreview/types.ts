@@ -1,5 +1,5 @@
-import type { FilesScrapeSelectorResult } from "@teak/files-protocol";
 import type { LinkCategory } from "@teak/shared/linkCategories";
+import type { FilesScrapeSelectorResult } from "../protocol";
 
 export interface ScrapeResponse {
   errors?: Array<{ code?: number; message?: string }>;

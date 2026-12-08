@@ -1,9 +1,7 @@
 import {
   FILES_UPLOAD_MAX_BYTES,
-  type FilesLinkedPdfParams,
-  type FilesLinkedPdfResult,
   isValidObjectKey,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import {
   arxivPdfUrl,
   isArxivHost,
@@ -11,6 +9,7 @@ import {
   parseArxivId,
 } from "@teak/shared/utils/arxiv";
 import { InvalidOpInput } from "../opFailure";
+import type { FilesLinkedPdfParams, FilesLinkedPdfResult } from "../protocol";
 import { TEAKBOT_USER_AGENT } from "../userAgent";
 import { withFixedLength } from "./containerPool";
 

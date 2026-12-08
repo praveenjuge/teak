@@ -1,16 +1,9 @@
 import type { BrowserWorker } from "@cloudflare/puppeteer";
-import {
-  DISPATCH_ITEM_TYPES,
-  FILES_IMPORT_MODES,
-  FILES_PDF_OCR_MAX_PAGES,
-  FILES_SCREENSHOT_SIZE,
-  FILES_UPLOAD_MAX_BYTES,
-  FilesOpError,
-  isFilesInspectMode,
-  PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES,
-  VECTOR_DELETE_MAX_IDS,
-} from "@teak/files-protocol";
 import { CRONS } from "@teak/shared/cronSchedules";
+import { VECTOR_DELETE_MAX_IDS } from "@teak/shared/files/embeddings";
+import { FILES_IMPORT_MODES } from "@teak/shared/files/limits";
+import { PAGE_ARCHIVE_SCREENSHOT_MAX_BYTES } from "@teak/shared/files/pageArchive";
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import type { AiGatewayEnv, WorkersAiBinding } from "./ai/aiGateway";
 import { type AiUsageContext, runWithAiUsage } from "./ai/aiUsage";
 import {
@@ -97,6 +90,13 @@ import {
   parseExtractArticleParams,
   runExtractArticle,
 } from "./pageArchive/article";
+import {
+  DISPATCH_ITEM_TYPES,
+  FILES_PDF_OCR_MAX_PAGES,
+  FILES_SCREENSHOT_SIZE,
+  FilesOpError,
+  isFilesInspectMode,
+} from "./protocol";
 import {
   abortMultipart,
   cleanupStalePendingUploads,

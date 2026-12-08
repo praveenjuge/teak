@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { toWireJson, type Value } from "@teak/shared/wireValue";
 import {
   type FilesLinkCheckResult,
   filesErrorEnvelope,
   filesSuccessEnvelope,
-} from "@teak/files-protocol";
-import { toWireJson, type Value } from "@teak/shared/wireValue";
+} from "../../../protocol";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import type { ReadEnv } from "../../reads/context";
 import { coreOps } from "../../test/coreOps";

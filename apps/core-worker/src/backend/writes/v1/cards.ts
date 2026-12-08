@@ -1,12 +1,12 @@
 import {
-  FILES_PENDING_CARD_SEGMENT,
-  filesCardKeyPrefix,
-  parseFilesKeyPrefix,
-} from "@teak/files-protocol";
-import {
   explainInvalidCardSource,
   normalizeCardSource,
 } from "@teak/shared/cardSource";
+import {
+  FILES_PENDING_CARD_SEGMENT,
+  filesCardKeyPrefix,
+  parseFilesKeyPrefix,
+} from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import { PAGE_SNAPSHOT_ROLE } from "@teak/shared/pageArchive";
 import { parsePublicApiBody } from "@teak/shared/publicApiBodies";

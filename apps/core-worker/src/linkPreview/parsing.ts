@@ -1,7 +1,7 @@
 import type {
   FilesScrapeResultItem,
   FilesScrapeSelectorResult,
-} from "@teak/files-protocol";
+} from "../protocol";
 import {
   AUTHOR_SOURCES,
   CANONICAL_SOURCES,

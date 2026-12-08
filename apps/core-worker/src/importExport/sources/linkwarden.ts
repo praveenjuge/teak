@@ -1,4 +1,4 @@
-import { MAX_IMPORT_CARDS } from "@teak/files-protocol";
+import { MAX_IMPORT_CARDS } from "@teak/shared/files/limits";
 import type { ParsedBookmarkItem } from "./bookmarks";
 import {
   folderPath,

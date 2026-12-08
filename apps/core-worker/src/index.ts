@@ -23,21 +23,15 @@ export {
 } from "./workflows/entrypoints";
 
 import {
-  FILES_EDGE_CACHE_CONTROL,
   FILES_IMAGE_PATH,
   FILES_IMAGE_SOURCE_PATH,
-  FILES_MULTIPART_PART_PATH,
+} from "@teak/shared/files/images";
+import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
+import {
+  FILES_EDGE_CACHE_CONTROL,
   FILES_PRIVATE_CACHE_CONTROL,
-  FILES_UPLOAD_PATH,
-  type FilesAiUsageAttribution,
-  type FilesErrorCode,
-  filesErrorEnvelope,
-  multipartPartLimit,
-  PAGE_ARCHIVE_ROLE,
   parseCardObjectKey,
-  SIGNED_REQUEST_HEADERS,
-  verifyMultipartPartUrl,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import { handleApiProxyRequest } from "./edge/apiProxy";
 import {
   applyEdgeRateLimit,
@@ -54,6 +48,16 @@ import { verifySignedFileRequest } from "./lib";
 import type { FilesOp, FilesOpParams, FilesOpResult } from "./opSpecs";
 import { runOp } from "./ops";
 import { PAGE_ARCHIVE_CONTENT_SECURITY_POLICY } from "./pageArchive/inline";
+import {
+  FILES_MULTIPART_PART_PATH,
+  FILES_UPLOAD_PATH,
+  type FilesAiUsageAttribution,
+  type FilesErrorCode,
+  filesErrorEnvelope,
+  multipartPartLimit,
+  SIGNED_REQUEST_HEADERS,
+  verifyMultipartPartUrl,
+} from "./protocol";
 import { handleQueueBatch, queueRole } from "./queues";
 import { handleSignedUpload } from "./storage/upload";
 import { reportServerErrorResponse, reportUnhandledError } from "./telemetry";

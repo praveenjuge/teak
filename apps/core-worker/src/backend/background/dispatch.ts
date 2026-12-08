@@ -1,9 +1,4 @@
-import {
-  type DispatchItem,
-  MAX_DISPATCH_ITEMS,
-  WORKFLOW_INSTANCE_MISSING,
-  type WorkflowName,
-} from "@teak/files-protocol";
+import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import type { Doc } from "@teak/shared/model";
 import {
   and,
@@ -18,6 +13,11 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { dispatchVaultItems, runEndings } from "../../coreBackground";
+import {
+  type DispatchItem,
+  MAX_DISPATCH_ITEMS,
+  type WorkflowName,
+} from "../../protocol";
 import { workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";

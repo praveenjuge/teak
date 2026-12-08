@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesSuccessEnvelope } from "@teak/files-protocol";
+import { filesSuccessEnvelope } from "../../../protocol";
 import { coreOps } from "../../test/coreOps";
 import { type Scenario, scenario, userDoc } from "../../test/vaultScenario";
 import { documents, writeApp } from "../../test/writeCalls";

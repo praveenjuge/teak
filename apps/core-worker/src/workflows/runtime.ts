@@ -1,11 +1,11 @@
 import type { WorkflowStepConfig } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
+import { errorMessage } from "../errors";
+import type { FilesOpsEnv } from "../ops";
 import type {
   WorkflowCompletionStatus,
   WorkflowOriginParams,
-} from "@teak/files-protocol";
-import { errorMessage } from "../errors";
-import type { FilesOpsEnv } from "../ops";
+} from "../protocol";
 import type { TelemetryEnvVars } from "../telemetry";
 import { type Backend, createBackend, type VaultCallsEnv } from "./backend";
 

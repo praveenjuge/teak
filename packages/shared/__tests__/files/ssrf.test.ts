@@ -9,7 +9,7 @@ import {
   readBodyWithLimit,
   SsrfError,
   safeFetch,
-} from "./ssrf";
+} from "../../files/ssrf";
 
 const resolveTo =
   (...addresses: string[]): DnsResolver =>

@@ -1,19 +1,5 @@
-import {
-  FILES_EXTRACTED_TEXT_MAX_CHARACTERS,
-  FILES_SCRUB_FRAMES,
-  FILES_TRANSCRIPT_MAX_BYTES,
-  FILES_TRANSCRIPTION_MODEL,
-  FILES_UPLOAD_MAX_BYTES,
-  FILES_WAVEFORM_BARS,
-  type FilesAnimationPaletteResult,
-  type FilesAudioTranscript,
-  type FilesAudioWaveform,
-  type FilesMediaProbeResult,
-  type FilesPdfThumbnailResult,
-  type FilesProcessAudioResult,
-  type FilesVideoFrameResult,
-  type FilesVideoScrub,
-} from "@teak/files-protocol";
+import { FILES_EXTRACTED_TEXT_MAX_CHARACTERS } from "@teak/shared/files/limits";
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import {
   MAX_UTF8_BYTES_PER_CHAR,
   RENDERER_JOBS,
@@ -25,6 +11,20 @@ import { isAudioDecodeError } from "../ai/transcript";
 import { errorMessage } from "../errors";
 import { MAX_PDF_TEXT_PAGES, textFacts } from "../importExport/inspect";
 import { OpFailure } from "../opFailure";
+import {
+  FILES_SCRUB_FRAMES,
+  FILES_TRANSCRIPT_MAX_BYTES,
+  FILES_TRANSCRIPTION_MODEL,
+  FILES_WAVEFORM_BARS,
+  type FilesAnimationPaletteResult,
+  type FilesAudioTranscript,
+  type FilesAudioWaveform,
+  type FilesMediaProbeResult,
+  type FilesPdfThumbnailResult,
+  type FilesProcessAudioResult,
+  type FilesVideoFrameResult,
+  type FilesVideoScrub,
+} from "../protocol";
 import {
   callRenderer,
   RendererDeclined,

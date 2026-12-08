@@ -1,5 +1,5 @@
-import { cardTypeStages } from "@teak/files-protocol";
 import { resolveSizeBucket } from "@teak/shared/analytics";
+import { cardTypeStages } from "@teak/shared/files/cardProcessing";
 import type { Doc } from "@teak/shared/model";
 import {
   PAGE_ARCHIVE_FAILURE_REASONS,

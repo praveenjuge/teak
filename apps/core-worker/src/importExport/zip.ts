@@ -1,8 +1,8 @@
 import {
-  isValidObjectKey,
   MAX_IMPORT_ARCHIVE_BYTES,
   MAX_IMPORT_FILE_BYTES,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/limits";
+import { isValidObjectKey } from "@teak/shared/files/storage";
 import { isSafeArchivePath } from "@teak/shared/import/validate";
 import { Inflate } from "fflate";
 import { InvalidOpInput, OpFailure } from "../opFailure";

@@ -1,10 +1,10 @@
+import { MAX_FILE_NAME_LENGTH } from "./fileFormats";
+import { sha256Hex } from "./files/hash";
 import {
   cutUtf16,
   INBOUND_EMAIL_FIELD_MAX_CHARS,
   INBOUND_EMAIL_MAX_REQUEST_BYTES,
-  sha256Hex,
-} from "@teak/files-protocol";
-import { MAX_FILE_NAME_LENGTH } from "./fileFormats";
+} from "./files/inboundEmail";
 
 // Save by email: the message the Core Worker posts (apps/core-worker,
 // src/email/payload.ts), as the backend (`apps/core-worker/src/backend/inbound`) reads it.

@@ -2,9 +2,9 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import {
   buildFileSigningPayload,
-  buildImageSigningPayload,
   FILES_SIGNED_URL_MIN_VALIDITY_SECONDS,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
+import { buildImageSigningPayload } from "../../../protocol";
 import type { ReadEnv } from "../context";
 import {
   bucketedSignatureExpiry,

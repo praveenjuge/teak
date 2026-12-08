@@ -1,11 +1,11 @@
 import type { BrowserContext, Page } from "@cloudflare/puppeteer";
+import { InvalidOpInput, OpFailure } from "../opFailure";
 import {
   FILES_SCRAPE_LIMITS,
   FILES_SCREENSHOT_SIZE,
   type FilesScrapeResult,
   SCREENSHOT_CLEANUP_CSS,
-} from "@teak/files-protocol";
-import { InvalidOpInput, OpFailure } from "../opFailure";
+} from "../protocol";
 import type { AcquireBrowser } from "./browserSessions";
 
 export const MAX_RENDER_HTML_BYTES = 2 * 1024 * 1024;

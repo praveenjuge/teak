@@ -1,7 +1,7 @@
-import type { FilesErrorCode, FilesOpOutcome } from "@teak/files-protocol";
 import { createFetcherHandler } from "../../fetcher/src/handler";
 import { createAiGateReader } from "../ai/aiGate";
 import type { FilesOp } from "../opSpecs";
+import type { FilesErrorCode, FilesOpOutcome } from "../protocol";
 import { createBackend } from "../workflows/backend";
 import type {
   CardJob,

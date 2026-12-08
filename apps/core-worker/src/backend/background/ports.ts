@@ -1,7 +1,7 @@
-import type { WorkflowRpcGuard } from "@teak/files-protocol";
 import type { Value } from "@teak/shared/wireValue";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
+import type { WorkflowRpcGuard } from "../../protocol";
 import { ReadError } from "../reads/appApi";
 import { cards } from "../vault/schema";
 import type { WriteContext } from "../writes/context";

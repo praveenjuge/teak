@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { filesCardKeyPrefix } from "@teak/files-protocol";
+import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { THUMBNAIL_UNDO_WINDOW_MS } from "@teak/shared/thumbnails";
 import { fakeCore } from "../../test/fakeCore";
 import { session } from "../../test/readCalls";

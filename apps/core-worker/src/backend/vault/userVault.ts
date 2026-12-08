@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
-import type { WorkflowRpcGuard } from "@teak/files-protocol";
 import { eq } from "drizzle-orm";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { drizzle } from "drizzle-orm/durable-sqlite";
 import { migrate } from "drizzle-orm/durable-sqlite/migrator";
 import migrations from "../../../migrations/vault/migrations.js";
+import type { WorkflowRpcGuard } from "../../protocol";
 import type { NewAccount } from "../auth/bootstrap";
 import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
 import { backgroundContext } from "../background/context";

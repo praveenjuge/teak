@@ -1,13 +1,10 @@
 import {
-  FILES_MULTIPART_MAX_PARTS,
   FILES_PENDING_UPLOAD_STALE_AFTER_MS,
-  FILES_PROCESSOR_VERSION,
   FILES_USER_KEY_ROOTS,
   isPendingUploadKey,
   isSameUserNamespace,
   isValidObjectKey,
-  MAX_DISPATCH_DELETE_KEYS,
-} from "@teak/files-protocol";
+} from "@teak/shared/files/storage";
 import { freezeObject } from "../deletionGate";
 import { InvalidOpInput, OpFailure } from "../opFailure";
 import {
@@ -18,6 +15,11 @@ import {
 } from "../opParams";
 import type { FilesOpResult } from "../opSpecs";
 import type { FilesOpsEnv } from "../ops";
+import {
+  FILES_MULTIPART_MAX_PARTS,
+  FILES_PROCESSOR_VERSION,
+  MAX_DISPATCH_DELETE_KEYS,
+} from "../protocol";
 import { isMissingMultipartUpload } from "./missingMultipartUpload";
 
 const CLEANUP_LIST_PAGE_SIZE = 1000;

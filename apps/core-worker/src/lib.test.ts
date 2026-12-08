@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { FILE_SIGNING_TEST_VECTOR } from "@teak/files-protocol/test-vectors";
 import { verifySignedFileRequest } from "./lib";
+import { FILE_SIGNING_TEST_VECTOR } from "./protocol/testVectors";
 
 const {
   secret: SECRET,

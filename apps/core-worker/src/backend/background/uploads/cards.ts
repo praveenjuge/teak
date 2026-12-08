@@ -1,10 +1,10 @@
+import { type CardType, cardTypes } from "@teak/shared/constants";
+import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
 import {
   buildCardObjectKey,
   FILES_PENDING_CARD_SEGMENT,
   parseFilesKeyPrefix,
-} from "@teak/files-protocol";
-import { type CardType, cardTypes } from "@teak/shared/constants";
-import { MAX_FILE_SIZE } from "@teak/shared/fileFormats";
+} from "@teak/shared/files/storage";
 import {
   isMarkdownFileName,
   MARKDOWN_CONTENT_MAX_BYTES,

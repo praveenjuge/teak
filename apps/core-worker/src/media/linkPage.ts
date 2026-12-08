@@ -1,11 +1,4 @@
-import {
-  FILES_LINK_PAGE_MAX_URL_LENGTH,
-  type FilesLinkPageParams,
-  type FilesLinkPageResult,
-  type FilesScrapeResult,
-  isLinkPageFailureReason,
-  sha256Hex,
-} from "@teak/files-protocol";
+import { sha256Hex } from "@teak/shared/files/hash";
 import {
   FETCHER_PAGE_PATH,
   type FetcherPageRequest,
@@ -13,6 +6,13 @@ import {
 } from "../../fetcher/src/protocol";
 import { errorMessage } from "../errors";
 import { InvalidOpInput } from "../opFailure";
+import {
+  FILES_LINK_PAGE_MAX_URL_LENGTH,
+  type FilesLinkPageParams,
+  type FilesLinkPageResult,
+  type FilesScrapeResult,
+  isLinkPageFailureReason,
+} from "../protocol";
 import { validScrapeSelectors } from "./browserRender";
 import { RendererUnavailable } from "./containerPool";
 import { type LinkFetcherEnv, postToFetcher } from "./linkFetcher";

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { MAX_IMAGE_OCR_CHARS } from "@teak/files-protocol";
+import { MAX_IMAGE_OCR_CHARS } from "../protocol";
 import { parseImageMetadata, parseImageText } from "./imageMetadata";
 
 test.each([

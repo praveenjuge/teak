@@ -1,9 +1,9 @@
-import { FILES_UPLOAD_MAX_BYTES } from "@teak/files-protocol";
 import {
   type DnsResolver,
   type PinnedFetch,
   safeFetch,
-} from "@teak/files-protocol/ssrf";
+} from "@teak/shared/files/ssrf";
+import { FILES_UPLOAD_MAX_BYTES } from "@teak/shared/files/storage";
 import { FETCHER_STREAM_MAX_TIMEOUT_MS } from "../../../fetcher/src/protocol";
 import { ObjectWriteBlockedError } from "../../deletionGate";
 import { errorMessage } from "../../errors";

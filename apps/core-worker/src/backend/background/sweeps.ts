@@ -1,10 +1,10 @@
-import type { AnalyticsEventItem } from "@teak/files-protocol";
 import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sendCronEvents } from "../../coreBackground";
 import { gatedEnv } from "../../deletionGate";
 import { errorMessage } from "../../errors";
+import type { AnalyticsEventItem } from "../../protocol";
 import { sweepStalePendingUploads } from "../../queues/r2Events";
 import { reportBackgroundError } from "../../telemetry";
 import type { BackgroundEnv as WorkerBackgroundEnv } from "../../workflows/runtime";

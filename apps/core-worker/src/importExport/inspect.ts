@@ -1,8 +1,6 @@
-import {
-  FILES_EXTRACTED_TEXT_MAX_BYTES,
-  FILES_PDF_TEXT_MAX_PAGES,
-} from "@teak/files-protocol";
+import { FILES_PDF_TEXT_MAX_PAGES } from "@teak/shared/files/limits";
 import { OpFailure } from "../opFailure";
+import { FILES_EXTRACTED_TEXT_MAX_BYTES } from "../protocol";
 import { rangeRead, readZipDirectory, readZipEntry } from "./zip";
 
 export {

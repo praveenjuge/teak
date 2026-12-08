@@ -1,16 +1,18 @@
 import {
+  FILES_IMAGE_SOURCE_PATH,
+  type FilesImageRendition,
+  parseFilesImagePath,
+  parseFilesImageSourcePath,
+} from "@teak/shared/files/images";
+import { objectIsFrozen } from "../deletionGate";
+import type { CoreEnv as Env } from "../index";
+import {
   buildImageSigningPayload,
   buildImageSourceSigningPayload,
   checkSignedExpiry,
-  FILES_IMAGE_SOURCE_PATH,
-  type FilesImageRendition,
   hmacSha256Hex,
-  parseFilesImagePath,
-  parseFilesImageSourcePath,
   verifyHmacHex,
-} from "@teak/files-protocol";
-import { objectIsFrozen } from "../deletionGate";
-import type { CoreEnv as Env } from "../index";
+} from "../protocol";
 import { throughImagesBinding } from "./imagesBinding";
 import { isSvgObject, MAX_SVG_SOURCE_BYTES } from "./svg";
 import { renderSvgToPng } from "./wasm";

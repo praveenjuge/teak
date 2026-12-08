@@ -3,13 +3,13 @@ import {
   type ProcessingStageKey,
   type ProcessingStageStatus,
   type ProcessingStatus,
-} from "@teak/files-protocol";
+} from "./files/cardProcessing";
 
 export type {
   ProcessingStageKey,
   ProcessingStageStatus,
   ProcessingStatus,
-} from "@teak/files-protocol";
+} from "./files/cardProcessing";
 
 export const stageCompleted = (
   now: number,

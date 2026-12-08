@@ -1,8 +1,3 @@
-import type {
-  FilesCaptureScreenshotParams,
-  FilesCaptureScreenshotResult,
-  FilesOpOutcome,
-} from "@teak/files-protocol";
 import {
   type ProcessingStageStatus,
   stageCompleted,
@@ -10,6 +5,11 @@ import {
 } from "@teak/shared/processingStatus";
 import { errorMessage } from "../../errors";
 import { normalizeUrl } from "../../linkPreview/url";
+import type {
+  FilesCaptureScreenshotParams,
+  FilesCaptureScreenshotResult,
+  FilesOpOutcome,
+} from "../../protocol";
 import { op } from "../backend";
 import { decodeStepError, encodeStepError } from "../errors";
 import { computedBackoff } from "../runtime";
