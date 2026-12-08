@@ -5,10 +5,10 @@
       "outputs": []
     },
     "test": {
-      "dependsOn": ["^test", "teak-sdk#build"]
+      "dependsOn": ["transit", "teak-sdk#build"]
     },
     "typecheck": {
-      "dependsOn": ["^typecheck", "teak-sdk#build"]
+      "dependsOn": ["transit", "teak-sdk#build"]
     }
   }
 }
