@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       e2e_args:
-        description: e2e run arguments, such as src/web or --grep editor. Empty runs the Chromium suite and the WebKit matrix.
+        description: e2e run arguments, such as src/web or --grep editor. Empty runs the WebKit matrix.
         required: false
         default: ""
 
@@ -21,11 +21,44 @@ permissions:
   contents: read
 
 jobs:
-  # Every pull request and push to main. Chromium runs in six shards, each on
-  # its own stack, and retries a failed test once. E2E_SHARD splits the spec
-  # files by their measured time (packages/tests/src/config/shards.ts).
+  # Whether a pull request changes anything the suites run. One that touches
+  # only the docs site's pages, .agents, Markdown or the native apps skips
+  # them, and a skipped job counts as passing. Every push to main runs them.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      e2e: ${{ steps.filter.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          # A file counts when it matches every pattern: anything but these.
+          predicate-quantifier: every
+          filters: |
+            e2e:
+              - "**"
+              - "!apps/docs/content/**"
+              - "!.agents/**"
+              - "!**/*.md"
+              - "!apps/apple/**"
+              - "!apps/android/**"
+
+  # Every pull request that changes what it tests, and every push to main.
+  # Chromium runs in six shards, each on its own stack, and retries a failed
+  # test once. E2E_SHARD splits the spec files by their measured time
+  # (packages/tests/src/config/shards.ts). If the changes job fails, the
+  # suites run.
   pull-request:
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true'))) }}
     name: Chromium ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -57,7 +90,8 @@ jobs:
   # before the shards. Each starts its own stack (or none), and each later
   # suite runs even when an earlier one fails.
   extension-and-smoke:
-    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.result == 'failure' || needs.changes.outputs.e2e == 'true'))) }}
     name: Extension, OAuth runtime and clean smoke
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -108,8 +142,9 @@ jobs:
           args: --config e2e.extension.config.ts --retries 1
           artifact: e2e-pr-extension
 
-  # Daily and on demand: Chromium and the WebKit matrix in one run, and the
-  # read-only checks of the published site and production endpoints.
+  # Daily and on demand: the WebKit matrix, and the read-only checks of the
+  # published site and production endpoints. Chromium already runs on every
+  # push to main.
   daily:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: ${{ matrix.name }}
@@ -121,9 +156,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Chromium and WebKit
+          - name: WebKit
             full: true
+            # The warmup before every suite runs in Chromium.
             browsers: chromium webkit
+            args: --config e2e.webkit.config.ts
             artifact: e2e-results
             timeout: 40
           - name: Docs and production
@@ -144,6 +181,6 @@ jobs:
         with:
           browsers: ${{ matrix.browsers || 'chromium' }}
           script: ${{ matrix.script || 'e2e' }}
-          args: ${{ matrix.full && inputs.e2e_args || '' }}
+          args: ${{ matrix.full && (inputs.e2e_args || matrix.args) || '' }}
           token: ${{ github.token }}
           artifact: ${{ matrix.artifact }}
