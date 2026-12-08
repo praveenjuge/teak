@@ -105,14 +105,9 @@ const param = (
 ) => call.params[name] ?? "";
 
 export const LIBRARY_V1_READS: V1Reads = {
-  // A read answering from a partial live count can't build the first tag
-  // summary itself; that is a write.
-  listTags: (ctx) => {
-    const { requestSummary: _requestSummary, ...listing } = listTags(ctx);
-    return v1Json(200, listing);
-  },
+  listTags: (ctx) => v1Json(200, listTags(ctx)),
 
-  // A Teak app's session only, with `isRefreshing` for the tag screen.
+  // A Teak app's session only, with each tag's casing for the tag screen.
   getTagSummary: (ctx) =>
     v1Json(200, { summary: ctx.teakUserId ? listTagSummary(ctx) : null }),
 

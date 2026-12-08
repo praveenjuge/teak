@@ -119,47 +119,6 @@ export const folderRuleRunChanges = sqliteTable(
   ]
 );
 
-/** `userTagSummaries`: the tag list, as last computed. */
-export const userTagSummaries = sqliteTable("user_tag_summaries", {
-  ...systemFields(),
-  userId: text("user_id").notNull(),
-  items: json("items").notNull(),
-  isComplete: flag("is_complete").notNull(),
-  computedAt: whole("computed_at").notNull(),
-  refreshingSince: whole("refreshing_since"),
-});
-
-/** `userTagCounts`: how many cards carry each tag. */
-export const userTagCounts = sqliteTable(
-  "user_tag_counts",
-  {
-    ...systemFields(),
-    userId: text("user_id").notNull(),
-    tag: text("tag").notNull(),
-    count: whole("count").notNull(),
-    label: text("label"),
-    labelAt: whole("label_at"),
-  },
-  (t) => [index("user_tag_counts_tag").on(t.tag)]
-);
-
-/** `tagCountDeltas`: tag count changes not yet folded in. */
-export const tagCountDeltas = sqliteTable("tag_count_deltas", {
-  ...systemFields(),
-  userId: text("user_id").notNull(),
-  tag: text("tag").notNull(),
-  delta: whole("delta").notNull(),
-  label: text("label"),
-  labelAt: whole("label_at"),
-});
-
-/** `tagSummaryRefreshes`: when the tag summary is next rebuilt. */
-export const tagSummaryRefreshes = sqliteTable("tag_summary_refreshes", {
-  ...systemFields(),
-  userId: text("user_id").notNull(),
-  dueAt: whole("due_at").notNull(),
-});
-
 /** `tagOperations`: a rename, merge or delete across the library. */
 export const tagOperations = sqliteTable(
   "tag_operations",
@@ -176,7 +135,6 @@ export const tagOperations = sqliteTable(
     cursor: text("cursor"),
     pass: whole("pass"),
     passChanged: whole("pass_changed"),
-    syncWaits: whole("sync_waits"),
     error: text("error"),
     createdAt: whole("created_at").notNull(),
     updatedAt: whole("updated_at").notNull(),

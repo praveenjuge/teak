@@ -105,7 +105,6 @@ beforeAll(async () => {
         cardCreatedAt: entry.createdAt,
         cardSavedAt: entry.savedAt,
         sourceUpdatedAt: entry.updatedAt,
-        syncGeneration: 1,
       })
     ),
   ]);

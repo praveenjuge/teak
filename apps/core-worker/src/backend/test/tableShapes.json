@@ -382,154 +382,6 @@
       }
     }
   },
-  "cardSearchTagSyncStates": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "cardId": {
-        "kind": "id",
-        "isOptional": "required",
-        "tableName": "cards"
-      },
-      "phase": {
-        "kind": "union",
-        "isOptional": "required",
-        "members": [
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "tags"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "aiTags"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "pruneOld"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "complete"
-          }
-        ]
-      },
-      "generation": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "offset": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "pending": {
-        "kind": "boolean",
-        "isOptional": "required"
-      },
-      "sourceUpdatedAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "userId": {
-        "kind": "string",
-        "isOptional": "optional"
-      },
-      "tags": {
-        "kind": "array",
-        "isOptional": "optional",
-        "element": {
-          "kind": "string",
-          "isOptional": "required"
-        }
-      },
-      "aiTags": {
-        "kind": "array",
-        "isOptional": "optional",
-        "element": {
-          "kind": "string",
-          "isOptional": "required"
-        }
-      },
-      "isDeleted": {
-        "kind": "boolean",
-        "isOptional": "optional"
-      },
-      "type": {
-        "kind": "union",
-        "isOptional": "optional",
-        "members": [
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "text"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "link"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "image"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "video"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "audio"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "document"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "palette"
-          },
-          {
-            "kind": "literal",
-            "isOptional": "required",
-            "value": "quote"
-          }
-        ]
-      },
-      "isFavorited": {
-        "kind": "boolean",
-        "isOptional": "optional"
-      },
-      "isArchived": {
-        "kind": "literal",
-        "isOptional": "optional",
-        "value": true
-      },
-      "cardCreatedAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "cardSavedAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "tagCountsChanged": {
-        "kind": "boolean",
-        "isOptional": "optional"
-      },
-      "tagGeneration": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
   "cardSearchTags": {
     "kind": "object",
     "isOptional": "required",
@@ -617,15 +469,6 @@
       "sourceUpdatedAt": {
         "kind": "float64",
         "isOptional": "required"
-      },
-      "syncGeneration": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "isCounted": {
-        "kind": "literal",
-        "isOptional": "optional",
-        "value": true
       },
       "label": {
         "kind": "string",
@@ -4089,32 +3932,6 @@
       }
     }
   },
-  "tagCountDeltas": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "tag": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "delta": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "label": {
-        "kind": "string",
-        "isOptional": "optional"
-      },
-      "labelAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      }
-    }
-  },
   "tagOperations": {
     "kind": "object",
     "isOptional": "required",
@@ -4197,10 +4014,6 @@
         "kind": "float64",
         "isOptional": "optional"
       },
-      "syncWaits": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
       "error": {
         "kind": "string",
         "isOptional": "optional"
@@ -4219,20 +4032,6 @@
       }
     }
   },
-  "tagSummaryRefreshes": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "dueAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
   "userPreferences": {
     "kind": "object",
     "isOptional": "required",
@@ -4248,76 +4047,6 @@
       "updatedAt": {
         "kind": "float64",
         "isOptional": "required"
-      }
-    }
-  },
-  "userTagCounts": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "tag": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "count": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "label": {
-        "kind": "string",
-        "isOptional": "optional"
-      },
-      "labelAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      }
-    }
-  },
-  "userTagSummaries": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "userId": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "items": {
-        "kind": "array",
-        "isOptional": "required",
-        "element": {
-          "kind": "object",
-          "isOptional": "required",
-          "fields": {
-            "name": {
-              "kind": "string",
-              "isOptional": "required"
-            },
-            "count": {
-              "kind": "float64",
-              "isOptional": "required"
-            },
-            "label": {
-              "kind": "string",
-              "isOptional": "optional"
-            }
-          }
-        }
-      },
-      "isComplete": {
-        "kind": "boolean",
-        "isOptional": "required"
-      },
-      "computedAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      },
-      "refreshingSince": {
-        "kind": "float64",
-        "isOptional": "optional"
       }
     }
   },

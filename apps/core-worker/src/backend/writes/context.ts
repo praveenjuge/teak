@@ -39,13 +39,11 @@ export interface WriteContext {
    */
   savepoint: <T>(fn: () => T) => T;
   /**
-   * Queues a follow-up a card write starts (a card's tag sync, its link rows):
+   * Queues a follow-up a write starts (a card's link rows, a next batch):
    * `fn` runs after the write's own work, in the order scheduled, inside the
    * same transaction. A follow-up may schedule more.
    */
   schedule: (fn: () => void) => void;
-  /** Set when the tag summary must be rebuilt before the write commits. */
-  tagSummary: { dirty: boolean };
   teakUserId: string;
   vault: VaultDb;
 }

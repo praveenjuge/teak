@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
+import { listTagSummary } from "../reads/library/tags";
 import {
   putActiveCards,
   type Scenario,
@@ -34,12 +35,10 @@ const edit = (cardId: string, field: string, value?: unknown, extra = {}) =>
 const card = (id: string) =>
   documents(world, vault.cards).find((row) => row._id === id);
 
-const tagCounts = () =>
-  Object.fromEntries(
-    documents(world, vault.userTagCounts).map((row) => [row.tag, row.count])
-  );
+const summary = () => listTagSummary(world.stores).items;
 
-const summary = () => documents(world, vault.userTagSummaries)[0]?.items;
+const tagCounts = () =>
+  Object.fromEntries(summary().map((item) => [item.name, item.count]));
 
 const runs = (cardId: string) =>
   documents(world, vault.workflowDispatches).filter(
@@ -64,21 +63,16 @@ describe("creating a card", () => {
     });
     expect(searchHits(world, "citrus")).toEqual([id]);
     expect(
-      documents(world, vault.cardSearchTags).map((row) => [
-        row.tag,
-        row.label,
-        row.isCounted,
-      ])
+      documents(world, vault.cardSearchTags).map((row) => [row.tag, row.label])
     ).toEqual([
-      ["baking", "Baking", true],
-      ["food", "food", true],
+      ["baking", "Baking"],
+      ["food", "food"],
     ]);
     expect(tagCounts()).toEqual({ baking: 1, food: 1 });
     expect(summary()).toEqual([
       { name: "baking", count: 1, label: "Baking" },
       { name: "food", count: 1 },
     ]);
-    expect(documents(world, vault.tagCountDeltas)).toEqual([]);
     expect(runs(id)).toMatchObject([
       { state: "pending", rev: 1, params: { cardId: id, rev: 1 } },
     ]);
@@ -214,7 +208,6 @@ describe("deleting for good", () => {
     expect(documents(world, vault.cardSearchDocuments)).toEqual([]);
     expect(searchHits(world, "soon")).toEqual([]);
     expect(documents(world, vault.cardSearchTags)).toEqual([]);
-    expect(documents(world, vault.cardSearchTagSyncStates)).toEqual([]);
     expect(tagCounts()).toEqual({});
     expect(documents(world, vault.cardTombstones)).toMatchObject([
       { cardId: id },

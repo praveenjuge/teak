@@ -93,7 +93,6 @@ beforeAll(async () => {
         cardCreatedAt: index,
         cardSavedAt: index,
         sourceUpdatedAt: index,
-        syncGeneration: 1,
       })
     )
   );

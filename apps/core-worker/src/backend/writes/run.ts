@@ -5,7 +5,6 @@ import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
 import type { WriteAccount, WriteContext } from "./context";
 import { queueVaultTask } from "./outbox";
 import { VaultDocs } from "./store";
-import { refreshTagSummary } from "./tags/tagSummary";
 
 // How a write runs inside the caller's vault: the facts it needs from D1 are
 // read first, then its work, its follow-ups (`ctx.schedule`) and the tag
@@ -66,7 +65,6 @@ export const runWrite = async <T>(
       docs: new VaultDocs(stores.vault, () => prepare.now),
       env: prepare.env,
       now: prepare.now,
-      tagSummary: { dirty: false },
       teakUserId: prepare.teakUserId,
       vault: stores.vault,
       schedule: (fn) => {
@@ -77,12 +75,10 @@ export const runWrite = async <T>(
       },
       savepoint: (fn) => {
         const scheduled = followUps.length;
-        const dirty = ctx.tagSummary.dirty;
         try {
           return stores.transactionSync(fn);
         } catch (error) {
           followUps.length = scheduled;
-          ctx.tagSummary.dirty = dirty;
           throw error;
         }
       },
@@ -90,9 +86,6 @@ export const runWrite = async <T>(
     const result = work(ctx);
     for (let next = followUps.shift(); next; next = followUps.shift()) {
       next();
-    }
-    if (ctx.tagSummary.dirty) {
-      refreshTagSummary(ctx);
     }
     return result;
   });

@@ -19,21 +19,17 @@ import {
   type TagOperationSummary,
 } from "../../reads/library/tags";
 import {
-  cardSearchTagSyncStates,
   cardSearchTags,
   cards,
   folders,
   tagOperations,
-  userTagSummaries,
 } from "../../vault/schema";
 import { patchCard } from "../cards/cardWrites";
 import { refuse, type WriteContext } from "../context";
 import type { Fields } from "../store";
-import { markTagSummaryDirty } from "./tagSummary";
 
 // Renaming, merging and deleting a tag across the library
-// (`tag/tagOperations.ts`), and asking for a first tag summary
-// (`tag/tagSummary.ts`). An operation pages through the tag's rows 25 cards
+// (`tag/tagOperations.ts`). An operation pages through the tag's rows 25 cards
 // at a time; the next batch is one of the write's follow-ups
 // (`ctx.schedule`), so a pass runs whole inside the write. The next pass, 2 s
 // later, is a vault task (`ctx.later`).
@@ -46,7 +42,6 @@ type TagDoc = Doc<"cardSearchTags">;
 export const TAG_OPERATION_BATCH_SIZE = 25;
 export const TAG_OPERATION_MAX_PASSES = 4;
 export const TAG_OPERATION_PASS_DELAY_MS = 2000;
-export const TAG_OPERATION_MAX_SYNC_WAITS = 15;
 
 /** The vault task that runs a later pass (src/writes/tags/tasks.ts). */
 export const TAG_OPERATION_BATCH_TASK = "tags.runTagOperationBatch";
@@ -56,19 +51,6 @@ export interface StartTagOperationArgs {
   kind: TagOperationKind;
   to?: string;
 }
-
-const hasPendingTagSync = (ctx: WriteContext, userId: string) =>
-  ctx.vault
-    .select({ id: cardSearchTagSyncStates.id })
-    .from(cardSearchTagSyncStates)
-    .where(
-      and(
-        eq(cardSearchTagSyncStates.userId, userId),
-        eq(cardSearchTagSyncStates.pending, true)
-      )
-    )
-    .limit(1)
-    .get() !== undefined;
 
 const tagRowsOf = (userId: string, tag: string) =>
   and(eq(cardSearchTags.userId, userId), eq(cardSearchTags.tag, tag));
@@ -377,21 +359,7 @@ export const runTagOperationBatch = (
 
   if (page.isDone) {
     const pass = operation.pass ?? 1;
-    const syncWaits = operation.syncWaits ?? 0;
     if (passChanged === 0 || pass >= TAG_OPERATION_MAX_PASSES) {
-      if (
-        syncWaits < TAG_OPERATION_MAX_SYNC_WAITS &&
-        hasPendingTagSync(ctx, operation.userId)
-      ) {
-        patch({
-          cursor: undefined,
-          pass: pass + 1,
-          passChanged: 0,
-          syncWaits: syncWaits + 1,
-        });
-        nextPassLater();
-        return { done: false };
-      }
       patch({ status: "completed", cursor: undefined, completedAt: now });
       return { done: true };
     }
@@ -405,19 +373,7 @@ export const runTagOperationBatch = (
 };
 
 /**
- * `requestTagSummary`: asks for a person's first tag summary; one that
- * exists keeps itself fresh. The vault rebuilds it before this write
- * commits.
+ * `requestTagSummary`: kept for apps that ask for a first tag summary. The
+ * tags are counted as they are read, so there's nothing to do.
  */
-export const requestTagSummary = (ctx: WriteContext): null => {
-  const existing = ctx.vault
-    .select({ id: userTagSummaries.id })
-    .from(userTagSummaries)
-    .where(eq(userTagSummaries.userId, ctx.teakUserId))
-    .limit(1)
-    .get();
-  if (!existing) {
-    markTagSummaryDirty(ctx);
-  }
-  return null;
-};
+export const requestTagSummary = (_ctx: WriteContext): null => null;

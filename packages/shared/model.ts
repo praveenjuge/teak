@@ -26,10 +26,6 @@ export type TableName =
   | "folderRuleApplications"
   | "folderRuleRunChanges"
   | "folderCards"
-  | "userTagSummaries"
-  | "userTagCounts"
-  | "tagCountDeltas"
-  | "tagSummaryRefreshes"
   | "tagOperations"
   | "accountStorageObjects"
   | "cardSearchDocuments"
@@ -43,7 +39,6 @@ export type TableName =
   | "linkChecks"
   | "linkPasteJobs"
   | "cardSearchTags"
-  | "cardSearchTagSyncStates"
   | "operationalRetentionStates"
   | "apiIdempotencyKeys"
   | "cardTombstones"
@@ -163,36 +158,6 @@ export interface Tables {
     sourceUpdatedAt: number;
     cardCreationTime: number;
   };
-  cardSearchTagSyncStates: {
-    _id: Id<"cardSearchTagSyncStates">;
-    _creationTime: number;
-    type?:
-      | "text"
-      | "link"
-      | "image"
-      | "video"
-      | "audio"
-      | "document"
-      | "palette"
-      | "quote"
-      | undefined;
-    userId?: string | undefined;
-    tags?: string[] | undefined;
-    isFavorited?: boolean | undefined;
-    isDeleted?: boolean | undefined;
-    isArchived?: true | undefined;
-    aiTags?: string[] | undefined;
-    cardCreatedAt?: number | undefined;
-    cardSavedAt?: number | undefined;
-    sourceUpdatedAt?: number | undefined;
-    tagCountsChanged?: boolean | undefined;
-    pending: boolean;
-    cardId: Id<"cards">;
-    generation: number;
-    phase: "tags" | "aiTags" | "pruneOld" | "complete";
-    offset: number;
-    tagGeneration: number;
-  };
   cardSearchTags: {
     _id: Id<"cardSearchTags">;
     _creationTime: number;
@@ -200,7 +165,6 @@ export interface Tables {
     isFavorited?: boolean | undefined;
     isDeleted?: boolean | undefined;
     isArchived?: true | undefined;
-    isCounted?: true | undefined;
     type:
       | "text"
       | "link"
@@ -216,7 +180,6 @@ export interface Tables {
     cardCreatedAt: number;
     cardSavedAt: number;
     sourceUpdatedAt: number;
-    syncGeneration: number;
   };
   cards: {
     _id: Id<"cards">;
@@ -990,15 +953,6 @@ export interface Tables {
     updatedAt: number;
     cursor: string | null;
   };
-  tagCountDeltas: {
-    _id: Id<"tagCountDeltas">;
-    _creationTime: number;
-    label?: string | undefined;
-    labelAt?: number | undefined;
-    userId: string;
-    tag: string;
-    delta: number;
-  };
   tagOperations: {
     _id: Id<"tagOperations">;
     _creationTime: number;
@@ -1008,7 +962,6 @@ export interface Tables {
     to?: string | undefined;
     pass?: number | undefined;
     passChanged?: number | undefined;
-    syncWaits?: number | undefined;
     userId: string;
     status: "completed" | "failed" | "running";
     updatedAt: number;
@@ -1018,12 +971,6 @@ export interface Tables {
     total: number;
     processed: number;
     changed: number;
-  };
-  tagSummaryRefreshes: {
-    _id: Id<"tagSummaryRefreshes">;
-    _creationTime: number;
-    userId: string;
-    dueAt: number;
   };
   userPreferences: {
     _id: Id<"userPreferences">;
@@ -1044,24 +991,6 @@ export interface Tables {
     teakUserId: string;
     email: string;
     emailVerified: boolean;
-  };
-  userTagCounts: {
-    _id: Id<"userTagCounts">;
-    _creationTime: number;
-    label?: string | undefined;
-    labelAt?: number | undefined;
-    userId: string;
-    tag: string;
-    count: number;
-  };
-  userTagSummaries: {
-    _id: Id<"userTagSummaries">;
-    _creationTime: number;
-    refreshingSince?: number | undefined;
-    userId: string;
-    items: { label?: string | undefined; name: string; count: number }[];
-    isComplete: boolean;
-    computedAt: number;
   };
   workflowDispatches: {
     _id: Id<"workflowDispatches">;

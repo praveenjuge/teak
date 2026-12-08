@@ -102,7 +102,6 @@ const tagRow = (tag: string, fields: Record<string, unknown> = {}) =>
     cardCreatedAt: 1,
     cardSavedAt: 1,
     sourceUpdatedAt: 1,
-    syncGeneration: 1,
     ...fields,
   });
 
@@ -218,63 +217,58 @@ describe("folders:previewFolderRule", () => {
 });
 
 describe("tags", () => {
-  test("the summary refreshes while a refresh is due", async () => {
-    expect((await callApp(world, "tags:listTagSummary")).body).toBeNull();
+  test("the summary counts each tag's active cards, in the casing last typed", async () => {
+    expect((await callApp(world, "tags:listTagSummary")).body).toMatchObject({
+      isComplete: true,
+      isRefreshing: false,
+    });
     const local = await scenario();
-    await local.put("userTagSummaries", [
-      doc("userTagSummaries", {
-        userId: TEAK_USER,
-        items: [{ name: "design", count: 2, label: "Design" }],
-        isComplete: true,
-        computedAt: 10,
+    await local.put("cardSearchTags", [
+      tagRow("design", { label: "design", sourceUpdatedAt: 1 }),
+      tagRow("design", { label: "Design", sourceUpdatedAt: 5 }),
+      tagRow("design", {
+        label: "DESIGN",
+        sourceUpdatedAt: 9,
+        isArchived: true,
       }),
-    ]);
-    await local.put("tagSummaryRefreshes", [
-      doc("tagSummaryRefreshes", { userId: TEAK_USER, dueAt: Date.now() }),
+      tagRow("design", {
+        label: "DeSiGn",
+        sourceUpdatedAt: 9,
+        isDeleted: true,
+      }),
+      tagRow("ai-only"),
+      tagRow("gone", { isDeleted: true }),
     ]);
     expect((await callApp(local, "tags:listTagSummary")).body).toEqual({
-      items: [{ name: "design", count: 2, label: "Design" }],
+      items: [
+        { name: "design", count: 2, label: "Design" },
+        { name: "ai-only", count: 1 },
+      ],
       isComplete: true,
-      computedAt: 10,
-      isRefreshing: true,
+      computedAt: 0,
+      isRefreshing: false,
     });
-    // A refresh is waiting, so /v1 counts live rather than trust it.
     expect((await callV1(local, "listTags")).body).toEqual({
-      items: [],
+      items: [
+        { name: "design", count: 2 },
+        { name: "ai-only", count: 1 },
+      ],
       isComplete: true,
     });
   });
 
-  test("a live count past 500 tags stops and asks for a summary", async () => {
+  test("every tag is listed, however many", async () => {
     const local = await scenario();
     await local.put(
       "cardSearchTags",
-      Array.from({ length: 501 }, (_, index) =>
+      Array.from({ length: 600 }, (_, index) =>
         tagRow(`tag${String(index).padStart(3, "0")}`)
       )
     );
     const listing = listTags(local.stores);
-    expect(listing.isComplete).toBe(false);
-    expect(listing.requestSummary).toBe(true);
-    expect(listing.items).toHaveLength(500);
-    expect(listing.items.at(-1)).toEqual({ name: "tag499", count: 1 });
-    const v1 = await callV1(local, "listTags");
-    expect(v1.body.isComplete).toBe(false);
-    expect(v1.body).not.toHaveProperty("requestSummary");
-  });
-
-  test("a live count past 8,000 rows stops and asks for a summary", async () => {
-    const local = await scenario();
-    await local.put(
-      "cardSearchTags",
-      Array.from({ length: 8000 }, () => tagRow("big"))
-    );
-    // Reading the tag spends one row of the budget, so 7,999 are counted.
-    expect(listTags(local.stores)).toEqual({
-      items: [{ name: "big", count: 7999 }],
-      isComplete: false,
-      requestSummary: true,
-    });
+    expect(listing.isComplete).toBe(true);
+    expect(listing.items).toHaveLength(600);
+    expect(listing.items.at(-1)).toEqual({ name: "tag599", count: 1 });
   });
 
   test("tag operations: the caller's own, by ID, and the latest", async () => {

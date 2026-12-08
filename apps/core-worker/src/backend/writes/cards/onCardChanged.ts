@@ -7,10 +7,7 @@ import { asc, eq } from "drizzle-orm";
 import { readCardTranscript } from "../../reads/cards/finish";
 import { cardSearchDocuments, cards } from "../../vault/schema";
 import type { WriteContext } from "../context";
-import {
-  restartCardSearchTagSync,
-  syncCardTagsAfterChange,
-} from "../tags/tagSync";
+import { syncCardTagRows } from "../tags/tagRows";
 import {
   deleteCardHighlightRows,
   deleteCardTextRows,
@@ -36,15 +33,15 @@ import {
 
 // `card/onCardChanged.ts`: the hook every card write runs once the card has
 // changed (or is gone). It keeps the card's search row (and its FTS5 index,
-// through the table's triggers), tag rows and counts, folder rows and
-// counts, card links and embedding ledger in step with it, in the same
+// through the table's triggers), tag rows, folder rows, card links and
+// embedding ledger in step with it, in the same
 // transaction. `previousCard` is the card before the write; with it the hook
 // skips the work the write couldn't have changed.
 
 type CardDoc = Doc<"cards">;
 type SearchDoc = Doc<"cardSearchDocuments">;
 
-/** The card fields a card's tag rows and tag-sync snapshot copy. */
+/** The card fields a card's tag rows copy. */
 const TAG_ROW_CARD_FIELDS = [
   "userId",
   "tags",
@@ -87,7 +84,6 @@ const searchRowOf = (ctx: WriteContext, cardId: string): SearchDoc | null => {
 const cardGone = (
   ctx: WriteContext,
   cardId: string,
-  ownerId: string | undefined,
   existing: SearchDoc | null,
   previousCard: CardDoc | undefined
 ) => {
@@ -115,7 +111,7 @@ const cardGone = (
     syncCardFolderRows(ctx, cardId, null);
   }
   scheduleDeletedCardLinkCleanup(ctx, cardId);
-  restartCardSearchTagSync(ctx, cardId, undefined, ownerId, { kind: "clear" });
+  syncCardTagRows(ctx, cardId, null);
   tombstoneCardEmbedding(ctx, cardId);
 };
 
@@ -133,7 +129,7 @@ export const onCardChanged = (
   }
 
   if (!card) {
-    cardGone(ctx, cardId, ownerId, existing, previousCard);
+    cardGone(ctx, cardId, existing, previousCard);
     return;
   }
 
@@ -193,5 +189,5 @@ export const onCardChanged = (
     markCardForEmbedding(ctx, cardId, card.userId);
   }
 
-  syncCardTagsAfterChange(ctx, cardId, card, existing !== null, previousCard);
+  syncCardTagRows(ctx, cardId, card);
 };

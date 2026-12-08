@@ -387,3 +387,55 @@ describe("vault migration 0007", () => {
     expect(db.query("SELECT key FROM vault_meta").all()).toEqual([]);
   });
 });
+
+describe("vault migration 0008", () => {
+  test("keeps the summary's time and only the tag rows of the cards as they are", () => {
+    const db = vaultBefore(8);
+    insertRow(db, "cards", { id: "c1" });
+    insertRow(db, "cards", { id: "c2" });
+    insertRow(db, "user_tag_summaries", { id: "s", computed_at: 1234 });
+    insertRow(db, "card_search_tag_sync_states", {
+      id: "st1",
+      card_id: "c1",
+      phase: "complete",
+      tag_generation: 3,
+    });
+    for (const [id, card, tag, generation] of [
+      ["t1", "c1", "kept", 3],
+      ["t2", "c1", "stale", 2],
+      ["t3", "c2", "twice", 1],
+      ["t4", "c2", "twice", 1],
+      ["t5", "gone", "orphan", 1],
+    ] as const) {
+      insertRow(db, "card_search_tags", {
+        id,
+        card_id: card,
+        tag,
+        sync_generation: generation,
+      });
+    }
+
+    runVaultMigration(db, 8);
+
+    expect(db.query("SELECT key, value FROM vault_meta").all()).toEqual([
+      { key: "tags_changed_at", value: "1234" },
+    ]);
+    expect(
+      db
+        .query("SELECT id, card_id, tag FROM card_search_tags ORDER BY id")
+        .all()
+    ).toEqual([
+      { id: "t1", card_id: "c1", tag: "kept" },
+      { id: "t3", card_id: "c2", tag: "twice" },
+    ]);
+    for (const table of [
+      "card_search_tag_sync_states",
+      "tag_count_deltas",
+      "tag_summary_refreshes",
+      "user_tag_counts",
+      "user_tag_summaries",
+    ]) {
+      expect(tables(db)).not.toContain(table);
+    }
+  });
+});

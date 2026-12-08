@@ -200,7 +200,7 @@ export const cardTextContents = sqliteTable(
   ]
 );
 
-/** `cardSearchTags`: one row per tag on a card, for tag filters. */
+/** `cardSearchTags`: one row per tag on a card, for tag filters and counts. */
 export const cardSearchTags = sqliteTable(
   "card_search_tags",
   {
@@ -215,13 +215,10 @@ export const cardSearchTags = sqliteTable(
     cardCreatedAt: whole("card_created_at").notNull(),
     cardSavedAt: whole("card_saved_at").notNull(),
     sourceUpdatedAt: whole("source_updated_at").notNull(),
-    syncGeneration: whole("sync_generation").notNull(),
-    isCounted: flag("is_counted"),
     label: text("label"),
   },
   (t) => [
     index("card_search_tags_card_tag").on(t.cardId, t.tag),
-    index("card_search_tags_card_generation").on(t.cardId, t.syncGeneration),
     index("card_search_tags_tag_deleted_saved").on(
       t.tag,
       t.isDeleted,
@@ -260,35 +257,6 @@ export const cardSearchTags = sqliteTable(
       t.cardSavedAt,
       t.cardId
     ),
-  ]
-);
-
-/** `cardSearchTagSyncStates`: a card's tag sync, step by step. */
-export const cardSearchTagSyncStates = sqliteTable(
-  "card_search_tag_sync_states",
-  {
-    ...systemFields(),
-    cardId: text("card_id").notNull(),
-    phase: text("phase").notNull(),
-    generation: whole("generation").notNull(),
-    offset: whole("sync_offset").notNull(),
-    pending: flag("pending").notNull(),
-    sourceUpdatedAt: whole("source_updated_at"),
-    userId: text("user_id"),
-    tags: json<string[]>("tags"),
-    aiTags: json<string[]>("ai_tags"),
-    isDeleted: flag("is_deleted"),
-    type: text("type"),
-    isFavorited: flag("is_favorited"),
-    isArchived: flag("is_archived"),
-    cardCreatedAt: whole("card_created_at"),
-    cardSavedAt: whole("card_saved_at"),
-    tagCountsChanged: flag("tag_counts_changed"),
-    tagGeneration: whole("tag_generation").notNull(),
-  },
-  (t) => [
-    index("card_search_tag_sync_states_card").on(t.cardId),
-    index("card_search_tag_sync_states_pending").on(t.pending),
   ]
 );
 

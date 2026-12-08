@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
+import { listTagSummary } from "../reads/library/tags";
 import { callApp, callV1 } from "../test/readCalls";
 import {
   doc,
@@ -72,12 +73,10 @@ const card = (id: string) =>
 const operation = (id: string) =>
   documents(world, vault.tagOperations).find((row) => row._id === id);
 
-const tagCounts = () =>
-  Object.fromEntries(
-    documents(world, vault.userTagCounts).map((row) => [row.tag, row.count])
-  );
+const summary = () => listTagSummary(world.stores).items;
 
-const summary = () => documents(world, vault.userTagSummaries)[0]?.items;
+const tagCounts = () =>
+  Object.fromEntries(summary().map((item) => [item.name, item.count]));
 
 describe("tag operations", () => {
   test("progress is recorded, and the next pass, 2 s later, completes it", async () => {
@@ -282,35 +281,6 @@ describe("tag operations", () => {
       status: "failed",
       error: "Stopped before it finished",
       completedAt: expect.any(Number),
-    });
-  });
-
-  test("waits for the account's pending tag syncs before it completes", async () => {
-    const id = await insert({ tags: ["draft"] });
-    const docs = new VaultDocs(world.writeStores.vault);
-    const pending = docs.insert(vault.cardSearchTagSyncStates, {
-      cardId: "k0000000000000000000000000000zzz",
-      phase: "tags",
-      generation: 1,
-      offset: 0,
-      pending: true,
-      tagGeneration: 1,
-      userId: TEAK_USER,
-    });
-    const { body } = await start("rename", "draft", "final");
-    expect(card(id)?.tags).toEqual(["final"]);
-
-    await nextPass();
-    expect(operation(body._id)).toMatchObject({
-      status: "running",
-      pass: 3,
-      syncWaits: 1,
-    });
-    docs.delete(vault.cardSearchTagSyncStates, pending);
-    await runTasks(world, Date.now() + 120_000);
-    expect(operation(body._id)).toMatchObject({
-      status: "completed",
-      syncWaits: 1,
     });
   });
 

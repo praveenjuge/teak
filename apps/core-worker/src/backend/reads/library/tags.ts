@@ -1,66 +1,88 @@
 import type { Doc } from "@teak/shared/model";
-import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
-import {
-  cardSearchTags,
-  tagOperations,
-  tagSummaryRefreshes,
-  userTagSummaries,
-} from "../../vault/schema";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { cardSearchTags, tagOperations, vaultMeta } from "../../vault/schema";
+import { TAGS_CHANGED_KEY } from "../../writes/tags/tagRows";
 import type { ReadContext } from "../context";
 import { documentFrom } from "../documents";
 
-// Tags: the stored tag summary (`tag/tagSummary.ts`), tag operations
-// (`tag/tagOperations.ts`) and `/v1`'s tag listing (`tag/tagListing.ts`).
+// Tags: each tag's cards out of Archive and Trash, counted from their tag
+// rows (`card_search_tags_tag_deleted_archived_saved`), tag operations
+// (`tag/tagOperations.ts`) and `/v1`'s tag listing.
 
 type VaultReader = Pick<ReadContext, "vault">;
 type TagOperationDoc = Doc<"tagOperations">;
-type TagSummaryDoc = Doc<"userTagSummaries">;
 
-/** `TAG_SUMMARY_STALE_MS`: a refresh or rebuild this late has stalled. */
-const TAG_SUMMARY_STALE_MS = 5 * 60_000;
-/** `MAX_TAG_ROWS_READ`. */
-const MAX_TAG_ROWS_READ = 8000;
-/** `MAX_TAGS_READ`. */
-const MAX_TAGS_READ = 500;
+/** The most tags a list holds; past it the list says it is incomplete. */
+const MAX_TAGS_LISTED = 3000;
 
-/** The user's tag summary (`by_userId`, first). */
-const readTagSummary = (ctx: VaultReader): TagSummaryDoc | null =>
-  documentFrom<TagSummaryDoc>(
-    userTagSummaries,
-    ctx.vault
-      .select()
-      .from(userTagSummaries)
-      .orderBy(asc(userTagSummaries.creationTime), asc(userTagSummaries.id))
-      .limit(1)
-      .values()
+export interface TagCountItem {
+  count: number;
+  label?: string;
+  name: string;
+}
+
+/**
+ * Every tag with its active cards, most first, then by name, and the casing
+ * it was last typed in where that differs from its key.
+ */
+const countTags = (ctx: VaultReader) => {
+  const active = and(
+    isNull(cardSearchTags.isDeleted),
+    isNull(cardSearchTags.isArchived)
   );
-
-/** `pendingRefresh`: the waiting summary refresh, if any. */
-const pendingRefresh = (ctx: VaultReader): { dueAt: number } | null =>
-  ctx.vault
-    .select({ dueAt: tagSummaryRefreshes.dueAt })
-    .from(tagSummaryRefreshes)
-    .orderBy(asc(tagSummaryRefreshes.creationTime), asc(tagSummaryRefreshes.id))
-    .limit(1)
-    .get() ?? null;
-
-/** `tags:listTagSummary`, for a signed-in caller. */
-export const listTagSummary = (ctx: Pick<ReadContext, "now" | "vault">) => {
-  const summary = readTagSummary(ctx);
-  if (!summary) {
-    return null;
-  }
-  const pending = pendingRefresh(ctx);
-  const waiting =
-    pending !== null && pending.dueAt + TAG_SUMMARY_STALE_MS > ctx.now;
-  const rebuilding =
-    summary.refreshingSince !== undefined &&
-    summary.refreshingSince + TAG_SUMMARY_STALE_MS > ctx.now;
+  const rows = ctx.vault
+    .select({
+      name: cardSearchTags.tag,
+      count: count(),
+      // The label of the tag's most recently changed row that has one.
+      label: sql<
+        string | null
+      >`(SELECT l.label FROM card_search_tags l WHERE l.tag = card_search_tags.tag AND l.label IS NOT NULL AND l.is_deleted IS NULL AND l.is_archived IS NULL ORDER BY l.source_updated_at DESC, l.creation_time DESC LIMIT 1)`,
+    })
+    .from(cardSearchTags)
+    .where(active)
+    .groupBy(cardSearchTags.tag)
+    .all();
+  const items: TagCountItem[] = rows
+    .map(({ name, count: n, label }) =>
+      label === null || label === name
+        ? { name, count: n }
+        : { name, count: n, label }
+    )
+    .sort((left, right) =>
+      left.count === right.count
+        ? left.name.localeCompare(right.name)
+        : right.count - left.count
+    );
   return {
-    items: summary.items,
-    isComplete: summary.isComplete,
-    computedAt: summary.computedAt,
-    isRefreshing: waiting || rebuilding,
+    items: items.slice(0, MAX_TAGS_LISTED),
+    isComplete: items.length <= MAX_TAGS_LISTED,
+  };
+};
+
+/** When a tag row last changed: the list's `computedAt`. */
+const tagsChangedAt = (ctx: VaultReader): number => {
+  const row = ctx.vault
+    .select({ value: vaultMeta.value })
+    .from(vaultMeta)
+    .where(eq(vaultMeta.key, TAGS_CHANGED_KEY))
+    .get();
+  return row ? Number(row.value) : 0;
+};
+
+/** `tags:listTagSummary`: the tag list, counted now. */
+export const listTagSummary = (ctx: VaultReader) => ({
+  ...countTags(ctx),
+  computedAt: tagsChangedAt(ctx),
+  isRefreshing: false,
+});
+
+/** `/v1/tags`: each tag's name and count. */
+export const listTags = (ctx: VaultReader) => {
+  const { items, isComplete } = countTags(ctx);
+  return {
+    items: items.map(({ name, count: n }) => ({ name, count: n })),
+    isComplete,
   };
 };
 
@@ -139,106 +161,4 @@ export const getLatestTagOperation = (
       .values()
   );
   return latest ? tagOperationSummary(latest) : null;
-};
-
-export interface TagCountItem {
-  count: number;
-  name: string;
-}
-
-const byCountThenName = (left: TagCountItem, right: TagCountItem) =>
-  left.count === right.count
-    ? left.name.localeCompare(right.name)
-    : right.count - left.count;
-
-/**
- * `countTagsLive`: each tag's active cards, within the row and tag
- * budgets.
- */
-const countTagsLive = (ctx: VaultReader) => {
-  const counts: TagCountItem[] = [];
-  let budget = MAX_TAG_ROWS_READ;
-  let tagsLeft = MAX_TAGS_READ;
-  let isComplete = true;
-  let previousTag: string | undefined;
-
-  const nextTag = (afterTag: string | undefined) =>
-    ctx.vault
-      .select({ tag: cardSearchTags.tag })
-      .from(cardSearchTags)
-      .where(
-        afterTag === undefined ? undefined : gt(cardSearchTags.tag, afterTag)
-      )
-      .orderBy(asc(cardSearchTags.tag))
-      .limit(1)
-      .get();
-
-  while (isComplete) {
-    if (tagsLeft <= 0) {
-      isComplete = nextTag(previousTag) === undefined;
-      break;
-    }
-    tagsLeft -= 1;
-    const next = nextTag(previousTag);
-    if (!next) {
-      break;
-    }
-    budget -= 1;
-    previousTag = next.tag;
-    // Every active row is one read, up to what the budget has left.
-    const active = ctx.vault
-      .select({ id: cardSearchTags.id })
-      .from(cardSearchTags)
-      .where(
-        and(
-          eq(cardSearchTags.tag, next.tag),
-          isNull(cardSearchTags.isDeleted),
-          isNull(cardSearchTags.isArchived)
-        )
-      )
-      .limit(Math.max(0, budget) + 1)
-      .all().length;
-    const count = Math.min(active, Math.max(0, budget));
-    if (active > count) {
-      isComplete = false;
-    }
-    budget -= count;
-    if (count > 0) {
-      counts.push({ name: next.tag, count });
-    }
-    if (budget <= 0) {
-      isComplete = false;
-    }
-  }
-  return { items: counts.sort(byCountThenName), isComplete };
-};
-
-const byKey = (items: readonly TagCountItem[]): TagCountItem[] =>
-  items.map(({ name, count }) => ({ name, count }));
-
-/**
- * `listTagsForUser`: a settled summary, else a live count, else the summary
- * as it stands. `requestSummary` means a first summary should be built, a
- * write reads leave to the writes.
- */
-export const listTags = (ctx: VaultReader) => {
-  const summary = readTagSummary(ctx);
-  if (summary?.isComplete && !pendingRefresh(ctx)) {
-    return {
-      items: byKey(summary.items as TagCountItem[]),
-      isComplete: true,
-      requestSummary: false,
-    };
-  }
-  const live = countTagsLive(ctx);
-  if (live.isComplete) {
-    return { ...live, requestSummary: false };
-  }
-  return summary
-    ? {
-        items: byKey(summary.items as TagCountItem[]),
-        isComplete: summary.isComplete,
-        requestSummary: false,
-      }
-    : { ...live, requestSummary: true };
 };

@@ -133,11 +133,6 @@ export const DOCUMENT_TABLES: readonly DocumentTable[] = [
   ),
   inVault("cardSearchTags", vault.cardSearchTags, PER_USER),
   inVault(
-    "cardSearchTagSyncStates",
-    vault.cardSearchTagSyncStates,
-    "One card's sync state; read through the user's cards."
-  ),
-  inVault(
     "cardEmbeddings",
     vault.cardEmbeddings,
     "The user's Vectorize ledger; the vectors stay in their Vectorize namespace."
@@ -152,10 +147,6 @@ export const DOCUMENT_TABLES: readonly DocumentTable[] = [
   inVault("folderRuleApplications", vault.folderRuleApplications, PER_USER),
   inVault("folderRuleRuns", vault.folderRuleRuns, PER_USER_SWEPT),
   inVault("folderRuleRunChanges", vault.folderRuleRunChanges, PER_USER),
-  inVault("userTagSummaries", vault.userTagSummaries, PER_USER),
-  inVault("userTagCounts", vault.userTagCounts, PER_USER),
-  inVault("tagCountDeltas", vault.tagCountDeltas, PER_USER),
-  inVault("tagSummaryRefreshes", vault.tagSummaryRefreshes, PER_USER),
   inVault("tagOperations", vault.tagOperations, PER_USER),
   inVault("userPreferences", vault.userPreferences, PER_USER),
   inVault("semanticSearchResults", vault.semanticSearchResults, PER_USER_SWEPT),
