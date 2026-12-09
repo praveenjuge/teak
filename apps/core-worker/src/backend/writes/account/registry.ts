@@ -1,7 +1,7 @@
-import { EXPORT_ACCOUNT_WRITES } from "../../background/exports/app";
-import { IMPORT_ACCOUNT_WRITES } from "../../background/imports/app";
+import { PROCESSING_ACCOUNT_WRITES } from "../../../workflows/cardProcessing/vault/reprocess";
+import { EXPORT_ACCOUNT_WRITES } from "../../../workflows/export/vault/app";
+import { IMPORT_ACCOUNT_WRITES } from "../../../workflows/import/vault/app";
 import { LINK_CHECK_WRITES } from "../../background/links/linkCheck";
-import { PROCESSING_ACCOUNT_WRITES } from "../../background/processing/reprocess";
 import { UPLOAD_ACCOUNT_WRITES } from "../../background/uploads/registry";
 import { SEARCH_ACTIONS } from "../search/actions";
 import { API_KEY_WRITES } from "./apiKeys";

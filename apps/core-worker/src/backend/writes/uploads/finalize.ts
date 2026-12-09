@@ -30,9 +30,9 @@ import {
   type EmailAttachmentClaim,
 } from "../../../email/claims";
 import type { FilesFinalizeImageResult } from "../../../protocol";
+import { registerOwnedObject } from "../../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../../background/context";
 import { callCoreOp, isCoreConfigured } from "../../background/core";
-import { registerOwnedObject } from "../../background/processing/ownership";
 import { fileUploadSessions } from "../../vault/schema";
 import { insertCard, type NewCard } from "../cards/cardWrites";
 import { authorizeCardSave } from "../cards/createCard";

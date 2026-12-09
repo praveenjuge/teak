@@ -3,11 +3,11 @@ import { BULK_CARD_ACTIONS } from "@teak/shared/bulkCardActions";
 import { cardTypes } from "@teak/shared/constants";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
 import { z } from "zod";
+import { PROCESSING_APP_WRITES } from "../../workflows/cardProcessing/vault/reprocess";
+import { EXPORT_APP_WRITES } from "../../workflows/export/vault/app";
+import { IMPORT_APP_WRITES } from "../../workflows/import/vault/app";
 import { backgroundContext } from "../background/context";
-import { EXPORT_APP_WRITES } from "../background/exports/app";
-import { IMPORT_APP_WRITES } from "../background/imports/app";
 import { LINK_PASTE_APP_WRITES } from "../background/links/pasteLinks";
-import { PROCESSING_APP_WRITES } from "../background/processing/reprocess";
 import { UPLOAD_APP_WRITES } from "../background/uploads/registry";
 import {
   appAnswer,

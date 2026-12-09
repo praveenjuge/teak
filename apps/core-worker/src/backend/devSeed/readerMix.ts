@@ -17,10 +17,10 @@ import {
   stagePending,
 } from "@teak/shared/processingStatus";
 import { codePointLength } from "@teak/shared/utils/codePoints";
+import { saveArticleText } from "../../workflows/cardProcessing/vault/articleText";
+import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../background/context";
 import { isCoreConfigured, putObject } from "../background/core";
-import { saveArticleText } from "../background/processing/articleText";
-import { registerOwnedObject } from "../background/processing/ownership";
 import { cards } from "../vault/schema";
 import { patchCard } from "../writes/cards/cardWrites";
 import {

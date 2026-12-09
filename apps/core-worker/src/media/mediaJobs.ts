@@ -8,7 +8,6 @@ import {
 import type { WorkersAiBinding } from "../ai/aiGateway";
 import { isAudioDecodeError } from "../ai/transcript";
 import { errorMessage } from "../errors";
-import { MAX_PDF_TEXT_PAGES, textFacts } from "../importExport/inspect";
 import { OpFailure } from "../opFailure";
 import {
   FILES_SCRUB_FRAMES,
@@ -24,6 +23,7 @@ import {
   type FilesVideoFrameResult,
   type FilesVideoScrub,
 } from "../protocol";
+import { MAX_PDF_TEXT_PAGES, textFacts } from "../storage/inspect";
 import {
   callRenderer,
   RendererDeclined,

@@ -1,8 +1,5 @@
 import { NonRetryableError } from "cloudflare:workflows";
 import type { completeRun } from "../backend/background/dispatch";
-import type { ExportVault } from "../backend/background/exports/rpc";
-import type { ImportVault } from "../backend/background/imports/rpc";
-import type { CardProcessingVault } from "../backend/background/processing/rpc";
 import { errorMessage } from "../errors";
 import {
   isVaultName,
@@ -10,6 +7,9 @@ import {
   type WorkflowOriginParams,
   type WorkflowRpcGuard,
 } from "../protocol";
+import type { CardProcessingVault } from "./cardProcessing/vault/rpc";
+import type { ExportVault } from "./export/vault/rpc";
+import type { ImportVault } from "./import/vault/rpc";
 
 // A run's calls into its account's vault: typed Durable Object RPC on
 // `USER_VAULT`. The vault hands each pipeline an `RpcTarget` of its methods

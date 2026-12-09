@@ -7,10 +7,6 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc, Id } from "@teak/shared/model";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
-import type {
-  HeldWrite,
-  LoadedCard,
-} from "../../backend/background/processing/rpc";
 import { createDohResolver } from "../../dns";
 import {
   createContainerPinnedFetch,
@@ -24,6 +20,7 @@ import { callFilesOp } from "../filesOps";
 import type { BackgroundEnv } from "../runtime";
 import { EPISODE_DOWNLOAD_TIMEOUT_MS } from "./podcastAudio";
 import { PODCAST_LOOKUP_MAX_BYTES } from "./podcastFeed/resolveEnclosure";
+import type { HeldWrite, LoadedCard } from "./vault/rpc";
 
 export interface CardProcessingDeps {
   aiGate: AiGateReader;
@@ -73,7 +70,7 @@ export type CardDoc = Doc<"cards">;
 export type {
   HeldWrite,
   LoadedCard,
-} from "../../backend/background/processing/rpc";
+} from "./vault/rpc";
 
 export const guardOf = (job: CardJob) => ({
   guard: { cardId: job.cardId, rev: job.rev },

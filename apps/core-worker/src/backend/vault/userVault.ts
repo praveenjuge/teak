@@ -7,14 +7,14 @@ import migrations from "../../../migrations/vault/migrations.js";
 import type { InboundAnswer } from "../../email/ingest";
 import { type InboundCall, serveInboundInVault } from "../../email/serve";
 import type { WorkflowRpcGuard } from "../../protocol";
+import { ExportVault } from "../../workflows/export/vault/rpc";
+import { ImportVault } from "../../workflows/import/vault/rpc";
 import type { NewAccount } from "../auth/bootstrap";
 import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
 import { backgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
-import { ExportVault } from "../background/exports/rpc";
-import { ImportVault } from "../background/imports/rpc";
 import "../background/kinds";
-import { CardProcessingVault } from "../background/processing/rpc";
+import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
 import { inVault, type VaultCall } from "../background/vaultCall";
 import { runVaultSweeps } from "../background/vaultSweeps";
 import type { PolarAccountEvent } from "../billing/polar";
@@ -183,7 +183,7 @@ export class UserVault extends DurableObject<Env> {
 
   /**
    * A card-processing run's calls into the vault of the account it runs
-   * for (src/backend/background/processing/rpc.ts); with `guard`, each one
+   * for (src/workflows/cardProcessing/vault/rpc.ts); with `guard`, each one
    * first checks the card is still on the run's revision.
    */
   cardProcessing(
@@ -193,12 +193,12 @@ export class UserVault extends DurableObject<Env> {
     return new CardProcessingVault(this.vaultCall(teakUserId, guard));
   }
 
-  /** An import run's calls (src/backend/background/imports/rpc.ts). */
+  /** An import run's calls (src/workflows/import/vault/rpc.ts). */
   imports(teakUserId: string): ImportVault {
     return new ImportVault(this.vaultCall(teakUserId));
   }
 
-  /** An export run's calls (src/backend/background/exports/rpc.ts). */
+  /** An export run's calls (src/workflows/export/vault/rpc.ts). */
   exports(teakUserId: string): ExportVault {
     return new ExportVault(this.vaultCall(teakUserId));
   }

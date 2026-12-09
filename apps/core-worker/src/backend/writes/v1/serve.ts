@@ -1,5 +1,5 @@
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import { EXPORT_V1_WRITES } from "../../background/exports/app";
+import { EXPORT_V1_WRITES } from "../../../workflows/export/vault/app";
 import {
   UPLOAD_V1_FAILURE_MESSAGES,
   UPLOAD_V1_WRITES,

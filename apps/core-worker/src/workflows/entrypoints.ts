@@ -5,8 +5,8 @@ import {
 } from "cloudflare:workers";
 import { gatedEnv } from "../deletionGate";
 import { runCardProcessing } from "./cardProcessing/run";
-import { runExport } from "./export";
-import { runImport } from "./import";
+import { runExport } from "./export/run";
+import { runImport } from "./import/run";
 import type { BackgroundEnv, Steps, WorkflowRun } from "./runtime";
 
 /**

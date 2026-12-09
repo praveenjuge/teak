@@ -1,7 +1,6 @@
 import { isVisualStyle, type VisualStyle } from "@teak/shared/constants";
 import { readVisualStylesDecision } from "@teak/shared/files/decisions";
 import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
-import type { UpdateCardAiArgs } from "../../backend/background/processing/rpc";
 import { errorMessage } from "../../errors";
 import {
   buildLinkMetadataPrompt,
@@ -15,6 +14,7 @@ import {
 } from "../../protocol";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { type CardJob, guardOf } from "./context";
+import type { UpdateCardAiArgs } from "./vault/rpc";
 
 const RASTER_THUMBNAIL_PENDING_ERROR = /waiting for a raster thumbnail/iu;
 export const METADATA_UNAVAILABLE = "files_worker_metadata_unavailable";

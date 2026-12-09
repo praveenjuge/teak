@@ -6,7 +6,7 @@ import {
   stageCompleted,
 } from "@teak/shared/processingStatus";
 import { buildColorFacets } from "@teak/shared/utils/colorUtils";
-import { storeCardTranscript } from "../../background/processing/textContents";
+import { storeCardTranscript } from "../../../workflows/cardProcessing/vault/textContents";
 import type { WriteContext } from "../context";
 import { queueCardProcessing } from "../outbox";
 import { insertCard, type NewCard } from "./cardWrites";

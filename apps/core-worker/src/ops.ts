@@ -56,16 +56,6 @@ import {
   generateImageMetadataForOp,
   loadImageForAi,
 } from "./images/imageMetadata";
-import { buildExportIntoBucket } from "./importExport/export";
-import {
-  indexImportSource,
-  readImportMarkdown,
-} from "./importExport/importSource";
-import {
-  extractZipEntries,
-  type InspectRequest,
-  runInspect,
-} from "./importExport/inspect";
 import { checkLinkOp } from "./linkCheck";
 import {
   captureHtmlScreenshot,
@@ -174,6 +164,11 @@ import {
   isFilesInspectMode,
 } from "./protocol";
 import {
+  extractZipEntries,
+  type InspectRequest,
+  runInspect,
+} from "./storage/inspect";
+import {
   abortMultipart,
   cleanupStalePendingUploads,
   completeMultipart,
@@ -193,6 +188,11 @@ import {
 import { reportInternalOpError } from "./telemetry";
 import type { VaultCallsEnv } from "./workflows/backend";
 import type { WorkflowBindingsEnv } from "./workflows/dispatch";
+import { buildExportIntoBucket } from "./workflows/export/archive";
+import {
+  indexImportSource,
+  readImportMarkdown,
+} from "./workflows/import/source";
 
 export const getFilesOpObjectKey = (params: unknown): string => {
   if (!params || typeof params !== "object" || Array.isArray(params)) {

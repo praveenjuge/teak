@@ -3,6 +3,13 @@ import type { Doc } from "@teak/shared/model";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { listVaultObjects } from "../../coreBackground";
 import { pruneInboundReceipts } from "../../email/ingest";
+import { runAiBackfill } from "../../workflows/cardProcessing/vault/backfill";
+import { cleanupExpiredExports } from "../../workflows/export/vault/jobs";
+import {
+  importStagedPartKeys,
+  importUserKeyPrefix,
+} from "../../workflows/import/vault/constants";
+import { expireAbandonedImportUploads } from "../../workflows/import/vault/runs";
 import {
   cardEmbeddings,
   cards,
@@ -22,11 +29,7 @@ import {
 } from "../writes/cards/deleteCard";
 import type { WriteContext } from "../writes/context";
 import type { BackgroundContext } from "./context";
-import { cleanupExpiredExports } from "./exports/jobs";
-import { importStagedPartKeys, importUserKeyPrefix } from "./imports/constants";
-import { expireAbandonedImportUploads } from "./imports/runs";
 import { sweepFinishedLinkPastes } from "./links/pasteLinks";
-import { runAiBackfill } from "./processing/backfill";
 import { cleanupExpiredUploadSessions } from "./uploads/multipart";
 
 // The periodic work each vault does for its own account: the queue's consumer

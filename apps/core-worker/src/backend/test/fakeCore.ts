@@ -3,12 +3,12 @@ import {
   FilesOpError,
   type WorkflowRpcGuard,
 } from "../../protocol";
+import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
+import { ExportVault } from "../../workflows/export/vault/rpc";
+import { ImportVault } from "../../workflows/import/vault/rpc";
 import type { BackgroundContext } from "../background/context";
 import { backgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
-import { ExportVault } from "../background/exports/rpc";
-import { ImportVault } from "../background/imports/rpc";
-import { CardProcessingVault } from "../background/processing/rpc";
 import { inVault, type VaultCall } from "../background/vaultCall";
 import type { ReadEnv } from "../reads/context";
 import { fakeCoreBindings } from "./coreBindings";

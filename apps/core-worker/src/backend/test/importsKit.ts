@@ -1,15 +1,15 @@
 import { beforeEach, expect } from "bun:test";
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
 import { toWireJson, type Value } from "@teak/shared/wireValue";
-import { backgroundContext } from "../background/context";
 import {
   IMPORT_ACCOUNT_WRITES,
   IMPORT_APP_WRITES,
-} from "../background/imports/app";
+} from "../../workflows/import/vault/app";
 import {
   IMPORT_PART_BYTES,
   importUserKeyPrefix,
-} from "../background/imports/constants";
+} from "../../workflows/import/vault/constants";
+import { backgroundContext } from "../background/context";
 import { appAnswer, appFailure, parseAppArgs } from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
 import * as vault from "../vault/schema";
@@ -26,13 +26,13 @@ import {
 } from "./vaultScenario";
 import { documents, testSession } from "./writeCalls";
 // Registers the `import` and `cleanupImport` outbox kinds.
-import "../background/imports/runs";
+import "../../workflows/import/vault/runs";
 import { fakeCoreBindings } from "./coreBindings";
 import { coreOps } from "./coreOps";
 
-// What the import tests (src/background/imports) share: a vault and D1 with the owner signed in, a
+// What the import tests (src/workflows/import/vault) share: a vault and D1 with the owner signed in, a
 // fake Core Worker (its ops over `CORE`, its Workflows and queues from
-// test/coreBindings.ts), and the app functions and workflow ports run as the
+// test/coreBindings.ts), and the app functions and the import Workflow's vault methods run as the
 // routes and the vault run them.
 
 export const NOW = Date.now();

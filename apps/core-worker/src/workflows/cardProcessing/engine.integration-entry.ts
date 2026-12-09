@@ -1,5 +1,5 @@
 import { DurableObject, RpcTarget } from "cloudflare:workers";
-import { CardProcessingVault } from "../../backend/background/processing/rpc";
+import { CardProcessingVault } from "./vault/rpc";
 
 // A stand-in vault for engine.test.ts: `cardProcessing` hands out a target
 // with every method the real `CardProcessingVault` has, and each call goes

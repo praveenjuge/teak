@@ -33,7 +33,7 @@ import { ownerBackground } from "./owner";
 // lasts a day; the hourly sweep deletes expired ones
 // (`cleanupExpiredUploadSessions`). An import's source uploads through a
 // session too, one that names its job (`importJobId`); the import's own
-// code (src/backend/background/imports) starts, completes and expires it.
+// code (src/workflows/import/vault) starts, completes and expires it.
 
 export type SessionDoc = Doc<"fileUploadSessions">;
 

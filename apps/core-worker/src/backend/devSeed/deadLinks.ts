@@ -1,7 +1,7 @@
 import { PAGE_ARCHIVE_ROLE } from "@teak/shared/files/pageArchive";
+import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../background/context";
 import { isCoreConfigured, putObject } from "../background/core";
-import { registerOwnedObject } from "../background/processing/ownership";
 import {
   type CompletedCardDef,
   insertCompletedCards,

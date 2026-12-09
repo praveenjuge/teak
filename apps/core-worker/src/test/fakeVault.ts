@@ -105,7 +105,7 @@ type Run = (name: string, args: Record<string, any>) => Promise<any>;
 
 /**
  * The card-processing calls that make several writes in one transaction,
- * as the real target runs them (src/backend/background/processing/rpc.ts),
+ * as the real target runs them (src/workflows/cardProcessing/vault/rpc.ts),
  * each part answered by its own handler. A test may still set a handler
  * for the whole call.
  */

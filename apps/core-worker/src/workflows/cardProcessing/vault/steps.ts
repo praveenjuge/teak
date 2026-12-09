@@ -1,0 +1,318 @@
+import { resolveSizeBucket } from "@teak/shared/analytics";
+import { cardTypeStages } from "@teak/shared/files/cardProcessing";
+import type { Doc } from "@teak/shared/model";
+import {
+  type PAGE_ARCHIVE_FAILURE_REASONS,
+  pageArchiveFailureFor,
+  pageArchiveSkipReason,
+} from "@teak/shared/pageArchive";
+import {
+  mergeProcessingStages,
+  stageCompleted,
+  stageFailed,
+  stageInProgress,
+  stagePending,
+} from "@teak/shared/processingStatus";
+import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
+import { cards } from "../../../backend/vault/schema";
+import {
+  type CardPatch,
+  patchCard,
+} from "../../../backend/writes/cards/cardWrites";
+import { refuse, type WriteContext } from "../../../backend/writes/context";
+import {
+  queueBackendEvent,
+  queueCardProcessing,
+  queueObjectDeletion,
+} from "../../../backend/writes/outbox";
+import { spendLimit } from "../../../backend/writes/rateLimits";
+import { assertArchivedRawReference, ownerKeyPrefix } from "./linkMetadata";
+
+// The writes of a run's steps (`workflows/steps/*`): a link's saved copy,
+// its category, a podcast's audio, the card's type, and the slots that keep
+// arXiv and transcription within their limits. The slots spend the vault's
+// token buckets (`rateLimits.ts`), so arXiv's limit is per account.
+
+type CardDoc = Doc<"cards">;
+
+const cardOf = (ctx: WriteContext, cardId: string) =>
+  ctx.docs.get<CardDoc>(cards, cardId);
+
+const durationBucket = (ms: number): string => {
+  if (ms < 5000) {
+    return "<5s";
+  }
+  if (ms < 30_000) {
+    return "5-30s";
+  }
+  if (ms < 120_000) {
+    return "30s-2m";
+  }
+  return ">2m";
+};
+
+/**
+ * `recordPageArchive`: the single write path for `pageArchive`. The copy it
+ * replaces is deleted unless it is the same object, and so is the
+ * extension's snapshot it was made from. A card highlighted since the run
+ * began keeps its copy, and the new one is deleted. A snapshot sent after
+ * this run read the card stays, and gets a run of its own.
+ */
+export const recordPageArchive = (
+  ctx: WriteContext,
+  {
+    archive,
+    cardId,
+    durationMs,
+    snapshotKey,
+  }: {
+    archive: NonNullable<CardDoc["pageArchive"]>;
+    cardId: string;
+    durationMs?: number;
+    snapshotKey?: string;
+  }
+): boolean => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return false;
+  }
+  if (
+    !archive.storageKey.startsWith(`${ownerKeyPrefix(ctx, ctx.teakUserId)}/`)
+  ) {
+    throw refuse(
+      "INVALID_STORAGE_KEY",
+      "The archive is outside the card owner's storage"
+    );
+  }
+  if (
+    pageArchiveSkipReason(card) === "frozen" &&
+    card.pageArchive?.storageKey !== archive.storageKey
+  ) {
+    // Highlighted while this run archived the page: the copy they were made
+    // against stays, and this one goes.
+    queueObjectDeletion(ctx, archive.storageKey);
+    patchCard(ctx, cardId, {
+      processingStatus: mergeProcessingStages(card.processingStatus, {
+        archive: stageCompleted(ctx.now),
+      }),
+    });
+    return false;
+  }
+  const previous = card.pageArchive?.storageKey;
+  if (previous && previous !== archive.storageKey) {
+    queueObjectDeletion(ctx, previous);
+  }
+  const pending = card.pendingPageSnapshotKey;
+  const usedPending = pending !== undefined && pending === snapshotKey;
+  if (usedPending) {
+    queueObjectDeletion(ctx, pending);
+  }
+  patchCard(ctx, cardId, {
+    pageArchive: archive,
+    processingStatus: mergeProcessingStages(card.processingStatus, {
+      archive: stageCompleted(ctx.now),
+    }),
+    ...(usedPending
+      ? { pendingPageSnapshotKey: undefined, pendingPageSnapshotAt: undefined }
+      : {}),
+    updatedAt: ctx.now,
+  });
+  queueBackendEvent(ctx, "page_archived", ctx.teakUserId, {
+    bytes_bucket: resolveSizeBucket(archive.bytes),
+    duration_ms_bucket: durationBucket(durationMs ?? 0),
+    kind: archive.kind,
+    source: archive.source,
+  });
+  if (pending !== undefined && !usedPending && !card.isDeleted) {
+    queueCardProcessing(ctx, cardId, { archiveOnly: true });
+  }
+  return true;
+};
+
+/**
+ * `markPageArchiveStage`: in progress or failed; a failure never fails the
+ * card. An `http_error`'s status says whether the page is gone or the site
+ * refused Teak.
+ */
+export const markPageArchiveStage = (
+  ctx: WriteContext,
+  {
+    cardId,
+    httpStatus,
+    reason,
+    source,
+    status,
+  }: {
+    cardId: string;
+    httpStatus?: number;
+    reason?: (typeof PAGE_ARCHIVE_FAILURE_REASONS)[number];
+    source?: "extension" | "server";
+    status: "failed" | "in_progress";
+  }
+): boolean => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return false;
+  }
+  const current = card.processingStatus?.archive;
+  const failure = pageArchiveFailureFor(reason, httpStatus);
+  patchCard(ctx, cardId, {
+    processingStatus: mergeProcessingStages(card.processingStatus, {
+      archive:
+        status === "in_progress"
+          ? stageInProgress(ctx.now, current)
+          : stageFailed(ctx.now, failure, current),
+    }),
+  });
+  if (status === "failed") {
+    queueBackendEvent(ctx, "page_archive_failed", ctx.teakUserId, {
+      reason: failure,
+      source: source ?? "server",
+      ...(httpStatus === undefined ? {} : { status: httpStatus }),
+    });
+  }
+  return true;
+};
+
+/** `updateCategorization`: a link's category and the preview image it found. */
+export const updateCategorization = (
+  ctx: WriteContext,
+  {
+    cardId,
+    metadata,
+    previewImage,
+  }: {
+    cardId: string;
+    // biome-ignore lint/suspicious/noExplicitAny: any value, stored as JSON.
+    metadata: any;
+    previewImage?: {
+      imageHeight: number;
+      imageStorageKey: string;
+      imageUpdatedAt: number;
+      imageWidth: number;
+    };
+  }
+) => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return null;
+  }
+  const preview = card.metadata?.linkPreview;
+  const updatedMetadata = {
+    ...(card.metadata || {}),
+    linkCategory: metadata,
+    ...(previewImage &&
+    preview?.status === "success" &&
+    !preview.imageStorageKey
+      ? { linkPreview: { ...preview, ...previewImage } }
+      : {}),
+  };
+  assertArchivedRawReference(ctx, card, "linkCategory", metadata);
+  const committed = patchCard(ctx, cardId, {
+    metadata: updatedMetadata as CardPatch["metadata"],
+    processingStatus: mergeProcessingStages(card.processingStatus, {
+      categorize: stageCompleted(ctx.now, metadata.confidence),
+    }),
+    updatedAt: ctx.now,
+  });
+  const archivedRawKey: string | undefined = metadata.rawStorageKey;
+  if (
+    !committed &&
+    archivedRawKey &&
+    archivedRawKey !== card.metadata?.linkCategory?.rawStorageKey
+  ) {
+    queueObjectDeletion(ctx, archivedRawKey);
+  }
+  return null;
+};
+
+/**
+ * `trackPodcastAudio`: records (or, once it is deleted, forgets) the episode
+ * audio stored for a card's transcription among the card's own objects.
+ */
+export const trackPodcastAudio = (
+  ctx: WriteContext,
+  { cardId, key, stored }: { cardId: string; key: string; stored: boolean }
+): boolean => {
+  const card = cardOf(ctx, cardId);
+  if (!(card && key.startsWith(`${ownerKeyPrefix(ctx, ctx.teakUserId)}/`))) {
+    return false;
+  }
+  // Account deletion owns the card's rows; the key is registered to the
+  // account, so the deletion removes the object anyway.
+  if (ctx.account.deleting) {
+    return false;
+  }
+  const keys = (card.workflowArtifactKeys ?? []).filter(
+    (existing) => existing !== key
+  );
+  ctx.docs.patch(cards, cardId, {
+    workflowArtifactKeys: stored ? [...keys, key] : keys,
+  });
+  return true;
+};
+
+/** `recordClassification`: the card's type, and the stages that type runs. */
+export const recordClassification = (
+  ctx: WriteContext,
+  {
+    cardId,
+    confidence,
+    type,
+  }: { cardId: string; confidence: number; type?: string }
+) => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return null;
+  }
+  if (type === undefined) {
+    if (card.processingStatus?.classify?.status !== "completed") {
+      patchCard(ctx, cardId, {
+        processingStatus: mergeProcessingStages(card.processingStatus, {
+          classify: stageCompleted(ctx.now, confidence),
+        }),
+      });
+    }
+    return null;
+  }
+  const stages = cardTypeStages(type);
+  const patchData: Record<string, unknown> = {
+    type,
+    processingStatus: mergeProcessingStages(card.processingStatus, {
+      classify: stageCompleted(ctx.now, confidence),
+      categorize: stages.categorize
+        ? stagePending()
+        : stageCompleted(ctx.now, 1),
+      metadata: stagePending(),
+      renderables: stages.renderables
+        ? stagePending()
+        : stageCompleted(ctx.now, 1),
+    }),
+    ...(type === "link" ? { metadataStatus: "pending" } : {}),
+  };
+  if (card.type === "palette" && type !== "palette") {
+    patchData.colors = undefined;
+    patchData.colorHexes = undefined;
+    patchData.colorHues = undefined;
+  }
+  if (type === "quote") {
+    const normalization = normalizeQuoteContent(card.content ?? "");
+    if (normalization.text !== (card.content ?? "")) {
+      patchData.content = normalization.text;
+    }
+  }
+  patchCard(ctx, cardId, patchData as CardPatch);
+  return null;
+};
+
+/** arXiv allows one API request every 3 seconds. */
+export const takeArxivSlot = (ctx: WriteContext) => {
+  const status = spendLimit(ctx, "arxivApi", { reserve: true });
+  return status.ok ? { retryAfter: status.retryAfter ?? 0 } : null;
+};
+
+/** One of the owner's podcast transcriptions this hour; false past the limit. */
+export const takePodcastTranscriptSlot = (
+  ctx: WriteContext,
+  { userId }: { userId: string }
+): boolean => spendLimit(ctx, "podcastTranscription", { key: userId }).ok;

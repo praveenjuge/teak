@@ -14,9 +14,9 @@ import {
   MarkdownContentError,
   validateMarkdownByteLength,
 } from "@teak/shared/markdown";
+import { registerOwnedObject } from "../../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../../background/context";
 import { type CoreEnv, signedUploadUrl } from "../../background/core";
-import { registerOwnedObject } from "../../background/processing/ownership";
 import { readFreeCardAllowance } from "../../reads/account/profile";
 import { appError, refuse, type WriteContext } from "../context";
 

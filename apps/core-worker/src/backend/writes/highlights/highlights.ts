@@ -30,7 +30,7 @@ import { spendLimit } from "../rateLimits";
 // `hasHighlights` and `highlightCount` in step in the same transaction and
 // moves its `updatedAt`, so `/v1/cards/changes` reports it. Imported
 // highlights wait unanchored until card processing saves the card's article
-// and finds them in it (`applyAnchors`, src/background/processing/anchors.ts).
+// and finds them in it (`applyAnchors`, src/workflows/cardProcessing/vault/anchors.ts).
 
 type CardDoc = Doc<"cards">;
 export type HighlightDoc = Doc<"highlights">;

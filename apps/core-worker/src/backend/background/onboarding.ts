@@ -27,6 +27,8 @@ import { codePointLength } from "@teak/shared/utils/codePoints";
 import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { extractDocumentFileText } from "../../protocol";
+import { saveDocumentText } from "../../workflows/cardProcessing/vault/documentText";
+import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import { cards, folders } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
 import {
@@ -38,8 +40,6 @@ import { insertFolder } from "../writes/folders/folders";
 import type { BackgroundContext } from "./context";
 import { callCoreOp, isCoreConfigured, putObject } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
-import { saveDocumentText } from "./processing/documentText";
-import { registerOwnedObject } from "./processing/ownership";
 
 // A new account's getting-started cards, added by the `addOnboardingCards`
 // outbox row a new vault records (src/writes/account/signup.ts). The vault
