@@ -1,4 +1,3 @@
-import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sendCronEvents } from "../../coreBackground";
@@ -13,7 +12,7 @@ import * as globalSchema from "../global/schema";
 import { apiIdempotencyKeys, sweepRuns, users } from "../global/schema";
 import { BACKUP_TASK } from "../vault/backup";
 import { vaultFor } from "../vault/userVault";
-import { workosRequest } from "../workos/api";
+import { workosClient } from "../workos/client";
 import {
   type AuthFailure,
   parseWorkosAuthFailure,
@@ -268,27 +267,22 @@ const listAuthFailures = async (
   rangeEnd: Date
 ): Promise<AuthFailure[]> => {
   const failures: AuthFailure[] = [];
+  const workos = workosClient(env);
   let after: string | undefined;
   for (let page = 0; page < WORKOS_EVENTS_MAX_PAGES; page += 1) {
-    // WorkOS takes either `range_start` or an `after` cursor, not both.
-    const response = await workosRequest(env, "/events", {
+    // Raw events: the SDK's event types leave out an OAuth failure's
+    // `provider`. WorkOS takes either `range_start` or `after`, not both.
+    const { data: payload } = await workos.get<{
+      data?: unknown;
+      list_metadata?: { after?: unknown };
+    } | null>("/events", {
       query: {
         events: WORKOS_FAILED_EVENTS,
-        limit: String(WORKOS_EVENTS_PAGE_LIMIT),
+        limit: WORKOS_EVENTS_PAGE_LIMIT,
         range_end: rangeEnd.toISOString(),
         ...(after ? { after } : { range_start: rangeStart.toISOString() }),
       },
     });
-    if (!response.ok) {
-      throw new Error(`workos_events_${response.status}`);
-    }
-    const body = await readResponseTextWithinLimit(response, 1024 * 1024);
-    const payload = body
-      ? (JSON.parse(body) as {
-          data?: unknown;
-          list_metadata?: { after?: unknown };
-        })
-      : null;
     if (!Array.isArray(payload?.data)) {
       throw new Error("workos_events_invalid");
     }

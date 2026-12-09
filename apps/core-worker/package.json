@@ -24,6 +24,7 @@
     "@streamparser/json": "^0.0.26",
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
+    "@workos-inc/node": "catalog:",
     "client-zip": "^2.4.5",
     "drizzle-orm": "0.45.4",
     "fflate": "catalog:",

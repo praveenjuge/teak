@@ -8,13 +8,12 @@ import { z } from "zod";
 import { users, workosConsents } from "../../global/schema";
 import { paginationOpts } from "../../reads/appApi";
 import {
-  deleteAuthorizedApp,
+  ignoreNotFound,
   isWorkosApiConfigured,
-  listAuthorizedAppsPage,
   listWorkosSessions,
-  revokeWorkosSession,
   type WorkosSession,
-} from "../../workos/api";
+  workosClient,
+} from "../../workos/client";
 import { refuse } from "../context";
 import { spendLimit } from "../rateLimits";
 import { newDocumentId } from "../store";
@@ -146,6 +145,10 @@ const chargeWorkos = async (ctx: AccountContext, teakUserId: string) => {
   }
 };
 
+/** `revokeWorkosSession`: a session WorkOS no longer has counts as revoked. */
+const revokeWorkosSession = (env: AccountContext["env"], sessionId: string) =>
+  ignoreNotFound(workosClient(env).userManagement.revokeSession({ sessionId }));
+
 const MAX_SESSION_PAGES = 20;
 // Leaves room in the per-minute WorkOS budget for the list pages.
 const MAX_OTHER_SESSION_REVOKES = 20;
@@ -231,7 +234,6 @@ const revokeOthers = async (ctx: AccountContext) => {
 // Connected apps -------------------------------------------------------------
 
 const MAX_APP_PAGES = 20;
-const WORKOS_APP_TIMEOUT_MS = 10_000;
 
 const consentRows = (ctx: Pick<AccountContext, "global">, consentId: string) =>
   ctx.global
@@ -246,29 +248,30 @@ const findApp = async (
   workosUserId: string,
   clientId: string
 ) => {
+  const workos = workosClient(ctx.env);
   let after: string | undefined;
   let found: string | undefined;
   for (let page = 0; page < MAX_APP_PAGES; page++) {
-    const result = await listAuthorizedAppsPage(ctx.env, workosUserId, {
-      after,
-      limit: 100,
-      timeoutMs: WORKOS_APP_TIMEOUT_MS,
-    });
-    if (!result) {
-      throw new Error("Provider application lookup unavailable");
-    }
-    for (const app of result.apps) {
-      if (app.clientId === clientId) {
-        if (found && found !== app.id) {
+    const result = await workos.userManagement.listAuthorizedApplications(
+      workosUserId,
+      { after, limit: 100 }
+    );
+    for (const { application } of result.data) {
+      if (application.clientId === clientId) {
+        if (found && found !== application.id) {
           throw new Error("Ambiguous provider application");
         }
-        found = app.id;
+        found = application.id;
       }
     }
-    if (!result.after) {
+    const next = result.listMetadata.after;
+    if (!next) {
       return found;
     }
-    after = result.after;
+    if (next === after) {
+      throw new Error("workos_authorized_apps_cursor_invalid");
+    }
+    after = next;
   }
   throw new Error("Provider application pagination limit");
 };
@@ -404,11 +407,11 @@ export const disconnectApplication = async (
       principal.clientId
     );
     if (appId) {
-      await deleteAuthorizedApp(
-        ctx.env,
-        principal.workosUserId,
-        appId,
-        WORKOS_APP_TIMEOUT_MS
+      await ignoreNotFound(
+        workosClient(ctx.env).userManagement.deleteAuthorizedApplication(
+          principal.workosUserId,
+          appId
+        )
       );
     }
   } catch {

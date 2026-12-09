@@ -39,6 +39,7 @@
         "@streamparser/json": "^0.0.26",
         "@teak/i18n": "workspace:*",
         "@teak/shared": "workspace:*",
+        "@workos-inc/node": "catalog:",
         "client-zip": "^2.4.5",
         "drizzle-orm": "0.45.4",
         "fflate": "catalog:",
@@ -321,7 +322,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@workos-inc/node": "12.4.0",
+    "@workos-inc/node": "12.4.2",
     "@workos/authkit-session": "0.9.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -1680,7 +1681,7 @@
 
     "@workflow/serde": ["@workflow/serde@4.1.0", "", {}, "sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ=="],
 
-    "@workos-inc/node": ["@workos-inc/node@12.4.0", "", {}, "sha512-bFpXWRTc4HR3uRaaB1mZiq5tl7aR4MVaao45b4GxEfgK8aLEjHI01oPStn7AjW7iQt8S6vSO2igFBF/MkPhyRg=="],
+    "@workos-inc/node": ["@workos-inc/node@12.4.2", "", {}, "sha512-1kRAnvVN/gAXUzwMy1X2SAD0c1kahXG+QeY4cnNkhwY0yc/XSy+dq8q1wbnJoOgYDgNQrUPvK5wpED1PCW7mWg=="],
 
     "@workos/authkit-session": ["@workos/authkit-session@0.9.1", "", { "dependencies": { "iron-webcrypto": "^2.0.0", "jose": "^6.1.3", "valibot": "^1.3.1" }, "peerDependencies": { "@workos-inc/node": "^8.0.0 || ^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0" } }, "sha512-kBAUC2/3aMDnPVmJjIG/DR5StG+U8NHNFp16KvJH+o7leS8fPFD4e7uINtuacYUk0N92EUrKf+po++rv0iu9Sg=="],
 

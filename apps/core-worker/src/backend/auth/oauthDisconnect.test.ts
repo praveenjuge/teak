@@ -41,7 +41,27 @@ beforeEach(async () => {
       request.method === "DELETE"
         ? new Response(null, { status: 204 })
         : Response.json({
-            data: [{ application: { client_id: CONNECT_CLIENT, id: APP } }],
+            data: [
+              {
+                object: "authorized_connect_application",
+                id: "authorized_connect_app_01",
+                granted_scopes: [],
+                application: {
+                  object: "connect_application",
+                  application_type: "oauth",
+                  client_id: CONNECT_CLIENT,
+                  id: APP,
+                  name: "Teak CLI",
+                  description: null,
+                  scopes: [],
+                  redirect_uris: [],
+                  uses_pkce: true,
+                  is_first_party: true,
+                  created_at: "2026-12-01T00:00:00.000Z",
+                  updated_at: "2026-12-01T00:00:00.000Z",
+                },
+              },
+            ],
             list_metadata: {},
           })
     );

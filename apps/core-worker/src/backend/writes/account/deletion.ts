@@ -31,7 +31,7 @@ import {
   vaultMeta,
 } from "../../vault/schema";
 import { claimVaultSetup } from "../../vault/setup";
-import { workosRequest, workosUserPath } from "../../workos/api";
+import { ignoreNotFound, workosClient } from "../../workos/client";
 import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { appError, refuse, type WriteContext } from "../context";
 import { insertDispatch, queueObjectDeletion } from "../outbox";
@@ -414,12 +414,7 @@ const workosUser = async (deps: DeletionDeps, state: StateRow) => {
   if (!deps.env.WORKOS_API_KEY) {
     throw new Error("deletion_workos_unavailable");
   }
-  const response = await workosRequest(deps.env, workosUserPath(id), {
-    method: "DELETE",
-  });
-  if (!(response.ok || response.status === 404)) {
-    throw new Error(`deletion_workos_user_${response.status}`);
-  }
+  await ignoreNotFound(workosClient(deps.env).userManagement.deleteUser(id));
 };
 
 /** `deletePostHogPerson`, queued (src/background/purges.ts sends it). */

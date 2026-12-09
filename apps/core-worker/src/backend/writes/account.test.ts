@@ -517,7 +517,12 @@ describe("Account deletion", () => {
     expect(state?.failureCode).toBe("account_deletion_stage_4_failed");
     // Not before it is due.
     expect(await continueAccountDeletion(deps())).toBe(retryAt);
-    fakeWorkos(() => new Response(null, { status: 404 }));
+    fakeWorkos(() =>
+      Response.json(
+        { code: "entity_not_found", message: "User not found" },
+        { status: 404 }
+      )
+    );
     expect(
       await continueAccountDeletion({
         ...deps(),
