@@ -24,15 +24,15 @@
     "minimatch": "~11.0.8"
   },
   "dependencies": {
-    "@raycast/api": "^1.104.24",
+    "@raycast/api": "^2.15.1",
     "teak-sdk": "1.1.0"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
-    "@types/node": "^26.2.0",
-    "@types/react": "19.2.18",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.66.0"
   },
