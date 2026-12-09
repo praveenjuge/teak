@@ -104,13 +104,16 @@ export const loadOpenApi = () => {
 
 const isV1 = (path: string) => /^\/v1(\/|$|\?)/.test(path);
 
+// Hermetic suites answer every request with their own fakes, not the API.
+const hermetic = process.env.TEAK_E2E_HERMETIC === "1";
+
 /** Checks a `/v1` answer against the OpenAPI document, if it is JSON. */
 export const checkApiAnswer = async (
   path: string,
   method: string,
   response: Response
 ) => {
-  if (!isV1(path)) {
+  if (hermetic || !isV1(path)) {
     return;
   }
   const { validate } = await loadOpenApi();
