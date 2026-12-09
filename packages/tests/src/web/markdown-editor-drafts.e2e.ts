@@ -122,6 +122,59 @@ describe("Markdown editor: drafts and saving", {
     await expect.poll(() => library.read(id)).toBe(`${original} edited`);
   });
 
+  test("typing keeps its place when the note changes elsewhere", async ({
+    browser,
+    library,
+  }) => {
+    const first = generateTestContent("Caret");
+    const original = `${first}\n\nSecond`;
+    const id = await library.create(original);
+    const dialog = await library.open(id);
+    const editor = await getBlockEditor(dialog);
+    await goToEnd(browser, DIALOG_EDITOR);
+    await editor.pressSequentially(" line");
+    await expect.poll(() => library.read(id)).toBe(`${original} line`);
+    // Back to the end of the first paragraph.
+    await editor.press("ArrowUp");
+    await editor.press("End");
+    // Processing (or another device) changes the note; the open card reads
+    // it again within seconds of the save.
+    await library.client.cards.update(id, {
+      content: `${original} line, changed elsewhere`,
+    });
+    await expect(editor).toContainText("changed elsewhere");
+    await editor.pressSequentially(" typed");
+    await expect
+      .poll(() => library.read(id))
+      .toBe(`${first} typed\n\nSecond line, changed elsewhere`);
+  });
+
+  test("angle brackets and ampersands save as typed", async ({
+    browser,
+    library,
+  }) => {
+    const original = generateTestContent("Brackets");
+    const id = await library.create(original);
+    const dialog = await library.open(id);
+    const editor = await getBlockEditor(dialog);
+    await goToEnd(browser, DIALOG_EDITOR);
+    await editor.pressSequentially(" a > b & c < d");
+    await expect.poll(() => library.read(id)).toBe(`${original} a > b & c < d`);
+    // A line that starts with ">" is text, not a quote, once undone.
+    await editor.press("Enter");
+    await editor.pressSequentially("> ");
+    await editor.press("ControlOrMeta+z");
+    await editor.pressSequentially("quote");
+    await expect
+      .poll(() => library.read(id))
+      .toBe(`${original} a > b & c < d\n\n\\> quote`);
+    // A note saved by an older version, with entities, opens as text.
+    const old = await library.create("&gt; old quote");
+    await expect(
+      (await library.open(old)).getByRole("textbox", "Markdown content")
+    ).toHaveText("> old quote");
+  });
+
   test("trailing blank lines reach the saved draft", async ({
     browser,
     library,

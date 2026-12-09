@@ -139,9 +139,6 @@ describe("Markdown editor: blocks and literal text", {
     const source = `---\ntitle: ${generateTestContent("Source")}\n---\n\n![Private](https://private.example/image.png)\n\n[label][ref]\n\n[ref]: https://example.com`;
     const requests = await blockAndRecordRequests(browser, /private\.example/);
     const id = await library.create(source);
-    // Processing writes the card once more; under load that write can land
-    // mid-edit and put the caret back at the start.
-    await library.waitForProcessing([id]);
     const dialog = await library.open(id);
     const input = await getBlockEditor(dialog);
     await expect(input).toHaveText(source);

@@ -36,6 +36,7 @@ import { CardLinkPillNode, CardLinkViewContext } from "./CardLinkPill";
 import { EditorFormatting } from "./EditorControls";
 import {
   documentExtensions,
+  hasSameMarkdownMeaning,
   isWithinMarkdownLimit,
   markdownManager,
   prepareMarkdownDocument,
@@ -472,7 +473,8 @@ export function RichMarkdownEditor({
       const markdown: string =
         (
           appendedTransactions[appendedTransactions.length - 1] ?? transaction
-        ).getMeta("teakMarkdown") ?? current.getMarkdown();
+        ).getMeta("teakMarkdown") ??
+        markdownManager.serialize(current.getJSON());
       if (markdown === lastSerialized.current) {
         return;
       }
@@ -501,12 +503,38 @@ export function RichMarkdownEditor({
     if (props.value === lastValue.current) {
       return;
     }
+    // The same note written another way (an older save's escaping) leaves
+    // the document, and the caret, alone.
+    if (
+      !editor.isActive("literalMarkdown") &&
+      hasSameMarkdownMeaning(props.value, lastSerialized.current)
+    ) {
+      lastValue.current = props.value;
+      return;
+    }
     const prepared = prepareMarkdownDocument(props.value);
-    editor
-      .chain()
-      .setMeta("teakExternalSync", true)
-      .setContent(prepared.document, { emitUpdate: false })
-      .run();
+    // A note changed elsewhere (processing, another device) replaces only
+    // what differs, so a caret outside the change stays where it was
+    // instead of jumping.
+    const { doc } = editor.state;
+    const next = editor.schema.nodeFromJSON(prepared.document);
+    const start = doc.content.findDiffStart(next.content);
+    const end = doc.content.findDiffEnd(next.content);
+    if (start !== null && end) {
+      let { a: endA, b: endB } = end;
+      const overlap = start - Math.min(endA, endB);
+      if (overlap > 0) {
+        endA += overlap;
+        endB += overlap;
+      }
+      editor.view.dispatch(
+        editor.state.tr
+          .replace(start, endA, next.slice(start, endB))
+          .setMeta("teakExternalSync", true)
+          .setMeta("preventUpdate", true)
+          .setMeta("addToHistory", false)
+      );
+    }
     lastValue.current = props.value;
     lastSerialized.current = markdownManager.serialize(prepared.document);
   }, [editor, initial, props.value]);

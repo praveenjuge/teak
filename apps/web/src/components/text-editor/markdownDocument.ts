@@ -99,6 +99,38 @@ const extensions = documentExtensions();
 const schema = getSchema(extensions);
 export const markdownManager = new MarkdownManager({ extensions });
 
+interface TextEncoding {
+  encodeTextForMarkdown: (
+    text: string,
+    node: JSONContent,
+    parentNode?: JSONContent
+  ) => string;
+}
+
+const escapeInline = (text: string) => text.replace(/([\\`*_[\]~])/gu, "\\$1");
+
+/**
+ * Tiptap writes every `&`, `<` and `>` in a note's text as an HTML entity,
+ * so "a > b" was saved as "a &gt; b" and read that way by every other
+ * client. Only the ones Markdown would misread are escaped: an `&` that
+ * would start an entity, a `<` that would start a tag, and a `>` that
+ * would start a quote.
+ */
+export const escapeMarkdownText = (text: string): string =>
+  escapeInline(text)
+    .replace(/&(?=#?[\da-z]+;)/giu, "&amp;")
+    .replace(/<(?=[!/?a-z])/giu, "\\<")
+    .replace(/(^|\n)( {0,3})>/gu, "$1$2\\>");
+
+const tiptapEncoding = markdownManager as unknown as TextEncoding;
+const encodeTiptapText =
+  tiptapEncoding.encodeTextForMarkdown.bind(markdownManager);
+tiptapEncoding.encodeTextForMarkdown = (text, node, parentNode) => {
+  const encoded = encodeTiptapText(text, node, parentNode);
+  // Text in code comes back as it is, and stays so.
+  return encoded === text ? text : escapeMarkdownText(text);
+};
+
 function markdownMeaning(
   tokens: Token[] | undefined,
   nested = false
@@ -106,70 +138,94 @@ function markdownMeaning(
   if (!tokens) {
     throw new Error("Missing Markdown tokens");
   }
-  return tokens.flatMap((token): unknown[] => {
-    switch (token.type) {
-      case "space":
-      case "checkbox":
-        return [];
-      case "paragraph":
-        return [["paragraph", markdownMeaning(token.tokens, nested)]];
-      case "text":
-        return token.tokens
-          ? markdownMeaning(token.tokens, nested)
-          : [["text", decodeHtmlEntities(token.text)]];
-      case "escape":
-        return [["text", decodeHtmlEntities(token.text)]];
-      case "heading":
-        return [["heading", token.depth, markdownMeaning(token.tokens)]];
-      case "strong":
-      case "em":
-      case "del":
-        return [[token.type, markdownMeaning(token.tokens, nested)]];
-      case "blockquote":
-        return [[token.type, markdownMeaning(token.tokens, true)]];
-      case "table":
-        return [tableMeaning(token as Tokens.Table, nested)];
-      case "codespan":
-        return [["codespan", token.text]];
-      case "code":
-        return [["code", token.lang ?? "", token.text]];
-      case "br":
-      case "hr":
-        return [[token.type]];
-      case "link":
-        if (!isSafeExternalUrl(token.href)) {
-          throw new Error("Unsafe link");
+  return joinText(
+    tokens.flatMap((token): unknown[] => {
+      switch (token.type) {
+        case "space":
+        case "checkbox":
+          return [];
+        case "paragraph":
+          return [["paragraph", markdownMeaning(token.tokens, nested)]];
+        case "text":
+          return token.tokens
+            ? markdownMeaning(token.tokens, nested)
+            : [["text", decodeHtmlEntities(token.text)]];
+        case "escape":
+          return [["text", decodeHtmlEntities(token.text)]];
+        case "heading":
+          return [["heading", token.depth, markdownMeaning(token.tokens)]];
+        case "strong":
+        case "em":
+        case "del":
+          return [[token.type, markdownMeaning(token.tokens, nested)]];
+        case "blockquote":
+          return [[token.type, markdownMeaning(token.tokens, true)]];
+        case "table":
+          return [tableMeaning(token as Tokens.Table, nested)];
+        case "codespan":
+          return [["codespan", token.text]];
+        case "code":
+          return [["code", token.lang ?? "", token.text]];
+        case "br":
+        case "hr":
+          return [[token.type]];
+        case "link":
+          if (!isSafeExternalUrl(token.href)) {
+            throw new Error("Unsafe link");
+          }
+          return [
+            [
+              "link",
+              token.href,
+              token.title ?? "",
+              markdownMeaning(token.tokens),
+            ],
+          ];
+        case "list": {
+          const list = token as Tokens.List;
+          return [
+            [
+              "list",
+              list.ordered,
+              list.start,
+              list.items.map((item) => [
+                item.task,
+                item.checked ?? false,
+                markdownMeaning(item.tokens, true),
+              ]),
+            ],
+          ];
         }
-        return [
-          [
-            "link",
-            token.href,
-            token.title ?? "",
-            markdownMeaning(token.tokens),
-          ],
-        ];
-      case "list": {
-        const list = token as Tokens.List;
-        return [
-          [
-            "list",
-            list.ordered,
-            list.start,
-            list.items.map((item) => [
-              item.task,
-              item.checked ?? false,
-              markdownMeaning(item.tokens, true),
-            ]),
-          ],
-        ];
+        default:
+          throw new Error("Unsupported Markdown");
       }
-      default:
-        throw new Error("Unsupported Markdown");
+    })
+  );
+}
+
+/** Adjacent text reads as one, however it was escaped ("\\>" or "&gt;"). */
+function joinText(meaning: unknown[]): unknown[] {
+  const joined: unknown[] = [];
+  for (const item of meaning) {
+    const last = joined.at(-1);
+    if (
+      Array.isArray(item) &&
+      item[0] === "text" &&
+      Array.isArray(last) &&
+      last[0] === "text"
+    ) {
+      joined[joined.length - 1] = ["text", `${last[1]}${item[1]}`];
+    } else {
+      joined.push(item);
     }
-  });
+  }
+  return joined;
 }
 
 const hasFrontmatter = (source: string) => /^---\r?\n/u.test(source);
+
+// GFM footnotes, which the editor has no node for.
+const hasFootnotes = (source: string) => /^ {0,3}\[\^[^\]]+\]:/mu.test(source);
 
 const hasReferenceLinks = (tokens: TokensList) =>
   Object.keys(tokens.links).length > 0;
@@ -186,6 +242,7 @@ function hasUnsupportedSyntax(tokens: TokensList): boolean {
 function mustStayLiteral(source: string, tokens: TokensList): boolean {
   return (
     hasFrontmatter(source) ||
+    hasFootnotes(source) ||
     hasReferenceLinks(tokens) ||
     hasUnsupportedSyntax(tokens)
   );

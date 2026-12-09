@@ -45,6 +45,13 @@ const signInHere = () =>
   );
 const signIn = () => window.location.replace(signInPath({ renew: true }));
 
+/**
+ * How long the session check may take before the app offers Try again. The
+ * first request after a deploy wakes a cold backend and has taken over 10 s
+ * (`/v1/me` once took 10.3 s), so this is the same budget a write gets.
+ */
+const SESSION_CHECK_TIMEOUT_MS = 30_000;
+
 export function WorkosAuthBoundary({
   children,
   loading: loadingState = <AppLoading fullscreen />,
@@ -109,7 +116,10 @@ export function WorkosAuthBoundary({
       setTimedOut(false);
       return;
     }
-    const timeout = window.setTimeout(() => setTimedOut(true), 10_000);
+    const timeout = window.setTimeout(
+      () => setTimedOut(true),
+      SESSION_CHECK_TIMEOUT_MS
+    );
     return () => window.clearTimeout(timeout);
   }, [waiting]);
   useEffect(() => {

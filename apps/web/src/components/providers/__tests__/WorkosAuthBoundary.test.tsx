@@ -174,6 +174,36 @@ test("gives up on a session the backend never checks when nothing opened early",
   expect(text()).not.toContain("Vault open");
 });
 
+test("waits for a cold backend that answers the session check after 10 s", async () => {
+  transport = await createAppTransport();
+  const timers: { callback: () => void; delay: number }[] = [];
+  const setTimeoutSpy = spyOn(window, "setTimeout").mockImplementation(((
+    callback: () => void,
+    delay = 0
+  ) => {
+    timers.push({ callback, delay });
+    return timers.length;
+  }) as never);
+  try {
+    await mount(useSignedIn, { backendAnswers: false });
+  } finally {
+    setTimeoutSpy.mockRestore();
+  }
+  // 12 s pass: every timer due by then fires.
+  await act(() => {
+    for (const { callback, delay } of timers) {
+      if (delay <= 12_000) {
+        callback();
+      }
+    }
+  });
+  expect(text()).not.toContain("We couldn't check your session.");
+
+  await act(() => answerAuth?.(true));
+  await act(() => transport.reply("getMe", me(profile)));
+  expect(text()).toBe("Vault open");
+});
+
 test("bootstraps after the backend accepts the session when the server found no owner", async () => {
   transport = await createAppTransport();
   serverProfile(null);

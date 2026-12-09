@@ -24,7 +24,7 @@ describe("web core journey", { serial: true }, () => {
     const api = clientFor(apiKey);
     const marker = `e2e-${Date.now()}`;
     const rawMarkdown = `${marker} <script>alert("xss")</script>`;
-    const expectedMarkdown = `${marker} &lt;script&gt;alert("xss")&lt;/script&gt;`;
+    const expectedMarkdown = `${marker} \\<script>alert("xss")\\</script>`;
     const dialogTrap: string[] = [];
     await browser.onDialog(async (dialog) => {
       dialogTrap.push(dialog.message);
@@ -43,6 +43,7 @@ describe("web core journey", { serial: true }, () => {
       .filter({ hasText: marker })
       .first();
     await expect(savedCard).toBeVisible({ timeout: 30_000 });
+    await expect(savedCard).toContainText('<script>alert("xss")</script>');
     await expect
       .poll(
         async () =>
