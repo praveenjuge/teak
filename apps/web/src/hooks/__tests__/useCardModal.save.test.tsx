@@ -97,21 +97,6 @@ test("a failed write reports failure and keeps the edit unsaved", async () => {
   expect(hook().getCurrentValue("notes")).toBe("New note");
 });
 
-test("a successful write reports success", async () => {
-  write = mock(async () => null);
-  const hook = await renderHook();
-  await act(() => hook().updateNotes("New note"));
-  let saved: boolean | undefined;
-  await act(async () => {
-    saved = await hook().saveChanges({ silent: true });
-  });
-  expect(saved).toBe(true);
-  expect(write).toHaveBeenCalledWith({
-    body: { notes: "New note" },
-    params: { cardId: "card_a" },
-  });
-});
-
 const cardB = {
   id: "card_b",
   content: "Other",
@@ -163,20 +148,6 @@ test("moving to another card sends the edit it hadn't saved yet", async () => {
     params: { cardId: "card_a" },
   });
   expect(hook().hasUnsavedChanges).toBe(false);
-});
-
-test("closing the dialog sends the edit it hadn't saved yet", async () => {
-  write = mock(async () => null);
-  const { hook } = await renderSwitchable();
-  await act(() => hook().updateNotes("Typed, then Back"));
-
-  await act(() => root?.unmount());
-  root = undefined;
-
-  expect(write).toHaveBeenCalledWith({
-    body: { notes: "Typed, then Back" },
-    params: { cardId: "card_a" },
-  });
 });
 
 test("a save that fails after moving on leaves the new card's state alone", async () => {

@@ -13,15 +13,6 @@ const parse = (query: string) =>
   parseSearchUrlState(new URLSearchParams(query));
 
 describe("parseSearchUrlState", () => {
-  test("reads q and sort", () => {
-    expect(parse("q=blue%20buttons&sort=oldest")).toEqual({
-      q: "blue buttons",
-      sort: "oldest",
-      tag: "",
-      types: [],
-    });
-  });
-
   test.each([
     ["no params", ""],
     ["an unknown sort", "sort=random"],

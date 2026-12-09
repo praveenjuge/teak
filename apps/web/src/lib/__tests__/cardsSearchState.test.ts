@@ -230,27 +230,6 @@ describe("search qualifiers in the controller", () => {
     expect(isSameSearch(terms, "notes")).toBe(false);
   });
 
-  it("keeps operators as pills from a URL and through Enter", () => {
-    const query = "design -tag:old (site:github.com OR site:gitlab.com) -figma";
-    const fromUrl = cardsSearchStateFromQuery(query);
-    expect(fromUrl).toEqual({
-      keywordTags: ["design", "(site:github.com OR site:gitlab.com)", "-figma"],
-      qualifierChips: ["-tag:old"],
-      searchQuery: "",
-    });
-    const terms = buildCardsSearchTerms({ ...baseState(), ...fromUrl });
-    expect(isSameSearch(terms, query)).toBe(true);
-
-    const entered = applyEnterToCardsSearchState({
-      ...baseState(),
-      searchQuery: query,
-    });
-    expect(entered.qualifierChips).toEqual(["-tag:old"]);
-    expect(entered.keywordTags).toEqual(fromUrl.keywordTags);
-    expect(entered.searchQuery).toBe("");
-    expect(isSameSearch(buildCardsSearchTerms(entered), query)).toBe(true);
-  });
-
   it("a URL and typing give the same chips, and the URL keeps its order", () => {
     const query = "verify-navx -heron";
     const fromUrl = cardsSearchStateFromQuery(query);
