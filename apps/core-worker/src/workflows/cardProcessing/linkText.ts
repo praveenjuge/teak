@@ -38,11 +38,11 @@ export const readLinkImageText = async (
         }
       }
       const aiOcrText = normalizeImageOcrText(texts.join("\n\n")) ?? "";
-      await job.deps.backend.call(
-        "updateCardAI",
-        { aiOcrText, cardId: job.cardId, ocrCheckedAt: Date.now() },
-        guardOf(job)
-      );
+      await job.deps.backend.cardProcessing(guardOf(job)).updateCardAI({
+        aiOcrText,
+        cardId: job.cardId,
+        ocrCheckedAt: Date.now(),
+      });
       return { hasText: aiOcrText !== "", status: "read" };
     }
   );

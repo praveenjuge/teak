@@ -217,8 +217,8 @@ const loseResponseOnce =
     let lost = false;
     return {
       ...binding,
-      workflowCall: async (vault, called, args, guard) => {
-        const answer = await binding.workflowCall(vault, called, args, guard);
+      call: async (vault, called, args, guard) => {
+        const answer = await binding.call(vault, called, args, guard);
         if (!lost && called === name) {
           lost = true;
           throw new Error("the backend answer lost");

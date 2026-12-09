@@ -7,19 +7,17 @@ import {
 } from "@teak/shared/files/storage";
 import type { Doc, Id } from "@teak/shared/model";
 import { type AiGateReader, createAiGateReader } from "../../ai/aiGate";
+import type {
+  HeldWrite,
+  LoadedCard,
+} from "../../backend/background/processing/rpc";
 import { createDohResolver } from "../../dns";
 import {
   createContainerPinnedFetch,
   createContainerStreamingFetch,
 } from "../../media/pinnedHop";
 import type { WorkflowOriginParams } from "../../protocol";
-import {
-  type Backend,
-  createBackend,
-  MAX_BATCH_OPS,
-  op,
-  type PortArgs,
-} from "../backend";
+import { type Backend, createBackend } from "../backend";
 import type { OpCaller } from "../deps";
 import { supersededReason } from "../errors";
 import { callFilesOp } from "../filesOps";
@@ -72,34 +70,19 @@ export interface CardJob {
 
 export type CardDoc = Doc<"cards">;
 
-export interface LoadedCard {
-  card: CardDoc;
-  keyPrefix: string;
-}
+export type {
+  HeldWrite,
+  LoadedCard,
+} from "../../backend/background/processing/rpc";
 
 export const guardOf = (job: CardJob) => ({
   guard: { cardId: job.cardId, rev: job.rev },
 });
 
 export const loadCard = (job: CardJob): Promise<LoadedCard | null> =>
-  job.deps.backend.call("getCardForProcessing", {
-    cardId: job.cardId,
-  }) as Promise<LoadedCard | null>;
-
-/**
- * A write a step hands to the next step instead of making its own call: the
- * next step makes it first thing, in the batch that reads the card, so the
- * card reads it back. Kept in the step's result, so a replay still has it.
- */
-export type HeldWrite =
-  | {
-      args: PortArgs<"updateCardMetadata">;
-      kind: "link_metadata";
-    }
-  | {
-      args: PortArgs<"updateCategorization">;
-      kind: "categorization";
-    };
+  job.deps.backend
+    .cardProcessing()
+    .getCardForProcessing({ cardId: job.cardId });
 
 /** Step results stay small; a bigger write is made at once instead. */
 export const HELD_WRITE_MAX_BYTES = 12 * 1024;
@@ -107,11 +90,6 @@ export const HELD_WRITE_MAX_BYTES = 12 * 1024;
 export const fitsHeld = (write: HeldWrite) =>
   new TextEncoder().encode(JSON.stringify(write)).byteLength <=
   HELD_WRITE_MAX_BYTES;
-
-const heldOp = (write: HeldWrite) =>
-  write.kind === "link_metadata"
-    ? op("updateCardMetadata", write.args)
-    : op("updateCategorization", write.args);
 
 /**
  * The card, with `stages` marked in progress in the same call and
@@ -124,24 +102,9 @@ export const loadAndMark = async (
   held: readonly HeldWrite[] = []
 ): Promise<LoadedCard | null> => {
   try {
-    const results = await job.deps.backend.batch(
-      [
-        ...held.map(heldOp),
-        op("getCardForProcessing", {
-          cardId: job.cardId,
-        }),
-        ...(stages.length > 0
-          ? [
-              op("markStagesInProgress", {
-                cardId: job.cardId,
-                stages,
-              }),
-            ]
-          : []),
-      ],
-      guardOf(job)
-    );
-    return results[held.length] as LoadedCard | null;
+    return await job.deps.backend
+      .cardProcessing(guardOf(job))
+      .loadAndMark({ cardId: job.cardId, held, stages });
   } catch (error) {
     if (supersededReason(error) === "card_missing") {
       return null;
@@ -154,11 +117,9 @@ export const markInProgress = async (
   job: CardJob,
   stages: CardRunStage[]
 ): Promise<void> => {
-  await job.deps.backend.call(
-    "markStagesInProgress",
-    { cardId: job.cardId, stages },
-    guardOf(job)
-  );
+  await job.deps.backend
+    .cardProcessing(guardOf(job))
+    .markStagesInProgress({ cardId: job.cardId, stages });
 };
 
 export const objectKey = (
@@ -196,29 +157,10 @@ export const ensureObjectsOwnership = async (
   if (keys.length === 0) {
     return;
   }
-  const unique = [...new Set(keys)];
-  for (let start = 0; start < unique.length; start += MAX_BATCH_OPS) {
-    const chunk = unique.slice(start, start + MAX_BATCH_OPS);
-    const registered =
-      chunk.length === 1
-        ? [
-            await job.deps.backend.call(
-              "registerObject",
-              { key: chunk[0] as string, userId },
-              guardOf(job)
-            ),
-          ]
-        : await job.deps.backend.batch(
-            chunk.map((key) =>
-              op("registerObject", {
-                key,
-                userId,
-              })
-            ),
-            guardOf(job)
-          );
-    if (!registered.every(Boolean)) {
-      throw new Error("account_storage_write_denied");
-    }
+  const registered = await job.deps.backend
+    .cardProcessing(guardOf(job))
+    .registerObjects({ keys, userId });
+  if (!registered) {
+    throw new Error("account_storage_write_denied");
   }
 };

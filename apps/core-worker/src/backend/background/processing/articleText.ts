@@ -1,5 +1,5 @@
 import {
-  ARTICLE_FAILURE_REASONS,
+  type ARTICLE_FAILURE_REASONS,
   ARTICLE_IMAGE_ROLE,
   ARTICLE_MAX_IMAGES,
   ARTICLE_TEXT_ROLE,
@@ -17,14 +17,11 @@ import {
   stageFailed,
   stageInProgress,
 } from "@teak/shared/processingStatus";
-import { z } from "zod";
-import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { deleteArticleTextRow } from "../../writes/cards/cardRows";
 import { patchCard } from "../../writes/cards/cardWrites";
 import { refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent, queueObjectDeletion } from "../../writes/outbox";
-import { port } from "../ports";
 import { queueHighlightAnchoring } from "./anchors";
 import { ownerKeyPrefix } from "./linkMetadata";
 import { textRowOf, writeTextRow } from "./textContents";
@@ -191,7 +188,7 @@ export const saveArticleText = (
 };
 
 /** `recordNoArticle`: the saved copy holds no article. */
-const recordNoArticle = (
+export const recordNoArticle = (
   ctx: WriteContext,
   { cardId, wordCount }: { cardId: string; wordCount?: number }
 ): boolean => {
@@ -228,7 +225,7 @@ const recordNoArticle = (
  * `markArticleStage`: in progress, failed, or done with nothing to read (a
  * link without a saved copy). A failure never fails the card.
  */
-const markArticleStage = (
+export const markArticleStage = (
   ctx: WriteContext,
   {
     cardId,
@@ -266,7 +263,7 @@ const markArticleStage = (
 };
 
 /** `saveArticleSummary`: the AI's summary of a ready article. */
-const saveArticleSummary = (
+export const saveArticleSummary = (
   ctx: WriteContext,
   { aiSummary, cardId }: { aiSummary: string; cardId: string }
 ): boolean => {
@@ -279,45 +276,4 @@ const saveArticleSummary = (
     return true;
   }
   return patchCard(ctx, cardId, { aiSummary: summary, updatedAt: ctx.now });
-};
-
-export const ARTICLE_TEXT_PORTS = {
-  saveArticleText: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      textKey: z.string(),
-      /** The article as plain text; the row keeps its first 32 KiB. */
-      searchText: z.string(),
-      charCount: z.number(),
-      truncated: z.boolean(),
-      article: z.strictObject({
-        imageKeys: z.array(z.string()),
-        wordCount: z.number(),
-        title: z.string().optional(),
-        byline: z.string().optional(),
-        lang: z.string().optional(),
-      }),
-    }),
-    saveArticleText,
-    { guarded: true }
-  ),
-  recordNoArticle: port.mutation(
-    z.strictObject({ cardId: documentId(), wordCount: z.number().optional() }),
-    recordNoArticle,
-    { guarded: true }
-  ),
-  markArticleStage: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      reason: z.enum(ARTICLE_FAILURE_REASONS).optional(),
-      status: z.enum(["in_progress", "failed", "completed"]),
-    }),
-    markArticleStage,
-    { guarded: true }
-  ),
-  saveArticleSummary: port.mutation(
-    z.strictObject({ cardId: documentId(), aiSummary: z.string() }),
-    saveArticleSummary,
-    { guarded: true }
-  ),
 };

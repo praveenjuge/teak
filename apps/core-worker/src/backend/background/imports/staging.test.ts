@@ -20,8 +20,8 @@ import { completeRun } from "../dispatch";
 import { importUserKeyPrefix } from "./constants";
 import { queueImportWorkflow } from "./jobs";
 
-// The import Workflow's calls into the vault (`IMPORT_PORTS`,
-// src/backend/background/imports/ports.ts) and the `import` outbox kind's
+// The import Workflow's calls into the vault (`ImportVault`,
+// src/backend/background/imports/rpc.ts) and the `import` outbox kind's
 // failure.
 
 const kit = setUpImportWorld();

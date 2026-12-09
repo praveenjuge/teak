@@ -81,16 +81,14 @@ export const linkScreenshotSteps = async (
         if (!loaded || status === "completed" || status === "failed") {
           return null;
         }
-        await job.deps.backend.call(
-          "updateCardProcessing",
-          {
+        await job.deps.backend
+          .cardProcessing(guardOf(job))
+          .updateCardProcessing({
             cardId: job.cardId,
             processingStatus: {
               screenshot: stageFailed(Date.now(), "screenshot_error"),
             },
-          },
-          guardOf(job)
-        );
+          });
         return null;
       });
       return null;

@@ -10,15 +10,13 @@ import {
   IMPORT_PART_BYTES,
   importUserKeyPrefix,
 } from "../background/imports/constants";
-import { IMPORT_PORTS } from "../background/imports/ports";
-import { runPort } from "../background/ports";
 import { appAnswer, appFailure, parseAppArgs } from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
 import * as vault from "../vault/schema";
 import type { AccountContext } from "../writes/account/context";
 import type { WriteContext } from "../writes/context";
 import { runWrite } from "../writes/run";
-import { type Settled, settle } from "./fakeCore";
+import { callVault, type Settled, settle } from "./fakeCore";
 import {
   doc,
   type Scenario,
@@ -165,17 +163,9 @@ export const recordPart = async (args: unknown, now = NOW) => {
 export const background = (now = NOW) =>
   backgroundContext(kit.world.writeStores, env(), TEAK_USER, () => now);
 
-/** A Workflow's call to one of the import ports, settled. */
-export const call = (
-  name: string,
-  args: Record<string, unknown>,
-  now = NOW
-) => {
-  const bg = background(now);
-  return settle(() =>
-    runPort(IMPORT_PORTS, { background: bg, write: bg.write }, name, args)
-  );
-};
+/** The import Workflow's call to one of the vault's methods, settled. */
+export const call = (name: string, args: Record<string, unknown>, now = NOW) =>
+  settle(() => callVault(background(now), { args, name }));
 
 /** A call's value; throws its message when it was refused. */
 export const value = <T = any>(answer: Settled): T => {

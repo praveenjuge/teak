@@ -98,7 +98,7 @@ export const DISPATCH_ITEM_TYPES = [
 
 /**
  * Where a run reads and writes: the account's vault (its Teak user ID),
- * through the vault's Durable Object RPC (`UserVault.workflowCall`).
+ * through the vault's Durable Object RPC (`UserVault.cardProcessing`, `imports`, `exports`).
  */
 export interface WorkflowOriginParams {
   vault: string;

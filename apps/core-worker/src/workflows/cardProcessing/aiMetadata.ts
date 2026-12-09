@@ -1,6 +1,7 @@
 import { isVisualStyle, type VisualStyle } from "@teak/shared/constants";
 import { readVisualStylesDecision } from "@teak/shared/files/decisions";
 import { HIDDEN_TAG_KEYS } from "@teak/shared/tags";
+import type { UpdateCardAiArgs } from "../../backend/background/processing/rpc";
 import { errorMessage } from "../../errors";
 import {
   buildLinkMetadataPrompt,
@@ -12,7 +13,6 @@ import {
   TEXT_METADATA_MODEL_ID,
   validateTextMetadata,
 } from "../../protocol";
-import type { PortArgs } from "../backend";
 import { observeAiGeneration, type WorkflowTelemetry } from "../telemetry";
 import { type CardJob, guardOf } from "./context";
 
@@ -63,11 +63,11 @@ const languageOf = (value: unknown): Pick<GeneratedMetadata, "aiLanguage"> => {
   return aiLanguage ? { aiLanguage } : {};
 };
 
-type CardAiWrite = PortArgs<"updateCardAI">;
+type CardAiWrite = UpdateCardAiArgs;
 
 /** Saves AI output to the card under the run's revision. */
 export const saveCardAi = (job: CardJob, args: CardAiWrite): Promise<boolean> =>
-  job.deps.backend.call("updateCardAI", args, guardOf(job));
+  job.deps.backend.cardProcessing(guardOf(job)).updateCardAI(args);
 
 const generateWorkerMetadata = async (
   job: CardJob,

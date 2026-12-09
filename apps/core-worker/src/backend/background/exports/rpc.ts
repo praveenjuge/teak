@@ -1,18 +1,18 @@
+import { RpcTarget } from "cloudflare:workers";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, lt, or } from "drizzle-orm";
-import { z } from "zod";
-import { documentId } from "../../reads/appApi";
 import { readLiveFolders } from "../../reads/library/folders";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import { cards, exportJobs, highlights } from "../../vault/schema";
 import type { WriteContext } from "../../writes/context";
-import { port } from "../ports";
+import { registerObjectInVault } from "../processing/ownership";
+import { inVault, type VaultCall } from "../vaultCall";
 import {
   buildArtifactKey,
   completeExportJob,
-  EXPORT_FAILURE_CLASSES,
   EXPORT_STATUS,
+  type ExportFailureClass,
   failExportJob,
   readExportJob,
 } from "./jobs";
@@ -164,11 +164,6 @@ const snapshotPage = (
   };
 };
 
-const cardBatch = z.strictObject({
-  jobId: documentId(),
-  cardIds: z.array(documentId()),
-});
-
 /** `loadCardHighlights`: a card's highlights, oldest first. */
 const loadCardHighlights = (ctx: WriteContext, cardId: string) =>
   ctx.docs.decode<HighlightDoc>(
@@ -229,42 +224,61 @@ const exportHighlights = (
   return { cards: found, read };
 };
 
-const jobArgs = z.strictObject({ jobId: documentId() });
+const isCanceled = (ctx: WriteContext, jobId: string) => {
+  const job = readExportJob(ctx, jobId);
+  return Boolean(
+    !job || job.cancelRequested || job.status === EXPORT_STATUS.CANCELED
+  );
+};
 
-export const EXPORT_PORTS = {
-  markExportRunning: port.mutation(
-    z.strictObject({ jobId: documentId(), workflowId: z.string().optional() }),
-    (ctx, { jobId, workflowId }, artifactKey: string) => {
-      const job = readExportJob(ctx, jobId);
-      if (
-        !job ||
-        job.cancelRequested ||
-        job.status === EXPORT_STATUS.CANCELED
-      ) {
-        return { canceled: true };
+/** The vault's methods the export Workflow calls, for one account's run. */
+export class ExportVault extends RpcTarget {
+  readonly #call: VaultCall;
+
+  constructor(call: VaultCall) {
+    super();
+    this.#call = call;
+  }
+
+  /** Marks the job running; the artifact's key hashes the owner's ID. */
+  markExportRunning({
+    jobId,
+    workflowId,
+  }: {
+    jobId: string;
+    workflowId?: string;
+  }) {
+    return inVault(
+      this.#call,
+      (ctx, artifactKey: string) => {
+        if (isCanceled(ctx, jobId)) {
+          return { canceled: true as const };
+        }
+        ctx.docs.patch(exportJobs, jobId, {
+          status: EXPORT_STATUS.RUNNING,
+          startedAt: ctx.now,
+          updatedAt: ctx.now,
+          ...(workflowId ? { workflowId } : {}),
+        });
+        return { canceled: false as const, artifactKey };
+      },
+      {
+        prepare: (bg) =>
+          buildArtifactKey(bg.env, bg.teakUserId, jobId, bg.now()),
       }
-      ctx.docs.patch(exportJobs, jobId, {
-        status: EXPORT_STATUS.RUNNING,
-        startedAt: ctx.now,
-        updatedAt: ctx.now,
-        ...(workflowId ? { workflowId } : {}),
-      });
-      return { canceled: false, artifactKey };
-    },
-    // The key hashes the owner's ID, which needs the async digest.
-    {
-      prepare: (bg, { jobId }) =>
-        buildArtifactKey(bg.env, bg.teakUserId, jobId, bg.now()),
-    }
-  ),
+    );
+  }
 
-  recordExportProgress: port.mutation(
-    z.strictObject({
-      jobId: documentId(),
-      processedCount: z.number().optional(),
-      stage: z.enum(["snapshotting", "archiving"]).optional(),
-    }),
-    (ctx, { jobId, processedCount, stage }) => {
+  recordExportProgress({
+    jobId,
+    processedCount,
+    stage,
+  }: {
+    jobId: string;
+    processedCount?: number;
+    stage?: "snapshotting" | "archiving";
+  }) {
+    return inVault(this.#call, (ctx) => {
       if (!readExportJob(ctx, jobId)) {
         return null;
       }
@@ -274,70 +288,75 @@ export const EXPORT_PORTS = {
         ...(stage === undefined ? {} : { stage }),
       });
       return null;
-    }
-  ),
-
-  getExportSnapshotPage: port.query(
-    z.strictObject({
-      jobId: documentId(),
-      cursor: z.string().nullable(),
-      numItems: z.number(),
-    }),
-    snapshotPage
-  ),
-
-  getExportCardsByIds: port.query(cardBatch, (ctx, { cardIds, jobId }) => {
-    if (cardIds.length > MAX_EXPORT_CARDS_PER_READ) {
-      throw new Error("Too many cards in one read");
-    }
-    const job = readExportJob(ctx, jobId);
-    if (!job) {
-      return [];
-    }
-    return cardIds.flatMap((cardId) => {
-      const card = readCard(ctx, cardId);
-      return card && isActiveCard(card) ? [exportCardRow(card)] : [];
     });
-  }),
+  }
 
-  getExportHighlights: port.query(cardBatch, exportHighlights),
+  getExportSnapshotPage(args: {
+    cursor: string | null;
+    jobId: string;
+    numItems: number;
+  }) {
+    return inVault(this.#call, (ctx) => snapshotPage(ctx, args));
+  }
 
-  getExportFolderNames: port.query(jobArgs, (ctx, { jobId }) =>
-    readExportJob(ctx, jobId)
-      ? readLiveFolders(ctx).map((folder) => ({
-          id: folder._id,
-          name: folder.name,
-        }))
-      : []
-  ),
+  getExportCardsByIds({
+    cardIds,
+    jobId,
+  }: {
+    cardIds: string[];
+    jobId: string;
+  }) {
+    return inVault(this.#call, (ctx) => {
+      if (cardIds.length > MAX_EXPORT_CARDS_PER_READ) {
+        throw new Error("Too many cards in one read");
+      }
+      if (!readExportJob(ctx, jobId)) {
+        return [];
+      }
+      return cardIds.flatMap((cardId) => {
+        const card = readCard(ctx, cardId);
+        return card && isActiveCard(card) ? [exportCardRow(card)] : [];
+      });
+    });
+  }
 
-  completeExport: port.mutation(
-    z.strictObject({
-      jobId: documentId(),
-      artifactKey: z.string(),
-      artifactBytes: z.number(),
-      cardCount: z.number(),
-      filesIncluded: z.number(),
-      filesOmitted: z.number(),
-    }),
-    completeExportJob
-  ),
+  getExportHighlights(args: { cardIds: string[]; jobId: string }) {
+    return inVault(this.#call, (ctx) => exportHighlights(ctx, args));
+  }
 
-  failExport: port.mutation(
-    z.strictObject({
-      jobId: documentId(),
-      failureClass: z.enum(EXPORT_FAILURE_CLASSES),
-    }),
-    (ctx, { failureClass, jobId }) => {
+  getExportFolderNames({ jobId }: { jobId: string }) {
+    return inVault(this.#call, (ctx) =>
+      readExportJob(ctx, jobId)
+        ? readLiveFolders(ctx).map((folder) => ({
+            id: folder._id,
+            name: folder.name,
+          }))
+        : []
+    );
+  }
+
+  completeExport(args: Parameters<typeof completeExportJob>[1]) {
+    return inVault(this.#call, (ctx) => completeExportJob(ctx, args));
+  }
+
+  failExport({
+    failureClass,
+    jobId,
+  }: {
+    failureClass: ExportFailureClass;
+    jobId: string;
+  }) {
+    return inVault(this.#call, (ctx) => {
       failExportJob(ctx, jobId, failureClass);
       return null;
-    }
-  ),
+    });
+  }
 
-  isCancelRequested: port.query(jobArgs, (ctx, { jobId }) => {
-    const job = readExportJob(ctx, jobId);
-    return Boolean(
-      !job || job.cancelRequested || job.status === EXPORT_STATUS.CANCELED
-    );
-  }),
-};
+  registerObject(args: { exportJobId?: string; key: string; userId: string }) {
+    return registerObjectInVault(this.#call, args);
+  }
+
+  isCancelRequested({ jobId }: { jobId: string }) {
+    return inVault(this.#call, (ctx) => isCanceled(ctx, jobId));
+  }
+}

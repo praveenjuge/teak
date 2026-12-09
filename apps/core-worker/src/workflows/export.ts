@@ -95,7 +95,7 @@ const readArchiveCards = async (
   const cardIds = pages.flatMap((page) => page.cardIds);
   for (let start = 0; start < cardIds.length; start += CARDS_PAGE_SIZE) {
     add(
-      await backend.call("getExportCardsByIds", {
+      await backend.exports().getExportCardsByIds({
         cardIds: cardIds.slice(start, start + CARDS_PAGE_SIZE),
         jobId,
       })
@@ -120,7 +120,7 @@ const readHighlights = async (
         highlights: NonNullable<ExportableCard["highlights"]>;
       }>;
       read: number;
-    } = await backend.call("getExportHighlights", {
+    } = await backend.exports().getExportHighlights({
       cardIds: batch.map((input) => input.card._id as Id<"cards">),
       jobId,
     });
@@ -211,7 +211,7 @@ export const runExport = (
   const takeSnapshotPage = async (
     cursor: string | null
   ): Promise<Omit<SnapshotPage, "canceled">> => {
-    const page = await backend.call("getExportSnapshotPage", {
+    const page = await backend.exports().getExportSnapshotPage({
       cursor,
       jobId,
       numItems: SNAPSHOT_PAGE_SIZE,
@@ -232,7 +232,7 @@ export const runExport = (
   const fail = (failureClass: ExportFailureClass) =>
     step.do(`fail export (${failureClass})`, BACKEND_STEP, () =>
       settleBackendErrors(async () => {
-        await backend.call("failExport", {
+        await backend.exports().failExport({
           failureClass,
           jobId,
         });
@@ -249,7 +249,7 @@ export const runExport = (
 
   const ensureOwned = async (key: string) => {
     if (
-      !(await backend.call("registerObject", {
+      !(await backend.exports().registerObject({
         exportJobId: jobId,
         key,
         userId,
@@ -263,18 +263,17 @@ export const runExport = (
     artifactKey: string,
     createdAtMs: number
   ): Promise<ArchiveResult> => {
-    await backend.call("recordExportProgress", {
+    await backend.exports().recordExportProgress({
       jobId,
       stage: "archiving",
     });
-    if (await backend.call("isCancelRequested", { jobId })) {
+    if (await backend.exports().isCancelRequested({ jobId })) {
       return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
     }
     const inputs = await readArchiveCards(backend, jobId, pages);
-    const folders: Array<{ id: string; name: string }> = await backend.call(
-      "getExportFolderNames",
-      { jobId }
-    );
+    const folders: Array<{ id: string; name: string }> = await backend
+      .exports()
+      .getExportFolderNames({ jobId });
     const folderNames = new Map(
       folders.map((folder) => [folder.id, folder.name] as const)
     );
@@ -342,7 +341,7 @@ export const runExport = (
       return { failureClass: EXPORT_FAILURE_CLASS.ARCHIVE_FAILED, ok: false };
     }
     const built = outcome.data;
-    if (await backend.call("isCancelRequested", { jobId })) {
+    if (await backend.exports().isCancelRequested({ jobId })) {
       return { failureClass: EXPORT_FAILURE_CLASS.CANCELED, ok: false };
     }
     return {
@@ -370,7 +369,7 @@ export const runExport = (
   const body = async (): Promise<{ status: ExportOutcome }> => {
     const running = await step.do("mark running", BACKEND_STEP, () =>
       settleBackendErrors(() =>
-        backend.call("markExportRunning", {
+        backend.exports().markExportRunning({
           jobId,
           workflowId: instanceId,
         })
@@ -391,14 +390,14 @@ export const runExport = (
       () =>
         settleBackendErrors(async () => {
           const snapshot = await takeSnapshotPage(cursor);
-          await backend.call("recordExportProgress", {
+          await backend.exports().recordExportProgress({
             jobId,
             processedCount: totalCount + snapshot.addedCount,
             stage: "snapshotting",
           });
           const canceled =
             !snapshot.isDone &&
-            (await backend.call("isCancelRequested", {
+            (await backend.exports().isCancelRequested({
               jobId,
             }));
           return { ...snapshot, canceled };
@@ -450,7 +449,7 @@ export const runExport = (
     const { ok: _ok, ...completed } = archive;
     await step.do("complete export", BACKEND_STEP, () =>
       settleBackendErrors(async () => {
-        await backend.call("completeExport", {
+        await backend.exports().completeExport({
           ...completed,
           jobId,
         });

@@ -18,7 +18,8 @@ runtime.caches ??= { default: cacheThatNeverHits };
 
 // The Workers runtime modules Bun cannot resolve. Workflow code only needs
 // NonRetryableError's name and the WorkflowEntrypoint base class. Tests reach
-// a vault through a stub namespace, so DurableObject only has to exist.
+// a vault through a stub namespace, so DurableObject and RpcTarget only have
+// to exist.
 
 class NonRetryableError extends Error {
   constructor(message: string, name = "NonRetryableError") {
@@ -40,9 +41,12 @@ mock.module("cloudflare:workflows", () => ({ NonRetryableError }));
 // The same `ctx` and `env` fields.
 class WorkerEntrypoint<Env = unknown> extends WorkflowEntrypoint<Env> {}
 class DurableObject<Env = unknown> extends WorkflowEntrypoint<Env> {}
+// The vault hands each pipeline's methods to its run as an RpcTarget.
+class RpcTarget {}
 
 mock.module("cloudflare:workers", () => ({
   DurableObject,
+  RpcTarget,
   WorkerEntrypoint,
   WorkflowEntrypoint,
 }));

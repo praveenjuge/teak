@@ -123,7 +123,7 @@ export const runReported = async <T>(
         `report ${status}`,
         { retries: { backoff: "exponential", delay: "10 seconds", limit: 6 } },
         async () => {
-          await backend.call("completeDispatch", {
+          await backend.completeDispatch({
             instanceId: run.instanceId,
             status,
             ...(error ? { error: error.slice(0, 300) } : {}),

@@ -10,13 +10,12 @@ import type { WorkflowRpcGuard } from "../../protocol";
 import type { NewAccount } from "../auth/bootstrap";
 import { nextAlarmJobAt, runAlarmJobs } from "../background/alarm";
 import { backgroundContext } from "../background/context";
-import {
-  type PortOp,
-  type PortRunner,
-  runPort,
-  runPortBatch,
-} from "../background/ports";
-import { WORKFLOW_PORTS } from "../background/registry";
+import { completeRun } from "../background/dispatch";
+import { ExportVault } from "../background/exports/rpc";
+import { ImportVault } from "../background/imports/rpc";
+import "../background/kinds";
+import { CardProcessingVault } from "../background/processing/rpc";
+import { inVault, type VaultCall } from "../background/vaultCall";
 import { runVaultSweeps } from "../background/vaultSweeps";
 import type { PolarAccountEvent } from "../billing/polar";
 import type { SeedResult } from "../devSeed/cards";
@@ -183,54 +182,45 @@ export class UserVault extends DurableObject<Env> {
   }
 
   /**
-   * A Workflow's call to one of the vault's functions (`WORKFLOW_PORTS`),
-   * for the run of an account whose vault this is. A refusal throws a
-   * `VaultCallError` (src/backend/background/ports.ts).
+   * A card-processing run's calls into the vault of the account it runs
+   * for (src/backend/background/processing/rpc.ts); with `guard`, each one
+   * first checks the card is still on the run's revision.
    */
-  async workflowCall(
+  cardProcessing(
     teakUserId: string,
-    name: string,
-    args: unknown,
     guard?: WorkflowRpcGuard
-  ): Promise<unknown> {
-    try {
-      return await runPort(
-        WORKFLOW_PORTS,
-        this.portRunner(teakUserId),
-        name,
-        args,
-        guard
-      );
-    } finally {
-      await this.armAlarm();
-    }
+  ): CardProcessingVault {
+    return new CardProcessingVault(this.vaultCall(teakUserId, guard));
   }
 
-  /**
-   * A Workflow's queries and mutations in one vault transaction, the guard
-   * checked once before the first.
-   */
-  async workflowBatch(
-    teakUserId: string,
-    ops: PortOp[],
-    guard?: WorkflowRpcGuard
-  ): Promise<unknown[]> {
-    try {
-      return await runPortBatch(
-        WORKFLOW_PORTS,
-        this.portRunner(teakUserId),
-        ops,
-        guard
-      );
-    } finally {
-      await this.armAlarm();
-    }
+  /** An import run's calls (src/backend/background/imports/rpc.ts). */
+  imports(teakUserId: string): ImportVault {
+    return new ImportVault(this.vaultCall(teakUserId));
   }
 
-  private portRunner(teakUserId: string): PortRunner {
+  /** An export run's calls (src/backend/background/exports/rpc.ts). */
+  exports(teakUserId: string): ExportVault {
+    return new ExportVault(this.vaultCall(teakUserId));
+  }
+
+  /** A Workflow run's report of how it ended (`completeRun`). */
+  completeDispatch(
+    teakUserId: string,
+    args: Parameters<typeof completeRun>[1]
+  ): Promise<null> {
+    return inVault(this.vaultCall(teakUserId), (ctx) => {
+      completeRun(ctx, args);
+      return null;
+    });
+  }
+
+  private vaultCall(teakUserId: string, guard?: WorkflowRpcGuard): VaultCall {
     this.rememberOwner(teakUserId);
-    const bg = backgroundContext(this.writeStores(), this.env, teakUserId);
-    return { background: bg, write: bg.write };
+    return {
+      bg: backgroundContext(this.writeStores(), this.env, teakUserId),
+      ...(guard ? { guard } : {}),
+      settled: () => this.armAlarm(),
+    };
   }
 
   /**

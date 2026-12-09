@@ -10,7 +10,6 @@ import type {
   FilesCaptureScreenshotResult,
   FilesOpOutcome,
 } from "../../protocol";
-import { op } from "../backend";
 import { decodeStepError, encodeStepError } from "../errors";
 import { computedBackoff } from "../runtime";
 import {
@@ -64,11 +63,10 @@ export type ScreenshotOutcome =
   | { reason: string; status: "failed" };
 
 const recordStage = (job: CardJob, screenshot: ProcessingStageStatus) =>
-  job.deps.backend.call(
-    "updateCardProcessing",
-    { cardId: job.cardId, processingStatus: { screenshot } },
-    guardOf(job)
-  );
+  job.deps.backend.cardProcessing(guardOf(job)).updateCardProcessing({
+    cardId: job.cardId,
+    processingStatus: { screenshot },
+  });
 
 const render = async (
   job: CardJob,
@@ -100,25 +98,16 @@ const save = async (
   { height, storedBytes, width }: FilesCaptureScreenshotResult
 ): Promise<ScreenshotOutcome> => {
   // The screenshot and its stage's completion land in one write.
-  await job.deps.backend.batch(
-    [
-      op("updateCardScreenshot", {
-        cardId: job.cardId,
-        // How much the page shows: a near-blank page's JPEG is tiny, and its
-        // tile uses the text layout instead (`isLowDetailScreenshot`).
-        screenshotBytes: storedBytes,
-        screenshotHeight: height,
-        screenshotStorageKey: screenshotKey,
-        screenshotUpdatedAt: Date.now(),
-        screenshotWidth: width,
-      }),
-      op("updateCardProcessing", {
-        cardId: job.cardId,
-        processingStatus: { screenshot: stageCompleted(Date.now()) },
-      }),
-    ],
-    guardOf(job)
-  );
+  await job.deps.backend.cardProcessing(guardOf(job)).saveScreenshot({
+    cardId: job.cardId,
+    // How much the page shows: a near-blank page's JPEG is tiny, and its
+    // tile uses the text layout instead (`isLowDetailScreenshot`).
+    screenshotBytes: storedBytes,
+    screenshotHeight: height,
+    screenshotStorageKey: screenshotKey,
+    screenshotUpdatedAt: Date.now(),
+    screenshotWidth: width,
+  });
   return { status: "captured" };
 };
 
@@ -142,24 +131,10 @@ const screenshotTarget = async (
  * Marks the stage in progress and reads what the capture needs, in one
  * call: the screenshot facts and the card, for its object key.
  */
-const markAndRead = async (job: CardJob) => {
-  const [, card, loaded] = await job.deps.backend.batch(
-    [
-      op("markStagesInProgress", {
-        cardId: job.cardId,
-        stages: ["screenshot"],
-      }),
-      op("getCardForScreenshot", {
-        cardId: job.cardId,
-      }),
-      op("getCardForProcessing", {
-        cardId: job.cardId,
-      }),
-    ],
-    guardOf(job)
-  );
-  return { card, loaded: loaded as LoadedCard | null };
-};
+const markAndRead = async (job: CardJob) =>
+  await job.deps.backend
+    .cardProcessing(guardOf(job))
+    .startScreenshot({ cardId: job.cardId });
 
 const capture = async (
   job: CardJob,

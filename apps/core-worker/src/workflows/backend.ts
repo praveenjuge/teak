@@ -1,7 +1,8 @@
 import { NonRetryableError } from "cloudflare:workflows";
-import type { z } from "zod";
-import { MAX_BATCH_OPS, type PortOp } from "../backend/background/ports";
-import { WORKFLOW_PORTS } from "../backend/background/registry";
+import type { completeRun } from "../backend/background/dispatch";
+import type { ExportVault } from "../backend/background/exports/rpc";
+import type { ImportVault } from "../backend/background/imports/rpc";
+import type { CardProcessingVault } from "../backend/background/processing/rpc";
 import { errorMessage } from "../errors";
 import {
   isVaultName,
@@ -10,19 +11,12 @@ import {
   type WorkflowRpcGuard,
 } from "../protocol";
 
-// A run's calls into its account's vault: typed Durable Object RPC
-// (`UserVault.workflowCall` and `workflowBatch`) to the functions in
-// `WORKFLOW_PORTS` (src/backend/background/registry.ts), whose definitions
-// give each call its argument and result types.
+// A run's calls into its account's vault: typed Durable Object RPC on
+// `USER_VAULT`. The vault hands each pipeline an `RpcTarget` of its methods
+// (`UserVault.cardProcessing`, `imports`, `exports`), and each method is one
+// call and one vault transaction.
 
 const RPC_TIMEOUT_MS = 60_000;
-/**
- * A long action (the vector ledger sweep) must not be abandoned and retried
- * while it is still going.
- */
-const ACTION_RPC_TIMEOUT_MS = 10 * 60_000 + 30_000;
-
-export { MAX_BATCH_OPS } from "../backend/background/ports";
 
 const BACKEND_UNAVAILABLE = "workflow_rpc_unavailable";
 
@@ -30,94 +24,65 @@ const BACKEND_UNAVAILABLE = "workflow_rpc_unavailable";
 export const isBackendUnavailable = (error: unknown): boolean =>
   error instanceof Error && error.message.startsWith(BACKEND_UNAVAILABLE);
 
-type WorkflowPorts = typeof WORKFLOW_PORTS;
-type PortKind = WorkflowPorts[keyof WorkflowPorts]["kind"];
-
-/** A function's name, of one kind (any kind by default). */
-export type PortName<K extends PortKind = PortKind> = {
-  [N in keyof WorkflowPorts]: WorkflowPorts[N]["kind"] extends K ? N : never;
-}[keyof WorkflowPorts];
-
-export type PortArgs<N extends PortName> = z.input<WorkflowPorts[N]["args"]>;
-
-export type PortResult<N extends PortName> = Awaited<
-  ReturnType<WorkflowPorts[N]["run"]>
->;
-
-/** The vault refused the call; `operation` names a batch's failed op. */
+/** The vault refused the call. */
 export class BackendError extends Error {
   readonly code: string | undefined;
   readonly data: unknown;
-  /** In a batch, the op that failed: `<function>#<index>`. */
-  readonly operation: string | undefined;
-  constructor(
-    message: string,
-    code?: string,
-    data?: unknown,
-    operation?: string
-  ) {
+  constructor(message: string, code?: string, data?: unknown) {
     super(message);
     this.name = "BackendError";
     this.code = code;
     this.data = data;
-    this.operation = operation;
   }
 }
 
-/** One op of `Backend.batch`, carrying its function's result type. */
-export interface BatchOp<Result = unknown> extends PortOp {
-  /** Type only: what the op's function returns. */
-  readonly result?: Result;
-}
-
-export const op = <N extends PortName<"mutation" | "query">>(
-  name: N,
-  args: PortArgs<N>
-): BatchOp<PortResult<N>> => ({ args, name });
-
-export type BatchResults<Ops extends readonly BatchOp[]> = {
-  -readonly [Index in keyof Ops]: Ops[Index] extends BatchOp<infer Result>
-    ? Result
+/** A vault `RpcTarget`'s methods, as its stub answers them. */
+export type Remote<T> = {
+  [K in keyof T as T[K] extends (...args: never[]) => unknown
+    ? K
+    : never]: T[K] extends (...args: infer A) => infer R
+    ? (...args: A) => Promise<Awaited<R>>
     : never;
 };
 
+export type CompleteDispatchArgs = Parameters<typeof completeRun>[1];
+
 export interface Backend {
-  /**
-   * Runs the ops in order in one call and one vault transaction, checking
-   * the guard once before the first; a failed op refuses the whole batch.
-   */
-  batch: <const Ops extends readonly BatchOp[]>(
-    ops: Ops,
-    options?: { guard?: WorkflowRpcGuard }
-  ) => Promise<BatchResults<Ops>>;
-  call: <N extends PortName>(
-    name: N,
-    args: PortArgs<N>,
-    options?: { guard?: WorkflowRpcGuard }
-  ) => Promise<PortResult<N>>;
+  /** A card-processing run's calls; with `guard`, every call checks it. */
+  cardProcessing: (options?: {
+    guard?: WorkflowRpcGuard;
+  }) => Remote<CardProcessingVault>;
+  completeDispatch: (args: CompleteDispatchArgs) => Promise<null>;
+  exports: () => Remote<ExportVault>;
+  imports: () => Remote<ImportVault>;
 }
 
 /** An account's vault (src/backend/vault/userVault.ts), as a run sees it. */
 export interface VaultWorkflowCalls {
-  workflowBatch: (
+  cardProcessing: (
     vault: string,
-    ops: PortOp[],
     guard?: WorkflowRpcGuard
-  ) => Promise<unknown[]>;
-  workflowCall: (
+  ) => Remote<CardProcessingVault>;
+  completeDispatch: (
     vault: string,
-    name: string,
-    args: unknown,
-    guard?: WorkflowRpcGuard
-  ) => Promise<unknown>;
+    args: CompleteDispatchArgs
+  ) => Promise<null>;
+  exports: (vault: string) => Remote<ExportVault>;
+  imports: (vault: string) => Remote<ImportVault>;
 }
 
 export interface VaultCallsEnv {
   USER_VAULT?: { getByName: (name: string) => VaultWorkflowCalls };
 }
 
-const isActionName = (name: string) =>
-  (WORKFLOW_PORTS as Record<string, { kind: string }>)[name]?.kind === "action";
+/** Lets the vault drop the `RpcTarget` a call was made on. */
+const dispose = (target: unknown) => {
+  Promise.resolve(target)
+    .then((stub) =>
+      (stub as Partial<Disposable> | undefined)?.[Symbol.dispose]?.()
+    )
+    .catch(() => undefined);
+};
 
 /**
  * The calls for a run's vault. A run without one (started for a backend
@@ -130,9 +95,7 @@ export const createBackend = (
   const { vault } = origin;
   const send = async <T>(
     label: string,
-    timeoutMs: number,
-    request: (stub: VaultWorkflowCalls, name: string) => Promise<T>,
-    names?: readonly string[]
+    request: (stub: VaultWorkflowCalls, owner: string) => Promise<T>
   ): Promise<T> => {
     if (!isVaultName(vault)) {
       throw new NonRetryableError("workflow_rpc_no_vault");
@@ -146,46 +109,59 @@ export const createBackend = (
       return await Promise.race([
         request(vaults.getByName(vault), vault),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error("timed out")), timeoutMs);
+          timer = setTimeout(
+            () => reject(new Error("timed out")),
+            RPC_TIMEOUT_MS
+          );
         }),
       ]);
     } catch (error) {
-      throw settle(error, label, names);
+      throw settle(error, label);
     } finally {
       clearTimeout(timer);
     }
   };
 
-  const call: Backend["call"] = (name, args, options) =>
-    send(
-      name,
-      isActionName(name) ? ACTION_RPC_TIMEOUT_MS : RPC_TIMEOUT_MS,
-      (stub, owner) =>
-        stub.workflowCall(owner, name, args ?? {}, options?.guard)
-    ) as never;
+  /**
+   * Each method of a pipeline's vault target, sent as one pipelined call:
+   * the target is opened, called and dropped together.
+   */
+  const remote = <T extends object>(
+    open: (stub: VaultWorkflowCalls, owner: string) => unknown
+  ): Remote<T> =>
+    new Proxy({} as Remote<T>, {
+      get: (_target, method) =>
+        typeof method === "string"
+          ? (...args: unknown[]) =>
+              send(method, (stub, owner) => {
+                const target = open(stub, owner) as Record<
+                  string,
+                  (...params: unknown[]) => Promise<unknown>
+                >;
+                const call = target[method];
+                if (typeof call !== "function") {
+                  dispose(target);
+                  throw new NonRetryableError(`workflow_rpc_unknown:${method}`);
+                }
+                return (
+                  Reflect.apply(call, target, args) as Promise<unknown>
+                ).finally(() => dispose(target));
+              })
+          : undefined,
+    });
 
-  const batch: Backend["batch"] = async (ops, options) => {
-    // The vault refuses a longer batch.
-    if (ops.length === 0 || ops.length > MAX_BATCH_OPS) {
-      throw new NonRetryableError(
-        `workflow_rpc_batch_size:${String(ops.length)}`
-      );
-    }
-    const names = ops.map((entry) => entry.name);
-    return (await send(
-      `batch(${names.join(",")})`,
-      RPC_TIMEOUT_MS,
-      (stub, owner) =>
-        stub.workflowBatch(
-          owner,
-          ops.map(({ args, name }) => ({ args: args ?? {}, name })),
-          options?.guard
-        ),
-      names
-    )) as never;
+  return {
+    cardProcessing: (options) =>
+      remote<CardProcessingVault>((stub, owner) =>
+        stub.cardProcessing(owner, options?.guard)
+      ),
+    completeDispatch: (args) =>
+      send("completeDispatch", (stub, owner) =>
+        stub.completeDispatch(owner, args)
+      ),
+    exports: () => remote<ExportVault>((stub, owner) => stub.exports(owner)),
+    imports: () => remote<ImportVault>((stub, owner) => stub.imports(owner)),
   };
-
-  return { batch, call };
 };
 
 /**
@@ -194,34 +170,20 @@ export const createBackend = (
  * refusal is a `BackendError`, and anything else (the vault didn't answer)
  * is worth another try.
  */
-const settle = (
-  error: unknown,
-  label: string,
-  names?: readonly string[]
-): Error => {
+const settle = (error: unknown, label: string): Error => {
+  if (error instanceof NonRetryableError) {
+    return error;
+  }
   const refused =
     error instanceof Error && error.name === "VaultCallError"
-      ? (error as Error & { code?: unknown; data?: unknown; index?: unknown })
+      ? (error as Error & { code?: unknown; data?: unknown })
       : null;
   if (!refused) {
     return new Error(`${BACKEND_UNAVAILABLE}:${label}:${errorMessage(error)}`);
   }
-  const index = typeof refused.index === "number" ? refused.index : undefined;
-  const failed = index === undefined ? label : `${label}#${String(index)}`;
   const code = typeof refused.code === "string" ? refused.code : undefined;
   if (isWorkflowRpcErrorCode(code)) {
-    return new NonRetryableError(`${code}:${failed}`);
+    return new NonRetryableError(`${code}:${label}`);
   }
-  if (index === undefined || !names) {
-    return new BackendError(refused.message, code, refused.data);
-  }
-  // Named in the message too: a Workflow step rethrows only the message,
-  // and that is what the run's report carries.
-  const operation = `${names[index] ?? label}#${String(index)}`;
-  return new BackendError(
-    `${refused.message} [batch op ${operation}]`,
-    code,
-    refused.data,
-    operation
-  );
+  return new BackendError(refused.message, code, refused.data);
 };

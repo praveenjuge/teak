@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { WORKFLOW_INSTANCE_MISSING } from "@teak/shared/files/cardProcessing";
 import { sql } from "drizzle-orm";
-import { z } from "zod";
 import { filesSuccessEnvelope } from "../../protocol";
 import type { Env } from "../env";
 import { capturePostHog, fakeCoreBindings } from "../test/coreBindings";
 import { coreOps } from "../test/coreOps";
-import { type PortRequest, servePorts } from "../test/fakeCore";
 import {
   doc,
   type Scenario,
@@ -26,11 +24,11 @@ import { nextAlarmJobAt } from "./alarm";
 import { type BackgroundEnv, backgroundContext } from "./context";
 import { flushOutbox, nextDispatchAt, reconcileStaleRuns } from "./dispatch";
 import { EMBEDDING_ALARM_JOB } from "./embeddings";
-import { type Ports, port } from "./ports";
 import { dueVaultSweeps, runCrons, startVaultSweep } from "./sweeps";
+import { guarded, type inVault } from "./vaultCall";
 import { runVaultSweeps } from "./vaultSweeps";
 
-// The background frame in a test vault: the workflow ports, the outbox
+// The background frame in a test vault: a run's calls, the outbox
 // dispatcher, the embedding ledger's job and the cron sweeps, with the Core
 // Worker faked at its bindings (the ops behind `CORE`; the Workflows, queues
 // and PostHog its background calls reach, test/coreBindings.ts).
@@ -78,41 +76,36 @@ const createCard = async (args: Record<string, unknown>) => {
 
 const outbox = () => documents(world, vault.workflowDispatches);
 
-describe("workflow ports", () => {
-  const functions = {
-    read: port.query(z.strictObject({ id: z.string() }), (ctx, { id }) =>
-      ctx.docs.get(vault.cards, id)
-    ),
-    title: port.mutation(
-      z.strictObject({ id: z.string(), title: z.string() }),
-      (ctx, { id, title }) => {
-        ctx.docs.patch(vault.cards, id, { metadataTitle: title });
-        return null;
-      },
-      { guarded: true }
-    ),
-  } satisfies Ports;
-  const call = (request: PortRequest) =>
-    servePorts(functions, { background: bg(), write: bg().write }, request);
+describe("a run's calls into the vault", () => {
+  const settledCalls: string[] = [];
+  const callWith = (guard?: { cardId: string; rev: number }) => ({
+    bg: bg(),
+    ...(guard ? { guard } : {}),
+    settled: () => {
+      settledCalls.push("settled");
+      return Promise.resolve();
+    },
+  });
 
-  test("refuses unknown functions, bad arguments and a guarded write without its guard", async () => {
-    expect(await call({ args: {}, name: "nope" })).toMatchObject({
-      error: { message: "Unknown workflow function nope" },
-      ok: false,
+  test("refuses a guarded write without its guard, or on a stale revision, and settles either way", async () => {
+    const id = await createCard({ content: "Hello", type: "text" });
+    settledCalls.length = 0;
+    const title = (ctx: Parameters<Parameters<typeof inVault>[1]>[0]) => {
+      ctx.docs.patch(vault.cards, id, { metadataTitle: "New" });
+      return true;
+    };
+    await expect(guarded(callWith(), title)).rejects.toMatchObject({
+      message: "This call needs the run's guard",
+      name: "VaultCallError",
     });
-    expect(await call({ args: {}, name: "toString" })).toMatchObject({
-      ok: false,
-    });
-    expect(await call({ args: { id: 1 }, name: "read" })).toMatchObject({
-      error: { message: expect.stringContaining("ArgumentValidationError") },
-      ok: false,
-    });
+    await expect(
+      guarded(callWith({ cardId: id, rev: 99 }), title)
+    ).rejects.toMatchObject({ code: "stale_processing_revision" });
+    expect(await guarded(callWith({ cardId: id, rev: 1 }), title)).toBe(true);
+    expect(settledCalls).toHaveLength(3);
     expect(
-      await call({ args: { id: "k1", title: "New" }, name: "title" })
-    ).toMatchObject({
-      error: { message: "title needs the run's guard" },
-      ok: false,
-    });
+      documents(world, vault.cards).find((row) => row._id === id)
+    ).toMatchObject({ metadataTitle: "New" });
   });
 });
 

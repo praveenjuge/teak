@@ -3,15 +3,12 @@ import {
   mergeProcessingStages,
   stageFailed,
 } from "@teak/shared/processingStatus";
-import { z } from "zod";
 import { FILES_WAVEFORM_BARS } from "../../../protocol";
-import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
-import { port } from "../ports";
+import { colorFields } from "./aiMetadata";
 import { queueCardProcessingFailed } from "./lifecycle";
-import { filePreviewFacts, imageExif } from "./validators";
 
 // What a run learns from a card's file (`workflows/steps/renderables/
 // mutations.ts`): its size, preview facts, media facts and thumbnail.
@@ -29,7 +26,7 @@ const isWaveformBars = (values: number[], count: number) =>
   );
 
 /** `updateCardMediaFacts`: fills in the facts the file didn't have yet. */
-const updateCardMediaFacts = (
+export const updateCardMediaFacts = (
   ctx: WriteContext,
   args: {
     cardId: string;
@@ -74,7 +71,7 @@ const updateCardMediaFacts = (
 };
 
 /** `updateCardThumbnail`: the thumbnail, its scrub strip, and their facts. */
-const updateCardThumbnail = (
+export const updateCardThumbnail = (
   ctx: WriteContext,
   args: {
     cardId: string;
@@ -126,114 +123,84 @@ const updateCardThumbnail = (
   return null;
 };
 
-export const RENDERABLES_PORTS = {
-  markCardRenderablesFailed: port.mutation(
-    z.strictObject({ cardId: documentId(), error: z.string() }),
-    (ctx, { cardId, error }) => {
-      const card = cardOf(ctx, cardId);
-      if (!card) {
-        return null;
-      }
-      patchCard(ctx, cardId, {
-        processingStatus: mergeProcessingStages(card.processingStatus, {
-          renderables: stageFailed(
-            ctx.now,
-            error,
-            card.processingStatus?.renderables
-          ),
-        }),
-        updatedAt: ctx.now,
-      });
-      queueCardProcessingFailed(ctx, {
-        cardType: card.type,
-        errorClass: error,
-        stage: "renderables",
-        userId: ctx.teakUserId,
-      });
-      return null;
-    },
-    { guarded: true }
-  ),
-
-  updateCardFileMetadata: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      width: z.number(),
-      height: z.number(),
-      exif: imageExif.optional(),
+export const markCardRenderablesFailed = (
+  ctx: WriteContext,
+  { cardId, error }: { cardId: string; error: string }
+): null => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return null;
+  }
+  patchCard(ctx, cardId, {
+    processingStatus: mergeProcessingStages(card.processingStatus, {
+      renderables: stageFailed(
+        ctx.now,
+        error,
+        card.processingStatus?.renderables
+      ),
     }),
-    (ctx, { cardId, exif, height, width }) => {
-      const card = cardOf(ctx, cardId);
-      if (!card) {
-        return null;
-      }
-      patchCard(ctx, cardId, {
-        fileMetadata: {
-          ...(card.fileMetadata || {}),
-          width,
-          height,
-          ...(exif ? { exif } : {}),
-        },
-        updatedAt: ctx.now,
-      });
-      return null;
+    updatedAt: ctx.now,
+  });
+  queueCardProcessingFailed(ctx, {
+    cardType: card.type,
+    errorClass: error,
+    stage: "renderables",
+    userId: ctx.teakUserId,
+  });
+  return null;
+};
+
+/** An image's size and EXIF, and its colors when it has them, in one write. */
+export const updateCardFileMetadata = (
+  ctx: WriteContext,
+  {
+    cardId,
+    colors,
+    exif,
+    height,
+    width,
+  }: {
+    cardId: string;
+    colors?: CardDoc["colors"];
+    exif?: FileMetadata["exif"];
+    height: number;
+    width: number;
+  }
+): null => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return null;
+  }
+  patchCard(ctx, cardId, {
+    fileMetadata: {
+      ...(card.fileMetadata || {}),
+      width,
+      height,
+      ...(exif ? { exif } : {}),
     },
-    { guarded: true }
-  ),
+    ...(colors ? colorFields(colors) : {}),
+    updatedAt: ctx.now,
+  });
+  return null;
+};
 
-  updateCardMediaFacts: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      duration: z.number().optional(),
-      width: z.number().optional(),
-      height: z.number().optional(),
-      waveform: z
-        .strictObject({
-          grid: z.array(z.number()),
-          detail: z.array(z.number()),
-        })
-        .optional(),
-    }),
-    updateCardMediaFacts,
-    { guarded: true }
-  ),
-
-  updateCardFilePreview: port.mutation(
-    z.strictObject({ cardId: documentId(), preview: filePreviewFacts }),
-    (ctx, { cardId, preview }) => {
-      const card = cardOf(ctx, cardId);
-      if (!card) {
-        return null;
-      }
-      patchCard(ctx, cardId, {
-        fileMetadata: {
-          ...(card.fileMetadata || {}),
-          preview: { ...(card.fileMetadata?.preview || {}), ...preview },
-        },
-        updatedAt: ctx.now,
-      });
-      return null;
+export const updateCardFilePreview = (
+  ctx: WriteContext,
+  {
+    cardId,
+    preview,
+  }: { cardId: string; preview: NonNullable<FileMetadata["preview"]> }
+): null => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return null;
+  }
+  patchCard(ctx, cardId, {
+    fileMetadata: {
+      ...(card.fileMetadata || {}),
+      preview: { ...(card.fileMetadata?.preview || {}), ...preview },
     },
-    { guarded: true }
-  ),
-
-  updateCardThumbnail: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      thumbnailKey: z.string(),
-      originalWidth: z.number().optional(),
-      originalHeight: z.number().optional(),
-      scrubKey: z.string().optional(),
-      scrub: z
-        .strictObject({
-          frames: z.number(),
-          frameWidth: z.number(),
-          frameHeight: z.number(),
-        })
-        .optional(),
-      duration: z.number().optional(),
-    }),
-    updateCardThumbnail,
-    { guarded: true }
-  ),
+    updatedAt: ctx.now,
+  });
+  return null;
 };

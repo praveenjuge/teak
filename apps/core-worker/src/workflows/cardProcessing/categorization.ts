@@ -97,7 +97,7 @@ const MAX_ARXIV_WAIT_MS = 10_000;
  * whole deployment); false when the queue is full.
  */
 const takeArxivSlot = async (job: CardJob): Promise<boolean> => {
-  const slot = await job.deps.backend.call("takeArxivSlot", {});
+  const slot = await job.deps.backend.cardProcessing().takeArxivSlot();
   if (!slot || slot.retryAfter > MAX_ARXIV_WAIT_MS) {
     return false;
   }
@@ -215,11 +215,9 @@ export const categorizeLink = async (
     };
     const held = options.hold === true && fitsHeld(write);
     if (!held) {
-      await job.deps.backend.call(
-        "updateCategorization",
-        write.args,
-        guardOf(job)
-      );
+      await job.deps.backend
+        .cardProcessing(guardOf(job))
+        .updateCategorization(write.args);
     }
     return {
       category: metadata.category,

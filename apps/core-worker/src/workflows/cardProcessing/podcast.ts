@@ -143,9 +143,11 @@ export const findPodcastEpisode = async (
   if (!enclosure) {
     return miss("no_enclosure");
   }
-  const allowed = await job.deps.backend.call("takePodcastTranscriptSlot", {
-    userId: job.origin.vault,
-  });
+  const allowed = await job.deps.backend
+    .cardProcessing()
+    .takePodcastTranscriptSlot({
+      userId: job.origin.vault,
+    });
   if (!allowed) {
     return miss("rate_limited");
   }
@@ -178,11 +180,9 @@ export const transcribeFoundEpisode = async (
   // Registered and on the card before anything is written, so account and
   // card deletion find it while it exists.
   await ensureObjectOwnership(job, job.origin.vault, key);
-  await job.deps.backend.call(
-    "trackPodcastAudio",
-    { cardId: job.cardId, key, stored: true },
-    guardOf(job)
-  );
+  await job.deps.backend
+    .cardProcessing(guardOf(job))
+    .trackPodcastAudio({ cardId: job.cardId, key, stored: true });
   try {
     // The run's bucket goes through the deletion gate, so account deletion
     // can fence the key and abort an upload in flight.
@@ -267,7 +267,8 @@ export const transcribeFoundEpisode = async (
     // the card now, and an edit mid-transcription must not leave it listed.
     if (deleted) {
       await job.deps.backend
-        .call("trackPodcastAudio", {
+        .cardProcessing()
+        .trackPodcastAudio({
           cardId: job.cardId,
           key,
           stored: false,

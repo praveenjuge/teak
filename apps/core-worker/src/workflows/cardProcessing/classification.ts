@@ -79,11 +79,9 @@ const maybeUpdatePaletteColors = async (
   }
   const dbColors = colors.map(toDbColor);
   if (!colorsMatch(card.colors, dbColors)) {
-    await job.deps.backend.call(
-      "updateCardColors",
-      { cardId: job.cardId, colors: dbColors },
-      guardOf(job)
-    );
+    await job.deps.backend
+      .cardProcessing(guardOf(job))
+      .updateCardColors({ cardId: job.cardId, colors: dbColors });
   }
 };
 
@@ -91,11 +89,9 @@ const recordClassification = (
   job: CardJob,
   args: { confidence: number; type?: CardType }
 ) =>
-  job.deps.backend.call(
-    "recordClassification",
-    { cardId: job.cardId, ...args },
-    guardOf(job)
-  );
+  job.deps.backend
+    .cardProcessing(guardOf(job))
+    .recordClassification({ cardId: job.cardId, ...args });
 
 const completed = (
   type: CardType,

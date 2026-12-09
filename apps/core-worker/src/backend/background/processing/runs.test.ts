@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { fakeCoreBindings } from "../../test/coreBindings";
-import { servePorts } from "../../test/fakeCore";
+import { serveVault } from "../../test/fakeCore";
 import {
   doc,
   type Scenario,
@@ -13,8 +13,11 @@ import { documents, writeApp } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { type BackgroundEnv, backgroundContext } from "../context";
 import { completeRun, flushOutbox } from "../dispatch";
-import { WORKFLOW_PORTS } from "../registry";
-import { runAiBackfill } from "./backfill";
+import {
+  claimAiBackfillCards,
+  releaseAiBackfillCards,
+  runAiBackfill,
+} from "./backfill";
 
 // A card's processing run from the vault's side: what happens as it is sent
 // (a reset), when it dies or ends (failed stages, the saved copy, filing by
@@ -48,12 +51,11 @@ const mutate = async (
   args: Record<string, unknown>,
   guard?: { cardId: string; rev: number }
 ) => {
-  const context = bg();
-  const answer = await servePorts(
-    WORKFLOW_PORTS,
-    { background: context, write: context.write },
-    { args, name, ...(guard && { guard }) }
-  );
+  const answer = await serveVault(bg(), {
+    args,
+    name,
+    ...(guard && { guard }),
+  });
   if (!answer.ok) {
     throw new Error(JSON.stringify(answer.error));
   }
@@ -336,7 +338,7 @@ describe("the AI backfill", () => {
 
   test("gives up on a card after a day of attempts", async () => {
     const id = await putWaiting({ aiBackfillAttempts: 4 });
-    expect(await mutate("claimAiBackfillCards", {})).toEqual({
+    expect(await bg().write(claimAiBackfillCards)).toEqual({
       cards: [],
       exhausted: 1,
     });
@@ -348,7 +350,7 @@ describe("the AI backfill", () => {
     });
     expect(card(id)?.aiPending).toBeUndefined();
     const other = await putWaiting({ aiBackfillAttempts: 2 });
-    await mutate("releaseAiBackfillCards", { cardIds: [other] });
+    await bg().write((ctx) => releaseAiBackfillCards(ctx, [other]));
     expect(card(other)?.aiBackfillAttempts).toBe(1);
   });
 });

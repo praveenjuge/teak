@@ -1,21 +1,19 @@
 import { eq } from "drizzle-orm";
-import { z } from "zod";
 import {
   accountDeletionStates,
   accountStorageObjects,
   users,
 } from "../../global/schema";
-import { documentId } from "../../reads/appApi";
 import { newDocumentId } from "../../writes/store";
 import type { BackgroundContext } from "../context";
 import { assertKeyInNamespace } from "../core";
-import { port } from "../ports";
+import { inVault, type VaultCall } from "../vaultCall";
 
 // The stored objects an account owns (`storage/ownership.ts`): a run
 // registers each key before it uploads, so an account being deleted refuses
 // them and its deletion finds every one. Ownership lives in D1
 // (`account_storage_objects`), so it is registered before the vault's
-// transaction opens (the port's `prepare`); the transaction answers.
+// transaction opens (`prepare`); the transaction answers.
 
 /** `accountClosedOrClosing`. */
 const accountClosedOrClosing = async (
@@ -80,15 +78,19 @@ export const registerOwnedObject = async (
   return true;
 };
 
-export const OWNERSHIP_PORTS = {
-  registerObject: port.mutation(
-    z.strictObject({
-      userId: z.string(),
-      key: z.string(),
-      exportJobId: documentId().optional(),
-    }),
-    // The account may have started closing since the key was registered.
-    (ctx, _args, registered: boolean) => registered && !ctx.account.closed,
-    { prepare: registerOwnedObject }
-  ),
-};
+/**
+ * A run's registration of a key it is about to upload: false when the
+ * account is closed or closing (it may have started closing since the key
+ * was registered), so nothing may be uploaded.
+ */
+export const registerObjectInVault = (
+  call: VaultCall,
+  args: Parameters<typeof registerOwnedObject>[1]
+): Promise<boolean> =>
+  inVault(
+    call,
+    (ctx, registered: boolean) => registered && !ctx.account.closed,
+    {
+      prepare: (bg) => registerOwnedObject(bg, args),
+    }
+  );

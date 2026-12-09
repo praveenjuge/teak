@@ -66,16 +66,12 @@ export const recordMediaFacts = async (
     if (duration === null && width === null && height === null) {
       return known.duration;
     }
-    await job.deps.backend.call(
-      "updateCardMediaFacts",
-      {
-        cardId: job.cardId,
-        ...(recordedDuration !== undefined && { duration: recordedDuration }),
-        ...(width !== null && { width }),
-        ...(height !== null && { height }),
-      },
-      guardOf(job)
-    );
+    await job.deps.backend.cardProcessing(guardOf(job)).updateCardMediaFacts({
+      cardId: job.cardId,
+      ...(recordedDuration !== undefined && { duration: recordedDuration }),
+      ...(width !== null && { width }),
+      ...(height !== null && { height }),
+    });
     return recordedDuration;
   } catch (error) {
     if (error instanceof Error && error.name === "NonRetryableError") {
@@ -198,15 +194,11 @@ export const processAudioCard = async (
     known.duration ??
     (duration === null ? undefined : roundedSeconds(duration));
   if (recordFacts && (recordedDuration !== known.duration || result.peaks)) {
-    await job.deps.backend.call(
-      "updateCardMediaFacts",
-      {
-        cardId: job.cardId,
-        ...(recordedDuration !== undefined && { duration: recordedDuration }),
-        ...(result.peaks && { waveform: result.peaks }),
-      },
-      guardOf(job)
-    );
+    await job.deps.backend.cardProcessing(guardOf(job)).updateCardMediaFacts({
+      cardId: job.cardId,
+      ...(recordedDuration !== undefined && { duration: recordedDuration }),
+      ...(result.peaks && { waveform: result.peaks }),
+    });
   }
   return {
     durationSeconds: recordedDuration,
@@ -300,16 +292,12 @@ export const storeDocumentText = async (
       httpMetadata: { contentType: "text/plain; charset=utf-8" },
     });
   }
-  await job.deps.backend.call(
-    "saveDocumentText",
-    {
-      cardId: job.cardId,
-      charCount,
-      key,
-      text: searchPrefix(text),
-      truncated: isExtractedTextTruncated(text, extracted.pageCount),
-    },
-    guardOf(job)
-  );
+  await job.deps.backend.cardProcessing(guardOf(job)).saveDocumentText({
+    cardId: job.cardId,
+    charCount,
+    key,
+    text: searchPrefix(text),
+    truncated: isExtractedTextTruncated(text, extracted.pageCount),
+  });
   return { charCount, stored: true };
 };

@@ -1,4 +1,4 @@
-import { CARD_RUN_STAGES } from "@teak/shared/files/cardProcessing";
+import type { CardRunStage } from "@teak/shared/files/cardProcessing";
 import { parseFilesKeyPrefix } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
 import {
@@ -6,13 +6,9 @@ import {
   type ProcessingStatus,
   stageInProgress,
 } from "@teak/shared/processingStatus";
-import { z } from "zod";
-import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
-import { port } from "../ports";
-import { cardType, processingStatusObject } from "./validators";
 
 // A run's own reads and its stage marks (`card/processingRpc.ts`) and the
 // processing status it writes as it goes (`ai/mutations.ts`).
@@ -26,78 +22,78 @@ const cardOf = (ctx: WriteContext, cardId: string) =>
 export const keyPrefixOf = (ctx: WriteContext) =>
   parseFilesKeyPrefix(ctx.env.R2_KEY_PREFIX);
 
-export const PROCESSING_RPC_PORTS = {
-  getCardForProcessing: port.query(
-    z.strictObject({ cardId: documentId() }),
-    (ctx, { cardId }) => {
-      const card = cardOf(ctx, cardId);
-      return card ? { card, keyPrefix: keyPrefixOf(ctx) } : null;
-    }
-  ),
+export interface LoadedCard {
+  card: CardDoc;
+  keyPrefix: string;
+}
 
-  markStagesInProgress: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      stages: z.array(z.enum(CARD_RUN_STAGES)),
-    }),
-    (ctx, { cardId, stages }) => {
-      const card = cardOf(ctx, cardId);
-      if (!card) {
-        return false;
-      }
-      const current = card.processingStatus;
-      const updates: ProcessingStatus = {};
-      for (const stage of stages) {
-        updates[stage] = stageInProgress(ctx.now, current?.[stage]);
-      }
-      return patchCard(ctx, cardId, {
-        processingStatus: mergeProcessingStages(current, updates),
-      });
-    },
-    { guarded: true }
-  ),
+export const getCardForProcessing = (
+  ctx: WriteContext,
+  { cardId }: { cardId: string }
+): LoadedCard | null => {
+  const card = cardOf(ctx, cardId);
+  return card ? { card, keyPrefix: keyPrefixOf(ctx) } : null;
+};
 
-  updateCardProcessing: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      processingStatus: processingStatusObject,
-      type: cardType.optional(),
-      metadataStatus: z.enum(["pending", "completed", "failed"]).optional(),
-      metadata: z.any().optional(),
-      onlyIfInProgress: z.boolean().optional(),
-    }),
-    (ctx, args) => {
-      const { cardId, type, metadataStatus, metadata, onlyIfInProgress } = args;
-      const card = cardOf(ctx, cardId);
-      if (!card) {
-        return false;
-      }
-      const processingStatus: ProcessingStatus = onlyIfInProgress
-        ? Object.fromEntries(
-            Object.entries(args.processingStatus).filter(
-              ([stage]) =>
-                card.processingStatus?.[stage as keyof ProcessingStatus]
-                  ?.status === "in_progress"
-            )
-          )
-        : args.processingStatus;
-      if (onlyIfInProgress && Object.keys(processingStatus).length === 0) {
-        return false;
-      }
-      patchCard(ctx, cardId, {
-        ...(type ? { type: type as CardDoc["type"] } : {}),
-        processingStatus: mergeProcessingStages(
-          card.processingStatus,
-          processingStatus
-        ),
-        ...(metadataStatus ? { metadataStatus } : {}),
-        ...(metadata === undefined
-          ? {}
-          : { metadata: metadata as CardPatch["metadata"] }),
-        updatedAt: ctx.now,
-      });
-      return true;
-    },
-    { guarded: true }
-  ),
+export const markStagesInProgress = (
+  ctx: WriteContext,
+  { cardId, stages }: { cardId: string; stages: readonly CardRunStage[] }
+): boolean => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return false;
+  }
+  const current = card.processingStatus;
+  const updates: ProcessingStatus = {};
+  for (const stage of stages) {
+    updates[stage] = stageInProgress(ctx.now, current?.[stage]);
+  }
+  return patchCard(ctx, cardId, {
+    processingStatus: mergeProcessingStages(current, updates),
+  });
+};
+
+export interface UpdateCardProcessingArgs {
+  cardId: string;
+  metadata?: unknown;
+  metadataStatus?: "pending" | "completed" | "failed";
+  onlyIfInProgress?: boolean;
+  processingStatus: ProcessingStatus;
+  type?: CardDoc["type"];
+}
+
+export const updateCardProcessing = (
+  ctx: WriteContext,
+  args: UpdateCardProcessingArgs
+): boolean => {
+  const { cardId, type, metadataStatus, metadata, onlyIfInProgress } = args;
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return false;
+  }
+  const processingStatus: ProcessingStatus = onlyIfInProgress
+    ? Object.fromEntries(
+        Object.entries(args.processingStatus).filter(
+          ([stage]) =>
+            card.processingStatus?.[stage as keyof ProcessingStatus]?.status ===
+            "in_progress"
+        )
+      )
+    : args.processingStatus;
+  if (onlyIfInProgress && Object.keys(processingStatus).length === 0) {
+    return false;
+  }
+  patchCard(ctx, cardId, {
+    ...(type ? { type } : {}),
+    processingStatus: mergeProcessingStages(
+      card.processingStatus,
+      processingStatus
+    ),
+    ...(metadataStatus ? { metadataStatus } : {}),
+    ...(metadata === undefined
+      ? {}
+      : { metadata: metadata as CardPatch["metadata"] }),
+    updatedAt: ctx.now,
+  });
+  return true;
 };

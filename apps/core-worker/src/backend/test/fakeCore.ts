@@ -3,15 +3,13 @@ import {
   FilesOpError,
   type WorkflowRpcGuard,
 } from "../../protocol";
+import type { BackgroundContext } from "../background/context";
 import { backgroundContext } from "../background/context";
-import {
-  type PortOp,
-  type PortRunner,
-  type Ports,
-  runPort,
-  runPortBatch,
-} from "../background/ports";
-import { WORKFLOW_PORTS } from "../background/registry";
+import { completeRun } from "../background/dispatch";
+import { ExportVault } from "../background/exports/rpc";
+import { ImportVault } from "../background/imports/rpc";
+import { CardProcessingVault } from "../background/processing/rpc";
+import { inVault, type VaultCall } from "../background/vaultCall";
 import type { ReadEnv } from "../reads/context";
 import { fakeCoreBindings } from "./coreBindings";
 import { opOfMethod } from "./coreOps";
@@ -95,60 +93,73 @@ export const backgroundFor = (
   now: () => number = Date.now
 ) => backgroundContext(world.writeStores, core.env(), TEAK_USER, now);
 
-/** A Workflow's call to one of the vault's functions; throws when refused. */
+/** A Workflow's call to one of the vault's methods; throws when refused. */
 export const portCall = async <T = any>(
   world: Scenario,
   core: FakeCore,
   name: string,
   args: Record<string, unknown>
-): Promise<T> => {
-  const bg = backgroundFor(world, core);
-  return (await runPort(
-    WORKFLOW_PORTS,
-    { background: bg, write: bg.write },
-    name,
-    args
-  )) as T;
+): Promise<T> =>
+  (await callVault(backgroundFor(world, core), { args, name })) as T;
+
+/** A Workflow's call in a test: a method of a pipeline's vault target. */
+export interface VaultRequest {
+  args: unknown;
+  guard?: WorkflowRpcGuard;
+  name: string;
+}
+
+/**
+ * Runs a request as `UserVault` runs a run's call: the method of the first
+ * pipeline target that has it (`completeDispatch` on the vault itself).
+ */
+export const callVault = (
+  bg: BackgroundContext,
+  { args, guard, name }: VaultRequest
+): Promise<unknown> => {
+  const call: VaultCall = {
+    bg,
+    ...(guard ? { guard } : {}),
+    settled: () => Promise.resolve(),
+  };
+  if (name === "completeDispatch") {
+    return inVault(call, (ctx) => {
+      completeRun(ctx, args as Parameters<typeof completeRun>[1]);
+      return null;
+    });
+  }
+  for (const target of [
+    new CardProcessingVault(call),
+    new ExportVault(call),
+    new ImportVault(call),
+  ]) {
+    const method = (target as unknown as Record<string, unknown>)[name];
+    if (typeof method === "function" && name !== "constructor") {
+      return Reflect.apply(method, target, [args]) as Promise<unknown>;
+    }
+  }
+  return Promise.reject(new Error(`No vault method ${name}`));
 };
 
-/** A refusal's code, index and message, as a test reads them. */
+/** A refusal's code and message, as a test reads them. */
 export type Settled =
   | { ok: true; value: any }
-  | { error: { code?: string; index?: number; message: string }; ok: false };
+  | { error: { code?: string; message: string }; ok: false };
 
 export const settle = async (run: () => Promise<unknown>): Promise<Settled> => {
   try {
     return { ok: true, value: await run() };
   } catch (error) {
-    const { code, index, message } = error as {
-      code?: string;
-      index?: number;
-      message: string;
-    };
+    const { code, message } = error as { code?: string; message: string };
     return {
-      error: {
-        ...(code === undefined ? {} : { code }),
-        ...(index === undefined ? {} : { index }),
-        message,
-      },
+      error: { ...(code === undefined ? {} : { code }), message },
       ok: false,
     };
   }
 };
 
-/** A workflow request in a test: one call, or a batch. */
-export type PortRequest =
-  | { args: unknown; guard?: WorkflowRpcGuard; name: string }
-  | { guard?: WorkflowRpcGuard; ops: PortOp[] };
-
-/** Runs a request against `ports`, settled as `Settled`. */
-export const servePorts = (
-  ports: Ports,
-  runner: PortRunner,
-  request: PortRequest
-): Promise<Settled> =>
-  settle(() =>
-    "ops" in request
-      ? runPortBatch(ports, runner, request.ops, request.guard)
-      : runPort(ports, runner, request.name, request.args, request.guard)
-  );
+/** Runs a request against the vault, settled as `Settled`. */
+export const serveVault = (
+  bg: BackgroundContext,
+  request: VaultRequest
+): Promise<Settled> => settle(() => callVault(bg, request));

@@ -348,11 +348,12 @@ const processCard = async (
         error: errorMessage(error),
       });
       await step.do("mark renderables failed", BACKEND_STEP, async () => {
-        await job.deps.backend.call(
-          "markCardRenderablesFailed",
-          { cardId: job.cardId, error: "thumbnail_generation_failed" },
-          guardOf(job)
-        );
+        await job.deps.backend
+          .cardProcessing(guardOf(job))
+          .markCardRenderablesFailed({
+            cardId: job.cardId,
+            error: "thumbnail_generation_failed",
+          });
         return null;
       });
       return { mode: "completed", success: false, thumbnailGenerated: false };

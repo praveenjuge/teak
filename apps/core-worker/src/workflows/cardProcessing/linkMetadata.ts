@@ -18,7 +18,7 @@ import {
   guessImageContentType,
   isRemoteAssetPageUrl,
 } from "../../protocol";
-import { isBackendUnavailable, op } from "../backend";
+import { isBackendUnavailable } from "../backend";
 import { decodeStepError, encodeStepError } from "../errors";
 import {
   type CardJob,
@@ -80,20 +80,16 @@ export const saveFailedLinkPreview = async (
   job: CardJob,
   failure: LinkMetadataRetryableError
 ): Promise<void> => {
-  await job.deps.backend.call(
-    "updateCardMetadata",
-    {
-      cardId: job.cardId,
-      linkPreview: buildErrorPreview(failure.normalizedUrl ?? "", {
-        type: failure.type || "error",
-        message: failure.message,
-        ...(failure.details ? { details: failure.details } : {}),
-      }),
-      ...(job.refresh ? { refresh: true } : {}),
-      status: "failed",
-    },
-    guardOf(job)
-  );
+  await job.deps.backend.cardProcessing(guardOf(job)).updateCardMetadata({
+    cardId: job.cardId,
+    linkPreview: buildErrorPreview(failure.normalizedUrl ?? "", {
+      type: failure.type || "error",
+      message: failure.message,
+      ...(failure.details ? { details: failure.details } : {}),
+    }),
+    ...(job.refresh ? { refresh: true } : {}),
+    status: "failed",
+  });
 };
 
 export interface LinkMetadataResult {
@@ -268,11 +264,11 @@ export const retryLinkPreviewImage = async (
   if (!stored) {
     return { status: "skipped" };
   }
-  await job.deps.backend.call(
-    "updateCardPreviewImage",
-    { cardId: job.cardId, imageUrl: preview.imageUrl, ...stored },
-    guardOf(job)
-  );
+  await job.deps.backend.cardProcessing(guardOf(job)).updateCardPreviewImage({
+    cardId: job.cardId,
+    imageUrl: preview.imageUrl,
+    ...stored,
+  });
   return { status: "stored" };
 };
 
@@ -428,14 +424,9 @@ const isLinkFetchPaused = (env: { LINK_FETCH_PAUSED?: string }): boolean =>
 
 /** What the link fetch reads before it starts, in one call and snapshot. */
 export const readLinkFetch = async (job: CardJob) => {
-  const [loaded, card] = await job.deps.backend.batch([
-    op("getCardForProcessing", {
-      cardId: job.cardId,
-    }),
-    op("getCardForLinkFetch", {
-      cardId: job.cardId,
-    }),
-  ]);
+  const { card, loaded } = await job.deps.backend
+    .cardProcessing()
+    .getCardForLinkFetch({ cardId: job.cardId });
   return {
     card,
     loaded: loaded as LoadedCard | null,
@@ -529,7 +520,7 @@ const fetchAndSave = async (
       hold.push(write);
       return;
     }
-    await backend.call("updateCardMetadata", write.args, guardOf(job));
+    await backend.cardProcessing(guardOf(job)).updateCardMetadata(write.args);
   };
   const fail = async (
     url: string,

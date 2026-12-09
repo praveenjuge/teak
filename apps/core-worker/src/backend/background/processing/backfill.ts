@@ -1,15 +1,12 @@
 import type { Doc } from "@teak/shared/model";
 import { stageFailed } from "@teak/shared/processingStatus";
 import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
-import { z } from "zod";
 import { queueAiBackfill } from "../../../coreBackground";
-import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import { cardNeedsAiMetadata } from "../../writes/cards/derived";
 import type { WriteContext } from "../../writes/context";
 import type { BackgroundContext } from "../context";
-import { port } from "../ports";
 
 // The AI backfill (`ai/backfill.ts`, `ai/queries.ts`): cards whose AI output
 // never came are claimed a batch at a time, each attempt counted, and handed
@@ -183,12 +180,4 @@ export const runAiBackfill = async (bg: BackgroundContext): Promise<number> => {
     throw error;
   }
   return claimed.length;
-};
-
-export const BACKFILL_PORTS = {
-  claimAiBackfillCards: port.mutation(z.strictObject({}), claimAiBackfillCards),
-  releaseAiBackfillCards: port.mutation(
-    z.strictObject({ cardIds: z.array(documentId()) }),
-    (ctx, { cardIds }) => releaseAiBackfillCards(ctx, cardIds)
-  ),
 };

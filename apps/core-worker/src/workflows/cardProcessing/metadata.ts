@@ -461,17 +461,13 @@ const completeWithoutAi = async (
   job: CardJob,
   read: Pick<Generated, "aiOcrText" | "ocrChecked"> = {}
 ): Promise<MetadataResult> => {
-  await job.deps.backend.call(
-    "updateCardAI",
-    {
-      aiTags: [],
-      cardId: job.cardId,
-      processingStatus: { metadata: stageCompleted(Date.now(), 0) },
-      ...(read.aiOcrText ? { aiOcrText: read.aiOcrText } : {}),
-      ...(read.ocrChecked ? { ocrCheckedAt: Date.now() } : {}),
-    },
-    guardOf(job)
-  );
+  await job.deps.backend.cardProcessing(guardOf(job)).updateCardAI({
+    aiTags: [],
+    cardId: job.cardId,
+    processingStatus: { metadata: stageCompleted(Date.now(), 0) },
+    ...(read.aiOcrText ? { aiOcrText: read.aiOcrText } : {}),
+    ...(read.ocrChecked ? { ocrCheckedAt: Date.now() } : {}),
+  });
   return nothing("skipped");
 };
 
@@ -480,15 +476,11 @@ const deferToBackfill = async (
   options: MetadataOptions
 ): Promise<MetadataResult> => {
   if (options.restorePendingOnDefer) {
-    await job.deps.backend.call(
-      "updateCardProcessing",
-      {
-        cardId: job.cardId,
-        onlyIfInProgress: true,
-        processingStatus: { metadata: stagePending() },
-      },
-      guardOf(job)
-    );
+    await job.deps.backend.cardProcessing(guardOf(job)).updateCardProcessing({
+      cardId: job.cardId,
+      onlyIfInProgress: true,
+      processingStatus: { metadata: stagePending() },
+    });
   }
   return nothing("deferred");
 };

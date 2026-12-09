@@ -47,11 +47,11 @@ const markStage = (
   status: "completed" | "failed" | "in_progress",
   reason?: ArticleFailureReason
 ) =>
-  job.deps.backend.call(
-    "markArticleStage",
-    { cardId: job.cardId, status, ...(reason ? { reason } : {}) },
-    guardOf(job)
-  );
+  job.deps.backend.cardProcessing(guardOf(job)).markArticleStage({
+    cardId: job.cardId,
+    status,
+    ...(reason ? { reason } : {}),
+  });
 
 export const markArticleFailed = async (job: CardJob): Promise<null> => {
   const loaded = await loadCard(job);
@@ -104,11 +104,9 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
     return { reason: "archive_missing", status: "failed" };
   }
   if (result.kind === "none") {
-    await job.deps.backend.call(
-      "recordNoArticle",
-      { cardId: job.cardId, wordCount: result.wordCount },
-      guardOf(job)
-    );
+    await job.deps.backend
+      .cardProcessing(guardOf(job))
+      .recordNoArticle({ cardId: job.cardId, wordCount: result.wordCount });
     return { status: "none", wordCount: result.wordCount };
   }
 
@@ -159,24 +157,20 @@ export const extractArticle = async (job: CardJob): Promise<ArticleOutcome> => {
     });
   }
   const plainText = articlePlainText(result.markdown);
-  await job.deps.backend.call(
-    "saveArticleText",
-    {
-      article: {
-        imageKeys: images.map((image) => image.key),
-        wordCount: result.wordCount,
-        ...(result.title ? { title: result.title } : {}),
-        ...(result.byline ? { byline: result.byline } : {}),
-        ...(result.lang ? { lang: result.lang } : {}),
-      },
-      cardId: job.cardId,
-      charCount: Array.from(plainText).length,
-      searchText: searchPrefix(plainText),
-      textKey,
-      truncated: result.truncated,
+  await job.deps.backend.cardProcessing(guardOf(job)).saveArticleText({
+    article: {
+      imageKeys: images.map((image) => image.key),
+      wordCount: result.wordCount,
+      ...(result.title ? { title: result.title } : {}),
+      ...(result.byline ? { byline: result.byline } : {}),
+      ...(result.lang ? { lang: result.lang } : {}),
     },
-    guardOf(job)
-  );
+    cardId: job.cardId,
+    charCount: Array.from(plainText).length,
+    searchText: searchPrefix(plainText),
+    textKey,
+    truncated: result.truncated,
+  });
   return { status: "extracted", wordCount: result.wordCount };
 };
 
@@ -235,11 +229,10 @@ export const summarizeArticle = async (
       if (!generated.aiSummary.trim()) {
         return { reason: "empty", status: "skipped" };
       }
-      await job.deps.backend.call(
-        "saveArticleSummary",
-        { aiSummary: generated.aiSummary, cardId: job.cardId },
-        guardOf(job)
-      );
+      await job.deps.backend.cardProcessing(guardOf(job)).saveArticleSummary({
+        aiSummary: generated.aiSummary,
+        cardId: job.cardId,
+      });
       return { status: "summarized" };
     }
   );

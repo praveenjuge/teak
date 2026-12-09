@@ -2,7 +2,7 @@ import { resolveSizeBucket } from "@teak/shared/analytics";
 import { cardTypeStages } from "@teak/shared/files/cardProcessing";
 import type { Doc } from "@teak/shared/model";
 import {
-  PAGE_ARCHIVE_FAILURE_REASONS,
+  type PAGE_ARCHIVE_FAILURE_REASONS,
   pageArchiveFailureFor,
   pageArchiveSkipReason,
 } from "@teak/shared/pageArchive";
@@ -14,8 +14,6 @@ import {
   stagePending,
 } from "@teak/shared/processingStatus";
 import { normalizeQuoteContent } from "@teak/shared/quoteFormatting";
-import { z } from "zod";
-import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import { refuse, type WriteContext } from "../../writes/context";
@@ -25,9 +23,7 @@ import {
   queueObjectDeletion,
 } from "../../writes/outbox";
 import { spendLimit } from "../../writes/rateLimits";
-import { port } from "../ports";
 import { assertArchivedRawReference, ownerKeyPrefix } from "./linkMetadata";
-import { pageArchive } from "./validators";
 
 // The writes of a run's steps (`workflows/steps/*`): a link's saved copy,
 // its category, a podcast's audio, the card's type, and the slots that keep
@@ -59,7 +55,7 @@ const durationBucket = (ms: number): string => {
  * began keeps its copy, and the new one is deleted. A snapshot sent after
  * this run read the card stays, and gets a run of its own.
  */
-const recordPageArchive = (
+export const recordPageArchive = (
   ctx: WriteContext,
   {
     archive,
@@ -67,7 +63,7 @@ const recordPageArchive = (
     durationMs,
     snapshotKey,
   }: {
-    archive: z.infer<typeof pageArchive>;
+    archive: NonNullable<CardDoc["pageArchive"]>;
     cardId: string;
     durationMs?: number;
     snapshotKey?: string;
@@ -135,7 +131,7 @@ const recordPageArchive = (
  * card. An `http_error`'s status says whether the page is gone or the site
  * refused Teak.
  */
-const markPageArchiveStage = (
+export const markPageArchiveStage = (
   ctx: WriteContext,
   {
     cardId,
@@ -176,7 +172,7 @@ const markPageArchiveStage = (
 };
 
 /** `updateCategorization`: a link's category and the preview image it found. */
-const updateCategorization = (
+export const updateCategorization = (
   ctx: WriteContext,
   {
     cardId,
@@ -231,7 +227,7 @@ const updateCategorization = (
  * `trackPodcastAudio`: records (or, once it is deleted, forgets) the episode
  * audio stored for a card's transcription among the card's own objects.
  */
-const trackPodcastAudio = (
+export const trackPodcastAudio = (
   ctx: WriteContext,
   { cardId, key, stored }: { cardId: string; key: string; stored: boolean }
 ): boolean => {
@@ -254,7 +250,7 @@ const trackPodcastAudio = (
 };
 
 /** `recordClassification`: the card's type, and the stages that type runs. */
-const recordClassification = (
+export const recordClassification = (
   ctx: WriteContext,
   {
     cardId,
@@ -306,72 +302,14 @@ const recordClassification = (
   return null;
 };
 
-export const STEPS_PORTS = {
-  recordPageArchive: port.mutation(
-    z.strictObject({
-      archive: pageArchive,
-      cardId: documentId(),
-      durationMs: z.number().optional(),
-      snapshotKey: z.string().optional(),
-    }),
-    recordPageArchive,
-    { guarded: true }
-  ),
-  markPageArchiveStage: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      httpStatus: z.number().optional(),
-      reason: z.enum(PAGE_ARCHIVE_FAILURE_REASONS).optional(),
-      source: z.enum(["server", "extension"]).optional(),
-      status: z.enum(["in_progress", "failed"]),
-    }),
-    markPageArchiveStage,
-    { guarded: true }
-  ),
-  updateCategorization: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      metadata: z.any(),
-      previewImage: z
-        .strictObject({
-          imageHeight: z.number(),
-          imageStorageKey: z.string(),
-          imageUpdatedAt: z.number(),
-          imageWidth: z.number(),
-        })
-        .optional(),
-    }),
-    updateCategorization,
-    { guarded: true }
-  ),
-  // arXiv allows one API request every 3 seconds.
-  takeArxivSlot: port.mutation(z.strictObject({}), (ctx) => {
-    const status = spendLimit(ctx, "arxivApi", { reserve: true });
-    return status.ok ? { retryAfter: status.retryAfter ?? 0 } : null;
-  }),
-  // One of the owner's podcast transcriptions this hour; false past the limit.
-  takePodcastTranscriptSlot: port.mutation(
-    z.strictObject({ userId: z.string() }),
-    (ctx, { userId }) =>
-      spendLimit(ctx, "podcastTranscription", { key: userId }).ok
-  ),
-  trackPodcastAudio: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      key: z.string(),
-      stored: z.boolean(),
-    }),
-    trackPodcastAudio,
-    // Forgetting a deleted file is right whichever run owns the card.
-    { guarded: ({ stored }) => stored !== false }
-  ),
-  recordClassification: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      type: z.string().optional(),
-      confidence: z.number(),
-    }),
-    recordClassification,
-    { guarded: true }
-  ),
+/** arXiv allows one API request every 3 seconds. */
+export const takeArxivSlot = (ctx: WriteContext) => {
+  const status = spendLimit(ctx, "arxivApi", { reserve: true });
+  return status.ok ? { retryAfter: status.retryAfter ?? 0 } : null;
 };
+
+/** One of the owner's podcast transcriptions this hour; false past the limit. */
+export const takePodcastTranscriptSlot = (
+  ctx: WriteContext,
+  { userId }: { userId: string }
+): boolean => spendLimit(ctx, "podcastTranscription", { key: userId }).ok;

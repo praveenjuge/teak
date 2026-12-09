@@ -218,12 +218,12 @@ describe("link metadata", () => {
       {
         wrapVault: (binding) => ({
           ...binding,
-          workflowCall: async (vault, name, args, guard) => {
+          call: async (vault, name, args, guard) => {
             if (name === "updateCardMetadata" && refusals > 0) {
               refusals -= 1;
               throw new Error("the backend unavailable");
             }
-            return await binding.workflowCall(vault, name, args, guard);
+            return await binding.call(vault, name, args, guard);
           },
         }),
       }

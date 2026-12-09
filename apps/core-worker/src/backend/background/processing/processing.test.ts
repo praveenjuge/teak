@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import * as globalSchema from "../../global/schema";
 import { fakeCoreBindings } from "../../test/coreBindings";
 import { bucketServing } from "../../test/coreOps";
-import { type PortRequest, servePorts } from "../../test/fakeCore";
+import { serveVault, type VaultRequest } from "../../test/fakeCore";
 import {
   doc,
   type Scenario,
@@ -19,10 +19,9 @@ import { documents } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
 import { type BackgroundEnv, backgroundContext } from "../context";
 import { flushOutbox } from "../dispatch";
-import { WORKFLOW_PORTS } from "../registry";
 
-// Card processing's vault functions in a test vault, called as a run calls
-// them: by name, with the run's guard, alone or in a batch.
+// Card processing's vault methods in a test vault, called as a run calls
+// them: on the vault's target, with the run's guard.
 
 let world: Scenario;
 let now: number;
@@ -43,14 +42,8 @@ const bg = (env: Partial<BackgroundEnv> = {}) =>
     () => now
   );
 
-const rpc = (request: PortRequest, env: Partial<BackgroundEnv> = {}) => {
-  const context = bg(env);
-  return servePorts(
-    WORKFLOW_PORTS,
-    { background: context, write: context.write },
-    request
-  );
-};
+const rpc = (request: VaultRequest, env: Partial<BackgroundEnv> = {}) =>
+  serveVault(bg(env), request);
 
 interface Guard {
   cardId: string;
@@ -104,7 +97,7 @@ describe("card processing's vault functions", () => {
     const name = "markStagesInProgress";
     expect(await call(name, stages)).toMatchObject({
       ok: false,
-      error: { message: `${name} needs the run's guard` },
+      error: { message: "This call needs the run's guard" },
     });
     expect(await call(name, stages, { cardId: id, rev: 0 })).toMatchObject({
       ok: false,
@@ -129,27 +122,18 @@ describe("card processing's vault functions", () => {
     });
   });
 
-  test("runs a batch in one transaction, and applies none of one that fails", async () => {
+  test("marks the saved copy's stage and registers its key in one transaction, or neither", async () => {
     const id = await putCard();
     const guard = { cardId: id, rev: 1 };
     const archiveKey = `${PREFIX}/${id}/page-archive/r1-archive.html`;
-    const batch = (key: string) =>
-      rpc({
-        guard,
-        ops: [
-          {
-            args: { cardId: id, status: "in_progress" },
-            name: "markPageArchiveStage",
-          },
-          { args: { key, userId: TEAK_USER }, name: "registerObject" },
-        ],
-      });
-    expect(await batch("elsewhere/archive.html")).toMatchObject({
+    const start = (key: string) =>
+      call("startPageArchive", { cardId: id, key, userId: TEAK_USER }, guard);
+    expect(await start("elsewhere/archive.html")).toMatchObject({
       ok: false,
-      error: { index: 1, message: "invalid_storage_key_namespace" },
+      error: { message: "invalid_storage_key_namespace" },
     });
     expect(card(id)?.processingStatus).toBeUndefined();
-    expect(await batch(archiveKey)).toEqual({ ok: true, value: [true, true] });
+    expect(await start(archiveKey)).toEqual({ ok: true, value: true });
     expect(card(id)?.processingStatus.archive.status).toBe("in_progress");
     const owned = await world.stores.global
       .select()
@@ -158,14 +142,51 @@ describe("card processing's vault functions", () => {
     expect(owned).toMatchObject([{ userId: TEAK_USER, key: archiveKey }]);
   });
 
+  test("refuses a whole call when one of its writes fails", async () => {
+    const id = await putCard({ processingStatus: {} });
+    const guard = { cardId: id, rev: 1 };
+    expect(
+      await call(
+        "loadAndMark",
+        {
+          cardId: id,
+          held: [
+            {
+              kind: "link_metadata",
+              args: { cardId: id, status: "completed" },
+            },
+          ],
+          stages: ["metadata"],
+        },
+        guard
+      )
+    ).toMatchObject({ ok: true });
+    expect(card(id)?.processingStatus.metadata.status).toBe("in_progress");
+    const before = card(id);
+    expect(
+      await call(
+        "registerObjects",
+        {
+          keys: [`${PREFIX}/${id}/a.webp`, "elsewhere/b.webp"],
+          userId: TEAK_USER,
+        },
+        guard
+      )
+    ).toMatchObject({
+      ok: false,
+      error: { message: "invalid_storage_key_namespace" },
+    });
+    expect(card(id)).toEqual(before);
+  });
+
   test("registers no object for an account being deleted", async () => {
     await world.put("accountDeletionStates", [
       doc("accountDeletionStates", { userId: TEAK_USER, startedAt: 1 }),
     ]);
     const key = `${PREFIX}/k1/thumbnail/a.webp`;
     expect(
-      await mutate("registerObject", {
-        key,
+      await mutate("registerObjects", {
+        keys: [key],
         userId: TEAK_USER,
       })
     ).toBe(false);

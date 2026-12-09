@@ -1,19 +1,48 @@
-import {
-  type MutationPort,
-  type PortOp,
-  VaultCallError,
-} from "../backend/background/ports";
-import { WORKFLOW_PORTS } from "../backend/background/registry";
+import { VaultCallError } from "../backend/background/vaultCall";
 import { errorMessage } from "../errors";
 import type { WorkflowRpcGuard } from "../protocol";
 import type { VaultWorkflowCalls } from "../workflows/backend";
 
-/** What a vault's workflow calls do, faked. */
-export type VaultBinding = VaultWorkflowCalls;
+/**
+ * A vault's calls, faked as one funnel: each method of a pipeline's vault
+ * target (`cardProcessing`, `imports`, `exports`) and `completeDispatch`
+ * arrive by name. `fakeVaults` turns it into a `USER_VAULT`.
+ */
+export interface VaultBinding {
+  call: (
+    vault: string,
+    name: string,
+    args: unknown,
+    guard?: WorkflowRpcGuard
+  ) => Promise<unknown>;
+}
 
-/** A fake `USER_VAULT` whose every vault answers workflow calls. */
+/** Every method by name, as the real target's stub answers it. */
+const target = (
+  binding: VaultBinding,
+  vault: string,
+  guard?: WorkflowRpcGuard
+): never =>
+  new Proxy(
+    {},
+    {
+      // Not a thenable: the caller awaits the target to drop it.
+      get: (_target, name) =>
+        typeof name === "string" && name !== "then"
+          ? (args: unknown) => binding.call(vault, name, args ?? {}, guard)
+          : undefined,
+    }
+  ) as never;
+
+/** A fake `USER_VAULT` whose every vault answers through `binding`. */
 export const fakeVaults = (binding: VaultBinding) => ({
-  getByName: () => binding,
+  getByName: (): VaultWorkflowCalls => ({
+    cardProcessing: (vault, guard) => target(binding, vault, guard),
+    completeDispatch: (vault, args) =>
+      binding.call(vault, "completeDispatch", args) as Promise<null>,
+    exports: (vault) => target(binding, vault),
+    imports: (vault) => target(binding, vault),
+  }),
 });
 
 export const TEST_VAULT = "teak_test_user";
@@ -24,12 +53,26 @@ export const fakeVaultEnv = {
   FILES_SIGNING_SECRET: TEST_SIGNING_SECRET,
 };
 
+/** The calls that only read; every other call writes. */
+const READS = new Set([
+  "getCardForLinkFetch",
+  "getCardForProcessing",
+  "getCardForScreenshot",
+  "getExportCardsByIds",
+  "getExportFolderNames",
+  "getExportHighlights",
+  "getExportSnapshotPage",
+  "getFailureReportRows",
+  "getImportJob",
+  "isCancelRequested",
+]);
+
 export interface FakeCall {
   args: Record<string, unknown>;
-  /** The batch the call ran in, counted from 1. */
-  batch?: number;
   guard?: WorkflowRpcGuard;
-  kind: string;
+  /** The call the op ran in, when one call made several (`loadAndMark`). */
+  in?: string;
+  kind: "mutation" | "query";
   name: string;
 }
 
@@ -48,51 +91,97 @@ export class FakeVaultError extends Error {
 }
 
 /** What the vault throws for a refusal, as it crosses RPC. */
-const refusal = (error: unknown, index?: number) =>
+const refusal = (error: unknown) =>
   error instanceof VaultCallError
     ? error
-    : new VaultCallError(errorMessage(error), {
-        ...(error instanceof FakeVaultError && error.code
+    : new VaultCallError(
+        errorMessage(error),
+        error instanceof FakeVaultError && error.code
           ? { code: error.code }
-          : {}),
-        index,
-      });
+          : {}
+      );
 
-const ports = WORKFLOW_PORTS as Record<
+type Run = (name: string, args: Record<string, any>) => Promise<any>;
+
+/**
+ * The card-processing calls that make several writes in one transaction,
+ * as the real target runs them (src/backend/background/processing/rpc.ts),
+ * each part answered by its own handler. A test may still set a handler
+ * for the whole call.
+ */
+const COMBINED: Record<
   string,
-  { guarded?: MutationPort["guarded"]; kind: string }
->;
-
-/** The real ports' refusals that come before any handler runs. */
-const refused = (
-  name: string,
-  guard: WorkflowRpcGuard | undefined,
-  args: unknown
-) => {
-  const fn = ports[name];
-  if (!fn) {
-    return new VaultCallError(`Unknown workflow function ${name}`, {});
-  }
-  const guarded =
-    typeof fn.guarded === "function" ? fn.guarded(args) : fn.guarded === true;
-  if (fn.kind === "mutation" && !guard && guarded) {
-    return new VaultCallError(`${name} needs the run's guard`, {});
-  }
-  return null;
+  (run: Run, args: Record<string, any>) => unknown
+> = {
+  loadAndMark: async (run, { cardId, held, stages }) => {
+    for (const write of held ?? []) {
+      await run(
+        write.kind === "link_metadata"
+          ? "updateCardMetadata"
+          : "updateCategorization",
+        write.args
+      );
+    }
+    const loaded = await run("getCardForProcessing", { cardId });
+    if (stages.length > 0) {
+      await run("markStagesInProgress", { cardId, stages });
+    }
+    return loaded;
+  },
+  registerObjects: async (run, { keys, userId }) => {
+    for (const key of new Set(keys as string[])) {
+      if (!(await run("registerObject", { key, userId }))) {
+        return false;
+      }
+    }
+    return true;
+  },
+  getCardForLinkFetch: async (run, { cardId }) => ({
+    card: await run("getCardForLinkFetchFacts", { cardId }),
+    loaded: await run("getCardForProcessing", { cardId }),
+  }),
+  startScreenshot: async (run, { cardId }) => {
+    await run("markStagesInProgress", { cardId, stages: ["screenshot"] });
+    return {
+      card: await run("getCardForScreenshot", { cardId }),
+      loaded: await run("getCardForProcessing", { cardId }),
+    };
+  },
+  saveScreenshot: async (run, args) => {
+    await run("updateCardScreenshot", args);
+    return await run("updateCardProcessing", {
+      cardId: args.cardId,
+      processingStatus: { screenshot: { status: "completed" } },
+    });
+  },
+  startPageArchive: async (run, { cardId, key, userId }) => {
+    await run("markPageArchiveStage", { cardId, status: "in_progress" });
+    return await run("registerObject", { key, userId });
+  },
+  updateCardFileMetadata: async (run, { colors, ...args }) => {
+    await run("updateCardFileMetadataFacts", args);
+    if (colors) {
+      await run("updateCardColors", { cardId: args.cardId, colors });
+    }
+    return null;
+  },
 };
 
 /**
- * The vault's workflow calls for tests: answers single calls and batches
- * from `handlers`, keeps every op it ran in `calls` (a batch's guard on each
- * of its mutations, as the real vault checks it for them), and counts the
- * vault calls in `requests`. `binding` is what a vault's stub answers
- * (`fakeVaults` turns it into a `USER_VAULT`).
+ * The vault's workflow calls for tests: answers each call from `handlers`
+ * and keeps every one it ran in `calls`, with the run's guard. A combined
+ * call without its own handler runs as its parts, each kept in `calls`.
+ * `binding` is what a vault's stub answers (`fakeVaults` turns it into a
+ * `USER_VAULT`).
  */
 export const createFakeVault = (handlers: Record<string, FakeHandler>) => {
   const calls: FakeCall[] = [];
-  const requests: string[] = [];
   const vaults: string[] = [];
-  const run = async (call: FakeCall): Promise<unknown> => {
+  const handle = async (entry: Omit<FakeCall, "kind">): Promise<unknown> => {
+    const call: FakeCall = {
+      ...entry,
+      kind: READS.has(entry.name) ? "query" : "mutation",
+    };
     calls.push(call);
     const handler = handlers[call.name];
     if (!handler) {
@@ -101,59 +190,50 @@ export const createFakeVault = (handlers: Record<string, FakeHandler>) => {
     return (await handler(call.args, call)) ?? null;
   };
   const binding: VaultBinding = {
-    workflowCall: async (vault, name, args, guard) => {
+    call: async (vault, name, args, guard) => {
       vaults.push(vault);
-      const refusedCall = refused(name, guard, args);
-      if (refusedCall) {
-        throw refusedCall;
-      }
-      requests.push(name);
+      const combined =
+        handlers[name] && !(name in SHARED_NAMES) ? undefined : COMBINED[name];
       try {
-        return await run({
+        if (combined) {
+          return await combined(
+            (part, partArgs) =>
+              handle({
+                args: partArgs,
+                ...(guard ? { guard } : {}),
+                in: name,
+                name: PART_NAMES[part] ?? part,
+              }),
+            args as Record<string, unknown>
+          );
+        }
+        return await handle({
           args: args as Record<string, unknown>,
           ...(guard ? { guard } : {}),
-          kind: ports[name]?.kind ?? "unknown",
           name,
         });
       } catch (error) {
         throw refusal(error);
       }
     },
-    workflowBatch: async (vault, ops: PortOp[], guard) => {
-      vaults.push(vault);
-      for (const [index, op] of ops.entries()) {
-        const refusedOp = refused(op.name, guard, op.args);
-        if (refusedOp) {
-          throw refusal(refusedOp, index);
-        }
-      }
-      requests.push(`batch(${ops.map((op) => op.name).join(",")})`);
-      const batch = requests.length;
-      const values: unknown[] = [];
-      for (const [index, op] of ops.entries()) {
-        const kind = ports[op.name]?.kind ?? "unknown";
-        try {
-          values.push(
-            await run({
-              args: op.args as Record<string, unknown>,
-              batch,
-              ...(guard && kind === "mutation" ? { guard } : {}),
-              kind,
-              name: op.name,
-            })
-          );
-        } catch (error) {
-          throw refusal(error, index);
-        }
-      }
-      return values;
-    },
   };
   return {
     binding,
     calls,
     callsTo: (name: string) => calls.filter((entry) => entry.name === name),
-    requests,
     vaults,
   };
 };
+
+/**
+ * Parts named as the call they are part of: their handler answers the part,
+ * so the call always runs as its parts.
+ */
+const PART_NAMES: Record<string, string> = {
+  getCardForLinkFetchFacts: "getCardForLinkFetch",
+  updateCardFileMetadataFacts: "updateCardFileMetadata",
+};
+
+const SHARED_NAMES = Object.fromEntries(
+  Object.values(PART_NAMES).map((name) => [name, true])
+);

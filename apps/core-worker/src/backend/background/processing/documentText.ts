@@ -1,12 +1,9 @@
 import { documentTextObjectKey, searchPrefix } from "@teak/shared/documentText";
 import type { Doc } from "@teak/shared/model";
-import { z } from "zod";
-import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
 import { queueObjectDeletion } from "../../writes/outbox";
-import { port } from "../ports";
 import { ownerKeyPrefix } from "./linkMetadata";
 import { textRowOf, writeTextRow } from "./textContents";
 
@@ -68,18 +65,4 @@ export const saveDocumentText = (
     hasExtractedText: true,
     extractedTextCharCount: args.charCount,
   });
-};
-
-export const DOCUMENT_TEXT_PORTS = {
-  saveDocumentText: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      key: z.string(),
-      text: z.string(),
-      charCount: z.number(),
-      truncated: z.boolean(),
-    }),
-    saveDocumentText,
-    { guarded: true }
-  ),
 };

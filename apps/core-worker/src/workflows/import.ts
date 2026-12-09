@@ -18,6 +18,7 @@ import { assertImportCardCount } from "@teak/shared/import/validate";
 import { isMarkdownFileName } from "@teak/shared/markdown";
 import type { Id } from "@teak/shared/model";
 import { urlKey } from "@teak/shared/utils/urlKey";
+import type { getWorkflowJob } from "../backend/background/imports/jobs";
 import { errorMessage } from "../errors";
 import { importIndexFailureClass } from "../importExport/importSource";
 import { InvalidOpInput } from "../opFailure";
@@ -28,7 +29,7 @@ import type {
 } from "../protocol";
 import { queueObjectDeletions } from "../queues/objectDeletions";
 import { reportBackgroundError } from "../telemetry";
-import { isBackendUnavailable, type PortResult } from "./backend";
+import { isBackendUnavailable } from "./backend";
 import {
   type OpDeps,
   resolveOpDeps,
@@ -49,7 +50,7 @@ import {
 
 export type ImportOutcome = "canceled" | "completed" | "failed";
 
-type WorkflowJob = NonNullable<PortResult<"getImportJob">>;
+type WorkflowJob = NonNullable<ReturnType<typeof getWorkflowJob>>;
 type StagedState = NonNullable<WorkflowJob["stagedItems"]>;
 
 export type StagedItem = Omit<
@@ -139,7 +140,7 @@ export const runImport = (
   const jobId = run.params.jobId as Id<"importJobs">;
   const bucket = () => env.BUCKET;
 
-  const loadJob = () => backend.call("getImportJob", { jobId });
+  const loadJob = () => backend.imports().getImportJob({ jobId });
 
   // A Files op that says a retry can clear it (an R2 hiccup) retries the
   // step; on its last attempt it fails the page or batch, as any other error.
@@ -156,7 +157,7 @@ export const runImport = (
 
   const ensureOwned = async (userId: string, key: string) => {
     if (
-      !(await backend.call("registerObject", {
+      !(await backend.imports().registerObject({
         key,
         userId,
       }))
@@ -179,7 +180,7 @@ export const runImport = (
     if (head.data.size !== job.fileSize) {
       throw new Error("source_changed");
     }
-    return await backend.call("bindImportSource", {
+    return await backend.imports().bindImportSource({
       jobId,
       sourceEtag: head.data.etag,
     });
@@ -376,7 +377,7 @@ export const runImport = (
           INSERT_BATCH_BYTES,
           IMPORT_INDEX_BATCH
         )) {
-          await backend.call("recordImportFailures", {
+          await backend.imports().recordImportFailures({
             items: chunk.map((item) => ({
               ...withoutStatus(item),
               failureCode: item.failureCode ?? "INVALID_ITEM",
@@ -385,7 +386,7 @@ export const runImport = (
             jobId,
           });
         }
-        await backend.call("recordImportPage", {
+        await backend.imports().recordImportPage({
           cursor,
           failed: failed.length,
           jobId,
@@ -639,7 +640,7 @@ export const runImport = (
         };
       });
       const ended = batchOutcome(
-        await backend.call("createImportBatch", {
+        await backend.imports().createImportBatch({
           from: {
             offset: job.stagedItems.offset,
             part: job.stagedItems.part,
@@ -711,7 +712,7 @@ export const runImport = (
           fileName?: string;
           sourceIndex: number;
         }>;
-      } = await backend.call("getFailureReportRows", {
+      } = await backend.imports().getFailureReportRows({
         cursor: reportCursor,
         jobId,
         limit: REPORT_PAGE_SIZE,
@@ -753,7 +754,7 @@ export const runImport = (
     }
     await step.do("finish job", BACKEND_STEP, () =>
       settleBackendErrors(async () => {
-        await backend.call("finishImportJob", {
+        await backend.imports().finishImportJob({
           jobId,
           status,
           ...(reportKey ? { reportKey } : {}),
@@ -769,7 +770,7 @@ export const runImport = (
   const setPhase = (status: "importing" | "parsing", phase: string) =>
     step.do(`set ${status} phase`, BACKEND_STEP, () =>
       settleBackendErrors(() =>
-        backend.call("setImportPhase", { jobId, phase, status })
+        backend.imports().setImportPhase({ jobId, phase, status })
       )
     );
 

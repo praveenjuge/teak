@@ -8,7 +8,6 @@ import {
 } from "bun:test";
 import { join } from "node:path";
 import { createTestHarness } from "wrangler";
-import { WORKFLOW_PORTS } from "../../backend/background/registry";
 
 // Card processing on Cloudflare's real Workflows engine (Miniflare, through
 // Wrangler's test harness), not the fake step runner the other tests use. It
@@ -16,19 +15,19 @@ import { WORKFLOW_PORTS } from "../../backend/background/registry";
 // and retried, that a NonRetryableError ends a step at once, and that a run
 // reports back to its vault. A second Worker's stand-in `UserVault`
 // (engine.integration-entry.ts) answers `USER_VAULT`, and hands each call to
-// a local server here that records it.
+// a local server here that records it. The run reaches the vault as it does
+// in production: a pipelined call on the `RpcTarget` the vault hands out.
 
 const WORKER_DIR = join(import.meta.dir, "../../..");
 const VAULT = "teak_engine_vault";
 const CARD_ID = "jd7f2kz9m8w6y1v3h4n5q0r8s2t6u4x1";
 const LOAD_CARD = "getCardForProcessing";
-const MARK_IN_PROGRESS = "markStagesInProgress";
+const MARK_IN_PROGRESS = "loadAndMark";
 const COMPLETE = "completeDispatch";
 
 interface RpcCall {
   args: Record<string, unknown>;
   guard?: { cardId: string; rev: number };
-  kind: string;
   name: string;
 }
 
@@ -38,7 +37,7 @@ let answer: (call: RpcCall) => Response = () => ok(null);
 
 type Reply =
   | { ok: true; value: unknown }
-  | { error: { code?: string; index?: number; message: string }; ok: false };
+  | { error: { code?: string; message: string }; ok: false };
 
 function ok(value: unknown): Response {
   return Response.json({ ok: true, value } satisfies Reply);
@@ -50,59 +49,14 @@ const refuse = (code: string): Response =>
     ok: false,
   } satisfies Reply);
 
-const kindOf = (name: string) =>
-  (WORKFLOW_PORTS as Record<string, { kind: string }>)[name]?.kind ?? "unknown";
-
-// A batch is answered op by op, each op seen by `answer` as its own call
-// (with the batch's guard on its mutations), as the real vault runs them.
-const answerBatch = async (batch: {
-  guard?: RpcCall["guard"];
-  ops: Pick<RpcCall, "args" | "name">[];
-}): Promise<Response> => {
-  const values: unknown[] = [];
-  for (const [index, op] of batch.ops.entries()) {
-    const kind = kindOf(op.name);
-    const call: RpcCall = {
-      ...op,
-      ...(batch.guard && kind === "mutation" ? { guard: batch.guard } : {}),
-      kind,
-    };
-    calls.push(call);
-    const reply = (await answer(call).json()) as Reply;
-    if (!reply.ok) {
-      return Response.json({
-        error: { ...reply.error, index },
-        ok: false,
-      } satisfies Reply);
-    }
-    values.push(reply.value);
-  }
-  return ok(values);
-};
-
 const recorder = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   async fetch(request) {
-    const body = (await request.json()) as {
-      batch?: {
-        guard?: RpcCall["guard"];
-        ops: Pick<RpcCall, "args" | "name">[];
-      };
-      call?: Pick<RpcCall, "args" | "guard" | "name">;
-      vault: string;
-    };
+    const body = (await request.json()) as { call: RpcCall; vault: string };
     vaults.push(body.vault);
-    if (body.batch) {
-      return await answerBatch(body.batch);
-    }
-    const { args, guard, name } = body.call as RpcCall;
-    const call: RpcCall = {
-      args,
-      ...(guard ? { guard } : {}),
-      kind: kindOf(name),
-      name,
-    };
+    const { args, guard, name } = body.call;
+    const call: RpcCall = { args, ...(guard ? { guard } : {}), name };
     calls.push(call);
     return answer(call);
   },
@@ -237,9 +191,8 @@ describe("card processing on the Workflows engine", () => {
     });
     expect(callsTo(MARK_IN_PROGRESS)).toEqual([
       {
-        args: { cardId: CARD_ID, stages: ["classify"] },
+        args: { cardId: CARD_ID, held: [], stages: ["classify"] },
         guard: { cardId: CARD_ID, rev: 1 },
-        kind: "mutation",
         name: MARK_IN_PROGRESS,
       },
     ]);

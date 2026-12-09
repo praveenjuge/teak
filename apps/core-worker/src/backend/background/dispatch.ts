@@ -11,7 +11,6 @@ import {
   or,
   type SQL,
 } from "drizzle-orm";
-import { z } from "zod";
 import { dispatchVaultItems, runEndings } from "../../coreBackground";
 import {
   type DispatchItem,
@@ -22,7 +21,6 @@ import { workflowDispatches } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";
 import type { BackgroundContext } from "./context";
-import { port } from "./ports";
 
 // The vault's outbox dispatcher, run by the vault's alarm. Writes record their
 // outside work as `workflow_dispatches` rows in their own transaction
@@ -638,16 +636,4 @@ export const nextDispatchAt = (
     (at): at is number => typeof at === "number"
   );
   return times.length > 0 ? Math.min(...times) : null;
-};
-
-/** The dispatcher's vault functions, called by runs and their reports. */
-export const DISPATCH_PORTS = {
-  completeDispatch: port.mutation(
-    z.strictObject({
-      error: z.string().optional(),
-      instanceId: z.string(),
-      status: z.enum(["complete", "errored"]),
-    }),
-    completeRun
-  ),
 };

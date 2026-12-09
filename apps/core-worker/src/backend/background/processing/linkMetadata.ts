@@ -3,13 +3,10 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
-import { z } from "zod";
-import { documentId } from "../../reads/appApi";
 import { cards } from "../../vault/schema";
 import { type CardPatch, patchCard } from "../../writes/cards/cardWrites";
 import type { WriteContext } from "../../writes/context";
 import { queueObjectDeletion } from "../../writes/outbox";
-import { port } from "../ports";
 import { keyPrefixOf } from "./processingRpc";
 
 // A link's preview, screenshot and preview image (`linkMetadata.ts`). A
@@ -147,7 +144,7 @@ const carryStoredObjects = (
 };
 
 /** `updateCardMetadataHandler`. */
-const updateCardMetadata = (
+export const updateCardMetadata = (
   ctx: WriteContext,
   {
     cardId,
@@ -231,7 +228,7 @@ const updateCardMetadata = (
 };
 
 /** `updateCardScreenshotHandler`. */
-const updateCardScreenshot = (
+export const updateCardScreenshot = (
   ctx: WriteContext,
   {
     cardId,
@@ -294,7 +291,7 @@ const updateCardScreenshot = (
 };
 
 /** `updateCardPreviewImageHandler`. */
-const updateCardPreviewImage = (
+export const updateCardPreviewImage = (
   ctx: WriteContext,
   args: {
     cardId: string;
@@ -336,88 +333,49 @@ const updateCardPreviewImage = (
   );
 };
 
-const cardIdArgs = z.strictObject({ cardId: documentId() });
+export const getCardForLinkFetch = (
+  ctx: WriteContext,
+  { cardId }: { cardId: string }
+) => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return null;
+  }
+  return {
+    type: card.type,
+    url: card.url,
+    userId: ctx.teakUserId,
+    keyPrefix: keyPrefixOf(ctx),
+    processingStatus: card.processingStatus?.classify
+      ? { classify: { status: card.processingStatus.classify.status } }
+      : undefined,
+  };
+};
 
-export const LINK_METADATA_PORTS = {
-  getCardForLinkFetch: port.query(cardIdArgs, (ctx, { cardId }) => {
-    const card = cardOf(ctx, cardId);
-    if (!card) {
-      return null;
-    }
-    return {
-      type: card.type,
-      url: card.url,
-      userId: ctx.teakUserId,
-      keyPrefix: keyPrefixOf(ctx),
-      processingStatus: card.processingStatus?.classify
-        ? { classify: { status: card.processingStatus.classify.status } }
-        : undefined,
-    };
-  }),
-
-  getCardForScreenshot: port.query(cardIdArgs, (ctx, { cardId }) => {
-    const card = cardOf(ctx, cardId);
-    if (!card) {
-      return null;
-    }
-    const preview = card.metadata?.linkPreview;
-    return {
-      type: card.type,
-      url: card.url,
-      userId: ctx.teakUserId,
-      // A text-only copy has no styles left to show; the page is better.
-      ...(card.pageArchive?.kind === "full"
-        ? { archiveKey: card.pageArchive.storageKey }
-        : {}),
-      metadata: preview
-        ? {
-            linkPreview: {
-              status: preview.status,
-              screenshotStorageKey: preview.screenshotStorageKey,
-            },
-          }
-        : undefined,
-    };
-  }),
-
-  updateCardMetadata: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      linkPreview: z.any().optional(),
-      status: z.enum(["completed", "failed"]),
-      refresh: z.boolean().optional(),
-    }),
-    (ctx, args) =>
-      updateCardMetadata(ctx, {
-        ...args,
-        linkPreview: args.linkPreview as StoredLinkPreview | undefined,
-      }),
-    { guarded: true }
-  ),
-
-  updateCardScreenshot: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      screenshotStorageKey: z.string(),
-      screenshotUpdatedAt: z.number(),
-      screenshotWidth: z.number().optional(),
-      screenshotHeight: z.number().optional(),
-      screenshotBytes: z.number().optional(),
-    }),
-    updateCardScreenshot,
-    { guarded: true }
-  ),
-
-  updateCardPreviewImage: port.mutation(
-    z.strictObject({
-      cardId: documentId(),
-      imageHeight: z.number(),
-      imageStorageKey: z.string(),
-      imageUpdatedAt: z.number(),
-      imageUrl: z.string(),
-      imageWidth: z.number(),
-    }),
-    updateCardPreviewImage,
-    { guarded: true }
-  ),
+export const getCardForScreenshot = (
+  ctx: WriteContext,
+  { cardId }: { cardId: string }
+) => {
+  const card = cardOf(ctx, cardId);
+  if (!card) {
+    return null;
+  }
+  const preview = card.metadata?.linkPreview;
+  return {
+    type: card.type,
+    url: card.url,
+    userId: ctx.teakUserId,
+    // A text-only copy has no styles left to show; the page is better.
+    ...(card.pageArchive?.kind === "full"
+      ? { archiveKey: card.pageArchive.storageKey }
+      : {}),
+    metadata: preview
+      ? {
+          linkPreview: {
+            status: preview.status,
+            screenshotStorageKey: preview.screenshotStorageKey,
+          },
+        }
+      : undefined,
+  };
 };

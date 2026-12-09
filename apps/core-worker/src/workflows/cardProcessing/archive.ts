@@ -5,7 +5,6 @@ import {
   pageArchiveSkipReason,
 } from "@teak/shared/pageArchive";
 import { normalizeUrl } from "../../linkPreview/url";
-import { op } from "../backend";
 import { isSuperseded } from "../errors";
 import type { StepConfig } from "../runtime";
 import { type CardJob, guardOf, loadCard, objectKey } from "./context";
@@ -43,11 +42,9 @@ const markStage = (
     status: "failed" | "in_progress";
   }
 ) =>
-  job.deps.backend.call(
-    "markPageArchiveStage",
-    { cardId: job.cardId, ...args },
-    guardOf(job)
-  );
+  job.deps.backend
+    .cardProcessing(guardOf(job))
+    .markPageArchiveStage({ cardId: job.cardId, ...args });
 
 /**
  * The stage failed for good: the step ran out of retries. A step that never
@@ -99,19 +96,13 @@ export const archivePage = async (
     role: PAGE_ARCHIVE_ROLE,
   });
   // The stage's in-progress mark and the copy's registration, in one call.
-  const [, registered] = await job.deps.backend.batch(
-    [
-      op("markPageArchiveStage", {
-        cardId: job.cardId,
-        status: "in_progress",
-      }),
-      op("registerObject", {
-        key: destinationKey,
-        userId: job.origin.vault,
-      }),
-    ],
-    guardOf(job)
-  );
+  const registered = await job.deps.backend
+    .cardProcessing(guardOf(job))
+    .startPageArchive({
+      cardId: job.cardId,
+      key: destinationKey,
+      userId: job.origin.vault,
+    });
   if (!registered) {
     throw new Error("account_storage_write_denied");
   }
@@ -152,23 +143,19 @@ export const archivePage = async (
     return { reason, status: "failed" };
   }
   try {
-    await job.deps.backend.call(
-      "recordPageArchive",
-      {
-        archive: {
-          bytes: result.bytes,
-          capturedAt: startedAt,
-          kind: result.kind,
-          source: result.source,
-          sourceUrl: result.pageUrl,
-          storageKey: result.storageKey,
-        },
-        cardId: job.cardId,
-        durationMs: Date.now() - startedAt,
-        ...(snapshotKey ? { snapshotKey } : {}),
+    await job.deps.backend.cardProcessing(guardOf(job)).recordPageArchive({
+      archive: {
+        bytes: result.bytes,
+        capturedAt: startedAt,
+        kind: result.kind,
+        source: result.source,
+        sourceUrl: result.pageUrl,
+        storageKey: result.storageKey,
       },
-      guardOf(job)
-    );
+      cardId: job.cardId,
+      durationMs: Date.now() - startedAt,
+      ...(snapshotKey ? { snapshotKey } : {}),
+    });
   } catch (error) {
     if (isSuperseded(error)) {
       // A newer run or a deleted card: nothing will ever point at this copy.

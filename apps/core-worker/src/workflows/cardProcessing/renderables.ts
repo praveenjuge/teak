@@ -7,7 +7,7 @@ import type {
   FilesPdfThumbnailResult,
   FilesVideoFrameResult,
 } from "../../protocol";
-import { isBackendUnavailable, op } from "../backend";
+import { isBackendUnavailable } from "../backend";
 import { isRetryableFilesError } from "../filesOps";
 import {
   type CardJob,
@@ -56,11 +56,10 @@ interface PartResult {
 }
 
 const updateColors = (job: CardJob, palette: string[]) =>
-  job.deps.backend.call(
-    "updateCardColors",
-    { cardId: job.cardId, colors: palette.map((hex) => ({ hex })) },
-    guardOf(job)
-  );
+  job.deps.backend.cardProcessing(guardOf(job)).updateCardColors({
+    cardId: job.cardId,
+    colors: palette.map((hex) => ({ hex })),
+  });
 
 const rethrowStale = (error: unknown) => {
   if (error instanceof Error && error.name === "NonRetryableError") {
@@ -91,25 +90,15 @@ const analyzeImage = async (
     const withColors =
       outcome.data.palette.length > 0 &&
       !hasKnownTinyImageDimensions(outcome.data);
-    await job.deps.backend.batch(
-      [
-        op("updateCardFileMetadata", {
-          cardId: job.cardId,
-          height: outcome.data.height,
-          width: outcome.data.width,
-          ...(outcome.data.exif ? { exif: outcome.data.exif } : {}),
-        }),
-        ...(withColors
-          ? [
-              op("updateCardColors", {
-                cardId: job.cardId,
-                colors: outcome.data.palette.map((hex) => ({ hex })),
-              }),
-            ]
-          : []),
-      ],
-      guardOf(job)
-    );
+    await job.deps.backend.cardProcessing(guardOf(job)).updateCardFileMetadata({
+      cardId: job.cardId,
+      height: outcome.data.height,
+      width: outcome.data.width,
+      ...(outcome.data.exif ? { exif: outcome.data.exif } : {}),
+      ...(withColors
+        ? { colors: outcome.data.palette.map((hex) => ({ hex })) }
+        : {}),
+    });
     return { generated: false, success: true };
   } catch (error) {
     rethrowStale(error);
@@ -184,22 +173,18 @@ const generateVideoThumbnail = async (
   const duration = roundedSeconds(
     frame.durationSeconds ?? frame.facts?.durationSeconds
   );
-  await job.deps.backend.call(
-    "updateCardThumbnail",
-    {
-      cardId: job.cardId,
-      thumbnailKey,
-      ...(frame.originalWidth !== null && {
-        originalWidth: frame.originalWidth,
-      }),
-      ...(frame.originalHeight !== null && {
-        originalHeight: frame.originalHeight,
-      }),
-      ...(frame.scrub && { scrub: frame.scrub, scrubKey }),
-      ...(duration !== undefined && { duration }),
-    },
-    guardOf(job)
-  );
+  await job.deps.backend.cardProcessing(guardOf(job)).updateCardThumbnail({
+    cardId: job.cardId,
+    thumbnailKey,
+    ...(frame.originalWidth !== null && {
+      originalWidth: frame.originalWidth,
+    }),
+    ...(frame.originalHeight !== null && {
+      originalHeight: frame.originalHeight,
+    }),
+    ...(frame.scrub && { scrub: frame.scrub, scrubKey }),
+    ...(duration !== undefined && { duration }),
+  });
   if (frame.palette?.length) {
     await updateColors(job, frame.palette);
   }
@@ -271,11 +256,9 @@ const generateFilePreview = async (
       format
     );
     if (preview) {
-      await job.deps.backend.call(
-        "updateCardFilePreview",
-        { cardId: job.cardId, preview },
-        guardOf(job)
-      );
+      await job.deps.backend
+        .cardProcessing(guardOf(job))
+        .updateCardFilePreview({ cardId: job.cardId, preview });
     }
   } catch (error) {
     rethrowStale(error);
@@ -333,16 +316,12 @@ const generatePdfThumbnail = async (
       success: false,
     };
   }
-  await job.deps.backend.call(
-    "updateCardThumbnail",
-    {
-      cardId: job.cardId,
-      originalHeight: outcome.data.height,
-      originalWidth: outcome.data.width,
-      thumbnailKey,
-    },
-    guardOf(job)
-  );
+  await job.deps.backend.cardProcessing(guardOf(job)).updateCardThumbnail({
+    cardId: job.cardId,
+    originalHeight: outcome.data.height,
+    originalWidth: outcome.data.width,
+    thumbnailKey,
+  });
   return { generated: true, success: true };
 };
 
@@ -422,9 +401,9 @@ export const generateRenderables = async (
   }
 
   const now = Date.now();
-  const saved = await job.deps.backend.call(
-    "updateCardProcessing",
-    {
+  const saved = await job.deps.backend
+    .cardProcessing(guardOf(job))
+    .updateCardProcessing({
       cardId: job.cardId,
       processingStatus: {
         renderables: succeeded
@@ -435,9 +414,7 @@ export const generateRenderables = async (
               card.processingStatus?.renderables
             ),
       },
-    },
-    guardOf(job)
-  );
+    });
   return {
     mode: saved === false ? "skipped" : "completed",
     success: saved === false ? true : succeeded,
@@ -473,11 +450,12 @@ export const extractPaletteFromImage = async (job: CardJob): Promise<void> => {
     ) {
       return;
     }
-    await job.deps.backend.call(
-      "updateCardFileMetadata",
-      { cardId: job.cardId, height, width, ...(exif ? { exif } : {}) },
-      guardOf(job)
-    );
+    await job.deps.backend.cardProcessing(guardOf(job)).updateCardFileMetadata({
+      cardId: job.cardId,
+      height,
+      width,
+      ...(exif ? { exif } : {}),
+    });
     await updateColors(job, palette);
   } catch (error) {
     rethrowStale(error);
