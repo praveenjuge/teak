@@ -115,7 +115,7 @@ object CardEdit {
         }
     }
 
-    /** Teak's tags the card doesn't already have as its own, for "Suggested by Teak". */
+    /** Teak's tags the card doesn't already have as its own, shown after them in the Tags row. */
     fun suggestedTags(card: Card): List<String> {
         val own = card.tags.orEmpty().map(Tags::key).toSet()
         return card.aiTags.orEmpty().filter { tag -> Tags.key(tag).let { it.isNotEmpty() && it !in own } }

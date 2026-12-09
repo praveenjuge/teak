@@ -58,3 +58,17 @@ test("a card without a source, or with an unsafe one, has no From row", () => {
     ">From<"
   );
 });
+
+test("Teak's suggested tags follow the card's own tags in one Tags row", () => {
+  const markup = render(
+    textCard({ aiTags: ["design", "palettes"], tags: ["design"] })
+  );
+  const ownTag = markup.indexOf('aria-label="Remove tag design"');
+  const suggested = markup.indexOf('aria-label="Remove Teak tag palettes"');
+  const input = markup.indexOf('aria-label="Add a tag"');
+  expect(ownTag).toBeGreaterThan(-1);
+  expect(suggested).toBeGreaterThan(ownTag);
+  expect(input).toBeGreaterThan(suggested);
+  expect(markup).not.toContain('aria-label="Remove Teak tag design"');
+  expect(markup.toLowerCase()).not.toContain("suggested tag");
+});

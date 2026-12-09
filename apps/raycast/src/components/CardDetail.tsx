@@ -363,6 +363,10 @@ export function CardDetail({
   const source = getCardSource(cardState);
   const inTrash = Boolean(cardState.isDeleted);
   const colors = cardState.colors ?? [];
+  // Teak's tags follow the card's own in one Tags list, dimmed as suggestions.
+  const suggestedTags = cardState.aiTags.filter(
+    (tag) => !cardState.tags.includes(tag),
+  );
   const linkFacts = cardState.linkFacts ?? [];
 
   const statusChips = getDetailStatusChips(cardState);
@@ -495,7 +499,7 @@ export function CardDetail({
               />
             ))}
           </Detail.Metadata.TagList>
-          {cardState.tags.length > 0 ? (
+          {cardState.tags.length + suggestedTags.length > 0 ? (
             <Detail.Metadata.TagList title="Tags">
               {cardState.tags.map((tag) => (
                 <Detail.Metadata.TagList.Item
@@ -504,12 +508,9 @@ export function CardDetail({
                   text={tag}
                 />
               ))}
-            </Detail.Metadata.TagList>
-          ) : null}
-          {cardState.aiTags.length > 0 ? (
-            <Detail.Metadata.TagList title="AI Tags">
-              {cardState.aiTags.map((tag) => (
+              {suggestedTags.map((tag) => (
                 <Detail.Metadata.TagList.Item
+                  color={Color.SecondaryText}
                   key={`ai-tag-${tag}`}
                   onAction={tagAction(tag)}
                   text={tag}

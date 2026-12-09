@@ -149,7 +149,9 @@ class CardDetailUiTest {
             )
         }
 
-        compose.onNodeWithText("Suggested by Teak").performScrollTo().assertExists()
+        // One Tags row: the card's own tag, then Teak's suggestions, with no "Suggested by Teak" label.
+        compose.onNodeWithText("design").performScrollTo().assertExists()
+        compose.onNodeWithText("Suggested by Teak").assertDoesNotExist()
         // Semantics actions: the floating toolbar can sit over the last section in a short test window.
         compose.onNodeWithText("macro").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithContentDescription("Remove macro").performSemanticsAction(SemanticsActions.OnClick)

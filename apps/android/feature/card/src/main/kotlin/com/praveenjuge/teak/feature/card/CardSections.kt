@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
@@ -46,9 +45,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
@@ -152,56 +160,60 @@ internal fun NotesAndTagsSections(card: Card, onSearchTag: (String) -> Unit, sug
                     )
                 }
             }
-            if (tags.isNotEmpty()) ChipRow(tags = tags, onPressTag = onSearchTag)
-            if (suggestedTags.isNotEmpty()) SuggestedTagRow(suggestedTags, suggested, onSearchTag)
+            ChipRow(tags = tags, onPressTag = onSearchTag) {
+                suggestedTags.forEach { SuggestedTagChip(it, suggested, onSearchTag) }
+            }
         }
     }
 }
 
-/** "Suggested by Teak": tags Teak added, each with Keep and Remove, like the web's card details. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A tag Teak added, after the card's own tags, with Keep and Remove like the web's card details. */
 @Composable
-private fun SuggestedTagRow(tags: List<String>, actions: SuggestedTagActions?, onPressTag: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            Text(tr("native.tags.suggested"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            tags.forEach { tag ->
-                val keepLabel = tr("native.tags.keepTag", tag)
-                if (actions == null) {
-                    SuggestionChip(onClick = { onPressTag(tag) }, label = { Text(tag) })
-                } else {
-                    // Remove sits beside the chip, not inside it, so it gets a full-size target apart from Keep.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        InputChip(
-                            selected = false,
-                            onClick = { actions.keep(tag) },
-                            label = { Text(tag) },
-                            leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
-                            modifier = Modifier.semantics {
-                                onClick(label = keepLabel) {
-                                    actions.keep(tag)
-                                    true
-                                }
-                            },
-                        )
-                        IconButton(onClick = { actions.remove(tag) }) {
-                            Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = tr("native.card.edit.removeTag", tag),
-                                modifier = Modifier.size(InputChipDefaults.IconSize),
-                            )
-                        }
-                    }
+private fun SuggestedTagChip(tag: String, actions: SuggestedTagActions?, onPressTag: (String) -> Unit) {
+    val outline = Modifier.dashedChipOutline(MaterialTheme.colorScheme.outline, InputChipDefaults.shape)
+    if (actions == null) {
+        SuggestionChip(onClick = { onPressTag(tag) }, label = { Text(tag) }, border = null, modifier = outline)
+        return
+    }
+    val keepLabel = tr("native.tags.keepTag", tag)
+    val suggestedLabel = tr("native.tags.suggested")
+    // Remove sits beside the chip, not inside it, so it gets a full-size target apart from Keep.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        InputChip(
+            selected = false,
+            onClick = { actions.keep(tag) },
+            label = { Text(tag) },
+            leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(InputChipDefaults.IconSize)) },
+            border = null,
+            modifier = outline.semantics {
+                stateDescription = suggestedLabel
+                onClick(label = keepLabel) {
+                    actions.keep(tag)
+                    true
                 }
-            }
+            },
+        )
+        IconButton(onClick = { actions.remove(tag) }) {
+            Icon(
+                Icons.Outlined.Close,
+                contentDescription = tr("native.card.edit.removeTag", tag),
+                modifier = Modifier.size(InputChipDefaults.IconSize),
+            )
         }
+    }
+}
+
+/**
+ * The dashed outline that marks a suggestion, as on iOS and the web; chip borders are solid only.
+ * A chip draws centered in its 48dp touch target, so the outline keeps to the chip's own height,
+ * and the minimum width keeps a short tag's chip as wide as its target.
+ */
+private fun Modifier.dashedChipOutline(color: Color, shape: Shape) = defaultMinSize(minWidth = 48.dp).drawBehind {
+    val stroke = 1.dp.toPx()
+    val height = minOf(size.height, InputChipDefaults.Height.toPx())
+    val outline = shape.createOutline(Size(size.width - stroke, height - stroke), layoutDirection, this)
+    translate(stroke / 2, (size.height - height) / 2 + stroke / 2) {
+        drawOutline(outline, color, style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
     }
 }
 
@@ -367,6 +379,7 @@ internal fun ChipRow(
     tags: List<String>,
     onPressTag: (String) -> Unit,
     colors: List<String> = emptyList(),
+    trailing: @Composable () -> Unit = {},
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -383,5 +396,6 @@ internal fun ChipRow(
         tags.forEach { tag ->
             SuggestionChip(onClick = { onPressTag(tag) }, label = { Text(tag) })
         }
+        trailing()
     }
 }

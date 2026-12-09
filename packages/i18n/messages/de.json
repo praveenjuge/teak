@@ -853,7 +853,6 @@
       "showLess": "Weniger anzeigen",
       "showMore": "Mehr anzeigen",
       "showTagged": "Karten mit dem Tag {tag} anzeigen",
-      "suggestedTags": "{count, plural, one {# vorgeschlagener Tag} other {# vorgeschlagene Tags}}",
       "summary": "Zusammenfassung",
       "folders": "Ordner",
       "tags": "Tags",

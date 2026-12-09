@@ -32,12 +32,7 @@ struct CardSections: View {
             let suggested = CardEdit.suggestedTags(card)
             if !tags.isEmpty || !suggested.isEmpty {
                 section(tr("native.card.sections.tags")) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if !tags.isEmpty { ChipRow(tags: tags, onTag: searchTag) }
-                        if !suggested.isEmpty {
-                            SuggestedTagRow(tags: suggested, actions: suggestedTags, onTag: searchTag)
-                        }
-                    }
+                    TagRow(tags: tags, suggested: suggested, actions: suggestedTags, onTag: searchTag)
                 }
             }
             summary
@@ -275,22 +270,27 @@ struct SuggestedTagActions {
     var remove: (String) -> Void
 }
 
-private struct SuggestedTagRow: View {
+/// The card's own tags, then Teak's suggestions (dashed, with Keep) in the same wrapping row.
+private struct TagRow: View {
     let tags: [String]
+    let suggested: [String]
     let actions: SuggestedTagActions?
     let onTag: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(tr("native.tags.suggested"), systemImage: "sparkles")
-                .font(.allo(.footnote))
-                .foregroundStyle(.secondary)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(tags, id: \.self, content: chip)
+        WrappingRow {
+            ForEach(tags, id: \.self) { tag in
+                Button { onTag(tag) } label: {
+                    Text(tag)
+                        .font(.allo(.footnote).weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.fill.tertiary, in: .capsule)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("native.card.searchForTag", tag))
             }
-            .scrollClipDisabled()
+            ForEach(suggested, id: \.self, content: chip)
         }
     }
 
@@ -331,9 +331,7 @@ private struct SuggestedTagRow: View {
 }
 
 struct ChipRow: View {
-    var tags: [String] = []
     var colors: [String] = []
-    var onTag: ((String) -> Void)?
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -342,21 +340,43 @@ struct ChipRow: View {
                     Circle().fill(Color(hex: hex) ?? .gray).frame(width: 22, height: 22)
                         .accessibilityLabel(hex)
                 }
-                ForEach(tags, id: \.self) { tag in
-                    Button {
-                        onTag?(tag)
-                    } label: {
-                        Text(tag)
-                            .font(.allo(.footnote).weight(.medium))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(.fill.tertiary, in: .capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tr("native.card.searchForTag", tag))
-                }
             }
         }
         .scrollClipDisabled()
+    }
+}
+
+/// Lays chips left to right and starts a new line when the next one doesn't fit.
+private struct WrappingRow: Layout {
+    var spacing: CGFloat = 6
+    var lineSpacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, arrange(width: bounds.width, subviews).frames) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func arrange(width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0, maxX: CGFloat = 0
+        for view in subviews {
+            var size = view.sizeThatFits(.unspecified)
+            if size.width > width { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            if x > 0, x + size.width > width {
+                x = 0
+                y += lineHeight + lineSpacing
+                lineHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            maxX = max(maxX, x + size.width)
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+        return (frames, CGSize(width: maxX, height: y + lineHeight))
     }
 }

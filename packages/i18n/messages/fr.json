@@ -853,7 +853,6 @@
       "showLess": "Afficher moins",
       "showMore": "Afficher plus",
       "showTagged": "Afficher les fiches avec le tag {tag}",
-      "suggestedTags": "{count, plural, one {# tag suggéré} other {# tags suggérés}}",
       "summary": "Résumé",
       "folders": "Dossiers",
       "tags": "Tags",

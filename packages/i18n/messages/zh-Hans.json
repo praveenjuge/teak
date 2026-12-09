@@ -853,7 +853,6 @@
       "showLess": "收起",
       "showMore": "显示更多",
       "showTagged": "显示带有 {tag} 标签的卡片",
-      "suggestedTags": "{count, plural, other {# 个建议标签}}",
       "summary": "摘要",
       "folders": "文件夹",
       "tags": "标签",

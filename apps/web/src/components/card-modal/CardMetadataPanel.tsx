@@ -312,72 +312,47 @@ function SuggestedTags({
   tags: string[];
 }) {
   const t = useTranslations("cardModal.panel");
-  const [isOpen, setIsOpen] = useState(false);
-  if (tags.length === 0) {
-    return null;
-  }
-  return (
-    <div className="pt-1">
-      <button
-        aria-expanded={isOpen}
-        className="text-muted-foreground hover:bg-foreground/5 hover:text-foreground -mx-1 inline-flex h-6 items-center gap-1 rounded-md px-1 text-xs"
-        onClick={() => setIsOpen((value) => !value)}
-        type="button"
-      >
-        <Sparkles aria-hidden="true" className="size-3" />
-        {t("suggestedTags", { count: tags.length })}
-        <ChevronDown
-          aria-hidden="true"
-          className={cn("size-3 transition-transform", isOpen && "rotate-180")}
-        />
-      </button>
-      {isOpen ? (
-        <div className="mt-1 flex flex-wrap gap-1">
-          {tags.map((tag) => (
-            <span
-              className="group/tag text-muted-foreground outline-border relative inline-flex h-6 max-w-full items-center gap-1 rounded-md pr-1 pl-1.5 text-sm outline-1 -outline-offset-1 outline-dashed pointer-fine:pr-2"
-              key={tag}
-            >
-              {onAccept && !disabled ? (
-                <button
-                  aria-label={t("keepTag", { tag })}
-                  className="hover:text-foreground inline-flex min-w-0 items-center gap-1"
-                  onClick={() => onAccept(tag)}
-                  title={t("keepTagHint", { tag })}
-                  type="button"
-                >
-                  <Plus aria-hidden="true" className="size-3 shrink-0" />
-                  <span className="truncate" dir="auto">
-                    {tag}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  className="hover:text-foreground truncate hover:underline hover:underline-offset-2"
-                  dir="auto"
-                  onClick={() => onTagClick?.(tag)}
-                  title={t("teakTagHint", { tag })}
-                  type="button"
-                >
-                  {tag}
-                </button>
-              )}
-              {disabled ? null : (
-                <button
-                  aria-label={t("removeTeakTag", { tag })}
-                  className={chipRemoveClass}
-                  onClick={() => onRemove(tag)}
-                  type="button"
-                >
-                  <X />
-                </button>
-              )}
-            </span>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
+  return tags.map((tag) => (
+    <span
+      className="group/tag text-muted-foreground outline-border relative inline-flex h-6 max-w-full items-center gap-1 rounded-md pr-1 pl-1.5 text-sm outline-1 -outline-offset-1 outline-dashed pointer-fine:pr-2"
+      key={tag}
+    >
+      {onAccept && !disabled ? (
+        <button
+          aria-label={t("keepTag", { tag })}
+          className="hover:text-foreground inline-flex min-w-0 items-center gap-1"
+          onClick={() => onAccept(tag)}
+          title={t("keepTagHint", { tag })}
+          type="button"
+        >
+          <Plus aria-hidden="true" className="size-3 shrink-0" />
+          <span className="truncate" dir="auto">
+            {tag}
+          </span>
+        </button>
+      ) : (
+        <button
+          className="hover:text-foreground truncate hover:underline hover:underline-offset-2"
+          dir="auto"
+          onClick={() => onTagClick?.(tag)}
+          title={t("teakTagHint", { tag })}
+          type="button"
+        >
+          {tag}
+        </button>
+      )}
+      {disabled ? null : (
+        <button
+          aria-label={t("removeTeakTag", { tag })}
+          className={chipRemoveClass}
+          onClick={() => onRemove(tag)}
+          type="button"
+        >
+          <X />
+        </button>
+      )}
+    </span>
+  ));
 }
 
 export function CardMetadataPanel({
@@ -583,6 +558,13 @@ export function CardMetadataPanel({
                 )}
               </span>
             ))}
+            <SuggestedTags
+              disabled={isDeleted}
+              onAccept={tags.acceptAiTag}
+              onRemove={tags.removeAiTag}
+              onTagClick={onTagClick}
+              tags={aiTags}
+            />
             {!isDeleted && (
               <span className="flex min-w-24 flex-1 items-center gap-1">
                 <input
@@ -617,13 +599,6 @@ export function CardMetadataPanel({
               {tags.error}
             </p>
           ) : null}
-          <SuggestedTags
-            disabled={isDeleted}
-            onAccept={tags.acceptAiTag}
-            onRemove={tags.removeAiTag}
-            onTagClick={onTagClick}
-            tags={aiTags}
-          />
         </PanelSection>
       ) : null}
 

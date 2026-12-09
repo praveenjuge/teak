@@ -853,7 +853,6 @@
       "showLess": "간단히 보기",
       "showMore": "더 보기",
       "showTagged": "{tag} 태그가 붙은 카드 보기",
-      "suggestedTags": "{count, plural, other {추천 태그 #개}}",
       "summary": "요약",
       "folders": "폴더",
       "tags": "태그",

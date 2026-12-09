@@ -853,7 +853,6 @@
       "showLess": "Show less",
       "showMore": "Show more",
       "showTagged": "Show cards tagged {tag}",
-      "suggestedTags": "{count, plural, one {# suggested tag} other {# suggested tags}}",
       "summary": "Summary",
       "folders": "Folders",
       "tags": "Tags",

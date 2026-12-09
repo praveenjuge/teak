@@ -853,7 +853,6 @@
       "showLess": "表示を減らす",
       "showMore": "さらに表示",
       "showTagged": "タグ {tag} の付いたカードを表示",
-      "suggestedTags": "{count, plural, other {# 件のおすすめタグ}}",
       "summary": "要約",
       "folders": "フォルダ",
       "tags": "タグ",
