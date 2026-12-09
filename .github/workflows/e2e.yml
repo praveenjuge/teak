@@ -5,7 +5,10 @@ on:
   push:
     branches: [ main ]
   schedule:
+    # Daily: WebKit, the docs and production suite, and explore.
     - cron: "23 4 * * *"
+    # Every 6 hours: the production endpoints check alone.
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
       e2e_args:
@@ -166,11 +169,37 @@ jobs:
           args: --config e2e.extension.config.ts --retries 1
           artifact: e2e-pr-extension
 
+  # Every 6 hours: production's public endpoints, MCP challenge, legacy API
+  # redirects and security headers (src/docs/extra-prod-surfaces.e2e.ts).
+  # The daily job runs the same spec with the rest of the docs suite.
+  production:
+    if: github.event.schedule == '0 */6 * * *'
+    name: Production endpoints
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TURBO_UI: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+          filter: "@teak/tests"
+      - uses: ./.github/actions/e2e-suite
+        with:
+          script: e2e:docs
+          args: src/docs/extra-prod-surfaces.e2e.ts
+          token: ${{ github.token }}
+          artifact: e2e-production-results
+
   # Daily and on demand: the WebKit matrix, and the read-only checks of the
   # published site and production endpoints. Chromium already runs on every
   # push to main.
   daily:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '23 4 * * *' || github.event_name == 'workflow_dispatch'
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.timeout }}
@@ -214,7 +243,7 @@ jobs:
   # It needs a model, so it runs only once the AI_GATEWAY_API_KEY secret is
   # set, and its findings never fail the workflow.
   explore:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '23 4 * * *' || github.event_name == 'workflow_dispatch'
     name: Explore the last day's changes
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -18,7 +18,7 @@
     "generate": "turbo run generate",
     "postinstall": "bun --no-env-file run scripts/repo/prune-stale-packages.ts && bun --no-env-file run scripts/repo/postinstall-generate.ts",
     "lint": "turbo run lint",
-    "pre-commit": "bun --no-env-file run scripts/repo/check-lockfile.ts && biome check --staged --no-errors-on-unmatched && sh scripts/repo/pre-commit-checks.sh",
+    "pre-commit": "bun --no-env-file run scripts/repo/check-lockfile.ts && biome check --staged --no-errors-on-unmatched && bun --no-env-file run scripts/repo/pre-commit-checks.ts",
     "prepare": "[ -f .git ] || simple-git-hooks || exit 0",
     "publish:raycast": "cd apps/raycast && bun run publish",
     "r2:lifecycle": "bun --no-env-file run scripts/cloudflare/cloudflare-r2-lifecycle.ts",

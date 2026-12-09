@@ -79,14 +79,14 @@ bun run check            # Quality report (Ultracite)
 bun run fix              # Auto-fix issues
 bun run generate         # Write generated files: git-ignored Worker types, API types and extension theme and _locales; committed Raycast tables and self-host config
 
-bun run pre-commit       # The commit hook: lockfile, Biome on staged files, affected checks
+bun run pre-commit       # The commit hook: lockfile, Biome on staged files, staged workspaces' checks
 bun run publish:raycast  # Publish to Raycast store
 bun run clean            # Clear Turborepo caches
 ```
 
 ## Commit hook and CI
 
-The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.sh`) checks `bun.lock` against the manifests, runs Biome on the staged files, then runs `typecheck` and `lint` for the workspaces your branch changed, and the tests in `scripts/`. It measures "changed" from where your branch left `origin/main` (`scripts/repo/turbo-affected.sh`), so a worktree whose local `main` is far behind doesn't recheck everything. Offline it uses the last fetched `origin/main`; an exported `TURBO_SCM_BASE` wins. It doesn't build anything: CI does.
+The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-checks.ts`) checks `bun.lock` against the manifests, runs Biome on the staged files, then runs `typecheck` and `lint` only for the workspaces that hold a staged file, and the repo checks in `scripts/repo/` (plus the other `scripts/` tests when `scripts/` is staged). It doesn't check the workspaces that depend on what you changed, and it doesn't build anything: CI runs every workspace's checks on every push. To check everything your branch changed before you push, run `bun run verify`.
 
 Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
 
