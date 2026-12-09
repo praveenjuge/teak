@@ -150,24 +150,30 @@ const LOCAL_WEB_WORKER_ENV = {
   CLOUDFLARE_DEV_REGISTRY_PATH: WRANGLER_REGISTRY,
 };
 
-/** What an E2E web build was made with, beside it in `apps/web/dist`. */
-const E2E_BUILD_STAMP = join(WEB_DIR, "dist/.e2e-build.json");
-
 /**
- * Whether `apps/web/dist` already holds an E2E build made with these
- * settings. Only CI asks (`TEAK_E2E_WEB_PREBUILT=1`), after restoring a build
- * cached for the same sources; a checkout's own dist may be older than its
- * code, so it is always rebuilt.
+ * Whether `webDir` already holds an E2E build made with these settings: the
+ * stamp beside it in `dist` says so, and the Cloudflare plugin's redirect to
+ * the built Worker's config (`.wrangler/deploy/config.json`), which
+ * `vite preview` reads, is there too. Only CI asks
+ * (`TEAK_E2E_WEB_PREBUILT=1`), after restoring a build cached for the same
+ * sources; a checkout's own dist may be older than its code, so it is always
+ * rebuilt.
  */
 export const reusableE2eBuild = (
   vars: Record<string, string>,
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
+  webDir = WEB_DIR
 ): boolean => {
-  if (env.TEAK_E2E_WEB_PREBUILT !== "1" || !existsSync(E2E_BUILD_STAMP)) {
+  const stamp = join(webDir, "dist/.e2e-build.json");
+  if (
+    env.TEAK_E2E_WEB_PREBUILT !== "1" ||
+    !existsSync(stamp) ||
+    !existsSync(join(webDir, ".wrangler/deploy/config.json"))
+  ) {
     return false;
   }
   try {
-    return readFileSync(E2E_BUILD_STAMP, "utf8") === JSON.stringify(vars);
+    return readFileSync(stamp, "utf8") === JSON.stringify(vars);
   } catch {
     return false;
   }
@@ -193,7 +199,8 @@ export const buildWebForE2e = async (
   if (reusableE2eBuild(buildVars, env)) {
     return;
   }
-  rmSync(E2E_BUILD_STAMP, { force: true });
+  const stamp = join(WEB_DIR, "dist/.e2e-build.json");
+  rmSync(stamp, { force: true });
   const build = await runCommand(["bunx", "vite", "build"], {
     cwd: WEB_DIR,
     env: {
@@ -216,7 +223,7 @@ export const buildWebForE2e = async (
     join(WEB_DIR, "dist/server/.dev.vars"),
     `${serverVars.join("\n")}\n`
   );
-  writeFileSync(E2E_BUILD_STAMP, JSON.stringify(buildVars));
+  writeFileSync(stamp, JSON.stringify(buildVars));
 };
 
 export const startStack = async (
