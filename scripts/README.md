@@ -15,7 +15,7 @@ workspaces import these modules as `@teak/scripts/<path>`.
 | `release/` | Release preparation, the lockstep version checks, and the scripts release workflows run with plain `node` |
 | `cloudflare/` | Cloudflare checks and config: R2 lifecycle, WAF rules, the self-host deploy |
 | `repo/` | Repository-wide checks: guide paths, skills, pinned actions, lockfiles, parity between surfaces |
-| `seed/` | The demo account seed and the AI language check for seeded cards |
+| `seed/` | Teak's sample libraries (`demo`, `showcase`) and the SDK seeder: `bun run seed <set>` |
 | `lib/` | Helpers several scripts share |
 | `lint/` | Biome GritQL rules |
 | `screenshots/` | Store and docs screenshots: one tool with a `store` and a `docs` target (`bun run screenshots`) |

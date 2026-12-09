@@ -24,6 +24,7 @@
     "r2:lifecycle": "bun --no-env-file run scripts/cloudflare/cloudflare-r2-lifecycle.ts",
     "release:prepare": "bun --no-env-file run scripts/release/release-prepare.ts",
     "screenshots": "bun --no-env-file run scripts/screenshots/run.ts",
+    "seed": "bun --no-env-file run scripts/seed/seed.ts",
     "setup": "bun --no-env-file run scripts/setup/setup.ts",
     "smoke:web": "bun --no-env-file run scripts/dev/smoke-web-session.ts",
     "test": "turbo run test test:repo",

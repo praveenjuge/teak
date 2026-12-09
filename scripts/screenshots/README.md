@@ -12,14 +12,16 @@ showcase library and meadow wallpaper (`wallpaper.jpg`). Run it as
 
 ## Shared
 
-- `showcase.ts`, `seed/`: the showcase cards, with sources and licenses, and
-  the extra cards the docs Features shots need.
-- `seed.ts`: puts the showcase at the top of the CLI's signed-in account
-  (`TEAK_API_KEY` and `TEAK_API_URL` apply). It reports what's missing;
-  `--apply` adds it; `--refresh` trashes and re-adds the set so it leads;
-  `--docs` (with `--apply`) also adds a folder, linked notes, a table and a
-  highlighted Wikipedia article. Previews and AI tags take a minute.
-- `lib.ts`: the CLI runner, the library lister and the browser. Both targets
+- The showcase cards, with sources and licenses, and the extra cards the
+  docs Features shots need, are a set in `scripts/seed/cards.ts`; their files
+  are in `scripts/seed/files/`. `bun run screenshots seed` is
+  `bun run seed showcase`: it saves the set into the account of
+  `TEAK_API_KEY` (`TEAK_API_URL` picks the backend) through the SDK. It
+  reports what's missing; `--apply` adds it; `--refresh` trashes and re-adds
+  the set so it leads; `--docs` (with `--apply`) also adds a folder, linked
+  notes, a table and a highlighted Wikipedia article. Previews and AI tags
+  take a minute.
+- `lib.ts`: the repository paths and the browser. Both targets
   use `CHROME_PATH` if set, else Google Chrome on a Mac, else Playwright's
   Chromium.
 
@@ -46,7 +48,7 @@ Raw captures are committed, so a headline change is a re-render.
 
 To refresh them:
 
-1. **Library.** `bun run build:cli`, then `bun run screenshots seed --apply`.
+1. **Library.** With `TEAK_API_KEY` set to the showcase account's key, `bun run screenshots seed --apply`.
 2. **Apps.** Sign in to the showcase account by hand (Claude can't type WorkOS passwords):
    - Apple: Release build of scheme `Teak` (production) on the iPhone 17 Pro Max and iPad Pro 13-inch simulators, and on the Mac at 1440 × 900 points with Appearance set to Light.
    - Android: `./gradlew :app:assembleRelease`, `zipalign` and `apksigner` with the debug keystore, on a Pixel 9 emulator (Android 17).
@@ -87,7 +89,7 @@ To refresh them:
 
 1. **Stack.** `bun run dev --detach`. Captures sign in as the stack's account
    and show a made-up person (`alex@example.com`).
-2. **Library.** `bun run build:cli`, mint a key
+2. **Library.** Mint a key
    (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`), set
    `TEAK_API_KEY` and `TEAK_API_URL`, then run
    `bun run screenshots seed --apply --docs`. Wait a minute for previews and

@@ -155,7 +155,7 @@ User docs: [MCP → Connect your client](../../../../apps/docs/content/docs/%28d
 - `mcp-app-tools` (**Tools**): exactly `teak_v1_search_cards`, `teak_v1_list_cards`, `teak_v1_list_favorite_cards`, `teak_v1_get_card`, `teak_v1_create_card` carry `_meta.ui.resourceUri` (and `ui/resourceUri`).
 - `mcp-app-views`: "Results for “<q>”" with a count, "Favorites", "Recent cards", one card (image, summary, notes, tags, "Open in Teak", "Visit source"), and "Saved to Teak" (or "Already in Teak, moved to the top"). Notes and quotes show plain text without a repeated title; palettes their colors; untitled cards their type or site. A click or "Open in Teak" sends `ui/open-link` with the card's `appUrl`.
 - `mcp-app-host`: follows the host's theme and language (the eight; `pt-PT` → Portuguese (Brazil), `zh-CN` → Simplified Chinese, others → English) and reports its height.
-- `claude-plugin` (**Plugin**), `demo-seed` (**Seed**: `scripts/seed/seed-demo-account.ts` adds ~45 cards, six images, three folders, a smart folder and favorites).
+- `claude-plugin` (**Plugin**), `demo-seed` (**Seed**: `bun run seed demo --apply` adds ~45 cards, six images, three folders, a smart folder and favorites; `bun run seed showcase --apply` the screenshot library).
 
 **Reach it:**
 
@@ -173,7 +173,7 @@ Mint a key (`bun .agents/skills/verify-teak/scripts/api-key.ts mint`); `SITE`, `
 - **Tools.** `… -d '{"jsonrpc":"2.0","id":3,"method":"tools/list"}' | jq '[.result.tools[] | select(._meta) | .name]'`: the five.
 - **Views.** `bun .agents/skills/verify-teak/scripts/mcp-app-host.ts $E verify-<run-id>` runs search ("design"), favorites, recent, get and create (`https://example.com/<marker>`) in light, dark and Japanese under the CSP, saves `mcp-app-<view>-<theme>-<locale>.png` and `mcp-app-report.json`, and exits 1 on any problem or broken image. `ja-JP` shots are all Japanese.
 - **Plugin.** `CFG=$(mktemp -d)`; `claude plugin validate ./plugins/teak && claude plugin validate .`; `CLAUDE_CONFIG_DIR=$CFG claude plugin marketplace add ./`; `CLAUDE_CONFIG_DIR=$CFG claude plugin install teak@teak`; `CLAUDE_CONFIG_DIR=$CFG claude plugin list` (teak 1.0.x, enabled). Write an MCP config (scratch folder, mode 600) with server `teak` at `$SITE/mcp` and `Authorization: Bearer <key>`, then `CLAUDE_CONFIG_DIR=$CFG claude -p "/teak:search design" --strict-mcp-config --mcp-config <file> --allowedTools mcp__teak__teak_v1_search_cards --output-format stream-json --verbose --max-turns 6`: a `teak_v1_search_cards` call with `q: "design"` and real titles. Delete the config.
-- **Seed.** `bun --no-env-file run scripts/seed/seed-demo-account.ts --api $SITE --dry-run` lists what it would save. For real: snapshot `GET $SITE/v1/cards?limit=100` ids and `GET $SITE/v1/folders`, run twice (second: "Saved 0 cards"), then permanently delete new cards and the folders Design inspiration, Reading list, Redesign, Palettes.
+- **Seed.** `bun run seed demo --api $SITE` lists what's missing. For real: snapshot `GET $SITE/v1/cards?limit=100` ids and `GET $SITE/v1/folders`, run with `--apply` twice (second: "Saved 0 cards"), then permanently delete new cards and the folders Design inspiration, Reading list, Redesign, Palettes. Proved by `bunx e2e run src/journey/23-seed-library.e2e.ts` from `packages/tests` (all but `--refresh`). `bun run seed showcase --refresh` on a seeded account: "Moved 43 older cards from the set to Trash", then the set leads again (about two minutes: card creation is limited to 30 a minute).
 
 **Gotchas:**
 

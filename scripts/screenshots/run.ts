@@ -3,12 +3,12 @@ import path from "node:path";
 /**
  * One entry for both targets (README.md):
  *
- *   bun run screenshots seed [--apply | --refresh] [--docs]
+ *   bun run screenshots seed [--apply | --refresh] [--docs]   (bun run seed showcase …)
  *   bun run screenshots store capture|render|publish …
  *   bun run screenshots docs capture|render …
  */
 const STEPS: Record<string, Record<string, string[]>> = {
-  seed: { "": ["bun", "seed.ts"] },
+  seed: { "": ["bun", "../seed/seed.ts", "showcase"] },
   store: {
     capture: ["bun", "store/capture.ts"],
     render: ["bun", "store/render.ts"],
@@ -32,8 +32,11 @@ if (!command) {
   );
   process.exit(2);
 }
-const [tool, file] = command;
-const proc = Bun.spawn([tool, path.join(import.meta.dir, file), ...rest], {
-  stdio: ["inherit", "inherit", "inherit"],
-});
+const [tool, file, ...fixed] = command;
+const proc = Bun.spawn(
+  [tool, path.join(import.meta.dir, file), ...fixed, ...rest],
+  {
+    stdio: ["inherit", "inherit", "inherit"],
+  }
+);
 process.exit(await proc.exited);

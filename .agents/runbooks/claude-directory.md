@@ -36,7 +36,7 @@ change:
    (`claude mcp add --transport http teak https://teakvault.com/mcp`) and the
    MCP Inspector.
 4. If reviewers need to sign in again, reseed their production account with
-   `TEAK_API_KEY=... bun --no-env-file run scripts/seed/seed-demo-account.ts`
+   `TEAK_API_KEY=... bun run seed demo --apply`
    (safe to re-run; revoke the key afterwards). Its password stays in the
    password manager.
 

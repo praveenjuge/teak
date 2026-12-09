@@ -2,19 +2,19 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { BrowserContext, Locator, Page } from "playwright-core";
 import { currentStack } from "../../lib/stack-state.ts";
-import { launchBrowser, ROOT } from "../lib.ts";
 import {
   DOCS_FOLDER as FOLDER,
   DOCS_LINKS_NOTE as LINKS_NOTE,
   DOCS_TABLE_NOTE as TABLE_NOTE,
-} from "../showcase.ts";
+} from "../../seed/cards.ts";
+import { launchBrowser, ROOT } from "../lib.ts";
 import { CACHE, type CaptureMeta, captureFile, VIEWPORT } from "./common.ts";
 import { SHOTS, type WebShot } from "./shots.ts";
 
 /**
  * Captures the docs' web app shots from the local stack (`bun run dev --detach`)
  * into `.cache/`, signed in as the stack's seeded account. Run
- * `bun scripts/screenshots/seed.ts --apply --docs` first so the showcase cards lead
+ * `bun run seed showcase --apply --docs` first so the showcase cards lead
  * the library. Pass shot names to capture only those.
  */
 

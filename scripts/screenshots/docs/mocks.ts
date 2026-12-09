@@ -148,33 +148,13 @@ const win = (
 const terminal = (title: string, lines: string) =>
   win(title, `<div class="term">${code(lines)}</div>`, { dark: true });
 
-const SHOWCASE = [
-  {
-    file: "Axel Towers, Copenhagen.jpg",
-    title: "Axel Towers, Copenhagen",
-    tags: ["architecture", "light"],
-  },
-  {
-    file: "Concrete skylights.jpg",
-    title: "Concrete skylights",
-    tags: ["architecture"],
-  },
-  {
-    file: "White concrete curves.jpg",
-    title: "White concrete curves",
-    tags: ["architecture", "white"],
-  },
-  {
-    file: "Spiral staircase.jpg",
-    title: "Spiral staircase",
-    tags: ["architecture", "stairs"],
-  },
-  { file: "Fallingwater.jpg", title: "Fallingwater", tags: ["architecture"] },
-  {
-    file: "Looking up, concrete.jpg",
-    title: "Looking up, concrete",
-    tags: ["architecture"],
-  },
+// Showcase images (scripts/seed/cards.ts) the MCP chat mock shows as results.
+const MCP_RESULTS = [
+  "Axel Towers, Copenhagen.jpg",
+  "Concrete skylights.jpg",
+  "White concrete curves.jpg",
+  "Spiral staircase.jpg",
+  "Fallingwater.jpg",
 ];
 
 const thumb = (file: string, w: number, h: number, radius = 12) =>
@@ -300,15 +280,13 @@ const mcp = () =>
         <span class="pill green" style="height:28px;font-size:15px">${icon("check", 15)} 6 cards</span></div>
       <div>I found six architecture cards in your Teak library. The strongest fits for a warm, minimal moodboard:</div>
       <div style="display:flex;gap:16px">
-        ${SHOWCASE.slice(0, 5)
-          .map(
-            (
-              card
-            ) => `<div style="flex:1;border:1.5px solid var(--border);border-radius:16px;overflow:hidden">
-              ${thumb(card.file, 210, 170, 0).replace("width:210px", "width:100%")}
-              <div style="padding:10px 14px;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${card.title}</div></div>`
-          )
-          .join("")}
+        ${MCP_RESULTS.map(
+          (
+            file
+          ) => `<div style="flex:1;border:1.5px solid var(--border);border-radius:16px;overflow:hidden">
+              ${thumb(file, 210, 170, 0).replace("width:210px", "width:100%")}
+              <div style="padding:10px 14px;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${file.replace(/\.[a-z0-9]+$/, "")}</div></div>`
+        ).join("")}
       </div>
       <div>Want me to put them in a <b>Halden</b> folder?</div>
       <div style="align-self:flex-end;background:var(--secondary);padding:14px 22px;border-radius:22px 22px 6px 22px">Yes, please.</div>
