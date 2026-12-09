@@ -227,12 +227,6 @@
       }
     ]
   },
-  "analytics_engine_datasets": [
-    {
-      "binding": "AI_USAGE",
-      "dataset": "teak_ai_usage"
-    }
-  ],
   "triggers": {
     "crons": ["*/15 * * * *"]
   },

@@ -6,7 +6,7 @@ import {
   aiRunOptions,
   type WorkersAiBinding,
 } from "./aiGateway";
-import { type AiUsageEnv, meteredAiRun } from "./aiUsage";
+import { currentAiUsageContext } from "./aiUsage";
 
 /**
  * How often the AI Gateway tries a failed call again inside the op, before
@@ -91,14 +91,14 @@ export const aiCapacityFailure = (
     message: "workers_ai_capacity_exhausted",
   });
 
-export interface WorkersAiEnv extends AiGatewayEnv, AiUsageEnv {
+export interface WorkersAiEnv extends AiGatewayEnv {
   AI?: WorkersAiBinding;
 }
 
 /**
- * Every Workers AI call an op makes: metered, and sent through the AI
- * Gateway when one is set, which tries a failed call again with backoff
- * (`aiRunOptions`). A call still at capacity, or one Workers AI failed itself
+ * Every Workers AI call an op makes, sent through the AI Gateway when one
+ * is set, which counts its tokens and cost and tries a failed call again
+ * with backoff (`aiRunOptions`). A call still at capacity, or one Workers AI failed itself
  * (`isProviderFailure`), throws the `ai_capacity` op failure (AI_CAPACITY),
  * carrying `aiFacts` when the caller has them; any other error comes back as
  * Workers AI threw it.
@@ -123,14 +123,15 @@ export const runWorkersAi = async (
     throw new Error("workers_ai_not_configured");
   }
   try {
-    return await meteredAiRun(
-      env,
-      {
+    const usage = currentAiUsageContext();
+    return await ai.run(
+      call.model,
+      call.input,
+      aiRunOptions(env, retries, {
         functionId: call.functionId,
-        isCapacity: isCapacityError,
-        model: call.model,
-      },
-      () => ai.run(call.model, call.input, aiRunOptions(env, retries))
+        ...(usage?.userId ? { userId: usage.userId } : {}),
+        ...(usage?.cardId ? { cardId: usage.cardId } : {}),
+      })
     );
   } catch (error) {
     // A provider failure answers AI_CAPACITY too, so the caller's step

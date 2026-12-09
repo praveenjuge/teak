@@ -107,7 +107,6 @@ const setup = (
     withObjectGates(
       testEnv({
         AI: workersAi as never,
-        AI_USAGE: { writeDataPoint: () => undefined },
         BUCKET: bucket as never,
         ...(aiPaused ? { AI_PAUSED: "true" } : {}),
       })

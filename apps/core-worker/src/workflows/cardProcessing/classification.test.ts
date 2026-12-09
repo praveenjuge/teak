@@ -225,7 +225,6 @@ describe("card type review by Clef", () => {
     const card = makeCard({ ...fields, type: fields.type ?? "text" });
     const backend = createCardVault(card);
     const aiCalls: Record<string, unknown>[] = [];
-    const points: AnalyticsEngineDataPoint[] = [];
     const env = testEnv({
       ...(options.gate === "paused" ? { AI_PAUSED: "true" } : {}),
       AI: {
@@ -256,11 +255,6 @@ describe("card type review by Clef", () => {
           });
         },
       } as never,
-      AI_USAGE: {
-        writeDataPoint: (point: AnalyticsEngineDataPoint) => {
-          points.push(point);
-        },
-      } as AnalyticsEngineDataset,
     });
     const job = testJob(
       env,
@@ -271,11 +265,11 @@ describe("card type review by Clef", () => {
       throw new Error("expected a completed classification");
     }
     const recorded = backend.callsTo(RECORD).map((call) => call.args);
-    return { aiCalls, points, recorded, result };
+    return { aiCalls, recorded, result };
   };
 
-  test("an unquoted quotation becomes a quote, charged to the owner", async () => {
-    const { points, recorded, result } = await review(
+  test("an unquoted quotation becomes a quote", async () => {
+    const { recorded, result } = await review(
       { content: "Make it work, then make it fast. — my old teacher" },
       { choice: "quote", probability: 0.92 }
     );
@@ -283,12 +277,6 @@ describe("card type review by Clef", () => {
     expect(recorded).toEqual([
       expect.objectContaining({ confidence: 0.92, type: "quote" }),
     ]);
-    expect(points.map((point) => point.indexes)).toEqual([[USER_ID]]);
-    expect(points[0]?.blobs?.slice(1, 3)).toEqual([
-      "@cf/cloudflare/clef-flash",
-      "teak.ai.decision",
-    ]);
-    expect(points[0]?.doubles?.[2]).toBe(90);
   });
 
   test.each([

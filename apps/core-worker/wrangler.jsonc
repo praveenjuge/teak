@@ -200,9 +200,6 @@
       }
     ]
   },
-  "analytics_engine_datasets": [
-    { "binding": "AI_USAGE", "dataset": "teak_ai_usage" }
-  ],
   // Every 15 minutes, the Worker's crons, each on its own schedule
   // (`runCrons`, src/backend/background/sweeps.ts).
   "triggers": {

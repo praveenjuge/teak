@@ -53,7 +53,6 @@ const processedAudio = (text: string, durationSeconds = 3) => ({
 let aiResult: { language?: string; summary: string; tags: string[] };
 let aiError: "capacity" | "invalid" | null;
 let aiPrompts: string[];
-let dataPoints: AnalyticsEngineDataPoint[];
 
 const workersAi = {
   run: (_model: string, input: { messages: Array<{ content: string }> }) => {
@@ -101,11 +100,6 @@ const setup = (
   const fakes = createFakeOps(answers);
   const env = testEnv({
     AI: workersAi as never,
-    AI_USAGE: {
-      writeDataPoint: (point: AnalyticsEngineDataPoint) => {
-        dataPoints.push(point);
-      },
-    },
     ...envFields,
   });
   const ops: OpCaller = (spec) =>
@@ -128,7 +122,6 @@ beforeEach(() => {
   aiResult = { summary: "summary", tags: ["tag1"] };
   aiError = null;
   aiPrompts = [];
-  dataPoints = [];
 });
 
 describe("link content for the prompt", () => {
@@ -235,14 +228,6 @@ describe("generating metadata", () => {
     expect(Object.keys(saved()?.processingStatus as object)).toEqual([
       "metadata",
     ]);
-  });
-
-  test("charges the call to the card's owner in AI usage", async () => {
-    const { generate } = setup({ content: "hello" });
-    await generate("text");
-    expect(dataPoints).toHaveLength(1);
-    expect(dataPoints[0]?.indexes).toEqual([USER_ID]);
-    expect(dataPoints[0]?.blobs?.[0]).toBe("teak-api");
   });
 
   test("no AI output completes the stage without tags", async () => {

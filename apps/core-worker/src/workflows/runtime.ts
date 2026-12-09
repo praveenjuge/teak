@@ -14,7 +14,6 @@ export interface BackgroundEnv
     VaultCallsEnv,
     TelemetryEnvVars {
   AI_BACKFILL?: Queue<unknown>;
-  AI_USAGE?: AnalyticsEngineDataset;
   R2_EVENTS?: Queue<unknown>;
 }
 

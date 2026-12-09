@@ -11,7 +11,7 @@ const env = (run: NonNullable<FilesOpsEnv["AI"]>["run"]): FilesOpsEnv => ({
 });
 
 describe("signed text/link metadata", () => {
-  test("routes Workers AI through the configured gateway without logs or cache", async () => {
+  test("routes Workers AI through the configured gateway, tagged, without logs or cache", async () => {
     const run = mock(() =>
       Promise.resolve({
         choices: [{ message: { content: JSON.stringify(result) } }],
@@ -23,7 +23,30 @@ describe("signed text/link metadata", () => {
     );
     expect(response.outcome).toBe("ok");
     expect(run.mock.calls[0][2]).toEqual({
-      gateway: { collectLog: false, id: "teak-files", skipCache: true },
+      gateway: {
+        collectLog: false,
+        id: "teak-files",
+        metadata: { functionId: "teak.ai.metadata.text" },
+        skipCache: true,
+      },
+    });
+  });
+  test("tags a gateway call with the user it is for", async () => {
+    const run = mock(() =>
+      Promise.resolve({
+        choices: [{ message: { content: JSON.stringify(result) } }],
+      })
+    );
+    await handleOp(
+      opCall("generate-text-metadata", {
+        prompt: "A note",
+        aiUsage: { userId: "teak_u1" },
+      }),
+      { ...env(run), AI_GATEWAY_ID: "teak-files" }
+    );
+    expect(run.mock.calls[0][2]?.gateway.metadata).toEqual({
+      functionId: "teak.ai.metadata.text",
+      userId: "teak_u1",
     });
   });
   test("a provider failure keeps the prompt out of the response and the logs", async () => {

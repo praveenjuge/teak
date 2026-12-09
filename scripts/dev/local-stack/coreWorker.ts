@@ -247,9 +247,6 @@ export const coreWorkerConfigs = (
           : {}),
       })),
     },
-    analytics_engine_datasets: [
-      { binding: "AI_USAGE", dataset: "teak_local_ai_usage" },
-    ],
     ...(options.remote
       ? {
           ai: { binding: "AI", remote: true },
