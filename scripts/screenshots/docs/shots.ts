@@ -89,7 +89,7 @@ export const SHOTS: Shot[] = [
     name: "view-menu",
     kind: "web",
     layout: "window",
-    alt: "The View menu open beside the search box, with card types, sort order, Shuffle, Revisit and Save as smart folder",
+    alt: "The View menu open beside the search box, with card types and sort orders from Newest first to Title A–Z, Site, Recently updated, Recently opened, Shuffle and Revisit",
   },
   {
     name: "pinned-cards",
