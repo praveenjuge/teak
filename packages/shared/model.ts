@@ -31,7 +31,6 @@ export type TableName =
   | "cardSearchDocuments"
   | "cardTextContents"
   | "inboundEmailSettings"
-  | "userPreferences"
   | "inboundEmailReceipts"
   | "cardLinks"
   | "highlights"
@@ -947,12 +946,6 @@ export interface Tables {
     total: number;
     processed: number;
     changed: number;
-  };
-  userPreferences: {
-    _id: Id<"userPreferences">;
-    _creationTime: number;
-    updatedAt: number;
-    locale: string;
   };
   users: {
     _id: Id<"users">;

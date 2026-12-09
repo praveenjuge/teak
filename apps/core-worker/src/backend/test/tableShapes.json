@@ -3936,20 +3936,6 @@
       }
     }
   },
-  "userPreferences": {
-    "kind": "object",
-    "isOptional": "required",
-    "fields": {
-      "locale": {
-        "kind": "string",
-        "isOptional": "required"
-      },
-      "updatedAt": {
-        "kind": "float64",
-        "isOptional": "required"
-      }
-    }
-  },
   "users": {
     "kind": "object",
     "isOptional": "required",

@@ -479,3 +479,32 @@ describe("vault migration 0009", () => {
     ).toEqual([{ id: "d1" }]);
   });
 });
+
+describe("vault migration 0010", () => {
+  test("moves the newest chosen language to vault_meta", () => {
+    const db = vaultBefore(10);
+    insertRow(db, "user_preferences", {
+      id: "p1",
+      locale: "fr",
+      updated_at: 1,
+    });
+    insertRow(db, "user_preferences", {
+      id: "p2",
+      locale: "de",
+      updated_at: 2,
+    });
+
+    runVaultMigration(db, 10);
+
+    expect(
+      db.query("SELECT value FROM vault_meta WHERE key = 'locale'").all()
+    ).toEqual([{ value: "de" }]);
+    expect(tables(db)).not.toContain("user_preferences");
+  });
+
+  test("adds no language to a vault that never chose one", () => {
+    const db = vaultBefore(10);
+    runVaultMigration(db, 10);
+    expect(db.query("SELECT key FROM vault_meta").all()).toEqual([]);
+  });
+});

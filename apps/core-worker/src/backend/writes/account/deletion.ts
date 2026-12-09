@@ -20,6 +20,7 @@ import {
 } from "../../global/schema";
 import type { GlobalDb } from "../../reads/context";
 import { deleteBackups } from "../../vault/backup";
+import { clearLocale } from "../../vault/locale";
 import {
   cardEmbeddings,
   cards,
@@ -370,6 +371,7 @@ const accountData = async (deps: DeletionDeps) => {
       ctx.vault.run(sql`DELETE FROM ${table}`);
     }
     claimVaultSetup(ctx.vault);
+    clearLocale(ctx.vault);
   });
   const { global, teakUserId } = deps;
   const objects = await global

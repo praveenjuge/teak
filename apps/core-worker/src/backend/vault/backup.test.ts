@@ -288,6 +288,8 @@ describe("vault backups", () => {
       ["s1", 1, OWNER, 0, 40, 1],
       { t: "vault_tasks", c: ["id", "run_at"] },
       ["t1", 1],
+      { t: "user_preferences", c: ["id", "creation_time", "locale"] },
+      ["p1", 1, "de"],
     ];
     const rows = {
       ...end.rows,
@@ -295,6 +297,7 @@ describe("vault backups", () => {
       user_card_usage: 1,
       user_card_usage_shards: 1,
       vault_tasks: 1,
+      user_preferences: 1,
     };
     const kept = lines;
     const rewritten = `${[
@@ -303,6 +306,7 @@ describe("vault backups", () => {
       JSON.stringify({ end: true, rows }),
     ].join("\n")}\n`;
     await bucket.put(key, Bun.gzipSync(new TextEncoder().encode(rewritten)));
+    meta(db, "locale", "fr");
 
     const restored = await vault.restoreFromBackup(OWNER, key);
     if ("refused" in restored) {
@@ -312,8 +316,13 @@ describe("vault backups", () => {
       "folder_card_counts",
       "user_card_usage",
       "user_card_usage_shards",
+      "user_preferences",
       "vault_tasks",
     ]);
+    // The language is the vault's own now, so the live one stays.
+    expect(
+      db.query("SELECT value FROM vault_meta WHERE key = 'locale'").get()
+    ).toEqual({ value: "fr" });
     expect(db.query("SELECT folder_id FROM folder_cards").all()).toEqual([
       { folder_id: folder._id },
     ]);

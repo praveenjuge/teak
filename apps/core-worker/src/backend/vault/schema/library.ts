@@ -140,13 +140,6 @@ export const tagOperations = sqliteTable(
   ]
 );
 
-/** `userPreferences`: display language. */
-export const userPreferences = sqliteTable("user_preferences", {
-  ...systemFields(),
-  locale: text("locale").notNull(),
-  updatedAt: whole("updated_at").notNull(),
-});
-
 /** `semanticSearchResults`: a search-by-meaning ranking, cached. */
 export const semanticSearchResults = sqliteTable(
   "semantic_search_results",

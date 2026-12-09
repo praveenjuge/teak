@@ -1,16 +1,11 @@
 import { isSupportedLocale } from "@teak/i18n/locales";
 import { z } from "zod";
-import { userPreferences } from "../../vault/schema";
+import { writeLocale } from "../../vault/locale";
 import { type AppWrites, appWrite } from "../appWrite";
 import { refuse } from "../context";
 
 // The account's display preferences (`settings/preferences.ts`): the UI
-// language, one `userPreferences` row in the vault.
-
-interface PreferencesDoc {
-  _id: string;
-  locale: string;
-}
+// language, kept in `vault_meta` (src/backend/vault/locale.ts).
 
 export const SETTINGS_APP_WRITES: AppWrites = {
   "settings/preferences:setLocale": appWrite(
@@ -19,27 +14,7 @@ export const SETTINGS_APP_WRITES: AppWrites = {
       if (!isSupportedLocale(locale)) {
         throw refuse("UNSUPPORTED_LOCALE", "That language isn't available.");
       }
-      const rows = ctx.docs.decode<PreferencesDoc>(
-        userPreferences,
-        ctx.docs.select(userPreferences).limit(2).values()
-      );
-      if (rows.length > 1) {
-        throw new Error("unique() query returned more than one result");
-      }
-      const [existing] = rows;
-      if (existing) {
-        if (existing.locale !== locale) {
-          ctx.docs.patch(userPreferences, existing._id, {
-            locale,
-            updatedAt: ctx.now,
-          });
-        }
-      } else {
-        ctx.docs.insert(userPreferences, {
-          locale,
-          updatedAt: ctx.now,
-        });
-      }
+      writeLocale(ctx.vault, locale);
       return { locale };
     }
   ),

@@ -148,7 +148,6 @@ export const DOCUMENT_TABLES: readonly DocumentTable[] = [
   inVault("folderRuleRuns", vault.folderRuleRuns, PER_USER_SWEPT),
   inVault("folderRuleRunChanges", vault.folderRuleRunChanges, PER_USER),
   inVault("tagOperations", vault.tagOperations, PER_USER),
-  inVault("userPreferences", vault.userPreferences, PER_USER),
   inVault("semanticSearchResults", vault.semanticSearchResults, PER_USER_SWEPT),
   inVault(
     "searchRelevanceResults",

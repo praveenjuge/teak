@@ -11,6 +11,7 @@ import {
   TEAK_USER,
   userDoc,
 } from "../../test/vaultScenario";
+import { writeLocale } from "../../vault/locale";
 
 // Sign-in, plan, language, Save by email and connected apps, from a seeded
 // vault and D1.
@@ -75,9 +76,7 @@ beforeAll(async () => {
   world = await scenario();
   await world.put("users", [userDoc({ name: "Stored Name" })]);
   await world.put("cards", cardsOf(3));
-  await world.put("userPreferences", [
-    doc("userPreferences", { locale: "de", updatedAt: 1 }),
-  ]);
+  writeLocale(world.stores.vault, "de");
 });
 
 describe("auth", () => {

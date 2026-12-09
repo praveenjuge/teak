@@ -1,4 +1,3 @@
-import { DEFAULT_LOCALE, isSupportedLocale } from "@teak/i18n/locales";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { isApprovedActiveSubscription } from "@teak/shared/polarPlans";
@@ -10,7 +9,8 @@ import {
   billingSubscriptions,
   users,
 } from "../../global/schema";
-import { cards, userPreferences } from "../../vault/schema";
+import { readLocale } from "../../vault/locale";
+import { cards } from "../../vault/schema";
 import { appBaseUrl as appBaseUrlFor } from "../appUrl";
 import type { ReadContext, ReadEnv } from "../context";
 import { documentsFrom } from "../documents";
@@ -198,18 +198,8 @@ export const readCardAllowance = async (
 };
 
 /** `readAccountLocale`: the chosen language, or English. */
-export const readAccountLocale = (ctx: Pick<ReadContext, "vault">): string => {
-  const rows = ctx.vault
-    .select({ locale: userPreferences.locale })
-    .from(userPreferences)
-    .limit(2)
-    .all();
-  if (rows.length > 1) {
-    throw new Error("unique() query returned more than one result");
-  }
-  const stored = rows[0]?.locale;
-  return isSupportedLocale(stored) ? stored : DEFAULT_LOCALE;
-};
+export const readAccountLocale = (ctx: Pick<ReadContext, "vault">): string =>
+  readLocale(ctx.vault);
 
 /** `getAppBaseUrl`: the web app links in answers point at. */
 export const appBaseUrl = (
