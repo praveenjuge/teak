@@ -154,22 +154,32 @@ const LOCAL_WEB_WORKER_ENV = {
 const E2E_BUILD_STAMP = join(WEB_DIR, "dist/.e2e-build.json");
 
 /**
- * Whether `apps/web/dist` already holds an E2E build made with these
- * settings. Only CI asks (`TEAK_E2E_WEB_PREBUILT=1`), after restoring a build
- * cached for the same sources; a checkout's own dist may be older than its
- * code, so it is always rebuilt.
+ * The Cloudflare plugin's redirect to the built Worker's config, which
+ * `vite preview` reads. The build writes it outside `dist`.
  */
-export const reusableE2eBuild = (
+const E2E_PREVIEW_CONFIG = join(WEB_DIR, ".wrangler/deploy/config.json");
+
+/**
+ * Whether an E2E build can be served as it is: CI asked
+ * (`TEAK_E2E_WEB_PREBUILT=1`, after restoring a build cached for the same
+ * sources), its stamp says it was made with these settings, and the preview's
+ * config redirect is there too. A checkout's own dist may be older than its
+ * code, so outside CI it is always rebuilt.
+ */
+export const isReusableE2eBuild = (
   vars: Record<string, string>,
-  env: NodeJS.ProcessEnv
-): boolean => {
-  if (env.TEAK_E2E_WEB_PREBUILT !== "1" || !existsSync(E2E_BUILD_STAMP)) {
-    return false;
-  }
+  env: NodeJS.ProcessEnv,
+  build: { stamp: string | null; hasPreviewConfig: boolean }
+): boolean =>
+  env.TEAK_E2E_WEB_PREBUILT === "1" &&
+  build.hasPreviewConfig &&
+  build.stamp === JSON.stringify(vars);
+
+const readE2eBuildStamp = (): string | null => {
   try {
-    return readFileSync(E2E_BUILD_STAMP, "utf8") === JSON.stringify(vars);
+    return readFileSync(E2E_BUILD_STAMP, "utf8");
   } catch {
-    return false;
+    return null;
   }
 };
 
@@ -180,7 +190,7 @@ export const reusableE2eBuild = (
  * production. The preview Worker reads its settings (the emulator's WorkOS
  * client and the callback) from `dist/server/.dev.vars`. With
  * `TEAK_E2E_WEB_PREBUILT=1`, a build already made with the same settings is
- * served as it is (`reusableE2eBuild`).
+ * served as it is (`isReusableE2eBuild`).
  */
 export const buildWebForE2e = async (
   ports: WorktreePorts,
@@ -190,7 +200,12 @@ export const buildWebForE2e = async (
   // Not CLOUDFLARE_INCLUDE_PROCESS_ENV: with it the Cloudflare plugin writes
   // the whole environment into dist/server/.dev.vars.
   const { CLOUDFLARE_INCLUDE_PROCESS_ENV: _, ...buildVars } = webVars;
-  if (reusableE2eBuild(buildVars, env)) {
+  if (
+    isReusableE2eBuild(buildVars, env, {
+      stamp: readE2eBuildStamp(),
+      hasPreviewConfig: existsSync(E2E_PREVIEW_CONFIG),
+    })
+  ) {
     return;
   }
   rmSync(E2E_BUILD_STAMP, { force: true });
