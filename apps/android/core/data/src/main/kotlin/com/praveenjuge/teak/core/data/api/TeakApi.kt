@@ -2,6 +2,7 @@ package com.praveenjuge.teak.core.data.api
 
 import com.praveenjuge.teak.core.model.FOLDER_ERROR_MESSAGES
 import com.praveenjuge.teak.core.model.MAX_FILES_PER_UPLOAD
+import com.praveenjuge.teak.core.model.MAX_PINNED_CARDS
 import com.praveenjuge.teak.core.model.MAX_TAG_NAME_LENGTH
 import com.praveenjuge.teak.core.model.UiText
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,8 @@ data class V1Request(
     val query: List<Pair<String, String>> = emptyList(),
     val body: JsonElement? = null,
     val client: String = ANDROID_CLIENT,
+    /** A write that changes nothing a view shows leaves them as they are. */
+    val refreshesViews: Boolean = true,
 )
 
 /** Teak's backend: live views of its reads, and writes. [HttpTeakApi] reaches it over `/v1`. */
@@ -67,6 +70,7 @@ class TeakException(
         const val RATE_LIMITED = "RATE_LIMITED"
         const val UNSUPPORTED_TYPE = "UNSUPPORTED_TYPE"
         const val OFFLINE = "OFFLINE"
+        const val PIN_LIMIT_REACHED = "PIN_LIMIT_REACHED"
 
         /**
          * The web's text for a code the backend throws (`errors.<group>.<CODE>`), as Apple's
@@ -77,6 +81,7 @@ class TeakException(
         fun textFor(code: String): UiText? = when (code) {
             OFFLINE -> UiText.of("native.errors.offline")
             CARD_LIMIT_REACHED -> UiText.of("errors.cards.CARD_LIMIT_REACHED")
+            PIN_LIMIT_REACHED -> UiText.of("native.actions.pinLimit", count = MAX_PINNED_CARDS)
             "CONTENT_TOO_LARGE" -> UiText.of("errors.cards.CONTENT_TOO_LARGE")
             "INVALID_UTF8" -> UiText.of("errors.cards.INVALID_UTF8")
             FILE_TOO_LARGE -> UiText.of("errors.cards.FILE_TOO_LARGE")

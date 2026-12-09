@@ -4,6 +4,7 @@ import {
   clampPageSize,
   clampSearchOffset,
   resolveQuickSearchCommand,
+  SEARCH_MAX_PAGE_SIZE,
 } from "@teak/shared/search/constants";
 import {
   hasSearchQualifiers,
@@ -14,7 +15,9 @@ import { isShuffleSeed, shuffleBySeed } from "@teak/shared/search/shuffle";
 import {
   CARD_LIST_SORTS,
   type CardListSort,
+  type CardOrderSort,
   compareCardsBySavedAt,
+  isCardOrderSort,
   normalizeCardListSort,
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
@@ -23,6 +26,7 @@ import { documentId, InvalidCursorError, paginationOpts } from "../appApi";
 import {
   type AttachCardUrls,
   type CardDoc,
+  type CardWithUrls,
   finishCards,
 } from "../cards/finish";
 import { keepVisible } from "../cards/list";
@@ -57,6 +61,7 @@ import {
   tagCardRange,
   takeRange,
 } from "./lists";
+import { ORDERED_SORT_CARD_LIMIT, orderCards } from "./ordered";
 import { pageKeyed } from "./paging";
 import {
   expandFolderSearch,
@@ -127,11 +132,56 @@ const decodeOffset = (cursor: string | null): number => {
   return Math.floor(offset);
 };
 
+/** Cards as finished, without signed URLs: the ordered sorts sign only their page. */
+const unsigned: AttachCardUrls = (_env, cards) =>
+  Promise.resolve(cards as CardWithUrls[]);
+
+/** A page of `sort=title|site|updated|opened` (`ordered.ts`). */
+const orderedSearchPage = async (
+  ctx: ReadContext,
+  args: SearchCardsPaginatedArgs,
+  sort: CardOrderSort,
+  attach: AttachCardUrls
+): Promise<SearchPage> => {
+  const offset = decodeOffset(args.paginationOpts.cursor);
+  const found = new Map<string, CardWithUrls>();
+  let cursor: string | null = null;
+  do {
+    const read: SearchPage = await searchCardsPaginatedHandler(
+      ctx,
+      {
+        ...args,
+        sort: "newest",
+        paginationOpts: { cursor, numItems: SEARCH_MAX_PAGE_SIZE },
+      },
+      unsigned
+    );
+    for (const card of read.page) {
+      found.set(card._id, card);
+    }
+    cursor = read.isDone ? null : read.continueCursor;
+  } while (cursor && found.size < ORDERED_SORT_CARD_LIMIT);
+  const ordered = orderCards(
+    [...found.values()].slice(0, ORDERED_SORT_CARD_LIMIT) as CardDoc[],
+    sort
+  );
+  const numItems = clampPageSize(args.paginationOpts.numItems);
+  const isDone = ordered.length <= offset + numItems;
+  return {
+    page: await attach(ctx.env, ordered.slice(offset, offset + numItems)),
+    isDone,
+    continueCursor: offsetCursor(isDone, offset + numItems),
+  };
+};
+
 export const searchCardsPaginatedHandler = async (
   ctx: ReadContext,
   args: SearchCardsPaginatedArgs,
   attach: AttachCardUrls
 ): Promise<SearchPage> => {
+  if (isCardOrderSort(args.sort)) {
+    return orderedSearchPage(ctx, args, args.sort, attach);
+  }
   const userId = ctx.teakUserId;
   if (!userId) {
     return emptyPage();

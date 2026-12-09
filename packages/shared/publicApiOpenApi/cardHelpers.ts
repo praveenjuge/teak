@@ -35,6 +35,14 @@ export const cardHelperOperations = {
     security: "session",
     response: VaultSetup,
   },
+  recordCardOpened: {
+    summary: "Record that a Teak app opened a card",
+    description:
+      "No request body. Sets when the card was last opened, for `sort=opened`; it doesn't move `updatedAt`. Cards in Trash return 404.",
+    security: "session",
+    responseDescription: "Recorded",
+    errors: notFound,
+  },
   getTrashCount: {
     summary: "Count the cards in Trash",
     security: "session",

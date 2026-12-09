@@ -95,6 +95,15 @@ struct TimeSearchRows: Decodable, Sendable {
         ]))
     }
 
+    @Test func eachSortAsksForItsOrderAndShufflePicksAsOne() {
+        let args = LibrarySort.menu.map { LibraryQuery(sort: $0).searchArgs(now: tuesdayNoon)["sort"] }
+        #expect(args == [nil, "oldest", "title", "site", "updated", "opened", "shuffle"])
+        #expect(LibrarySort.menu.map(\.label) == ["Newest first", "Oldest first", "Title A–Z", "Site", "Recently updated",
+                                                  "Recently opened", "Shuffle"])
+        #expect(LibrarySort.shuffle(seed: 7).sameKind(as: .shuffle(seed: 0)))
+        #expect(!LibrarySort.title.sameKind(as: .site))
+    }
+
     @Test func togglingATypeAddsThenRemovesIt() {
         let withImages = LibraryFilters.empty.togglingType(.image)
         #expect(withImages.types == [.image])
@@ -316,6 +325,10 @@ struct TimeSearchRows: Decodable, Sendable {
         #expect(CardGrid.tileImageRatio(summary(.image, aspectRatio: 0.1)) == 0.5)
         #expect(abs(CardGrid.tileImageRatio(summary(.link)) - 1.91) < 0.001)
         #expect(CardGrid.estimatedHeight(summary(.image, aspectRatio: 0.5, compactUrl: "x"), columnWidth: 180) == 360)
+        var matched = summary(.link)
+        let plain = CardGrid.estimatedHeight(matched, columnWidth: 180)
+        matched.highlightMatch = HighlightMatch(field: "quote", highlightId: "h", text: "a word", matchStart: 2, matchEnd: 6)
+        #expect(CardGrid.estimatedHeight(matched, columnWidth: 180) == plain + 44, "a matched highlight adds its two lines")
     }
 
     /// Reference values from `getAudioWaveHeight("k17abc123", i)` in packages/shared/audioWave.ts.

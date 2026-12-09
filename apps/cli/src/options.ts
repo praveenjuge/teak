@@ -337,7 +337,7 @@ export const CARD_LIST_FLAGS: Record<CardListParam, ListFlag> = {
   },
   sort: {
     flags: "--sort <sort>",
-    help: "newest, oldest, relevance (best match, with --query) or shuffle",
+    help: "newest, oldest, relevance (best match, with --query), shuffle, title (A–Z), site, updated or opened",
     parse: parseSort,
   },
   shuffleSeed: {

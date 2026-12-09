@@ -153,8 +153,10 @@ class HttpTeakApi(
             } catch (e: IOException) {
                 throw offlineException(e)
             } finally {
-                lastWriteEndedAt = now()
-                refresh()
+                if (request.refreshesViews) {
+                    lastWriteEndedAt = now()
+                    refresh()
+                }
             }
         }
 

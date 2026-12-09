@@ -9,6 +9,8 @@ public enum CardGrid {
     private static let mediaFallbackRatio = 4.0 / 3.0
     private static let documentFallbackRatio = 3.0 / 4.0
     private static let footerHeight = 44.0
+    /// The two lines of a highlight a search matched, above a link's title.
+    private static let highlightMatchHeight = 44.0
 
     public static func columnCount(width: Double) -> Int {
         switch width {
@@ -74,7 +76,8 @@ public enum CardGrid {
         let media = tileImageURL(card) != nil ? columnWidth / tileImageRatio(card) : 0
         switch card.type {
         case .image, .video: return media > 0 ? media : columnWidth / mediaFallbackRatio
-        case .link, .document: return media + footerHeight + (media > 0 ? 0 : 8)
+        case .link, .document:
+            return media + footerHeight + (media > 0 ? 0 : 8) + (card.highlightMatch == nil ? 0 : highlightMatchHeight)
         case .palette, .audio: return 56
         case .quote: return 84
         case .text: return 72

@@ -20,7 +20,15 @@ const write = (args: unknown) => {
 // The real hooks, over a fake app API: every write goes to `write`.
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
-transport.onCall((call) => write(call.args));
+// Opening a card records it for Recently opened, apart from the edits.
+const opened: unknown[] = [];
+transport.onCall((call) => {
+  if (call.path === "recordCardOpened") {
+    opened.push(call.args);
+    return Promise.resolve(null);
+  }
+  return write(call.args);
+});
 
 const notices: string[] = [];
 mock.module("@/components/ui/toast", () => ({
@@ -42,6 +50,7 @@ afterEach(async () => {
   writes.length = 0;
   settles.length = 0;
   notices.length = 0;
+  opened.length = 0;
 });
 
 const baseCard = {
@@ -79,6 +88,12 @@ const settleAll = () =>
     }
     await Promise.resolve();
   });
+
+test("opening a card records it once", async () => {
+  await renderHook({ ...baseCard, tags: [] });
+  await act(() => transport.settle());
+  expect(opened).toEqual([{ params: { cardId: "card_a" } }]);
+});
 
 test("an emptied note isn't saved, and the card keeps its text", async () => {
   const hook = await renderHook({ ...baseCard, tags: [] });

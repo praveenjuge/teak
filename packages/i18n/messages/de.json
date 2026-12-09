@@ -893,7 +893,9 @@
       "url": "URL",
       "image": "Bild",
       "replaceImage": "Ersetzen",
-      "resetImage": "Zurücksetzen"
+      "resetImage": "Zurücksetzen",
+      "readingTime": "Lesezeit",
+      "readingMinutes": "{minutes, plural, other {# Min.}}"
     },
     "reader": {
       "preview": "Vorschau",
@@ -1088,6 +1090,10 @@
     },
     "trash": {
       "retention": "Karten im Papierkorb werden nach {days, plural, one {# Tag} other {# Tagen}} endgültig gelöscht."
+    },
+    "highlightMatch": {
+      "quote": "Passende Markierung",
+      "note": "Passende Notiz"
     }
   },
   "grids": {
@@ -1379,6 +1385,12 @@
       "oldestFirstState": "älteste zuerst",
       "shuffledState": "zufällig",
       "revisitingState": "Wiedersehen",
+      "orderStates": {
+        "title": "Titel A–Z",
+        "site": "nach Website",
+        "updated": "zuletzt bearbeitet",
+        "opened": "zuletzt geöffnet"
+      },
       "show": "Anzeigen",
       "showAllTypes": "Alle Typen anzeigen",
       "sort": "Sortieren",
@@ -1387,7 +1399,11 @@
         "newest": "Neueste zuerst",
         "oldest": "Älteste zuerst",
         "shuffle": "Zufällig",
-        "revisit": "Wiedersehen"
+        "revisit": "Wiedersehen",
+        "title": "Titel A–Z",
+        "site": "Website",
+        "updated": "Zuletzt bearbeitet",
+        "opened": "Zuletzt geöffnet"
       },
       "nothingToRevisit": "Hier gibt es nichts wiederzusehen",
       "saveAsSmartFolder": "Als intelligenten Ordner speichern…",

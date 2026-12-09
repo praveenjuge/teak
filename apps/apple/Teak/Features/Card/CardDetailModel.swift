@@ -28,7 +28,8 @@ final class CardDetailModel {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var taskSaves = 0
     @ObservationIgnored private var keepSaves = 0
-    /// Sends `card_opened` when the card first loads; the editor's model doesn't.
+    /// Sends `card_opened`, and records the open for Recently opened, when the card first loads; the editor's
+    /// model doesn't.
     @ObservationIgnored private var reportsOpen: Bool
 
     init(id: String, backend: TeakBackend, spotlight: SpotlightIndexer? = nil, reportsOpen: Bool = false) {
@@ -50,6 +51,8 @@ final class CardDetailModel {
                         if reportsOpen, let value {
                             reportsOpen = false
                             PostHogReporting.capture(event: "card_opened", ["card_type": value.type.rawValue, "surface": "apple"])
+                            // For the Recently opened sort; Trash isn't sorted, and the server refuses cards there.
+                            if !value.deleted { Task { [backend, id] in _ = try? await backend.send(V1.recordOpened(id)) } }
                         }
                         if favoriteOverride == value?.isFavorited { favoriteOverride = nil }
                         if doneOverride == value?.isDone { doneOverride = nil }

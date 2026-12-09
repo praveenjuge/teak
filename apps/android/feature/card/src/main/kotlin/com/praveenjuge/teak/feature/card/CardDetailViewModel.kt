@@ -161,6 +161,8 @@ class CardDetailViewModel @AssistedInject constructor(
                 if (card != null && !reportedOpen) {
                     reportedOpen = true
                     Analytics.capture("card_opened", mapOf("card_type" to card.type.wireName, "surface" to "android"))
+                    // For the Recently opened sort; Trash isn't sorted, and the server refuses cards there.
+                    if (!card.deleted) launch { repository.recordOpened(cardId) }
                 }
             }
         }

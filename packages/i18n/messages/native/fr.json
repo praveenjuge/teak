@@ -28,7 +28,12 @@
       "select": "Sélectionner",
       "linkCopied": "Lien copié",
       "copyImageFailed": "Impossible de copier cette image.",
-      "shareFailed": "Impossible de partager ce fichier."
+      "shareFailed": "Impossible de partager ce fichier.",
+      "pin": "Épingler en haut",
+      "unpin": "Désépingler",
+      "pinLimit": "Vous pouvez épingler jusqu’à {count, plural, one {# fiche} other {# fiches}}. Désépinglez-en une d’abord.",
+      "pinFailed": "Impossible d’épingler cette fiche",
+      "unpinFailed": "Impossible de désépingler cette fiche"
     },
     "done": {
       "markAs": {
@@ -208,7 +213,11 @@
       "sort": {
         "newest": "Trier",
         "oldest": "Tri : plus anciennes d’abord",
-        "shuffle": "Tri : aléatoire"
+        "shuffle": "Tri : aléatoire",
+        "title": "Tri : titre A–Z",
+        "site": "Tri : par site",
+        "updated": "Tri : modifiées récemment",
+        "opened": "Tri : ouvertes récemment"
       },
       "filter": {
         "clear": "Effacer"
@@ -217,6 +226,11 @@
       "tile": {
         "open": "Ouvrir",
         "favorite": "Favori"
+      },
+      "pinned": "Épinglées",
+      "highlightMatch": {
+        "quote": "Surlignage correspondant",
+        "note": "Note correspondante"
       }
     },
     "bulk": {
@@ -663,7 +677,9 @@
       "slides": "{count, plural, one {# diapositive} other {# diapositives}}",
       "words": "{count, plural, one {# mot} other {# mots}}",
       "files": "{count, plural, one {# fichier} other {# fichiers}}",
-      "folders": "{count, plural, one {# dossier} other {# dossiers}}"
+      "folders": "{count, plural, one {# dossier} other {# dossiers}}",
+      "readingTime": "Temps de lecture",
+      "readingMinutes": "{count, plural, one {# min} other {# min}}"
     },
     "filters": {
       "types": {
@@ -694,7 +710,11 @@
       "sort": {
         "newest": "Plus récentes d’abord",
         "oldest": "Plus anciennes d’abord",
-        "shuffle": "Aléatoire"
+        "shuffle": "Aléatoire",
+        "title": "Titre A–Z",
+        "site": "Site",
+        "updated": "Modifiées récemment",
+        "opened": "Ouvertes récemment"
       },
       "is": {
         "fav": "Favoris",

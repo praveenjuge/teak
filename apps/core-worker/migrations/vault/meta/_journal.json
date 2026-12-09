@@ -85,6 +85,13 @@
       "when": 1796796712817,
       "tag": "0011_imports_upload_through_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796811126236,
+      "tag": "0012_card_opened_at",
+      "breakpoints": true
     }
   ]
 }

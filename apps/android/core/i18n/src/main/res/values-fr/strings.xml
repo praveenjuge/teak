@@ -105,6 +105,12 @@
     <string name="native_actions_moveToTrash">Placer dans la corbeille</string>
     <string name="native_actions_openLink">Ouvrir le lien</string>
     <string name="native_actions_openOnWeb">Ouvrir sur le web</string>
+    <string name="native_actions_pin">Épingler en haut</string>
+    <string name="native_actions_pinFailed">Impossible d’épingler cette fiche</string>
+    <plurals name="native_actions_pinLimit">
+        <item quantity="one">Vous pouvez épingler jusqu’à %1$d fiche. Désépinglez-en une d’abord.</item>
+        <item quantity="other">Vous pouvez épingler jusqu’à %1$d fiches. Désépinglez-en une d’abord.</item>
+    </plurals>
     <string name="native_actions_refreshDetails">Actualiser les détails</string>
     <string name="native_actions_restore">Restaurer</string>
     <string name="native_actions_saveToFiles">Enregistrer dans Fichiers</string>
@@ -113,6 +119,8 @@
     <string name="native_actions_shareFailed">Impossible de partager ce fichier.</string>
     <string name="native_actions_unarchive">Désarchiver</string>
     <string name="native_actions_unfavorite">Retirer des favoris</string>
+    <string name="native_actions_unpin">Désépingler</string>
+    <string name="native_actions_unpinFailed">Impossible de désépingler cette fiche</string>
     <string name="native_app_dropFiles">Déposez des fichiers pour les importer</string>
     <string name="native_app_failed_title">Une erreur s’est produite</string>
     <string name="native_app_nav_add">Ajouter</string>
@@ -445,6 +453,11 @@
     <string name="native_details_price">Prix</string>
     <string name="native_details_published">Publication</string>
     <string name="native_details_publisher">Éditeur</string>
+    <plurals name="native_details_readingMinutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="native_details_readingTime">Temps de lecture</string>
     <string name="native_details_site">Site</string>
     <string name="native_details_size">Taille</string>
     <plurals name="native_details_slides">
@@ -582,7 +595,11 @@
     <string name="native_filters_removeChip_type">Retirer le type %1$s</string>
     <string name="native_filters_sort_newest">Plus récentes d’abord</string>
     <string name="native_filters_sort_oldest">Plus anciennes d’abord</string>
+    <string name="native_filters_sort_opened">Ouvertes récemment</string>
     <string name="native_filters_sort_shuffle">Aléatoire</string>
+    <string name="native_filters_sort_site">Site</string>
+    <string name="native_filters_sort_title">Titre A–Z</string>
+    <string name="native_filters_sort_updated">Modifiées récemment</string>
     <string name="native_filters_trash">Corbeille</string>
     <string name="native_filters_types_audio">Audio</string>
     <string name="native_filters_types_document">Documents</string>
@@ -644,6 +661,8 @@
     <string name="native_library_folder">Dossier</string>
     <string name="native_library_folderMissing">Il a peut-être été supprimé.</string>
     <string name="native_library_goBack">Retour</string>
+    <string name="native_library_highlightMatch_note">Note correspondante</string>
+    <string name="native_library_highlightMatch_quote">Surlignage correspondant</string>
     <string name="native_library_loadFailed_title">Impossible de charger les fiches</string>
     <string name="native_library_loadMoreFailed">Impossible de charger d’autres fiches.</string>
     <string name="native_library_loadingCards">Chargement des fiches</string>
@@ -654,6 +673,7 @@
     <string name="native_library_menu_show">Afficher</string>
     <string name="native_library_menu_sort">Trier</string>
     <string name="native_library_menu_type">Type</string>
+    <string name="native_library_pinned">Épinglées</string>
     <string name="native_library_search">Rechercher</string>
     <string name="native_library_selectAll">Tout sélectionner</string>
     <string name="native_library_selectCards">Sélectionner des fiches</string>
@@ -666,7 +686,11 @@
     <string name="native_library_showsHiddenCards">Affiche les fiches masquées</string>
     <string name="native_library_sort_newest">Trier</string>
     <string name="native_library_sort_oldest">Tri : plus anciennes d’abord</string>
+    <string name="native_library_sort_opened">Tri : ouvertes récemment</string>
     <string name="native_library_sort_shuffle">Tri : aléatoire</string>
+    <string name="native_library_sort_site">Tri : par site</string>
+    <string name="native_library_sort_title">Tri : titre A–Z</string>
+    <string name="native_library_sort_updated">Tri : modifiées récemment</string>
     <string name="native_library_tile_favorite">Favori</string>
     <string name="native_library_tile_open">Ouvrir</string>
     <string name="native_library_toast_deletedForever">Fiche supprimée définitivement</string>

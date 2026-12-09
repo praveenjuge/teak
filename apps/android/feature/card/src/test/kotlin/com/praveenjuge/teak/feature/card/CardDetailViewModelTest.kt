@@ -25,6 +25,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.Rule
@@ -78,6 +79,25 @@ class CardDetailViewModelTest {
             release.await()
             fake.setFavorite(id, favorite)
         }
+    }
+
+    @Test
+    fun `opening a card records it once for Recently opened, but not in Trash`() = runTest {
+        cards.cards.value = mapOf(card.id to card)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        cards.cards.value = mapOf(card.id to card.copy(notes = "Edited"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("c1"), cards.opened)
+        assertEquals("Edited", viewModel.uiState.value.card?.notes)
+
+        cards.opened.clear()
+        cards.cards.value = mapOf(card.id to card.copy(isDeleted = true))
+        viewModel()
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), cards.opened)
     }
 
     @Test

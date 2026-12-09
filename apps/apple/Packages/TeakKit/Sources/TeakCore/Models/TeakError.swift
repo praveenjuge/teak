@@ -12,6 +12,7 @@ public struct TeakError: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? { message }
 
     public static let cardLimitReached = "CARD_LIMIT_REACHED"
+    public static let pinLimitReached = "PIN_LIMIT_REACHED"
     public static let fileTooLarge = "FILE_TOO_LARGE"
     public static let rateLimited = "RATE_LIMITED"
     public static let unsupportedType = "UNSUPPORTED_TYPE"
@@ -34,6 +35,7 @@ public struct TeakError: Error, LocalizedError, Sendable, Equatable {
     static func localizedMessage(_ code: String) -> String? {
         switch code {
         case cardLimitReached: tr("errors.cards.CARD_LIMIT_REACHED")
+        case pinLimitReached: tr("native.actions.pinLimit", count: SharedConstants.shared.limits.maxPinnedCards)
         case "CONTENT_TOO_LARGE": tr("errors.cards.CONTENT_TOO_LARGE")
         case "INVALID_UTF8": tr("errors.cards.INVALID_UTF8")
         case fileTooLarge: tr("errors.cards.FILE_TOO_LARGE")

@@ -49,6 +49,7 @@
     "maxBulkTags": 20,
     "cardLinkTitleMaxLength": 200,
     "maxCardLinks": 500,
+    "maxPinnedCards": 12,
     "semanticQueryMaxChars": 500
   },
   "messages": {

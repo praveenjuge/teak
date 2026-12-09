@@ -61,6 +61,8 @@ class CardPagerTest {
         override val offlineChanges: Flow<Long> get() = error("unused")
         override suspend fun setArchived(id: String, archived: Boolean) = error("unused")
         override suspend fun setDone(id: String, done: Boolean) = error("unused")
+        override suspend fun setPinned(id: String, pinned: Boolean) = error("unused")
+        override suspend fun recordOpened(id: String) = error("unused")
         override suspend fun bulk(action: BulkAction, ids: List<String>, tags: List<String>, folderId: String?): BulkResult = error("unused")
         override suspend fun refresh(id: String): RefreshOutcome = error("unused")
         override fun linkTargets(ids: List<String>): Flow<Result<List<CardLinkTarget>>> = error("unused")

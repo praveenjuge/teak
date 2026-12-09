@@ -24,6 +24,7 @@ export function formatCardDate(
 }
 
 export interface CardDetailsSource {
+  article?: { readingMinutes: number } | null;
   content?: string;
   createdAt: number;
   fileName?: string | null;
@@ -119,6 +120,14 @@ export function getCardDetailSections(
         label: t("edited"),
         value:
           edited === undefined ? undefined : formatCardDate(edited, locale),
+      },
+      {
+        label: t("readingTime"),
+        value: card.article
+          ? t("readingMinutes", {
+              minutes: Math.max(1, Math.round(card.article.readingMinutes)),
+            })
+          : undefined,
       },
       { label: t("fileName"), value: card.fileName },
       {

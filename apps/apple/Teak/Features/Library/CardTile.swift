@@ -10,7 +10,11 @@ struct CardTile: View {
     var isTrashed = false
 
     var body: some View {
-        content
+        VStack(alignment: .leading, spacing: 0) {
+            content
+            // A link shows its match above its title; other cards under what they show.
+            if card.type != .link, let match = card.highlightMatch { HighlightExcerpt(match: match).padding(.bottom, 12) }
+        }
             .frame(width: width, alignment: .leading)
             .background(.background.secondary, in: shape)
             .clipShape(shape)
@@ -61,8 +65,10 @@ struct CardTile: View {
                         .overlay(alignment: .bottomLeading) {
                             if let price { PricePill(text: price).padding(8) }
                         }
+                    if let match = card.highlightMatch { HighlightExcerpt(match: match) }
                     TileFooter(title: card.title, isDone: card.isDone, doneLabel: doneLabel)
                 } else {
+                    if let match = card.highlightMatch { HighlightExcerpt(match: match) }
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             if card.isDone { DoneBadge(label: doneLabel) }
@@ -133,6 +139,10 @@ struct CardTile: View {
         if card.isDone { parts.append(doneLabel) }
         if let price { parts.append(price) }
         if card.favorited { parts.append(tr("native.library.tile.favorite")) }
+        if let match = card.highlightMatch {
+            let label = tr(match.isNote ? "native.library.highlightMatch.note" : "native.library.highlightMatch.quote")
+            parts.append("\(label): \(match.text)")
+        }
         return parts.joined(separator: ", ")
     }
 }
@@ -173,6 +183,38 @@ private struct PricePill: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(.regularMaterial, in: .capsule)
+    }
+}
+
+/// The highlight a search matched, in search results only: two lines of its passage or its note, with the matched
+/// word marked in highlight yellow, as on the web.
+private struct HighlightExcerpt: View {
+    let match: HighlightMatch
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: match.isNote ? "text.bubble" : "highlighter")
+                .font(.allo(.caption))
+                .foregroundStyle(.secondary)
+            Text(excerpt)
+                .font(.allo(.caption))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+    }
+
+    private var excerpt: AttributedString {
+        let parts = match.parts
+        var word = AttributedString(parts.match)
+        // The web's `--highlight`, light and dark.
+        word.backgroundColor = colorScheme == .dark
+            ? Color(red: 0x61 / 255, green: 0x49 / 255, blue: 0x0C / 255).opacity(0.6)
+            : Color(red: 1, green: 0xEB / 255, blue: 0x94 / 255)
+        word.foregroundColor = .primary
+        return AttributedString(parts.before) + word + AttributedString(parts.after)
     }
 }
 

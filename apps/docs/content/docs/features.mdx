@@ -80,6 +80,7 @@ On the web, a link whose saved copy holds an article shows **Preview · Read** (
 - Articles, news and research open on **Read**; other links on **Preview**.
 - An article needs at least 120 words of main text (300 on pages that don't look like articles, such as shops).
 - **Read** says **Preparing the article…** until ready; on failure, **Try again** refreshes the card.
+- A link with an article shows **Reading time** in its **Details** (at 230 words a minute), on the web and in the apps.
 - Search covers the article's words. The API, MCP, SDK and CLI return it as Markdown ([Read a card's text](/docs/api#read-a-cards-text)).
 
 ### Highlights
@@ -92,7 +93,7 @@ In **Read**, select text and choose **Highlight** or press `H` (in a bottom bar 
 - Overlapping highlights join, keeping the older note. Each holds up to 5,000 characters, 200 per card.
 - A highlighted link keeps its saved copy and article when refreshed or saved again, and its URL is locked until highlights are removed.
 - Highlights from [Instapaper, Omnivore and Raindrop.io imports](/docs/import) say **Waiting for the article…** until it's prepared.
-- Highlights aren't searched. They're in your [export](/docs/export), and the [API](/docs/api#highlights), MCP, SDK and CLI can manage them.
+- Search finds words in a highlight or its note; the result shows the matching passage, in every app. Highlights are in your [export](/docs/export), and the [API](/docs/api#highlights), MCP, SDK and CLI can manage them.
 
 Read and highlights aren't in the Mac, iPhone, iPad or Android apps yet.
 
@@ -124,7 +125,7 @@ Pin up to 12 cards to the top of **Everything** with **Pin to top** in a card's 
 
 - The row shows only on **Everything** in **Newest** order with no search or filter; `is:pinned` lists them anywhere.
 - Archiving or trashing unpins a card; **Undo** restores its pin and place.
-- The [API](/docs/api#pinned-cards), MCP, SDK and CLI can pin too. The Mac, iPhone, iPad and Android apps can search `is:pinned` but don't pin or show the row.
+- The [API](/docs/api#pinned-cards), MCP, SDK and CLI can pin too. The Mac, iPhone, iPad and Android apps pin and unpin from a card's menu and show the same row; reorder it on the web.
 
 ## Notes
 
@@ -205,7 +206,7 @@ The search box suggests filters, tags, folders and sites; picks become pills. Wi
 
 ### Sort and share a search
 
-Cards are ordered newest saved first ([saving a link again](#saving-something-again) moves it up); imported bookmarks keep their original dates. Searches with words start in **Best match**. **View** offers **Newest first**, **Oldest first**, **Shuffle** and **Revisit**.
+Cards are ordered newest saved first ([saving a link again](#saving-something-again) moves it up); imported bookmarks keep their original dates. Searches with words start in **Best match**. **View** offers **Newest first**, **Oldest first**, **Title A–Z**, **Site** (grouped by website), **Recently updated**, **Recently opened** (cards you last opened in Teak), **Shuffle** and **Revisit**.
 
 - **Shuffle** orders cards randomly, stable while you scroll; the dice beside **View** reshuffles. Tags or folders over 2,000 cards shuffle their newest 2,000.
 - **Revisit**, outside Archive and Trash, shows 20 random cards one at a time. `←` or `A` archives, `→` or `K` keeps (or swipe), `Space` opens, `Z` undoes the last archive, `Esc` leaves.

@@ -1,6 +1,7 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { type CardType, cardTypes } from "@teak/shared/constants";
+import { CARD_ORDER_SORTS, isCardOrderSort } from "@teak/shared/search/sort";
 import { Dices, FolderSearch, Layers, SlidersHorizontal } from "vadivam-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,6 +50,8 @@ export const viewMenuLabel = (
     parts.push(t("viewMenu.shuffledState"));
   } else if (sort === "revisit") {
     parts.push(t("viewMenu.revisitingState"));
+  } else if (isCardOrderSort(sort)) {
+    parts.push(t(`viewMenu.orderStates.${sort}`));
   }
   return parts.length > 0
     ? t("viewMenu.labelWithState", { state: parts.join(", ") })
@@ -155,6 +158,11 @@ export function ViewMenu({
               <DropdownMenuRadioItem value="oldest">
                 {t("viewMenu.sorts.oldest")}
               </DropdownMenuRadioItem>
+              {CARD_ORDER_SORTS.map((order) => (
+                <DropdownMenuRadioItem key={order} value={order}>
+                  {t(`viewMenu.sorts.${order}`)}
+                </DropdownMenuRadioItem>
+              ))}
               <DropdownMenuRadioItem value="shuffle">
                 {t("viewMenu.sorts.shuffle")}
               </DropdownMenuRadioItem>

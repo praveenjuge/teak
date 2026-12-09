@@ -13,15 +13,17 @@ let write = mock(async (_args: unknown) => null as unknown);
 const { createAppTransport } = await import("@/__tests__/helpers/appTransport");
 const transport = await createAppTransport();
 const waiting = new Set<() => void>();
-transport.onCall(
-  (call) =>
-    new Promise((resolve, reject) => {
-      const letGo = () => resolve(null);
-      waiting.add(letGo);
-      write(call.args)
-        .then(resolve, reject)
-        .finally(() => waiting.delete(letGo));
-    })
+// Opening a card records it for Recently opened; only edits are under test.
+transport.onCall((call) =>
+  call.path === "recordCardOpened"
+    ? Promise.resolve(null)
+    : new Promise((resolve, reject) => {
+        const letGo = () => resolve(null);
+        waiting.add(letGo);
+        write(call.args)
+          .then(resolve, reject)
+          .finally(() => waiting.delete(letGo));
+      })
 );
 
 mock.module("@/components/ui/toast", () => ({

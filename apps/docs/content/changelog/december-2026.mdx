@@ -7,7 +7,16 @@ changelog:
   category: Product updates
 ---
 
+## Find, sort and pin
+
+- Search now finds words in your highlights and their notes. A matching link shows the passage under **Matched highlight** or **Matched note**, on the web and in the iPhone, iPad, Mac and Android apps.
+- Sort your library by **Title A–Z**, **Site**, **Recently updated** or **Recently opened**, next to Newest, Oldest, Shuffle and Revisit, in every app.
+- A link with an article shows its **Reading time** in Details.
+- The iPhone, iPad, Mac and Android apps pin cards: **Pin to top** in a card's menu, with the same **Pinned** row as the web above Home.
+
 ## For developers
+
+- `GET /v1/cards` takes `sort=title`, `site`, `updated` and `opened`, as do MCP, the SDK and `teak search --sort`. A keyword search's card whose highlight matched carries `highlightMatch`. See [Search and favorites](/docs/api#search-and-favorites).
 
 - The API's `/v1/me` now says whether the account can save another card (`canCreateCard`) and when its vault started setting up (`setupStartedAt`).
 - Teak's own apps are moving onto the public API. They call it with their sign-in instead of an API key, and account settings such as API keys, signed-in devices, billing and Save by email now have `/v1` endpoints only those apps can use. Your API keys and OAuth apps work as before. See [Teak's apps](/docs/api#teaks-apps).

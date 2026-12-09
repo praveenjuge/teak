@@ -893,7 +893,9 @@
       "url": "URL",
       "image": "Imagem",
       "replaceImage": "Substituir",
-      "resetImage": "Redefinir"
+      "resetImage": "Redefinir",
+      "readingTime": "Tempo de leitura",
+      "readingMinutes": "{minutes, plural, other {# min}}"
     },
     "reader": {
       "preview": "Prévia",
@@ -1088,6 +1090,10 @@
     },
     "trash": {
       "retention": "Os cards na lixeira são excluídos permanentemente após {days, plural, one {# dia} other {# dias}}."
+    },
+    "highlightMatch": {
+      "quote": "Destaque correspondente",
+      "note": "Nota correspondente"
     }
   },
   "grids": {
@@ -1379,6 +1385,12 @@
       "oldestFirstState": "mais antigos primeiro",
       "shuffledState": "aleatório",
       "revisitingState": "revisitando",
+      "orderStates": {
+        "title": "título A–Z",
+        "site": "por site",
+        "updated": "atualizados recentemente",
+        "opened": "abertos recentemente"
+      },
       "show": "Mostrar",
       "showAllTypes": "Mostrar todos os tipos",
       "sort": "Ordenar",
@@ -1387,7 +1399,11 @@
         "newest": "Mais recentes primeiro",
         "oldest": "Mais antigos primeiro",
         "shuffle": "Aleatório",
-        "revisit": "Revisitar"
+        "revisit": "Revisitar",
+        "title": "Título A–Z",
+        "site": "Site",
+        "updated": "Atualizados recentemente",
+        "opened": "Abertos recentemente"
       },
       "nothingToRevisit": "Nada para revisitar aqui",
       "saveAsSmartFolder": "Salvar como pasta inteligente…",

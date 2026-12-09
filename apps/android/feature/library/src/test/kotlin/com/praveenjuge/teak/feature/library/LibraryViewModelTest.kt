@@ -177,7 +177,8 @@ class LibraryViewModelTest {
         viewModel.onSearchChange("design")
         advanceTimeBy(LibraryViewModel.SEARCH_DEBOUNCE_MS + 1)
 
-        assertEquals(listOf("", "design"), repository.queries.map { it.search })
+        // The pinned row's own query aside.
+        assertEquals(listOf("", "design"), repository.queries.map { it.search } - "is:pinned")
     }
 
     @Test
@@ -238,6 +239,74 @@ class LibraryViewModelTest {
         assertTrue(repository.queries.last().filters.archivedOnly)
         assertEquals(UiText.of("native.filters.archive"), viewModel.state.value.title)
         assertFalse(viewModel.state.value.canRevisit)
+    }
+
+    @Test
+    fun `the plain library shows pinned cards in their row instead of the grid, and anywhere else in the grid`() = runTest {
+        val viewModel = library()
+        repository.summaries.value = listOf(summary("a"), summary("p").copy(isPinned = true), summary("b"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("p"), viewModel.state.value.pinned.map { it.id })
+        assertEquals(listOf("a", "b"), viewModel.state.value.gridCards.map { it.id })
+
+        viewModel.sort(CardSort.Title)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.showsPinnedRow)
+        assertEquals(listOf("a", "p", "b"), viewModel.state.value.gridCards.map { it.id })
+
+        viewModel.sort(CardSort.Newest)
+        viewModel.onSearchChange("card")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.showsPinnedRow)
+        assertEquals(listOf("a", "p", "b"), viewModel.state.value.gridCards.map { it.id })
+    }
+
+    @Test
+    fun `folders and the Favorites page have no pinned row`() = runTest {
+        repository.summaries.value = listOf(summary("p").copy(isPinned = true))
+        assertFalse(LibraryViewModel("f1", null, repository, folders, language, account, SavedStateHandle()).state.value.showsPinnedRow)
+        assertFalse(LibraryViewModel(null, LibraryView.Favorites, repository, folders, language, account, SavedStateHandle()).state.value.showsPinnedRow)
+        assertTrue(LibraryViewModel(null, LibraryView.All, repository, folders, language, account, SavedStateHandle()).state.value.showsPinnedRow)
+    }
+
+    @Test
+    fun `pinning moves a card into the pinned row`() = runTest {
+        val viewModel = library("a", "b")
+        advanceUntilIdle()
+
+        viewModel.setPinned("b", true)
+        advanceUntilIdle()
+
+        assertEquals(listOf("pin:b"), repository.writes)
+        assertEquals(listOf("b"), viewModel.state.value.pinned.map { it.id })
+        assertEquals(listOf("a"), viewModel.state.value.gridCards.map { it.id })
+        assertNull(viewModel.state.value.message)
+    }
+
+    @Test
+    fun `a pin over the limit says how many cards can be pinned`() = runTest {
+        val viewModel = library("a")
+        repository.pinError = TeakException("PIN_LIMIT_REACHED", "You can pin up to 12 cards. Unpin one first.", status = 400)
+
+        viewModel.setPinned("a", true)
+        advanceUntilIdle()
+
+        assertEquals(UiText.of("native.actions.pinLimit", count = 12), viewModel.state.value.message?.text)
+        assertEquals(emptyList(), viewModel.state.value.pinned)
+    }
+
+    @Test
+    fun `a failed unpin says so`() = runTest {
+        val viewModel = library("a")
+        repository.pinError = IllegalStateException("boom")
+
+        viewModel.setPinned("a", false)
+        advanceUntilIdle()
+
+        assertEquals(UiText.of("native.actions.unpinFailed"), viewModel.state.value.message?.text)
     }
 
     @Test

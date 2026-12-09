@@ -14,6 +14,9 @@ import com.praveenjuge.teak.core.model.CardSummary
 import com.praveenjuge.teak.core.model.CardSummaryPage
 import com.praveenjuge.teak.core.model.LinkedCard
 import com.praveenjuge.teak.core.model.RefreshOutcome
+import com.praveenjuge.teak.core.model.SearchIsValue
+import com.praveenjuge.teak.core.model.SearchQualifier
+import com.praveenjuge.teak.core.model.SearchQuery
 import com.praveenjuge.teak.core.model.SimilarAnchor
 import com.praveenjuge.teak.core.model.TrashCount
 import kotlinx.coroutines.flow.Flow
@@ -45,7 +48,9 @@ class FakeCardsRepository : CardsRepository {
 
     override fun page(query: CardQuery, cursor: String?, numItems: Int): Flow<Result<CardSummaryPage>> {
         queries += query
-        return summaries.map { all ->
+        val pinnedOnly = SearchQualifier.Is(SearchIsValue.Pinned) in SearchQuery.parse(query.search).qualifiers
+        return summaries.map { cards ->
+            val all = if (pinnedOnly) cards.filter(CardSummary::pinned) else cards
             val start = cursor?.toInt() ?: 0
             val end = minOf(all.size, start + numItems)
             Result.success(
@@ -72,6 +77,21 @@ class FakeCardsRepository : CardsRepository {
 
     override suspend fun setDone(id: String, done: Boolean) = write("${if (done) "done" else "undone"}:$id", id) {
         it.copy(completedAt = if (done) 1.0 else null)
+    }
+
+    /** What `setPinned` throws, such as the server's `PIN_LIMIT_REACHED`. */
+    var pinError: Exception? = null
+
+    override suspend fun setPinned(id: String, pinned: Boolean) {
+        pinError?.let { throw it }
+        write("${if (pinned) "pin" else "unpin"}:$id", id) { it }
+        summaries.value = summaries.value.map { if (it.id == id) it.copy(isPinned = pinned.takeIf { p -> p }) else it }
+    }
+
+    val opened = mutableListOf<String>()
+
+    override suspend fun recordOpened(id: String) {
+        opened += id
     }
 
     override suspend fun moveToTrash(id: String) = write("trash:$id", id) { it.copy(isDeleted = true) }

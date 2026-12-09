@@ -446,6 +446,18 @@ export const CardListItem = z.object({
       "True on a search's card that matched by meaning only, not by its words. Only the Teak apps' library list (`GET /v1/cards/library`) sets it."
     )
     .optional(),
+  highlightMatch: z
+    .object({
+      field: z.enum(["quote", "note"]),
+      highlightId: z.string(),
+      matchEnd: z.number(),
+      matchStart: z.number(),
+      text: z.string(),
+    })
+    .describe(
+      "On a keyword search's card, the first highlight whose passage (or else note) holds one of the search's words: an excerpt of about 160 characters around the word, with `…` where it was cut, and the word's UTF-16 offsets in it. Left out when no highlight matched."
+    )
+    .optional(),
 });
 
 export const CardPageInfo = z.object({

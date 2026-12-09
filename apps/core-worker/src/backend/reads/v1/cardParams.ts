@@ -152,7 +152,7 @@ export interface CardsQueryOptions {
   showTrashOnly?: boolean;
   shuffleSeed?: number;
   similarity: SearchSimilarity | null;
-  sort?: "newest" | "oldest" | "relevance" | "shuffle";
+  sort?: (typeof PUBLIC_API_CARD_SORTS)[number];
   styleFilters?: string[];
   tag?: string;
   type?: CardType;
@@ -275,7 +275,7 @@ export const parseCardsQueryOptions = (
   }
   if (sort && !isOneOf(PUBLIC_API_CARD_SORTS, sort)) {
     throw invalidInput(
-      "Query parameter `sort` must be `newest`, `oldest`, `relevance` or `shuffle`"
+      `Query parameter \`sort\` must be one of: ${PUBLIC_API_CARD_SORTS.join(", ")}`
     );
   }
   const mode = parseOptionalString(params.get("mode")) ?? "hybrid";

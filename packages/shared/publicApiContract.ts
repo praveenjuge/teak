@@ -248,6 +248,11 @@ export const PUBLIC_API_OPERATIONS = {
     path: "/v1/cards/library",
     access: "session",
   },
+  recordCardOpened: {
+    method: "POST",
+    path: "/v1/cards/{cardId}/opened",
+    access: "session",
+  },
   requestLibraryMeaning: {
     method: "POST",
     path: "/v1/cards/library/meaning",
@@ -744,7 +749,7 @@ export const CARD_LIST_PARAMS = {
     kind: "enum",
     values: CARD_LIST_SORTS,
     default: "newest",
-    doc: "newest (default) or oldest by saved date, shuffle (a stable random order that needs shuffleSeed) or relevance (best match, with q)",
+    doc: "newest (default) or oldest by saved date, shuffle (a stable random order that needs shuffleSeed), relevance (best match, with q), title (A–Z by the title Teak shows), site (websites A–Z, cards without one last), updated (last edited first) or opened (last opened in a Teak app first)",
   },
   shuffleSeed: {
     kind: "integer",

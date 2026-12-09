@@ -3,6 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  buildCardSearchText,
+  highlightSearchText,
+} from "@teak/shared/search/searchText";
+import {
   type DrizzleSQLiteSnapshotJSON,
   generateSQLiteDrizzleJson,
   generateSQLiteMigration,
@@ -579,5 +583,76 @@ describe("vault migration 0011", () => {
         completed_at: null,
       },
     ]);
+  });
+});
+
+describe("vault migration 0012", () => {
+  test("adds each card's highlights to its search text, as the change hook writes it", () => {
+    const db = vaultBefore(12);
+    for (const [seq, id, text] of [
+      [1, "d1", "Gardens"],
+      [2, "d2", ""],
+      [3, "d3", "Untouched"],
+    ] as const) {
+      insertRow(db, "card_search_documents", {
+        seq,
+        id,
+        card_id: id.replace("d", "c"),
+        searchable_text: text,
+      });
+    }
+    for (const [id, card, quote, note, createdAt] of [
+      ["h2", "c1", "Water in the morning", "  ", 2],
+      ["h1", "c1", "Mulch keeps the soil cool", "try compost", 1],
+      ["h3", "c2", "Plant marigolds", null, 1],
+    ] as const) {
+      insertRow(db, "highlights", {
+        id,
+        card_id: card,
+        quote,
+        note,
+        created_at: createdAt,
+        source: "reader",
+      });
+    }
+
+    runVaultMigration(db, 12);
+
+    expect(
+      db
+        .query(
+          "SELECT id, searchable_text FROM card_search_documents ORDER BY id"
+        )
+        .all()
+    ).toEqual([
+      {
+        id: "d1",
+        searchable_text: buildCardSearchText(
+          { content: "Gardens" },
+          undefined,
+          undefined,
+          highlightSearchText([
+            { quote: "Mulch keeps the soil cool", note: "try compost" },
+            { quote: "Water in the morning", note: "  " },
+          ])
+        ),
+      },
+      { id: "d2", searchable_text: "Plant marigolds" },
+      { id: "d3", searchable_text: "Untouched" },
+    ]);
+    expect(
+      db
+        .query(
+          "SELECT d.id FROM card_search_fts f JOIN card_search_documents d ON d.seq = f.rowid WHERE card_search_fts MATCH 'compost'"
+        )
+        .all()
+    ).toEqual([{ id: "d1" }]);
+    expect(
+      db
+        .query(
+          "SELECT count(*) AS n FROM pragma_table_info('cards') WHERE name = 'opened_at'"
+        )
+        .get()
+    ).toEqual({ n: 1 });
   });
 });

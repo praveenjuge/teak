@@ -288,6 +288,10 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
         #expect(EmptyTrash.done(TrashCount(count: 0, more: false)) == "Trash is already empty")
     }
 
+    @Test func aPinOverTheLimitSaysHowManyCardsCanBePinned() {
+        #expect(TeakError.card(code: "PIN_LIMIT_REACHED", message: "x").message == "You can pin up to 12 cards. Unpin one first.")
+    }
+
     @Test func wordsTheServersLimitInTheAppsLanguage() {
         let limited = TeakError(code: "RATE_LIMITED", message: "Trash was emptied a few times just now. Try again in a minute.")
         #expect(EmptyTrash.failure(limited) == "Trash was emptied a few times just now. Try again in a minute.")
@@ -370,5 +374,35 @@ private func card(_ type: CardType, content: String = "", url: String? = nil, no
         #expect(card.createdAt == 1782000000000)
         #expect(card.title == "Game")
         #expect(card.metadata?.linkCategory?.category == "a-category-from-the-future")
+        #expect(card.readingMinutes == nil)
+    }
+
+    @Test func aListedCardBringsItsPinAndTheHighlightASearchMatched() throws {
+        let json = """
+        {
+          "id": "card_1", "createdAt": 1, "type": "link", "isPinned": true,
+          "highlightMatch": { "field": "note", "highlightId": "h1", "text": "🙂 compounding wins", "matchStart": 3, "matchEnd": 14 }
+        }
+        """
+        let summary = try JSONDecoder().decode(CardSummary.self, from: Data(json.utf8))
+        #expect(summary.pinned)
+        #expect(summary.highlightMatch?.isNote == true)
+        let parts = try #require(summary.highlightMatch?.parts)
+        #expect(parts.before == "🙂 ")
+        #expect(parts.match == "compounding", "the offsets count UTF-16 units, as the server's do")
+        #expect(parts.after == " wins")
+        let unpinned = try JSONDecoder().decode(CardSummary.self, from: Data(#"{"id":"c","createdAt":1,"type":"text"}"#.utf8))
+        #expect(!unpinned.pinned)
+        #expect(unpinned.highlightMatch == nil)
+    }
+
+    @Test func aCardBringsItsArticlesReadingTime() throws {
+        let card = try JSONDecoder().decode(Card.self, from: Data("""
+        {"id":"c","createdAt":1,"type":"link","article":{"wordCount":1890,"readingMinutes":8}}
+        """.utf8))
+        #expect(card.readingMinutes == 8)
+        #expect(tr("native.details.readingMinutes", count: 8) == "8 min")
+        let none = try JSONDecoder().decode(Card.self, from: Data(#"{"id":"c","createdAt":1,"type":"link","article":null}"#.utf8))
+        #expect(none.readingMinutes == nil)
     }
 }

@@ -194,6 +194,7 @@ export interface Tables {
     tags?: string[] | undefined;
     notes?: string | undefined;
     isFavorited?: boolean | undefined;
+    openedAt?: number | undefined;
     pinPosition?: number | undefined;
     isDeleted?: boolean | undefined;
     isArchived?: true | undefined;

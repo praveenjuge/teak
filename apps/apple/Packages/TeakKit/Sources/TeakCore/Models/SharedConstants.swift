@@ -13,6 +13,7 @@ public struct SharedConstants: Decodable, Sendable {
         public let maxBulkTags: Int
         public let cardLinkTitleMaxLength: Int
         public let maxCardLinks: Int
+        public let maxPinnedCards: Int
         public let semanticQueryMaxChars: Int
     }
 

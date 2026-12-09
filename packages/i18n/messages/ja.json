@@ -893,7 +893,9 @@
       "url": "URL",
       "image": "画像",
       "replaceImage": "差し替え",
-      "resetImage": "元に戻す"
+      "resetImage": "元に戻す",
+      "readingTime": "読了時間",
+      "readingMinutes": "{minutes, plural, other {#分}}"
     },
     "reader": {
       "preview": "プレビュー",
@@ -1088,6 +1090,10 @@
     },
     "trash": {
       "retention": "ゴミ箱のカードは{days, plural, other {#日}}後に完全に削除されます。"
+    },
+    "highlightMatch": {
+      "quote": "一致したハイライト",
+      "note": "一致したメモ"
     }
   },
   "grids": {
@@ -1379,6 +1385,12 @@
       "oldestFirstState": "古い順",
       "shuffledState": "シャッフル中",
       "revisitingState": "振り返り中",
+      "orderStates": {
+        "title": "タイトル順",
+        "site": "サイト順",
+        "updated": "最近更新した順",
+        "opened": "最近開いた順"
+      },
       "show": "表示",
       "showAllTypes": "すべての種類を表示",
       "sort": "並べ替え",
@@ -1387,7 +1399,11 @@
         "newest": "新しい順",
         "oldest": "古い順",
         "shuffle": "シャッフル",
-        "revisit": "振り返り"
+        "revisit": "振り返り",
+        "title": "タイトル順(A–Z)",
+        "site": "サイト順",
+        "updated": "最近更新した順",
+        "opened": "最近開いた順"
       },
       "nothingToRevisit": "振り返るカードはありません",
       "saveAsSmartFolder": "スマートフォルダとして保存…",

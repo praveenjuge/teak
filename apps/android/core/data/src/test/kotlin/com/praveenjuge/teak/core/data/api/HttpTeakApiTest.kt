@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -205,6 +206,29 @@ class HttpTeakApiTest {
     }
 
     @Test
+    fun `recording that a card was opened leaves live views as they are`() = runBlocking {
+        val reads = AtomicInteger()
+        val opened = AtomicInteger()
+        answering { route, _ ->
+            when (route) {
+                "GET /v1/trash/count" -> json("""{"count":${reads.getAndIncrement()}}""")
+                "POST /v1/cards/c1/opened" -> MockResponse().setResponseCode(204).also { opened.incrementAndGet() }
+                else -> json("""{"count":0}""")
+            }
+        }
+        val api = api(pollIntervalMs = 60_000)
+        val view = api.subscribe(V1.getTrashCount().request).produceIn(scope)
+
+        assertEquals("0", view.receive().getOrThrow().jsonObject["count"].toString())
+        api.send(V1.recordCardOpened("c1"))
+
+        assertNull(withTimeoutOrNull(500) { view.receive() })
+        assertEquals(1, opened.get())
+        assertEquals(1, reads.get())
+        view.cancel()
+    }
+
+    @Test
     fun `refused answers become the app's errors`() {
         fun failure(status: Int, body: String) = HttpTeakApi.failure(status, body)
 
@@ -213,6 +237,10 @@ class HttpTeakApiTest {
         assertEquals(UiText.of("errors.folders.DUPLICATE_NAME"), duplicate.text)
         assertEquals(409, duplicate.status)
         assertEquals(UiText.of("errors.cards.CARD_LIMIT_REACHED"), failure(403, """{"code":"CARD_LIMIT_REACHED","error":"x"}""").text)
+        assertEquals(
+            UiText.of("native.actions.pinLimit", count = 12),
+            failure(400, """{"code":"PIN_LIMIT_REACHED","error":"You can pin up to 12 cards. Unpin one first."}""").text,
+        )
         assertTrue(failure(404, """{"code":"NOT_FOUND","error":"Card not found"}""").isNotFound)
         // A request /v1 refused for its shape isn't for people to read.
         val badCursor = failure(400, """{"code":"INVALID_INPUT","error":"Invalid cursor"}""")

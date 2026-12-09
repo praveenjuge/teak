@@ -58,6 +58,7 @@ struct LibraryView: View {
             .overlay(alignment: .bottom) { bottomOverlay }
             .task { library.start() }
             .task(id: library.isTrash) { await library.followTrashCount() }
+            .task(id: library.showsPinnedRow) { await library.followPinned() }
             .sheet(item: $editing) { route in CardEditView(cardId: route.id) }
             .fileExporter(isPresented: Binding(presenting: $exporting), item: exporting,
                           contentTypes: exporting.map { [$0.contentType] } ?? [],
@@ -203,7 +204,8 @@ struct LibraryView: View {
                 if cards.isEmpty {
                     SkeletonGrid(columns: columns, columnWidth: columnWidth)
                 } else {
-                    grid(cards)
+                    if library.showsPinnedRow, !library.pinned.isEmpty { pinnedRow }
+                    grid(library.gridCards)
                     if library.pager.isLoadingMore {
                         ProgressView().padding(.bottom, 24)
                     } else if library.pager.error != nil, !library.pager.isStale {
@@ -247,6 +249,29 @@ struct LibraryView: View {
         .padding(.bottom, library.isSelecting ? 96 : 24)
     }
 
+    /// The pinned cards above the grid, in pin order, scrolling sideways, as on the web.
+    private var pinnedRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(tr("native.library.pinned"), systemImage: "pin")
+                .font(.allo(.footnote).weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, CardGrid.edge + 4)
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: CardGrid.gap) {
+                    ForEach(library.pinned) { card in tile(card, width: pinnedTileWidth) }
+                }
+                .padding(.horizontal, CardGrid.edge)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(.top, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(tr("native.library.pinned"))
+    }
+
+    /// A little narrower than a column, so the next pinned card shows at the edge.
+    private var pinnedTileWidth: Double { (min(columnWidth, 220) * 0.85).rounded() }
+
     private func layout(_ cards: [CardSummary]) -> [[CardSummary]] {
         CardGrid.distribute(cards, columns: columns, reservedTopHeights: showsComposer ? [120] : []) {
             CardGrid.estimatedHeight($0, columnWidth: columnWidth)
@@ -254,7 +279,7 @@ struct LibraryView: View {
     }
 
     private func moveFocus(_ direction: KeyEquivalent) -> KeyPress.Result {
-        let columns = layout(library.cards).filter { !$0.isEmpty }
+        let columns = layout(library.gridCards).filter { !$0.isEmpty }
         guard !columns.isEmpty else { return .ignored }
         guard let focused = focusedCard,
               let column = columns.firstIndex(where: { $0.contains { $0.id == focused } }),
@@ -276,7 +301,7 @@ struct LibraryView: View {
         return .handled
     }
 
-    private func tile(_ card: CardSummary) -> some View {
+    private func tile(_ card: CardSummary, width: Double? = nil) -> some View {
         let selected = library.selection.map { $0.contains(card.id) }
         return Button {
             #if os(macOS)
@@ -284,7 +309,7 @@ struct LibraryView: View {
             #endif
             open(card)
         } label: {
-            CardTile(card: card, width: columnWidth, isSelected: selected, isTrashed: library.isTrash)
+            CardTile(card: card, width: width ?? columnWidth, isSelected: selected, isTrashed: library.isTrash)
         }
         .buttonStyle(.plain)
         .matchedTransitionSource(id: card.id, in: namespace)
@@ -508,9 +533,9 @@ struct LibraryMenu: View {
                 }
             }
             Picker(tr("native.library.menu.sort"), selection: Binding(get: { sortKind }, set: { chooseSort($0) })) {
-                Text(LibrarySort.newest.label).tag(0)
-                Text(LibrarySort.oldest.label).tag(1)
-                Text(tr("native.filters.sort.shuffle")).tag(2)
+                ForEach(Array(LibrarySort.menu.enumerated()), id: \.offset) { index, sort in
+                    Text(sort.label).tag(index)
+                }
             }
             .pickerStyle(.inline)
             if library.sort.isShuffle {
@@ -551,19 +576,14 @@ struct LibraryMenu: View {
         return filters.isActive
     }
 
-    private var sortKind: Int {
-        switch library.sort {
-        case .newest: 0
-        case .oldest: 1
-        case .shuffle: 2
-        }
-    }
+    private var sortKind: Int { LibrarySort.menu.firstIndex { $0.sameKind(as: library.sort) } ?? 0 }
 
     private func chooseSort(_ kind: Int) {
-        switch kind {
-        case 1: library.sort = .oldest
-        case 2: if !library.sort.isShuffle { library.shuffle() }
-        default: library.sort = .newest
+        let picked = LibrarySort.menu[kind]
+        if picked.isShuffle {
+            if !library.sort.isShuffle { library.shuffle() }
+        } else {
+            library.sort = picked
         }
     }
 }

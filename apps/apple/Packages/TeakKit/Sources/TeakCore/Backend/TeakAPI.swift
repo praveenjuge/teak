@@ -47,6 +47,8 @@ public struct APIRequest<Value: Decodable & Sendable>: Sendable, Equatable {
     public let body: JSONValue?
     /// A `404` reads as `null`, for a value that may be gone.
     let notFoundIsNull: Bool
+    /// A write that changes nothing a view shows leaves them as they are.
+    var refreshesViews = true
     let decode: @Sendable (Data) throws -> Value
 
     init(_ method: String, _ path: String, query: QueryParams = [:], body: JSONValue? = nil,

@@ -41,6 +41,7 @@ import {
   LINK_CATEGORY_DONE_VERB,
 } from "@teak/shared/linkCategories";
 import { MARKDOWN_CONTENT_MAX_BYTES } from "@teak/shared/markdown";
+import { MAX_PINNED_CARDS } from "@teak/shared/pins";
 import { SEARCH_TOKEN_TRIM_CHARACTERS } from "@teak/shared/search/constants";
 import {
   CARD_TYPE_ALIASES,
@@ -106,6 +107,7 @@ export const buildNativeConstants = () => ({
     maxBulkTags: MAX_BULK_TAGS,
     cardLinkTitleMaxLength: CARD_LINK_TITLE_MAX_LENGTH,
     maxCardLinks: MAX_CARD_LINKS,
+    maxPinnedCards: MAX_PINNED_CARDS,
     semanticQueryMaxChars: VECTOR_QUERY_MAX_CHARS,
   },
   messages: {

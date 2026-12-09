@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -177,6 +180,7 @@ fun LibraryRoute(
             onDeleteForever = viewModel::deleteSelectedForever,
             onEmptyTrash = viewModel::emptyTrash,
             onArchiveCard = viewModel::setArchived,
+            onPinCard = viewModel::setPinned,
             onRestoreCard = viewModel::restoreCard,
             onMoreLikeThis = { id -> setSearch("like:$id") },
             onRevisit = { revisiting = true },
@@ -227,6 +231,7 @@ internal data class LibraryActions(
     val onDeleteForever: () -> Unit = {},
     val onEmptyTrash: () -> Unit = {},
     val onArchiveCard: (String, Boolean) -> Unit = { _, _ -> },
+    val onPinCard: (String, Boolean) -> Unit = { _, _ -> },
     val onRestoreCard: (String) -> Unit = {},
     val onMoreLikeThis: (String) -> Unit = {},
     val onRevisit: () -> Unit = {},
@@ -493,11 +498,9 @@ private fun LibraryEmpty(emptyState: LibraryEmptyState, onWriteNote: () -> Unit)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LibraryGrid(state: LibraryUiState, selectedCardId: String?, actions: LibraryActions) {
-    val cards = state.paged.cards
+    val cards = state.gridCards
     val gridState = rememberLazyStaggeredGridState()
-    val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
-    var menuCardId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.isScrollInProgress }.collect { scrolling -> if (scrolling) focusManager.clearFocus() }
@@ -523,39 +526,13 @@ private fun LibraryGrid(state: LibraryUiState, selectedCardId: String?, actions:
             horizontalArrangement = Arrangement.spacedBy(CardGrid.GAP_DP.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(cards, key = { it.id }, contentType = { it.type }) { card ->
-                val selecting = state.isSelecting
-                // Cards kept on screen while a new view loads get no menu: its actions are for the new view.
-                val menu = if (state.canActOnCards) tileMenu(card, inTrash = state.filters.trashOnly, actions) else emptyList()
-                Box(Modifier.animateItem()) {
-                    CardTile(
-                        card = card,
-                        selection = state.selection.tileSelection(card.id),
-                        highlighted = card.id == selectedCardId,
-                        onClick = {
-                            focusManager.clearFocus()
-                            if (selecting) actions.onToggleSelected(card.id) else actions.onOpenCard(card.id)
-                        },
-                        onLongClick = {
-                            focusManager.clearFocus()
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (selecting) actions.onToggleSelected(card.id) else if (menu.isNotEmpty()) menuCardId = card.id
-                        },
-                        actions = menu.map { item -> CustomAccessibilityAction(item.label.resolve()) { item.onClick(); true } },
-                    )
-                    DropdownMenu(expanded = menuCardId == card.id, onDismissRequest = { menuCardId = null }) {
-                        menu.forEach { item ->
-                            DropdownMenuItem(
-                                text = { Text(item.label.resolve()) },
-                                leadingIcon = { Icon(item.icon, contentDescription = null) },
-                                onClick = {
-                                    menuCardId = null
-                                    item.onClick()
-                                },
-                            )
-                        }
-                    }
+            if (state.showsPinnedRow && state.pinned.isNotEmpty()) {
+                item(key = PINNED_ROW_KEY, span = StaggeredGridItemSpan.FullLine) {
+                    PinnedRow(state, selectedCardId, actions, Modifier.animateItem())
                 }
+            }
+            items(cards, key = { it.id }, contentType = { it.type }) { card ->
+                MenuTile(card, state, selectedCardId, actions, Modifier.animateItem())
             }
             if (state.paged.isLoadingMore) {
                 item(span = StaggeredGridItemSpan.FullLine) {
@@ -566,6 +543,67 @@ private fun LibraryGrid(state: LibraryUiState, selectedCardId: String?, actions:
                 }
             } else if (state.paged.error != null) {
                 item(span = StaggeredGridItemSpan.FullLine) { LoadMoreFailed(actions.onRetry) }
+            }
+        }
+    }
+}
+
+private const val PINNED_ROW_KEY = "pinned-row"
+
+/** The pinned cards above the grid, in pin order, scrolling sideways, as on the web. */
+@Composable
+private fun PinnedRow(state: LibraryUiState, selectedCardId: String?, actions: LibraryActions, modifier: Modifier = Modifier) {
+    val label = tr("native.library.pinned")
+    Column(modifier.fillMaxWidth().semantics { contentDescription = label }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(CardGrid.GAP_DP.dp), verticalAlignment = Alignment.Top) {
+            items(state.pinned, key = { it.id }, contentType = { it.type }) { card ->
+                MenuTile(card, state, selectedCardId, actions, Modifier.width(PinnedTileWidth).animateItem())
+            }
+        }
+    }
+}
+
+private val PinnedTileWidth = 156.dp
+
+/** A card's tile with its long-press menu. */
+@Composable
+private fun MenuTile(card: CardSummary, state: LibraryUiState, selectedCardId: String?, actions: LibraryActions, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    var menuOpen by remember { mutableStateOf(false) }
+    val selecting = state.isSelecting
+    // Cards kept on screen while a new view loads get no menu: its actions are for the new view.
+    val menu = if (state.canActOnCards) tileMenu(card, inTrash = state.filters.trashOnly, actions) else emptyList()
+    Box(modifier) {
+        CardTile(
+            card = card,
+            selection = state.selection.tileSelection(card.id),
+            highlighted = card.id == selectedCardId,
+            onClick = {
+                focusManager.clearFocus()
+                if (selecting) actions.onToggleSelected(card.id) else actions.onOpenCard(card.id)
+            },
+            onLongClick = {
+                focusManager.clearFocus()
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (selecting) actions.onToggleSelected(card.id) else if (menu.isNotEmpty()) menuOpen = true
+            },
+            actions = menu.map { item -> CustomAccessibilityAction(item.label.resolve()) { item.onClick(); true } },
+        )
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            menu.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(item.label.resolve()) },
+                    leadingIcon = { Icon(item.icon, contentDescription = null) },
+                    onClick = {
+                        menuOpen = false
+                        item.onClick()
+                    },
+                )
             }
         }
     }
@@ -595,6 +633,12 @@ internal fun tileMenu(card: CardSummary, inTrash: Boolean, actions: LibraryActio
     if (inTrash) {
         add(TileMenuItem(UiText.of("native.actions.restore"), Icons.Outlined.Restore) { actions.onRestoreCard(card.id) })
         return@buildList
+    }
+    // Archived cards can't be pinned, as on the web.
+    if (card.pinned) {
+        add(TileMenuItem(UiText.of("native.actions.unpin"), Icons.Outlined.PushPin) { actions.onPinCard(card.id, false) })
+    } else if (!card.archived) {
+        add(TileMenuItem(UiText.of("native.actions.pin"), Icons.Outlined.PushPin) { actions.onPinCard(card.id, true) })
     }
     if (card.archived) {
         add(TileMenuItem(UiText.of("native.actions.unarchive"), Icons.Outlined.Unarchive) { actions.onArchiveCard(card.id, false) })

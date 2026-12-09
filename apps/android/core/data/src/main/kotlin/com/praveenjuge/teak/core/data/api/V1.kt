@@ -51,6 +51,14 @@ object V1 {
     fun setCardFavorite(id: String, favorite: Boolean) =
         unit("setCardFavorite", "PATCH", "/v1/cards/$id/favorite", buildJsonObject { put("isFavorited", favorite) })
 
+    /** Pins a card to the top of the library, or unpins it. Over the limit it fails with `PIN_LIMIT_REACHED`. */
+    fun setCardPinned(id: String, pinned: Boolean) =
+        unit("setCardPinned", "PATCH", "/v1/cards/$id/pin", buildJsonObject { put("isPinned", pinned) })
+
+    /** Notes that the card was opened, for the Recently opened sort. Nothing else changes, so no view reads again. */
+    fun recordCardOpened(id: String) =
+        V1Call(V1Request("recordCardOpened", "POST", "/v1/cards/$id/opened", refreshesViews = false)) { }
+
     fun setCardDone(id: String, done: Boolean) =
         if (done) unit("markCardDone", "POST", "/v1/cards/$id/done") else unit("unmarkCardDone", "DELETE", "/v1/cards/$id/done")
 

@@ -81,9 +81,28 @@ data class CardSummary(
     val completedAt: Double? = null,
     val linkCategory: String? = null,
     val linkPrice: LinkPrice? = null,
+    val isPinned: Boolean? = null,
+    /** On a search's card, the highlight that matched it. */
+    val highlightMatch: HighlightMatch? = null,
 ) {
     val archived: Boolean get() = isArchived == true
     val isDone: Boolean get() = completedAt != null
+    val pinned: Boolean get() = isPinned == true
+}
+
+/**
+ * The highlight a keyword search matched on a card: an excerpt of its passage ([part] `quote`) or its note, with
+ * the matched word at [matchStart] until [matchEnd], as UTF-16 offsets into [text].
+ */
+@Serializable
+data class HighlightMatch(
+    @SerialName("field") val part: String,
+    val highlightId: String,
+    val text: String,
+    val matchStart: Int,
+    val matchEnd: Int,
+) {
+    val isNote: Boolean get() = part == "note"
 }
 
 @Serializable
@@ -208,6 +227,8 @@ data class Card(
     val sourceUrl: String? = null,
     val sourceTitle: String? = null,
     val folderIds: List<String>? = null,
+    /** A link's article's minutes to read, once Teak has read the article. */
+    val readingMinutes: Int? = null,
 ) {
     val favorited: Boolean get() = isFavorited == true
     val deleted: Boolean get() = isDeleted == true

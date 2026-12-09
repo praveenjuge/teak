@@ -57,6 +57,10 @@ class LibraryFiltersTest {
         assertEquals(listOf("sort" to "shuffle", "shuffleSeed" to second.shuffleSeed.toString()), second.toListParams())
         assertEquals(listOf("sort" to "oldest"), first.sorted(CardSort.Oldest).toListParams())
         assertEquals(emptyList(), first.sorted(CardSort.Newest).toListParams())
+        assertEquals(
+            listOf(listOf("sort" to "title"), listOf("sort" to "site"), listOf("sort" to "updated"), listOf("sort" to "opened")),
+            listOf(CardSort.Title, CardSort.Site, CardSort.Updated, CardSort.Opened).map { first.sorted(it).toListParams() },
+        )
     }
 
     @Test

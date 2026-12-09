@@ -6,6 +6,7 @@ import {
   RELEVANCE_CANDIDATE_LIMIT,
   type RelevanceScore,
 } from "@teak/shared/search/relevance";
+import { type CardOrderSort, isCardOrderSort } from "@teak/shared/search/sort";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, asc, desc, eq, gt, gte, isNull, or } from "drizzle-orm";
@@ -15,11 +16,13 @@ import { readOwnCard } from "../cards/reads";
 import type { ReadContext } from "../context";
 import { documentFrom, documentsFrom } from "../documents";
 import { decodePageCursor, encodePageCursor } from "../pagination";
+import { ORDERED_SORT_CARD_LIMIT, orderCards } from "../search/ordered";
 import { CARD_TEXT_KINDS, type CardTextKind, cardContent } from "./cardContent";
 import {
   decodeChangesCursor,
   decodeCursor,
   encodeChangesCursor,
+  invalidCursor,
   relevanceCursorRanked,
   type TombstoneCursor,
 } from "./cardCursors";
@@ -55,6 +58,7 @@ import {
   withTranscripts,
 } from "./cardSerialize";
 import { type V1Call, V1Error, type V1Reads, v1Json } from "./envelope";
+import { matchHighlights } from "./highlightMatches";
 
 // `/v1` card reads: the card list and its search, the changes feed, the
 // duplicate check, one card and its stored text.
@@ -312,6 +316,90 @@ const shuffledPage = (
   };
 };
 
+const isOrderedPosition = (
+  value: unknown
+): value is { offset: number; sort: CardOrderSort } =>
+  typeof value === "object" &&
+  value !== null &&
+  isCardOrderSort((value as { sort?: unknown }).sort) &&
+  Number.isSafeInteger((value as { offset?: unknown }).offset) &&
+  (value as { offset: number }).offset >= 0;
+
+/**
+ * A page of `sort=title|site|updated|opened`: every matching card (up to
+ * `ORDERED_SORT_CARD_LIMIT`, newest first), put in order, then paged by
+ * position. The cursor holds the sort, so it can't continue another one.
+ */
+const orderedPage = (
+  ctx: ReadContext,
+  args: ListArgs,
+  sort: CardOrderSort,
+  searches: boolean
+): CardsPage => {
+  let position: { offset: number; sort: CardOrderSort } | "end" | null;
+  try {
+    position = decodePageCursor(args.options.cursor, isOrderedPosition);
+  } catch {
+    throw invalidCursor();
+  }
+  if (position !== null && position !== "end" && position.sort !== sort) {
+    throw invalidCursor();
+  }
+  let offset = 0;
+  if (position === "end") {
+    offset = Number.POSITIVE_INFINITY;
+  } else if (position) {
+    offset = position.offset;
+  }
+  const found = new Map<string, CardDoc>();
+  if (args.options.pinnedOnly && !searches) {
+    for (const card of pinnedPage(ctx, args).items) {
+      found.set(card._id, card);
+    }
+  } else {
+    let cursor: string | undefined;
+    do {
+      const pageArgs: ListArgs = {
+        ...args,
+        options: {
+          ...args.options,
+          cursor,
+          limit: PUBLIC_API_MAX_LIMIT,
+          sort: "newest",
+        },
+      };
+      const read = searches
+        ? searchCardsPage(ctx, pageArgs, {
+            cursor,
+            limit: PUBLIC_API_MAX_LIMIT,
+          })
+        : scannedPage(ctx, pageArgs);
+      for (const card of read.items) {
+        found.set(card._id, card);
+      }
+      cursor = read.pageInfo.hasMore
+        ? (read.pageInfo.nextCursor ?? undefined)
+        : undefined;
+    } while (cursor && found.size < ORDERED_SORT_CARD_LIMIT);
+  }
+  const ordered = orderCards(
+    [...found.values()].slice(0, ORDERED_SORT_CARD_LIMIT),
+    sort
+  );
+  const { limit } = args.options;
+  const items = ordered.slice(offset, offset + limit);
+  const hasMore = offset + limit < ordered.length;
+  return {
+    items,
+    pageInfo: {
+      hasMore,
+      nextCursor: hasMore
+        ? encodePageCursor({ offset: offset + limit, sort })
+        : null,
+    },
+  };
+};
+
 /** The pinned cards in pin order, filtered, as one page. */
 const pinnedPage = (ctx: ReadContext, args: ListArgs): CardsPage => {
   const empty = { items: [], pageInfo: { nextCursor: null, hasMore: false } };
@@ -426,7 +514,9 @@ const listCards = async (ctx: ReadContext, call: V1Call) => {
     similarity;
   let relevanceRanked: boolean | undefined;
   let page: CardsPage;
-  if (options.pinnedOnly && !(searches || options.sort === "shuffle")) {
+  if (isCardOrderSort(options.sort)) {
+    page = orderedPage(ctx, args, options.sort, Boolean(searches));
+  } else if (options.pinnedOnly && !(searches || options.sort === "shuffle")) {
     page = pinnedPage(ctx, args);
   } else if (options.sort === "shuffle" && options.shuffleSeed !== undefined) {
     page = shuffledPage(ctx, args, options.shuffleSeed);
@@ -448,10 +538,16 @@ const listCards = async (ctx: ReadContext, call: V1Call) => {
   const items = include.has("processing")
     ? withTranscripts(ctx, finished)
     : finished;
+  const highlightMatches = matchHighlights(ctx, items, [
+    options.searchQuery ?? "",
+    ...(options.qualifiers?.phrases ?? []),
+  ]);
   return v1Json(200, {
-    items: items.map((card) =>
-      serializeListCard(ctx.env, card, call.url, include)
-    ),
+    items: items.map((card) => {
+      const listed = serializeListCard(ctx.env, card, call.url, include);
+      const highlightMatch = highlightMatches.get(card._id);
+      return highlightMatch ? { ...listed, highlightMatch } : listed;
+    }),
     pageInfo: page.pageInfo,
     ...(similarity ? { searchMode: "semantic", similarity: "ok" } : {}),
     ...(options.hasQuery && !similarity

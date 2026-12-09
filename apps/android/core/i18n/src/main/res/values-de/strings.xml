@@ -105,6 +105,12 @@
     <string name="native_actions_moveToTrash">In den Papierkorb legen</string>
     <string name="native_actions_openLink">Link öffnen</string>
     <string name="native_actions_openOnWeb">Im Web öffnen</string>
+    <string name="native_actions_pin">Oben anheften</string>
+    <string name="native_actions_pinFailed">Karte konnte nicht angeheftet werden</string>
+    <plurals name="native_actions_pinLimit">
+        <item quantity="one">Sie können bis zu %1$d Karte anheften. Lösen Sie zuerst eine.</item>
+        <item quantity="other">Sie können bis zu %1$d Karten anheften. Lösen Sie zuerst eine.</item>
+    </plurals>
     <string name="native_actions_refreshDetails">Details aktualisieren</string>
     <string name="native_actions_restore">Wiederherstellen</string>
     <string name="native_actions_saveToFiles">In Dateien sichern</string>
@@ -113,6 +119,8 @@
     <string name="native_actions_shareFailed">Diese Datei konnte nicht geteilt werden.</string>
     <string name="native_actions_unarchive">Dearchivieren</string>
     <string name="native_actions_unfavorite">Aus Favoriten entfernen</string>
+    <string name="native_actions_unpin">Lösen</string>
+    <string name="native_actions_unpinFailed">Karte konnte nicht gelöst werden</string>
     <string name="native_app_dropFiles">Dateien zum Hochladen ablegen</string>
     <string name="native_app_failed_title">Etwas ist schiefgelaufen</string>
     <string name="native_app_nav_add">Hinzufügen</string>
@@ -445,6 +453,11 @@
     <string name="native_details_price">Preis</string>
     <string name="native_details_published">Veröffentlicht</string>
     <string name="native_details_publisher">Herausgeber</string>
+    <plurals name="native_details_readingMinutes">
+        <item quantity="one">%1$d Min.</item>
+        <item quantity="other">%1$d Min.</item>
+    </plurals>
+    <string name="native_details_readingTime">Lesezeit</string>
     <string name="native_details_site">Website</string>
     <string name="native_details_size">Größe</string>
     <plurals name="native_details_slides">
@@ -582,7 +595,11 @@
     <string name="native_filters_removeChip_type">Typ %1$s entfernen</string>
     <string name="native_filters_sort_newest">Neueste zuerst</string>
     <string name="native_filters_sort_oldest">Älteste zuerst</string>
+    <string name="native_filters_sort_opened">Zuletzt geöffnet</string>
     <string name="native_filters_sort_shuffle">Zufällig</string>
+    <string name="native_filters_sort_site">Website</string>
+    <string name="native_filters_sort_title">Titel A–Z</string>
+    <string name="native_filters_sort_updated">Zuletzt bearbeitet</string>
     <string name="native_filters_trash">Papierkorb</string>
     <string name="native_filters_types_audio">Audio</string>
     <string name="native_filters_types_document">Dokumente</string>
@@ -644,6 +661,8 @@
     <string name="native_library_folder">Ordner</string>
     <string name="native_library_folderMissing">Er wurde möglicherweise gelöscht.</string>
     <string name="native_library_goBack">Zurück</string>
+    <string name="native_library_highlightMatch_note">Passende Notiz</string>
+    <string name="native_library_highlightMatch_quote">Passende Markierung</string>
     <string name="native_library_loadFailed_title">Karten konnten nicht geladen werden</string>
     <string name="native_library_loadMoreFailed">Weitere Karten konnten nicht geladen werden.</string>
     <string name="native_library_loadingCards">Karten werden geladen</string>
@@ -654,6 +673,7 @@
     <string name="native_library_menu_show">Anzeigen</string>
     <string name="native_library_menu_sort">Sortieren</string>
     <string name="native_library_menu_type">Typ</string>
+    <string name="native_library_pinned">Angeheftet</string>
     <string name="native_library_search">Suchen</string>
     <string name="native_library_selectAll">Alle auswählen</string>
     <string name="native_library_selectCards">Karten auswählen</string>
@@ -666,7 +686,11 @@
     <string name="native_library_showsHiddenCards">Zeigt ausgeblendete Karten</string>
     <string name="native_library_sort_newest">Sortieren</string>
     <string name="native_library_sort_oldest">Sortierung: älteste zuerst</string>
+    <string name="native_library_sort_opened">Sortierung: zuletzt geöffnet</string>
     <string name="native_library_sort_shuffle">Sortierung: zufällig</string>
+    <string name="native_library_sort_site">Sortierung: nach Website</string>
+    <string name="native_library_sort_title">Sortierung: Titel A–Z</string>
+    <string name="native_library_sort_updated">Sortierung: zuletzt bearbeitet</string>
     <string name="native_library_tile_favorite">Favorit</string>
     <string name="native_library_tile_open">Öffnen</string>
     <string name="native_library_toast_deletedForever">Karte endgültig gelöscht</string>

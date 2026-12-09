@@ -893,7 +893,9 @@
       "url": "URL",
       "image": "Image",
       "replaceImage": "Remplacer",
-      "resetImage": "Réinitialiser"
+      "resetImage": "Réinitialiser",
+      "readingTime": "Temps de lecture",
+      "readingMinutes": "{minutes, plural, other {# min}}"
     },
     "reader": {
       "preview": "Aperçu",
@@ -1088,6 +1090,10 @@
     },
     "trash": {
       "retention": "Les fiches de la corbeille sont supprimées définitivement après {days, plural, one {# jour} other {# jours}}."
+    },
+    "highlightMatch": {
+      "quote": "Surlignage correspondant",
+      "note": "Note correspondante"
     }
   },
   "grids": {
@@ -1379,6 +1385,12 @@
       "oldestFirstState": "plus anciennes d’abord",
       "shuffledState": "aléatoire",
       "revisitingState": "révision",
+      "orderStates": {
+        "title": "titre A–Z",
+        "site": "par site",
+        "updated": "modifiées récemment",
+        "opened": "ouvertes récemment"
+      },
       "show": "Afficher",
       "showAllTypes": "Afficher tous les types",
       "sort": "Trier",
@@ -1387,7 +1399,11 @@
         "newest": "Plus récentes d’abord",
         "oldest": "Plus anciennes d’abord",
         "shuffle": "Aléatoire",
-        "revisit": "Revoir"
+        "revisit": "Revoir",
+        "title": "Titre A–Z",
+        "site": "Site",
+        "updated": "Modifiées récemment",
+        "opened": "Ouvertes récemment"
       },
       "nothingToRevisit": "Rien à revoir ici",
       "saveAsSmartFolder": "Enregistrer comme dossier intelligent…",

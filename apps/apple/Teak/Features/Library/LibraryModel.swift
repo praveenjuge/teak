@@ -35,6 +35,8 @@ final class LibraryModel {
     private(set) var isRunningBulkAction = false
     private(set) var isEmptyingTrash = false
     private(set) var trashCount: TrashCount?
+    /// The pinned cards, in pin order, while `showsPinnedRow`.
+    private(set) var pinned: [CardSummary] = []
     private(set) var status: StatusMessage?
     private(set) var hasHiddenCards = false
 
@@ -96,6 +98,13 @@ final class LibraryModel {
             return updated
         }
     }
+
+    /// The grid's cards: without the pinned ones while the Pinned row shows them.
+    var gridCards: [CardSummary] { showsPinnedRow ? cards.filter { !$0.pinned } : cards }
+
+    /// The Pinned row shows on the plain library, as on the web: Home, with no search, filter, folder or sort other
+    /// than Newest. Anywhere else pinned cards list where they'd rank.
+    var showsPinnedRow: Bool { !query.hasSearch && filters == .empty && sort == .newest }
 
     func start() {
         pager.load(query.searchArgs())
@@ -307,6 +316,27 @@ final class LibraryModel {
         do {
             for try await value in backend.subscribe(V1.trashCount) { trashCount = value }
         } catch {}
+    }
+
+    /// Follows the pinned cards while the Pinned row shows; the view runs it in a task keyed by `showsPinnedRow`.
+    /// `/v1` lists them in pin order for a bare `is:pinned`.
+    func followPinned() async {
+        pinned = []
+        guard showsPinnedRow else { return }
+        do {
+            for try await page in backend.subscribe(V1.listCards(["q": "is:pinned"])) { pinned = page.items }
+        } catch {}
+    }
+
+    /// Pins a card to the top of the library, or unpins it; over the limit, says how many cards can be pinned.
+    func setPinned(_ card: CardSummary, _ pin: Bool) async {
+        do {
+            _ = try await backend.send(V1.setPinned(card.id, pin))
+        } catch let error as TeakError {
+            show(error)
+        } catch {
+            show(tr(pin ? "native.actions.pinFailed" : "native.actions.unpinFailed"), isError: true)
+        }
     }
 
     var canEmptyTrash: Bool { isTrash && !isEmptyingTrash && (trashCount.map { $0.count > 0 } ?? !cards.isEmpty) }

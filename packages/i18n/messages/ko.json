@@ -893,7 +893,9 @@
       "url": "URL",
       "image": "이미지",
       "replaceImage": "교체",
-      "resetImage": "되돌리기"
+      "resetImage": "되돌리기",
+      "readingTime": "읽는 시간",
+      "readingMinutes": "{minutes, plural, other {#분}}"
     },
     "reader": {
       "preview": "미리보기",
@@ -1088,6 +1090,10 @@
     },
     "trash": {
       "retention": "휴지통의 카드는 {days, plural, other {#일}} 후 영구 삭제됩니다."
+    },
+    "highlightMatch": {
+      "quote": "일치하는 하이라이트",
+      "note": "일치하는 메모"
     }
   },
   "grids": {
@@ -1379,6 +1385,12 @@
       "oldestFirstState": "오래된 순",
       "shuffledState": "셔플됨",
       "revisitingState": "다시 보기 중",
+      "orderStates": {
+        "title": "제목순",
+        "site": "사이트순",
+        "updated": "최근 수정순",
+        "opened": "최근 열람순"
+      },
       "show": "표시",
       "showAllTypes": "모든 유형 표시",
       "sort": "정렬",
@@ -1387,7 +1399,11 @@
         "newest": "최신순",
         "oldest": "오래된 순",
         "shuffle": "셔플",
-        "revisit": "다시 보기"
+        "revisit": "다시 보기",
+        "title": "제목순(A–Z)",
+        "site": "사이트순",
+        "updated": "최근 수정순",
+        "opened": "최근 열람순"
       },
       "nothingToRevisit": "다시 볼 카드가 없습니다",
       "saveAsSmartFolder": "스마트 폴더로 저장…",

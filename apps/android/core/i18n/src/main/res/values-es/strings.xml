@@ -105,6 +105,12 @@
     <string name="native_actions_moveToTrash">Mover a la papelera</string>
     <string name="native_actions_openLink">Abrir enlace</string>
     <string name="native_actions_openOnWeb">Abrir en la web</string>
+    <string name="native_actions_pin">Fijar arriba</string>
+    <string name="native_actions_pinFailed">No se pudo fijar esta tarjeta</string>
+    <plurals name="native_actions_pinLimit">
+        <item quantity="one">Puede fijar hasta %1$d tarjeta. Deje de fijar una primero.</item>
+        <item quantity="other">Puede fijar hasta %1$d tarjetas. Deje de fijar una primero.</item>
+    </plurals>
     <string name="native_actions_refreshDetails">Actualizar detalles</string>
     <string name="native_actions_restore">Restaurar</string>
     <string name="native_actions_saveToFiles">Guardar en Archivos</string>
@@ -113,6 +119,8 @@
     <string name="native_actions_shareFailed">No se pudo compartir este archivo.</string>
     <string name="native_actions_unarchive">Desarchivar</string>
     <string name="native_actions_unfavorite">Quitar de favoritas</string>
+    <string name="native_actions_unpin">Dejar de fijar</string>
+    <string name="native_actions_unpinFailed">No se pudo dejar de fijar esta tarjeta</string>
     <string name="native_app_dropFiles">Suelte archivos para subirlos</string>
     <string name="native_app_failed_title">Algo salió mal</string>
     <string name="native_app_nav_add">Añadir</string>
@@ -445,6 +453,11 @@
     <string name="native_details_price">Precio</string>
     <string name="native_details_published">Publicado</string>
     <string name="native_details_publisher">Editor</string>
+    <plurals name="native_details_readingMinutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+    <string name="native_details_readingTime">Tiempo de lectura</string>
     <string name="native_details_site">Sitio</string>
     <string name="native_details_size">Tamaño</string>
     <plurals name="native_details_slides">
@@ -582,7 +595,11 @@
     <string name="native_filters_removeChip_type">Quitar el tipo %1$s</string>
     <string name="native_filters_sort_newest">Más recientes primero</string>
     <string name="native_filters_sort_oldest">Más antiguas primero</string>
+    <string name="native_filters_sort_opened">Abiertas recientemente</string>
     <string name="native_filters_sort_shuffle">Aleatorio</string>
+    <string name="native_filters_sort_site">Sitio</string>
+    <string name="native_filters_sort_title">Título A–Z</string>
+    <string name="native_filters_sort_updated">Actualizadas recientemente</string>
     <string name="native_filters_trash">Papelera</string>
     <string name="native_filters_types_audio">Audio</string>
     <string name="native_filters_types_document">Documentos</string>
@@ -644,6 +661,8 @@
     <string name="native_library_folder">Carpeta</string>
     <string name="native_library_folderMissing">Es posible que se haya eliminado.</string>
     <string name="native_library_goBack">Volver</string>
+    <string name="native_library_highlightMatch_note">Nota que coincide</string>
+    <string name="native_library_highlightMatch_quote">Resaltado que coincide</string>
     <string name="native_library_loadFailed_title">No se pudieron cargar las tarjetas</string>
     <string name="native_library_loadMoreFailed">No se pudieron cargar más tarjetas.</string>
     <string name="native_library_loadingCards">Cargando tarjetas</string>
@@ -654,6 +673,7 @@
     <string name="native_library_menu_show">Mostrar</string>
     <string name="native_library_menu_sort">Ordenar</string>
     <string name="native_library_menu_type">Tipo</string>
+    <string name="native_library_pinned">Fijadas</string>
     <string name="native_library_search">Buscar</string>
     <string name="native_library_selectAll">Seleccionar todo</string>
     <string name="native_library_selectCards">Seleccionar tarjetas</string>
@@ -666,7 +686,11 @@
     <string name="native_library_showsHiddenCards">Muestra tarjetas ocultas</string>
     <string name="native_library_sort_newest">Ordenar</string>
     <string name="native_library_sort_oldest">Orden: más antiguas primero</string>
+    <string name="native_library_sort_opened">Orden: abiertas recientemente</string>
     <string name="native_library_sort_shuffle">Orden: aleatorio</string>
+    <string name="native_library_sort_site">Orden: por sitio</string>
+    <string name="native_library_sort_title">Orden: título A–Z</string>
+    <string name="native_library_sort_updated">Orden: actualizadas recientemente</string>
     <string name="native_library_tile_favorite">Favorita</string>
     <string name="native_library_tile_open">Abrir</string>
     <string name="native_library_toast_deletedForever">Tarjeta eliminada definitivamente</string>

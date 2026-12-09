@@ -1,11 +1,13 @@
+import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
 import {
   buildCardSearchText,
   CARD_SEARCH_TEXT_FIELDS,
+  highlightSearchText,
 } from "@teak/shared/search/searchText";
 import { asc, eq } from "drizzle-orm";
 import { readCardTranscript } from "../../reads/cards/finish";
-import { cardSearchDocuments, cards } from "../../vault/schema";
+import { cardSearchDocuments, cards, highlights } from "../../vault/schema";
 import type { WriteContext } from "../context";
 import { syncCardTagRows } from "../tags/tagRows";
 import {
@@ -62,6 +64,9 @@ export const CARD_CHANGE_FIELDS: ReadonlySet<string> = new Set([
   "url",
   "sourceUrl",
   "aiTranscriptCharCount",
+  // Highlight writes set these; a note edit runs the hook itself.
+  "hasHighlights",
+  "highlightCount",
 ]);
 
 const searchRowOf = (ctx: WriteContext, cardId: string): SearchDoc | null => {
@@ -79,6 +84,20 @@ const searchRowOf = (ctx: WriteContext, cardId: string): SearchDoc | null => {
   }
   return rows[0] ?? null;
 };
+
+/** The card's highlights as search text, in the order the reader made them. */
+const highlightTextOf = (ctx: WriteContext, card: CardDoc) =>
+  card.hasHighlights
+    ? highlightSearchText(
+        ctx.vault
+          .select({ note: highlights.note, quote: highlights.quote })
+          .from(highlights)
+          .where(eq(highlights.cardId, card._id))
+          .orderBy(asc(highlights.createdAt), asc(highlights.creationTime))
+          .limit(MAX_HIGHLIGHTS_PER_CARD * 2)
+          .all()
+      )
+    : undefined;
 
 const cardGone = (
   ctx: WriteContext,
@@ -143,7 +162,8 @@ export const onCardChanged = (
     searchableText: buildCardSearchText(
       card,
       undefined,
-      readCardTranscript({ vault: ctx.vault }, card)
+      readCardTranscript({ vault: ctx.vault }, card),
+      highlightTextOf(ctx, card)
     ),
     ocrText: card.aiOcrText,
     isDeleted: card.isDeleted,

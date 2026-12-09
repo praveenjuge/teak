@@ -13,7 +13,9 @@ User docs: [Features → Smart search](../../../../apps/docs/content/docs/featur
 - `find-qualifiers`: `tag:`, `type:` (everyday words too), `is:`, `site:`, `folder:`, quoted phrases become chips.
 - `find-enter`: Enter makes keyword chips and color, style and time filters; `fav`, `trash`, `archive` navigate.
 - `find-clear`: "Clear all", chip remove, Backspace, "Clear filters" / "Clear search".
-- `find-view`: View menu types, sorts, "Save as smart folder…", and the Revisit deck.
+- `find-view`: View menu types, sorts (Newest, Oldest, Shuffle, Revisit, "Title A–Z", "Site", "Recently updated", "Recently opened"), "Save as smart folder…", and the Revisit deck.
+- `find-order`: `sort=title|site|updated|opened` in the URL, the API, MCP, SDK and CLI; "Recently opened" lists cards opened in Teak, newest first, then the rest by save date.
+- `find-highlights`: words in a highlight's quote or note find its link; the tile shows "Matched highlight" or "Matched note" with the passage, the word kept in view.
 - `find-saved-order`: sorts and time words use when a card was last saved.
 - `find-results`: "N cards match", "· M related by meaning", "Hide related".
 - `find-nav`: Favorites, Archive, Trash, Tags, folders, smart folders, collapsible sidebar.
@@ -44,7 +46,8 @@ Precondition: a card holding this run's marker ([capture](./capture.md#capture) 
 - **Tag chip in a card.** Tap tag `verify tag 🎉 with spaces` in a card dialog: dialog closes, chip "Remove tag verify tag 🎉 with spaces", URL `q=tag:"…"` without `card=`.
 - **Types.** "type:quote": `/?type=quote`, "Remove type Quote"; checking "Palette" gives `type=quote,palette`. "type:notes" → "Remove type Text"; "type:banana" → dashed "No type named banana".
 - **Suggestions.** "ty" opens "Search suggestions"; Escape closes only it.
-- **View menu.** Types "Text" … "Quote", "Show all types", "Newest first", "Oldest first", "Shuffle", "Revisit", "Save as smart folder…". "Image": `?type=image`, button "View: Image". On `/?q=design`, "Newest first" adds `&sort=newest`, kept on reload.
+- **View menu.** Types "Text" … "Quote", "Show all types", "Newest first", "Oldest first", "Shuffle", "Revisit", "Title A–Z", "Site", "Recently updated", "Recently opened", "Save as smart folder…". "Title A–Z" adds `&sort=title`; open a card, close it, "Recently opened" lists it first.
+- **Highlight search.** Highlight a passage in a link's Read tab and note it; search a word only the quote holds: the link's tile shows "Matched highlight" and the passage; a word only the note holds shows "Matched note". "Image": `?type=image`, button "View: Image". On `/?q=design`, "Newest first" adds `&sort=newest`, kept on reload.
 - **Saved order.** Needs the `ordering-saved` pack, which no seed makes ([README](./README.md), "Seeding a pack"): make the cards by hand or report it unreachable. With it, `/?tag=scenario-ordering-saved` starts "Resaved: first saved 400 days ago, saved again yesterday"; "Oldest first" reverses; "yesterday" finds only it; folders, Favorites, Archive and Trash keep the order.
 - **Views.** Favorites: tab "Favorites · Teak". Archive: "Nothing archived. Archive a card to keep it out of your library.". Trash: "Text: Old draft I meant to throw away.".
 - **Tags.** `g l`: "Find a tag", "Sort: Most used", "<tag> N cards". Typing sets `/tags?q=`; no match: "No tags match “<text>”." with "Clear search". At 320 px a 64-character tag ellipsizes (`scrollWidth` ≤ window). Tag `Verify-<run-id> Casing` shows that casing; `GET $SITE/v1/tags` the lowercase key. A tag opens `/?tag=<tag>`; one `back` returns.

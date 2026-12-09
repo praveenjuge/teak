@@ -85,6 +85,12 @@ interface CardsRepository {
     suspend fun setFavorite(id: String, favorite: Boolean)
     suspend fun setArchived(id: String, archived: Boolean)
     suspend fun setDone(id: String, done: Boolean)
+
+    /** Pins or unpins a card. It needs the server, which may refuse with `PIN_LIMIT_REACHED`. */
+    suspend fun setPinned(id: String, pinned: Boolean)
+
+    /** Notes that the card was opened, for the Recently opened sort; best-effort, so it never fails. */
+    suspend fun recordOpened(id: String)
     suspend fun moveToTrash(id: String)
     suspend fun restore(id: String)
     suspend fun deleteForever(id: String)
@@ -177,6 +183,15 @@ class DefaultCardsRepository @Inject constructor(
     override suspend fun setArchived(id: String, archived: Boolean) = apply(id, listOf(CardFieldChange.Archive(archived)))
 
     override suspend fun setDone(id: String, done: Boolean) = apply(id, listOf(CardFieldChange.Done(done)))
+
+    override suspend fun setPinned(id: String, pinned: Boolean) = api.send(V1.setCardPinned(id, pinned))
+
+    override suspend fun recordOpened(id: String) {
+        try {
+            api.send(V1.recordCardOpened(id))
+        } catch (_: TeakException) {
+        }
+    }
 
     override suspend fun moveToTrash(id: String) = apply(id, listOf(CardFieldChange.MoveToTrash))
 

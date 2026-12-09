@@ -581,6 +581,19 @@ const refreshCard: V1Write = async (call) => {
   return { status: 202, body: { ...result, status: "queued" } };
 };
 
+/**
+ * POST /v1/cards/{cardId}/opened: a Teak app opened the card, for
+ * `sort=opened`. It moves no `updatedAt`, so `sort=updated` and the changes
+ * feed don't count looking as editing.
+ */
+const recordCardOpened: V1Write = async (call) => {
+  const card = loadCard(call);
+  await write(call, (ctx) => {
+    ctx.docs.patch(cards, card._id, { openedAt: ctx.now });
+  });
+  return { status: 204, body: null };
+};
+
 /** Every `/v1` card write the backend serves, by operation ID. */
 export const CARD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   createCard,
@@ -594,6 +607,7 @@ export const CARD_V1_WRITES: Partial<Record<PublicApiOperationId, V1Write>> = {
   unmarkCardDone: setDone(false),
   setCardFavorite: setFavorite,
   setCardPinned: setPinned,
+  recordCardOpened,
 };
 
 /** The message a write answers with when it fails for no stated reason. */

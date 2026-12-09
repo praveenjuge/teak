@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Camera
@@ -34,12 +35,14 @@ import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HeartBroken
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.InputChip
@@ -162,6 +165,10 @@ internal fun LibraryTopBar(
                                     when (option) {
                                         CardSort.Newest -> Icons.Filled.ArrowDownward
                                         CardSort.Oldest -> Icons.Filled.ArrowUpward
+                                        CardSort.Title -> Icons.Filled.SortByAlpha
+                                        CardSort.Site -> Icons.Outlined.Language
+                                        CardSort.Updated -> Icons.Outlined.Update
+                                        CardSort.Opened -> Icons.Outlined.History
                                         CardSort.Shuffle -> Icons.Filled.Shuffle
                                     },
                                     contentDescription = null,
@@ -200,6 +207,10 @@ internal fun LibraryTopBar(
 internal fun sortLabel(sort: CardSort): String = when (sort) {
     CardSort.Newest -> tr("native.library.sort.newest")
     CardSort.Oldest -> tr("native.library.sort.oldest")
+    CardSort.Title -> tr("native.library.sort.title")
+    CardSort.Site -> tr("native.library.sort.site")
+    CardSort.Updated -> tr("native.library.sort.updated")
+    CardSort.Opened -> tr("native.library.sort.opened")
     CardSort.Shuffle -> tr("native.library.sort.shuffle")
 }
 

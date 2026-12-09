@@ -105,6 +105,20 @@ private struct Page: Decodable, Equatable {
         #expect(try await view.next() == Count(count: 1))
     }
 
+    @Test func recordingThatACardWasOpenedLeavesLiveViewsAsTheyAre() async throws {
+        let reads = Counter()
+        let transport = ScriptedTransport { request, _ -> (Int, Any) in
+            route(request) == "GET v1/trash/count" ? (200, ["count": reads.next()] as [String: Any]) : (204, [:] as [String: Any])
+        }
+        let backend = try await signedInBackend(transport)
+        var view = backend.subscribe(trashCount).makeAsyncIterator()
+
+        #expect(try await view.next() == Count(count: 0))
+        _ = try await backend.send(V1.recordOpened("c1"))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(transport.requests.map { route($0.0) } == ["GET v1/trash/count", "POST v1/cards/c1/opened"])
+    }
+
     @Test func aSignedOutReadEndsTheView() async throws {
         let transport = ScriptedTransport { _, _ in (401, ["code": "UNAUTHENTICATED", "error": "Sign in"]) }
         let backend = try await signedInBackend(transport)

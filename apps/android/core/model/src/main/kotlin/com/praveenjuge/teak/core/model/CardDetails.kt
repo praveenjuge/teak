@@ -9,7 +9,7 @@ import java.util.Locale
 /** Where a text card came from: "From example.com", linking to [url]. */
 data class CardSource(val host: String, val url: String, val title: String?)
 
-/** Detail rows the web shows beyond the basics: price, source, published date and camera facts. */
+/** Detail rows the web shows beyond the basics: price, source, published date, reading time and camera facts. */
 object CardDetails {
     /**
      * "Mar 5, 2024" (the medium date in [locale]) in UTC, from `linkPublishedAt`: an ISO time the server has
@@ -36,6 +36,9 @@ object CardDetails {
         if (card.type == CardType.Link) {
             category?.price?.let { add(DetailRow(UiText.of("native.details.price"), LinkState.priceText(it, locale))) }
             publishedDate(card.metadata?.linkPreview?.publishedAt, locale)?.let { add(DetailRow(UiText.of("native.details.published"), it)) }
+            card.readingMinutes?.let {
+                add(DetailRow(UiText.of("native.details.readingTime"), UiText.of("native.details.readingMinutes", count = it)))
+            }
         }
         if (card.type == CardType.Image) addAll(Exif.rows(card.fileMetadata?.exif, locale))
     }

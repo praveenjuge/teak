@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Highlight
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,6 +45,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -52,7 +55,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -66,6 +72,7 @@ import com.praveenjuge.teak.core.model.CardGrid
 import com.praveenjuge.teak.core.model.CardSheet
 import com.praveenjuge.teak.core.model.CardSummary
 import com.praveenjuge.teak.core.model.CardType
+import com.praveenjuge.teak.core.model.HighlightMatch
 import com.praveenjuge.teak.core.model.LinkState
 import com.praveenjuge.teak.core.model.MarkdownBlocks
 import com.praveenjuge.teak.core.model.UiText
@@ -117,11 +124,15 @@ internal fun CardTile(
     val favoriteLabel = tr("native.library.tile.favorite")
     val doneLabel = if (card.isDone) LinkState.toggledText(card.linkCategory, isDone = true).resolve() else null
     val priceLabel = linkPriceText(card)
+    val matchLabel = card.highlightMatch?.let { match ->
+        tr(if (match.isNote) "native.library.highlightMatch.note" else "native.library.highlightMatch.quote") + ": " + match.text
+    }
     val description = buildString {
         append(kind).append(", ").append(spokenTitle)
         if (favorite) append(", ").append(favoriteLabel)
         doneLabel?.let { append(", ").append(it) }
         priceLabel?.let { append(", ").append(it) }
+        matchLabel?.let { append(", ").append(it) }
     }
     val selecting = selection != TileSelection.NotSelecting
     val selected = selection == TileSelection.Selected
@@ -145,6 +156,8 @@ internal fun CardTile(
     ) {
         Column(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             TileContent(card, title, badgeInset = if (!selecting && favorite) FavoriteInset else 0.dp)
+            // A link shows its match above its title; other cards under what they show.
+            if (card.type != CardType.Link) card.highlightMatch?.let { HighlightExcerpt(it) }
         }
         when {
             selecting -> SelectionMark(selected, Modifier.align(Alignment.BottomEnd).padding(8.dp))
@@ -169,8 +182,10 @@ private fun TileContent(card: CardSummary, title: String, badgeInset: Dp) {
                 price?.let { PricePill(it, Modifier.align(Alignment.BottomStart).padding(8.dp)) }
             }
             HorizontalDivider()
+            card.highlightMatch?.let { HighlightExcerpt(it) }
             TileFooter(title, subtitle = CardSheet.hostname(card.url)?.takeIf { it != title }, done = card.isDone)
         } else {
+            card.highlightMatch?.let { HighlightExcerpt(it) }
             TileFooter(
                 title,
                 subtitle = listOfNotNull(price, CardSheet.hostname(card.url)?.takeIf { it != title })
@@ -206,6 +221,47 @@ private fun TileContent(card: CardSummary, title: String, badgeInset: Dp) {
         }
         CardType.Quote -> QuoteText(title)
         CardType.Text -> TileText(remember(title) { MarkdownBlocks.toPlainText(title) }, badgeInset)
+    }
+}
+
+/** The web's `--highlight` yellow, light and dark. */
+@Composable
+private fun highlightColor(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0x9961490C) else Color(0xFFFFEB94)
+
+/**
+ * The highlight a search matched, in search results only: two lines of its passage or its note, with the matched
+ * word marked in highlight yellow, as on the web.
+ */
+@Composable
+private fun HighlightExcerpt(match: HighlightMatch) {
+    val mark = highlightColor()
+    val text = remember(match, mark) {
+        val start = match.matchStart.coerceIn(0, match.text.length)
+        val end = match.matchEnd.coerceIn(start, match.text.length)
+        buildAnnotatedString {
+            append(match.text.substring(0, start))
+            withStyle(SpanStyle(background = mark)) { append(match.text.substring(start, end)) }
+            append(match.text.substring(end))
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = TilePadding, end = TilePadding, top = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            if (match.isNote) Icons.Outlined.ChatBubbleOutline else Icons.Outlined.Highlight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp).size(14.dp),
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

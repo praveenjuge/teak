@@ -893,7 +893,9 @@
       "url": "URL",
       "image": "Imagen",
       "replaceImage": "Reemplazar",
-      "resetImage": "Restablecer"
+      "resetImage": "Restablecer",
+      "readingTime": "Tiempo de lectura",
+      "readingMinutes": "{minutes, plural, other {# min}}"
     },
     "reader": {
       "preview": "Vista previa",
@@ -1088,6 +1090,10 @@
     },
     "trash": {
       "retention": "Las tarjetas de la papelera se eliminan definitivamente después de {days, plural, one {# día} other {# días}}."
+    },
+    "highlightMatch": {
+      "quote": "Resaltado que coincide",
+      "note": "Nota que coincide"
     }
   },
   "grids": {
@@ -1379,6 +1385,12 @@
       "oldestFirstState": "más antiguas primero",
       "shuffledState": "aleatorio",
       "revisitingState": "repasando",
+      "orderStates": {
+        "title": "título A–Z",
+        "site": "por sitio",
+        "updated": "actualizadas recientemente",
+        "opened": "abiertas recientemente"
+      },
       "show": "Mostrar",
       "showAllTypes": "Mostrar todos los tipos",
       "sort": "Ordenar",
@@ -1387,7 +1399,11 @@
         "newest": "Más recientes primero",
         "oldest": "Más antiguas primero",
         "shuffle": "Aleatorio",
-        "revisit": "Repasar"
+        "revisit": "Repasar",
+        "title": "Título A–Z",
+        "site": "Sitio",
+        "updated": "Actualizadas recientemente",
+        "opened": "Abiertas recientemente"
       },
       "nothingToRevisit": "No hay nada que repasar aquí",
       "saveAsSmartFolder": "Guardar como carpeta inteligente…",

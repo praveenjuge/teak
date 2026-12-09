@@ -145,6 +145,10 @@ enum class BulkAction(val wireName: String) {
 enum class CardSort(val wireName: String) {
     Newest("newest"),
     Oldest("oldest"),
+    Title("title"),
+    Site("site"),
+    Updated("updated"),
+    Opened("opened"),
     Shuffle("shuffle"),
     ;
 
@@ -152,6 +156,10 @@ enum class CardSort(val wireName: String) {
         get() = when (this) {
             Newest -> UiText.of("native.filters.sort.newest")
             Oldest -> UiText.of("native.filters.sort.oldest")
+            Title -> UiText.of("native.filters.sort.title")
+            Site -> UiText.of("native.filters.sort.site")
+            Updated -> UiText.of("native.filters.sort.updated")
+            Opened -> UiText.of("native.filters.sort.opened")
             Shuffle -> UiText.of("native.filters.sort.shuffle")
         }
 }

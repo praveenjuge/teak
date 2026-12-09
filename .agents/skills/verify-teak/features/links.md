@@ -120,6 +120,7 @@ User docs: [Features → Highlights](../../../../apps/docs/content/docs/features
 - `highlight-merge`: overlapping selections merge into one ("Merged with an existing highlight").
 - `highlight-limits`: 5,000-character quotes, 200 per card, 120 writes a minute; a failed write rolls back.
 - `highlight-panel`: "Highlights · N" in Details; a click scrolls Read to it and flashes it.
+- `reading-time`: Details lists "Reading time" ("8 min") for a link with a saved article, from `article.wordCount` at 238 words a minute; tiles never show it. Web, iOS, Mac and Android.
 - `highlight-freeze`: a highlighted link keeps its copy and article on refresh; a URL edit answers `409 CONFLICT`.
 - `highlight-import`: Instapaper, Omnivore and Raindrop.io highlights import, anchored once the article is saved; Teak archives carry `highlights`.
 - `highlight-api`: `GET`/`POST /v1/cards/<id>/highlights`, `PATCH`/`DELETE /v1/highlights/<id>`, MCP `teak_v1_*_highlight(s)`, SDK `highlights.*`, `teak highlights list|add|note|rm`. The web reader uses the same operations, sending the span it measured (`articleKey`, `start`, `end`).

@@ -68,6 +68,18 @@ public enum V1 {
         APIRequest("PATCH", "v1/cards/\(segment(id))/favorite", body: ["isFavorited": .bool(favorite)])
     }
 
+    /// Pins a card to the top of the library, or unpins it. Over the limit it fails with `PIN_LIMIT_REACHED`.
+    public static func setPinned(_ id: String, _ pinned: Bool) -> APIRequest<NoContent> {
+        APIRequest("PATCH", "v1/cards/\(segment(id))/pin", body: ["isPinned": .bool(pinned)])
+    }
+
+    /// Notes that the card was opened, for the Recently opened sort. Nothing a view shows changes, so none reads again.
+    public static func recordOpened(_ id: String) -> APIRequest<NoContent> {
+        var request = APIRequest<NoContent>("POST", "v1/cards/\(segment(id))/opened")
+        request.refreshesViews = false
+        return request
+    }
+
     public static func setArchived(_ id: String, _ archived: Bool) -> APIRequest<NoContent> {
         updateCard(id, ["isArchived": .bool(archived)])
     }

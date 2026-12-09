@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { callV1 } from "@/lib/appApi";
 import { type ClientCard, isFileCardType } from "@/lib/cardTypes";
 import { openCardLink } from "@/lib/openCardLink";
-import { useUpdateCardField } from "./useCardMutations";
+import { useRecordCardOpened, useUpdateCardField } from "./useCardMutations";
 import { useWarnBeforeUnload } from "./useWarnBeforeUnload";
 
 export type TextField =
@@ -76,6 +76,14 @@ export function useCardModal(
   const [saveFailed, setSaveFailed] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [editsCardId, setEditsCardId] = useState(cardId);
+
+  const recordOpened = useRecordCardOpened();
+  // Each card opened counts once, for Recently opened; a failure is quiet.
+  useEffect(() => {
+    if (cardId) {
+      recordOpened({ params: { cardId } });
+    }
+  }, [cardId, recordOpened]);
 
   if (editsCardId !== cardId) {
     setEditsCardId(cardId);

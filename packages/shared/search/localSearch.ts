@@ -43,7 +43,7 @@ export interface LocalSearchFilters {
   tag?: string;
   /**
    * The server already matched these cards to these words. A card with
-   * text the client doesn't have (text inside its file, or a transcript or
+   * text the client doesn't have (text inside its file, its highlights, or a transcript or
    * image text a list leaves out) and a card the server marks
    * `matchedByMeaning`, which matched the search's meaning rather than its
    * words, don't have their words and phrases checked again, and a card
@@ -67,6 +67,7 @@ export interface LocalSearchCard {
   hasFileText?: boolean;
   hasOcrText?: boolean;
   hasTranscript?: boolean;
+  highlightCount?: number;
   id: string;
   isArchived: boolean;
   isDeleted?: boolean;
@@ -91,8 +92,10 @@ export interface LocalSearchCard {
 // A list leaves out a card's image text, so only the server can match it.
 const lacksOcrText = (card: LocalSearchCard) => card.hasOcrText === true;
 
+// Highlights are search text too, and a list leaves them out.
 const lacksMatchedText = (card: LocalSearchCard) =>
   card.hasFileText === true ||
+  (card.highlightCount ?? 0) > 0 ||
   card.matchedByMeaning === true ||
   (card.hasTranscript === true && !card.aiTranscript) ||
   lacksOcrText(card);

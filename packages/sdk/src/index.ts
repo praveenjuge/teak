@@ -390,7 +390,21 @@ export type CardListItem = Partial<Card> &
     | "tags"
     | "type"
     | "updatedAt"
-  >;
+  > & {
+    /**
+     * On a keyword search's card, the highlight that holds one of the
+     * search's words: an excerpt around it and the word's offsets in the
+     * excerpt. Left out when no highlight matched, and by servers that
+     * predate it.
+     */
+    highlightMatch?: {
+      field: "note" | "quote";
+      highlightId: string;
+      matchEnd: number;
+      matchStart: number;
+      text: string;
+    };
+  };
 export interface PageInfo {
   hasMore: boolean;
   nextCursor: string | null;

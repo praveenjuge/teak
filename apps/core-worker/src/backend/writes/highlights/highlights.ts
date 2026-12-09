@@ -17,6 +17,7 @@ import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { asc, eq } from "drizzle-orm";
 import { cards, highlights } from "../../vault/schema";
 import { patchCard } from "../cards/cardWrites";
+import { onCardChanged } from "../cards/onCardChanged";
 import { refuse, type WriteContext } from "../context";
 import {
   isCardRunInFlight,
@@ -371,6 +372,7 @@ export const createHighlight = (
     const now = ctx.now;
     ctx.docs.patch(highlights, same._id, { note, updatedAt: now });
     patchCard(ctx, card._id, { updatedAt: now });
+    onCardChanged(ctx, card._id);
     queueBackendEvent(ctx, "highlight_note_saved", userId, {
       cleared: false,
       source,
@@ -441,6 +443,8 @@ export const updateHighlightNote = (
   ctx.docs.patch(highlights, row._id, { note, updatedAt: now });
   if (ctx.docs.get<CardDoc>(cards, row.cardId)) {
     patchCard(ctx, row.cardId, { updatedAt: now });
+    // Notes are search text; a note alone moves no field the hook watches.
+    onCardChanged(ctx, row.cardId);
   }
   queueBackendEvent(ctx, "highlight_note_saved", ctx.teakUserId, {
     cleared: note === undefined,

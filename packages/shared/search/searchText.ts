@@ -21,10 +21,20 @@ type SearchTextCard = Partial<
 > &
   Pick<Doc<"cards">, "aiTags" | "tags">;
 
+/** A card's highlights as search text: each quote, then its note. */
+export const highlightSearchText = (
+  highlights: readonly { note?: string | null; quote: string }[]
+): string | undefined =>
+  highlights
+    .flatMap(({ note, quote }) => [quote, note ?? ""])
+    .filter((value) => value.trim().length > 0)
+    .join("\n") || undefined;
+
 export const buildCardSearchText = (
   card: SearchTextCard,
   extractedText?: string,
-  transcript?: string
+  transcript?: string,
+  highlightText?: string
 ): string => {
   const fieldValues = new Map<string, unknown>(Object.entries(card));
   return [
@@ -37,6 +47,7 @@ export const buildCardSearchText = (
     ...(card.tags ?? []),
     ...(card.aiTags ?? []),
     extractedText,
+    highlightText,
   ]
     .filter(
       (value): value is string =>

@@ -3,8 +3,9 @@ import {
   type CardListInclude,
 } from "@teak/shared/publicApiContract";
 import { LibrarySearch } from "@teak/shared/publicApiSchemas/cardHelpers";
+import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import type { z } from "zod";
-import { attachGridFileUrls } from "../cards/finish";
+import { attachGridFileUrls, type CardDoc } from "../cards/finish";
 import {
   type SearchCardsPaginatedArgs,
   searchCardsPaginatedArgs,
@@ -14,6 +15,7 @@ import { pageArgs, parseInput } from "./appBacked";
 import { serializeListCard } from "./cardSerialize";
 import type { V1Reads } from "./envelope";
 import { v1Json } from "./envelope";
+import { matchHighlights } from "./highlightMatches";
 
 // The library grid on `/v1` (`listLibraryCards`): the same search, paging
 // and grid-sized images as the app's `searchCardsPaginated`, with each card
@@ -120,10 +122,18 @@ export const CARD_LIBRARY_V1_READS: V1Reads = {
       args,
       attachGridFileUrls
     );
+    const parsed = parseSearchQuery(search.q ?? "");
+    const highlightMatches = matchHighlights(
+      ctx,
+      page.page as unknown as CardDoc[],
+      [parsed.text, ...parsed.phrases]
+    );
     return v1Json(200, {
-      items: page.page.map((card) =>
-        serializeListCard(ctx.env, card, call.url, ALL_INCLUDES)
-      ),
+      items: page.page.map((card) => {
+        const listed = serializeListCard(ctx.env, card, call.url, ALL_INCLUDES);
+        const highlightMatch = highlightMatches.get(card._id);
+        return highlightMatch ? { ...listed, highlightMatch } : listed;
+      }),
       pageInfo: {
         hasMore: !page.isDone,
         nextCursor: page.isDone ? null : page.continueCursor,

@@ -893,7 +893,9 @@
       "url": "URL",
       "image": "Image",
       "replaceImage": "Replace",
-      "resetImage": "Reset"
+      "resetImage": "Reset",
+      "readingTime": "Reading time",
+      "readingMinutes": "{minutes, plural, other {# min}}"
     },
     "reader": {
       "preview": "Preview",
@@ -1088,6 +1090,10 @@
     },
     "trash": {
       "retention": "Cards in Trash are deleted forever after {days, plural, one {# day} other {# days}}."
+    },
+    "highlightMatch": {
+      "quote": "Matched highlight",
+      "note": "Matched note"
     }
   },
   "grids": {
@@ -1379,6 +1385,12 @@
       "oldestFirstState": "oldest first",
       "shuffledState": "shuffled",
       "revisitingState": "revisiting",
+      "orderStates": {
+        "title": "title A–Z",
+        "site": "by site",
+        "updated": "recently updated",
+        "opened": "recently opened"
+      },
       "show": "Show",
       "showAllTypes": "Show all types",
       "sort": "Sort",
@@ -1387,7 +1399,11 @@
         "newest": "Newest first",
         "oldest": "Oldest first",
         "shuffle": "Shuffle",
-        "revisit": "Revisit"
+        "revisit": "Revisit",
+        "title": "Title A–Z",
+        "site": "Site",
+        "updated": "Recently updated",
+        "opened": "Recently opened"
       },
       "nothingToRevisit": "Nothing to revisit here",
       "saveAsSmartFolder": "Save as smart folder…",

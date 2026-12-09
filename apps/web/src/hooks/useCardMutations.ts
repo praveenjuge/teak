@@ -346,5 +346,16 @@ const reorderPinnedCards = v1Write(
   }
 );
 
+/**
+ * A card was opened, for `sort=opened`. Nothing on screen reads it, so it
+ * runs at once instead of waiting behind (or holding up) the card's edits.
+ */
+const recordCardOpened = v1Mutation("recordCardOpened", {
+  invalidates: "none",
+  ordered: false,
+});
+
+export const useRecordCardOpened = () => useMutation(recordCardOpened).mutate;
+
 export const useReorderPinnedCards = () =>
   useMutation(reorderPinnedCards).mutateAsync;

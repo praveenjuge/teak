@@ -664,6 +664,29 @@ describe("filterLocalCards is:done and is:todo", () => {
 });
 
 describe("filterLocalCards textMatchedByServer", () => {
+  it("keeps a highlighted card the server matched by its highlights", () => {
+    const article = makeCard({
+      id: "article",
+      type: "link",
+      content: "https://collabfund.com/money",
+      highlightCount: 1,
+    });
+    const plain = makeCard({
+      id: "plain",
+      type: "link",
+      content: "https://a.example",
+    });
+    const ids = (cards: LocalSearchCard[]) => cards.map((card) => card.id);
+    expect(
+      ids(
+        filterLocalCards([article, plain], {
+          searchTerms: "compounding",
+          textMatchedByServer: true,
+        })
+      )
+    ).toEqual(["article"]);
+  });
+
   it("keeps cards the server matched by text the client lacks; other filters still apply", () => {
     const pdf = makeCard({
       id: "pdf",

@@ -28,7 +28,12 @@
       "select": "选择",
       "linkCopied": "已复制链接",
       "copyImageFailed": "无法复制此图片。",
-      "shareFailed": "无法共享此文件。"
+      "shareFailed": "无法共享此文件。",
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "pinLimit": "最多可置顶 {count, plural, other {# 张卡片}}。请先取消置顶一张。",
+      "pinFailed": "无法置顶此卡片",
+      "unpinFailed": "无法取消置顶此卡片"
     },
     "done": {
       "markAs": {
@@ -208,7 +213,11 @@
       "sort": {
         "newest": "排序",
         "oldest": "排序：最早的在前",
-        "shuffle": "排序：随机"
+        "shuffle": "排序：随机",
+        "title": "排序:按标题",
+        "site": "排序:按网站",
+        "updated": "排序:最近更新",
+        "opened": "排序:最近打开"
       },
       "filter": {
         "clear": "清除"
@@ -217,6 +226,11 @@
       "tile": {
         "open": "打开",
         "favorite": "收藏"
+      },
+      "pinned": "置顶",
+      "highlightMatch": {
+        "quote": "匹配的高亮",
+        "note": "匹配的笔记"
       }
     },
     "bulk": {
@@ -663,7 +677,9 @@
       "slides": "{count, plural, other {# 张幻灯片}}",
       "words": "{count, plural, other {# 个字}}",
       "files": "{count, plural, other {# 个文件}}",
-      "folders": "{count, plural, other {# 个文件夹}}"
+      "folders": "{count, plural, other {# 个文件夹}}",
+      "readingTime": "阅读时间",
+      "readingMinutes": "{count, plural, other {# 分钟}}"
     },
     "filters": {
       "types": {
@@ -694,7 +710,11 @@
       "sort": {
         "newest": "最新的在前",
         "oldest": "最早的在前",
-        "shuffle": "随机"
+        "shuffle": "随机",
+        "title": "标题 A–Z",
+        "site": "按网站",
+        "updated": "最近更新",
+        "opened": "最近打开"
       },
       "is": {
         "fav": "收藏",

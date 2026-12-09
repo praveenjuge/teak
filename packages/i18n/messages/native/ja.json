@@ -28,7 +28,12 @@
       "select": "選択",
       "linkCopied": "リンクをコピーしました",
       "copyImageFailed": "この画像をコピーできませんでした。",
-      "shareFailed": "このファイルを共有できませんでした。"
+      "shareFailed": "このファイルを共有できませんでした。",
+      "pin": "上部にピン留め",
+      "unpin": "ピン留めを外す",
+      "pinLimit": "ピン留めできるのは{count, plural, other {#枚}}までです。先にどれかのピン留めを外してください。",
+      "pinFailed": "このカードをピン留めできませんでした",
+      "unpinFailed": "このカードのピン留めを外せませんでした"
     },
     "done": {
       "markAs": {
@@ -208,7 +213,11 @@
       "sort": {
         "newest": "並べ替え",
         "oldest": "並べ替え：古い順",
-        "shuffle": "並べ替え：シャッフル"
+        "shuffle": "並べ替え：シャッフル",
+        "title": "並べ替え:タイトル順",
+        "site": "並べ替え:サイト順",
+        "updated": "並べ替え:最近更新した順",
+        "opened": "並べ替え:最近開いた順"
       },
       "filter": {
         "clear": "クリア"
@@ -217,6 +226,11 @@
       "tile": {
         "open": "開く",
         "favorite": "お気に入り"
+      },
+      "pinned": "ピン留め",
+      "highlightMatch": {
+        "quote": "一致したハイライト",
+        "note": "一致したメモ"
       }
     },
     "bulk": {
@@ -663,7 +677,9 @@
       "slides": "{count, plural, other {# 枚のスライド}}",
       "words": "{count, plural, other {# 語}}",
       "files": "{count, plural, other {# 件のファイル}}",
-      "folders": "{count, plural, other {# 個のフォルダ}}"
+      "folders": "{count, plural, other {# 個のフォルダ}}",
+      "readingTime": "読了時間",
+      "readingMinutes": "{count, plural, other {#分}}"
     },
     "filters": {
       "types": {
@@ -694,7 +710,11 @@
       "sort": {
         "newest": "新しい順",
         "oldest": "古い順",
-        "shuffle": "シャッフル"
+        "shuffle": "シャッフル",
+        "title": "タイトル順(A–Z)",
+        "site": "サイト順",
+        "updated": "最近更新した順",
+        "opened": "最近開いた順"
       },
       "is": {
         "fav": "お気に入り",

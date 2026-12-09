@@ -170,7 +170,7 @@ Search and favorites are filtered listings. `GET /v1/cards` takes:
 | `mode` | `hybrid` (default) matches words and meaning; `keyword` words only; `semantic` meaning only. With no match, `hybrid` and `semantic` return the closest cards by meaning |
 | `type` | Card type; repeat for any of several |
 | `tag` | A tag |
-| `sort` | `newest` (default) or `oldest`, by `savedAt`; `shuffle`, ordered by `shuffleSeed`; or `relevance` with `q` ([Best match](#best-match)), which is `newest` without `q` |
+| `sort` | `newest` (default) or `oldest`, by `savedAt`; `shuffle`, ordered by `shuffleSeed`; `relevance` with `q` ([Best match](#best-match)), which is `newest` without `q`; `title`, A–Z by the title Teak shows (case and accents ignored, numbers in order); `site`, websites A–Z, cards without one last; `updated`, last edited first; or `opened`, last opened in a Teak app first, then the rest newest saved |
 | `shuffleSeed` | Required with `sort=shuffle`: a whole number from `0` to `2147483647`. The same seed gives the same order on every page. A `cursor` only continues its own seed |
 | `createdAfter`, `createdBefore` | Cards saved at or after, or at or before, this time (Unix ms), by `savedAt`: creation, or the latest [save again](#saving-a-link-again) |
 | `limit` | Page size, 1 to 100, default 50 |
@@ -188,6 +188,8 @@ For example, `GET /v1/cards?q=site:github.com%20tag:design&include=content,metad
 `GET /v1/tags` lists the lowercase tags on cards outside Trash, Teak's included, with how many cards have each. A library with more than 500 tags is listed from a summary that catches up within about 15 seconds and holds the 3,000 most-used; `isComplete` is `false` when some were left out.
 
 Lists are paginated (`items` plus `pageInfo`). For the next page, keep the filters and pass `pageInfo.nextCursor` as `cursor`; changes while you page cause no repeats or gaps. A search (`q`) pages through its 400 best matches by date, then ends; add a type or date filter to see more.
+
+A keyword search's card whose highlight or highlight note holds one of its words carries `highlightMatch`: `field` (`quote` or `note`), `highlightId`, `text` (an excerpt around the word) and `matchStart` and `matchEnd` (the word's UTF-16 offsets in `text`).
 
 A search's `searchMode` is the mode that ran: `keyword` with `mode=keyword`, when `q` has only qualifiers, or when meaning search was slow, unavailable or over 60 new searches a minute.
 

@@ -28,7 +28,12 @@
       "select": "Select",
       "linkCopied": "Link copied",
       "copyImageFailed": "Couldn't copy this image.",
-      "shareFailed": "Couldn't share this file."
+      "shareFailed": "Couldn't share this file.",
+      "pin": "Pin to top",
+      "unpin": "Unpin",
+      "pinLimit": "You can pin up to {count, plural, one {# card} other {# cards}}. Unpin one first.",
+      "pinFailed": "Couldn't pin this card",
+      "unpinFailed": "Couldn't unpin this card"
     },
     "done": {
       "markAs": {
@@ -208,7 +213,11 @@
       "sort": {
         "newest": "Sort",
         "oldest": "Sort: oldest first",
-        "shuffle": "Sort: shuffled"
+        "shuffle": "Sort: shuffled",
+        "title": "Sort: title A–Z",
+        "site": "Sort: by site",
+        "updated": "Sort: recently updated",
+        "opened": "Sort: recently opened"
       },
       "filter": {
         "clear": "Clear"
@@ -217,6 +226,11 @@
       "tile": {
         "open": "Open",
         "favorite": "Favorite"
+      },
+      "pinned": "Pinned",
+      "highlightMatch": {
+        "quote": "Matched highlight",
+        "note": "Matched note"
       }
     },
     "bulk": {
@@ -663,7 +677,9 @@
       "slides": "{count, plural, one {# slide} other {# slides}}",
       "words": "{count, plural, one {# word} other {# words}}",
       "files": "{count, plural, one {# file} other {# files}}",
-      "folders": "{count, plural, one {# folder} other {# folders}}"
+      "folders": "{count, plural, one {# folder} other {# folders}}",
+      "readingTime": "Reading time",
+      "readingMinutes": "{count, plural, one {# min} other {# min}}"
     },
     "filters": {
       "types": {
@@ -694,7 +710,11 @@
       "sort": {
         "newest": "Newest first",
         "oldest": "Oldest first",
-        "shuffle": "Shuffle"
+        "shuffle": "Shuffle",
+        "title": "Title A–Z",
+        "site": "Site",
+        "updated": "Recently updated",
+        "opened": "Recently opened"
       },
       "is": {
         "fav": "Favorites",

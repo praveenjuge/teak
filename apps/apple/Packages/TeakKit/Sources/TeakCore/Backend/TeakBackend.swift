@@ -125,9 +125,10 @@ public final class TeakBackend: TeakCaller, @unchecked Sendable {
         }
     }
 
-    /// A read goes straight out. A write waits for the ones before it, then every live view reads again.
+    /// A read goes straight out, as does a write no view shows. Any other write waits for the ones before it,
+    /// then every live view reads again.
     public func send<Value>(_ request: APIRequest<Value>) async throws -> Value {
-        guard !request.isRead else { return try await api.send(request) }
+        guard !request.isRead, request.refreshesViews else { return try await api.send(request) }
         defer { refresh() }
         return try await writes.run { [api] in try await api.send(request) }
     }

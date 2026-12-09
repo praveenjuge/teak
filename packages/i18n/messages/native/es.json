@@ -28,7 +28,12 @@
       "select": "Seleccionar",
       "linkCopied": "Enlace copiado",
       "copyImageFailed": "No se pudo copiar esta imagen.",
-      "shareFailed": "No se pudo compartir este archivo."
+      "shareFailed": "No se pudo compartir este archivo.",
+      "pin": "Fijar arriba",
+      "unpin": "Dejar de fijar",
+      "pinLimit": "Puede fijar hasta {count, plural, one {# tarjeta} other {# tarjetas}}. Deje de fijar una primero.",
+      "pinFailed": "No se pudo fijar esta tarjeta",
+      "unpinFailed": "No se pudo dejar de fijar esta tarjeta"
     },
     "done": {
       "markAs": {
@@ -208,7 +213,11 @@
       "sort": {
         "newest": "Ordenar",
         "oldest": "Orden: más antiguas primero",
-        "shuffle": "Orden: aleatorio"
+        "shuffle": "Orden: aleatorio",
+        "title": "Orden: título A–Z",
+        "site": "Orden: por sitio",
+        "updated": "Orden: actualizadas recientemente",
+        "opened": "Orden: abiertas recientemente"
       },
       "filter": {
         "clear": "Borrar"
@@ -217,6 +226,11 @@
       "tile": {
         "open": "Abrir",
         "favorite": "Favorita"
+      },
+      "pinned": "Fijadas",
+      "highlightMatch": {
+        "quote": "Resaltado que coincide",
+        "note": "Nota que coincide"
       }
     },
     "bulk": {
@@ -663,7 +677,9 @@
       "slides": "{count, plural, one {# diapositiva} other {# diapositivas}}",
       "words": "{count, plural, one {# palabra} other {# palabras}}",
       "files": "{count, plural, one {# archivo} other {# archivos}}",
-      "folders": "{count, plural, one {# carpeta} other {# carpetas}}"
+      "folders": "{count, plural, one {# carpeta} other {# carpetas}}",
+      "readingTime": "Tiempo de lectura",
+      "readingMinutes": "{count, plural, one {# min} other {# min}}"
     },
     "filters": {
       "types": {
@@ -694,7 +710,11 @@
       "sort": {
         "newest": "Más recientes primero",
         "oldest": "Más antiguas primero",
-        "shuffle": "Aleatorio"
+        "shuffle": "Aleatorio",
+        "title": "Título A–Z",
+        "site": "Sitio",
+        "updated": "Actualizadas recientemente",
+        "opened": "Abiertas recientemente"
       },
       "is": {
         "fav": "Favoritas",

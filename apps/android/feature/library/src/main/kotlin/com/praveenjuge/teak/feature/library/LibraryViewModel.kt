@@ -19,11 +19,13 @@ import com.praveenjuge.teak.core.data.repository.PagedCards
 import com.praveenjuge.teak.core.model.BulkAction
 import com.praveenjuge.teak.core.model.BulkCopy
 import com.praveenjuge.teak.core.model.CardSort
+import com.praveenjuge.teak.core.model.CardSummary
 import com.praveenjuge.teak.core.model.CardType
 import com.praveenjuge.teak.core.model.ColorHue
 import com.praveenjuge.teak.core.model.EmptyTrash
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.LibraryFilters
+import com.praveenjuge.teak.core.model.MAX_PINNED_CARDS
 import com.praveenjuge.teak.core.model.QualifierChip
 import com.praveenjuge.teak.core.model.QualifierChips
 import com.praveenjuge.teak.core.model.SearchIsValue
@@ -97,6 +99,8 @@ data class LibraryUiState(
     /** The search without the date words [timeFilter] came from: "figma" for "figma last week". */
     val searchWithoutDate: String = "",
     val paged: PagedCards = PagedCards(),
+    /** The pinned cards, in pin order, while [showsPinnedRow]. */
+    val pinned: List<CardSummary> = emptyList(),
     val selection: Selection = Selection.None,
     val isRunningBulkAction: Boolean = false,
     val folderId: String? = null,
@@ -134,6 +138,18 @@ data class LibraryUiState(
         get() = filters.trashOnly && !isEmptyingTrash && (trashCount?.let { it.cardCount > 0 } ?: (canActOnCards && paged.cards.isNotEmpty()))
 
     val emptyTrashMessage: UiText get() = EmptyTrash.message(trashCount?.cardCount ?: paged.cards.size, more = trashCount?.more == true)
+
+    /**
+     * The Pinned row shows on the plain library, as on the web: All, with no search, filter, folder or sort other
+     * than Newest. Anywhere else pinned cards list where they'd rank.
+     */
+    val showsPinnedRow: Boolean
+        get() = (fixedView == null || fixedView == LibraryView.All) && folderId == null && search.isEmpty() &&
+            timeFilter == null && filters == LibraryFilters.Empty
+
+    /** The grid's cards: without the pinned ones while the Pinned row shows them. */
+    val gridCards: List<CardSummary>
+        get() = if (showsPinnedRow) paged.cards.filterNot(CardSummary::pinned) else paged.cards
 
     val pickedIds: List<String> get() = (selection as? Selection.Active)?.pickedIds.orEmpty()
 
@@ -297,6 +313,7 @@ class LibraryViewModel @AssistedInject constructor(
                 .launchIn(viewModelScope)
         }
         watchSimilarAnchor()
+        watchPinned()
         watchHiddenCards()
         watchTrashCount()
     }
@@ -340,6 +357,17 @@ class LibraryViewModel @AssistedInject constructor(
                     )
                 }
             }
+            .launchIn(viewModelScope)
+    }
+
+    /** The Pinned row's cards, live while it shows. `/v1` lists them in pin order for a bare `is:pinned`. */
+    private fun watchPinned() {
+        _state.map { it.showsPinnedRow }
+            .distinctUntilChanged()
+            .flatMapLatest { shows ->
+                if (shows) repository.page(PINNED_QUERY, null, MAX_PINNED_CARDS).map { it.getOrNull()?.page } else flowOf(emptyList())
+            }
+            .onEach { cards -> if (cards != null) _state.update { it.copy(pinned = cards) } }
             .launchIn(viewModelScope)
     }
 
@@ -466,6 +494,13 @@ class LibraryViewModel @AssistedInject constructor(
     fun setArchived(cardId: String, archived: Boolean) =
         viewModelScope.launch { perform(if (archived) BulkAction.Archive else BulkAction.Unarchive, listOf(cardId)) }
 
+    /** Pins a card to the top of the library, or unpins it; over the limit, says how many can be pinned. */
+    fun setPinned(cardId: String, pinned: Boolean) = viewModelScope.launch {
+        catchingFailures { repository.setPinned(cardId, pinned) }.onFailure { error ->
+            post(error.teakText(UiText.of(if (pinned) "native.actions.pinFailed" else "native.actions.unpinFailed")))
+        }
+    }
+
     fun restoreCard(cardId: String) = viewModelScope.launch { perform(BulkAction.Restore, listOf(cardId)) }
 
     private suspend fun perform(action: BulkAction, ids: List<String>, tags: List<String> = emptyList(), folder: Folder? = null) {
@@ -536,5 +571,6 @@ class LibraryViewModel @AssistedInject constructor(
     companion object {
         const val SEARCH_DEBOUNCE_MS = 250L
         private const val FILTERS_KEY = "filters"
+        private val PINNED_QUERY = CardQuery(search = "is:pinned")
     }
 }

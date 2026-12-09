@@ -645,6 +645,10 @@
         "kind": "boolean",
         "isOptional": "optional"
       },
+      "openedAt": {
+        "kind": "float64",
+        "isOptional": "optional"
+      },
       "pinPosition": {
         "kind": "float64",
         "isOptional": "optional"

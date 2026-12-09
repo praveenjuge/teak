@@ -18,6 +18,7 @@ import {
   isVisualStyle,
   type VisualStyle,
 } from "@teak/shared/constants";
+import { isCardOrderSort } from "@teak/shared/search/sort";
 import { libraryQuery } from "./libraryUrl";
 
 export type LibrarySort = CardListSort | "revisit";
@@ -223,7 +224,8 @@ export function serializeSearchUrlState(
   if (
     state.sort === "oldest" ||
     state.sort === "shuffle" ||
-    state.sort === "revisit"
+    state.sort === "revisit" ||
+    isCardOrderSort(state.sort)
   ) {
     next.set("sort", state.sort);
   } else if (pickedNewest(state)) {

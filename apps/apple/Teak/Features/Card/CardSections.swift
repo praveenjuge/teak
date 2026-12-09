@@ -96,6 +96,9 @@ struct CardSections: View {
         if let published = PublishedDate.format(card.metadata?.linkPreview?.publishedAt) {
             rows.append(DetailRow(tr("native.details.published"), published))
         }
+        if let minutes = card.readingMinutes {
+            rows.append(DetailRow(tr("native.details.readingTime"), tr("native.details.readingMinutes", count: minutes)))
+        }
         return rows
     }
 

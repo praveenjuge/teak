@@ -74,7 +74,7 @@ export const cardFiltersShape = {
   sort: z
     .enum(PUBLIC_API_CARD_SORTS)
     .describe(
-      "newest (default) or oldest by saved date; shuffle: a stable random order (needs shuffleSeed); or relevance (Best match, with q): the top results by how well they match. relevanceRanked says whether they were scored"
+      "newest (default) or oldest by saved date; shuffle: a stable random order (needs shuffleSeed); relevance (Best match, with q): the top results by how well they match, and relevanceRanked says whether they were scored; title (A–Z); site (websites A–Z); updated (last edited first); or opened (last opened in a Teak app first)"
     )
     .optional(),
   shuffleSeed: z

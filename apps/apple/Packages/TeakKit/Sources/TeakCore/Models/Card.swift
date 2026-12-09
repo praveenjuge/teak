@@ -82,11 +82,14 @@ public struct CardSummary: Decodable, Sendable, Identifiable, Hashable {
     public var completedAt: Double?
     public var linkCategory: String?
     public var linkPrice: LinkPrice?
+    public var isPinned: Bool?
+    /// On a search's card, the highlight that matched it.
+    public var highlightMatch: HighlightMatch?
 
     enum CodingKeys: String, CodingKey {
         case id, createdAt, type, title, previewText, url, fileName, isFavorited, colors, aspectRatio, thumbnailUrl,
              compactUrl, placeholderUrl, screenshotUrl, linkPreviewImageUrl, isArchived, completedAt, linkCategory,
-             linkPrice
+             linkPrice, isPinned, highlightMatch
     }
 
     public init(id: String, createdAt: Double, type: CardType, title: String, previewText: String? = nil,
@@ -94,7 +97,7 @@ public struct CardSummary: Decodable, Sendable, Identifiable, Hashable {
                 aspectRatio: Double? = nil, thumbnailUrl: String? = nil, compactUrl: String? = nil,
                 placeholderUrl: String? = nil, screenshotUrl: String? = nil, linkPreviewImageUrl: String? = nil,
                 isArchived: Bool? = nil, completedAt: Double? = nil, linkCategory: String? = nil,
-                linkPrice: LinkPrice? = nil) {
+                linkPrice: LinkPrice? = nil, isPinned: Bool? = nil, highlightMatch: HighlightMatch? = nil) {
         self.id = id
         self.createdAt = createdAt
         self.type = type
@@ -114,6 +117,8 @@ public struct CardSummary: Decodable, Sendable, Identifiable, Hashable {
         self.completedAt = completedAt
         self.linkCategory = linkCategory
         self.linkPrice = linkPrice
+        self.isPinned = isPinned
+        self.highlightMatch = highlightMatch
     }
 
     public init(from decoder: any Decoder) throws {
@@ -138,11 +143,43 @@ public struct CardSummary: Decodable, Sendable, Identifiable, Hashable {
         completedAt = try c.decodeIfPresent(Double.self, forKey: .completedAt)
         linkCategory = try c.decodeIfPresent(String.self, forKey: .linkCategory)
         linkPrice = try c.decodeIfPresent(LinkPrice.self, forKey: .linkPrice)
+        isPinned = try c.decodeIfPresent(Bool.self, forKey: .isPinned)
+        highlightMatch = try c.decodeIfPresent(HighlightMatch.self, forKey: .highlightMatch)
     }
 
     public var favorited: Bool { isFavorited == true }
     public var archived: Bool { isArchived == true }
     public var isDone: Bool { completedAt != nil }
+    public var pinned: Bool { isPinned == true }
+}
+
+/// The highlight a keyword search matched on a card: an excerpt of its passage (`field` `quote`) or its note, with
+/// the matched word at `matchStart` until `matchEnd`, as UTF-16 offsets into `text`.
+public struct HighlightMatch: Decodable, Sendable, Hashable {
+    public let field: String
+    public let highlightId: String
+    public let text: String
+    public let matchStart: Int
+    public let matchEnd: Int
+
+    public init(field: String, highlightId: String, text: String, matchStart: Int, matchEnd: Int) {
+        self.field = field
+        self.highlightId = highlightId
+        self.text = text
+        self.matchStart = matchStart
+        self.matchEnd = matchEnd
+    }
+
+    public var isNote: Bool { field == "note" }
+
+    /// `text` split around the match, clamped to it, for marking the matched word.
+    public var parts: (before: String, match: String, after: String) {
+        let units = Array(text.utf16)
+        let start = min(max(0, matchStart), units.count)
+        let end = min(max(start, matchEnd), units.count)
+        func string(_ range: Range<Int>) -> String { String(decoding: units[range], as: UTF16.self) }
+        return (string(0..<start), string(start..<end), string(end..<units.count))
+    }
 }
 
 /// One page of `GET /v1/cards`: its cards, and the cursor that continues after them.
@@ -340,12 +377,14 @@ public struct Card: Decodable, Sendable, Identifiable, Hashable {
     public var sourceUrl: String?
     public var sourceTitle: String?
     public var folderIds: [String]?
+    /// A link's article's minutes to read, once Teak has read the article.
+    public var readingMinutes: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, type, title, content, url, notes, tags, aiTags, aiSummary, aiTranscript, metadataTitle,
              metadataDescription, isFavorited, isDeleted, createdAt, updatedAt, colors, fileUrl, detailUrl,
              thumbnailUrl, compactUrl, placeholderUrl, screenshotUrl, linkPreviewImageUrl, linkPreviewMedia,
-             isArchived, completedAt, sourceUrl, sourceTitle, folderIds
+             isArchived, completedAt, sourceUrl, sourceTitle, folderIds, article
         case fileSize, fileName, mimeType, fileExtension, fileKind, fileLanguage, fileDuration, fileWidth,
              fileHeight, filePreview, imageExif
         case linkPreviewTitle, linkPreviewDescription, linkFaviconUrl, linkSiteName, linkAuthor, linkPublisher,
@@ -361,7 +400,7 @@ public struct Card: Decodable, Sendable, Identifiable, Hashable {
                 compactUrl: String? = nil, placeholderUrl: String? = nil, screenshotUrl: String? = nil,
                 linkPreviewImageUrl: String? = nil, linkPreviewMedia: [LinkPreviewMedia]? = nil,
                 isArchived: Bool? = nil, completedAt: Double? = nil, sourceUrl: String? = nil,
-                sourceTitle: String? = nil, folderIds: [String]? = nil) {
+                sourceTitle: String? = nil, folderIds: [String]? = nil, readingMinutes: Int? = nil) {
         self.id = id
         self.type = type
         self.title = title ?? metadataTitle ?? metadata?.linkPreview?.title ?? fileMetadata?.fileName ?? type.label
@@ -394,6 +433,7 @@ public struct Card: Decodable, Sendable, Identifiable, Hashable {
         self.sourceUrl = sourceUrl
         self.sourceTitle = sourceTitle
         self.folderIds = folderIds
+        self.readingMinutes = readingMinutes
     }
 
     public init(from decoder: any Decoder) throws {
@@ -451,7 +491,11 @@ public struct Card: Decodable, Sendable, Identifiable, Hashable {
         sourceUrl = try text(.sourceUrl)
         sourceTitle = try text(.sourceTitle)
         folderIds = try c.decodeIfPresent([String].self, forKey: .folderIds)
+        readingMinutes = try c.decodeIfPresent(Article.self, forKey: .article)?.readingMinutes.map { Int($0.rounded()) }
     }
+
+    /// A link's article, of which the app reads only its length.
+    private struct Article: Decodable { let readingMinutes: Double? }
 
     public var favorited: Bool { isFavorited == true }
     public var deleted: Bool { isDeleted == true }

@@ -51,6 +51,12 @@ struct CardContextMenu: View {
             }
             Section {
                 Button(tr("native.actions.addTags"), systemImage: "tag") { actions.edit(card) }
+                // Archived cards can't be pinned, as on the web.
+                if card.pinned || !card.archived {
+                    Button(card.pinned ? tr("native.actions.unpin") : tr("native.actions.pin"), systemImage: card.pinned ? "pin.slash" : "pin") {
+                        Task { await library.setPinned(card, !card.pinned) }
+                    }
+                }
                 Button(card.favorited ? tr("native.actions.unfavorite") : tr("native.actions.favorite"), systemImage: card.favorited ? "heart.slash" : "heart") {
                     Task { await library.setFavorite(card, !card.favorited) }
                 }

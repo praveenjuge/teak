@@ -11,6 +11,7 @@ import com.praveenjuge.teak.core.model.FileMetadata
 import com.praveenjuge.teak.core.model.FilePreviewFacts
 import com.praveenjuge.teak.core.model.Folder
 import com.praveenjuge.teak.core.model.FolderKind
+import com.praveenjuge.teak.core.model.HighlightMatch
 import com.praveenjuge.teak.core.model.ImageExif
 import com.praveenjuge.teak.core.model.LinkCategory
 import com.praveenjuge.teak.core.model.LinkFact
@@ -85,6 +86,9 @@ internal data class V1Card(
     val sourceUrl: String? = null,
     val sourceTitle: String? = null,
     val folderIds: List<String>? = null,
+    val isPinned: Boolean? = null,
+    val highlightMatch: HighlightMatch? = null,
+    val article: V1Article? = null,
 ) {
     fun toCard() = Card(
         id = id,
@@ -121,6 +125,7 @@ internal data class V1Card(
         sourceUrl = sourceUrl,
         sourceTitle = sourceTitle,
         folderIds = folderIds,
+        readingMinutes = article?.readingMinutes?.toInt(),
     )
 
     fun toSummary() = CardSummary(
@@ -143,6 +148,8 @@ internal data class V1Card(
         completedAt = completedAt,
         linkCategory = linkCategory,
         linkPrice = linkPrice,
+        isPinned = isPinned,
+        highlightMatch = highlightMatch,
     )
 
     private fun fileMetadata(): FileMetadata? {
@@ -177,6 +184,10 @@ internal data class V1Card(
         return if (preview == null && category == null) null else CardMetadata(preview, category)
     }
 }
+
+/** A link's article, of which the app reads only its length. */
+@Serializable
+internal data class V1Article(val readingMinutes: Double? = null)
 
 @Serializable
 internal data class V1PageInfo(val hasMore: Boolean = false, val nextCursor: String? = null)

@@ -1,4 +1,11 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 import { filesCardKeyPrefix } from "@teak/shared/files/storage";
 import { callV1, session } from "../../test/readCalls";
 import {
@@ -290,5 +297,114 @@ describe("analytics", () => {
     });
     await writeV1(world, "markCardDone", { ...signedIn, params: { cardId } });
     expect(events()).toHaveLength(before);
+  });
+});
+
+describe("the new sorts", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
+  const at = (time: number) => setSystemTime(new Date(time));
+  const ids = (page: { body: { items: { id: string }[] } }) =>
+    page.body.items.map((card) => card.id);
+
+  test("orders by title, site, last edit and last open, paging by position", async () => {
+    at(1_000_000);
+    const banana = await create({ content: "banana bread" });
+    at(1_001_000);
+    const cherry10 = await create({ content: "cherry 10" });
+    at(1_002_000);
+    const zeta = await create({ url: "https://zeta.example/a" });
+    at(1_003_000);
+    const apple = await create({ content: "Ápple pie" });
+    at(1_004_000);
+    const alpha = await create({ url: "https://alpha.example/b" });
+    at(1_005_000);
+    const cherry9 = await create({ content: "cherry 9" });
+
+    // Accents and case don't count, and numbers sort as numbers.
+    const titles = await library("?sort=title&type=text");
+    expect(ids(titles)).toEqual([apple, banana, cherry9, cherry10]);
+
+    // Sites A–Z, then the cards without one, newest first.
+    expect(ids(await library("?sort=site"))).toEqual([
+      alpha,
+      zeta,
+      cherry9,
+      apple,
+      cherry10,
+      banana,
+    ]);
+
+    at(1_010_000);
+    await writeV1(world, "updateCard", {
+      ...signedIn,
+      params: { cardId: banana },
+      body: { notes: "family recipe" },
+    });
+    expect(ids(await library("?sort=updated&type=text")).slice(0, 1)).toEqual([
+      banana,
+    ]);
+
+    // Opening records the time without counting as an edit.
+    at(1_020_000);
+    const opened = await writeV1(world, "recordCardOpened", {
+      ...signedIn,
+      params: { cardId: cherry10 },
+    });
+    expect(opened.status).toBe(204);
+    const row = documents(world, vault.cards).find(
+      (card) => card._id === cherry10
+    );
+    expect(row).toMatchObject({ openedAt: 1_020_000, updatedAt: 1_001_000 });
+    at(1_030_000);
+    await writeV1(world, "recordCardOpened", {
+      ...signedIn,
+      params: { cardId: apple },
+    });
+    const byOpen = await library("?sort=opened&type=text&limit=3");
+    expect(ids(byOpen)).toEqual([apple, cherry10, cherry9]);
+    const rest = await library(
+      `?sort=opened&type=text&limit=3&cursor=${encodeURIComponent(byOpen.body.pageInfo.nextCursor)}`
+    );
+    expect(ids(rest)).toEqual([banana]);
+    expect(rest.body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
+
+    // A search orders its matches the same way.
+    expect(ids(await library("?q=cherry&sort=title"))).toEqual([
+      cherry9,
+      cherry10,
+    ]);
+  });
+
+  test("the public list sorts the same, and a cursor keeps to its sort", async () => {
+    at(1_000_000);
+    const second = await create({ content: "beta" });
+    at(1_001_000);
+    const first = await create({ content: "alpha" });
+    at(1_002_000);
+    const third = await create({ content: "gamma" });
+    const list = (query: string) => read("listCards", `/cards${query}`);
+    const page = await list("?sort=title&limit=2");
+    expect(page.status).toBe(200);
+    expect(ids(page)).toEqual([first, second]);
+    const cursor = encodeURIComponent(page.body.pageInfo.nextCursor);
+    expect(ids(await list(`?sort=title&limit=2&cursor=${cursor}`))).toEqual([
+      third,
+    ]);
+    const crossed = await list(`?sort=site&limit=2&cursor=${cursor}`);
+    expect(crossed.status).toBe(400);
+    expect((await list("?sort=sideways")).status).toBe(400);
+  });
+
+  test("records an open only for a card outside Trash", async () => {
+    const id = await create({ content: "Trashed soon" });
+    await writeV1(world, "deleteCard", { ...signedIn, params: { cardId: id } });
+    const refused = await writeV1(world, "recordCardOpened", {
+      ...signedIn,
+      params: { cardId: id },
+    });
+    expect(refused.status).toBe(404);
   });
 });

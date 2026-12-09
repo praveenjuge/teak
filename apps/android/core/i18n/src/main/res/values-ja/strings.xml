@@ -105,6 +105,11 @@
     <string name="native_actions_moveToTrash">ゴミ箱に移動</string>
     <string name="native_actions_openLink">リンクを開く</string>
     <string name="native_actions_openOnWeb">Web で開く</string>
+    <string name="native_actions_pin">上部にピン留め</string>
+    <string name="native_actions_pinFailed">このカードをピン留めできませんでした</string>
+    <plurals name="native_actions_pinLimit">
+        <item quantity="other">ピン留めできるのは%1$d枚までです。先にどれかのピン留めを外してください。</item>
+    </plurals>
     <string name="native_actions_refreshDetails">詳細を更新</string>
     <string name="native_actions_restore">復元</string>
     <string name="native_actions_saveToFiles">“ファイル”に保存</string>
@@ -113,6 +118,8 @@
     <string name="native_actions_shareFailed">このファイルを共有できませんでした。</string>
     <string name="native_actions_unarchive">アーカイブ解除</string>
     <string name="native_actions_unfavorite">お気に入りから削除</string>
+    <string name="native_actions_unpin">ピン留めを外す</string>
+    <string name="native_actions_unpinFailed">このカードのピン留めを外せませんでした</string>
     <string name="native_app_dropFiles">ドロップしてファイルをアップロード</string>
     <string name="native_app_failed_title">問題が発生しました</string>
     <string name="native_app_nav_add">追加</string>
@@ -424,6 +431,10 @@
     <string name="native_details_price">価格</string>
     <string name="native_details_published">公開日</string>
     <string name="native_details_publisher">発行元</string>
+    <plurals name="native_details_readingMinutes">
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <string name="native_details_readingTime">読了時間</string>
     <string name="native_details_site">サイト</string>
     <string name="native_details_size">サイズ</string>
     <plurals name="native_details_slides">
@@ -558,7 +569,11 @@
     <string name="native_filters_removeChip_type">種類 %1$s を削除</string>
     <string name="native_filters_sort_newest">新しい順</string>
     <string name="native_filters_sort_oldest">古い順</string>
+    <string name="native_filters_sort_opened">最近開いた順</string>
     <string name="native_filters_sort_shuffle">シャッフル</string>
+    <string name="native_filters_sort_site">サイト順</string>
+    <string name="native_filters_sort_title">タイトル順(A–Z)</string>
+    <string name="native_filters_sort_updated">最近更新した順</string>
     <string name="native_filters_trash">ゴミ箱</string>
     <string name="native_filters_types_audio">音声</string>
     <string name="native_filters_types_document">ドキュメント</string>
@@ -619,6 +634,8 @@
     <string name="native_library_folder">フォルダ</string>
     <string name="native_library_folderMissing">削除された可能性があります。</string>
     <string name="native_library_goBack">戻る</string>
+    <string name="native_library_highlightMatch_note">一致したメモ</string>
+    <string name="native_library_highlightMatch_quote">一致したハイライト</string>
     <string name="native_library_loadFailed_title">カードを読み込めませんでした</string>
     <string name="native_library_loadMoreFailed">続きのカードを読み込めませんでした。</string>
     <string name="native_library_loadingCards">カードを読み込み中</string>
@@ -629,6 +646,7 @@
     <string name="native_library_menu_show">表示</string>
     <string name="native_library_menu_sort">並べ替え</string>
     <string name="native_library_menu_type">種類</string>
+    <string name="native_library_pinned">ピン留め</string>
     <string name="native_library_search">検索</string>
     <string name="native_library_selectAll">すべて選択</string>
     <string name="native_library_selectCards">カードを選択</string>
@@ -640,7 +658,11 @@
     <string name="native_library_showsHiddenCards">非表示のカードを表示しています</string>
     <string name="native_library_sort_newest">並べ替え</string>
     <string name="native_library_sort_oldest">並べ替え：古い順</string>
+    <string name="native_library_sort_opened">並べ替え:最近開いた順</string>
     <string name="native_library_sort_shuffle">並べ替え：シャッフル</string>
+    <string name="native_library_sort_site">並べ替え:サイト順</string>
+    <string name="native_library_sort_title">並べ替え:タイトル順</string>
+    <string name="native_library_sort_updated">並べ替え:最近更新した順</string>
     <string name="native_library_tile_favorite">お気に入り</string>
     <string name="native_library_tile_open">開く</string>
     <string name="native_library_toast_deletedForever">カードを完全に削除しました</string>

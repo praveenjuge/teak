@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { anchorContext } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { bucketServing } from "../test/coreOps";
-import { session } from "../test/readCalls";
+import { callV1, session } from "../test/readCalls";
 import {
   doc,
   type Scenario,
@@ -462,5 +462,62 @@ describe("/v1 highlights", () => {
       body: { error: "Send `articleKey`, `start` and `end` together" },
     });
     expect(rows()).toHaveLength(1);
+  });
+});
+
+describe("searching highlights", () => {
+  const search = async (q: string) =>
+    (
+      await callV1(
+        world,
+        "listLibraryCards",
+        {},
+        `https://api.teakvault.com/v1/cards/library?q=${encodeURIComponent(q)}`,
+        { caller: session() }
+      )
+    ).body.items as { highlightMatch?: unknown; id: string }[];
+
+  test("finds a card by its highlights and notes, and names the passage that matched", async () => {
+    const id = await insert({});
+    const other = await insert({
+      content: "https://example.com/other",
+      url: "https://example.com/other",
+      metadataTitle: "Other",
+    });
+    expect(await search("mulch")).toEqual([]);
+
+    const highlight = (await create(id, "Mulch keeps the soil cool")).body
+      .highlight;
+    await create(other, "Plant marigolds");
+    const byQuote = await search("MÚLCH");
+    expect(byQuote.map((card) => card.id)).toEqual([id]);
+    expect(byQuote[0]?.highlightMatch).toEqual({
+      field: "quote",
+      highlightId: highlight._id,
+      matchEnd: 5,
+      matchStart: 0,
+      text: "Mulch keeps the soil cool",
+    });
+
+    // A note alone is searchable too, and a passage beats it.
+    await updateNote(highlight._id, "Try compost before summer");
+    const byNote = await search("compost");
+    expect(byNote.map((card) => card.id)).toEqual([id]);
+    expect(byNote[0]?.highlightMatch).toMatchObject({
+      field: "note",
+      matchStart: 4,
+      matchEnd: 11,
+      text: "Try compost before summer",
+    });
+    // A card found by other words names no passage.
+    expect((await search("gardens"))[0]).not.toHaveProperty("highlightMatch");
+
+    await updateNote(highlight._id, null);
+    expect(await search("compost")).toEqual([]);
+    await writeApp(world, "highlight/highlights:remove", {
+      highlightId: highlight._id,
+    });
+    expect(await search("mulch")).toEqual([]);
+    expect((await search("marigolds")).map((card) => card.id)).toEqual([other]);
   });
 });

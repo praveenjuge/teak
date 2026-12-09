@@ -893,7 +893,9 @@
       "url": "URL",
       "image": "图片",
       "replaceImage": "替换",
-      "resetImage": "重置"
+      "resetImage": "重置",
+      "readingTime": "阅读时间",
+      "readingMinutes": "{minutes, plural, other {# 分钟}}"
     },
     "reader": {
       "preview": "预览",
@@ -1088,6 +1090,10 @@
     },
     "trash": {
       "retention": "废纸篓中的卡片会在 {days, plural, other {# 天}}后永久删除。"
+    },
+    "highlightMatch": {
+      "quote": "匹配的高亮",
+      "note": "匹配的笔记"
     }
   },
   "grids": {
@@ -1379,6 +1385,12 @@
       "oldestFirstState": "最早的在前",
       "shuffledState": "随机",
       "revisitingState": "回顾中",
+      "orderStates": {
+        "title": "按标题",
+        "site": "按网站",
+        "updated": "最近更新",
+        "opened": "最近打开"
+      },
       "show": "显示",
       "showAllTypes": "显示所有类型",
       "sort": "排序",
@@ -1387,7 +1399,11 @@
         "newest": "最新的在前",
         "oldest": "最早的在前",
         "shuffle": "随机",
-        "revisit": "回顾"
+        "revisit": "回顾",
+        "title": "标题 A–Z",
+        "site": "按网站",
+        "updated": "最近更新",
+        "opened": "最近打开"
       },
       "nothingToRevisit": "这里没有可回顾的内容",
       "saveAsSmartFolder": "保存为智能文件夹…",

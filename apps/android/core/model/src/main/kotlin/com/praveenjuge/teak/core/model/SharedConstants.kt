@@ -78,6 +78,8 @@ const val CARD_LINK_TITLE_MAX_LENGTH = 200
 
 const val MAX_CARD_LINKS = 500
 
+const val MAX_PINNED_CARDS = 12
+
 const val SEMANTIC_QUERY_MAX_CHARS = 500
 
 const val SIGNUPS_PAUSED_MESSAGE = "New sign-ups are paused right now. Please try again later."

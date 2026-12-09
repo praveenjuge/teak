@@ -5,6 +5,7 @@ import { cn } from "../../lib/utils";
 import { ResilientMediaImage, SiteFavicon } from "../media";
 import { CardFooter } from "./CardFooter";
 import { CARD_FRAME, CARD_PREVIEW, mediaAspectRatio } from "./cardDisplay";
+import { HighlightMatch } from "./HighlightMatch";
 import type { LinkCardImage } from "./linkCardImage";
 import type { CardWithUrls } from "./types";
 
@@ -97,6 +98,9 @@ export function LinkCardBody({
           ) : null}
         </div>
       )}
+      {card.highlightMatch ? (
+        <HighlightMatch match={card.highlightMatch} />
+      ) : null}
       <CardFooter
         detail={priceLabel}
         icon={

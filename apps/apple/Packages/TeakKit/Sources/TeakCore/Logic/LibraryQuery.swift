@@ -19,15 +19,25 @@ public struct FolderScope: Hashable, Sendable {
 }
 
 public enum LibrarySort: Hashable, Sendable {
-    case newest, oldest, shuffle(seed: Int)
+    case newest, oldest, title, site, updated, opened, shuffle(seed: Int)
+
+    /// Every order the sort menu offers, in its order; Shuffle draws its seed when picked.
+    public static let menu: [LibrarySort] = [.newest, .oldest, .title, .site, .updated, .opened, .shuffle(seed: 0)]
 
     public var label: String {
         switch self {
         case .newest: tr("native.filters.sort.newest")
         case .oldest: tr("native.filters.sort.oldest")
+        case .title: tr("native.filters.sort.title")
+        case .site: tr("native.filters.sort.site")
+        case .updated: tr("native.filters.sort.updated")
+        case .opened: tr("native.filters.sort.opened")
         case .shuffle: tr("native.filters.sort.shuffle")
         }
     }
+
+    /// The same order, whatever its shuffle seed.
+    public func sameKind(as other: LibrarySort) -> Bool { isShuffle ? other.isShuffle : self == other }
 
     public var isShuffle: Bool { if case .shuffle = self { true } else { false } }
 
@@ -35,6 +45,10 @@ public enum LibrarySort: Hashable, Sendable {
         switch self {
         case .newest: [:]
         case .oldest: ["sort": "oldest"]
+        case .title: ["sort": "title"]
+        case .site: ["sort": "site"]
+        case .updated: ["sort": "updated"]
+        case .opened: ["sort": "opened"]
         case let .shuffle(seed): ["sort": "shuffle", "shuffleSeed": String(seed)]
         }
     }

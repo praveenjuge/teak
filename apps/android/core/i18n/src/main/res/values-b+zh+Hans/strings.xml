@@ -105,6 +105,11 @@
     <string name="native_actions_moveToTrash">移到废纸篓</string>
     <string name="native_actions_openLink">打开链接</string>
     <string name="native_actions_openOnWeb">在网页上打开</string>
+    <string name="native_actions_pin">置顶</string>
+    <string name="native_actions_pinFailed">无法置顶此卡片</string>
+    <plurals name="native_actions_pinLimit">
+        <item quantity="other">最多可置顶 %1$d 张卡片。请先取消置顶一张。</item>
+    </plurals>
     <string name="native_actions_refreshDetails">刷新详情</string>
     <string name="native_actions_restore">恢复</string>
     <string name="native_actions_saveToFiles">存储到“文件”</string>
@@ -113,6 +118,8 @@
     <string name="native_actions_shareFailed">无法共享此文件。</string>
     <string name="native_actions_unarchive">取消归档</string>
     <string name="native_actions_unfavorite">取消收藏</string>
+    <string name="native_actions_unpin">取消置顶</string>
+    <string name="native_actions_unpinFailed">无法取消置顶此卡片</string>
     <string name="native_app_dropFiles">拖放文件以上传</string>
     <string name="native_app_failed_title">出了点问题</string>
     <string name="native_app_nav_add">添加</string>
@@ -424,6 +431,10 @@
     <string name="native_details_price">价格</string>
     <string name="native_details_published">发布时间</string>
     <string name="native_details_publisher">发布者</string>
+    <plurals name="native_details_readingMinutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <string name="native_details_readingTime">阅读时间</string>
     <string name="native_details_site">站点</string>
     <string name="native_details_size">大小</string>
     <plurals name="native_details_slides">
@@ -558,7 +569,11 @@
     <string name="native_filters_removeChip_type">移除类型 %1$s</string>
     <string name="native_filters_sort_newest">最新的在前</string>
     <string name="native_filters_sort_oldest">最早的在前</string>
+    <string name="native_filters_sort_opened">最近打开</string>
     <string name="native_filters_sort_shuffle">随机</string>
+    <string name="native_filters_sort_site">按网站</string>
+    <string name="native_filters_sort_title">标题 A–Z</string>
+    <string name="native_filters_sort_updated">最近更新</string>
     <string name="native_filters_trash">废纸篓</string>
     <string name="native_filters_types_audio">音频</string>
     <string name="native_filters_types_document">文档</string>
@@ -619,6 +634,8 @@
     <string name="native_library_folder">文件夹</string>
     <string name="native_library_folderMissing">它可能已被删除。</string>
     <string name="native_library_goBack">返回</string>
+    <string name="native_library_highlightMatch_note">匹配的笔记</string>
+    <string name="native_library_highlightMatch_quote">匹配的高亮</string>
     <string name="native_library_loadFailed_title">无法加载卡片</string>
     <string name="native_library_loadMoreFailed">无法加载更多卡片。</string>
     <string name="native_library_loadingCards">正在加载卡片</string>
@@ -629,6 +646,7 @@
     <string name="native_library_menu_show">显示</string>
     <string name="native_library_menu_sort">排序</string>
     <string name="native_library_menu_type">类型</string>
+    <string name="native_library_pinned">置顶</string>
     <string name="native_library_search">搜索</string>
     <string name="native_library_selectAll">全选</string>
     <string name="native_library_selectCards">选择卡片</string>
@@ -640,7 +658,11 @@
     <string name="native_library_showsHiddenCards">正在显示隐藏的卡片</string>
     <string name="native_library_sort_newest">排序</string>
     <string name="native_library_sort_oldest">排序：最早的在前</string>
+    <string name="native_library_sort_opened">排序:最近打开</string>
     <string name="native_library_sort_shuffle">排序：随机</string>
+    <string name="native_library_sort_site">排序:按网站</string>
+    <string name="native_library_sort_title">排序:按标题</string>
+    <string name="native_library_sort_updated">排序:最近更新</string>
     <string name="native_library_tile_favorite">收藏</string>
     <string name="native_library_tile_open">打开</string>
     <string name="native_library_toast_deletedForever">卡片已永久删除</string>

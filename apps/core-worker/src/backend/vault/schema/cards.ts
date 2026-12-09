@@ -77,6 +77,8 @@ export const cards = sqliteTable(
     createdAt: whole("created_at").notNull(),
     savedAt: whole("saved_at").notNull(),
     updatedAt: whole("updated_at").notNull(),
+    /** When someone last opened the card in a Teak app, for `sort=opened`. */
+    openedAt: whole("opened_at"),
   },
   (t) => [
     index("cards_created").on(t.createdAt),

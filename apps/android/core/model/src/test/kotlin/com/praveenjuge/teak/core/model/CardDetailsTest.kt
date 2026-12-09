@@ -40,4 +40,15 @@ class CardDetailsTest {
         val photo = card(CardType.Image).copy(fileMetadata = FileMetadata(exif = ImageExif(iso = 100.0)))
         assertEquals(listOf(DetailRow(UiText.of("native.details.iso"), "100")), CardDetails.extraRows(photo))
     }
+
+    @Test
+    fun `an article link lists its reading time, and other cards don't`() {
+        val article = card(CardType.Link).copy(readingMinutes = 8)
+        assertEquals(
+            listOf(DetailRow(UiText.of("native.details.readingTime"), UiText.of("native.details.readingMinutes", count = 8))),
+            CardDetails.extraRows(article),
+        )
+        assertEquals(emptyList(), CardDetails.extraRows(card(CardType.Link)))
+        assertEquals(emptyList(), CardDetails.extraRows(card(CardType.Text).copy(readingMinutes = 3)))
+    }
 }
