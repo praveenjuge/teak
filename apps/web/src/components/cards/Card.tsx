@@ -382,7 +382,7 @@ export const Card = memo(function Card({
       <ContextMenuTrigger
         render={
           <div
-            className="group/card relative"
+            className="group/card relative isolate"
             data-card-shell=""
             data-selected={isSelected || undefined}
           >
