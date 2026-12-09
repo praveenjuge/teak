@@ -150,32 +150,36 @@ const LOCAL_WEB_WORKER_ENV = {
   CLOUDFLARE_DEV_REGISTRY_PATH: WRANGLER_REGISTRY,
 };
 
+/** What an E2E web build was made with, beside it in `apps/web/dist`. */
+const E2E_BUILD_STAMP = join(WEB_DIR, "dist/.e2e-build.json");
+
 /**
- * Whether `webDir` already holds an E2E build made with these settings: the
- * stamp beside it in `dist` says so, and the Cloudflare plugin's redirect to
- * the built Worker's config (`.wrangler/deploy/config.json`), which
- * `vite preview` reads, is there too. Only CI asks
- * (`TEAK_E2E_WEB_PREBUILT=1`), after restoring a build cached for the same
- * sources; a checkout's own dist may be older than its code, so it is always
- * rebuilt.
+ * The Cloudflare plugin's redirect to the built Worker's config, which
+ * `vite preview` reads. The build writes it outside `dist`.
  */
-export const reusableE2eBuild = (
+const E2E_PREVIEW_CONFIG = join(WEB_DIR, ".wrangler/deploy/config.json");
+
+/**
+ * Whether an E2E build can be served as it is: CI asked
+ * (`TEAK_E2E_WEB_PREBUILT=1`, after restoring a build cached for the same
+ * sources), its stamp says it was made with these settings, and the preview's
+ * config redirect is there too. A checkout's own dist may be older than its
+ * code, so outside CI it is always rebuilt.
+ */
+export const isReusableE2eBuild = (
   vars: Record<string, string>,
   env: NodeJS.ProcessEnv,
-  webDir = WEB_DIR
-): boolean => {
-  const stamp = join(webDir, "dist/.e2e-build.json");
-  if (
-    env.TEAK_E2E_WEB_PREBUILT !== "1" ||
-    !existsSync(stamp) ||
-    !existsSync(join(webDir, ".wrangler/deploy/config.json"))
-  ) {
-    return false;
-  }
+  build: { stamp: string | null; hasPreviewConfig: boolean }
+): boolean =>
+  env.TEAK_E2E_WEB_PREBUILT === "1" &&
+  build.hasPreviewConfig &&
+  build.stamp === JSON.stringify(vars);
+
+const readE2eBuildStamp = (): string | null => {
   try {
-    return readFileSync(stamp, "utf8") === JSON.stringify(vars);
+    return readFileSync(E2E_BUILD_STAMP, "utf8");
   } catch {
-    return false;
+    return null;
   }
 };
 
@@ -186,7 +190,7 @@ export const reusableE2eBuild = (
  * production. The preview Worker reads its settings (the emulator's WorkOS
  * client and the callback) from `dist/server/.dev.vars`. With
  * `TEAK_E2E_WEB_PREBUILT=1`, a build already made with the same settings is
- * served as it is (`reusableE2eBuild`).
+ * served as it is (`isReusableE2eBuild`).
  */
 export const buildWebForE2e = async (
   ports: WorktreePorts,
@@ -196,11 +200,15 @@ export const buildWebForE2e = async (
   // Not CLOUDFLARE_INCLUDE_PROCESS_ENV: with it the Cloudflare plugin writes
   // the whole environment into dist/server/.dev.vars.
   const { CLOUDFLARE_INCLUDE_PROCESS_ENV: _, ...buildVars } = webVars;
-  if (reusableE2eBuild(buildVars, env)) {
+  if (
+    isReusableE2eBuild(buildVars, env, {
+      stamp: readE2eBuildStamp(),
+      hasPreviewConfig: existsSync(E2E_PREVIEW_CONFIG),
+    })
+  ) {
     return;
   }
-  const stamp = join(WEB_DIR, "dist/.e2e-build.json");
-  rmSync(stamp, { force: true });
+  rmSync(E2E_BUILD_STAMP, { force: true });
   const build = await runCommand(["bunx", "vite", "build"], {
     cwd: WEB_DIR,
     env: {
@@ -223,7 +231,7 @@ export const buildWebForE2e = async (
     join(WEB_DIR, "dist/server/.dev.vars"),
     `${serverVars.join("\n")}\n`
   );
-  writeFileSync(stamp, JSON.stringify(buildVars));
+  writeFileSync(E2E_BUILD_STAMP, JSON.stringify(buildVars));
 };
 
 export const startStack = async (
