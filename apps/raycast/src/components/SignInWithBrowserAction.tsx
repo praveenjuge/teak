@@ -1,6 +1,6 @@
 import { Action, Icon, showToast, Toast } from "@raycast/api";
 import { getUserFacingErrorMessage } from "../lib/api";
-import { authorizeTeak } from "../lib/oauth";
+import { signInTeak } from "../lib/oauth";
 
 interface SignInWithBrowserActionProps {
   onSignedIn?: () => void;
@@ -14,7 +14,7 @@ export function SignInWithBrowserAction({
       icon={Icon.Globe}
       onAction={async () => {
         try {
-          await authorizeTeak();
+          await signInTeak();
           onSignedIn?.();
         } catch (error) {
           await showToast({

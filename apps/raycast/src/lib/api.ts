@@ -5,7 +5,6 @@ import {
   createTeakClient,
   TeakApiError,
   type TeakClient,
-  type TokenProvider,
   type UpdateCardInput,
 } from "teak-sdk";
 import {
@@ -33,12 +32,7 @@ import {
 } from "./apiParsers";
 import { getApiBaseUrl } from "./constants";
 import { HIDDEN_TAGS } from "./hiddenTags";
-import {
-  authorizeTeak,
-  getStoredTeakAccessToken,
-  reauthorizeTeak,
-  TeakDiscoveryError,
-} from "./oauth";
+import { type AuthMode, teakTokenProvider } from "./oauth";
 import type { RaycastCardType, RaycastSort } from "./searchFilters";
 
 export {
@@ -77,7 +71,7 @@ const CARD_DETAIL_INCLUDE = "content,metadata,processing";
 
 export type { CreateCardInput, UpdateCardInput } from "teak-sdk";
 
-export type AuthMode = "interactive" | "silent";
+export type { AuthMode } from "./oauth";
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -152,29 +146,6 @@ const fetchWithLoopbackFallback = (async (
   }
 }) as typeof fetch;
 
-const tokenProviderFor = (auth: AuthMode): TokenProvider => {
-  const throwDiscoveryAsNetwork = (error: unknown): never => {
-    throw error instanceof TeakDiscoveryError
-      ? new RaycastApiError("NETWORK_ERROR")
-      : error;
-  };
-  return {
-    getAccessToken: async () => {
-      const accessToken = await (
-        auth === "silent" ? getStoredTeakAccessToken() : authorizeTeak()
-      ).catch(throwDiscoveryAsNetwork);
-      if (!accessToken) {
-        throw new RaycastApiError("SIGN_IN_REQUIRED", 401);
-      }
-      return accessToken;
-    },
-    onUnauthorized: (): Promise<string | null> | null =>
-      auth === "interactive"
-        ? reauthorizeTeak().catch(throwDiscoveryAsNetwork)
-        : null,
-  };
-};
-
 const raycastCodeFor = (error: TeakApiError): RaycastApiErrorCode => {
   switch (error.status) {
     case 401:
@@ -213,7 +184,7 @@ const withClient = async <T>(
   auth: AuthMode,
   call: (client: TeakClient) => Promise<T>,
 ): Promise<T> => {
-  const tokenProvider = tokenProviderFor(auth);
+  const tokenProvider = teakTokenProvider(auth);
   const client = createTeakClient({
     baseUrl: getApiBaseUrl(),
     fetch: fetchWithLoopbackFallback,

@@ -11,11 +11,7 @@ import {
   saveFileCard,
 } from "./api";
 import { getTeakCardUrl } from "./constants";
-import {
-  getStoredTeakAccessToken,
-  TeakDiscoveryError,
-  TeakSignOutRequiredError,
-} from "./oauth";
+import { getTeakAccessToken } from "./oauth";
 
 export const parseCaptureExtras = (extras: {
   notes?: string;
@@ -34,22 +30,11 @@ const URL_INLINE_PATTERN = /(https?:\/\/[^\s]+)/i;
 export const ensureCredentialsForNoViewCommand = async (): Promise<boolean> => {
   let token: string | null;
   try {
-    token = await getStoredTeakAccessToken();
+    token = await getTeakAccessToken();
   } catch (error) {
-    if (error instanceof TeakSignOutRequiredError) {
-      await showToast({
-        title: "Sign Out required",
-        message: "Open Search Cards, choose Sign Out, then sign in again.",
-        style: Toast.Style.Failure,
-      });
-      return false;
-    }
-    if (!(error instanceof TeakDiscoveryError)) {
-      throw error;
-    }
     await showToast({
       title: "Unable to reach Teak",
-      message: "Check your connection and try again.",
+      message: getUserFacingErrorMessage(error),
       style: Toast.Style.Failure,
     });
     return false;

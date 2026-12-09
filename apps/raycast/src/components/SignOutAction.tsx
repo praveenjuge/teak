@@ -35,10 +35,10 @@ export function SignOutAction({
         await showToast({
           style: Toast.Style.Success,
           title:
-            result === "local-only"
+            result === "signed-out-here"
               ? "Signed out on this Mac"
               : "Signed out of Teak",
-          ...(result === "local-only"
+          ...(result === "signed-out-here"
             ? { message: "Other installations may still be connected." }
             : {}),
         });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { hasStoredTeakSession } from "./oauth";
+import { getUserFacingErrorMessage } from "./apiErrors";
+import { getTeakAccessToken } from "./oauth";
 
 export interface TeakAuthState {
   error: string | null;
@@ -10,12 +11,12 @@ export interface TeakAuthState {
 
 const checkCredentials = async () => {
   try {
-    return { error: null, isAuthenticated: await hasStoredTeakSession() };
-  } catch {
     return {
-      error: "Unable to reach Teak. Check your connection and retry.",
-      isAuthenticated: false,
+      error: null,
+      isAuthenticated: Boolean(await getTeakAccessToken()),
     };
+  } catch (error) {
+    return { error: getUserFacingErrorMessage(error), isAuthenticated: false };
   }
 };
 

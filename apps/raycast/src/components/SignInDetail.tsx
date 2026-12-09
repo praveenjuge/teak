@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { getUserFacingErrorMessage } from "../lib/api";
-import { authorizeTeak } from "../lib/oauth";
+import { signInTeak } from "../lib/oauth";
 import { SignInWithBrowserAction } from "./SignInWithBrowserAction";
 import { hasSignedOutThisRun } from "./SignOutAction";
 
@@ -21,7 +21,7 @@ export function SignInDetail({ onSignedIn, error }: SignInDetailProps) {
       return;
     }
     started.current = true;
-    authorizeTeak()
+    signInTeak()
       .then(() => onSignedIn?.())
       .catch((authorizeError) => {
         setSignInError(getUserFacingErrorMessage(authorizeError));
