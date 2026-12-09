@@ -13,12 +13,12 @@ Read "Rules every change keeps" and "Core Worker (`apps/core-worker`)" (with its
 - Every card-processing write carries the run's processing revision (`guardOf(job)`); a stale write ends the run as skipped. Every run reports its end through the gateway.
 - A `NonRetryableError` reaches the workflow as a plain `Error` whose message starts with `NonRetryableError: `; match step errors with that prefix in mind.
 - After changing `wrangler.jsonc`, run `bun run generate` and commit the regenerated `apps/core-worker/self-host/wrangler.jsonc` with it; never edit that file by hand (`scripts/repo/generated-copies.test.ts` checks).
-- After a Wrangler config change run `bun run cf-typegen`; never hand-edit `worker-configuration.d.ts`.
+- `worker-configuration.d.ts` is git-ignored; `bun install` and the `generate` task that typecheck runs first write it from `wrangler.jsonc` (`bun run generate` by hand).
 - After a D1 or vault schema change run `bun run db:generate` and commit `migrations/`; never edit a shipped migration.
 
 ## Prove the change
 
-1. In `apps/core-worker`: `bun test <file>`, then `bun run test`, `bun run typecheck` and `bun run cf-typegen:check`.
+1. In `apps/core-worker`: `bun test <file>`, then `bun run test` and `bun run typecheck`.
 2. Engine-dependent behavior (retries, errors crossing a step, completion reports) gets a case in `src/workflows/cardProcessing/engine.test.ts`.
 3. For user-visible behavior, follow `.agents/skills/verify-teak/features/backend.md` on the local stack.
 

@@ -5,21 +5,23 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/shared/**"]
     },
     "test": {
+      "dependsOn": ["transit", "@teak/core-worker#generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/shared/**",
         "$TURBO_ROOT$/apps/core-worker/src/**",
         "$TURBO_ROOT$/apps/core-worker/migrations/**",
-        "$TURBO_ROOT$/apps/core-worker/worker-configuration.d.ts"
+        "$TURBO_ROOT$/apps/core-worker/wrangler.jsonc"
       ]
     },
     "typecheck": {
+      "dependsOn": ["transit", "@teak/core-worker#generate"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/shared/**",
         "$TURBO_ROOT$/apps/core-worker/src/**",
         "$TURBO_ROOT$/apps/core-worker/migrations/**",
-        "$TURBO_ROOT$/apps/core-worker/worker-configuration.d.ts"
+        "$TURBO_ROOT$/apps/core-worker/wrangler.jsonc"
       ]
     }
   }

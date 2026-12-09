@@ -6,6 +6,7 @@
     "./*": "./*.ts"
   },
   "scripts": {
+    "generate": "bun --no-env-file run repo/generated-copies.ts raycast self-host",
     "test": "bun --no-env-file test ./ ../apps/apple/tests ../apps/android/tests --path-ignore-patterns='repo/**'",
     "test:repo": "bun --no-env-file test ./repo",
     "typecheck": "tsc --noEmit"

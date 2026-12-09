@@ -1,16 +1,19 @@
 #!/usr/bin/env bun
 /**
- * Writes every file Teak copies from one workspace into another that can't
- * import it: the extension's theme tokens and manifest strings, Raycast's
- * tables and card link reader (Raycast builds outside the monorepo), the
- * public API's types for the web app, and the self-host Wrangler config. generated-copies.test.ts fails when a committed
- * copy drifts from its source.
+ * Writes every file Teak generates from another workspace's source. Two
+ * groups are committed and checked by generated-copies.test.ts: Raycast's
+ * done verbs and card link reader (Raycast ships outside the monorepo and
+ * pins a published teak-sdk) and the self-host Wrangler config self-hosters
+ * deploy. The rest are git-ignored and written by each workspace's
+ * `generate` Turbo task, which typecheck, lint and test run first, and by
+ * `bun install`: the extension's theme tokens and manifest strings and the
+ * public API's types for the web app.
  *
- *   bun run generate                  # write every copy
- *   bun run generate -- --check       # list stale copies, exit 1 if any
+ *   bun run generate                  # write every group
+ *   bun run generate -- --check       # list stale committed copies, exit 1 if any
  *   bun run generate -- extension     # only one group
  */
-import { readdirSync } from "node:fs";
+import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   renderSelfHostWrangler,
@@ -63,6 +66,14 @@ const GROUPS = {
 
 export type CopyGroup = keyof typeof GROUPS;
 
+/** The groups whose files are committed rather than git-ignored. */
+export const COMMITTED_GROUPS = [
+  "raycast",
+  "self-host",
+] as const satisfies readonly CopyGroup[];
+
+const LOCALES_DIR = "apps/extension/public/_locales";
+
 /** Every generated file, by path from the repository root, as it should read. */
 export const renderCopies = async (
   groups: readonly CopyGroup[] = Object.keys(GROUPS) as CopyGroup[]
@@ -70,19 +81,19 @@ export const renderCopies = async (
   const files = new Map<string, string>();
   for (const group of groups) {
     for (const [path, contents] of await GROUPS[group]()) {
-      files.set(path, group === "raycast" ? contents : biome(path, contents));
+      // Biome skips git-ignored paths; Raycast's renderers apply Prettier.
+      files.set(path, group === "self-host" ? biome(path, contents) : contents);
     }
   }
   return files;
 };
 
-/** Generated files whose committed text differs, plus strays in generated folders. */
+/** Committed copies whose text differs from what their source renders. */
 export const staleCopies = async (
-  groups?: readonly CopyGroup[]
+  groups: readonly CopyGroup[] = COMMITTED_GROUPS
 ): Promise<string[]> => {
-  const files = await renderCopies(groups);
   const stale: string[] = [];
-  for (const [path, contents] of files) {
+  for (const [path, contents] of await renderCopies(groups)) {
     const committed = await Bun.file(join(ROOT, path))
       .text()
       .catch(() => "");
@@ -90,18 +101,20 @@ export const staleCopies = async (
       stale.push(path);
     }
   }
-  // No _locales folder for a language Teak doesn't translate.
-  if (!groups || groups.includes("extension")) {
-    for (const folder of readdirSync(
-      join(ROOT, "apps/extension/public/_locales")
-    )) {
-      const path = `apps/extension/public/_locales/${folder}/messages.json`;
-      if (!files.has(path)) {
-        stale.push(path);
-      }
+  return stale.sort();
+};
+
+/** Drops a _locales folder for a language Teak no longer translates. */
+const removeStrayLocales = (files: Map<string, string>) => {
+  const folders = readdirSync(join(ROOT, LOCALES_DIR), {
+    withFileTypes: true,
+  }).filter((entry) => entry.isDirectory());
+  for (const { name } of folders) {
+    if (!files.has(`${LOCALES_DIR}/${name}/messages.json`)) {
+      rmSync(join(ROOT, LOCALES_DIR, name), { recursive: true });
+      console.log(`removed ${LOCALES_DIR}/${name}`);
     }
   }
-  return stale.sort();
 };
 
 if (import.meta.main) {
@@ -122,7 +135,8 @@ if (import.meta.main) {
     }
     process.exit(stale.length > 0 ? 1 : 0);
   }
-  for (const [path, contents] of await renderCopies(selected)) {
+  const files = await renderCopies(selected);
+  for (const [path, contents] of files) {
     const current = await Bun.file(join(ROOT, path))
       .text()
       .catch(() => "");
@@ -130,5 +144,8 @@ if (import.meta.main) {
       await Bun.write(join(ROOT, path), contents);
       console.log(`wrote ${path}`);
     }
+  }
+  if (!selected || selected.includes("extension")) {
+    removeStrayLocales(files);
   }
 }

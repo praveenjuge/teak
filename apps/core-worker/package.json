@@ -4,13 +4,12 @@
   "private": true,
   "scripts": {
     "build:mcp-app": "bun --bun vite build --config mcp-app/vite.config.mts",
-    "cf-typegen": "wrangler types",
-    "cf-typegen:check": "wrangler types --check",
     "db:generate": "drizzle-kit generate --config drizzle.global.config.ts && drizzle-kit generate --config drizzle.vault.config.ts",
     "deploy": "bun run build:mcp-app && wrangler d1 migrations apply teak-global --remote && wrangler deploy",
     "deploy:dry-run": "bun run build:mcp-app && wrangler deploy --dry-run",
     "deploy:self-host": "bun run build:mcp-app && bun --no-env-file run ../../scripts/repo/generated-copies.ts self-host && bun --no-env-file run ../../scripts/cloudflare/self-host-deploy.ts",
     "dev:local": "wrangler dev --var POSTHOG_PROJECT_TOKEN:",
+    "generate": "wrangler types",
     "test": "bun test src container/src fetcher/src mcp-app/src",
     "typecheck": "tsc --noEmit && tsc -p container --noEmit && tsc -p fetcher --noEmit && tsc -p mcp-app --noEmit"
   },

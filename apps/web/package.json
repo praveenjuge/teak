@@ -9,10 +9,9 @@
   "type": "module",
   "scripts": {
     "build": "vite build && bun run scripts/posthog-sourcemaps.ts",
-    "cf-typegen": "wrangler types --include-runtime=false",
-    "cf-typegen:check": "wrangler types --include-runtime=false --check",
     "deploy": "wrangler deploy",
     "dev": "vite dev",
+    "generate": "wrangler types --include-runtime=false",
     "preview": "vite preview",
     "test": "bun test --parallel --conditions development src --dots",
     "typecheck": "tsc --noEmit"

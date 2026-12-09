@@ -88,10 +88,6 @@ jobs:
           restore-keys: turbo-test-${{ runner.os }}-
       - name: Format and lint (Biome)
         run: bun run check
-      - name: Check generated Worker types
-        run: |
-          bun run --cwd apps/core-worker cf-typegen:check
-          bun run --cwd apps/web cf-typegen:check
       - name: Typecheck every workspace
         run: bun run typecheck
       - name: Run unit tests

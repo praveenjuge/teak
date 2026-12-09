@@ -1,0 +1,11 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // worker-configuration.d.ts, git-ignored: `wrangler types` writes it from
+    // wrangler.jsonc. The lockfile's Wrangler version is in the hash too.
+    "generate": {
+      "inputs": ["wrangler.jsonc"],
+      "outputs": ["worker-configuration.d.ts"]
+    }
+  }
+}

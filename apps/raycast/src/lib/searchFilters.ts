@@ -1,6 +1,11 @@
-import { CARD_SORTS, type CardSort, type CardType, isCardType } from "teak-sdk";
+import {
+  CARD_LIST_PARAMS,
+  CARD_SORTS,
+  type CardSort,
+  type CardType,
+  isCardType,
+} from "teak-sdk";
 import { parseCardReference } from "./cardReference";
-import { HUE_OPTIONS, STYLE_OPTIONS } from "./teakTables";
 
 export type RaycastSort = Exclude<CardSort, "relevance">;
 /** The API's sorts but best match, which needs a ranked search to mean anything. */
@@ -8,7 +13,10 @@ export const SORT_OPTIONS = CARD_SORTS.filter(
   (sort): sort is RaycastSort => sort !== "relevance",
 );
 
-export { HUE_OPTIONS, STYLE_OPTIONS } from "./teakTables";
+/** The hue filters Teak's search offers. */
+export const HUE_OPTIONS = CARD_LIST_PARAMS.hue.values;
+/** The visual style filters Teak's search offers. */
+export const STYLE_OPTIONS = CARD_LIST_PARAMS.style.values;
 
 export type RaycastCardType = CardType;
 

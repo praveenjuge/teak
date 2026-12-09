@@ -1,6 +1,11 @@
 {
   "extends": ["//"],
   "tasks": {
+    // The committed copies (Raycast's tables and card links, the self-host
+    // Wrangler config); generated-copies.test.ts checks them.
+    "generate": {
+      "cache": false
+    },
     "test": {
       "dependsOn": [],
       "inputs": [

@@ -23,7 +23,7 @@ The web app, browser extension, MCP card view (`apps/core-worker/mcp-app`) and A
 | Server error messages | `errors.*` keys, `apps/web/src/lib/serverErrors.ts`, `hooks/useServerErrors.ts` |
 | The native apps' catalogs (the `native`, `apple` and `android` namespaces) | `packages/i18n/messages/native/<locale>.json` |
 | Generated native files | Apple: `TeakCore/Resources/Localizable.xcstrings`, `Teak/Resources/InfoPlist.xcstrings`, the Safari extension's `_locales`. Android: `core/i18n/src/main/res/values*/strings.xml`, `locales_config.xml` |
-| The extension's manifest text | `extension.manifest.*` keys, generated into `apps/extension/public/_locales` by `bun run generate` (`scripts/repo/generated-copies.test.ts` checks) |
+| The extension's manifest text | `extension.manifest.*` keys, generated into the git-ignored `apps/extension/public/_locales` by the extension's `generate` task, which its build, typecheck and tests run first |
 
 The signed-in web app reads its locale from the `teak-locale` cookie (in `AuthenticatedAppProvider`), which mirrors the account's setting. Without a provider, such as in tests, components render English.
 

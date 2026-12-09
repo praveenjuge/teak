@@ -34,8 +34,15 @@ export {
   cardLinkTokensToText,
   formatCardLinkToken,
   parseCardLinkIds,
+  /** Rewrites each `[[Title|teak:id]]` outside code; tokens in code stay. */
+  replaceCardLinkTokens,
 } from "@teak/shared/cardLinks";
 export type { CardType } from "@teak/shared/constants";
+export {
+  /** What a link's done state is called by its category: read, watched, done. */
+  doneActionLabel,
+  type LinkDoneVerb,
+} from "@teak/shared/linkCategories";
 export {
   CARD_LIST_PARAMS,
   type CardListParam,

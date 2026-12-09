@@ -28,6 +28,11 @@ apps/core-worker/development/.dev.vars
 apps/core-worker/development/.wrangler/
 apps/core-worker/self-host/.wrangler/
 apps/core-worker/self-host/wrangler.deploy.jsonc
+apps/core-worker/worker-configuration.d.ts
+apps/web/worker-configuration.d.ts
+apps/extension/public/_locales/
+apps/extension/theme.css
+packages/shared/publicApiTypes.ts
 apps/web/.dev.vars
 apps/web/.wrangler/
 apps/web/.output/

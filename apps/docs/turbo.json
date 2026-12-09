@@ -11,6 +11,10 @@
       ],
       "outputs": ["dist/**"]
     },
+    // The OpenAPI and skills pages; typecheck and build write them again.
+    "generate": {
+      "cache": false
+    },
     "test": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.agents/skills/**"]
     },

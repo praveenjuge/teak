@@ -125,7 +125,7 @@ TanStack Start on Vite, with React 19, the React Compiler and Tailwind v4, runni
 | `lib/` | Modules without UI: card actions (`cardActions`, read by every menu and key), search state, uploads, auth, and data: the query client and its policies (`appQueryClient.ts`), option factories over the transport (`appQueries.ts` over `appApi.ts`), one file of named queries per area (`queries/`), and the cache edits optimistic updates make (`cardQueryOptimisticUpdates.ts`). |
 | `constants/`, `styles/` | Static values; theme tokens, prose styles and fonts. |
 
-`start.ts` holds the request middleware (CSRF and WorkOS origin checks, AuthKit). `server.ts` is the Worker entry: server renders read `/v1` as the visitor over the `CORE_WORKER` service binding (`server/coreWorker.ts`), `/ingest`, a CSP nonce per request, security headers, `Cache-Control: private, no-store` on pages, and server errors to PostHog. Public build values are `VITE_PUBLIC_*`; `worker-configuration.d.ts` comes from `bun run cf-typegen` and CI checks it. Link with `components/AppLink.tsx`, which preloads on intent.
+`start.ts` holds the request middleware (CSRF and WorkOS origin checks, AuthKit). `server.ts` is the Worker entry: server renders read `/v1` as the visitor over the `CORE_WORKER` service binding (`server/coreWorker.ts`), `/ingest`, a CSP nonce per request, security headers, `Cache-Control: private, no-store` on pages, and server errors to PostHog. Public build values are `VITE_PUBLIC_*`; `worker-configuration.d.ts` is git-ignored: `bun install` and the `generate` task that typecheck runs first write it from `wrangler.jsonc`. Link with `components/AppLink.tsx`, which preloads on intent.
 
 Import with `@/` across feature folders. Tests go in `__tests__` beside the code ([Testing](/docs/testing#where-files-go)).
 
@@ -162,7 +162,7 @@ Import with `@/` across feature folders. Tests go in `__tests__` beside the code
 - The `ray` CLI ships inside `@raycast/api`. `build`, `lint`, `typecheck` and `test` run headless; `dev` needs the Raycast app installed, running and signed in.
 - `package-lock.json` is committed for the store's `npm ci`; regenerate it from `apps/raycast` with `npm install --package-lock-only --ignore-scripts --workspaces=false`.
 - `src/lib/api.ts` sends every request through `teak-sdk`. Raycast pins the published `teak-sdk` but Bun resolves the workspace copy, so use only what the pinned version publishes; to prove it, copy `apps/raycast` out of the monorepo and run `npm ci`, `npx tsc --noEmit`, `bun test src/__tests__ --isolate` and `npx ray build`.
-- Raycast can't import the workspace when it ships, so `src/lib/teakTables.ts` (done verbs, hidden tags, hue and style filters) and `src/lib/teakCardLinks.ts` (from `packages/shared/cardLinks.ts`) are generated and committed. Run `bun run generate` after changing their sources.
+- Raycast can't import the workspace when it ships. Hidden tags and the hue and style filters come from `teak-sdk`; the done verbs (`src/lib/teakTables.ts`) and the card link reader (`src/lib/teakCardLinks.ts`, from `packages/shared/cardLinks.ts`) are generated and committed until the pinned `teak-sdk` exports them (`doneActionLabel` and `replaceCardLinkTokens`, from the release after 1.1.0). Run `bun run generate` after changing their sources.
 
 ### CLI (`apps/cli`) and SDK (`packages/sdk`)
 
@@ -189,7 +189,7 @@ The backend is a Hono app (`src/backend/app.ts`); the public OpenAPI document, `
 - **Sign-in.** `/app` routes take an AuthKit session token as a bearer (`src/backend/auth/workosSession.ts`): RS256, issued by `https://api.workos.com/user_management/<client>`. `GET /app/session` says whose token it is.
 - **Health.** `GET /v1/healthz` checks D1, a vault and the file ops over `CORE` (the `capabilities` op); the public `GET /healthz` answers `"status":"ok"` without them.
 - **Running it.** `bun run dev` and the end-to-end stack run the Worker in workerd on local D1 and vaults ([The local stack](/docs/development#the-local-stack)); `scripts/dev/local-stack/coreWorker.ts` writes its local config from `wrangler.jsonc`. `urls.apiOrigin` in `.agents/.state/stack.json` is its `/api` URL. `POST /internal/dev/seed` (`src/backend/devSeed`, `/api/internal/dev/seed` through the edge) seeds sample cards, only against the WorkOS emulator (`WORKOS_API_BASE_URL`).
-- **Checks.** `bun run --cwd apps/core-worker test` and `typecheck`; after changing `wrangler.jsonc`, `bun run --cwd apps/core-worker cf-typegen`. Then drive the change on `bun run dev` and run the end-to-end specs that cover it.
+- **Checks.** `bun run --cwd apps/core-worker test` and `typecheck`; `worker-configuration.d.ts` is git-ignored and Turbo's `generate` task rewrites it from `wrangler.jsonc` before typecheck (`bun run generate` writes it by hand). Then drive the change on `bun run dev` and run the end-to-end specs that cover it.
 <Visibility for="agents">
 
 **Core Worker internals.** Paths are relative to `apps/core-worker`.

@@ -17,8 +17,11 @@
       "cache": false,
       "persistent": true
     },
+    "generate": {
+      "outputLogs": "errors-only"
+    },
     "transit": {
-      "dependsOn": ["^transit"]
+      "dependsOn": ["^transit", "generate", "^generate"]
     },
     "lint": {
       "dependsOn": ["transit"],

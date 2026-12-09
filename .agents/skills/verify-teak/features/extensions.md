@@ -82,7 +82,7 @@ Preconditions:
 
 Steps:
 
-- **Checks.** `bun run --cwd apps/raycast test`, `typecheck`, `lint`, `build`; in the copy `npx tsc --noEmit`, `npx ray build`, `bun test src/__tests__ --isolate`. `scripts/repo/generated-copies.test.ts` checks the generated tables (`bun run generate`).
+- **Checks.** `bun run --cwd apps/raycast test`, `typecheck`, `lint`, `build`; in the copy `npx tsc --noEmit`, `npx ray build`, `bun test src/__tests__ --isolate`. `scripts/repo/generated-copies.test.ts` checks the generated done verbs and card link reader (`bun run generate`).
 - **API calls.** A Bun script outside the repo mocks `@raycast/api` (`environment.isDevelopment: true`, `getPreferenceValues` returning the key, stub `showToast` and `open`), sets `TEAK_DEV_API_URL` to `apiOrigin`, imports the copy's `src/lib/api.ts`, and calls each API function (`setCardArchived`, `searchCards`, `setCardDone`, `listFolders`, `addCardToFolder`, `createSmartFolder`, `refreshCard`, `runTagOperation`, `quickSaveCard`).
 - **Proof** in `.agents/.state/verify/<run-id>/raycast/api-proof.txt`: an archived card shows only under `archived: "only"`; a `shuffleSeed` repeats its order; a smart folder refuses cards (`SMART_FOLDER`); `completedAt` sets and clears and `is:done` lists it; tag operations end `completed`; tags and note read back; tagging `Secret` sets `isHidden`.
 - **Trash after a late favorite.** `apps/raycast/src/__tests__/cardsListCommand.test.tsx` covers it; live, Favorite (⌘F) then Move to Trash (⌃X) at once: still gone seconds later; Undo (⌘Z) restores it in place.

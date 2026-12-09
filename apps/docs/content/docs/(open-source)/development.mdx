@@ -77,7 +77,7 @@ bun run --cwd packages/tests e2e # The end-to-end suite, on its own local stack
 
 bun run check            # Quality report (Ultracite)
 bun run fix              # Auto-fix issues
-bun run generate         # Rewrite generated copies (extension theme and _locales, Raycast tables, self-host config)
+bun run generate         # Write generated files: git-ignored Worker types, API types and extension theme and _locales; committed Raycast tables and self-host config
 
 bun run pre-commit       # The commit hook: lockfile, Biome on staged files, affected checks
 bun run publish:raycast  # Publish to Raycast store
@@ -91,7 +91,7 @@ The commit hook (`bun run pre-commit`, which runs `scripts/repo/pre-commit-check
 Two checks run in the hook only when their own inputs change, because Turbo replays a cached pass otherwise:
 
 - The docs typecheck (it regenerates the OpenAPI and skills pages, then runs `blume check` and `blume validate`, about 20 seconds) runs only when `apps/docs` changed. A change to `packages/shared` or the SDK that breaks the docs shows in CI's Unit Tests and docs-site jobs.
-- The `scripts/` tests are two Turbo tasks. `test` runs the scripts' own tests and lists in `scripts/turbo.json` the files outside `scripts/` they read; a test that starts reading another file adds it there (`scripts/repo/turbo-affected.test.ts` checks the imports). `test:repo` runs the repo-wide checks in `scripts/repo/` (generated copies, parity, guide paths) with the whole repo as input.
+- The `scripts/` tests are two Turbo tasks. `test` runs the scripts' own tests and lists in `scripts/turbo.json` the files outside `scripts/` they read; a test that starts reading another file adds it there (`scripts/repo/turbo-affected.test.ts` checks the imports). `test:repo` runs the repo-wide checks in `scripts/repo/` (committed generated copies, parity, guide paths) with the whole repo as input.
 
 Workspaces typecheck with TypeScript 7, the native compiler: the catalog's `@typescript/native` alias gives `tsc`. TypeScript 7 has no JavaScript API yet, so `typescript` points at `@typescript/typescript6` for the tools that import it (the SDK's declaration build, Blume, typescript-eslint). Raycast keeps plain TypeScript 6, since it also builds outside the monorepo.
 
