@@ -1,47 +1,51 @@
+import { z } from "zod";
+import { Folder, LatestTagOperation } from "../publicApiSchemas/library";
 import {
   CardFolders,
   RulePreview,
   SetCardFoldersRequest,
   TagSummary,
 } from "../publicApiSchemas/organizing";
-import { pathParameter, queryParameter, zodOperation } from "./fromZod";
-import type { OpenApiOperations } from "./operations";
+import type { ApiOperations } from "./fromZod";
 
 /** Organizing cards beyond the public folder and tag operations. */
 export const organizingOperations = {
-  previewFolderRule: zodOperation({
+  previewFolderRule: {
     summary: "How many cards a smart folder's search would hold",
     security: "session",
-    parameters: [queryParameter("q", "The search, as a smart folder saves it")],
+    query: z.object({
+      q: z
+        .string()
+        .describe("The search, as a smart folder saves it")
+        .optional(),
+    }),
     response: RulePreview,
-  }),
-  restoreFolder: zodOperation({
+  },
+  restoreFolder: {
     summary: "Bring back a deleted folder",
     security: "session",
-    parameters: [pathParameter("folderId")],
-    response: { $ref: "#/components/schemas/Folder" },
+    response: Folder,
     errors: { 404: "NOT_FOUND: no such folder" },
-  }),
-  setCardFolders: zodOperation({
+  },
+  setCardFolders: {
     summary: "Set the folders a card is in",
     security: "session",
-    parameters: [pathParameter("cardId")],
     body: SetCardFoldersRequest,
     response: CardFolders,
     errors: { 404: "NOT_FOUND: no such card or folder" },
-  }),
-  getTagSummary: zodOperation({
+  },
+  getTagSummary: {
     summary: "Every tag with its card count",
     security: "session",
     response: TagSummary,
-  }),
-  requestTagSummary: zodOperation({
+  },
+  requestTagSummary: {
     summary: "Ask Teak to count the tags again",
     security: "session",
-  }),
-  getLatestTagOperation: zodOperation({
+  },
+  getLatestTagOperation: {
     summary: "The latest tag change and how it's going",
     security: "session",
-    response: { $ref: "#/components/schemas/LatestTagOperation" },
-  }),
-} satisfies OpenApiOperations;
+    response: LatestTagOperation,
+  },
+} satisfies ApiOperations;

@@ -17,7 +17,7 @@ A public API feature ships on MCP, the SDK and the CLI in the same pull request,
 
 1. The operation in `PUBLIC_API_OPERATIONS` (`packages/shared/publicApiContract.ts`): its `operationId`, method, path and whether it reads a JSON body. Routes and OpenAPI paths come from it.
 2. Its handler in the backend: a read in `V1_READS` (`apps/core-worker/src/backend/reads/v1/reads.ts`), a write in `apps/core-worker/src/backend/writes/v1` (`servesV1Write` in `serve.ts`). An operation with neither answers `501`.
-3. Its OpenAPI description in `packages/shared/publicApiOpenApi/`, keyed by `operationId`. TypeScript fails until every operation has one.
+3. What it takes and answers, as Zod. A JSON body the backend parses with a schema goes in `PUBLIC_API_BODIES` (`packages/shared/publicApiBodies.ts`); everything else (summary, query parameters, answer, errors) goes in the operation's entry in `packages/shared/publicApiOpenApi/`, keyed by `operationId`, with answer schemas in `packages/shared/publicApiSchemas/`. The OpenAPI document, its types and the docs tables are written from these; path parameters come from the path. TypeScript fails until every operation has an entry, and building the document fails when a body is missing or declared twice.
 4. The tool in `packages/shared/mcp/catalog.ts`: its Zod arguments, the operation it calls and its summary.
 5. The method in `packages/sdk/src/index.ts`, which calls the operation by `operationId`.
 6. The command in `apps/cli/src/index.ts` and `library.ts`.

@@ -1,216 +1,92 @@
 import { MAX_FOLDERS_PER_CARD, MAX_FOLDERS_PER_USER } from "../folders";
-import { apiKeySecurity, folderIdParameters } from "./components";
-import type { OpenApiOperations } from "./operations";
+import {
+  Folder,
+  FolderCardsResult,
+  FolderList,
+  FolderRuleRun,
+} from "../publicApiSchemas/library";
+import type { ApiOperations } from "./fromZod";
 
-const ruleRunParameters = [
-  ...folderIdParameters,
-  {
-    in: "path",
-    name: "runId",
-    required: true,
-    schema: { type: "string" },
-  },
-];
+const notFound = "Folder not found";
 
 export const folderOperations = {
   listFolders: {
     summary: "List folders",
     description: "Every folder in the account, sorted by name.",
-    security: apiKeySecurity,
-    responses: {
-      200: {
-        description: "Folders",
-        content: {
-          "application/json": {
-            schema: {
-              properties: {
-                items: {
-                  items: { $ref: "#/components/schemas/Folder" },
-                  type: "array",
-                },
-              },
-              required: ["items"],
-              type: "object",
-            },
-          },
-        },
-      },
-    },
+    response: FolderList,
+    responseDescription: "Folders",
   },
   createFolder: {
     summary: "Create a folder",
     description: `An account can have up to ${MAX_FOLDERS_PER_USER} folders.`,
-    security: apiKeySecurity,
-    requestBody: {
-      required: true,
-      content: {
-        "application/json": {
-          schema: { $ref: "#/components/schemas/FolderCreateRequest" },
-        },
-      },
-    },
-    responses: {
-      201: {
-        description: "Folder created",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/Folder" },
-          },
-        },
-      },
-      400: { description: "Invalid name or color" },
-      409: {
-        description:
-          "A folder with this name exists (`CONFLICT`), the account has the most folders it can (`LIMIT_REACHED`), or the most folders with rules (`RULE_LIMIT`)",
-      },
+    status: 201,
+    response: Folder,
+    responseDescription: "Folder created",
+    errors: {
+      400: "Invalid name or color",
+      409: "A folder with this name exists (`CONFLICT`), the account has the most folders it can (`LIMIT_REACHED`), or the most folders with rules (`RULE_LIMIT`)",
     },
   },
   getFolder: {
-    parameters: folderIdParameters,
     summary: "Get a folder",
-    security: apiKeySecurity,
-    responses: {
-      200: {
-        description: "Folder",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/Folder" },
-          },
-        },
-      },
-      404: { description: "Folder not found" },
-    },
+    response: Folder,
+    responseDescription: "Folder",
+    errors: { 404: notFound },
   },
   updateFolder: {
-    parameters: folderIdParameters,
     summary: "Rename, recolor or change the rules of a folder",
     description:
       "Saving new auto-tags, or a new or resumed auto-file search, starts a rule run over the cards already in the library; the response's `ruleRunId` names it.",
-    security: apiKeySecurity,
-    requestBody: {
-      required: true,
-      content: {
-        "application/json": {
-          schema: { $ref: "#/components/schemas/FolderUpdateRequest" },
-        },
-      },
-    },
-    responses: {
-      200: {
-        description: "Folder updated",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/Folder" },
-          },
-        },
-      },
-      404: { description: "Folder not found" },
-      409: {
-        description:
-          "A folder with this name exists (`CONFLICT`) or the account has rules on the most folders it can (`RULE_LIMIT`)",
-      },
+    response: Folder,
+    responseDescription: "Folder updated",
+    errors: {
+      404: notFound,
+      409: "A folder with this name exists (`CONFLICT`) or the account has rules on the most folders it can (`RULE_LIMIT`)",
     },
   },
   deleteFolder: {
-    parameters: folderIdParameters,
     summary: "Delete a folder",
     description:
       "Deletes the folder at once; its cards are kept and leave the folder shortly after.",
-    security: apiKeySecurity,
-    responses: {
-      204: { description: "Folder deleted" },
-      404: { description: "Folder not found" },
-    },
+    responseDescription: "Folder deleted",
+    errors: { 404: notFound },
   },
   addCardsToFolder: {
-    parameters: folderIdParameters,
     summary: "Add cards to a folder",
     description: `Adding a card already in the folder succeeds without change. A card can be in up to ${MAX_FOLDERS_PER_CARD} folders.`,
-    security: apiKeySecurity,
-    requestBody: {
-      required: true,
-      content: {
-        "application/json": {
-          schema: { $ref: "#/components/schemas/FolderCardsRequest" },
-        },
-      },
-    },
-    responses: {
-      200: {
-        description: "Per-card results",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/FolderCardsResult" },
-          },
-        },
-      },
-      404: { description: "Folder not found" },
-      409: {
-        description:
-          "SMART_FOLDER: a smart folder shows the cards its search matches; cards cannot be added to it",
-      },
+    response: FolderCardsResult,
+    responseDescription: "Per-card results",
+    errors: {
+      404: notFound,
+      409: "SMART_FOLDER: a smart folder shows the cards its search matches; cards cannot be added to it",
     },
   },
   removeCardsFromFolder: {
-    parameters: folderIdParameters,
     summary: "Remove cards from a folder",
-    security: apiKeySecurity,
-    requestBody: {
-      required: true,
-      content: {
-        "application/json": {
-          schema: { $ref: "#/components/schemas/FolderCardsRequest" },
-        },
-      },
-    },
-    responses: {
-      200: {
-        description: "Per-card results",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/FolderCardsResult" },
-          },
-        },
-      },
-      404: { description: "Folder not found" },
-      409: { description: "SMART_FOLDER: the folder is a smart folder" },
+    response: FolderCardsResult,
+    responseDescription: "Per-card results",
+    errors: {
+      404: notFound,
+      409: "SMART_FOLDER: the folder is a smart folder",
     },
   },
   getFolderRuleRun: {
-    parameters: ruleRunParameters,
     summary: "Get a folder rule run",
     description:
       "How far a pass of the folder's rules over the library has got, and whether it can still be undone.",
-    security: apiKeySecurity,
-    responses: {
-      200: {
-        description: "Rule run",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/FolderRuleRun" },
-          },
-        },
-      },
-      404: { description: "Folder or rule run not found" },
-    },
+    response: FolderRuleRun,
+    responseDescription: "Rule run",
+    errors: { 404: "Folder or rule run not found" },
   },
   undoFolderRuleRun: {
-    parameters: ruleRunParameters,
     summary: "Undo a folder rule run",
     description:
       "Takes the folder off the cards the run filed and the tags off the cards it tagged, where they are still there. The rules stay, and never put those cards or tags back.",
-    security: apiKeySecurity,
-    responses: {
-      200: {
-        description: "The run, now undoing",
-        content: {
-          "application/json": {
-            schema: { $ref: "#/components/schemas/FolderRuleRun" },
-          },
-        },
-      },
-      404: { description: "Folder or rule run not found" },
-      409: { description: "The run is more than a day old" },
+    response: FolderRuleRun,
+    responseDescription: "The run, now undoing",
+    errors: {
+      404: "Folder or rule run not found",
+      409: "The run is more than a day old",
     },
   },
-} satisfies OpenApiOperations;
+} satisfies ApiOperations;
