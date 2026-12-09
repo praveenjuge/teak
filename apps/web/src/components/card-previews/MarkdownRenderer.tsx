@@ -1,12 +1,16 @@
-import { decodeNamedCharacterReference } from "decode-named-character-reference";
-import { Marked, type Token, type Tokens } from "marked";
-import { decodeNumericCharacterReference } from "micromark-util-decode-numeric-character-reference";
-import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import {
+  decodeEntities,
   type FootnoteDefToken,
   type FootnoteRefToken,
-  footnoteExtensions,
-} from "./markdownFootnotes";
+  footnoteDefinitions,
+  footnoteKey,
+  isSafeHref,
+  isSafeSrc,
+  lexMarkdown,
+  withoutOpeningTitle,
+} from "@teak/shared/markdownTokens";
+import type { Token, Tokens } from "marked";
+import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 
 /**
  * Markdown as React elements, straight from marked's tokens. Nothing goes
@@ -14,9 +18,10 @@ import {
  * inner text stays, as it did under react-markdown) and a link is only
  * kept over http, https, mailto or a relative address.
  *
- * Whitespace between blocks follows the Markdown-to-HTML tree the server
- * reads reader text from (`markdownToReaderText`), so the text the reader
- * shows and the text highlights anchor to stay the same.
+ * The tokens come from @teak/shared/markdownTokens. The reader text
+ * highlights anchor to (`markdownToReaderText`) walks the same tokens and
+ * breaks lines where this does, so the text the reader shows and the text
+ * highlights anchor to stay the same.
  */
 
 export interface MarkdownImage {
@@ -40,39 +45,11 @@ export interface MarkdownRenderOptions {
   table?: (table: ReactNode) => ReactNode;
 }
 
-const marked = new Marked({ extensions: footnoteExtensions, gfm: true });
-
 const NEWLINE = "\n";
 const FOOTNOTES_LABEL = "Footnotes";
 const BACK_LABEL = "Back to reference ";
 const BACK_ARROW = "\u21a9";
-const SCHEME = /^([^/?#:]*):/u;
 const WHITESPACE = /\s+/gu;
-// The character references CommonMark decodes, as micromark (and so the
-// server's markdownToReaderText) finds them: every HTML5 named entity and
-// decimal or hex references, with the same rules for invalid code points.
-const ENTITY = /&(#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});/giu;
-
-const decodeEntities = (text: string): string =>
-  text.replace(ENTITY, (match, reference: string) => {
-    if (reference.startsWith("#")) {
-      const hex = reference[1] === "x" || reference[1] === "X";
-      return decodeNumericCharacterReference(
-        reference.slice(hex ? 2 : 1),
-        hex ? 16 : 10
-      );
-    }
-    return decodeNamedCharacterReference(reference) || match;
-  });
-
-const hasScheme = (url: string, allowed: readonly string[]): boolean => {
-  const scheme = SCHEME.exec(url)?.[1];
-  return scheme === undefined || allowed.includes(scheme.toLowerCase());
-};
-
-const isSafeHref = (href: string) =>
-  hasScheme(href.trim(), ["http", "https", "mailto"]);
-const isSafeSrc = (src: string) => hasScheme(src.trim(), ["http", "https"]);
 
 interface Context {
   definitions: Map<string, FootnoteDefToken>;
@@ -81,42 +58,7 @@ interface Context {
   referenceCounts: Map<string, number>;
 }
 
-// GFM matches a footnote reference to its definition ignoring case and runs
-// of whitespace, as micromark-util-normalize-identifier does on the server.
-const footnoteKey = (label: string) =>
-  label
-    .replace(/[\t\n\r ]+/gu, " ")
-    .trim()
-    .toLowerCase()
-    .toUpperCase();
-
 const footnoteId = (label: string) => encodeURIComponent(label.toLowerCase());
-
-const plainText = (tokens: Token[] | undefined): string =>
-  (tokens ?? [])
-    .map((token) => {
-      switch (token.type) {
-        case "text":
-          return token.tokens
-            ? plainText(token.tokens)
-            : decodeEntities(token.text);
-        case "codespan":
-        case "escape":
-          return token.text;
-        case "br":
-          return NEWLINE;
-        case "image":
-        case "html":
-        case "footnoteRef":
-          return "";
-        default:
-          return plainText((token as Tokens.Generic).tokens);
-      }
-    })
-    .join("");
-
-const normalizeTitle = (text: string) =>
-  text.replace(WHITESPACE, " ").trim().toLocaleLowerCase();
 
 // `Children.toArray` gives each element a key, but React still warns about
 // the ones made without one; a clone with that key doesn't.
@@ -450,7 +392,7 @@ function renderFootnotes(context: Context): ReactNode {
   return (
     <section className="footnotes" data-footnotes="">
       <h2 className="sr-only" id="user-content-footnote-label">
-        {/* The server reads this exact label in the reader text. */}
+        {/* The reader text (@teak/shared/highlights/readerText) has this label. */}
         {FOOTNOTES_LABEL}
       </h2>
       {NEWLINE}
@@ -459,62 +401,18 @@ function renderFootnotes(context: Context): ReactNode {
   );
 }
 
-const openingBlock = (tokens: Token[]): Token | undefined =>
-  tokens.find(
-    (token) =>
-      token.type !== "space" &&
-      token.type !== "def" &&
-      token.type !== "html" &&
-      token.type !== "footnoteDef"
-  );
-
-// Definitions count wherever they are, inside a quote or a list too, as GFM
-// and the server's parse have them; the first of a label wins.
-function collectDefinitions(
-  tokens: readonly Token[],
-  definitions: Map<string, FootnoteDefToken>
-) {
-  for (const token of tokens) {
-    if (token.type === "footnoteDef") {
-      const key = footnoteKey(token.label);
-      if (!definitions.has(key)) {
-        definitions.set(key, token as FootnoteDefToken);
-      }
-    }
-    const nested = token as Tokens.Generic;
-    if (Array.isArray(nested.tokens)) {
-      collectDefinitions(nested.tokens, definitions);
-    }
-    if (Array.isArray(nested.items)) {
-      collectDefinitions(nested.items, definitions);
-    }
-  }
-}
-
 export function renderMarkdown(
   source: string,
   options: MarkdownRenderOptions = {}
 ): ReactNode {
-  const tokens = marked.lexer(source);
-  const definitions = new Map<string, FootnoteDefToken>();
-  collectDefinitions(tokens, definitions);
+  const tokens = lexMarkdown(source);
   const context: Context = {
-    definitions,
+    definitions: footnoteDefinitions(tokens),
     footnoteOrder: [],
     options,
     referenceCounts: new Map(),
   };
-
-  const opening = openingBlock(tokens);
-  const blocks =
-    options.openingTitle &&
-    opening?.type === "heading" &&
-    // A heading compared with the card's title, not a secret.
-    // nosemgrep
-    normalizeTitle(plainText(opening.tokens)) ===
-      normalizeTitle(options.openingTitle)
-      ? tokens.filter((token) => token !== opening)
-      : tokens;
+  const blocks = withoutOpeningTitle(tokens, options.openingTitle);
 
   const content = renderBlocks(blocks, context);
   return (
