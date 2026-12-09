@@ -16,7 +16,7 @@
     "@teak/shared": "workspace:*",
     "@workos-inc/node": "catalog:",
     "@workos/authkit-session": "catalog:",
-    "@workos/emulate": "0.14.0",
+    "@workos/emulate": "0.21.0",
     "commander": "catalog:",
     "playwright-core": "catalog:",
     "prettier": "3.8.1",
