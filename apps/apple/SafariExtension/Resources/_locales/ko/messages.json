@@ -118,5 +118,68 @@
   },
   "signOutCheckConnection": {
     "message": "로그아웃하지 못했습니다. 연결을 확인하고 다시 시도해 주세요."
+  },
+  "saveCommand": {
+    "message": "이 페이지를 Teak에 저장"
+  },
+  "savePage": {
+    "message": "Teak에 페이지 저장"
+  },
+  "saveLink": {
+    "message": "Teak에 링크 저장"
+  },
+  "saveText": {
+    "message": "Teak에 텍스트 저장"
+  },
+  "alreadySavedTitle": {
+    "message": "이미 Teak에 있습니다"
+  },
+  "openTeak": {
+    "message": "Teak 열기"
+  },
+  "tags": {
+    "message": "태그"
+  },
+  "addTags": {
+    "message": "태그 추가"
+  },
+  "suggestedTags": {
+    "message": "추천 태그"
+  },
+  "removeTag": {
+    "message": "제거"
+  },
+  "note": {
+    "message": "메모"
+  },
+  "addNote": {
+    "message": "메모 추가"
+  },
+  "noteSaved": {
+    "message": "저장됨"
+  },
+  "tagsFailed": {
+    "message": "태그를 저장하지 못했습니다."
+  },
+  "noteFailed": {
+    "message": "메모를 저장하지 못했습니다."
+  },
+  "retry": {
+    "message": "다시 시도"
+  },
+  "toolbarSaving": {
+    "message": "Teak에 저장하는 중…"
+  },
+  "toolbarSaved": {
+    "message": "Teak에 저장되었습니다"
+  },
+  "toolbarAlreadySaved": {
+    "message": "이미 Teak에 있음"
+  },
+  "toolbarSaveFailed": {
+    "message": "저장하지 못했습니다. 다시 시도하세요."
+  },
+  "toolbarSignIn": {
+    "message": "이 페이지를 저장하려면 Teak에 로그인하세요."
   }
 }

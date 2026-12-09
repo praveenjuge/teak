@@ -127,6 +127,24 @@ private struct Page: Decodable, Equatable {
         await #expect(throws: TeakError.signedOut) { _ = try await trash.next() }
     }
 
+    @Test func theSafariExtensionFindsAnEarlierSaveAndTheLibrarysTags() async throws {
+        let page = "https://example.com/a?b=1&c=2"
+        let transport = ScriptedTransport { request, _ in
+            switch route(request) {
+            case "GET v1/cards/duplicate":
+                let url = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first { $0.name == "url" }?.value
+                return (200, ["cardId": url == page ? "card_1" as Any : NSNull()])
+            case "GET v1/tags": return (200, ["items": [["name": "design", "count": 3]], "isComplete": true])
+            default: return (404, [:])
+            }
+        }
+        let backend = try await signedInBackend(transport)
+        #expect(try await backend.send(V1.duplicateCard(url: page)) == "card_1")
+        #expect(try await backend.send(V1.duplicateCard(url: "https://example.com/new")) == nil)
+        #expect(try await backend.send(V1.tags) == [TagSummary.Item(name: "design", count: 3)])
+    }
+
     @Test func readsWorkInProgressTheWayTheWebDoes() {
         func holds(_ json: String) -> Bool { WorkInProgress.holds(Data(json.utf8)) }
         #expect(holds(#"{"processingStatus":{"ai":{"status":"pending"}}}"#))

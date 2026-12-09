@@ -46,6 +46,11 @@ public enum V1 {
         APIRequest("POST", "v1/cards", body: .object(body))
     }
 
+    /// The newest card in the library (not in Trash) saved from this address, or nil.
+    public static func duplicateCard(url: String) -> APIRequest<String?> {
+        APIRequest<Duplicate>("GET", "v1/cards/duplicate", query: ["url": url]).map(\.cardId)
+    }
+
     public static func updateCard(_ id: String, _ body: JSONObject) -> APIRequest<NoContent> {
         APIRequest("PATCH", "v1/cards/\(segment(id))", body: .object(body))
     }
@@ -145,6 +150,8 @@ public enum V1 {
 
     public static let tagSummary = APIRequest<TagSummaryAnswer>("GET", "v1/tags/summary").map(\.summary)
     public static let requestTagSummary = APIRequest<NoContent>("POST", "v1/tags/summary")
+    /// Every tag in the library with its card count, read right away (unlike the summary).
+    public static let tags = APIRequest<Items<TagSummary.Item>>("GET", "v1/tags").map(\.items)
 
     public static func startTagOperation(_ kind: TagOperations.Kind, from: String, to: String?) -> APIRequest<TagOperation> {
         switch kind {
@@ -169,6 +176,10 @@ public enum V1 {
 
     public struct Items<Item: Decodable & Sendable>: Decodable, Sendable {
         public let items: [Item]
+    }
+
+    struct Duplicate: Decodable, Sendable {
+        let cardId: String?
     }
 
     struct Hidden: Decodable, Sendable {

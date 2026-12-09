@@ -32,8 +32,66 @@
       <div class="actions">
         <button class="primary" id="sign-in" type="button">Sign in</button>
         <button class="secondary" id="retry" type="button">Try again</button>
-        <button class="plain" id="sign-out" type="button">Sign out</button>
       </div>
     </main>
+
+    <section class="saved">
+      <p aria-live="polite" class="status-line" role="status">
+        <span aria-hidden="true" class="status-icon">
+          <svg aria-hidden="true" class="tick" viewBox="0 0 24 24">
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+          <svg aria-hidden="true" class="bookmark" viewBox="0 0 24 24">
+            <path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z" />
+            <path d="M9.2 10.2l2 2 3.6-3.6" />
+          </svg>
+        </span>
+        <span id="saved-title"></span>
+      </p>
+      <div class="card">
+        <div class="item">
+          <span aria-hidden="true" class="thumb" id="thumb"></span>
+          <div class="item-text">
+            <p class="item-title" dir="auto" id="page-title"></p>
+            <p class="item-host" id="page-host"></p>
+          </div>
+        </div>
+        <div class="field">
+          <span aria-hidden="true" class="field-icon">#</span>
+          <div class="tag-box" id="tag-box">
+            <div class="chips" id="chips">
+              <input
+                aria-label="Tags"
+                autocapitalize="none"
+                autocomplete="off"
+                autocorrect="off"
+                enterkeyhint="done"
+                id="tag-input"
+                maxlength="64"
+                spellcheck="false"
+                type="text"
+              >
+            </div>
+            <div class="suggestions" id="suggestions"></div>
+          </div>
+        </div>
+        <div class="field">
+          <svg aria-hidden="true" class="field-icon" viewBox="0 0 24 24">
+            <path d="M5 7h14M5 12h14M5 17h9" />
+          </svg>
+          <textarea aria-label="Note" dir="auto" id="note" rows="2"></textarea>
+          <span aria-live="polite" class="note-saved" id="note-saved"></span>
+        </div>
+        <div class="detail-error" role="alert">
+          <span id="detail-error"></span>
+          <button class="plain" id="detail-retry" type="button">Retry</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <button class="link" id="open-teak" type="button">Open Teak</button>
+      <button class="plain" id="sign-out" type="button">Sign out</button>
+    </footer>
   </body>
 </html>

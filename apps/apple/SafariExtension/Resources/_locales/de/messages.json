@@ -118,5 +118,68 @@
   },
   "signOutCheckConnection": {
     "message": "Abmeldung fehlgeschlagen. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+  },
+  "saveCommand": {
+    "message": "Diese Seite in Teak speichern"
+  },
+  "savePage": {
+    "message": "Seite in Teak speichern"
+  },
+  "saveLink": {
+    "message": "Link in Teak speichern"
+  },
+  "saveText": {
+    "message": "Text in Teak speichern"
+  },
+  "alreadySavedTitle": {
+    "message": "Bereits in Ihrem Teak"
+  },
+  "openTeak": {
+    "message": "Teak öffnen"
+  },
+  "tags": {
+    "message": "Tags"
+  },
+  "addTags": {
+    "message": "Tags hinzufügen"
+  },
+  "suggestedTags": {
+    "message": "Vorgeschlagene Tags"
+  },
+  "removeTag": {
+    "message": "Entfernen"
+  },
+  "note": {
+    "message": "Notiz"
+  },
+  "addNote": {
+    "message": "Notiz hinzufügen"
+  },
+  "noteSaved": {
+    "message": "Gespeichert"
+  },
+  "tagsFailed": {
+    "message": "Die Tags konnten nicht gespeichert werden."
+  },
+  "noteFailed": {
+    "message": "Die Notiz konnte nicht gespeichert werden."
+  },
+  "retry": {
+    "message": "Erneut versuchen"
+  },
+  "toolbarSaving": {
+    "message": "Wird in Teak gespeichert…"
+  },
+  "toolbarSaved": {
+    "message": "In Teak gespeichert"
+  },
+  "toolbarAlreadySaved": {
+    "message": "Bereits in Teak"
+  },
+  "toolbarSaveFailed": {
+    "message": "Speichern fehlgeschlagen. Versuchen Sie es erneut."
+  },
+  "toolbarSignIn": {
+    "message": "Melden Sie sich bei Teak an, um diese Seite zu speichern."
   }
 }

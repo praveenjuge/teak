@@ -25,7 +25,17 @@
   },
   "permissions": [
     "activeTab",
+    "contextMenus",
     "nativeMessaging",
     "storage"
-  ]
+  ],
+  "commands": {
+    "save-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "__MSG_saveCommand__"
+    }
+  }
 }

@@ -118,5 +118,68 @@
   },
   "signOutCheckConnection": {
     "message": "Não foi possível sair. Verifique sua conexão e tente novamente."
+  },
+  "saveCommand": {
+    "message": "Salvar esta página no Teak"
+  },
+  "savePage": {
+    "message": "Salvar página no Teak"
+  },
+  "saveLink": {
+    "message": "Salvar link no Teak"
+  },
+  "saveText": {
+    "message": "Salvar texto no Teak"
+  },
+  "alreadySavedTitle": {
+    "message": "Já está no seu Teak"
+  },
+  "openTeak": {
+    "message": "Abrir o Teak"
+  },
+  "tags": {
+    "message": "Tags"
+  },
+  "addTags": {
+    "message": "Adicionar tags"
+  },
+  "suggestedTags": {
+    "message": "Tags sugeridas"
+  },
+  "removeTag": {
+    "message": "Remover"
+  },
+  "note": {
+    "message": "Nota"
+  },
+  "addNote": {
+    "message": "Adicionar uma nota"
+  },
+  "noteSaved": {
+    "message": "Salvo"
+  },
+  "tagsFailed": {
+    "message": "Não foi possível salvar as tags."
+  },
+  "noteFailed": {
+    "message": "Não foi possível salvar a nota."
+  },
+  "retry": {
+    "message": "Tentar de novo"
+  },
+  "toolbarSaving": {
+    "message": "Salvando no Teak…"
+  },
+  "toolbarSaved": {
+    "message": "Salvo no Teak"
+  },
+  "toolbarAlreadySaved": {
+    "message": "Já está no Teak"
+  },
+  "toolbarSaveFailed": {
+    "message": "Não foi possível salvar. Tente novamente."
+  },
+  "toolbarSignIn": {
+    "message": "Entre no Teak para salvar esta página."
   }
 }

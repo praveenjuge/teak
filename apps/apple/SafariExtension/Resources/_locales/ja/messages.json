@@ -118,5 +118,68 @@
   },
   "signOutCheckConnection": {
     "message": "サインアウトできませんでした。接続を確認してから、もう一度お試しください。"
+  },
+  "saveCommand": {
+    "message": "このページを Teak に保存"
+  },
+  "savePage": {
+    "message": "ページを Teak に保存"
+  },
+  "saveLink": {
+    "message": "リンクを Teak に保存"
+  },
+  "saveText": {
+    "message": "テキストを Teak に保存"
+  },
+  "alreadySavedTitle": {
+    "message": "すでに Teak に保存されています"
+  },
+  "openTeak": {
+    "message": "Teak を開く"
+  },
+  "tags": {
+    "message": "タグ"
+  },
+  "addTags": {
+    "message": "タグを追加"
+  },
+  "suggestedTags": {
+    "message": "おすすめのタグ"
+  },
+  "removeTag": {
+    "message": "削除"
+  },
+  "note": {
+    "message": "メモ"
+  },
+  "addNote": {
+    "message": "メモを追加"
+  },
+  "noteSaved": {
+    "message": "保存しました"
+  },
+  "tagsFailed": {
+    "message": "タグを保存できませんでした。"
+  },
+  "noteFailed": {
+    "message": "メモを保存できませんでした。"
+  },
+  "retry": {
+    "message": "再試行"
+  },
+  "toolbarSaving": {
+    "message": "Teak に保存中…"
+  },
+  "toolbarSaved": {
+    "message": "Teak に保存しました"
+  },
+  "toolbarAlreadySaved": {
+    "message": "Teak に保存済み"
+  },
+  "toolbarSaveFailed": {
+    "message": "保存できませんでした。もう一度お試しください。"
+  },
+  "toolbarSignIn": {
+    "message": "このページを保存するには Teak にサインインしてください。"
   }
 }

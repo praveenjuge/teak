@@ -11,10 +11,23 @@
   --label: -apple-system-label;
   --secondary: -apple-system-secondary-label;
   --fill: rgba(120, 120, 128, 0.16);
+  --surface: rgba(120, 120, 128, 0.08);
+  --separator: rgba(120, 120, 128, 0.2);
+  --chip: Canvas;
   --green: #34c759;
+  --green-text: #1f9d4c;
   --orange: #ff9500;
+  --red-text: #d70015;
   --font: "Allo", -apple-system, system-ui, sans-serif;
   color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --green-text: #30d158;
+    --red-text: #ff6961;
+    --chip: rgba(120, 120, 128, 0.24);
+  }
 }
 
 * {
@@ -22,7 +35,7 @@
 }
 
 body {
-  width: 300px;
+  width: 320px;
   margin: 0;
   font: -apple-system-body;
   font-family: var(--font);
@@ -37,6 +50,44 @@ body {
     width: auto;
   }
 }
+
+p {
+  margin: 0;
+}
+
+input,
+textarea {
+  flex: 1;
+  min-width: 80px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  -webkit-user-select: text;
+  user-select: text;
+  outline: none;
+  background: none;
+  border: 0;
+}
+
+input {
+  height: 24px;
+}
+
+textarea {
+  display: block;
+  min-height: 40px;
+  max-height: 136px;
+  line-height: 1.35;
+  field-sizing: content;
+  resize: none;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--secondary, GrayText);
+}
+
+/* MARK: Status screens (checking, signed out, errors) */
 
 .popup {
   display: flex;
@@ -119,8 +170,6 @@ body {
 body[data-state="checking"] .spinner,
 body[data-state="saving"] .spinner,
 body[data-state="signed-out"] .logo,
-body[data-state="saved"] .done,
-body[data-state="duplicate"] .done,
 body[data-state="error"] .warning,
 body[data-state="invalid"] .warning {
   display: block;
@@ -133,7 +182,6 @@ body[data-state="invalid"] .warning {
 }
 
 .message {
-  margin: 0;
   font: -apple-system-subheadline;
   font-family: var(--font);
   color: var(--secondary, GrayText);
@@ -172,11 +220,19 @@ button.primary {
   background: var(--accent);
 }
 
-button.plain {
+button.plain,
+button.link {
+  width: auto;
   min-height: 28px;
+  padding: 0 4px;
   font-weight: 400;
   color: var(--secondary, GrayText);
   background: none;
+}
+
+button.link {
+  font-weight: 600;
+  color: var(--accent);
 }
 
 button:active {
@@ -189,26 +245,283 @@ button:focus-visible {
 }
 
 #sign-in,
-#retry,
-#sign-out {
+#retry {
   display: none;
 }
 
 body[data-state="signed-out"] #sign-in,
 body[data-state="error"] #retry,
-body[data-state="invalid"] #retry,
-body[data-state="saved"] #sign-out,
-body[data-state="duplicate"] #sign-out {
+body[data-state="invalid"] #retry {
   display: block;
 }
 
 body:not(
     [data-state="signed-out"],
     [data-state="error"],
-    [data-state="invalid"],
-    [data-state="saved"],
-    [data-state="duplicate"]
+    [data-state="invalid"]
   )
   .actions {
   display: none;
+}
+
+/* MARK: The saved page, with its tags and note */
+
+.saved,
+.footer {
+  display: none;
+}
+
+body[data-state="saved"] .popup,
+body[data-state="duplicate"] .popup {
+  display: none;
+}
+
+body[data-state="saved"] .saved,
+body[data-state="duplicate"] .saved {
+  display: block;
+  padding: 14px 14px 0;
+}
+
+body[data-state="saved"] .footer,
+body[data-state="duplicate"] .footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px 12px;
+}
+
+@media (pointer: coarse) {
+  body[data-state="saved"] .saved,
+  body[data-state="duplicate"] .saved {
+    padding: 20px 16px 0;
+  }
+
+  body[data-state="saved"] .footer,
+  body[data-state="duplicate"] .footer {
+    padding: 12px 16px 20px;
+  }
+}
+
+.status-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 2px 10px;
+  font: -apple-system-headline;
+  font-family: var(--font);
+  color: var(--green-text);
+}
+
+.status-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: var(--green);
+  border-radius: 50%;
+}
+
+.status-icon svg {
+  display: none;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+body[data-state="saved"] .tick,
+body[data-state="duplicate"] .bookmark {
+  display: block;
+}
+
+.card {
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: 12px;
+}
+
+.item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+}
+
+.thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  background: var(--chip);
+  border-radius: 9px;
+}
+
+.thumb:empty::before {
+  font-weight: 700;
+  color: var(--secondary, GrayText);
+  content: attr(data-letter);
+}
+
+.thumb img {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.item-text {
+  min-width: 0;
+}
+
+.item-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.item-host {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: -apple-system-footnote;
+  font-family: var(--font);
+  color: var(--secondary, GrayText);
+  white-space: nowrap;
+}
+
+.field {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 10px;
+  border-top: 1px solid var(--separator);
+}
+
+.field-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--secondary, GrayText);
+  text-align: center;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.tag-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.chips,
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.suggestions:not(:empty) {
+  margin-top: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 2px 0 8px;
+  font: -apple-system-footnote;
+  font-family: var(--font);
+  background: var(--chip);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--separator);
+}
+
+.chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip button {
+  width: 18px;
+  min-height: 18px;
+  padding: 0;
+  font-weight: 400;
+  color: var(--secondary, GrayText);
+  background: none;
+  border-radius: 4px;
+}
+
+.suggestions button {
+  width: auto;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: -apple-system-footnote;
+  font-family: var(--font);
+  color: var(--secondary, GrayText);
+  white-space: nowrap;
+  background: none;
+  border: 1px dashed var(--separator);
+  border-radius: 6px;
+}
+
+.suggestions button:hover {
+  color: var(--label, CanvasText);
+  border-style: solid;
+}
+
+@media (pointer: coarse) {
+  .chip,
+  .suggestions button {
+    height: 32px;
+    min-height: 32px;
+  }
+
+  .chip button {
+    width: 28px;
+    min-height: 28px;
+  }
+}
+
+.note-saved {
+  position: absolute;
+  right: 10px;
+  bottom: 4px;
+  font: -apple-system-caption1;
+  font-family: var(--font);
+  color: var(--green-text);
+  pointer-events: none;
+}
+
+.detail-error {
+  display: none;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 6px 10px;
+  font: -apple-system-footnote;
+  font-family: var(--font);
+  color: var(--red-text);
+  border-top: 1px solid var(--separator);
+}
+
+body.has-detail-error .detail-error {
+  display: flex;
 }

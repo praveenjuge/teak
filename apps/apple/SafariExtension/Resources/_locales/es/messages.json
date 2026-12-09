@@ -118,5 +118,68 @@
   },
   "signOutCheckConnection": {
     "message": "No se pudo cerrar sesión. Compruebe su conexión y vuelva a intentarlo."
+  },
+  "saveCommand": {
+    "message": "Guardar esta página en Teak"
+  },
+  "savePage": {
+    "message": "Guardar página en Teak"
+  },
+  "saveLink": {
+    "message": "Guardar enlace en Teak"
+  },
+  "saveText": {
+    "message": "Guardar texto en Teak"
+  },
+  "alreadySavedTitle": {
+    "message": "Ya está en su Teak"
+  },
+  "openTeak": {
+    "message": "Abrir Teak"
+  },
+  "tags": {
+    "message": "Etiquetas"
+  },
+  "addTags": {
+    "message": "Añadir etiquetas"
+  },
+  "suggestedTags": {
+    "message": "Etiquetas sugeridas"
+  },
+  "removeTag": {
+    "message": "Quitar"
+  },
+  "note": {
+    "message": "Nota"
+  },
+  "addNote": {
+    "message": "Añadir una nota"
+  },
+  "noteSaved": {
+    "message": "Guardado"
+  },
+  "tagsFailed": {
+    "message": "No se pudieron guardar las etiquetas."
+  },
+  "noteFailed": {
+    "message": "No se pudo guardar la nota."
+  },
+  "retry": {
+    "message": "Reintentar"
+  },
+  "toolbarSaving": {
+    "message": "Guardando en Teak…"
+  },
+  "toolbarSaved": {
+    "message": "Guardado en Teak"
+  },
+  "toolbarAlreadySaved": {
+    "message": "Ya está en Teak"
+  },
+  "toolbarSaveFailed": {
+    "message": "No se pudo guardar. Inténtelo de nuevo."
+  },
+  "toolbarSignIn": {
+    "message": "Inicie sesión en Teak para guardar esta página."
   }
 }

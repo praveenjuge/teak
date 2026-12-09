@@ -118,5 +118,68 @@
   },
   "signOutCheckConnection": {
     "message": "Couldn't sign out. Check your connection and try again."
+  },
+  "saveCommand": {
+    "message": "Save this page to Teak"
+  },
+  "savePage": {
+    "message": "Save Page to Teak"
+  },
+  "saveLink": {
+    "message": "Save Link to Teak"
+  },
+  "saveText": {
+    "message": "Save Text to Teak"
+  },
+  "alreadySavedTitle": {
+    "message": "Already in your Teak"
+  },
+  "openTeak": {
+    "message": "Open Teak"
+  },
+  "tags": {
+    "message": "Tags"
+  },
+  "addTags": {
+    "message": "Add tags"
+  },
+  "suggestedTags": {
+    "message": "Suggested tags"
+  },
+  "removeTag": {
+    "message": "Remove"
+  },
+  "note": {
+    "message": "Note"
+  },
+  "addNote": {
+    "message": "Add a note"
+  },
+  "noteSaved": {
+    "message": "Saved"
+  },
+  "tagsFailed": {
+    "message": "Couldn't save tags."
+  },
+  "noteFailed": {
+    "message": "Couldn't save the note."
+  },
+  "retry": {
+    "message": "Retry"
+  },
+  "toolbarSaving": {
+    "message": "Saving to Teak…"
+  },
+  "toolbarSaved": {
+    "message": "Saved to Teak"
+  },
+  "toolbarAlreadySaved": {
+    "message": "Already in Teak"
+  },
+  "toolbarSaveFailed": {
+    "message": "Couldn't save. Try again."
+  },
+  "toolbarSignIn": {
+    "message": "Sign in to Teak to save this page."
   }
 }

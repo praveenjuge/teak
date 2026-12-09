@@ -118,5 +118,68 @@
   },
   "signOutCheckConnection": {
     "message": "Impossible de se déconnecter. Vérifiez votre connexion et réessayez."
+  },
+  "saveCommand": {
+    "message": "Enregistrer cette page dans Teak"
+  },
+  "savePage": {
+    "message": "Enregistrer la page dans Teak"
+  },
+  "saveLink": {
+    "message": "Enregistrer le lien dans Teak"
+  },
+  "saveText": {
+    "message": "Enregistrer le texte dans Teak"
+  },
+  "alreadySavedTitle": {
+    "message": "Déjà dans votre Teak"
+  },
+  "openTeak": {
+    "message": "Ouvrir Teak"
+  },
+  "tags": {
+    "message": "Tags"
+  },
+  "addTags": {
+    "message": "Ajouter des tags"
+  },
+  "suggestedTags": {
+    "message": "Tags suggérés"
+  },
+  "removeTag": {
+    "message": "Retirer"
+  },
+  "note": {
+    "message": "Note"
+  },
+  "addNote": {
+    "message": "Ajouter une note"
+  },
+  "noteSaved": {
+    "message": "Enregistré"
+  },
+  "tagsFailed": {
+    "message": "Impossible d’enregistrer les tags."
+  },
+  "noteFailed": {
+    "message": "Impossible d’enregistrer la note."
+  },
+  "retry": {
+    "message": "Réessayer"
+  },
+  "toolbarSaving": {
+    "message": "Enregistrement dans Teak…"
+  },
+  "toolbarSaved": {
+    "message": "Enregistré dans Teak"
+  },
+  "toolbarAlreadySaved": {
+    "message": "Déjà dans Teak"
+  },
+  "toolbarSaveFailed": {
+    "message": "Impossible d’enregistrer. Réessayez."
+  },
+  "toolbarSignIn": {
+    "message": "Connectez-vous à Teak pour enregistrer cette page."
   }
 }
