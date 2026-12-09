@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@teak/shared": "workspace:*",
-    "blume": "^2.2.1",
+    "blume": "^2.2.7",
     "teak-sdk": "workspace:*"
   },
   "devDependencies": {
