@@ -1,12 +1,10 @@
 # Apple and Android apps
 
-The iPhone, iPad and Mac app and the Android app, driven against the E2E stack. They need a Mac with Xcode or the Android SDK; cloud sessions have neither. Features: [Apple app (iPhone, iPad, Mac)](#apple-app-iphone-ipad-mac), [Android app](#android-app).
+The iPhone, iPad and Mac app and the Android app, driven against the E2E stack. They need a Mac with Xcode or the Android SDK; cloud sessions have neither.
 
-## Sub-features
+## Apple app (iPhone, iPad, Mac)
 
-### Apple app (iPhone, iPad, Mac)
-
-The native Teak app on iPhone, iPad and Mac shows the library with search chips, a "More" menu, archive, folders and smart folders, tags, Revisit and a card view. The share extension saves first, then takes tags and a note. It shares the web app's backend, so a change here shows on the web and back.
+User docs: [Apple apps](../../../../apps/docs/content/docs/%28apps%29/apple.mdx).
 
 Each id's expected results are in its step; ids not named in a step are noted here.
 
@@ -17,25 +15,7 @@ Each id's expected results are in its step; ids not named in a step are noted he
 - `apple-shared-rows`: `swift test --package-path apps/apple/Packages/TeakKit` runs `packages/shared/__tests__/fixtures` ("march" stays a word, `site:例え.jp` searches `xn--r8jz45g.jp`, `#3b82f680` and `#fff.` are hex colors, 5 columns from 1300 points, and the rows shared with the web: tags, task lists, EXIF, palette, file sizes and lengths, search suggestions, note blocks).
 - `apple-commands` (Mac and iPad Card menu): Archive ⌃⌘A, Mark as Done ⇧⌘D, More Like This ⇧⌘L, Refresh Details ⌥⌘R, View › Revisit ⌃⌘R.
 
-### Android app
-
-The native Android app (`Teak Dev` in Debug) shows the web's vault: a Home grid with search, filter chips, sort, folders and smart folders, card details, Revisit, a Tags manager, and a share sheet. A Debug build signs in to the local E2E stack as a fresh emulator account.
-
-- `android-v1`: only the public API (`<base>/v1/...`, [api-cli-mcp](./api-cli-mcp.md#api-cli-and-mcp)) and WorkOS: release via `https://teakvault.com/api`, debug from its `APP_API_URL` BuildConfig field, E2E via the local stack. Each call carries `Teak-Client: android` (`share_intent` from Share); `grep -E " /api/(app|v1)/" .agents/.state/stack.log` after a session shows `/api/v1/` only. A fresh account's first call answers `403 ACCOUNT_UNAVAILABLE`, then `POST /v1/me/bootstrap` and the call again. Nothing is pushed: other clients' changes show on return to the foreground or after its next save; a fresh link fills in while `isProcessing`.
-- `android-settings`: account card ("Free · 8 of 200 cards" or "Pro · 12 cards"); Appearance, Language, Wallpaper colors, Tags; Version, Help and docs, Privacy policy, Sign out, "Made with care by @praveenjuge"; Delete account, the only red row.
-- `android-sign-in`: `apps/android/scripts/e2e-session.ts`.
-- `android-note-tables`, `android-tasks`: read-only GFM tables and tappable checklists; steps in [note-tables](./capture.md#tables-in-notes), **Native apps**.
-- `android-sort`, `android-archive`, `android-bulk`, `android-folders`, `android-revisit`, `android-tags`, `android-share`, `android-card-link-picker`, `android-empty-trash`, `android-link-edit`, `android-suggested-tags`, `android-folder-errors`, `android-hidden`, `android-card-links`, `android-rail`, `android-wallpaper-colors`, `android-pdf-viewer`, `android-tabs`, `android-library-loading`, `android-palette-colors`, `android-audio-seek`, `android-offline`, `android-widgets`, `android-update-required`: the step of the same name.
-- `android-done`: the verb follows the category ("Mark as read" book/article/news/research, "watched" film/TV, "listened" music/podcast, "bought" product, "cooked" recipe, "played" game, else "done"); Done and To do chips (`is:done`, `is:todo`).
-- `android-search-facets`: `minimal blue #3b82f6 posters` sends `style=minimal&hue=blue&hex=%233B82F6&q=posters` to `GET /v1/cards`; quoted words and operators go as typed.
-- `android-shared-rows`: `./gradlew :core:model:testDebugUnitTest` runs `packages/shared/__tests__/fixtures` (no-break space after a URL, 5 columns from 1300 dp, file-name sanitizing, type from file name, and the rows shared with the web: tags, task lists, EXIF, palette, file sizes and lengths, search suggestions, note blocks).
-- `android-search`: chips "Show Archived", "Price Under 50", "Text in image …", "Mood “…”", "Similar to …"; free words and `like:`/`mood:` by meaning; "More like this".
-- `android-detail`: "Refresh details", "Folders…", "From example.com", "Published", "Price", camera rows (Camera, Taken, Exposure, Aperture, Focal length, ISO).
-- `android-search-operators`: `-`, `OR`, parentheses, `site:` go as typed; suggestions "Exclude", "Combine", "Filters", "Types", "Show"; see [search-operators](./library.md#search-operators).
-
-## How to get to it (user POV)
-
-### Apple app (iPhone, iPad, Mac)
+**Reach it:**
 
 - iPhone: Home → **More** (Select, Revisit, Show, Sort, Save as smart folder…); **Folders** tab; Settings › Tags.
 - iPad and Mac: sidebar (Home, Add, Favorites, Archive, Tags, Trash, Folders, Types) and the toolbar's **More**.
@@ -43,18 +23,6 @@ The native Android app (`Teak Dev` in Debug) shows the web's vault: a Home grid 
 - iPhone/iPad Settings: account card ("Free · 8 of 200 cards"), Appearance, Language, Tags, Version, Sign out, "Made with care by @praveenjuge", Delete account.
 - A card: hold or right-click a tile; open for the done toggle and **More**. Copy: "Copied" / "Link copied".
 - Any app's Share → Teak.
-
-### Android app
-
-- Home: search, chips, top bar Revisit, Sort, Select; long-press a tile for Select, Archive, More like this.
-- Folders: "New folder" and each row's "More for <name>"; while searching, Sort has "Save as smart folder…".
-- A card: the done button; "More" (Archive, More like this, Folders…, Refresh details, Move to Trash); Edit.
-- Settings → Tags. Share → Teak Dev. Widget picker → Teak Dev.
-- Keys on a card: E archive, D done, R refresh, F favorite. Revisit: ←/A archive, →/K keep, Space open, Z undo, Esc close.
-
-## Driving it with e2e MCP, the e2e runner, curl and the CLI
-
-### Apple app (iPhone, iPad, Mac)
 
 *Driving it with the iOS Simulator and xcodebuild.*
 
@@ -106,7 +74,40 @@ Steps:
 - **UI tests.** `TEAK_IPHONE="<iPhone>" apps/apple/scripts/ui-tests.sh ios -only-testing:TeakUITests/LibraryFlowTests` (also `ipad`; `mac` needs UI automation).
 - **Update required.** `vars.MINIMUM_APPLE_APP_VERSION` = `99.0.0` in `.agents/.state/core-worker/e2e/wrangler.json`: "Update Teak" ("This version of Teak can no longer sync your cards. Update to keep using it.", **Update** → App Store). Restore from `apps/core-worker/wrangler.jsonc`: library returns. Equal to the build's version doesn't block.
 
-### Android app
+**Gotchas:**
+
+- Renaming a seeded tag empties smart folders using it ("Design links", "🎨 Moodboard ✨"); rename back.
+- **Undo** toasts last ~6 s.
+- On iPhone/iPad a search hides the toolbar; open More first.
+- Debug builds read URLs and session only from launch variables. Extensions read Info.plist build settings, so a default Debug extension says "Sign in required".
+- Simulator taps lag past the share sheet's 3-second close; to see its states, `xcrun simctl io <device> recordVideo --codec h264 out.mp4` and `ffmpeg -i out.mp4 -vf "fps=3,scale=300:-1,tile=8x3" -frames:v 1 sheet.png`.
+- iOS shows share extensions in its own sheet; the card can't float over the sharing app.
+- The Mac Debug app shares the installed Teak's bundle id; pass `-teak.appearance`.
+- `archive-mix` reaches the Free limit.
+
+## Android app
+
+User docs: [Android app](../../../../apps/docs/content/docs/%28apps%29/android.mdx).
+
+- `android-v1`: only the public API (`<base>/v1/...`, [api-cli-mcp](./api-cli-mcp.md#api-cli-and-mcp)) and WorkOS: release via `https://teakvault.com/api`, debug from its `APP_API_URL` BuildConfig field, E2E via the local stack. Each call carries `Teak-Client: android` (`share_intent` from Share); `grep -E " /api/(app|v1)/" .agents/.state/stack.log` after a session shows `/api/v1/` only. A fresh account's first call answers `403 ACCOUNT_UNAVAILABLE`, then `POST /v1/me/bootstrap` and the call again. Nothing is pushed: other clients' changes show on return to the foreground or after its next save; a fresh link fills in while `isProcessing`.
+- `android-settings`: account card ("Free · 8 of 200 cards" or "Pro · 12 cards"); Appearance, Language, Wallpaper colors, Tags; Version, Help and docs, Privacy policy, Sign out, "Made with care by @praveenjuge"; Delete account, the only red row.
+- `android-sign-in`: `apps/android/scripts/e2e-session.ts`.
+- `android-note-tables`, `android-tasks`: read-only GFM tables and tappable checklists; steps in [note-tables](./capture.md#tables-in-notes), **Native apps**.
+- `android-sort`, `android-archive`, `android-bulk`, `android-folders`, `android-revisit`, `android-tags`, `android-share`, `android-card-link-picker`, `android-empty-trash`, `android-link-edit`, `android-suggested-tags`, `android-folder-errors`, `android-hidden`, `android-card-links`, `android-rail`, `android-wallpaper-colors`, `android-pdf-viewer`, `android-tabs`, `android-library-loading`, `android-palette-colors`, `android-audio-seek`, `android-offline`, `android-widgets`, `android-update-required`: the step of the same name.
+- `android-done`: the verb follows the category ("Mark as read" book/article/news/research, "watched" film/TV, "listened" music/podcast, "bought" product, "cooked" recipe, "played" game, else "done"); Done and To do chips (`is:done`, `is:todo`).
+- `android-search-facets`: `minimal blue #3b82f6 posters` sends `style=minimal&hue=blue&hex=%233B82F6&q=posters` to `GET /v1/cards`; quoted words and operators go as typed.
+- `android-shared-rows`: `./gradlew :core:model:testDebugUnitTest` runs `packages/shared/__tests__/fixtures` (no-break space after a URL, 5 columns from 1300 dp, file-name sanitizing, type from file name, and the rows shared with the web: tags, task lists, EXIF, palette, file sizes and lengths, search suggestions, note blocks).
+- `android-search`: chips "Show Archived", "Price Under 50", "Text in image …", "Mood “…”", "Similar to …"; free words and `like:`/`mood:` by meaning; "More like this".
+- `android-detail`: "Refresh details", "Folders…", "From example.com", "Published", "Price", camera rows (Camera, Taken, Exposure, Aperture, Focal length, ISO).
+- `android-search-operators`: `-`, `OR`, parentheses, `site:` go as typed; suggestions "Exclude", "Combine", "Filters", "Types", "Show"; see [search-operators](./library.md#search-operators).
+
+**Reach it:**
+
+- Home: search, chips, top bar Revisit, Sort, Select; long-press a tile for Select, Archive, More like this.
+- Folders: "New folder" and each row's "More for <name>"; while searching, Sort has "Save as smart folder…".
+- A card: the done button; "More" (Archive, More like this, Folders…, Refresh details, Move to Trash); Edit.
+- Settings → Tags. Share → Teak Dev. Widget picker → Teak Dev.
+- Keys on a card: E archive, D done, R refresh, F favorite. Revisit: ←/A archive, →/K keep, Space open, Z undo, Esc close.
 
 *Driving it with adb and the Debug build.*
 
@@ -152,20 +153,7 @@ Steps:
 - **Offline.** `adb reverse` survives airplane mode, so forward host `p+1000` → `p` for each port and `adb reverse tcp:<p> tcp:<p+1000>`; offline = airplane mode plus stopping the forwarder. Online: a PDF → "Keep offline"; `run-as … ls files/offline/<id>` lists `card.json` and `file`. Offline: after 3 s "You're offline. Changes sync when you're back."; Archive applies at once and `no_backup/outbox.json` holds it; a never-opened card says "You're offline"; the kept PDF opens. Add a note. `adb shell am kill com.praveenjuge.teak.debug`, go online: within a minute `outbox.json` is gone and the web (or `GET <apiOrigin>/v1/cards` with `archived=only`) shows each change once. Image cache names in `cache/coil3_disk_cache` are the SHA-256 of the link minus `?exp=…&sig=…`.
 - **Update required.** Set `vars.MINIMUM_ANDROID_APP_VERSION` to `99.0.0` in `.agents/.state/core-worker/e2e/wrangler.json` (rewritten each stack start; reloads in seconds; `GET <apiOrigin>/v1/auth/config` shows it), switch away and back: `minimumAppVersions.android` is above `versionName`, so "Update Teak" ("This version of Teak can no longer sync your cards. Update to keep using it."), **Update** opens Play. Outbox edits wait (`UpdateGate`); a share saves nothing (`null` from `GET <apiOrigin>/v1/cards/duplicate?url=…`). Restore from `apps/core-worker/wrangler.jsonc`: Home returns.
 
-## Gotchas
-
-### Apple app (iPhone, iPad, Mac)
-
-- Renaming a seeded tag empties smart folders using it ("Design links", "🎨 Moodboard ✨"); rename back.
-- **Undo** toasts last ~6 s.
-- On iPhone/iPad a search hides the toolbar; open More first.
-- Debug builds read URLs and session only from launch variables. Extensions read Info.plist build settings, so a default Debug extension says "Sign in required".
-- Simulator taps lag past the share sheet's 3-second close; to see its states, `xcrun simctl io <device> recordVideo --codec h264 out.mp4` and `ffmpeg -i out.mp4 -vf "fps=3,scale=300:-1,tile=8x3" -frames:v 1 sheet.png`.
-- iOS shows share extensions in its own sheet; the card can't float over the sharing app.
-- The Mac Debug app shares the installed Teak's bundle id; pass `-teak.appearance`.
-- `archive-mix` reaches the Free limit.
-
-### Android app
+**Gotchas:**
 
 - Test sign-in is Debug-only; Release has no cleartext exception.
 - `uiautomator dump` hangs during animations; tap Undo by position.

@@ -5,7 +5,7 @@ description: Drive the real Teak web app, REST API, CLI and MCP server the way a
 
 # Verify Teak
 
-Prove a change in the running app: launch, doctor, drive the touched features through their user entry points, keep evidence, clean up. Recipes are in [`features/`](features/README.md); read its README first. Take every URL and port from `bun run dev --status` (`--json`: `stack.urls`, `ports`), never from a recipe: each worktree has its own.
+Prove a change in the running app: launch, doctor, drive the touched features through their user entry points, keep evidence, clean up. Recipes are in [`features/`](features/README.md); read its README first. Each feature links its user docs page for what it does, and keeps only its IDs, entry points, steps and gotchas. Take every URL and port from `bun run dev --status` (`--json`: `stack.urls`, `ports`), never from a recipe: each worktree has its own.
 
 ## Launch
 
@@ -80,4 +80,11 @@ When another agent asked you to verify, you verify; you don't change product cod
 
 ## Keeping the map honest
 
-A user-facing feature change updates its feature file in the same PR and drives the new recipe once. If the app changed on purpose, fix the recipe; if the app is wrong, report the bug. Run `.agents/skills/maintain-verification-skill` to audit the map when recipes drift or before a release.
+A user-facing feature change updates its feature file in the same PR and drives the new recipe once. If the app changed on purpose, fix the recipe; if the app is wrong, report the bug.
+
+To audit the whole map (when recipes drift, before a release, or every fourth Monday per `.agents/runbooks/self-driving.md`), end in one of three outcomes and say which: **clean** (every feature covered, nothing to ship), **changed** (one PR of proven corrections) or **blocked** (what stopped it). Edit only this skill's folder; a behavior the map describes that the app no longer does is either drift (fix the map) or a regression (report it, keep it out of the PR).
+
+1. **Index.** `bun test scripts/repo/verify-feature-map.test.ts` checks the shape, links, anchors, ports, packs and paths. Fix what it names.
+2. **Source.** For each feature file, read the code behind each feature and its user docs page, and note drift with a source path. Subagents may read in parallel; they never drive or edit.
+3. **Live.** Drive every feature at least once in one stack, doctor first and again after anything surprising. Run its **Proved by** specs instead of the steps they cover. A feature you can't reach is reported with the route tried and the missing precondition; if the map omits that precondition, that's drift.
+4. **Triage and ship.** Wrong description: fix it. Working behavior the scripts can't drive: fix the script and drive it again. Broken app: report it. Re-read every changed file, then open the PR.

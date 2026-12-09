@@ -1,12 +1,10 @@
 # Browser extension and Raycast
 
-The Chrome and Firefox extension and the Raycast extension. Features: [Browser extension](#browser-extension), [Raycast](#raycast).
+The Chrome and Firefox extension and the Raycast extension.
 
-## Sub-features
+## Browser extension
 
-### Browser extension
-
-The Chrome and Firefox extension saves the current page when its popup opens, from the context menu, and with a shortcut that skips the popup. Its toolbar icon reports shortcut saves and marks pages already in Teak; re-saving moves a card to the top.
+User docs: [Browser extension](../../../../apps/docs/content/docs/%28apps%29/extension.mdx).
 
 Each id's expected results are in the step named after it.
 
@@ -19,39 +17,11 @@ Each id's expected results are in the step named after it.
 - `ext-context-menu`: **Save Page to Teak**, **Save Text to Teak**, **Save Asset to Teak**, then the popup (saves without it when `chrome.action.openPopup` is missing, as in Chrome before 127).
 - `ext-inline-poll`: inline Save buttons (X, Hacker News, Instagram, Pinterest…) ask for sign-in state every 15 s only while visible.
 
-### Raycast
-
-The Teak Raycast extension saves and finds cards from the keyboard: commands that list cards, card actions, Quick Save, Save to Teak, and AI tools (Search Teak Cards, List Teak Folders, Update Teak Card and the rest) on the same vault through the public API.
-
-- `ray-search`: qualifiers and Filters actions.
-- `ray-card-actions`: archive and the other ⌘K actions.
-- `ray-folders`: manual and smart folders as card lists.
-- `ray-random`: 20 shuffled cards with Keep and Archive.
-- `ray-similar`: similar cards.
-- `ray-detail`: `[[` links, Linked from, link facts.
-- `ray-tags`: rename, merge, delete tags.
-- `ray-save`: Quick Save and Save to Teak with tags and a note.
-- `ray-resave`: a re-save is one `POST /v1/cards` that moves the link to the top.
-- `ray-trash-undo`: trashed stays gone until the toast's Undo.
-- `ray-hidden`: help for hidden-card lists.
-- `ray-ui`: layout, empty and failed lists, sign-in prompts.
-- `ray-ai`: `search-cards`, `list-folders`, `update-card`.
-
-## How to get to it (user POV)
-
-### Browser extension
+**Reach it:**
 
 - Toolbar icon → popup → **Sign in**.
 - Alt+Shift+S (⌥⇧S); rebind at `chrome://extensions/shortcuts` (**Save this page to Teak**) or Firefox's **Manage Extension Shortcuts** (`extension.manifest.saveCommand`).
 - Hover the icon for its tooltip.
-
-### Raycast
-
-- Raycast root search (Search Cards, Browse Tags, Quick Save…); ⌘K actions, ⌘P type menu; Raycast AI `@teak`.
-
-## Driving it with e2e MCP, the e2e runner, curl and the CLI
-
-### Browser extension
 
 **Proved by** `bunx e2e run src/extension-live/popup.e2e.ts src/extension/oauth-runtime.e2e.ts` from `packages/tests` (`ext-resave`, `ext-badge`).
 
@@ -71,7 +41,35 @@ Preconditions: dev stack and doctor pass; `bun run setup --target extension`, th
 - **`ext-inline-poll`.** Launch the build's Chromium directly (`/opt/pw-browsers/chromium-*/chrome-linux64/chrome`, `--load-extension=<build>`, `--disable-features=DisableLoadExtensionCommandLineSwitch`, `--remote-debugging-port`) over raw CDP; count `TEAK_GET_AUTH_STATE` in the worker. `https://news.ycombinator.com/`: one per ~15 s. `Target.createTarget` + `Target.activateTarget` a blank tab: none in 46 s; back to HN: one at once.
 - **Cleanup.** `DELETE /v1/cards/<id>` then `?permanent=true`, revoke the key, delete the profile, stop Xvfb.
 
-### Raycast
+**Gotchas:**
+
+- Use a fresh profile each run: Chrome keeps an unpacked build's old worker, and `chrome.runtime.reload()` doesn't reload it.
+- Only a real X key event (`xdotool`) fires an extension shortcut.
+- The release bundle is minified; grep the source.
+- `http://localhost` pages get 400 from the API, so the web app's tab has no badge.
+- Firefox, Safari and incognito aren't reachable here; `apps/extension/__tests__/lib/savedPageCheck.test.ts` covers the incognito skip.
+
+## Raycast
+
+User docs: [Raycast](../../../../apps/docs/content/docs/%28apps%29/raycast.mdx).
+
+- `ray-search`: qualifiers and Filters actions.
+- `ray-card-actions`: archive and the other ⌘K actions.
+- `ray-folders`: manual and smart folders as card lists.
+- `ray-random`: 20 shuffled cards with Keep and Archive.
+- `ray-similar`: similar cards.
+- `ray-detail`: `[[` links, Linked from, link facts.
+- `ray-tags`: rename, merge, delete tags.
+- `ray-save`: Quick Save and Save to Teak with tags and a note.
+- `ray-resave`: a re-save is one `POST /v1/cards` that moves the link to the top.
+- `ray-trash-undo`: trashed stays gone until the toast's Undo.
+- `ray-hidden`: help for hidden-card lists.
+- `ray-ui`: layout, empty and failed lists, sign-in prompts.
+- `ray-ai`: `search-cards`, `list-folders`, `update-card`.
+
+**Reach it:**
+
+- Raycast root search (Search Cards, Browse Tags, Quick Save…); ⌘K actions, ⌘P type menu; Raycast AI `@teak`.
 
 **Proved by** `bunx e2e run src/journey/20-raycast-claude.e2e.ts` from `packages/tests` (Re-save).
 
@@ -91,17 +89,7 @@ Steps:
 - **In the Raycast app.** `bun run --cwd apps/raycast dev` (signed-in Raycast; `bun run dev raycast` points it at the local Core Worker's `/api` via `TEAK_DEV_API_URL`). Open `raycast://extensions/praveenjuge/teak-raycast/<command>` (**Always Run Command** once). Send keys with `osascript -e 'tell application "System Events" to keystroke "k" using command down'` only while Raycast is frontmost. Capture with `screencapture -x -o -l<id>`, or `-R` for panels. A person finishes browser sign-in. Capture each `ray-ui` state.
 - **Cleanup.** Restore seeded cards, delete your smart folder and saves.
 
-## Gotchas
-
-### Browser extension
-
-- Use a fresh profile each run: Chrome keeps an unpacked build's old worker, and `chrome.runtime.reload()` doesn't reload it.
-- Only a real X key event (`xdotool`) fires an extension shortcut.
-- The release bundle is minified; grep the source.
-- `http://localhost` pages get 400 from the API, so the web app's tab has no badge.
-- Firefox, Safari and incognito aren't reachable here; `apps/extension/__tests__/lib/savedPageCheck.test.ts` covers the incognito skip.
-
-### Raycast
+**Gotchas:**
 
 - The dev command leaves the extension in Raycast's development list until removed.
 - In the monorepo `teak-sdk` resolves to the workspace, so missing published calls fail only in the copy.

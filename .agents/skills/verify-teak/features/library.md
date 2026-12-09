@@ -1,12 +1,10 @@
 # Library
 
-Finding, organizing and acting on cards on the web: search and its operators, views, tags, folders and their rules, pinned cards, card tiles and the card dialog's actions. Features: [Find](#find), [Search operators](#search-operators), [Pinned cards](#pinned-cards), [Folder rules](#folder-rules), [Card tiles in the grid](#card-tiles-in-the-grid), [Card actions](#card-actions).
+Finding, organizing and acting on cards on the web: search and its operators, views, tags, folders and their rules, pinned cards, card tiles and the card dialog's actions.
 
-## Sub-features
+## Find
 
-### Find
-
-A user finds cards by searching, narrowing with qualifiers that become removable chips, filtering by type or sort in the View menu, or browsing Favorites, Archive, Trash, Tags and folders. The command palette jumps to views, folders, cards and commands.
+User docs: [Features → Smart search](../../../../apps/docs/content/docs/features.mdx#smart-search), [Sort and share a search](../../../../apps/docs/content/docs/features.mdx#sort-and-share-a-search), [Sidebar](../../../../apps/docs/content/docs/features.mdx#sidebar).
 
 - `find-search`: live filtering, query in `?q=` (box stops at 500 characters).
 - `find-url`: the URL is the search's only record. Words, chips, types, tag, colors, date and sort read from it and write to it; a new sort, type, tag or filter is a history step, typing replaces the entry.
@@ -25,104 +23,9 @@ A user finds cards by searching, narrowing with qualifiers that become removable
 - `find-save-note`: "Save as a note" for a words-only miss in Everything.
 - `find-search-everything`: "Search everything" for a miss in other views.
 
-### Search operators
-
-A user leaves cards out with `-` before a word, phrase or filter, matches either side with uppercase `OR`, and groups with parentheses. It works in the search box, smart folders, the API's `q`, MCP, the CLI, and the Apple and Android apps, which send it as typed.
-
-- `ops-exclude`: `-` before a word, phrase or filter; not inside a word (`to-do`) or after a colon.
-- `ops-or`: uppercase `OR` matches either side; lowercase `or` is a word.
-- `ops-groups`: parentheses, auto-closed, at most 4 deep.
-- `ops-suggest`: "Exclude" suggestions after `-`, and `OR` after a word.
-- `ops-pills`: operators become pills ("−figma", "Tag −design") kept in the URL.
-- `ops-hidden`: hidden cards show only through a positive `tag:hidden`.
-- `ops-smart-folders`: operators saved in a smart folder, intersected with a typed search.
-- `ops-shortcuts`: the `?` sheet's "Search" group lists the syntax.
-- `ops-api`: the same in `GET /v1/cards?q=`, MCP `teak_v1_search_cards` and `teak search`.
-
-### Pinned cards
-
-A user pins up to 12 cards into a "Pinned" row above Everything from a card's menus, the `P` key, the API, MCP, SDK or CLI, and reorders the row by dragging or `Alt` with an arrow key. Only the web app pins; native apps only suggest `is:pinned`.
-
-- `pin-toggle`: "Pin to top" / "Unpin" in card menus, or `P`; not for archived or trashed cards.
-- `pin-strip`: the "Pinned" row on Everything with Newest sort and no search or filter.
-- `pin-mark`: a corner pin on pinned cards outside the row.
-- `pin-reorder`: drag, or `Alt+←` / `Alt+→`, announced and kept on reload.
-- `pin-limit`: a 13th pin is refused with a toast.
-- `pin-lifecycle`: archive or Trash unpins; that toast's Undo re-pins in place.
-- `pin-search`: `is:pinned` (`is:pin`, `is:pins`) and `-is:pinned`, suggested after `is:` on every app.
-- `pin-api`: `PATCH /v1/cards/:id/pin`, `GET /v1/cards?pinned=true`, `PUT /v1/cards/pinned/order`; MCP `teak_v1_set_card_pinned`, `teak_v1_list_pinned_cards`, `teak_v1_reorder_pinned_cards`; `teak pin`, `teak cards pins`; WebMCP `teak_v1_set_card_pinned` (the same catalog tool, in the web app).
-- `pin-export`: `isPinned` and `pinPosition` in exports; archive imports re-pin up to 12.
-
-### Folder rules
-
-A manual folder can have rules: tags every card in it gets, and a search whose matches are filed into it. Saving a rule runs it on active and archived cards (not Trash); new cards are filed once Teak has read them. A run can be undone for a day. Smart folders and new folders have no rules.
-
-- `folder-rules-edit`: "Add a rule", tags and an auto-file search.
-- `folder-rules-tags`: tags for current and future cards.
-- `folder-rules-autofile`: matches filed now and after AI tagging.
-- `folder-rules-run-undo`: Undo on the toast and "Undo last run".
-- `folder-rules-guards`: `like:`/`mood:` refused, hidden-tag warning, hand removals stick.
-- `folder-rules-api`: rules in the API, CLI and MCP ([API, CLI and MCP](./api-cli-mcp.md#api-cli-and-mcp), "Folder rules").
-
-### Card tiles in the grid
-
-The web grid has one layout: a 16 px gap, columns at least 168 px wide and at most five. Notes, quotes, palettes and audio are uncaptioned 4:3 tiles with a gray border. Images and videos keep their shape (3:4 to 16:9), unframed. Links and documents are framed cards with a footer: an icon, the name, one short detail (a price, a file type) and the card's marks. No card shows a pin; the Pinned row hides the footer.
-
-- `tile-note`: first line as a 17 px heading (two lines max), the rest 13 px fading out; a short note with no heading (≤80 characters) is 17 px; a clipped note names its site; empty reads "Empty note".
-- `tile-quote`: one size (17 px, four lines max) after a red opening quote mark; a sourced quote names its site.
-- `tile-link`: the preview image in its own shape (wider than 1.4:1 centered, taller keeps its top); no image: a gray cover with the favicon (or a globe) and address. Footer: favicon, name (the address until titled), price ("$79.00"). Notes and description only in the card view.
-- `tile-document`: first-page thumbnail on gray, or a file icon and type; footer: icon, file name, type ("PDF").
-- `tile-media`: a faint edge on images and videos; a video's play pill with its length ("0:29") only while hovered and playing.
-- `tile-palette`: the palette's colors; a swatch widens and shows its hex on hover.
-- `tile-audio`: play button, waveform, length ("0:17"), no name.
-- `tile-marks`: favorite heart and done check ("Marked as read"…) in round chips at the end of a link's or document's footer, else bottom right; hover never moves them.
-- `tile-states`: hover actions ("Open link", "Favorite", "More actions") top right, "Select" top left, selection and focus rings around the whole card, the processing bar, faded Trash cards; the skeleton uses the same columns.
-- `tile-scroll-stable`: the next 30 cards load at the grid's end with no card jumping; an unplaced card stays hidden for that frame.
-
-### Card actions
-
-A user opens a card into a dialog to edit its notes, tags and folders, favorites, archives, trashes, restores or deletes it forever, or selects several for bulk actions. Every change shows in the matching view after a reload.
-
-Each id's expected results are in the step named after it.
-
-- `card-open`, `card-code-preview` (**Source file preview**), `card-details-always` (**Details stay**), `card-photo-details`, `card-saved-again`, `card-dialog-size`, `card-dialog-media-loading` (**Media placeholder**), `card-audio-length`, `card-dialog-media-resume` (**Video resume**), `grid-video-release` (**Hover video release**), `card-touch`, `card-keyboard-focus`, `card-archive`, `card-trash`, `card-restore`, `card-delete-forever`, `empty-trash`, `edit-link`, `menu-release` (**Right-click release**), `dialog-escape` (**Escape over a tooltip**), `card-favorite` (**Favorite**), `card-bulk` and `trash-bulk` (**Bulk**, **Select all**, **Trash in bulk**), `card-menu-keys` (**Keys in the menu**; keys from `lib/cardActions.ts`, run via `runMenuItemShortcut` in `lib/menuShortcuts.ts`).
-- `card-dialog-layout`: no header; arrows and "Close" outside the card (**Open**, **Sidebar for a link**, **Rapid next**, **Right then left**, **Phone note**, **Done caption**). "More actions" holds only "Download" (a link with a file), "Save PDF", "More like this", "Refresh details", "Pin to top"/"Unpin" ([pinning](./library.md#pinned-cards)), "Archive", "Move to Trash". Media are named by text, description or file name, never "Image". Phones: bottom bar "Card actions" with arrows, "Favorite", "More actions" (favorite, done, "Add to folder…", copy) and the main action.
-- `card-notes` (**Notes**, **Leave right after typing**, **Empty note**); `card-tags` (**Tags**, **Quick tag edits**; Teak's tags follow the card's own in the same row, dashed, with "Keep tag …" / "Remove Teak tag …" and no label above them).
-- `card-folders` (**Folders section**, **Add to folder and back**, **Remove from this folder**): "Create folder “<name>”" only for a new name; at 500: "You can have up to 500 folders".
-- `card-copy` (**Copy text**, **Copy image**): `cardCopyKind` in `lib/cardCopy.ts`: image → picture (SVG → link), link → link, note/quote → text, Trash → nothing; ⌘C on a Mac, Ctrl+C elsewhere, `c` in the dialog. The dialog's "Copy text" ("Copied text"), "Copy link" ("Copied link") and bulk "Copy links" ("Copied 1 link") don't retry: "Failed to copy to clipboard" / "Couldn't copy the links".
-- `link-image`: "Replace image" ("Replace") in the "Image" row; "Reset to original image" ("Reset"). Over `/v1`: `POST /v1/cards/<id>/thumbnail/upload`, `PUT` or `DELETE /v1/cards/<id>/thumbnail` (answering `thumbnailChange`), and the toast's Undo `POST /v1/cards/<id>/thumbnail/undo`. "Save PDF" is `POST /v1/cards/<id>/save-pdf`.
-
-## How to get to it (user POV)
-
-### Find
+**Reach it:**
 
 - The header combobox ("Search everything", "Search favorites", …) or `/`; Ctrl+K (⌘K); sidebar links; `g e`, `g f`, `g a`, `g t` (Trash), `g l` (Tags), `g s`.
-
-### Search operators
-
-- Search box (`/`), the `?` sheet, the pack's smart folders.
-- Apple and Android: `apple-search-operators` in [apple](./native-apps.md#apple-app-iphone-ipad-mac), `android-search-operators` in [android](./native-apps.md#android-app). Hints come from `packages/shared/search/suggestionHints.ts`.
-
-### Pinned cards
-
-- Right-click or "More actions" on a card → "Pin to top", or `p`. Search `is:pinned`.
-
-### Folder rules
-
-- A folder's "Edit folder" (or sidebar "More for <name>" → "Edit…") → "Add a rule".
-
-### Card tiles in the grid
-
-- Everything, any folder, Favorites, a search, or "Revisit" in the View menu (same tile, unframed). Dark mode follows Settings → Appearance or the system. No density choice.
-
-### Card actions
-
-- `tap` a card ("Text: …", "Link: …", "Quote: …", "Palette: …", "Image: …"), Enter, or `/?card=<id>`; hover buttons or `right_click`; `/archive`, `/trash`.
-- Card keys `f`, `e`, `t`, `x`, Delete; dialog keys `o` (⌘↵), `c`, `d`, `n`, `t`.
-
-## Driving it with e2e MCP, the e2e runner, curl and the CLI
-
-### Find
 
 **Proved by** `bunx e2e run src/web/search-qualifiers.e2e.ts src/web/search-url.e2e.ts src/web/revisit.e2e.ts src/web/sidebar-navigation.e2e.ts src/web/folders.e2e.ts src/web/tags.e2e.ts` from `packages/tests` (Search, Chips, Search in the URL, Revisit, Sidebar, Folder, Smart folder).
 
@@ -149,7 +52,33 @@ Precondition: a card holding this run's marker ([capture](./capture.md#capture) 
 - **Transcript.** "crowded": only "Audio: Brand refresh voice memo.m4a".
 - **Palette.** Control+k: the marker lists under "Cards"; Enter opens it with `?card=<id>`. "kestral-zzzz" offers "Search all for “kestral-zzzz”". Deutsch names the list "Vorschläge".
 
-### Search operators
+**Gotchas:**
+
+- Enter acts on color, style, time and command words; keep them out of markers.
+- Nonsense words can still match a bare URL or one-line note by meaning; use `tag:zzzz-no-match-<run-id>` for an empty search. Empty word searches wait up to 6 s for meaning matches.
+- API-made cards reach search after a delay; processing can rename them, so match by marker.
+- Home stays mounted behind folders, so text can appear twice in the DOM; trust `observe`.
+- "secret"/"hidden" cards show only when the search names the tag.
+- Phones show one chip plus "+N".
+
+## Search operators
+
+User docs: [Features → Smart search](../../../../apps/docs/content/docs/features.mdx#smart-search).
+
+- `ops-exclude`: `-` before a word, phrase or filter; not inside a word (`to-do`) or after a colon.
+- `ops-or`: uppercase `OR` matches either side; lowercase `or` is a word.
+- `ops-groups`: parentheses, auto-closed, at most 4 deep.
+- `ops-suggest`: "Exclude" suggestions after `-`, and `OR` after a word.
+- `ops-pills`: operators become pills ("−figma", "Tag −design") kept in the URL.
+- `ops-hidden`: hidden cards show only through a positive `tag:hidden`.
+- `ops-smart-folders`: operators saved in a smart folder, intersected with a typed search.
+- `ops-shortcuts`: the `?` sheet's "Search" group lists the syntax.
+- `ops-api`: the same in `GET /v1/cards?q=`, MCP `teak_v1_search_cards` and `teak search`.
+
+**Reach it:**
+
+- Search box (`/`), the `?` sheet, the pack's smart folders.
+- Apple and Android: `apple-search-operators` in [apple](./native-apps.md#apple-app-iphone-ipad-mac), `android-search-operators` in [android](./native-apps.md#android-app). Hints come from `packages/shared/search/suggestionHints.ts`.
 
 **Proved by** `bunx e2e run src/web/search-operators.e2e.ts` from `packages/tests` (Exclude, Suggestions, OR and groups, Smart folders).
 
@@ -177,7 +106,29 @@ Steps:
 - **Break it.** `--design`, `OR OR`, `(()`, `)design(`, `to-do`, `price:<-5`, `-like:x` and a 1,000-character `q` search without error.
 - **Clean up.** List ids with `GET $SITE/v1/cards?tag=scenario-search-operators&limit=100`, again with `&archived=only`, and `q=%23scenario-search-operators%20tag%3Ahidden` for the hidden 10, following `pageInfo.nextCursor`; trash them with `POST $SITE/v1/cards/bulk` (`"operation":"delete"`, 100 a call). List `&trashed=true` and `DELETE $SITE/v1/cards/<id>?permanent=true` each. Delete the smart folders, and "Inbox" and "Reading list" if the seed's `folders` count shows it made them (ids from `GET $SITE/v1/folders`). Never clean up by keyword.
 
-### Pinned cards
+**Gotchas:**
+
+- `-design` also drops "designer".
+- In a shell, quote searches with `-` and pass a leading one after `--` (`teak search -- -tag:old`).
+- Pills reorder: `-figma design` becomes `design -figma`.
+
+## Pinned cards
+
+User docs: [Features → Pinned cards](../../../../apps/docs/content/docs/features.mdx#pinned-cards).
+
+- `pin-toggle`: "Pin to top" / "Unpin" in card menus, or `P`; not for archived or trashed cards.
+- `pin-strip`: the "Pinned" row on Everything with Newest sort and no search or filter.
+- `pin-mark`: a corner pin on pinned cards outside the row.
+- `pin-reorder`: drag, or `Alt+←` / `Alt+→`, announced and kept on reload.
+- `pin-limit`: a 13th pin is refused with a toast.
+- `pin-lifecycle`: archive or Trash unpins; that toast's Undo re-pins in place.
+- `pin-search`: `is:pinned` (`is:pin`, `is:pins`) and `-is:pinned`, suggested after `is:` on every app.
+- `pin-api`: `PATCH /v1/cards/:id/pin`, `GET /v1/cards?pinned=true`, `PUT /v1/cards/pinned/order`; MCP `teak_v1_set_card_pinned`, `teak_v1_list_pinned_cards`, `teak_v1_reorder_pinned_cards`; `teak pin`, `teak cards pins`; WebMCP `teak_v1_set_card_pinned` (the same catalog tool, in the web app).
+- `pin-export`: `isPinned` and `pinPosition` in exports; archive imports re-pin up to 12.
+
+**Reach it:**
+
+- Right-click or "More actions" on a card → "Pin to top", or `p`. Search `is:pinned`.
 
 **Proved by** `bunx e2e run src/web/pinning.e2e.ts src/journey/03-api.e2e.ts src/journey/04-cli.e2e.ts src/journey/05-mcp.e2e.ts` from `packages/tests` (Pin from the menu, Reorder, Cap, Lifecycle, API, CLI, MCP).
 
@@ -191,7 +142,26 @@ Steps:
 - **Export.** `cards.json` has `isPinned` and `pinPosition`.
 - **Clean up.** `teak unpin <id>` each, then delete the run's cards permanently.
 
-### Folder rules
+**Gotchas:**
+
+- Grid arrow keys don't reach row cards; Tab does.
+- Right after pinning, the grid can drop a card a moment before the row shows it.
+- A card hidden by `secret` or `hidden` counts toward 12 but isn't shown.
+
+## Folder rules
+
+User docs: [Features → Folder rules](../../../../apps/docs/content/docs/features.mdx#folder-rules).
+
+- `folder-rules-edit`: "Add a rule", tags and an auto-file search.
+- `folder-rules-tags`: tags for current and future cards.
+- `folder-rules-autofile`: matches filed now and after AI tagging.
+- `folder-rules-run-undo`: Undo on the toast and "Undo last run".
+- `folder-rules-guards`: `like:`/`mood:` refused, hidden-tag warning, hand removals stick.
+- `folder-rules-api`: rules in the API, CLI and MCP ([API, CLI and MCP](./api-cli-mcp.md#api-cli-and-mcp), "Folder rules").
+
+**Reach it:**
+
+- A folder's "Edit folder" (or sidebar "More for <name>" → "Edit…") → "Add a rule".
 
 **Proved by** `bunx e2e run src/web/folder-rules.e2e.ts` from `packages/tests` (Tags and undo, Auto-file, Guards).
 
@@ -202,7 +172,33 @@ Preconditions: a local stack with the fake AI (no `bunx wrangler login`), which 
 
 Cleanup: remove the marker chip from "Start here" and Save, undo any open run, delete the focaccia card for good.
 
-### Card tiles in the grid
+**Gotchas:**
+
+- Only changing tags or search runs rules; adding only a tag runs just the tags.
+- The count checks your 500 newest cards ("N of your newest cards match" past that).
+- Undo lasts 24 hours and only takes back what's still true.
+- Real Workers AI picks its own tags, so auto-file results vary.
+
+## Card tiles in the grid
+
+User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#grid).
+
+The web grid has one layout: a 16 px gap, columns at least 168 px wide and at most five. Notes, quotes, palettes and audio are uncaptioned 4:3 tiles with a gray border. Images and videos keep their shape (3:4 to 16:9), unframed. Links and documents are framed cards with a footer: an icon, the name, one short detail (a price, a file type) and the card's marks. No card shows a pin; the Pinned row hides the footer.
+
+- `tile-note`: first line as a 17 px heading (two lines max), the rest 13 px fading out; a short note with no heading (≤80 characters) is 17 px; a clipped note names its site; empty reads "Empty note".
+- `tile-quote`: one size (17 px, four lines max) after a red opening quote mark; a sourced quote names its site.
+- `tile-link`: the preview image in its own shape (wider than 1.4:1 centered, taller keeps its top); no image: a gray cover with the favicon (or a globe) and address. Footer: favicon, name (the address until titled), price ("$79.00"). Notes and description only in the card view.
+- `tile-document`: first-page thumbnail on gray, or a file icon and type; footer: icon, file name, type ("PDF").
+- `tile-media`: a faint edge on images and videos; a video's play pill with its length ("0:29") only while hovered and playing.
+- `tile-palette`: the palette's colors; a swatch widens and shows its hex on hover.
+- `tile-audio`: play button, waveform, length ("0:17"), no name.
+- `tile-marks`: favorite heart and done check ("Marked as read"…) in round chips at the end of a link's or document's footer, else bottom right; hover never moves them.
+- `tile-states`: hover actions ("Open link", "Favorite", "More actions") top right, "Select" top left, selection and focus rings around the whole card, the processing bar, faded Trash cards; the skeleton uses the same columns.
+- `tile-scroll-stable`: the next 30 cards load at the grid's end with no card jumping; an unplaced card stays hidden for that frame.
+
+**Reach it:**
+
+- Everything, any folder, Favorites, a search, or "Revisit" in the View menu (same tile, unframed). Dark mode follows Settings → Appearance or the system. No density choice.
 
 **Proved by** `bunx e2e run src/web/card-tiles.e2e.ts src/web/grid-layout-stability.e2e.ts` from `packages/tests` (Seeded types, Scroll without shifts).
 
@@ -215,7 +211,28 @@ Cleanup: remove the marker chip from "Start here" and Save, undo any open run, d
 - **Pinned.** `PATCH /v1/cards/<id>/pin` `{"isPinned":true}`: in "Pinned", no footer or pin mark.
 - **States.** Hover, "Select", focus + ArrowRight, and video hover; screenshot with 18 px around the card (Select sits outside).
 
-### Card actions
+**Gotchas:**
+
+- Link images load lazily and cards arrive in batches; scroll and wait before a screenshot.
+- Link previews need the stack's Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`); without them links show their address as title.
+
+## Card actions
+
+User docs: [Features → Grid](../../../../apps/docs/content/docs/features.mdx#grid), [Archive](../../../../apps/docs/content/docs/features.mdx#archive), [Trash](../../../../apps/docs/content/docs/features.mdx#trash).
+
+Each id's expected results are in the step named after it.
+
+- `card-open`, `card-code-preview` (**Source file preview**), `card-details-always` (**Details stay**), `card-photo-details`, `card-saved-again`, `card-dialog-size`, `card-dialog-media-loading` (**Media placeholder**), `card-audio-length`, `card-dialog-media-resume` (**Video resume**), `grid-video-release` (**Hover video release**), `card-touch`, `card-keyboard-focus`, `card-archive`, `card-trash`, `card-restore`, `card-delete-forever`, `empty-trash`, `edit-link`, `menu-release` (**Right-click release**), `dialog-escape` (**Escape over a tooltip**), `card-favorite` (**Favorite**), `card-bulk` and `trash-bulk` (**Bulk**, **Select all**, **Trash in bulk**), `card-menu-keys` (**Keys in the menu**; keys from `lib/cardActions.ts`, run via `runMenuItemShortcut` in `lib/menuShortcuts.ts`).
+- `card-dialog-layout`: no header; arrows and "Close" outside the card (**Open**, **Sidebar for a link**, **Rapid next**, **Right then left**, **Phone note**, **Done caption**). "More actions" holds only "Download" (a link with a file), "Save PDF", "More like this", "Refresh details", "Pin to top"/"Unpin" ([pinning](./library.md#pinned-cards)), "Archive", "Move to Trash". Media are named by text, description or file name, never "Image". Phones: bottom bar "Card actions" with arrows, "Favorite", "More actions" (favorite, done, "Add to folder…", copy) and the main action.
+- `card-notes` (**Notes**, **Leave right after typing**, **Empty note**); `card-tags` (**Tags**, **Quick tag edits**; Teak's tags follow the card's own in the same row, dashed, with "Keep tag …" / "Remove Teak tag …" and no label above them).
+- `card-folders` (**Folders section**, **Add to folder and back**, **Remove from this folder**): "Create folder “<name>”" only for a new name; at 500: "You can have up to 500 folders".
+- `card-copy` (**Copy text**, **Copy image**): `cardCopyKind` in `lib/cardCopy.ts`: image → picture (SVG → link), link → link, note/quote → text, Trash → nothing; ⌘C on a Mac, Ctrl+C elsewhere, `c` in the dialog. The dialog's "Copy text" ("Copied text"), "Copy link" ("Copied link") and bulk "Copy links" ("Copied 1 link") don't retry: "Failed to copy to clipboard" / "Couldn't copy the links".
+- `link-image`: "Replace image" ("Replace") in the "Image" row; "Reset to original image" ("Reset"). Over `/v1`: `POST /v1/cards/<id>/thumbnail/upload`, `PUT` or `DELETE /v1/cards/<id>/thumbnail` (answering `thumbnailChange`), and the toast's Undo `POST /v1/cards/<id>/thumbnail/undo`. "Save PDF" is `POST /v1/cards/<id>/save-pdf`.
+
+**Reach it:**
+
+- `tap` a card ("Text: …", "Link: …", "Quote: …", "Palette: …", "Image: …"), Enter, or `/?card=<id>`; hover buttons or `right_click`; `/archive`, `/trash`.
+- Card keys `f`, `e`, `t`, `x`, Delete; dialog keys `o` (⌘↵), `c`, `d`, `n`, `t`.
 
 **Proved by** `bunx e2e run src/web/data-layer.e2e.ts src/web/done-states.e2e.ts src/web/file-code-preview.e2e.ts src/web/trash-delete-forever.e2e.ts src/journey/09-web-product-surfaces.e2e.ts src/journey/17-empty-trash.e2e.ts` from `packages/tests` (Source file preview, Favorite, Restore, Delete forever, Empty Trash, Bulk, Done caption).
 
@@ -258,42 +275,7 @@ Preconditions: signed in, a marked text card ([capture](./capture.md#capture), [
 - **Hover video release.** `/?type=video`, strip sprites: `injectFaults(page, { rewriteQuery: (name, value) => name === "GET /v1/cards/library" && value?.items ? { ...value, items: value.items.map((c) => c.type === "video" ? { ...c, updatedAt: c.updatedAt + 1, videoScrub: null } : c) } : undefined })`. Hover: one `video`; ~2 s after leaving `document.querySelectorAll("[data-card-id] video")` is empty.
 - **Phone note.** 390 px: "Tags" right under a one-line note.
 
-## Gotchas
-
-### Find
-
-- Enter acts on color, style, time and command words; keep them out of markers.
-- Nonsense words can still match a bare URL or one-line note by meaning; use `tag:zzzz-no-match-<run-id>` for an empty search. Empty word searches wait up to 6 s for meaning matches.
-- API-made cards reach search after a delay; processing can rename them, so match by marker.
-- Home stays mounted behind folders, so text can appear twice in the DOM; trust `observe`.
-- "secret"/"hidden" cards show only when the search names the tag.
-- Phones show one chip plus "+N".
-
-### Search operators
-
-- `-design` also drops "designer".
-- In a shell, quote searches with `-` and pass a leading one after `--` (`teak search -- -tag:old`).
-- Pills reorder: `-figma design` becomes `design -figma`.
-
-### Pinned cards
-
-- Grid arrow keys don't reach row cards; Tab does.
-- Right after pinning, the grid can drop a card a moment before the row shows it.
-- A card hidden by `secret` or `hidden` counts toward 12 but isn't shown.
-
-### Folder rules
-
-- Only changing tags or search runs rules; adding only a tag runs just the tags.
-- The count checks your 500 newest cards ("N of your newest cards match" past that).
-- Undo lasts 24 hours and only takes back what's still true.
-- Real Workers AI picks its own tags, so auto-file results vary.
-
-### Card tiles in the grid
-
-- Link images load lazily and cards arrive in batches; scroll and wait before a screenshot.
-- Link previews need the stack's Containers (x86-64 Docker or `TEAK_DEV_CONTAINERS=1`); without them links show their address as title.
-
-### Card actions
+**Gotchas:**
 
 - Scope "More actions" (every card, the dialog and the bulk bar have one) and pinned-bar duplicates.
 - Hover buttons are untabbable until hovered; right-click instead.

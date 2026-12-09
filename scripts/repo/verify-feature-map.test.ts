@@ -13,12 +13,26 @@ const ROOT = join(import.meta.dir, "../..");
 const SKILL = join(ROOT, ".agents/skills/verify-teak");
 const FEATURES = join(SKILL, "features");
 
-const FEATURE_SECTIONS = [
-  /^Sub-features$/,
-  /^How to get to it \(user POV\)$/,
-  /^Driving it with .+$/,
-  /^Gotchas$/,
-];
+// The GitHub-style anchor Blume and GitHub give a heading; repeats get -1, -2.
+const slug = (heading: string): string =>
+  heading
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s/g, "-");
+
+const anchors = (markdown: string): Set<string> => {
+  const seen = new Map<string, number>();
+  const result = new Set<string>();
+  const body = markdown.replace(/^```[\s\S]*?^```/gm, "");
+  for (const match of body.matchAll(/^#{1,6} (.+)$/gm)) {
+    const base = slug(match[1] ?? "");
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    result.add(count === 0 ? base : `${base}-${count}`);
+  }
+  return result;
+};
 
 const featureFiles = (): string[] =>
   readdirSync(FEATURES)
@@ -79,9 +93,14 @@ const repoPaths = (markdown: string): string[] =>
         )
     );
 
+const anchoredLinks = (markdown: string): [string, string][] =>
+  [...markdown.matchAll(/\]\(([^)#\s]*)#([^)\s]+)\)/g)]
+    .filter((match) => !/^[a-z]+:/.test(match[1] ?? ""))
+    .map((match) => [decodeURI(match[1] ?? ""), match[2] ?? ""]);
+
 const relativeLinks = (markdown: string): string[] =>
   [...markdown.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)]
-    .map((match) => match[1] ?? "")
+    .map((match) => decodeURI(match[1] ?? ""))
     .filter((target) => !/^[a-z]+:/.test(target));
 
 describe("verify-teak feature map", () => {
@@ -125,24 +144,60 @@ describe("verify-teak feature map", () => {
   });
 
   test.each(featureFiles())(
-    "%s has a title, a summary and the four sections in order",
+    "%s has a title, a summary, and feature IDs in every feature",
     (file) => {
       const text = readFileSync(join(FEATURES, file), "utf-8");
       expect(text, `${file} must start with an H1`).toMatch(/^# \S/);
-      const intro = text.slice(text.indexOf("\n"), text.indexOf("\n## "));
+      const firstH2 = text.indexOf("\n## ");
+      const intro = text.slice(
+        text.indexOf("\n"),
+        firstH2 === -1 ? text.indexOf("\n- `") : firstH2
+      );
       expect(
         intro.trim(),
-        `${file} needs a summary paragraph before its first section`
+        `${file} needs a summary paragraph before its first feature`
       ).not.toBe("");
-      const headings = [...text.matchAll(/^## (.+)$/gm)].map(
-        (match) => match[1] ?? ""
-      );
-      expect(headings).toHaveLength(FEATURE_SECTIONS.length);
-      headings.forEach((heading, i) => {
-        expect(heading).toMatch(FEATURE_SECTIONS[i] as RegExp);
-      });
+      const features =
+        firstH2 === -1 ? [text] : text.slice(firstH2).split(/^## /m).slice(1);
+      for (const feature of features) {
+        const name = feature.split("\n")[0];
+        expect(feature, `${file} › ${name} needs feature ID bullets`).toMatch(
+          /^- `[a-z0-9-]+`/m
+        );
+        expect(
+          feature,
+          `${file} › ${name} uses the old per-section layout`
+        ).not.toMatch(/^### /m);
+      }
     }
   );
+
+  test("anchored links from the skill and its features name a real heading", () => {
+    for (const file of recipeFiles()) {
+      const text = readFileSync(file, "utf-8");
+      for (const [target, anchor] of anchoredLinks(text)) {
+        const page = target ? join(dirname(file), target) : file;
+        if (!existsSync(page)) {
+          continue;
+        }
+        expect(
+          anchors(readFileSync(page, "utf-8")).has(anchor),
+          `${file} links to ${target}#${anchor}, which has no such heading`
+        ).toBe(true);
+      }
+    }
+  });
+
+  test("features point at the public docs instead of describing them again", () => {
+    const docsLinks = featureFiles().flatMap((file) =>
+      relativeLinks(readFileSync(join(FEATURES, file), "utf-8")).filter(
+        (target) => target.includes("apps/docs/content/docs/")
+      )
+    );
+    expect(docsLinks).toContain(
+      "../../../../apps/docs/content/docs/features.mdx"
+    );
+  });
 
   test("links from the skill and its features resolve", () => {
     const files = [
@@ -191,6 +246,22 @@ describe("verify-teak feature map", () => {
   });
 
   test("the recipe checks catch what they look for", () => {
+    expect([
+      ...anchors(
+        "# API, CLI and MCP\n## Apple app (iPhone, iPad, Mac)\n## Tags\n## Tags"
+      ),
+    ]).toEqual([
+      "api-cli-and-mcp",
+      "apple-app-iphone-ipad-mac",
+      "tags",
+      "tags-1",
+    ]);
+    expect(
+      anchoredLinks("[a](./x.md#y), [b](#z), [c](https://e.com/#q)")
+    ).toEqual([
+      ["./x.md", "y"],
+      ["", "z"],
+    ]);
     expect(hardCodedPorts("open `http://localhost:4100/x`")).toEqual([
       "localhost:4100",
     ]);

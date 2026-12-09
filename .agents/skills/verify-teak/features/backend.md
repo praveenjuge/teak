@@ -1,10 +1,10 @@
 # Backend and background work
 
-The Core Worker behind every surface: health, sessions, card processing, crons and backups, Save by email, and self-hosting it. Features: [Backend](#backend), [Card processing](#card-processing), [Save by email](#save-by-email), [Self-hosting](#self-hosting).
+The Core Worker behind every surface: health, sessions, card processing, crons and backups, Save by email, and self-hosting it.
 
-## Sub-features
+## Backend
 
-### Backend
+User docs: [Architecture](../../../../apps/docs/content/docs/%28open-source%29/architecture.mdx).
 
 The Core Worker's backend (`apps/core-worker/src/backend`) serves every account, on Teak and on the local stack: D1 `teak-global`, per-user UserVault Durable Objects, and the Core Worker's ops over its `CORE` self-binding. It answers at `/api` on the API host (`teakvault.com/api` in production).
 
@@ -25,67 +25,10 @@ The Core Worker's backend (`apps/core-worker/src/backend`) serves every account,
 - `backend-polar`: Polar webhooks at `POST /polar/events`; forged 403, no `POLAR_WEBHOOK_SECRET` 404.
 - `backend-deployed`: the same healthz at `https://teakvault.com/api`.
 
-### Card processing
-
-After a save, Teak settles the card's type in the background, adds AI tags and a summary, and for links, files and media fetches previews, thumbnails, palettes and transcripts; each stage ends completed or failed in the card's processing status. A card edited mid-run is processed again; the older run never overwrites the newer.
-
-- `processing-stages` (**Save**, **Second view**): classify, categorize, metadata, renderables go pending → completed.
-- `processing-on-screen` (**On screen**): while a card shows a stage pending or in progress, the web app reads it again every few seconds, and stops once it settles.
-- `ai-language` (**Language**): tags and summary in the content's main language (English when none), stored as `cards.aiLanguage`.
-- `ai-unreachable-link` (**Unreachable link**): no AI summary or tags unless a site summary, article or transcript gave text; an unpreviewed link is still described from its URL.
-- `processing-run` (**Run**): one Workflow instance per revision, `card-<cardId>-<rev>`.
-- `link-fetch-gave-up`: after "fetch link metadata" uses its 5 tries (renderer down, 5xx, 429, timeout), "save failed link preview" stores a failed preview, "categorize" and "generate metadata" still run, the run ends `complete`; a refresh keeps the stored preview ("keep link preview after refresh").
-- `processing-files` (**Files**, **Deleted files**): objects under the account's key prefix; a preview image refused with 429 or 5xx retries in "store link preview image" for ~7½ minutes (into `linkPreview.imageStorageKey`), a 404 or non-image doesn't.
-- `link-low-detail-screenshot` (**Low-detail screenshots**): under 32 KB for 1280×720 (`linkPreview.screenshotBytes`, `isLowDetailScreenshot` in `apps/core-worker/src/backend/reads/v1/screenshotDetail.ts`) the tile uses the text layout or the page's image, and the side panel leaves it out (`shownScreenshotUrl` in `apps/web/src/components/cards/linkCardImage.ts`); no size: kept. Screenshots keep the page's own body margin and padding (`SCREENSHOT_CLEANUP_CSS`), so `https://example.com/` renders centered.
-- `processing-logs` (**Logs**, **Traces on the dev deployment**), `processing-crons` (**Crons**).
-
-### Save by email
-
-A user turns on Save by email in Settings and sends or forwards anything to `save@in.teakvault.com` from their sign-in email. A short one-link email becomes a link card; anything else becomes a note headed with the subject; attachments become their own cards. All are tagged `email`. Refused mail is rejected at delivery; mail past 60 an hour or at the free 200-card limit is dropped without a reply.
-
-- `email-settings`: switch, address, sender, last email.
-- `email-note`: a clean note from a newsletter.
-- `email-link`: a one-link email as a link card.
-- `email-attachments`: each attachment a card.
-- `email-refused`: refusals and once-only redelivery.
-
-### Self-hosting
-
-A self-hoster deploys their own Core Worker, backend included, from `apps/core-worker/self-host/wrangler.jsonc` with `bun run deploy:self-host`, taking values from the ignored `self-host/.env`. The first deploy creates the R2 bucket and KV namespaces; later deploys keep them. Nothing reports to Teak's PostHog.
-
-- `self-host-plan` checks `self-host/.env` and turns it into `--var`, `--domain` and `--route` flags.
-- `self-host-secrets` uploads `self-host/.env.secrets` only with `--with-secrets`.
-- `self-host-copy` deploys the ignored `self-host/wrangler.deploy.jsonc`, leaving the committed config untouched.
-- `self-host-boot` serves `/__health` and a signed `capabilities` answer.
-- `self-host-ai-gateway` routes Workers AI through `default`, or `AI_GATEWAY_ID`, with logging off.
-- `self-host-billing-off`: `BILLING_DISABLED=true` (Core Worker vars) gives everyone Pro and hides Plan.
-- `self-host-telemetry`: silent without the self-hoster's own PostHog token and `TEAK_ANALYTICS_ENABLED=true`.
-
-## How to get to it (user POV)
-
-### Backend
+**Reach it:**
 
 - Local: `urls.apiOrigin`, which is `http://localhost:<coreWorker port>/api` (`bun run --cwd packages/tests e2e:stack` for the E2E stack).
 - Deployed: `https://teakvault.com/api`, the Core Worker Workers Builds deploys on pushes to `main`.
-
-### Card processing
-
-- Save a card anywhere; tags and summary appear within seconds.
-- The run is internal: Local Explorer at `http://127.0.0.1:<coreWorker>/cdn-cgi/local/explorer`, its REST API at `/cdn-cgi/local/explorer/api` (root is the OpenAPI document).
-
-### Save by email
-
-- Settings → Integrations (`/settings/integrations`) → "Save by email"; search `#email`.
-
-### Self-hosting
-
-- `/docs/self-hosting#core-worker`: in `apps/core-worker`, copy `self-host/example.env` to `self-host/.env`, then `bun run deploy:self-host -- --with-secrets` (first) or `bun run deploy:self-host`.
-- `/docs/self-hosting#billing-optional`: `BILLING_DISABLED=true` on the Core Worker.
-- `/docs/self-hosting#telemetry-optional`: `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN`, `TEAK_ANALYTICS_ENABLED`.
-
-## Driving it with e2e MCP, the e2e runner, curl and the CLI
-
-### Backend
 
 **Proved by** `bunx e2e run src/journey/18-teak-api.e2e.ts src/journey/19-api-edge.e2e.ts` from `packages/tests` (Health, Session, Edge limits).
 
@@ -112,7 +55,32 @@ Steps:
 - **Backups.** `ADMIN="Authorization: Bearer teak-local-admin-token-0001"`, `U=<teakUserId>` (from `/v1/me`). `curl -sS -X POST "$API/internal/accounts/$U/backups" -H "$ADMIN"`: 201 with `key` and `rows`. Change a card's title via `/v1/cards/<id>`, then `curl -sS -X POST "$API/internal/accounts/$U/backups/restore" -H "$ADMIN" -H 'Content-Type: application/json' -d "{\"key\":\"<key>\"}"`: 200 (`embeddings.reembed` equal to the embedded cards) and the old title is back. `"key":"vaults/teak_other/x.ndjson.gz"` answers 409 `REFUSED`; `curl -sS "$API/internal/accounts/$U/bookmark?at=2020-01-01T00:00:00Z" -H "$ADMIN"` 400. `GET …/backups` lists it. Local PITR answers an all-zero bookmark.
 - **Crons.** `curl -sS -X POST "http://localhost:<coreWorker port>/cdn-cgi/local/explorer/api/local/scheduled?worker=teak-core-local" -H 'content-type: application/json' -d '{"cron":"*/15 * * * *"}'`; at a quarter-hour with tasks, `sqlite3 "file:<the local D1 file>?immutable=1" "SELECT * FROM sweep_runs ORDER BY started_at DESC LIMIT 1"` shows `done` equal to `enqueued`.
 
-### Card processing
+**Gotchas:**
+
+- The dev stack keeps D1 and vaults in `.agents/.state/core-worker/dev`; the E2E stack starts empty.
+- `core` calls the Worker's own `/__health` over the `CORE` self-binding; a `core` 503 is in `.agents/.state/stack.log`.
+- Tokens from another WorkOS environment answer 401.
+- `/internal` takes the local admin token only on local stacks; deployed it answers 404 outside an owner's restore.
+- A local restore's re-embeds fail without a Workers AI login; the restore still completes.
+
+## Card processing
+
+User docs: [Architecture → How a saved card moves](../../../../apps/docs/content/docs/%28open-source%29/architecture.mdx#how-a-saved-card-moves), [Features → AI enrichment](../../../../apps/docs/content/docs/features.mdx#ai-enrichment).
+
+- `processing-stages` (**Save**, **Second view**): classify, categorize, metadata, renderables go pending → completed.
+- `processing-on-screen` (**On screen**): while a card shows a stage pending or in progress, the web app reads it again every few seconds, and stops once it settles.
+- `ai-language` (**Language**): tags and summary in the content's main language (English when none), stored as `cards.aiLanguage`.
+- `ai-unreachable-link` (**Unreachable link**): no AI summary or tags unless a site summary, article or transcript gave text; an unpreviewed link is still described from its URL.
+- `processing-run` (**Run**): one Workflow instance per revision, `card-<cardId>-<rev>`.
+- `link-fetch-gave-up`: after "fetch link metadata" uses its 5 tries (renderer down, 5xx, 429, timeout), "save failed link preview" stores a failed preview, "categorize" and "generate metadata" still run, the run ends `complete`; a refresh keeps the stored preview ("keep link preview after refresh").
+- `processing-files` (**Files**, **Deleted files**): objects under the account's key prefix; a preview image refused with 429 or 5xx retries in "store link preview image" for ~7½ minutes (into `linkPreview.imageStorageKey`), a 404 or non-image doesn't.
+- `link-low-detail-screenshot` (**Low-detail screenshots**): under 32 KB for 1280×720 (`linkPreview.screenshotBytes`, `isLowDetailScreenshot` in `apps/core-worker/src/backend/reads/v1/screenshotDetail.ts`) the tile uses the text layout or the page's image, and the side panel leaves it out (`shownScreenshotUrl` in `apps/web/src/components/cards/linkCardImage.ts`); no size: kept. Screenshots keep the page's own body margin and padding (`SCREENSHOT_CLEANUP_CSS`), so `https://example.com/` renders centered.
+- `processing-logs` (**Logs**, **Traces on the dev deployment**), `processing-crons` (**Crons**).
+
+**Reach it:**
+
+- Save a card anywhere; tags and summary appear within seconds.
+- The run is internal: Local Explorer at `http://127.0.0.1:<coreWorker>/cdn-cgi/local/explorer`, its REST API at `/cdn-cgi/local/explorer/api` (root is the OpenAPI document).
 
 **Proved by** `bunx e2e run src/journey/15-background-work.e2e.ts` from `packages/tests` (Save, Run, Second view).
 
@@ -130,7 +98,32 @@ Preconditions: a local stack (dev, or E2E via `bun run dev --stop` then `bun run
 - **Regression proof.** `bun test apps/core-worker/src/workflows/cardProcessing/engine.test.ts`.
 - **Low-detail screenshots.** `https://blank.org/?teak-verify=<run-id>` and `http://info.cern.ch/?teak-verify=<run-id>` (~6 KB, ~28 KB): text layout and no screenshot in the side panel; seeded links (50–360 KB) keep screenshots. Sizes from `searchCardsPaginated` (`injectFaults(page, { observe })`, `metadata.linkPreview.screenshotBytes`).
 
-### Save by email
+**Gotchas:**
+
+- `ai-language` needs real Workers AI (`bunx wrangler login`); save ja, es, de, ko, zh and fr notes by hand (90% is the bar), plus a Japanese-signage photo, a textless photo, a German PDF and a Spanish voice note.
+- Old links keep URL-written summaries; prove `ai-unreachable-link` on a new link.
+- Empty text or quote cards skip the AI.
+- Fake AI (`apps/core-worker/e2e/fakeAi.ts`): tags are the first words, summaries start "Saved note about"; text cards log `malformed_clef_response` (`decide-card-type`).
+- At capacity Workers AI answers `AI_CAPACITY` (429) and the step retries, unreported to PostHog: `bun test apps/core-worker/src/opContract.test.ts`.
+- Another form of a link's own URL stays a link, even `.pdf` (`packages/shared/utils/bareLink.ts`): try `https://www.example.com/report.pdf?utm_source=x`.
+- The E2E stack lacks Browser Run, Vectorize and Containers; the dev stack has the first two after `bunx wrangler login`, Containers only on x86-64 Docker or `TEAK_DEV_CONTAINERS=1`.
+- "Refresh details" skips `LINK_PAGE_CACHE`: `bun test apps/core-worker/src/workflows/cardProcessing/linkMetadata.test.ts`.
+- An edit starts `card-<cardId>-2`; the old run is `terminated` or ends `{"mode":"skipped","reason":"superseded"}`. `errored` is a real failure (`result.error`).
+- Explorer state is in `.agents/.state/core-worker/<dev|e2e>/state` (E2E wiped on restart). Never `DELETE` or `PATCH …/status` a run used as evidence.
+
+## Save by email
+
+User docs: [Features → Save by email](../../../../apps/docs/content/docs/features.mdx#save-by-email).
+
+- `email-settings`: switch, address, sender, last email.
+- `email-note`: a clean note from a newsletter.
+- `email-link`: a one-link email as a link card.
+- `email-attachments`: each attachment a card.
+- `email-refused`: refusals and once-only redelivery.
+
+**Reach it:**
+
+- Settings → Integrations (`/settings/integrations`) → "Save by email"; search `#email`.
 
 **Proved by** `bunx e2e run src/journey/16-email-in.e2e.ts` from `packages/tests` (Settings, Note, Attachments).
 
@@ -138,7 +131,31 @@ Preconditions: no seed makes the `email-in` and `email-attachments` packs ([READ
 
 - **Link.** `example.com/essays/slow-reading` has the note "Worth a read:".
 
-### Self-hosting
+**Gotchas:**
+
+- Only the sign-in email is accepted (case-insensitive), not aliases or forwarders.
+- Over the limits, mail is dropped silently.
+- Email Routing takes up to 25 MiB, about 18 MB of attachments.
+- The address comes from `inboundEmailDomain` in `packages/shared/inboundEmail.ts` (`in.teakvault.com` when unset).
+- An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/shared/fileFormats.ts`); `bun test apps/core-worker/src/email/attachments.test.ts`.
+
+## Self-hosting
+
+User docs: [Self-hosting](../../../../apps/docs/content/docs/%28open-source%29/self-hosting.mdx).
+
+- `self-host-plan` checks `self-host/.env` and turns it into `--var`, `--domain` and `--route` flags.
+- `self-host-secrets` uploads `self-host/.env.secrets` only with `--with-secrets`.
+- `self-host-copy` deploys the ignored `self-host/wrangler.deploy.jsonc`, leaving the committed config untouched.
+- `self-host-boot` serves `/__health` and a signed `capabilities` answer.
+- `self-host-ai-gateway` routes Workers AI through `default`, or `AI_GATEWAY_ID`, with logging off.
+- `self-host-billing-off`: `BILLING_DISABLED=true` (Core Worker vars) gives everyone Pro and hides Plan.
+- `self-host-telemetry`: silent without the self-hoster's own PostHog token and `TEAK_ANALYTICS_ENABLED=true`.
+
+**Reach it:**
+
+- `/docs/self-hosting#core-worker`: in `apps/core-worker`, copy `self-host/example.env` to `self-host/.env`, then `bun run deploy:self-host -- --with-secrets` (first) or `bun run deploy:self-host`.
+- `/docs/self-hosting#billing-optional`: `BILLING_DISABLED=true` on the Core Worker.
+- `/docs/self-hosting#telemetry-optional`: `VITE_PUBLIC_POSTHOG_PROJECT_TOKEN`, `TEAK_ANALYTICS_ENABLED`.
 
 *Driving it with Bash and Wrangler.*
 
@@ -158,38 +175,7 @@ Steps:
 - **(account) First deploy.** After creating the guide's queues and Vectorize index, `bun run deploy:self-host -- --with-secrets` provisions the bucket and KV; a second deploy provisions nothing.
 - **(account) Gateway.** Save a link on a deployment using this Worker: AI Gateway `default` lists requests for its tags and summary, with no prompt or reply body.
 
-## Gotchas
-
-### Backend
-
-- The dev stack keeps D1 and vaults in `.agents/.state/core-worker/dev`; the E2E stack starts empty.
-- `core` calls the Worker's own `/__health` over the `CORE` self-binding; a `core` 503 is in `.agents/.state/stack.log`.
-- Tokens from another WorkOS environment answer 401.
-- `/internal` takes the local admin token only on local stacks; deployed it answers 404 outside an owner's restore.
-- A local restore's re-embeds fail without a Workers AI login; the restore still completes.
-
-### Card processing
-
-- `ai-language` needs real Workers AI (`bunx wrangler login`); save ja, es, de, ko, zh and fr notes by hand (90% is the bar), plus a Japanese-signage photo, a textless photo, a German PDF and a Spanish voice note.
-- Old links keep URL-written summaries; prove `ai-unreachable-link` on a new link.
-- Empty text or quote cards skip the AI.
-- Fake AI (`apps/core-worker/e2e/fakeAi.ts`): tags are the first words, summaries start "Saved note about"; text cards log `malformed_clef_response` (`decide-card-type`).
-- At capacity Workers AI answers `AI_CAPACITY` (429) and the step retries, unreported to PostHog: `bun test apps/core-worker/src/opContract.test.ts`.
-- Another form of a link's own URL stays a link, even `.pdf` (`packages/shared/utils/bareLink.ts`): try `https://www.example.com/report.pdf?utm_source=x`.
-- The E2E stack lacks Browser Run, Vectorize and Containers; the dev stack has the first two after `bunx wrangler login`, Containers only on x86-64 Docker or `TEAK_DEV_CONTAINERS=1`.
-- "Refresh details" skips `LINK_PAGE_CACHE`: `bun test apps/core-worker/src/workflows/cardProcessing/linkMetadata.test.ts`.
-- An edit starts `card-<cardId>-2`; the old run is `terminated` or ends `{"mode":"skipped","reason":"superseded"}`. `errored` is a real failure (`result.error`).
-- Explorer state is in `.agents/.state/core-worker/<dev|e2e>/state` (E2E wiped on restart). Never `DELETE` or `PATCH …/status` a run used as evidence.
-
-### Save by email
-
-- Only the sign-in email is accepted (case-insensitive), not aliases or forwarders.
-- Over the limits, mail is dropped silently.
-- Email Routing takes up to 25 MiB, about 18 MB of attachments.
-- The address comes from `inboundEmailDomain` in `packages/shared/inboundEmail.ts` (`in.teakvault.com` when unset).
-- An unnamed attachment of a known type becomes `attachment-<n>.<extension>` (`packages/shared/fileFormats.ts`); `bun test apps/core-worker/src/email/attachments.test.ts`.
-
-### Self-hosting
+**Gotchas:**
 
 - Without `--with-secrets` the first deploy fails: a Worker that doesn't exist can't take `wrangler secret put`.
 - A gateway other than `default` must exist before the deploy.

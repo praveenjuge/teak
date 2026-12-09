@@ -1,6 +1,6 @@
 # Self-driving playbook
 
-Last reviewed: 2026-12-06
+Last reviewed: 2026-12-09
 
 Daily scheduled run: read PostHog (project 660923), fix what is broken or slow, check yesterday's fixes, and keep the agent guides true. Events: `.agents/guides/analytics.md`.
 
@@ -22,7 +22,7 @@ After the health check, audit the agent guides and open one PR that fixes what d
 1. Run `bun --no-env-file test scripts/repo/agent-guide-paths.test.ts`; a failure names a guide pointing at a missing file.
 2. Pick at most three guides whose `Last reviewed:` is over 60 days old (`grep -r "^Last reviewed:" .agents`), oldest first.
 3. Check every command, file, env var and number against `main`. Delete what's no longer true or repeats a docs page or code comment; fix the rest; move what a self-hoster or contributor needs into the docs (`.agents/README.md`). Set `Last reviewed:` to today.
-4. Every fourth Monday, run `.agents/skills/maintain-verification-skill` against `.agents/skills/verify-teak` and fix the recipes that drifted.
+4. Every fourth Monday, audit the feature map ("Keeping the map honest" in `.agents/skills/verify-teak/SKILL.md`) and fix the recipes that drifted.
 
 ## Useful queries
 

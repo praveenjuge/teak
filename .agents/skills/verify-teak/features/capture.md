@@ -1,12 +1,10 @@
 # Capture and notes
 
-Saving notes, links, quotes, palettes, files and recordings, and editing notes: palette colors, tables and `[[` card links. Features: [Capture](#capture), [Palette colors](#palette-colors), [Tables in notes](#tables-in-notes), [Card links](#card-links).
+Saving notes, links, quotes, palettes, files and recordings, and editing notes: palette colors, tables and `[[` card links.
 
-## Sub-features
+## Capture
 
-### Capture
-
-The composer at the top of Everything saves a note, link, quote or hex color; Teak picks the card type, and background processing fills in link titles, palettes, tags and summaries. The sidebar "New" menu also uploads files and records audio.
+User docs: [Features → Card types](../../../../apps/docs/content/docs/features.mdx#card-types), [Saving](../../../../apps/docs/content/docs/features.mdx#saving).
 
 Each id's expected results are in its step.
 
@@ -16,61 +14,11 @@ Each id's expected results are in its step.
 - `capture-composer-focus`: the focused composer has the `--ring` colour (3 px soft ring), not brand red.
 - `capture-composer-search`: only on Everything with no search or filter; `N` during a search goes to `/` and focuses it.
 
-### Palette colors
-
-A palette card's colors can be added and removed after saving, in the card dialog and through the API, MCP, SDK and CLI. Color search follows at once; the AI summary and tags don't refresh.
-
-- `palette-add`: "Add color" takes `#RGB` or `#RRGGBB`, saved as `#RRGGBB`.
-- `palette-remove`: "Remove #…" or right-click, with Undo; every copy goes.
-- `palette-limits`: 1–12 colors; trashed cards and non-palettes can't change.
-- `palette-search`: an added color finds the card, a removed one doesn't.
-- `palette-api`: `addColors` / `removeColors` on `PATCH /v1/cards/<id>`, MCP `teak_v1_update_card`, SDK `cards.update`, `teak cards update --add-color/--remove-color`; removes apply first.
-
-### Tables in notes
-
-A user types `/table` in a web note to add a table with a header row, fills it with Tab, and edits rows and columns from a ⋯ menu. Tables are stored as GFM Markdown. The Apple and Android apps show tables read-only and tick checklist items from the card view.
-
-- `table-insert`: "Table" in the slash menu adds a 3×3 table after the current block.
-- `table-keys`: Tab moves and adds rows, Enter moves down, Backspace removes an empty table.
-- `table-menu`: ⋯ ("Table options", Alt+F10) adds and deletes rows and columns, up to 20 × 200.
-- `table-paste` joins pasted lines into one cell and puts a pasted table after the table.
-- `table-roundtrip` opens GFM tables unchanged and keeps aligned, ragged, quoted and listed tables literal.
-- `table-tiles` shows tables on tiles as "a · b / c · d".
-- `table-native`: Apple and Android show tables read-only and tick checklists (`apple-note-tables`, `apple-tasks`, `android-note-tables`, `android-tasks`).
-
-### Card links
-
-Typing `[[` in a note links another card, stored as `[[Title|teak:<cardId>]]` and shown as a pill with the target's current title. An open card lists the notes linking to it under "Linked from"; the API, MCP, SDK and CLI return both directions.
-
-- `link-insert` (**Insert**, **Ranking and room for Save**), `link-pills` (**Live title**, **Open**, **Missing**), `linked-from` (**Linked from**), `link-tiles` (**Tiles**, **Copy text**).
-- `links-api` (**API, CLI, MCP**): `links` and `backlinks` on `GET /v1/cards/:id`, `teak_v1_get_card_links`, the SDK's `cards.links`, `teak links <id>`; not in the changes feed.
-
-## How to get to it (user POV)
-
-### Capture
+**Reach it:**
 
 - Textbox "Markdown content" at the top of `/`; `N` focuses it (elsewhere `/?compose=1`), `U` uploads, `R` records.
 - Sidebar "New" ("+" when collapsed); phones: the header's "+" "New" (not on Trash).
 - Ctrl+K: "New note", "Upload files".
-
-### Palette colors
-
-- Open a palette card; "Add color" sits under the swatches. Apple and Android: [Apple app](./native-apps.md#apple-app-iphone-ipad-mac), [Android app](./native-apps.md#android-app).
-
-### Tables in notes
-
-- A text card, the composer, or Focus (⌘E) → `/table`.
-- Apple and Android: open a note under `#scenario-note-tables` or `#scenario-checklists`.
-
-### Card links
-
-- A note, the composer, or Focus (native: Edit) → `[[` → "Link a card" ([apple](./native-apps.md#apple-app-iphone-ipad-mac) `apple-card-link-picker`, [android](./native-apps.md#android-app) `android-card-link-picker`).
-- Any open card → "Linked from".
-- `teak links <card-id>`, `GET /v1/cards/<card-id>`, `teak_v1_get_card_links`.
-
-## Driving it with e2e MCP, the e2e runner, curl and the CLI
-
-### Capture
 
 **Proved by** `bunx e2e run src/web/markdown-editor-blocks.e2e.ts src/web/focus-mode.e2e.ts src/web/paste-links.e2e.ts src/web/upload-files.e2e.ts` from `packages/tests` (Text, Link, Focus editor).
 
@@ -92,7 +40,34 @@ Preconditions: signed in on `/` ([sign-in](./account.md#sign-in-and-sign-out)), 
 - **Paste an image.** A `paste` `ClipboardEvent` with a `File`: "Uploading…", "File uploaded", an "Image:" card, composer empty; outside any field too.
 - **Record audio.** Chromium with `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`: "Stop and Save" → "Audio recording saved", an "Audio:" card. "Discard" or Escape: nothing saved. A click outside keeps it open.
 
-### Palette colors
+**Gotchas:**
+
+- "Save" and "Focus" appear only with content; scope "Save" to the composer. Typing before it's ready can be lost.
+- A leading `# `, `- `, `> ` or `/` always saves as text.
+- Text with a URL becomes a link card that keeps its text; trailing punctuation isn't part of the link, brackets the URL opens (`…/wiki/Teak_(wood)`) are.
+- A draft splits into links only when every non-empty line is one http(s) URL (plain, self-titled, or `<…>`), at least two.
+- Paste jobs save 10 links, then ~30 a minute (100 take 3–4 minutes), one per account on the server; closing the tab drops only the toast.
+- Processing shows only an aria-hidden bar; watch the card's name. The summary is in the dialog's "Summary". An emptied note shows "Empty note".
+- Free plan: 200 cards ("Free card limit reached", "Upgrade" → `/settings/plan`); bursts: "Too many cards created. Please wait a moment." Delete what each run creates.
+- Files share one queue (`card_create_submitted` {via: `file_upload`} per file); after a limit hit the rest aren't sent.
+- Test video with WebM (VP9).
+- Image tiles and the image dialog load resized copies from `files.<host>/__images/…`, which answer 200 to `If-None-Match`; only `…/stored/file/…` links answer Range and 304.
+- Drops on the composer are refused ("Paste text or Markdown into this note."), as are files pasted into a card's note ("Paste plain text or Markdown.").
+- A silent upload retries after a minute, twice, then "The upload stopped responding. Check your connection and try again." (hold the first `PUT` with `page.route`: "File uploaded" after ~62 s).
+
+## Palette colors
+
+User docs: [Features → Card types](../../../../apps/docs/content/docs/features.mdx#card-types).
+
+- `palette-add`: "Add color" takes `#RGB` or `#RRGGBB`, saved as `#RRGGBB`.
+- `palette-remove`: "Remove #…" or right-click, with Undo; every copy goes.
+- `palette-limits`: 1–12 colors; trashed cards and non-palettes can't change.
+- `palette-search`: an added color finds the card, a removed one doesn't.
+- `palette-api`: `addColors` / `removeColors` on `PATCH /v1/cards/<id>`, MCP `teak_v1_update_card`, SDK `cards.update`, `teak cards update --add-color/--remove-color`; removes apply first.
+
+**Reach it:**
+
+- Open a palette card; "Add color" sits under the swatches. Apple and Android: [Apple app](./native-apps.md#apple-app-iphone-ipad-mac), [Android app](./native-apps.md#android-app).
 
 **Proved by** `bunx e2e run src/web/palette-colors.e2e.ts` from `packages/tests` (Add, Remove and Undo, Limits).
 
@@ -104,7 +79,28 @@ Preconditions: signed in on `/` ([sign-in](./account.md#sign-in-and-sign-out)), 
 - **MCP.** `teak_v1_update_card` lists `addColors`/`removeColors`; a `removeColors` call answers "Card updated" with the new `colors`.
 - **Cleanup.** Delete the palette forever; revoke the key.
 
-### Tables in notes
+**Gotchas:**
+
+- Plain text `#2A9D8F` (from `?q=`) searches the card's text, not its colors.
+- The toast waits for the server; slow drivers can miss its 10 s.
+- Escape outside the popover closes the dialog.
+
+## Tables in notes
+
+User docs: [Features → Tables in notes](../../../../apps/docs/content/docs/features.mdx#tables-in-notes).
+
+- `table-insert`: "Table" in the slash menu adds a 3×3 table after the current block.
+- `table-keys`: Tab moves and adds rows, Enter moves down, Backspace removes an empty table.
+- `table-menu`: ⋯ ("Table options", Alt+F10) adds and deletes rows and columns, up to 20 × 200.
+- `table-paste` joins pasted lines into one cell and puts a pasted table after the table.
+- `table-roundtrip` opens GFM tables unchanged and keeps aligned, ragged, quoted and listed tables literal.
+- `table-tiles` shows tables on tiles as "a · b / c · d".
+- `table-native`: Apple and Android show tables read-only and tick checklists (`apple-note-tables`, `apple-tasks`, `android-note-tables`, `android-tasks`).
+
+**Reach it:**
+
+- A text card, the composer, or Focus (⌘E) → `/table`.
+- Apple and Android: open a note under `#scenario-note-tables` or `#scenario-checklists`.
 
 **Proved by** `bunx e2e run src/web/note-tables.e2e.ts` from `packages/tests` (Insert and fill, Menu, Save and reopen).
 
@@ -120,7 +116,24 @@ Steps:
 - **Native apps.** As in [apple](./native-apps.md#apple-app-iphone-ipad-mac) or [android](./native-apps.md#android-app), with `note-tables` and `checklists` seeded. In "Packing list" tap "Pack item 001": it ticks and drops below open items; `GET $SITE/v1/cards/<id>` shows `- [x] Pack item 001` last with other lines unchanged; the web ticks live. Offline, a tapped box flips back with "Couldn't update the checklist. Try again." Untick afterwards.
 - **Clean up.** `DELETE $SITE/v1/cards/<id>` then `?permanent=true`; the pack's by tag (`GET $SITE/v1/cards?tag=scenario-note-tables`), never by keyword.
 
-### Card links
+**Gotchas:**
+
+- The ⋯ menu acts on the cursor's cell: Tab into a new column before deleting it.
+- The `[[` menu doesn't open in a cell.
+- One aligned, ragged or nested table keeps the whole web note literal ("Checklist with a table"); native apps keep only that table literal.
+
+## Card links
+
+User docs: [Features → Link cards](../../../../apps/docs/content/docs/features.mdx#link-cards).
+
+- `link-insert` (**Insert**, **Ranking and room for Save**), `link-pills` (**Live title**, **Open**, **Missing**), `linked-from` (**Linked from**), `link-tiles` (**Tiles**, **Copy text**).
+- `links-api` (**API, CLI, MCP**): `links` and `backlinks` on `GET /v1/cards/:id`, `teak_v1_get_card_links`, the SDK's `cards.links`, `teak links <id>`; not in the changes feed.
+
+**Reach it:**
+
+- A note, the composer, or Focus (native: Edit) → `[[` → "Link a card" ([apple](./native-apps.md#apple-app-iphone-ipad-mac) `apple-card-link-picker`, [android](./native-apps.md#android-app) `android-card-link-picker`).
+- Any open card → "Linked from".
+- `teak links <card-id>`, `GET /v1/cards/<card-id>`, `teak_v1_get_card_links`.
 
 **Proved by** `bunx e2e run src/web/card-links.e2e.ts` from `packages/tests` (Insert, Live title, Open).
 
@@ -135,36 +148,7 @@ Steps:
 - **Copy text.** `c` on a note with a pill: "Copied text"; `navigator.clipboard.readText()` (context granted `clipboard-read`) has the title, no `[[` or `teak:`.
 - **API, CLI, MCP.** With a minted key: `curl -H "Authorization: Bearer $TEAK_API_KEY" "$BASE/v1/cards/<hub-id>"`: 59 `backlinks`, `backlinksTruncated: false` for the 60-link hub; 100 and `true` for the 120-link card; `GET /v1/cards/changes?since=0` items have no `links`. `TEAK_API_URL=$BASE TEAK_API_KEY=$TEAK_API_KEY bun apps/cli/src/index.ts links <hub-id>` prints "Linked from" lines (`--json`: the four fields). MCP `teak_v1_get_card_links` matches.
 
-## Gotchas
-
-### Capture
-
-- "Save" and "Focus" appear only with content; scope "Save" to the composer. Typing before it's ready can be lost.
-- A leading `# `, `- `, `> ` or `/` always saves as text.
-- Text with a URL becomes a link card that keeps its text; trailing punctuation isn't part of the link, brackets the URL opens (`…/wiki/Teak_(wood)`) are.
-- A draft splits into links only when every non-empty line is one http(s) URL (plain, self-titled, or `<…>`), at least two.
-- Paste jobs save 10 links, then ~30 a minute (100 take 3–4 minutes), one per account on the server; closing the tab drops only the toast.
-- Processing shows only an aria-hidden bar; watch the card's name. The summary is in the dialog's "Summary". An emptied note shows "Empty note".
-- Free plan: 200 cards ("Free card limit reached", "Upgrade" → `/settings/plan`); bursts: "Too many cards created. Please wait a moment." Delete what each run creates.
-- Files share one queue (`card_create_submitted` {via: `file_upload`} per file); after a limit hit the rest aren't sent.
-- Test video with WebM (VP9).
-- Image tiles and the image dialog load resized copies from `files.<host>/__images/…`, which answer 200 to `If-None-Match`; only `…/stored/file/…` links answer Range and 304.
-- Drops on the composer are refused ("Paste text or Markdown into this note."), as are files pasted into a card's note ("Paste plain text or Markdown.").
-- A silent upload retries after a minute, twice, then "The upload stopped responding. Check your connection and try again." (hold the first `PUT` with `page.route`: "File uploaded" after ~62 s).
-
-### Palette colors
-
-- Plain text `#2A9D8F` (from `?q=`) searches the card's text, not its colors.
-- The toast waits for the server; slow drivers can miss its 10 s.
-- Escape outside the popover closes the dialog.
-
-### Tables in notes
-
-- The ⋯ menu acts on the cursor's cell: Tab into a new column before deleting it.
-- The `[[` menu doesn't open in a cell.
-- One aligned, ragged or nested table keeps the whole web note literal ("Checklist with a table"); native apps keep only that table literal.
-
-### Card links
+**Gotchas:**
 
 - Another account's card never makes a backlink; it shows "Missing card".
 - Notes tagged `secret` or `hidden` never appear in "Linked from" or `backlinks`.

@@ -2,8 +2,6 @@
 
 teakvault.com's docs, built from `apps/docs/content` with Blume. Every page has a Markdown mirror at its URL plus `.md`, and `llms.txt` and `llms-full.txt` list the site for agents.
 
-## Sub-features
-
 - `docs-sidebar` (**Sidebar**): groups in `meta.ts` order; labels from `sidebar.label` or the title.
 - `docs-images`: a framed 1600 × 1000 image on every page but Legal, Raycast, Mac and iPhone and iPad, and one per main section of Features; a click enlarges it. `scripts/screenshots` (docs target) makes them ([README](../../../../scripts/screenshots/README.md)); `bun test scripts/screenshots` checks each page has one with matching alt text.
 - `docs-related`: two **Related pages** cards (`related` frontmatter). `docs-page` (**Page**). `docs-agent-visibility` (**Agent text**): `<Visibility for="agents">` text only in the `.md` mirror and `llms-full.txt`.
@@ -11,14 +9,12 @@ teakvault.com's docs, built from `apps/docs/content` with Blume. Every page has 
 - `docs-links` (**Links**): `blume validate --strict`, `blume audit`.
 - `docs-blog` (**Blog**): posts are `content/blog/*.mdx` (`type: blog`, `mode: center`), byline from `components/BlogPostHeader.astro` (Blume's `PageHeader` slot); `bun test scripts/screenshots` checks covers.
 
-## How to get to it (user POV)
+**Reach it:**
 
 - Locally: `bun run dev docs` (or `bun run --cwd apps/docs dev`), then `<docsOrigin>/docs` (the `docs` port from `bun run dev --status`).
 - Production: `https://teakvault.com/docs`. Each push to `main`, Workers Builds runs `bun run build` and `bun run deploy` in `apps/docs` to the `teak-site` Worker (`apps/docs/wrangler.jsonc`), which serves the assets and answers `Accept: text/markdown` from `apps/docs/worker.ts`; www redirects to the apex.
 - Markdown: e.g. `/docs/testing.md`.
 - Built site: `bun run --cwd apps/docs build:site`, then `bunx blume preview` in `apps/docs`.
-
-## Driving it with e2e MCP and curl
 
 **Proved by** `bunx e2e run src/docs/crawl.e2e.ts src/docs/pages.e2e.ts src/docs/meta.e2e.ts` from `packages/tests` (Links).
 
@@ -33,7 +29,7 @@ Precondition: the docs dev server answers `200` at `/docs`.
 - **Hosting.** After a deploy: `curl -sI https://teakvault.com/docs/api` 200 with `strict-transport-security`, `x-frame-options: DENY`, `access-control-allow-origin: *` once each; `/docs/api/` 307 to `/docs/api`; `https://www.teakvault.com/pricing` 308 to the apex; `/docs/skills` 301 to `/docs/ai-agents`; `/reference/operations/deletecard` 301 to `/reference/operations/delete-card` (`apps/docs/lib/referenceRedirects.ts`). `bun run build` writes `dist/_headers` (`apps/docs/scripts/security-headers.ts`) and `dist/_redirects`. `curl -s https://teakvault.com/robots.txt` matches `apps/docs/public/robots.txt` (`Disallow` for `/api/v1/`, `/mcp`, `/v1`, `/*public/fonts/`; the daily `e2e:docs` probe checks them).
 - **Markdown negotiation.** Build (dev server stopped), then `bun x wrangler dev --local` in `apps/docs`. `curl -si -H 'Accept: text/markdown' <origin>/docs/testing`: 200, `content-type: text/markdown`, `vary: accept`, site headers; `/no-such-page` 404 with Markdown; `/pricing` 406, but 200 HTML for `Accept: text/markdown, text/html;q=0.9`. Without the header: HTML with `vary: accept`. `bun test lib` covers it.
 
-## Gotchas
+**Gotchas:**
 
 - In a shallow clone, `blume validate --strict` (and the pre-commit hook) fails with `BLUME_SHALLOW_GIT_HISTORY` for a new or moved page; run `git fetch --unshallow origin` once.
 - The build refuses while the dev server runs: stop it, or `blume build --isolated`.

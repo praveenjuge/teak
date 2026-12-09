@@ -1,12 +1,10 @@
 # Import and export
 
-Bringing cards in from other apps or a Teak archive, and exporting every card and file as a ZIP. Features: [Import](#import), [Export](#export).
+Bringing cards in from other apps or a Teak archive, and exporting every card and file as a ZIP.
 
-## Sub-features
+## Import
 
-### Import
-
-Settings → Import & export brings in bookmarks, CSVs, text files of links, named services and Teak archives, in the background, with a summary and a report of failed rows.
+User docs: [Import](../../../../apps/docs/content/docs/%28data%29/import.mdx).
 
 - `import-picker`: the source list.
 - `import-csv`: known columns and aliases; comma, semicolon or tab.
@@ -18,28 +16,9 @@ Settings → Import & export brings in bookmarks, CSVs, text files of links, nam
 - `import-duplicates`: saved or repeated links skipped by URL key.
 - `import-archive-partial`: one bad archive file fails only its card.
 
-### Export
-
-Settings → Import & export → Export makes one ZIP of every card outside Trash with its files, a bookmarks file and a spreadsheet. It runs in the background once a week per account; the archive downloads for 7 days.
-
-- `export-start`: "Start export" becomes "Cancel export"; clicks in the first second are ignored, so a double-click never cancels.
-- `export-progress`: "Preparing your export…", "Snapshotting your cards" with a count, "Building your archive…".
-- `export-ready`: "Your export is ready" with count, size, files left out, "available until <date>", "Download archive", and "Next export available <date>" while the weekly limit holds ("One export per week, available for 7 days after it's ready." after).
-- `export-quota`: with no archive and the week not over, a disabled "Available in <countdown>" and "You've used this week's export."
-
-## How to get to it (user POV)
-
-### Import
+**Reach it:**
 
 - Settings → "Import & export" (`/settings/data`) → region "Import", or the palette's "Import".
-
-### Export
-
-- Settings → "Import & export" (`/settings/data`) → "Export", or the palette's "Export".
-
-## Driving it with e2e MCP, the e2e runner, curl and the CLI
-
-### Import
 
 **Proved by** `bunx e2e run src/web/import-csv.e2e.ts src/web/import-teak-archive.e2e.ts` from `packages/tests` (Import a CSV, Missing url column, Teak archive fixture).
 
@@ -71,7 +50,28 @@ Steps:
 - **Text file of links.** `links.txt`: "3 created, 0 skipped, 1 failed", the third titled "Third | with a pipe"; "not a link line" with "Line 6 isn't a link".
 - **Clean up.** Trash imported cards and folders ("Work / Design", "Reading", "Projects / Teak"), delete the fresh account, and delete the marked images forever.
 
-### Export
+**Gotchas:**
+
+- A new import mode needs the Core Worker deployed: the backend checks the mode and the Workflow parses it.
+- `bun test apps/core-worker/src/importExport` runs the parsers.
+- Rows count like a spreadsheet (header is row 1).
+- Free plan stops at 200 cards and slows after 30: use an account with room.
+- Deleting a file from an archive doesn't test `import-archive-partial` ("Missing ZIP entry" is caught before extraction); use the header change.
+- The cause of an extraction failure is in the Core Worker log as `[workflows/import] file extraction failed` with its `failureClass`, locally in `.agents/.state/stack.log`.
+- Export runs once a week per account: keep the first ZIP.
+
+## Export
+
+User docs: [Export](../../../../apps/docs/content/docs/%28data%29/export.mdx).
+
+- `export-start`: "Start export" becomes "Cancel export"; clicks in the first second are ignored, so a double-click never cancels.
+- `export-progress`: "Preparing your export…", "Snapshotting your cards" with a count, "Building your archive…".
+- `export-ready`: "Your export is ready" with count, size, files left out, "available until <date>", "Download archive", and "Next export available <date>" while the weekly limit holds ("One export per week, available for 7 days after it's ready." after).
+- `export-quota`: with no archive and the week not over, a disabled "Available in <countdown>" and "You've used this week's export."
+
+**Reach it:**
+
+- Settings → "Import & export" (`/settings/data`) → "Export", or the palette's "Export".
 
 **Proved by** `bunx e2e run src/web/export.e2e.ts src/journey/15-background-work.e2e.ts` from `packages/tests` (Ready).
 
@@ -82,19 +82,7 @@ Steps:
 - **Double-click.** Two `tap`s on "Start export" within a second: "Export started. …", "Cancel export", "Preparing your export…" or "Snapshotting your cards"; no "Export canceled.".
 - **Cancel still works.** After two seconds, "Cancel export": "Export canceled."
 
-## Gotchas
-
-### Import
-
-- A new import mode needs the Core Worker deployed: the backend checks the mode and the Workflow parses it.
-- `bun test apps/core-worker/src/importExport` runs the parsers.
-- Rows count like a spreadsheet (header is row 1).
-- Free plan stops at 200 cards and slows after 30: use an account with room.
-- Deleting a file from an archive doesn't test `import-archive-partial` ("Missing ZIP entry" is caught before extraction); use the header change.
-- The cause of an extraction failure is in the Core Worker log as `[workflows/import] file extraction failed` with its `failureClass`, locally in `.agents/.state/stack.log`.
-- Export runs once a week per account: keep the first ZIP.
-
-### Export
+**Gotchas:**
 
 - The week counts from the start, so "Next export available" can precede "available until".
 - A canceled export still uses the week.

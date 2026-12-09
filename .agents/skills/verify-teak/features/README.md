@@ -19,7 +19,15 @@ Read this index, then follow the matching feature file. Launch, doctor, evidence
 
 ## Feature entry contract
 
-Each file is one area: an H1, one paragraph, then exactly four H2s in order: `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, `Gotchas`. Inside each H2, an H3 per feature (the docs file has one feature and none). A step an end-to-end spec already proves isn't written out: the feature's **Proved by** line names the spec and the steps it covers, so run the spec instead. Write out only what no spec drives. `scripts/repo/verify-feature-map.test.ts` checks the shape and that the list below names every file by its H1.
+Each file is one area: an H1 and one paragraph, then an H2 per feature (a file that is one feature, like the docs file, has none). Each feature, in order:
+
+1. `User docs:` links to the public page and heading that describe it (`features.mdx` and the other pages under `apps/docs/content/docs`). Don't describe the feature again; only a feature no public page covers keeps a short paragraph.
+2. Feature ID bullets, `` `id`: `` and what to check.
+3. **Reach it:** the user entry points.
+4. **Proved by**, naming the end-to-end specs and the steps they cover, then only the steps no spec drives.
+5. **Gotchas:**
+
+`scripts/repo/verify-feature-map.test.ts` checks the shape, that every link and anchor resolves (docs pages included), and that the list below names every file by its H1.
 
 ## Features
 

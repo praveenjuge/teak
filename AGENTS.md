@@ -33,7 +33,7 @@ Every change ends with proof:
 - **Prove it works** (`.agents/skills/principle-prove-it-works/SKILL.md`): check the real artifact (run the feature, read the stored value, inspect the diff). A passing build or test run alone is not proof.
 - **Verify in the running app.** For any change a user can observe (web, API, CLI, MCP, or the backend behind them), follow `.agents/skills/verify-teak/SKILL.md` and drive every touched feature through its `features/` recipes. Put the evidence in the PR's Proof section, and list in Verification what you drove and couldn't reach.
 - **Map what you build.** A new or changed user-facing feature updates its file in `.agents/skills/verify-teak/features/` in the same PR and drives the new recipe once.
-- Run `maintain-verification-skill` when recipes drift from the app. Teak's verification skills live in `.agents/skills/verify-<app>/`, never `.cursor/skills/`.
+- When recipes drift from the app, audit the map with "Keeping the map honest" in `.agents/skills/verify-teak/SKILL.md`.
 - Add or update deterministic tests of user-observable behavior. Run the narrowest checks first, then what the change warrants.
 - End-to-end tests (web, API, CLI, MCP) live in `packages/tests` and run against a local stack with the WorkOS emulator (`testing.mdx`, "End-to-end suite"). Run them with `bunx e2e run`; the `e2e` MCP server in `.mcp.json` drives a real browser against the local app. Never run `e2e feedback`.
 - Never bypass git hooks with `--no-verify`. Fix the failing check.

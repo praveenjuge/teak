@@ -37,7 +37,7 @@ Teak's own, edited here:
 - `teak`: using Teak through its API, MCP, SDK and CLI. The docs build
   publishes it.
 - `verify-teak`: proving a change in the running app, with a feature map in
-  `features/`. Its doctor is `.agents/skills/verify-teak/scripts/doctor.ts`,
+  `features/` that links each feature to its public docs page. Its doctor is `.agents/skills/verify-teak/scripts/doctor.ts`,
   not `scripts/setup/doctor.ts`.
 - `teak-core-worker` (`apps/core-worker`): rules and proof steps for that
   workspace.
@@ -58,13 +58,12 @@ and list it in `.gitignore`.
 - WorkOS: `workos`. Tooling: `shadcn`, `ultracite`, `e2e`.
 
 Committed copies of pstack's skills (`cursor/plugins`), edited for Teak, so
-no installer touches them: `principle-prove-it-works`,
-  `create-verification-skill`, `maintain-verification-skill` and
-  `no-comments`. They are written for Cursor; read the
-  [Claude Code adapter](https://github.com/cursor/plugins/blob/main/pstack/docs/harness/claude-code.md)
-  instead of the one their first line names. A verification skill lives in
-  `.agents/skills/`, not `.cursor/skills/`. `/no-comments` runs the
-  `comment-sicko` agent over the current diff.
+no installer touches them: `principle-prove-it-works` and `no-comments`.
+They are written for Cursor; read the
+[Claude Code adapter](https://github.com/cursor/plugins/blob/main/pstack/docs/harness/claude-code.md)
+instead of the one their first line names. `/no-comments` runs the
+`comment-sicko` agent over the current diff. Auditing the feature map is a
+section of `verify-teak` ("Keeping the map honest").
 
 ## Agents
 
