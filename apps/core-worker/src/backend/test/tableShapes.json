@@ -2380,6 +2380,11 @@
         "kind": "string",
         "isOptional": "optional"
       },
+      "importJobId": {
+        "kind": "id",
+        "isOptional": "optional",
+        "tableName": "importJobs"
+      },
       "sourceKey": {
         "kind": "string",
         "isOptional": "required"
@@ -3290,36 +3295,6 @@
       "sourceEtag": {
         "kind": "string",
         "isOptional": "optional"
-      },
-      "uploadId": {
-        "kind": "string",
-        "isOptional": "optional"
-      },
-      "uploadExpiresAt": {
-        "kind": "float64",
-        "isOptional": "optional"
-      },
-      "uploadedParts": {
-        "kind": "array",
-        "isOptional": "optional",
-        "element": {
-          "kind": "object",
-          "isOptional": "required",
-          "fields": {
-            "partNumber": {
-              "kind": "float64",
-              "isOptional": "required"
-            },
-            "etag": {
-              "kind": "string",
-              "isOptional": "required"
-            },
-            "size": {
-              "kind": "float64",
-              "isOptional": "required"
-            }
-          }
-        }
       },
       "completionClaim": {
         "kind": "object",

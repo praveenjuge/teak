@@ -1,3 +1,4 @@
+import { fileUploadSessions } from "../../vault/schema";
 import type { WriteContext } from "../../writes/context";
 import { queueObjectDeletion } from "../../writes/outbox";
 import type { BackgroundContext } from "../context";
@@ -15,6 +16,7 @@ import {
   expireAbandonedUpload,
   findExpiredUploads,
   finishImportJob,
+  importSession,
   queueImportJobObjects,
   readImportJob,
 } from "./jobs";
@@ -89,13 +91,20 @@ export const cleanupImportJob = async (
   bg: BackgroundContext,
   jobId: string
 ): Promise<void> => {
-  const job = await bg.write((ctx) => readImportJob(ctx, jobId));
-  if (!job) {
+  const found = await bg.write((ctx) => {
+    const job = readImportJob(ctx, jobId);
+    return job ? { job, session: importSession(ctx, jobId) } : null;
+  });
+  if (!found) {
     return;
   }
-  await abortImportUpload(bg, job.sourceKey, job.uploadId);
+  const { job, session } = found;
+  await abortImportUpload(bg, job.sourceKey, session?.uploadId);
   await bg.write((ctx) => {
     queueImportJobObjects(ctx, job);
+    if (session) {
+      ctx.docs.delete(fileUploadSessions, session._id);
+    }
   });
   while (
     (await bg.write((ctx) => deleteItemsPage(ctx, jobId, CLEANUP_PAGE))) > 0

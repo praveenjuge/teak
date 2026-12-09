@@ -9,6 +9,7 @@ import m0007 from "./0007_counts_and_setup_from_rows.sql";
 import m0008 from "./0008_tags_counted_from_rows.sql";
 import m0009 from "./0009_vault_rows_without_owner.sql";
 import m0010 from "./0010_locale_in_vault_meta.sql";
+import m0011 from "./0011_imports_upload_through_sessions.sql";
 import journal from "./meta/_journal.json";
 
 export default {
@@ -25,5 +26,6 @@ export default {
     m0008,
     m0009,
     m0010,
+    m0011,
   },
 };

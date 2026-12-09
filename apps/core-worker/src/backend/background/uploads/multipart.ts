@@ -5,7 +5,7 @@ import {
   parseFilesKeyPrefix,
 } from "@teak/shared/files/storage";
 import type { Doc } from "@teak/shared/model";
-import { and, asc, desc, eq, lt } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { documentId } from "../../reads/appApi";
 import { fileUploadSessions } from "../../vault/schema";
@@ -31,9 +31,11 @@ import { ownerBackground } from "./owner";
 // completes the upload, which the Core Worker joins into one object the
 // app then finalizes into a card (`cards:finalizeUploadedCard`). A session
 // lasts a day; the hourly sweep deletes expired ones
-// (`cleanupExpiredUploadSessions`).
+// (`cleanupExpiredUploadSessions`). An import's source uploads through a
+// session too, one that names its job (`importJobId`); the import's own
+// code (src/backend/background/imports) starts, completes and expires it.
 
-type SessionDoc = Doc<"fileUploadSessions">;
+export type SessionDoc = Doc<"fileUploadSessions">;
 
 /** `MULTIPART_PART_SIZE`. */
 export const MULTIPART_PART_SIZE = 8 * 1024 * 1024;
@@ -44,7 +46,8 @@ const EXPIRED_PAGE = 50;
 /** Pages one sweep reads before it stops (`MAX_PAGES`). */
 const MAX_PAGES = 100;
 
-const ETAG_PATTERN = /^"?[A-Za-z0-9+/=_-]{1,128}"?$/u;
+/** Opaque part ETags: R2's MD5s, or Miniflare's longer tokens. */
+const ETAG_PATTERN = /^"?[A-Za-z0-9+/=_-]{1,512}"?$/u;
 
 interface SessionResponse {
   partSize: number;
@@ -95,7 +98,8 @@ const findActiveSession = (
           eq(fileUploadSessions.teakUserId, ctx.teakUserId),
           eq(fileUploadSessions.fileName, file.fileName),
           eq(fileUploadSessions.fileSize, file.fileSize),
-          eq(fileUploadSessions.fileLastModified, file.fileLastModified)
+          eq(fileUploadSessions.fileLastModified, file.fileLastModified),
+          isNull(fileUploadSessions.importJobId)
         )
       )
       .orderBy(desc(fileUploadSessions.creationTime))
@@ -112,7 +116,9 @@ const findActiveSession = (
 /** `getSessionForUser`: the caller's session, or null. */
 const sessionForOwner = (ctx: WriteContext, sessionId: string) => {
   const session = readSession(ctx, sessionId);
-  return session?.teakUserId === ctx.teakUserId ? session : null;
+  return session?.teakUserId === ctx.teakUserId && !session.importJobId
+    ? session
+    : null;
 };
 
 const prepareArgs = z.strictObject({
@@ -207,20 +213,16 @@ const prepareMultipartUpload = async (
   };
 };
 
-/** `recordMultipartPart`: one part the app PUT, checked against the session. */
-const recordMultipartPart = (
+/**
+ * One part the client PUT, checked against the session's part size and
+ * recorded in place of a retried one. The caller checks the session is
+ * still uploading.
+ */
+export const recordSessionPart = (
   ctx: WriteContext,
-  args: { etag: string; partNumber: number; sessionId: string; size: number }
+  session: SessionDoc,
+  args: { etag: string; partNumber: number; size: number }
 ) => {
-  const session = readSession(ctx, args.sessionId);
-  if (
-    !session ||
-    session.teakUserId !== ctx.teakUserId ||
-    session.status !== "uploading" ||
-    session.expiresAt <= ctx.now
-  ) {
-    throw refuse("NOT_FOUND", "Upload expired");
-  }
   const totalParts = Math.ceil(session.fileSize / session.partSize);
   const expectedSize =
     args.partNumber === totalParts
@@ -239,10 +241,28 @@ const recordMultipartPart = (
     .filter((part) => part.partNumber !== args.partNumber)
     .concat({ partNumber: args.partNumber, etag: args.etag, size: args.size })
     .sort((left, right) => left.partNumber - right.partNumber);
-  ctx.docs.patch(fileUploadSessions, args.sessionId, {
+  ctx.docs.patch(fileUploadSessions, session._id, {
     parts,
     updatedAt: ctx.now,
   });
+};
+
+/** `recordMultipartPart`: one part the app PUT, checked against the session. */
+const recordMultipartPart = (
+  ctx: WriteContext,
+  args: { etag: string; partNumber: number; sessionId: string; size: number }
+) => {
+  const session = readSession(ctx, args.sessionId);
+  if (
+    !session ||
+    session.importJobId ||
+    session.teakUserId !== ctx.teakUserId ||
+    session.status !== "uploading" ||
+    session.expiresAt <= ctx.now
+  ) {
+    throw refuse("NOT_FOUND", "Upload expired");
+  }
+  recordSessionPart(ctx, session, args);
   return null;
 };
 
@@ -340,7 +360,12 @@ export const cleanupExpiredUploadSessions = async (
         fileUploadSessions,
         ctx.docs
           .select(fileUploadSessions)
-          .where(lt(fileUploadSessions.expiresAt, ctx.now))
+          .where(
+            and(
+              lt(fileUploadSessions.expiresAt, ctx.now),
+              isNull(fileUploadSessions.importJobId)
+            )
+          )
           .orderBy(
             asc(fileUploadSessions.expiresAt),
             asc(fileUploadSessions.creationTime)

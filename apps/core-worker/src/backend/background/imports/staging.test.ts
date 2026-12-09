@@ -8,6 +8,7 @@ import {
   jobs,
   NOW,
   outbox,
+  sessions,
   setUpImportWorld,
   stagedJob,
   value,
@@ -173,11 +174,29 @@ describe("the Workflow's vault calls", () => {
     expect(cards()).toHaveLength(FREE_TIER_LIMIT);
   });
 
-  test("finishJob ends the job and clears its upload", async () => {
+  test("finishJob ends the job and its upload session", async () => {
     const jobId = await stagedJob({
-      uploadId: "upload-1",
+      status: "uploading",
       completionClaim: { token: "t", expiresAt: NOW + 1000 },
     });
+    await write((ctx) =>
+      ctx.docs.insert(vault.fileUploadSessions, {
+        importJobId: jobId,
+        sourceKey: "source",
+        uploadId: "upload-1",
+        fileName: "bookmarks.html",
+        fileSize: 100,
+        fileType: "text/html",
+        fileLastModified: 1,
+        partSize: 100,
+        parts: [],
+        status: "uploading",
+        expiresAt: NOW + 1000,
+        createdAt: NOW,
+        updatedAt: NOW,
+      })
+    );
+    expect(sessions()).toHaveLength(1);
     expect(
       value(
         await call("finishImportJob", {
@@ -194,8 +213,8 @@ describe("the Workflow's vault calls", () => {
       failureClass: "Bad file",
       completedAt: NOW,
     });
-    expect(job?.uploadId).toBeUndefined();
     expect(job?.completionClaim).toBeUndefined();
+    expect(sessions()).toEqual([]);
   });
 
   test("a Workflow that dies fails its job and deletes the parts it staged", async () => {

@@ -30,36 +30,32 @@ import {
   callCoreOp,
   signedMultipartPartUrl,
 } from "../core";
-import { IMPORT_PART_BYTES, IMPORT_UPLOAD_TTL_MS } from "./constants";
+import type { SessionDoc } from "../uploads/multipart";
+import { IMPORT_PART_BYTES } from "./constants";
 import {
-  attachMultipart,
   claimCompletion,
   findUploadForUser,
   finishImportJob,
   holdsCompletionClaim,
-  type ImportJobDoc,
+  importSession,
   markCancelRequested,
   markQueued,
   readImportJob,
   recordImportPart,
   releaseCompletionClaim,
   reserveJob,
+  uploadingImport,
 } from "./jobs";
 
 // An import's upload, as the apps run it (`importUpload.ts`, and
 // `recordImportPart` in `dataImport.ts`): the source goes to R2 in 64 MiB
-// parts the client PUTs to signed URLs, each recorded as it lands; the
+// parts the client PUTs to signed URLs, each recorded in the job's upload
+// session (src/backend/background/uploads/multipart.ts) as it lands; the
 // upload can be resumed, completed (which queues the import Workflow) or
 // canceled, and a finished import's report downloaded.
 
 /** How long a part's upload URL lasts. */
 const URL_TTL_SECONDS = 24 * 60 * 60;
-
-interface RecordedPart {
-  etag: string;
-  partNumber: number;
-  size: number;
-}
 
 interface UploadResult {
   jobId: string;
@@ -105,11 +101,6 @@ const validateSource = (
 const totalParts = (fileSize: number) =>
   Math.ceil(fileSize / IMPORT_PART_BYTES);
 
-const recordedParts = (job: { uploadedParts?: RecordedPart[] }) =>
-  [...(job.uploadedParts ?? [])].sort(
-    (left, right) => left.partNumber - right.partNumber
-  );
-
 /** `signMissingParts`: an upload URL for each part not yet recorded. */
 const signMissingParts = async (
   env: CoreEnv,
@@ -143,7 +134,10 @@ const signMissingParts = async (
 const readJob = (ctx: AccountContext, jobId: string) =>
   ctx.vault((write) => readImportJob(write, jobId));
 
-/** `createImportUpload`. */
+/**
+ * `createImportUpload`: R2 starts the multipart upload, then the job and
+ * its session are made together; a job refused there aborts the upload.
+ */
 const createImportUpload = async (
   ctx: AccountContext,
   args: {
@@ -161,52 +155,32 @@ const createImportUpload = async (
     role: "import-source",
     fileName: args.fileName,
   });
-  const jobId = await ctx.vault((write) =>
-    reserveJob(write, {
-      ...args,
-      sourceKey,
-      uploadExpiresAt: ctx.now + IMPORT_UPLOAD_TTL_MS,
-    })
+  const fileType = importContentType(args.fileName);
+  const creation = await callCoreOp(ctx.env, (core) =>
+    core.createMultipart({ key: sourceKey, contentType: fileType })
   );
-  let uploadId: string;
+  if (creation.kind !== "ok" || !creation.data.uploadId) {
+    throw new Error("R2 did not return an upload ID");
+  }
+  const { uploadId } = creation.data;
+  let jobId: string;
   try {
-    const creation = await callCoreOp(ctx.env, (core) =>
-      core.createMultipart({
-        key: sourceKey,
-        contentType: importContentType(args.fileName),
-      })
+    jobId = await ctx.vault((write) =>
+      reserveJob(write, { ...args, fileType, sourceKey, uploadId })
     );
-    if (creation.kind !== "ok" || !creation.data.uploadId) {
-      throw new Error("R2 did not return an upload ID");
-    }
-    uploadId = creation.data.uploadId;
-    const attached = await ctx.vault((write) =>
-      attachMultipart(write, jobId, uploadId)
-    );
-    if (attached) {
-      const parts = await signMissingParts(ctx.env, {
-        key: sourceKey,
-        uploadId,
-        fileSize: args.fileSize,
-        uploaded: [],
-      });
-      return { jobId, partSize: IMPORT_PART_BYTES, uploadedParts: [], parts };
-    }
   } catch (error) {
-    await ctx.vault((write) =>
-      finishImportJob(write, {
-        jobId,
-        status: "failed",
-        failureClass: "upload_setup_failed",
-      })
-    );
+    await callCoreOp(ctx.env, (core) =>
+      core.abortMultipart({ key: sourceKey, uploadId })
+    ).catch(() => undefined);
     throw error;
   }
-  // Canceled while R2 created the upload; `attachMultipart` ended the job.
-  await callCoreOp(ctx.env, (core) =>
-    core.abortMultipart({ key: sourceKey, uploadId })
-  );
-  throw refuse("IMPORT_CANCELED", "The import was canceled");
+  const parts = await signMissingParts(ctx.env, {
+    key: sourceKey,
+    uploadId,
+    fileSize: args.fileSize,
+    uploaded: [],
+  });
+  return { jobId, partSize: IMPORT_PART_BYTES, uploadedParts: [], parts };
 };
 
 /** `resumeImportUpload`: the parts still missing from the same file. */
@@ -215,10 +189,15 @@ const resumeImportUpload = async (
   args: { fileLastModified: number; fileName: string; fileSize: number }
 ): Promise<UploadResult> => {
   requireOwner(ctx);
-  const job = await ctx.vault(findUploadForUser);
-  if (!job?.uploadId) {
+  const upload = await ctx.vault((write) => {
+    const job = findUploadForUser(write);
+    const session = job && importSession(write, job._id);
+    return job && session ? { job, session } : null;
+  });
+  if (!upload) {
     throw refuse("NO_UPLOAD", "No resumable import was found");
   }
+  const { job, session } = upload;
   if (
     job.fileName !== args.fileName ||
     job.fileSize !== args.fileSize ||
@@ -226,14 +205,14 @@ const resumeImportUpload = async (
   ) {
     throw refuse("FILE_MISMATCH", "Select the same file to resume this import");
   }
-  if ((job.uploadExpiresAt ?? 0) <= ctx.now) {
+  if (session.expiresAt <= ctx.now) {
     throw refuse("UPLOAD_EXPIRED", "This upload has expired");
   }
-  const uploadedParts = recordedParts(job).map((part) => part.partNumber);
+  const uploadedParts = session.parts.map((part) => part.partNumber);
   const parts = await signMissingParts(ctx.env, {
-    key: job.sourceKey,
-    uploadId: job.uploadId,
-    fileSize: job.fileSize,
+    key: session.sourceKey,
+    uploadId: session.uploadId,
+    fileSize: session.fileSize,
     uploaded: uploadedParts,
   });
   return {
@@ -245,9 +224,9 @@ const resumeImportUpload = async (
 };
 
 /** The recorded parts, checked against the file before R2 joins them. */
-const completeParts = (job: ImportJobDoc) => {
-  const parts = recordedParts(job);
-  const expected = totalParts(job.fileSize);
+const completeParts = (session: SessionDoc) => {
+  const { parts } = session;
+  const expected = totalParts(session.fileSize);
   if (
     parts.length !== expected ||
     parts.some((part, index) => part.partNumber !== index + 1)
@@ -256,7 +235,7 @@ const completeParts = (job: ImportJobDoc) => {
   }
   const recordedSize = parts.reduce((sum, part) => sum + part.size, 0);
   if (
-    recordedSize !== job.fileSize ||
+    recordedSize !== session.fileSize ||
     parts.slice(0, -1).some((part) => part.size !== IMPORT_PART_BYTES)
   ) {
     throw refuse(
@@ -276,12 +255,13 @@ const completeImportUpload = async (
   { jobId }: { jobId: string }
 ): Promise<null> => {
   requireOwner(ctx);
-  const job = await readJob(ctx, jobId);
-  if (job?.status !== "uploading" || !job.uploadId) {
+  const upload = await ctx.vault((write) => uploadingImport(write, jobId));
+  if (!upload) {
     throw new Error("Import upload not found");
   }
-  const parts = completeParts(job);
-  const uploadId = job.uploadId;
+  const { job, session } = upload;
+  const parts = completeParts(session);
+  const { uploadId } = session;
   const claim = await ctx.vault((write) =>
     claimCompletion(write, { jobId, uploadId })
   );

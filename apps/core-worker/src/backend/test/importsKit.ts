@@ -189,6 +189,7 @@ export const write = <T>(work: (ctx: WriteContext) => T, now = NOW) =>
   runWrite(kit.world.writeStores, prepare(now), work);
 
 export const jobs = () => documents(kit.world, vault.importJobs);
+export const sessions = () => documents(kit.world, vault.fileUploadSessions);
 export const items = () => documents(kit.world, vault.importJobItems);
 export const cards = () => documents(kit.world, vault.cards);
 export const outbox = () => documents(kit.world, vault.workflowDispatches);

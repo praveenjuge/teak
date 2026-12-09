@@ -610,6 +610,7 @@ export interface Tables {
     _creationTime: number;
     teakUserId?: string | undefined;
     identityKey?: string | undefined;
+    importJobId?: Id<"importJobs"> | undefined;
     completedEtag?: string | undefined;
     completedSize?: number | undefined;
     expiresAt: number;
@@ -778,11 +779,6 @@ export interface Tables {
     workflowId?: string | undefined;
     cancelRequested?: boolean | undefined;
     failureClass?: string | undefined;
-    uploadId?: string | undefined;
-    uploadExpiresAt?: number | undefined;
-    uploadedParts?:
-      | { size: number; partNumber: number; etag: string }[]
-      | undefined;
     completionClaim?: { expiresAt: number; token: string } | undefined;
     reportKey?: string | undefined;
     stagedItems?:

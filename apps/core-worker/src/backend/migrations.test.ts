@@ -508,3 +508,76 @@ describe("vault migration 0010", () => {
     expect(db.query("SELECT key FROM vault_meta").all()).toEqual([]);
   });
 });
+
+describe("vault migration 0011", () => {
+  test("moves an import's upload into a session and fails one never started", () => {
+    const db = vaultBefore(11);
+    const parts = JSON.stringify([{ partNumber: 1, etag: "a", size: 64 }]);
+    insertRow(db, "import_jobs", {
+      id: "uploading",
+      status: "uploading",
+      file_name: "pocket.csv",
+      file_size: 100,
+      source_key: "src/uploading",
+      upload_id: "u1",
+      upload_expires_at: 5000,
+      uploaded_parts: parts,
+      created_at: 1000,
+    });
+    insertRow(db, "import_jobs", {
+      id: "unstarted",
+      status: "uploading",
+      updated_at: 1200,
+    });
+    insertRow(db, "import_jobs", { id: "done", status: "completed" });
+
+    runVaultMigration(db, 11);
+
+    expect(
+      db
+        .query(
+          "SELECT id, import_job_id, source_key, upload_id, file_name, file_size, part_size, parts, status, expires_at FROM file_upload_sessions"
+        )
+        .all()
+    ).toEqual([
+      {
+        id: "uploading",
+        import_job_id: "uploading",
+        source_key: "src/uploading",
+        upload_id: "u1",
+        file_name: "pocket.csv",
+        file_size: 100,
+        part_size: 64 * 1024 * 1024,
+        parts,
+        status: "uploading",
+        expires_at: 5000,
+      },
+    ]);
+    expect(
+      db
+        .query(
+          "SELECT id, status, failure_class, completed_at FROM import_jobs ORDER BY id"
+        )
+        .all()
+    ).toEqual([
+      {
+        id: "done",
+        status: "completed",
+        failure_class: null,
+        completed_at: null,
+      },
+      {
+        id: "unstarted",
+        status: "failed",
+        failure_class: "upload_setup_failed",
+        completed_at: 1200,
+      },
+      {
+        id: "uploading",
+        status: "uploading",
+        failure_class: null,
+        completed_at: null,
+      },
+    ]);
+  });
+});

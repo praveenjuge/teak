@@ -12,16 +12,15 @@ import {
   outbox,
   recordBothParts,
   recordPart,
+  sessions,
   setUpImportWorld,
   startUpload,
-  write,
 } from "../../test/importsKit";
 import { callV1, session as readSession } from "../../test/readCalls";
 import { doc, TEAK_USER } from "../../test/vaultScenario";
 import { testSession, writeV1 } from "../../test/writeCalls";
 import { flushOutbox } from "../dispatch";
 import { IMPORT_PART_BYTES, importUserKeyPrefix } from "./constants";
-import { markCancelRequested } from "./jobs";
 import { expireAbandonedImportUploads } from "./runs";
 
 // An import's upload in the backend (`importUpload.ts`, `recordImportPart`):
@@ -88,36 +87,25 @@ describe("upload", () => {
     expect(jobs()).toEqual([]);
   });
 
-  test("a failed upload setup fails the job", async () => {
+  test("a failed upload setup leaves no job", async () => {
     kit.coreAnswers["create-multipart"] = ({ key }) => ({ key, uploadId: "" });
     const created = await startUpload();
     expect(created.status).toBe(500);
-    expect(jobs()[0]).toMatchObject({
-      status: "failed",
-      phase: "Import failed",
-      failureClass: "upload_setup_failed",
-    });
+    expect(jobs()).toEqual([]);
+    expect(sessions()).toEqual([]);
   });
 
-  test("a cancel that lands while R2 creates the upload ends the job", async () => {
-    kit.coreAnswers["create-multipart"] = async ({ key }) => {
-      const [job] = jobs();
-      await write((ctx) => markCancelRequested(ctx, job?._id as string));
-      return { key, uploadId: "upload-1" };
-    };
-    const created = await startUpload();
-    expect(created.body).toMatchObject({
-      code: "IMPORT_CANCELED",
-      error: "The import was canceled",
-    });
+  test("an import refused once R2 started its upload aborts that upload", async () => {
+    await startUpload();
+    const second = await startUpload();
+    expect(second.body).toMatchObject({ code: "IMPORT_ACTIVE" });
     expect(kit.coreCalls.map((entry) => entry.op)).toEqual([
+      "create-multipart",
       "create-multipart",
       "abort-multipart",
     ]);
-    expect(jobs()[0]).toMatchObject({
-      status: "canceled",
-      phase: "Import canceled",
-    });
+    expect(jobs()).toHaveLength(1);
+    expect(sessions()).toHaveLength(1);
   });
 
   test("cancel aborts the upload in flight and ends the job", async () => {
@@ -133,7 +121,7 @@ describe("upload", () => {
       phase: "Import canceled",
       cancelRequested: true,
     });
-    expect(jobs()[0]?.uploadId).toBeUndefined();
+    expect(sessions()).toEqual([]);
     const again = await action("importUpload:cancelImport", { jobId });
     expect(again.body).toEqual({ canceled: false });
   });

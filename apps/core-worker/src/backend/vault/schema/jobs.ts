@@ -47,9 +47,6 @@ export const importJobs = sqliteTable(
     fileLastModified: whole("file_last_modified").notNull(),
     sourceKey: text("source_key").notNull(),
     sourceEtag: text("source_etag"),
-    uploadId: text("upload_id"),
-    uploadExpiresAt: whole("upload_expires_at"),
-    uploadedParts: json("uploaded_parts"),
     completionClaim: json("completion_claim"),
     workflowId: text("workflow_id"),
     cancelRequested: flag("cancel_requested"),
@@ -69,7 +66,6 @@ export const importJobs = sqliteTable(
   (t) => [
     index("import_jobs_created_at").on(t.createdAt),
     index("import_jobs_status").on(t.status),
-    index("import_jobs_status_upload_expires").on(t.status, t.uploadExpiresAt),
   ]
 );
 
@@ -141,6 +137,8 @@ export const fileUploadSessions = sqliteTable(
     expiresAt: whole("expires_at").notNull(),
     createdAt: whole("created_at").notNull(),
     updatedAt: whole("updated_at").notNull(),
+    /** The import whose source this uploads; none for a card's file. */
+    importJobId: text("import_job_id"),
   },
   (t) => [
     index("file_upload_sessions_file").on(
@@ -150,6 +148,7 @@ export const fileUploadSessions = sqliteTable(
     ),
     index("file_upload_sessions_source_key").on(t.sourceKey),
     index("file_upload_sessions_expires_at").on(t.expiresAt),
+    index("file_upload_sessions_import_job").on(t.importJobId),
   ]
 );
 

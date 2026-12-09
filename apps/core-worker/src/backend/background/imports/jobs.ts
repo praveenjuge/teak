@@ -1,13 +1,19 @@
 import type { Doc } from "@teak/shared/model";
-import { and, asc, desc, eq, gt, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, lt, or } from "drizzle-orm";
 import { importInstanceId } from "../../../protocol";
 import { decodePageCursor, lastPage, nextPage } from "../../reads/pagination";
-import { importJobItems, importJobs } from "../../vault/schema";
+import {
+  fileUploadSessions,
+  importJobItems,
+  importJobs,
+} from "../../vault/schema";
 import { refuse, type WriteContext } from "../../writes/context";
 import { insertDispatch, queueObjectDeletion } from "../../writes/outbox";
+import { recordSessionPart, type SessionDoc } from "../uploads/multipart";
 import {
   ACTIVE_IMPORT_STATUSES,
   IMPORT_PART_BYTES,
+  IMPORT_UPLOAD_TTL_MS,
   importStagedPartKeys,
   importUserKeyPrefix,
   isActiveImport,
@@ -16,7 +22,10 @@ import {
 // An import job's life in the vault (`dataImport.ts`,
 // `import/workflowRun.ts`, `import/sourceVersion.ts`): reserving it, its
 // upload's parts and completion, queueing its Workflow, its phases and its
-// end, and the reads the Workflow and the cleanups make. The app functions
+// end, and the reads the Workflow and the cleanups make. The source uploads
+// in parts through a file upload session that names the job
+// (`importSession`), which goes once the upload is in or the job ends. The
+// app functions
 // (src/background/imports/app.ts) and workflow ports (ports.ts) call these
 // inside a vault write.
 
@@ -34,6 +43,28 @@ export const assertAccountNotDeleting = (ctx: WriteContext) => {
       "ACCOUNT_DELETION_IN_PROGRESS",
       "Account deletion is already in progress"
     );
+  }
+};
+
+/** The job's upload session, while its source is uploading. */
+export const importSession = (
+  ctx: Pick<WriteContext, "docs">,
+  jobId: string
+): SessionDoc | null =>
+  ctx.docs.decode<SessionDoc>(
+    fileUploadSessions,
+    ctx.docs
+      .select(fileUploadSessions)
+      .where(eq(fileUploadSessions.importJobId, jobId))
+      .limit(1)
+      .values()
+  )[0] ?? null;
+
+/** Ends the job's upload session, if it has one. */
+const dropImportSession = (ctx: WriteContext, jobId: string) => {
+  const session = importSession(ctx, jobId);
+  if (session) {
+    ctx.docs.delete(fileUploadSessions, session._id);
   }
 };
 
@@ -80,7 +111,7 @@ const PHASE_BY_END = {
 
 export type ImportEnd = keyof typeof PHASE_BY_END;
 
-/** `finishImportJob`: the job ends, its upload state cleared. */
+/** `finishImportJob`: the job ends, its upload session gone. */
 export const finishImportJob = (
   ctx: WriteContext,
   {
@@ -105,12 +136,10 @@ export const finishImportJob = (
     reportKey,
     failureClass,
     completionClaim: undefined,
-    uploadId: undefined,
-    uploadExpiresAt: undefined,
-    uploadedParts: undefined,
     completedAt: ctx.now,
     updatedAt: ctx.now,
   });
+  dropImportSession(ctx, jobId);
 };
 
 /** `queueImportWorkflow`: records the job's Workflow run in the outbox. */
@@ -129,8 +158,9 @@ export const queueImportWorkflow = (
 };
 
 /**
- * `reserveJob`: a new job, refused while another is active. The job before
- * it is cleaned up afterwards (`cleanupImportJob`).
+ * `reserveJob`: a new job and its upload session, refused while another
+ * job is active. The job before it is cleaned up afterwards
+ * (`cleanupImportJob`).
  */
 export const reserveJob = (
   ctx: WriteContext,
@@ -138,9 +168,10 @@ export const reserveJob = (
     fileLastModified: number;
     fileName: string;
     fileSize: number;
+    fileType: string;
     mode: ImportMode;
     sourceKey: string;
-    uploadExpiresAt: number;
+    uploadId: string;
   }
 ): string => {
   assertAccountNotDeleting(ctx);
@@ -150,8 +181,14 @@ export const reserveJob = (
       throw refuse("IMPORT_ACTIVE", "An import is already active");
     }
   }
+  const { fileLastModified, fileName, fileSize, fileType, mode, sourceKey } =
+    args;
   const jobId = ctx.docs.insert(importJobs, {
-    ...args,
+    mode,
+    fileName,
+    fileSize,
+    fileLastModified,
+    sourceKey,
     status: "uploading",
     phase: "Uploading",
     cancelRequested: false,
@@ -160,6 +197,21 @@ export const reserveJob = (
     createdCount: 0,
     skippedCount: 0,
     failedCount: 0,
+    createdAt: ctx.now,
+    updatedAt: ctx.now,
+  });
+  ctx.docs.insert(fileUploadSessions, {
+    importJobId: jobId,
+    sourceKey,
+    uploadId: args.uploadId,
+    fileName,
+    fileSize,
+    fileType,
+    fileLastModified,
+    partSize: IMPORT_PART_BYTES,
+    parts: [],
+    status: "uploading",
+    expiresAt: ctx.now + IMPORT_UPLOAD_TTL_MS,
     createdAt: ctx.now,
     updatedAt: ctx.now,
   });
@@ -173,64 +225,32 @@ export const reserveJob = (
   return jobId;
 };
 
-/**
- * `attachMultipart`: the job takes its upload, unless a cancel landed while
- * R2 created it, which ends the job here instead.
- */
-export const attachMultipart = (
+/** The job, while its source is uploading, and its upload session. */
+export const uploadingImport = (
   ctx: WriteContext,
-  jobId: string,
-  uploadId: string
-): boolean => {
+  jobId: string
+): { job: ImportJobDoc; session: SessionDoc } | null => {
   const job = readImportJob(ctx, jobId);
-  if (!job) {
-    throw new Error("Import job not found");
+  if (job?.status !== "uploading") {
+    return null;
   }
-  assertAccountNotDeleting(ctx);
-  if (job.cancelRequested) {
-    finishImportJob(ctx, { jobId, status: "canceled" });
-    return false;
-  }
-  ctx.docs.patch(importJobs, jobId, { uploadId, updatedAt: ctx.now });
-  return true;
+  const session = importSession(ctx, jobId);
+  return session ? { job, session } : null;
 };
-
-/** Opaque part ETags: R2's MD5s, or Miniflare's longer tokens. */
-const PART_ETAG_PATTERN = /^"?[A-Za-z0-9+/=_-]{1,512}"?$/u;
 
 /** `recordImportPart`: one uploaded part, replacing a retried one. */
 export const recordImportPart = (
   ctx: WriteContext,
   args: { etag: string; jobId: string; partNumber: number; size: number }
 ): null => {
-  const job = readImportJob(ctx, args.jobId);
-  if (
-    job?.status !== "uploading" ||
-    !job.uploadId ||
-    (job.uploadExpiresAt ?? 0) <= ctx.now
-  ) {
+  const upload = uploadingImport(ctx, args.jobId);
+  if (!upload || upload.session.expiresAt <= ctx.now) {
     throw refuse("NOT_FOUND", "Import upload not found");
   }
-  const totalParts = Math.ceil(job.fileSize / IMPORT_PART_BYTES);
-  const expectedSize =
-    args.partNumber === totalParts
-      ? job.fileSize - IMPORT_PART_BYTES * (totalParts - 1)
-      : IMPORT_PART_BYTES;
-  if (
-    !Number.isSafeInteger(args.partNumber) ||
-    args.partNumber < 1 ||
-    args.partNumber > totalParts ||
-    args.size !== expectedSize ||
-    !PART_ETAG_PATTERN.test(args.etag)
-  ) {
-    throw refuse("INVALID_INPUT", "Uploaded part metadata is invalid");
-  }
-  const etag = args.etag.replace(/^"(.*)"$/u, "$1");
-  const uploadedParts = (job.uploadedParts ?? [])
-    .filter((part) => part.partNumber !== args.partNumber)
-    .concat({ partNumber: args.partNumber, etag, size: args.size })
-    .sort((left, right) => left.partNumber - right.partNumber);
-  ctx.docs.patch(importJobs, args.jobId, { uploadedParts, updatedAt: ctx.now });
+  recordSessionPart(ctx, upload.session, {
+    ...args,
+    etag: args.etag.replace(/^"(.*)"$/u, "$1"),
+  });
   return null;
 };
 
@@ -252,8 +272,9 @@ export const markCancelRequested = (
     phase: "Canceling import",
     updatedAt: ctx.now,
   });
+  const uploadId = importSession(ctx, jobId)?.uploadId;
   return {
-    ...(job.uploadId ? { uploadId: job.uploadId } : {}),
+    ...(uploadId ? { uploadId } : {}),
     sourceKey: job.sourceKey,
     active: true,
   };
@@ -280,15 +301,16 @@ export const claimCompletion = (
   { jobId, uploadId }: { jobId: string; uploadId: string }
 ): string => {
   const job = readImportJob(ctx, jobId);
+  const session = importSession(ctx, jobId);
   if (
     job?.status !== "uploading" ||
-    job.uploadId !== uploadId ||
+    session?.uploadId !== uploadId ||
     job.cancelRequested
   ) {
     throw new Error("Import upload not found");
   }
   assertAccountNotDeleting(ctx);
-  if (job.uploadExpiresAt !== undefined && job.uploadExpiresAt <= ctx.now) {
+  if (session.expiresAt <= ctx.now) {
     throw refuse("UPLOAD_EXPIRED", "This upload has expired");
   }
   if ((job.completionClaim?.expiresAt ?? 0) > ctx.now) {
@@ -349,13 +371,11 @@ export const markQueued = (
     status: "queued",
     phase: "Waiting to parse",
     completionClaim: undefined,
-    uploadId: undefined,
-    uploadExpiresAt: undefined,
-    uploadedParts: undefined,
     stagedItems: { pages: 0, parts: 0, cursor: 0, part: 1, offset: 0 },
     workflowId,
     updatedAt: ctx.now,
   });
+  dropImportSession(ctx, jobId);
   return null;
 };
 
@@ -509,28 +529,39 @@ export const getFailureReportRows = (
 export const findExpiredUploads = (
   ctx: WriteContext,
   limit: number
-): Pick<ImportJobDoc, "_id" | "sourceKey" | "uploadId">[] =>
+): { _id: string; sourceKey: string; uploadId: string }[] =>
   ctx.docs
-    .decode<ImportJobDoc>(
-      importJobs,
+    .decode<SessionDoc>(
+      fileUploadSessions,
       ctx.docs
-        .select(importJobs)
+        .select(fileUploadSessions)
         .where(
           and(
-            eq(importJobs.status, "uploading"),
-            lt(importJobs.uploadExpiresAt, ctx.now)
+            isNotNull(fileUploadSessions.importJobId),
+            lt(fileUploadSessions.expiresAt, ctx.now)
           )
         )
-        .orderBy(asc(importJobs.uploadExpiresAt), asc(importJobs.creationTime))
+        .orderBy(
+          asc(fileUploadSessions.expiresAt),
+          asc(fileUploadSessions.creationTime)
+        )
         .limit(limit)
         .values()
     )
-    .filter((job) => (job.completionClaim?.expiresAt ?? 0) <= ctx.now)
-    .map(({ _id, sourceKey, uploadId }) => ({
-      _id,
-      sourceKey,
-      ...(uploadId ? { uploadId } : {}),
-    }));
+    .flatMap((session) => {
+      const job = readImportJob(ctx, session.importJobId as string);
+      return job &&
+        job.status === "uploading" &&
+        (job.completionClaim?.expiresAt ?? 0) <= ctx.now
+        ? [
+            {
+              _id: job._id,
+              sourceKey: session.sourceKey,
+              uploadId: session.uploadId,
+            },
+          ]
+        : [];
+    });
 
 /**
  * `expireAbandonedUpload`: fails an import whose upload expired, once its
@@ -542,7 +573,7 @@ export const expireAbandonedUpload = (
   jobId: string
 ): boolean => {
   const job = readImportJob(ctx, jobId);
-  const expiresAt = job?.uploadExpiresAt;
+  const expiresAt = importSession(ctx, jobId)?.expiresAt;
   if (
     job?.status !== "uploading" ||
     !expiresAt ||
@@ -558,12 +589,10 @@ export const expireAbandonedUpload = (
     phase: "Import failed",
     failureClass: "upload_expired",
     completionClaim: undefined,
-    uploadId: undefined,
-    uploadExpiresAt: undefined,
-    uploadedParts: undefined,
     completedAt: ctx.now,
     updatedAt: ctx.now,
   });
+  dropImportSession(ctx, jobId);
   return true;
 };
 

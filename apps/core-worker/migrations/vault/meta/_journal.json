@@ -78,6 +78,13 @@
       "when": 1796796492061,
       "tag": "0010_locale_in_vault_meta",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796796712817,
+      "tag": "0011_imports_upload_through_sessions",
+      "breakpoints": true
     }
   ]
 }
