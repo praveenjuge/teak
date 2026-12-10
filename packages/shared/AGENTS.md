@@ -1,6 +1,6 @@
 # @teak/shared
 
-Plain TypeScript that the apps, the Workers, the SDK and the CLI import: constants, search, Markdown, the public API contract, the MCP catalog and other helpers more than one surface needs. Read "Shared code" under "Working in each workspace" in `apps/docs/content/docs/(open-source)/architecture.mdx` first.
+Plain TypeScript that the apps, the Workers, the SDK and the CLI import: constants, search, Markdown, the public API contract, the MCP catalog and other helpers more than one surface needs. Read "Shared code" in `apps/docs/content/docs/(open-source)/workspaces.mdx` first.
 
 - No Worker or runtime dependencies: no `cloudflare:*` imports, bindings, Drizzle or framework code. Code only one workspace uses stays in that workspace.
 - The app API contract lives here: `appApiContract.ts` lists the functions the apps call, and `appFunctions.ts`, `model.ts` (`Doc`, `Id`) and `appTypes.ts` give their arguments, results and documents. They were frozen from the old backend's types and are edited by hand now: change one in the same pull request as the backend code that answers it (`apps/core-worker/src/backend`).

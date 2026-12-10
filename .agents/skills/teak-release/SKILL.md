@@ -33,7 +33,7 @@ Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no r
 
 ## 4. Raycast Store PR
 
-Read "Raycast extension" in `apps/docs/content/docs/(open-source)/architecture.mdx`.
+Read "Raycast extension" in `apps/docs/content/docs/(open-source)/workspaces.mdx`.
 
 - `ray publish` refuses `-I` and stalls under a script's pseudo-terminal: run `npx --no-install ray publish` from `apps/raycast` in a Terminal-panel tab. It takes about 15 minutes.
 - "getting fork" 422 about the `workflow` scope: `gh repo sync praveenjuge/raycast-extensions --branch main`, then retry.

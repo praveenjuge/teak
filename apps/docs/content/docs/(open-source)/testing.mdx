@@ -96,7 +96,7 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 `packages/tests` holds [e2e](https://e2e.tester.army/docs) journeys across the web app, REST API, CLI and MCP server. They run against the local stack in `scripts/dev/local-stack/`, the one `bun run dev` uses ([The local stack](/docs/development#the-local-stack)), started with empty data every run:
 
 - the official WorkOS emulator ([`@workos/emulate`](https://www.npmjs.com/package/@workos/emulate)), standing in for hosted AuthKit,
-- the [Core Worker](/docs/architecture#core-worker-appscore-worker), the only backend, under `wrangler dev` in local mode (`scripts/dev/local-stack/coreWorker.ts`, with the Workflows, queues and Cron Triggers of `apps/core-worker/wrangler.jsonc`), on Miniflare's D1, Durable Objects, Workflows, Queues, R2, KV and Analytics Engine,
+- the [Core Worker](/docs/workspaces#core-worker-appscore-worker), the only backend, under `wrangler dev` in local mode (`scripts/dev/local-stack/coreWorker.ts`, with the Workflows, queues and Cron Triggers of `apps/core-worker/wrangler.jsonc`), on Miniflare's D1, Durable Objects, Workflows, Queues, R2, KV and Analytics Engine,
 - the web app, built once in development mode and served by `vite preview`, so parallel browsers never wait on Vite compiling a route.
 
 It needs no secrets, model or API key: every WorkOS value and the Core Worker's signing secret are test-only constants in `scripts/dev/local-stack/config.ts`, and the emulator keeps everything in memory. The main checkout uses web 3000, the emulator 4100/4101 and the Core Worker 4102 (its inspector on 4103); each linked worktree uses its own ports.

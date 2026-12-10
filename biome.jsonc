@@ -153,7 +153,7 @@
     {
       // The web app's dependency direction: routes render screens, screens
       // compose components, and components, hooks and lib never reach back
-      // up (architecture.mdx, "Web app").
+      // up (workspaces.mdx, "Web app").
       "includes": [
         "apps/web/src/components/**",
         "apps/web/src/hooks/**",

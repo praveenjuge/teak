@@ -385,4 +385,5 @@ export const PAGES_WITHOUT_IMAGES = [
   "(apps)/apple.mdx",
   "(apps)/android.mdx",
   "(apps)/raycast.mdx",
+  "(open-source)/workspaces.mdx",
 ];

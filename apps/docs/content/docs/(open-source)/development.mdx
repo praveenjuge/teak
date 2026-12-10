@@ -44,7 +44,7 @@ Start the stack with `bun run dev --detach` (it returns once ready and runs unti
 ## Access points
 
 - Web app: http://localhost:3000 (each git worktree gets its own ports; `bun run dev --status` prints them)
-- The API on the [Core Worker](/docs/architecture#core-worker-appscore-worker), serving the app API, `/v1` and `/mcp`: http://localhost:4102/api/v1/healthz
+- The API on the [Core Worker](/docs/workspaces#core-worker-appscore-worker), serving the app API, `/v1` and `/mcp`: http://localhost:4102/api/v1/healthz
 - Docs (proxies `/api` and `/mcp` to the local Core Worker): http://localhost:3001
 - iPhone, iPad and Mac app with its Safari extension: Xcode (`apps/apple`)
 - Android app: Gradle (`apps/android`)

@@ -2,7 +2,7 @@
 
 Last reviewed: 2026-12-08
 
-Teak's own deployments of `apps/core-worker`. How it is built is "Core Worker (`apps/core-worker`)" in `apps/docs/content/docs/(open-source)/architecture.mdx`; self-hosting it is "Core Worker" in `apps/docs/content/docs/(open-source)/self-hosting.mdx`; the rules for changing it are the `teak-core-worker` skill.
+Teak's own deployments of `apps/core-worker`. How it is built is "Core Worker (`apps/core-worker`)" in `apps/docs/content/docs/(open-source)/workspaces.mdx`; self-hosting it is "Core Worker" in `apps/docs/content/docs/(open-source)/self-hosting.mdx`; the rules for changing it are the `teak-core-worker` skill.
 
 | Worker | Config | Notes |
 | --- | --- | --- |

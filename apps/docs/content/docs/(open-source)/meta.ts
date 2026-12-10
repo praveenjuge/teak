@@ -6,6 +6,7 @@ export default defineMeta({
   pages: [
     "development",
     "architecture",
+    "workspaces",
     "testing",
     "adding-a-feature",
     "translating",

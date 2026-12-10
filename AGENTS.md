@@ -9,16 +9,18 @@ The public docs in `apps/docs/content/docs` are the only source for how Teak is 
 | Before you | Read |
 | --- | --- |
 | run the app, push backend code, or work in a worktree or cloud session | `apps/docs/content/docs/(open-source)/development.mdx` |
-| change a workspace, or how apps, the backend and the Workers connect | `apps/docs/content/docs/(open-source)/architecture.mdx` ("Working in each workspace" has each app's rules) |
+| change how apps, the backend and the Workers connect | `apps/docs/content/docs/(open-source)/architecture.mdx` |
+| change a workspace | its section in `apps/docs/content/docs/(open-source)/workspaces.mdx` (the web app, `packages/shared` and Raycast also have their own `AGENTS.md`) |
 | add, change or delete a test, or run the end-to-end suite | `apps/docs/content/docs/(open-source)/testing.mdx` |
 | add a field, table, index, public API operation, backfill, workflow step, or a docs or changelog page | `apps/docs/content/docs/(open-source)/adding-a-feature.mdx` |
+| change the docs site or a page in it (`apps/docs`) | "Docs" in `apps/docs/content/docs/(open-source)/adding-a-feature.mdx` |
 | add or change text people read in the web app or extension | `apps/docs/content/docs/(open-source)/translating.mdx` |
 | touch deployment config, Worker bindings or secrets | `apps/docs/content/docs/(open-source)/self-hosting.mdx` |
 | open a pull request or post on GitHub | "Pull requests" in `apps/docs/content/docs/(open-source)/development.mdx` |
 
 - Before your first change in a session, read "Rules every change keeps" in `architecture.mdx`.
 - Use Bun; `package.json` has the pinned version and commands.
-- Read the nearest nested `AGENTS.md` before changing a workspace. Plain TypeScript several surfaces share, and the app API and workflow RPC contract, live in `packages/shared` (`@teak/shared`).
+- Agent guides are `AGENTS.md` files only (Claude Code reads them when no `CLAUDE.md` exists). A workspace gets its own only for rules its `workspaces.mdx` section doesn't hold. Plain TypeScript several surfaces share lives in `packages/shared` (`@teak/shared`).
 - Run the app with `bun run dev --detach`; `bun run dev --status` prints the URLs and sign-in, `bun run dev --stop` stops it. Never bind production credentials locally.
 - New English text goes into all seven other catalogs in the same PR.
 
@@ -40,7 +42,7 @@ Every change ends with proof:
 
 ## Release pointers
 
-To release everything, load the `teak-release` skill. Every release follows `.agents/runbooks/releases.md` exactly: the shared preparation, then the product's section (Apple, Android, Browser extension, or CLI, SDK and MCP Registry).
+To release everything, load the `teak-release` skill. Every release follows `.agents/runbooks/releases.md` exactly: the shared preparation, then the product's section (Apple, Android, Browser extension, or CLI, SDK and MCP Registry), also when you release only one app, the CLI or the SDK.
 
 - Store screenshots (iPhone, iPad, Mac, Play): `scripts/screenshots/README.md`
 

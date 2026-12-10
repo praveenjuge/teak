@@ -44,9 +44,9 @@ describe("agent guide paths", () => {
   test("finds rooted paths and skips placeholders", () => {
     expect(
       rootedPaths(
-        "Read `apps/docs/AGENTS.md`, `.agents/plans/<file>.md`, `src/index.ts`, `packages/tests/.e2e/x` and `packages/sdk/dist`."
+        "Read `apps/web/AGENTS.md`, `.agents/plans/<file>.md`, `src/index.ts`, `packages/tests/.e2e/x` and `packages/sdk/dist`."
       )
-    ).toEqual(["apps/docs/AGENTS.md"]);
+    ).toEqual(["apps/web/AGENTS.md"]);
   });
 
   test("finds the guides that record a review date", () => {
