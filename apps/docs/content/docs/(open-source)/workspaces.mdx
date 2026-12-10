@@ -35,7 +35,7 @@ Import with `@/` across feature folders. Tests go in `__tests__` beside the code
 
 ## Shared code (`packages/shared`)
 
-`@teak/shared` is plain TypeScript every app, Worker, the SDK and the CLI import, with no Worker or runtime dependencies. It also holds the app API contract: `appApiContract.ts` lists the functions the apps call, and `appFunctions.ts`, `model.ts` (`Doc`, `Id`) and `appTypes.ts` give their arguments, results and documents. Edit these by hand, with the backend code that answers the function (`apps/core-worker/src/backend`). `wireValue.ts` is the JSON the app API carries; builds already in the stores read the same form, so it doesn't change while the app API stays.
+`@teak/shared` is plain TypeScript every app, Worker, the SDK and the CLI import, with no Worker or runtime dependencies. It also holds the app API contract: `appApiContract.ts` names the backend functions and the ones pre-1.1.0 store builds call (`APP_API_ROUTES`), and `appFunctions.ts`, `model.ts` (`Doc`, `Id`) and `appTypes.ts` give their arguments, results and documents. Edit these by hand, with the backend code that answers the function (`apps/core-worker/src/backend`). `wireValue.ts` is the JSON the app API carries; builds already in the stores read the same form, so it doesn't change while the app API stays.
 
 ## Apple app (`apps/apple`)
 

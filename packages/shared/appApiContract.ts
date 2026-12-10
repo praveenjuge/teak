@@ -1,17 +1,20 @@
 /**
- * The app API: the private HTTP routes the Teak web, Apple and Android apps
- * call on the backend. Each route runs one function with the caller's AuthKit
- * session: `POST /app/<module>/<name>` with the function's arguments as the
- * JSON body, answered with its result.
+ * The app API: the private HTTP routes Apple and Android builds older than
+ * 1.1.0 call on the backend (newer builds and the web call `/v1`). Each route
+ * runs one function with the caller's AuthKit session:
+ * `POST /app/<module>/<name>` with the function's arguments as the JSON body,
+ * answered with its result.
  *
- * Every function an app calls is listed here, and nothing else;
- * `scripts/repo/app-api.test.ts` checks the list against the apps' call
- * sites.
+ * `APP_API_FUNCTIONS` names every backend function and its kind; `/v1`
+ * operations run many of them too (`reads/v1/appBacked.ts`,
+ * `writes/v1/appBacked.ts`). Only `APP_API_ROUTES`, what those store builds
+ * call, is served on `/app/*`; it goes once the forced update floor
+ * (`minimumAppVersions`) passes them.
  */
 
 export type AppApiKind = "action" | "mutation" | "query";
 
-/** Every function the apps call, by its function name, with its kind. */
+/** Every backend function, by its function name, with its kind. */
 export const APP_API_FUNCTIONS = {
   "accountDeletion:deleteMyAccount": "mutation",
   "apiKeys:createUserApiKey": "mutation",
@@ -118,23 +121,53 @@ export const APP_API_FUNCTIONS = {
 
 export type AppApiFunctionName = keyof typeof APP_API_FUNCTIONS;
 
+/** The functions served on `/app/*`: what pre-1.1.0 store builds call. */
+export const APP_API_ROUTES = [
+  "accountDeletion:deleteMyAccount",
+  "auth:getAuthMode",
+  "auth:getCurrentUser",
+  "cards:bulkUpdateCards",
+  "cards:createCard",
+  "cards:emptyTrash",
+  "cards:finalizeUploadedCard",
+  "cards:findDuplicateCard",
+  "cards:getCard",
+  "cards:getCardBacklinks",
+  "cards:getCardLinkTargets",
+  "cards:permanentDeleteCard",
+  "cards:reprocessCard",
+  "cards:searchCardLinkSuggestions",
+  "cards:searchMobileCardSummariesPaginated",
+  "cards:similarAnchorSummary",
+  "cards:trashCount",
+  "cards:updateCardField",
+  "cards:uploadAndCreateCard",
+  "cards:viewHasHiddenCards",
+  "folders:addCardsToFolder",
+  "folders:createFolder",
+  "folders:deleteFolder",
+  "folders:getFolder",
+  "folders:listFolders",
+  "folders:removeCardsFromFolder",
+  "folders:restoreFolder",
+  "folders:setCardFolders",
+  "folders:updateFolder",
+  "search/semanticActions:requestSemanticResults",
+  "securitySessions:revokeAuthkitSession",
+  "settings/preferences:getPreferences",
+  "settings/preferences:setLocale",
+  "tags:getTagOperation",
+  "tags:listTagSummary",
+  "tags:requestTagSummary",
+  "tags:startTagOperation",
+  "workosBootstrap:ensureUserWithSignup",
+] as const satisfies readonly AppApiFunctionName[];
+
 export const APP_API_PATH_PREFIX = "/app/";
 
 /** "card/linkCheck:getLinkCheck" → "/app/card/linkCheck/getLinkCheck". */
 export const appApiPath = (name: AppApiFunctionName): string =>
   `${APP_API_PATH_PREFIX}${name.replace(":", "/")}`;
-
-/**
- * "card/linkCheck:getLinkCheck" → "cardLinkCheckGetLinkCheck", the
- * operation's OpenAPI `operationId`.
- */
-export const appApiOperationId = (name: AppApiFunctionName): string => {
-  const [first = "", ...rest] = name.split(/[/:]/);
-  return (
-    first +
-    rest.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("")
-  );
-};
 
 export interface AppApiFunction {
   kind: AppApiKind;
@@ -142,9 +175,10 @@ export interface AppApiFunction {
 }
 
 const FUNCTIONS_BY_PATH = new Map<string, AppApiFunction>(
-  (Object.entries(APP_API_FUNCTIONS) as [AppApiFunctionName, AppApiKind][]).map(
-    ([name, kind]) => [appApiPath(name), { kind, name }]
-  )
+  APP_API_ROUTES.map((name) => [
+    appApiPath(name),
+    { kind: APP_API_FUNCTIONS[name], name },
+  ])
 );
 
 /** The function a request path runs, or null when no route takes it. */

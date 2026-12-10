@@ -113,7 +113,7 @@ describe("POST /app/<query>", () => {
   test("reads as no one for a session with no Teak user", async () => {
     vaults.length = 0;
     const token = await authKit.sign({ sub: "user_01NOBODYHERE" });
-    const response = await appCall("/app/cards/getCards", {}, { token });
+    const response = await appCall("/app/folders/listFolders", {}, { token });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([]);
     expect(vaults).toEqual(["__no_user__"]);
@@ -122,7 +122,7 @@ describe("POST /app/<query>", () => {
   test("reads as no one when signed out", async () => {
     for (const headers of [{}, { Authorization: "Bearer not-a-token" }]) {
       const signedOut = await app.request(
-        "/app/cards/getCards",
+        "/app/folders/listFolders",
         { method: "POST", body: "{}", headers },
         env()
       );
