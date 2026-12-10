@@ -16,8 +16,6 @@ Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no r
 
 ## 2. The release PR
 
-**Until `npm trust list teak-sdk` names `npm-release.yml` (the SDK and CLI moved there from their own workflows on Dec 10), ask Praveen to repoint both packages first ("CLI and SDK" in the runbook has the commands); a new trust setting expires unless it publishes within 2 days, so do it right before merging. Delete this note once a release has published through it.**
-
 1. `bun run release:prepare <version>`: the next patch, or the next minor or major when asked. It sets the version only in what ships (`releaseManifestFiles` and `appleVersionSources` in `scripts/release/release-version.ts`) and syncs both lockfiles; internal workspaces carry no version, and the lockstep check fails if one gains one.
 2. Write real notes from user-visible changes in `version.whatsNew` (`apps/apple/store/store.config.json`) and `whatsNew` (`apps/android/store/store.config.json`, 500 characters). Never leave Android's empty.
 3. In `apps/raycast/CHANGELOG.md`, add `## [<title>] - {PR_MERGE_DATE}` for what the store lacks, and give the previous entry its real merge date from the store's copy.
@@ -28,7 +26,7 @@ Work in a fresh branch from `origin/main`. Never `--auto` merge (`main` has no r
 
 `gh run list --commit <merge sha>`: Version Tag starts each product's workflow on the tag and finishes; its summary links each run. Follow those runs, not Version Tag.
 
-- **npm (SDK, CLI, MCP Registry):** each job skips what's already published, so `gh run rerun <id> --failed` retries only what's missing. A 404 or ENEEDAUTH on publish means npm trust doesn't name `npm-release.yml` yet.
+- **npm (SDK, CLI, MCP Registry):** each job skips what's already published, so `gh run rerun <id> --failed` retries only what's missing. A 404 or ENEEDAUTH on publish means npm trust no longer names `npm-release.yml` (runbook, "CLI and SDK").
 - **Apple:** iOS waits for review; the Mac starts once App Store Connect's webhook reports iOS Ready for Distribution (within a day if a webhook is missed).
 - **Extension:** green means both stores accepted the upload.
 - **Android:** green means Play is reviewing; a failure opens an issue with the rerun command.
