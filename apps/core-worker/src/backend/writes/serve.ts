@@ -4,11 +4,11 @@ import {
   type PublicApiOperationId,
   type PublicApiOperationSpec,
 } from "@teak/shared/publicApiContract";
+import { disconnectApplication } from "../account/workos";
 import type { ApiCardSource } from "../auth/v1Caller";
 import type { ReadResponse } from "../reads/appApi";
 import type { ReadEnv, SessionCaller } from "../reads/context";
 import { gatewayHeaders, respond } from "../reads/v1/envelope";
-import { disconnectApplication } from "./account/workos";
 import { accountContext, runAppWrite } from "./app";
 import type { WriteStores } from "./run";
 import { runV1Write } from "./v1/serve";

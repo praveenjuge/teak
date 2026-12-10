@@ -14,15 +14,12 @@ import type { ReadContext } from "../../reads/context";
 import { documentFrom, documentsFrom } from "../../reads/documents";
 import { decodePageCursor, encodePageCursor } from "../../reads/pagination";
 import {
-  ORDERED_SORT_CARD_LIMIT,
-  orderCards,
-} from "../../reads/search/ordered";
-import {
   type V1Call,
   V1Error,
   type V1Reads,
   v1Json,
 } from "../../reads/v1/envelope";
+import { ORDERED_SORT_CARD_LIMIT, orderCards } from "../../search/ordered";
 import { cards, cardTombstones, folders } from "../../vault/schema";
 import { type CardDoc, finishCardDetail, finishCards } from "../finish";
 import { readOwnCard } from "../reads";

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/d1";
+import { setUpNewAccount } from "../account/signup";
 import * as globalSchema from "../global/schema";
 import { USER_ID } from "../test/authKit";
 import { type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { vaultSetupStartedAt } from "../vault/setup";
-import { setUpNewAccount } from "../writes/account/signup";
 import { runWrite } from "../writes/run";
 import { bootstrapUser, type NewAccount } from "./bootstrap";
 

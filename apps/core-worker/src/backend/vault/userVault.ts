@@ -15,6 +15,8 @@ import { backgroundContext } from "../background/context";
 import { completeRun } from "../background/dispatch";
 import "../background/kinds";
 import { CardProcessingVault } from "../../workflows/cardProcessing/vault/rpc";
+import { continueAccountDeletion, vaultIsDeleting } from "../account/deletion";
+import { setUpNewAccount } from "../account/signup";
 import { inVault, type VaultCall } from "../background/vaultCall";
 import { runVaultSweeps } from "../background/vaultSweeps";
 import type { PolarAccountEvent } from "../billing/polar";
@@ -29,11 +31,6 @@ import * as globalSchema from "../global/schema";
 import type { ReadResponse } from "../reads/appApi";
 import type { VaultDb } from "../reads/context";
 import { type ReadCall, serveRead } from "../reads/serve";
-import {
-  continueAccountDeletion,
-  vaultIsDeleting,
-} from "../writes/account/deletion";
-import { setUpNewAccount } from "../writes/account/signup";
 import { queueBackendEvent } from "../writes/outbox";
 import { spendLimit } from "../writes/rateLimits";
 import { runWrite, type WriteStores } from "../writes/run";

@@ -69,7 +69,7 @@ Every write a run makes carries the card's processing revision. Editing a card b
 
 **Ledger sweep.** The Monday `sweepVectorLedger` sweep (`apps/core-worker/src/backend/background/vaultSweeps.ts`) only reports what's out of step (`vectors.ledger_*` logs). The backend has no bulk re-embed or embedding backfill: build one before bumping `CARD_EMBEDDING_VERSION`.
 
-**Hybrid search.** Every search blends keyword and meaning matches. Pure parts are in `packages/shared/search/` (`semantic.ts`, `searchText.ts`); the backend's planner, caches and reads in `apps/core-worker/src/backend/reads/search/`, and the ranking request in `src/backend/writes/search/actions.ts`. Card writes reach search only through `src/backend/cards/onCardChanged.ts`.
+**Hybrid search.** Every search blends keyword and meaning matches. Pure parts are in `packages/shared/search/` (`semantic.ts`, `searchText.ts`); the backend's planner, caches and reads in `apps/core-worker/src/backend/reads/search/`, and the ranking request in `src/backend/search/actions.ts`. Card writes reach search only through `src/backend/cards/onCardChanged.ts`.
 
 - Only free words of 2+ characters make a vector call (`semanticQueryText`, at most 500 characters).
 - Rankings (up to 100 cards) are cached 10 minutes under a hash of the version and text (`semanticSearchResults`), so search text is never stored.
@@ -77,7 +77,7 @@ Every write a run makes carries the card's processing revision. Editing a card b
 - Fusion is reciprocal rank (`1 / (60 + rank)` per side); meaning-only matches below `SEMANTIC_MIN_SCORE` (0.75) are dropped, or below `SEMANTIC_FALLBACK_MIN_SCORE` (0.69) when no card holds the words. EmbeddingGemma 2 scores every card 0.5 to 0.85, so the floors sit high; a bare URL or one-line note can still match nonsense (`packages/shared/search/semantic.ts` has the measurements).
 - No Core Worker, an error, a timeout, or over 60 uncached searches a minute per user leaves the search keyword-only (`[search/semantic]` logs).
 
-**Similar cards and mood.** `like:<card id>` (the API's `similarTo`) searches with the card's stored vector (`vector-similar` op); `mood:"…"` embeds its text and reads image vectors only (a `type` metadata filter, plus an unfiltered query for older vectors). Both live in `src/backend/reads/search/similar.ts`, allow one anchor per search, and return at most 100 cards: `like:` those scoring `SIMILAR_MIN_SCORE` (0.7) or more, `mood:` `SEMANTIC_MIN_SCORE`. The apps' Best match lists them closest first; other sorts, and the API, reorder them.
+**Similar cards and mood.** `like:<card id>` (the API's `similarTo`) searches with the card's stored vector (`vector-similar` op); `mood:"…"` embeds its text and reads image vectors only (a `type` metadata filter, plus an unfiltered query for older vectors). Both live in `src/backend/search/similar.ts`, allow one anchor per search, and return at most 100 cards: `like:` those scoring `SIMILAR_MIN_SCORE` (0.7) or more, `mood:` `SEMANTIC_MIN_SCORE`. The apps' Best match lists them closest first; other sorts, and the API, reorder them.
 
 </Visibility>
 

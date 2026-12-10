@@ -9,11 +9,11 @@ import {
   IMPORT_PART_BYTES,
   importUserKeyPrefix,
 } from "../../workflows/import/vault/constants";
+import type { AccountContext } from "../account/context";
 import { backgroundContext } from "../background/context";
 import { appAnswer, appFailure, parseAppArgs } from "../reads/appApi";
 import type { ReadEnv } from "../reads/context";
 import * as vault from "../vault/schema";
-import type { AccountContext } from "../writes/account/context";
 import type { WriteContext } from "../writes/context";
 import { runWrite } from "../writes/run";
 import { callVault, type Settled, settle } from "./fakeCore";

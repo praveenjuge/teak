@@ -34,12 +34,12 @@ import {
 } from "@teak/shared/search/semantic";
 import { parseShuffleSeed } from "@teak/shared/search/shuffle";
 import { tagKey } from "@teak/shared/tags";
+import { V1Error } from "../../reads/v1/envelope";
 import {
   normalizeVisualFilterArgs,
   type VisualFilterState,
-} from "../../reads/search/filters";
-import { narrowTypesForQuery } from "../../reads/search/planner";
-import { V1Error } from "../../reads/v1/envelope";
+} from "../../search/filters";
+import { narrowTypesForQuery } from "../../search/planner";
 
 // `GET /v1/cards`'s query parameters: each checked in a fixed order and
 // refused with its own message.

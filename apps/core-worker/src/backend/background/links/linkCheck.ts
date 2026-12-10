@@ -7,15 +7,15 @@ import type {
   FilesLinkCheckOutcome,
   FilesLinkCheckResult,
 } from "../../../protocol";
-import { tryResolveObjectUrl } from "../../cards/fileUrls";
-import type { ReadEnv } from "../../reads/context";
-import { cards, linkChecks } from "../../vault/schema";
 import {
   type AccountContext,
   type AccountWrites,
   accountWrite,
   requireOwner,
-} from "../../writes/account/context";
+} from "../../account/context";
+import { tryResolveObjectUrl } from "../../cards/fileUrls";
+import type { ReadEnv } from "../../reads/context";
+import { cards, linkChecks } from "../../vault/schema";
 import type { WriteContext } from "../../writes/context";
 import { spendLimit } from "../../writes/rateLimits";
 import { VaultDocs } from "../../writes/store";

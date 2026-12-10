@@ -7,13 +7,13 @@ import {
   type ArchivedFilter,
   cardListScope,
   loadCardMap,
-} from "../../reads/search/common";
+} from "../../search/common";
 import {
   type CardSearchDocument,
   SEARCH_INDEX_RESULT_LIMIT,
   searchDocuments,
   searchTextContents,
-} from "../../reads/search/fts";
+} from "../../search/fts";
 import type { CardDoc } from "../finish";
 import { scopeArchivedMatch } from "./cardFilters";
 import { invalidInput } from "./cardParams";

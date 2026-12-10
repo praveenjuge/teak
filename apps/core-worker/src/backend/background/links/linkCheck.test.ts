@@ -5,6 +5,7 @@ import {
   filesErrorEnvelope,
   filesSuccessEnvelope,
 } from "../../../protocol";
+import type { AccountContext } from "../../account/context";
 import { appAnswer, appFailure, parseAppArgs } from "../../reads/appApi";
 import type { ReadEnv } from "../../reads/context";
 import { coreOps } from "../../test/coreOps";
@@ -17,7 +18,6 @@ import {
 } from "../../test/vaultScenario";
 import { documents, testSession } from "../../test/writeCalls";
 import * as vault from "../../vault/schema";
-import type { AccountContext } from "../../writes/account/context";
 import { refuse } from "../../writes/context";
 import { runWrite } from "../../writes/run";
 import {

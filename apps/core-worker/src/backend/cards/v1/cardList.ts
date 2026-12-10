@@ -14,14 +14,14 @@ import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { ReadContext } from "../../reads/context";
 import { documentsFrom } from "../../reads/documents";
 import { decodePageCursor } from "../../reads/pagination";
-import { flagEquals, loadCard } from "../../reads/search/common";
+import { flagEquals, loadCard } from "../../search/common";
 import {
   folderCardRange,
   pageShuffleWalk,
   tagCardRange,
   takeRange,
-} from "../../reads/search/lists";
-import { type KeyedRange, pageKeyed } from "../../reads/search/paging";
+} from "../../search/lists";
+import { type KeyedRange, pageKeyed } from "../../search/paging";
 import { cards, folderCards } from "../../vault/schema";
 import type { CardDoc } from "../finish";
 import {

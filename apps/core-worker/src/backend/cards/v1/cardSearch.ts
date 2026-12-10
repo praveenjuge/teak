@@ -7,9 +7,9 @@ import {
   type ArchivedFilter,
   flagEquals,
   loadCardMap,
-} from "../../reads/search/common";
-import { loadSemanticMatches } from "../../reads/search/documentSearch";
-import { loadSimilarCards } from "../../reads/search/similar";
+} from "../../search/common";
+import { loadSemanticMatches } from "../../search/documentSearch";
+import { loadSimilarCards } from "../../search/similar";
 import { cardSearchTags } from "../../vault/schema";
 import type { CardDoc } from "../finish";
 import type { MatchAnchor } from "./cardCursors";

@@ -13,20 +13,20 @@ import {
 } from "@teak/shared/importSources";
 import { z } from "zod";
 import {
+  type AccountContext,
+  type AccountWrites,
+  accountWrite,
+  requireOwner,
+} from "../../../backend/account/context";
+import {
   assertKeyInNamespace,
   type CoreEnv,
   callCoreOp,
   signedMultipartPartUrl,
 } from "../../../backend/background/core";
-import type { SessionDoc } from "../../../backend/background/uploads/multipart";
 import { bucketedSignatureExpiry } from "../../../backend/cards/fileUrls";
 import { documentId } from "../../../backend/reads/appApi";
-import {
-  type AccountContext,
-  type AccountWrites,
-  accountWrite,
-  requireOwner,
-} from "../../../backend/writes/account/context";
+import type { SessionDoc } from "../../../backend/uploads/multipart";
 import { type AppWrites, appWrite } from "../../../backend/writes/appWrite";
 import { refuse } from "../../../backend/writes/context";
 import { queueObjectDeletion } from "../../../backend/writes/outbox";
@@ -50,7 +50,7 @@ import {
 // An import's upload, as the apps run it (`importUpload.ts`, and
 // `recordImportPart` in `dataImport.ts`): the source goes to R2 in 64 MiB
 // parts the client PUTs to signed URLs, each recorded in the job's upload
-// session (src/backend/background/uploads/multipart.ts) as it lands; the
+// session (src/backend/uploads/multipart.ts) as it lands; the
 // upload can be resumed, completed (which queues the import Workflow) or
 // canceled, and a finished import's report downloaded.
 

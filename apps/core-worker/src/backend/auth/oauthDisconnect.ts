@@ -1,10 +1,10 @@
 import { MAX_BEARER_LENGTH, parseBearer } from "@teak/shared/bearer";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { drizzle } from "drizzle-orm/d1";
+import { checkConsent } from "../account/workos";
 import type { Env } from "../env";
 import * as globalSchema from "../global/schema";
 import { vaultFor } from "../vault/userVault";
-import { checkConsent } from "../writes/account/workos";
 import { connectIssuer, connectResources } from "./connect";
 import { verifyWorkosConnectTokenSignatureForRevocation } from "./workosConnectTokens";
 

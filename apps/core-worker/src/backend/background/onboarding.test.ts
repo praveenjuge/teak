@@ -5,6 +5,7 @@ import {
   ONBOARDING_TAG,
 } from "@teak/shared/onboarding/cards";
 import { filesSuccessEnvelope } from "../../protocol";
+import { setUpNewAccount } from "../account/signup";
 import {
   type Scenario,
   scenario,
@@ -14,7 +15,6 @@ import {
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
 import { vaultSetupStartedAt } from "../vault/setup";
-import { setUpNewAccount } from "../writes/account/signup";
 import { type BackgroundEnv, backgroundContext } from "./context";
 import { dispatchSpecFor } from "./dispatch";
 import "./kinds";

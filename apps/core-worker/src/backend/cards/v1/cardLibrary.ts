@@ -5,14 +5,14 @@ import {
 import { LibrarySearch } from "@teak/shared/publicApiSchemas/cardHelpers";
 import { parseSearchQuery } from "@teak/shared/search/qualifiers";
 import type { z } from "zod";
+import { pageArgs, parseInput } from "../../reads/v1/appBacked";
+import type { V1Reads } from "../../reads/v1/envelope";
+import { v1Json } from "../../reads/v1/envelope";
 import {
   type SearchCardsPaginatedArgs,
   searchCardsPaginatedArgs,
   searchCardsPaginatedHandler,
-} from "../../reads/search/paginated";
-import { pageArgs, parseInput } from "../../reads/v1/appBacked";
-import type { V1Reads } from "../../reads/v1/envelope";
-import { v1Json } from "../../reads/v1/envelope";
+} from "../../search/paginated";
 import { attachGridFileUrls, type CardDoc } from "../finish";
 import { serializeListCard } from "./cardSerialize";
 import { matchHighlights } from "./highlightMatches";

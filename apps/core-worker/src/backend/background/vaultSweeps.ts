@@ -14,6 +14,7 @@ import {
   cardStorageObjectKeys,
   permanentDeleteCard,
 } from "../cards/deleteCard";
+import { cleanupExpiredUploadSessions } from "../uploads/multipart";
 import {
   cardEmbeddings,
   cards,
@@ -30,7 +31,6 @@ import {
 import type { WriteContext } from "../writes/context";
 import type { BackgroundContext } from "./context";
 import { sweepFinishedLinkPastes } from "./links/pasteLinks";
-import { cleanupExpiredUploadSessions } from "./uploads/multipart";
 
 // The periodic work each vault does for its own account: the queue's consumer
 // runs the tasks a sweep names in the account's vault

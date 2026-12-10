@@ -1,7 +1,7 @@
 import { TRASH_RETENTION_MS } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { asc, eq, lt } from "drizzle-orm";
-import { countTrashedCards } from "../reads/search/reads";
+import { countTrashedCards } from "../search/reads";
 import {
   cards,
   cardTombstones,

@@ -15,15 +15,15 @@ import { savedAtOf } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { isHiddenTagList, tagKey } from "@teak/shared/tags";
 import type { ReadContext } from "../../reads/context";
-import type { SemanticRanking } from "../../reads/search/caches";
-import { type ArchivedFilter, cardListScope } from "../../reads/search/common";
-import { normalizeVisualFilterArgs } from "../../reads/search/filters";
+import type { SemanticRanking } from "../../search/caches";
+import { type ArchivedFilter, cardListScope } from "../../search/common";
+import { normalizeVisualFilterArgs } from "../../search/filters";
 import {
   type CardSearchFilter,
   expressionTextReader,
   matchesCardSearch,
   resolveFolderNames as resolveFolderNamesFor,
-} from "../../reads/search/planner";
+} from "../../search/planner";
 import type { CardDoc } from "../finish";
 import { scopeArchived } from "../list";
 import type { MatchAnchor } from "./cardCursors";
@@ -33,8 +33,8 @@ import { invalidInput } from "./cardParams";
 // (`matchesCardSearch`, from src/reads/search), and the filters only the API
 // takes; and the order lists and searches return cards in.
 
-export type { SemanticRanking } from "../../reads/search/caches";
-export { cardListScope } from "../../reads/search/common";
+export type { SemanticRanking } from "../../search/caches";
+export { cardListScope } from "../../search/common";
 
 export type ApiCardSort = "newest" | "oldest";
 

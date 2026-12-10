@@ -8,7 +8,6 @@ import { and, asc, eq, lte } from "drizzle-orm";
 import type { BackgroundContext } from "../../../backend/background/context";
 import { callCoreOp } from "../../../backend/background/core";
 import { registerDispatchKind } from "../../../backend/background/dispatch";
-import type { ReadEnv } from "../../../backend/reads/context";
 import {
   ACTIVE_EXPORT_STATUSES,
   EXPORT_QUOTA_WINDOW_MS,
@@ -16,7 +15,8 @@ import {
   lastSuccessfulAt,
   newestJobs,
   summarizeJob,
-} from "../../../backend/reads/jobs/exports";
+} from "../../../backend/jobs/exports";
+import type { ReadEnv } from "../../../backend/reads/context";
 import { exportJobs } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
 import {

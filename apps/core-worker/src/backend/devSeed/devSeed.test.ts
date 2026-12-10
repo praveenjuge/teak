@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { setUpNewAccount } from "../account/signup";
 import { createApp } from "../app";
 import { type BackgroundEnv, backgroundContext } from "../background/context";
 import { insertOnboardingCards } from "../background/onboarding";
@@ -12,7 +13,6 @@ import {
 } from "../test/vaultScenario";
 import { documents } from "../test/writeCalls";
 import * as vault from "../vault/schema";
-import { setUpNewAccount } from "../writes/account/signup";
 import { type DevSeedInput, isLocalDevWorker, runDevSeed } from "./packs";
 import { DEV_SEED_CARDS } from "./sample";
 

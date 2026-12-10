@@ -1,0 +1,556 @@
+import { cardTypes } from "@teak/shared/constants";
+import { SEARCH_MODES } from "@teak/shared/publicApiContract";
+import {
+  clampPageSize,
+  clampSearchOffset,
+  resolveQuickSearchCommand,
+  SEARCH_MAX_PAGE_SIZE,
+} from "@teak/shared/search/constants";
+import {
+  hasSearchQualifiers,
+  parseSearchQuery,
+} from "@teak/shared/search/qualifiers";
+import { similarityRequest } from "@teak/shared/search/semantic";
+import { isShuffleSeed, shuffleBySeed } from "@teak/shared/search/shuffle";
+import {
+  CARD_LIST_SORTS,
+  type CardListSort,
+  type CardOrderSort,
+  compareCardsBySavedAt,
+  isCardOrderSort,
+  normalizeCardListSort,
+} from "@teak/shared/search/sort";
+import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
+import { z } from "zod";
+import {
+  type AttachCardUrls,
+  type CardDoc,
+  type CardWithUrls,
+  finishCards,
+} from "../cards/finish";
+import { keepVisible } from "../cards/list";
+import {
+  documentId,
+  InvalidCursorError,
+  paginationOpts,
+} from "../reads/appApi";
+import type { ReadContext } from "../reads/context";
+import { decodePageCursor } from "../reads/pagination";
+import { readSemanticRanking } from "./caches";
+import {
+  cardListScope,
+  cardSavedAt,
+  ensureValidRange,
+  isSavedAtInRange,
+  loadCard,
+  loadCards,
+} from "./common";
+import {
+  applyCardLevelFilters,
+  normalizeVisualFilterArgs,
+  visualFilterTypes,
+} from "./filters";
+import {
+  type MaybeMeaning,
+  offsetCursor,
+  type SearchPage,
+  searchPage,
+} from "./keywordPage";
+import {
+  cardListRange,
+  folderCardRange,
+  hostCardListRange,
+  pageShuffleWalk,
+  type ShuffleWalkOptions,
+  tagCardRange,
+  takeRange,
+} from "./lists";
+import { ORDERED_SORT_CARD_LIMIT, orderCards } from "./ordered";
+import { pageKeyed } from "./paging";
+import {
+  expandFolderSearch,
+  expressionTextReader,
+  quickCommandList,
+  resolveSearch,
+} from "./planner";
+import { loadSimilarCards } from "./similar";
+
+// `cards:searchCardsPaginated` and the mobile summaries built on it: one
+// handler that lists,
+// filters, searches by keyword and by meaning, and shuffles, a page at a
+// time. Ranked searches page by offset into their ordered matches; lists
+// page through an index range. There is no per-page row budget, so a
+// filtered page is never cut short by one.
+
+export const createdAtRange = z.strictObject({
+  start: z.number(),
+  end: z.number(),
+});
+
+export const searchCardsPaginatedArgs = z.strictObject({
+  paginationOpts,
+  searchQuery: z.string().optional(),
+  types: z.array(z.enum(cardTypes)).optional(),
+  favoritesOnly: z.boolean().optional(),
+  showTrashOnly: z.boolean().optional(),
+  showArchivedOnly: z.boolean().optional(),
+  styleFilters: z.array(z.string()).optional(),
+  hueFilters: z.array(z.string()).optional(),
+  hexFilters: z.array(z.string()).optional(),
+  createdAtRange: createdAtRange.optional(),
+  sort: z.enum(CARD_LIST_SORTS).optional(),
+  shuffleSeed: z.number().optional(),
+  folderId: documentId().optional(),
+  folderQuery: z.string().optional(),
+  tag: z.string().optional(),
+  mode: z.enum(SEARCH_MODES).optional(),
+  useRelevanceScores: z.boolean().optional(),
+  excludePinned: z.boolean().optional(),
+  retryKey: z.string().optional(),
+});
+
+export type SearchCardsPaginatedArgs = z.infer<typeof searchCardsPaginatedArgs>;
+
+const FOLDER_FILTER_SCAN_BATCH = 200;
+const SHUFFLE_ROW_LIMIT = 2000;
+
+const emptyPage = (): SearchPage => ({
+  page: [],
+  isDone: true,
+  continueCursor: null,
+});
+
+/** An offset cursor's offset; past the end for a cursor at the end. */
+const decodeOffset = (cursor: string | null): number => {
+  const position = decodePageCursor<{ offset?: unknown }>(cursor);
+  if (position === null) {
+    return 0;
+  }
+  if (position === "end") {
+    return Number.MAX_SAFE_INTEGER;
+  }
+  const { offset } = position;
+  if (typeof offset !== "number" || !Number.isFinite(offset) || offset < 0) {
+    throw new InvalidCursorError();
+  }
+  return Math.floor(offset);
+};
+
+/** Cards as finished, without signed URLs: the ordered sorts sign only their page. */
+const unsigned: AttachCardUrls = (_env, cards) =>
+  Promise.resolve(cards as CardWithUrls[]);
+
+/** A page of `sort=title|site|updated|opened` (`ordered.ts`). */
+const orderedSearchPage = async (
+  ctx: ReadContext,
+  args: SearchCardsPaginatedArgs,
+  sort: CardOrderSort,
+  attach: AttachCardUrls
+): Promise<SearchPage> => {
+  const offset = decodeOffset(args.paginationOpts.cursor);
+  const found = new Map<string, CardWithUrls>();
+  let cursor: string | null = null;
+  do {
+    const read: SearchPage = await searchCardsPaginatedHandler(
+      ctx,
+      {
+        ...args,
+        sort: "newest",
+        paginationOpts: { cursor, numItems: SEARCH_MAX_PAGE_SIZE },
+      },
+      unsigned
+    );
+    for (const card of read.page) {
+      found.set(card._id, card);
+    }
+    cursor = read.isDone ? null : read.continueCursor;
+  } while (cursor && found.size < ORDERED_SORT_CARD_LIMIT);
+  const ordered = orderCards(
+    [...found.values()].slice(0, ORDERED_SORT_CARD_LIMIT) as CardDoc[],
+    sort
+  );
+  const numItems = clampPageSize(args.paginationOpts.numItems);
+  const isDone = ordered.length <= offset + numItems;
+  return {
+    page: await attach(ctx.env, ordered.slice(offset, offset + numItems)),
+    isDone,
+    continueCursor: offsetCursor(isDone, offset + numItems),
+  };
+};
+
+export const searchCardsPaginatedHandler = async (
+  ctx: ReadContext,
+  args: SearchCardsPaginatedArgs,
+  attach: AttachCardUrls
+): Promise<SearchPage> => {
+  if (isCardOrderSort(args.sort)) {
+    return orderedSearchPage(ctx, args, args.sort, attach);
+  }
+  const userId = ctx.teakUserId;
+  if (!userId) {
+    return emptyPage();
+  }
+  const { showTrashOnly, createdAtRange: range } = args;
+  const sort: CardListSort = normalizeCardListSort(args.sort);
+  const order = sort === "oldest" ? "asc" : "desc";
+  const view = expandFolderSearch(
+    ctx,
+    args.folderId,
+    args.searchQuery ?? "",
+    args.folderQuery
+  );
+  if (!view) {
+    return emptyPage();
+  }
+  const parsed = parseSearchQuery(view.searchQuery);
+  const resolved = resolveSearch(ctx, parsed, {
+    archived: args.showArchivedOnly ? "only" : "exclude",
+    favoritesOnly: args.favoritesOnly,
+    folderId: view.folderId,
+    tag: args.tag,
+    trash: showTrashOnly,
+    types: args.types,
+  });
+  if (!resolved) {
+    return emptyPage();
+  }
+  const { archived, types, sites, includeHidden } = resolved;
+  const scope = cardListScope(archived, showTrashOnly);
+  const finishPage = (cards: MaybeMeaning[]) =>
+    finishCards(ctx, keepVisible(cards, includeHidden), attach);
+  const favoritesOnly = resolved.favoritesOnly || undefined;
+  const searchQuery = resolved.text;
+  const folderId = resolved.folderIds[0];
+  const tag = resolved.tags[0] ?? "";
+  const readExpressionText = expressionTextReader(ctx, parsed.expression);
+  const keepQualified = (cards: CardDoc[]) =>
+    cards.filter((card) => resolved.matches(card, readExpressionText(card)));
+  const numItems = clampPageSize(args.paginationOpts.numItems);
+  const { cursor } = args.paginationOpts;
+  const endCursor = args.paginationOpts.endCursor;
+  ensureValidRange(range);
+  const visualFilters = normalizeVisualFilterArgs(args);
+  const savedAtBounds = range ? { gte: range.start, lt: range.end } : undefined;
+  const cardFilters = {
+    types,
+    favoritesOnly,
+    createdAtRange: range,
+    visualFilters,
+  };
+
+  const shuffle = sort === "shuffle";
+  const seed = isShuffleSeed(args.shuffleSeed) ? args.shuffleSeed : 0;
+  const offsetPage = async <T>(
+    ordered: T[],
+    load: (items: T[]) => MaybeMeaning[]
+  ): Promise<SearchPage> => {
+    const offset = Math.min(decodeOffset(cursor), ordered.length);
+    const cards = load(ordered.slice(offset, offset + numItems));
+    const isDone = ordered.length <= offset + numItems;
+    return {
+      page: await finishPage(cards),
+      isDone,
+      continueCursor: offsetCursor(isDone, offset + numItems),
+    };
+  };
+  const shuffleWalkPage = async (
+    walk: Omit<ShuffleWalkOptions, "seed" | "includeHidden">,
+    keep?: (cards: CardDoc[]) => CardDoc[]
+  ): Promise<SearchPage> => {
+    const result = pageShuffleWalk(
+      ctx,
+      { ...walk, includeHidden, seed },
+      cursor,
+      keep ? Math.max(numItems, FOLDER_FILTER_SCAN_BATCH) : numItems
+    );
+    return {
+      page: await finishPage(keep ? keep(result.cards) : result.cards),
+      isDone: result.continueCursor === null,
+      continueCursor: result.continueCursor,
+    };
+  };
+  const inView = (card: CardDoc) => {
+    if (showTrashOnly) {
+      return card.isDeleted === true;
+    }
+    if (card.isDeleted === true) {
+      return false;
+    }
+    if (archived === "include") {
+      return true;
+    }
+    return archived === "only"
+      ? card.isArchived === true
+      : card.isArchived !== true;
+  };
+
+  if (resolved.similarity) {
+    const { similarity } = resolved;
+    const request = similarityRequest(similarity);
+    if (request.kind === "like") {
+      const anchor = loadCard(ctx, request.cardId);
+      if (!anchor || anchor.isDeleted === true) {
+        return emptyPage();
+      }
+    }
+    const ranking = await readSemanticRanking(ctx, request.cacheText);
+    if (!ranking) {
+      return emptyPage();
+    }
+    const similar = loadSimilarCards(ctx, {
+      userId,
+      similarity,
+      ranking,
+      keep: (card, searchableText) =>
+        inView(card) &&
+        resolved.matches(card, searchableText) &&
+        isSavedAtInRange(cardSavedAt(card), range) &&
+        matchesVisualFilters(card, visualFilters),
+      text: parsed.text,
+      readText: readExpressionText,
+    });
+    // Best match keeps the closest first; the other sorts reorder them.
+    let ordered = similar;
+    if (shuffle) {
+      ordered = shuffleBySeed(similar, seed, (card) => card._id);
+    } else if (sort !== "relevance") {
+      ordered = similar.sort((a, b) => compareCardsBySavedAt(a, b, sort));
+    }
+    return offsetPage(ordered, (cards) =>
+      cards.map((card) => ({ ...card, matchedByMeaning: true as const }))
+    );
+  }
+
+  if (searchQuery || resolved.ocrText) {
+    const command =
+      folderId ||
+      tag ||
+      hasSearchQualifiers(parsed) ||
+      parsed.phrases.length > 0 ||
+      parsed.expression
+        ? null
+        : resolveQuickSearchCommand(searchQuery);
+    if (command) {
+      const list = quickCommandList(command, favoritesOnly);
+      const keepFiltered = (cards: CardDoc[]) =>
+        applyCardLevelFilters(cards, {
+          ...cardFilters,
+          favoritesOnly: list.favoritesOnly,
+        });
+      if (shuffle) {
+        return shuffleWalkPage(list.list, keepFiltered);
+      }
+      const listed = pageKeyed(ctx, cardListRange(list.list, order), {
+        cursor,
+        endCursor,
+        numItems,
+      });
+      return {
+        page: await finishPage(keepFiltered(listed.rows)),
+        isDone: listed.isDone,
+        continueCursor: listed.continueCursor,
+      };
+    }
+    return await searchPage(ctx, {
+      args,
+      resolved,
+      userId,
+      sort,
+      seed,
+      offset: clampSearchOffset(decodeOffset(cursor)),
+      pageSize: numItems,
+      searchQuery,
+      visualFilters,
+      readExpressionText,
+      finishPage,
+      parsed,
+    });
+  }
+
+  if (tag) {
+    const keepTagMatches = (cards: CardDoc[]) =>
+      applyCardLevelFilters(keepQualified(cards).filter(inView), cardFilters);
+    const tagRange = (rangeOrder: "asc" | "desc") =>
+      tagCardRange(
+        { tag, scope, types, favoritesOnly, savedAt: savedAtBounds },
+        rangeOrder
+      );
+    if (shuffle) {
+      const rows = takeRange(ctx, tagRange("desc"), SHUFFLE_ROW_LIMIT);
+      const cardIds = Array.from(new Set(rows.map((row) => row.cardId)));
+      return offsetPage(
+        shuffleBySeed(cardIds, seed, (id) => id),
+        (pageIds) => keepTagMatches(loadCards(ctx, pageIds))
+      );
+    }
+    const filtersCards =
+      Boolean(folderId) ||
+      visualFilters.hasVisualFilters ||
+      resolved.hasCardFilters;
+    const rows = pageKeyed(ctx, tagRange(order), {
+      cursor,
+      endCursor,
+      numItems: filtersCards
+        ? Math.max(numItems, FOLDER_FILTER_SCAN_BATCH)
+        : numItems,
+    });
+    return {
+      page: await finishPage(
+        keepTagMatches(
+          loadCards(
+            ctx,
+            rows.rows.map((row) => row.cardId)
+          )
+        )
+      ),
+      isDone: rows.isDone,
+      continueCursor: rows.continueCursor,
+    };
+  }
+
+  const folderRange = (rangeOrder: "asc" | "desc") =>
+    folderCardRange(
+      { folderId: folderId as string, scope, types, savedAt: savedAtBounds },
+      rangeOrder
+    );
+
+  if (folderId && shuffle) {
+    const rows = takeRange(ctx, folderRange("desc"), SHUFFLE_ROW_LIMIT);
+    return offsetPage(
+      shuffleBySeed(
+        rows.map((row) => row.cardId),
+        seed,
+        (id) => id
+      ),
+      (pageIds) =>
+        applyCardLevelFilters(
+          keepQualified(loadCards(ctx, pageIds)),
+          cardFilters
+        )
+    );
+  }
+
+  if (
+    folderId &&
+    (visualFilters.hasVisualFilters || favoritesOnly || resolved.hasCardFilters)
+  ) {
+    const rows = pageKeyed(ctx, folderRange(order), {
+      cursor,
+      endCursor,
+      numItems: Math.max(numItems, FOLDER_FILTER_SCAN_BATCH),
+    });
+    const cards = keepQualified(
+      loadCards(
+        ctx,
+        rows.rows.map((row) => row.cardId)
+      )
+    );
+    return {
+      page: await finishPage(applyCardLevelFilters(cards, cardFilters)),
+      isDone: rows.isDone,
+      continueCursor: rows.continueCursor,
+    };
+  }
+
+  if (resolved.hasCardFilters || visualFilters.hasVisualFilters) {
+    const visualScanTypes = visualFilterTypes(types, visualFilters);
+    if (visualScanTypes === "none") {
+      return emptyPage();
+    }
+    const scanTypes = visualScanTypes === "any" ? undefined : visualScanTypes;
+    const host =
+      sites.length === 1 && !showTrashOnly && archived !== "include"
+        ? sites[0]
+        : undefined;
+    const keepMatches = (cards: CardDoc[]) =>
+      applyCardLevelFilters(keepQualified(cards), cardFilters);
+    if (shuffle) {
+      return shuffleWalkPage(
+        { scope, favoritesOnly, types: scanTypes, savedAt: savedAtBounds },
+        keepMatches
+      );
+    }
+    const driver = host
+      ? hostCardListRange(
+          {
+            host,
+            includeHidden,
+            scope: archived === "only" ? "archive" : "library",
+            savedAt: savedAtBounds,
+          },
+          order
+        )
+      : cardListRange(
+          {
+            scope,
+            favoritesOnly,
+            includeHidden,
+            types: scanTypes,
+            savedAt: savedAtBounds,
+          },
+          order
+        );
+    const exact =
+      host !== undefined &&
+      !types?.length &&
+      !favoritesOnly &&
+      resolved.phrases.length === 0 &&
+      !visualFilters.hasVisualFilters;
+    const rows = pageKeyed(ctx, driver, {
+      cursor,
+      endCursor,
+      numItems: exact ? numItems : Math.max(numItems, FOLDER_FILTER_SCAN_BATCH),
+    });
+    return {
+      page: await finishPage(keepMatches(rows.rows)),
+      isDone: rows.isDone,
+      continueCursor: rows.continueCursor,
+    };
+  }
+
+  if (folderId) {
+    const rows = pageKeyed(ctx, folderRange(order), {
+      cursor,
+      endCursor,
+      numItems,
+    });
+    return {
+      page: await finishPage(
+        loadCards(
+          ctx,
+          rows.rows.map((row) => row.cardId)
+        )
+      ),
+      isDone: rows.isDone,
+      continueCursor: rows.continueCursor,
+    };
+  }
+
+  if (shuffle) {
+    return shuffleWalkPage({
+      scope,
+      favoritesOnly,
+      types,
+      savedAt: savedAtBounds,
+    });
+  }
+
+  const listed = pageKeyed(
+    ctx,
+    cardListRange(
+      { scope, favoritesOnly, types, savedAt: savedAtBounds },
+      order
+    ),
+    { cursor, endCursor, numItems }
+  );
+  // A pinned card only drops out of what's returned, so a page can come back
+  // up to the pin cap short.
+  const page = args.excludePinned
+    ? listed.rows.filter((card) => card.pinPosition === undefined)
+    : listed.rows;
+  return {
+    page: await finishPage(page),
+    isDone: listed.isDone,
+    continueCursor: listed.continueCursor,
+  };
+};

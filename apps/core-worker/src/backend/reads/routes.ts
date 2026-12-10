@@ -14,6 +14,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { Hono } from "hono";
 import type { JWTPayload, JWTVerifyGetKey } from "jose";
 import { IN_WORKER_BACKEND_ORIGIN } from "../../edge/apiProxy";
+import { authConfig } from "../account/reads";
 import {
   isBootstrapFunction,
   runBootstrap,
@@ -34,7 +35,6 @@ import * as globalSchema from "../global/schema";
 import { vaultFor } from "../vault/userVault";
 import { servesAppWrite } from "../writes/app";
 import { servesV1Write } from "../writes/v1/serve";
-import { authConfig } from "./account/reads";
 import { appAnswer, appApiHeaders, type ReadResponse } from "./appApi";
 import type { SessionCaller } from "./context";
 import { notServedBody } from "./serve";

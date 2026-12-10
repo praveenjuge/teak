@@ -17,15 +17,15 @@ import { createCardForUser } from "../backend/cards/createCard";
 import { inboundEmailSettings, users } from "../backend/global/schema";
 import type { GlobalDb } from "../backend/reads/context";
 import { documentsFrom } from "../backend/reads/documents";
+import { finalizeForUser } from "../backend/uploads/finalize";
+import {
+  planPendingUpload,
+  registerPendingUpload,
+} from "../backend/uploads/mint";
 import { inboundEmailReceipts } from "../backend/vault/schema";
 import { errorCode, type WriteContext } from "../backend/writes/context";
 import { insertDispatch, queueBackendEvent } from "../backend/writes/outbox";
 import { spendLimit } from "../backend/writes/rateLimits";
-import { finalizeForUser } from "../backend/writes/uploads/finalize";
-import {
-  planPendingUpload,
-  registerPendingUpload,
-} from "../backend/writes/uploads/mint";
 import {
   ATTACHMENT_CLAIM_TTL_MS,
   claimEmailAttachment,

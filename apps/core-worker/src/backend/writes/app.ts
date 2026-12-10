@@ -6,9 +6,11 @@ import { z } from "zod";
 import { PROCESSING_APP_WRITES } from "../../workflows/cardProcessing/vault/reprocess";
 import { EXPORT_APP_WRITES } from "../../workflows/export/vault/app";
 import { IMPORT_APP_WRITES } from "../../workflows/import/vault/app";
+import { ACCOUNT_WRITES } from "../account/appWrites";
+import type { AccountContext, AccountWrite } from "../account/context";
+import { SETTINGS_APP_WRITES } from "../account/settings";
 import { backgroundContext } from "../background/context";
 import { LINK_PASTE_APP_WRITES } from "../background/links/pasteLinks";
-import { UPLOAD_APP_WRITES } from "../background/uploads/registry";
 import { applyBulkCardAction } from "../cards/bulk";
 import { type CreateCardArgs, createCardForUser } from "../cards/createCard";
 import { emptyTrash, permanentDeleteCard } from "../cards/deleteCard";
@@ -22,14 +24,12 @@ import {
   type ReadResponse,
 } from "../reads/appApi";
 import type { SessionCaller } from "../reads/context";
-import type { AccountContext, AccountWrite } from "./account/context";
-import { ACCOUNT_WRITES } from "./account/registry";
+import { UPLOAD_APP_WRITES } from "../uploads/registry";
 import { type AppWrites, appWrite } from "./appWrite";
 import { refuse, type WriteContext } from "./context";
 import { FOLDER_APP_WRITES } from "./folders/app";
 import { HIGHLIGHT_APP_WRITES } from "./highlights/app";
 import { type PrepareContext, runWrite, type WriteStores } from "./run";
-import { SETTINGS_APP_WRITES } from "./settings/app";
 import { TAG_APP_WRITES } from "./tags/app";
 
 // The app API's mutations in the backend (`POST /app/<module>/<name>`),

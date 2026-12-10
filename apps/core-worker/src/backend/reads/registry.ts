@@ -1,9 +1,9 @@
+import { ACCOUNT_READS } from "../account/reads";
 import { CARD_READS } from "../cards/reads";
-import { ACCOUNT_READS } from "./account/reads";
+import { JOBS_READS } from "../jobs/reads";
+import { SEARCH_READS } from "../search/reads";
 import type { AppReads } from "./appApi";
-import { JOBS_READS } from "./jobs/reads";
 import { LIBRARY_READS } from "./library/reads";
-import { SEARCH_READS } from "./search/reads";
 
 // Every app API read the backend serves, by function name. Each domain keeps
 // its own: cards, search, library (folders, tags, highlights), account

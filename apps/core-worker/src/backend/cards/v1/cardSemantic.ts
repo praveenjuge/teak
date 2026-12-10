@@ -22,10 +22,7 @@ import { asc, eq } from "drizzle-orm";
 import { type CoreOps, callCoreOp } from "../../background/core";
 import type { ReadContext, ReadEnv } from "../../reads/context";
 import { documentFrom } from "../../reads/documents";
-import {
-  readRelevanceScores,
-  type SemanticRanking,
-} from "../../reads/search/caches";
+import { readRelevanceScores, type SemanticRanking } from "../../search/caches";
 import { cards, semanticSearchResults } from "../../vault/schema";
 import type { CardDoc } from "../finish";
 

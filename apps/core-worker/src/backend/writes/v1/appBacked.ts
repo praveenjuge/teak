@@ -1,4 +1,5 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import { ACCOUNT_WRITES } from "../../account/appWrites";
 import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
 import {
   type AppBacked,
@@ -6,7 +7,6 @@ import {
   publicShape,
 } from "../../reads/v1/appBacked";
 import { type V1Answer, v1Json } from "../../reads/v1/envelope";
-import { ACCOUNT_WRITES } from "../account/registry";
 import { accountContext, appWriteFor } from "../app";
 import { runWrite } from "../run";
 

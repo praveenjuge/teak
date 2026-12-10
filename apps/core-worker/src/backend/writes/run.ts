@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
+import { readCardEntitlement } from "../account/profile";
 import { accountDeletionStates, users } from "../global/schema";
-import { readCardEntitlement } from "../reads/account/profile";
 import type { GlobalDb, ReadEnv, VaultDb } from "../reads/context";
 import type { WriteAccount, WriteContext } from "./context";
 import { queueVaultTask } from "./outbox";

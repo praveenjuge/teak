@@ -1,14 +1,14 @@
 import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, gt, isNotNull, lt, or } from "drizzle-orm";
 import {
-  recordSessionPart,
-  type SessionDoc,
-} from "../../../backend/background/uploads/multipart";
-import {
   decodePageCursor,
   lastPage,
   nextPage,
 } from "../../../backend/reads/pagination";
+import {
+  recordSessionPart,
+  type SessionDoc,
+} from "../../../backend/uploads/multipart";
 import {
   fileUploadSessions,
   importJobItems,
