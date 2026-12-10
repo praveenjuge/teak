@@ -313,19 +313,28 @@ const cardFields = {
 
 type CardField = keyof typeof cardFields;
 
+type CardShape<Field extends CardField, Required extends Field> = {
+  [Key in Field]: Key extends Required
+    ? (typeof cardFields)[Key]
+    : z.ZodOptional<(typeof cardFields)[Key]>;
+};
+
 /** The fields named in `fields`, required where `required` names them. */
-const cardObject = <const Field extends CardField>(
+const cardObject = <
+  const Field extends CardField,
+  const Required extends Field,
+>(
   fields: readonly Field[],
-  required: readonly Field[]
+  required: readonly Required[]
 ) =>
   Object.fromEntries(
-    fields.map((field): [Field, z.ZodType] => [
+    fields.map((field) => [
       field,
-      required.includes(field)
+      (required as readonly Field[]).includes(field)
         ? cardFields[field]
         : cardFields[field].optional(),
     ])
-  ) as Record<Field, z.ZodType>;
+  ) as CardShape<Field, Required>;
 
 export const Card = z.object(
   cardObject(Object.keys(cardFields) as CardField[], [

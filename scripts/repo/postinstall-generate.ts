@@ -1,6 +1,6 @@
 /**
- * Postinstall: write the git-ignored generated files (Worker types, the public
- * API's types, the extension's theme and manifest strings) so editors and
+ * Postinstall: write the git-ignored generated files (Worker types, the
+ * extension's theme and manifest strings) so editors and
  * direct `tsc` or `bun test` runs find them. Turbo's `generate` task writes
  * them again before every typecheck, lint and test. A failure only warns: a
  * filtered install may lack the tools, and the Turbo task reports it later.

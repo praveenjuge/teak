@@ -12,26 +12,29 @@ import { tagOperations } from "./tags";
 import { transferOperations } from "./transfers";
 
 /**
+ * Every `/v1` operation's description, query and answer, as each area
+ * declares them. The web app reads its types from these (`publicApiOperations.ts`).
+ */
+export const API_OPERATIONS = {
+  ...metaOperations,
+  ...cardOperations,
+  ...tagOperations,
+  ...folderOperations,
+  ...highlightOperations,
+  ...exportOperations,
+  ...accountOperations,
+  ...cardHelperOperations,
+  ...transferOperations,
+  ...organizingOperations,
+};
+
+/**
  * The public API's OpenAPI document, which every backend that serves `/v1`
  * answers at `/openapi.json`. `devApiUrl` is the third server it lists: the
  * API a development deployment serves.
  */
 export const buildPublicApiOpenApi = (devApiUrl?: string) => {
-  const { paths, schemas } = buildOperations(
-    {
-      ...metaOperations,
-      ...cardOperations,
-      ...tagOperations,
-      ...folderOperations,
-      ...highlightOperations,
-      ...exportOperations,
-      ...accountOperations,
-      ...cardHelperOperations,
-      ...transferOperations,
-      ...organizingOperations,
-    },
-    COMPONENT_SCHEMAS
-  );
+  const { paths, schemas } = buildOperations(API_OPERATIONS, COMPONENT_SCHEMAS);
   return {
     openapi: "3.1.0",
     info: {

@@ -7,7 +7,6 @@
     "./*": "./*.ts"
   },
   "scripts": {
-    "generate": "bun --no-env-file run ../../scripts/repo/generated-copies.ts api-types",
     "test": "SITE_URL=http://localhost:3000 bun test __tests__ --dots",
     "typecheck": "tsc --noEmit"
   },

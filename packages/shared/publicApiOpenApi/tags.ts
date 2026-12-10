@@ -9,22 +9,19 @@ const ONE_AT_A_TIME =
   "Returns at once; poll the operation for progress. One tag change runs at a time per account.";
 const RUNNING = "Another tag change is still running (`TAG_OPERATION_RUNNING`)";
 
-const tagChange = (
-  summary: string,
-  description: string,
-  conflict = RUNNING
-): ApiOperation => ({
-  summary,
-  description: `${description} ${ONE_AT_A_TIME}`,
-  status: 202,
-  response: TagOperationStarted,
-  responseDescription: "Tag change started",
-  errors: {
-    400: "Invalid tag name",
-    404: "No card has the tag",
-    409: conflict,
-  },
-});
+const tagChange = (summary: string, description: string, conflict = RUNNING) =>
+  ({
+    summary,
+    description: `${description} ${ONE_AT_A_TIME}`,
+    status: 202,
+    response: TagOperationStarted,
+    responseDescription: "Tag change started",
+    errors: {
+      400: "Invalid tag name",
+      404: "No card has the tag",
+      409: conflict,
+    },
+  }) satisfies ApiOperation;
 
 export const tagOperations = {
   listTags: {

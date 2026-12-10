@@ -1,47 +1,49 @@
-import type { PublicApiOperationId } from "./publicApiContract";
-import type { components, operations } from "./publicApiTypes";
+import type { z } from "zod";
+import type { PUBLIC_API_BODIES } from "./publicApiBodies";
+import type {
+  PUBLIC_API_OPERATIONS,
+  PublicApiOperationId,
+} from "./publicApiContract";
+import type { COMPONENT_SCHEMAS } from "./publicApiOpenApi/components";
+import type { API_OPERATIONS } from "./publicApiOpenApi/document";
 
-// Each `/v1` operation's inputs and answer, by operation ID, read from the
-// types openapi-typescript writes from the OpenAPI document
-// (`publicApiTypes.ts`). Teak's web app calls the API with them.
+// Each `/v1` operation's inputs and answer, by operation ID, read straight
+// from the Zod declarations the OpenAPI document is written from. Teak's web
+// app calls the API with them. They are the JSON on the wire, so `z.input`.
 
-type Operation<Id extends PublicApiOperationId> = operations[Id];
+type Operation<Id extends PublicApiOperationId> = (typeof API_OPERATIONS)[Id];
 
-type Parameters<Id extends PublicApiOperationId> = Operation<Id>["parameters"];
+type PathNames<Path extends string> =
+  Path extends `${string}{${infer Name}}${infer Rest}`
+    ? Name | PathNames<Rest>
+    : never;
 
 /** The path parameters, by name; `never` for an operation with none. */
-export type V1PathParams<Id extends PublicApiOperationId> =
-  Parameters<Id> extends { path: infer Path extends object } ? Path : never;
+export type V1PathParams<Id extends PublicApiOperationId> = [
+  PathNames<(typeof PUBLIC_API_OPERATIONS)[Id]["path"]>,
+] extends [never]
+  ? never
+  : Record<PathNames<(typeof PUBLIC_API_OPERATIONS)[Id]["path"]>, string>;
 
 /** The query parameters, by name; `never` for an operation with none. */
 export type V1QueryParams<Id extends PublicApiOperationId> =
-  Parameters<Id> extends { query?: infer Query extends object } ? Query : never;
+  Operation<Id> extends { query: infer Query extends z.ZodType }
+    ? z.input<Query>
+    : never;
 
 /** The JSON body; `never` for an operation that reads none. */
-export type V1Body<Id extends PublicApiOperationId> = [
-  NonNullable<Operation<Id>["requestBody"]>,
-] extends [never]
-  ? never
-  : NonNullable<Operation<Id>["requestBody"]> extends {
-        content: { "application/json": infer Body };
-      }
-    ? Body
-    : never;
-
-type SuccessStatus = 200 | 201 | 202 | 204;
-
-type Answer<Response> = Response extends {
-  content: { "application/json": infer Body };
-}
-  ? Body
-  : null;
+export type V1Body<Id extends PublicApiOperationId> =
+  Id extends keyof typeof PUBLIC_API_BODIES
+    ? z.input<(typeof PUBLIC_API_BODIES)[Id]>
+    : Operation<Id> extends { body: infer Body extends z.ZodType }
+      ? z.input<Body>
+      : never;
 
 /** What a success answers: its JSON, or `null` for a 204. */
-export type V1Result<Id extends PublicApiOperationId> = {
-  [Status in keyof Operation<Id>["responses"]]: Status extends SuccessStatus
-    ? Answer<Operation<Id>["responses"][Status]>
-    : never;
-}[keyof Operation<Id>["responses"]];
+export type V1Result<Id extends PublicApiOperationId> =
+  Operation<Id> extends { response: infer Response extends z.ZodType }
+    ? z.input<Response>
+    : null;
 
 type Field<Name extends string, Value> = [Value] extends [never]
   ? { [Key in Name]?: never }
@@ -60,9 +62,6 @@ export type V1Input<Id extends PublicApiOperationId> = Field<
   Field<"body", V1Body<Id>>;
 
 /** A schema the OpenAPI document shares, such as `Card` or `Folder`. */
-export type V1Schema<Name extends keyof components["schemas"]> =
-  components["schemas"][Name];
-
-// Every operation in the contract has its types.
-type Missing = Exclude<PublicApiOperationId, keyof operations>;
-const _everyOperationTyped: [Missing] extends [never] ? true : Missing = true;
+export type V1Schema<Name extends keyof typeof COMPONENT_SCHEMAS> = z.input<
+  (typeof COMPONENT_SCHEMAS)[Name]
+>;

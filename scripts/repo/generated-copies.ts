@@ -6,8 +6,7 @@
  * pins a published teak-sdk) and the self-host Wrangler config self-hosters
  * deploy. The rest are git-ignored and written by each workspace's
  * `generate` Turbo task, which typecheck, lint and test run first, and by
- * `bun install`: the extension's theme tokens and manifest strings and the
- * public API's types for the web app.
+ * `bun install`: the extension's theme tokens and manifest strings.
  *
  *   bun run generate                  # write every group
  *   bun run generate -- --check       # list stale committed copies, exit 1 if any
@@ -21,10 +20,6 @@ import {
 } from "../cloudflare/self-host-wrangler";
 import { renderExtensionLocales } from "./extension-locales";
 import { EXTENSION_THEME_PATH, renderExtensionTheme } from "./extension-theme";
-import {
-  PUBLIC_API_TYPES_PATH,
-  renderPublicApiTypes,
-} from "./public-api-types";
 import {
   renderTeakCardLinks,
   TEAK_CARD_LINKS_PATH,
@@ -58,8 +53,6 @@ const GROUPS = {
       [TEAK_CARD_LINKS_PATH, await renderTeakCardLinks()],
       [RAYCAST_TABLES_PATH, await renderRaycastTables()],
     ]),
-  "api-types": async () =>
-    new Map([[PUBLIC_API_TYPES_PATH, await renderPublicApiTypes()]]),
   "self-host": async () =>
     new Map([[SELF_HOST_WRANGLER_PATH, await renderSelfHostWrangler()]]),
 } satisfies Record<string, () => Promise<Map<string, string>>>;
