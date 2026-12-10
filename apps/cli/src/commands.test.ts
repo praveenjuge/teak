@@ -750,6 +750,17 @@ describe("teak design rules", () => {
     expect((await teak("bogus")).stderr).toContain(
       "See the commands and options with: teak --help"
     );
+    expect((await teak("cards", "--", "get")).stderr).toContain(
+      "See the options with: teak cards get --help"
+    );
+    expect(
+      (await teak("cards", "pins", "--tag", "x", "order")).stderr
+    ).toContain("See the options with: teak cards pins order --help");
+    const group = await teak("cards");
+    expect(group.code).toBe(EXIT.usage);
+    expect(group.stderr).toContain("teak cards list");
+    expect(group.stderr).not.toContain("(outputHelp)");
+    expect(group.stderr).not.toContain("See the options with");
     expect(requests).toHaveLength(0);
   });
 

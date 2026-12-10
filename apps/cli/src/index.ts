@@ -1368,29 +1368,40 @@ addExamples(
 
 collectInputProblems(program, inputProblems);
 
-// The command a line names when Commander stopped before running it: the
-// words that aren't options, skipping each global option's value.
+// The command a line names when Commander stopped before running it: each
+// word that names a subcommand, skipping options and the values they take on
+// that command or above it; after -- every word is an operand.
 const parsedCommandContext = (argv: string[]) => {
-  const words: string[] = [];
+  let command = program;
+  let optionsEnded = false;
   let takesValue = false;
   for (const word of argv.slice(2)) {
     if (takesValue) {
       takesValue = false;
       continue;
     }
-    if (word === "--") {
-      break;
+    if (!optionsEnded && word === "--") {
+      optionsEnded = true;
+      continue;
     }
-    if (word.startsWith("-")) {
-      const option = program.options.find((candidate) =>
-        [candidate.long, candidate.short].includes(word)
-      );
+    if (!optionsEnded && word.startsWith("-")) {
+      let owner: Command | null = command;
+      let option: Option | undefined;
+      while (owner && !option) {
+        option = owner.options.find((candidate) =>
+          [candidate.long, candidate.short].includes(word)
+        );
+        owner = owner.parent;
+      }
       takesValue = Boolean(option?.required || option?.optional);
       continue;
     }
-    words.push(word);
+    const { command: child, consumed } = findCommand(command, [word]);
+    if (consumed === 0) {
+      break;
+    }
+    command = child;
   }
-  const { command } = findCommand(program, words);
   return {
     ...(command === program ? {} : { command: commandPath(command) }),
     ...(usageNext ? { usageNext } : {}),
@@ -1464,7 +1475,10 @@ export const run = async (argv = process.argv) => {
       if (error.exitCode === 0) {
         process.exit(0);
       }
-      writeError(error, { ...program.opts(), json }, errorContext(argv));
+      // A group run without a subcommand already printed its help.
+      if (json || error.code !== "commander.help") {
+        writeError(error, { ...program.opts(), json }, errorContext(argv));
+      }
       process.exit(EXIT.usage);
     }
     const options = {
