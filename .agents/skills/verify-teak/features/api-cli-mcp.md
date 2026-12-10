@@ -111,7 +111,7 @@ User docs: [Architecture → Public API and MCP](../../../../apps/docs/content/d
 
 The web, Apple and Android apps call every backend function they use over plain HTTP with their AuthKit session: `POST /app/<module>/<name>` with the function's arguments as the JSON body, answered by the Core Worker's backend in the wire format of `packages/shared/wireValue.ts`. Requests arrive at `/api/app/...` on the API host.
 
-- `app-api-parity` (**Parity**): every function in `packages/shared/appApiContract.ts`, with the arguments and result `packages/shared/appFunctions.ts` gives it.
+- `app-api-parity` (**Parity**): every route in `APP_API_ROUTES` (`packages/shared/appApiContract.ts`) answers as it did for pre-1.1.0 store builds.
 - `app-api-writes` (**Write**), `app-api-signed-out` (**Signed out**), `app-api-edge` (**Edge proxy**: a bearer skips edge rate limits).
 - `app-api-errors` (**Errors**; also a bad cursor 400 `INVALID_CURSOR`, a `RATE_LIMITED` error 429 with `Retry-After`).
 - `app-api-clients-through-edge`: the web app (browser and server-side loads) and native release builds call only `https://teakvault.com/api` (`VITE_PUBLIC_API_URL`, `TEAK_APP_API_URL`, `APP_API_URL`), the CSP allows it. Locally the web app calls the Core Worker's `/api` (`VITE_PUBLIC_API_URL` = `urls.apiOrigin`) and native E2E launches the Core Worker (`http://localhost:<coreWorker port>/api`). Native Debug builds take theirs from the same build settings.
