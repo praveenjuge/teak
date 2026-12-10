@@ -727,10 +727,30 @@ describe("teak design rules", () => {
       error: {
         code: "USAGE",
         message: "unknown option '--zzz'",
-        next: "Add --help to the command to see its options.",
+        next: "See the options with: teak ls --help",
         reason: "invalid_usage",
       },
     });
+  });
+
+  test("a missing argument or unknown command names the help to read next", async () => {
+    const missing = await teak("tags", "rename");
+    expect(missing.code).toBe(EXIT.usage);
+    expect(missing.stderr).toBe(
+      "missing required argument 'from'\nSee the options with: teak tags rename --help\n"
+    );
+    const afterGlobal = await teak("--fields", "id", "folders", "get");
+    expect(afterGlobal.stderr).toContain(
+      "See the options with: teak folders get --help"
+    );
+    const unknown = await teak("cards", "bogus");
+    expect(unknown.stderr).toBe(
+      "unknown command 'bogus'\nSee the options with: teak cards --help\n"
+    );
+    expect((await teak("bogus")).stderr).toContain(
+      "See the commands and options with: teak --help"
+    );
+    expect(requests).toHaveLength(0);
   });
 
   test("--fields keeps only those keys, and needs --json", async () => {

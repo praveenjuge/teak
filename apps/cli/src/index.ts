@@ -39,6 +39,7 @@ import {
   commandPath,
   completionScript,
   completions,
+  findCommand,
   SHELLS,
 } from "./help";
 import {
@@ -384,8 +385,8 @@ const listTags = async (options: GlobalOptions) => {
 // pass it.
 const searchQuotingHint = (message: string) =>
   /unknown option '-[^-'][^']+'/.test(message)
-    ? `${message}To leave something out of a search, quote it: teak search "design -tag:old", or put -- before it: teak search -- -tag:old\n`
-    : message;
+    ? 'To leave something out of a search, quote it: teak search "design -tag:old", or put -- before it: teak search -- -tag:old'
+    : undefined;
 
 // Before Commander runs any action it can't know --json was meant for a
 // command it failed to parse, so this reads the arguments themselves.
@@ -394,13 +395,14 @@ const wantsJson = (argv = process.argv) => {
   return (end === -1 ? argv : argv.slice(0, end)).includes("--json");
 };
 
-// Commander's own usage errors: its message, with a hint for some commands.
-// With --json, run() writes the error as one JSON line instead.
-const usageOutput = (hint: (message: string) => string = (m) => m) => ({
-  outputError: (message: string, writeErr: (text: string) => void) => {
-    if (!wantsJson()) {
-      writeErr(hint(message));
-    }
+// Commander's own usage errors print nothing here: run() writes them like
+// every other error, with the failing command's --help (or the hint) next.
+let usageNext: string | undefined;
+const usageOutput = (
+  hint: (message: string) => string | undefined = () => undefined
+) => ({
+  outputError: (message: string) => {
+    usageNext = hint(message);
   },
 });
 
@@ -1366,11 +1368,39 @@ addExamples(
 
 collectInputProblems(program, inputProblems);
 
+// The command a line names when Commander stopped before running it: the
+// words that aren't options, skipping each global option's value.
+const parsedCommandContext = (argv: string[]) => {
+  const words: string[] = [];
+  const rest = argv.slice(2);
+  for (let index = 0; index < rest.length; index += 1) {
+    const word = rest[index] as string;
+    if (word === "--") {
+      break;
+    }
+    if (word.startsWith("-")) {
+      const option = program.options.find((candidate) =>
+        [candidate.long, candidate.short].includes(word)
+      );
+      if (option?.required || option?.optional) {
+        index += 1;
+      }
+      continue;
+    }
+    words.push(word);
+  }
+  const { command } = findCommand(program, words);
+  return {
+    ...(command === program ? {} : { command: commandPath(command) }),
+    ...(usageNext ? { usageNext } : {}),
+  };
+};
+
 // For errors: the command that ran and, when its first argument takes ids,
 // what it was given.
-const errorContext = () => {
+const errorContext = (argv: string[] = []) => {
   if (!activeCommand) {
-    return {};
+    return parsedCommandContext(argv);
   }
   const first = activeCommand.registeredArguments[0]?.name();
   const value = activeCommand.processedArgs[0];
@@ -1413,6 +1443,7 @@ export const run = async (argv = process.argv) => {
   }
   const json = wantsJson(argv);
   inputProblems.length = 0;
+  usageNext = undefined;
   try {
     if (answerHelp(program, argv, SHORTCUTS)) {
       return;
@@ -1432,18 +1463,14 @@ export const run = async (argv = process.argv) => {
       if (error.exitCode === 0) {
         process.exit(0);
       }
-      // Commander already printed what was wrong, unless --json asked for
-      // one JSON line instead.
-      if (json) {
-        writeError(error, { ...program.opts(), json }, errorContext());
-      }
+      writeError(error, { ...program.opts(), json }, errorContext(argv));
       process.exit(EXIT.usage);
     }
     const options = {
       ...program.opts(),
       json: program.opts().json === true || json,
     };
-    writeError(error, options, errorContext());
+    writeError(error, options, errorContext(argv));
     process.exit(exitCodeFor(error));
   }
 };
