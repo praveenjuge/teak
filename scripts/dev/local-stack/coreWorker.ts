@@ -5,26 +5,6 @@ import { LOCAL_ADMIN_TOKEN } from "../../lib/local-backend.ts";
 import { runCommand } from "../proc.ts";
 import { coreWorkerOrigin, type StackPorts, stackUrls } from "./config.ts";
 
-// The Core Worker on the local stack, one per checkout: `wrangler dev`, with
-// D1, the vaults, Workflows, Queues, R2, KV and Analytics Engine emulated by
-// Miniflare under .agents/.state, so nothing reaches Cloudflare or another
-// checkout. It serves the API at `/api` on `localhost`, as teakvault.com does.
-//
-// The E2E stack needs no Cloudflare account or Docker. Workers AI and the
-// Vectorize index are service bindings to fakes (apps/core-worker/e2e/fakeAi.ts);
-// Browser Run and the two Containers are absent, so screenshots and media
-// rendering fail the way they do when those services are down. The link
-// fetcher is a fake that answers like the missing Container, except for a
-// hop to a `/teak-e2e-forward/<port>` path, which it makes to a server on
-// that local port (apps/core-worker/e2e/fakeLinkFetcher.ts), so a link check
-// can reach it.
-//
-// `bun run dev` uses the real services where it can, so a saved link is
-// fetched, summarized and searchable: the Containers run in Docker when it
-// is running, and Workers AI, Browser Run and the development Vectorize
-// index are remote bindings while Wrangler is signed in. Without either, it
-// falls back to the E2E stack's fakes.
-
 const ROOT = join(import.meta.dir, "../../..");
 const WORKER_DIR = join(ROOT, "apps/core-worker");
 const STATE_ROOT = join(ROOT, ".agents/.state/core-worker");
@@ -37,10 +17,6 @@ const STATE_ROOT = join(ROOT, ".agents/.state/core-worker");
  */
 export const WRANGLER_REGISTRY = join(ROOT, ".agents/.state/wrangler-registry");
 
-/**
- * The local Worker's name. One stack runs per checkout, and each checkout
- * has its own dev registry (`WRANGLER_REGISTRY`), so the name is fixed.
- */
 export const LOCAL_CORE_WORKER = "teak-core-local";
 
 export const E2E_FILES_SIGNING_SECRET =
@@ -91,69 +67,41 @@ interface DeployedWorker {
   workflows: { binding: string; class_name: string; name: string }[];
 }
 
-/**
- * The deployed Worker's config (apps/core-worker/wrangler.jsonc). The local
- * Worker takes its runtime, D1, Durable Objects, Workflows, queues, rate
- * limits and Cron Triggers from it, so a new Workflow or schedule runs
- * locally without another edit.
- */
 const readDeployedWorker = (): DeployedWorker =>
   Bun.JSONC.parse(
     readFileSync(join(WORKER_DIR, "wrangler.jsonc"), "utf8")
   ) as DeployedWorker;
 
-/** `teak-export` → `teak-local-export`, so local names never meet deployed ones. */
 const localName = (name: string) => name.replace(/^teak-/, "teak-local-");
 
 const FAKE_AI_WORKER = "teak-local-fake-ai";
 
-/** The development Vectorize index, which the remote binding uses. */
 const DEV_VECTOR_INDEX = "teak-dev-cards-0";
 
-/** The development AI Gateway, so local traffic stays out of production's. */
 const DEV_AI_GATEWAY = "teak-files-development";
 
 export interface CoreWorkerOptions {
-  /** Run the link fetcher and media renderer Containers in Docker. */
   containers: boolean;
-  /**
-   * `dev` keeps D1, the vaults, R2, KV and Workflow state between runs;
-   * `e2e` starts empty.
-   */
   kind: "dev" | "e2e";
-  /** Workers AI, Browser Run and Vectorize as remote bindings. */
   remote: boolean;
 }
 
-/** What the backend half needs from the rest of the stack. */
 export interface BackendOptions {
-  /** The stack's web app, which links in answers open. */
   appOrigin: string;
-  /** Where browsers load files from, when not the Worker's own origin. */
   filesBase?: string;
-  /** Aborted when the stack stops: no Worker starts after it. */
   signal?: AbortSignal;
-  /** The WorkOS emulator: its AuthKit client, API and key. */
   workos: { apiBaseUrl: string; apiKey: string; clientId: string };
 }
 
-/** The E2E stack's Core Worker: fakes only, fresh state. */
 export const E2E_CORE_WORKER_OPTIONS: CoreWorkerOptions = {
   containers: false,
   kind: "e2e",
   remote: false,
 };
 
-/** Where a local Core Worker of this kind keeps its config and state. */
 export const coreWorkerStateDir = (kind: CoreWorkerOptions["kind"]) =>
   join(STATE_ROOT, kind);
 
-/**
- * The local Core Worker's config, and the fake services' Worker beside it.
- * It takes writes for every account, trusts the WorkOS emulator rather than
- * production's AuthKit, and opens `/internal` to the local admin token (the
- * dev seeds).
- */
 export const coreWorkerConfigs = (
   ports: StackPorts,
   backend: BackendOptions,
@@ -271,7 +219,6 @@ export const coreWorkerConfigs = (
               service: FAKE_AI_WORKER,
             },
           ]),
-      // The Worker itself, where the backend runs a file or AI op.
       { binding: "CORE", entrypoint: "CoreOps", service: LOCAL_CORE_WORKER },
     ],
     images: { binding: "IMAGES" },
@@ -312,7 +259,6 @@ export interface RunningCoreWorker {
   origin: string;
 }
 
-/** What starting the Worker runs and where it keeps state; tests pass fakes. */
 export interface CoreWorkerRuntime {
   runCommand: typeof runCommand;
   spawn: typeof spawn;
@@ -321,12 +267,6 @@ export interface CoreWorkerRuntime {
 
 const RUNTIME: CoreWorkerRuntime = { runCommand, spawn, stateRoot: STATE_ROOT };
 
-/**
- * Applies the D1 migrations to the local database, then starts the local
- * Core Worker and the fake services' Worker beside it. An E2E run starts
- * from empty state; a dev run keeps it. Resolves once `wrangler dev` is
- * spawned; wait for `/__health` to know it answers.
- */
 export const startCoreWorker = async (
   ports: StackPorts,
   log: NodeJS.WritableStream,
@@ -348,7 +288,6 @@ export const startCoreWorker = async (
   writeFileSync(workerConfig, `${JSON.stringify(worker, null, 2)}\n`);
   writeFileSync(fakeAiConfig, `${JSON.stringify(fakeAi, null, 2)}\n`);
 
-  // The MCP card view the Worker serves from its assets (src/backend/mcp).
   const built = await runtime.runCommand(["bun", "run", "build:mcp-app"], {
     cwd: WORKER_DIR,
     env,

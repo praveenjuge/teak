@@ -41,25 +41,17 @@ import {
 } from "../cards/folderMembership";
 import { refuse, type WriteContext } from "../context";
 
-// A manual folder's rules (`folder/rules.ts`): checking a rule change, the
-// run that applies new rules to the library, its undo, and the rule rows a
-// folder leaves when it is deleted. Each batch of a run is a follow-up
-// (`ctx.schedule`), so a run ends inside the write that started it.
-
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
 type RunDoc = Doc<"folderRuleRuns">;
 
-/** `FOLDER_RULE_BATCH_SIZE`: cards one batch of a run or undo changes. */
 export const FOLDER_RULE_BATCH_SIZE = 6;
 const FOLDER_RULE_CLEANUP_BATCH_SIZE = 100;
-/** `take(10)` in `deleteFolderRuleRows`. */
 const FOLDER_RULE_CLEANUP_RUNS = 10;
 const MAX_TEXT_ROWS_PER_CARD = 33;
 
 export interface FolderRuleInput {
   autoFileEnabled?: boolean;
-  /** null or "" clears the rule. */
   autoFileQuery?: string | null;
   autoTags?: readonly string[];
 }
@@ -83,7 +75,6 @@ const normalizeAutoTags = (tags: readonly string[]): string[] => {
   return normalized;
 };
 
-/** The folders with rules (`by_userId_and_hasRules`), oldest first. */
 const ruleFolders = (ctx: WriteContext): FolderDoc[] =>
   ctx.docs.decode<FolderDoc>(
     folders,
@@ -94,7 +85,6 @@ const ruleFolders = (ctx: WriteContext): FolderDoc[] =>
       .values()
   );
 
-/** `assertRuleFolderAvailable`: refuses one more folder with rules. */
 export const assertRuleFolderAvailable = (ctx: WriteContext): void => {
   const live = ruleFolders(ctx).filter(
     (folder) => folder.deletingAt === undefined
@@ -110,12 +100,6 @@ export interface FolderRulePlan {
   runTags: boolean;
 }
 
-/**
- * `planFolderRuleChange`: the folder fields a rule change writes, and which
- * parts of the rules a run over the library has to apply. Rules only add, so
- * a run applies new tags and a new or turned-on search, never takes back
- * what an older rule did.
- */
 export const planFolderRuleChange = (
   ctx: WriteContext,
   folder: Pick<
@@ -193,11 +177,6 @@ export const planFolderRuleChange = (
   return { patch, runFile, runTags };
 };
 
-/**
- * `ruleTextFor`: the text a rule's words are checked against, built as the
- * card's search document is, from the card and its stored text rows, or
- * from a transcript the caller is writing now.
- */
 export const ruleTextFor = (
   ctx: WriteContext,
   card: CardDoc,
@@ -228,13 +207,6 @@ export const ruleTextFor = (
   );
 };
 
-/**
- * One batch of rows after `cursor`, as `paginate` reads a page. Pages go by
- * ID: what a run does to each card doesn't depend on the order it visits
- * them, and an ID cursor is one index seek, where another order would sort
- * the table again for every batch. The cursor lives only while the
- * run's batches run, inside one write.
- */
 const readBatch = <D extends { _id: string }>(
   ctx: WriteContext,
   table: typeof cards | typeof folderCards,
@@ -258,11 +230,6 @@ const readBatch = <D extends { _id: string }>(
   };
 };
 
-/**
- * `startFolderRuleRun`: a pass of the folder's rules over the library,
- * ending any pass still running for it. It first tags the cards already in
- * the folder, then files the cards that match its search.
- */
 export const startFolderRuleRun = (
   ctx: WriteContext,
   folder: FolderDoc,
@@ -348,7 +315,6 @@ const finishRun = (ctx: WriteContext, run: RunDoc, counts: RunCounts) => {
   });
 };
 
-/** The tag phase: the folder's new tags on the cards already in it. */
 const tagFolderCards = (
   ctx: WriteContext,
   run: RunDoc,
@@ -382,7 +348,6 @@ const tagFolderCards = (
   return batch;
 };
 
-/** The file phase: the cards the folder's search matches, filed into it. */
 const fileMatchingCards = (
   ctx: WriteContext,
   run: RunDoc,
@@ -422,7 +387,6 @@ const fileMatchingCards = (
   return batch;
 };
 
-/** `runFolderRuleBatch`: one batch of a run, and the next one scheduled. */
 export const runFolderRuleBatch = (
   ctx: WriteContext,
   runId: string,
@@ -488,13 +452,6 @@ export const runFolderRuleBatch = (
 const runNotFound = () =>
   refuse("NOT_FOUND", FOLDER_ERROR_MESSAGES.RULE_RUN_NOT_FOUND);
 
-/**
- * `undoFolderRuleRunForUser`: takes back what one run did, the folder from
- * the cards it filed if they are still in it and the tags it added if they
- * are still on them. The folder's rules don't change, and the cards count as
- * taken out by hand, so the rules never put them back. Answers the run as
- * it is once the undo has started.
- */
 export const undoFolderRuleRun = (
   ctx: WriteContext,
   folderId: string,
@@ -522,7 +479,6 @@ export const undoFolderRuleRun = (
   return requireRuleRun(ctx, folderId, run._id);
 };
 
-/** `undoFolderRuleBatch`: one batch of an undo, and the next one scheduled. */
 export const undoFolderRuleBatch = (ctx: WriteContext, runId: string): void => {
   const run = ctx.docs.get<RunDoc>(folderRuleRuns, runId);
   if (run?.status !== "undoing" || ctx.account.deleting) {
@@ -578,10 +534,6 @@ export const undoFolderRuleBatch = (ctx: WriteContext, runId: string): void => {
   ctx.schedule(() => undoFolderRuleBatch(ctx, runId));
 };
 
-/**
- * `deleteFolderRuleRows`: a folder's rule records, a batch at a time. True
- * when none are left.
- */
 export const deleteFolderRuleRows = (
   ctx: WriteContext,
   folderId: string

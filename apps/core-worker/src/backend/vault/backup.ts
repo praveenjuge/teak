@@ -1,37 +1,11 @@
 import { Gunzip, Gzip } from "fflate";
 import { newDocumentId } from "../writes/store";
 
-// A vault's backup: every row of its own tables, written as gzipped NDJSON
-// to the private `VAULT_BACKUPS` bucket. The nightly sweep writes one per
-// account (`backupVault`, src/background/sweeps.ts), an operator can take one
-// on demand, and either restores into the same account's vault. The vault's
-// point-in-time recovery (30 days, built into SQLite Durable Objects) is the
-// other way back; a backup is the copy that lives outside the object.
-//
-// The file is one JSON value per line:
-//   {"format":"teak-vault-backup","version":1,...}   the header
-//   {"t":"cards","c":["id","title",...]}              a table and its columns
-//   ["k57...","A title",...]                          its rows, one per line
-//   {"end":true,"rows":{"cards":12,...}}              the row counts
-// The last line lets a restore refuse a file that was cut short.
-//
-// Both ways run without yielding, so no write lands in the middle: the
-// backup is gzipped as its rows are read (fflate's synchronous streams), and
-// a restore reads the file back inside its transaction. Only the compressed
-// file is ever held whole, and a backup past MAX_BACKUP_BYTES fails.
-
 export const BACKUP_FORMAT = "teak-vault-backup";
 export const BACKUP_VERSION = 1;
-/** The sweep task that writes the nightly backup. */
 export const BACKUP_TASK = "backupVault";
-/** The largest compressed backup: well inside a Durable Object's memory. */
 export const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
-/**
- * The vault's own bookkeeping: its owner, whether it serves the account, a
- * deletion under way. A backup keeps a copy; a restore keeps the live rows.
- */
 const LIVE_TABLES = new Set(["vault_meta"]);
-/** Waits between tries when storing a backup fails. */
 const STORE_RETRY_MS = [250, 1000];
 
 type Sql = Pick<SqlStorage, "exec">;
@@ -39,7 +13,6 @@ type Cell = string | number | null | { b: string };
 
 export interface BackupHeader {
   format: typeof BACKUP_FORMAT;
-  /** Vault migrations applied when it was taken. */
   migrations: number;
   takenAt: number;
   teakUserId: string;
@@ -54,45 +27,29 @@ export interface BackupSummary {
 }
 
 export interface RestoreSummary {
-  /** Columns the backup has that the vault no longer does, by table. */
   droppedColumns: Record<string, string[]>;
   embeddings: EmbeddingReconcile;
   rows: Record<string, number>;
-  /** Tables the backup has that the vault no longer does. */
   skippedTables: string[];
   takenAt: number;
 }
 
-/** What a restore did to search by meaning's ledger. */
 export interface EmbeddingReconcile {
-  /** Cards set to embed again. */
   reembed: number;
-  /** Vectors of cards the restore took away, queued for deletion. */
   vectorsToDelete: number;
 }
 
-/** A backup a restore won't use, as opposed to one it couldn't read. */
 export class BackupRefused extends Error {
   override name = "BackupRefused";
 }
 
-/** Where an account's backups live in the bucket. */
 export const backupPrefix = (teakUserId: string) => `vaults/${teakUserId}/`;
 
-/**
- * A backup's key: its account and when it was taken, sortable by time, with
- * a random end so two taken in the same millisecond don't share one.
- */
 export const backupKey = (teakUserId: string, takenAt: number) =>
   `${backupPrefix(teakUserId)}${new Date(takenAt).toISOString().replaceAll(":", "-")}-${crypto.randomUUID().slice(0, 8)}.ndjson.gz`;
 
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
-/**
- * The tables a backup holds: the vault's own. Not SQLite's, Cloudflare's or
- * the migrator's, and not the FTS5 indexes or their shadow tables, which the
- * content tables' triggers rebuild as rows go back in.
- */
 export const backupTables = (sql: Sql): string[] => {
   const tables = sql
     .exec<{ name: string; sql: string | null }>(
@@ -151,7 +108,6 @@ const decodeCell = (cell: Cell): string | number | null | ArrayBuffer => {
 
 const PAGE = 500;
 const CHUNK = 64 * 1024;
-/** The longest line a restore reads: one row, far past any real one. */
 const MAX_LINE_CHARS = 32 * 1024 * 1024;
 
 const joined = (parts: Uint8Array[], length: number) => {
@@ -164,10 +120,6 @@ const joined = (parts: Uint8Array[], length: number) => {
   return whole;
 };
 
-/**
- * The vault's backup, gzipped as its rows are read. Runs without yielding,
- * so no write lands between its reads: the file is one consistent snapshot.
- */
 export const writeBackup = (
   sql: Sql,
   header: BackupHeader
@@ -220,7 +172,6 @@ export const writeBackup = (
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Stores the backup at `key`, trying again twice if the bucket fails. */
 export const storeBackup = async (
   bucket: R2Bucket,
   key: string,
@@ -247,7 +198,6 @@ export const storeBackup = async (
   }
 };
 
-/** Each line of a gzipped backup, in order, read without yielding. */
 const eachLine = (bytes: Uint8Array, onLine: (line: string) => void) => {
   if (bytes.length === 0) {
     throw new BackupRefused("Not a Teak vault backup");
@@ -286,13 +236,11 @@ type BackupLine =
   | { c: string[]; t: string }
   | { end: true; rows: Record<string, number> };
 
-/** A backup checked whole: its header, and each table's columns and rows. */
 export interface BackupContents {
   header: BackupHeader;
   tables: Map<string, { columns: string[]; count: number }>;
 }
 
-/** Reads a stored backup through, refusing one that isn't whole. */
 export const readBackup = (bytes: Uint8Array): BackupContents => {
   const read: {
     current: { columns: string[]; count: number } | null;
@@ -354,7 +302,6 @@ interface LedgerRow extends Record<string, SqlStorageValue> {
   shard: number;
 }
 
-/** The cards search by meaning holds a vector for, and where. */
 export const vectorLedger = (sql: Sql): LedgerRow[] =>
   sql
     .exec<LedgerRow>(
@@ -362,11 +309,6 @@ export const vectorLedger = (sql: Sql): LedgerRow[] =>
     )
     .toArray();
 
-/**
- * After a restore the ledger says what the vectors were then, not what the
- * index holds now: every restored card embeds again, and a vector held
- * `before` for a card the restore took away is queued for deletion.
- */
 export const reconcileEmbeddings = (
   sql: Sql,
   before: LedgerRow[],
@@ -406,12 +348,6 @@ export const reconcileEmbeddings = (
   return { reembed, vectorsToDelete };
 };
 
-/**
- * Puts the vault back as the backup has it, in one transaction: every row
- * of every vault table goes (but the live bookkeeping), the backup's rows go
- * in, and search by meaning is set to catch up. A table or column the vault no longer has is left out and
- * reported; a backup from a newer vault than this one is refused.
- */
 export const restoreBackup = (
   sql: Sql,
   transactionSync: (fn: () => void) => void,
@@ -485,7 +421,6 @@ export const restoreBackup = (
   };
 };
 
-/** An account's backups, oldest first. */
 export const listBackups = async (bucket: R2Bucket, teakUserId: string) => {
   const backups: { bytes: number; key: string; uploaded: string }[] = [];
   let cursor: string | undefined;
@@ -506,7 +441,6 @@ export const listBackups = async (bucket: R2Bucket, teakUserId: string) => {
   return backups;
 };
 
-/** Deletes every backup of an account: its deletion's last copy of it. */
 export const deleteBackups = async (bucket: R2Bucket, teakUserId: string) => {
   const keys = (await listBackups(bucket, teakUserId)).map(
     (backup) => backup.key

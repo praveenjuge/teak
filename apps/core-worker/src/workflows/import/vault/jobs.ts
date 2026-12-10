@@ -29,24 +29,12 @@ import {
   isActiveImport,
 } from "./constants";
 
-// An import job's life in the vault (`dataImport.ts`,
-// `import/workflowRun.ts`, `import/sourceVersion.ts`): reserving it, its
-// upload's parts and completion, queueing its Workflow, its phases and its
-// end, and the reads the Workflow and the cleanups make. The source uploads
-// in parts through a file upload session that names the job
-// (`importSession`), which goes once the upload is in or the job ends. The
-// app functions
-// (app.ts) and the Workflow's vault methods (rpc.ts) call these
-// inside a vault write.
-
 export type ImportJobDoc = Doc<"importJobs">;
 type ImportItemDoc = Doc<"importJobItems">;
 type ImportMode = ImportJobDoc["mode"];
 
-/** The backend outbox kind that cleans up a finished job (`cleanupImportJob`). */
 export const CLEANUP_IMPORT_KIND = "cleanupImport";
 
-/** `assertAccountNotDeleting`. */
 export const assertAccountNotDeleting = (ctx: WriteContext) => {
   if (ctx.account.deleting) {
     throw refuse(
@@ -56,7 +44,6 @@ export const assertAccountNotDeleting = (ctx: WriteContext) => {
   }
 };
 
-/** The job's upload session, while its source is uploading. */
 export const importSession = (
   ctx: Pick<WriteContext, "docs">,
   jobId: string
@@ -70,7 +57,6 @@ export const importSession = (
       .values()
   )[0] ?? null;
 
-/** Ends the job's upload session, if it has one. */
 const dropImportSession = (ctx: WriteContext, jobId: string) => {
   const session = importSession(ctx, jobId);
   if (session) {
@@ -78,7 +64,6 @@ const dropImportSession = (ctx: WriteContext, jobId: string) => {
   }
 };
 
-/** `ctx.db.get(jobId)`. */
 export const readImportJob = (
   ctx: Pick<WriteContext, "docs">,
   jobId: string
@@ -98,7 +83,6 @@ const newestJob = (ctx: WriteContext): ImportJobDoc | null =>
       .values()
   )[0] ?? null;
 
-/** The newest job in `status` (`by_user_status`, newest first). */
 const newestWithStatus = (
   ctx: WriteContext,
   status: string
@@ -121,7 +105,6 @@ const PHASE_BY_END = {
 
 export type ImportEnd = keyof typeof PHASE_BY_END;
 
-/** `finishImportJob`: the job ends, its upload session gone. */
 export const finishImportJob = (
   ctx: WriteContext,
   {
@@ -152,7 +135,6 @@ export const finishImportJob = (
   dropImportSession(ctx, jobId);
 };
 
-/** `queueImportWorkflow`: records the job's Workflow run in the outbox. */
 export const queueImportWorkflow = (
   ctx: WriteContext,
   jobId: string
@@ -167,11 +149,6 @@ export const queueImportWorkflow = (
   return instanceId;
 };
 
-/**
- * `reserveJob`: a new job and its upload session, refused while another
- * job is active. The job before it is cleaned up afterwards
- * (`cleanupImportJob`).
- */
 export const reserveJob = (
   ctx: WriteContext,
   args: {
@@ -235,7 +212,6 @@ export const reserveJob = (
   return jobId;
 };
 
-/** The job, while its source is uploading, and its upload session. */
 export const uploadingImport = (
   ctx: WriteContext,
   jobId: string
@@ -248,7 +224,6 @@ export const uploadingImport = (
   return session ? { job, session } : null;
 };
 
-/** `recordImportPart`: one uploaded part, replacing a retried one. */
 export const recordImportPart = (
   ctx: WriteContext,
   args: { etag: string; jobId: string; partNumber: number; size: number }
@@ -264,7 +239,6 @@ export const recordImportPart = (
   return null;
 };
 
-/** `markCancelRequested`: what `cancelImport` must abort, if anything. */
 export const markCancelRequested = (
   ctx: WriteContext,
   jobId: string
@@ -290,11 +264,9 @@ export const markCancelRequested = (
   };
 };
 
-/** `findUploadForUser`: the newest job still uploading. */
 export const findUploadForUser = (ctx: WriteContext): ImportJobDoc | null =>
   newestWithStatus(ctx, "uploading");
 
-/** Outlasts the longest call, so a live claim always has a running owner. */
 const COMPLETION_CLAIM_MS = 10 * 60 * 1000;
 
 const holdsClaim = (job: ImportJobDoc, token: string, now: number) =>
@@ -302,10 +274,6 @@ const holdsClaim = (job: ImportJobDoc, token: string, now: number) =>
   job.completionClaim?.token === token &&
   job.completionClaim.expiresAt > now;
 
-/**
- * `claimCompletion`: held by the call finishing the upload, so a second
- * call can't queue the job twice or delete the source under it.
- */
 export const claimCompletion = (
   ctx: WriteContext,
   { jobId, uploadId }: { jobId: string; uploadId: string }
@@ -334,7 +302,6 @@ export const claimCompletion = (
   return token;
 };
 
-/** `holdsCompletionClaim`. */
 export const holdsCompletionClaim = (
   ctx: WriteContext,
   jobId: string,
@@ -344,7 +311,6 @@ export const holdsCompletionClaim = (
   return job ? holdsClaim(job, token, ctx.now) : false;
 };
 
-/** `releaseCompletionClaim`. */
 export const releaseCompletionClaim = (
   ctx: WriteContext,
   jobId: string,
@@ -357,7 +323,6 @@ export const releaseCompletionClaim = (
   return null;
 };
 
-/** `markQueued`: the upload is in; the job waits for its Workflow. */
 export const markQueued = (
   ctx: WriteContext,
   jobId: string,
@@ -389,7 +354,6 @@ export const markQueued = (
   return null;
 };
 
-/** `setPhase`: the Workflow's progress, unless the job was canceled. */
 export const setPhase = (
   ctx: WriteContext,
   {
@@ -415,7 +379,6 @@ export const setPhase = (
   return { canceled: false };
 };
 
-/** `bind` (`import/sourceVersion.ts`): the source's version, bound once. */
 export const bindSourceVersion = (
   ctx: WriteContext,
   { jobId, sourceEtag }: { jobId: string; sourceEtag: string }
@@ -436,7 +399,6 @@ export const bindSourceVersion = (
   return sourceEtag;
 };
 
-/** `getWorkflowJob`: what the Workflow reads of its job. */
 export const getWorkflowJob = (ctx: WriteContext, jobId: string) => {
   const job = readImportJob(ctx, jobId);
   if (!job) {
@@ -473,10 +435,6 @@ const isItemPosition = (value: unknown): value is ItemPosition => {
   );
 };
 
-/**
- * `getFailureReportRows`: the job's failed items in source order, a page at
- * a time (`by_job_status_source`), with the backend's cursors.
- */
 export const getFailureReportRows = (
   ctx: WriteContext,
   {
@@ -535,7 +493,6 @@ export const getFailureReportRows = (
   });
 };
 
-/** `findExpiredUploads`: uploads past their time no call is finishing. */
 export const findExpiredUploads = (
   ctx: WriteContext,
   limit: number
@@ -573,11 +530,6 @@ export const findExpiredUploads = (
         : [];
     });
 
-/**
- * `expireAbandonedUpload`: fails an import whose upload expired, once its
- * multipart upload is aborted, and queues the source for deletion. A job
- * that is no longer an expired upload is left alone.
- */
 export const expireAbandonedUpload = (
   ctx: WriteContext,
   jobId: string
@@ -606,11 +558,6 @@ export const expireAbandonedUpload = (
   return true;
 };
 
-/**
- * The first half of `cleanupImportJob`, once its upload is aborted: the
- * source, the report, the staged parts and the files no card took
- * (`getUnclaimedFileKeysPage`) are queued for deletion.
- */
 export const queueImportJobObjects = (ctx: WriteContext, job: ImportJobDoc) => {
   queueObjectDeletion(ctx, [
     job.sourceKey,
@@ -637,7 +584,6 @@ export const queueImportJobObjects = (ctx: WriteContext, job: ImportJobDoc) => {
   queueObjectDeletion(ctx, unclaimed);
 };
 
-/** `deleteItemsPage`: up to `limit` of a job's items; how many went. */
 export const deleteItemsPage = (
   ctx: WriteContext,
   jobId: string,
@@ -660,7 +606,6 @@ export const deleteItemsPage = (
   return items.length;
 };
 
-/** `deleteJob`. */
 export const deleteImportJob = (ctx: WriteContext, jobId: string): null => {
   if (readImportJob(ctx, jobId)) {
     assertAccountNotDeleting(ctx);

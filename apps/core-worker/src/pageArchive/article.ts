@@ -39,21 +39,11 @@ export interface ExtractArticleOptions {
 }
 
 const CANDIDATE_SCHEME = "teak-candidate:";
-/** The archive inlines at most 200 subresources; this is a safety net. */
 const MAX_CANDIDATES = 400;
 const RASTER_DATA_URI =
   /^data:(image\/(?:png|jpe?g|gif|webp|avif|bmp));base64,/iu;
-/**
- * Elements an article never needs, dropped before parsing. A page's own
- * top-level header is navigation, and a text-only copy's says "Text-only
- * copy".
- */
 const DROPPED_ELEMENTS =
   "body > header, script, style, link, template, iframe, frame, frameset, object, embed, canvas, video, audio, picture > source, form, button, input, select, textarea, svg, math, dialog";
-/**
- * The page's own controls that aren't `<button>`s: anything acting as a
- * button, and a wiki's "[edit]" links beside its headings.
- */
 const DROPPED_CONTROLS =
   '[role="button"], .mw-editsection, a[href*="action=edit"], a[href*="veaction=edit"]';
 /**
@@ -65,23 +55,12 @@ const DROPPED_CONTROLS =
  */
 const DROPPED_WIKI_CHROME =
   "#siteSub, .mw-jump-link, .mw-parser-output .noprint, .mw-parser-output .shortdescription, .mw-parser-output .navbox";
-/** A MediaWiki infobox: the fact table a wiki article opens with. */
 const INFOBOX = 'table[class~="infobox"]';
-/** Where a control's words can sit; headings and list items stay. */
 const CONTROL_TEXT_HOSTS = "a, span, label, div, p, small, summary";
-/**
- * Text that is only page controls, such as "[edit]", "Read more", or a
- * toggle's "Read more Show less", once arrows and dots are set aside.
- */
 const CONTROL_TEXT =
   /^(?:(?:\[ ?edit(?: source)? ?\]|(?:read|show|see|view) (?:more|less)) ?)+$/u;
 const CONTROL_TEXT_MAX_LENGTH = 40;
 const SAFE_LINK = /^(?:https?:|mailto:)/iu;
-/**
- * A task list's checkboxes, as words made up for this run: form controls go
- * before Readability, and these survive it to become `[x]` and `[ ]`. A
- * random token can't already be in the page, as a fixed character could.
- */
 const taskMarks = () => {
   const token = crypto.randomUUID().replaceAll("-", "");
   return {
@@ -228,7 +207,6 @@ type TurndownInput = Parameters<TurndownService["turndown"]>[0];
 const textOf = (node: DomNode | null | undefined): string =>
   (node?.textContent ?? "").replace(/\s+/gu, " ").trim();
 
-/** Elements a browser shows on their own line, so their text never runs on. */
 const BLOCK_NODES = new Set([
   "ADDRESS",
   "BLOCKQUOTE",
@@ -255,11 +233,6 @@ const BLOCK_NODES = new Set([
   "UL",
 ]);
 
-/**
- * A cell's text as it reads on the page: a `<br>` or a block between two
- * words becomes a space, and a table inside the cell reads row by row,
- * "Protein 0.8 g; Fat 0.3 g", where `textContent` would run it all together.
- */
 const spacedText = (node: DomNode | null | undefined): string => {
   const parts: string[] = [];
   const walk = (current: DomNode) => {
@@ -297,7 +270,6 @@ const spacedText = (node: DomNode | null | undefined): string => {
   return parts.join("").replace(/\s+/gu, " ").trim();
 };
 
-/** A GFM table needs a header row: the first row becomes one. */
 const tableRows = (table: DomElement): DomElement[] =>
   [...table.querySelectorAll("tr")].filter(
     (row) => row.closest("table") === table
@@ -320,11 +292,6 @@ const isControlText = (text: string) =>
       .trim()
   );
 
-/**
- * Takes out what is left of the page's own controls: an element whose whole
- * text is control words ("[edit]", "Read more Show less") and that holds no
- * image. Before Readability, so its scoring never sees them.
- */
 const dropControlText = (root: DomElement) => {
   for (const element of root.querySelectorAll(CONTROL_TEXT_HOSTS)) {
     if (
@@ -337,10 +304,6 @@ const dropControlText = (root: DomElement) => {
   }
 };
 
-/**
- * Whether only more controls (or nothing) follow `element` in its parent, as
- * a toggle trails a summary. "You can <a>read more</a> here." keeps its link.
- */
 const endsItsText = (element: DomElement): boolean => {
   let rest = "";
   for (let node = element.nextSibling; node; node = node.nextSibling) {
@@ -350,11 +313,6 @@ const endsItsText = (element: DomElement): boolean => {
   return text === "" || isControlText(text);
 };
 
-/**
- * The article element ready for Markdown: captions on their images, at most
- * 20 distinct images in reading order, the rest and every image Readability
- * kept from outside the archive dropped.
- */
 const prepareArticle = (article: DomElement): number[] => {
   for (const figure of article.querySelectorAll("figure")) {
     const caption = figure.querySelector("figcaption");
@@ -394,13 +352,6 @@ const prepareArticle = (article: DomElement): number[] => {
   return kept;
 };
 
-/**
- * Takes each infobox out of the article's opening, so it starts with its
- * first paragraph: the infobox's pictures stay where it was, and its rows
- * become a "label: value" list for the end of the article, under the
- * infobox's own caption. Returns those lists as Markdown, in page order.
- */
-/** Below this many pixels an infobox image is an icon (a logo, a flag). */
 const INFOBOX_ICON_MAX_PX = 48;
 
 const isIcon = (image: DomElement): boolean =>
@@ -469,7 +420,6 @@ const liftInfoboxes = (
 const HEADING = /^#{1,6} /u;
 const FENCE = /^(`{3,}|~{3,})/u;
 
-/** Where the Markdown's first heading starts, skipping code blocks. */
 const firstHeadingIndex = (markdown: string): number => {
   let offset = 0;
   let fence = "";
@@ -489,10 +439,6 @@ const firstHeadingIndex = (markdown: string): number => {
   return -1;
 };
 
-/**
- * The infobox facts after the article's opening paragraphs, before its first
- * heading (or at the end when it has none), set off by rules.
- */
 const withFacts = (markdown: string, facts: string[]): string => {
   if (facts.length === 0) {
     return markdown;
@@ -611,10 +557,6 @@ const truncateMarkdown = (
   };
 };
 
-/**
- * A candidate image, `![alt](teak-candidate:N "title")`, either inside a link
- * that only wraps it (`$1`) or on its own (`$2`).
- */
 const CANDIDATE_IMAGE =
   /\[!\[[^\]]*\]\(teak-candidate:(\d+)(?:\s+"(?:[^"\\]|\\.)*")?\)\]\((?:\\.|[^\\()\s])*(?:\s+"(?:[^"\\]|\\.)*")?\)|!\[[^\]]*\]\(teak-candidate:(\d+)(?:\s+"(?:[^"\\]|\\.)*")?\)/gu;
 
@@ -646,11 +588,6 @@ const toBase64 = (bytes: Uint8Array): string => {
   return btoa(binary);
 };
 
-/**
- * Encodes the images the Markdown references, in reading order, and numbers
- * them `teak-image:0…`. An image that can't be encoded, is over 4 MB or
- * past the total budget is taken out of the Markdown.
- */
 const settleImages = async (
   markdown: string,
   candidates: string[],

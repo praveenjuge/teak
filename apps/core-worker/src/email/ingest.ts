@@ -37,19 +37,9 @@ import {
 } from "./claims";
 import { type EmailCardPlan, planEmailCards } from "./emailContent";
 
-// Save by email in a vault: `inbound/ingest.ts` and the finalize of
-// `inbound/http.ts`. `findSender` matches the verified sender to the one
-// live account whose sign-in address it is, with Save by email on (D1).
-// `ingestEmail` saves one email in its sender's vault: its body card, and a
-// pending upload for each attachment the Core Worker's email handler then
-// writes to the bucket and finalizes; a redelivered email answers its receipt again. Each answer is
-// an HTTP status and body for the Core Worker's email handler
-// (src/inbound/serve.ts carries it there).
-
 export const EMAIL_TAG = "email";
 const MAX_ATTACHMENTS = 50;
 const MAX_SENDER_ROWS = 20;
-/** Receipts are kept this long: well past any sender's redelivery. */
 export const RECEIPT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PRUNE_BATCH = 200;
 // Follow-ups for a claim another finalize holds, or for a failed scheduled
@@ -58,7 +48,6 @@ const MAX_FOLLOW_UPS = 3;
 const MAX_SCHEDULED_RETRIES = 30;
 const RETRY_KIND = "retryEmailAttachment";
 
-/** An HTTP status and body for the Core Worker's email handler. */
 export interface InboundAnswer {
   body: unknown;
   headers?: Record<string, string>;
@@ -71,10 +60,6 @@ const answer = (
   headers?: Record<string, string>
 ): InboundAnswer => ({ status, body, ...(headers ? { headers } : {}) });
 
-/**
- * The receipt key the Core Worker hands back with each attachment: the
- * receipt names its vault, since the finalize call names no one else.
- */
 export const receiptKeyOf = (teakUserId: string, receiptId: string) =>
   `${teakUserId}:${receiptId}`;
 
@@ -87,7 +72,6 @@ export const parseReceiptKey = (
     : null;
 };
 
-/** `readInboundSettings`. */
 const readSettings = async (global: GlobalDb, userId: string) => {
   const rows = documentsFrom<Doc<"inboundEmailSettings">>(
     inboundEmailSettings,
@@ -104,7 +88,6 @@ const readSettings = async (global: GlobalDb, userId: string) => {
   return rows[0] ?? null;
 };
 
-/** `findSender`: the account mail from `email` saves to, or null. */
 export const findSender = async (
   global: GlobalDb,
   email: string
@@ -145,11 +128,9 @@ const FILE_SKIP_REASONS: Record<string, "format" | "size"> = {
 type IngestStatus = "saved" | "duplicate" | "dropped" | "empty";
 
 interface Ingested {
-  /** Whether the pending keys are new, so registered as the owner's first. */
   fresh: boolean;
   receiptId: string | null;
   status: IngestStatus;
-  /** Uploads to sign: every one for a new email, the unfinished on a repeat. */
   uploads: PendingAttachment[];
 }
 
@@ -182,7 +163,6 @@ const createBodyCard = (
     }
   ).cardId;
 
-/** `ingestEmail`, in the vault: the receipt, the body card, the uploads. */
 const ingestWrite = (
   ctx: WriteContext,
   {
@@ -315,10 +295,6 @@ const ingestWrite = (
   };
 };
 
-/**
- * Saves one verified email in its sender's vault (the vault this runs in),
- * and answers the Core Worker's email handler.
- */
 export const ingestEmail = async (
   bg: BackgroundContext,
   email: InboundEmail
@@ -413,7 +389,6 @@ const dropReasonFor = (
   return code ? "format" : null;
 };
 
-/** Schedules a finalize of the attachment `delayMs` from now. */
 const scheduleRetry = (
   bg: BackgroundContext,
   delayMs: number,
@@ -428,10 +403,6 @@ const scheduleRetry = (
     })
   );
 
-/**
- * `followUp`: another finalize holds the attachment. If it dies unfinished,
- * its claim goes stale and a follow-up takes it over.
- */
 const followUp = async (
   bg: BackgroundContext,
   args: FinalizeAttachmentArgs
@@ -449,7 +420,6 @@ const followUp = async (
   return { status: "in_progress" };
 };
 
-/** `finalizeAttachment`: one uploaded attachment becomes a card. */
 export const finalizeAttachment = async (
   bg: BackgroundContext,
   args: FinalizeAttachmentArgs
@@ -528,10 +498,6 @@ export const finalizeAttachment = async (
   }
 };
 
-/**
- * An attachment's answer once its checks pass: the finalize's outcome, 202
- * while it waits.
- */
 export const finalizeAttachmentAnswer = async (
   bg: BackgroundContext,
   args: FinalizeAttachmentArgs
@@ -576,7 +542,6 @@ registerDispatchKind(RETRY_KIND, {
   },
 });
 
-/** `pruneReceipts`: one page of receipts past their retention. */
 export const pruneInboundReceipts = (
   ctx: WriteContext
 ): { deleted: number; hasMore: boolean } => {

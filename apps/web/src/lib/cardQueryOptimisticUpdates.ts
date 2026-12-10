@@ -12,7 +12,6 @@ import type { ClientCard } from "./cardTypes";
 import type { LibraryQuery } from "./librarySearch";
 import { editPaletteColors } from "./paletteColors";
 
-/** Whether a card the server listed for `query` still belongs in it. */
 export function cardMatchesSearchQuery(
   card: ClientCard,
   query: LibraryQuery
@@ -64,7 +63,6 @@ type CardPages = InfiniteData<V1Page<ClientCard>, PageParam>;
 
 const SEARCH = [APP_QUERY_ROOT, "listLibraryCards"] as const;
 
-/** Each cached library read with the search it was read with. */
 const searchesIn = (client: QueryClient) =>
   client
     .getQueriesData<CardPages>({ queryKey: SEARCH })
@@ -81,11 +79,6 @@ const searchesIn = (client: QueryClient) =>
         : []
     );
 
-/**
- * The card as the library lists hold it now, with every optimistic update
- * applied, or null when none holds it. A key pressed again before the grid
- * draws the first press's change reads this, not the card it last drew.
- */
 export function cachedCard(
   client: QueryClient,
   cardId: string
@@ -142,13 +135,6 @@ export function updateCardsInSearchQueries(
   updateCardsInDetailQueries(client, cardIds, updater);
 }
 
-/**
- * The open card dialog and the tag dialog read their card on their own, so a
- * quick second edit there (a tag, a favorite) builds on the first instead of
- * the stale card.
- * A card the update removes stays as it was: the dialog decides when it
- * closes, not a list.
- */
 function updateCardsInDetailQueries(
   client: QueryClient,
   cardIds: ReadonlySet<string>,
@@ -167,7 +153,6 @@ function updateCardsInDetailQueries(
   }
 }
 
-/** A card edit, as the dialog, a menu or a key makes it. */
 export type CardField =
   | "addColor"
   | "aiSummary"
@@ -191,14 +176,12 @@ type FolderAction = Extract<
   "addToFolder" | "removeFromFolder" | "moveToFolder"
 >;
 
-/** One edit to a card's field, as a bulk action makes it on the server. */
 export interface CardFieldEdit {
   field: CardField;
   tagToRemove?: string;
   value?: boolean | string | string[] | null;
 }
 
-/** A card edit sent for one card. */
 export interface CardFieldUpdate extends CardFieldEdit {
   cardId: string;
 }
@@ -211,11 +194,6 @@ const TEXT_FIELDS = new Set<CardField>([
   "url",
 ]);
 
-/**
- * The card as the edit will leave it, or `null` for a field the client
- * leaves to the server. A change the server skips (deleting a card already
- * in Trash) keeps the card as it is.
- */
 export function cardAfterFieldUpdate(
   card: ClientCard,
   { field, value, tagToRemove }: CardFieldEdit,
@@ -298,10 +276,6 @@ export function cardAfterFieldUpdate(
   }
 }
 
-/**
- * The edits a bulk action makes to one card, as the server's
- * `applyCardAction` makes them, for any action but a folder one.
- */
 export function bulkActionEdits(
   card: ClientCard,
   action: Exclude<BulkCardAction, FolderAction>,
@@ -344,7 +318,6 @@ export function bulkActionEdits(
   }
 }
 
-/** The card in exactly these folders. */
 export function cardWithFolderIds(
   card: ClientCard,
   folderIds: readonly string[],
@@ -360,7 +333,6 @@ export function cardWithFolderIds(
   return { ...card, folderIds: [...folderIds], updatedAt: now };
 }
 
-/** Where a folder action puts cards: the folder, and the one left behind. */
 export interface FolderTarget {
   folderId: string;
   fromFolderId?: string;
@@ -383,7 +355,6 @@ const folderIdsAfter = (
   return kept.includes(folder.folderId) ? kept : [...kept, folder.folderId];
 };
 
-/** The card as a bulk action will leave it. */
 export function applyBulkActionToCard(
   card: ClientCard,
   action: BulkCardAction,
@@ -410,10 +381,6 @@ export function applyBulkActionToCard(
   );
 }
 
-/**
- * Applies a card edit to every cached copy of the card. It only writes to
- * the local store, so it can be replayed.
- */
 export function applyCardFieldUpdate(
   client: QueryClient,
   update: CardFieldUpdate,
@@ -426,7 +393,6 @@ export function applyCardFieldUpdate(
   );
 }
 
-/** A bulk action on many cards, as the selection bar sends it. */
 export interface BulkUpdate {
   action: BulkCardAction;
   cardIds: string[];
@@ -476,7 +442,6 @@ export function addCardToSearchQueries(
   }
 }
 
-/** The link in content that is only a link, as a re-save would match it. */
 const bareLinkKey = (content: string): string | undefined => {
   const { url, cleanedContent } = extractUrlFromContent(content);
   return url && cleanedContent === url ? (urlKey(url) ?? url) : undefined;
@@ -502,7 +467,6 @@ function findSavedLink(
   return undefined;
 }
 
-/** A note being saved, shown until the save's answer arrives. */
 const placeholderNote = (
   id: string,
   content: string,
@@ -523,13 +487,6 @@ const placeholderNote = (
   updatedAt: now,
 });
 
-/**
- * Shows a note or link being saved from the composer. A bare link already in
- * a loaded list is saved again on the server, which moves it to the top, so
- * it moves up here too instead of a second tile appearing beside it; any
- * other capture gets a placeholder tile at the top. Both go once the save's
- * result arrives.
- */
 export function addCaptureToSearchQueries(
   client: QueryClient,
   capture: { content: string; id: string; now: number }

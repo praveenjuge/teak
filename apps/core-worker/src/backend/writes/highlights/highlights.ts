@@ -26,18 +26,10 @@ import {
 } from "../outbox";
 import { spendLimit } from "../rateLimits";
 
-// Highlights (`highlight/highlights.ts`): passages someone marked in a
-// link's article, each with an optional note. Every write keeps the card's
-// `hasHighlights` and `highlightCount` in step in the same transaction and
-// moves its `updatedAt`, so `/v1/cards/changes` reports it. Imported
-// highlights wait unanchored until card processing saves the card's article
-// and finds them in it (`applyAnchors`, src/workflows/cardProcessing/vault/anchors.ts).
-
 type CardDoc = Doc<"cards">;
 export type HighlightDoc = Doc<"highlights">;
 type ArticleDoc = Extract<NonNullable<CardDoc["article"]>, { status: "ready" }>;
 
-/** The server's messages; the web app shows its own words for each code. */
 export const HIGHLIGHT_ERROR_MESSAGES = {
   ARTICLE_CHANGED:
     "This card's saved article changed while you highlighted. Try again.",
@@ -61,7 +53,6 @@ const fail = (
   throw refuse(code, message, extra);
 };
 
-/** `loadCardHighlights`: every row of a card's highlights; the cap bounds it. */
 const loadCardHighlights = (
   ctx: WriteContext,
   cardId: string
@@ -81,7 +72,6 @@ const isAnchored = (
 ): row is HighlightDoc & { end: number; start: number } =>
   row.unanchored !== true && row.start !== undefined && row.end !== undefined;
 
-/** `assertAccountNotDeleting`. */
 const assertAccountNotDeleting = (ctx: WriteContext) => {
   if (ctx.account.deleting) {
     fail(
@@ -91,7 +81,6 @@ const assertAccountNotDeleting = (ctx: WriteContext) => {
   }
 };
 
-/** `limitWrites`: the `highlightWrites` bucket, 120 a minute. */
 const limitWrites = (ctx: WriteContext) => {
   const allowed = spendLimit(ctx, "highlightWrites", { key: ctx.teakUserId });
   if (!allowed.ok) {
@@ -117,11 +106,6 @@ const assertQuote = (quote: string) => {
   }
 };
 
-/**
- * `recordCount`: sets the card's highlight count and flag, and moves its
- * `updatedAt`. A card that gains its first highlight drops a page the
- * extension sent that no run is archiving: its copy is frozen now.
- */
 const recordCount = (
   ctx: WriteContext,
   card: CardDoc,
@@ -146,7 +130,6 @@ const recordCount = (
   });
 };
 
-/** `ownedCard`: the caller's card, or NOT_FOUND. */
 export const ownedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
   if (!card) {
@@ -155,10 +138,6 @@ export const ownedCard = (ctx: WriteContext, cardId: string): CardDoc => {
   return card;
 };
 
-/**
- * `ownedHighlight`: the caller's highlight, or NOT_FOUND, also for an ID
- * that isn't a highlight's.
- */
 const ownedHighlight = (
   ctx: WriteContext,
   highlightId: string
@@ -170,7 +149,6 @@ const ownedHighlight = (
   return row;
 };
 
-/** `highlightableArticle`: a live link's ready article, or NO_ARTICLE. */
 export const highlightableArticle = (card: CardDoc): ArticleDoc => {
   if (
     card.type !== "link" ||
@@ -192,20 +170,11 @@ const spanOf = (row: HighlightDoc & { end: number; start: number }) => ({
 
 interface Placement {
   createdAt: number;
-  /** The row being placed, when it is one already stored (an anchoring). */
   id?: string;
   note?: string;
   span: HighlightSpan;
 }
 
-/**
- * `placeSpan`: places a new highlight among the card's anchored ones, alone
- * or merged with every one it overlaps into one spanning them all. The
- * oldest of a merge keeps its row and the first note, oldest first. Answers
- * the row it ends in, whether a merge happened, and the change in the
- * card's count. An anchoring places a stored row (`placement.id`), whose
- * imported quote may run past the cap (`capQuote: false`).
- */
 const placeSpan = (
   ctx: WriteContext,
   {
@@ -304,10 +273,6 @@ const placeSpan = (
 };
 
 export interface CreateHighlightArgs {
-  /**
-   * The article (`cards.article.textKey`) the offsets were measured in. A
-   * card whose article was replaced since refuses them.
-   */
   articleKey: string;
   cardId: string;
   end: number;
@@ -327,11 +292,6 @@ export interface CreateHighlightResult {
 const highlightRow = (ctx: WriteContext, id: string) =>
   ctx.docs.get<HighlightDoc>(highlights, id) as HighlightDoc;
 
-/**
- * `createHighlightForUser`: highlights `[start, end)` of a card's article
- * for its owner. The same passage again answers the highlight it already
- * has; one that overlaps others merges with them. At most 200 per card.
- */
 export const createHighlight = (
   ctx: WriteContext,
   args: CreateHighlightArgs,
@@ -424,7 +384,6 @@ export const createHighlight = (
   };
 };
 
-/** `updateHighlightNoteForUser`: sets or (with null) clears the note. */
 export const updateHighlightNote = (
   ctx: WriteContext,
   highlightId: string,
@@ -453,10 +412,6 @@ export const updateHighlightNote = (
   return highlightRow(ctx, row._id);
 };
 
-/**
- * `removeHighlightForUser`: removes a highlight and answers it; a card's
- * last one unfreezes the card.
- */
 export const removeHighlight = (
   ctx: WriteContext,
   highlightId: string,
@@ -474,13 +429,8 @@ export const removeHighlight = (
   return row;
 };
 
-/** An imported highlight found in an article: its row and where it is. */
 export type HighlightAnchor = HighlightSpan & { highlightId: string };
 
-/**
- * `pendingSource`: a live card's ready article and the imported highlights
- * still waiting to be found in it, or null with none waiting.
- */
 export const pendingAnchors = (ctx: WriteContext, cardId: string) => {
   const card = ctx.docs.get<CardDoc>(cards, cardId);
   const article = card?.article?.status === "ready" ? card.article : null;
@@ -494,7 +444,6 @@ export const pendingAnchors = (ctx: WriteContext, cardId: string) => {
     ? {
         imageCount: article.imageKeys.length,
         textKey: article.textKey,
-        // `readerTitleOf`: what the reader shows as the title.
         title:
           article.title ??
           card.metadataTitle ??
@@ -505,12 +454,6 @@ export const pendingAnchors = (ctx: WriteContext, cardId: string) => {
     : null;
 };
 
-/**
- * `applyAnchors`: anchors a card's imported highlights in its article's
- * text: each found one gets its offsets and context (and merges with any
- * it overlaps); the rest stay waiting. Only for the article the anchors
- * were found in.
- */
 export const applyAnchors = (
   ctx: WriteContext,
   {
@@ -560,11 +503,6 @@ export const applyAnchors = (
   return placedCount;
 };
 
-/**
- * `insertImportedHighlights`: a source's highlights of an imported link,
- * stored unanchored in their order while the card has room; ones too long
- * are skipped. Answers how many were stored.
- */
 export const insertImportedHighlights = (
   ctx: WriteContext,
   card: Pick<CardDoc, "_id">,

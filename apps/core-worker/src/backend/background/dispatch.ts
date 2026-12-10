@@ -22,66 +22,35 @@ import type { WriteContext } from "../writes/context";
 import { insertDispatch } from "../writes/outbox";
 import type { BackgroundContext } from "./context";
 
-// The vault's outbox dispatcher, run by the vault's alarm. Writes record their
-// outside work as `workflow_dispatches` rows in their own transaction
-// (src/writes/outbox.ts); when a row comes due, the alarm claims it, hands it
-// to the Core Worker (`dispatchVaultItems`), and settles it from the
-// answer. A run reports its end through
-// `completeDispatch`, and runs that stay silent past their kind's
-// limit are looked up (`reconcileStaleRuns`). Each kind declares, beside its
-// domain code, how it is sent and settled (`DispatchKindSpec`); kinds only
-// the backend records (an edge identity to purge, a deleted account's vectors) are
-// `call`s the vault makes itself, and its delayed writes (`ctx.later`) are
-// `task`s it runs in the claim.
-
 export type DispatchRow = Doc<"workflowDispatches">;
 
-/** How the dispatcher sends and settles one kind of row. */
 export type DispatchKindSpec = {
-  /** A run that died, or a dispatch that gave up. */
   onFailure?: (ctx: WriteContext, row: DispatchRow, error: string) => void;
 } & (
   | {
       delivery: "workflow";
-      /** Whatever ran, once the Worker reports the instance finished. */
       onRunEnded?: (
         ctx: WriteContext,
         row: DispatchRow,
         status: "complete" | "errored"
       ) => void;
-      /**
-       * When the row comes due, before it is sent: `skip` settles a row
-       * that no longer needs its run; `terminate` names the instances the
-       * new run replaces.
-       */
       prepare?: (
         ctx: WriteContext,
         row: DispatchRow
       ) => { skip: string } | { terminate: string[] };
-      /** How long a sent run may stay silent before it is looked up. */
       staleAfterMs: number;
       workflow: WorkflowName;
     }
   | {
-      /**
-       * How long after it is sent a deletion counts as delivered when the
-       * flush that sent it never heard back.
-       */
       deliveredAfterMs: number;
       delivery: "delete-objects";
     }
   | { delivery: "analytics-event" }
   | {
-      /** The backend's own: the vault does the work itself when it is due. */
       delivery: "call";
       run: (bg: BackgroundContext, row: DispatchRow) => Promise<void>;
     }
   | {
-      /**
-       * A vault write (`ctx.later`): it runs in the write that claims its
-       * row and removes it, so it runs once. One that throws is rolled
-       * back, logged and dropped.
-       */
       delivery: "task";
       run: (ctx: WriteContext, row: DispatchRow) => void;
     }
@@ -89,10 +58,6 @@ export type DispatchKindSpec = {
 
 const kinds = new Map<string, DispatchKindSpec>();
 
-/**
- * Declares how a kind of row is sent and settled; each domain registers its
- * kinds once, at module load (src/background/kinds.ts imports them all).
- */
 export const registerDispatchKind = (kind: string, spec: DispatchKindSpec) => {
   if (kinds.has(kind)) {
     throw new Error(`dispatch kind registered twice: ${kind}`);
@@ -100,7 +65,6 @@ export const registerDispatchKind = (kind: string, spec: DispatchKindSpec) => {
   kinds.set(kind, spec);
 };
 
-/** The spec of a row's kind; null for a kind nothing registered. */
 export const dispatchSpecFor = (kind: string): DispatchKindSpec | null =>
   kinds.get(kind) ?? null;
 
@@ -127,14 +91,8 @@ registerDispatchKind("deleteObjects", {
 
 export const DISPATCH_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_DISPATCH_ATTEMPTS = 20;
-/** How many rounds one alarm flushes before it re-arms. */
 const FLUSH_ROUNDS = 10;
-/**
- * A `call` the vault started and never settled (its execution was cut off)
- * is retried this long after it was sent.
- */
 const CALL_LEASE_MS = 10 * 60 * 1000;
-/** A checked run that still runs is looked up again this much later. */
 const RECONCILE_EVERY_MS = 60 * 60 * 1000;
 
 const retryDelayMs = (attempts: number) =>
@@ -148,7 +106,6 @@ const patchRow = (
   ctx.docs.patch(workflowDispatches, id, fields);
 };
 
-/** The outbox rows `where` matches, due first. */
 const readRows = (
   ctx: Pick<WriteContext, "docs">,
   where: SQL | undefined,
@@ -170,10 +127,6 @@ const readRows = (
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/**
- * Runs a `task` row in the caller's write and removes it. A task that
- * throws is rolled back, logged and dropped.
- */
 export const runTask = (
   ctx: WriteContext,
   row: DispatchRow,
@@ -190,12 +143,10 @@ export const runTask = (
   }
 };
 
-/** A row the claim handed over: a dispatch item, or a call to make. */
 type Claimed =
   | { id: string; item: DispatchItem; kind: "item" }
   | { id: string; kind: "call"; row: DispatchRow };
 
-/** `claimRow`: settles a due row and says what to send for it. */
 const claimRow = (
   ctx: WriteContext,
   row: DispatchRow,
@@ -278,7 +229,6 @@ const claimRow = (
   };
 };
 
-/** `claim`: the due rows, settled for sending, oldest first. */
 const claim = (ctx: WriteContext, captureEvents: boolean): Claimed[] => {
   const rows = readRows(
     ctx,
@@ -294,7 +244,6 @@ const claim = (ctx: WriteContext, captureEvents: boolean): Claimed[] => {
   });
 };
 
-/** A run that died, or a dispatch that gave up, goes to its kind's handler. */
 const handleRunFailure = (
   ctx: WriteContext,
   row: DispatchRow,
@@ -303,7 +252,6 @@ const handleRunFailure = (
   dispatchSpecFor(row.kind)?.onFailure?.(ctx, row, error);
 };
 
-/** `release`: sent rows that didn't land go back with a backoff. */
 const release = (ctx: WriteContext, ids: string[], error: string) => {
   for (const id of ids) {
     const row = ctx.docs.get<DispatchRow>(workflowDispatches, id);
@@ -333,7 +281,6 @@ const release = (ctx: WriteContext, ids: string[], error: string) => {
   }
 };
 
-/** `markDelivered`: rows whose work is done once handed over. */
 const markDelivered = (ctx: WriteContext, ids: string[]) => {
   for (const id of ids) {
     const row = ctx.docs.get<DispatchRow>(workflowDispatches, id);
@@ -343,7 +290,6 @@ const markDelivered = (ctx: WriteContext, ids: string[]) => {
   }
 };
 
-/** Sends the claimed items in one call and settles each from the answer. */
 const sendItems = async (
   bg: BackgroundContext,
   claimed: Extract<Claimed, { kind: "item" }>[]
@@ -389,7 +335,6 @@ const sendItems = async (
   });
 };
 
-/** Runs each claimed call; one that throws is retried like a send. */
 const runCalls = async (
   bg: BackgroundContext,
   claimed: Extract<Claimed, { kind: "call" }>[]
@@ -412,11 +357,6 @@ const runCalls = async (
   }
 };
 
-/**
- * `flush`: hands every due row to the Core Worker, a page at a time, and
- * settles them. The alarm runs it; rows left over wait for the next.
- */
-/** `call` rows sent before the lease ran out, whose execution never settled. */
 const reclaimInterruptedCalls = (ctx: WriteContext) => {
   const interrupted = readRows(
     ctx,
@@ -458,7 +398,6 @@ export const flushOutbox = async (bg: BackgroundContext): Promise<void> => {
   }
 };
 
-/** `complete`: a run's end, reported by the run or found by the reconcile. */
 export const completeRun = (
   ctx: WriteContext,
   {
@@ -514,7 +453,6 @@ const workflowSpec = (row: DispatchRow) => {
   return spec?.delivery === "workflow" && row.instanceId ? spec : null;
 };
 
-/** Sent runs past their kind's silence limit, not looked at for an hour. */
 const staleRuns = (ctx: WriteContext): DispatchRow[] =>
   readRows(
     ctx,
@@ -533,10 +471,6 @@ const staleRuns = (ctx: WriteContext): DispatchRow[] =>
     );
   });
 
-/**
- * The Core Worker's reconcile, for this vault: asks how its silent runs
- * ended, completes the finished ones and moves the rest to the back.
- */
 export const reconcileStaleRuns = async (bg: BackgroundContext) => {
   const stale = (await bg.write(staleRuns)).slice(0, MAX_DISPATCH_ITEMS);
   if (stale.length === 0) {
@@ -570,10 +504,6 @@ export const reconcileStaleRuns = async (bg: BackgroundContext) => {
   });
 };
 
-/**
- * `pruneFinished`: deletions handed over long ago count as delivered, and
- * settled rows go after a week.
- */
 export const pruneOutbox = (ctx: WriteContext) => {
   const sentDeletes = ctx.docs.decode<DispatchRow>(
     workflowDispatches,
@@ -604,10 +534,6 @@ export const pruneOutbox = (ctx: WriteContext) => {
     .run();
 };
 
-/**
- * When the outbox next needs the alarm: its first due row, or the first
- * sent run to fall silent. Null when nothing waits.
- */
 export const nextDispatchAt = (
   ctx: Pick<WriteContext, "docs">
 ): number | null => {

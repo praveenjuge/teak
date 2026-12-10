@@ -22,20 +22,12 @@ import {
 } from "./html";
 import { buildTextOnlyDocument } from "./textOnly";
 
-/**
- * A page archive: one self-contained HTML file with no scripts, its CSS,
- * fonts and images inlined as `data:` URIs, within a size budget. Teak's own
- * code, on `HTMLRewriter`; every subresource is fetched through the callers'
- * SSRF-checked fetchers, never with a bare `fetch`.
- */
-
 const MIB = 1024 * 1024;
 
 export const PAGE_ARCHIVE_BUDGET_BYTES = 20 * MIB;
 export const PAGE_ARCHIVE_MAX_REQUESTS = 200;
 export const PAGE_ARCHIVE_MAX_INPUT_BYTES = 60 * MIB;
 export const PAGE_ARCHIVE_MAX_STYLESHEETS = 40;
-/** The most one stylesheet or font may weigh (a fetcher hop's limit). */
 export const PAGE_ARCHIVE_MAX_TEXT_BYTES = 4 * MIB;
 export const PAGE_ARCHIVE_IMAGE_WIDTH = 1600;
 const FETCH_CONCURRENCY = 4;
@@ -232,11 +224,6 @@ const parseSrcset = (srcset: string, base: string): ImageCandidate[] =>
     ];
   });
 
-/**
- * One image from `srcset`, `src` or a lazy-loading attribute: the widest
- * at or under 1600 pixels, else the narrowest. Density descriptors count as
- * 800 pixels per `x`, so 2x is the largest picked.
- */
 export const pickImageCandidate = (
   attributes: {
     dataSrc?: string | null;
@@ -278,11 +265,6 @@ const isInlineImage = (value: string | null) =>
 interface CollectedPage {
   baseUrl: string;
   dir?: string;
-  /**
-   * The page with each `<img>`, `<style>` and `style` attribute numbered
-   * (`data-teak-*`), so the rewrite finds what was collected for it even when
-   * an element around it is removed.
-   */
   html: string;
   images: Array<string | null>;
   lang?: string;
@@ -571,11 +553,6 @@ const loadStylesheets = async (
   return { blocks, linked };
 };
 
-/**
- * Replaces each `@import` with the imported stylesheet, one level deep: the
- * imported sheet's own imports are dropped, so a loop ends at once. The
- * import's media, `supports()` and `layer` conditions wrap what it brings in.
- */
 interface FetchedSheet {
   css: string;
   url: string;
@@ -873,11 +850,6 @@ const savingOf = (asset: InlineAsset) =>
       Math.max(1, asset.references)
   );
 
-/**
- * Builds the archive of `html` as saved from `pageUrl`. Images are dropped
- * largest first, then fonts, until the file fits `budgetBytes`; when the HTML
- * and CSS alone don't fit, the archive is text-only.
- */
 export const buildPageArchive = async (
   input: BuildPageArchiveInput
 ): Promise<PageArchive> => {

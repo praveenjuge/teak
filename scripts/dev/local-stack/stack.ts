@@ -37,33 +37,18 @@ import {
 import type { emulatorDevIdentity } from "./devAccount.ts";
 import { startEmulator } from "./emulator.ts";
 
-// The local stack, one per checkout: the WorkOS emulator, the Core Worker
-// under `wrangler dev`, and the web app under Vite (its dev server for
-// `bun run dev`; a production build under `vite preview` for E2E, which
-// serves pages without compiling them on demand). Every client calls the
-// Core Worker's API at `localhost:<port>/api`.
-
 const ROOT = join(import.meta.dir, "../../..");
 const WEB_DIR = join(ROOT, "apps/web");
 const STATE_PATH = stackStatePath(ROOT);
 export const STACK_LOG_PATH = join(dirname(STATE_PATH), "stack.log");
 
 export interface StackOptions {
-  /**
-   * Runs once the stack answers, before it is recorded as ready: the sign-in
-   * and notes it returns are what `bun run dev --status` prints.
-   */
   beforeReady?: (
     urls: StackUrls
   ) => Promise<Pick<StackState, "account" | "notes">>;
-  /** `bun run dev`'s pinned emulator user and key; unset for E2E. */
   devIdentity?: ReturnType<typeof emulatorDevIdentity>;
   echo: boolean;
   env?: NodeJS.ProcessEnv;
-  /**
-   * `dev` keeps D1, the vaults and the Core Worker's state between runs and
-   * uses real services where it can; `e2e` starts empty, on fakes.
-   */
   kind: "dev" | "e2e";
   ports: WorktreePorts;
 }
@@ -99,11 +84,6 @@ const runsContainers = async (workerDir: string, env: NodeJS.ProcessEnv) => {
   return env.TEAK_DEV_CONTAINERS === "1" || info.stdout.trim() === "x86_64";
 };
 
-/**
- * What a dev Core Worker can use on this machine: the Containers where
- * Docker runs them (`runsContainers`), and remote Workers AI, Browser Run and Vectorize when
- * Wrangler is signed in (`wrangler auth token` answers).
- */
 export const devCoreWorkerOptions = async (
   env: NodeJS.ProcessEnv
 ): Promise<CoreWorkerOptions> => {
@@ -139,18 +119,12 @@ const servicesNote = (
   }; ${containerNote}.`;
 };
 
-/**
- * The web Worker's `local` environment (apps/web/wrangler.jsonc), whose
- * `CORE_WORKER` binding finds this stack's Core Worker in this checkout's
- * dev registry.
- */
 const LOCAL_WEB_WORKER_ENV = {
   CLOUDFLARE_ENV: "local",
   // Miniflare's name for the registry Wrangler calls WRANGLER_REGISTRY_PATH.
   CLOUDFLARE_DEV_REGISTRY_PATH: WRANGLER_REGISTRY,
 };
 
-/** What an E2E web build was made with, beside it in `apps/web/dist`. */
 const E2E_BUILD_STAMP = join(WEB_DIR, "dist/.e2e-build.json");
 
 /**
@@ -159,13 +133,6 @@ const E2E_BUILD_STAMP = join(WEB_DIR, "dist/.e2e-build.json");
  */
 const E2E_PREVIEW_CONFIG = join(WEB_DIR, ".wrangler/deploy/config.json");
 
-/**
- * Whether an E2E build can be served as it is: CI asked
- * (`TEAK_E2E_WEB_PREBUILT=1`, after restoring a build cached for the same
- * sources), its stamp says it was made with these settings, and the preview's
- * config redirect is there too. A checkout's own dist may be older than its
- * code, so outside CI it is always rebuilt.
- */
 export const isReusableE2eBuild = (
   vars: Record<string, string>,
   env: NodeJS.ProcessEnv,
@@ -183,15 +150,6 @@ const readE2eBuildStamp = (): string | null => {
   }
 };
 
-/**
- * Builds the web app for the E2E stack, with the stack's URLs inlined, into
- * `apps/web/dist`, which `vite preview` serves. It is a development build, as
- * the dev server's is: sign-in takes a plain-HTTP callback only outside
- * production. The preview Worker reads its settings (the emulator's WorkOS
- * client and the callback) from `dist/server/.dev.vars`. With
- * `TEAK_E2E_WEB_PREBUILT=1`, a build already made with the same settings is
- * served as it is (`isReusableE2eBuild`).
- */
 export const buildWebForE2e = async (
   ports: WorktreePorts,
   env: NodeJS.ProcessEnv

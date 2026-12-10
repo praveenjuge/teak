@@ -3,12 +3,6 @@ import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import { type CopyableCard, cardCopyKind } from "./cardCopy";
 import { isApplePlatform } from "./platform";
 
-/**
- * The actions a person takes on a card, in one list: the key that runs each,
- * where it can run, its menu label and what it does to a selection. The card
- * menu, the card dialog, the grid's keys, the selection bar and the shortcuts
- * dialog all read from here; `useCardActions` runs them.
- */
 export type CardActionId =
   | "favorite"
   | "pin"
@@ -21,16 +15,10 @@ export type CardActionId =
   | "done"
   | "copy";
 
-/** Where a key runs: on the focused card in a grid, or in the card dialog. */
 export type CardKeySurface = "grid" | "dialog";
 
-/**
- * Which card menus offer an action: a card in a grid, or in the pinned row
- * (no selection there, and nothing in Trash).
- */
 export type CardMenuSurface = "grid" | "strip";
 
-/** Which cards a grid lists, for what a key does to a selection. */
 export type CardView = "library" | "archive" | "trash";
 
 export type SelectionAction = BulkCardAction | "copyLinks" | "deleteForever";
@@ -53,15 +41,10 @@ type CardMenuLabel = keyof Messages["cards"]["menu"];
 interface CardActionDefinition {
   actsWhileSelecting?: true;
   available: (card: ActionCard) => boolean;
-  /** As `KeyboardEvent.key`, letters lowercase. */
   key?: string;
   keySurfaces: readonly CardKeySurface[];
   label?: (card: ActionCard) => CardMenuLabel;
   menus: readonly CardMenuSurface[];
-  /**
-   * What the key does while cards are selected. Without it the key leaves a
-   * selection alone, unless `actsWhileSelecting` keeps it on the card.
-   */
   onSelection?: (context: SelectionContext) => SelectionAction | null;
 }
 
@@ -175,10 +158,8 @@ const cardActionsIn = (menu: CardMenuSurface): ReadonlySet<CardActionId> =>
     CARD_ACTION_IDS.filter((id) => CARD_ACTIONS[id].menus.includes(menu))
   );
 
-/** What a card in a grid offers; marking done belongs to the open card. */
 export const GRID_CARD_ACTIONS = cardActionsIn("grid");
 
-/** What a card in the pinned row offers. */
 export const STRIP_CARD_ACTIONS = cardActionsIn("strip");
 
 export const cardActionAvailable = (
@@ -191,11 +172,6 @@ export const cardActionLabel = (
   card: ActionCard
 ): CardMenuLabel | undefined => CARD_ACTIONS[id].label?.(card);
 
-/**
- * Whether a pressed key is an action's key. The grid takes Backspace for
- * Delete everywhere; the dialog only on Apple platforms, where it is the
- * Delete key (⌫).
- */
 const pressesKey = (
   key: string,
   pressed: string,
@@ -211,7 +187,6 @@ const pressesKey = (
   return pressed.toLowerCase() === key;
 };
 
-/** The actions bound to a pressed key on a surface, first match first. */
 export const cardActionsForKey = (
   pressed: string,
   surface: CardKeySurface,
@@ -226,7 +201,6 @@ export const cardActionsForKey = (
     );
   });
 
-/** The action a key runs on this card, if the card can take it. */
 export const cardActionForKey = (
   pressed: string,
   surface: CardKeySurface,
@@ -238,13 +212,10 @@ export const cardActionForKey = (
   ) ?? null;
 
 export interface MenuShortcut {
-  /** For `aria-keyshortcuts`. */
   keys: string;
-  /** What a menu shows. */
   label: string;
 }
 
-/** The key a shortcut list shows, before `platformKey`: `F`, `Delete`. */
 export const cardActionKeyName = (id: CardActionId): string | undefined => {
   const key = CARD_ACTIONS[id].key;
   return key && key.length === 1 ? key.toUpperCase() : key;
@@ -268,17 +239,11 @@ export function cardActionShortcut(
   return { keys: name, label: name };
 }
 
-/** ⌘C on a Mac, Ctrl+C elsewhere: a focused card's copy. */
 export const copyCardShortcut = (apple = isApplePlatform()): MenuShortcut =>
   apple
     ? { keys: "Meta+C", label: "⌘C" }
     : { keys: "Control+C", label: "Ctrl+C" };
 
-/**
- * What a key does to the cards selected in a grid: an action on them, nothing
- * (`blocked`, the key is still taken), or `null` when the key isn't about the
- * selection.
- */
 export function selectionKeyAction(
   id: CardActionId,
   context: SelectionContext
@@ -291,7 +256,6 @@ export function selectionKeyAction(
   return action ? { action } : "blocked";
 }
 
-/** The shortcut the selection bar shows for one of its actions. */
 export function selectionShortcut(
   action: SelectionAction,
   context: SelectionContext,
@@ -305,16 +269,9 @@ export function selectionShortcut(
   return id ? cardActionShortcut(id, apple) : undefined;
 }
 
-/** Whether an action's key still acts on the focused card while selecting. */
 export const actsWhileSelecting = (id: CardActionId): boolean =>
   CARD_ACTIONS[id].actsWhileSelecting === true;
 
-/**
- * What a focused card in a grid answers, for its `aria-keyshortcuts`: the
- * card's menu items are hidden until hover, so this is how a screen reader
- * learns them. While cards are selected F, T, E and Delete act on the
- * selection, so the card only answers Enter and X.
- */
 export function cardAriaKeyShortcuts(
   card: ActionCard,
   offered: ReadonlySet<CardActionId>,

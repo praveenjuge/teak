@@ -59,18 +59,10 @@ import {
 } from "./backup";
 import * as schema from "./schema";
 
-/** The migrations the vault bundles; a woken vault has applied all of them. */
 export const VAULT_MIGRATIONS = Object.keys(migrations.migrations).length;
 
-/** The vault's FTS5 indexes (migrations/vault/0002_card_search_fts.sql). */
 export const SEARCH_INDEXES = ["card_search_fts", "card_text_fts"] as const;
 
-/**
- * One user's vault: a SQLite Durable Object, named by the user's Teak ID
- * (`vaultFor`). Its tables migrate when it wakes, before it takes a call, so
- * a deploy never has to touch every user's storage.
- */
-/** The mark a point-in-time recovery leaves until its restart applies it. */
 const RECOVERY_PENDING_KEY = "recovery_pending";
 
 export class UserVault extends DurableObject<Env> {
@@ -90,10 +82,6 @@ export class UserVault extends DurableObject<Env> {
     });
   }
 
-  /**
-   * Answers a read (src/reads): its port runs here, reading this vault's
-   * SQLite in place and D1 for global tables.
-   */
   serveRead(call: ReadCall): Promise<ReadResponse> {
     return serveRead(
       {
@@ -105,10 +93,6 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
-  /**
-   * Runs a write (src/writes): its port runs here in one transaction of this
-   * vault's SQLite, reading D1 for global facts first.
-   */
   async serveWrite(call: WriteCall): Promise<ReadResponse> {
     if (call.teakUserId) {
       this.rememberOwner(call.teakUserId);
@@ -118,10 +102,6 @@ export class UserVault extends DurableObject<Env> {
     return answer;
   }
 
-  /**
-   * Queues a backend analytics event for the vault's owner, in its outbox:
-   * what a Polar webhook reports about the account (src/billing/polar.ts).
-   */
   async recordAccountEvent(event: PolarAccountEvent): Promise<void> {
     this.rememberOwner(event.teakUserId);
     await runWrite(
@@ -145,11 +125,6 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
-  /**
-   * Starts a new account's vault (`startVaultSetup`, `queueUserCreated`):
-   * its setup row, its `user_signed_up` event and its onboarding cards,
-   * which the Core Worker stores files for (src/background/onboarding.ts).
-   */
   async setUpNewAccount(account: NewAccount): Promise<void> {
     this.rememberOwner(account.teakUserId);
     await runWrite(
@@ -167,10 +142,6 @@ export class UserVault extends DurableObject<Env> {
     await this.armAlarm();
   }
 
-  /**
-   * Save by email for the account whose vault this is (src/inbound): an
-   * email from its sender, or an attachment of one the Core Worker stored.
-   */
   async serveInbound(call: InboundCall): Promise<InboundAnswer> {
     this.rememberOwner(call.teakUserId);
     const answer = await serveInboundInVault(
@@ -181,11 +152,6 @@ export class UserVault extends DurableObject<Env> {
     return answer;
   }
 
-  /**
-   * A card-processing run's calls into the vault of the account it runs
-   * for (src/workflows/cardProcessing/vault/rpc.ts); with `guard`, each one
-   * first checks the card is still on the run's revision.
-   */
   cardProcessing(
     teakUserId: string,
     guard?: WorkflowRpcGuard
@@ -193,17 +159,14 @@ export class UserVault extends DurableObject<Env> {
     return new CardProcessingVault(this.vaultCall(teakUserId, guard));
   }
 
-  /** An import run's calls (src/workflows/import/vault/rpc.ts). */
   imports(teakUserId: string): ImportVault {
     return new ImportVault(this.vaultCall(teakUserId));
   }
 
-  /** An export run's calls (src/workflows/export/vault/rpc.ts). */
   exports(teakUserId: string): ExportVault {
     return new ExportVault(this.vaultCall(teakUserId));
   }
 
-  /** A Workflow run's report of how it ended (`completeRun`). */
   completeDispatch(
     teakUserId: string,
     args: Parameters<typeof completeRun>[1]
@@ -223,10 +186,6 @@ export class UserVault extends DurableObject<Env> {
     };
   }
 
-  /**
-   * Seeds a dev pack into the vault's account (src/devSeed), on a local
-   * stack only, then arms the alarm so the cards' processing runs start.
-   */
   async runDevSeed(
     teakUserId: string,
     input: DevSeedInput
@@ -243,10 +202,6 @@ export class UserVault extends DurableObject<Env> {
     return result;
   }
 
-  /**
-   * Charges one public API request to its caller's own limit
-   * (`publicApiRequests`, src/auth/rateLimits.ts): a write of its own.
-   */
   async chargeApiRequest(
     teakUserId: string,
     key: string
@@ -269,11 +224,6 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
-  /**
-   * Runs the per-account tasks a cron's sweep names (src/background/
-   * vaultSweeps.ts), then re-arms the alarm, which also restarts an outbox
-   * whose alarm was lost.
-   */
   async runSweeps(
     teakUserId: string,
     tasks: string[]
@@ -303,17 +253,8 @@ export class UserVault extends DurableObject<Env> {
     return result;
   }
 
-  // Backups and point-in-time recovery (src/vault/backup.ts, and the
-  // `/internal/accounts/<id>/backups` and `/restore` routes).
-
-  /** The backup upload under way, which a deletion waits for. */
   private backupUpload: Promise<unknown> | null = null;
 
-  /**
-   * Writes the vault's backup to `VAULT_BACKUPS` and answers where it went:
-   * null while the account is being deleted or, unless `always`, with no
-   * card to keep. Throws without the bucket.
-   */
   async backUp(
     teakUserId: string,
     options: { always?: boolean } = {}
@@ -347,11 +288,6 @@ export class UserVault extends DurableObject<Env> {
     return { bytes: bytes.length, key, rows, takenAt: header.takenAt };
   }
 
-  /**
-   * Puts the vault back as one of its account's backups has it, and answers
-   * what went back, with the bookmark that undoes it. A backup it won't use answers
-   * `refused`; one it can't fetch throws.
-   */
   async restoreFromBackup(
     teakUserId: string,
     key: string
@@ -425,24 +361,18 @@ export class UserVault extends DurableObject<Env> {
     return { ...summary, undo };
   }
 
-  /** Why the vault can't be restored now, or null. */
   restoreRefusal(): string | null {
     return this.deleting()
       ? "The account is being deleted: restoring would bring its data back"
       : null;
   }
 
-  /** A recovery bookmark: now, or for a time in the last 30 days. */
   async bookmark(at?: number): Promise<string> {
     return at === undefined
       ? await this.ctx.storage.getCurrentBookmark()
       : await this.ctx.storage.getBookmarkForTime(at);
   }
 
-  /**
-   * Sets the vault to come back as it was at `bookmark` when it next starts,
-   * and answers the bookmark that undoes that; `restart` finishes it.
-   */
   async restoreToBookmark(bookmark: string): Promise<{ undo: string }> {
     const undo = await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
     // Written after the bookmark, so the restore takes it away: if it is
@@ -458,23 +388,14 @@ export class UserVault extends DurableObject<Env> {
     return { undo };
   }
 
-  /**
-   * Restarts the vault, which applies a pending restore. The caller's call
-   * fails as the vault's run ends; its next call reaches the restored vault.
-   */
   restart(): void {
     this.ctx.abort("Restarting to restore the vault");
   }
 
-  /** The vectors search by meaning holds now: a recovery's `before`. */
   vectorLedger() {
     return vectorLedger(this.ctx.storage.sql);
   }
 
-  /**
-   * Brings search by meaning up to a point-in-time recovery, given the
-   * vectors it held `before` (`reconcileEmbeddings`).
-   */
   async reconcileAfterRecovery(
     before: ReturnType<typeof vectorLedger>
   ): Promise<
@@ -509,10 +430,6 @@ export class UserVault extends DurableObject<Env> {
     );
   }
 
-  /**
-   * Runs the background jobs (src/background/alarm.ts): the outbox flush,
-   * which runs due vault tasks too, and the rest.
-   */
   async alarm(): Promise<void> {
     const owner = this.owner();
     if (!owner) {
@@ -542,7 +459,6 @@ export class UserVault extends DurableObject<Env> {
     };
   }
 
-  /** The vault's owner, once a call named it. */
   private owner(): string | undefined {
     return this.ctx.storage.sql
       .exec<{ value: string }>(
@@ -551,7 +467,6 @@ export class UserVault extends DurableObject<Env> {
       .toArray()[0]?.value;
   }
 
-  /** The vault's owner, which its alarm runs tasks as. */
   private rememberOwner(teakUserId: string): void {
     this.db
       .insert(schema.vaultMeta)
@@ -560,10 +475,6 @@ export class UserVault extends DurableObject<Env> {
       .run();
   }
 
-  /**
-   * Sets the alarm for the next background job, or for an account deletion
-   * running here (now, or at `deletionAt` after a failure), if either waits.
-   */
   private async armAlarm(deletionAt?: number | null): Promise<void> {
     const stores = this.writeStores();
     const deleting =
@@ -590,7 +501,6 @@ export class UserVault extends DurableObject<Env> {
     }
   }
 
-  /** How many migrations this vault has applied. */
   appliedMigrations(): number {
     const { applied } = this.ctx.storage.sql
       .exec<{ applied: number }>(
@@ -600,10 +510,6 @@ export class UserVault extends DurableObject<Env> {
     return applied;
   }
 
-  /**
-   * Whether each FTS5 index matches its content table: null when they do,
-   * else what SQLite found.
-   */
   checkSearchIndexes(): string | null {
     for (const index of SEARCH_INDEXES) {
       try {
@@ -619,6 +525,5 @@ export class UserVault extends DurableObject<Env> {
   }
 }
 
-/** The vault of the user with this Teak ID. */
 export const vaultFor = (env: Pick<Env, "USER_VAULT">, userId: string) =>
   env.USER_VAULT.getByName(userId);
