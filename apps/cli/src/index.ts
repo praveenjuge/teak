@@ -1372,9 +1372,12 @@ collectInputProblems(program, inputProblems);
 // words that aren't options, skipping each global option's value.
 const parsedCommandContext = (argv: string[]) => {
   const words: string[] = [];
-  const rest = argv.slice(2);
-  for (let index = 0; index < rest.length; index += 1) {
-    const word = rest[index] as string;
+  let takesValue = false;
+  for (const word of argv.slice(2)) {
+    if (takesValue) {
+      takesValue = false;
+      continue;
+    }
     if (word === "--") {
       break;
     }
@@ -1382,9 +1385,7 @@ const parsedCommandContext = (argv: string[]) => {
       const option = program.options.find((candidate) =>
         [candidate.long, candidate.short].includes(word)
       );
-      if (option?.required || option?.optional) {
-        index += 1;
-      }
+      takesValue = Boolean(option?.required || option?.optional);
       continue;
     }
     words.push(word);
