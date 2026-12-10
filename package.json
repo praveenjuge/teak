@@ -39,7 +39,7 @@
     "@tiptap/markdown": {
       "marked": "18.4.1"
     },
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "playwright-core": "1.65.1",
@@ -48,13 +48,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "simple-git-hooks": "^2.13.1",
-    "turbo": "^2.11.7",
+    "simple-git-hooks": "^2.14.0",
+    "turbo": "^2.11.14",
     "ultracite": "8.3.2"
   },
   "packageManager": "bun@1.4.5",
   "engines": {
-    "node": "24.21.0"
+    "node": "24.24.0"
   },
   "catalog": {
     "@modelcontextprotocol/client": "2.5.0",
@@ -64,8 +64,8 @@
     "@resvg/resvg-wasm": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.4.5",
-    "@types/node": "^26.6.6",
-    "@types/react": "19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@typescript/native": "npm:typescript@7.0.2",
     "@workos-inc/node": "12.4.2",
@@ -73,14 +73,14 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "commander": "^15.0.0",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "htmlparser2": "^12.0.0",
     "jose": "6.3.1",
     "marked": "18.4.1",
     "playwright-core": "1.65.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwind-merge": "^3.7.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "use-intl": "4.14.9",

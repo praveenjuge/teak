@@ -26,8 +26,8 @@
     "@e2e-dev/web": "0.17.2",
     "@types/bun": "catalog:",
     "@typescript/native": "catalog:",
-    "ai": "^7.0.107",
-    "axe-core": "^4.14.0",
+    "ai": "^7.1.4",
+    "axe-core": "^4.14.1",
     "e2e": "0.26.1",
     "marked": "catalog:",
     "playwright-core": "catalog:"

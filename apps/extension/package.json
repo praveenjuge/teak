@@ -38,6 +38,6 @@
     "@typescript/native": "catalog:",
     "@wxt-dev/module-react": "^1.2.2",
     "tailwindcss": "catalog:",
-    "wxt": "^0.21.3"
+    "wxt": "^0.21.5"
   }
 }

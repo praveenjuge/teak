@@ -40,7 +40,7 @@
   "devDependencies": {
     "@teak/i18n": "workspace:*",
     "@teak/shared": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "@typescript/native": "npm:typescript@7.0.2",
     "commander": "^15.0.0",
     "teak-sdk": "workspace:*"
