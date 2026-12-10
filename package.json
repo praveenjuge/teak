@@ -36,19 +36,12 @@
     "pre-commit": "bun run pre-commit"
   },
   "overrides": {
-    "@scalar/json-magic": {
-      "undici": "7.30.5"
-    },
     "@tiptap/markdown": {
       "marked": "18.4.1"
     },
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
-    "lodash-es": "4.18.1",
-    "miniflare": {
-      "undici": "7.30.5"
-    },
     "playwright-core": "1.65.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"

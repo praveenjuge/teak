@@ -132,6 +132,21 @@ describe("repo hygiene", () => {
     expect(differing).toEqual([]);
   });
 
+  test("development.mdx gives every override a reason", () => {
+    const docs = readFileSync(
+      join(ROOT, "apps/docs/content/docs/(open-source)/development.mdx"),
+      "utf-8"
+    );
+    const raycast = JSON.parse(
+      readFileSync(join(ROOT, "apps/raycast/package.json"), "utf-8")
+    ) as RootManifest;
+    const names = [
+      ...Object.keys(rootManifest().overrides ?? {}),
+      ...Object.keys(raycast.overrides ?? {}),
+    ];
+    expect(names.filter((name) => !docs.includes(`\`${name}\``))).toEqual([]);
+  });
+
   test("every catalog entry has a workspace using it", () => {
     const used = new Set(dependencies().map(({ name }) => name));
     const unused = Object.keys(rootCatalog()).filter((name) => !used.has(name));
