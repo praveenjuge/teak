@@ -30,7 +30,7 @@ import type { MatchAnchor } from "./cardCursors";
 import { invalidInput } from "./cardParams";
 
 // Which cards a `/v1/cards` listing keeps: the search's qualifiers, checked as app search checks them
-// (`matchesCardSearch`, from src/reads/search), and the filters only the API
+// (`matchesCardSearch`, from src/backend/search), and the filters only the API
 // takes; and the order lists and searches return cards in.
 
 export type { SemanticRanking } from "../../search/caches";

@@ -4,15 +4,11 @@ import { SetCardFoldersRequest } from "@teak/shared/publicApiSchemas/organizing"
 import {
   requireFolderForUser,
   setCardFolders,
-} from "../../cards/folderMembership";
-import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
-import {
-  serializeFolder,
-  serializeFolderRuleRun,
-} from "../../reads/library/v1";
-import { parseInput } from "../../reads/v1/appBacked";
-import { V1Error } from "../../reads/v1/envelope";
-import { runWrite } from "../run";
+} from "../cards/folderMembership";
+import type { V1Write, V1WriteCall } from "../cards/v1/writes";
+import { parseInput } from "../reads/v1/appBacked";
+import { V1Error } from "../reads/v1/envelope";
+import { runWrite } from "../writes/run";
 import {
   createFolder,
   deleteFolder,
@@ -21,6 +17,7 @@ import {
 } from "./folders";
 import { changeFolderCards } from "./membership";
 import { undoFolderRuleRun } from "./rules";
+import { serializeFolder, serializeFolderRuleRun } from "./v1Reads";
 
 // The `/v1` folder writes in the backend (`publicApi/http/folders.ts` and the
 // mutations in `publicApi/folders.ts`).

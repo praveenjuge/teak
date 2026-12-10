@@ -24,7 +24,7 @@ export interface WriteContext {
   docs: VaultDocs;
   env: ReadEnv;
   /**
-   * Work to run after `delayMs`: queues a vault task (src/writes/tasks.ts, by
+   * Work to run after `delayMs`: queues a vault task (src/backend/writes/tasks.ts, by
    * its name in `VAULT_TASKS`) in the outbox, which the alarm runs once it is
    * due, in the write that claims it. Its arguments must survive JSON. A
    * follow-up with no delay is `schedule`.

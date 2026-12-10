@@ -1,4 +1,4 @@
-import type { VaultTasks } from "../taskTypes";
+import type { VaultTasks } from "../writes/taskTypes";
 import {
   runTagOperationBatch,
   TAG_OPERATION_BATCH_TASK,

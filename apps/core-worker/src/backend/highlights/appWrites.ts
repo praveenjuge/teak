@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { documentId } from "../../reads/appApi";
-import { type AppWrites, appWrite } from "../appWrite";
+import { documentId } from "../reads/appApi";
+import { type AppWrites, appWrite } from "../writes/appWrite";
 import {
   createHighlight,
   removeHighlight,

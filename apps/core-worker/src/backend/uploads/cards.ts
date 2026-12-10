@@ -41,7 +41,7 @@ import { v1Background } from "./owner";
 // card from `POST /v1/cards`, `POST /v1/page-snapshots/upload` in
 // `publicApi/uploads.ts` and `publicApi/pageSnapshots.ts`). The checks, the
 // pending key's ownership and the finalize itself are the shared upload core
-// (src/writes/uploads).
+// (src/backend/uploads).
 
 const cardType = z.enum(cardTypes as unknown as [string, ...string[]]);
 

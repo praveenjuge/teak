@@ -67,7 +67,7 @@ export interface VaultTaskParams {
 }
 
 /**
- * `ctx.later`: vault task `name` (src/writes/tasks.ts) runs with `args`
+ * `ctx.later`: vault task `name` (src/backend/writes/tasks.ts) runs with `args`
  * once `delayMs` has passed; one already overdue runs at the next flush.
  */
 export const queueVaultTask = (

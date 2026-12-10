@@ -42,7 +42,7 @@ describe("POST /v1/cards", () => {
       code: "INVALID_INPUT",
       error: "Unknown field `colour`",
     });
-    // An uploaded file needs the Core Worker (src/background/uploads tests
+    // An uploaded file needs the Core Worker (src/backend/uploads tests
     // save one); without it the save fails.
     const upload = await writeV1(world, "createCard", {
       body: { fileKey: "k", fileName: "a.png", mimeType: "image/png" },

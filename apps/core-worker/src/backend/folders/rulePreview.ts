@@ -25,12 +25,12 @@ import { isCardHidden, isHiddenTagList, tagKey } from "@teak/shared/tags";
 import { cardUrlHost } from "@teak/shared/utils/urlHost";
 import { documentSize, type Value } from "@teak/shared/wireValue";
 import { asc, desc, eq, isNull } from "drizzle-orm";
-import type { CardDoc } from "../../cards/finish";
-import { cards, folders } from "../../vault/schema";
-import { ReadError } from "../appApi";
-import type { ReadContext } from "../context";
-import { documentsFrom } from "../documents";
-import type { FolderDoc } from "./folders";
+import type { CardDoc } from "../cards/finish";
+import { ReadError } from "../reads/appApi";
+import type { ReadContext } from "../reads/context";
+import { documentsFrom } from "../reads/documents";
+import { cards, folders } from "../vault/schema";
+import type { FolderDoc } from "./queries";
 
 // `folders:previewFolderRule`: how many of the newest cards an auto-file
 // search matches, as `folder/rules.ts` counts them with the rule's own

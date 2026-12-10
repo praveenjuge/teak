@@ -54,7 +54,7 @@ import {
 
 // The pages of `GET /v1/cards`: a listing scanned in saved-date order, pinned cards in pin order, a search's matches, best-match order and
 // a shuffle. The index ranges and their paging are app search's
-// (src/reads/search/lists.ts, paging.ts), and a cursor embeds the backend's
+// (src/backend/search/lists.ts, paging.ts), and a cursor embeds the backend's
 // page cursor (`pagination.ts`).
 
 type Ctx = Pick<ReadContext, "teakUserId" | "vault">;
@@ -439,7 +439,7 @@ export const searchPage = (
 const SHUFFLE_SET_ROWS = 2000;
 
 /**
- * The segment an app search walk cursor holds (src/reads/search/lists.ts),
+ * The segment an app search walk cursor holds (src/backend/search/lists.ts),
  * or null. A page cursor the backend didn't write throws as invalid.
  */
 const walkSegment = (cursor: string): number | null => {

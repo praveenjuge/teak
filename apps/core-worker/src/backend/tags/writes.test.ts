@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { TAG_OPERATION_STALL_MS } from "@teak/shared/tags";
 import { insertCard, type NewCard } from "../cards/cardWrites";
-import { listTagSummary } from "../reads/library/tags";
 import { callApp, callV1 } from "../test/readCalls";
 import {
   doc,
@@ -12,8 +11,9 @@ import {
 } from "../test/vaultScenario";
 import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
-import { runWrite } from "./run";
-import { VaultDocs } from "./store";
+import { runWrite } from "../writes/run";
+import { VaultDocs } from "../writes/store";
+import { listTagSummary } from "./queries";
 
 // Renaming, merging and deleting tags across the library, in a test vault:
 // the cards each operation rewrites (user and AI tags, in Trash and Archive

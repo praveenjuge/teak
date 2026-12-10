@@ -5,7 +5,7 @@ import { codecFor, documentTable } from "../documents/tables";
 
 // Polar, as Teak's billing uses it: the API client, and the webhook that
 // mirrors Polar's subscriptions and products into D1 `billing_subscriptions`
-// and `billing_products` for the plan reads (src/reads/account/profile.ts).
+// and `billing_products` for the plan reads (src/backend/account/profile.ts).
 
 /** Seconds a Polar call may wait. */
 const POLAR_TIMEOUT_SECONDS = 15;

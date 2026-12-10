@@ -35,7 +35,7 @@ import {
 import { isSimilarAnchorAvailable } from "./cardSemantic";
 
 // Card search for `/v1/cards`. Meaning matches and similar cards are app
-// search's own (src/reads/search); keyword and image-text reads keep their
+// search's own (src/backend/search); keyword and image-text reads keep their
 // read budgets (cardDocuments.ts), and a tag's cards come from
 // `cardSearchTags`, at most 4,096 rows a search. Past a budget the answer is
 // the "too broad" error.

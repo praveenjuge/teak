@@ -43,7 +43,7 @@ import { invalidInput } from "./v1/appBacked";
 import { gatewayHeaders, respond } from "./v1/envelope";
 
 // The app API (`POST /app/<module>/<name>`) and `/v1` routes: every query
-// and GET, and the card writes (src/writes), each answered by its port
+// and GET, and the card writes (src/backend/writes), each answered by its port
 // inside the caller's vault. A function the backend doesn't serve answers 501.
 //
 // `/v1` takes API keys, checked against D1, WorkOS Connect tokens and the

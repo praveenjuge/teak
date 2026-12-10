@@ -9,7 +9,7 @@ import { type ReadCall, serveRead } from "./serve";
 
 // The read routes through the whole app: the AuthKit session picks the
 // caller's vault and the app API query runs there.
-// src/writes/routes.test.ts has the writes.
+// src/backend/writes/routes.test.ts has the writes.
 
 const authKit = await fakeAuthKit();
 let world: Scenario;

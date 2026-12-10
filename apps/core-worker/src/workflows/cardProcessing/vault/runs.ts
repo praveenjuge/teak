@@ -15,9 +15,9 @@ import {
   registerDispatchKind,
 } from "../../../backend/background/dispatch";
 import { patchCard } from "../../../backend/cards/cardWrites";
+import { applyAutoFileRulesToCard } from "../../../backend/folders/autoFile";
 import { cards, workflowDispatches } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
-import { applyAutoFileRulesToCard } from "../../../backend/writes/folders/autoFile";
 import { queueCardProcessing } from "../../../backend/writes/outbox";
 import {
   initializeCardProcessingState,

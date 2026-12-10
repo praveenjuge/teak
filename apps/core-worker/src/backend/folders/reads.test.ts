@@ -1,16 +1,11 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { documentSize, type Value } from "@teak/shared/wireValue";
-import { callApp, callV1 } from "../../test/readCalls";
-import {
-  doc,
-  type Scenario,
-  scenario,
-  userDoc,
-} from "../../test/vaultScenario";
-import { listTags } from "./tags";
+import { listTags } from "../tags/queries";
+import { callApp, callV1 } from "../test/readCalls";
+import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
 
-// The library's reads against a seeded vault: what each answers, and its
-// signed-out and not-found answers.
+// Folder and tag reads against one seeded vault: what each answers, and
+// its signed-out and not-found answers.
 
 let world: Scenario;
 const HOUR = 60 * 60 * 1000;

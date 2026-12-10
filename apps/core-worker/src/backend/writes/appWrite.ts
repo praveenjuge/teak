@@ -4,8 +4,8 @@ import type { WriteContext } from "./context";
 
 // An app API mutation the backend runs inside the caller's vault: a strict zod
 // schema for its arguments, and the handler, which runs in the vault's write
-// transaction (src/writes/run.ts). Each domain keeps its own map (cards,
-// folders, tags, highlights, settings); src/writes/app.ts joins them.
+// transaction (src/backend/writes/run.ts). Each domain keeps its own map (cards,
+// folders, tags, highlights, settings); src/backend/writes/app.ts joins them.
 
 export interface AppWrite<A = unknown> {
   args: z.ZodType<A>;

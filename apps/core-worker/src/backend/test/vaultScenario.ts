@@ -15,7 +15,7 @@ import { sampleDocument } from "./documents";
 import { fakeD1, migratedGlobalDb, putVaultRows, wakeVault } from "./storage";
 
 // One account's data in the backend's storage: documents written into a
-// bun:sqlite vault and D1, ready for the reads (src/reads) to run on.
+// bun:sqlite vault and D1, ready for the reads (src/backend/reads) to run on.
 
 export const TEAK_USER = "teak_reader";
 export const OTHER_USER = "teak_someone_else";

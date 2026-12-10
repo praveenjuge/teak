@@ -1,13 +1,13 @@
 import type { Doc } from "@teak/shared/model";
 import { tagKey } from "@teak/shared/tags";
 import { asc, eq } from "drizzle-orm";
-import { cardSearchTags, vaultMeta } from "../../vault/schema";
-import type { WriteContext } from "../context";
+import { cardSearchTags, vaultMeta } from "../vault/schema";
+import type { WriteContext } from "../writes/context";
 
 // A card's tag rows (`cardSearchTags`): one per tag on the card, its own or
 // AI's, with the card fields tag filters read. They are written with the
-// card, in its write, and the tag list counts them (src/backend/reads/
-// library/tags.ts). A row keeps the casing its tag was typed in (`label`);
+// card, in its write, and the tag list counts them
+// (src/backend/tags/queries.ts). A row keeps the casing its tag was typed in (`label`);
 // an AI tag has none.
 
 type CardDoc = Doc<"cards">;

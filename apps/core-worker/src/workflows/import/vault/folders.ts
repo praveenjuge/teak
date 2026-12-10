@@ -7,10 +7,10 @@ import {
 } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
-import { readLiveFolders } from "../../../backend/reads/library/folders";
+import { insertFolder } from "../../../backend/folders/folders";
+import { readLiveFolders } from "../../../backend/folders/queries";
 import { folders } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
-import { insertFolder } from "../../../backend/writes/folders/folders";
 
 // The folders an imported card names (`newImportFolderCache` and
 // `getOrCreateImportFolderIds` in `folder/folders.ts`): a live manual folder

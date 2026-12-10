@@ -13,19 +13,15 @@ import {
   renameFolderInSearchQuery,
 } from "@teak/shared/search/qualifiers";
 import { asc, eq } from "drizzle-orm";
-import { patchCard } from "../../cards/cardWrites";
+import { patchCard } from "../cards/cardWrites";
 import {
   folderNotFound,
   requireFolderForUser,
-} from "../../cards/folderMembership";
-import {
-  type FolderSummary,
-  folderSummary,
-  readLiveFolders,
-} from "../../reads/library/folders";
-import { normalizeSmartFolderQuery } from "../../reads/library/rulePreview";
-import { cards, folderCards, folders } from "../../vault/schema";
-import { refuse, type WriteContext } from "../context";
+} from "../cards/folderMembership";
+import { cards, folderCards, folders } from "../vault/schema";
+import { refuse, type WriteContext } from "../writes/context";
+import { type FolderSummary, folderSummary, readLiveFolders } from "./queries";
+import { normalizeSmartFolderQuery } from "./rulePreview";
 import {
   assertRuleFolderAvailable,
   deleteFolderRuleRows,

@@ -23,7 +23,7 @@ import { invalidInput } from "./cardParams";
 // most 1,024 (the search result cap), and a read that fills its cap without enough matches can't prove it
 // saw them all, so it answers "too broad". App search leaves the budgets
 // out; the public API's answers depend on them, so they are kept here, on
-// app search's FTS5 reads (src/reads/search/fts.ts).
+// app search's FTS5 reads (src/backend/search/fts.ts).
 
 export const searchTooBroad = () =>
   invalidInput("Search is too broad. Add a type or date filter.");

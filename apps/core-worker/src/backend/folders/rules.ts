@@ -15,21 +15,12 @@ import {
 } from "@teak/shared/tags";
 import { and, asc, eq, gt, type SQL } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { patchCard } from "../../cards/cardWrites";
+import { patchCard } from "../cards/cardWrites";
 import {
   autoTagsForJoinedFolders,
   readApplication,
-} from "../../cards/folderMembership";
-import { documentId } from "../../reads/appApi";
-import {
-  type FolderRuleRunSummary,
-  requireRuleRun,
-} from "../../reads/library/folders";
-import {
-  buildRuleMatcher,
-  normalizeAutoFileQuery,
-  type RuleMatcher,
-} from "../../reads/library/rulePreview";
+} from "../cards/folderMembership";
+import { documentId } from "../reads/appApi";
 import {
   cards,
   cardTextContents,
@@ -38,8 +29,14 @@ import {
   folderRuleRunChanges,
   folderRuleRuns,
   folders,
-} from "../../vault/schema";
-import { refuse, type WriteContext } from "../context";
+} from "../vault/schema";
+import { refuse, type WriteContext } from "../writes/context";
+import { type FolderRuleRunSummary, requireRuleRun } from "./queries";
+import {
+  buildRuleMatcher,
+  normalizeAutoFileQuery,
+  type RuleMatcher,
+} from "./rulePreview";
 
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;

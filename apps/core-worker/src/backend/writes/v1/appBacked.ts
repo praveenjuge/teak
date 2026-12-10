@@ -11,7 +11,7 @@ import { accountContext, appWriteFor } from "../app";
 import { runWrite } from "../run";
 
 // `/v1` writes answered by the same handler as an app function
-// (src/reads/v1/appBacked.ts): a vault write runs in the caller's vault
+// (src/backend/reads/v1/appBacked.ts): a vault write runs in the caller's vault
 // transaction, an account write with the account context the app API gives
 // it, the session included.
 

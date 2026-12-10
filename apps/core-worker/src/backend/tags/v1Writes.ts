@@ -1,11 +1,11 @@
 import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { TagOperationKind } from "@teak/shared/tags";
-import type { V1Write } from "../../cards/v1/writes";
-import { serializeTagOperation } from "../../reads/library/v1";
-import { V1Error } from "../../reads/v1/envelope";
-import { runWrite } from "../run";
+import type { V1Write } from "../cards/v1/writes";
+import { V1Error } from "../reads/v1/envelope";
+import { runWrite } from "../writes/run";
 import { requestTagSummary, startTagOperation } from "./tagOperations";
+import { serializeTagOperation } from "./v1Reads";
 
 // The `/v1` tags writes in the backend (`publicApi/http/tags.ts`): each starts
 // a tag operation and answers 202 with it.

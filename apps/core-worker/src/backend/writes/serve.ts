@@ -15,7 +15,7 @@ import { runV1Write } from "./v1/serve";
 
 // One write, inside the caller's vault (the UserVault Durable Object): an app
 // mutation or a `/v1` write, run in the vault's own transaction
-// (src/writes/run.ts).
+// (src/backend/writes/run.ts).
 
 export type WriteCall =
   | {

@@ -21,7 +21,7 @@ import {
 } from "../test/vaultScenario";
 import { documents, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
-import { runWrite } from "./run";
+import { runWrite } from "../writes/run";
 
 // Highlights in a test vault: the rows each write leaves, the card's count,
 // flag and `updatedAt` kept in step, merges, the caps and refusals, the

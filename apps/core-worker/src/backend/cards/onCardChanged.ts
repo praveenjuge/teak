@@ -6,9 +6,9 @@ import {
   highlightSearchText,
 } from "@teak/shared/search/searchText";
 import { asc, eq } from "drizzle-orm";
+import { syncCardTagRows } from "../tags/tagRows";
 import { cardSearchDocuments, cards, highlights } from "../vault/schema";
 import type { WriteContext } from "../writes/context";
-import { syncCardTagRows } from "../writes/tags/tagRows";
 import {
   deleteCardHighlightRows,
   deleteCardTextRows,

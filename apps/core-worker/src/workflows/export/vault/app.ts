@@ -24,7 +24,7 @@ import {
 // Starting, canceling and downloading an export as the apps do
 // (`dataExport:startExport|cancelExport|getExportDownloadUrl`) and as
 // `/v1` does (`POST /v1/exports`, `publicApi/http/exports.ts`). The latest
-// export and `GET /v1/exports/latest` are reads (src/reads/jobs/exports.ts).
+// export and `GET /v1/exports/latest` are reads (src/backend/jobs/exports.ts).
 
 export const EXPORT_APP_WRITES: AppWrites = {
   "dataExport:startExport": appWrite(z.strictObject({}), (ctx) =>

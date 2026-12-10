@@ -5,9 +5,9 @@ import {
   onlyAddsToTarget,
   requireFolderForUser,
   smartFolderMembership,
-} from "../../cards/folderMembership";
-import { documentId } from "../../reads/appApi";
-import { errorCode, refuse, type WriteContext } from "../context";
+} from "../cards/folderMembership";
+import { documentId } from "../reads/appApi";
+import { errorCode, refuse, type WriteContext } from "../writes/context";
 
 // Adding cards to a folder and taking them out, many at once
 // (`applyFolderMembershipToCards` in `folder/membership.ts`, and the API's

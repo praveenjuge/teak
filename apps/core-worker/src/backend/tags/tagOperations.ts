@@ -13,20 +13,12 @@ import {
   tagKey,
 } from "@teak/shared/tags";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { patchCard } from "../../cards/cardWrites";
-import { readLiveFolders } from "../../reads/library/folders";
-import {
-  getTagOperation,
-  type TagOperationSummary,
-} from "../../reads/library/tags";
-import {
-  cardSearchTags,
-  cards,
-  folders,
-  tagOperations,
-} from "../../vault/schema";
-import { refuse, type WriteContext } from "../context";
-import type { Fields } from "../store";
+import { patchCard } from "../cards/cardWrites";
+import { readLiveFolders } from "../folders/queries";
+import { cardSearchTags, cards, folders, tagOperations } from "../vault/schema";
+import { refuse, type WriteContext } from "../writes/context";
+import type { Fields } from "../writes/store";
+import { getTagOperation, type TagOperationSummary } from "./queries";
 
 // Renaming, merging and deleting a tag across the library
 // (`tag/tagOperations.ts`). An operation pages through the tag's rows 25 cards
@@ -43,7 +35,7 @@ export const TAG_OPERATION_BATCH_SIZE = 25;
 export const TAG_OPERATION_MAX_PASSES = 4;
 export const TAG_OPERATION_PASS_DELAY_MS = 2000;
 
-/** The vault task that runs a later pass (src/writes/tags/tasks.ts). */
+/** The vault task that runs a later pass (src/backend/tags/tasks.ts). */
 export const TAG_OPERATION_BATCH_TASK = "tags.runTagOperationBatch";
 
 export interface StartTagOperationArgs {

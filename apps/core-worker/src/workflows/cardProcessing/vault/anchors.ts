@@ -2,12 +2,12 @@ import { anchorQuote } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { registerDispatchKind } from "../../../backend/background/dispatch";
 import { readStoredText } from "../../../backend/cards/v1/cardContent";
-import type { WriteContext } from "../../../backend/writes/context";
 import {
   applyAnchors,
   type HighlightAnchor,
   pendingAnchors,
-} from "../../../backend/writes/highlights/highlights";
+} from "../../../backend/highlights/highlights";
+import type { WriteContext } from "../../../backend/writes/context";
 import { insertDispatch } from "../../../backend/writes/outbox";
 
 // Imported highlights arrive as quotes alone. Once a card's article is saved

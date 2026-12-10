@@ -20,8 +20,9 @@ import {
 
 // Every upload function the backend serves: files into cards (direct and in
 // parts), a link's own image, Save PDF and the extension's page snapshots.
-// src/writes/app.ts, src/writes/account/registry.ts, src/writes/v1/serve.ts
-// and src/writes/tasks.ts each add one of these maps.
+// src/backend/writes/app.ts, src/backend/account/appWrites.ts,
+// src/backend/writes/v1/serve.ts and src/backend/writes/tasks.ts each add
+// one of these maps.
 
 export const UPLOAD_APP_WRITES: AppWrites = {
   ...MULTIPART_APP_WRITES,

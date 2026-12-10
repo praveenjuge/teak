@@ -1,7 +1,8 @@
 /// <reference path="../../../apps/core-worker/worker-configuration.d.ts" />
 /**
  * The SDK's response types against what the API's serializers return (the
- * backend's `cards/v1/cardSerialize.ts` and `reads/library/v1.ts`). The
+ * backend's `cards/v1/cardSerialize.ts` and the `v1Reads.ts` of `folders`,
+ * `tags` and `highlights`). The
  * checks are types: `bun run typecheck` fails when the API sends a field the
  * SDK doesn't declare, the SDK declares one the API never sends, or a
  * field's type disagrees. tsconfig.api-types.json checks this file with the
@@ -15,9 +16,9 @@ import type {
 import type {
   serializeFolder,
   serializeFolderRuleRun,
-  serializeHighlight,
-  serializeTagOperation,
-} from "../../../apps/core-worker/src/backend/reads/library/v1";
+} from "../../../apps/core-worker/src/backend/folders/v1Reads";
+import type { serializeHighlight } from "../../../apps/core-worker/src/backend/highlights/v1Reads";
+import type { serializeTagOperation } from "../../../apps/core-worker/src/backend/tags/v1Reads";
 import type {
   Card,
   CardListItem,

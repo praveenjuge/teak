@@ -1,9 +1,9 @@
 import type { Doc } from "@teak/shared/model";
 import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
-import { cardSearchTags, tagOperations, vaultMeta } from "../../vault/schema";
-import { TAGS_CHANGED_KEY } from "../../writes/tags/tagRows";
-import type { ReadContext } from "../context";
-import { documentFrom } from "../documents";
+import type { ReadContext } from "../reads/context";
+import { documentFrom } from "../reads/documents";
+import { cardSearchTags, tagOperations, vaultMeta } from "../vault/schema";
+import { TAGS_CHANGED_KEY } from "./tagRows";
 
 // Tags: each tag's cards out of Archive and Trash, counted from their tag
 // rows (`card_search_tags_tag_deleted_archived_saved`), tag operations

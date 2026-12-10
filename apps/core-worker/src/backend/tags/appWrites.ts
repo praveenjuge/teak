@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type AppWrites, appWrite } from "../appWrite";
+import { type AppWrites, appWrite } from "../writes/appWrite";
 import { requestTagSummary, startTagOperation } from "./tagOperations";
 
 // The app API's tags mutations in the backend (`tags.ts`).

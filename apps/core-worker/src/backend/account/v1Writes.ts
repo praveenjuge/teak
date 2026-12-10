@@ -16,7 +16,7 @@ import { v1Json } from "../reads/v1/envelope";
 import { appBackedWrite, bodyObject, noContent } from "../writes/v1/appBacked";
 
 // The account's `/v1` writes, each run by its app function's handler
-// (src/writes/v1/appBacked.ts). Every one is `access: "session"`: a Teak
+// (src/backend/writes/v1/appBacked.ts). Every one is `access: "session"`: a Teak
 // app's signed-in person, never an API key or connected app.
 
 const withoutSource = (key: unknown) => {

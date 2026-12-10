@@ -15,16 +15,16 @@ import {
 import type { Doc } from "@teak/shared/model";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { asc, eq } from "drizzle-orm";
-import { patchCard } from "../../cards/cardWrites";
-import { onCardChanged } from "../../cards/onCardChanged";
-import { cards, highlights } from "../../vault/schema";
-import { refuse, type WriteContext } from "../context";
+import { patchCard } from "../cards/cardWrites";
+import { onCardChanged } from "../cards/onCardChanged";
+import { cards, highlights } from "../vault/schema";
+import { refuse, type WriteContext } from "../writes/context";
 import {
   isCardRunInFlight,
   queueBackendEvent,
   queueObjectDeletion,
-} from "../outbox";
-import { spendLimit } from "../rateLimits";
+} from "../writes/outbox";
+import { spendLimit } from "../writes/rateLimits";
 
 type CardDoc = Doc<"cards">;
 export type HighlightDoc = Doc<"highlights">;

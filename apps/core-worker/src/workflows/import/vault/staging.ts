@@ -7,6 +7,7 @@ import {
   findCardByUrl,
 } from "../../../backend/cards/createCard";
 import { readPinnedCards } from "../../../backend/cards/pins";
+import { insertImportedHighlights } from "../../../backend/highlights/highlights";
 import { ReadError } from "../../../backend/reads/appApi";
 import {
   cards,
@@ -14,7 +15,6 @@ import {
   importJobs,
 } from "../../../backend/vault/schema";
 import type { WriteContext } from "../../../backend/writes/context";
-import { insertImportedHighlights } from "../../../backend/writes/highlights/highlights";
 import {
   queueBackendEvent,
   queueObjectDeletion,

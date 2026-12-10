@@ -4,10 +4,10 @@ import {
 } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
-import { folderCards, folderRuleRuns, folders } from "../../vault/schema";
-import { ReadError } from "../appApi";
-import type { ReadContext } from "../context";
-import { documentFrom, documentsFrom } from "../documents";
+import { ReadError } from "../reads/appApi";
+import type { ReadContext } from "../reads/context";
+import { documentFrom, documentsFrom } from "../reads/documents";
+import { folderCards, folderRuleRuns, folders } from "../vault/schema";
 
 // Folders and their rule runs.
 

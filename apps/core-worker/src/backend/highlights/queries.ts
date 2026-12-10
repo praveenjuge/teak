@@ -1,10 +1,10 @@
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
-import { readOwnCard } from "../../cards/reads";
-import { highlights } from "../../vault/schema";
-import type { ReadContext } from "../context";
-import { documentsFrom } from "../documents";
+import { readOwnCard } from "../cards/reads";
+import type { ReadContext } from "../reads/context";
+import { documentsFrom } from "../reads/documents";
+import { highlights } from "../vault/schema";
 
 // A card's highlights, as `highlight/highlights.ts` lists them: in the
 // order they sit in the article, unanchored ones last.

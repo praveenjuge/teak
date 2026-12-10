@@ -1,4 +1,4 @@
-import type { VaultTasks } from "../taskTypes";
+import type { VaultTasks } from "../writes/taskTypes";
 import { DELETE_FOLDER_TASK, deleteFolderBatch } from "./folders";
 
 // The folders work a write leaves for the vault's alarm (`ctx.later`).

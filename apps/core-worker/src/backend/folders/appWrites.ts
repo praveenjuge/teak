@@ -3,9 +3,9 @@ import { z } from "zod";
 import {
   requireFolderForUser,
   setCardFolders,
-} from "../../cards/folderMembership";
-import { documentId } from "../../reads/appApi";
-import { type AppWrites, appWrite } from "../appWrite";
+} from "../cards/folderMembership";
+import { documentId } from "../reads/appApi";
+import { type AppWrites, appWrite } from "../writes/appWrite";
 import {
   createFolder,
   deleteFolder,

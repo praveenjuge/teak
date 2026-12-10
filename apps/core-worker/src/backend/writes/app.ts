@@ -16,6 +16,8 @@ import { type CreateCardArgs, createCardForUser } from "../cards/createCard";
 import { emptyTrash, permanentDeleteCard } from "../cards/deleteCard";
 import { reorderPinnedCards, setCardPinned } from "../cards/pins";
 import { UPDATE_CARD_FIELDS, updateCardField } from "../cards/updateCard";
+import { FOLDER_APP_WRITES } from "../folders/appWrites";
+import { HIGHLIGHT_APP_WRITES } from "../highlights/appWrites";
 import {
   appAnswer,
   appFailure,
@@ -24,13 +26,11 @@ import {
   type ReadResponse,
 } from "../reads/appApi";
 import type { SessionCaller } from "../reads/context";
+import { TAG_APP_WRITES } from "../tags/appWrites";
 import { UPLOAD_APP_WRITES } from "../uploads/registry";
 import { type AppWrites, appWrite } from "./appWrite";
 import { refuse, type WriteContext } from "./context";
-import { FOLDER_APP_WRITES } from "./folders/app";
-import { HIGHLIGHT_APP_WRITES } from "./highlights/app";
 import { type PrepareContext, runWrite, type WriteStores } from "./run";
-import { TAG_APP_WRITES } from "./tags/app";
 
 // The app API's mutations in the backend (`POST /app/<module>/<name>`),
 // each checked with a strict zod schema and answered in the app API's
@@ -168,7 +168,7 @@ export type AppWritePrepare = Omit<PrepareContext, "teakUserId"> & {
   teakUserId: string | null;
 };
 
-/** An account write's context (src/writes/account) for the caller. */
+/** An account write's context (src/backend/account) for the caller. */
 export const accountContext = (
   stores: WriteStores,
   prepare: AppWritePrepare
@@ -202,7 +202,7 @@ export const accountContext = (
   };
 };
 
-/** Runs an account write (src/writes/account) for the session. */
+/** Runs an account write (src/backend/account) for the session. */
 const runAccountWrite = async (
   stores: WriteStores,
   prepare: AppWritePrepare,

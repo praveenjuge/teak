@@ -33,16 +33,16 @@ import {
   type CompletedCardDef,
   insertCompletedCards,
 } from "../cards/completedCards";
+import { insertFolder } from "../folders/folders";
 import { cards, folders } from "../vault/schema";
 import { claimVaultSetup } from "../vault/setup";
 import type { WriteContext } from "../writes/context";
-import { insertFolder } from "../writes/folders/folders";
 import type { BackgroundContext } from "./context";
 import { callCoreOp, isCoreConfigured, putObject } from "./core";
 import { type DispatchRow, registerDispatchKind } from "./dispatch";
 
 // A new account's getting-started cards, added by the `addOnboardingCards`
-// outbox row a new vault records (src/writes/account/signup.ts). The vault
+// outbox row a new vault records (src/backend/account/signup.ts). The vault
 // registers the files' keys as its own, the Core Worker copies them from its
 // assets (`store-onboarding-files`), and one write adds the folders and cards,
 // finished as if processed. A card whose files didn't store is left out (a link

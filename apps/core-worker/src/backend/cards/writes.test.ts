@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { FREE_TIER_LIMIT } from "@teak/shared/constants";
-import { listTagSummary } from "../reads/library/tags";
+import { listTagSummary } from "../tags/queries";
 import {
   putActiveCards,
   type Scenario,

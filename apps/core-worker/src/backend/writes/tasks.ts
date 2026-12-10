@@ -1,10 +1,10 @@
 import { ACCOUNT_TASKS } from "../account/tasks";
 import { registerDispatchKind } from "../background/dispatch";
 import { LINK_TASKS } from "../background/links/pasteLinks";
+import { FOLDER_TASKS } from "../folders/tasks";
+import { TAG_TASKS } from "../tags/tasks";
 import { UPLOAD_TASKS } from "../uploads/registry";
-import { FOLDER_TASKS } from "./folders/tasks";
 import type { VaultTaskParams } from "./outbox";
-import { TAG_TASKS } from "./tags/tasks";
 import type { VaultTasks } from "./taskTypes";
 
 // The vault's delayed work (`ctx.later`): each task is an outbox row of kind

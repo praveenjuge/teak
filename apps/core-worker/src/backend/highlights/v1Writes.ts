@@ -6,14 +6,13 @@ import {
 } from "@teak/shared/highlights/constants";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
-import { isTeakApp } from "../../auth/v1Caller";
-import { readOwnCard } from "../../cards/reads";
-import { readStoredText } from "../../cards/v1/cardContent";
-import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
-import { serializeHighlight } from "../../reads/library/v1";
-import { V1Error } from "../../reads/v1/envelope";
-import { refuse } from "../context";
-import { runWrite } from "../run";
+import { isTeakApp } from "../auth/v1Caller";
+import { readOwnCard } from "../cards/reads";
+import { readStoredText } from "../cards/v1/cardContent";
+import type { V1Write, V1WriteCall } from "../cards/v1/writes";
+import { V1Error } from "../reads/v1/envelope";
+import { refuse } from "../writes/context";
+import { runWrite } from "../writes/run";
 import {
   type CreateHighlightResult,
   createHighlight,
@@ -22,6 +21,7 @@ import {
   removeHighlight,
   updateHighlightNote,
 } from "./highlights";
+import { serializeHighlight } from "./v1Reads";
 
 // The `/v1` highlights writes in the backend (`publicApi/http/highlights.ts`).
 // A new highlight is found by its quote in the card's article as the reader

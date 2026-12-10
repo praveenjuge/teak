@@ -5,7 +5,7 @@ import { invalidInput } from "./cardParams";
 
 // The public API's cursors: base64 JSON that says where a list, search or
 // shuffle stopped. A list's or walk's `page` is the backend's own page cursor
-// (src/reads/pagination.ts).
+// (src/backend/reads/pagination.ts).
 
 export const invalidCursor = () =>
   invalidInput("Query parameter `cursor` is invalid");

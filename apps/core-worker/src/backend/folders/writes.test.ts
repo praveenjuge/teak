@@ -17,8 +17,8 @@ import { callApp } from "../test/readCalls";
 import { doc, type Scenario, scenario, userDoc } from "../test/vaultScenario";
 import { documents, queuedTasks, runTasks, writeApp } from "../test/writeCalls";
 import * as vault from "../vault/schema";
-import { FOLDER_DELETE_UNDO_MS } from "./folders/folders";
-import { FOLDER_RULE_BATCH_SIZE } from "./folders/rules";
+import { FOLDER_DELETE_UNDO_MS } from "./folders";
+import { FOLDER_RULE_BATCH_SIZE } from "./rules";
 
 // The folder writes in a test vault: the folder rows,
 // card rows, folder rows and counts a change keeps in step, a rule run from

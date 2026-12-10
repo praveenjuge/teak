@@ -11,7 +11,7 @@ import { DELETION_WRITES } from "./deletion";
 import { INBOUND_WRITES } from "./inbound";
 import { WORKOS_WRITES } from "./workos";
 
-// Every account write the backend serves (src/writes/account/context.ts).
+// Every account write the backend serves (src/backend/account/context.ts).
 export const ACCOUNT_WRITES: AccountWrites = {
   ...API_KEY_WRITES,
   ...INBOUND_WRITES,

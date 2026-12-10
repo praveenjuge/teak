@@ -19,7 +19,7 @@ import { backupKey } from "../vault/backup";
 import * as vault from "../vault/schema";
 import { continueAccountDeletion, vaultIsDeleting } from "./deletion";
 
-// The account writes (src/writes/account): API keys, Settings' switches,
+// The account writes (src/backend/account): API keys, Settings' switches,
 // signed-in devices and account deletion, each checked against what it
 // leaves in the vault and D1.
 

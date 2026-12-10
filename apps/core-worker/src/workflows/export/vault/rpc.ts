@@ -3,7 +3,7 @@ import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq, lt, or } from "drizzle-orm";
 import { inVault, type VaultCall } from "../../../backend/background/vaultCall";
-import { readLiveFolders } from "../../../backend/reads/library/folders";
+import { readLiveFolders } from "../../../backend/folders/queries";
 import {
   decodePageCursor,
   encodePageCursor,

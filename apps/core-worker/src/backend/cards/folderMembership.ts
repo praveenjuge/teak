@@ -14,7 +14,7 @@ import { patchCard } from "./cardWrites";
 // and PATCH /v1/cards' `folderIds` (`folder/membership.ts`,
 // `folder/lookup.ts`). A rule folder the card joins adds its auto-tags
 // (`autoTagsForJoinedFolders` in `folder/rules.ts`). The folder's own
-// writes and its rule runs are in src/writes/folders.
+// writes and its rule runs are in src/backend/folders.
 
 type CardDoc = Doc<"cards">;
 type FolderDoc = Doc<"folders">;
