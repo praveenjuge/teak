@@ -18,6 +18,8 @@ test("Focus on an existing note: write, leave with Esc, and the edit saves", asy
   await browser.keyboard.press("ControlOrMeta+e");
   const focus = screen.getByRole("dialog", "Focus");
   await expect(focus).toBeVisible();
+  // The count is the note's own, before any typing.
+  await expect(focus.getByText(wordCount(marker))).toBeVisible();
   const focusEditor = await getBlockEditor(focus);
   await goToEnd(browser, FOCUS_EDITOR);
   await focusEditor.pressSequentially(" written in focus");

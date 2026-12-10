@@ -83,6 +83,7 @@ export function FocusEditor({
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const valueRef = useRef(value);
   valueRef.current = value;
+  const typedValueRef = useRef<string | null>(null);
   const returnFocus = useReturnFocus(open);
   const contentRef = useRef<HTMLDivElement>(null);
   const popupEscapeRef = useRef<Event | null>(null);
@@ -111,7 +112,21 @@ export function FocusEditor({
     };
   }, [open, scheduleWordCount]);
 
+  // Count a note that arrives or changes from outside the editor (opening
+  // it, or its content loading after a reload) right away; typing is
+  // counted once the editor is idle.
+  useEffect(() => {
+    if (!open) {
+      typedValueRef.current = null;
+      return;
+    }
+    if (value !== typedValueRef.current) {
+      setWordCount(countWords(value));
+    }
+  }, [open, value]);
+
   const handleChange = (next: string) => {
+    typedValueRef.current = next;
     setIsTyping(true);
     setIsCountShown(false);
     scheduleWordCount();
