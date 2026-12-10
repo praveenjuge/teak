@@ -21,7 +21,7 @@ A test earns its place only if it fails when the behavior it names breaks. If br
 | Backend reads, writes, the outbox, sweeps and the workflow gateway | `bun test` on a `bun:sqlite` vault and D1, with the helpers in `apps/core-worker/src/backend/test/` | beside the code in `apps/core-worker/src/backend/**` | `bun run --cwd apps/core-worker test` |
 | Core Worker Workflow behavior only the real engine decides (retries, `NonRetryableError`, what reaches `run()` after a failed step) | `bun test` with Wrangler's `createTestHarness` and a local server standing in for the workflow gateway | `apps/core-worker/src/**`, like `src/workflows/cardProcessing/engine.test.ts` | `bun test <path>` in `apps/core-worker` |
 | Web React UI (components, hooks, screens, lib) | `bun test` + `renderToStaticMarkup` | a `__tests__` folder beside the code, e.g. `apps/web/src/components/cards/__tests__/` | `bun run --cwd apps/web test` |
-| A real browser flow or a cross-surface journey (web, API, CLI, MCP) | [e2e](https://e2e.tester.army/docs) against the local stack and the WorkOS emulator | `packages/tests/src/web/` for web surfaces, `packages/tests/src/journey/` for journeys | `bun run --cwd packages/tests e2e` ([End-to-end suite](#end-to-end-suite)) |
+| A real browser flow or a cross-surface journey (web, API, CLI, MCP) | [e2e](https://e2e.com/docs) against the local stack and the WorkOS emulator | `packages/tests/src/web/` for web surfaces, `packages/tests/src/journey/` for journeys | `bun run --cwd packages/tests e2e` ([End-to-end suite](#end-to-end-suite)) |
 
 Use the lowest layer that can observe the behavior.
 
@@ -93,7 +93,7 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 
 ## End-to-end suite
 
-`packages/tests` holds [e2e](https://e2e.tester.army/docs) journeys across the web app, REST API, CLI and MCP server. They run against the local stack in `scripts/dev/local-stack/`, the one `bun run dev` uses ([The local stack](/docs/development#the-local-stack)), started with empty data every run:
+`packages/tests` holds [e2e](https://e2e.com/docs) journeys across the web app, REST API, CLI and MCP server. They run against the local stack in `scripts/dev/local-stack/`, the one `bun run dev` uses ([The local stack](/docs/development#the-local-stack)), started with empty data every run:
 
 - the official WorkOS emulator ([`@workos/emulate`](https://www.npmjs.com/package/@workos/emulate)), standing in for hosted AuthKit,
 - the [Core Worker](/docs/workspaces#core-worker-appscore-worker), the only backend, under `wrangler dev` in local mode (`scripts/dev/local-stack/coreWorker.ts`, with the Workflows, queues and Cron Triggers of `apps/core-worker/wrangler.jsonc`), on Miniflare's D1, Durable Objects, Workflows, Queues, R2, KV and Analytics Engine,

@@ -188,7 +188,7 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 **Needs care**
 
 - **Containers:** the hook starts Docker (`.agents/hooks/start-docker.sh`, log in `/tmp/teak-dockerd.log`) and exports `WRANGLER_DOCKER_BIN=scripts/dev/cloud-docker.sh`, which adds the proxy's CA to built images. Build one by hand with `scripts/dev/cloud-docker.sh local-build teak-renderer apps/core-worker/container` (or `teak-fetcher . apps/core-worker/fetcher/Dockerfile`); never deploy what it builds.
-- **End-to-end suite:** `bun run dev --stop` first, then `bun run --cwd packages/tests e2e`, then `bun run dev --detach`. Run one Chromium at a time on 4 vCPUs. If a browser is missing, run `env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD bun --cwd=packages/tests x e2e-web install chromium webkit`.
+- **End-to-end suite:** run it as in [Run it](/docs/testing#run-it), then `bun run dev --detach` again. Run one Chromium at a time on 4 vCPUs. If a browser is missing, run `env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD bun --cwd=packages/tests x e2e-web install chromium webkit`.
 
 **Doesn't work**
 
