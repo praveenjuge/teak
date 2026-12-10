@@ -112,6 +112,26 @@ describe("card display title", () => {
       { content: "First line\r\nSecond", type: "text" },
       "First line",
     ],
+    [
+      "a heading's words, without its marks",
+      { content: "# qa-dec10 heading plus\n\nBody", type: "text" },
+      "qa-dec10 heading plus",
+    ],
+    [
+      "a list item's words, without emphasis or link marks",
+      { content: "- **Buy** [milk](https://example.com)", type: "text" },
+      "Buy milk",
+    ],
+    [
+      "a quote's words",
+      { content: "> Less, but better", type: "text" },
+      "Less, but better",
+    ],
+    [
+      "a line that shows no words as typed",
+      { content: "<br>", type: "text" },
+      "<br>",
+    ],
     ["a palette", { content: "", type: "palette" }, "Color palette"],
     ["anything else", { content: "", type: "image" }, "Saved card"],
   ] as const)("%s", (_, card, title) => {

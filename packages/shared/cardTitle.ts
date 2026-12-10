@@ -1,4 +1,6 @@
+import type { Token, Tokens } from "marked";
 import { replaceCardLinkTokens } from "./cardLinks";
+import { decodeEntities, lexMarkdown, plainText } from "./markdownTokens";
 import type { Doc } from "./types";
 import { urlHostForDisplay } from "./utils/urlHost";
 
@@ -77,9 +79,42 @@ export const cardPreviewText = (
     ?.trim()
     .slice(0, CONTENT_PREVIEW_LENGTH) || undefined;
 
+const blockText = (token: Token): string => {
+  switch (token.type) {
+    case "code":
+      return token.text;
+    case "html":
+      return "";
+    case "list":
+      return (token as Tokens.List).items
+        .map((item) => plainText(item.tokens, true))
+        .join(" ");
+    case "table":
+      return (token as Tokens.Table).header
+        .map((cell) => plainText(cell.tokens, true))
+        .join(" ");
+    default: {
+      const block = token as Tokens.Generic;
+      return block.tokens
+        ? plainText([token], true)
+        : decodeEntities(block.text ?? "");
+    }
+  }
+};
+
+/**
+ * One line of Markdown as the words it shows: `# Plan` reads `Plan`,
+ * `- **Buy** milk` reads `Buy milk`. A line that shows no words stays as
+ * typed.
+ */
+const lineText = (line: string): string =>
+  lexMarkdown(line).map(blockText).join(" ").replace(/\s+/g, " ").trim() ||
+  line.trim();
+
 /**
  * The title the server gives a card (search summaries, card links): its own
- * title, its file name, its site, then its first line of text.
+ * title, its file name, its site, then its first line of text, without
+ * its Markdown.
  */
 export const cardDisplayTitle = (
   card: TitledCard,
@@ -95,5 +130,5 @@ export const cardDisplayTitle = (
   }) ||
   card.fileMetadata?.fileName ||
   (card.type === "link" ? urlHostForDisplay(card.url) : undefined) ||
-  previewText?.split(LINE_BREAK, 1)[0] ||
+  (previewText ? lineText(previewText.split(LINE_BREAK, 1)[0]) : "") ||
   (card.type === "palette" ? "Color palette" : "Saved card");

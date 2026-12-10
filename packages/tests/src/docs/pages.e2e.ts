@@ -130,3 +130,25 @@ test("the API guide lists every operation, linked to its reference page", async 
     .click();
   await expect(screen.getByRole("heading", "List API keys")).toBeVisible();
 });
+
+test("docs header keeps a signed-in visitor's Open Teak across sidebar navigation", async ({
+  app,
+  browser,
+}) => {
+  await browser.setCookies([
+    { url: published.siteUrl, name: "teak_session_hint", value: "1" },
+  ]);
+  await app.open("/docs/workspaces");
+  const openTeak = browser.locator("header a[data-signed-in-only]");
+  const login = browser.locator("header a[data-signed-out-only]").first();
+  await expect(openTeak).toBeVisible();
+  await expect(login).toBeHidden();
+
+  // Blume moves between docs pages client-side, swapping <html>'s attributes.
+  await browser
+    .locator('[aria-label="Primary"] a[href="/docs/architecture"]')
+    .click();
+  await expect(browser.locator("h1")).toContainText("Architecture");
+  await expect(openTeak).toBeVisible();
+  await expect(login).toBeHidden();
+});
