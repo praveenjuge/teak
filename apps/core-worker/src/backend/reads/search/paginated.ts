@@ -22,14 +22,14 @@ import {
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { z } from "zod";
-import { documentId, InvalidCursorError, paginationOpts } from "../appApi";
 import {
   type AttachCardUrls,
   type CardDoc,
   type CardWithUrls,
   finishCards,
-} from "../cards/finish";
-import { keepVisible } from "../cards/list";
+} from "../../cards/finish";
+import { keepVisible } from "../../cards/list";
+import { documentId, InvalidCursorError, paginationOpts } from "../appApi";
 import type { ReadContext } from "../context";
 import { decodePageCursor } from "../pagination";
 import { readSemanticRanking } from "./caches";

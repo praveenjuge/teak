@@ -1,4 +1,5 @@
 import type { AppApiFunctionName } from "@teak/shared/appApiContract";
+import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
 import {
   type AppBacked,
   parseInput,
@@ -8,7 +9,6 @@ import { type V1Answer, v1Json } from "../../reads/v1/envelope";
 import { ACCOUNT_WRITES } from "../account/registry";
 import { accountContext, appWriteFor } from "../app";
 import { runWrite } from "../run";
-import type { V1Write, V1WriteCall } from "./cards";
 
 // `/v1` writes answered by the same handler as an app function
 // (src/reads/v1/appBacked.ts): a vault write runs in the caller's vault

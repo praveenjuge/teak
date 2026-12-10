@@ -13,6 +13,7 @@ import {
   tagKey,
 } from "@teak/shared/tags";
 import { and, asc, eq, sql } from "drizzle-orm";
+import { patchCard } from "../../cards/cardWrites";
 import { readLiveFolders } from "../../reads/library/folders";
 import {
   getTagOperation,
@@ -24,7 +25,6 @@ import {
   folders,
   tagOperations,
 } from "../../vault/schema";
-import { patchCard } from "../cards/cardWrites";
 import { refuse, type WriteContext } from "../context";
 import type { Fields } from "../store";
 

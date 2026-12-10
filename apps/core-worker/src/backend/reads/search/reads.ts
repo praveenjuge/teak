@@ -13,9 +13,7 @@ import { urlKey } from "@teak/shared/utils/urlKey";
 import { documentSize, type Value } from "@teak/shared/wireValue";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { cards } from "../../vault/schema";
-import { type AppReads, appRead, documentId, ReadError } from "../appApi";
-import { resolveDownloadUrl } from "../cards/fileUrls";
+import { resolveDownloadUrl } from "../../cards/fileUrls";
 import {
   attachCardSummaryUrls,
   attachGridFileUrls,
@@ -25,8 +23,10 @@ import {
   finishCards,
   mediaAspectRatio,
   withoutUndefined,
-} from "../cards/finish";
-import { keepVisible, takeCardList } from "../cards/list";
+} from "../../cards/finish";
+import { keepVisible, takeCardList } from "../../cards/list";
+import { cards } from "../../vault/schema";
+import { type AppReads, appRead, documentId, ReadError } from "../appApi";
 import type { ReadContext } from "../context";
 import { documentFrom } from "../documents";
 import { CARD_LINK_READS } from "./cardLinks";

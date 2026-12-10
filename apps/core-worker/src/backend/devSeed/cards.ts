@@ -6,8 +6,8 @@ import type { Doc } from "@teak/shared/model";
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { eq } from "drizzle-orm";
 import type { BackgroundContext } from "../background/context";
+import type { CompletedCardDef } from "../cards/completedCards";
 import { cards } from "../vault/schema";
-import type { CompletedCardDef } from "../writes/cards/completedCards";
 import type { WriteContext } from "../writes/context";
 
 // What the dev seed packs share.

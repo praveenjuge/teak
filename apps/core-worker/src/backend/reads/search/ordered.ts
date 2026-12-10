@@ -3,7 +3,7 @@ import {
   type CardOrderSort,
   compareCardsByOrder,
 } from "@teak/shared/search/sort";
-import type { CardDoc } from "../cards/finish";
+import type { CardDoc } from "../../cards/finish";
 
 // `sort=title|site|updated|opened` on the library grid and `/v1/cards`: the
 // lists page by saved date, so these read every match newest first (up to

@@ -11,6 +11,10 @@ import {
 } from "../../workflows/import/vault/constants";
 import { expireAbandonedImportUploads } from "../../workflows/import/vault/runs";
 import {
+  cardStorageObjectKeys,
+  permanentDeleteCard,
+} from "../cards/deleteCard";
+import {
   cardEmbeddings,
   cards,
   exportJobs,
@@ -23,10 +27,6 @@ import {
   semanticSearchResults,
   workflowDispatches,
 } from "../vault/schema";
-import {
-  cardStorageObjectKeys,
-  permanentDeleteCard,
-} from "../writes/cards/deleteCard";
 import type { WriteContext } from "../writes/context";
 import type { BackgroundContext } from "./context";
 import { sweepFinishedLinkPastes } from "./links/pasteLinks";

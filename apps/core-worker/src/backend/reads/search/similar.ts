@@ -8,9 +8,9 @@ import {
 import { tokenizeSearchInput } from "@teak/shared/search/tokenization";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import type { CardDoc } from "../../cards/finish";
 import { cardEmbeddings } from "../../vault/schema";
 import { appRead } from "../appApi";
-import type { CardDoc } from "../cards/finish";
 import type { ReadContext } from "../context";
 import type { SemanticRanking } from "./caches";
 import { loadCard, loadCardMap } from "./common";

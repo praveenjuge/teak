@@ -2,17 +2,17 @@ import { parsePublicApiBody } from "@teak/shared/publicApiBodies";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { SetCardFoldersRequest } from "@teak/shared/publicApiSchemas/organizing";
 import {
+  requireFolderForUser,
+  setCardFolders,
+} from "../../cards/folderMembership";
+import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
+import {
   serializeFolder,
   serializeFolderRuleRun,
 } from "../../reads/library/v1";
 import { parseInput } from "../../reads/v1/appBacked";
 import { V1Error } from "../../reads/v1/envelope";
-import {
-  requireFolderForUser,
-  setCardFolders,
-} from "../cards/folderMembership";
 import { runWrite } from "../run";
-import type { V1Write, V1WriteCall } from "../v1/cards";
 import {
   createFolder,
   deleteFolder,

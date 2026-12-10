@@ -1,12 +1,12 @@
 import { MAX_FOLDER_CARD_IDS } from "@teak/shared/folders";
-import { documentId } from "../../reads/appApi";
 import {
   applyFolderMembership,
   type FolderMembershipAction,
   onlyAddsToTarget,
   requireFolderForUser,
   smartFolderMembership,
-} from "../cards/folderMembership";
+} from "../../cards/folderMembership";
+import { documentId } from "../../reads/appApi";
 import { errorCode, refuse, type WriteContext } from "../context";
 
 // Adding cards to a folder and taking them out, many at once

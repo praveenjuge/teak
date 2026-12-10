@@ -8,12 +8,12 @@ import {
   stageFailed,
   stageInProgress,
 } from "@teak/shared/processingStatus";
-import { cards } from "../vault/schema";
-import { patchCard } from "../writes/cards/cardWrites";
+import { patchCard } from "../cards/cardWrites";
 import {
   type CompletedCardDef,
   insertCompletedCards,
-} from "../writes/cards/completedCards";
+} from "../cards/completedCards";
+import { cards } from "../vault/schema";
 import {
   ALREADY_SEEDED,
   SCENARIO_MARKER,

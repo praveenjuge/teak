@@ -19,8 +19,8 @@ import {
   signedMultipartPartUrl,
 } from "../../../backend/background/core";
 import type { SessionDoc } from "../../../backend/background/uploads/multipart";
+import { bucketedSignatureExpiry } from "../../../backend/cards/fileUrls";
 import { documentId } from "../../../backend/reads/appApi";
-import { bucketedSignatureExpiry } from "../../../backend/reads/cards/fileUrls";
 import {
   type AccountContext,
   type AccountWrites,

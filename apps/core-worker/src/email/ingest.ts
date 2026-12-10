@@ -13,11 +13,11 @@ import {
   type DispatchRow,
   registerDispatchKind,
 } from "../backend/background/dispatch";
+import { createCardForUser } from "../backend/cards/createCard";
 import { inboundEmailSettings, users } from "../backend/global/schema";
 import type { GlobalDb } from "../backend/reads/context";
 import { documentsFrom } from "../backend/reads/documents";
 import { inboundEmailReceipts } from "../backend/vault/schema";
-import { createCardForUser } from "../backend/writes/cards/createCard";
 import { errorCode, type WriteContext } from "../backend/writes/context";
 import { insertDispatch, queueBackendEvent } from "../backend/writes/outbox";
 import { spendLimit } from "../backend/writes/rateLimits";

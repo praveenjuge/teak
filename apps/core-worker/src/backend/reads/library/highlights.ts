@@ -1,8 +1,8 @@
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
+import { readOwnCard } from "../../cards/reads";
 import { highlights } from "../../vault/schema";
-import { readOwnCard } from "../cards/reads";
 import type { ReadContext } from "../context";
 import { documentsFrom } from "../documents";
 

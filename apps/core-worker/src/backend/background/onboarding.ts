@@ -29,12 +29,12 @@ import { z } from "zod";
 import { extractDocumentFileText } from "../../protocol";
 import { saveDocumentText } from "../../workflows/cardProcessing/vault/documentText";
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
-import { cards, folders } from "../vault/schema";
-import { claimVaultSetup } from "../vault/setup";
 import {
   type CompletedCardDef,
   insertCompletedCards,
-} from "../writes/cards/completedCards";
+} from "../cards/completedCards";
+import { cards, folders } from "../vault/schema";
+import { claimVaultSetup } from "../vault/setup";
 import type { WriteContext } from "../writes/context";
 import { insertFolder } from "../writes/folders/folders";
 import type { BackgroundContext } from "./context";

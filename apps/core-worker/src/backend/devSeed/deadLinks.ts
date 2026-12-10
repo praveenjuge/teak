@@ -5,7 +5,7 @@ import { isCoreConfigured, putObject } from "../background/core";
 import {
   type CompletedCardDef,
   insertCompletedCards,
-} from "../writes/cards/completedCards";
+} from "../cards/completedCards";
 import {
   ALREADY_SEEDED,
   type SeedPack,

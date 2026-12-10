@@ -21,12 +21,12 @@ import { saveArticleText } from "../../workflows/cardProcessing/vault/articleTex
 import { registerOwnedObject } from "../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../background/context";
 import { isCoreConfigured, putObject } from "../background/core";
-import { cards } from "../vault/schema";
-import { patchCard } from "../writes/cards/cardWrites";
+import { patchCard } from "../cards/cardWrites";
 import {
   type CompletedCardDef,
   insertCompletedCards,
-} from "../writes/cards/completedCards";
+} from "../cards/completedCards";
+import { cards } from "../vault/schema";
 import {
   ALREADY_SEEDED,
   SCENARIO_MARKER,

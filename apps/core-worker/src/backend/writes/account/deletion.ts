@@ -7,6 +7,7 @@ import { WORKOS_USER_ID } from "@teak/shared/workosIds";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { requirePolarApi } from "../../billing/polar";
+import { cardStorageObjectKeys } from "../../cards/deleteCard";
 import { DOCUMENT_TABLES } from "../../documents/tables";
 import { listKeysByStatus, revokeKey } from "../../global/apiKeys";
 import {
@@ -33,7 +34,6 @@ import {
 } from "../../vault/schema";
 import { claimVaultSetup } from "../../vault/setup";
 import { ignoreNotFound, workosClient } from "../../workos/client";
-import { cardStorageObjectKeys } from "../cards/deleteCard";
 import { appError, refuse, type WriteContext } from "../context";
 import { insertDispatch, queueObjectDeletion } from "../outbox";
 import { runWrite, type WriteStores } from "../run";

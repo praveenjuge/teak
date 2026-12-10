@@ -6,11 +6,8 @@ import {
   type ProcessingStatus,
   stageInProgress,
 } from "@teak/shared/processingStatus";
+import { type CardPatch, patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
-import {
-  type CardPatch,
-  patchCard,
-} from "../../../backend/writes/cards/cardWrites";
 import type { WriteContext } from "../../../backend/writes/context";
 
 // A run's own reads and its stage marks (`card/processingRpc.ts`) and the

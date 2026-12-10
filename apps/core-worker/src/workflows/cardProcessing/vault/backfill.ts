@@ -2,9 +2,9 @@ import type { Doc } from "@teak/shared/model";
 import { stageFailed } from "@teak/shared/processingStatus";
 import { and, asc, desc, eq, isNull, lt } from "drizzle-orm";
 import type { BackgroundContext } from "../../../backend/background/context";
+import { patchCard } from "../../../backend/cards/cardWrites";
+import { cardNeedsAiMetadata } from "../../../backend/cards/derived";
 import { cards } from "../../../backend/vault/schema";
-import { patchCard } from "../../../backend/writes/cards/cardWrites";
-import { cardNeedsAiMetadata } from "../../../backend/writes/cards/derived";
 import type { WriteContext } from "../../../backend/writes/context";
 import { queueAiBackfill } from "../../../coreBackground";
 

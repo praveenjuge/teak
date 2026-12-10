@@ -33,10 +33,10 @@ import type { FilesFinalizeImageResult } from "../../../protocol";
 import { registerOwnedObject } from "../../../workflows/cardProcessing/vault/ownership";
 import type { BackgroundContext } from "../../background/context";
 import { callCoreOp, isCoreConfigured } from "../../background/core";
+import { insertCard, type NewCard } from "../../cards/cardWrites";
+import { authorizeCardSave } from "../../cards/createCard";
+import { assertCardCapacity } from "../../cards/usage";
 import { fileUploadSessions } from "../../vault/schema";
-import { insertCard, type NewCard } from "../cards/cardWrites";
-import { authorizeCardSave } from "../cards/createCard";
-import { assertCardCapacity } from "../cards/usage";
 import { errorCode, refuse, type WriteContext } from "../context";
 import {
   queueCardOutcome,

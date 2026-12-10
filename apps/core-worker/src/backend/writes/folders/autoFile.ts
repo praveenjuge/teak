@@ -1,13 +1,13 @@
 import { MAX_FOLDER_RULES, MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import type { Doc } from "@teak/shared/model";
 import { asc, eq } from "drizzle-orm";
-import { buildRuleMatcher } from "../../reads/library/rulePreview";
-import { cards, folders } from "../../vault/schema";
-import { patchCard } from "../cards/cardWrites";
+import { patchCard } from "../../cards/cardWrites";
 import {
   autoTagsForJoinedFolders,
   readApplication,
-} from "../cards/folderMembership";
+} from "../../cards/folderMembership";
+import { buildRuleMatcher } from "../../reads/library/rulePreview";
+import { cards, folders } from "../../vault/schema";
 import type { WriteContext } from "../context";
 import { ruleTextFor } from "./rules";
 

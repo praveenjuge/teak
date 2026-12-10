@@ -11,6 +11,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { FilesLinkedPdfResult } from "../../../protocol";
 import { isTeakApp } from "../../auth/v1Caller";
+import { loadCard, type V1Write } from "../../cards/v1/writes";
 import { documentId, ReadError } from "../../reads/appApi";
 import { V1Error } from "../../reads/v1/envelope";
 import { cards, linkedPdfs } from "../../vault/schema";
@@ -28,7 +29,6 @@ import {
   ensureCardQuotaAvailable,
   registerPendingUpload,
 } from "../../writes/uploads/mint";
-import { loadCard, type V1Write } from "../../writes/v1/cards";
 import type { BackgroundContext } from "../context";
 import { callCoreOp, isCoreConfigured } from "../core";
 import { ownerBackground, v1Background } from "./owner";

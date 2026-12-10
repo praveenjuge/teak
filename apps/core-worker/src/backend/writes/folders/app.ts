@@ -1,11 +1,11 @@
 import { FOLDER_COLORS } from "@teak/shared/folders";
 import { z } from "zod";
-import { documentId } from "../../reads/appApi";
-import { type AppWrites, appWrite } from "../appWrite";
 import {
   requireFolderForUser,
   setCardFolders,
-} from "../cards/folderMembership";
+} from "../../cards/folderMembership";
+import { documentId } from "../../reads/appApi";
+import { type AppWrites, appWrite } from "../appWrite";
 import {
   createFolder,
   deleteFolder,

@@ -2,8 +2,7 @@ import type { CardType } from "@teak/shared/constants";
 import type { Doc } from "@teak/shared/model";
 import { shuffleDescends, shuffleStart } from "@teak/shared/search/shuffle";
 import { and, eq, gte, inArray, lt, lte, type SQL, sql } from "drizzle-orm";
-import { cardSearchTags, cards, folderCards } from "../../vault/schema";
-import type { CardDoc } from "../cards/finish";
+import type { CardDoc } from "../../cards/finish";
 import {
   type CardListOptions,
   type CardListScope,
@@ -13,7 +12,8 @@ import {
   type SavedAtBounds,
   scopeArchived,
   scopeDeleted,
-} from "../cards/list";
+} from "../../cards/list";
+import { cardSearchTags, cards, folderCards } from "../../vault/schema";
 import type { ReadContext } from "../context";
 import { decodePageCursor, encodePageCursor } from "../pagination";
 import { flagEquals, flagNotTrue, typeList } from "./common";

@@ -3,11 +3,11 @@ import {
   isOnboardingCard,
   ONBOARDING_CARDS,
 } from "@teak/shared/onboarding/cards";
-import { cards } from "../vault/schema";
 import {
   type CompletedCardDef,
   insertCompletedCards,
-} from "../writes/cards/completedCards";
+} from "../cards/completedCards";
+import { cards } from "../vault/schema";
 import { ALREADY_SEEDED, link, palette, type SeedPack } from "./cards";
 
 // `sample`: the dev account's sample cards. Seeded once, on an account

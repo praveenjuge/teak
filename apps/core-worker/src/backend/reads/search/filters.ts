@@ -15,8 +15,8 @@ import {
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import { isCardHidden } from "@teak/shared/tags";
 import { normalizeHexFilters } from "@teak/shared/utils/colorUtils";
-import type { CardDoc } from "../cards/finish";
-import type { CardListScope } from "../cards/list";
+import type { CardDoc } from "../../cards/finish";
+import type { CardListScope } from "../../cards/list";
 import type { ReadContext } from "../context";
 import { type CreatedAtRange, cardSavedAt, isSavedAtInRange } from "./common";
 import { cardListRange, takeRange } from "./lists";

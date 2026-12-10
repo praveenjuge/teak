@@ -1,7 +1,7 @@
 import { documentTextObjectKey, searchPrefix } from "@teak/shared/documentText";
 import type { Doc } from "@teak/shared/model";
+import { patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
-import { patchCard } from "../../../backend/writes/cards/cardWrites";
 import type { WriteContext } from "../../../backend/writes/context";
 import { queueObjectDeletion } from "../../../backend/writes/outbox";
 import { ownerKeyPrefix } from "./linkMetadata";

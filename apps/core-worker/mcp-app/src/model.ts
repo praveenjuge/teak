@@ -1,7 +1,7 @@
 /**
  * Turns a Teak tool result into what the view shows. The result is the
  * tool's `structuredContent`: the public API's card JSON (see
- * apps/core-worker/src/backend/reads/v1/cardSerialize.ts).
+ * apps/core-worker/src/backend/cards/v1/cardSerialize.ts).
  */
 
 import { type CardType, cardTypes } from "@teak/shared/constants";

@@ -1,7 +1,7 @@
 import { anchorQuote } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import { registerDispatchKind } from "../../../backend/background/dispatch";
-import { readStoredText } from "../../../backend/reads/v1/cardContent";
+import { readStoredText } from "../../../backend/cards/v1/cardContent";
 import type { WriteContext } from "../../../backend/writes/context";
 import {
   applyAnchors,

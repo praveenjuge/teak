@@ -13,6 +13,11 @@ import {
   renameFolderInSearchQuery,
 } from "@teak/shared/search/qualifiers";
 import { asc, eq } from "drizzle-orm";
+import { patchCard } from "../../cards/cardWrites";
+import {
+  folderNotFound,
+  requireFolderForUser,
+} from "../../cards/folderMembership";
 import {
   type FolderSummary,
   folderSummary,
@@ -20,11 +25,6 @@ import {
 } from "../../reads/library/folders";
 import { normalizeSmartFolderQuery } from "../../reads/library/rulePreview";
 import { cards, folderCards, folders } from "../../vault/schema";
-import { patchCard } from "../cards/cardWrites";
-import {
-  folderNotFound,
-  requireFolderForUser,
-} from "../cards/folderMembership";
 import { refuse, type WriteContext } from "../context";
 import {
   assertRuleFolderAvailable,

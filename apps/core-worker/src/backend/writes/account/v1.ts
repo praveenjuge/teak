@@ -5,6 +5,7 @@ import {
   SetEmailSavingRequest,
   UpdateMeRequest,
 } from "@teak/shared/publicApiSchemas/account";
+import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
 import {
   appBackedRead,
   pageAnswer,
@@ -13,7 +14,6 @@ import {
 } from "../../reads/v1/appBacked";
 import { v1Json } from "../../reads/v1/envelope";
 import { appBackedWrite, bodyObject, noContent } from "../v1/appBacked";
-import type { V1Write, V1WriteCall } from "../v1/cards";
 
 // The account's `/v1` writes, each run by its app function's handler
 // (src/writes/v1/appBacked.ts). Every one is `access: "session"`: a Teak

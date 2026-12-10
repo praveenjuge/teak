@@ -1,8 +1,8 @@
+import type { V1WriteCall } from "../../cards/v1/writes";
 import {
   type AccountContext,
   requireOwner,
 } from "../../writes/account/context";
-import type { V1WriteCall } from "../../writes/v1/cards";
 import { type BackgroundContext, backgroundContext } from "../context";
 
 // The background context an upload's app action or `/v1` write runs with:

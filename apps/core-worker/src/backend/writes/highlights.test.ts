@@ -9,6 +9,7 @@ import {
 import { createHash } from "node:crypto";
 import { anchorContext } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
+import { insertCard, type NewCard } from "../cards/cardWrites";
 import { bucketServing } from "../test/coreOps";
 import { callV1, session } from "../test/readCalls";
 import {
@@ -20,7 +21,6 @@ import {
 } from "../test/vaultScenario";
 import { documents, writeApp, writeV1 } from "../test/writeCalls";
 import * as vault from "../vault/schema";
-import { insertCard, type NewCard } from "./cards/cardWrites";
 import { runWrite } from "./run";
 
 // Highlights in a test vault: the rows each write leaves, the card's count,

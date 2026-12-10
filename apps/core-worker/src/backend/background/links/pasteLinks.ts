@@ -12,10 +12,10 @@ import {
 import { urlKey } from "@teak/shared/utils/urlKey";
 import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
+import { createCardForUser } from "../../cards/createCard";
 import { ReadError } from "../../reads/appApi";
 import { linkPasteJobs } from "../../vault/schema";
 import { type AppWrites, appWrite } from "../../writes/appWrite";
-import { createCardForUser } from "../../writes/cards/createCard";
 import { errorCode, refuse, type WriteContext } from "../../writes/context";
 import { queueBackendEvent } from "../../writes/outbox";
 import type { VaultTasks } from "../../writes/taskTypes";

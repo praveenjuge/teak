@@ -80,7 +80,7 @@ Turbo replays a cached pass until the workspace's files change. A test that read
 
 ## Reuse before you write
 
-- **Backend:** `apps/core-worker/src/backend/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the Core Worker), `readCalls.ts` and `writeCalls.ts` (app API and `/v1` calls). Save cards through the write path (`src/backend/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/backend/writes/cards/derived.ts` into it.
+- **Backend:** `apps/core-worker/src/backend/test/` has `vaultScenario.ts` (an account's vault and D1 rows), `authKit.ts` and `connectTokens.ts` (signed session and Connect tokens), `fakeCore.ts` (the Core Worker), `readCalls.ts` and `writeCalls.ts` (app API and `/v1` calls). Save cards through the write path (`src/backend/writes`); write a row directly only when it can't build it, say why, and spread `deriveCardFields` from `src/backend/cards/derived.ts` into it.
 - **End-to-end:** `packages/tests/src/helpers/` has `app.ts` (sign-up, sign-in, API keys, deletion), `backend.ts` (the `/v1` client and session-only calls), `emulator.ts` (WorkOS users, codes, tokens), `page-hooks.ts` (page errors, toasts, blocked requests), `test.ts` (`retry`, `firstVisible`), `api.ts`, `cli.ts` and `mcp.ts`; headless WorkOS sessions come from `scripts/lib/workos-test-session.ts`.
 - **Raycast:** `createRaycastApiMock` in `apps/raycast/src/__tests__/raycastApiMock.ts`.
 

@@ -17,9 +17,9 @@ import {
   stageFailed,
   stageInProgress,
 } from "@teak/shared/processingStatus";
+import { deleteArticleTextRow } from "../../../backend/cards/cardRows";
+import { patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
-import { deleteArticleTextRow } from "../../../backend/writes/cards/cardRows";
-import { patchCard } from "../../../backend/writes/cards/cardWrites";
 import { refuse, type WriteContext } from "../../../backend/writes/context";
 import {
   queueBackendEvent,

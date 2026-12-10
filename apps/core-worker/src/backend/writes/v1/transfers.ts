@@ -5,10 +5,10 @@ import {
   RecordPartRequest,
   ResumeImportRequest,
 } from "@teak/shared/publicApiSchemas/transfers";
+import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
 import { parseInput } from "../../reads/v1/appBacked";
 import { V1Error, v1Json } from "../../reads/v1/envelope";
 import { appBackedWrite, noContent } from "./appBacked";
-import type { V1Write, V1WriteCall } from "./cards";
 
 // The `/v1` writes that move files for Teak's apps: large uploads in parts,
 // imports and exports, each run by its app function's handler. All are

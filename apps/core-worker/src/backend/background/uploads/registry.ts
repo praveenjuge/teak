@@ -1,8 +1,8 @@
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { V1Write } from "../../cards/v1/writes";
 import type { AccountWrites } from "../../writes/account/context";
 import type { AppWrites } from "../../writes/appWrite";
 import type { VaultTasks } from "../../writes/taskTypes";
-import type { V1Write } from "../../writes/v1/cards";
 import { UPLOAD_CARD_V1_WRITES, UPLOAD_CARD_WRITES } from "./cards";
 import {
   LINKED_PDF_V1_FAILURE_MESSAGES,

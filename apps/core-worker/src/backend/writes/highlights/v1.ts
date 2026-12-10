@@ -7,13 +7,13 @@ import {
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
 import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { isTeakApp } from "../../auth/v1Caller";
-import { readOwnCard } from "../../reads/cards/reads";
+import { readOwnCard } from "../../cards/reads";
+import { readStoredText } from "../../cards/v1/cardContent";
+import type { V1Write, V1WriteCall } from "../../cards/v1/writes";
 import { serializeHighlight } from "../../reads/library/v1";
-import { readStoredText } from "../../reads/v1/cardContent";
 import { V1Error } from "../../reads/v1/envelope";
 import { refuse } from "../context";
 import { runWrite } from "../run";
-import type { V1Write, V1WriteCall } from "../v1/cards";
 import {
   type CreateHighlightResult,
   createHighlight,

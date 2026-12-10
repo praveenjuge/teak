@@ -15,9 +15,9 @@ import {
 import type { Doc } from "@teak/shared/model";
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
 import { asc, eq } from "drizzle-orm";
+import { patchCard } from "../../cards/cardWrites";
+import { onCardChanged } from "../../cards/onCardChanged";
 import { cards, highlights } from "../../vault/schema";
-import { patchCard } from "../cards/cardWrites";
-import { onCardChanged } from "../cards/onCardChanged";
 import { refuse, type WriteContext } from "../context";
 import {
   isCardRunInFlight,

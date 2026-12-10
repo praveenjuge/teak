@@ -3,8 +3,8 @@ import {
   mergeProcessingStages,
   stageFailed,
 } from "@teak/shared/processingStatus";
+import { patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
-import { patchCard } from "../../../backend/writes/cards/cardWrites";
 import type { WriteContext } from "../../../backend/writes/context";
 import { FILES_WAVEFORM_BARS } from "../../../protocol";
 import { colorFields } from "./aiMetadata";

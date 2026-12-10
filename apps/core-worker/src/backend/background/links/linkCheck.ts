@@ -7,7 +7,7 @@ import type {
   FilesLinkCheckOutcome,
   FilesLinkCheckResult,
 } from "../../../protocol";
-import { tryResolveObjectUrl } from "../../reads/cards/fileUrls";
+import { tryResolveObjectUrl } from "../../cards/fileUrls";
 import type { ReadEnv } from "../../reads/context";
 import { cards, linkChecks } from "../../vault/schema";
 import {

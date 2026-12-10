@@ -9,18 +9,18 @@ import {
 import { asc, eq } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
+import type { CardDoc } from "../../cards/finish";
+import {
+  ensureRelevanceScores,
+  fetchSemanticRanking,
+  type SearchCacheWriter,
+} from "../../cards/v1/cardSemantic";
 import { documentId } from "../../reads/appApi";
-import type { CardDoc } from "../../reads/cards/finish";
 import {
   searchCardsPaginatedArgs,
   searchCardsPaginatedHandler,
 } from "../../reads/search/paginated";
 import { expandFolderSearch } from "../../reads/search/planner";
-import {
-  ensureRelevanceScores,
-  fetchSemanticRanking,
-  type SearchCacheWriter,
-} from "../../reads/v1/cardSemantic";
 import {
   cards,
   searchRelevanceResults,

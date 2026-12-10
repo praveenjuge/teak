@@ -18,12 +18,18 @@ import type { Value } from "@teak/shared/wireValue";
 import { z } from "zod";
 import type { FilesFinalizeImageResult } from "../../../protocol";
 import { isTeakApp } from "../../auth/v1Caller";
+import { patchCard } from "../../cards/cardWrites";
+import {
+  cardAnswer,
+  loadCard,
+  type V1Write,
+  type V1WriteCall,
+} from "../../cards/v1/writes";
 import { documentId, ReadError } from "../../reads/appApi";
 import { type V1Answer, V1Error } from "../../reads/v1/envelope";
 import { cards } from "../../vault/schema";
 import { type AccountWrites, accountWrite } from "../../writes/account/context";
 import { type AppWrites, appWrite } from "../../writes/appWrite";
-import { patchCard } from "../../writes/cards/cardWrites";
 import {
   appError,
   errorCode,
@@ -34,12 +40,6 @@ import { queueBackendEvent, queueObjectDeletion } from "../../writes/outbox";
 import { checkLimit, spendLimit } from "../../writes/rateLimits";
 import type { VaultTasks } from "../../writes/taskTypes";
 import { registerPendingUpload } from "../../writes/uploads/mint";
-import {
-  cardAnswer,
-  loadCard,
-  type V1Write,
-  type V1WriteCall,
-} from "../../writes/v1/cards";
 import type { BackgroundContext } from "../context";
 import { callCoreOp, isCoreConfigured, signedUploadUrl } from "../core";
 import { ownerBackground, v1Background } from "./owner";

@@ -1,6 +1,7 @@
 import type { Doc } from "@teak/shared/model";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { readOwnCard } from "../../cards/reads";
 import {
   importJobItems,
   importJobs,
@@ -8,7 +9,6 @@ import {
   linkPasteJobs,
 } from "../../vault/schema";
 import { type AppReads, appRead, documentId, ReadError } from "../appApi";
-import { readOwnCard } from "../cards/reads";
 import type { ReadContext } from "../context";
 import { documentFrom, documentsFrom } from "../documents";
 import { readLatestExport } from "./exports";

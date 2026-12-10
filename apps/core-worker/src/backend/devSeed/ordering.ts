@@ -1,7 +1,7 @@
 import {
   type CompletedCardDef,
   insertCompletedCards,
-} from "../writes/cards/completedCards";
+} from "../cards/completedCards";
 import {
   ALREADY_SEEDED,
   palette,

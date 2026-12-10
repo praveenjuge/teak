@@ -2,9 +2,9 @@ import type { CardType } from "@teak/shared/constants";
 import { savedAtOf } from "@teak/shared/search/sort";
 import { and, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import type { CardDoc } from "../../cards/finish";
+import type { CardListScope } from "../../cards/list";
 import { cards } from "../../vault/schema";
-import type { CardDoc } from "../cards/finish";
-import type { CardListScope } from "../cards/list";
 import type { ReadContext } from "../context";
 import { documentsFrom } from "../documents";
 

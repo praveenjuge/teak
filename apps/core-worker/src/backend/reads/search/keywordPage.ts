@@ -12,7 +12,7 @@ import {
 } from "@teak/shared/search/sort";
 import { matchesVisualFilters } from "@teak/shared/search/visualFilters";
 import type { z } from "zod";
-import type { CardDoc, CardWithUrls } from "../cards/finish";
+import type { CardDoc, CardWithUrls } from "../../cards/finish";
 import type { ReadContext } from "../context";
 import { encodePageCursor } from "../pagination";
 import { readRelevanceScores, readSemanticRanking } from "./caches";

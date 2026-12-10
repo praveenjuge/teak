@@ -1,0 +1,402 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import type { ReadEnv } from "../../reads/context";
+import { serveRead } from "../../reads/serve";
+import { bucketServing } from "../../test/coreOps";
+import {
+  doc,
+  type Scenario,
+  scenario,
+  TEAK_USER,
+} from "../../test/vaultScenario";
+import { plausiblePublishedAt } from "./cardSerialize";
+
+// The `/v1` card reads on a seeded vault, as an API client sees them: which
+// cards a listing and its filters keep, that a cursor continues where a page
+// stopped, keyword search, shuffles, the changes feed, the duplicate check,
+// one card with its links, its stored text, and the API's refusals.
+
+let world: Scenario;
+let saved = 10_000;
+
+const card = (fields: Record<string, unknown>) => {
+  saved += 1000;
+  return doc("cards", {
+    type: "text",
+    createdAt: saved,
+    savedAt: saved,
+    updatedAt: saved,
+    ...fields,
+  });
+};
+
+const searchDocument = (of: ReturnType<typeof card>) => {
+  const source = of as Record<string, unknown>;
+  return doc("cardSearchDocuments", {
+    cardId: of._id,
+    searchableText: [
+      source.content,
+      ...((source.tags as string[] | undefined) ?? []),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    type: source.type,
+    isDeleted: source.isDeleted,
+    isArchived: source.isArchived,
+    isFavorited: source.isFavorited,
+    isHidden: source.isHidden,
+    urlHost: source.urlHost,
+    sourceUpdatedAt: source.updatedAt,
+    cardCreatedAt: source.createdAt,
+    cardSavedAt: source.savedAt,
+    cardCreationTime: of._creationTime,
+  });
+};
+
+const soup = card({ content: "Tomato soup with basil", tags: ["recipes"] });
+const bread = card({
+  content: "Sourdough bread notes",
+  tags: ["recipes"],
+  metadataTitle: "Bread log",
+  metadataTitleEdited: true,
+  isFavorited: true,
+});
+const link = card({
+  type: "link",
+  content: "https://example.com/a",
+  url: "https://example.com/a",
+  urlHost: "example.com",
+  urlKey: "example.com/a",
+});
+const linker = card({ content: `See [[Broth|teak:${soup._id}]]` });
+const archived = card({ content: "Archived tomato plan", isArchived: true });
+const trashed = card({
+  content: "Old tomato list",
+  isDeleted: true,
+  deletedAt: 1,
+});
+const hidden = card({ content: "Tomato secret", isHidden: true });
+const all = [soup, bread, link, linker, archived, trashed, hidden];
+const live = [linker, link, bread, soup];
+const tombstoneId = "k_gone_for_good";
+
+beforeAll(async () => {
+  world = await scenario();
+  await world.put("cards", all);
+  await world.put("cardSearchDocuments", all.map(searchDocument));
+  await world.put("cardLinks", [
+    doc("cardLinks", {
+      fromCardId: linker._id,
+      toCardId: soup._id,
+      createdAt: saved,
+    }),
+  ]);
+  await world.put("cardSearchTags", [
+    ...[soup, bread].map((entry) =>
+      doc("cardSearchTags", {
+        cardId: entry._id,
+        tag: "recipes",
+        type: "text",
+        isFavorited: (entry as { isFavorited?: true }).isFavorited,
+        cardCreatedAt: entry.createdAt,
+        cardSavedAt: entry.savedAt,
+        sourceUpdatedAt: entry.updatedAt,
+      })
+    ),
+  ]);
+  await world.put("cardTombstones", [
+    doc("cardTombstones", {
+      cardId: tombstoneId,
+      deletedAt: 50_000,
+    }),
+  ]);
+});
+
+const v1 = async (path: string, env: ReadEnv = world.env) => {
+  const url = `https://api.teak.test${path}`;
+  const { pathname } = new URL(url);
+  const [, , resource, cardId, rest] = pathname.split("/");
+  let operationId = "listCards";
+  if (cardId === "changes") {
+    operationId = "listCardChanges";
+  } else if (cardId === "duplicate") {
+    operationId = "findDuplicateCard";
+  } else if (cardId) {
+    operationId = rest === "content" ? "getCardContent" : "getCard";
+  }
+  expect(resource).toBe("cards");
+  const answer = await serveRead(world.stores, env, {
+    kind: "v1",
+    operationId: operationId as "listCards",
+    params: cardId ? { cardId } : {},
+    teakUserId: TEAK_USER,
+    url,
+  });
+  return {
+    status: answer.status,
+    body: JSON.parse(answer.body) as any,
+  };
+};
+
+const ids = (body: { items: { id: string }[] }) =>
+  body.items.map((item) => item.id);
+
+describe("GET /v1/cards", () => {
+  test("pages with its own cursor until the list ends", async () => {
+    const first = await v1("/v1/cards?limit=3");
+    expect(first.body.pageInfo.hasMore).toBe(true);
+    const cursor = encodeURIComponent(first.body.pageInfo.nextCursor);
+    const second = await v1(`/v1/cards?limit=3&cursor=${cursor}`);
+    expect([...ids(first.body), ...ids(second.body)]).toEqual(
+      live.map((c) => c._id)
+    );
+    expect(second.body.pageInfo).toEqual({ hasMore: false, nextCursor: null });
+  });
+
+  test("finds cards by any word, the last as a prefix, keeping filters", async () => {
+    const found = await v1("/v1/cards?q=tomat&mode=keyword");
+    expect(ids(found.body)).toEqual([soup._id]);
+    expect(found.body.searchMode).toBe("keyword");
+    expect(new Set(ids((await v1("/v1/cards?q=basil%20sourdo")).body))).toEqual(
+      new Set([soup._id, bread._id])
+    );
+    expect(ids((await v1("/v1/cards?q=tomato&archived=include")).body)).toEqual(
+      [archived._id, soup._id]
+    );
+  });
+
+  test("titles each card as the apps show it, with its text's start", async () => {
+    const listed = (await v1("/v1/cards")).body.items as Record<
+      string,
+      unknown
+    >[];
+    const byId = new Map(listed.map((item) => [item.id, item]));
+    expect(byId.get(soup._id)).toMatchObject({
+      title: "Tomato soup with basil",
+      previewText: "Tomato soup with basil",
+      aspectRatio: null,
+    });
+    expect(byId.get(link._id)).toMatchObject({ title: "example.com" });
+    expect(byId.get(linker._id)).toMatchObject({
+      title: "See Broth",
+      previewText: "See Broth",
+    });
+    const one = await v1(`/v1/cards/${soup._id}`);
+    expect(one.body).toMatchObject({
+      title: "Tomato soup with basil",
+      previewText: "Tomato soup with basil",
+      fileDuration: null,
+      imageExif: null,
+    });
+  });
+
+  test("says when a title was typed", async () => {
+    const listed = (await v1("/v1/cards")).body.items as Record<
+      string,
+      unknown
+    >[];
+    expect(listed.find((item) => item.id === bread._id)).toMatchObject({
+      title: "Bread log",
+      metadataTitleEdited: true,
+    });
+    expect((await v1(`/v1/cards/${soup._id}`)).body.metadataTitleEdited).toBe(
+      false
+    );
+  });
+
+  test("refuses bad parameters as the API does", async () => {
+    const cases: [string, string][] = [
+      [
+        "/v1/cards?limit=0",
+        "Query parameter `limit` must be a whole number from 1 to 100",
+      ],
+      [
+        "/v1/cards?sort=shuffle",
+        "Query parameter `shuffleSeed` is required with `sort=shuffle` and must be a whole number from 0 to 2147483647",
+      ],
+      [
+        "/v1/cards?include=everything",
+        "Query parameter `include` must contain only: content, metadata, processing",
+      ],
+      ["/v1/cards?cursor=not-ours", "Query parameter `cursor` is invalid"],
+    ];
+    for (const [path, error] of cases) {
+      expect(await v1(path)).toEqual({
+        status: 400,
+        body: { code: "INVALID_INPUT", error },
+      });
+    }
+    expect((await v1("/v1/cards?folder=nope")).status).toBe(404);
+  });
+});
+
+describe("GET /v1/cards/{cardId}?includeTrashed", () => {
+  test("finds a card in Trash only when asked", async () => {
+    expect((await v1(`/v1/cards/${trashed._id}`)).status).toBe(404);
+    expect(
+      (await v1(`/v1/cards/${trashed._id}?includeTrashed=false`)).status
+    ).toBe(404);
+    const found = await v1(`/v1/cards/${trashed._id}?includeTrashed=true`);
+    expect(found.status).toBe(200);
+    expect(found.body).toMatchObject({ id: trashed._id, isDeleted: true });
+    expect(await v1(`/v1/cards/${trashed._id}?includeTrashed=yes`)).toEqual({
+      status: 400,
+      body: {
+        code: "INVALID_INPUT",
+        error: "Query parameter `includeTrashed` must be `true` or `false`",
+      },
+    });
+  });
+});
+
+describe("GET /v1/cards/changes", () => {
+  test("pages through tombstones one at a time, ties on deletion time included", async () => {
+    const later = [
+      doc("cardTombstones", {
+        cardId: "k_gone_a",
+        deletedAt: 60_000,
+      }),
+      doc("cardTombstones", {
+        cardId: "k_gone_b",
+        deletedAt: 60_000,
+      }),
+      doc("cardTombstones", {
+        cardId: "k_gone_c",
+        deletedAt: 70_000,
+      }),
+    ];
+    await world.put("cardTombstones", later);
+    const seen: string[] = [];
+    let cursor = "";
+    for (let page = 0; page < 10; page += 1) {
+      const { body } = await v1(
+        `/v1/cards/changes?since=55000&limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+      );
+      seen.push(...body.deletedIds);
+      if (!body.pageInfo.hasMore) {
+        break;
+      }
+      cursor = body.pageInfo.nextCursor;
+    }
+    expect(seen).toEqual(["k_gone_a", "k_gone_b", "k_gone_c"]);
+  });
+});
+
+describe("GET /v1/cards/changes cursors", () => {
+  test("refuses a backend cursor whose position isn't the feed's shape", async () => {
+    const inner = `tk1.${btoa(encodeURIComponent(JSON.stringify({})))}`;
+    const cursor = btoa(
+      JSON.stringify({ v: 2, phase: "cards", cursor: inner })
+    );
+    expect(
+      await v1(`/v1/cards/changes?since=0&cursor=${encodeURIComponent(cursor)}`)
+    ).toEqual({
+      status: 400,
+      body: {
+        code: "INVALID_INPUT",
+        error: "Query parameter `cursor` is invalid",
+      },
+    });
+  });
+});
+
+describe("GET /v1/cards/{cardId}/content from storage", () => {
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+  const full = "The whole document, past its searchable start.";
+  const textKey = `users/${TEAK_USER}/document-text/${sha(full)}.txt`;
+  const documentCard = card({ type: "document", hasExtractedText: true });
+  const markdown = "An article. ![](teak-image:0)";
+  const articleKey = `users/${TEAK_USER}/cards/a/article-text/r1-${sha(markdown)}.md`;
+  const imageKey = `users/${TEAK_USER}/cards/a/article-image/r1-${sha("img")}.webp`;
+  const articleCard = card({
+    type: "link",
+    url: "https://example.com/story",
+    article: {
+      status: "ready",
+      textKey: articleKey,
+      imageKeys: [imageKey],
+      wordCount: 2,
+      readingMinutes: 1,
+      extractedAt: 1,
+    },
+  });
+  const textRow = (of: { _id: string }, kind: string, fields: object) =>
+    doc("cardTextContents", {
+      cardId: of._id,
+      kind,
+      ...fields,
+    });
+  /** The bucket, serving `body` for every stored object. */
+  const coreServing = (body: string): ReadEnv => ({
+    ...world.env,
+    BUCKET: bucketServing(body).bucket,
+  });
+
+  beforeAll(async () => {
+    await world.put("cards", [documentCard, articleCard]);
+    await world.put("cardTextContents", [
+      textRow(documentCard, "document", {
+        text: "The whole document",
+        sourceKey: textKey,
+        charCount: full.length,
+        truncated: false,
+      }),
+      textRow(articleCard, "article", {
+        text: "An article.",
+        charCount: markdown.length,
+        truncated: false,
+      }),
+    ]);
+  });
+
+  test("reads a document's whole text from storage", async () => {
+    expect(
+      (await v1(`/v1/cards/${documentCard._id}/content`, coreServing(full)))
+        .body
+    ).toEqual({
+      cardId: documentCard._id,
+      kind: "document",
+      text: full,
+      charCount: full.length,
+      truncated: false,
+    });
+  });
+
+  test("falls back to the searchable start, truncated, when the text doesn't match its digest", async () => {
+    const { body } = await v1(
+      `/v1/cards/${documentCard._id}/content`,
+      coreServing("Something else entirely")
+    );
+    expect(body).toMatchObject({ text: "The whole document", truncated: true });
+  });
+});
+
+describe("linkPublishedAt", () => {
+  const now = Date.parse("2026-12-07T12:00:00Z");
+
+  test("reads the date a page gives and returns it as an ISO time", () => {
+    expect(plausiblePublishedAt("2024-03-05", now)).toBe(
+      "2024-03-05T00:00:00.000Z"
+    );
+    expect(plausiblePublishedAt(" Tue, 05 Mar 2024 10:30:00 GMT ", now)).toBe(
+      "2024-03-05T10:30:00.000Z"
+    );
+    expect(plausiblePublishedAt("2024-03-05T10:30:00+05:30", now)).toBe(
+      "2024-03-05T05:00:00.000Z"
+    );
+  });
+
+  test("drops a date it can't read, one before 1990 or one over 36 hours ahead", () => {
+    expect(plausiblePublishedAt(undefined, now)).toBeNull();
+    expect(plausiblePublishedAt("  ", now)).toBeNull();
+    expect(plausiblePublishedAt("last Tuesday", now)).toBeNull();
+    expect(plausiblePublishedAt("1989-12-31", now)).toBeNull();
+    expect(plausiblePublishedAt("1990-01-01", now)).toBe(
+      "1990-01-01T00:00:00.000Z"
+    );
+    expect(plausiblePublishedAt("2026-12-08T23:59:00Z", now)).toBe(
+      "2026-12-08T23:59:00.000Z"
+    );
+    expect(plausiblePublishedAt("2026-12-09T00:01:00Z", now)).toBeNull();
+  });
+});

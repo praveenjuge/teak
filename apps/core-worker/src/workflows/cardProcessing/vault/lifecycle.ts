@@ -8,8 +8,8 @@ import {
   stageFailed,
   stagePending,
 } from "@teak/shared/processingStatus";
+import { patchCard } from "../../../backend/cards/cardWrites";
 import { cards } from "../../../backend/vault/schema";
-import { patchCard } from "../../../backend/writes/cards/cardWrites";
 import type { WriteContext } from "../../../backend/writes/context";
 import { queueBackendEvent } from "../../../backend/writes/outbox";
 import { clearCardTranscript } from "./textContents";

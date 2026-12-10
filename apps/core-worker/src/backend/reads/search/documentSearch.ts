@@ -6,9 +6,9 @@ import {
 } from "@teak/shared/search/semantic";
 import { isCardHidden } from "@teak/shared/tags";
 import { cardSiteHost } from "@teak/shared/utils/urlHost";
+import { type CardDoc, readCardTranscript } from "../../cards/finish";
+import { scopeArchived } from "../../cards/list";
 import { ReadError } from "../appApi";
-import { type CardDoc, readCardTranscript } from "../cards/finish";
-import { scopeArchived } from "../cards/list";
 import type { ReadContext } from "../context";
 import type { SemanticRanking } from "./caches";
 import {
