@@ -125,11 +125,9 @@ jobs:
           # name|workflow|run title. Apple's runs share one workflow, so its
           # run is told apart by title. The native Apple app's Mac release
           # starts from Apple Release Status once iOS is live.
-          products="SDK|sdk-release.yml|
-          CLI|cli-release.yml|
+          products="SDK, CLI and MCP Registry|npm-release.yml|
           Extension|extension-release.yml|
           Android|android-release.yml|
-          MCP Registry|mcp-registry-release.yml|
           Apple|apple-release.yml|Apple iOS $VERSION (release)"
           echo "### Release $TAG_NAME" >> "$GITHUB_STEP_SUMMARY"
           while IFS='|' read -r name workflow title; do

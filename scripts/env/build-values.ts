@@ -33,7 +33,7 @@ export const GITHUB_SECRETS: Record<string, string> = {
   CHROME_REFRESH_TOKEN: "Chrome Web Store API OAuth refresh token.",
   GITHUB_TOKEN: "The workflow's own token, provided by GitHub.",
   MCP_PRIVATE_KEY:
-    "Hex seed of the Ed25519 key whose public half is the teakvault.com MCP TXT record; MCP Registry Release logs in with it.",
+    "Hex seed of the Ed25519 key whose public half is the teakvault.com MCP TXT record; npm Release's mcp-registry job logs in with it.",
   PLAY_SERVICE_ACCOUNT_JSON:
     "JSON key of the teak-play-publisher service account; Android Release publishes to Google Play with it.",
   POSTHOG_CLI_API_KEY:

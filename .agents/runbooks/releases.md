@@ -6,7 +6,7 @@ One runbook for every product. Each release starts with the shared preparation; 
 
 ## Shared preparation
 
-Every release starts from one version change, from the repository root. It must be the next patch, or a new minor or major starting at 0 (`assertNextRelease` in `scripts/release/release-version.ts`); Version Tag and SDK Release check the same rule:
+Every release starts from one version change, from the repository root. It must be the next patch, or a new minor or major starting at 0 (`assertNextRelease` in `scripts/release/release-version.ts`); Version Tag checks the same rule:
 
 ```bash
 bun run release:prepare <version>
@@ -23,7 +23,7 @@ Manual fallback:
 
 Once merged, `Version Tag` creates the tag and its GitHub Release (`node scripts/release/github-release.ts create`), then dispatches each product's release workflow on the tag without waiting for it (rerunning Version Tag skips a product whose run is green or still going); never create or move tags by hand. Product workflows wait up to 10 minutes for the Release (`github-release.ts wait`); one dispatched for an older tag without a Release fails with the command to create it. Release waits share `pollUntil` in `scripts/release/release-cli.ts`.
 
-Scripts workflows run with plain `node` before Bun is installed (`release-version.ts`, `apple-*`, `sdk-release`, `github-release`) must stay dependency-free, erasable-syntax TypeScript with `.ts` imports; jobs set up the pinned Node first. Other `scripts/` run with Bun.
+Scripts workflows run with plain `node` before Bun is installed (`release-version.ts`, `apple-*`, `github-release`) must stay dependency-free, erasable-syntax TypeScript with `.ts` imports; jobs set up the pinned Node first. Other `scripts/` run with Bun.
 
 ## Apple (iPhone, iPad, Mac)
 
@@ -47,7 +47,7 @@ Release notes: `version.whatsNew` in `apps/apple/store/store.config.json` or the
 
 ### Releasing the Mac
 
-The platforms share one app info (age rating, review details), so iOS ships first; `Apple Release Status` (started by App Store Connect's webhook on each version state change, and hourly) starts the Mac release from `main` once that version is Ready for Distribution on iOS, once per version. A failed Mac run isn't retried; rerun it:
+The platforms share one app info (age rating, review details), so iOS ships first; `Apple Release Status` (started by App Store Connect's webhook on each version state change, and daily) starts the Mac release from `main` once that version is Ready for Distribution on iOS, once per version. A failed Mac run isn't retried; rerun it:
 
 ```bash
 gh workflow run apple-release.yml --ref main -f version=<version> -f platforms=macos -f dry_run=false
@@ -57,7 +57,7 @@ If the Mac can't wait for iOS review, once its build is uploaded: `asc review su
 
 ### App Store Connect webhook
 
-The Apple app's webhook posts version state changes to `https://teakvault.com/api/app-store-connect/events`. The Core Worker checks Apple's `x-apple-signature` with `APP_STORE_CONNECT_WEBHOOK_SECRET` and starts `Apple Release Status` on `main` (`source=app-store-connect`) with `GITHUB_RELEASE_DISPATCH_TOKEN`, a fine-grained token with Actions: write on this repository only. Without either secret the route answers 404 and only the hourly run remains.
+The Apple app's webhook posts version state changes to `https://teakvault.com/api/app-store-connect/events`. The Core Worker checks Apple's `x-apple-signature` with `APP_STORE_CONNECT_WEBHOOK_SECRET` and starts `Apple Release Status` on `main` (`source=app-store-connect`) with `GITHUB_RELEASE_DISPATCH_TOKEN`, a fine-grained token with Actions: write on this repository only. Without either secret the route answers 404 and only the daily run remains.
 
 To set it up or rotate it, put both secrets on the Core Worker (`.agents/guides/environment.md`), then create or update the webhook with the same secret and event `APP_STORE_VERSION_APP_VERSION_STATE_UPDATED`, in App Store Connect (Users and Access, Integrations, Webhooks) or the API's `POST /v1/webhooks`. Send a test ping there and check its delivery answered 200.
 
@@ -218,23 +218,19 @@ Each store's first upload is manual; automation (`web-ext sign --channel=listed 
 
 ## CLI, SDK and MCP Registry
 
-### CLI
+### CLI and SDK
 
-`teak-cli` (binary `teak`). After the shared preparation is merged, `.github/workflows/version-tag.yml` dispatches `.github/workflows/cli-release.yml`, which tests, builds and publishes with provenance. Check the run, then `npm view teak-cli@<version> version`.
+After the shared preparation is merged, Version Tag dispatches `.github/workflows/npm-release.yml` on the tag. After a lockstep check of every manifest, three jobs run side by side: `sdk` builds `packages/sdk/dist`, packs it, installs that exact tarball in a project outside the monorepo (`scripts/repo/sdk-package.test.ts`) and publishes it; `cli` builds `teak-cli` (binary `teak`), checks `--version` and publishes; `mcp-registry` is below. Each skips a version that is already published, so a rerun on the same tag only retries what's missing. Never move a tag or overwrite a version. Check with `npm view teak-sdk@<version> version` and `npm view teak-cli@<version> version`.
 
-### Public SDK publication
+Dispatch it with `-f dry_run=true` from any branch to run everything but the publishes.
 
-`SDK Release` publishes `teak-sdk` from the lockstep tag only (no branches, mismatched tags or commits outside `main`). It tests the packed tarball (from `packages/sdk/dist`, built by `bun run --cwd packages/sdk build`) in a separate consumer, then publishes that exact tarball with provenance. Only a registry 404 for the version allows publishing.
-
-It uses npm trusted publishing (OIDC) for `praveenjuge/teak`, workflow `sdk-release.yml`, environment `npm-sdk-release` (version tags only, no required reviewers); no npm token exists in GitHub. Re-establishing trust needs the package to exist: with explicit approval, stage the reviewed tarball from the isolated local npm login (npm makes a `0.0.0-stage` placeholder; don't approve it). Account setup needs separate approval. See [npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust/) and [staged publishing](https://docs.npmjs.com/staged-publishing/).
-
-To retry, dispatch `SDK Release` on the same tag; a published version passes only if its bytes match. Investigate conflicts or failed verification; never move the tag or overwrite a version.
+Both packages publish through npm trusted publishing (OIDC) for `praveenjuge/teak`, workflow `npm-release.yml`, no environment; no npm token exists in GitHub. `npm trust list teak-sdk` shows the setting. To change the workflow file, Praveen runs, from a logged-in npm 11.15+ with 2FA, for each package: `npm trust list <pkg>`, `npm trust revoke <pkg> --id=<id>`, then `npm trust github <pkg> --file npm-release.yml --repo praveenjuge/teak --allow-publish --yes`. A new trust setting must publish within 2 days or it expires, so do it just before a release. A package that doesn't exist yet needs a first publish from a local npm login; see [npm trust](https://docs.npmjs.com/cli/v11/commands/npm-trust/).
 
 ### MCP Registry and Claude directory
 
 `server.json` registers `com.teakvault/mcp` in the MCP Registry, verified by a DNS record on `teakvault.com`. The Claude plugin (`plugins/teak`) is in `.agents/runbooks/claude-directory.md`; the directory picks up new versions from `main`.
 
-`.github/workflows/mcp-registry-release.yml` publishes each tag: it checks `server.json`'s version, skips a version already listed, verifies `mcp-publisher` with cosign, logs in with `login dns --domain teakvault.com`, publishes and confirms `https://registry.modelcontextprotocol.io/v0/servers/com.teakvault%2Fmcp/versions/<version>`. The registry refuses repeats, so a missed version is skipped.
+The `mcp-registry` job of `npm-release.yml` publishes each tag: it skips a version already listed, verifies `mcp-publisher` with cosign, logs in with `login dns --domain teakvault.com`, publishes and confirms `https://registry.modelcontextprotocol.io/v0/servers/com.teakvault%2Fmcp/versions/<version>`. The registry refuses repeats, so a missed version is skipped.
 
 One-time setup (done): an Ed25519 key (`openssl genpkey -algorithm Ed25519 -out key.pem`) kept only in the password manager; TXT record `v=MCPv1; k=ed25519; p=<public key>` on apex `teakvault.com`, with the key from `openssl pkey -in key.pem -pubout -outform DER | tail -c 32 | base64`; and the seed as `MCP_PRIVATE_KEY`:
 

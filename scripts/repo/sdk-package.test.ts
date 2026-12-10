@@ -1,20 +1,13 @@
 import { expect, test } from "bun:test";
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve, spawn } from "bun";
-import { readArtifact } from "../release/sdk-release.ts";
 
 // Building, packing and npm-installing the SDK takes seconds, too slow for the
-// commit hook. CI runs it: Unit Tests on every push, and the SDK release
-// against the exact artifact it publishes.
+// commit hook. CI runs it: Unit Tests on every push, and npm Release against
+// the exact tarball it publishes (TEAK_SDK_RELEASE_ARTIFACT).
 const ciTest = test.skipIf(
   !(process.env.CI || process.env.TEAK_SDK_RELEASE_ARTIFACT)
 );
@@ -62,20 +55,14 @@ ciTest(
       tarball = resolve(tarball);
     } else {
       await run([process.execPath, "--no-env-file", "run", "build"], workspace);
-      const packed = await run(
-        [
-          "npm",
-          "pack",
-          "--json",
-          "--ignore-scripts",
-          "--pack-destination",
-          artifact,
-        ],
+      await run(
+        ["npm", "pack", "--ignore-scripts", "--pack-destination", artifact],
         join(workspace, "dist")
       );
-      const metadataPath = join(artifact, "pack.json");
-      writeFileSync(metadataPath, packed);
-      tarball = join(artifact, readArtifact(metadataPath).filename);
+      const { version } = JSON.parse(
+        readFileSync(join(workspace, "package.json"), "utf8")
+      );
+      tarball = join(artifact, `teak-sdk-${version}.tgz`);
     }
     writeFileSync(
       join(consumer, "package.json"),
@@ -177,46 +164,8 @@ console.log(JSON.stringify(auth));
       expect(auth.issuer).toBe(`${server.url.origin}/workos`);
       expect(auth.clients.raycast).toBe("client_RAYCAST");
       expect(auth.tokenEndpoint).toBe(`${server.url.origin}/workos/token`);
-      const evidence = [auth];
-      writeFileSync(
-        join(
-          process.env.TEAK_SDK_RELEASE_ARTIFACT
-            ? resolve(tarball, "..")
-            : artifact,
-          "proof.json"
-        ),
-        JSON.stringify({ tarball, evidence, typesValidated: true }, null, 2)
-      );
     } finally {
       server.stop();
-    }
-    if (!process.env.TEAK_SDK_RELEASE_ARTIFACT) {
-      const providedDirectory = join(artifact, "provided-artifact");
-      mkdirSync(providedDirectory);
-      const providedTarball = join(providedDirectory, "teak-sdk.tgz");
-      copyFileSync(tarball, providedTarball);
-      await run(
-        [
-          process.execPath,
-          "--no-env-file",
-          "test",
-          "scripts/repo/sdk-package.test.ts",
-        ],
-        root,
-        {
-          TEAK_SDK_RELEASE_ARTIFACT: providedTarball,
-        }
-      );
-      const proof = JSON.parse(
-        readFileSync(join(providedDirectory, "proof.json"), "utf8")
-      );
-      expect(proof.tarball).toBe(providedTarball);
-      expect(proof.typesValidated).toBe(true);
-      expect(
-        proof.evidence.map(
-          (entry: { clients: { raycast: string } }) => entry.clients.raycast
-        )
-      ).toEqual(["client_RAYCAST"]);
     }
   },
   60_000

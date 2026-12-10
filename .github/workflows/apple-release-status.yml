@@ -4,10 +4,10 @@ on:
   # App Store Connect's webhook starts a run on each version state change
   # (POST /app-store-connect/events on the Core Worker, source
   # app-store-connect), so the Mac release starts soon after iOS goes live.
-  # The hourly run catches anything a webhook missed. A run only comments on
+  # The daily run catches anything a webhook missed. A run only comments on
   # a release issue when a state changes.
   schedule:
-    - cron: "2 * * * *"
+    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       version:

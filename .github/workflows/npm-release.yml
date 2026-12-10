@@ -1,0 +1,234 @@
+name: npm Release
+
+# Publishes teak-sdk and teak-cli to npm and com.teakvault/mcp to the MCP
+# Registry for a version tag. Version Tag dispatches it on the tag; a rerun
+# skips whatever that version already has. Dispatch with dry_run from any
+# branch to build, pack and test everything without publishing.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build, pack and test without publishing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: npm-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DRY_RUN: ${{ inputs.dry_run == true }}
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: package.json
+
+      - name: Resolve the version and check every manifest carries it
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" == v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          elif [[ "$DRY_RUN" == "true" ]]; then
+            version="$(node -p "require('./package.json').version")"
+          else
+            echo "Publishing needs a v* tag; dispatch with dry_run to test a branch." >&2
+            exit 1
+          fi
+          node scripts/release/release-version.ts lockstep "$version"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+  # npm trusted publishing (OIDC) names this file for teak-sdk and teak-cli;
+  # no npm token exists in GitHub.
+  sdk:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun, Node and dependencies
+        uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+
+      - name: Install npm with trusted publishing
+        run: npm install --global npm@12.2.3 --ignore-scripts
+
+      - name: Check whether npm has the version
+        id: check
+        run: |
+          if npm view "teak-sdk@${VERSION}" version >/dev/null 2>&1; then
+            echo "teak-sdk@${VERSION} is already published."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The consumer test installs the exact tarball that is published into a
+      # project outside the monorepo and type-checks and runs it there.
+      - name: Build, pack and test the tarball outside the monorepo
+        run: |
+          bun run --cwd packages/sdk build
+          npm pack ./packages/sdk/dist --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          TEAK_SDK_RELEASE_ARTIFACT="$RUNNER_TEMP/teak-sdk-${VERSION}.tgz" \
+            bun --no-env-file test scripts/repo/sdk-package.test.ts
+
+      - name: Publish to npm
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          flags=()
+          [[ "$DRY_RUN" == "true" ]] && flags+=(--dry-run)
+          npm publish "$RUNNER_TEMP/teak-sdk-${VERSION}.tgz" --provenance --access public "${flags[@]}"
+          echo "- npm: teak-sdk@${VERSION}" >> "$GITHUB_STEP_SUMMARY"
+
+  cli:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Bun, Node and dependencies
+        uses: ./.github/actions/setup-bun
+        with:
+          node: "true"
+          install: "true"
+
+      - name: Install npm with trusted publishing
+        run: npm install --global npm@12.2.3 --ignore-scripts
+
+      - name: Check whether npm has the version
+        id: check
+        run: |
+          if npm view "teak-cli@${VERSION}" version >/dev/null 2>&1; then
+            echo "teak-cli@${VERSION} is already published."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and run the CLI
+        run: |
+          bun run build:cli
+          [[ "$(node apps/cli/dist/index.js --version)" == "$VERSION" ]]
+
+      - name: Publish to npm
+        if: steps.check.outputs.publish == 'true'
+        working-directory: apps/cli
+        run: |
+          flags=()
+          [[ "$DRY_RUN" == "true" ]] && flags+=(--dry-run)
+          npm publish --provenance --access public "${flags[@]}"
+          echo "- npm: teak-cli@${VERSION}" >> "$GITHUB_STEP_SUMMARY"
+
+  mcp-registry:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      SERVER_NAME: com.teakvault/mcp
+      # Pinned and checked with cosign, as the registry's GitHub Actions guide asks.
+      MCP_PUBLISHER_VERSION: v1.8.7
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The registry refuses a version it already has, so a rerun after a
+      # successful publish passes here instead of failing.
+      - name: Check whether the registry has the version
+        id: check
+        run: |
+          encoded="${SERVER_NAME//\//%2F}"
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            "https://registry.modelcontextprotocol.io/v0/servers/${encoded}/versions/${VERSION}")"
+          case "$status" in
+            200)
+              echo "$SERVER_NAME $VERSION is already in the registry."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "The registry answered $status for $SERVER_NAME $VERSION." >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Publish to the MCP Registry
+        if: steps.check.outputs.publish == 'true' && env.DRY_RUN != 'true'
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
+        run: |
+          if [ -z "$MCP_PRIVATE_KEY" ]; then
+            echo "Missing MCP_PRIVATE_KEY. See \"MCP Registry and Claude directory\" in .agents/runbooks/releases.md." >&2
+            exit 1
+          fi
+          # The secret is the key's 32-byte seed as hex; a stored newline is dropped.
+          private_key="$(printf '%s' "$MCP_PRIVATE_KEY" | tr -d '[:space:]')"
+          ./mcp-publisher login dns --domain teakvault.com --private-key "$private_key"
+          ./mcp-publisher publish
+
+      - name: Confirm the version is listed
+        if: env.DRY_RUN != 'true'
+        run: |
+          encoded="${SERVER_NAME//\//%2F}"
+          for _ in {1..10}; do
+            if curl --silent --fail --output /dev/null \
+              "https://registry.modelcontextprotocol.io/v0/servers/${encoded}/versions/${VERSION}"; then
+              echo "- MCP Registry: $SERVER_NAME $VERSION" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "$SERVER_NAME $VERSION isn't listed in the registry." >&2
+          exit 1
