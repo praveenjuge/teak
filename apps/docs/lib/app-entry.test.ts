@@ -46,6 +46,28 @@ describe("teakvault.com app entry", () => {
     expect(page.links).toEqual([{ href: `${WEB_APP_URL}/` }]);
   });
 
+  test("keeps a signed-in visitor marked after client-side navigation", () => {
+    const page = runScript("teak_session_hint=1");
+    page.documentStub.documentElement.dataset = {};
+    page.links.splice(0, page.links.length, {
+      href: `${WEB_APP_URL}/sign-up`,
+    });
+    page.fire("astro:after-swap", null);
+    expect(page.documentStub.documentElement.dataset).toEqual({
+      signedIn: "",
+    });
+    expect(page.links).toEqual([{ href: `${WEB_APP_URL}/` }]);
+  });
+
+  test("runs once when the navigation runs its script again", () => {
+    const page = runScript("teak_session_hint=1");
+    new Function("document", appEntryScript())(page.documentStub);
+    page.documentStub.documentElement.dataset = {};
+    page.fire("astro:after-swap", null);
+    page.fire("pointerover", page.appEntry);
+    expect(page.preconnects).toEqual([new URL(WEB_APP_URL).origin]);
+  });
+
   test("sends a signed-in visitor to the page a link names", () => {
     const page = runScript("teak_session_hint=1");
     page.links.push({

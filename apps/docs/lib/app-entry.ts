@@ -23,6 +23,8 @@ export const SIGN_IN_ORIGINS = [
  *   `[data-signed-out-only]` or `[data-signed-in-only]`.
  * - Points sign-up and sign-in links (`a[data-app-entry]`) at the app itself,
  *   or at the page a link names in `data-signed-in-href`.
+ * - Does both again after Blume's client-side navigation (Astro's
+ *   ClientRouter), which replaces <html>'s attributes with the next page's.
  * - Opens connections to the sign-in hosts when a pointer or focus reaches
  *   one of those links, so the click doesn't wait on DNS and TLS.
  */
@@ -31,17 +33,30 @@ export function appEntryScript(
   origins = SIGN_IN_ORIGINS
 ) {
   return `(() => {
-  const signedIn = document.cookie
-    .split(";")
-    .some((pair) => pair.trim() === ${JSON.stringify(`${SESSION_HINT_COOKIE}=1`)});
+  if (document.teakAppEntry) {
+    return;
+  }
+  document.teakAppEntry = true;
+  const isSignedIn = () =>
+    document.cookie
+      .split(";")
+      .some((pair) => pair.trim() === ${JSON.stringify(`${SESSION_HINT_COOKIE}=1`)});
+  const pointLinks = () => {
+    for (const link of document.querySelectorAll("a[data-app-entry]")) {
+      link.href = link.dataset?.signedInHref || ${JSON.stringify(signedInUrl)};
+    }
+  };
+  const signedIn = isSignedIn();
   if (signedIn) {
     document.documentElement.dataset.signedIn = "";
-    document.addEventListener("DOMContentLoaded", () => {
-      for (const link of document.querySelectorAll("a[data-app-entry]")) {
-        link.href = link.dataset?.signedInHref || ${JSON.stringify(signedInUrl)};
-      }
-    });
+    document.addEventListener("DOMContentLoaded", pointLinks);
   }
+  document.addEventListener("astro:after-swap", () => {
+    if (isSignedIn()) {
+      document.documentElement.dataset.signedIn = "";
+      pointLinks();
+    }
+  });
   const origins = signedIn ? [${JSON.stringify(signedInUrl)}] : ${JSON.stringify(origins)};
   let warmed = false;
   const warm = (event) => {

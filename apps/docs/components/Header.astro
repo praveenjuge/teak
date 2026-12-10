@@ -94,13 +94,15 @@ const navLinks = [
 </header>
 
 <script>
-  const toggle = document.querySelector<HTMLButtonElement>("[data-menu-toggle]");
-  const menu = document.querySelector<HTMLDivElement>("[data-mobile-menu]");
-  const nav = document.querySelector<HTMLElement>("[data-header-nav]");
-  const menuIcon = document.querySelector<SVGElement>("[data-menu-icon]");
-  const closeIcon = document.querySelector<SVGElement>("[data-close-icon]");
-
-  toggle?.addEventListener("click", () => {
+  // Read at click time: Blume's client-side navigation swaps in a new header.
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element && event.target.closest("[data-menu-toggle]"))) {
+      return;
+    }
+    const menu = document.querySelector<HTMLDivElement>("[data-mobile-menu]");
+    const nav = document.querySelector<HTMLElement>("[data-header-nav]");
+    const menuIcon = document.querySelector<SVGElement>("[data-menu-icon]");
+    const closeIcon = document.querySelector<SVGElement>("[data-close-icon]");
     const isOpen = !menu?.classList.contains("hidden");
     if (isOpen) {
       menu?.classList.add("hidden");
