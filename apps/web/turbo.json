@@ -13,13 +13,7 @@
       ],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.local"],
       "passThroughEnv": ["POSTHOG_CLI_API_KEY", "POSTHOG_CLI_PROJECT_ID"],
-      "outputs": ["dist/**"]
-    },
-    // worker-configuration.d.ts, git-ignored: `wrangler types` writes it from
-    // wrangler.jsonc.
-    "generate": {
-      "inputs": ["wrangler.jsonc"],
-      "outputs": ["worker-configuration.d.ts"]
+      "outputs": [".cloudflare/output/**"]
     },
     "typecheck": {},
     "dev": {

@@ -95,13 +95,18 @@ export default defineConfig(({ mode }) => {
       sourcemap: uploadSourceMaps ? "hidden" : false,
     },
     environments: {
-      // The Worker's maps go to Cloudflare with the deploy (wrangler.jsonc,
-      // `upload_source_maps`), so Workers Issues shows source lines.
+      // `cf deploy` uploads the Worker's maps to Cloudflare, so Workers
+      // Issues shows source lines.
       ssr: { build: { sourcemap: true } },
     },
     plugins: [
       installFilesPlugin(),
-      cloudflare({ viteEnvironment: { name: "ssr" } }),
+      // Env types come from cloudflare.config.ts itself
+      // (src/types/cloudflare-workers.d.ts), so no generated file.
+      cloudflare({
+        viteEnvironment: { name: "ssr" },
+        types: { generate: false },
+      }),
       tailwindcss(),
       tanstackStart({
         importProtection: { behavior: "error" },

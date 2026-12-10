@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "@types/bun": "catalog:",
-    "cf": "1.0.0-rc.2",
     "typescript": "catalog:",
     "wrangler": "catalog:"
   },

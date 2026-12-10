@@ -12,7 +12,7 @@ Read [Architecture](/docs/architecture) first for how the pieces fit and the rul
 
 ## Web app (`apps/web`)
 
-TanStack Start on Vite, with React 19, the React Compiler and Tailwind v4, running as the `teak-app` Cloudflare Worker (`vite.config.ts`, `wrangler.jsonc`; `bun run dev` runs it in workerd). Sign-in is WorkOS AuthKit (`@workos/authkit-tanstack-react-start`, `src/server/workos.ts`). Nothing under `src` is shared with another workspace.
+TanStack Start on Vite, with React 19, the React Compiler and Tailwind v4, running as the `teak-app` Cloudflare Worker (`vite.config.ts`, `cloudflare.config.ts`; `bun run dev` runs it in workerd, and Workers Builds deploys it with the `cf` CLI). Sign-in is WorkOS AuthKit (`@workos/authkit-tanstack-react-start`, `src/server/workos.ts`). Nothing under `src` is shared with another workspace.
 
 | Folder | What goes there |
 | --- | --- |

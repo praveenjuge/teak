@@ -17,7 +17,6 @@
     "types/**/*.ts",
     "pages/**/*.astro",
     "layouts/**/*.astro",
-    "components/**/*.astro",
-    "cloudflare.config.ts"
+    "components/**/*.astro"
   ]
 }

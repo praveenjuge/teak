@@ -54,12 +54,13 @@ URL (`.agents/runbooks/vault-backups.md`).
 
 ### Web app
 
-`teak-app` (`apps/web/wrangler.jsonc`), built by Workers Builds from
+`teak-app` (`apps/web/cloudflare.config.ts`), built by Workers Builds from
 `main` with `VITE_PUBLIC_*`, `TEAK_ANALYTICS_ENABLED=true` and the
-`POSTHOG_CLI_*` pair. Runtime secrets (`bunx wrangler secret put <NAME>` in
-`apps/web`; `secrets.required` lists them): `WORKOS_CLIENT_ID`,
-`WORKOS_COOKIE_PASSWORD`, `VITE_PUBLIC_WORKOS_REDIRECT_URI`. `wrangler deploy` deletes dashboard
-variables, so keep runtime values as secrets. The idle Vercel `teak` project waits for the owner's OK to delete.
+`POSTHOG_CLI_*` pair, and deployed with `cf deploy --prebuilt`. Runtime
+secrets (`bunx cf workers secrets update <NAME> --worker teak-app`;
+`bindings.secret()` in the config lists them): `WORKOS_CLIENT_ID`,
+`WORKOS_COOKIE_PASSWORD`, `VITE_PUBLIC_WORKOS_REDIRECT_URI`. A deploy replaces
+dashboard variables, so keep runtime values as secrets. The idle Vercel `teak` project waits for the owner's OK to delete.
 
 ### Convex
 

@@ -1,10 +1,16 @@
-// The bindings come from wrangler.jsonc through the generated
-// worker-configuration.d.ts (`bun run generate`). It is generated without
-// the runtime types, which would clash with the DOM types this
-// client-and-server app relies on, so the few runtime APIs the server entry
-// uses are declared here.
+// The bindings are inferred from cloudflare.config.ts. Runtime types are left
+// out: they would clash with the DOM types this client-and-server app relies
+// on, so the few runtime APIs the server entry uses are declared here.
+type TeakWebConfig = import("cf/config").UnwrapConfig<
+  typeof import("../../cloudflare.config").default
+>;
+
+type TeakWebEnv = import("cf/config").InferEnv<
+  import("cf/config").UnwrapConfig<TeakWebConfig["worker"]>
+>;
+
 declare module "cloudflare:workers" {
-  export const env: Cloudflare.Env;
+  export const env: TeakWebEnv;
   export function waitUntil(promise: Promise<unknown>): void;
 }
 

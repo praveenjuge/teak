@@ -93,24 +93,16 @@ Set all four client IDs even if you use one: if any is missing, none of these cl
     New people see a "sign-ups are paused" screen and get no Teak account; existing accounts sign in as usual. Delete the secret to reopen sign-ups.
   </Step>
   <Step title="Build and deploy the web app">
-    The web app is the Cloudflare Worker `teak-app` (`apps/web/wrangler.jsonc`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/callback`), exported or in `apps/web/.env.production.local`, which wins over `.env.local`:
+    The web app is the Cloudflare Worker `teak-app` (`apps/web/cloudflare.config.ts`). Build it with production [web values](#web-appswebenvlocal) (`VITE_PUBLIC_WORKOS_REDIRECT_URI` set to `https://app.yourdomain.com/callback`), exported or in `apps/web/.env.self-host.local`, which wins over `.env.local`.
 
-    From `apps/web`, first give the Worker its runtime values as secrets. `secrets.required` in `apps/web/wrangler.jsonc` lists them, and a deploy fails while one is missing (deploys keep secrets but delete dashboard variables):
-
-    ```bash
-    bunx wrangler secret put WORKOS_CLIENT_ID --env self-host
-    bunx wrangler secret put WORKOS_COOKIE_PASSWORD --env self-host
-    bunx wrangler secret put VITE_PUBLIC_WORKOS_REDIRECT_URI --env self-host
-    ```
-
-    Then build and deploy it:
+    Its runtime values are secrets, which `cloudflare.config.ts` declares; a deploy fails while one is missing. Put `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` in `apps/web/.env.secrets` (git-ignored) for the first deploy; later deploys keep them. Then, from `apps/web`, build and deploy:
 
     ```bash
-    CLOUDFLARE_ENV=self-host bun run --cwd apps/web build
-    bun run --cwd apps/web deploy
+    bunx vite build --mode self-host
+    bunx cf deploy --prebuilt --secrets-file .env.secrets
     ```
 
-    `CLOUDFLARE_ENV=self-host` binds the Worker to your Core Worker, `teak-core-worker`, which serves its page loads' API reads.
+    The `self-host` mode binds the Worker to your Core Worker, `teak-core-worker`, which serves its page loads' API reads. Later deploys are the same two commands without `--secrets-file`.
 
     Attach your domain in the Cloudflare dashboard: the `teak-app` Worker's **Settings → Domains & Routes → Add → Custom Domain**, with `app.yourdomain.com` (its zone must be on Cloudflare).
   </Step>
@@ -206,7 +198,7 @@ VITE_PUBLIC_WORKOS_REDIRECT_URI=http://localhost:3000/callback
 VITE_PUBLIC_FILES_BASE=https://files.yourdomain.com # Same as FILES_BASE, for the Content-Security-Policy
 ```
 
-A page's server render reads the API over the `CORE_WORKER` service binding to your Core Worker, `teak-core-worker`, which the `self-host` environment in `apps/web/wrangler.jsonc` names; the build picks it from `CLOUDFLARE_ENV=self-host`. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
+A page's server render reads the API over the `CORE_WORKER` service binding to your Core Worker, `teak-core-worker`, which `apps/web/cloudflare.config.ts` names in the `self-host` mode; the build picks it from `--mode self-host`. Builds inline `VITE_PUBLIC_*`, so changing one means rebuilding; the Worker reads `WORKOS_CLIENT_ID`, `WORKOS_COOKIE_PASSWORD` and `VITE_PUBLIC_WORKOS_REDIRECT_URI` from its secrets ([Production basics](#production-basics)).
 
 ### Browser Extension (`apps/extension`)
 

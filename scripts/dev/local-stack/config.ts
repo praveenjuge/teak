@@ -54,16 +54,16 @@ export const stackUrls = (
 });
 
 // The web app's settings. The stack passes them as process environment,
-// which vite.config.ts and (with CLOUDFLARE_INCLUDE_PROCESS_ENV) the Worker
-// prefer over apps/web/.env.local, so the stack never rewrites that file.
-// AuthKit reads WORKOS_API_* to reach a WorkOS API other than api.workos.com.
+// which vite.config.ts and the Cloudflare plugin (the Worker's secrets, and
+// WORKOS_API_* in development mode: apps/web/cloudflare.config.ts) prefer
+// over apps/web/.env.local, so the stack never rewrites that file. AuthKit
+// reads WORKOS_API_* to reach a WorkOS API other than api.workos.com.
 export const emulatorWebEnv = (ports: StackPorts, publicOrigin?: string) => {
   const urls = stackUrls(ports, publicOrigin);
   const common = {
     VITE_PUBLIC_WORKOS_REDIRECT_URI: `${urls.appOrigin}/callback`,
     WORKOS_CLIENT_ID: EMULATOR_CLIENT_ID,
     WORKOS_COOKIE_PASSWORD: EMULATOR_COOKIE_PASSWORD,
-    CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
   };
   if (publicOrigin) {
     return {

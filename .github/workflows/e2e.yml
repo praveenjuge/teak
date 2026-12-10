@@ -88,16 +88,14 @@ jobs:
           install: "true"
       # The web app's E2E build depends only on these sources, the lockfile
       # and the stack's settings; a hit skips the build in the stack. The
-      # build is dist and the Cloudflare plugin's redirect to its Worker
-      # config in .wrangler/deploy, which vite preview reads.
+      # build is the Cloudflare plugin's Build Output, which vite preview
+      # serves.
       - name: Restore the E2E web build
         id: web-build
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            apps/web/dist
-            apps/web/.wrangler/deploy
-          key: e2e-web-v2-${{ hashFiles('apps/web/**', '!apps/web/dist/**', '!apps/web/.wrangler/**', '!apps/web/node_modules/**', 'packages/shared/**', 'packages/i18n/**', 'bun.lock', 'scripts/dev/local-stack/**') }}
+          path: apps/web/.cloudflare/output
+          key: e2e-web-v3-${{ hashFiles('apps/web/**', '!apps/web/.cloudflare/**', '!apps/web/node_modules/**', 'packages/shared/**', 'packages/i18n/**', 'bun.lock', 'scripts/dev/local-stack/**') }}
       - uses: ./.github/actions/e2e-suite
         with:
           args: --config e2e.config.ts --retries 1
@@ -105,12 +103,10 @@ jobs:
           artifact: e2e-pr-shard-${{ matrix.shard }}
       # One shard saves a build it made; the stamp says the build finished.
       - name: Save the E2E web build
-        if: ${{ !cancelled() && matrix.shard == 1 && steps.web-build.outputs.cache-hit != 'true' && hashFiles('apps/web/dist/.e2e-build.json') != '' }}
+        if: ${{ !cancelled() && matrix.shard == 1 && steps.web-build.outputs.cache-hit != 'true' && hashFiles('apps/web/.cloudflare/output/.e2e-build.json') != '' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            apps/web/dist
-            apps/web/.wrangler/deploy
+          path: apps/web/.cloudflare/output
           key: ${{ steps.web-build.outputs.cache-primary-key }}
 
   # Three short suites share one runner and one install, and still finish

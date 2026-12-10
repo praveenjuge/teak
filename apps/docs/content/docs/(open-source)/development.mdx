@@ -203,7 +203,7 @@ What runs in a Claude Code on the web session (and similar Linux VMs). Last veri
 
 Values are never committed, printed, or pasted into docs.
 
-- **Workers.** Each Wrangler config lists its secrets under `secrets.required` (`apps/core-worker/wrangler.jsonc`, `apps/web/wrangler.jsonc`): a deploy fails while one is missing, and `wrangler types` writes them into the Worker's `Env`, so code can't read a secret the config doesn't declare. Vars and bindings live in the same configs.
+- **Workers.** Each Worker's config declares its secrets: `secrets.required` in `apps/core-worker/wrangler.jsonc` (Wrangler), `bindings.secret()` in `apps/web/cloudflare.config.ts` (the `cf` CLI). A deploy fails while one is missing, and the Worker's `Env` type comes from the config (`wrangler types`, or inferred from `cloudflare.config.ts`), so code can't read a secret the config doesn't declare. Vars and bindings live in the same configs.
 - **GitHub Actions and app builds.** `scripts/env/build-values.ts` lists each GitHub secret the workflows read and each value the web app and extension inline at build time (`VITE_PUBLIC_*`, `WXT_*`), with what it is for. `scripts/env/build-values.test.ts` fails when the repository starts or stops using one that isn't listed.
 
 ### Where values come from

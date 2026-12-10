@@ -29,11 +29,10 @@ apps/core-worker/development/.wrangler/
 apps/core-worker/self-host/.wrangler/
 apps/core-worker/self-host/wrangler.deploy.jsonc
 apps/core-worker/worker-configuration.d.ts
-apps/web/worker-configuration.d.ts
+apps/web/.cloudflare/
 apps/extension/public/_locales/
 apps/extension/theme.css
 apps/web/.dev.vars
-apps/web/.wrangler/
 apps/web/.output/
 apps/web/dist/
 

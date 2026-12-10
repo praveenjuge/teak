@@ -10,7 +10,11 @@ import { resolveCommitSha } from "./build-env";
 
 const run = promisify(execFile);
 const appRoot = path.resolve(import.meta.dirname, "..");
-const distDir = path.join(appRoot, "dist");
+// The Cloudflare plugin's Build Output: the browser files are its assets.
+const clientDir = path.join(
+  appRoot,
+  ".cloudflare/output/v1/workers/default/assets"
+);
 
 const removeSourceMaps = async (directory: string): Promise<number> => {
   const entries = await readdir(directory, {
@@ -29,7 +33,7 @@ const removeSourceMaps = async (directory: string): Promise<number> => {
 /**
  * After `vite build`: tags each browser chunk with a PostHog chunk ID,
  * uploads the browser source maps under this release, then deletes them so
- * source is never served. The Worker's own maps stay: Wrangler uploads them
+ * source is never served. The Worker's own maps stay: `cf deploy` uploads them
  * to Cloudflare for Workers Issues, and they are never served. It runs only
  * for builds that report
  * to PostHog with CLI credentials (vite.config.ts writes hidden maps then).
@@ -59,7 +63,6 @@ const main = async () => {
     "--release-version",
     sha ? `${packageJson.version}+${sha.slice(0, 12)}` : packageJson.version,
   ];
-  const clientDir = path.join(distDir, "client");
   try {
     const cli = createRequire(import.meta.url).resolve(
       "@posthog/cli/run-posthog-cli.js"

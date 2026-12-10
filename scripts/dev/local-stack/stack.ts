@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import {
   createWriteStream,
-  existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -120,27 +119,22 @@ const servicesNote = (
 };
 
 const LOCAL_WEB_WORKER_ENV = {
-  CLOUDFLARE_ENV: "local",
   // Miniflare's name for the registry Wrangler calls WRANGLER_REGISTRY_PATH.
   CLOUDFLARE_DEV_REGISTRY_PATH: WRANGLER_REGISTRY,
 };
 
-const E2E_BUILD_STAMP = join(WEB_DIR, "dist/.e2e-build.json");
+/** The Cloudflare plugin's Build Output, which `vite preview` serves. */
+const WEB_BUILD_OUTPUT = join(WEB_DIR, ".cloudflare/output");
 
-/**
- * The Cloudflare plugin's redirect to the built Worker's config, which
- * `vite preview` reads. The build writes it outside `dist`.
- */
-const E2E_PREVIEW_CONFIG = join(WEB_DIR, ".wrangler/deploy/config.json");
+/** What an E2E web build was made with, inside its Build Output. */
+const E2E_BUILD_STAMP = join(WEB_BUILD_OUTPUT, ".e2e-build.json");
 
 export const isReusableE2eBuild = (
   vars: Record<string, string>,
   env: NodeJS.ProcessEnv,
-  build: { stamp: string | null; hasPreviewConfig: boolean }
+  stamp: string | null
 ): boolean =>
-  env.TEAK_E2E_WEB_PREBUILT === "1" &&
-  build.hasPreviewConfig &&
-  build.stamp === JSON.stringify(vars);
+  env.TEAK_E2E_WEB_PREBUILT === "1" && stamp === JSON.stringify(vars);
 
 const readE2eBuildStamp = (): string | null => {
   try {
@@ -154,41 +148,29 @@ export const buildWebForE2e = async (
   ports: WorktreePorts,
   env: NodeJS.ProcessEnv
 ) => {
-  const webVars = emulatorWebEnv(ports);
-  // Not CLOUDFLARE_INCLUDE_PROCESS_ENV: with it the Cloudflare plugin writes
-  // the whole environment into dist/server/.dev.vars.
-  const { CLOUDFLARE_INCLUDE_PROCESS_ENV: _, ...buildVars } = webVars;
-  if (
-    isReusableE2eBuild(buildVars, env, {
-      stamp: readE2eBuildStamp(),
-      hasPreviewConfig: existsSync(E2E_PREVIEW_CONFIG),
-    })
-  ) {
+  const buildVars = emulatorWebEnv(ports);
+  if (isReusableE2eBuild(buildVars, env, readE2eBuildStamp())) {
     return;
   }
   rmSync(E2E_BUILD_STAMP, { force: true });
-  const build = await runCommand(["bunx", "vite", "build"], {
-    cwd: WEB_DIR,
-    env: {
-      ...env,
-      ...buildVars,
-      ...LOCAL_WEB_WORKER_ENV,
-      NODE_ENV: "development",
-    },
-    timeoutMs: 300_000,
-  });
+  const build = await runCommand(
+    ["bunx", "vite", "build", "--mode", "development"],
+    {
+      cwd: WEB_DIR,
+      env: {
+        ...env,
+        ...buildVars,
+        ...LOCAL_WEB_WORKER_ENV,
+        NODE_ENV: "development",
+      },
+      timeoutMs: 300_000,
+    }
+  );
   if (build.exitCode !== 0) {
     throw new Error(
       `The web app's build failed:\n${build.stderr || build.stdout}`
     );
   }
-  const serverVars = Object.entries(buildVars).map(
-    ([name, value]) => `${name}=${JSON.stringify(value)}`
-  );
-  writeFileSync(
-    join(WEB_DIR, "dist/server/.dev.vars"),
-    `${serverVars.join("\n")}\n`
-  );
   writeFileSync(E2E_BUILD_STAMP, JSON.stringify(buildVars));
 };
 
