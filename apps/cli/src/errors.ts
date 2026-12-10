@@ -27,6 +27,8 @@ export interface ErrorContext {
   /** The ids the command was given, when its first argument takes ids. */
   ids?: string[];
   now?: number;
+  /** A command's own next step for a usage error, such as search's quoting. */
+  usageNext?: string;
 }
 
 export interface ErrorReport {
@@ -145,9 +147,12 @@ export const nextStepFor = (
     return error.next;
   }
   if (isUsage(error)) {
+    if (context.usageNext) {
+      return context.usageNext;
+    }
     return context.command
       ? `See the options with: ${helpCommand(context.command)}`
-      : "Add --help to the command to see its options.";
+      : "See the commands and options with: teak --help";
   }
   if (!(error instanceof TeakApiError)) {
     return;

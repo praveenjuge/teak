@@ -39,6 +39,7 @@ import {
   commandPath,
   completionScript,
   completions,
+  findCommand,
   SHELLS,
 } from "./help";
 import {
@@ -384,8 +385,8 @@ const listTags = async (options: GlobalOptions) => {
 // pass it.
 const searchQuotingHint = (message: string) =>
   /unknown option '-[^-'][^']+'/.test(message)
-    ? `${message}To leave something out of a search, quote it: teak search "design -tag:old", or put -- before it: teak search -- -tag:old\n`
-    : message;
+    ? 'To leave something out of a search, quote it: teak search "design -tag:old", or put -- before it: teak search -- -tag:old'
+    : undefined;
 
 // Before Commander runs any action it can't know --json was meant for a
 // command it failed to parse, so this reads the arguments themselves.
@@ -394,13 +395,14 @@ const wantsJson = (argv = process.argv) => {
   return (end === -1 ? argv : argv.slice(0, end)).includes("--json");
 };
 
-// Commander's own usage errors: its message, with a hint for some commands.
-// With --json, run() writes the error as one JSON line instead.
-const usageOutput = (hint: (message: string) => string = (m) => m) => ({
-  outputError: (message: string, writeErr: (text: string) => void) => {
-    if (!wantsJson()) {
-      writeErr(hint(message));
-    }
+// Commander's own usage errors print nothing here: run() writes them like
+// every other error, with the failing command's --help (or the hint) next.
+let usageNext: string | undefined;
+const usageOutput = (
+  hint: (message: string) => string | undefined = () => undefined
+) => ({
+  outputError: (message: string) => {
+    usageNext = hint(message);
   },
 });
 
@@ -1366,11 +1368,51 @@ addExamples(
 
 collectInputProblems(program, inputProblems);
 
+// The command a line names when Commander stopped before running it: each
+// word that names a subcommand, skipping options and the values they take on
+// that command or above it; after -- every word is an operand.
+const parsedCommandContext = (argv: string[]) => {
+  let command = program;
+  let optionsEnded = false;
+  let takesValue = false;
+  for (const word of argv.slice(2)) {
+    if (takesValue) {
+      takesValue = false;
+      continue;
+    }
+    if (!optionsEnded && word === "--") {
+      optionsEnded = true;
+      continue;
+    }
+    if (!optionsEnded && word.startsWith("-")) {
+      let owner: Command | null = command;
+      let option: Option | undefined;
+      while (owner && !option) {
+        option = owner.options.find((candidate) =>
+          [candidate.long, candidate.short].includes(word)
+        );
+        owner = owner.parent;
+      }
+      takesValue = Boolean(option?.required || option?.optional);
+      continue;
+    }
+    const { command: child, consumed } = findCommand(command, [word]);
+    if (consumed === 0) {
+      break;
+    }
+    command = child;
+  }
+  return {
+    ...(command === program ? {} : { command: commandPath(command) }),
+    ...(usageNext ? { usageNext } : {}),
+  };
+};
+
 // For errors: the command that ran and, when its first argument takes ids,
 // what it was given.
-const errorContext = () => {
+const errorContext = (argv: string[] = []) => {
   if (!activeCommand) {
-    return {};
+    return parsedCommandContext(argv);
   }
   const first = activeCommand.registeredArguments[0]?.name();
   const value = activeCommand.processedArgs[0];
@@ -1413,6 +1455,7 @@ export const run = async (argv = process.argv) => {
   }
   const json = wantsJson(argv);
   inputProblems.length = 0;
+  usageNext = undefined;
   try {
     if (answerHelp(program, argv, SHORTCUTS)) {
       return;
@@ -1432,10 +1475,9 @@ export const run = async (argv = process.argv) => {
       if (error.exitCode === 0) {
         process.exit(0);
       }
-      // Commander already printed what was wrong, unless --json asked for
-      // one JSON line instead.
-      if (json) {
-        writeError(error, { ...program.opts(), json }, errorContext());
+      // A group run without a subcommand already printed its help.
+      if (json || error.code !== "commander.help") {
+        writeError(error, { ...program.opts(), json }, errorContext(argv));
       }
       process.exit(EXIT.usage);
     }
@@ -1443,7 +1485,7 @@ export const run = async (argv = process.argv) => {
       ...program.opts(),
       json: program.opts().json === true || json,
     };
-    writeError(error, options, errorContext());
+    writeError(error, options, errorContext(argv));
     process.exit(exitCodeFor(error));
   }
 };
