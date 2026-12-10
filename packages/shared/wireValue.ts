@@ -1,10 +1,11 @@
-// The values the app API and the workflow RPC carry, and their JSON form.
+// The values the app API carries, and their JSON form.
 //
 // Plain JSON, plus three tagged forms for what JSON can't hold: a 64-bit
 // integer (`{ "$integer": base64 }`), bytes (`{ "$bytes": base64 }`) and a
 // float JSON has no number for, NaN, ±Infinity or -0 (`{ "$float": base64 }`),
 // each little-endian. Object keys are written sorted, and a key can't start
-// with `$`. The native apps read and write the same form, so it doesn't change.
+// with `$`. Native builds older than 1.1.0 read and write the same form, so it
+// doesn't change.
 
 /** Sorts keys by UTF-16 code unit, as `Array.prototype.sort` does by default. */
 const byCodeUnit = (a: string, b: string): number => {

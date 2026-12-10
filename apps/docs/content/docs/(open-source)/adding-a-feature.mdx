@@ -34,7 +34,7 @@ Shared enum values, limits and error codes live in `publicApiContract.ts` too (a
 - Account deletion removes every new table, per-card row and R2 key: account deletion (`src/backend/writes/account/deletion.ts`) empties the vault tables it lists and the user's D1 rows, so add a new table there, and card hard delete (`deleteCardForever` in `src/backend/writes/cards/deleteCard.ts`) and `cardStorageObjectKeys` remove a card's rows and objects.
 - Card processing runs in the Core Worker (`apps/core-worker/src/workflows/cardProcessing/run.ts`). Add new steps after the existing ones and never rename one ([Rules every change keeps](/docs/architecture#rules-every-change-keeps)). Every write a step makes passes the run's `guard: { cardId, rev }`, and every vault call is a typed method of `CardProcessingVault` (`apps/core-worker/src/workflows/cardProcessing/vault/rpc.ts`), the `RpcTarget` the vault hands the run (`apps/core-worker/src/workflows/backend.ts`). A step reads the card and marks its stage in one call (`loadAndMark`), and writes that go together are one method, one transaction; `run.test.ts` keeps a budget of calls per card type.
 - Analytics events go in `packages/shared/analytics.ts`, with low-cardinality properties and never card content, URLs, file names, prompts or outputs.
-- Values that are the same in every deployment are typed code with an optional environment override, not new configuration (see `scripts/release/build-metadata.ts`).
+- Values that are the same in every deployment are typed code with an optional environment override, not new configuration.
 
 ## Indexes and reads
 
