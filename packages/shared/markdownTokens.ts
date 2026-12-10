@@ -151,14 +151,20 @@ export const footnoteDefinitions = (
   return definitions;
 };
 
-/** Inline tokens' text, without images, raw HTML or footnote marks. */
-export const plainText = (tokens: Token[] | undefined): string =>
+/**
+ * Inline tokens' text, without raw HTML or footnote marks. Images drop out
+ * unless `imageAlt` keeps their alt text, as card previews do.
+ */
+export const plainText = (
+  tokens: Token[] | undefined,
+  imageAlt = false
+): string =>
   (tokens ?? [])
     .map((token) => {
       switch (token.type) {
         case "text":
           return token.tokens
-            ? plainText(token.tokens)
+            ? plainText(token.tokens, imageAlt)
             : decodeEntities(token.text);
         case "codespan":
         case "escape":
@@ -166,11 +172,12 @@ export const plainText = (tokens: Token[] | undefined): string =>
         case "br":
           return "\n";
         case "image":
+          return imageAlt ? decodeEntities(token.text) : "";
         case "html":
         case "footnoteRef":
           return "";
         default:
-          return plainText((token as Tokens.Generic).tokens);
+          return plainText((token as Tokens.Generic).tokens, imageAlt);
       }
     })
     .join("");
