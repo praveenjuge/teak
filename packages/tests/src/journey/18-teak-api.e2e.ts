@@ -18,21 +18,10 @@ const get = (path: string, init: RequestInit = {}) =>
   // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
   fetch(`${env.apiUrl}${path}`, init);
 
-const appCall = (name: string, body: unknown = {}, bearer?: string) =>
-  get(`/app/${name}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-
-const FORGED_BEARERS = {
-  "a made-up bearer": () => "aaa.bbb.ccc",
-  "a real token with its signature changed": () =>
-    `${sessionToken.slice(0, -5)}AAAAA`,
-};
+// A JWT-shaped bearer AuthKit didn't sign is checked as a Connect token,
+// which the local stack doesn't configure, so the forgery here is a real
+// session token with its signature changed.
+const forgedSession = () => `${sessionToken.slice(0, -5)}AAAAA`;
 
 test("healthz reports teak-api and each dependency healthy", async () => {
   const health = await get("/v1/healthz");
@@ -68,80 +57,57 @@ test("healthz reports teak-api and each dependency healthy", async () => {
   });
 });
 
-test("/app/session answers only a genuine session token", async () => {
-  const session = await get("/app/session", {
-    headers: { Authorization: `Bearer ${sessionToken}` },
-  });
+test("/v1 answers only a genuine session token", async () => {
+  const session = await apiFetch("/v1/me", sessionToken);
   expect(session.status).toBe(200);
   expect(session.headers.get("cache-control")).toBe("private, no-store");
-  expect(await session.json()).toEqual({
-    workosUserId: expect.stringMatching(/^user_/),
-    sessionId: expect.any(String),
-    emailVerified: true,
+  expect(await session.json()).toMatchObject({
+    data: { id: expect.any(String), email: expect.any(String) },
   });
 
-  const unauthenticated = { code: "UNAUTHENTICATED" };
-  const missing = await get("/app/session");
+  const missing = await get("/v1/me");
   expect(missing.status).toBe(401);
-  expect(await missing.json()).toMatchObject(unauthenticated);
-  for (const [label, bearer] of Object.entries(FORGED_BEARERS)) {
-    const forged = await get("/app/session", {
-      headers: { Authorization: `Bearer ${bearer()}` },
-    });
-    expect(forged.status, label).toBe(401);
-    expect(await forged.json(), label).toMatchObject(unauthenticated);
-  }
+  expect(await missing.json()).toMatchObject({ code: "UNAUTHORIZED" });
+  const forged = await get("/v1/me", {
+    headers: { Authorization: `Bearer ${forgedSession()}` },
+  });
+  expect(forged.status).toBe(401);
+  expect(await forged.json()).toMatchObject({ code: "UNAUTHORIZED" });
 });
 
-test("app functions keep their own signed-out answers", async () => {
-  const authMode = await appCall("auth/getAuthMode");
-  expect(authMode.status).toBe(200);
-  expect(await authMode.json()).toMatchObject({ primary: "workos" });
+test("signed out, /v1 answers its public routes and refuses the rest", async () => {
+  const authConfig = await get("/v1/auth/config");
+  expect(authConfig.status).toBe(200);
 
-  for (const bearer of [undefined, FORGED_BEARERS["a made-up bearer"]()]) {
-    const label = bearer ? "made-up bearer" : "no bearer";
-    const user = await appCall("auth/getCurrentUser", {}, bearer);
-    expect(user.status, label).toBe(200);
-    expect(await user.json(), label).toBeNull();
-
-    const write = await appCall("cards/createCard", { content: "x" }, bearer);
+  for (const bearer of [undefined, "not-a-credential", forgedSession()]) {
+    const label = bearer ? `bearer ${bearer.slice(0, 16)}` : "no bearer";
+    const write = await get("/v1/cards", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+      },
+      body: JSON.stringify({ content: "x" }),
+    });
     expect(write.status, label).toBe(401);
-    expect(await write.json(), label).toMatchObject({
-      code: "UNAUTHENTICATED",
-      data: { code: "UNAUTHENTICATED" },
-    });
   }
 });
 
-test("app API refuses bad arguments and unlisted functions", async () => {
-  const missingArg = await appCall("cards/getCard", {}, sessionToken);
-  expect(missingArg.status).toBe(400);
-  const missing = await missingArg.json();
-  expect(missing.code).toBe("INVALID_INPUT");
-  expect(missing.error).toContain("id");
+test("/v1 refuses bad input, unknown routes and the wrong method", async () => {
+  const extraField = await apiFetch("/v1/api-keys", sessionToken, {
+    method: "POST",
+    body: JSON.stringify({ name: "x", unexpected: true }),
+  });
+  expect(extraField.status).toBe(400);
+  expect(await extraField.json()).toMatchObject({ code: "INVALID_INPUT" });
 
-  const extraArg = await appCall(
-    "cards/trashCount",
-    { unexpected: true },
-    sessionToken
-  );
-  expect(extraArg.status).toBe(400);
-  expect(await extraArg.json()).toMatchObject({ code: "INVALID_INPUT" });
-
-  const unlisted = await appCall("admin/deleteEverything", {}, sessionToken);
-  expect(unlisted.status).toBe(404);
-  expect(await unlisted.json()).toMatchObject({ code: "NOT_FOUND" });
-
-  const wrongMethod = await get("/app/cards/trashCount", {
+  const wrongMethod = await get("/v1/trash/count", {
+    method: "POST",
     headers: { Authorization: `Bearer ${sessionToken}` },
   });
   expect(wrongMethod.status).toBe(404);
-  expect(await wrongMethod.json()).toEqual({
-    code: "NOT_FOUND",
-    error: "No such route",
-  });
 
-  const preflight = await get("/app/cards/trashCount", {
+  const preflight = await get("/v1/cards", {
     method: "OPTIONS",
     headers: {
       Origin: env.appUrl,
@@ -152,37 +118,32 @@ test("app API refuses bad arguments and unlisted functions", async () => {
   expect(preflight.headers.get("access-control-allow-origin")).toBe("*");
 });
 
-test("a card written through the app API is readable through /v1 and trashed by updateCardField", async () => {
-  const marker = `appapi-${Date.now().toString(36)}`;
+test("a card the session writes is readable with a key and counted in Trash once deleted", async () => {
+  const marker = `session-${Date.now().toString(36)}`;
   const trashCount = async () => {
-    const response = await appCall("cards/trashCount", {}, sessionToken);
+    const response = await apiFetch("/v1/trash/count", sessionToken);
     expect(response.status).toBe(200);
     return ((await response.json()) as { count: number }).count;
   };
   const inTrashBefore = await trashCount();
-  const created = await appCall(
-    "cards/createCard",
-    { content: `${marker} app api note` },
-    sessionToken
-  );
+  const created = await apiFetch("/v1/cards", sessionToken, {
+    method: "POST",
+    body: JSON.stringify({ content: `${marker} session note` }),
+  });
   expect(created.status).toBe(200);
-  const cardId = (await created.json()) as string;
-  expect(cardId).toEqual(expect.any(String));
+  const { cardId } = (await created.json()) as { cardId: string };
 
-  const viaV1 = await apiFetch(`/v1/cards/${cardId}`, apiKey);
-  expect(viaV1.status).toBe(200);
-  expect(await viaV1.json()).toMatchObject({
+  const viaKey = await apiFetch(`/v1/cards/${cardId}`, apiKey);
+  expect(viaKey.status).toBe(200);
+  expect(await viaKey.json()).toMatchObject({
     id: cardId,
-    content: `${marker} app api note`,
+    content: `${marker} session note`,
   });
 
-  const trashed = await appCall(
-    "cards/updateCardField",
-    { cardId, field: "delete" },
-    sessionToken
-  );
-  expect(trashed.status).toBe(200);
-  expect(await trashed.json()).toBeNull();
+  const trashed = await apiFetch(`/v1/cards/${cardId}`, sessionToken, {
+    method: "DELETE",
+  });
+  expect(trashed.ok).toBe(true);
 
   expect(await trashCount()).toBe(inTrashBefore + 1);
   // /v1 reads only cards outside Trash.

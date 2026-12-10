@@ -1,7 +1,6 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { api } from "@teak/shared/appApi";
 import { seedDevPack } from "../../lib/local-backend.ts";
 import type { StackState, StackUrls } from "../../lib/stack-state.ts";
 import { waitForTeakAccount } from "../../lib/teak-account.ts";
@@ -118,7 +117,7 @@ export const seedLocalDevAccount = async (
     );
   }
   const session = (await response.json()) as { access_token: string };
-  const { client } = await waitForTeakAccount({
+  const { call } = await waitForTeakAccount({
     accessToken: session.access_token,
     apiOrigin: urls.apiOrigin,
   });
@@ -134,11 +133,7 @@ export const seedLocalDevAccount = async (
       `seeding skipped (${error instanceof Error ? error.message : String(error)})`
   );
   // Compile the reads the app makes first, so the first page load is quick.
-  await client
-    .query(api.cards.searchCardsPaginated, {
-      paginationOpts: { cursor: null, numItems: 30 },
-    })
-    .catch(() => undefined);
+  await call("GET", "/v1/cards?limit=30").catch(() => undefined);
   return {
     account: { email: identity.email, password: identity.password },
     notes: [

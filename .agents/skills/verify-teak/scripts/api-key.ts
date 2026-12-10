@@ -3,7 +3,7 @@
  * Mints or revokes an API key for the running dev stack's seeded account, so
  * the API, CLI and MCP recipes run without a browser. It signs in to the
  * stack's WorkOS emulator with the account in .agents/.state/stack.json and
- * calls the mutations Settings → Security → API keys does on the backend. The key goes to the ignored
+ * calls the `/v1/api-keys` operations Settings → Security → API keys uses. The key goes to the ignored
  * .agents/.state/verify/api-key.json (owner-only); stdout shows only its
  * masked prefix. Creating keys through Settings is itself a feature to
  * verify: use the browser recipe for that, and this helper for everything
@@ -13,7 +13,7 @@
  *   bun .agents/skills/verify-teak/scripts/api-key.ts mint
  *   bun .agents/skills/verify-teak/scripts/api-key.ts check    # 200 or 401
  *   bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # also clears a key revoked in Settings
- *   bun .agents/skills/verify-teak/scripts/api-key.ts session  # an AuthKit access token, for the app API
+ *   bun .agents/skills/verify-teak/scripts/api-key.ts session  # an AuthKit access token, for session-only /v1 calls
  * Then: export TEAK_API_KEY="$(jq -r .key .agents/.state/verify/api-key.json)"
  * The session token (15 minutes) goes to .agents/.state/verify/session.json.
  */
@@ -26,7 +26,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { api } from "../../../../packages/shared/appApi.ts";
 import {
   EMULATOR_API_KEY,
   EMULATOR_CLIENT_ID,
@@ -91,14 +90,14 @@ const signIn = async () => {
     );
   }
   const accessToken = await emulatorToken(state);
-  const { client } = await waitForTeakAccount({
+  const { call } = await waitForTeakAccount({
     accessToken,
     apiOrigin: state.urls.apiOrigin,
   });
-  return { accessToken, client, apiUrl: state.urls.apiOrigin };
+  return { accessToken, call, apiUrl: state.urls.apiOrigin };
 };
 
-/** The app API signs in with the session itself, as the apps do. */
+/** Session-only `/v1` operations sign in with the session itself, as the apps do. */
 const session = async () => {
   const { accessToken, apiUrl } = await signIn();
   mkdirSync(dirname(SESSION_PATH), { recursive: true });
@@ -114,10 +113,12 @@ const mint = async () => {
   if (existsSync(KEY_PATH)) {
     return fail(`${KEY_PATH} already holds a key; revoke it first`);
   }
-  const { client, apiUrl } = await signIn();
-  const created = await client.mutation(api.apiKeys.createUserApiKey, {
-    name: "verify-teak",
-  });
+  const { call, apiUrl } = await signIn();
+  const created = await call<{ id: string; key: string; keyPrefix: string }>(
+    "POST",
+    "/v1/api-keys",
+    { name: "verify-teak" }
+  );
   mkdirSync(dirname(KEY_PATH), { recursive: true });
   writeFileSync(
     KEY_PATH,
@@ -181,8 +182,8 @@ const revoke = async () => {
     console.log("api-key: already revoked; removed the saved key");
     return;
   }
-  const { client } = await signIn();
-  await client.mutation(api.apiKeys.revokeUserApiKey, { keyId: saved.id });
+  const { call } = await signIn();
+  await call("DELETE", `/v1/api-keys/${encodeURIComponent(saved.id)}`);
   rmSync(KEY_PATH);
   console.log("api-key: revoked and removed the saved key");
 };

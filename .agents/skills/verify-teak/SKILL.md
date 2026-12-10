@@ -44,7 +44,7 @@ Read-only: the stack is alive, anonymous `/` redirects to sign-in, the backend a
 bun .agents/skills/verify-teak/scripts/api-key.ts mint     # then: export TEAK_API_KEY="$(jq -r .key .agents/.state/verify/api-key.json)"
 bun .agents/skills/verify-teak/scripts/api-key.ts check    # 200 while the key works, 401 once revoked
 bun .agents/skills/verify-teak/scripts/api-key.ts revoke   # in cleanup
-bun .agents/skills/verify-teak/scripts/api-key.ts session  # a 15-minute AuthKit session token, for the app API
+bun .agents/skills/verify-teak/scripts/api-key.ts session  # a 15-minute AuthKit session token, for session-only /v1 calls
 ```
 
 The backend serves `/v1/...` and `/mcp` at `urls.apiOrigin` (the Core Worker's `/api`); run the CLI from this checkout ([API, CLI and MCP](features/api-cli-mcp.md)). Never copy a key off the screen.

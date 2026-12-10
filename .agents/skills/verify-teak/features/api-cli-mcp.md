@@ -118,10 +118,10 @@ The web, Apple and Android apps call every backend function they use over plain 
 
 **Reach it:**
 
-- The web app calls it for everything, including server-side first renders (`apps/web/src/lib/pageQueries.ts`, over the web Worker's `CORE_WORKER` service binding) and the sign-up check; [apple](./native-apps.md#apple-app-iphone-ipad-mac) too. Android calls `/v1` instead ([android](./native-apps.md#android-app), `android-v1`).
+- Only Apple and Android store builds older than 1.1.0 call it. The web app and the 1.1.0 apps call `/v1` ([android](./native-apps.md#android-app), `android-v1`); it stays until the minimum app versions pass those builds.
 - Directly: `$SITE/app/<module>/<name>` (`urls.apiOrigin`). Through the edge: `https://teakvault.com/api/app/...`, locally `http://localhost:<coreWorker port>/api/app/...`.
 
-**Proved by** `bunx e2e run src/journey/18-teak-api.e2e.ts` from `packages/tests` (Write, Signed out, Errors).
+**Proved by** `bun test src/backend/app.test.ts src/backend/reads/reads.test.ts src/backend/writes/routes.test.ts` from `apps/core-worker` (Write, Signed out, Errors). No E2E spec calls the app API since Dec 10 2026.
 
 *Driving it with curl and scripts/api-key.ts.*
 

@@ -10,7 +10,7 @@ The Core Worker's backend (`apps/core-worker/src/backend`) serves every account,
 
 - `backend-healthz`: `/v1/healthz` checks D1, a probe vault (`__healthz__`) and Core.
 - `backend-public-healthz`: public `GET /healthz`, also through the edge.
-- `backend-session`: `/app/session` names an AuthKit token's user.
+- `backend-session`: `/v1/me` answers an AuthKit session token as its user; `/app/session` still names the token's user for older store builds.
 - `backend-local`: the checkout's Core Worker in workerd, at `urls.apiOrigin` (its `/api`).
 - `backend-web`: the web reads and writes cards (the grid, search, the dialog, pins, Trash, bulk actions and saving) through `/v1` with its session, file uploads (`POST /v1/uploads` then `POST /v1/cards` with `fileFacts`) included; it makes no app API call, so a stack log of a web session has no `/api/app/` line.
 - `backend-writes`: every app API mutation, action and `/v1` write.
