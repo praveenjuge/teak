@@ -1,6 +1,6 @@
 {
   "name": "@teak/core-worker",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "scripts": {
     "build:mcp-app": "bun --bun vite build --config mcp-app/vite.config.mts",

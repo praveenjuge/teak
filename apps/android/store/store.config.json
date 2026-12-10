@@ -1,7 +1,7 @@
 {
   "packageName": "com.praveenjuge.teak",
   "locale": "en-US",
-  "whatsNew": "Teak now saves and syncs through the same API as the Teak command line tool and AI assistants, so your library behaves the same everywhere. Search suggests a card type from its other names: type:pho offers Image, and type:v offers Audio as well as Video. File sizes and recording lengths read the way the web shows them, so an hour-long recording shows 1:02:05 instead of 62:05.",
+  "whatsNew": "Pin cards from their menu, and your pinned cards sit in a row above Home. Sort by title, site, recently updated or recently opened. Search finds words in your highlights and their notes. Articles show their reading time in Details. Suggested tags now sit in the Tags row, ready to keep with one tap.",
   "listing": {
     "title": "Teak: Save Inspirations",
     "shortDescription": "Save anything, organize nothing. A private moodboard for links, images & notes.",

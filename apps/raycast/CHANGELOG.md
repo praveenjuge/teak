@@ -1,6 +1,10 @@
 # Changelog
 
-## [Maintenance] - {PR_MERGE_DATE}
+## [Tags in one row] - {PR_MERGE_DATE}
+
+- A card's details show Teak's suggested tags in its Tags row instead of a separate AI Tags row
+
+## [Maintenance] - 2026-12-07
 
 - Maintenance update; commands work as before
 
