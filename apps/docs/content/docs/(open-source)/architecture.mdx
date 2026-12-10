@@ -69,7 +69,7 @@ Every write a run makes carries the card's processing revision. Editing a card b
 
 **Ledger sweep.** The Monday `sweepVectorLedger` sweep (`apps/core-worker/src/backend/background/vaultSweeps.ts`) only reports what's out of step (`vectors.ledger_*` logs). The backend has no bulk re-embed or embedding backfill: build one before bumping `CARD_EMBEDDING_VERSION`.
 
-**Hybrid search.** Every search blends keyword and meaning matches. Pure parts are in `packages/shared/search/` (`semantic.ts`, `searchText.ts`); the backend's planner, caches and reads in `apps/core-worker/src/backend/reads/search/`, and the ranking request in `src/backend/search/actions.ts`. Card writes reach search only through `src/backend/cards/onCardChanged.ts`.
+**Hybrid search.** Every search blends keyword and meaning matches. Pure parts are in `packages/shared/search/` (`semantic.ts`, `searchText.ts`); the backend's planner, caches and reads in `apps/core-worker/src/backend/search/`, and the ranking request in `src/backend/search/actions.ts`. Card writes reach search only through `src/backend/cards/onCardChanged.ts`.
 
 - Only free words of 2+ characters make a vector call (`semanticQueryText`, at most 500 characters).
 - Rankings (up to 100 cards) are cached 10 minutes under a hash of the version and text (`semanticSearchResults`), so search text is never stored.

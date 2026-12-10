@@ -224,7 +224,7 @@ A standalone web build reads its `VITE_PUBLIC_*` values, such as `VITE_PUBLIC_AP
 
 ## Public API and MCP
 
-The REST API (`/v1`), MCP (`/mcp`), discovery routes and OpenAPI spec are backend routes in the Core Worker (`apps/core-worker/src/backend/reads`, `src/backend/writes` and `src/backend/mcp`). Call them at the API URL from `bun run dev --status` (such as `http://localhost:4102/api/v1`) with an API key from Settings. `bun run dev docs` proxies `/api`, `/mcp` and the OAuth metadata to it, so local docs use production's paths: `http://localhost:3001/api/v1` and `http://localhost:3001/mcp`.
+The REST API (`/v1`), MCP (`/mcp`), discovery routes and OpenAPI spec are backend routes in the Core Worker (`apps/core-worker/src/backend`: each domain's folder, with routing in `src/backend/reads` and `src/backend/writes`, and `src/backend/mcp`). Call them at the API URL from `bun run dev --status` (such as `http://localhost:4102/api/v1`) with an API key from Settings. `bun run dev docs` proxies `/api`, `/mcp` and the OAuth metadata to it, so local docs use production's paths: `http://localhost:3001/api/v1` and `http://localhost:3001/mcp`.
 
 ## Pull requests
 

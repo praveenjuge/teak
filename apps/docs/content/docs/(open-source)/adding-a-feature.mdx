@@ -16,7 +16,7 @@ Read this before adding a field, table, index, API operation or background step.
 A public API feature ships on MCP, the SDK and the CLI in the same pull request, in this order:
 
 1. The operation in `PUBLIC_API_OPERATIONS` (`packages/shared/publicApiContract.ts`): its `operationId`, method, path and whether it reads a JSON body. Routes and OpenAPI paths come from it.
-2. Its handler in the backend: a read in `V1_READS` (`apps/core-worker/src/backend/reads/v1/reads.ts`), a write in `apps/core-worker/src/backend/writes/v1` (`servesV1Write` in `serve.ts`). An operation with neither answers `501`.
+2. Its handler in the backend: a read in `V1_READS` (`apps/core-worker/src/backend/reads/v1/reads.ts`), a write in `servesV1Write` (`apps/core-worker/src/backend/writes/v1/serve.ts`), each in its domain's folder (`v1Reads.ts`, `v1Writes.ts`; cards in `cards/v1/`). An operation with neither answers `501`.
 3. What it takes and answers, as Zod. A JSON body the backend parses with a schema goes in `PUBLIC_API_BODIES` (`packages/shared/publicApiBodies.ts`); everything else (summary, query parameters, answer, errors) goes in the operation's entry in `packages/shared/publicApiOpenApi/`, keyed by `operationId`, with answer schemas in `packages/shared/publicApiSchemas/`. The OpenAPI document, its types and the docs tables are written from these; path parameters come from the path. TypeScript fails until every operation has an entry, and building the document fails when a body is missing or declared twice.
 4. The tool in `packages/shared/mcp/catalog.ts`: its Zod arguments, the operation it calls and its summary.
 5. The method in `packages/sdk/src/index.ts`, which calls the operation by `operationId`.
@@ -65,7 +65,7 @@ A feature people can use updates its docs page and, once it ships, its month's [
 
 | When you change | Update |
 | --- | --- |
-| The public API (`packages/shared/publicApiContract.ts`, `packages/shared/publicApiOpenApi/*.ts`, `apps/core-worker/src/backend/reads/v1`, `apps/core-worker/src/backend/writes/v1`) | `content/docs/(developers)/api.mdx` |
+| The public API (`packages/shared/publicApiContract.ts`, `packages/shared/publicApiOpenApi/*.ts`, `apps/core-worker/src/backend/reads/v1`, `apps/core-worker/src/backend/writes/v1`, each domain's `v1Reads.ts` and `v1Writes.ts`, `apps/core-worker/src/backend/cards/v1`) | `content/docs/(developers)/api.mdx` |
 | MCP (`packages/shared/mcp`, `apps/core-worker/src/backend/mcp`) | `content/docs/(developers)/mcp.mdx` |
 | The SDK (`packages/sdk/src`) | `content/docs/(developers)/sdk.mdx` |
 | The Apple app | `content/docs/(apps)/apple.mdx` |
