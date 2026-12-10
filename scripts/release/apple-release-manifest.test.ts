@@ -21,8 +21,6 @@ const context = {
   artifactName: "Teak-1.0.61.ipa",
   artifactSha: "b".repeat(64),
   ascVersion: "3.6.1",
-  stageExit: "0",
-  publishExit: "0",
   workflow: "https://github.com/praveenjuge/teak/actions/runs/100",
   generatedAt: "2026-08-09T00:00:00Z",
 };
@@ -38,8 +36,6 @@ describe("Apple release manifest", () => {
         sourceSha: "c".repeat(40),
         artifactName: "",
         artifactSha: "",
-        stageExit: "not_run",
-        publishExit: "not_run",
         workflow: "https://github.com/praveenjuge/teak/actions/runs/101",
         generatedAt: "2026-08-09T01:00:00Z",
       },
@@ -47,7 +43,6 @@ describe("Apple release manifest", () => {
     expect(replay.sourceSha).toBe(prior.sourceSha);
     expect(replay.sourceWorkflow).toBe(prior.sourceWorkflow);
     expect(replay.artifact).toEqual(prior.artifact);
-    expect(replay.highLevelEvaluation).toEqual(prior.highLevelEvaluation);
     expect(replay.generatedAt).toBe(prior.generatedAt);
     expect(replay.verifiedAt).toBe("2026-08-09T01:00:00Z");
     expect(replay.state).toBe("IN_REVIEW");

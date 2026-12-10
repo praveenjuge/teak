@@ -47,9 +47,9 @@ export function isStorefrontLive(
 }
 
 /**
- * The Mac ships once iOS is live: the platforms share one app info, and while
- * iOS is in review `asc validate` stops on "app infos match". A Mac version
- * that already exists was started by a run, which reports its own failures.
+ * The Mac ships once iOS is live: the platforms share one app info (age
+ * rating, review details). A Mac version that already exists was started by a
+ * run, which reports its own failures.
  */
 export function isMacReleaseDue(iosState: unknown, macState: unknown) {
   return (

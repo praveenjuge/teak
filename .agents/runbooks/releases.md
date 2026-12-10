@@ -1,6 +1,6 @@
 # Releases
 
-Last reviewed: 2026-12-08
+Last reviewed: 2026-12-10
 
 One runbook for every product. Each release starts with the shared preparation; merging it to `main` lets `Version Tag` run every product's workflow. Workflows that stop on a missing secret or setup step point to the matching section here. The `teak-release` skill gives the order and lessons for releasing everything at once.
 
@@ -39,24 +39,21 @@ App Group: `group.com.praveenjuge.teak`
 
 1. Do the shared preparation above (it moves `MARKETING_VERSION` and the Safari extension manifest too) and merge to `main`.
 2. `Version Tag` creates `v<version>` and dispatches `platforms=ios`; the Mac follows once iOS is live.
-3. Per platform (`IOS`, `MAC_OS`), the build leg on the `xcode-27` runner (`apps/apple/scripts/select-xcode.sh`):
-   - checks tag, lockstep versions, Xcode, asc and credentials; an older version in review or rejected is cleared and promoted to the new one. Dry runs stop here.
-   - reuses a `VALID` build the manifest proves, or allocates a build number above every iOS and macOS build (never below 90), cross-checked with `asc builds next-build-number`.
-   - signs with the repository key's distribution certificates and App Store profiles for all four bundles (each must carry the App Group), archives scheme `Teak`, verifies bundle IDs, versions, production app API URL, PostHog token (app only), entitlements, profiles and signatures, and uploads dSYMs with `posthog-cli dsym upload`.
-4. The submit leg checks the package digest, runs `asc builds upload --wait` (exactly one `VALID` build), creates the version (`AFTER_APPROVAL`), applies `apps/apple/store/store.config.json` and the screenshot sets with `apps/apple/scripts/apply-store-metadata.sh` (`apps/apple/store/screenshots/README.md`), fills the age-rating fields, validates, runs review doctor and submits. Submit legs run one at a time.
+3. The build leg (`xcode-27` runner, `apps/apple/scripts/select-xcode.sh`) checks tag, versions, Xcode, asc and credentials, clears an older version stuck in review or rejected, and stops there on a dry run. Otherwise it reuses a manifest-proven `VALID` build or allocates a number above every iOS and macOS build (never below 90), signs all four bundles with App Store profiles carrying the App Group, archives scheme `Teak`, verifies the package, and uploads dSYMs to PostHog.
+4. The submit leg (one platform at a time) prepares the version: creates it (`AFTER_APPROVAL`, metadata copied from the last version), carries review details forward, applies `apps/apple/store/store.config.json` and the screenshots with `apps/apple/scripts/apply-store-metadata.sh`, and fills the age-rating fields. Then `asc publish appstore --submit --confirm` uploads the package, waits for `VALID`, attaches it and submits (a reused build goes through `asc review submit`).
 5. A proof pass waits for `WAITING_FOR_REVIEW` and writes `teak-apple-<ios|macos>-<version>-app-store.json` to the GitHub Release.
 
 Release notes: `version.whatsNew` in `apps/apple/store/store.config.json` or the `release_notes` input. A platform's first version has no What's New.
 
 ### Releasing the Mac
 
-Platforms share one app info, and while one has a version in review `asc validate` stops with "app infos match". So iOS ships first; `Apple Release Status` (started by App Store Connect's webhook on each version state change, and hourly) starts the Mac release from `main` once that version is Ready for Distribution on iOS, once per version. A failed Mac run isn't retried; rerun it:
+The platforms share one app info (age rating, review details), so iOS ships first; `Apple Release Status` (started by App Store Connect's webhook on each version state change, and hourly) starts the Mac release from `main` once that version is Ready for Distribution on iOS, once per version. A failed Mac run isn't retried; rerun it:
 
 ```bash
 gh workflow run apple-release.yml --ref main -f version=<version> -f platforms=macos -f dry_run=false
 ```
 
-If the Mac can't wait for iOS review, once its build is attached: `asc review submissions-create --app 6756574989 --platform MAC_OS`, `asc review items-add` with the version ID, then `asc review submissions-submit`.
+If the Mac can't wait for iOS review, once its build is uploaded: `asc review submit --app 6756574989 --version <version> --platform MAC_OS --latest --confirm`.
 
 ### App Store Connect webhook
 
@@ -83,7 +80,6 @@ gh workflow run apple-release.yml --ref main -f "version=$version" -f platforms=
 
 - Reruns reuse a build only when its manifest proves ID, number and digest; a version already in review or live stays read-only.
 - Keep the concurrency group name `mobile-app-store-ios-<repository>`; it stops build-number allocation overlapping.
-- `asc release stage --dry-run` and `asc publish appstore --dry-run` exits are only recorded; the explicit asc sequence is canonical.
 
 ### Apple one-time setup
 

@@ -783,83 +783,6 @@ jobs:
           echo "path=$package_path" >> "$GITHUB_OUTPUT"
           echo "sha256=$actual_sha" >> "$GITHUB_OUTPUT"
 
-      - name: Upload the signed package with asc or reuse the exact valid Apple build
-        id: apple_build
-        if: steps.build.outputs.mutate == 'true'
-        env:
-          BUILD_NUMBER: ${{ steps.build.outputs.build_number }}
-          EXISTING_BUILD_ID: ${{ steps.build.outputs.build_id }}
-          PACKAGE_PATH: ${{ steps.handoff.outputs.path }}
-          REUSE: ${{ steps.build.outputs.reuse }}
-        run: |
-          build_id="$EXISTING_BUILD_ID"
-          builds_path="$RUNNER_TEMP/apple-$SLUG-builds.json"
-          if [ "$REUSE" != "true" ]; then
-            asc builds upload \
-              --app "$ASC_APP_ID" \
-              "--$ARTIFACT_EXT" "$PACKAGE_PATH" \
-              --version "$VERSION" \
-              --build-number "$BUILD_NUMBER" \
-              --checksum \
-              --wait \
-              --output json > "$RUNNER_TEMP/apple-$SLUG-upload.json"
-          fi
-          asc builds list \
-            --app "$ASC_APP_ID" \
-            --platform "$PLATFORM" \
-            --version "$VERSION" \
-            --build-number "$BUILD_NUMBER" \
-            --processing-state VALID \
-            --exclude-expired \
-            --output json > "$builds_path"
-          resolved_build_id="$(jq -r '.data[0].id // empty' "$builds_path")"
-          if [ -z "$resolved_build_id" ] || [ "$(jq '.data | length' "$builds_path")" -ne 1 ]; then
-            echo "Expected exactly one VALID $LABEL build for $VERSION/$BUILD_NUMBER." >&2
-            exit 1
-          fi
-          if [ -n "$build_id" ] && [ "$resolved_build_id" != "$build_id" ]; then
-            echo "The exact reusable App Store build changed unexpectedly." >&2
-            exit 1
-          fi
-          echo "id=$resolved_build_id" >> "$GITHUB_OUTPUT"
-          echo "- App Store build: $resolved_build_id ($LABEL $VERSION/$BUILD_NUMBER, VALID)" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Evaluate asc high-level release commands without mutation
-        id: asc_parity
-        if: steps.build.outputs.mutate == 'true'
-        env:
-          BUILD_ID: ${{ steps.apple_build.outputs.id }}
-          BUILD_NUMBER: ${{ steps.build.outputs.build_number }}
-          PACKAGE_PATH: ${{ steps.handoff.outputs.path }}
-          REUSE: ${{ steps.build.outputs.reuse }}
-          SOURCE_VERSION: ${{ steps.build.outputs.source_version }}
-        run: |
-          stage_args=(release stage --app "$ASC_APP_ID" --version "$VERSION" --build-id "$BUILD_ID" --platform "$PLATFORM" --strict-validate --dry-run --output json)
-          if [ -n "$SOURCE_VERSION" ]; then
-            stage_args+=(--copy-metadata-from "$SOURCE_VERSION" --exclude-fields whatsNew)
-          fi
-          stage_exit=0
-          asc "${stage_args[@]}" > "$RUNNER_TEMP/apple-$SLUG-release-stage-dry-run.json" || stage_exit=$?
-          publish_exit="not_evaluated_on_reuse"
-          if [ "$REUSE" != "true" ]; then
-            publish_exit=0
-            asc publish appstore \
-              --app "$ASC_APP_ID" \
-              "--$ARTIFACT_EXT" "$PACKAGE_PATH" \
-              --version "$VERSION" \
-              --build-number "$BUILD_NUMBER" \
-              --platform "$PLATFORM" \
-              --submit \
-              --dry-run \
-              --output json > "$RUNNER_TEMP/apple-$SLUG-publish-dry-run.json" || publish_exit=$?
-          fi
-          echo "stage_exit=$stage_exit" >> "$GITHUB_OUTPUT"
-          echo "publish_exit=$publish_exit" >> "$GITHUB_OUTPUT"
-          {
-            echo "- asc release stage dry-run exit: $stage_exit"
-            echo "- asc publish appstore dry-run exit: $publish_exit"
-          } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Find or create the App Store version and preserve review details
         id: apple_version
         if: steps.build.outputs.mutate == 'true'
@@ -963,119 +886,66 @@ jobs:
             exit 1
           fi
 
-      - name: Attach exact build, validate, run doctor, and submit
+      - name: Upload, attach and submit with asc
         id: submit
         if: steps.build.outputs.mutate == 'true'
         env:
-          BUILD_ID: ${{ steps.apple_build.outputs.id }}
-          CURRENT_STATE: ${{ steps.build.outputs.target_state }}
+          BUILD_NUMBER: ${{ steps.build.outputs.build_number }}
+          EXISTING_BUILD_ID: ${{ steps.build.outputs.build_id }}
+          PACKAGE_PATH: ${{ steps.handoff.outputs.path }}
+          REUSE: ${{ steps.build.outputs.reuse }}
           VERSION_ID: ${{ steps.apple_version.outputs.id }}
         run: |
-          attach_exit=0
-          asc versions attach-build --version-id "$VERSION_ID" --build-id "$BUILD_ID" --output json > "$RUNNER_TEMP/apple-$SLUG-attach.json" || attach_exit=$?
-          if [ "$attach_exit" -ne 0 ]; then
-            asc versions view --version-id "$VERSION_ID" --include-build --output json > "$RUNNER_TEMP/apple-$SLUG-attached-version.json"
-            if [ "$CURRENT_STATE" != "READY_FOR_REVIEW" ] || ! jq -e --arg version "$VERSION_ID" --arg build "$BUILD_ID" '.id == $version and .state == "READY_FOR_REVIEW" and .buildId == $build' "$RUNNER_TEMP/apple-$SLUG-attached-version.json" > /dev/null; then
-              echo "Could not attach the exact $LABEL build to the target version." >&2
-              exit "$attach_exit"
-            fi
-            echo "- Exact $LABEL build was already attached to the existing READY_FOR_REVIEW draft." >> "$GITHUB_STEP_SUMMARY"
+          # asc publish uploads, waits for VALID, finds the version prepared
+          # above, attaches the build and submits it, reusing a matching draft
+          # submission. A manifest-proven build is already uploaded, so it only
+          # needs review submit.
+          result="$RUNNER_TEMP/apple-$SLUG-submit.json"
+          if [ "$REUSE" = "true" ]; then
+            asc review submit \
+              --app "$ASC_APP_ID" \
+              --version-id "$VERSION_ID" \
+              --build-id "$EXISTING_BUILD_ID" \
+              --platform "$PLATFORM" \
+              --confirm \
+              --output json > "$result"
+          else
+            asc publish appstore \
+              --app "$ASC_APP_ID" \
+              "--$ARTIFACT_EXT" "$PACKAGE_PATH" \
+              --version "$VERSION" \
+              --build-number "$BUILD_NUMBER" \
+              --platform "$PLATFORM" \
+              --wait \
+              --timeout 60m \
+              --submit \
+              --confirm \
+              --output json > "$result"
           fi
-          validate_exit=0
-          asc validate --app "$ASC_APP_ID" --version-id "$VERSION_ID" --platform "$PLATFORM" --strict --output json > "$RUNNER_TEMP/apple-$SLUG-validate.json" || validate_exit=$?
-          if [ "$validate_exit" -ne 0 ]; then
-            if [ "$CURRENT_STATE" != "READY_FOR_REVIEW" ] || ! jq -e '
-              .summary.errors == 1
-              and .summary.blocking == 1
-              and ([.remediation.steps[]? | select(.blocking == true) | .checkId] == ["version.state.editable"])
-            ' "$RUNNER_TEMP/apple-$SLUG-validate.json" > /dev/null; then
-              echo "asc validate found unexpected $LABEL submission blockers." >&2
-              exit "$validate_exit"
-            fi
-            echo "asc validate confirmed the only blocker is the expected existing READY_FOR_REVIEW draft." >> "$GITHUB_STEP_SUMMARY"
-          fi
-          doctor_exit=0
-          asc review doctor --app "$ASC_APP_ID" --version-id "$VERSION_ID" --platform "$PLATFORM" --output json > "$RUNNER_TEMP/apple-$SLUG-doctor.json" || doctor_exit=$?
-          if [ "$doctor_exit" -ne 0 ]; then
-            if [ "$CURRENT_STATE" != "READY_FOR_REVIEW" ] || ! jq -e '
-              .summary.errors == 1
-              and .summary.blocking == 1
-              and ([.blockingChecks[]?.id] == ["version.state.editable"])
-            ' "$RUNNER_TEMP/apple-$SLUG-doctor.json" > /dev/null; then
-              echo "asc review doctor found unexpected $LABEL submission blockers." >&2
-              exit "$doctor_exit"
-            fi
-            echo "asc review doctor confirmed the only blocker is the expected existing READY_FOR_REVIEW draft." >> "$GITHUB_STEP_SUMMARY"
-          fi
-          ready_submissions="$RUNNER_TEMP/apple-$SLUG-ready-submissions.json"
-          asc review submissions-list \
-            --app "$ASC_APP_ID" \
-            --platform "$PLATFORM" \
-            --state READY_FOR_REVIEW \
-            --paginate \
-            --output json > "$ready_submissions"
-          matching_submission=""
-          empty_submission=""
-          while IFS= read -r candidate_id; do
-            candidate_items="$RUNNER_TEMP/apple-$SLUG-review-items-$candidate_id.json"
-            asc review items-list \
-              --submission "$candidate_id" \
-              --fields appStoreVersion \
-              --include appStoreVersion \
-              --paginate \
-              --output json > "$candidate_items"
-            item_count="$(jq '.data | length' "$candidate_items")"
-            target_count="$(jq --arg target "$VERSION_ID" '[.data[]? | select(.relationships.appStoreVersion.data.id == $target)] | length' "$candidate_items")"
-            if [ "$target_count" -eq 1 ] && [ "$item_count" -eq 1 ]; then
-              if [ -n "$matching_submission" ] && [ "$matching_submission" != "$candidate_id" ]; then
-                echo "Multiple READY_FOR_REVIEW submissions contain $LABEL version $VERSION_ID." >&2
-                exit 1
-              fi
-              matching_submission="$candidate_id"
-            elif [ "$item_count" -eq 0 ] && [ -z "$empty_submission" ]; then
-              empty_submission="$candidate_id"
-            fi
-          done < <(jq -r '.data[]?.id' "$ready_submissions")
-          submission_id="$matching_submission"
-          if [ -z "$submission_id" ]; then
-            submission_id="$empty_submission"
-            if [ -z "$submission_id" ]; then
-              asc review submissions-create --app "$ASC_APP_ID" --platform "$PLATFORM" --output json > "$RUNNER_TEMP/apple-$SLUG-submission-create.json"
-              submission_id="$(jq -r '.data.id // .id // empty' "$RUNNER_TEMP/apple-$SLUG-submission-create.json")"
-            fi
-            if [ -z "$submission_id" ]; then
-              echo "Could not resolve a $LABEL review submission." >&2
-              exit 1
-            fi
-            asc review items-add \
-              --submission "$submission_id" \
-              --item-type appStoreVersions \
-              --item-id "$VERSION_ID" > "$RUNNER_TEMP/apple-$SLUG-review-item-add.json"
-          fi
-          asc review items-list \
-            --submission "$submission_id" \
-            --fields appStoreVersion \
-            --include appStoreVersion \
-            --paginate \
-            --output json > "$RUNNER_TEMP/apple-$SLUG-review-items-final.json"
-          if ! jq -e --arg target "$VERSION_ID" '.data | length == 1 and .[0].relationships.appStoreVersion.data.id == $target' "$RUNNER_TEMP/apple-$SLUG-review-items-final.json" > /dev/null; then
-            echo "Refusing to submit a $LABEL review draft that is empty or contains unrelated items." >&2
+          build_id="$(jq -r '.buildId // empty' "$result")"
+          submission_id="$(jq -r '.submissionId // empty' "$result")"
+          if [ -z "$build_id" ] || [ -z "$submission_id" ] || [ "$(jq -r '.versionId' "$result")" != "$VERSION_ID" ]; then
+            echo "asc didn't submit $LABEL version $VERSION_ID." >&2
+            cat "$result" >&2
             exit 1
           fi
-          asc review submissions-submit --id "$submission_id" --confirm --output json > "$RUNNER_TEMP/apple-$SLUG-submit.json"
+          if [ "$REUSE" = "true" ] && [ "$build_id" != "$EXISTING_BUILD_ID" ]; then
+            echo "The exact reusable App Store build changed unexpectedly." >&2
+            exit 1
+          fi
+          echo "build_id=$build_id" >> "$GITHUB_OUTPUT"
           echo "submission_id=$submission_id" >> "$GITHUB_OUTPUT"
+          echo "- App Store build $build_id ($LABEL $VERSION/$BUILD_NUMBER) submitted in $submission_id" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Prove exact release and publish manifest
         env:
-          BUILD_ID: ${{ steps.apple_build.outputs.id }}
+          BUILD_ID: ${{ steps.submit.outputs.build_id }}
           BUILD_NUMBER: ${{ steps.build.outputs.build_number }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MANIFEST_NAME: teak-apple-${{ matrix.slug }}-${{ inputs.version }}-app-store.json
           MUTATE: ${{ steps.build.outputs.mutate }}
           PACKAGE_SHA: ${{ steps.handoff.outputs.sha256 }}
-          PUBLISH_EXIT: ${{ steps.asc_parity.outputs.publish_exit || 'not_run' }}
           REUSE: ${{ steps.build.outputs.reuse }}
-          STAGE_EXIT: ${{ steps.asc_parity.outputs.stage_exit || 'not_run' }}
           SUBMISSION_ID: ${{ steps.submit.outputs.submission_id }}
           TARGET_ID: ${{ steps.build.outputs.target_id }}
           VERSION_ID: ${{ steps.apple_version.outputs.id }}
@@ -1154,8 +1024,6 @@ jobs:
             --artifact-name "Teak-$VERSION-$SLUG.$ARTIFACT_EXT" \
             --artifact-sha "$artifact_sha" \
             --asc-version "$ASC_VERSION" \
-            --stage-exit "$STAGE_EXIT" \
-            --publish-exit "$PUBLISH_EXIT" \
             --workflow "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --generated-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             "${prior_args[@]}"

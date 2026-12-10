@@ -10,9 +10,7 @@ interface ReleaseContext {
   artifactSha?: string;
   ascVersion?: string;
   generatedAt?: string;
-  publishExit?: string;
   sourceSha?: string;
-  stageExit?: string;
   tag?: string;
   workflow?: string;
 }
@@ -27,10 +25,6 @@ export interface ReleaseManifest
   ascVersion: string;
   build: { id: string; number: string };
   generatedAt: string;
-  highLevelEvaluation: {
-    publishAppStoreDryRunExit: string;
-    releaseStageDryRunExit: string;
-  };
   sourceSha: string;
   sourceWorkflow: string;
   submission: { id: string; state: string };
@@ -87,14 +81,6 @@ export function createReleaseManifest({
     prior?.sourceWorkflow ??
     prior?.workflow ??
     required(context.workflow, "workflow URL");
-  const stageExit =
-    context.stageExit === "not_run"
-      ? (prior?.highLevelEvaluation?.releaseStageDryRunExit ?? "not_run")
-      : required(context.stageExit, "asc release stage result");
-  const publishExit =
-    context.publishExit === "not_run"
-      ? (prior?.highLevelEvaluation?.publishAppStoreDryRunExit ?? "not_run")
-      : required(context.publishExit, "asc publish appstore result");
 
   const {
     buildId,
@@ -112,10 +98,6 @@ export function createReleaseManifest({
     artifact,
     ascVersion:
       prior?.ascVersion ?? required(context.ascVersion, "asc version"),
-    highLevelEvaluation: {
-      releaseStageDryRunExit: stageExit,
-      publishAppStoreDryRunExit: publishExit,
-    },
     workflow: required(context.workflow, "workflow URL"),
     generatedAt: prior?.generatedAt ?? now,
     verifiedAt: now,
@@ -143,8 +125,6 @@ function main() {
       artifactName: values["artifact-name"],
       artifactSha: values["artifact-sha"],
       ascVersion: values["asc-version"],
-      stageExit: values["stage-exit"],
-      publishExit: values["publish-exit"],
       workflow: values.workflow,
       generatedAt: values["generated-at"],
     },
