@@ -30,6 +30,7 @@ apps/core-worker/self-host/.wrangler/
 apps/core-worker/self-host/wrangler.deploy.jsonc
 apps/core-worker/worker-configuration.d.ts
 apps/web/.cloudflare/
+apps/web/src/routeTree.gen.ts
 apps/extension/public/_locales/
 apps/extension/theme.css
 apps/web/.dev.vars

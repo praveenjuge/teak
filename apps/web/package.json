@@ -11,6 +11,7 @@
     "build": "vite build && bun run scripts/posthog-sourcemaps.ts",
     "deploy": "cf deploy --prebuilt",
     "dev": "vite dev",
+    "generate": "bun run scripts/generate-routes.ts",
     "preview": "vite preview",
     "test": "bun test --parallel --conditions development src --dots",
     "typecheck": "tsc --noEmit"
@@ -67,6 +68,7 @@
     "@resvg/resvg-wasm": "catalog:",
     "@rolldown/plugin-babel": "0.3.1",
     "@tailwindcss/vite": "catalog:",
+    "@tanstack/router-generator": "1.169.1",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",

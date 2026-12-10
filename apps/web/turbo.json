@@ -15,6 +15,12 @@
       "passThroughEnv": ["POSTHOG_CLI_API_KEY", "POSTHOG_CLI_PROJECT_ID"],
       "outputs": [".cloudflare/output/**"]
     },
+    // src/routeTree.gen.ts, git-ignored: scripts/generate-routes.ts writes it
+    // from src/routes, as the Start Vite plugin does on dev and build.
+    "generate": {
+      "inputs": ["src/routes/**", "scripts/generate-routes.ts"],
+      "outputs": ["src/routeTree.gen.ts"]
+    },
     "typecheck": {},
     "dev": {
       "passThroughEnv": ["PORT"]
