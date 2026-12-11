@@ -1,5 +1,6 @@
-import { useLayoutEffect } from "react";
+import { Effect } from "effect";
 import { pageTitle } from "@/lib/pageTitle";
+import { observeMutations, useScopedLayout } from "@/lib/scoped";
 
 /**
  * Names the tab after something only the page knows once it has loaded (a
@@ -13,9 +14,9 @@ import { pageTitle } from "@/lib/pageTitle";
  * in the same commit that leaves the page, before the next route's title.
  */
 export function useDocumentTitle(name: string | null | undefined) {
-  useLayoutEffect(() => {
+  useScopedLayout(() => {
     if (!name) {
-      return;
+      return Effect.void;
     }
     const title = pageTitle(name);
     const apply = () => {
@@ -23,13 +24,14 @@ export function useDocumentTitle(name: string | null | undefined) {
         document.title = title;
       }
     };
-    apply();
-    const observer = new MutationObserver(apply);
-    observer.observe(document.head, {
-      characterData: true,
-      childList: true,
-      subtree: true,
-    });
-    return () => observer.disconnect();
+    return Effect.sync(apply).pipe(
+      Effect.andThen(
+        observeMutations(document.head, apply, {
+          characterData: true,
+          childList: true,
+          subtree: true,
+        })
+      )
+    );
   }, [name]);
 }

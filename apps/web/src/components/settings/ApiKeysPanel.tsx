@@ -1,8 +1,10 @@
 import type { TeakTranslator } from "@teak/i18n";
 import { useTranslations } from "@teak/i18n/react";
 import { API_KEY_NAME_MAX_LENGTH } from "@teak/shared/apiKeyName";
-import { useEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useRef, useState } from "react";
 import { Copy, KeyRound, RotateCw, Trash } from "vadivam-react";
+import { useScoped } from "@/lib/scoped";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
@@ -235,21 +237,28 @@ export function ApiKeysPanel({
   // drop focus to the page; this says where it was.
   const revokedFocus = useRef<{ id: string; index: number } | null>(null);
 
-  useEffect(() => {
-    const pending = revokedFocus.current;
-    if (!(pending && keys) || busy !== null) {
-      return;
-    }
-    if (keys.some((key) => key.id === pending.id)) {
-      return;
-    }
-    revokedFocus.current = null;
-    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>(
-      "[data-api-key-revoke]"
-    );
-    const index = focusIndexAfterRemoval(pending.index, buttons?.length ?? 0);
-    (index === null ? createButtonRef.current : buttons?.[index])?.focus();
-  }, [keys, busy]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        const pending = revokedFocus.current;
+        if (!(pending && keys) || busy !== null) {
+          return;
+        }
+        if (keys.some((key) => key.id === pending.id)) {
+          return;
+        }
+        revokedFocus.current = null;
+        const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>(
+          "[data-api-key-revoke]"
+        );
+        const index = focusIndexAfterRemoval(
+          pending.index,
+          buttons?.length ?? 0
+        );
+        (index === null ? createButtonRef.current : buttons?.[index])?.focus();
+      }),
+    [keys, busy]
+  );
 
   const perform = async (id: string, action: () => Promise<string>) => {
     if (actionInFlight.current) {

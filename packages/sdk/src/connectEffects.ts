@@ -60,11 +60,12 @@ const send = (
     Effect.flatMap((href) =>
       oauthFetch(
         { ...init, url: href },
-        async (response) => ({
-          ok: response.ok,
-          payload: await readAnswer(response),
-          status: response.status,
-        }),
+        (response) =>
+          Effect.map(readAnswer(response), (payload) => ({
+            ok: response.ok,
+            payload,
+            status: response.status,
+          })),
         { timeoutMs: REQUEST_TIMEOUT_MS, what: "Teak sign-in request" }
       )
     )

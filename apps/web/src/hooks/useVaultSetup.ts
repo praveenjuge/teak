@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { Effect } from "effect";
+import { useState } from "react";
 import { useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
+import { useScoped } from "@/lib/scoped";
 import { useNow } from "./useNow";
 
 export const VAULT_SETUP_MAX_MS = 45_000;
@@ -36,11 +38,15 @@ export function useVaultSetup(): VaultSetupState {
   });
   const state = vaultSetupState(setup, now, shownAt);
 
-  useEffect(() => {
-    if (state === "settingUp" && shownAt === null) {
-      setShownAt(Date.now());
-    }
-  }, [state, shownAt]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (state === "settingUp" && shownAt === null) {
+          setShownAt(Date.now());
+        }
+      }),
+    [state, shownAt]
+  );
 
   return state;
 }

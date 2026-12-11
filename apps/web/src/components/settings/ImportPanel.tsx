@@ -14,13 +14,8 @@ import {
 } from "@teak/shared/importSources";
 import { normalizeErrorClass } from "@teak/shared/telemetry";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
-import {
-  type ChangeEvent,
-  type DragEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Effect } from "effect";
+import { type ChangeEvent, type DragEvent, useRef, useState } from "react";
 import {
   ChevronRight,
   Copy,
@@ -33,6 +28,7 @@ import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { dataQueries } from "@/lib/queries/data";
+import { useScoped } from "@/lib/scoped";
 import { isAbortError } from "@/lib/upload/pipeline";
 import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { useServerErrors } from "../../hooks/useServerErrors";
@@ -408,19 +404,23 @@ export function ImportPanel({ onActiveChange }: ImportPanelProps) {
     )
   ).data;
 
-  useEffect(() => {
-    if (!(latest && latest.id === observedImportIdRef.current)) {
-      return;
-    }
-    if (latest.status === "completed") {
-      captureEvent("import_completed");
-    } else if (latest.status === "failed") {
-      captureEvent("import_failed", {});
-    } else if (latest.status !== "canceled") {
-      return;
-    }
-    observedImportIdRef.current = null;
-  }, [latest]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!(latest && latest.id === observedImportIdRef.current)) {
+          return;
+        }
+        if (latest.status === "completed") {
+          captureEvent("import_completed");
+        } else if (latest.status === "failed") {
+          captureEvent("import_failed", {});
+        } else if (latest.status !== "canceled") {
+          return;
+        }
+        observedImportIdRef.current = null;
+      }),
+    [latest]
+  );
 
   const performUpload = async (file: File, mode: ImportMode) => {
     const upload = new AbortController();

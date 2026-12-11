@@ -25,6 +25,15 @@
       "includes": ["**/apps/web/src/**"]
     },
     {
+      "path": "./scripts/lint/no-react-effect.grit",
+      "includes": [
+        "**/apps/web/src/**",
+        "!**/apps/web/src/lib/scoped/**",
+        "!**/__tests__/**",
+        "!**/*.test.*"
+      ]
+    },
+    {
       "path": "./scripts/lint/no-e2e-guesswork.grit",
       "includes": [
         "**/packages/tests/src/**",
@@ -53,6 +62,7 @@
         "apps/extension/**",
         "packages/api/**",
         "packages/effect-test/**",
+        "packages/i18n/**",
         "!**/__tests__/**",
         "!**/*.test.*",
         "!**/*.e2e.ts"
@@ -481,6 +491,30 @@
         "useTopLevelRegex": "off"
       },
       "correctness": {
+        // The web app's scoped-Effect hooks (apps/web/src/lib/scoped) take
+        // deps like an effect, so they are checked like one.
+        "useExhaustiveDependencies": {
+          "level": "error",
+          "options": {
+            "hooks": [
+              {
+                "name": "useScoped",
+                "closureIndex": 0,
+                "dependenciesIndex": 1
+              },
+              {
+                "name": "useScopedLayout",
+                "closureIndex": 0,
+                "dependenciesIndex": 1
+              },
+              {
+                "name": "useElementScope",
+                "closureIndex": 0,
+                "dependenciesIndex": 1
+              }
+            ]
+          }
+        },
         // False-positives on workspace aliases and virtual modules (wxt,
         // astro, raycast).
         "noUnresolvedImports": "off",

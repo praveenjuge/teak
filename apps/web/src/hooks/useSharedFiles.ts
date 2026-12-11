@@ -1,8 +1,10 @@
 import { useTranslations } from "@teak/i18n/react";
-import { useEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useRef } from "react";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
+import { useScoped } from "@/lib/scoped";
 import { discardSharedFiles, takeSharedFiles } from "@/lib/share/sharedFiles";
 
 // The share sheet opens the installed app in its own window. Any other page
@@ -49,40 +51,46 @@ export function useSharedFiles(id: string | null) {
   const fileDrop = useGlobalFileDrop();
   const handled = useRef<string | null>(null);
 
-  useEffect(() => {
+  useScoped(() => {
     const shareId = id ?? readPendingShare();
     if (!(shareId && fileDrop) || handled.current === shareId) {
-      return;
+      return Effect.void;
     }
     handled.current = shareId;
     const storage = shareStorage();
     const ask = !isInstalledAppWindow();
-    takeSharedFiles(storage, shareId, { keep: ask })
-      .catch(() => null)
-      .then((files) => {
-        if (!files) {
-          rememberPendingShare(null);
-          toast.error(t("sharedFilesMissing"));
-          return;
-        }
-        if (!ask) {
-          fileDrop.enqueueFiles(files);
-          return;
-        }
-        rememberPendingShare(shareId);
-        const settle = () => settleShare(storage, shareId);
-        toast(t("sharedFilesConfirm", { count: files.length }), {
-          ...MANUAL_CLOSE_TOAST_OPTIONS,
-          action: {
-            label: tc("save"),
-            onClick: () => {
-              settle();
-              fileDrop.enqueueFiles(files);
-            },
+    const offer = (files: File[] | null) => {
+      if (!files) {
+        rememberPendingShare(null);
+        toast.error(t("sharedFilesMissing"));
+        return;
+      }
+      if (!ask) {
+        fileDrop.enqueueFiles(files);
+        return;
+      }
+      rememberPendingShare(shareId);
+      const settle = () => settleShare(storage, shareId);
+      toast(t("sharedFilesConfirm", { count: files.length }), {
+        ...MANUAL_CLOSE_TOAST_OPTIONS,
+        action: {
+          label: tc("save"),
+          onClick: () => {
+            settle();
+            fileDrop.enqueueFiles(files);
           },
-          id: `shared-files-${shareId}`,
-          onDismiss: settle,
-        });
+        },
+        id: `shared-files-${shareId}`,
+        onDismiss: settle,
       });
+    };
+    // Taken once: the share is handled even if this screen moves on.
+    return Effect.tryPromise(() =>
+      takeSharedFiles(storage, shareId, { keep: ask })
+    ).pipe(
+      Effect.orElseSucceed(() => null),
+      Effect.flatMap((files) => Effect.sync(() => offer(files))),
+      Effect.forkDetach
+    );
   }, [id, fileDrop, t, tc]);
 }

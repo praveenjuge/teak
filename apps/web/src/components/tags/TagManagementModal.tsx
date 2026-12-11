@@ -1,5 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
-import { useEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useRef } from "react";
 import { Plus, Sparkles, X } from "vadivam-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CardTagEditor } from "@/hooks/useCardTagEditor";
 import { isImeComposing } from "@/lib/keyboardShortcuts";
+import { useScoped } from "@/lib/scoped";
 
 const TAG_CHIP_CLASS =
   "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-l-full border border-r-0 bg-background px-3 font-medium text-sm has-[>svg]:px-2.5 dark:border-input dark:bg-input/30 [&_svg]:size-4 [&_svg]:shrink-0";
@@ -46,11 +48,15 @@ export function TagManagementModal({
   const t = useTranslations("modals.tagManagement");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (open && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [open]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (open && inputRef.current) {
+          inputRef.current.focus();
+        }
+      }),
+    [open]
+  );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isImeComposing(e)) {

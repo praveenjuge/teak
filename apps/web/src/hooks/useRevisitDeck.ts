@@ -1,8 +1,10 @@
 import { SEARCH_MAX_OFFSET, SEARCH_MAX_PAGE_SIZE } from "@teak/shared";
 import { captureEvent } from "@teak/shared/analytics";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { callV1 } from "@/lib/appApi";
 import type { ClientCard } from "@/lib/cardTypes";
+import { useScoped } from "@/lib/scoped";
 import type { CardWithUrls } from "../components/cards/types";
 import type { CardsSearchQueryArgs } from "../lib/cardsSearchState";
 import { libraryQuery } from "../lib/librarySearch";
@@ -158,9 +160,9 @@ export function useRevisitDeck({
     [dealCount, key]
   );
 
-  useEffect(() => {
+  useScoped(() => {
     if (deal === null) {
-      return;
+      return Effect.void;
     }
     dealGeneration.current += 1;
     if (seen.current.key !== deal.key) {
@@ -168,7 +170,6 @@ export function useRevisitDeck({
     }
     const seenIds = seen.current.ids;
     const args = JSON.parse(deal.key) as CardsSearchQueryArgs;
-    let cancelled = false;
     setState(LOADING);
     const loadPage: LoadRevisitPage = async (cursor) => {
       const { items, pageInfo } = await callV1("listLibraryCards", {
@@ -184,40 +185,43 @@ export function useRevisitDeck({
         page: items as RevisitCard[],
       };
     };
-    dealRevisitCards(loadPage, seenIds).then(
-      ({ cards, exhausted }) => {
-        if (cancelled) {
-          return;
-        }
-        for (const card of cards) {
-          seenIds.add(card.id);
-        }
-        archivedStack.current = [];
-        setState({ ...LOADING, cards, exhausted, status: "ready" });
-        session.current = cards.length > 0 ? { finished: false } : null;
-        if (cards.length > 0) {
-          captureEvent("revisit_started");
-        }
-      },
-      () => {
-        if (!cancelled) {
-          setState({ ...LOADING, status: "error" });
-        }
-      }
+    // A newer deal interrupts this one.
+    return Effect.tryPromise(() => dealRevisitCards(loadPage, seenIds)).pipe(
+      Effect.matchEffect({
+        onFailure: () =>
+          Effect.sync(() => setState({ ...LOADING, status: "error" })),
+        onSuccess: ({ cards, exhausted }) =>
+          Effect.sync(() => {
+            for (const card of cards) {
+              seenIds.add(card.id);
+            }
+            archivedStack.current = [];
+            setState({ ...LOADING, cards, exhausted, status: "ready" });
+            session.current = cards.length > 0 ? { finished: false } : null;
+            if (cards.length > 0) {
+              captureEvent("revisit_started");
+            }
+          }),
+      }),
+      Effect.forkScoped
     );
-    return () => {
-      cancelled = true;
-    };
   }, [deal]);
 
-  useEffect(() => () => report(false), [report]);
+  useScoped(
+    () => Effect.addFinalizer(() => Effect.sync(() => report(false))),
+    [report]
+  );
 
   const done = state.status === "ready" && state.index >= state.cards.length;
-  useEffect(() => {
-    if (done) {
-      report(true);
-    }
-  }, [done, report]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (done) {
+          report(true);
+        }
+      }),
+    [done, report]
+  );
 
   const keep = useCallback(() => {
     const { cards, index, status } = stateRef.current;

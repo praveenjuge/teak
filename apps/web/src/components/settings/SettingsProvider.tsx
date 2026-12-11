@@ -4,11 +4,11 @@ import { captureEvent } from "@teak/shared/analytics";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { getPolarPlanIds } from "@teak/shared/polarPlans";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
+import { Effect } from "effect";
 import {
   createContext,
   type ReactNode,
   useContext,
-  useEffect,
   useRef,
   useState,
 } from "react";
@@ -29,6 +29,7 @@ import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { reserveCheckoutTab } from "@/lib/checkout-tab";
 import { accountQueries } from "@/lib/queries/account";
+import { useScoped } from "@/lib/scoped";
 import {
   NO_SETTINGS_DATA,
   type SettingsData,
@@ -61,13 +62,17 @@ function useCheckout(hasPremium: boolean | undefined): PlanCheckout {
     v1Mutation("createCheckout", { invalidates: "none" })
   ).mutateAsync;
 
-  useEffect(() => {
-    if (!(hasPremium && checkoutOpenedRef.current)) {
-      return;
-    }
-    checkoutOpenedRef.current = false;
-    toast.success(t("welcomePro"));
-  }, [hasPremium, t]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!(hasPremium && checkoutOpenedRef.current)) {
+          return;
+        }
+        checkoutOpenedRef.current = false;
+        toast.success(t("welcomePro"));
+      }),
+    [hasPremium, t]
+  );
 
   const onCheckout = async (planId: string) => {
     const checkoutTab = reserveCheckoutTab({

@@ -1,5 +1,7 @@
 import type { BulkCardAction } from "@teak/shared/bulkCardActions";
-import { useCallback, useEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useCallback, useRef } from "react";
+import { useScoped } from "@/lib/scoped";
 import type { BulkRunResult } from "../lib/bulkCardActions";
 import type { LibrarySort } from "../lib/searchUrlState";
 import type { BulkActionOptions } from "./useCardActions";
@@ -31,14 +33,18 @@ export function useRevisitMode({
   const pickedFrom = useRef<LibrarySort | null>(null);
   const openedCard = useRef(false);
   const revisiting = librarySort === "revisit" && !archiveOrTrash;
-  useEffect(() => {
-    if (librarySort !== "revisit") {
-      pickedFrom.current = null;
-      openedCard.current = false;
-    } else if (cardOpen) {
-      openedCard.current = true;
-    }
-  }, [cardOpen, librarySort]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (librarySort !== "revisit") {
+          pickedFrom.current = null;
+          openedCard.current = false;
+        } else if (cardOpen) {
+          openedCard.current = true;
+        }
+      }),
+    [cardOpen, librarySort]
+  );
 
   const onSortChange = useCallback(
     (next: LibrarySort) => {

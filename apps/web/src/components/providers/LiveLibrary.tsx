@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { Effect } from "effect";
 import { appAccessToken } from "@/lib/appApi";
 import { setLiveLibrary } from "@/lib/appQueryClient";
 import { useAppStore } from "@/lib/appStore";
 import { appApiBase } from "@/lib/public-env";
+import { useScoped } from "@/lib/scoped";
 
 /**
  * Follows the signed-in account's library over a WebSocket, so what changes
@@ -11,28 +12,27 @@ import { appApiBase } from "@/lib/public-env";
  */
 export function LiveLibrary() {
   const store = useAppStore();
-  useEffect(() => {
+  useScoped(() => {
     const apiBase = appApiBase();
     if (!apiBase || typeof WebSocket === "undefined") {
-      return;
+      return Effect.void;
     }
-    let stop: (() => void) | undefined;
-    let cancelled = false;
-    import("@/lib/liveLibrary")
-      .then(({ startLiveLibrary }) => {
-        if (!cancelled) {
-          stop = startLiveLibrary(store, {
-            apiBase,
-            onLive: setLiveLibrary,
-            token: appAccessToken,
-          });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
+    return Effect.tryPromise(() => import("@/lib/liveLibrary")).pipe(
+      Effect.flatMap(({ startLiveLibrary }) =>
+        Effect.acquireRelease(
+          Effect.sync(() =>
+            startLiveLibrary(store, {
+              apiBase,
+              onLive: setLiveLibrary,
+              token: appAccessToken,
+            })
+          ),
+          (stop) => Effect.sync(stop)
+        )
+      ),
+      Effect.ignore,
+      Effect.forkScoped
+    );
   }, [store]);
   return null;
 }

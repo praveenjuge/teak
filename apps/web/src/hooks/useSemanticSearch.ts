@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Effect, Fiber } from "effect";
+import { useCallback, useMemo, useState } from "react";
 import { v1Mutation } from "@/lib/appQueries";
 import { APP_QUERY_ROOT } from "@/lib/appQueryClient";
 import { useMutation } from "@/lib/appStore";
+import { useScoped } from "@/lib/scoped";
 import { semanticSearchText } from "../lib/cardsSearchState";
 
 // What it stores reaches the screen through the card search it ranks.
@@ -64,46 +66,45 @@ export function useSemanticSearch(args: {
     [attempt, requestKey]
   );
 
-  useEffect(() => {
+  useScoped(() => {
     if (!request) {
-      setPendingFor(null);
-      return;
+      return Effect.sync(() => setPendingFor(null));
     }
-    setPendingFor(request.key);
-    // A superseded request (a newer query, or a retry of this one) must not
-    // overwrite the current answer or end the current wait when it lands.
-    let live = true;
-    const settle = () => {
-      if (live) {
-        setPendingFor((current) => (current === request.key ? null : current));
-      }
-    };
-    let timeout = setTimeout(settle, SEMANTIC_EMPTY_STATE_WAIT_MS);
-    const answerWith = (outcome: SemanticSearchOutcome) => {
-      if (!live) {
-        return;
-      }
-      setAnswer({ key: request.key, outcome });
-      clearTimeout(timeout);
-      if (outcome === "ok") {
-        timeout = setTimeout(settle, SEMANTIC_RESULTS_LAND_MS);
-      } else {
-        settle();
-      }
-    };
-    requestSemanticResults({
-      body: {
-        q: searchQuery,
-        ...(folderId ? { folder: folderId } : {}),
-        ...(folderQuery === undefined ? {} : { folderQuery }),
-      },
-    })
-      .then(({ outcome }) => answerWith(outcome))
-      .catch(() => answerWith("unavailable"));
-    return () => {
-      live = false;
-      clearTimeout(timeout);
-    };
+    // A superseded request (a newer query, or a retry of this one) is
+    // interrupted, so it can't overwrite the current answer or end the
+    // current wait when it lands.
+    const settle = Effect.sync(() =>
+      setPendingFor((current) => (current === request.key ? null : current))
+    );
+    const answered = Effect.tryPromise(() =>
+      requestSemanticResults({
+        body: {
+          q: searchQuery,
+          ...(folderId ? { folder: folderId } : {}),
+          ...(folderQuery === undefined ? {} : { folderQuery }),
+        },
+      })
+    ).pipe(
+      Effect.map(({ outcome }): SemanticSearchOutcome => outcome),
+      Effect.orElseSucceed((): SemanticSearchOutcome => "unavailable")
+    );
+    return Effect.gen(function* () {
+      yield* Effect.sync(() => setPendingFor(request.key));
+      const waiting = yield* Effect.forkScoped(
+        Effect.sleep(SEMANTIC_EMPTY_STATE_WAIT_MS).pipe(Effect.andThen(settle))
+      );
+      yield* Effect.forkScoped(
+        Effect.gen(function* () {
+          const outcome = yield* answered;
+          yield* Fiber.interrupt(waiting);
+          yield* Effect.sync(() => setAnswer({ key: request.key, outcome }));
+          if (outcome === "ok") {
+            yield* Effect.sleep(SEMANTIC_RESULTS_LAND_MS);
+          }
+          yield* settle;
+        })
+      );
+    });
   }, [folderId, folderQuery, request, requestSemanticResults, searchQuery]);
 
   return {

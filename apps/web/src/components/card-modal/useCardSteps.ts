@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useCallback, useRef } from "react";
+import { useScoped } from "@/lib/scoped";
 
 /**
  * Previous and next, one card per press however fast the presses come.
@@ -25,18 +27,26 @@ export function useCardSteps({
   // The card on screen when the last step went out, until another shows.
   const landingFrom = useRef<string | null | undefined>(undefined);
 
-  useEffect(() => {
-    if (landingFrom.current !== cardId) {
-      landingFrom.current = undefined;
-    }
-  }, [cardId]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (landingFrom.current !== cardId) {
+          landingFrom.current = undefined;
+        }
+      }),
+    [cardId]
+  );
 
-  useEffect(() => {
-    if (!open) {
-      queued.current = 0;
-      landingFrom.current = undefined;
-    }
-  }, [open]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!open) {
+          queued.current = 0;
+          landingFrom.current = undefined;
+        }
+      }),
+    [open]
+  );
 
   const run = useCallback(async () => {
     if (running.current) {

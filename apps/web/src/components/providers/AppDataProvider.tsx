@@ -4,12 +4,12 @@ import {
   useAccessToken,
   useAuth,
 } from "@workos/authkit-tanstack-react-start/client";
+import { Effect } from "effect";
 import {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useRef,
   useState,
 } from "react";
@@ -17,6 +17,7 @@ import {
   setAppApiSessionRejectedHandler,
   setAppApiTokenSource,
 } from "@/lib/appApi";
+import { resource, useScoped } from "@/lib/scoped";
 import { fetchSessionToken, newerSessionToken } from "@/lib/session-token";
 
 // The access token the page load came with, for the first request.
@@ -109,35 +110,40 @@ function AppApiSession({ children }: { children: ReactNode }) {
   // The user whose session the backend refused even with a fresh token.
   const [rejectedFor, setRejectedFor] = useState<string | null>(null);
   const userId = user?.id ?? null;
-  useEffect(() => {
-    // No token for a signed-in user means AuthKit gave up refreshing the
-    // session, which the backend would refuse too.
-    setAppApiTokenSource(async (options) => {
-      const token = await sessionToken(options);
-      if (token === null && userId !== null) {
-        setRejectedFor(userId);
-      }
-      return token;
-    });
-    setAppApiSessionRejectedHandler(() => setRejectedFor(userId));
-    return () => setAppApiSessionRejectedHandler(() => undefined);
-  }, [sessionToken, userId]);
-  useEffect(() => {
-    if (!userId) {
-      return;
-    }
-    let current = true;
-    sessionToken({ forceRefresh: false })
-      .then((token) => {
-        if (current && token) {
-          setTokenFor(userId);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [sessionToken, userId]);
+  useScoped(
+    () =>
+      resource(() => {
+        // No token for a signed-in user means AuthKit gave up refreshing the
+        // session, which the backend would refuse too.
+        setAppApiTokenSource(async (options) => {
+          const token = await sessionToken(options);
+          if (token === null && userId !== null) {
+            setRejectedFor(userId);
+          }
+          return token;
+        });
+        setAppApiSessionRejectedHandler(() => setRejectedFor(userId));
+        return () => setAppApiSessionRejectedHandler(() => undefined);
+      }),
+    [sessionToken, userId]
+  );
+  useScoped(
+    () =>
+      userId
+        ? Effect.tryPromise(() => sessionToken({ forceRefresh: false })).pipe(
+            Effect.flatMap((token) =>
+              Effect.sync(() => {
+                if (token) {
+                  setTokenFor(userId);
+                }
+              })
+            ),
+            Effect.ignore,
+            Effect.forkScoped
+          )
+        : Effect.void,
+    [sessionToken, userId]
+  );
   const rejected = userId !== null && rejectedFor === userId;
   const isAuthenticated = userId !== null && tokenFor === userId && !rejected;
   const auth: AppAuth = {

@@ -3,7 +3,8 @@ import { useTranslations } from "@teak/i18n/react";
 import { captureEvent } from "@teak/shared/analytics";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { urlHostForDisplay } from "@teak/shared/utils/urlHost";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useRef, useState } from "react";
 import { AppLink } from "@/components/AppLink";
 import { SiteFavicon } from "@/components/media";
 import {
@@ -16,6 +17,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation, useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
+import { after, useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 
 /** A redirect quicker than this shows nothing at all. */
@@ -143,75 +145,83 @@ export function OpenLinkScreen({ cardId }: { cardId: string }) {
     window.location.replace(url);
   }, []);
 
-  useEffect(() => {
-    const timers = [
-      window.setTimeout(() => setVisible(true), OPEN_LINK_FADE_IN_MS),
-      window.setTimeout(() => setSlow(true), OPEN_LINK_SLOW_MS),
-      window.setTimeout(() => setGaveUp(true), OPEN_LINK_LIMIT_MS),
-    ];
-    return () => {
-      for (const timer of timers) {
-        window.clearTimeout(timer);
-      }
-    };
-  }, []);
+  useScoped(
+    () =>
+      Effect.all([
+        after(OPEN_LINK_FADE_IN_MS, () => setVisible(true)),
+        after(OPEN_LINK_SLOW_MS, () => setSlow(true)),
+        after(OPEN_LINK_LIMIT_MS, () => setGaveUp(true)),
+      ]),
+    []
+  );
 
-  useEffect(() => {
+  useScoped(() => {
     if (started.current) {
-      return;
+      return Effect.void;
     }
     started.current = true;
-    checkLink({ params: { cardId } }).then(
-      (target) => {
-        if (leaving.current) {
-          return;
-        }
-        reportCheck(target);
-        if (target.target === "unavailable") {
-          setPhase({ kind: "unavailable" });
-        } else if (target.target === "original") {
-          leaveFor(target.url);
-        } else {
-          setPhase({
-            kind: "archive",
-            copy: {
-              archiveUrl: target.archiveUrl,
-              capturedAt: target.capturedAt,
-              cardId,
-              host:
-                target.sourceHost ??
-                urlHostForDisplay(target.url) ??
-                target.url,
-              url: target.url,
-            },
-          });
-        }
-      },
-      // A check that fails is never shown as dead: open the original.
-      () => setGaveUp(true)
+    const follow = (target: Awaited<ReturnType<typeof checkLink>>) => {
+      if (leaving.current) {
+        return;
+      }
+      reportCheck(target);
+      if (target.target === "unavailable") {
+        setPhase({ kind: "unavailable" });
+      } else if (target.target === "original") {
+        leaveFor(target.url);
+      } else {
+        setPhase({
+          kind: "archive",
+          copy: {
+            archiveUrl: target.archiveUrl,
+            capturedAt: target.capturedAt,
+            cardId,
+            host:
+              target.sourceHost ?? urlHostForDisplay(target.url) ?? target.url,
+            url: target.url,
+          },
+        });
+      }
+    };
+    // Checked once, whatever the screen does meanwhile.
+    return Effect.tryPromise(() => checkLink({ params: { cardId } })).pipe(
+      Effect.matchEffect({
+        onSuccess: (target) => Effect.sync(() => follow(target)),
+        // A check that fails is never shown as dead: open the original.
+        onFailure: () => Effect.sync(() => setGaveUp(true)),
+      }),
+      Effect.forkDetach
     );
   }, [cardId, checkLink, leaveFor]);
 
-  useEffect(() => {
-    if (phase.kind !== "checking" || !gaveUp) {
-      return;
-    }
-    if (original) {
-      leaveFor(original);
-    } else if (card === null) {
-      setPhase({ kind: "unavailable" });
-    }
-  }, [card, gaveUp, leaveFor, original, phase.kind]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (phase.kind !== "checking" || !gaveUp) {
+          return;
+        }
+        if (original) {
+          leaveFor(original);
+        } else if (card === null) {
+          setPhase({ kind: "unavailable" });
+        }
+      }),
+    [card, gaveUp, leaveFor, original, phase.kind]
+  );
 
   const archiveTitle =
     phase.kind === "archive"
       ? `${t("archivedCopy")} · ${phase.copy.host}`
       : null;
-  useEffect(() => {
-    if (archiveTitle) {
-      document.title = archiveTitle;
-    }
-  }, [archiveTitle]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (archiveTitle) {
+          document.title = archiveTitle;
+        }
+      }),
+    [archiveTitle]
+  );
 
   if (phase.kind === "unavailable") {
     return <UnavailableCard />;

@@ -1,11 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
-import {
-  type RefObject,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Effect } from "effect";
+import { type RefObject, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
+import { resource, useScoped } from "@/lib/scoped";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
 import {
   ariaKeyShortcut,
@@ -98,32 +94,40 @@ export function FocusEditor({
     }, WORD_COUNT_IDLE_MS);
   }, []);
 
-  useEffect(() => {
-    if (!open) {
-      setIsTyping(false);
-      setIsCountShown(false);
-      return;
-    }
-    scheduleWordCount();
-    return () => {
-      if (idleTimerRef.current) {
-        clearTimeout(idleTimerRef.current);
-      }
-    };
-  }, [open, scheduleWordCount]);
+  useScoped(
+    () =>
+      resource(() => {
+        if (!open) {
+          setIsTyping(false);
+          setIsCountShown(false);
+          return;
+        }
+        scheduleWordCount();
+        return () => {
+          if (idleTimerRef.current) {
+            clearTimeout(idleTimerRef.current);
+          }
+        };
+      }),
+    [open, scheduleWordCount]
+  );
 
   // Count a note that arrives or changes from outside the editor (opening
   // it, or its content loading after a reload) right away; typing is
   // counted once the editor is idle.
-  useEffect(() => {
-    if (!open) {
-      typedValueRef.current = null;
-      return;
-    }
-    if (value !== typedValueRef.current) {
-      setWordCount(countWords(value));
-    }
-  }, [open, value]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!open) {
+          typedValueRef.current = null;
+          return;
+        }
+        if (value !== typedValueRef.current) {
+          setWordCount(countWords(value));
+        }
+      }),
+    [open, value]
+  );
 
   const handleChange = (next: string) => {
     typedValueRef.current = next;

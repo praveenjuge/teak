@@ -1,6 +1,7 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { MAX_TAG_NAME_LENGTH, tagKey } from "@teak/shared/tags";
-import { useEffect, useId, useMemo, useState } from "react";
+import { Effect } from "effect";
+import { useId, useMemo, useState } from "react";
 import { Check, Search, Tag } from "vadivam-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useServerErrors } from "@/hooks/useServerErrors";
+import { useScoped } from "@/lib/scoped";
 import { useRetainedWhileClosing } from "../../hooks/useRetainedWhileClosing";
 import { useSingleFlight } from "../../hooks/useSingleFlight";
 import type { StartTagOperationInput } from "../../hooks/useTagOperations";
@@ -142,13 +144,17 @@ function TagManagerForm({
   const optionId = (index: number) => `${listId}-option-${index}`;
   const activeTarget = shownTargets[activeIndex];
 
-  useEffect(() => {
-    if (mode === "merge") {
-      document
-        .getElementById(`${listId}-option-${activeIndex}`)
-        ?.scrollIntoView?.({ block: "nearest" });
-    }
-  }, [activeIndex, listId, mode]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (mode === "merge") {
+          document
+            .getElementById(`${listId}-option-${activeIndex}`)
+            ?.scrollIntoView?.({ block: "nearest" });
+        }
+      }),
+    [activeIndex, listId, mode]
+  );
 
   let problem: string | null = null;
   if (mode === "rename") {

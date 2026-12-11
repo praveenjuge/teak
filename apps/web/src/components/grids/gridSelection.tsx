@@ -1,5 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
-import { useCallback, useEffect, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useState } from "react";
+import { listen, useScoped } from "@/lib/scoped";
 import { isSelectAllKey } from "../../lib/gridKeys";
 import { isOverlayOpen, isTypingTarget } from "../../lib/keyboardShortcuts";
 import { ConfirmDialog } from "../ui/confirm-dialog";
@@ -13,9 +15,9 @@ export function useSelectAllCards(
   cardIds: readonly string[],
   select: (cardIds: Set<string>) => void
 ) {
-  useEffect(() => {
+  useScoped(() => {
     if (!isSelectionMode) {
-      return;
+      return Effect.void;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -30,8 +32,7 @@ export function useSelectAllCards(
       window.getSelection()?.removeAllRanges();
       select(new Set(cardIds));
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return listen(document, "keydown", onKeyDown);
   }, [cardIds, isSelectionMode, select]);
 }
 

@@ -1,9 +1,11 @@
 import type { V1Result } from "@teak/api/operations";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { formatBytes } from "@teak/shared/utils/formatBytes";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import { type ReactNode, useRef, useState } from "react";
 import { Archive, CircleCheck } from "vadivam-react";
 import { toast } from "@/components/ui/toast";
+import { every, useScoped } from "@/lib/scoped";
 import { useHydratedNow } from "../../hooks/useHydratedNow";
 import { useLocalDateFormat } from "../../hooks/useLocalDateFormat";
 import { Button } from "../ui/button";
@@ -63,13 +65,11 @@ export function ExportPanel({
   const remainingMs = now === null ? null : Math.max(0, resetAt - now);
   const quotaBlocked = !(isLoading || isActive || canDownload || canStartNew);
 
-  useEffect(() => {
-    if (!quotaBlocked) {
-      return;
-    }
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
-  }, [quotaBlocked]);
+  useScoped(
+    () =>
+      quotaBlocked ? every(30_000, () => setNow(Date.now())) : Effect.void,
+    [quotaBlocked]
+  );
 
   const runAction = async (
     action: () => Promise<void>,

@@ -1,7 +1,9 @@
 import { useTranslations } from "@teak/i18n/react";
+import { Effect } from "effect";
 import type { PointerEvent } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Play } from "vadivam-react";
+import { resource, useScoped } from "@/lib/scoped";
 import { ResilientMediaImage } from "../../media";
 import { CARD_BADGE, MEDIA_SURFACE, mediaAspectRatio } from "../cardDisplay";
 import type { ScrubMetadata } from "../types";
@@ -190,21 +192,24 @@ function HoverVideoPreview({
       releaseTimerRef.current = null;
     }
   }, []);
-  useEffect(() => cancelRelease, [cancelRelease]);
+  useScoped(() => resource(() => cancelRelease), [cancelRelease]);
 
-  useEffect(() => {
+  useScoped(() => {
     const video = videoRef.current;
     if (!(video && shouldLoadVideo)) {
-      return;
+      return Effect.void;
     }
-
     if (isHovering) {
-      void video.play().catch(() => undefined);
-      return;
+      // A refused play (autoplay rules) leaves the still in place.
+      return Effect.tryPromise(() => video.play()).pipe(
+        Effect.ignore,
+        Effect.forkDetach
+      );
     }
-
-    video.pause();
-    video.currentTime = 0.1;
+    return Effect.sync(() => {
+      video.pause();
+      video.currentTime = 0.1;
+    });
   }, [isHovering, shouldLoadVideo]);
 
   return (

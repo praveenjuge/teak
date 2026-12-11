@@ -1,5 +1,6 @@
 import { useTranslations } from "@teak/i18n/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { every, useScoped } from "@/lib/scoped";
 import { LogoMark } from "../LogoMark";
 
 const VAULT_SETUP_STEPS = [
@@ -15,13 +16,13 @@ const STEP_MS = 1600;
 export function VaultSetupState() {
   const t = useTranslations("feedback.vaultSetup");
   const [step, setStep] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(
-      () => setStep((current) => (current + 1) % VAULT_SETUP_STEPS.length),
-      STEP_MS
-    );
-    return () => clearInterval(timer);
-  }, []);
+  useScoped(
+    () =>
+      every(STEP_MS, () =>
+        setStep((current) => (current + 1) % VAULT_SETUP_STEPS.length)
+      ),
+    []
+  );
 
   return (
     <div

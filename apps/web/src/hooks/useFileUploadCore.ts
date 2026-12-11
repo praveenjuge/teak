@@ -8,7 +8,8 @@ import type {
   UploadFileResult,
   UploadMultipleFilesResultItem,
 } from "@teak/shared/types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { resource, useScoped } from "@/lib/scoped";
 import {
   type ErrorsTranslator,
   translateErrorKey,
@@ -107,16 +108,20 @@ export function useFileUploadCore(
     null
   );
 
-  useEffect(() => {
-    isUnmountedRef.current = false;
-    return () => {
-      isUnmountedRef.current = true;
-      activeUploadAbortRef.current?.abort();
-      if (resetProgressTimeoutRef.current) {
-        clearTimeout(resetProgressTimeoutRef.current);
-      }
-    };
-  }, []);
+  useScoped(
+    () =>
+      resource(() => {
+        isUnmountedRef.current = false;
+        return () => {
+          isUnmountedRef.current = true;
+          activeUploadAbortRef.current?.abort();
+          if (resetProgressTimeoutRef.current) {
+            clearTimeout(resetProgressTimeoutRef.current);
+          }
+        };
+      }),
+    []
+  );
 
   const beginUpload = useCallback(() => {
     activeUploadAbortRef.current?.abort();

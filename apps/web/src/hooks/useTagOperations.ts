@@ -1,10 +1,12 @@
 import { useTranslations } from "@teak/i18n/react";
 import type { TagOperationKind } from "@teak/shared/tags";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { v1Mutation } from "@/lib/appQueries";
 import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { tagQueries } from "@/lib/queries/tags";
+import { attempt, useScoped } from "@/lib/scoped";
 import { appErrorData } from "../lib/serverErrors";
 import {
   isTagOperationStalled,
@@ -55,11 +57,15 @@ export function useTagOperations(): UseTagOperationsResult {
   ).data;
   const [followedId, setFollowedId] = useState<string | null>(null);
   const runningId = latest?.status === "running" ? latest.id : undefined;
-  useEffect(() => {
-    if (runningId) {
-      setFollowedId(runningId);
-    }
-  }, [runningId]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (runningId) {
+          setFollowedId(runningId);
+        }
+      }),
+    [runningId]
+  );
   const operation: TagOperationView | null | undefined = useQuery(
     tagQueries.operation(followedId ? { operationId: followedId } : skipToken)
   ).data;
@@ -120,37 +126,47 @@ export function useTagOperations(): UseTagOperationsResult {
     [latest, now, overlayEndsAt]
   );
 
-  useEffect(() => {
-    if (!shown || settledRef.current.has(shown.id)) {
-      return;
-    }
-    const operation = shown;
-    const id = toastId(operation.id);
-    const title = tagOperationTitle(operation, tl);
-    const description = tagOperationDescription(operation, tl);
-    if (operation.status === "running") {
-      toast.loading(title, { id, description });
-      return;
-    }
-    settledRef.current.add(operation.id);
-    if (operation.status === "completed") {
-      toast.success(title, { id, description });
-      return;
-    }
-    toast.error(title, {
-      id,
-      description,
-      duration: 10_000,
-      action: {
-        label: tc("retry"),
-        onClick: () => {
-          retry(operation).catch((error) =>
-            toast.error(errors.message(error, t("startFailed")))
-          );
-        },
-      },
-    });
-  }, [errors, retry, shown, t, tc, tl]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!shown || settledRef.current.has(shown.id)) {
+          return;
+        }
+        const operation = shown;
+        const id = toastId(operation.id);
+        const title = tagOperationTitle(operation, tl);
+        const description = tagOperationDescription(operation, tl);
+        if (operation.status === "running") {
+          toast.loading(title, { id, description });
+          return;
+        }
+        settledRef.current.add(operation.id);
+        if (operation.status === "completed") {
+          toast.success(title, { id, description });
+          return;
+        }
+        toast.error(title, {
+          id,
+          description,
+          duration: 10_000,
+          action: {
+            label: tc("retry"),
+            onClick: () => {
+              Effect.runFork(
+                attempt(() => retry(operation)).pipe(
+                  Effect.catch(({ cause: error }) =>
+                    Effect.sync(() =>
+                      toast.error(errors.message(error, t("startFailed")))
+                    )
+                  )
+                )
+              );
+            },
+          },
+        });
+      }),
+    [errors, retry, shown, t, tc, tl]
+  );
 
   return { latest: shownLatest, operation: shown, start };
 }

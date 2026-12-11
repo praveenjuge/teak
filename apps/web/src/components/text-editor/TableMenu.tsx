@@ -1,7 +1,8 @@
 import { autoUpdate } from "@floating-ui/dom";
 import { useTranslations } from "@teak/i18n/react";
 import type { Editor } from "@tiptap/core";
-import { useEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useRef, useState } from "react";
 import { Ellipsis } from "vadivam-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { listen, resource, useScoped } from "@/lib/scoped";
 import {
   cursorIntoTableElement,
   type TableAction,
@@ -46,13 +48,13 @@ export function TableMenu({ editor }: { editor: Editor }) {
   const anchor =
     current ?? (open || overButton || buttonFocused ? lastTable.current : null);
 
-  useEffect(() => {
+  useScoped(() => {
     // A hidden <Activity> unmounts the editor's view while this effect's
     // cleanup is still pending, and reconnects the effect against that
     // unmounted editor before a new one arrives. Reading `editor.view` then
     // throws, so skip an unmounted editor and keep the DOM node for cleanup.
     if (editor.isDestroyed) {
-      return;
+      return Effect.void;
     }
     const dom = editor.view.dom;
     const update = () => {
@@ -75,43 +77,47 @@ export function TableMenu({ editor }: { editor: Editor }) {
         button.current?.focus();
       }
     };
-    editor.on("selectionUpdate", update);
-    editor.on("transaction", update);
-    editor.on("focus", update);
-    editor.on("blur", update);
-    dom.addEventListener("pointerover", onPointerOver);
-    dom.addEventListener("pointerleave", onPointerLeave);
-    dom.addEventListener("keydown", onKeyDown);
-    return () => {
-      editor.off("selectionUpdate", update);
-      editor.off("transaction", update);
-      editor.off("focus", update);
-      editor.off("blur", update);
-      dom.removeEventListener("pointerover", onPointerOver);
-      dom.removeEventListener("pointerleave", onPointerLeave);
-      dom.removeEventListener("keydown", onKeyDown);
-    };
+    const onEditor = (
+      event: "selectionUpdate" | "transaction" | "focus" | "blur"
+    ) =>
+      Effect.acquireRelease(
+        Effect.sync(() => editor.on(event, update)),
+        () => Effect.sync(() => editor.off(event, update))
+      );
+    return Effect.all([
+      onEditor("selectionUpdate"),
+      onEditor("transaction"),
+      onEditor("focus"),
+      onEditor("blur"),
+      listen(dom, "pointerover", onPointerOver),
+      listen(dom, "pointerleave", onPointerLeave),
+      listen(dom, "keydown", onKeyDown),
+    ]);
   }, [editor]);
 
-  useEffect(() => {
-    const element = button.current;
-    if (!(element && anchor)) {
-      return;
-    }
-    // Placed against its offset parent, not the viewport: the card dialog's
-    // transform would move a fixed button away from the table.
-    return autoUpdate(anchor, element, () => {
-      const rect = anchor.getBoundingClientRect();
-      const parent = element.offsetParent;
-      const base = parent?.getBoundingClientRect() ?? { left: 0, top: 0 };
-      const top =
-        rect.top - base.top + (parent?.scrollTop ?? 0) - BUTTON_SIZE - GAP;
-      const left =
-        rect.right - base.left + (parent?.scrollLeft ?? 0) - BUTTON_SIZE;
-      element.style.top = `${top}px`;
-      element.style.left = `${left}px`;
-    });
-  }, [anchor]);
+  useScoped(
+    () =>
+      resource(() => {
+        const element = button.current;
+        if (!(element && anchor)) {
+          return;
+        }
+        // Placed against its offset parent, not the viewport: the card dialog's
+        // transform would move a fixed button away from the table.
+        return autoUpdate(anchor, element, () => {
+          const rect = anchor.getBoundingClientRect();
+          const parent = element.offsetParent;
+          const base = parent?.getBoundingClientRect() ?? { left: 0, top: 0 };
+          const top =
+            rect.top - base.top + (parent?.scrollTop ?? 0) - BUTTON_SIZE - GAP;
+          const left =
+            rect.right - base.left + (parent?.scrollLeft ?? 0) - BUTTON_SIZE;
+          element.style.top = `${top}px`;
+          element.style.left = `${left}px`;
+        });
+      }),
+    [anchor]
+  );
 
   if (!(anchor?.isConnected && editor.isEditable)) {
     return null;

@@ -5,7 +5,8 @@ import {
   LINK_PASTE_LIMIT,
   LINK_PASTE_MAX_INPUT,
 } from "@teak/shared/constants";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useMemo, useRef, useState } from "react";
 import { Maximize2 } from "vadivam-react";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { MarkdownTextEditor } from "@/components/text-editor";
@@ -16,6 +17,7 @@ import { useUpgradeAction } from "@/hooks/useUpgradeAction";
 import { v1Mutation } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
 import { NEW_NOTE_COMPOSER_ATTRIBUTE } from "@/lib/keyboardShortcuts";
+import { useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import { isRefusedWith } from "@/lib/v1Errors";
 import { useCanCreateCard } from "../../hooks/useCanCreateCard";
@@ -95,26 +97,25 @@ export function AddCardForm({
 
   const { showUpgradeToast } = useUpgradeAction();
 
-  useEffect(() => {
-    if (accountCanCreateCard === false) {
-      // Wait for a paste to finish, so its toast can say it first. A paste
-      // that stopped at the limit already said so.
-      if (!(hasShownBlockedToastRef.current || pasteInProgress)) {
-        if (!pasteReachedLimit) {
-          showUpgradeToast(undefined, { placement: "composer_toast" });
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (accountCanCreateCard === false) {
+          // Wait for a paste to finish, so its toast can say it first. A paste
+          // that stopped at the limit already said so.
+          if (!(hasShownBlockedToastRef.current || pasteInProgress)) {
+            if (!pasteReachedLimit) {
+              showUpgradeToast(undefined, { placement: "composer_toast" });
+            }
+            hasShownBlockedToastRef.current = true;
+          }
+          return;
         }
-        hasShownBlockedToastRef.current = true;
-      }
-      return;
-    }
 
-    hasShownBlockedToastRef.current = false;
-  }, [
-    accountCanCreateCard,
-    pasteInProgress,
-    pasteReachedLimit,
-    showUpgradeToast,
-  ]);
+        hasShownBlockedToastRef.current = false;
+      }),
+    [accountCanCreateCard, pasteInProgress, pasteReachedLimit, showUpgradeToast]
+  );
 
   const { saveNote } = useSaveNote({ onOpenCard, onSuccess });
   const startLinkPaste = useMutation(v1Mutation("startLinkPaste")).mutateAsync;

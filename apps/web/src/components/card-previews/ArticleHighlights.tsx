@@ -6,12 +6,11 @@ import {
   MAX_HIGHLIGHT_NOTE_CHARS,
   MAX_HIGHLIGHTS_PER_CARD,
 } from "@teak/shared/highlights/constants";
+import { Effect } from "effect";
 import {
   type KeyboardEvent,
   type RefObject,
   useCallback,
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -43,6 +42,14 @@ import type {
   CardHighlightsControl,
 } from "@/hooks/useCardHighlights";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import {
+  after,
+  inNextFrame,
+  listen,
+  resource,
+  useScoped,
+  useScopedLayout,
+} from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import {
   ACTIVE_HIGHLIGHT_NAME,
@@ -103,20 +110,25 @@ function NoteEditor({
   // session, or a merged highlight, can change while this is open.
   const touched = useRef<boolean>(false);
   const savedNote = highlight.note ?? "";
-  useEffect(() => {
-    if (!touched.current) {
-      setDraft(savedNote);
-    }
-  }, [savedNote]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!touched.current) {
+          setDraft(savedNote);
+        }
+      }),
+    [savedNote]
+  );
   const used = highlightLength(draft);
   const save = () => onSave(draft);
   // Closing with Esc or a click outside unmounts the field without a blur.
   const latest = useRef({ draft, onSave });
   latest.current = { draft, onSave };
-  useEffect(
-    () => () => {
-      latest.current.onSave(latest.current.draft);
-    },
+  useScoped(
+    () =>
+      resource(() => () => {
+        latest.current.onSave(latest.current.draft);
+      }),
     []
   );
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -247,22 +259,34 @@ export function ArticleHighlights({
   // highlight made there later does not open it again. Other article text
   // closes it too, since the span points into the old one.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `articleKey` is the article's text changing
-  useEffect(() => {
-    setOpened(null);
-  }, [articleKey]);
-  useEffect(() => {
-    if (opened && !open) {
-      setOpened(null);
-    }
-  }, [opened, open]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        setOpened(null);
+      }),
+    [articleKey]
+  );
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (opened && !open) {
+          setOpened(null);
+        }
+      }),
+    [opened, open]
+  );
   const useSheet = touch || isNarrow;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `version` is the body's text changing
-  useLayoutEffect(() => {
-    const body = bodyRef.current;
-    indexRef.current = body ? indexBodyText(body) : null;
-    setIndexed((count) => count + 1);
-  }, [bodyRef, version]);
+  useScopedLayout(
+    () =>
+      Effect.sync(() => {
+        const body = bodyRef.current;
+        indexRef.current = body ? indexBodyText(body) : null;
+        setIndexed((count) => count + 1);
+      }),
+    [bodyRef, version]
+  );
 
   const placed = useMemo(() => {
     const index = indexRef.current;
@@ -278,41 +302,52 @@ export function ArticleHighlights({
     return index && spot ? rangeOfSpan(index, spot.start, spot.end) : null;
   }, []);
 
-  useEffect(() => {
-    const index = indexRef.current;
-    if (!index) {
-      return;
-    }
-    const ranges = placed.flatMap((spot) => {
-      const range = rangeOfSpan(index, spot.start, spot.end);
-      return range ? [range] : [];
-    });
-    paintRanges(HIGHLIGHT_NAME, ranges);
-    if (ranges.length > 0 && !canPaintHighlights() && !unsupportedNoticeShown) {
-      unsupportedNoticeShown = true;
-      toast(t("unsupported"));
-    }
-  }, [placed, t]);
+  useScoped(
+    () =>
+      resource(() => {
+        const index = indexRef.current;
+        if (!index) {
+          return;
+        }
+        const ranges = placed.flatMap((spot) => {
+          const range = rangeOfSpan(index, spot.start, spot.end);
+          return range ? [range] : [];
+        });
+        paintRanges(HIGHLIGHT_NAME, ranges);
+        if (
+          ranges.length > 0 &&
+          !canPaintHighlights() &&
+          !unsupportedNoticeShown
+        ) {
+          unsupportedNoticeShown = true;
+          toast(t("unsupported"));
+        }
+      }),
+    [placed, t]
+  );
 
   const activeId = flashId ?? openId;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `placed` moves the active range when the text is indexed again
-  useEffect(() => {
-    const range = rangeOf(activeId);
-    paintRanges(ACTIVE_HIGHLIGHT_NAME, range ? [range] : []);
-  }, [activeId, rangeOf, placed]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        const range = rangeOf(activeId);
+        paintRanges(ACTIVE_HIGHLIGHT_NAME, range ? [range] : []);
+      }),
+    [activeId, rangeOf, placed]
+  );
 
-  useEffect(
-    () => () => {
-      paintRanges(HIGHLIGHT_NAME, []);
-      paintRanges(ACTIVE_HIGHLIGHT_NAME, []);
-    },
+  useScoped(
+    () =>
+      resource(() => () => {
+        paintRanges(HIGHLIGHT_NAME, []);
+        paintRanges(ACTIVE_HIGHLIGHT_NAME, []);
+      }),
     []
   );
 
-  useEffect(() => {
-    let frame = 0;
+  useScoped(() => {
     const read = () => {
-      frame = 0;
       const body = bodyRef.current;
       const root = rootRef.current;
       const index = indexRef.current;
@@ -344,24 +379,17 @@ export function ArticleHighlights({
       );
       setSelected({ ...span, left, top });
     };
-    const schedule = () => {
-      if (!frame) {
-        frame = window.requestAnimationFrame(read);
-      }
-    };
-    document.addEventListener("selectionchange", schedule);
-    return () => {
-      document.removeEventListener("selectionchange", schedule);
-      if (frame) {
-        window.cancelAnimationFrame(frame);
-      }
-    };
+    return inNextFrame(read).pipe(
+      Effect.flatMap((schedule) =>
+        listen(document, "selectionchange", schedule)
+      )
+    );
   }, [bodyRef, rootRef]);
 
-  useEffect(() => {
+  useScoped(() => {
     const body = bodyRef.current;
     if (!body) {
-      return;
+      return Effect.void;
     }
     const onPointerUp = (event: PointerEvent) => {
       setTouch(event.pointerType === "touch");
@@ -380,8 +408,7 @@ export function ArticleHighlights({
         setOpened({ id: hit.id, start: hit.start, end: hit.end });
       }
     };
-    body.addEventListener("pointerup", onPointerUp);
-    return () => body.removeEventListener("pointerup", onPointerUp);
+    return listen(body, "pointerup", onPointerUp);
   }, [bodyRef]);
 
   const commit = useCallback((): boolean => {
@@ -407,30 +434,34 @@ export function ArticleHighlights({
     return true;
   }, [articleKey, control, selected]);
 
-  useEffect(() => {
-    if (!controlsRef) {
-      return;
-    }
-    controlsRef.current = {
-      dismiss: () => {
-        if (!selected) {
-          return false;
+  useScoped(
+    () =>
+      resource(() => {
+        if (!controlsRef) {
+          return;
         }
-        window.getSelection()?.removeAllRanges();
-        setSelected(null);
-        return true;
-      },
-      highlightSelection: commit,
-    };
-    return () => {
-      controlsRef.current = null;
-    };
-  }, [commit, controlsRef, selected]);
+        controlsRef.current = {
+          dismiss: () => {
+            if (!selected) {
+              return false;
+            }
+            window.getSelection()?.removeAllRanges();
+            setSelected(null);
+            return true;
+          },
+          highlightSelection: commit,
+        };
+        return () => {
+          controlsRef.current = null;
+        };
+      }),
+    [commit, controlsRef, selected]
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `jump.seq` asks again for the same highlight
-  useEffect(() => {
+  useScoped(() => {
     if (!jump || indexed === 0) {
-      return;
+      return Effect.void;
     }
     const range = rangeOf(jump.id);
     const target =
@@ -438,15 +469,14 @@ export function ArticleHighlights({
         ? range.startContainer
         : range?.startContainer.parentElement;
     if (!target) {
-      return;
+      return Effect.void;
     }
     target.scrollIntoView({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "center",
     });
     setFlashId(jump.id);
-    const timer = window.setTimeout(() => setFlashId(null), FLASH_MS);
-    return () => window.clearTimeout(timer);
+    return after(FLASH_MS, () => setFlashId(null));
   }, [jump?.id, jump?.seq, indexed, rangeOf]);
 
   const anchor = useMemo(

@@ -1,7 +1,8 @@
 import type { Id } from "@teak/api/appApi/model";
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { FOLDER_COLORS, type FolderColor } from "@teak/shared/folders";
-import { useEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useRef, useState } from "react";
 import {
   Ellipsis,
   Folder,
@@ -48,6 +49,7 @@ import {
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { bulkActionCopy } from "@/lib/bulkCardActions";
 import { clipFolderName } from "@/lib/clipFolderName";
+import { useScoped } from "@/lib/scoped";
 import { useFolders } from "../../hooks/useFolders";
 import {
   CARD_DRAG_TYPE,
@@ -171,13 +173,15 @@ export function SidebarFolders({
   // The folder open on screen is deleted only once the page has left it, so
   // it never shows "Folder not found" on the way out.
   const leftFolderRef = useRef<FolderSummary | null>(null);
-  useEffect(() => {
-    const leftFolder = leftFolderRef.current;
-    if (leftFolder && leftFolder.id !== activeFolderId) {
-      leftFolderRef.current = null;
-      void deleteNow(leftFolder);
-    }
-  });
+  useScoped(() =>
+    Effect.sync(() => {
+      const leftFolder = leftFolderRef.current;
+      if (leftFolder && leftFolder.id !== activeFolderId) {
+        leftFolderRef.current = null;
+        void deleteNow(leftFolder);
+      }
+    })
+  );
 
   const remove = async (folder: FolderSummary) => {
     if (folder.id === activeFolderId && onActiveFolderDeleted) {

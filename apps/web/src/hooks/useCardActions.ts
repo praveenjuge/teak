@@ -4,9 +4,11 @@ import type { BulkCardAction } from "@teak/shared/bulkCardActions";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { doneActionLabel } from "@teak/shared/linkCategories";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { Effect } from "effect";
+import { useCallback, useMemo, useRef } from "react";
 import { toast } from "@/components/ui/toast";
 import { useAppStore } from "@/lib/appStore";
+import { useScoped } from "@/lib/scoped";
 import { UNDO_TOAST_DURATION_MS } from "../constants/toast";
 import {
   allFavorited,
@@ -89,9 +91,13 @@ export function useCardActions() {
   const reorderPinnedCards = useReorderPinnedCards();
   const pinned = usePinnedCards();
   const pinnedRef = useRef(pinned);
-  useEffect(() => {
-    pinnedRef.current = pinned;
-  }, [pinned]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        pinnedRef.current = pinned;
+      }),
+    [pinned]
+  );
 
   /**
    * Pins `cardIds` again where they were in `before`, the pinned row as it

@@ -1,12 +1,13 @@
+import { Effect } from "effect";
 import {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useRef,
   useState,
 } from "react";
+import { resource, useScoped } from "@/lib/scoped";
 
 /**
  * What a shortcut or the command palette can ask of a part of the page that
@@ -63,11 +64,14 @@ export function useLibraryCommand(
 ) {
   const commands = useContext(LibraryCommandsContext);
   const handlerRef = useRef(handler);
-  useEffect(() => {
-    handlerRef.current = handler;
-  });
-  useEffect(
-    () => commands?.register(command, () => handlerRef.current()),
+  useScoped(() =>
+    Effect.sync(() => {
+      handlerRef.current = handler;
+    })
+  );
+  useScoped(
+    () =>
+      resource(() => commands?.register(command, () => handlerRef.current())),
     [command, commands]
   );
 }

@@ -6,11 +6,11 @@ import type {
   VisualStyle,
 } from "@teak/shared/constants";
 import type { SearchSuggestionGroup } from "@teak/shared/search/suggestionHints";
+import { Effect } from "effect";
 import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
-  useEffect,
   useId,
   useMemo,
   useRef,
@@ -48,6 +48,7 @@ import {
   isImeComposing,
   LIBRARY_SEARCH_ATTRIBUTE,
 } from "@/lib/keyboardShortcuts";
+import { useScoped } from "@/lib/scoped";
 import { timeFilterLabel } from "@/lib/timeFilterLabel";
 import { cn } from "@/lib/utils";
 import { cardTypeIcon } from "../../lib/cardTypes";
@@ -292,11 +293,15 @@ export function SearchBar({
   const [focused, setFocused] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   // The phone's search field shows once it opens, and takes focus then.
-  useEffect(() => {
-    if (mobileOpen) {
-      inputRef.current?.focus();
-    }
-  }, [mobileOpen]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (mobileOpen) {
+          inputRef.current?.focus();
+        }
+      }),
+    [mobileOpen]
+  );
   const isPhone = useIsMobile();
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ index: number; query: string }>({

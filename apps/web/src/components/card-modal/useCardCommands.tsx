@@ -1,10 +1,12 @@
 import { useTranslations } from "@teak/i18n/react";
 import { doneActionLabel } from "@teak/shared/linkCategories";
+import { Effect } from "effect";
 import type { KeyboardEvent, ReactElement, RefObject } from "react";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Circle, CircleCheck, Copy, FolderPlus, Heart } from "vadivam-react";
 import type { ReaderHighlightControls } from "@/components/card-previews/ArticleHighlights";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
+import { useScoped } from "@/lib/scoped";
 import type { RunnableCardActionId } from "../../hooks/useCardActions";
 import { useRunAfterClose } from "../../hooks/useRunAfterClose";
 import {
@@ -85,9 +87,11 @@ export function useCardCommands({
   const can = (action: CardActionId) =>
     Boolean(card && cardActionAvailable(action, card));
   const openCardRef = useRef(cardId);
-  useEffect(() => {
-    openCardRef.current = cardId;
-  });
+  useScoped(() =>
+    Effect.sync(() => {
+      openCardRef.current = cardId;
+    })
+  );
   // Archive closes at once: the card stays in the library. Trash, Restore and
   // Delete forever close once they have happened, if the card is still open.
   const act = (action: RunnableCardActionId) => {

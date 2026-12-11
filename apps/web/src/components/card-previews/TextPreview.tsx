@@ -1,9 +1,10 @@
 import { useTranslations } from "@teak/i18n/react";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Maximize2 } from "vadivam-react";
 import { MarkdownTextEditor } from "@/components/text-editor";
 import { toast } from "@/components/ui/toast";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
+import { listen, useScoped } from "@/lib/scoped";
 import {
   ariaKeyShortcut,
   FOCUS_NOTE_KEYS,
@@ -61,7 +62,7 @@ export function TextPreview({
 
   const openFocusRef = useRef(openFocus);
   openFocusRef.current = openFocus;
-  useEffect(() => {
+  useScoped(() => {
     const isInOwnDialog = (target: EventTarget | null) => {
       const ownDialog = wrapperRef.current?.closest("[role='dialog']");
       return (
@@ -83,8 +84,7 @@ export function TextPreview({
       event.preventDefault();
       openFocusRef.current();
     };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return listen(document, "keydown", onKeyDown);
   }, []);
 
   return (

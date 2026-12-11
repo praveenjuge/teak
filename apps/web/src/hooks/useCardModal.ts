@@ -1,11 +1,13 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureClientException } from "@teak/shared/clientTelemetry";
 import { sanitizeExternalUrl } from "@teak/shared/utils/safeUrl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { callV1 } from "@/lib/appApi";
 import { type ClientCard, isFileCardType } from "@/lib/cardTypes";
 import { openCardLink } from "@/lib/openCardLink";
+import { attempt, resource, useScoped } from "@/lib/scoped";
 import { useRecordCardOpened, useUpdateCardField } from "./useCardMutations";
 import { useWarnBeforeUnload } from "./useWarnBeforeUnload";
 
@@ -69,7 +71,7 @@ export function useCardModal(
       savedTimerRef.current = null;
     }
   }, []);
-  useEffect(() => stopSavedTimer, [stopSavedTimer]);
+  useScoped(() => resource(() => stopSavedTimer), [stopSavedTimer]);
   // Saves still in flight, for this card or one left meanwhile.
   const [savesInFlight, setSavesInFlight] = useState(0);
   const isSaving = savesInFlight > 0;
@@ -79,11 +81,15 @@ export function useCardModal(
 
   const recordOpened = useRecordCardOpened();
   // Each card opened counts once, for Recently opened; a failure is quiet.
-  useEffect(() => {
-    if (cardId) {
-      recordOpened({ params: { cardId } });
-    }
-  }, [cardId, recordOpened]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (cardId) {
+          recordOpened({ params: { cardId } });
+        }
+      }),
+    [cardId, recordOpened]
+  );
 
   if (editsCardId !== cardId) {
     setEditsCardId(cardId);
@@ -114,67 +120,85 @@ export function useCardModal(
   // finishes after the user moved on doesn't touch the card open now.
   const openCardIdRef = useRef(cardId);
   const latestEditsRef = useRef({ cardId, updates: unsavedUpdates });
-  useEffect(() => {
-    openCardIdRef.current = cardId;
-    latestEditsRef.current = { cardId, updates: unsavedUpdates };
-  }, [cardId, unsavedUpdates]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        openCardIdRef.current = cardId;
+        latestEditsRef.current = { cardId, updates: unsavedUpdates };
+      }),
+    [cardId, unsavedUpdates]
+  );
 
   // Every way off a card (a tag or type link, Back, a swipe, the dialog
   // unmounting) resets the edits above, so whatever wasn't saved yet is
   // sent now rather than dropped. Saving first, as the arrows and Close
   // do, leaves nothing here.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the cleanup must run when the open card changes, and its calls work for any card
-  useEffect(
-    () => () => {
-      const { cardId: leftCardId, updates } = latestEditsRef.current;
-      if (!leftCardId || updates.length === 0) {
-        return;
-      }
-      // Each field is sent on its own, so one refused field doesn't drop
-      // the others.
-      for (const { field, value } of updates) {
-        setSavesInFlight((count) => count + 1);
-        updateCardField({
-          cardId: leftCardId as string,
-          field,
-          value,
-        })
-          .catch(notifySaveFailed)
-          .finally(() => setSavesInFlight((count) => count - 1));
-      }
-    },
+  useScoped(
+    () =>
+      Effect.addFinalizer(() => {
+        const { cardId: leftCardId, updates } = latestEditsRef.current;
+        if (!leftCardId || updates.length === 0) {
+          return Effect.void;
+        }
+        // Each field is sent on its own, so one refused field doesn't drop
+        // the others. The sends outlive the card they left.
+        return Effect.forEach(
+          updates,
+          ({ field, value }) =>
+            Effect.sync(() => setSavesInFlight((count) => count + 1)).pipe(
+              Effect.andThen(
+                attempt(() =>
+                  updateCardField({ cardId: leftCardId, field, value })
+                )
+              ),
+              Effect.catch(({ cause: error }) =>
+                Effect.sync(() => notifySaveFailed(error))
+              ),
+              Effect.ensuring(
+                Effect.sync(() => setSavesInFlight((count) => count - 1))
+              ),
+              Effect.forkDetach
+            ),
+          { discard: true }
+        );
+      }),
     [cardId]
   );
 
-  useEffect(() => {
-    if (!card) {
-      return;
-    }
-    const caughtUp = (Object.keys(savedValues) as TextField[]).filter(
-      (field) =>
-        savedValues[field] !== undefined &&
-        (card[field] ?? "") === savedValues[field]
-    );
-    if (caughtUp.length === 0) {
-      return;
-    }
-    setSavedValues((prev) => {
-      const next = { ...prev };
-      for (const field of caughtUp) {
-        next[field] = undefined;
-      }
-      return next;
-    });
-    setPendingChanges((prev) => {
-      const next = { ...prev };
-      for (const field of caughtUp) {
-        if ((prev[field] ?? "") === (card[field] ?? "")) {
-          next[field] = undefined;
+  useScoped(
+    () =>
+      resource(() => {
+        if (!card) {
+          return;
         }
-      }
-      return next;
-    });
-  }, [card, savedValues]);
+        const caughtUp = (Object.keys(savedValues) as TextField[]).filter(
+          (field) =>
+            savedValues[field] !== undefined &&
+            (card[field] ?? "") === savedValues[field]
+        );
+        if (caughtUp.length === 0) {
+          return;
+        }
+        setSavedValues((prev) => {
+          const next = { ...prev };
+          for (const field of caughtUp) {
+            next[field] = undefined;
+          }
+          return next;
+        });
+        setPendingChanges((prev) => {
+          const next = { ...prev };
+          for (const field of caughtUp) {
+            if ((prev[field] ?? "") === (card[field] ?? "")) {
+              next[field] = undefined;
+            }
+          }
+          return next;
+        });
+      }),
+    [card, savedValues]
+  );
 
   const saveChanges = useCallback(
     async ({ silent = false }: { silent?: boolean } = {}): Promise<boolean> => {

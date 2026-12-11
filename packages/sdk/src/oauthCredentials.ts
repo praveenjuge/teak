@@ -1,5 +1,7 @@
+import { Effect } from "effect";
 import type { OAuthSurface } from "./authDiscovery";
 import { TeakApiError, type TeakApiErrorCode } from "./errors";
+import { foreign, runOAuth } from "./oauthHttp";
 import type { ConnectTokenResult } from "./workosConnect";
 
 /** The deployment, issuer and OAuth client a sign-in was issued for. */
@@ -38,16 +40,17 @@ export const isRefreshTokenDead = (result: ConnectTokenResult): boolean =>
  * rotates the refresh token, so losing the replacement signs the user out.
  * @deprecated `createOAuthSession` saves every rotation itself.
  */
-export const refreshAndSave = async <T>(
+export const refreshAndSave = <T>(
   refresh: () => Promise<T>,
   save: (renewed: NonNullable<T>) => unknown
-): Promise<T> => {
-  const renewed = await refresh();
-  if (renewed !== null && renewed !== undefined) {
-    await save(renewed);
-  }
-  return renewed;
-};
+): Promise<T> =>
+  runOAuth(
+    Effect.tap(foreign(refresh), (renewed) =>
+      renewed === null || renewed === undefined
+        ? Effect.void
+        : foreign(() => save(renewed as NonNullable<T>))
+    )
+  );
 
 /**
  * A saved access token is used until it has this long left; then it is

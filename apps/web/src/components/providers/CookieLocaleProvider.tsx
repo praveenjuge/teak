@@ -6,8 +6,10 @@ import {
   type UiLocale,
 } from "@teak/i18n";
 import { I18nProvider } from "@teak/i18n/react";
-import { type ReactNode, useEffect, useState } from "react";
+import { Effect } from "effect";
+import { type ReactNode, useState } from "react";
 import { readLocaleCookie } from "@/lib/locale";
+import { useScoped } from "@/lib/scoped";
 
 /**
  * The language for pages outside the signed-in app (the 404 page and the
@@ -20,23 +22,21 @@ export function CookieLocaleProvider({ children }: { children: ReactNode }) {
     messages: PartialMessages;
   }>({ locale: "en", messages: englishMessages });
 
-  useEffect(() => {
+  useScoped(() => {
     const locale = readLocaleCookie();
     if (locale === "en") {
-      return;
+      return Effect.void;
     }
-    let active = true;
-    loadMessages(locale)
-      .then((messages) => {
-        if (active) {
+    return Effect.tryPromise(() => loadMessages(locale)).pipe(
+      Effect.flatMap((messages) =>
+        Effect.sync(() => {
           setState({ locale, messages });
           document.documentElement.lang = htmlLang(locale);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
+        })
+      ),
+      Effect.ignore,
+      Effect.forkScoped
+    );
   }, []);
 
   return (

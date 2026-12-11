@@ -1,8 +1,10 @@
 import { parseCardLinkIds } from "@teak/shared/cardLinks";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { Effect } from "effect";
+import { useCallback, useMemo, useRef } from "react";
 import { callV1 } from "@/lib/appApi";
 import { skipToken, useQuery } from "@/lib/appStore";
 import { cardQueries } from "@/lib/queries/cards";
+import { useScoped } from "@/lib/scoped";
 import type {
   CardLinkOptions,
   CardLinkTarget,
@@ -35,11 +37,15 @@ export function useCardLinkEditor({
         )
       : lastTargets.current;
   }, [cardIds, found]);
-  useEffect(() => {
-    if (targets) {
-      lastTargets.current = targets;
-    }
-  }, [targets]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (targets) {
+          lastTargets.current = targets;
+        }
+      }),
+    [targets]
+  );
   const search = useCallback(
     async (query: string) =>
       (

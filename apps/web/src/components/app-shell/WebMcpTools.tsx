@@ -1,9 +1,10 @@
 import type { PublicApiOperationCall } from "@teak/api/contract";
-import { useEffect } from "react";
+import { Effect } from "effect";
 import { useBulkUpdateCards } from "@/hooks/useCardMutations";
 import { callV1 } from "@/lib/appApi";
 import { sendV1Write, v1Write } from "@/lib/appQueries";
 import { useMutation } from "@/lib/appStore";
+import { useScoped } from "@/lib/scoped";
 import { getModelContext } from "@/lib/webmcpContext";
 
 /** A catalog tool's call as `callV1` takes it; it sends no extra headers. */
@@ -25,32 +26,38 @@ export function WebMcpTools() {
   const bulkUpdateCards = useBulkUpdateCards();
   const write = useMutation(webMcpWrite).mutateAsync;
 
-  useEffect(() => {
+  useScoped(() => {
     const modelContext = getModelContext();
     if (!modelContext) {
-      return;
+      return Effect.void;
     }
-    const controller = new AbortController();
-    // Only a browser with WebMCP downloads the tools.
-    const register = async () => {
-      const { registerTeakWebMcpTools } = await import("@/lib/webmcp");
-      if (controller.signal.aborted) {
-        return;
-      }
-      await registerTeakWebMcpTools(
-        modelContext,
-        {
-          read: (call, signal) =>
-            callV1(call.operationId, v1InputOf(call), { signal }),
-          write,
-          editCardTags: ({ action, cardId, tags }) =>
-            bulkUpdateCards({ action, cardIds: [cardId], tags }),
-        },
-        { signal: controller.signal }
+    return Effect.gen(function* () {
+      // The tools come off the page when the Scope closes.
+      const controller = yield* Effect.acquireRelease(
+        Effect.sync(() => new AbortController()),
+        (aborted) => Effect.sync(() => aborted.abort())
       );
-    };
-    register().catch(() => controller.abort());
-    return () => controller.abort();
+      // Only a browser with WebMCP downloads the tools.
+      yield* Effect.tryPromise(() => import("@/lib/webmcp")).pipe(
+        Effect.flatMap(({ registerTeakWebMcpTools }) =>
+          Effect.tryPromise(() =>
+            registerTeakWebMcpTools(
+              modelContext,
+              {
+                read: (call, signal) =>
+                  callV1(call.operationId, v1InputOf(call), { signal }),
+                write,
+                editCardTags: ({ action, cardId, tags }) =>
+                  bulkUpdateCards({ action, cardIds: [cardId], tags }),
+              },
+              { signal: controller.signal }
+            )
+          )
+        ),
+        Effect.catch(() => Effect.sync(() => controller.abort())),
+        Effect.forkScoped
+      );
+    });
   }, [bulkUpdateCards, write]);
 
   return null;

@@ -1,13 +1,7 @@
 import { useIntlLocale, useTranslations } from "@teak/i18n/react";
 import { tagKey } from "@teak/shared/tags";
-import {
-  memo,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Effect } from "effect";
+import { memo, type ReactNode, useMemo, useRef, useState } from "react";
 import {
   ArrowDownAZ,
   ArrowDownWideNarrow,
@@ -37,6 +31,7 @@ import { v1Mutation } from "@/lib/appQueries";
 import { useMutation, useQuery } from "@/lib/appStore";
 import { LIBRARY_SEARCH_ATTRIBUTE } from "@/lib/keyboardShortcuts";
 import { tagQueries } from "@/lib/queries/tags";
+import { after, useScoped } from "@/lib/scoped";
 import { cn } from "@/lib/utils";
 import { searchFieldClassName } from "../components/search/SearchBar";
 import {
@@ -100,12 +95,16 @@ const TagRow = memo(function TagRow({
   // picked: an item opens its own dialog, which takes focus.
   const triggerRef = useRef<HTMLButtonElement>(null);
   const refocusTriggerRef = useRef(false);
-  useEffect(() => {
-    if (!isMenuOpen && refocusTriggerRef.current) {
-      refocusTriggerRef.current = false;
-      triggerRef.current?.focus();
-    }
-  }, [isMenuOpen]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!isMenuOpen && refocusTriggerRef.current) {
+          refocusTriggerRef.current = false;
+          triggerRef.current?.focus();
+        }
+      }),
+    [isMenuOpen]
+  );
   const trigger = (
     <Button
       aria-label={t("moreFor", { tag: tagDisplayName(item) })}
@@ -269,15 +268,19 @@ export function TagsScreen({
       onQueryChange(next);
     }
   };
-  useEffect(() => {
-    const echoed = pendingQueries.current.indexOf(initialQuery);
-    if (echoed === -1) {
-      setQuery(initialQuery);
-      setLimit(TAG_PAGE_SIZE);
-    } else {
-      pendingQueries.current.splice(0, echoed + 1);
-    }
-  }, [initialQuery]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        const echoed = pendingQueries.current.indexOf(initialQuery);
+        if (echoed === -1) {
+          setQuery(initialQuery);
+          setLimit(TAG_PAGE_SIZE);
+        } else {
+          pendingQueries.current.splice(0, echoed + 1);
+        }
+      }),
+    [initialQuery]
+  );
   const [menuTag, setMenuTag] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{
     mode: TagManagerMode;
@@ -287,28 +290,38 @@ export function TagsScreen({
 
   const [request, setRequest] = useState<"idle" | "pending" | "failed">("idle");
   const [attempts, setAttempts] = useState(0);
-  useEffect(() => {
-    if (summary !== null || request !== "idle") {
-      return;
-    }
-    setRequest("pending");
-    setAttempts((count) => count + 1);
-    requestSummary({}).catch(() => setRequest("failed"));
-  }, [request, requestSummary, summary]);
-  useEffect(() => {
-    if (summary !== null || request !== "pending") {
-      return;
-    }
-    const stalled = setTimeout(() => setRequest("failed"), SUMMARY_WAIT_MS);
-    return () => clearTimeout(stalled);
-  }, [request, summary]);
-  useEffect(() => {
-    if (request !== "failed" || attempts >= SUMMARY_AUTO_ATTEMPTS) {
-      return;
-    }
-    const retry = setTimeout(() => setRequest("idle"), SUMMARY_RETRY_MS);
-    return () => clearTimeout(retry);
-  }, [attempts, request]);
+  useScoped(
+    () =>
+      summary !== null || request !== "idle"
+        ? Effect.void
+        : Effect.sync(() => {
+            setRequest("pending");
+            setAttempts((count) => count + 1);
+          }).pipe(
+            Effect.andThen(
+              // The request outlives this step: "pending" ends it at once.
+              Effect.tryPromise(() => requestSummary({})).pipe(
+                Effect.catch(() => Effect.sync(() => setRequest("failed"))),
+                Effect.forkDetach
+              )
+            )
+          ),
+    [request, requestSummary, summary]
+  );
+  useScoped(
+    () =>
+      summary !== null || request !== "pending"
+        ? Effect.void
+        : after(SUMMARY_WAIT_MS, () => setRequest("failed")),
+    [request, summary]
+  );
+  useScoped(
+    () =>
+      request !== "failed" || attempts >= SUMMARY_AUTO_ATTEMPTS
+        ? Effect.void
+        : after(SUMMARY_RETRY_MS, () => setRequest("idle")),
+    [attempts, request]
+  );
   // The summary can still arrive later, which replaces this.
   const summaryFailed =
     summary === null &&

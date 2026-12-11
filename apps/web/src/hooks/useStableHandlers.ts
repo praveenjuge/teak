@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { Effect } from "effect";
+import { useRef, useState } from "react";
+import { useScopedLayout } from "@/lib/scoped";
 
 type Handler = (...args: never[]) => unknown;
 
@@ -11,9 +13,11 @@ export function useStableHandlers<Handlers extends Record<string, Handler>>(
   handlers: Handlers
 ): Handlers {
   const latest = useRef(handlers);
-  useLayoutEffect(() => {
-    latest.current = handlers;
-  });
+  useScopedLayout(() =>
+    Effect.sync(() => {
+      latest.current = handlers;
+    })
+  );
   const [stable] = useState(
     () =>
       Object.fromEntries(

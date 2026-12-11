@@ -4,14 +4,8 @@ import {
   useAccessToken,
   useAuth,
 } from "@workos/authkit-tanstack-react-start/client";
-import {
-  Fragment,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Effect } from "effect";
+import { Fragment, type ReactNode, useCallback, useRef, useState } from "react";
 import { AppLoading } from "@/components/app-shell/AppLoading";
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/useSignOut";
@@ -20,6 +14,7 @@ import { skipToken, useMutation, useQuery } from "@/lib/appStore";
 import { readAuthMethod } from "@/lib/auth-method";
 import { signInPath } from "@/lib/authUrls";
 import { accountQueries } from "@/lib/queries/account";
+import { after, useScoped } from "@/lib/scoped";
 import { StatusScreen } from "../StatusScreen";
 import { useAppAuth } from "./AppDataProvider";
 import { AuthUnavailable } from "./AuthUnavailable";
@@ -111,62 +106,59 @@ export function WorkosAuthBoundary({
     (auth.isLoading && !openEarly) ||
     (signedIn &&
       (profile === undefined || (needsBootstrap && blocked === null)));
-  useEffect(() => {
-    if (!waiting) {
-      setTimedOut(false);
-      return;
-    }
-    const timeout = window.setTimeout(
-      () => setTimedOut(true),
-      SESSION_CHECK_TIMEOUT_MS
-    );
-    return () => window.clearTimeout(timeout);
-  }, [waiting]);
-  useEffect(() => {
-    if (changed) {
-      window.location.reload();
-    }
-  }, [changed]);
-  const runBootstrap = useCallback(
-    (forIdentity: string, isCurrent: () => boolean) => {
+  useScoped(
+    () =>
+      waiting
+        ? after(SESSION_CHECK_TIMEOUT_MS, () => setTimedOut(true))
+        : Effect.sync(() => setTimedOut(false)),
+    [waiting]
+  );
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (changed) {
+          window.location.reload();
+        }
+      }),
+    [changed]
+  );
+  const bootstrapFor = useCallback(
+    (forIdentity: string) => {
       const authMethod = readAuthMethod(document.cookie);
-      void ensureWithSignup({
-        body: { platform: "web", ...(authMethod ? { authMethod } : {}) },
-      })
-        .then((result) => {
-          if (!isCurrent()) {
-            return;
-          }
-          setBootstrap({ identity: forIdentity, result });
-          if (result.status === "ok") {
-            setOwner({
-              identity: forIdentity,
-              teakUserId: result.teakUserId,
-            });
-          }
-          setFailed(false);
+      return Effect.tryPromise(() =>
+        ensureWithSignup({
+          body: { platform: "web", ...(authMethod ? { authMethod } : {}) },
         })
-        .catch(() => {
-          if (isCurrent()) {
-            setFailed(true);
-          }
-        });
+      ).pipe(
+        Effect.matchEffect({
+          onFailure: () => Effect.sync(() => setFailed(true)),
+          onSuccess: (result) =>
+            Effect.sync(() => {
+              setBootstrap({ identity: forIdentity, result });
+              if (result.status === "ok") {
+                setOwner({
+                  identity: forIdentity,
+                  teakUserId: result.teakUserId,
+                });
+              }
+              setFailed(false);
+            }),
+        })
+      );
     },
     [ensureWithSignup]
   );
-  useEffect(() => {
-    if (!(needsBootstrap && identity)) {
-      return;
-    }
-    let cancelled = false;
-    runBootstrap(identity, () => !cancelled);
-    return () => {
-      cancelled = true;
-    };
-  }, [needsBootstrap, identity, runBootstrap]);
+  // A newer identity interrupts the older one's answer.
+  useScoped(
+    () =>
+      needsBootstrap && identity
+        ? Effect.forkScoped(bootstrapFor(identity))
+        : Effect.void,
+    [needsBootstrap, identity, bootstrapFor]
+  );
   const retryBootstrap = () => {
     if (needsBootstrap && identity) {
-      runBootstrap(identity, () => true);
+      Effect.runFork(bootstrapFor(identity));
     }
   };
   const authLost = failed || (tokenError && !auth.isAuthenticated);
@@ -174,12 +166,17 @@ export function WorkosAuthBoundary({
     return (
       <AuthUnavailable
         retry={() => {
-          void refresh()
-            .then(() => {
-              setFailed(false);
-              retryBootstrap();
-            })
-            .catch(() => undefined);
+          Effect.runFork(
+            Effect.tryPromise(() => refresh()).pipe(
+              Effect.flatMap(() =>
+                Effect.sync(() => {
+                  setFailed(false);
+                  retryBootstrap();
+                })
+              ),
+              Effect.ignore
+            )
+          );
         }}
       />
     );

@@ -1,7 +1,8 @@
 import { useTranslations } from "@teak/i18n/react";
 import { opensOnRead } from "@teak/shared/article";
+import { Effect } from "effect";
 import type { RefObject } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ArticleReader, articleReaderState } from "@/components/card-previews";
 import type {
   HighlightJump,
@@ -11,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { CardHighlightsControl } from "@/hooks/useCardHighlights";
 import type { PaletteColorsControl } from "@/hooks/usePaletteColors";
 import type { ClientCard, GetCurrentValue } from "@/lib/cardTypes";
+import { useScoped, useScopedLayout } from "@/lib/scoped";
 import type { LinkThumbnailControl } from "../../hooks/useLinkThumbnail";
 import { cardStageClass } from "../../lib/cardTypes";
 import { cn } from "../../lib/utils";
@@ -141,26 +143,34 @@ export const useStageView = (
     remember();
     setChoice({ cardId, view: next });
   };
-  useLayoutEffect(() => {
-    if (!cardId) {
-      return;
-    }
-    const [main, scroller] = positions.current.get(`${cardId}:${view}`) ?? [
-      0, 0,
-    ];
-    if (mainRef.current) {
-      mainRef.current.scrollTop = main;
-    }
-    if (scrollerRef.current) {
-      scrollerRef.current.scrollTop = scroller;
-    }
-  }, [cardId, view]);
-  useEffect(() => {
-    if (!open) {
-      positions.current.clear();
-      setChoice(null);
-    }
-  }, [open]);
+  useScopedLayout(
+    () =>
+      Effect.sync(() => {
+        if (!cardId) {
+          return;
+        }
+        const [main, scroller] = positions.current.get(`${cardId}:${view}`) ?? [
+          0, 0,
+        ];
+        if (mainRef.current) {
+          mainRef.current.scrollTop = main;
+        }
+        if (scrollerRef.current) {
+          scrollerRef.current.scrollTop = scroller;
+        }
+      }),
+    [cardId, view]
+  );
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!open) {
+          positions.current.clear();
+          setChoice(null);
+        }
+      }),
+    [open]
+  );
 
   return {
     available,

@@ -1,8 +1,9 @@
 import { useTranslations } from "@teak/i18n/react";
 import { captureClientException } from "@teak/shared/clientTelemetry";
-import { useEffect } from "react";
+import { Effect } from "effect";
 import { SidebarToggle } from "@/components/sidebar/SidebarToggle";
 import { Button } from "@/components/ui/button";
+import { useScoped } from "@/lib/scoped";
 import { reloadingForStaleChunk } from "@/lib/staleChunkReload";
 
 /**
@@ -22,11 +23,15 @@ export function PageErrorScreen({
   const t = useTranslations();
   // A deploy's missing files fail the page as it reloads into new ones.
   const reloading = reloadingForStaleChunk();
-  useEffect(() => {
-    if (!reloading) {
-      captureClientException(error, { "ui.boundary": boundary });
-    }
-  }, [boundary, error, reloading]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (!reloading) {
+          captureClientException(error, { "ui.boundary": boundary });
+        }
+      }),
+    [boundary, error, reloading]
+  );
   if (reloading) {
     return null;
   }

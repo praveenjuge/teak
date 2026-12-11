@@ -1,10 +1,12 @@
 import { useRouter } from "@tanstack/react-router";
 import { isSupportedLocale, PSEUDO_LOCALE } from "@teak/i18n";
-import { useEffect, useRef } from "react";
+import { Effect } from "effect";
+import { useRef } from "react";
 import { useLocaleSwitch } from "@/components/providers/LocaleProvider";
 import { useQuery } from "@/lib/appStore";
 import { setPostHogPersonProperties } from "@/lib/posthog-client";
 import { accountQueries } from "@/lib/queries/account";
+import { useScoped } from "@/lib/scoped";
 
 /**
  * Keeps this browser on the account's language. The account is the source of
@@ -23,21 +25,23 @@ export function useAccountLocaleSync() {
   const current = localeSwitch?.locale;
   const switchLocale = localeSwitch?.switchLocale;
 
-  useEffect(() => {
+  useScoped(() => {
     if (
       !(accountLocale && switchLocale) ||
       accountLocale === lastSeen.current
     ) {
-      return;
+      return Effect.void;
     }
     lastSeen.current = accountLocale;
     setPostHogPersonProperties({ locale: accountLocale });
     // The development pseudo-locale is a local override.
     if (current === accountLocale || current === PSEUDO_LOCALE) {
-      return;
+      return Effect.void;
     }
-    switchLocale(accountLocale)
-      .then(() => router.invalidate())
-      .catch(() => undefined);
+    return Effect.tryPromise(() => switchLocale(accountLocale)).pipe(
+      Effect.andThen(Effect.tryPromise(() => router.invalidate())),
+      Effect.ignore,
+      Effect.forkDetach
+    );
   }, [accountLocale, current, router, switchLocale]);
 }

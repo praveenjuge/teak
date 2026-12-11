@@ -1,6 +1,7 @@
 import { useTranslations } from "@teak/i18n/react";
 import { MAX_BULK_TAGS, MAX_TAG_NAME_LENGTH } from "@teak/shared/tags";
-import { useEffect, useId, useState } from "react";
+import { Effect } from "effect";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { explainInvalidTagEdit, parseTagList } from "@/lib/cardTags";
+import { useScoped } from "@/lib/scoped";
 
 interface BulkTagsDialogProps {
   mode: "add" | "remove";
@@ -36,12 +38,16 @@ export function BulkTagsDialog({
   const [input, setInput] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
 
-  useEffect(() => {
-    if (open) {
-      setInput("");
-      setPicked([]);
-    }
-  }, [open]);
+  useScoped(
+    () =>
+      Effect.sync(() => {
+        if (open) {
+          setInput("");
+          setPicked([]);
+        }
+      }),
+    [open]
+  );
 
   const tags = parseTagList([...picked, input].join(","));
   const invalid = explainInvalidTagEdit(tags, mode);

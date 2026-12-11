@@ -1,0 +1,15 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// The web app runs work that outlives a render as an Effect in a Scope:
+// useScoped, useScopedLayout or useElementScope (apps/web/src/lib/scoped).
+or {
+  `useEffect($args)`,
+  `useLayoutEffect($args)`,
+  `useInsertionEffect($args)`,
+  `React.useEffect($args)`,
+  `React.useLayoutEffect($args)`,
+  `React.useInsertionEffect($args)`
+} as $call where {
+  register_diagnostic(span=$call, message="Run this as an Effect with useScoped, useScopedLayout or useElementScope from @/lib/scoped, not a React effect.", severity="error")
+}

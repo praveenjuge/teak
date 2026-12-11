@@ -1,20 +1,18 @@
-import { useEffect, useState } from "react";
+import { Effect } from "effect";
+import { useState } from "react";
+import { listen, useScoped } from "@/lib/scoped";
 
 export function useNetworkStatus() {
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
 
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
+  useScoped(
+    () =>
+      Effect.all([
+        listen(window, "online", () => setIsOnline(true)),
+        listen(window, "offline", () => setIsOnline(false)),
+      ]),
+    []
+  );
 
   return { isOnline } as const;
 }
