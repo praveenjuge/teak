@@ -105,6 +105,8 @@ export interface CoreWorkerOptions {
 
 export interface BackendOptions {
   appOrigin: string;
+  /** The Effect DevTools relay's origin, when `bun run dev` runs one. */
+  devTools?: string;
   filesBase?: string;
   workos: { apiBaseUrl: string; apiKey: string; clientId: string };
 }
@@ -257,6 +259,7 @@ export const coreWorkerConfigs = (
       // nosemgrep: codacy.yaml.security.hard-coded-tokens
       TEAK_API_ADMIN_TOKEN: LOCAL_ADMIN_TOKEN,
       ...(options.remote ? { AI_GATEWAY_ID: DEV_AI_GATEWAY } : {}),
+      ...(backend.devTools ? { TEAK_DEVTOOLS_URL: backend.devTools } : {}),
     } as Record<string, string>,
   };
   const fakeAi = {

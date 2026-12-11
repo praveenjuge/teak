@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appApiBase, filesOrigin } from "../public-env";
+import { appApiBase, devToolsOrigin, filesOrigin } from "../public-env";
+import { buildContentSecurityPolicy } from "../security-headers";
 
 const previous = {
   api: process.env.VITE_PUBLIC_API_URL,
   files: process.env.VITE_PUBLIC_FILES_BASE,
+  devTools: process.env.VITE_PUBLIC_DEVTOOLS_URL,
 };
 
 const restore = (name: string, value: string | undefined) => {
@@ -17,6 +19,7 @@ const restore = (name: string, value: string | undefined) => {
 afterEach(() => {
   restore("VITE_PUBLIC_API_URL", previous.api);
   restore("VITE_PUBLIC_FILES_BASE", previous.files);
+  restore("VITE_PUBLIC_DEVTOOLS_URL", previous.devTools);
 });
 
 describe("where the app API lives", () => {
@@ -72,5 +75,24 @@ describe("the files origin the page connects to early", () => {
   ])("is %s", (_name, filesBase, origin) => {
     restore("VITE_PUBLIC_FILES_BASE", filesBase);
     expect(filesOrigin()).toBe(origin);
+  });
+});
+
+describe("bun run dev's Effect DevTools relay", () => {
+  test("is used only in development, on this machine", () => {
+    restore("VITE_PUBLIC_DEVTOOLS_URL", "http://127.0.0.1:4567");
+    expect(devToolsOrigin("development")).toBe("http://127.0.0.1:4567");
+    expect(devToolsOrigin("production")).toBeNull();
+    expect(devToolsOrigin("test")).toBeNull();
+    restore("VITE_PUBLIC_DEVTOOLS_URL", "http://example.com:4567");
+    expect(devToolsOrigin("development")).toBeNull();
+  });
+
+  test("the page may open its WebSocket in development", () => {
+    restore("VITE_PUBLIC_DEVTOOLS_URL", "http://127.0.0.1:4567");
+    expect(buildContentSecurityPolicy("development")).toContain(
+      "ws://127.0.0.1:4567"
+    );
+    expect(buildContentSecurityPolicy("production")).not.toContain("4567");
   });
 });

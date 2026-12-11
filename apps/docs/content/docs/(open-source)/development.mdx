@@ -141,6 +141,10 @@ WorkOS Connect (browser sign-in for the CLI, Raycast, the extensions and MCP) an
 
 `bun run dev --status` says which of these are real in your stack.
 
+### Effect DevTools
+
+`bun run dev` streams every Effect span from the Core Worker and the web app to the Effect DevTools panel of the Effect VS Code extension while the panel is open; open it at any time and spans start showing. A small relay in the stack (`scripts/dev/local-stack/devtools.ts`) sits between the apps and the panel and drops spans while the panel is closed, so nothing piles up. The Core Worker can't hold a socket between requests, so it posts each request's spans to the relay when the request ends. `TEAK_DEVTOOLS=0 bun run dev` turns it off. Deployed Workers and production builds never stream.
+
 ### Worktrees
 
 Every linked worktree leases its own block of ports on first run (`scripts/dev/worktree-env.ts`), so stacks run side by side. The main checkout keeps web 3000, docs 3001 and extension 3003.

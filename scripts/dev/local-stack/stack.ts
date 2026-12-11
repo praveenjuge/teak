@@ -38,6 +38,7 @@ import {
   WRANGLER_REGISTRY,
 } from "./coreWorker.ts";
 import type { emulatorDevIdentity } from "./devAccount.ts";
+import { devToolsRelay } from "./devtools.ts";
 import { startEmulator } from "./emulator.ts";
 import { StackLog } from "./stackLog.ts";
 
@@ -315,6 +316,10 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
   );
   const log = Context.get(logContext, StackLog);
   yield* Fiber.join(webBuild);
+  // Effect DevTools (on in `bun run dev` unless TEAK_DEVTOOLS=0). A public
+  // origin's visitors have no relay, so the web app streams only on localhost.
+  const devTools =
+    options.kind === "dev" ? yield* devToolsRelay(env) : undefined;
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const web = yield* spawner.spawn(
@@ -331,6 +336,9 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
           PORT: String(ports.web),
           ...emulatorWebEnv(ports, publicOrigin),
           ...LOCAL_WEB_WORKER_ENV,
+          ...(devTools && !publicOrigin
+            ? { VITE_PUBLIC_DEVTOOLS_URL: devTools }
+            : {}),
         },
         extendEnv: false,
         killSignal: "SIGINT",
@@ -354,6 +362,7 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
 
   const backend: BackendOptions = {
     appOrigin: urls.appOrigin,
+    ...(devTools ? { devTools } : {}),
     ...(publicOrigin ? { filesBase: publicOrigin } : {}),
     workos: {
       apiBaseUrl: urls.emulatorOrigin,
@@ -412,6 +421,11 @@ export const startStack = Effect.fn("startStack")(function* <E, R>(
       ...(ready?.notes ?? []),
       ...(options.kind === "dev"
         ? [servicesNote(coreWorkerOptions, containersFailed)]
+        : []),
+      ...(devTools
+        ? [
+            "Effect spans stream to the Effect DevTools panel (VS Code's Effect extension) while it's open; TEAK_DEVTOOLS=0 turns this off.",
+          ]
         : []),
     ],
   });

@@ -51,6 +51,17 @@ export const filesOrigins = (
   ),
 ];
 
+/**
+ * The Effect DevTools relay `bun run dev` runs on this machine
+ * (`VITE_PUBLIC_DEVTOOLS_URL`), in development only.
+ */
+export const devToolsOrigin = (
+  environment: PublicEnvironment | undefined = process.env.NODE_ENV
+): string | null =>
+  environment === "development"
+    ? configuredOrigin(import.meta.env.VITE_PUBLIC_DEVTOOLS_URL, environment)
+    : null;
+
 /** The origin card files load from, for the page to connect to early. */
 export const filesOrigin = (): string => filesOrigins()[0] ?? TEAK_FILES_ORIGIN;
 

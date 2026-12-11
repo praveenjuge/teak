@@ -1,4 +1,6 @@
+import { devToolsWebSocket } from "@teak/api/devtools";
 import { traceExport } from "@teak/api/tracing";
+import { Layer } from "effect";
 
 /**
  * The browser's span exporter (`traceExport` from `@teak/api/tracing`), in a
@@ -16,3 +18,22 @@ export const webTraceExport = (apiBase: string, version?: string) =>
     ...(version ? { serviceVersion: version } : {}),
     url: `${apiBase.replace(/\/+$/, "")}/otlp/v1/traces`,
   });
+
+/**
+ * The app's spans in development: mirrored to `bun run dev`'s Effect DevTools
+ * relay, on top of the exporter when there is one.
+ */
+export const webTracing = (options: {
+  readonly apiBase?: string | null;
+  readonly devTools?: string | null;
+  readonly version?: string;
+}) => {
+  const exporter = options.apiBase
+    ? webTraceExport(options.apiBase, options.version)
+    : undefined;
+  if (!options.devTools) {
+    return exporter ?? Layer.empty;
+  }
+  const devTools = devToolsWebSocket(options.devTools);
+  return exporter ? Layer.provideMerge(devTools, exporter) : devTools;
+};

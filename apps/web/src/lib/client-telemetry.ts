@@ -5,7 +5,7 @@ import { configureClientTelemetry } from "@teak/shared/clientTelemetry";
 import { traceAppApi } from "./appApi";
 import { startPostHog, withPostHog } from "./posthog-client";
 import { releaseProperties } from "./posthog-config";
-import { appApiBase } from "./public-env";
+import { appApiBase, devToolsOrigin } from "./public-env";
 
 startPostHog(
   import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN,
@@ -25,12 +25,21 @@ configureClientTelemetry({
     withPostHog((posthog) => posthog.captureException(error, attributes)),
 });
 
-// Traces go where analytics does: only when PostHog runs here.
+// Traces go where analytics does: only when PostHog runs here. In
+// `bun run dev` they also show in Effect DevTools.
 const apiBase = appApiBase();
-if (import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN && apiBase) {
+const exportTraces = Boolean(
+  import.meta.env.VITE_PUBLIC_POSTHOG_PROJECT_TOKEN && apiBase
+);
+const devTools = devToolsOrigin();
+if (exportTraces || devTools) {
   traceAppApi(() =>
-    import("./clientTracing").then(({ webTraceExport }) =>
-      webTraceExport(apiBase, import.meta.env.VITE_PUBLIC_APP_VERSION)
+    import("./clientTracing").then(({ webTracing }) =>
+      webTracing({
+        apiBase: exportTraces ? apiBase : null,
+        devTools,
+        version: import.meta.env.VITE_PUBLIC_APP_VERSION,
+      })
     )
   );
 }

@@ -1,4 +1,9 @@
-import { appApiBase, filesOrigins, type PublicEnvironment } from "./public-env";
+import {
+  appApiBase,
+  devToolsOrigin,
+  filesOrigins,
+  type PublicEnvironment,
+} from "./public-env";
 
 const TEAK_R2_STORAGE_ORIGIN =
   "https://teak-files-prod.dd19e45b8f2f3cc0393cc2deb51fa27d.r2.cloudflarestorage.com";
@@ -27,6 +32,9 @@ export const buildContentSecurityPolicy = (
   const apiOrigins = apiOrigin
     ? [apiOrigin, apiOrigin.replace(/^http/u, "ws")]
     : [];
+  // `bun run dev`'s Effect DevTools relay, a WebSocket on this machine.
+  const devTools = devToolsOrigin(environment);
+  const devToolsOrigins = devTools ? [devTools.replace(/^http/u, "ws")] : [];
   return [
     "default-src 'self'",
     "base-uri 'self'",
@@ -53,6 +61,7 @@ export const buildContentSecurityPolicy = (
     [
       "connect-src 'self'",
       ...apiOrigins,
+      ...devToolsOrigins,
       "https://polar.sh",
       "https://*.polar.sh",
       TEAK_R2_STORAGE_ORIGIN,

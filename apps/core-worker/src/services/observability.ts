@@ -1,3 +1,4 @@
+import { devToolsBatch } from "@teak/api/devtools";
 import { Effect, Layer } from "effect";
 import { configProviderLayer, TeakConfig } from "./config";
 import { type CryptoServices, cryptoLayer } from "./crypto";
@@ -21,9 +22,24 @@ export const observabilityLayer = (
     cryptoLayer,
     TeakConfig.layerFromEnv(env),
     loggerLayer,
-    tracerLayer(),
+    devToolsTracer(env, waitUntil),
     errorReporterLayer(env, waitUntil)
   );
+
+/**
+ * The Workers tracer, mirrored to Effect DevTools in `bun run dev`: the
+ * local stack sets `TEAK_DEVTOOLS_URL` to its relay (never deployed), and
+ * each run's spans go there when it ends.
+ */
+const devToolsTracer = (env: object, waitUntil?: WaitUntil) => {
+  const relay =
+    "TEAK_DEVTOOLS_URL" in env && typeof env.TEAK_DEVTOOLS_URL === "string"
+      ? env.TEAK_DEVTOOLS_URL
+      : undefined;
+  return relay && waitUntil
+    ? devToolsBatch(relay, waitUntil).pipe(Layer.provide(tracerLayer()))
+    : tracerLayer();
+};
 
 /**
  * The logger and tracer alone, for runs that have no `env` at hand. Their

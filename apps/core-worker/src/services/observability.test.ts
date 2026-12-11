@@ -221,6 +221,42 @@ describe("Cloudflare tracer", () => {
   });
 });
 
+describe("Effect DevTools in bun run dev", () => {
+  test("with TEAK_DEVTOOLS_URL, a run's spans go to the relay when it ends", async () => {
+    const posted: { url: string; body: string }[] = [];
+    globalThis.fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      return request.text().then((body) => {
+        posted.push({ url: request.url, body });
+        return new Response(null, { status: 204 });
+      });
+    }) as unknown as typeof fetch;
+    const waits: Promise<unknown>[] = [];
+    const run = (env: object) =>
+      Effect.runPromise(
+        Effect.void.pipe(
+          Effect.withSpan("route"),
+          Effect.provide(
+            observabilityLayer(env, (promise) => waits.push(promise))
+          )
+        )
+      );
+    await run({});
+    expect(waits).toHaveLength(0);
+    await run({ TEAK_DEVTOOLS_URL: "http://127.0.0.1:4999" });
+    await Promise.all(waits);
+    expect(posted.map((post) => post.url)).toEqual([
+      "http://127.0.0.1:4999/spans",
+    ]);
+    expect(
+      posted[0]?.body
+        .trimEnd()
+        .split("\n")
+        .map((line) => JSON.parse(line).name)
+    ).toEqual(["route", "route"]);
+  });
+});
+
 describe("PostHog error reporter", () => {
   const capturePostHog = () => {
     const sent: Record<string, unknown>[] = [];

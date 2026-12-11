@@ -57,6 +57,8 @@ export const APP_BUILD_VALUES: Record<string, string> = {
   VITE_PUBLIC_APP_VERSION: "Inlined by vite.config.ts from package.json.",
   VITE_PUBLIC_COMMIT_SHA:
     "Inlined by vite.config.ts from WORKERS_CI_COMMIT_SHA, GITHUB_SHA or GIT_SHA.",
+  VITE_PUBLIC_DEVTOOLS_URL:
+    "Set by `bun run dev` only: its Effect DevTools relay on this machine (TEAK_DEVTOOLS=0 leaves it unset). Development builds only.",
   VITE_PUBLIC_FILES_BASE:
     "The Core Worker's FILES_BASE, for the web CSP. Optional; Teak's own files origin always applies.",
   VITE_PUBLIC_POSTHOG_PROJECT_TOKEN:
