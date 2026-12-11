@@ -1,3 +1,12 @@
+import { Duration, Effect, Schedule, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+
+// The `/v1` calls a local stack's dev and E2E sign-ins make with an AuthKit
+// access token, on Effect's HttpClient: the session-only operations, and
+// opening the account's vault the way the web app's first sign-in does.
+// Promise forms are kept for the scripts that call them (devAccount.ts,
+// verify-teak's api-key.ts). Runs under Bun and under the e2e CLI's Node.
+
 /**
  * A `/v1` call signed in with an AuthKit access token: the answer's JSON, or
  * an Error naming the operation and its status. 204 answers null.
@@ -8,48 +17,135 @@ export type V1Call = <T = unknown>(
   body?: unknown
 ) => Promise<T>;
 
+/** A `/v1` call that answered outside 2xx. */
+export class V1CallRefused extends Schema.TaggedError<V1CallRefused>()(
+  "V1CallRefused",
+  { message: Schema.String, status: Schema.Number }
+) {}
+
+const ErrorBody = Schema.Struct({
+  code: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.String),
+});
+
+/** One `/v1` call as `accessToken` against `apiOrigin`, as an Effect. */
+export const v1Request = Effect.fn("v1Request")(function* (
+  apiOrigin: string,
+  accessToken: string,
+  method: "DELETE" | "GET" | "PATCH" | "POST",
+  path: string,
+  body?: unknown
+) {
+  const http = yield* HttpClient.HttpClient;
+  let request = HttpClientRequest.make(method)(
+    `${apiOrigin.replace(/\/$/u, "")}${path}`
+  ).pipe(HttpClientRequest.bearerToken(accessToken));
+  if (body !== undefined) {
+    request = HttpClientRequest.bodyJsonUnsafe(request, body);
+  }
+  const response = yield* http
+    .execute(request)
+    .pipe(
+      Effect.mapError(
+        (error) => new V1CallRefused({ message: error.message, status: 0 })
+      )
+    );
+  if (response.status === 204) {
+    return null;
+  }
+  const answer: unknown = yield* response.json.pipe(
+    Effect.orElseSucceed(() => null)
+  );
+  if (response.status < 200 || response.status >= 300) {
+    const refusal = Schema.decodeUnknownOption(ErrorBody)(answer);
+    const code = refusal._tag === "Some" ? refusal.value.code : undefined;
+    const error = refusal._tag === "Some" ? refusal.value.error : undefined;
+    return yield* new V1CallRefused({
+      message: `${method} ${path} answered ${response.status}${
+        code ? ` ${code}` : ""
+      }${error ? `: ${error}` : ""}`,
+      status: response.status,
+    });
+  }
+  return answer;
+});
+
 export const v1Call =
   (apiOrigin: string, accessToken: string): V1Call =>
-  async (method, path, body) => {
-    // The local stack's own API origin and a fixed `/v1` path.
-    // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-    const response = await fetch(`${apiOrigin.replace(/\/$/u, "")}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (response.status === 204) {
-      return null as never;
-    }
-    const answer = (await response.json().catch(() => null)) as {
-      code?: string;
-      error?: string;
-    } | null;
-    if (!response.ok) {
-      throw new Error(
-        `${method} ${path} answered ${response.status}${
-          answer?.code ? ` ${answer.code}` : ""
-        }${answer?.error ? `: ${answer.error}` : ""}`
-      );
-    }
-    return answer as never;
-  };
+  (method, path, body) =>
+    Effect.runPromise(
+      v1Request(apiOrigin, accessToken, method, path, body).pipe(
+        Effect.provide(FetchHttpClient.layer)
+      )
+    ) as Promise<never>;
 
-interface Bootstrap {
-  reason?: string;
-  status: "ok" | "verify_email" | "frozen" | "quarantined";
-  teakUserId?: string;
-}
+const Bootstrap = Schema.Struct({
+  reason: Schema.optional(Schema.String),
+  status: Schema.Literals(["ok", "verify_email", "frozen", "quarantined"]),
+  teakUserId: Schema.optional(Schema.String),
+});
+
+/** The bootstrap hasn't opened the vault yet: what it last answered. */
+export class VaultNotOpen extends Schema.TaggedError<VaultNotOpen>()(
+  "VaultNotOpen",
+  { message: Schema.String }
+) {}
 
 /**
  * Opens the Teak vault for this WorkOS session the way the web app's first
- * sign-in does, retrying `POST /v1/me/bootstrap` until it answers `ok` (a
- * cold Worker can refuse the first calls). Throws with the bootstrap's last
- * answer when the deadline passes. Runs under Bun and under the e2e CLI's
- * Node.
+ * sign-in does, retrying `POST /v1/me/bootstrap` every `interval` until it
+ * answers `ok` (a cold Worker can refuse the first calls). Fails with the
+ * bootstrap's last answer when `timeout` passes.
+ */
+export const openTeakAccount = Effect.fn("openTeakAccount")(
+  function* (options: {
+    accessToken: string;
+    apiOrigin: string;
+    interval?: Duration.Input;
+    timeout?: Duration.Input;
+  }) {
+    const timeout = options.timeout ?? "45 seconds";
+    const opened = yield* v1Request(
+      options.apiOrigin,
+      options.accessToken,
+      "POST",
+      "/v1/me/bootstrap",
+      { platform: "web" }
+    ).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Bootstrap)),
+      Effect.mapError((error) => new VaultNotOpen({ message: error.message })),
+      Effect.flatMap((result) =>
+        result.status === "ok" && result.teakUserId
+          ? Effect.succeed(result.teakUserId)
+          : Effect.fail(
+              new VaultNotOpen({
+                message:
+                  result.status === "quarantined"
+                    ? `quarantined (${result.reason})`
+                    : result.status,
+              })
+            )
+      ),
+      Effect.retry(
+        Schedule.max([
+          Schedule.spaced(options.interval ?? "1 second"),
+          Schedule.during(timeout),
+        ])
+      ),
+      Effect.mapError(
+        (last) =>
+          new VaultNotOpen({
+            message: `No Teak account after ${Duration.format(Duration.fromInputUnsafe(timeout))}; the bootstrap last answered ${last.message}`,
+          })
+      )
+    );
+    return opened;
+  }
+);
+
+/**
+ * The Promise form of {@link openTeakAccount}: answers a `/v1` caller for
+ * the session and the Teak user id.
  */
 export const waitForTeakAccount = async (options: {
   accessToken: string;
@@ -57,31 +153,13 @@ export const waitForTeakAccount = async (options: {
   intervalMs?: number;
   timeoutMs?: number;
 }): Promise<{ call: V1Call; teakUserId: string }> => {
-  const timeoutMs = options.timeoutMs ?? 45_000;
-  const intervalMs = options.intervalMs ?? 1000;
-  const call = v1Call(options.apiOrigin, options.accessToken);
-  const deadline = Date.now() + timeoutMs;
-  let last: string;
-  while (true) {
-    try {
-      const result = await call<Bootstrap>("POST", "/v1/me/bootstrap", {
-        platform: "web",
-      });
-      if (result.status === "ok" && result.teakUserId) {
-        return { call, teakUserId: result.teakUserId };
-      }
-      last =
-        result.status === "quarantined"
-          ? `quarantined (${result.reason})`
-          : result.status;
-    } catch (error) {
-      last = error instanceof Error ? error.message : String(error);
-    }
-    if (Date.now() + intervalMs >= deadline) {
-      throw new Error(
-        `No Teak account after ${timeoutMs / 1000} s; the bootstrap last answered ${last}`
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-  }
+  const teakUserId = await Effect.runPromise(
+    openTeakAccount({
+      accessToken: options.accessToken,
+      apiOrigin: options.apiOrigin,
+      interval: Duration.millis(options.intervalMs ?? 1000),
+      timeout: Duration.millis(options.timeoutMs ?? 45_000),
+    }).pipe(Effect.provide(FetchHttpClient.layer))
+  );
+  return { call: v1Call(options.apiOrigin, options.accessToken), teakUserId };
 };

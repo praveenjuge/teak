@@ -1,134 +1,43 @@
+import { Effect } from "effect";
 import {
-  EMULATOR_API_KEY,
-  EMULATOR_CLIENT_ID,
-} from "@teak/scripts/dev/local-stack/config";
-import { expect } from "e2e";
-import { env } from "./env";
+  type EmailedEvent,
+  Emulator,
+  type EmulatorUser,
+} from "../effect/emulator";
+import { runSpec } from "../effect/suite";
 
-export interface EmulatorUser {
-  email: string;
-  email_verified: boolean;
-  id: string;
-}
+// Promise forms of the Effect harness's `Emulator` (src/effect/emulator.ts)
+// for specs that drive a browser step by step.
 
-const emulatorFetch = async (path: string, init: RequestInit = {}) => {
-  // The origin is this checkout's local emulator; tests pass only literal paths.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(new URL(path, env.emulatorUrl), {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${EMULATOR_API_KEY}`,
-      "Content-Type": "application/json",
-      ...init.headers,
-    },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `WorkOS emulator ${init.method ?? "GET"} ${path} failed: ${response.status}`
-    );
-  }
-  return response;
-};
+export type { EmulatorUser } from "../effect/emulator";
 
-export const createEmulatorUser = async (options: {
+const emulator = <A>(
+  use: (service: Emulator["Service"]) => Effect.Effect<A>
+): Promise<A> =>
+  runSpec(
+    Effect.gen(function* () {
+      return yield* use(yield* Emulator);
+    })
+  );
+
+export const createEmulatorUser = (options: {
   email: string;
   emailVerified: boolean;
   password: string;
-}): Promise<EmulatorUser> =>
-  (
-    await emulatorFetch("/user_management/users", {
-      method: "POST",
-      body: JSON.stringify({
-        email: options.email,
-        email_verified: options.emailVerified,
-        first_name: "Teak",
-        last_name: "Test",
-        password: options.password,
-      }),
-    })
-  ).json();
+}): Promise<EmulatorUser> => emulator((e) => e.createUser(options));
 
-export const findEmulatorUser = async (
+export const findEmulatorUser = (email: string): Promise<EmulatorUser | null> =>
+  emulator((e) => e.findUser(email));
+
+// Codes WorkOS would email are recorded as events.
+export const waitForEmailedEvent = <T extends { email: string }>(
+  event: EmailedEvent,
   email: string
-): Promise<EmulatorUser | null> => {
-  const response = await emulatorFetch(
-    `/user_management/users?email=${encodeURIComponent(email)}`
-  );
-  const { data } = (await response.json()) as { data: EmulatorUser[] };
-  return data[0] ?? null;
-};
+): Promise<T> =>
+  emulator((e) => e.emailed(event, email)) as Promise<unknown> as Promise<T>;
 
-// Codes WorkOS would email are recorded as events. Newest events come first.
-export const waitForEmailedEvent = async <T extends { email: string }>(
-  event:
-    | "email_verification.created"
-    | "magic_auth.created"
-    | "password_reset.created",
-  email: string
-): Promise<T> => {
-  let found: T | undefined;
-  await expect
-    .poll(
-      async () => {
-        const response = await emulatorFetch(
-          `/events?events[]=${encodeURIComponent(event)}&limit=100`
-        );
-        const { data } = (await response.json()) as {
-          data: Array<{ data: T }>;
-        };
-        found = data.find((item) => item.data.email === email)?.data;
-        return Boolean(found);
-      },
-      { message: `${event} for the test account`, timeout: 15_000 }
-    )
-    .toBe(true);
-  return found as T;
-};
+export const resetPasswordThroughEmail = (email: string, password: string) =>
+  emulator((e) => e.resetPassword(email, password));
 
-interface PasswordResetEvent {
-  email: string;
-  // nosemgrep: codacy.yaml.security.hard-coded-tokens
-  password_reset_token: string;
-}
-
-export const resetPasswordThroughEmail = async (
-  email: string,
-  password: string
-) => {
-  await emulatorFetch("/user_management/password_reset", {
-    method: "POST",
-    body: JSON.stringify({ email }),
-  });
-  const reset = await waitForEmailedEvent<PasswordResetEvent>(
-    "password_reset.created",
-    email
-  );
-  await emulatorFetch("/user_management/password_reset/confirm", {
-    method: "POST",
-    body: JSON.stringify({
-      new_password: password,
-      // nosemgrep: codacy.yaml.security.hard-coded-tokens
-      token: reset.password_reset_token,
-    }),
-  });
-};
-
-interface SessionResponse {
-  // nosemgrep: codacy.yaml.security.hard-coded-tokens
-  access_token: string;
-}
-
-export const sessionTokenFor = async (email: string, password: string) => {
-  const response = await emulatorFetch("/user_management/authenticate", {
-    method: "POST",
-    body: JSON.stringify({
-      client_id: EMULATOR_CLIENT_ID,
-      client_secret: EMULATOR_API_KEY,
-      email,
-      grant_type: "password",
-      password,
-    }),
-  });
-  const session = (await response.json()) as SessionResponse;
-  return session.access_token;
-};
+export const sessionTokenFor = (email: string, password: string) =>
+  emulator((e) => e.sessionToken(email, password));

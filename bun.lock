@@ -267,10 +267,10 @@
       "name": "@teak/tests",
       "dependencies": {
         "@modelcontextprotocol/client": "catalog:",
+        "@teak/api": "workspace:*",
         "@teak/scripts": "workspace:*",
         "@teak/shared": "workspace:*",
-        "ajv": "^8.20.0",
-        "ajv-formats": "^3.0.1",
+        "effect": "catalog:",
         "htmlparser2": "catalog:",
         "teak-sdk": "workspace:*",
       },

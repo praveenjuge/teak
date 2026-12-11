@@ -5,6 +5,8 @@
  */
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
+import { Effect, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
   EMULATOR_API_KEY,
   EMULATOR_CLIENT_ID,
@@ -37,22 +39,42 @@ export const loopbackUrl = (path: string, origin: string) => {
   return url;
 };
 
-const emulator = async (origin: string, path: string, body: unknown) => {
-  // loopbackUrl refuses every host but this machine's.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(loopbackUrl(path, origin), {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${EMULATOR_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    throw new Error(`Emulator ${path} failed: ${response.status}`);
-  }
-  return response.json();
-};
+/** The emulator refused a management call. */
+export class EmulatorRefused extends Schema.TaggedError<EmulatorRefused>()(
+  "EmulatorRefused",
+  { message: Schema.String }
+) {}
+
+/** One call to the emulator's management API on this machine. */
+const emulator = Effect.fn("emulator")(function* (
+  origin: string,
+  path: string,
+  body: unknown
+) {
+  const url = loopbackUrl(path, origin);
+  const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
+  const response = yield* http
+    .execute(
+      HttpClientRequest.post(url).pipe(
+        HttpClientRequest.bearerToken(EMULATOR_API_KEY),
+        HttpClientRequest.bodyJsonUnsafe(body)
+      )
+    )
+    .pipe(
+      Effect.mapError(
+        (error) =>
+          new EmulatorRefused({
+            message: `Emulator ${path} failed: ${error.response?.status ?? error.message}`,
+          })
+      )
+    );
+  return yield* response.json.pipe(
+    Effect.mapError(
+      () =>
+        new EmulatorRefused({ message: `Emulator ${path} answered no JSON` })
+    )
+  );
+});
 
 export interface E2eUrls {
   appOrigin: string;
@@ -75,19 +97,20 @@ export interface E2eSession {
   urls: E2eUrls;
 }
 
-export const createSession = async (label: string): Promise<E2eSession> => {
+/** A fresh, verified emulator account, signed in by password. */
+export const makeSession = Effect.fn("makeSession")(function* (label: string) {
   const stack = loadE2eStack();
   const urls = e2eUrls(stack);
   const email = `e2e-${label}-${Date.now()}-${randomBytes(4).toString("hex")}@example.org`;
   const password = `Teak-${randomBytes(12).toString("hex")}-Aa1`;
-  await emulator(urls.emulatorOrigin, "/user_management/users", {
+  yield* emulator(urls.emulatorOrigin, "/user_management/users", {
     email,
     email_verified: true,
     first_name: "Teak",
     last_name: "Test",
     password,
   });
-  const response = await emulator(
+  const response = (yield* emulator(
     urls.emulatorOrigin,
     "/user_management/authenticate",
     {
@@ -97,6 +120,11 @@ export const createSession = async (label: string): Promise<E2eSession> => {
       grant_type: "password",
       password,
     }
+  )) as E2eSession["response"];
+  return { email, response, stack, urls } satisfies E2eSession;
+});
+
+export const createSession = (label: string): Promise<E2eSession> =>
+  Effect.runPromise(
+    makeSession(label).pipe(Effect.provide(FetchHttpClient.layer))
   );
-  return { email, response, stack, urls };
-};

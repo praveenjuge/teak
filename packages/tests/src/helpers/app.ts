@@ -4,14 +4,18 @@ import {
   EMULATOR_COOKIE_PASSWORD,
 } from "@teak/scripts/dev/local-stack/config";
 import { createWorkosTestSession } from "@teak/scripts/lib/workos-test-session";
+import { Effect } from "effect";
 import { createTeakClient } from "teak-sdk";
-import { type BackendClient, backendClient, v1 } from "./backend";
+import { createApiKey, makeAccount, openVault } from "../effect/account";
+import { Emulator } from "../effect/emulator";
+import { runSpec } from "../effect/suite";
+import { type BackendClient, backendClient } from "./backend";
 import {
   createEmulatorUser,
   findEmulatorUser,
-  sessionTokenFor,
   waitForEmailedEvent,
 } from "./emulator";
+
 import { E2E_PASSWORD, env, FIXTURE_URLS, uniqueEmail } from "./env";
 import {
   type Browser,
@@ -22,6 +26,12 @@ import {
   type Screen,
   type Surface,
 } from "./test";
+
+const openSession = (email: string, password: string) =>
+  Effect.gen(function* () {
+    const emulator = yield* Emulator;
+    return yield* emulator.sessionToken(email, password);
+  });
 
 export interface AccountState {
   apiKey?: string;
@@ -105,51 +115,20 @@ export const expectVault = async ({ browser, screen }: Surface) => {
   await expectHydrated(browser);
 };
 
-interface Bootstrap {
-  reason?: string;
-  status: "ok" | "verify_email" | "frozen" | "quarantined";
-  teakUserId?: string;
-}
-
 /**
  * Opens the account's Teak vault the way the web app's first sign-in does
- * (`POST /v1/me/bootstrap`), retrying until it answers `ok` (a cold Worker
- * can refuse the first calls), waits until its sample cards are saved, and
- * answers a `/v1` client and the session token it signs in with. A vault
- * still being set up holds the web app on its setup screen for at least
- * five seconds (`VAULT_SETUP_MIN_MS`), so a browser opened after this goes
- * straight to the library.
+ * and waits until its sample cards are saved (`openVault` in the Effect
+ * harness), then answers a `/v1` client and the session token it signs in
+ * with. A vault still being set up holds the web app on its setup screen
+ * for at least five seconds (`VAULT_SETUP_MIN_MS`), so a browser opened
+ * after this goes straight to the library.
  */
 export const waitForAccount = async (
   email: string,
   password = E2E_PASSWORD
 ): Promise<{ client: BackendClient; teakUserId: string; token: string }> => {
-  const token = await sessionTokenFor(email, password);
-  let teakUserId = "";
-  await expect
-    .poll(
-      async () => {
-        const answer = await v1<Bootstrap>(token, "POST", "/v1/me/bootstrap", {
-          platform: "web",
-        }).catch(() => null);
-        teakUserId = answer?.teakUserId ?? "";
-        return answer?.status;
-      },
-      {
-        message: `the Teak account for ${email}`,
-        timeout: 45_000,
-        intervals: [250, 500, 1000],
-      }
-    )
-    .toBe("ok");
-  await expect
-    .poll(
-      async () =>
-        (await v1<{ status: string }>(token, "GET", "/v1/vault-setup")).status,
-      { message: `the sample cards for ${email}`, timeout: 45_000 }
-    )
-    .toBe("ready");
-  return { client: backendClient(token), teakUserId, token };
+  const { session, teakUserId } = await runSpec(openVault(email, password));
+  return { client: backendClient(session), teakUserId, token: session };
 };
 
 const emulatorOrigin = () => new URL(env.emulatorUrl).origin;
@@ -346,11 +325,10 @@ export const signUp = async (
 /** A new API key for the account, made as Settings makes one. */
 export const createApiKeyFor = async (email: string, password = E2E_PASSWORD) =>
   (
-    await v1<{ key: string }>(
-      await sessionTokenFor(email, password),
-      "POST",
-      "/v1/api-keys",
-      { name: "E2E" }
+    await runSpec(
+      Effect.flatMap(openSession(email, password), (session) =>
+        createApiKey(session)
+      )
     )
   ).key;
 
@@ -375,14 +353,8 @@ export const createAccount = async (
 export const createApiAccount = async (
   label: string
 ): Promise<Required<Pick<AccountState, "apiKey" | "email">>> => {
-  const email = uniqueEmail(label);
-  await createEmulatorUser({
-    email,
-    emailVerified: true,
-    password: E2E_PASSWORD,
-  });
-  await waitForAccount(email);
-  return { email, apiKey: await createApiKeyFor(email) };
+  const { apiKey, email } = await runSpec(makeAccount(label));
+  return { apiKey, email };
 };
 
 export const deleteAccountViaUi = async (

@@ -1,5 +1,7 @@
 import type { Browser } from "@e2e-dev/web";
 import { expect as e2eExpect, type Locator, type Screen } from "e2e";
+import { Duration, Effect } from "effect";
+import { eventually, NotYet } from "../effect/waits";
 
 export type { Browser } from "@e2e-dev/web";
 export { describe, test } from "@e2e-dev/web";
@@ -10,34 +12,30 @@ export interface Surface {
   screen: Screen;
 }
 
-const sleep = (delayMs: number) =>
-  new Promise((resolve) => setTimeout(resolve, delayMs));
-
 /**
  * Re-runs a block of steps and assertions until it passes or the deadline
- * ends, then throws its last error; the counterpart of Playwright's
- * `expect(fn).toPass()`. Use it only where the whole block must be retried
- * together; a single assertion already waits on its own.
+ * ends, then throws with its last error; the counterpart of Playwright's
+ * `expect(fn).toPass()`, run as the Effect harness's `eventually` (a
+ * Schedule from 250 ms up to the longest of `intervals`). Use it only where
+ * the whole block must be retried together; a single assertion already
+ * waits on its own.
  */
-export const retry = async (
+export const retry = (
   block: () => Promise<void>,
   options: { intervals?: number[]; timeout?: number } = {}
-) => {
-  const intervals = options.intervals ?? [250, 500, 1000];
-  const deadline = Date.now() + (options.timeout ?? 15_000);
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      await block();
-      return;
-    } catch (error) {
-      const pause = intervals[Math.min(attempt, intervals.length - 1)] ?? 1000;
-      if (Date.now() + pause >= deadline) {
-        throw error;
+): Promise<void> =>
+  Effect.runPromise(
+    eventually(
+      "retried block",
+      Effect.tryPromise({ try: block, catch: NotYet.fromThrown }),
+      {
+        maxInterval: Duration.millis(
+          Math.max(...(options.intervals ?? [1000]))
+        ),
+        timeout: Duration.millis(options.timeout ?? 15_000),
       }
-      await sleep(pause);
-    }
-  }
-};
+    )
+  );
 
 export const firstVisible = async (
   locators: readonly Locator[],

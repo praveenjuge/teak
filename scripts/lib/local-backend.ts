@@ -1,3 +1,6 @@
+import { Effect, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+
 /**
  * The local stacks' token for the backend's `/internal` routes (the dev
  * seeds). A local value only: the deployed Worker has none unless one is
@@ -16,37 +19,57 @@ export interface DevSeedRequest {
   workosUserId: string;
 }
 
+const SeedAnswer = Schema.Struct({
+  cards: Schema.optional(Schema.Number),
+  error: Schema.optional(Schema.String),
+  status: Schema.optional(Schema.Literals(["already_seeded", "seeded"])),
+});
+
+/** The backend refused to seed a pack. */
+export class SeedRefused extends Schema.TaggedError<SeedRefused>()(
+  "SeedRefused",
+  { message: Schema.String }
+) {}
+
 /**
  * Seeds a dev pack into a local account through the backend's
  * `POST /internal/dev/seed`, which a local stack alone answers. The account
  * must exist: sign in with it once first (`waitForTeakAccount`).
  */
-export const seedDevPack = async (
+export const seedPack = Effect.fn("seedPack")(function* (
   apiOrigin: string,
   request: DevSeedRequest
-): Promise<{ cards: number; status: "already_seeded" | "seeded" }> => {
-  // The local stack's own API origin and a fixed path.
-  // nosemgrep: rules_lgpl_javascript_ssrf_rule-node-ssrf
-  const response = await fetch(
-    `${apiOrigin.replace(/\/$/u, "")}/internal/dev/seed`,
-    {
-      body: JSON.stringify(request),
-      headers: {
-        Authorization: `Bearer ${LOCAL_ADMIN_TOKEN}`,
-        "Content-Type": "application/json",
-      },
-      method: "POST",
-    }
+) {
+  const http = yield* HttpClient.HttpClient;
+  const refused = (message: string) =>
+    new SeedRefused({ message: `Seeding ${request.pack} ${message}` });
+  const response = yield* http
+    .execute(
+      HttpClientRequest.post(
+        `${apiOrigin.replace(/\/$/u, "")}/internal/dev/seed`
+      ).pipe(
+        HttpClientRequest.bearerToken(LOCAL_ADMIN_TOKEN),
+        HttpClientRequest.bodyJsonUnsafe(request)
+      )
+    )
+    .pipe(Effect.mapError((error) => refused(`failed: ${error.message}`)));
+  const body = yield* response.json.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(SeedAnswer)),
+    Effect.orElseSucceed((): typeof SeedAnswer.Type => ({}))
   );
-  const body = (await response.json().catch(() => ({}))) as {
-    cards?: number;
-    error?: string;
-    status?: "already_seeded" | "seeded";
-  };
-  if (!(response.ok && body.status)) {
-    throw new Error(
-      `Seeding ${request.pack} answered ${response.status}: ${body.error ?? "no error given"}`
+  if (!(response.status >= 200 && response.status < 300 && body.status)) {
+    return yield* refused(
+      `answered ${response.status}: ${body.error ?? "no error given"}`
     );
   }
   return { cards: body.cards ?? 0, status: body.status };
-};
+});
+
+/** The Promise form of {@link seedPack}. */
+export const seedDevPack = (
+  apiOrigin: string,
+  request: DevSeedRequest
+): Promise<{ cards: number; status: "already_seeded" | "seeded" }> =>
+  Effect.runPromise(
+    seedPack(apiOrigin, request).pipe(Effect.provide(FetchHttpClient.layer))
+  );

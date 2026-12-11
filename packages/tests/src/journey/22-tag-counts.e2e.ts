@@ -1,75 +1,77 @@
-import { apiFetch } from "../helpers/api";
-import { createApiAccount } from "../helpers/app";
-import { expect, test } from "../helpers/test";
+import { Effect } from "effect";
+import { scopedCard, until, V1, withAccount } from "../effect";
+import { expect } from "../helpers/test";
 
 // Tag counts come from the cards as they are now: an edit, Archive or a
 // rename moves them in the same request, with no summary to wait for.
 
-const tags = async (apiKey: string) => {
-  const body = await (await apiFetch("/v1/tags", apiKey)).json();
+const suite = withAccount("tag-counts");
+
+const tagCounts = Effect.gen(function* () {
+  const v1 = yield* V1;
+  const { items } = yield* v1.call("listTags", {});
   return Object.fromEntries(
-    (body.items as { count: number; name: string }[])
+    items
       .filter((item) => item.name.startsWith("tc-"))
       .map((item) => [item.name, item.count])
   );
-};
-
-const send = (apiKey: string, path: string, method: string, body: unknown) =>
-  apiFetch(path, apiKey, { method, body: JSON.stringify(body) });
-
-test("tag counts follow every card change and a rename", {
-  timeout: 120_000,
-}, async () => {
-  const { apiKey } = await createApiAccount("tag-counts");
-  const ids: string[] = [];
-  for (const [content, cardTags] of [
-    ["tc first", ["TC-Travel", "tc-food"]],
-    ["tc second", ["tc-travel"]],
-    ["tc third", ["tc-food"]],
-  ] as const) {
-    const created = await send(apiKey, "/v1/cards", "POST", {
-      content,
-      tags: cardTags,
-    });
-    ids.push((await created.json()).cardId);
-  }
-  expect(await tags(apiKey)).toEqual({ "tc-travel": 2, "tc-food": 2 });
-
-  const [first = "", second = "", third = ""] = ids;
-  await send(apiKey, `/v1/cards/${first}`, "PATCH", { tags: ["tc-food"] });
-  expect(await tags(apiKey)).toEqual({ "tc-food": 2, "tc-travel": 1 });
-
-  await send(apiKey, `/v1/cards/${third}`, "PATCH", { isArchived: true });
-  expect(await tags(apiKey)).toEqual({ "tc-food": 1, "tc-travel": 1 });
-  expect(
-    (await (await apiFetch("/v1/cards?tag=tc-food", apiKey)).json()).items.map(
-      (card: { id: string }) => card.id
-    )
-  ).toEqual([first]);
-
-  await apiFetch(`/v1/cards/${second}`, apiKey, { method: "DELETE" });
-  expect(await tags(apiKey)).toEqual({ "tc-food": 1 });
-  await apiFetch(`/v1/cards/${second}/restore`, apiKey, { method: "POST" });
-  expect(await tags(apiKey)).toEqual({ "tc-food": 1, "tc-travel": 1 });
-
-  const started = await send(apiKey, "/v1/tags/rename", "POST", {
-    from: "tc-food",
-    to: "tc-meals",
-  });
-  expect(started.status).toBe(202);
-  const { operationId } = await started.json();
-  await expect
-    .poll(
-      async () =>
-        (
-          await (
-            await apiFetch(`/v1/tags/operations/${operationId}`, apiKey)
-          ).json()
-        ).status,
-      { timeout: 30_000 }
-    )
-    .toBe("completed");
-  expect(await tags(apiKey)).toEqual({ "tc-meals": 1, "tc-travel": 1 });
-  const renamed = await (await apiFetch(`/v1/cards/${third}`, apiKey)).json();
-  expect(renamed.tags).toEqual(["tc-meals"]);
 });
+
+const expectCounts = (counts: Record<string, number>) =>
+  Effect.map(tagCounts, (actual) => expect(actual).toEqual(counts));
+
+suite.test(
+  "tag counts follow every card change and a rename",
+  { timeout: 120_000 },
+  Effect.gen(function* () {
+    const v1 = yield* V1;
+    const [first, second, third] = yield* Effect.forEach(
+      [
+        ["tc first", ["TC-Travel", "tc-food"]],
+        ["tc second", ["tc-travel"]],
+        ["tc third", ["tc-food"]],
+      ] as const,
+      ([content, tags]) =>
+        Effect.map(
+          scopedCard({ payload: { content, tags: [...tags] } }),
+          (card) => card.cardId
+        )
+    );
+    yield* expectCounts({ "tc-travel": 2, "tc-food": 2 });
+
+    const card = (cardId: string) => ({ params: { cardId } });
+    yield* v1.call("updateCard", {
+      ...card(first),
+      payload: { tags: ["tc-food"] },
+    });
+    yield* expectCounts({ "tc-food": 2, "tc-travel": 1 });
+
+    yield* v1.call("updateCard", {
+      ...card(third),
+      payload: { isArchived: true },
+    });
+    yield* expectCounts({ "tc-food": 1, "tc-travel": 1 });
+    const tagged = yield* v1.call("listCards", { query: { tag: "tc-food" } });
+    expect(tagged.items.map((item) => item.id)).toEqual([first]);
+
+    yield* v1.call("deleteCard", { ...card(second), query: {} });
+    yield* expectCounts({ "tc-food": 1 });
+    yield* v1.call("restoreCard", card(second));
+    yield* expectCounts({ "tc-food": 1, "tc-travel": 1 });
+
+    const started = yield* v1.send("POST", "/v1/tags/rename", {
+      body: { from: "tc-food", to: "tc-meals" },
+    });
+    expect(started.status).toBe(202);
+    const { operationId } = started.body as { operationId: string };
+    yield* until(
+      "the tag rename",
+      v1.call("getTagOperation", { params: { operationId } }),
+      (operation) => operation.status === "completed",
+      { timeout: "30 seconds" }
+    );
+    yield* expectCounts({ "tc-meals": 1, "tc-travel": 1 });
+    const renamed = yield* v1.call("getCard", card(third));
+    expect(renamed.tags).toEqual(["tc-meals"]);
+  })
+);
