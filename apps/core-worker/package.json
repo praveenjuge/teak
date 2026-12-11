@@ -26,6 +26,7 @@
     "@workos-inc/node": "catalog:",
     "client-zip": "^2.6.0",
     "drizzle-orm": "0.45.4",
+    "effect": "catalog:",
     "fflate": "catalog:",
     "hono": "^5.0.1",
     "htmlparser2": "catalog:",

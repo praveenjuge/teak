@@ -73,6 +73,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "commander": "^15.0.0",
+    "effect": "4.2.1",
     "fflate": "^0.8.4",
     "htmlparser2": "^12.0.0",
     "jose": "6.3.1",
