@@ -1,9 +1,6 @@
 import type { AppApiFunctionName } from "@teak/api/appApi/contract";
-import {
-  PUBLIC_API_OPERATIONS,
-  type PublicApiOperationId,
-  type PublicApiOperationSpec,
-} from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
+import { v1ReadsBody } from "@teak/api/httpApi";
 import { Clock, Effect } from "effect";
 import { applicationDisconnect } from "../account/workos";
 import type { ApiCardSource } from "../auth/v1Caller";
@@ -97,9 +94,7 @@ export const writeAnswer = Effect.fn("writeAnswer")(function* (
     );
   }
   let body: unknown;
-  if (
-    (PUBLIC_API_OPERATIONS[call.operationId] as PublicApiOperationSpec).body
-  ) {
+  if (v1ReadsBody(call.operationId)) {
     try {
       body = JSON.parse(call.body);
     } catch {

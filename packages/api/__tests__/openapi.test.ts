@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import {
-  CARD_LIST_PARAMS,
-  PUBLIC_API_OPERATION_IDS,
-} from "@teak/shared/publicApiContract";
 import { OPENAPI_PATH, openApiJson } from "../scripts/generate-openapi";
+import { CARD_LIST_PARAMS, PUBLIC_API_OPERATION_IDS } from "../src/contract";
 import { buildPublicApiOpenApi } from "../src/openapi/document";
 
 describe("the OpenAPI document", () => {

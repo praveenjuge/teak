@@ -1,3 +1,4 @@
+import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   LibraryMeaningRequest,
   LibrarySearch,
@@ -6,7 +7,6 @@ import {
   UndoThumbnailRequest,
 } from "@teak/api/schemas/cardHelpers";
 import { parseFilesImagePath } from "@teak/shared/files/images";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { readText, settings } from "../../../services/config";
 import type { ReadEnv } from "../../reads/context";
 import { decodeInput } from "../../reads/v1/appBacked";

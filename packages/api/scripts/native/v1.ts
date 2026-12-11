@@ -5,11 +5,8 @@
  */
 import { cardTypes } from "@teak/shared/constants";
 import { FOLDER_COLORS } from "@teak/shared/folders";
-import {
-  PUBLIC_API_CARD_SORTS,
-  publicApiPathParams,
-} from "@teak/shared/publicApiContract";
 import { Array as Arr, SchemaAST } from "effect";
+import { PUBLIC_API_CARD_SORTS, publicApiPathParams } from "../../src/contract";
 import {
   V1_AREAS,
   v1Declaration,

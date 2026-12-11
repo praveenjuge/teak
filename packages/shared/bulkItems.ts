@@ -5,7 +5,21 @@
  * last word on what only it can check (a card that doesn't exist, a URL it
  * won't fetch, tag rules).
  */
-import type { BulkCardOperation } from "./publicApiContract";
+export const BULK_CARD_OPERATIONS = [
+  "create",
+  "update",
+  "favorite",
+  "delete",
+  "archive",
+  "unarchive",
+  "addTags",
+  "removeTags",
+  "restore",
+  "addToFolder",
+  "removeFromFolder",
+  "moveToFolder",
+] as const;
+export type BulkCardOperation = (typeof BULK_CARD_OPERATIONS)[number];
 
 const nonEmptyString = (value: unknown) =>
   typeof value === "string" && value.trim() !== "";

@@ -6,12 +6,6 @@ import { MAX_CARD_TITLE_LENGTH } from "@teak/shared/constants";
 import { MAX_FOLDERS_PER_CARD } from "@teak/shared/folders";
 import { MAX_HIGHLIGHTS_PER_CARD } from "@teak/shared/highlights/constants";
 import { MAX_PINNED_CARDS } from "@teak/shared/pins";
-import {
-  BULK_CARD_OPERATIONS,
-  CARD_CONTENT_KINDS,
-  PUBLIC_API_CARD_TYPES,
-  SEARCH_MODES,
-} from "@teak/shared/publicApiContract";
 import { PUBLIC_API_MAX_BULK_ITEMS } from "@teak/shared/publicApiLimits";
 import {
   CARD_TAG_ERROR_MESSAGES,
@@ -20,6 +14,12 @@ import {
 import { MAX_PALETTE_COLORS } from "@teak/shared/utils/colorUtils";
 import { isSafeExternalUrl } from "@teak/shared/utils/safeUrl";
 import { Schema } from "effect";
+import {
+  BULK_CARD_OPERATIONS,
+  CARD_CONTENT_KINDS,
+  PUBLIC_API_CARD_TYPES,
+  SEARCH_MODES,
+} from "../contract";
 import { intersect, looseStruct, strictStruct, Url } from "../schema";
 
 // Cards as the public API answers them, and the card bodies the Core Worker

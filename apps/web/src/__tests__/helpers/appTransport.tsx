@@ -1,5 +1,5 @@
 import { jest, mock } from "bun:test";
-import { PUBLIC_API_OPERATIONS } from "@teak/shared/publicApiContract";
+import { PUBLIC_API_OPERATIONS } from "@teak/api/contract";
 import type { ReactNode } from "react";
 
 interface Request {

@@ -1,5 +1,5 @@
+import { SEARCH_MODES } from "@teak/api/contract";
 import { cardTypes } from "@teak/shared/constants";
-import { SEARCH_MODES } from "@teak/shared/publicApiContract";
 import {
   clampPageSize,
   clampSearchOffset,

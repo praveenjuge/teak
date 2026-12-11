@@ -5,7 +5,7 @@
  * backend's MCP server (`apps/core-worker/src/backend/mcp`) runs every tool
  * through it.
  */
-import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
+
 import {
   Effect,
   Exit,
@@ -14,6 +14,7 @@ import {
   type SchemaAST,
   type SchemaIssue,
 } from "effect";
+import type { PublicApiOperationCall } from "../contract";
 import { leafMessage, leaves } from "../issues";
 import {
   findTeakTool,

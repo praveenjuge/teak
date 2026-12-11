@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import type { PublicApiOperationCall } from "@teak/api/contract";
 import { TEAK_V1_TOOLS } from "@teak/api/mcp/catalog";
-import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
 import {
   normalizeTagsToolInput,
   registerTeakWebMcpTools,

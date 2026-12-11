@@ -35,6 +35,7 @@ export const accountOperations = {
     description:
       "The AuthKit client the apps sign in with, whether new accounts are open, and the oldest Teak app versions this server serves. Needs no credential.",
     security: "none",
+    forApps: true,
     response: AuthConfig,
   },
   bootstrapAccount: {

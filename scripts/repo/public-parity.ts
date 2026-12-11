@@ -1,14 +1,13 @@
 import {
+  PUBLIC_API_OPERATION_IDS,
+  type PublicApiOperationId,
+} from "@teak/api/contract";
+import { v1Security } from "@teak/api/httpApi";
+import {
   TEAK_TOOLS,
   type TeakTool,
   toolInputSchema,
 } from "@teak/api/mcp/catalog";
-import {
-  PUBLIC_API_OPERATION_IDS,
-  PUBLIC_API_OPERATIONS,
-  type PublicApiOperationId,
-  type PublicApiOperationSpec,
-} from "@teak/shared/publicApiContract";
 import { SHORTCUTS } from "../../apps/cli/src/index";
 import { CLI_OPERATIONS } from "../../apps/cli/src/operations";
 import { SDK_OPERATIONS } from "../../packages/sdk/src/operations";
@@ -134,10 +133,7 @@ export const PUBLIC_PARITY: Partial<
 export const PUBLIC_PARITY_ROWS: readonly PublicParityRow[] =
   PUBLIC_API_OPERATION_IDS.map((operationId) => ({
     operationId,
-    ...((PUBLIC_API_OPERATIONS[operationId] as PublicApiOperationSpec)
-      .access === "session"
-      ? sessionOnly
-      : {}),
+    ...(v1Security(operationId) === "session" ? sessionOnly : {}),
     ...PUBLIC_PARITY[operationId],
   }));
 

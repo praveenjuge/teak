@@ -1,13 +1,13 @@
-import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
-import { MCP_CORS_HEADERS } from "@teak/shared/mcp/protocol";
-import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import {
   OAUTH_PROTECTED_RESOURCE_PATH,
   OAUTH_PROTECTED_RESOURCE_PATHS,
   PUBLIC_API_OPERATION_IDS,
   publicApiEndpointLabel,
   TEAK_OAUTH_CLIENTS_PATH,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
+import { isLocalDevelopmentHostname } from "@teak/shared/localHosts";
+import { MCP_CORS_HEADERS } from "@teak/shared/mcp/protocol";
+import { OAUTH_SURFACES } from "@teak/shared/oauthSurfaces";
 import { PUBLIC_API_CORS_HEADERS } from "@teak/shared/publicApiHeaders";
 import { WORKOS_CLIENT_ID } from "@teak/shared/workosIds";
 import { Data, Effect } from "effect";

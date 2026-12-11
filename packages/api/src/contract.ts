@@ -1,43 +1,43 @@
 /**
- * The public API's operations and the values its inputs take, in one place.
- * The backend, the OpenAPI document, the MCP server, the SDK, the CLI
- * and the Core Worker read them from here, so an operation is declared once.
- * The JSON bodies operations read, and every answer, are declared in Effect
- * Schema in `packages/api`.
+ * The public API's operations (method and path) and the values its inputs
+ * take, in one place. The backend, the OpenAPI document, the MCP server, the
+ * SDK, the CLI and the Core Worker read them from here. Who may call an
+ * operation, its JSON body and its answer are declared beside it in Effect
+ * Schema (`./openapi/<area>.ts`, `./bodies.ts`); `v1Security` and
+ * `v1ReadsBody` in `./httpApi.ts` read them.
  */
+
 import {
   COLOR_HUE_BUCKETS,
   cardTypes,
   VISUAL_STYLE_TAXONOMY,
-} from "./constants";
+} from "@teak/shared/constants";
 import {
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_LIMIT,
-} from "./publicApiLimits";
-import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "./search/constants";
-import { MAX_SHUFFLE_SEED } from "./search/shuffle";
-import { CARD_LIST_SORTS } from "./search/sort";
+} from "@teak/shared/publicApiLimits";
+import { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION } from "@teak/shared/search/constants";
+import { SEARCH_MODES } from "@teak/shared/search/semantic";
+import { MAX_SHUFFLE_SEED } from "@teak/shared/search/shuffle";
+import { CARD_LIST_SORTS } from "@teak/shared/search/sort";
+import { Result } from "effect";
 
+export {
+  BULK_CARD_OPERATIONS,
+  type BulkCardOperation,
+} from "@teak/shared/bulkItems";
 export {
   PUBLIC_API_DEFAULT_LIMIT,
   PUBLIC_API_MAX_BULK_ITEMS,
   PUBLIC_API_MAX_LIMIT,
-} from "./publicApiLimits";
-export { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION as MAX_VISUAL_FILTERS } from "./search/constants";
-export { MAX_SHUFFLE_SEED } from "./search/shuffle";
+} from "@teak/shared/publicApiLimits";
+export { SEARCH_MAX_VISUAL_FILTERS_PER_DIMENSION as MAX_VISUAL_FILTERS } from "@teak/shared/search/constants";
+export { SEARCH_MODES, type SearchMode } from "@teak/shared/search/semantic";
+export { MAX_SHUFFLE_SEED } from "@teak/shared/search/shuffle";
 
 export type PublicApiMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
 
 export interface PublicApiOperationSpec {
-  /**
-   * `session`: only a person signed in to a Teak app (an AuthKit session
-   * token) may call it, never an API key or Connect token. Account changes
-   * such as API keys, sessions, billing and deletion are this kind.
-   * `public`: answered with no credential at all.
-   */
-  readonly access?: "public" | "session";
-  /** Whether the operation reads a JSON request body. */
-  readonly body?: true;
   readonly method: PublicApiMethod;
   /** OpenAPI path template: `{name}` marks a path parameter. */
   readonly path: string;
@@ -50,23 +50,21 @@ export const PUBLIC_API_OPERATIONS = {
   getHealth: { method: "GET", path: "/healthz" },
   getApiDiscovery: { method: "GET", path: "/v1" },
   listCards: { method: "GET", path: "/v1/cards" },
-  createCard: { method: "POST", path: "/v1/cards", body: true },
-  createUpload: { method: "POST", path: "/v1/uploads", body: true },
+  createCard: { method: "POST", path: "/v1/cards" },
+  createUpload: { method: "POST", path: "/v1/uploads" },
   createPageSnapshotUpload: {
     method: "POST",
     path: "/v1/page-snapshots/upload",
-    body: true,
   },
-  bulkCards: { method: "POST", path: "/v1/cards/bulk", body: true },
+  bulkCards: { method: "POST", path: "/v1/cards/bulk" },
   listCardChanges: { method: "GET", path: "/v1/cards/changes" },
   reorderPinnedCards: {
     method: "PUT",
     path: "/v1/cards/pinned/order",
-    body: true,
   },
   findDuplicateCard: { method: "GET", path: "/v1/cards/duplicate" },
   getCard: { method: "GET", path: "/v1/cards/{cardId}" },
-  updateCard: { method: "PATCH", path: "/v1/cards/{cardId}", body: true },
+  updateCard: { method: "PATCH", path: "/v1/cards/{cardId}" },
   deleteCard: { method: "DELETE", path: "/v1/cards/{cardId}" },
   restoreCard: { method: "POST", path: "/v1/cards/{cardId}/restore" },
   getCardContent: { method: "GET", path: "/v1/cards/{cardId}/content" },
@@ -74,12 +72,10 @@ export const PUBLIC_API_OPERATIONS = {
   createThumbnailUpload: {
     method: "POST",
     path: "/v1/cards/{cardId}/thumbnail/upload",
-    body: true,
   },
   setCardThumbnail: {
     method: "PUT",
     path: "/v1/cards/{cardId}/thumbnail",
-    body: true,
   },
   resetCardThumbnail: {
     method: "DELETE",
@@ -91,39 +87,34 @@ export const PUBLIC_API_OPERATIONS = {
   setCardFavorite: {
     method: "PATCH",
     path: "/v1/cards/{cardId}/favorite",
-    body: true,
   },
   setCardPinned: {
     method: "PATCH",
     path: "/v1/cards/{cardId}/pin",
-    body: true,
   },
   listTags: { method: "GET", path: "/v1/tags" },
-  renameTag: { method: "POST", path: "/v1/tags/rename", body: true },
-  mergeTags: { method: "POST", path: "/v1/tags/merge", body: true },
-  deleteTag: { method: "POST", path: "/v1/tags/delete", body: true },
+  renameTag: { method: "POST", path: "/v1/tags/rename" },
+  mergeTags: { method: "POST", path: "/v1/tags/merge" },
+  deleteTag: { method: "POST", path: "/v1/tags/delete" },
   getTagOperation: {
     method: "GET",
     path: "/v1/tags/operations/{operationId}",
   },
   listFolders: { method: "GET", path: "/v1/folders" },
-  createFolder: { method: "POST", path: "/v1/folders", body: true },
+  createFolder: { method: "POST", path: "/v1/folders" },
   getFolder: { method: "GET", path: "/v1/folders/{folderId}" },
   updateFolder: {
     method: "PATCH",
     path: "/v1/folders/{folderId}",
-    body: true,
   },
   deleteFolder: { method: "DELETE", path: "/v1/folders/{folderId}" },
   addCardsToFolder: {
     method: "POST",
     path: "/v1/folders/{folderId}/cards",
-    body: true,
   },
   removeCardsFromFolder: {
     method: "DELETE",
     path: "/v1/folders/{folderId}/cards",
-    body: true,
   },
   getFolderRuleRun: {
     method: "GET",
@@ -137,12 +128,10 @@ export const PUBLIC_API_OPERATIONS = {
   createHighlight: {
     method: "POST",
     path: "/v1/cards/{cardId}/highlights",
-    body: true,
   },
   updateHighlight: {
     method: "PATCH",
     path: "/v1/highlights/{highlightId}",
-    body: true,
   },
   deleteHighlight: { method: "DELETE", path: "/v1/highlights/{highlightId}" },
   startExport: { method: "POST", path: "/v1/exports" },
@@ -150,279 +139,213 @@ export const PUBLIC_API_OPERATIONS = {
   getAuthConfig: {
     method: "GET",
     path: "/v1/auth/config",
-    access: "public",
   },
   bootstrapAccount: {
     method: "POST",
     path: "/v1/me/bootstrap",
-    body: true,
-    access: "session",
   },
-  updateMe: { method: "PATCH", path: "/v1/me", body: true, access: "session" },
-  deleteMe: { method: "DELETE", path: "/v1/me", access: "session" },
-  listApiKeys: { method: "GET", path: "/v1/api-keys", access: "session" },
+  updateMe: { method: "PATCH", path: "/v1/me" },
+  deleteMe: { method: "DELETE", path: "/v1/me" },
+  listApiKeys: { method: "GET", path: "/v1/api-keys" },
   createApiKey: {
     method: "POST",
     path: "/v1/api-keys",
-    body: true,
-    access: "session",
   },
   revokeAllApiKeys: {
     method: "DELETE",
     path: "/v1/api-keys",
-    access: "session",
   },
   rotateApiKey: {
     method: "POST",
     path: "/v1/api-keys/{keyId}/rotate",
-    access: "session",
   },
   revokeApiKey: {
     method: "DELETE",
     path: "/v1/api-keys/{keyId}",
-    access: "session",
   },
-  listSessions: { method: "GET", path: "/v1/sessions", access: "session" },
+  listSessions: { method: "GET", path: "/v1/sessions" },
   revokeOtherSessions: {
     method: "DELETE",
     path: "/v1/sessions",
-    access: "session",
   },
   revokeSession: {
     method: "DELETE",
     path: "/v1/sessions/{sessionId}",
-    access: "session",
   },
   listConnections: {
     method: "GET",
     path: "/v1/connections",
-    access: "session",
   },
   disconnectConnection: {
     method: "DELETE",
     path: "/v1/connections/{consentId}",
-    access: "session",
   },
-  getBilling: { method: "GET", path: "/v1/billing", access: "session" },
+  getBilling: { method: "GET", path: "/v1/billing" },
   createCheckout: {
     method: "POST",
     path: "/v1/billing/checkout",
-    body: true,
-    access: "session",
   },
   createBillingPortal: {
     method: "POST",
     path: "/v1/billing/portal",
-    access: "session",
   },
   getEmailSaving: {
     method: "GET",
     path: "/v1/email-saving",
-    access: "session",
   },
   setEmailSaving: {
     method: "PUT",
     path: "/v1/email-saving",
-    body: true,
-    access: "session",
   },
   getVaultSetup: {
     method: "GET",
     path: "/v1/vault-setup",
-    access: "session",
   },
-  getTrashCount: { method: "GET", path: "/v1/trash/count", access: "session" },
-  emptyTrash: { method: "DELETE", path: "/v1/trash", access: "session" },
+  getTrashCount: { method: "GET", path: "/v1/trash/count" },
+  emptyTrash: { method: "DELETE", path: "/v1/trash" },
   listTopSites: {
     method: "GET",
     path: "/v1/cards/top-sites",
-    access: "session",
   },
   getHiddenCards: {
     method: "GET",
     path: "/v1/cards/hidden",
-    access: "session",
   },
   listLibraryCards: {
     method: "GET",
     path: "/v1/cards/library",
-    access: "session",
   },
   recordCardOpened: {
     method: "POST",
     path: "/v1/cards/{cardId}/opened",
-    access: "session",
   },
   requestLibraryMeaning: {
     method: "POST",
     path: "/v1/cards/library/meaning",
-    body: true,
-    access: "session",
   },
   requestLibraryRelevance: {
     method: "POST",
     path: "/v1/cards/library/relevance",
-    body: true,
-    access: "session",
   },
   listCardLinkSuggestions: {
     method: "GET",
     path: "/v1/cards/link-suggestions",
-    access: "session",
   },
   listCardLinkTargets: {
     method: "GET",
     path: "/v1/cards/link-targets",
-    access: "session",
   },
   getCardFileUrl: {
     method: "GET",
     path: "/v1/cards/{cardId}/file-url",
-    access: "session",
   },
   refreshCardMediaUrl: {
     method: "POST",
     path: "/v1/cards/{cardId}/media-url",
-    body: true,
-    access: "session",
   },
   getCardSimilarSummary: {
     method: "GET",
     path: "/v1/cards/{cardId}/similar-summary",
-    access: "session",
   },
   listCardBacklinks: {
     method: "GET",
     path: "/v1/cards/{cardId}/backlinks",
-    access: "session",
   },
   undoCardThumbnail: {
     method: "POST",
     path: "/v1/cards/{cardId}/thumbnail/undo",
-    body: true,
-    access: "session",
   },
   getCardLinkCheck: {
     method: "GET",
     path: "/v1/cards/{cardId}/link-check",
-    access: "session",
   },
   checkCardLink: {
     method: "POST",
     path: "/v1/cards/{cardId}/link-check",
-    access: "session",
   },
   startLinkPaste: {
     method: "POST",
     path: "/v1/link-pastes",
-    body: true,
-    access: "session",
   },
   getLinkPaste: {
     method: "GET",
     path: "/v1/link-pastes/{pasteId}",
-    access: "session",
   },
   prepareMultipartUpload: {
     method: "POST",
     path: "/v1/uploads/multipart",
-    body: true,
-    access: "session",
   },
   recordMultipartPart: {
     method: "POST",
     path: "/v1/uploads/multipart/{sessionId}/parts",
-    body: true,
-    access: "session",
   },
   completeMultipartUpload: {
     method: "POST",
     path: "/v1/uploads/multipart/{sessionId}/complete",
-    access: "session",
   },
   getLatestImport: {
     method: "GET",
     path: "/v1/imports/latest",
-    access: "session",
   },
   createImport: {
     method: "POST",
     path: "/v1/imports",
-    body: true,
-    access: "session",
   },
   resumeImport: {
     method: "POST",
     path: "/v1/imports/resume",
-    body: true,
-    access: "session",
   },
   recordImportPart: {
     method: "POST",
     path: "/v1/imports/{importId}/parts",
-    body: true,
-    access: "session",
   },
   completeImport: {
     method: "POST",
     path: "/v1/imports/{importId}/complete",
-    access: "session",
   },
   cancelImport: {
     method: "POST",
     path: "/v1/imports/{importId}/cancel",
-    access: "session",
   },
   getImportReportUrl: {
     method: "GET",
     path: "/v1/imports/{importId}/report",
-    access: "session",
   },
   listImportFailures: {
     method: "GET",
     path: "/v1/imports/{importId}/failures",
-    access: "session",
   },
   cancelExport: {
     method: "POST",
     path: "/v1/exports/{exportId}/cancel",
-    access: "session",
   },
   getExportDownloadUrl: {
     method: "GET",
     path: "/v1/exports/{exportId}/download",
-    access: "session",
   },
   previewFolderRule: {
     method: "GET",
     path: "/v1/folders/rule-preview",
-    access: "session",
   },
   restoreFolder: {
     method: "POST",
     path: "/v1/folders/{folderId}/restore",
-    access: "session",
   },
   setCardFolders: {
     method: "PUT",
     path: "/v1/cards/{cardId}/folders",
-    body: true,
-    access: "session",
   },
   getTagSummary: {
     method: "GET",
     path: "/v1/tags/summary",
-    access: "session",
   },
   requestTagSummary: {
     method: "POST",
     path: "/v1/tags/summary",
-    access: "session",
   },
   getLatestTagOperation: {
     method: "GET",
     path: "/v1/tags/operations/latest",
-    access: "session",
   },
 } as const satisfies Record<string, PublicApiOperationSpec>;
 
@@ -455,7 +378,7 @@ const OPERATION_SPECS = new Map<PublicApiOperationId, PublicApiOperationSpec>(
   ][]
 );
 
-/** An operation's method, path and body rule. */
+/** An operation's method and path. */
 export const publicApiOperationSpec = (
   id: PublicApiOperationId
 ): PublicApiOperationSpec => {
@@ -551,11 +474,11 @@ const matchSegments = (
     if (!part) {
       return null;
     }
-    try {
-      params[segment.slice(1, -1)] = decodeURIComponent(part);
-    } catch {
+    const decoded = Result.try(() => decodeURIComponent(part));
+    if (Result.isFailure(decoded)) {
       return null;
     }
+    params[segment.slice(1, -1)] = decoded.success;
   }
   return params;
 };
@@ -626,24 +549,6 @@ export const CARD_CONTENT_KINDS = [
   "transcript",
   "content",
 ] as const;
-export const BULK_CARD_OPERATIONS = [
-  "create",
-  "update",
-  "favorite",
-  "delete",
-  "archive",
-  "unarchive",
-  "addTags",
-  "removeTags",
-  "restore",
-  "addToFolder",
-  "removeFromFolder",
-  "moveToFolder",
-] as const;
-export type BulkCardOperation = (typeof BULK_CARD_OPERATIONS)[number];
-/** How a search finds cards: words and meaning, words only, meaning only. */
-export const SEARCH_MODES = ["hybrid", "keyword", "semantic"] as const;
-export type SearchMode = (typeof SEARCH_MODES)[number];
 
 /**
  * What `q` accepts, written once for every surface that describes it. A

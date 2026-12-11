@@ -1,10 +1,10 @@
+import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   HighlightCreateRequest,
   HighlightUpdateRequest,
 } from "@teak/api/schemas/library";
 import { anchorQuote } from "@teak/shared/highlights/anchor";
 import { markdownToReaderText } from "@teak/shared/highlights/readerText";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Effect } from "effect";
 import { isTeakApp } from "../auth/v1Caller";
 import { readOwnCard } from "../cards/reads";

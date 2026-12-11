@@ -1,8 +1,5 @@
-import {
-  type PublicApiOperationId,
-  publicApiPathParams,
-} from "@teak/shared/publicApiContract";
 import { Schema, SchemaAST, SchemaRepresentation } from "effect";
+import { type PublicApiOperationId, publicApiPathParams } from "../contract";
 
 // Each `/v1` operation is declared once: its method, path and access in
 // `PUBLIC_API_OPERATIONS`, its JSON body in `PUBLIC_API_BODIES` (the one the
@@ -31,6 +28,11 @@ export interface ApiOperation {
   description?: string;
   /** Other answers it gives, by status: what each means. */
   errors?: Readonly<Record<number, string>>;
+  /**
+   * Only Teak's own apps call it, though it needs no session: listed with
+   * the apps' operations in the API guide. Every `session` operation is too.
+   */
+  forApps?: true;
   /** Other success statuses that answer the same `response`. */
   orStatus?: Readonly<Record<number, string>>;
   /**

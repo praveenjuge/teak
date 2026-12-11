@@ -1,5 +1,5 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Exit, Schema, type SchemaIssue } from "effect";
+import type { PublicApiOperationId } from "./contract";
 import { leafMessage, leaves } from "./issues";
 import type { ApiOperation } from "./openapi/build";
 import { API_OPERATIONS } from "./openapi/document";

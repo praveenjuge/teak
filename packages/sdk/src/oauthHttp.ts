@@ -1,0 +1,154 @@
+import { readResponseTextWithinLimit } from "@teak/shared/boundedResponse";
+import { Cause, Data, Duration, Effect, Exit, Option } from "effect";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
+
+// The sign-in's own requests (discovery, tokens, the account check and the
+// disconnect) as Effects on HttpClient. They never send cookies, never follow
+// a redirect and never carry trace headers: WorkOS's CORS preflight would
+// refuse `traceparent`, and a sign-in is no one else's trace.
+
+/**
+ * Something outside the SDK failed: the transport, or a callback the client
+ * passed in (its store, lock or browser hand-off). The Promise API rethrows
+ * `cause` as it was, so callers see the error they always saw.
+ */
+export class OAuthForeignFailure extends Data.TaggedError(
+  "OAuthForeignFailure"
+)<{ readonly cause: unknown }> {
+  override get message(): string {
+    return this.cause instanceof Error
+      ? this.cause.message
+      : "OAuth request failed";
+  }
+}
+
+/** An OAuth step that took longer than it may. */
+export class OAuthTimedOut extends Data.TaggedError("OAuthTimedOut")<{
+  readonly message: string;
+}> {}
+
+/** An answer or document the sign-in can't use, in its own words. */
+export class OAuthInvalid extends Data.TaggedError("OAuthInvalid")<{
+  readonly message: string;
+}> {}
+
+/** A client-supplied callback, which may answer a value or a Promise. */
+export const foreign = <A>(
+  call: () => A | PromiseLike<A>
+): Effect.Effect<A, OAuthForeignFailure> =>
+  Effect.tryPromise({
+    // Called inside then, so a callback that throws fails the same way.
+    try: () => Promise.resolve().then(call),
+    catch: (cause) => new OAuthForeignFailure({ cause }),
+  });
+
+export interface OAuthRequest {
+  readonly body?: URLSearchParams;
+  /** Ask the server again instead of reusing a copy the browser cached. */
+  readonly fresh?: boolean;
+  readonly headers?: Record<string, string>;
+  readonly method?: "GET" | "POST";
+  readonly url: string;
+}
+
+/**
+ * Sends `request` and reads its answer with `read`, all within `timeoutMs`.
+ * `fetch` defaults to the global one at the time of the call.
+ */
+export const oauthFetch = <A>(
+  request: OAuthRequest,
+  read: (response: Response) => Promise<A>,
+  options: { fetch?: typeof fetch; timeoutMs: number; what: string }
+): Effect.Effect<A, OAuthForeignFailure | OAuthTimedOut> =>
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    let outgoing = HttpClientRequest.make(request.method ?? "GET")(
+      request.url,
+      { headers: request.headers ?? {} }
+    );
+    if (request.body) {
+      outgoing = HttpClientRequest.bodyUrlParams(outgoing, request.body);
+    }
+    const answer = yield* client.execute(outgoing).pipe(
+      Effect.catchTag("HttpClientError", (error) =>
+        Effect.fail(
+          new OAuthForeignFailure({
+            cause:
+              "cause" in error.reason && error.reason.cause !== undefined
+                ? error.reason.cause
+                : error,
+          })
+        )
+      )
+    );
+    const response = Option.getOrThrow(HttpClientResponse.toWeb(answer));
+    return yield* Effect.tryPromise({
+      try: (signal) => {
+        signal.addEventListener(
+          "abort",
+          () => response.body?.cancel().catch(() => undefined),
+          { once: true }
+        );
+        return read(response);
+      },
+      catch: (cause) => new OAuthForeignFailure({ cause }),
+    });
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: Duration.millis(options.timeoutMs),
+      orElse: () =>
+        Effect.fail(
+          new OAuthTimedOut({ message: `${options.what} timed out` })
+        ),
+    }),
+    Effect.provide(FetchHttpClient.layer),
+    Effect.provideService(FetchHttpClient.RequestInit, {
+      credentials: "omit",
+      redirect: "error",
+      ...(request.fresh ? { cache: "no-cache" } : {}),
+    } as RequestInit),
+    Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+    options.fetch
+      ? Effect.provideService(FetchHttpClient.Fetch, options.fetch)
+      : (effect) => effect
+  );
+
+/** A JSON object answer read within `maxBytes`, or null for anything else. */
+export const readObject =
+  (maxBytes: number) =>
+  async (response: Response): Promise<Record<string, unknown> | null> => {
+    const text = await readResponseTextWithinLimit(response, maxBytes);
+    if (text === null) {
+      return null;
+    }
+    try {
+      const value: unknown = JSON.parse(text);
+      return value && typeof value === "object" && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
+    }
+  };
+
+/** The error a Promise caller sees for a failed sign-in Effect. */
+export const promiseError = (cause: Cause.Cause<unknown>): unknown => {
+  const error = Cause.squash(cause);
+  return error instanceof OAuthForeignFailure ? error.cause : error;
+};
+
+/** Runs a sign-in Effect for the Promise API. */
+export const runOAuth = async <A>(
+  effect: Effect.Effect<A, unknown>
+): Promise<A> => {
+  const exit = await Effect.runPromiseExit(effect);
+  if (Exit.isSuccess(exit)) {
+    return exit.value;
+  }
+  throw promiseError(exit.cause);
+};

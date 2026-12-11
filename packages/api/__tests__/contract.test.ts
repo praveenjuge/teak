@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  SEARCH_IS_WORDS,
+  SEARCH_QUALIFIER_KEYS,
+} from "@teak/shared/search/qualifiers";
+import {
   CARD_LIST_PARAMS,
   matchPublicApiOperation,
   PUBLIC_API_OPERATION_IDS,
@@ -9,8 +13,7 @@ import {
   publicApiPath,
   publicApiPathParams,
   SEARCH_QUERY_HELP,
-} from "../publicApiContract";
-import { SEARCH_IS_WORDS, SEARCH_QUALIFIER_KEYS } from "../search/qualifiers";
+} from "../src/contract";
 
 describe("matchPublicApiOperation", () => {
   test.each([

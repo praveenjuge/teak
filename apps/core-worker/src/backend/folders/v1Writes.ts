@@ -1,6 +1,6 @@
 import { parsePublicApiBody } from "@teak/api/bodies";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { SetCardFoldersRequest } from "@teak/api/schemas/organizing";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import { Effect } from "effect";
 import {
   requireFolderForUser,

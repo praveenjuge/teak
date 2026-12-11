@@ -1,4 +1,4 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import { Effect } from "effect";
 import { EXPORT_V1_WRITES } from "../../../workflows/export/vault/app";
 import { ACCOUNT_V1_WRITES } from "../../account/v1Writes";

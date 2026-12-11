@@ -1,10 +1,10 @@
+import type { PublicApiOperationId } from "@teak/api/contract";
 import {
   CreateImportRequest,
   PrepareMultipartUploadRequest,
   RecordPartRequest,
   ResumeImportRequest,
 } from "@teak/api/schemas/transfers";
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
 import type { V1Write, V1WriteCall } from "../cards/v1/writes";
 import { decodeInput } from "../reads/v1/appBacked";
 import { V1Error, v1Json } from "../reads/v1/envelope";

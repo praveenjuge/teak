@@ -15,7 +15,7 @@ Read this before adding a field, table, index, API operation or background step.
 
 A public API feature ships on MCP, the SDK and the CLI in the same pull request, in this order:
 
-1. The operation in `PUBLIC_API_OPERATIONS` (`packages/shared/publicApiContract.ts`): its `operationId`, method, path and whether it reads a JSON body. Routes and OpenAPI paths come from it.
+1. The operation in `PUBLIC_API_OPERATIONS` (`packages/api/src/contract.ts`): its `operationId`, method and path. Routes and OpenAPI paths come from it; whether it reads a JSON body and who may call it come from its Schemas (step 3; `security` in its `src/openapi/` entry, `session` for the apps' own).
 2. Its handler in the backend: a read in `V1_READS` (`apps/core-worker/src/backend/reads/v1/reads.ts`), a write in `servesV1Write` (`apps/core-worker/src/backend/writes/v1/serve.ts`), each in its domain's folder (`v1Reads.ts`, `v1Writes.ts`; cards in `cards/v1/`). An operation with neither answers `501`.
 3. What it takes and answers, as Effect Schema in `packages/api`. A JSON body the backend parses with a schema goes in `PUBLIC_API_BODIES` (`src/bodies.ts`); everything else (summary, query parameters, answer, errors) goes in the operation's entry in `src/openapi/`, keyed by `operationId`, with answer schemas in `src/schemas/`. The OpenAPI document, its types and the docs tables are written from these; path parameters come from the path. TypeScript fails until every operation has an entry, and building the document fails when a body is missing or declared twice. Then run `bun run generate` in `packages/api` to refresh the committed `openapi.json`.
 4. The tool in `packages/api/src/mcp/catalog.ts`: its Effect Schema arguments, the operation it calls and its summary.
@@ -23,7 +23,7 @@ A public API feature ships on MCP, the SDK and the CLI in the same pull request,
 6. The command in `apps/cli/src/index.ts` and `library.ts`.
 7. An entry in `scripts/repo/public-parity.ts`, only for the Raycast AI tool that uses the operation or the reason a surface leaves it out. The other columns come from `packages/sdk/src/operations.ts` and `apps/cli/src/operations.ts`.
 
-Shared enum values, limits and error codes live in `publicApiContract.ts` too (a new error code goes in `PUBLIC_API_ERROR_CODES`). `scripts/repo/public-parity.test.ts` checks every surface, so a missed step fails the root `bun run test`. Update the [docs](#docs) with it.
+Shared enum values, limits and error codes live in `contract.ts` too (a new error code goes in `PUBLIC_API_ERROR_CODES`). `scripts/repo/public-parity.test.ts` checks every surface, so a missed step fails the root `bun run test`. Update the [docs](#docs) with it.
 
 ## Data
 
@@ -65,7 +65,7 @@ A feature people can use updates its docs page and, once it ships, its month's [
 
 | When you change | Update |
 | --- | --- |
-| The public API (`packages/shared/publicApiContract.ts`, `packages/api/src/openapi/*.ts`, `apps/core-worker/src/backend/reads/v1`, `apps/core-worker/src/backend/writes/v1`, each domain's `v1Reads.ts` and `v1Writes.ts`, `apps/core-worker/src/backend/cards/v1`) | `content/docs/(developers)/api.mdx` |
+| The public API (`packages/api/src/contract.ts`, `packages/api/src/openapi/*.ts`, `apps/core-worker/src/backend/reads/v1`, `apps/core-worker/src/backend/writes/v1`, each domain's `v1Reads.ts` and `v1Writes.ts`, `apps/core-worker/src/backend/cards/v1`) | `content/docs/(developers)/api.mdx` |
 | MCP (`packages/shared/mcp`, `apps/core-worker/src/backend/mcp`) | `content/docs/(developers)/mcp.mdx` |
 | The SDK (`packages/sdk/src`) | `content/docs/(developers)/sdk.mdx` |
 | The Apple app | `content/docs/(apps)/apple.mdx` |

@@ -1,4 +1,4 @@
-import type { PublicApiOperationId } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationId } from "@teak/api/contract";
 import type { AccountWrites } from "../account/context";
 import type { V1Write } from "../cards/v1/writes";
 import type { AppWrites } from "../writes/appWrite";

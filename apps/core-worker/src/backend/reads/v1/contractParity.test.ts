@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { PUBLIC_API_BODIES } from "@teak/api/bodies";
-import { API_OPERATIONS } from "@teak/api/openapi/document";
-import { checkV1Body, checkV1Query } from "@teak/api/requestCheck";
 import {
   PUBLIC_API_OPERATIONS,
   type PublicApiOperationId,
-} from "@teak/shared/publicApiContract";
+} from "@teak/api/contract";
+import { API_OPERATIONS } from "@teak/api/openapi/document";
+import { checkV1Body, checkV1Query } from "@teak/api/requestCheck";
 import { Effect } from "effect";
 import { authorizedCaller, type V1Caller } from "../../auth/v1Caller";
 import type { Env } from "../../env";

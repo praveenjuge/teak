@@ -1,4 +1,4 @@
-import type { PublicApiOperationCall } from "@teak/shared/publicApiContract";
+import type { PublicApiOperationCall } from "@teak/api/contract";
 import { useEffect } from "react";
 import { useBulkUpdateCards } from "@/hooks/useCardMutations";
 import { callV1 } from "@/lib/appApi";

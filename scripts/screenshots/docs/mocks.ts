@@ -459,7 +459,7 @@ const architecture = () => `
   </div>`;
 
 const STEPS = [
-  ["Operation", "packages/shared/publicApiContract.ts"],
+  ["Operation", "packages/api/src/contract.ts"],
   ["Backend handler", "apps/core-worker/src/backend/reads/v1 · writes/v1"],
   ["OpenAPI operation", "packages/api/src/openapi/"],
   ["MCP tool", "packages/api/src/mcp/catalog.ts"],
