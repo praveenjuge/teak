@@ -36,7 +36,7 @@
     "newPromise": 8,
     "promiseApi": 24,
     "thenChain": 33,
-    "tryCatch": 100,
+    "tryCatch": 88,
     "fetch": 3
   },
   "packages/sdk": {

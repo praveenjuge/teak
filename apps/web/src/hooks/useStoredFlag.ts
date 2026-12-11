@@ -1,29 +1,20 @@
+import { Option } from "effect";
 import { useCallback, useState } from "react";
-
-function readFlag(key: string, fallback: boolean): boolean {
-  try {
-    const stored =
-      typeof window === "undefined" ? null : window.localStorage.getItem(key);
-    return stored === null ? fallback : stored === "1";
-  } catch {
-    return fallback;
-  }
-}
+import { Flag, readNow, storedKey, writeNow } from "@/lib/storage";
 
 export function useStoredFlag(
   key: string,
   fallback = false
 ): [boolean, (next: boolean | ((current: boolean) => boolean)) => void] {
-  const [value, setValue] = useState(() => readFlag(key, fallback));
+  const [value, setValue] = useState(() =>
+    Option.getOrElse(readNow(storedKey("local", key, Flag)), () => fallback)
+  );
   const update = useCallback(
     (next: boolean | ((current: boolean) => boolean)) => {
       setValue((current) => {
         const resolved = typeof next === "function" ? next(current) : next;
-        try {
-          window.localStorage.setItem(key, resolved ? "1" : "0");
-        } catch {
-          // Private windows and blocked storage keep it for this visit only.
-        }
+        // Private windows and blocked storage keep it for this visit only.
+        writeNow(storedKey("local", key, Flag), resolved);
         return resolved;
       });
     },

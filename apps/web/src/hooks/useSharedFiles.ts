@@ -1,11 +1,12 @@
 import { useTranslations } from "@teak/i18n/react";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { useRef } from "react";
 import { useGlobalFileDrop } from "@/components/providers/GlobalFileDropProvider";
 import { toast } from "@/components/ui/toast";
 import { MANUAL_CLOSE_TOAST_OPTIONS } from "@/constants/toast";
 import { useScoped } from "@/lib/scoped";
 import { discardSharedFiles, takeSharedFiles } from "@/lib/share/sharedFiles";
+import { readNow, removeNow, storedKey, Text, writeNow } from "@/lib/storage";
 
 // The share sheet opens the installed app in its own window. Any other page
 // can also post a form to `/share`, so outside that window the files wait
@@ -18,25 +19,17 @@ const shareStorage = () => (typeof caches === "undefined" ? undefined : caches);
 
 // The library drops `share=<id>` from the address as it opens, so a share
 // that waits for Save is remembered for this tab, where a reload finds it.
-const PENDING_SHARE_KEY = "teak:pending-share";
+const pendingShare = storedKey("session", "teak:pending-share", Text);
 
-const readPendingShare = (): string | null => {
-  try {
-    return window.sessionStorage.getItem(PENDING_SHARE_KEY);
-  } catch {
-    return null;
-  }
-};
+const readPendingShare = (): string | null =>
+  Option.getOrNull(readNow(pendingShare));
 
+// Without storage, a reload before Save loses the share.
 const rememberPendingShare = (id: string | null) => {
-  try {
-    if (id) {
-      window.sessionStorage.setItem(PENDING_SHARE_KEY, id);
-    } else {
-      window.sessionStorage.removeItem(PENDING_SHARE_KEY);
-    }
-  } catch {
-    // Without storage, a reload before Save loses the share.
+  if (id) {
+    writeNow(pendingShare, id);
+  } else {
+    removeNow(pendingShare);
   }
 };
 
