@@ -139,33 +139,46 @@ const webHtml = Effect.fnUntraced(function* (
   return `<div class="panel" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px"><img class="shot" src="${src}"></div>${markers(meta, left, top, scale)}`;
 });
 
-const settle = async (page: Page) => {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all(
-      [...document.images].map((image) => image.decode().catch(() => undefined))
-    );
-    const urls = [...document.querySelectorAll<HTMLElement>("[style*='url(']")]
-      .map((el) => /url\(['"]?(.*?)['"]?\)/.exec(el.style.backgroundImage)?.[1])
-      .filter((url): url is string => Boolean(url));
-    await Promise.all(
-      urls.map(
-        (url) =>
-          new Promise((resolve) => {
-            const image = new Image();
-            image.onload = resolve;
-            image.onerror = resolve;
-            image.src = url;
-          })
-      )
-    );
-  });
-};
+/** Waits for fonts, images and CSS background images to load. */
+const settle = (page: Page) =>
+  promised(
+    "waiting for images and fonts",
+    () =>
+      // biome-ignore-start lint/plugin/no-promise-code: runs in the page, which has no Effect.
+      page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(
+          [...document.images].map((image) =>
+            image.decode().catch(() => undefined)
+          )
+        );
+        const urls = [
+          ...document.querySelectorAll<HTMLElement>("[style*='url(']"),
+        ]
+          .map(
+            (el) => /url\(['"]?(.*?)['"]?\)/.exec(el.style.backgroundImage)?.[1]
+          )
+          .filter((url): url is string => Boolean(url));
+        await Promise.all(
+          urls.map(
+            (url) =>
+              new Promise((resolve) => {
+                const image = new Image();
+                image.onload = resolve;
+                image.onerror = resolve;
+                image.src = url;
+              })
+          )
+        );
+      })
+    // biome-ignore-end lint/plugin/no-promise-code: runs in the page.
+  );
 
 /** Encodes a PNG as WebP in the page's canvas. */
 const toWebp = (page: Page, png: Uint8Array) =>
   promised("encoding WebP", () =>
     page.evaluate(
+      // biome-ignore lint/plugin/no-promise-code: runs in the page, which has no Effect.
       async ({ base64, quality }) => {
         const image = new Image();
         image.src = `data:image/png;base64,${base64}`;
@@ -221,12 +234,14 @@ const render = Effect.fn("renderDocsImages")(function* (wanted: string[]) {
       html,
       `${base()}${raw ? "<style>body::before{display:none}</style>" : ""}${backdrop}${body}`
     );
-    const png = yield* promised(`rendering ${shot.name}`, async () => {
-      await page.setViewportSize(size);
-      await page.goto(pathToFileURL(html).href);
-      await settle(page);
-      return page.screenshot({ type: "png" });
-    });
+    yield* promised(`sizing ${shot.name}`, () => page.setViewportSize(size));
+    yield* promised(`opening ${shot.name}`, () =>
+      page.goto(pathToFileURL(html).href)
+    );
+    yield* settle(page);
+    const png = yield* promised(`rendering ${shot.name}`, () =>
+      page.screenshot({ type: "png" })
+    );
     const out = path.join(ROOT, shot.out ?? DOCS_IMAGES, `${shot.name}.webp`);
     yield* fs.makeDirectory(path.dirname(out), { recursive: true });
     const webp = yield* toWebp(page, png);

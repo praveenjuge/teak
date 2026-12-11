@@ -189,90 +189,111 @@ const pageFor = {
 };
 
 const trimImages = (page: Page) =>
-  page.$$eval("img.trim", async (images) => {
-    for (const image of images as HTMLImageElement[]) {
-      await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d");
-      if (!context) {
-        continue;
-      }
-      context.drawImage(image, 0, 0);
-      const { data, width, height } = context.getImageData(
-        0,
-        0,
-        canvas.width,
-        canvas.height
-      );
-      let [top, left, bottom, right] = [height, width, 0, 0];
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          if (data[(y * width + x) * 4 + 3] > 8) {
-            top = Math.min(top, y);
-            bottom = Math.max(bottom, y);
-            left = Math.min(left, x);
-            right = Math.max(right, x);
+  promised("trimming framed captures", () =>
+    // biome-ignore lint/plugin/no-promise-code: runs in the page, which has no Effect.
+    page.$$eval("img.trim", async (images) => {
+      for (const image of images as HTMLImageElement[]) {
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          continue;
+        }
+        context.drawImage(image, 0, 0);
+        const { data, width, height } = context.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        );
+        let [top, left, bottom, right] = [height, width, 0, 0];
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            if (data[(y * width + x) * 4 + 3] > 8) {
+              top = Math.min(top, y);
+              bottom = Math.max(bottom, y);
+              left = Math.min(left, x);
+              right = Math.max(right, x);
+            }
           }
         }
+        const out = document.createElement("canvas");
+        out.width = right - left + 1;
+        out.height = bottom - top + 1;
+        out.getContext("2d")?.drawImage(canvas, -left, -top);
+        image.src = out.toDataURL("image/png");
+        await image.decode();
       }
-      const out = document.createElement("canvas");
-      out.width = right - left + 1;
-      out.height = bottom - top + 1;
-      out.getContext("2d")?.drawImage(canvas, -left, -top);
-      image.src = out.toDataURL("image/png");
-      await image.decode();
-    }
-  });
+    })
+  );
 
-const fitHeadline = async (page: Page, text: string, selector = "h1") => {
-  const fit = await page.$eval(selector, (element) => {
-    const heading = element as HTMLElement;
-    const max = Number(heading.dataset.max);
-    const lineHeight = Number.parseFloat(getComputedStyle(heading).lineHeight);
-    const setAt = (width: number) => {
-      heading.style.width = `${width}px`;
-      return {
-        lines: Math.round(heading.getBoundingClientRect().height / lineHeight),
-        overflow: heading.scrollWidth > heading.clientWidth + 1,
+const fitHeadline = Effect.fnUntraced(function* (
+  page: Page,
+  text: string,
+  selector = "h1"
+) {
+  const fit = yield* promised("fitting the headline", () =>
+    page.$eval(selector, (element) => {
+      const heading = element as HTMLElement;
+      const max = Number(heading.dataset.max);
+      const lineHeight = Number.parseFloat(
+        getComputedStyle(heading).lineHeight
+      );
+      const setAt = (width: number) => {
+        heading.style.width = `${width}px`;
+        return {
+          lines: Math.round(
+            heading.getBoundingClientRect().height / lineHeight
+          ),
+          overflow: heading.scrollWidth > heading.clientWidth + 1,
+        };
       };
-    };
-    // A word wider than the box overflows instead of wrapping, so a width
-    // fits only when it sets in two lines or fewer with nothing sticking out.
-    const fits = (width: number) => {
-      const { lines, overflow } = setAt(width);
-      return lines <= 2 && !overflow;
-    };
-    if (!fits(max)) {
-      return setAt(max);
-    }
-    let [low, high] = [1, max];
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      if (fits(middle)) {
-        high = middle;
-      } else {
-        low = middle + 1;
+      // A word wider than the box overflows instead of wrapping, so a width
+      // fits only when it sets in two lines or fewer with nothing sticking out.
+      const fits = (width: number) => {
+        const { lines, overflow } = setAt(width);
+        return lines <= 2 && !overflow;
+      };
+      if (!fits(max)) {
+        return setAt(max);
       }
-    }
-    // One pixel of slack so rounding never pushes a word to a third line.
-    return setAt(Math.min(high + 1, max));
-  });
+      let [low, high] = [1, max];
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (fits(middle)) {
+          high = middle;
+        } else {
+          low = middle + 1;
+        }
+      }
+      // One pixel of slack so rounding never pushes a word to a third line.
+      return setAt(Math.min(high + 1, max));
+    })
+  );
   if (fit.lines > 2 || fit.overflow) {
-    throw new Error(`Headline doesn't fit in two lines: ${text}`);
+    return yield* failed(`Headline doesn't fit in two lines: ${text}`);
   }
   if (fit.lines < 2) {
-    throw new Error(`Headline must set in two lines, not one: ${text}`);
+    return yield* failed(`Headline must set in two lines, not one: ${text}`);
   }
-};
+});
 
-const settle = async (page: Page) => {
-  await page.$$eval("img", (images) =>
-    Promise.all((images as HTMLImageElement[]).map((image) => image.decode()))
+/** Waits for every image to decode and every font to load. */
+const settle = (page: Page) =>
+  promised("waiting for images and fonts", () =>
+    page.$$eval("img", (images) =>
+      // biome-ignore lint/plugin/no-promise-code: runs in the page, which has no Effect.
+      Promise.all((images as HTMLImageElement[]).map((image) => image.decode()))
+    )
+  ).pipe(
+    Effect.andThen(
+      promised("waiting for fonts", () =>
+        page.evaluate(() => document.fonts.ready)
+      )
+    )
   );
-  await page.evaluate(() => document.fonts.ready);
-};
 
 const StoreConfig = Schema.fromJsonString(
   Schema.Struct({
@@ -298,22 +319,26 @@ const shoot = (
   output: string,
   { selector = "h1", panels = false } = {}
 ) =>
-  promised(`rendering ${path.relative(root, output)}`, async () => {
-    await page.setContent(html);
-    await settle(page);
+  Effect.gen(function* () {
+    const shot = path.relative(root, output);
+    yield* promised(`setting ${shot}`, () => page.setContent(html));
+    yield* settle(page);
     if (panels) {
-      await page.$$eval("img.panel", (images) => {
-        for (const panel of images as HTMLImageElement[]) {
-          panel.style.width = `${panel.naturalWidth / 2}px`;
-        }
-      });
-      await trimImages(page);
+      yield* promised("sizing panels", () =>
+        page.$$eval("img.panel", (images) => {
+          for (const panel of images as HTMLImageElement[]) {
+            panel.style.width = `${panel.naturalWidth / 2}px`;
+          }
+        })
+      );
+      yield* trimImages(page);
     }
-    await fitHeadline(page, text, selector);
-    await page.screenshot({ path: output });
-  }).pipe(
-    Effect.andThen(Console.log(`Rendered ${path.relative(root, output)}`))
-  );
+    yield* fitHeadline(page, text, selector);
+    yield* promised(`rendering ${shot}`, () =>
+      page.screenshot({ path: output })
+    );
+    yield* Console.log(`Rendered ${shot}`);
+  });
 
 const render = Effect.fn("renderStoreImages")(function* (requested: string[]) {
   const fs = yield* FileSystem.FileSystem;
