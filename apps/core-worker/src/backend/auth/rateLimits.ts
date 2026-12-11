@@ -1,5 +1,7 @@
 import { RATE_LIMIT_CONFIG } from "@teak/shared/rateLimits";
-import { runThrowingCause, Vaults } from "../../services";
+import { Effect, Schema } from "effect";
+import { Vaults } from "../../services";
+import { runRejectingAsThrown } from "../background/causeMessage";
 import type { Env } from "../env";
 import type { EdgeHandoff } from "./edgeHandoff";
 
@@ -47,41 +49,64 @@ export const rateLimited = (
 /** The shared bucket's key (`INVALID_API_AUTH_BUCKET_KEY`). */
 const INVALID_API_AUTH_KEY = "public-api-invalid-auth";
 
+/** The invalid-credential limiter's `limit` threw. */
+export class InvalidAuthLimiterFailed extends Schema.TaggedError<InvalidAuthLimiterFailed>()(
+  "InvalidAuthLimiterFailed",
+  { cause: Schema.Defect() }
+) {}
+
 /**
  * `limitInvalidApiAuth`, for a credential that didn't check out: null while
  * the shared limit holds, else the refusal to answer instead.
  */
-export const limitInvalidAuth = async (
+export const invalidAuthLimit = Effect.fn("auth.invalidAuthLimit")(function* (
   env: Env,
   handoff: EdgeHandoff | null
-): Promise<RateLimitRefusal | null> => {
+): Effect.fn.Return<RateLimitRefusal | null, InvalidAuthLimiterFailed> {
   const limiter = env.INVALID_AUTH_LIMITER;
   if (!limiter || handoff?.charge) {
     return null;
   }
-  const { success } = await limiter.limit({ key: INVALID_API_AUTH_KEY });
+  const { success } = yield* Effect.tryPromise({
+    try: () => limiter.limit({ key: INVALID_API_AUTH_KEY }),
+    catch: (cause) => new InvalidAuthLimiterFailed({ cause }),
+  });
   return success
     ? null
     : rateLimited(Date.now() + 1000, RATE_LIMIT_CONFIG.invalidApiAuth.capacity);
-};
+});
 
 /**
  * `limitApiRequests`: charges one request to its caller's own limit, in
  * their vault. Null while it holds.
  */
-export const limitApiRequest = async (
+export const apiRequestLimit = Effect.fn("auth.apiRequestLimit")(
+  function* (caller: { rateLimitKey: string; teakUserId: string }) {
+    const vaults = yield* Vaults;
+    const result = yield* vaults.call(caller.teakUserId, (vault) =>
+      vault.chargeApiRequest(caller.teakUserId, `key:${caller.rateLimitKey}`)
+    );
+    return result.ok
+      ? null
+      : rateLimited(
+          result.retryAt,
+          RATE_LIMIT_CONFIG.publicApiRequests.capacity
+        );
+  }
+);
+
+/** `invalidAuthLimit` as a Promise that rejects as the limiter threw. */
+export const limitInvalidAuth = (
+  env: Env,
+  handoff: EdgeHandoff | null
+): Promise<RateLimitRefusal | null> =>
+  runRejectingAsThrown(invalidAuthLimit(env, handoff));
+
+/** `apiRequestLimit` as a Promise that rejects as the vault threw. */
+export const limitApiRequest = (
   env: Env,
   caller: { rateLimitKey: string; teakUserId: string }
-): Promise<RateLimitRefusal | null> => {
-  const result = await runThrowingCause(
-    Vaults.layer(env.USER_VAULT),
-    Vaults.use((vaults) =>
-      vaults.call(caller.teakUserId, (vault) =>
-        vault.chargeApiRequest(caller.teakUserId, `key:${caller.rateLimitKey}`)
-      )
-    )
+): Promise<RateLimitRefusal | null> =>
+  runRejectingAsThrown(
+    apiRequestLimit(caller).pipe(Effect.provide(Vaults.layer(env.USER_VAULT)))
   );
-  return result.ok
-    ? null
-    : rateLimited(result.retryAt, RATE_LIMIT_CONFIG.publicApiRequests.capacity);
-};
